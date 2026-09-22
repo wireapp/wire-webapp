@@ -30,12 +30,12 @@ import {
   registrationLayoutListItemContainerCss,
   registrationLayoutListItemIconCss,
 } from './layout.styles';
+import {WavesPattern} from './wavesPattern';
 
 import {useApplicationContext} from '../../page/rootProvider';
 import {CheckRoundIcon} from '../../uiKit/dataDisplay/icon/checkRoundIcon';
 import {COLOR_V2} from '../../uiKit/identity/colorsV2/colorsV2';
 import {Logo} from '../../uiKit/identity/logo/logo';
-import {WavesPattern} from '../../uiKit/images/wavesPattern';
 import {FlexBox} from '../../uiKit/layout/flexBox/flexBox';
 import {Text} from '../../uiKit/typography/text/text';
 

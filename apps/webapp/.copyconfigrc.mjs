@@ -74,6 +74,7 @@ export default {
   files: {
     [`${rootPackage.name}/content/**`]: 'resource/',
     [`${rootPackage.name}/.env.defaults`]: path.join(rootDirectory, '.env.defaults'),
+    [`${rootPackage.name}/i18n/*.override.json`]: path.join(import.meta.dirname, 'src', 'i18n'),
   },
   repositoryUrl,
 };
