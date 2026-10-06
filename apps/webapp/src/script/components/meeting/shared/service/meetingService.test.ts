@@ -73,6 +73,7 @@ const updateCommand = (overrides: Partial<UpdateMeetingCommand> = {}): UpdateMee
 };
 
 const meetingId = {id: 'meeting-id', domain: 'example.com'};
+const meetingLink = 'https://wire.example/meeting';
 const qualifiedConversation = {id: 'conversation-id', domain: 'example.com'};
 const groupId = 'group-id';
 
@@ -131,6 +132,7 @@ describe('scheduleMeeting', () => {
       task.resolve({
         qualified_conversation: qualifiedConversation,
         qualified_id: meetingId,
+        link: meetingLink,
         conversation: meetingConversationResponse,
       }),
     ),
@@ -182,13 +184,7 @@ describe('scheduleMeeting', () => {
   };
 
   it('creates a meeting and establishes the MLS conversation without participants', async () => {
-    const {
-      deps,
-      createMeetingMock,
-      establishMeetingConversation,
-      saveMeetingConversationFromBackend,
-      requestMeetingConversationCode,
-    } = createDeps();
+    const {deps, createMeetingMock, establishMeetingConversation, saveMeetingConversationFromBackend} = createDeps();
 
     const result = await scheduleMeeting(scheduleCommand, deps);
 
@@ -205,6 +201,7 @@ describe('scheduleMeeting', () => {
     ).toEqual({
       failedToAdd: [],
       qualifiedMeetingId: meetingId,
+      link: meetingLink,
     });
     expect(createMeetingMock).toHaveBeenCalledWith({
       title: 'Weekly sync',
@@ -219,7 +216,6 @@ describe('scheduleMeeting', () => {
       userIdsToAdd: [],
       conversationQualifiedId: qualifiedConversation,
     });
-    expect(requestMeetingConversationCode).toHaveBeenCalledWith(qualifiedConversation, undefined);
   });
 
   it('establishes the meeting conversation with selected users on create', async () => {
@@ -275,7 +271,6 @@ describe('scheduleMeeting', () => {
     expect(result.isErr).toBe(true);
     expect(unwrapErr(result)).toBe(meetingSubmitErrors.createFailed);
   });
-
   it('requests a password-protected conversation code after creating a meeting', async () => {
     const {deps, requestMeetingConversationCode} = createDeps();
 
@@ -317,6 +312,7 @@ describe('meetNowMeeting', () => {
       task.resolve({
         qualified_conversation: qualifiedConversation,
         qualified_id: meetingId,
+        link: meetingLink,
         conversation: meetingConversationResponse,
       }),
     ),
@@ -385,6 +381,7 @@ describe('meetNowMeeting', () => {
       failedToAdd: [],
       qualifiedConversation,
       qualifiedMeetingId: meetingId,
+      link: meetingLink,
     });
     expect(createMeetingMock).toHaveBeenCalledWith({
       title: 'Standup',
@@ -393,22 +390,6 @@ describe('meetNowMeeting', () => {
       type: 'immediate',
       tzid: 'Europe/Berlin',
     });
-  });
-
-  it('requests a password-protected conversation code for an instant meeting', async () => {
-    const {deps, requestMeetingConversationCode} = createDeps();
-
-    const result = await meetNowMeeting(
-      {
-        title: 'Standup',
-        selectedUsers: [],
-        password: 'ValidPassword1!',
-      },
-      deps,
-    );
-
-    expect(result.isOk).toBe(true);
-    expect(requestMeetingConversationCode).toHaveBeenCalledWith(qualifiedConversation, 'ValidPassword1!');
   });
 });
 

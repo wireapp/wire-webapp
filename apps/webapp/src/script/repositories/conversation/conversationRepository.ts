@@ -1631,17 +1631,6 @@ export class ConversationRepository {
     );
   }
 
-  requestMeetingConversationCode(conversationId: QualifiedId, password?: string): Task<void, unknown> {
-    return task.tryOrElse(
-      error => {
-        return error;
-      },
-      async () => {
-        await this.conversationService.postConversationCode(conversationId.id, password);
-      },
-    );
-  }
-
   /**
    * Get all group conversations from the self user's team in the local state.
    * Conversations are excluded when the self user has no non-empty team ID.
