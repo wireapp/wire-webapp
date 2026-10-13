@@ -123,6 +123,7 @@ const createMeetingStore = ({
       deleteMeetingForAll: vi.fn().mockReturnValue(task.resolve(undefined)),
       removeMeetingByQualifiedId: vi.fn(),
       syncMeetingByQualifiedId: vi.fn().mockReturnValue(task.reject('meetingNotFound')),
+      rotateMeetingLink: vi.fn(),
     };
   });
 };
