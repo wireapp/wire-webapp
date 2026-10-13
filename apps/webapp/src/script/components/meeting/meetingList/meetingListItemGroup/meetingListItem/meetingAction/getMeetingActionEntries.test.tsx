@@ -18,6 +18,7 @@
  */
 
 import {describe, expect, it, vi} from 'vitest';
+import {maybe as Maybe, type Maybe as MaybeType} from 'true-myth';
 
 import type {MeetingInstance} from '../../../../types/meetingInstance';
 import type {MeetingSeries} from '../../../../types/meetingSeries';
@@ -99,10 +100,12 @@ const getJoinEntry = (entries: ReturnType<typeof getMeetingActionEntries>): Cont
   });
 };
 
-const getCopyMeetingLinkEntry = (entries: ReturnType<typeof getMeetingActionEntries>) => {
-  return entries.find(entry => {
-    return entry.label === MEETING_ACTION_TRANSLATION_KEYS.copyMeetingLink;
-  });
+const getCopyMeetingLinkEntry = (
+  entries: ReturnType<typeof getMeetingActionEntries>,
+): MaybeType<ReturnType<typeof getMeetingActionEntries>[number]> => {
+  return Maybe.find(entry => {
+    return entry.label === MEETING_ACTION_TRANSLATION_KEYS.showMeetingLink;
+  }, entries);
 };
 
 const getEntryLabels = (entries: ReturnType<typeof getMeetingActionEntries>): (string | undefined)[] => {
@@ -386,8 +389,13 @@ describe('getMeetingActionEntries', () => {
     });
 
     const copyMeetingLinkEntry = getCopyMeetingLinkEntry(entries);
-    expect(copyMeetingLinkEntry).toBeDefined();
-    copyMeetingLinkEntry?.click?.();
+    expect(copyMeetingLinkEntry.isJust).toBe(true);
+    copyMeetingLinkEntry.match({
+      Just: entry => {
+        entry.click?.();
+      },
+      Nothing: noop,
+    });
     expect(onCopyMeetingLink).toHaveBeenCalledTimes(1);
   });
 
@@ -404,6 +412,6 @@ describe('getMeetingActionEntries', () => {
       onDeleteForMe: noop,
     });
 
-    expect(getCopyMeetingLinkEntry(entries)).toBeUndefined();
+    expect(getCopyMeetingLinkEntry(entries).isNothing).toBe(true);
   });
 });
