@@ -74,7 +74,13 @@ function createDeferredMeetNowMeeting(): CreateDeferredMeetNowMeetingResult {
       );
     }),
     resolveMeetNowMeeting: (
-      value: CreateMeetingSuccess = {failedToAdd: [], qualifiedConversation, qualifiedMeetingId, link: meetingLink},
+      value: CreateMeetingSuccess = {
+        failedToAdd: [],
+        qualifiedConversation,
+        qualifiedMeetingId,
+        link: meetingLink,
+        hasPassword: false,
+      },
     ) => {
       if (deferredMeeting === undefined) {
         throw new Error('Expected the meeting submission to have started');
