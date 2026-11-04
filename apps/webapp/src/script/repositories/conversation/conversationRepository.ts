@@ -39,6 +39,8 @@ import {container} from 'tsyringe';
 import {flatten, isError} from 'underscore';
 
 import {Asset as ProtobufAsset, Confirmation, LegalHoldStatus} from '@wireapp/protocol-messaging';
+import {replaceBrowserLocation} from '../../navigation/browserLocation';
+import {meetingJoinPath} from '../../navigation/meetingJoin';
 
 import {ACCESS_STATE} from './accessState';
 import {extractClientDiff} from './clientMismatchUtil';
@@ -325,11 +327,9 @@ export class ConversationRepository {
     });
   };
 
-  private readonly onConversationJoinRequested = (
-    ...eventArguments: Parameters<ConversationRepository['onConversationJoin']>
-  ): void => {
+  private readonly onJoinLinkRequested = (...eventArguments: Parameters<ConversationRepository['onJoinLink']>): void => {
     this.fireAndForgetInvoker.fireAndForget(async () => {
-      await this.onConversationJoin(...eventArguments);
+      await this.onJoinLink(...eventArguments);
     });
   };
 
@@ -398,6 +398,7 @@ export class ConversationRepository {
     private readonly conversationState = container.resolve(ConversationState),
     private readonly connectionState = container.resolve(ConnectionState),
     private readonly core = container.resolve(Core),
+    private readonly navigateToMeetingJoin = replaceBrowserLocation,
   ) {
     this.eventService = eventRepository.eventService;
     // we register a client mismatch handler agains the message repository so that we can react to missing members
@@ -584,7 +585,7 @@ export class ConversationRepository {
     this.eventService.addEventUpdatedListener(this.onLocalMessageUpdated);
     this.eventService.addEventDeletedListener(this.deleteLocalMessageEntity);
 
-    window.addEventListener<any>(WebAppEvents.CONVERSATION.JOIN, this.onConversationJoinRequested);
+    window.addEventListener<any>(WebAppEvents.CONVERSATION.JOIN, this.onJoinLinkRequested);
 
     this.selfRepository.on('selfSupportedProtocolsUpdated', this.onSelfSupportedProtocolsUpdated);
     this.userRepository.on('supportedProtocolsUpdated', this.onUserSupportedProtocolsRefreshRequested);
@@ -1888,6 +1889,21 @@ export class ConversationRepository {
       throw error;
     }
   }
+
+  private readonly onJoinLink = async (event: {
+    detail: {code: string; key: string; domain?: string | null; kind?: 'conversation' | 'meeting'; password?: string};
+  }): Promise<void> => {
+    if (event.detail.kind === 'meeting') {
+      const path = meetingJoinPath({...event.detail, domain: event.detail.domain ?? ''});
+      if (path.isNothing) {
+        this.showModal(this.translate('meetingJoin.invalidDescription'), this.translate('meetingJoin.invalidHeadline'));
+        return;
+      }
+      this.navigateToMeetingJoin(path.value);
+      return;
+    }
+    return this.onConversationJoin(event);
+  };
 
   /**
    * Starts the join public conversation flow.
