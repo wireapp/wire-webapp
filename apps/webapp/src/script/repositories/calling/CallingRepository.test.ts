@@ -34,6 +34,7 @@ import {container} from 'tsyringe';
 import {
   CALL_TYPE,
   CONV_TYPE,
+  getAvsInstance,
   QUALITY,
   REASON,
   STATE as CALL_STATE,
@@ -82,6 +83,22 @@ import type {QualifiedId} from '@wireapp/api-client/lib/user';
 import {BackgroundEffectSelection} from '../media/VideoBackgroundEffects';
 import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
 import {NoAudioInputError} from '../../error/noAudioInputError';
+
+const initializeBrowserAvs = (): Promise<Wcall> => {
+  const nodeVersion = Object.getOwnPropertyDescriptor(process.versions, 'node');
+  if (!nodeVersion) {
+    return getAvsInstance();
+  }
+
+  // jsdom exposes Node's version, which the browser AVS build checks during startup.
+  // AVS is only working in browser and worker environment.
+  Object.defineProperty(process.versions, 'node', {...nodeVersion, value: undefined});
+  try {
+    return getAvsInstance();
+  } finally {
+    Object.defineProperty(process.versions, 'node', nodeVersion);
+  }
+};
 
 type AudioFlowStat = {
   bytesReceived?: number;
@@ -246,6 +263,8 @@ function createSftCallingFixture(): SftCallingFixture {
 }
 
 describe('CallingRepository', () => {
+  beforeAll(initializeBrowserAvs);
+
   const testFactory = new TestFactory();
   let callingRepository: CallingRepository;
   let wCall: Wcall;
@@ -1612,6 +1631,8 @@ describe('CallingRepository', () => {
 });
 
 describe('CallingRepository ISO', () => {
+  beforeAll(initializeBrowserAvs);
+
   describe('incoming call', () => {
     let avsUser: number;
     let avsCall: Wcall;
@@ -1886,6 +1907,8 @@ describe('CallingRepository ISO', () => {
 });
 
 describe.skip('E2E audio call', () => {
+  beforeAll(initializeBrowserAvs);
+
   const {repository: client} = createCallingRepositoryForTest({
     eventRepository: {injectEvent: noop} as unknown as EventRepository,
   });
@@ -2026,6 +2049,8 @@ describe.skip('E2E audio call', () => {
 });
 
 describe('NotificationHandlingState', () => {
+  beforeAll(initializeBrowserAvs);
+
   const {repository: client} = createCallingRepositoryForTest({
     eventRepository: {injectEvent: noop} as unknown as EventRepository,
     mediaDevicesHandler: {
@@ -2073,6 +2098,8 @@ describe('NotificationHandlingState', () => {
 });
 
 describe('init AVS state', () => {
+  beforeAll(initializeBrowserAvs);
+
   const {repository: client} = createCallingRepositoryForTest({
     eventRepository: {injectEvent: noop} as unknown as EventRepository,
     mediaDevicesHandler: {
