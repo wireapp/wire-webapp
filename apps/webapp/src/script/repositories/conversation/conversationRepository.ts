@@ -38,8 +38,6 @@ import {container} from 'tsyringe';
 import {flatten, isError} from 'underscore';
 
 import {Asset as ProtobufAsset, Confirmation, LegalHoldStatus} from '@wireapp/protocol-messaging';
-import {replaceBrowserLocation} from '../../navigation/browserLocation';
-import {meetingJoinPath} from '../../navigation/meetingJoin';
 
 import {ACCESS_STATE} from './accessState';
 import {extractClientDiff} from './clientMismatchUtil';
@@ -144,6 +142,8 @@ import type {MappedEvent} from '../../legalHold/legalHoldEvaluator';
 import {MessageCategory} from '../../message/messageCategory';
 import {SystemMessageType} from '../../message/systemMessageType';
 import {ensureMLSGroupIsEstablished, initMLSGroupConversation} from '../../mls';
+import {replaceBrowserLocation} from '../../navigation/browserLocation';
+import {meetingJoinPath} from '../../navigation/meetingJoin';
 import {Core} from '../../service/coreSingleton';
 import {ServerTimeHandler} from '../../time/serverTimeHandler';
 import {getNextItem} from '../../util/arrayUtil';

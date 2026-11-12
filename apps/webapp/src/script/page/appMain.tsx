@@ -17,7 +17,7 @@
  *
  */
 
-import {useEffect, useLayoutEffect, useMemo, type FunctionComponent} from 'react';
+import {type FunctionComponent, useEffect, useLayoutEffect, useMemo} from 'react';
 
 import type {Clock} from '@enormora/clock/clock';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
@@ -29,8 +29,6 @@ import {Maybe} from 'true-myth';
 import {container} from 'tsyringe';
 
 import {AppLock} from './appLock';
-import {openLoginMeetingPrep} from '../navigation/meetingJoinDestination';
-import {useMeetingPrepModal} from '../components/meeting/meetingPrep/useMeetingPrepModal';
 import {useE2EIFeatureConfigUpdate} from './components/featureConfigChange/featureConfigChangeHandler/features/useE2eIFeatureConfigUpdate';
 import {FeatureConfigChangeNotifier} from './components/featureConfigChange/featureConfigChangeNotifier';
 import {ForceReloadModal} from './components/forceReloadModal/forceReloadModal';
@@ -50,6 +48,7 @@ import {DetachedCallingCell} from '../components/calling/detachedCallingCell';
 import {ConfigToolbar} from '../components/configToolbar/configToolbar';
 import {SharedDriveUploadStatusScope} from '../components/conversation/conversationCells/sharedDriveUploadStatusContext';
 import {ErrorFallback} from '../components/errorFallback';
+import {useMeetingPrepModal} from '../components/meeting/meetingPrep/useMeetingPrepModal';
 import {CreateConversationModal} from '../components/modals/createConversation/createConversaionModal';
 import {FileHistoryModal} from '../components/modals/fileHistoryModal/fileHistoryModal';
 import {GroupCreationModal} from '../components/modals/groupCreation/groupCreationModal';
@@ -71,6 +70,7 @@ import {
   initialiseMigrationOfProteusConversations,
   joinUnestablishedMixedConversations,
 } from '../mls/mlsMigration/migrationInitialiser';
+import {openLoginMeetingPrep} from '../navigation/meetingJoinDestination';
 import {CallingViewMode, CallState, DesktopScreenShareMenu} from '../repositories/calling/callState';
 import {ConversationState} from '../repositories/conversation/conversationState';
 import {User} from '../repositories/entity/user';
