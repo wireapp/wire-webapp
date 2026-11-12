@@ -17,7 +17,7 @@
  *
  */
 
-import React, {useCallback, useEffect, useRef, useState, type FunctionComponent} from 'react';
+import React, {type FunctionComponent, useCallback, useEffect, useRef, useState} from 'react';
 
 import {isError, isNonEmptyString, isUndefined} from '@sindresorhus/is';
 import {FormattedMessage} from 'react-intl';
@@ -30,11 +30,9 @@ import {buildDomainRedirectUrl, handleEnterpriseLogin, handleSSOBackendError, re
 import type {DomainData} from '../../../apiClient/account/domainData';
 import {ClientType} from '../../../apiClient/client/clientType';
 import type {ConversationJoinData} from '../../../apiClient/conversation/data/conversationJoinData';
-import type {ConversationEvent} from '../../../apiClient/event/conversationEvent';
 import {BackendError} from '../../../apiClient/http/backendError';
-import {BackendErrorLabel} from '../../../apiClient/http/backendErrorLabel';
+import {UrlUtil} from '../../../commons/util';
 import {Runtime} from '../../../commons/util/runtime';
-import {getURLParameter, hasURLParameter} from '../../../commons/util/urlUtil';
 import {isValidEmail, PATTERN} from '../../../commons/util/validationUtil';
 import {Config} from '../../../config';
 import type {JoinLinkResult} from '../../../navigation/meetingJoinDestination';
@@ -108,7 +106,7 @@ type AutomaticLoginRequestControls = {
 
 function consumeAutomaticLoginRequest(automaticLoginRequestControls: AutomaticLoginRequestControls): void {
   const hasAutomaticLoginRequest =
-    automaticLoginRequestControls.shouldAutoLogin || hasURLParameter(QUERY_KEY.SSO_AUTO_LOGIN);
+    automaticLoginRequestControls.shouldAutoLogin || UrlUtil.hasURLParameter(QUERY_KEY.SSO_AUTO_LOGIN);
   if (!hasAutomaticLoginRequest) {
     return;
   }
@@ -200,14 +198,14 @@ const SingleSignOnFormComponent: FunctionComponent<SingleSignOnFormProps & Conne
   }, [conversationError, conversationHasPassword]);
 
   useEffect(() => {
-    const queryAutoLogin = hasURLParameter(QUERY_KEY.SSO_AUTO_LOGIN);
+    const queryAutoLogin = UrlUtil.hasURLParameter(QUERY_KEY.SSO_AUTO_LOGIN);
     if (queryAutoLogin && isNonEmptyString(initialCode)) {
       setShouldAutoLogin(true);
     }
   }, [initialCode]);
 
   useEffect(() => {
-    const queryClientType = getURLParameter(QUERY_KEY.CLIENT_TYPE);
+    const queryClientType = UrlUtil.getURLParameter(QUERY_KEY.CLIENT_TYPE);
     if (queryClientType === ClientType.TEMPORARY) {
       fireAndForgetInvoker.fireAndForget(async () => {
         await pushLoginData({clientType: ClientType.TEMPORARY});
@@ -216,7 +214,7 @@ const SingleSignOnFormComponent: FunctionComponent<SingleSignOnFormProps & Conne
   }, [fireAndForgetInvoker, pushLoginData]);
 
   useEffect(() => {
-    const queryLogoutReason = getURLParameter(QUERY_KEY.LOGOUT_REASON);
+    const queryLogoutReason = UrlUtil.getURLParameter(QUERY_KEY.LOGOUT_REASON);
     if (isNonEmptyString(queryLogoutReason)) {
       setLogoutReason(queryLogoutReason);
     }
@@ -546,7 +544,7 @@ const mapDispatchToProps = (dispatch: ThunkDispatch): MapDispatchToPropsResult =
       return dispatch(joinLinkAction.doCheckJoinLink(...args));
     },
     doFinalizeSSOLogin: args => {
-      return dispatch(ROOT_ACTIONS.authAction.doFinalizeSSOLogin(args));
+      return dispatch(ROOT_ACTIONS.authAction.doFinalizeSSOLogin(args, joinLinkAction));
     },
     doGetDomainInfo: (...args: Parameters<typeof ROOT_ACTIONS.authAction.doGetDomainInfo>) => {
       return dispatch(ROOT_ACTIONS.authAction.doGetDomainInfo(...args));

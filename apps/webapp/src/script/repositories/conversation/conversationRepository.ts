@@ -39,8 +39,6 @@ import {container} from 'tsyringe';
 import {flatten, isError} from 'underscore';
 
 import {Asset as ProtobufAsset, Confirmation, LegalHoldStatus} from '@wireapp/protocol-messaging';
-import {replaceBrowserLocation} from '../../navigation/browserLocation';
-import {meetingJoinPath} from '../../navigation/meetingJoin';
 
 import {ACCESS_STATE} from './accessState';
 import {extractClientDiff} from './clientMismatchUtil';
@@ -68,25 +66,27 @@ import {ConversationState} from './conversationState';
 import {ConversationStateHandler} from './conversationStateHandler';
 import {ConversationStatus} from './conversationStatus';
 import {ConversationVerificationState} from './conversationVerificationState';
-import {MLSConversationVerificationStateHandler} from './conversationVerificationStateHandler/mls/mlsStateHandler';
-import {ProteusConversationVerificationStateHandler} from './conversationVerificationStateHandler/proteus/proteusStateHandler';
-import type {
+import {
+  MLSConversationVerificationStateHandler,
+  ProteusConversationVerificationStateHandler,
+} from './conversationVerificationStateHandler';
+import {
   OnConversationE2EIVerificationStateChange,
   OnConversationVerificationStateChange,
-} from './conversationVerificationStateHandler/shared/changeHandler';
+} from './conversationVerificationStateHandler/shared';
 import {
-  type AssetAddEvent,
-  type ButtonActionConfirmationEvent,
-  type ButtonActionEvent,
-  type ClientConversationEvent,
-  type DeleteEvent,
+  AssetAddEvent,
+  ButtonActionConfirmationEvent,
+  ButtonActionEvent,
+  ClientConversationEvent,
+  DeleteEvent,
   EventBuilder,
-  type GroupCreationEvent,
-  type MemberLeaveEvent,
-  type MessageHiddenEvent,
-  type OneToOneCreationEvent,
-  type TeamMemberLeaveEvent,
-} from './eventBuilder/eventBuilder';
+  GroupCreationEvent,
+  MemberLeaveEvent,
+  MessageHiddenEvent,
+  OneToOneCreationEvent,
+  TeamMemberLeaveEvent,
+} from './eventBuilder';
 import {EventMapper} from './eventMapper';
 import {isSelfInitiatedConversationLeave} from './isSelfInitiatedConversationLeave';
 import {MessageRepository} from './messageRepository';
@@ -129,31 +129,28 @@ import type {BackendError} from '../../apiClient/http/backendError';
 import {BackendErrorLabel} from '../../apiClient/http/backendErrorLabel';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';
-import {TYPING_TIMEOUT} from '../../components/inputBar/typingIndicator';
-import {useTypingIndicatorState} from '../../components/inputBar/typingIndicator/useTypingIndicatorState/useTypingIndicatorState';
+import {TYPING_TIMEOUT, useTypingIndicatorState} from '../../components/inputBar/typingIndicator';
 import {PrimaryModal} from '../../components/modals/primaryModal';
 import {Config} from '../../config';
-import {Account} from '../../core/account';
-import type {
-  AddUsersFailure,
-  BaseCreateConversationResponse,
-} from '../../core/conversation/conversationService/conversationService.types';
-import {ClientMLSError, ClientMLSErrorLabel} from '../../core/messagingProtocols/mls/mlsService/clientMlsError';
+import {Account} from '../../core';
+import {AddUsersFailure, BaseCreateConversationResponse} from '../../core/conversation';
+import {ClientMLSError, ClientMLSErrorLabel} from '../../core/messagingProtocols/mls';
 import {BASE_ERROR_TYPE, BaseError} from '../../error/baseError';
 import {ConversationError} from '../../error/conversationError';
 import {isMemberMessage} from '../../guards/message';
 import * as LegalHoldEvaluator from '../../legalHold/legalHoldEvaluator';
 import type {MappedEvent} from '../../legalHold/legalHoldEvaluator';
-import type {Logger} from '../../logger/logger';
 import {MessageCategory} from '../../message/messageCategory';
 import {SystemMessageType} from '../../message/systemMessageType';
-import {ensureMLSGroupIsEstablished} from '../../mls/mlsConversations';
+import {ensureMLSGroupIsEstablished} from '../../mls';
+import {replaceBrowserLocation} from '../../navigation/browserLocation';
+import {meetingJoinPath} from '../../navigation/meetingJoin';
 import {Core} from '../../service/coreSingleton';
 import {ServerTimeHandler} from '../../time/serverTimeHandler';
 import {getNextItem} from '../../util/arrayUtil';
 import {allowsAllFiles, getFileExtensionOrName, isAllowedFile} from '../../util/fileTypeUtil';
-import type {Translate} from '../../util/localizerUtil/translationTypes';
-import {getLogger} from '../../util/logger';
+import {type Translate} from '../../util/localizerUtil';
+import {getLogger, Logger} from '../../util/logger';
 import {matchQualifiedIds} from '../../util/qualifiedId';
 import {removeClientFromUserClientMap} from '../../util/removeClientFromUserClientMap';
 import {compareTransliteration, sortByPriority, sortUsersByPriority, startsWith} from '../../util/stringUtil';
@@ -174,7 +171,7 @@ import {DeleteConversationMessage} from '../entity/message/deleteConversationMes
 import {FileAsset} from '../entity/message/fileAsset';
 import {MemberMessage} from '../entity/message/memberMessage';
 import {Message} from '../entity/message/message';
-import {User} from '../entity/user/user';
+import {User} from '../entity/user';
 import {ClientEvent, CONVERSATION as CLIENT_CONVERSATION_EVENT} from '../event/client';
 import {EventRepository} from '../event/eventRepository';
 import {EventService} from '../event/eventService';
@@ -182,8 +179,8 @@ import {EventSource} from '../event/eventSource';
 import {NOTIFICATION_HANDLING_STATE} from '../event/notificationHandlingState';
 import {PropertiesRepository} from '../properties/propertiesRepository';
 import {SelfRepository} from '../self/selfRepository';
-import type {ConversationRecord} from '../storage/record/conversationRecord';
-import type {EventRecord, WithSender} from '../storage/record/eventRecord';
+import {ConversationRecord} from '../storage';
+import type {EventRecord, WithSender} from '../storage';
 import {TeamRepository} from '../team/teamRepository';
 import {TeamState} from '../team/teamState';
 import {UserFilter} from '../user/userFilter';
