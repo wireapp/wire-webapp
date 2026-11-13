@@ -18,9 +18,9 @@
  */
 
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
-import {task} from 'true-myth';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
+import {Maybe, task} from 'true-myth';
 
-import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
 import {User} from '../../../repositories/entity/user';
 import {
   createExecutingFireAndForgetInvokerForTest,
@@ -43,8 +43,17 @@ const session: MeetingPrepSession = {
 const participant = new User('self-id', 'example.com', translateForTest);
 participant.name('Ada');
 
-const failedPreview: RequestMeetingPrepPreview = () => {
-  return task.reject(meetingPrepPreviewErrors.requestFailed);
+const pendingPreview: RequestMeetingPrepPreview = () => {
+  return task.tryOrElse(
+    () => {
+      return meetingPrepPreviewErrors.requestFailed;
+    },
+    () => {
+      return new Promise<MediaStream>(() => {
+        return undefined;
+      });
+    },
+  );
 };
 
 const expectClosed = async (): Promise<void> => {
@@ -56,7 +65,7 @@ const expectClosed = async (): Promise<void> => {
 
 const renderModal = (
   joinMeeting: jest.Mock = jest.fn().mockResolvedValue(true),
-  requestPreviewStream: RequestMeetingPrepPreview = failedPreview,
+  openTroubleshooting: Maybe<() => void> = Maybe.nothing(),
 ): void => {
   const rootProviderWrapper = createRootProviderWrapperForTest(
     createRootContextValueForTest({
@@ -66,15 +75,19 @@ const renderModal = (
   );
 
   render(
-    withThemeAndRootContext(
+    <ThemeProvider>
       <MeetingPrepModal
         participant={participant}
-        requestPreviewStream={requestPreviewStream}
+        isCallInProgress={false}
+        invitees={[]}
+        brandName="Wire"
+        openTroubleshooting={openTroubleshooting}
+        requestPreviewStream={pendingPreview}
         releasePreviewStream={jest.fn()}
         joinMeeting={joinMeeting}
-      />,
-      rootProviderWrapper,
-    ),
+      />
+    </ThemeProvider>,
+    {wrapper: rootProviderWrapper},
   );
 };
 
@@ -141,13 +154,13 @@ describe('MeetingPrepModal', () => {
     expect(screen.queryByRole('heading', {name: 'Design review'})).not.toBeInTheDocument();
   });
 
-  it('closes from Cancel, Escape, and the overlay', async () => {
+  it('closes from the close button, Escape, and the overlay', async () => {
     renderModal();
     act(() => {
       useMeetingPrepModal.getState().open(session);
     });
 
-    fireEvent.click(screen.getByRole('button', {name: 'modalConfirmSecondary'}));
+    fireEvent.click(screen.getByRole('button', {name: 'meetings.meetNowModal.closeAriaLabel'}));
     await expectClosed();
 
     act(() => {
@@ -169,39 +182,24 @@ describe('MeetingPrepModal', () => {
 
   it('joins with the chosen camera and microphone, then closes', async () => {
     const joinMeeting = jest.fn().mockResolvedValue(true);
-    const preview = Promise.withResolvers<void>();
-    renderModal(joinMeeting, () => {
-      return task.tryOrElse(
-        () => {
-          return meetingPrepPreviewErrors.requestFailed;
-        },
-        async () => {
-          await preview.promise;
-          throw new Error('Preview request ended after joining');
-        },
-      );
-    });
+    renderModal(joinMeeting);
     act(() => {
       useMeetingPrepModal.getState().open(session);
     });
 
-    try {
-      fireEvent.click(screen.getByRole('button', {name: 'preferencesAVCamera'}));
-      fireEvent.click(screen.getByRole('button', {name: 'callJoin'}));
+    fireEvent.click(screen.getByRole('button', {name: 'preferencesAVCamera'}));
+    fireEvent.click(screen.getByRole('button', {name: 'callJoin'}));
 
-      await waitFor(() => {
-        expect(joinMeeting).toHaveBeenCalledWith(session.qualifiedConversationId, {
-          cameraEnabled: true,
-          microphoneEnabled: false,
-        });
+    await waitFor(() => {
+      expect(joinMeeting).toHaveBeenCalledWith(session.qualifiedConversationId, {
+        cameraEnabled: true,
+        microphoneEnabled: false,
       });
-      await expectClosed();
-    } finally {
-      preview.resolve();
-    }
+    });
+    await expectClosed();
   });
 
-  it('ignores Cancel, Escape, and the overlay while the join is still running', async () => {
+  it('ignores close, Escape, and the overlay while the join is still running', async () => {
     let finishJoin: (joined: boolean) => void = () => {
       return undefined;
     };
@@ -220,10 +218,9 @@ describe('MeetingPrepModal', () => {
       expect(joinMeeting).toHaveBeenCalledTimes(1);
     });
 
-    expect(screen.getByRole('button', {name: 'modalConfirmSecondary'})).toBeDisabled();
     expect(screen.getByRole('button', {name: 'meetings.meetNowModal.closeAriaLabel'})).toBeDisabled();
 
-    fireEvent.click(screen.getByRole('button', {name: 'modalConfirmSecondary'}));
+    fireEvent.click(screen.getByRole('button', {name: 'meetings.meetNowModal.closeAriaLabel'}));
     const content = screen.getByRole('dialog').firstElementChild;
     if (content === null) {
       throw new Error('Expected modal content element');
@@ -240,7 +237,7 @@ describe('MeetingPrepModal', () => {
     await expectClosed();
   });
 
-  it('allows Cancel again after the join does not start', async () => {
+  it('allows closing again after the join does not start', async () => {
     let finishJoin: (joined: boolean) => void = () => {
       return undefined;
     };
@@ -259,8 +256,8 @@ describe('MeetingPrepModal', () => {
       finishJoin(false);
     });
 
-    expect(screen.getByRole('button', {name: 'modalConfirmSecondary'})).toBeEnabled();
-    fireEvent.click(screen.getByRole('button', {name: 'modalConfirmSecondary'}));
+    expect(screen.getByRole('button', {name: 'meetings.meetNowModal.closeAriaLabel'})).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', {name: 'meetings.meetNowModal.closeAriaLabel'}));
     await expectClosed();
   });
 
@@ -277,5 +274,20 @@ describe('MeetingPrepModal', () => {
       expect(joinMeeting).toHaveBeenCalledTimes(1);
     });
     expect(screen.getByRole('heading', {name: 'Design review'})).toBeInTheDocument();
+  });
+
+  it('closes the green room before it opens troubleshooting', async () => {
+    const openTroubleshooting = jest.fn(() => {
+      expect(useMeetingPrepModal.getState().session.isNothing).toBe(true);
+    });
+    renderModal(jest.fn().mockResolvedValue(true), Maybe.just(openTroubleshooting));
+    act(() => {
+      useMeetingPrepModal.getState().open(session);
+    });
+
+    fireEvent.click(screen.getByRole('button', {name: 'meetings.prep.testConnection'}));
+
+    expect(openTroubleshooting).toHaveBeenCalledTimes(1);
+    await expectClosed();
   });
 });
