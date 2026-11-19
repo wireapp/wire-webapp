@@ -20,12 +20,13 @@
 import {ChangeEvent, type FunctionComponent, useEffect, useRef, useState} from 'react';
 
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
-import {isNullOrUndefined} from '@sindresorhus/is';
+import {isNullOrUndefined, isUndefined} from '@sindresorhus/is';
 import cx from 'classnames';
 import {container} from 'tsyringe';
 
 import {CallingParticipantList, ParticipantStatsRow} from './callingCell/callIngParticipantList/callingParticipantList';
 import {CallNetworkStatsPopover} from './callNetworkStatsPopover';
+import {CallHeaderTitle} from './CallHeaderTitle';
 import {CallSecurityLine} from './callSecurityLine/callSecurityLine';
 import {
   classifiedBarStyles,
@@ -145,6 +146,8 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
 }: FullscreenVideoCallProps) => {
   const {translate} = useApplicationContext();
   const [isConfirmCloseModalOpen, setIsConfirmCloseModalOpen] = useState<boolean>(false);
+  const [closeMeetingLinkSignal, setCloseMeetingLinkSignal] = useState(0);
+  const [closeSecurityExplainerSignal, setCloseSecurityExplainerSignal] = useState(0);
   const selfParticipant = call.getSelfParticipant();
   const {sharesCamera: selfSharesCamera} = useKoSubscribableChildren(selfParticipant, ['sharesCamera']);
 
@@ -385,7 +388,16 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
                 return clearShowAlert();
               }}
             >
-              <h2 className="video-remote-title">{conversationName}</h2>
+              <CallHeaderTitle
+                conversationId={conversation.qualifiedId}
+                title={conversationName}
+                closeSignal={closeMeetingLinkSignal}
+                onOpen={() => {
+                  setCloseSecurityExplainerSignal(signal => {
+                    return signal + 1;
+                  });
+                }}
+              />
 
               <div
                 data-uie-name="video-timer"
@@ -398,6 +410,12 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
                   startedAt={startedAt}
                   brandName={brandName}
                   supportUrl={callEncryptionSupportUrl}
+                  closeSignal={closeSecurityExplainerSignal}
+                  onExplainerOpen={() => {
+                    setCloseMeetingLinkSignal(signal => {
+                      return signal + 1;
+                    });
+                  }}
                 />
                 <CallNetworkStatsPopover
                   downloadReport={downloadBlob}
@@ -506,7 +524,7 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
               return setMaximizedParticipant(call, participant);
             }}
           />
-          {classifiedDomains !== undefined && (
+          {!isUndefined(classifiedDomains) && (
             <ConversationClassifiedBar
               conversation={conversation}
               classifiedDomains={classifiedDomains}
