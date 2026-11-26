@@ -64,6 +64,7 @@ import {UserError} from '../../error/userError';
 import {
   driveBulkActionProgressFeatureToggleName,
   driveOffboardingFeatureToggleName,
+  pendingOfflineMessagesFeatureToggleName,
 } from '../../featureToggles/startupFeatureToggleNames';
 import {isMouseRightClickEvent, isAuxRightClickEvent} from '../../guards/mouse';
 import {isServiceEntity} from '../../guards/service';
@@ -886,6 +887,8 @@ export function ConversationContent({
                 isRightSidebarOpen={isRightSidebarOpen}
                 updateConversationLastRead={updateConversationLastRead}
                 cancelPendingReadReceiptsForConversation={cancelPendingReadReceiptsForConversation}
+                isOutboxEnabled={isFeatureToggleEnabled(pendingOfflineMessagesFeatureToggleName)}
+                offlineNotice={translate('outboxOfflineNotice')}
               />
 
               {showViewerPermission && !isFileTabActive && (
