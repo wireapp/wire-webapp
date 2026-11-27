@@ -280,22 +280,68 @@ describe('createOutbox lifecycle', () => {
       expect(testKind.attempts).toHaveLength(1);
     });
 
-    it('lets the attempt that is running finish after pause, and starts no other', async () => {
+    it('aborts the attempts that are running after pause, and queues their operations', async () => {
       const testKind = kit.registerKind();
       await kit.start();
-      await kit.enqueue(testKind, {correlationKey: 'first'});
-      await kit.enqueue(testKind, {correlationKey: 'second'});
+      await kit.enqueueKeyed(testKind, 'first');
+      await kit.enqueueKeyed(testKind, 'second');
 
       kit.outbox.pause();
-      await kit.enqueue(testKind, {correlationKey: 'third'});
+      await kit.clock.settle();
+
+      expect(
+        testKind.attempts.map(({signal}) => {
+          return signal.aborted;
+        }),
+      ).toEqual([true, true]);
+      expect(testKind.stateOf('first')).toBe('queued');
+      expect(testKind.stateOf('second')).toBe('queued');
+      expect(testKind.operation('first').attempts).toBe(1);
+    });
+
+    it('starts nothing while paused', async () => {
+      const testKind = kit.registerKind();
+      await kit.start();
+      await kit.enqueueKeyed(testKind, 'first');
+
+      kit.outbox.pause();
+      await kit.enqueueKeyed(testKind, 'second');
+      await kit.clock.advance(60_000);
 
       expect(kit.outbox.isRunning()).toBe(false);
-      expect(testKind.attempts).toHaveLength(2);
+      expect(testKind.attemptedTexts()).toEqual(['first']);
+    });
 
-      await testKind.attempts[0].answer({outcome: 'attempt-succeeded'});
+    it('retries at once after resume, in lane order', async () => {
+      const testKind = kit.registerKind();
+      await kit.start();
+      await kit.enqueueKeyed(testKind, 'first', {laneKey: 'lane'});
+      await kit.enqueueKeyed(testKind, 'second', {laneKey: 'lane'});
+      kit.outbox.pause();
+      await kit.clock.settle();
 
-      expect(kit.outbox.findByCorrelationKey('first')).toEqual({outcome: 'operation-not-found'});
-      expect(testKind.attempts).toHaveLength(2);
+      kit.outbox.resume();
+      await kit.clock.settle();
+
+      expect(testKind.attemptedTexts()).toEqual(['first', 'first']);
+      await testKind.attempts[1].answer({outcome: 'attempt-succeeded'});
+      expect(testKind.attemptedTexts()).toEqual(['first', 'first', 'second']);
+    });
+
+    it('ignores the answer of an attempt that was aborted by pause', async () => {
+      const testKind = kit.registerKind();
+      await kit.start();
+      await kit.enqueueKeyed(testKind, 'first');
+      await kit.enqueueKeyed(testKind, 'second');
+      kit.outbox.pause();
+      await kit.clock.settle();
+
+      await testKind.attemptOf('first').answer({outcome: 'attempt-succeeded'});
+      await testKind.attemptOf('second').reject(new Error('aborted'));
+
+      expect(testKind.stateOf('first')).toBe('queued');
+      expect(testKind.stateOf('second')).toBe('queued');
+      expect(testKind.operation('first').attempts).toBe(1);
     });
 
     it('runs the queued operations again after pause and resume', async () => {

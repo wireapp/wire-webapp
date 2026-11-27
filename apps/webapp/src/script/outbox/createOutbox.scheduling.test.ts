@@ -236,7 +236,7 @@ describe('createOutbox scheduling', () => {
       expect(testKind.attempts).toHaveLength(1);
     });
 
-    it('does not abort a running attempt when paused, and holds back its retry until resumed', async () => {
+    it('aborts a running attempt when paused, and holds back its retry until resumed', async () => {
       const testKind = await kit.startKind();
       await kit.enqueueKeyed(testKind, 'key');
       const {signal} = testKind.lastAttempt();
@@ -245,7 +245,7 @@ describe('createOutbox scheduling', () => {
       await testKind.lastAttempt().answer({outcome: 'attempt-failed'});
       await kit.clock.advance(60_000);
 
-      expect(signal.aborted).toBe(false);
+      expect(signal.aborted).toBe(true);
       expect(testKind.operation('key')).toMatchObject({state: 'queued', attempts: 1});
       expect(testKind.attempts).toHaveLength(1);
 

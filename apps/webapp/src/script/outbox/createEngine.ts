@@ -803,6 +803,12 @@ export function createEngine(
     },
     pause() {
       run = {state: 'paused'};
+      for (const attempt of [...attempts.values()]) {
+        if (isInState('running')(attempt.result)) {
+          attempt.controller.abort();
+          recordResult(attempt.operationId, attempt.controller, 'attempt-interrupted');
+        }
+      }
     },
     resume() {
       run = {state: 'running'};
