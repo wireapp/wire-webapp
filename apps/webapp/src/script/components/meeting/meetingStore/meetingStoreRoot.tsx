@@ -66,7 +66,7 @@ type MeetingStoreRootProps = {
  */
 export const MeetingStoreRoot: FunctionComponent<MeetingStoreRootProps> = ({children}: MeetingStoreRootProps) => {
   const {mainViewModel, clock, fireAndForgetInvoker, translate} = useApplicationContext();
-  const {isMeetingsEnabled} = useMeetingsFeatureFlag();
+  const {canViewMeetings} = useMeetingsFeatureFlag();
   const meetingPrepSession = useMeetingPrepModal(state => {
     return state.session;
   });
@@ -111,7 +111,7 @@ export const MeetingStoreRoot: FunctionComponent<MeetingStoreRootProps> = ({chil
   }, [meetingsRepository, conversationRepository, callingRepository, clock, deviceTimeZone]);
 
   useEffect(() => {
-    if (!isMeetingsEnabled) {
+    if (!canViewMeetings) {
       logger.info('meeting reminder scheduler not started because meetings are disabled');
       return undefined;
     }
@@ -290,7 +290,7 @@ export const MeetingStoreRoot: FunctionComponent<MeetingStoreRootProps> = ({chil
       logger.info('meeting reminder scheduler stopped');
       reminderOsNotifier.stop();
     };
-  }, [isMeetingsEnabled, store, clock, fireAndForgetInvoker, mainViewModel, translate]);
+  }, [canViewMeetings, store, clock, fireAndForgetInvoker, mainViewModel, translate]);
 
   return (
     <MeetingStoreProvider store={store}>
