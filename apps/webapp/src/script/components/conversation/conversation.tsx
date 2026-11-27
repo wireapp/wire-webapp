@@ -68,7 +68,6 @@ import {
 } from '../../featureToggles/startupFeatureToggleNames';
 import {isMouseRightClickEvent, isAuxRightClickEvent} from '../../guards/mouse';
 import {isServiceEntity} from '../../guards/service';
-import {useOffline} from '../../hooks/useOffline';
 import {MotionDuration} from '../../motion/motionDuration';
 import {RightSidebarParams} from '../../page/appMain';
 import {PanelState} from '../../page/rightSidebar';
@@ -94,6 +93,7 @@ import {getLogger} from '../../util/logger';
 import {safeMailOpen, safeWindowOpen} from '../../util/sanitizationUtil';
 import {formatBytes} from '../../util/util';
 import {createUuid} from '../../util/uuid';
+import {useNoInternetState} from '../../viewModel/warningsContainer/noInternetState';
 import {WebAppEvents} from '../../webAppEvents';
 import {CallingCell} from '../calling/callingCell';
 import {Giphy} from '../giphy';
@@ -155,7 +155,10 @@ export function ConversationContent({
 
   const mainViewModel = useMainViewModel();
   const {fireAndForgetInvoker, isFeatureToggleEnabled, translate, clock} = useApplicationContext();
-  const isOffline = useOffline(isFeatureToggleEnabled(pendingOfflineMessagesFeatureToggleName));
+  const hasNoInternet = useNoInternetState(state => {
+    return state.hasNoInternet;
+  });
+  const isOffline = isFeatureToggleEnabled(pendingOfflineMessagesFeatureToggleName) && hasNoInternet;
   const offlineNotice = isOffline ? <OfflineNotice label={translate('outboxOfflineNotice')} /> : null;
   const {content: contentViewModel} = mainViewModel;
   const {conversationRepository, repositories} = contentViewModel;
