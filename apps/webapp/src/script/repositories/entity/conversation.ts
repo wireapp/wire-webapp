@@ -979,9 +979,11 @@ export class Conversation {
    * With no message in memory, any message counts as the newest one. A message older than the conversation's last event
    * (e.g. a late creation event, after messages were sent while the conversation was released) must not become the
    * only loaded message: loading would then continue from it and skip everything newer.
+   * A message with timestamp 0 (the creation of a 1:1 conversation) isn't dated, so it leaves no gap.
    */
   private wouldLeaveGapAfterNewestMessage(messageEntity: Message): boolean {
-    return isUndefined(this.getNewestSentMessage()) && messageEntity.timestamp() < this.last_event_timestamp();
+    const timestamp = messageEntity.timestamp();
+    return isUndefined(this.getNewestSentMessage()) && timestamp !== 0 && timestamp < this.last_event_timestamp();
   }
 
   /**

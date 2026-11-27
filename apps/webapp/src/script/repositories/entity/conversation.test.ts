@@ -250,6 +250,16 @@ describe('Conversation', () => {
         expect(conversation_et.last_event_timestamp()).toBe(second_timestamp);
       });
 
+      it('displays an undated message, such as the creation of a 1:1 conversation', () => {
+        const creation = createMessageForTest();
+        creation.timestamp(0);
+        conversation_et.last_event_timestamp(second_timestamp);
+
+        conversation_et.addMessage(creation);
+
+        expect(conversation_et.messages()).toEqual([creation]);
+      });
+
       it('displays a message that is not older than the last event', () => {
         const message = createMessageForTest();
         message.timestamp(second_timestamp);
