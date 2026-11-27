@@ -19,11 +19,7 @@
 
 import type {FunctionComponent} from 'react';
 
-import {noop} from 'noop-esm';
-
-import {pendingOfflineMessagesFeatureToggleName} from '../../../../featureToggles/startupFeatureToggleNames';
 import {useApplicationContext} from '../../../../page/rootProvider';
-import {useNoInternetState} from '../../../../viewModel/warningsContainer/noInternetState';
 import * as Icon from '../../../icon';
 
 interface PingButtonProps {
@@ -32,22 +28,15 @@ interface PingButtonProps {
 }
 
 export const PingButton: FunctionComponent<PingButtonProps> = ({isDisabled, onClick}: PingButtonProps) => {
-  const {isFeatureToggleEnabled, translate} = useApplicationContext();
-  const hasNoInternet = useNoInternetState(state => {
-    return state.hasNoInternet;
-  });
-  const isOffline = isFeatureToggleEnabled(pendingOfflineMessagesFeatureToggleName) && hasNoInternet;
-  const label = isOffline
-    ? translate('featureNotAvailableOffline', {feature: translate('tooltipConversationPing')})
-    : translate('tooltipConversationPing');
+  const {translate} = useApplicationContext();
+  const label = translate('tooltipConversationPing');
 
   return (
     <button
       className="input-bar-control"
       type="button"
-      onClick={isOffline ? noop : onClick}
+      onClick={onClick}
       disabled={isDisabled}
-      aria-disabled={isOffline || undefined}
       title={label}
       aria-label={label}
       data-uie-name="do-ping"
