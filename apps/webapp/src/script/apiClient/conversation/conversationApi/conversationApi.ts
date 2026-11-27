@@ -699,6 +699,7 @@ export class ConversationAPI {
     domain: string,
     messageData: ProtobufOTR.QualifiedNewOtrMessage,
     retryOptions: RequestRetryOptions = {},
+    abortSignal?: AbortSignal,
   ): Promise<MessageSendingStatus> {
     const config: AxiosRequestConfig = {
       ...getRetryRequestConfig(retryOptions),
@@ -711,7 +712,7 @@ export class ConversationAPI {
       url: `/${ConversationAPI.URL.CONVERSATIONS}/${domain}/${conversationId}/${ConversationAPI.URL.PROTEUS}/${ConversationAPI.URL.MESSAGES}`,
     };
 
-    const response = await this.client.sendProtocolBuffer<MessageSendingStatus>(config, true);
+    const response = await this.client.sendProtocolBuffer<MessageSendingStatus>(config, true, abortSignal);
     return response.data;
   }
 
@@ -724,6 +725,7 @@ export class ConversationAPI {
   public async postMlsMessage(
     messageData: Uint8Array,
     retryOptions: RequestRetryOptions = {},
+    abortSignal?: AbortSignal,
   ): Promise<PostMlsMessageResponse> {
     const config: AxiosRequestConfig = {
       ...getRetryRequestConfig(retryOptions),
@@ -732,7 +734,7 @@ export class ConversationAPI {
       url: `/${ConversationAPI.URL.MLS}/${ConversationAPI.URL.MESSAGES}`,
     };
 
-    const response = await this.client.sendProtocolMls<PostMlsMessageResponse>(config, true);
+    const response = await this.client.sendProtocolMls<PostMlsMessageResponse>(config, true, abortSignal);
     return response.data;
   }
 

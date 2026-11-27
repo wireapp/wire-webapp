@@ -164,6 +164,7 @@ describe('MessageService', () => {
         conversationId.domain,
         expect.any(Object),
         {failFast: undefined},
+        undefined,
       );
     });
 
@@ -183,6 +184,29 @@ describe('MessageService', () => {
         conversationId.domain,
         expect.any(Object),
         {failFast: true},
+        undefined,
+      );
+    });
+
+    it('passes the abort signal of the send on to the API', async () => {
+      const [messageService, {apiClient}] = await buildMessageService();
+      jest
+        .spyOn(apiClient.api.conversation, 'postOTRMessage')
+        .mockReturnValue(Promise.resolve({} as MessageSendingStatus));
+      const abortSignal = new AbortController().signal;
+
+      await messageService.sendMessage(clientId, generateRecipients(generateUsers(1, 1)), createMessage('hi'), {
+        conversationId,
+        failFast: true,
+        abortSignal,
+      });
+
+      expect(apiClient.api.conversation.postOTRMessage).toHaveBeenCalledWith(
+        conversationId.id,
+        conversationId.domain,
+        expect.any(Object),
+        {failFast: true},
+        abortSignal,
       );
     });
 

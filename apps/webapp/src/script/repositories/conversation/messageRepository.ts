@@ -226,6 +226,7 @@ type SendAndInjectResult = Omit<SendResult, 'state'> & {state: MessageSendingSta
 type BackendSendOptions = MessageSendingOptions & {
   /** One HTTP attempt without network retries, because the outbox retries the send itself */
   failFast?: boolean;
+  abortSignal?: AbortSignal;
   silentDegradationWarning?: boolean;
   skipInjection?: boolean;
   skipSelf?: boolean;
@@ -262,6 +263,23 @@ function handleOf<Payload>(registerResult: RegisterOutcome<Payload>): KindHandle
     throw new Error(`Can't register an outbox kind: ${registerResult.outcome}`);
   }
   return registerResult.handle;
+}
+
+type Attempt<Payload> = (operation: OperationView<Payload>, signal: AbortSignal) => Promise<AttemptOutcome>;
+
+/**
+ * Cancels the request an attempt leaves running when it ends. The core gives up on a send that hangs before the
+ * outbox aborts the attempt, and the request it gave up on would otherwise hold the queue of the HTTP client.
+ */
+function cancelRequestsWhenEnded<Payload>(attempt: Attempt<Payload>): Attempt<Payload> {
+  return async (operation, signal) => {
+    const attemptEnded = new AbortController();
+    try {
+      return await attempt(operation, AbortSignal.any([signal, attemptEnded.signal]));
+    } finally {
+      attemptEnded.abort();
+    }
+  };
 }
 
 /** The payloads whose operation has an optimistic message of its own */
@@ -1309,7 +1327,15 @@ export class MessageRepository {
   private async prepareSend(
     payload: GenericMessage,
     conversation: Conversation,
-    {nativePush = true, targetMode, recipients, skipSelf, silentDegradationWarning, failFast}: BackendSendOptions = {},
+    {
+      nativePush = true,
+      targetMode,
+      recipients,
+      skipSelf,
+      silentDegradationWarning,
+      failFast,
+      abortSignal,
+    }: BackendSendOptions = {},
   ): Promise<CoreSendOptions> {
     // Configure ephemeral messages
     this.conversationService.messageTimer.setConversationLevelTimer(conversation.id, conversation.messageTimer());
@@ -1321,10 +1347,12 @@ export class MessageRepository {
           protocol: CONVERSATION_PROTOCOL.MLS,
           conversationId: conversation.qualifiedId,
           failFast,
+          abortSignal,
         }
       : {
           conversationId: conversation.qualifiedId,
           failFast,
+          abortSignal,
           nativePush,
           onClientMismatch: mismatch => {
             return this.onClientMismatch?.(mismatch, conversation, silentDegradationWarning);
@@ -1941,7 +1969,7 @@ export class MessageRepository {
           whenExhausted: 'dead-letter',
           laneWhenDeadLettered: 'follows',
           laneWhenDeleted: 'continues',
-          attempt: this.attemptMessageOperation,
+          attempt: cancelRequestsWhenEnded(this.attemptMessageOperation),
           onChanged: this.onMessageOperationChanged,
         }),
       ),
@@ -1957,7 +1985,7 @@ export class MessageRepository {
           whenExhausted: 'delete',
           laneWhenDeadLettered: 'continues',
           laneWhenDeleted: 'continues',
-          attempt: this.attemptPingOperation,
+          attempt: cancelRequestsWhenEnded(this.attemptPingOperation),
           onChanged: this.onPingOperationChanged,
         }),
       ),
@@ -1972,7 +2000,7 @@ export class MessageRepository {
           whenExhausted: 'delete',
           laneWhenDeadLettered: 'continues',
           laneWhenDeleted: 'continues',
-          attempt: this.attemptReceiptOperation,
+          attempt: cancelRequestsWhenEnded(this.attemptReceiptOperation),
         }),
       ),
       // A change to a message that was sent is forgotten when it can't go out, and the local change stays.
@@ -1987,7 +2015,7 @@ export class MessageRepository {
           whenExhausted: 'delete',
           laneWhenDeadLettered: 'continues',
           laneWhenDeleted: 'continues',
-          attempt: this.attemptChangeOperation,
+          attempt: cancelRequestsWhenEnded(this.attemptChangeOperation),
           onChanged: this.onChangeOperationChanged,
         }),
       ),
@@ -2104,17 +2132,17 @@ export class MessageRepository {
   ): Promise<AttemptOutcome> => {
     switch (payload.type) {
       case 'text':
-        return this.attemptText(payload);
+        return this.attemptText(payload, signal);
       case 'asset':
         return this.attemptAsset(payload, signal);
       case 'reaction':
       case 'edit':
       case 'delete':
-        return this.attemptChangeOperation({payload});
+        return this.attemptChangeOperation({payload}, signal);
     }
   };
 
-  private async attemptText(payload: OutboxTextPayload): Promise<AttemptOutcome> {
+  private async attemptText(payload: OutboxTextPayload, signal: AbortSignal): Promise<AttemptOutcome> {
     const conversation = this.conversationState.findConversation(payload.conversationId);
     if (conversation === undefined) {
       return this.deleteForUnknownConversation();
@@ -2125,7 +2153,7 @@ export class MessageRepository {
     }
 
     const message = await this.buildOutboxText(conversation, payload);
-    const sendResult = await this.sendShownMessage(conversation, payload.messageId, message);
+    const sendResult = await this.sendShownMessage(conversation, payload.messageId, message, signal);
     if (sendResult.outcome === 'attempt-succeeded') {
       this.activeFireAndForgetInvoker.fireAndForget(() => {
         return this.sendLinkPreviewOf(conversation, payload);
@@ -2138,9 +2166,14 @@ export class MessageRepository {
     conversation: Conversation,
     messageId: string,
     message: GenericMessage,
+    signal: AbortSignal,
   ): Promise<AttemptOutcome> {
     try {
-      const result = await this.sendMessageToBackend(message, conversation, {failFast: true, syncTimestamp: true});
+      const result = await this.sendMessageToBackend(message, conversation, {
+        failFast: true,
+        abortSignal: signal,
+        syncTimestamp: true,
+      });
       if (result.state === MessageSendingState.OUTGOING_SENT) {
         return {outcome: 'attempt-succeeded'};
       }
@@ -2418,7 +2451,7 @@ export class MessageRepository {
       return this.holdForPermission(payload.messageId, [conversation], 'mark-declined');
     }
     if (readRecordedUpload(record) !== undefined) {
-      return this.sendUploadedAsset(conversation, payload);
+      return this.sendUploadedAsset(conversation, payload, signal);
     }
     if (record.fileData === undefined) {
       return this.failShownMessage(conversation, payload.messageId, {
@@ -2437,10 +2470,14 @@ export class MessageRepository {
       }
       return this.failShownMessage(conversation, payload.messageId, classifySendError(error));
     }
-    return this.sendUploadedAsset(conversation, payload);
+    return this.sendUploadedAsset(conversation, payload, signal);
   }
 
-  private async sendUploadedAsset(conversation: Conversation, payload: AssetMessagePayload): Promise<AttemptOutcome> {
+  private async sendUploadedAsset(
+    conversation: Conversation,
+    payload: AssetMessagePayload,
+    signal: AbortSignal,
+  ): Promise<AttemptOutcome> {
     const message = await this.buildOutboxAsset(conversation, payload);
     if (message === undefined) {
       return this.failShownMessage(conversation, payload.messageId, {
@@ -2451,7 +2488,7 @@ export class MessageRepository {
     }
     // The first injection of an asset message turns the shown placeholder into the uploaded asset.
     await this.injectOptimisticMessage(message, conversation);
-    return this.sendShownMessage(conversation, payload.messageId, message);
+    return this.sendShownMessage(conversation, payload.messageId, message, signal);
   }
 
   // The ping kind
@@ -2475,7 +2512,10 @@ export class MessageRepository {
     return {id: payload.messageId, sentAt: new Date().toISOString(), state: SendAndInjectSendingState.FAILED};
   }
 
-  private readonly attemptPingOperation = async ({payload}: OperationView<PingPayload>): Promise<AttemptOutcome> => {
+  private readonly attemptPingOperation = async (
+    {payload}: OperationView<PingPayload>,
+    signal: AbortSignal,
+  ): Promise<AttemptOutcome> => {
     const conversation = this.conversationState.findConversation(payload.conversationId);
     if (conversation === undefined) {
       return this.deleteForUnknownConversation();
@@ -2486,7 +2526,7 @@ export class MessageRepository {
       return this.holdForPermission(payload.messageId, [conversation], 'delete');
     }
     const ping = this.buildOutboxPing(conversation, payload);
-    return this.sendSilently(ping, conversation, {failFast: true, syncTimestamp: true});
+    return this.sendSilently(ping, conversation, {failFast: true, abortSignal: signal, syncTimestamp: true});
   };
 
   private readonly onPingOperationChanged = ({payload, state}: OperationView<PingPayload>): void => {
@@ -2547,30 +2587,34 @@ export class MessageRepository {
     this.isAccepted(outcome);
   }
 
-  private readonly attemptReceiptOperation = async ({
-    payload,
-  }: OperationView<OutboxReceiptPayload>): Promise<AttemptOutcome> => {
+  private readonly attemptReceiptOperation = async (
+    {payload}: OperationView<OutboxReceiptPayload>,
+    signal: AbortSignal,
+  ): Promise<AttemptOutcome> => {
     const correlationKey = receiptCorrelationKey(payload);
     switch (payload.type) {
       case 'confirmation':
-        return this.attemptConfirmation(payload);
+        return this.attemptConfirmation(payload, signal);
       case 'last-read':
         return this.attemptSelfSend(
           correlationKey,
           MessageBuilder.buildLastReadMessage(payload.conversationId, payload.timestamp),
+          signal,
         );
       case 'cleared':
         return this.attemptSelfSend(
           correlationKey,
           MessageBuilder.buildClearedMessage(payload.conversationId, payload.timestamp),
+          signal,
         );
       case 'data-transfer':
-        return this.attemptSelfSend(correlationKey, MessageBuilder.buildDataTransferMessage(payload.countlyId));
+        return this.attemptSelfSend(correlationKey, MessageBuilder.buildDataTransferMessage(payload.countlyId), signal);
     }
   };
 
   private async attemptConfirmation(
     payload: Extract<OutboxReceiptPayload, {type: 'confirmation'}>,
+    signal: AbortSignal,
   ): Promise<AttemptOutcome> {
     const conversation = this.conversationState.findConversation(payload.conversationId);
     if (conversation === undefined) {
@@ -2590,6 +2634,7 @@ export class MessageRepository {
     });
     const options: BackendSendOptions = {
       failFast: true,
+      abortSignal: signal,
       nativePush: false,
       recipients: [payload.recipient],
       silentDegradationWarning: true,
@@ -2608,7 +2653,11 @@ export class MessageRepository {
     return this.sendSilently(confirmation, conversation, {...options, targetMode: MessageTargetMode.USERS_CLIENTS});
   }
 
-  private async attemptSelfSend(correlationKey: string, message: GenericMessage): Promise<AttemptOutcome> {
+  private async attemptSelfSend(
+    correlationKey: string,
+    message: GenericMessage,
+    signal: AbortSignal,
+  ): Promise<AttemptOutcome> {
     const selfConversations = this.conversationState.getSelfConversations(
       supportsMLS() && this.teamState.isMLSEnabled(),
     );
@@ -2616,9 +2665,9 @@ export class MessageRepository {
       return this.isDegraded(conversation);
     });
     if (degraded.length === 0) {
-      return this.sendToSelf(others, message);
+      return this.sendToSelf(others, message, signal);
     }
-    const sendResult = others.length > 0 ? await this.sendToSelf(others, message) : undefined;
+    const sendResult = others.length > 0 ? await this.sendToSelf(others, message, signal) : undefined;
     if (sendResult?.outcome === 'attempt-failed') {
       return sendResult;
     }
@@ -2626,13 +2675,21 @@ export class MessageRepository {
   }
 
   /** One self conversation that needs a retry has the whole operation retried, which is harmless. */
-  private async sendToSelf(selfConversations: Conversation[], message: GenericMessage): Promise<AttemptOutcome> {
+  private async sendToSelf(
+    selfConversations: Conversation[],
+    message: GenericMessage,
+    signal: AbortSignal,
+  ): Promise<AttemptOutcome> {
     if (selfConversations.length === 0) {
       return {outcome: 'attempt-failed'};
     }
     const sendResults = await Promise.all(
       selfConversations.map(selfConversation => {
-        return this.sendSilently(message, selfConversation, {failFast: true, skipInjection: true});
+        return this.sendSilently(message, selfConversation, {
+          failFast: true,
+          abortSignal: signal,
+          skipInjection: true,
+        });
       }),
     );
     return (
@@ -2858,9 +2915,10 @@ export class MessageRepository {
    * The message of a change is never shown as failed. A change that can't go out, or that the user declines to send,
    * is deleted, and the optimistic change stays local.
    */
-  private readonly attemptChangeOperation = async ({
-    payload,
-  }: Pick<OperationView<MessageChangePayload>, 'payload'>): Promise<AttemptOutcome> => {
+  private readonly attemptChangeOperation = async (
+    {payload}: Pick<OperationView<MessageChangePayload>, 'payload'>,
+    signal: AbortSignal,
+  ): Promise<AttemptOutcome> => {
     const correlationKey = messageCorrelationKey(payload);
     if (payload.type === 'hide') {
       const hide = MessageBuilder.buildHideMessage({
@@ -2868,7 +2926,7 @@ export class MessageRepository {
         messageId: payload.targetMessageId,
         qualifiedConversationId: payload.conversationId,
       });
-      return this.attemptSelfSend(correlationKey, hide);
+      return this.attemptSelfSend(correlationKey, hide, signal);
     }
     const conversation = this.conversationState.findConversation(payload.conversationId);
     if (conversation === undefined) {
@@ -2887,11 +2945,15 @@ export class MessageRepository {
           originalMessageId: payload.targetMessageId,
           type: payload.reactions,
         });
-        return this.sendSilently(reaction, conversation, {failFast: true, skipInjection: true});
+        return this.sendSilently(reaction, conversation, {failFast: true, abortSignal: signal, skipInjection: true});
       }
       case 'edit': {
         const edit = this.buildOutboxEdit(conversation, payload);
-        const sendResult = await this.sendSilently(edit, conversation, {failFast: true, syncTimestamp: false});
+        const sendResult = await this.sendSilently(edit, conversation, {
+          failFast: true,
+          abortSignal: signal,
+          syncTimestamp: false,
+        });
         if (sendResult.outcome === 'attempt-succeeded') {
           this.activeFireAndForgetInvoker.fireAndForget(() => {
             return this.sendLinkPreviewOf(conversation, {...payload, quote: undefined});
@@ -2903,6 +2965,7 @@ export class MessageRepository {
         const deletion = MessageBuilder.buildDeleteMessage({messageId: payload.targetMessageId});
         return this.sendSilently(deletion, conversation, {
           failFast: true,
+          abortSignal: signal,
           recipients: payload.recipients ?? this.membersOf(conversation),
           skipInjection: true,
           targetMode: MessageTargetMode.USERS,

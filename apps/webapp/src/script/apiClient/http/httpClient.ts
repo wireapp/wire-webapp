@@ -61,7 +61,7 @@ export type LongRunningRetryDetails = {
 type SendRequest = {
   config: AxiosRequestConfig;
   isFirstTry?: boolean;
-  abortController?: AbortController;
+  abortSignal?: AbortSignal;
 };
 
 export type HttpClientDependencies = {
@@ -206,11 +206,9 @@ export class HttpClient extends EventEmitter {
     });
   }
 
-  private getIncrementalRetryBackoffAbortSignal(abortController?: AbortController): Maybe<AbortSignal> {
-    if (abortController !== undefined) {
-      return Maybe.just(
-        AbortSignal.any([abortController.signal, this.incrementalRetryBackoffResetAbortController.signal]),
-      );
+  private getIncrementalRetryBackoffAbortSignal(abortSignal?: AbortSignal): Maybe<AbortSignal> {
+    if (abortSignal !== undefined) {
+      return Maybe.just(AbortSignal.any([abortSignal, this.incrementalRetryBackoffResetAbortController.signal]));
     }
 
     return Maybe.just(this.incrementalRetryBackoffResetAbortController.signal);
@@ -223,7 +221,7 @@ export class HttpClient extends EventEmitter {
     }
   }
 
-  public async _sendRequest<T>({config, isFirstTry = true, abortController}: SendRequest): Promise<AxiosResponse<T>> {
+  public async _sendRequest<T>({config, isFirstTry = true, abortSignal}: SendRequest): Promise<AxiosResponse<T>> {
     if (this.accessTokenStore.accessTokenData !== undefined) {
       // TODO: remove tokenAsParam
       const {token_type, access_token} = this.accessTokenStore.accessTokenData;
@@ -238,7 +236,7 @@ export class HttpClient extends EventEmitter {
     try {
       const response = await this.client.request<T>({
         ...config,
-        signal: abortController?.signal,
+        signal: abortSignal,
         // We want to prefix all urls, except for the "access" endpoint
         url:
           config.url !== undefined && config.url.startsWith(AuthAPI.URL.ACCESS)
@@ -258,7 +256,7 @@ export class HttpClient extends EventEmitter {
         config['axios-retry'] = {
           retries: 0,
         };
-        return this._sendRequest<T>({config, isFirstTry: false, abortController});
+        return this._sendRequest<T>({config, isFirstTry: false, abortSignal});
       };
 
       const hasAccessToken = this.accessTokenStore?.accessTokenData !== undefined;
@@ -382,16 +380,17 @@ export class HttpClient extends EventEmitter {
   public async sendRequest<T>(
     config: AxiosRequestConfig,
     isSynchronousRequest: boolean = false,
-    abortController?: AbortController,
+    abortSignal?: AbortSignal,
   ): Promise<AxiosResponse<T>> {
     const runRequestAttempt = async (): Promise<AxiosResponse<T>> => {
       if (isSynchronousRequest) {
+        // A request aborted while it waits is still dequeued in turn, but axios rejects it without sending it.
         return await this.requestQueue.add(() => {
-          return this._sendRequest<T>({config, abortController});
+          return this._sendRequest<T>({config, abortSignal});
         });
       }
 
-      return this._sendRequest<T>({config, abortController});
+      return this._sendRequest<T>({config, abortSignal});
     };
 
     if (config.requestOptions?.skipIncrementalRetryBackoff === true) {
@@ -399,7 +398,7 @@ export class HttpClient extends EventEmitter {
     }
 
     return this.incrementalRetryBackoffRunner.runWithIncrementalRetryBackoff({
-      abortSignal: this.getIncrementalRetryBackoffAbortSignal(abortController),
+      abortSignal: this.getIncrementalRetryBackoffAbortSignal(abortSignal),
       getIncrementalRetryBackoffState: () => {
         return this.incrementalRetryBackoffState;
       },
@@ -407,7 +406,7 @@ export class HttpClient extends EventEmitter {
         return this.incrementalRetryBackoffResetCount;
       },
       isRequestAborted: () => {
-        return abortController?.signal.aborted === true;
+        return abortSignal?.aborted === true;
       },
       onIncrementalRetryBackoffStateChanged: nextIncrementalRetryBackoffState => {
         this.reportLongRunningRetryIfNeeded(nextIncrementalRetryBackoffState);
@@ -442,7 +441,7 @@ export class HttpClient extends EventEmitter {
       'Content-Encoding': shouldGzipData ? 'gzip' : config.headers?.['Content-Encoding'],
     };
 
-    return this.sendRequest(config, isSynchronousRequest, abortController);
+    return this.sendRequest(config, isSynchronousRequest, abortController?.signal);
   }
 
   public sendXML<T>(config: AxiosRequestConfig): Promise<AxiosResponse<T>> {
@@ -456,22 +455,24 @@ export class HttpClient extends EventEmitter {
   public sendProtocolBuffer<T>(
     config: AxiosRequestConfig,
     isSynchronousRequest: boolean = false,
+    abortSignal?: AbortSignal,
   ): Promise<AxiosResponse<T>> {
     config.headers = {
       ...config.headers,
       'Content-Type': ContentType.APPLICATION_PROTOBUF,
     };
-    return this.sendRequest<T>(config, isSynchronousRequest);
+    return this.sendRequest<T>(config, isSynchronousRequest, abortSignal);
   }
 
   public sendProtocolMls<T>(
     config: AxiosRequestConfig,
     isSynchronousRequest: boolean = false,
+    abortSignal?: AbortSignal,
   ): Promise<AxiosResponse<T>> {
     config.headers = {
       ...config.headers,
       'Content-Type': ContentType.MESSAGES_MLS,
     };
-    return this.sendRequest<T>(config, isSynchronousRequest);
+    return this.sendRequest<T>(config, isSynchronousRequest, abortSignal);
   }
 }

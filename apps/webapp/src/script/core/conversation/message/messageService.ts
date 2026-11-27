@@ -68,6 +68,7 @@ export class MessageService {
       reportMissing?: boolean | QualifiedId[];
       nativePush?: boolean;
       failFast?: boolean;
+      abortSignal?: AbortSignal;
       onClientMismatch?: (mismatch: MessageSendingStatus) => void | boolean | Promise<boolean>;
     } = {},
   ): Promise<MessageSendingStatus & {canceled?: boolean; failed?: QualifiedId[]}> {
@@ -109,6 +110,7 @@ export class MessageService {
       reportMissing?: boolean | QualifiedId[];
       nativePush?: boolean;
       failFast?: boolean;
+      abortSignal?: AbortSignal;
     },
   ): Promise<MessageSendingStatus> {
     const qualifiedUserEntries = Object.entries(recipients).map<ProtobufOTR.IQualifiedUserEntry>(
@@ -163,7 +165,13 @@ export class MessageService {
 
     const {id, domain} = options.conversationId;
 
-    return this.apiClient.api.conversation.postOTRMessage(id, domain, protoMessage, {failFast: options.failFast});
+    return this.apiClient.api.conversation.postOTRMessage(
+      id,
+      domain,
+      protoMessage,
+      {failFast: options.failFast},
+      options.abortSignal,
+    );
   }
 
   private isClientMismatchError(error: any): error is ClientMismatchError {
