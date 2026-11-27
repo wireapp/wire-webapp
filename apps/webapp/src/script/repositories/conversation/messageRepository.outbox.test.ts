@@ -288,7 +288,7 @@ describe('MessageRepository as the port of the message kinds', () => {
     expect(send.mock.calls[0][0].payload.messageId).toBe('message-1');
   });
 
-  describe('the timer of a message that is sent later than it was shown', () => {
+  describe('the timer of a message that is sent later than it was written', () => {
     const ONE_SECOND = 1000;
     const TEN_SECONDS = 10 * ONE_SECOND;
 
@@ -297,25 +297,22 @@ describe('MessageRepository as the port of the message kinds', () => {
       return expireAfterMillis === undefined ? undefined : Number(expireAfterMillis);
     }
 
-    it('gives the shown copy the timer the conversation has when the message is sent', async () => {
-      const {messageKind, send, conversation, storedMessage, updateEvent} = setup();
-      jest.spyOn(conversation, 'messageTimer').mockReturnValue(TEN_SECONDS);
+    it('sends the timer the message was written with, not the one the conversation has now', async () => {
+      const {messageKind, send} = setup();
       send.mockResolvedValue({
         id: 'message-1',
         sentAt: new Date().toISOString(),
         state: MessageSendingState.OUTGOING_SENT,
       });
 
-      await attempt(messageKind, textPayload);
+      await attempt(messageKind, {...textPayload, expireAfterMillis: TEN_SECONDS});
 
       expect(sentTimer(send)).toBe(TEN_SECONDS);
-      expect(storedMessage.ephemeral_expires()).toBe(TEN_SECONDS);
-      expect(updateEvent).toHaveBeenCalledWith('primary-key', {ephemeral_expires: TEN_SECONDS});
     });
 
-    it('turns a shown self-deleting copy into a normal one when the conversation has no timer anymore', async () => {
-      const {messageKind, send, storedMessage, updateEvent} = setup();
-      storedMessage.ephemeral_expires(TEN_SECONDS);
+    it('sends no timer for a message that was written without one, whatever the conversation has now', async () => {
+      const {messageKind, send, conversation} = setup();
+      jest.spyOn(conversation, 'messageTimer').mockReturnValue(TEN_SECONDS);
       send.mockResolvedValue({
         id: 'message-1',
         sentAt: new Date().toISOString(),
@@ -325,27 +322,6 @@ describe('MessageRepository as the port of the message kinds', () => {
       await attempt(messageKind, textPayload);
 
       expect(sentTimer(send)).toBeUndefined();
-      expect(storedMessage.ephemeral_expires()).toBe(false);
-      expect(updateEvent).toHaveBeenCalledWith('primary-key', {ephemeral_expires: undefined});
-    });
-
-    it('leaves a copy that was sent already as it is', async () => {
-      const {messageKind, send, conversation, storedMessage, updateEvent} = setup();
-      jest.spyOn(conversation, 'messageTimer').mockReturnValue(TEN_SECONDS);
-      storedMessage.status.mockReturnValue(StatusType.SENT);
-      send.mockResolvedValue({
-        id: 'message-1',
-        sentAt: new Date().toISOString(),
-        state: MessageSendingState.OUTGOING_SENT,
-      });
-
-      await attempt(messageKind, textPayload);
-
-      expect(storedMessage.ephemeral_expires()).toBe(false);
-      expect(updateEvent).not.toHaveBeenCalledWith(
-        'primary-key',
-        expect.objectContaining({ephemeral_expires: expect.anything()}),
-      );
     });
   });
 

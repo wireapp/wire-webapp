@@ -66,6 +66,7 @@ import {
 import {assetPayload, textPayload} from './outbox/testing/payloadFactories';
 
 const CONVERSATION_ID = {id: 'conversation-1', domain: 'wire.test'};
+const TEN_SECONDS = 10_000;
 const MESSAGES_LANE = `${CONVERSATION_ID.id}@${CONVERSATION_ID.domain}`;
 const SENDER_ID = {id: 'sender-1', domain: 'wire.test'};
 
@@ -189,6 +190,21 @@ describe('MessageRepository routing sends through the outbox', () => {
         expect.objectContaining({quote: {messageId: 'quoted-1', userId: 'quoted-user'}}),
       );
       expect(parts.injectEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the timer each message was written with, when the timer changes between two queued messages', async () => {
+      await startOutbox(parts);
+      const timer = jest.spyOn(parts.conversation, 'messageTimer').mockReturnValue(TEN_SECONDS);
+
+      await sendText();
+      timer.mockReturnValue(0);
+      await sendText();
+      await parts.clock.settle();
+
+      const timers = parts.store.operationIds().map(id => {
+        return (parts.store.history(id).at(-1)?.payload as {expireAfterMillis?: number}).expireAfterMillis;
+      });
+      expect(timers).toEqual([TEN_SECONDS, undefined]);
     });
 
     it.each([
