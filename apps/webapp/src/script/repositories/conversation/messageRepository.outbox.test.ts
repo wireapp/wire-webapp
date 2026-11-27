@@ -124,7 +124,14 @@ function createOutboxSpy(): OutboxSpy {
     pause: jest.fn(),
     resume: jest.fn(),
     register: jest.fn(() => {
-      return {outcome: 'kind-registered', handle: {}};
+      return {
+        outcome: 'kind-registered',
+        handle: {
+          find: jest.fn(() => {
+            return {outcome: 'operation-not-found'};
+          }),
+        },
+      };
     }),
   } as unknown as OutboxSpy;
 }
@@ -237,6 +244,7 @@ describe('MessageRepository as the port of the message kinds', () => {
       ephemeral_expires: createObservable<boolean | number>(false),
       failed_reason: jest.fn(),
       written_time: jest.fn(),
+      outboxState: jest.fn(),
       primary_key: 'primary-key',
       readReceipts: () => {
         return [];

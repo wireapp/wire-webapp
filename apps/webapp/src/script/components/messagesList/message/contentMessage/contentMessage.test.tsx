@@ -78,7 +78,6 @@ describe('message', () => {
       isMsgElementsFocusable: true,
       isFileShareRestricted: false,
       loadUsersByIdsFromDb: jest.fn().mockResolvedValue([]),
-      outboxState: undefined,
     };
   });
 

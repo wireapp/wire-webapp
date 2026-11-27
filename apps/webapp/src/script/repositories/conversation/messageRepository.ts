@@ -2294,12 +2294,14 @@ export class MessageRepository {
       this.onChangeOperationChanged({payload, state});
       return;
     }
+    this.showOutboxState(conversation, payload.messageId);
     this.activeFireAndForgetInvoker.fireAndForget(async () => {
       switch (state) {
         case 'queued':
         case 'on-hold':
         case 'in-progress':
           await this.ensureShown(conversation, payload);
+          this.showOutboxState(conversation, payload.messageId);
           return this.showAsSending(conversation, payload.messageId);
         case 'dead-lettered':
           return this.showAsFailedUnlessItIs(conversation, payload.messageId, queuedAt);
@@ -2310,6 +2312,11 @@ export class MessageRepository {
       }
     });
   };
+
+  /** Reads the state from the outbox, so that a change that arrives while the message is being shown is not overwritten */
+  private showOutboxState(conversation: Conversation, messageId: string): void {
+    conversation.getMessage(messageId)?.outboxState(this.getOutboxState(messageId));
+  }
 
   private async showAsSending(conversation: Conversation, messageId: string): Promise<void> {
     const record = await this.eventService.loadEvent(conversation.id, messageId);

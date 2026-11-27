@@ -59,6 +59,7 @@ import {
 import {AssetTransferState} from '../../assets/assetTransferState';
 import {AssetType} from '../../assets/assetType';
 import type {FailedReason} from '../../conversation/outbox/failedReason';
+import type {OutboxState} from '../../conversation/outbox/outboxState';
 import type {ReadReceipt} from '../../storage/record/eventRecord';
 import {User} from '../user';
 
@@ -89,6 +90,8 @@ export class Message {
   public readonly failed_reason: ko.Observable<FailedReason | undefined>;
   /** Only messages sent through the outbox have one: the time it was written at, in ISO format */
   public readonly written_time: ko.Observable<string | undefined>;
+  /** What the outbox does with the message; `undefined` while it doesn't have it */
+  public readonly outboxState: ko.Observable<OutboxState | undefined>;
   public readonly timestamp_affects_order: ko.PureComputed<boolean>;
   public readonly timestamp: ko.Observable<number>;
   public readonly unsafeSenderName: ko.PureComputed<string>;
@@ -148,6 +151,7 @@ export class Message {
     this.status = ko.observable(StatusType.UNSPECIFIED);
     this.failed_reason = ko.observable(undefined);
     this.written_time = ko.observable(undefined);
+    this.outboxState = ko.observable(undefined);
     this.type = '';
     this.user = ko.observable(new User('', '', this.translate));
     this.version = 1;

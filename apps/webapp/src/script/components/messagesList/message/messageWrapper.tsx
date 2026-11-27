@@ -257,7 +257,6 @@ export const MessageWrapper: FunctionComponent<MessageParams> = ({
         is1to1={conversation.is1to1()}
         isFileShareRestricted={isFileShareRestricted}
         loadUsersByIdsFromDb={loadUsersByIdsFromDb}
-        outboxState={messageRepository.getOutboxState(message.id)}
       />
     );
   }

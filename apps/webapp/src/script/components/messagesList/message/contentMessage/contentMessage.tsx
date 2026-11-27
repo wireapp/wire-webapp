@@ -46,7 +46,6 @@ import {
 import {EphemeralStatusType} from '../../../../message/ephemeralStatusType';
 import {StatusType} from '../../../../message/statusType';
 import {useApplicationContext} from '../../../../page/rootProvider';
-import type {OutboxState} from '../../../../repositories/conversation/outbox/outboxState';
 import {Conversation} from '../../../../repositories/entity/conversation';
 import {CompositeMessage} from '../../../../repositories/entity/message/compositeMessage';
 import {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
@@ -83,8 +82,6 @@ export interface ContentMessageProps extends Omit<MessageActions, 'onClickResetS
   is1to1?: boolean;
   isFileShareRestricted: boolean;
   loadUsersByIdsFromDb: (userIds: QualifiedId[]) => Promise<User[]>;
-  /** `undefined` while the outbox doesn't have the message */
-  outboxState: OutboxState | undefined;
 }
 
 interface WrittenTimeProps {
@@ -129,7 +126,6 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
   is1to1,
   isFileShareRestricted,
   loadUsersByIdsFromDb,
-  outboxState,
 }: ContentMessageProps) => {
   const messageRef = useRef<HTMLDivElement | null>(null);
   const {translate, isFeatureToggleEnabled} = useApplicationContext();
@@ -154,6 +150,7 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
     quote,
     isObfuscated,
     written_time: writtenTime,
+    outboxState,
   } = useKoSubscribableChildren(message, [
     'senderName',
     'timestamp',
@@ -168,6 +165,7 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
     'quote',
     'isObfuscated',
     'written_time',
+    'outboxState',
   ]);
 
   const relativeTimestampFormatter = useMemo(() => {

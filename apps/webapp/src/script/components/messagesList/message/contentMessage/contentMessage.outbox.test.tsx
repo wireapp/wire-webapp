@@ -19,7 +19,7 @@
 
 import type {FunctionComponent, ReactNode} from 'react';
 
-import {render} from '@testing-library/react';
+import {act, render} from '@testing-library/react';
 import ko from 'knockout';
 
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
@@ -96,8 +96,8 @@ describe.each([THEME_ID.LIGHT, THEME_ID.DARK])('content message with the outbox 
       isMsgElementsFocusable: true,
       isFileShareRestricted: false,
       loadUsersByIdsFromDb: jest.fn().mockResolvedValue([]),
-      outboxState: 'pending',
     };
+    message.outboxState('pending');
   });
 
   describe('waiting for connection', () => {
@@ -111,20 +111,18 @@ describe.each([THEME_ID.LIGHT, THEME_ID.DARK])('content message with the outbox 
 
     it('shows the clock for a message restored after a reload, before the outbox knows it', () => {
       message.status(StatusType.SENDING);
+      message.outboxState(undefined);
 
-      const {getByRole} = render(<ContentMessageComponent {...params} outboxState={undefined} />, {
-        wrapper: createWrapper(true),
-      });
+      const {getByRole} = render(<ContentMessageComponent {...params} />, {wrapper: createWrapper(true)});
 
       expect(getByRole('img', {name: 'outboxWaitingForConnection'})).toBeInTheDocument();
     });
 
     it('shows no clock while the send is in flight', () => {
       message.status(StatusType.SENDING);
+      message.outboxState('sending');
 
-      const {queryByRole} = render(<ContentMessageComponent {...params} outboxState="sending" />, {
-        wrapper: createWrapper(true),
-      });
+      const {queryByRole} = render(<ContentMessageComponent {...params} />, {wrapper: createWrapper(true)});
 
       expect(queryByRole('img', {name: 'outboxWaitingForConnection'})).not.toBeInTheDocument();
     });
@@ -189,6 +187,33 @@ describe.each([THEME_ID.LIGHT, THEME_ID.DARK])('content message with the outbox 
       const {container} = render(<ContentMessageComponent {...params} />, {wrapper: createWrapper(true)});
 
       expect(container.querySelector('.message-body')).not.toHaveClass('message-body-dimmed');
+    });
+  });
+
+  describe('when a queued message goes out', () => {
+    it('shows the clock again when the send in flight goes back to waiting', () => {
+      message.status(StatusType.SENDING);
+      message.outboxState('sending');
+      const {queryByRole} = render(<ContentMessageComponent {...params} />, {wrapper: createWrapper(true)});
+      expect(queryByRole('img', {name: 'outboxWaitingForConnection'})).not.toBeInTheDocument();
+
+      act(() => {
+        message.outboxState('pending');
+      });
+
+      expect(queryByRole('img', {name: 'outboxWaitingForConnection'})).toBeInTheDocument();
+    });
+
+    it('stops dimming it and showing the clock once it is sent', () => {
+      message.status(StatusType.SENDING);
+      const {container, queryByRole} = render(<ContentMessageComponent {...params} />, {wrapper: createWrapper(true)});
+
+      act(() => {
+        message.status(StatusType.SENT);
+      });
+
+      expect(container.querySelector('.message-body')).not.toHaveClass('message-body-dimmed');
+      expect(queryByRole('img', {name: 'outboxWaitingForConnection'})).not.toBeInTheDocument();
     });
   });
 
@@ -265,20 +290,18 @@ describe.each([THEME_ID.LIGHT, THEME_ID.DARK])('content message with the outbox 
 
     it('offers neither while the send is in flight', () => {
       message.status(StatusType.SENDING);
+      message.outboxState('sending');
 
-      const {container} = render(<ContentMessageComponent {...params} outboxState="sending" />, {
-        wrapper: createWrapper(true),
-      });
+      const {container} = render(<ContentMessageComponent {...params} />, {wrapper: createWrapper(true)});
 
       expect(replyButton(container)).not.toBeInTheDocument();
     });
 
     it('offers neither on a sending message with the toggle off', () => {
       message.status(StatusType.SENDING);
+      message.outboxState(undefined);
 
-      const {container} = render(<ContentMessageComponent {...params} outboxState={undefined} />, {
-        wrapper: createWrapper(false),
-      });
+      const {container} = render(<ContentMessageComponent {...params} />, {wrapper: createWrapper(false)});
 
       expect(replyButton(container)).not.toBeInTheDocument();
     });
