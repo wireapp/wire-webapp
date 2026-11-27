@@ -89,7 +89,19 @@ describe('WarningsContainer', () => {
     it('is announced as a status with the outbox on', () => {
       const {getByRole} = renderBanner(true);
 
-      expect(getByRole('status')).toHaveTextContent('warningConnectivityNoInternet');
+      expect(getByRole('status')).toHaveTextContent('outboxWarningConnectivityNoInternet');
+    });
+
+    it('says only that messages cannot be received with the outbox on', () => {
+      const {getByTestId} = renderBanner(true);
+
+      expect(getByTestId('no-internet')).not.toHaveTextContent(/^warningConnectivityNoInternet$/);
+    });
+
+    it('keeps the send-and-receive text with the outbox off', () => {
+      const {getByTestId} = renderBanner(false);
+
+      expect(getByTestId('no-internet')).toHaveTextContent(/^warningConnectivityNoInternet$/);
     });
 
     it('has no role with the outbox off', () => {

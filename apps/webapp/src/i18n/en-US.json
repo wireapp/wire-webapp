@@ -1914,6 +1914,7 @@
   "outboxFailedRemoved": "Message could not be sent as you are no longer in this conversation.",
   "outboxOfflineNotice": "You are offline. Your messages will be sent once you are online again.",
   "outboxWaitingForConnection": "Waiting for connection",
+  "outboxWarningConnectivityNoInternet": "No Internet. You won’t be able to receive messages.",
   "outboxWrittenTimeAgo": "(written {time})",
   "outboxWrittenTimeAt": "(written at {time})",
   "paginationDotAriaLabel": "Go to page {page}",

@@ -81,6 +81,7 @@ function renderPermissionRequestWarningMessage(options: RenderPermissionRequestT
 
 const WarningsContainer: FunctionComponent<WarningProps> = ({onRefresh}) => {
   const {isFeatureToggleEnabled, translate} = useApplicationContext();
+  const isOutboxEnabled = isFeatureToggleEnabled(pendingOfflineMessagesFeatureToggleName);
   const name = useWarningsState(state => {
     return state.name;
   });
@@ -331,9 +332,11 @@ const WarningsContainer: FunctionComponent<WarningProps> = ({onRefresh}) => {
         <div
           data-uie-name="no-internet"
           className="warning-bar warning-bar-connection"
-          role={isFeatureToggleEnabled(pendingOfflineMessagesFeatureToggleName) ? 'status' : undefined}
+          role={isOutboxEnabled ? 'status' : undefined}
         >
-          <div className="warning-bar-message">{translate('warningConnectivityNoInternet')}</div>
+          <div className="warning-bar-message">
+            {translate(isOutboxEnabled ? 'outboxWarningConnectivityNoInternet' : 'warningConnectivityNoInternet')}
+          </div>
         </div>
       )}
       {visibleWarning === type.LIFECYCLE_UPDATE && (
