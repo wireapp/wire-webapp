@@ -154,7 +154,7 @@ export const MessagesList: FC<MessagesListParams> = ({
     messages: filteredMessages,
     lastReadTimestamp: conversationLastReadTimestamp,
     includeInitialUnreadSeparator: hasManualUnreadMarker,
-    splitBySendingState: isOutboxEnabled,
+    splitBySendingState: isOutboxEnabled && offlineNotice !== null,
   });
 
   const [messagesContainer, setMessagesContainer] = useState<HTMLDivElement | null>(null);

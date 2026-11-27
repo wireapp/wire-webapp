@@ -90,7 +90,7 @@ export const MessageListWrapper: FunctionComponent<MessageListWrapperProps> = ({
         isRightSidebarOpen={isRightSidebarOpen}
         updateConversationLastRead={updateConversationLastRead}
         offlineNotice={offlineNotice}
-        splitBySendingState={isOutboxEnabled}
+        splitBySendingState={isOutboxEnabled && offlineNotice !== null}
       />
     );
   }

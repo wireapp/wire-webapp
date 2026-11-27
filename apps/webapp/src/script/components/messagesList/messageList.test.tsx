@@ -197,13 +197,11 @@ describe.each([THEME_ID.LIGHT, THEME_ID.DARK])('MessagesList with the outbox in 
     expect(queryByRole('status')).not.toBeInTheDocument();
   });
 
-  it('gives each sending state its own header', async () => {
+  it('keeps a message that is being sent in the group of the one before while online', async () => {
     const {conversation, selfUser} = properties;
     conversation.messages_unordered([
       createMessage('sent', StatusType.SENT, 0, selfUser),
-      createMessage('pending-1', StatusType.SENDING, 1, selfUser),
-      createMessage('pending-2', StatusType.SENDING, 2, selfUser),
-      createMessage('failed', StatusType.FAILED, 3, selfUser),
+      createMessage('sending', StatusType.SENDING, 1, selfUser),
     ]);
 
     const {container} = await renderLoadedList();
@@ -211,6 +209,26 @@ describe.each([THEME_ID.LIGHT, THEME_ID.DARK])('MessagesList with the outbox in 
     const headers = Array.from(container.querySelectorAll('.message-header')).map(header => {
       return header.closest('[data-uie-name="item-message"]')?.getAttribute('data-uie-uid');
     });
+    expect(headers).toEqual(['sent']);
+  });
+
+  it('gives each sending state its own header while offline', async () => {
+    const {conversation, selfUser} = properties;
+    conversation.messages_unordered([
+      createMessage('sent', StatusType.SENT, 0, selfUser),
+      createMessage('pending-1', StatusType.SENDING, 1, selfUser),
+      createMessage('pending-2', StatusType.SENDING, 2, selfUser),
+      createMessage('failed', StatusType.FAILED, 3, selfUser),
+    ]);
+    goOffline();
+
+    const {container} = await renderLoadedList();
+
+    const headers = Array.from(container.querySelectorAll('[data-uie-name="item-message"] .message-header')).map(
+      header => {
+        return header.closest('[data-uie-name="item-message"]')?.getAttribute('data-uie-uid');
+      },
+    );
     expect(headers).toEqual(['sent', 'pending-1', 'failed']);
   });
 
