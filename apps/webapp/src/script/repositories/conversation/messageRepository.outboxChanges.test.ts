@@ -19,6 +19,7 @@
 
 import {amplify} from 'amplify';
 
+import {NetworkError} from '../../apiClient/http/networkError';
 import {StatusType} from '../../message/statusType';
 import {type OperationSnapshot, type Outbox} from '../../outbox';
 import type {FakeClock} from '../../outbox/testing/createFakeClock';
@@ -331,6 +332,65 @@ describe('MessageRepository routes changes through the outbox', () => {
       );
       expect(parts.injectEvent).toHaveBeenCalledTimes(1);
       expect(parts.updateEvent).not.toHaveBeenCalled();
+    });
+
+    describe('a message whose send attempt is in progress', () => {
+      /** The attempt of the message hangs until the returned function ends it as a network failure */
+      async function startSending(): Promise<() => void> {
+        seedMessage(parts, {messageId: 'message-1'});
+        await startOutbox(parts);
+        let failSending: () => void = () => {
+          return undefined;
+        };
+        parts.send.mockImplementationOnce(() => {
+          return new Promise((_resolve, reject) => {
+            failSending = () => {
+              return reject(new NetworkError('offline'));
+            };
+          });
+        });
+        parts.outbox.resume();
+        await parts.clock.settle();
+        expect(snapshotOf(parts.store, 'message-1')?.state).toBe('in-progress');
+        return () => {
+          return failSending();
+        };
+      }
+
+      async function expectSentAfterRetry(): Promise<void> {
+        await parts.clock.advance(5 * 60_000);
+        expect(parts.outbox.findByCorrelationKey('message-1').outcome).toBe('operation-not-found');
+        expect(parts.outbox.findByCorrelationKey('message-1:edit').outcome).toBe('operation-not-found');
+        expect(parts.send).toHaveBeenCalledTimes(3);
+        expect(parts.send.mock.calls[2][0].payload.edited.text.content).toBe('new');
+      }
+
+      it('is not left held by its edit, which goes out after it', async () => {
+        const failSending = await startSending();
+        const message = createMessage(parts, 'message-1');
+        // The outbox answers holding a message being sent once the attempt ends.
+        void parts.repository.startEditing(message);
+        await parts.clock.settle();
+
+        await parts.repository.sendMessageEdit(parts.conversation, 'new', message, []);
+        failSending();
+        await parts.clock.settle();
+
+        await expectSentAfterRetry();
+      });
+
+      it('is released when its attempt ends, though showing the edit gave the message the id of the edit', async () => {
+        const failSending = await startSending();
+        const message = createMessage(parts, 'message-1');
+        void parts.repository.startEditing(message);
+        await parts.clock.settle();
+        await parts.repository.sendMessageEdit(parts.conversation, 'new', message, []);
+        message.id = 'edit-of-message-1'; // as the event mapper does when the edit is shown
+        failSending();
+        await parts.clock.settle();
+
+        await expectSentAfterRetry();
+      });
     });
 
     it('sends the edit of a message that was sent in the lane of changes', async () => {

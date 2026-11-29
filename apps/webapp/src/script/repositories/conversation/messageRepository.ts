@@ -3110,31 +3110,42 @@ export class MessageRepository {
 
   /** Holds a message the user starts to edit while the outbox still has it, so that the edit can replace its text */
   public async startEditing(message: ContentMessage): Promise<void> {
-    if (this.outbox === undefined || this.holds.get(message.id)?.reason === 'editing') {
+    // Showing a saved edit gives the message the id of the edit, so the id is read before anything awaits.
+    const messageId = message.id;
+    if (this.outbox === undefined || this.holds.get(messageId)?.reason === 'editing') {
       return;
     }
     await this.stopEditing();
-    const pending = this.findPendingMessage(message.id);
+    const pending = this.findPendingMessage(messageId);
     if (pending === undefined) {
       return;
     }
     const conversationId = pending.payload.conversationId.id;
     if (pending.state === 'on-hold') {
       // A hold this session didn't make was restored for the message being edited.
-      if (!this.holds.has(message.id)) {
-        this.holds.set(message.id, {reason: 'editing', conversationId});
-        await this.rememberEditedMessage(conversationId, message.id);
+      if (!this.holds.has(messageId)) {
+        this.holds.set(messageId, {reason: 'editing', conversationId});
+        await this.rememberEditedMessage(conversationId, messageId);
       }
       return;
     }
-    this.holds.set(message.id, {reason: 'editing', conversationId});
-    const holdResult = await this.outbox.hold(message.id);
+    this.holds.set(messageId, {reason: 'editing', conversationId});
+    const holdResult = await this.outbox.hold(messageId);
     this.logger.info('The outbox answered holding a message for editing', {outcome: holdResult.outcome});
     if (holdResult.outcome !== 'operation-held') {
-      this.holds.delete(message.id);
+      this.holds.delete(messageId);
       return;
     }
-    await this.rememberEditedMessage(conversationId, message.id);
+    // The outbox answers holding a message being sent when its attempt ends, which may be after the edit was saved
+    // or stopped.
+    if (!this.holds.has(messageId)) {
+      const releaseResult = await this.outbox.release(messageId);
+      this.logger.info('The outbox answered releasing a hold that landed after editing ended', {
+        outcome: releaseResult.outcome,
+      });
+      return;
+    }
+    await this.rememberEditedMessage(conversationId, messageId);
   }
 
   public async stopEditing(): Promise<void> {
