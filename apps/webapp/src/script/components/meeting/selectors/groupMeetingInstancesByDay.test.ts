@@ -35,6 +35,7 @@ const createMeetingSeries = (title: string): MeetingSeries => {
     title,
     tzid: 'Europe/Berlin',
     has_password: false,
+    invited_emails: [],
   };
 };
 

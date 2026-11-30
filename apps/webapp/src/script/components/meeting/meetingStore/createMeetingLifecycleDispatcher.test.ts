@@ -45,6 +45,7 @@ const meetingSeries: MeetingSeries = {
   recurrence: 'doesNotRepeat',
   tzid: 'Europe/Berlin',
   has_password: false,
+  invited_emails: [],
 };
 
 type Deferred = {
