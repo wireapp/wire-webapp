@@ -30,11 +30,13 @@ import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.ty
 import {RequestCancellationError} from '../../apiClient/user/userError';
 import {MessageTargetMode} from '../../core/conversation';
 import {StatusType} from '../../message/statusType';
+import type {OperationState, OperationView} from '../../outbox';
 import {translateForTest} from '../../util/test/translateForTest';
 import {ContentMessage} from '../entity/message/contentMessage';
 import {TIME_IN_MILLIS} from '../../util/timeUtil';
 import {WebAppEvents} from '../../webAppEvents';
 
+import type {MessagePayload, StoredEvent} from './outbox/messageOutboxTypes';
 import {
   assetBytes,
   createOutboxRepository,
@@ -83,6 +85,16 @@ describe('the message kinds of MessageRepository', () => {
   afterEach(() => {
     amplify.unsubscribeAll(WebAppEvents.EVENT.NOTIFICATION_HANDLING_STATE);
   });
+
+  /** The outbox has the message as dead-lettered */
+  function failInOutbox(messageId: string): void {
+    const find = parts.handles.message.find.bind(parts.handles.message);
+    jest.spyOn(parts.handles.message, 'find').mockImplementation(key => {
+      return key === messageId
+        ? {outcome: 'operation-found', operation: {state: 'dead-lettered'} as OperationView<MessagePayload>}
+        : find(key);
+    });
+  }
 
   function answerSend(result: unknown): void {
     if (result instanceof Error) {
@@ -243,6 +255,42 @@ describe('the message kinds of MessageRepository', () => {
           parts.attempt('message', textPayload({quote: {messageId: 'quoted-1', userId: 'quoted-user'}})),
         ).rejects.toThrow('quote');
       });
+
+      it('answers dead-lettered as failed with its target, and sends nothing, for a reply to a message that failed', async () => {
+        parts.records.set('message-1', sendingRecord());
+        failInOutbox('quoted-1');
+
+        await expect(
+          parts.attempt('message', textPayload({quote: {messageId: 'quoted-1', userId: 'sender'}})),
+        ).resolves.toEqual(deadLettered);
+
+        expect(parts.records.get('message-1')).toMatchObject({
+          status: StatusType.FAILED,
+          failed_reason: 'target-failed',
+        });
+        expect(parts.send).not.toHaveBeenCalled();
+      });
+
+      it('sends a reply to a message that was sent or is pending', async () => {
+        parts.records.set('message-1', sendingRecord());
+
+        await expect(
+          parts.attempt('message', textPayload({quote: {messageId: 'quoted-1', userId: 'sender'}})),
+        ).resolves.toEqual(succeeded);
+
+        expect(parts.send).toHaveBeenCalledTimes(1);
+        expect(parts.records.get('message-1')).toMatchObject({status: StatusType.SENT});
+      });
+    });
+
+    it('answers dead-lettered for a reaction to a message that failed, without sending or showing a failure', async () => {
+      failInOutbox('message-1');
+
+      await expect(parts.attempt('message', reactionPayload())).resolves.toEqual(deadLettered);
+
+      expect(parts.send).not.toHaveBeenCalled();
+      expect(parts.updateEvent).not.toHaveBeenCalled();
+      expect(parts.deleteMessage).not.toHaveBeenCalled();
     });
 
     describe('attempt of an asset', () => {
@@ -514,6 +562,22 @@ describe('the message kinds of MessageRepository', () => {
         expect(parts.records.get('message-1')).toMatchObject({status: StatusType.FAILED, failed_reason: reason});
       });
 
+      it('writes that a reply failed with its target when the message it quotes failed', async () => {
+        parts.records.set('message-1', sendingRecord());
+        failInOutbox('quoted-1');
+
+        await parts.changed(
+          'message',
+          textPayload({quote: {messageId: 'quoted-1', userId: 'sender'}}),
+          'dead-lettered',
+        );
+
+        expect(parts.records.get('message-1')).toMatchObject({
+          status: StatusType.FAILED,
+          failed_reason: 'target-failed',
+        });
+      });
+
       it('removes a message that was deleted, and tolerates it being gone already', async () => {
         parts.records.set('message-1', sendingRecord());
 
@@ -573,6 +637,45 @@ describe('the message kinds of MessageRepository', () => {
       });
     });
 
+    describe('the count of pending messages', () => {
+      function change(id: string, payload: MessagePayload, state: OperationState): void {
+        parts.kinds.message.onChanged?.({
+          id,
+          kind: 'message',
+          payload,
+          correlation: {state: 'uncorrelated'},
+          lane: {state: 'no-lane'},
+          queuedAt: 0,
+          state,
+          attempts: 0,
+        });
+      }
+
+      it('counts text and file messages that wait, are on hold or are being sent', () => {
+        change('text-operation', textPayload(), 'queued');
+        change('asset-operation', assetPayload(), 'on-hold');
+        change('sending-operation', textPayload({messageId: 'message-2'}), 'in-progress');
+
+        expect(parts.repository.countPendingMessages()).toBe(3);
+      });
+
+      it('counts no reaction, edit or delete, whatever its state', () => {
+        change('reaction-operation', reactionPayload(), 'queued');
+        change('edit-operation', editPayload(), 'queued');
+        change('delete-operation', deletePayload(), 'on-hold');
+
+        expect(parts.repository.countPendingMessages()).toBe(0);
+      });
+
+      it('counts an operation once, however often it changes', () => {
+        change('text-operation', textPayload(), 'queued');
+        change('text-operation', textPayload(), 'in-progress');
+        change('text-operation', textPayload(), 'queued');
+
+        expect(parts.repository.countPendingMessages()).toBe(1);
+      });
+    });
+
     it('refuses payloads of another kind', () => {
       const {message} = parts.kinds;
 
@@ -601,7 +704,7 @@ describe('the message kinds of MessageRepository', () => {
         whenExhausted: 'delete',
         laneWhenDeadLettered: 'continues',
         laneWhenDeleted: 'continues',
-        expiresAfterMilliseconds: TIME_IN_MILLIS.WEEK,
+        expiresAfterMilliseconds: TIME_IN_MILLIS.MINUTE,
         attemptTimeoutMilliseconds: 2 * TIME_IN_MILLIS.MINUTE,
       });
     });
@@ -685,6 +788,97 @@ describe('the message kinds of MessageRepository', () => {
       expect(parts.send).toHaveBeenCalledWith(sentTo());
       expect(parts.records.get('edit-1')?.time).not.toBe(SENT_AT);
       expect(parts.openGraph).toHaveBeenCalledWith(LINK);
+    });
+
+    describe('onChanged of a change that is deleted unsent', () => {
+      const previousEvent = {id: 'message-1', data: {content: 'old'}} as unknown as StoredEvent;
+      const removedEvent = {id: 'message-1', data: {content: 'text'}} as unknown as StoredEvent;
+      const removals = [
+        ['delete', {...deletePayload(), removedEvent}],
+        ['hide', {...hidePayload(), removedEvent}],
+      ] as const;
+      let replaceEvent: jest.SpyInstance;
+      let undone: jest.Mock;
+
+      beforeEach(() => {
+        replaceEvent = jest.spyOn(parts.eventService, 'replaceEvent').mockResolvedValue({} as any);
+        undone = jest.fn();
+        parts.repository.onChangeUndone(undone);
+      });
+
+      it('puts the reactions from before a reaction back, without a notice', async () => {
+        await parts.changed('message-change', reactionPayload({reactions: '', previousReactions: '👍'}), 'deleted');
+
+        expect(parts.injectEvent).toHaveBeenCalledTimes(1);
+        expect(parts.injectEvent).toHaveBeenCalledWith(
+          expect.objectContaining({
+            type: 'conversation.reaction',
+            data: expect.objectContaining({message_id: 'message-1', reaction: '👍'}),
+          }),
+        );
+        expect(undone).not.toHaveBeenCalled();
+      });
+
+      it('shows the version from before an edit again, and tells the sender', async () => {
+        parts.records.set('edit-1', sendingRecord());
+
+        await parts.changed('message-change', editPayload({previousEvent}), 'deleted');
+
+        expect(replaceEvent).toHaveBeenCalledWith(expect.objectContaining({...previousEvent, primary_key: 'edit-1'}));
+        expect(undone).toHaveBeenCalledWith('edit');
+      });
+
+      it('says nothing when the edit is not what is shown any more', async () => {
+        await parts.changed('message-change', editPayload({previousEvent}), 'deleted');
+
+        expect(replaceEvent).not.toHaveBeenCalled();
+        expect(undone).not.toHaveBeenCalled();
+      });
+
+      it.each(removals)('shows the message of a %s again, and tells the sender', async (_name, payload) => {
+        await parts.changed('message-change', payload, 'deleted');
+
+        expect(parts.injectEvent).toHaveBeenCalledWith(removedEvent);
+        expect(undone).toHaveBeenCalledWith('delete');
+      });
+
+      it.each(removals)('says nothing when the message of a %s is shown already', async (_name, payload) => {
+        parts.records.set('message-1', sendingRecord());
+
+        await parts.changed('message-change', payload, 'deleted');
+
+        expect(parts.injectEvent).not.toHaveBeenCalled();
+        expect(undone).not.toHaveBeenCalled();
+      });
+
+      it.each(['queued', 'on-hold', 'in-progress', 'succeeded'] as const)(
+        'takes nothing back while it is %s',
+        async state => {
+          parts.records.set('message-1', sendingRecord());
+          parts.records.set('edit-1', sendingRecord());
+
+          await parts.changed('message-change', reactionPayload({previousReactions: '👍'}), state);
+          await parts.changed('message-change', editPayload({previousEvent}), state);
+          await parts.changed('message-change', {...deletePayload(), removedEvent}, state);
+
+          expect(replaceEvent).not.toHaveBeenCalled();
+          expect(parts.injectEvent).not.toHaveBeenCalled();
+          expect(undone).not.toHaveBeenCalled();
+        },
+      );
+
+      it('takes nothing back that was stored without what it was before', async () => {
+        parts.records.set('edit-1', sendingRecord());
+
+        await parts.changed('message-change', reactionPayload(), 'deleted');
+        await parts.changed('message-change', editPayload(), 'deleted');
+        await parts.changed('message-change', deletePayload(), 'deleted');
+        await parts.changed('message-change', hidePayload(), 'deleted');
+
+        expect(replaceEvent).not.toHaveBeenCalled();
+        expect(parts.injectEvent).not.toHaveBeenCalled();
+        expect(undone).not.toHaveBeenCalled();
+      });
     });
 
     it('refuses payloads of another kind', () => {

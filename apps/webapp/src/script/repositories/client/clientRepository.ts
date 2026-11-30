@@ -78,6 +78,8 @@ export class ClientRepository {
     public readonly clientService: ClientService,
     public readonly cryptographyRepository: CryptographyRepository,
     private readonly translate: Translate,
+    /** Called at logout only, so it may read a repository that is created later */
+    private readonly countPendingMessages: () => number,
     private readonly clientState = container.resolve(ClientState),
     private readonly core = container.resolve(Core),
   ) {
@@ -329,6 +331,7 @@ export class ClientRepository {
         await this.deleteLocalTemporaryClient();
         amplify.publish(WebAppEvents.LIFECYCLE.SIGN_OUT, SIGN_OUT_REASON.USER_REQUESTED, true);
       } else {
+        const pendingMessages = this.countPendingMessages();
         PrimaryModal.show(
           PrimaryModal.type.OPTION,
           {
@@ -340,7 +343,7 @@ export class ClientRepository {
               text: this.translate('modalAccountLogoutAction'),
             },
             text: {
-              option: this.translate('modalAccountLogoutOption'),
+              option: this.getLogoutOptionText(pendingMessages),
               title: this.translate('modalAccountLogoutHeadline'),
             },
           },
@@ -350,6 +353,15 @@ export class ClientRepository {
       }
     }
   };
+
+  private getLogoutOptionText(pendingMessages: number): string {
+    if (pendingMessages === 0) {
+      return this.translate('modalAccountLogoutOption');
+    }
+    return pendingMessages === 1
+      ? this.translate('modalAccountLogoutOptionWithPendingMessage')
+      : this.translate('modalAccountLogoutOptionWithPendingMessagesPlural', {count: pendingMessages});
+  }
 
   /**
    * Removes a stored client and the session connected with it.

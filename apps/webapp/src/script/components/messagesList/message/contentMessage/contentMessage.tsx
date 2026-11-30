@@ -56,6 +56,7 @@ import {OutlineCheck} from '../../../../uiKit/dataDisplay/icon/outlineCheck';
 import {useKoSubscribableChildren} from '../../../../util/componentUtil';
 import {getMessageAriaLabel} from '../../../../util/conversationMessages';
 import {TIME_IN_MILLIS, fromUnixTime, isYoungerThan1Hour} from '../../../../util/timeUtil';
+import {useNoInternetState} from '../../../../viewModel/warningsContainer/noInternetState';
 import {FileFullscreenModalSourceConversationProvider} from '../../../fileFullscreenModal/fileFullscreenModalSourceConversationContext';
 import {EphemeralTimer} from '../ephemeralTimer';
 import {MessageTime} from '../messageTime';
@@ -130,6 +131,14 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
   const messageRef = useRef<HTMLDivElement | null>(null);
   const {translate, isFeatureToggleEnabled} = useApplicationContext();
   const isOutboxEnabled = isFeatureToggleEnabled(pendingOfflineMessagesFeatureToggleName);
+  const hasNoInternet = useNoInternetState(state => {
+    return state.hasNoInternet;
+  });
+  const isOffline = isOutboxEnabled && hasNoInternet;
+  const isChangeRefused = message.isChangeRefused(isOffline);
+  const getOfflineButtonLabel = (feature: string): string => {
+    return translate('featureNotAvailableOffline', {feature});
+  };
 
   // check if current message is focused and its elements focusable
   const msgFocusState = useMemo(() => {
@@ -320,6 +329,7 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
                   isMessageFocused={msgFocusState}
                   is1to1Conversation={conversation.is1to1()}
                   isFileShareRestricted={isFileShareRestricted}
+                  getOfflineButtonLabel={isOffline ? getOfflineButtonLabel : undefined}
                   onClickDetails={() => {
                     return onClickDetails(message);
                   }}
@@ -342,6 +352,7 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
                 reactionsTotalCount={reactions.length}
                 isRemovedFromConversation={conversation.isSelfUserRemoved()}
                 isPendingInOutbox={isPendingInOutbox}
+                isChangeRefused={isChangeRefused}
               />
             )}
           </div>
@@ -397,6 +408,7 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
             return setActionMenuVisibility(false);
           }}
           isRemovedFromConversation={conversation.isSelfUserRemoved()}
+          isChangeRefused={isChangeRefused}
           users={conversation.allUserEntities()}
           loadUsersByIdsFromDb={loadUsersByIdsFromDb}
         />

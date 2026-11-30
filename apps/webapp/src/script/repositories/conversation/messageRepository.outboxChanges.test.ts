@@ -19,6 +19,8 @@
 
 import {amplify} from 'amplify';
 
+import type {GenericMessage} from '@wireapp/protocol-messaging';
+
 import {NetworkError} from '../../apiClient/http/networkError';
 import {StatusType} from '../../message/statusType';
 import {type OperationSnapshot, type Outbox} from '../../outbox';
@@ -32,12 +34,14 @@ import {ContentMessage} from '../entity/message/contentMessage';
 import {Text as TextAsset} from '../entity/message/text';
 import {StorageKey} from '../storage';
 
+import type {MessageChangePayload, StoredEvent} from './outbox/messageOutboxTypes';
 import {
   createOutboxRepository,
   sendingRecord,
   sentResult,
   type OutboxRepository,
 } from './outbox/testing/createOutboxRepository';
+import {deletePayload, editPayload, reactionPayload} from './outbox/testing/payloadFactories';
 
 const CONVERSATION_ID = {id: 'conversation-1', domain: 'wire.test'};
 const MESSAGES_LANE = `${CONVERSATION_ID.id}@${CONVERSATION_ID.domain}`;
@@ -139,6 +143,7 @@ describe('MessageRepository routes changes through the outbox', () => {
             conversationId: CONVERSATION_ID,
             targetMessageId: 'message-1',
             reactions: '❤️',
+            previousReactions: '',
           },
         }),
       );
@@ -193,6 +198,38 @@ describe('MessageRepository routes changes through the outbox', () => {
           lane: {state: 'in-lane', laneKey: CHANGES_LANE},
           state: 'queued',
         }),
+      );
+    });
+
+    it('in the lane of changes keeps the reactions from before the first unsent version', async () => {
+      await startOutbox(parts);
+      const sent = createMessage(parts, 'sent-1', 'text', StatusType.SENT);
+      sent.reactions([['👍', [{id: 'selfid', domain: ''}]]]);
+
+      await react(sent, '❤️');
+      sent.reactions([
+        ['👍', [{id: 'selfid', domain: ''}]],
+        ['❤️', [{id: 'selfid', domain: ''}]],
+      ]);
+      await react(sent, '👍');
+
+      expect(snapshotOf(parts.store, 'sent-1:reaction')).toEqual(
+        expect.objectContaining({payload: expect.objectContaining({reactions: '❤️', previousReactions: '👍'})}),
+      );
+    });
+
+    it('expires after a minute in the lane of changes, and keeps the long expiry behind its pending message', async () => {
+      seedMessage(parts, {messageId: 'pending-1', state: 'on-hold'});
+      await startOutbox(parts);
+
+      await react(createMessage(parts, 'pending-1'), '❤️');
+      await react(createMessage(parts, 'sent-1', 'text', StatusType.SENT), '👍');
+
+      expect(snapshotOf(parts.store, 'pending-1:reaction')).toEqual(
+        expect.objectContaining({expiry: {state: 'expires-at', serverTime: 1_000_000 + TIME_IN_MILLIS.WEEK}}),
+      );
+      expect(snapshotOf(parts.store, 'sent-1:reaction')).toEqual(
+        expect.objectContaining({expiry: {state: 'expires-at', serverTime: 1_000_000 + TIME_IN_MILLIS.MINUTE}}),
       );
     });
 
@@ -406,6 +443,69 @@ describe('MessageRepository routes changes through the outbox', () => {
       expect(parts.injectEvent).toHaveBeenCalledTimes(1);
     });
 
+    it('keeps the stored record of the message from before the edit, for taking the edit back', async () => {
+      await startOutbox(parts);
+      const message = createMessage(parts, 'sent-1', 'old', StatusType.SENT);
+      const before = {primary_key: 'primary-key', id: 'sent-1', data: {content: 'old'}};
+      jest.spyOn(parts.eventService, 'loadEvent').mockResolvedValue(before as any);
+
+      await parts.repository.sendMessageEdit(parts.conversation, 'new', message, []);
+
+      expect(snapshotOf(parts.store, 'sent-1:edit')).toEqual(
+        expect.objectContaining({payload: expect.objectContaining({type: 'edit', previousEvent: before})}),
+      );
+    });
+
+    it('keeps the record from before the first edit when the same message is edited again while it is unsent', async () => {
+      await startOutbox(parts);
+      const message = createMessage(parts, 'sent-1', 'old', StatusType.SENT);
+      const first = {primary_key: 'primary-key', id: 'sent-1', data: {content: 'old'}};
+      const second = {primary_key: 'primary-key', id: 'edit-1', data: {content: 'new', replacing_message_id: 'sent-1'}};
+      jest
+        .spyOn(parts.eventService, 'loadEvent')
+        .mockResolvedValueOnce(first as any)
+        .mockResolvedValue(second as any);
+
+      await parts.repository.sendMessageEdit(parts.conversation, 'new', message, []);
+      await parts.repository.sendMessageEdit(parts.conversation, 'newer', message, []);
+
+      expect(snapshotOf(parts.store, 'sent-1:edit')).toEqual(
+        expect.objectContaining({
+          payload: expect.objectContaining({text: 'newer', previousEvent: first}),
+        }),
+      );
+    });
+
+    it('keeps the record from before the first edit when the message it made is edited while it is unsent', async () => {
+      await startOutbox(parts);
+      const first = {primary_key: 'primary-key', id: 'sent-1', data: {content: 'old'}};
+      jest.spyOn(parts.eventService, 'loadEvent').mockResolvedValue(first as any);
+      await parts.repository.sendMessageEdit(
+        parts.conversation,
+        'new',
+        createMessage(parts, 'sent-1', 'old', StatusType.SENT),
+        [],
+      );
+      const editMessageId = (snapshotOf(parts.store, 'sent-1:edit')?.payload as {messageId: string}).messageId;
+      const shown = {
+        primary_key: 'primary-key',
+        id: editMessageId,
+        data: {content: 'new', replacing_message_id: 'sent-1'},
+      };
+      jest.spyOn(parts.eventService, 'loadEvent').mockResolvedValue(shown as any);
+
+      await parts.repository.sendMessageEdit(
+        parts.conversation,
+        'newer',
+        createMessage(parts, editMessageId, 'new', StatusType.SENT),
+        [],
+      );
+
+      expect(snapshotOf(parts.store, `${editMessageId}:edit`)).toEqual(
+        expect.objectContaining({payload: expect.objectContaining({text: 'newer', previousEvent: first})}),
+      );
+    });
+
     it('only changes a failed message locally, and queues nothing', async () => {
       seedMessage(parts, {messageId: 'message-1', state: 'dead-lettered', attempts: 1});
       await startOutbox(parts);
@@ -431,15 +531,18 @@ describe('MessageRepository routes changes through the outbox', () => {
   });
 
   describe('a change made while the previous change of the same message is being sent', () => {
-    /** Holds the first send of a change until it is released, and answers the ones after it at once */
-    async function holdFirstSend(): Promise<() => void> {
+    /**
+     * Holds the first send of a change until it is released, and answers the ones after it at once.
+     * A send that ends as canceled has its operation deleted.
+     */
+    async function holdFirstSend(endState = 'OUTGOING_SENT'): Promise<() => void> {
       let finishSending: () => void = () => {
         return undefined;
       };
       parts.send.mockImplementationOnce(() => {
         return new Promise(resolve => {
           finishSending = () => {
-            return resolve(sentResult());
+            return resolve({...sentResult(), state: endState});
           };
         });
       });
@@ -453,6 +556,28 @@ describe('MessageRepository routes changes through the outbox', () => {
       await parts.clock.settle();
       expect(parts.send).toHaveBeenCalledTimes(1);
     }
+
+    it('keeps the reactions from before a first reaction that is still being sent', async () => {
+      await startOutbox(parts);
+      const message = createMessage(parts, 'sent-1', 'text', StatusType.SENT);
+      const self = {id: 'selfid', domain: ''};
+      const finishSending = await holdFirstSend('CANCELED');
+      await parts.repository.toggleReaction(parts.conversation, message, '👍', self);
+      await waitForAttempt();
+      expect(snapshotOf(parts.store, 'sent-1:reaction')?.state).toBe('in-progress');
+      const enqueue = jest.spyOn(parts.handles['message-change'], 'enqueue');
+
+      message.reactions([['👍', [self]]]);
+      const second = parts.repository.toggleReaction(parts.conversation, message, '❤️', self);
+      await parts.clock.settle();
+      finishSending();
+      await second;
+      await parts.clock.settle();
+
+      expect(enqueue).toHaveBeenCalledWith(
+        expect.objectContaining({payload: expect.objectContaining({reactions: '👍,❤️', previousReactions: ''})}),
+      );
+    });
 
     it('stores and sends the second reaction after the first one', async () => {
       await startOutbox(parts);
@@ -492,6 +617,151 @@ describe('MessageRepository routes changes through the outbox', () => {
       expect(parts.send.mock.calls[1][0].payload.edited.text.content).toBe('newer');
     });
 
+    it('sends the second edit as an edit of the message the first edit made, where the first went through', async () => {
+      await startOutbox(parts);
+      const message = createMessage(parts, 'sent-1', 'old', StatusType.SENT);
+      const finishSending = await holdFirstSend();
+      await parts.repository.sendMessageEdit(parts.conversation, 'new', message, []);
+      await waitForAttempt();
+
+      const second = parts.repository.sendMessageEdit(parts.conversation, 'newer', message, []);
+      await parts.clock.settle();
+      finishSending();
+      await second;
+      await parts.clock.settle();
+
+      const [first, followUp] = parts.send.mock.calls.map(([call]) => {
+        return call.payload;
+      });
+      expect(first.edited.replacingMessageId).toBe('sent-1');
+      expect(followUp.edited.replacingMessageId).toBe(first.messageId);
+    });
+
+    it('shows the first edit before the second edit replaces it, where showing the first edit failed', async () => {
+      await startOutbox(parts);
+      const message = createMessage(parts, 'sent-1', 'old', StatusType.SENT);
+      const finishSending = await holdFirstSend();
+      const keepEvent = parts.injectEvent.getMockImplementation() as (event: StoredEvent) => Promise<void>;
+      let failing = true;
+      // An edit is stored only where the message it replaces is
+      parts.injectEvent.mockImplementation(async (event: StoredEvent) => {
+        const replacedId = (event.data as {replacing_message_id?: string} | undefined)?.replacing_message_id;
+        if (failing || (replacedId !== undefined && !parts.records.has(replacedId))) {
+          throw new Error('storage failed');
+        }
+        return keepEvent(event);
+      });
+      await parts.repository.sendMessageEdit(parts.conversation, 'new', message, []);
+      await waitForAttempt();
+      const second = parts.repository.sendMessageEdit(parts.conversation, 'newer', message, []);
+      await parts.clock.settle();
+      failing = false;
+
+      finishSending();
+      await second;
+      await parts.clock.settle();
+
+      const [first, followUp] = parts.send.mock.calls.map(([call]) => {
+        return call.payload;
+      });
+      expect(followUp.edited.replacingMessageId).toBe(first.messageId);
+      expect(parts.records.get(followUp.messageId)?.data?.content).toBe('newer');
+    });
+
+    it('keeps the record from before a first edit that is still being sent, for the edit of the message it made', async () => {
+      await startOutbox(parts);
+      const first = {primary_key: 'primary-key', id: 'sent-1', data: {content: 'old'}};
+      jest.spyOn(parts.eventService, 'loadEvent').mockResolvedValue(first as any);
+      await holdFirstSend();
+      await parts.repository.sendMessageEdit(
+        parts.conversation,
+        'new',
+        createMessage(parts, 'sent-1', 'old', StatusType.SENT),
+        [],
+      );
+      await waitForAttempt();
+      expect(snapshotOf(parts.store, 'sent-1:edit')?.state).toBe('in-progress');
+      const editMessageId = (snapshotOf(parts.store, 'sent-1:edit')?.payload as {messageId: string}).messageId;
+      jest.spyOn(parts.eventService, 'loadEvent').mockResolvedValue({
+        primary_key: 'primary-key',
+        id: editMessageId,
+        data: {content: 'new', replacing_message_id: 'sent-1'},
+      } as any);
+
+      await parts.repository.sendMessageEdit(
+        parts.conversation,
+        'newer',
+        createMessage(parts, editMessageId, 'new', StatusType.SENT),
+        [],
+      );
+
+      expect(snapshotOf(parts.store, `${editMessageId}:edit`)).toEqual(
+        expect.objectContaining({payload: expect.objectContaining({text: 'newer', previousEvent: first})}),
+      );
+    });
+
+    describe('when the first change ends deleted', () => {
+      const self = {id: 'selfid', domain: ''};
+
+      it('still queues and shows the opposite reaction after an added one', async () => {
+        await startOutbox(parts);
+        const message = createMessage(parts, 'sent-1', 'text', StatusType.SENT);
+        const finishSending = await holdFirstSend('CANCELED');
+        await parts.repository.toggleReaction(parts.conversation, message, '👍', self);
+        await waitForAttempt();
+
+        message.reactions([['👍', [self]]]);
+        const second = parts.repository.toggleReaction(parts.conversation, message, '👍', self);
+        await parts.clock.settle();
+        finishSending();
+        await second;
+        await parts.clock.settle();
+
+        expect(parts.send).toHaveBeenCalledTimes(2);
+        expect(parts.send.mock.calls[1][0].payload.reaction.emoji).toBe('');
+        // Shown for each toggle, and once more for the revert of the deleted first one
+        expect(parts.injectEvent).toHaveBeenCalledTimes(3);
+      });
+
+      it('still queues and shows a reaction added again after a removed one', async () => {
+        await startOutbox(parts);
+        const message = createMessage(parts, 'sent-1', 'text', StatusType.SENT);
+        message.reactions([['👍', [self]]]);
+        const finishSending = await holdFirstSend('CANCELED');
+        await parts.repository.toggleReaction(parts.conversation, message, '👍', self);
+        await waitForAttempt();
+
+        message.reactions([]);
+        const second = parts.repository.toggleReaction(parts.conversation, message, '👍', self);
+        await parts.clock.settle();
+        finishSending();
+        await second;
+        await parts.clock.settle();
+
+        expect(parts.send).toHaveBeenCalledTimes(2);
+        expect(parts.send.mock.calls[1][0].payload.reaction.emoji).toBe('👍');
+        // Shown for each toggle, and once more for the revert of the deleted first one
+        expect(parts.injectEvent).toHaveBeenCalledTimes(3);
+      });
+
+      it('still sends the second edit of the same message', async () => {
+        await startOutbox(parts);
+        const message = createMessage(parts, 'sent-1', 'old', StatusType.SENT);
+        const finishSending = await holdFirstSend('CANCELED');
+        await parts.repository.sendMessageEdit(parts.conversation, 'new', message, []);
+        await waitForAttempt();
+
+        const second = parts.repository.sendMessageEdit(parts.conversation, 'newer', message, []);
+        await parts.clock.settle();
+        finishSending();
+        await second;
+        await parts.clock.settle();
+
+        expect(parts.send).toHaveBeenCalledTimes(2);
+        expect(parts.send.mock.calls[1][0].payload.edited.text.content).toBe('newer');
+      });
+    });
+
     it('sends the second hide after the first one', async () => {
       await startOutbox(parts);
       const message = createMessage(parts, 'sent-1', 'text', StatusType.SENT);
@@ -526,6 +796,68 @@ describe('MessageRepository routes changes through the outbox', () => {
       expect(parts.repository.isPendingAndNeverAttempted('message-1')).toBe(false);
       expect(parts.repository.isPendingAndNeverAttempted('message-2')).toBe(false);
       expect(parts.repository.isPendingAndNeverAttempted('unknown')).toBe(false);
+    });
+
+    it('counts the text and file messages waiting, not what is queued behind them or in other lanes', async () => {
+      seedMessage(parts, {messageId: 'message-1'});
+      seedMessage(parts, {messageId: 'message-2', queuedSeq: 2, state: 'on-hold'});
+      seedMessage(parts, {messageId: 'message-3', queuedSeq: 3, state: 'dead-lettered'});
+      parts.store.seed(
+        createStoredSnapshot({
+          kind: 'message',
+          id: 'operation-asset',
+          correlation: {state: 'correlated', correlationKey: 'asset-1'},
+          lane: {state: 'in-lane', laneKey: CONVERSATION_ID.id},
+          queuedSeq: 4,
+          payload: {
+            type: 'asset',
+            conversationId: CONVERSATION_ID,
+            messageId: 'asset-1',
+            asImage: false,
+          },
+          expiry: {state: 'expires-at', serverTime: 1_000_000 + TIME_IN_MILLIS.WEEK},
+        }),
+      );
+      parts.store.seed(
+        createStoredSnapshot({
+          kind: 'message',
+          id: 'operation-reaction',
+          correlation: {state: 'correlated', correlationKey: 'message-1:reaction'},
+          lane: {state: 'in-lane', laneKey: CONVERSATION_ID.id},
+          queuedSeq: 5,
+          payload: {
+            type: 'reaction',
+            conversationId: CONVERSATION_ID,
+            targetMessageId: 'message-1',
+            reactions: '👍',
+          },
+          expiry: {state: 'expires-at', serverTime: 1_000_000 + TIME_IN_MILLIS.WEEK},
+        }),
+      );
+      parts.store.seed(
+        createStoredSnapshot({
+          kind: 'message-change',
+          id: 'operation-hide',
+          correlation: {state: 'correlated', correlationKey: 'sent-1:hide'},
+          lane: {state: 'in-lane', laneKey: CHANGES_LANE},
+          payload: {type: 'hide', conversationId: CONVERSATION_ID, targetMessageId: 'sent-1'},
+          expiry: {state: 'expires-at', serverTime: 1_000_000 + TIME_IN_MILLIS.WEEK},
+        }),
+      );
+      await startOutbox(parts);
+
+      expect(parts.repository.countPendingMessages()).toBe(3);
+    });
+
+    it('stops counting a message once it went out', async () => {
+      seedMessage(parts, {messageId: 'message-1'});
+      await startOutbox(parts);
+      expect(parts.repository.countPendingMessages()).toBe(1);
+
+      parts.outbox.resume();
+      await parts.clock.settle();
+
+      expect(parts.repository.countPendingMessages()).toBe(0);
     });
   });
 
@@ -624,7 +956,7 @@ describe('MessageRepository routes changes through the outbox', () => {
       expect(parts.outbox.findByCorrelationKey('message-2').outcome).toBe('operation-not-found');
     });
 
-    it('for everyone, of a message that may have been delivered, drops it and sends a deletion', async () => {
+    it('for everyone, of a message that may have been delivered, deletes it and sends a deletion', async () => {
       seedMessage(parts, {messageId: 'message-1', attempts: 1});
       await startOutbox(parts);
 
@@ -641,7 +973,7 @@ describe('MessageRepository routes changes through the outbox', () => {
       expect(parts.deleteEvent).toHaveBeenCalledWith(CONVERSATION_ID.id, 'message-1');
     });
 
-    it('for me, of a message that may have been delivered, drops it and hides it', async () => {
+    it('for me, of a message that may have been delivered, deletes it and hides it', async () => {
       seedMessage(parts, {messageId: 'message-1', mayBeDelivered: true});
       await startOutbox(parts);
 
@@ -740,6 +1072,249 @@ describe('MessageRepository routes changes through the outbox', () => {
         expect.objectContaining({kind: 'message-change', lane: {state: 'in-lane', laneKey: CHANGES_LANE}}),
       );
       expect(parts.deleteEvent).toHaveBeenCalledWith(CONVERSATION_ID.id, 'sent-1');
+    });
+
+    it('for me, of a message that was sent, keeps its stored record for showing it again', async () => {
+      await startOutbox(parts);
+      const record = {primary_key: 'primary-key', id: 'sent-1', data: {content: 'text'}};
+      jest.spyOn(parts.eventService, 'loadEvent').mockResolvedValue(record as any);
+
+      await parts.repository.deleteMessage(parts.conversation, createMessage(parts, 'sent-1', 'text', StatusType.SENT));
+
+      expect(snapshotOf(parts.store, 'sent-1:hide')).toEqual(
+        expect.objectContaining({payload: expect.objectContaining({type: 'hide', removedEvent: record})}),
+      );
+    });
+
+    it('for everyone, of a message that was sent, keeps its stored record for showing it again', async () => {
+      await startOutbox(parts);
+      const record = {primary_key: 'primary-key', id: 'sent-1', data: {content: 'text'}};
+      jest.spyOn(parts.eventService, 'loadEvent').mockResolvedValue(record as any);
+
+      await deleteForEveryone(createMessage(parts, 'sent-1', 'text', StatusType.SENT));
+
+      expect(snapshotOf(parts.store, 'sent-1:delete')).toEqual(
+        expect.objectContaining({
+          kind: 'message-change',
+          payload: expect.objectContaining({type: 'delete', removedEvent: record}),
+        }),
+      );
+    });
+  });
+
+  describe('taking back a change that was deleted unsent', () => {
+    const edited = {primary_key: 'primary-key', id: 'edit-1', edited_time: 'now', data: {content: 'new'}};
+    const original = {id: 'sent-1', data: {content: 'old'}};
+
+    const editOfSent = editPayload({originalMessageId: 'sent-1', previousEvent: original as unknown as StoredEvent});
+    const deletionOf = (removedEvent: object): MessageChangePayload => {
+      return deletePayload({targetMessageId: 'sent-1', removedEvent: removedEvent as unknown as StoredEvent});
+    };
+
+    let replaceEvent: jest.SpyInstance;
+    let undone: jest.Mock;
+
+    beforeEach(() => {
+      replaceEvent = jest.spyOn(parts.eventService, 'replaceEvent').mockResolvedValue({} as any);
+      undone = jest.fn();
+    });
+
+    it('stores the record from before an edit over the shown one, with nothing left of the edit', async () => {
+      parts.repository.onChangeUndone(undone);
+      jest.spyOn(parts.eventService, 'loadEvent').mockResolvedValue(edited as any);
+
+      await parts.changed('message-change', editOfSent, 'deleted');
+
+      expect(replaceEvent).toHaveBeenCalledWith({
+        edited_time: undefined,
+        ...original,
+        primary_key: 'primary-key',
+      });
+      expect(undone).toHaveBeenCalledWith('edit');
+    });
+
+    it('leaves an edit that a later edit replaced alone', async () => {
+      parts.repository.onChangeUndone(undone);
+      jest.spyOn(parts.eventService, 'loadEvent').mockResolvedValue({...edited, id: 'edit-2'} as any);
+
+      await parts.changed('message-change', editOfSent, 'deleted');
+
+      expect(replaceEvent).not.toHaveBeenCalled();
+      expect(undone).not.toHaveBeenCalled();
+    });
+
+    it('shows a removed message again by injecting its stored record, without the old primary key', async () => {
+      parts.repository.onChangeUndone(undone);
+
+      await parts.changed('message-change', deletionOf({...original, primary_key: 'primary-key'}), 'deleted');
+
+      expect(parts.injectEvent).toHaveBeenCalledWith(original);
+      expect(undone).toHaveBeenCalledWith('delete');
+    });
+
+    it('does not inject a removed message that is stored again', async () => {
+      parts.repository.onChangeUndone(undone);
+      parts.records.set('sent-1', sendingRecord());
+
+      await parts.changed('message-change', deletionOf(original), 'deleted');
+
+      expect(parts.injectEvent).not.toHaveBeenCalled();
+      expect(undone).not.toHaveBeenCalled();
+    });
+
+    it('leaves a change alone that is deleted with its pending message', async () => {
+      seedMessage(parts, {messageId: 'message-1'});
+      parts.store.seed(
+        createStoredSnapshot({
+          kind: 'message-change',
+          id: 'operation-reaction',
+          correlation: {state: 'correlated', correlationKey: 'message-1:reaction'},
+          lane: {state: 'in-lane', laneKey: CHANGES_LANE},
+          payload: reactionPayload({targetMessageId: 'message-1', reactions: '👍', previousReactions: ''}),
+          expiry: {state: 'expires-at', serverTime: 1_000_000 + TIME_IN_MILLIS.MINUTE},
+        }),
+      );
+      await startOutbox(parts);
+
+      await parts.repository.deleteMessage(parts.conversation, createMessage(parts, 'message-1'));
+      await parts.clock.settle();
+
+      expect(parts.outbox.findByCorrelationKey('message-1:reaction').outcome).toBe('operation-not-found');
+      expect(parts.injectEvent).not.toHaveBeenCalled();
+    });
+
+    it('tells the listeners of the change that was undone, until they stop listening', async () => {
+      const stop = parts.repository.onChangeUndone(undone);
+      jest.spyOn(parts.eventService, 'loadEvent').mockResolvedValue(edited as any);
+
+      await parts.changed('message-change', editOfSent, 'deleted');
+      stop();
+      jest.spyOn(parts.eventService, 'loadEvent').mockResolvedValue(undefined);
+      await parts.changed('message-change', deletionOf(original), 'deleted');
+
+      expect(undone).toHaveBeenCalledTimes(1);
+      expect(undone).toHaveBeenCalledWith('edit');
+    });
+  });
+
+  describe('a reply and a reaction to a message that failed', () => {
+    function failedReasonOf(messageId: string): string | undefined {
+      const record = parts.records.get(messageId);
+      return record?.status === StatusType.FAILED ? record.failed_reason : undefined;
+    }
+
+    function sentIds(): string[] {
+      return parts.send.mock.calls.map(([{payload}]: [{payload: GenericMessage}]) => {
+        return payload.reaction ? `reaction:${payload.reaction.messageId}` : payload.messageId;
+      });
+    }
+
+    let knownReplyId: string | undefined;
+
+    /** The id the reply got when it was queued; the operation is gone once it was sent */
+    function replyId(): string {
+      if (knownReplyId !== undefined) {
+        return knownReplyId;
+      }
+      const operation = parts.store
+        .operationIds()
+        .map(id => {
+          return parts.store.history(id).at(-1) as OperationSnapshot;
+        })
+        .find(({payload}) => {
+          return (payload as {type: string; quote?: unknown}).type === 'text' && (payload as {quote?: unknown}).quote;
+        });
+      knownReplyId = (operation?.payload as {messageId: string}).messageId;
+      return knownReplyId;
+    }
+
+    function sendReply(): Promise<void> {
+      return parts.repository.sendTextWithLinkPreview({
+        conversation: parts.conversation,
+        textMessage: 'reply',
+        mentions: [],
+        QuoteEntity: {messageId: 'message-1', userId: 'selfid'} as never,
+      });
+    }
+
+    function retryReply(): Promise<void> {
+      return parts.repository.retryTextMessage({
+        conversation: parts.conversation,
+        textMessage: 'reply',
+        mentions: [],
+        QuoteEntity: {messageId: 'message-1', userId: 'selfid'} as never,
+        messageId: replyId(),
+      });
+    }
+
+    beforeEach(async () => {
+      seedMessage(parts, {messageId: 'message-1', state: 'dead-lettered', attempts: 0});
+      await startOutbox(parts);
+      parts.outbox.resume();
+      knownReplyId = undefined;
+      await sendReply();
+      replyId();
+      await react(createMessage(parts, 'message-1', 'old', StatusType.FAILED), '❤️');
+      await parts.clock.advance(1_000);
+    });
+
+    function react(message: ContentMessage, reaction: string): Promise<unknown> | null {
+      return parts.repository.toggleReaction(parts.conversation, message, reaction, {id: 'selfid', domain: ''});
+    }
+
+    it('fail with the message and send nothing', async () => {
+      expect(sentIds()).toEqual([]);
+      expect(snapshotOf(parts.store, replyId())).toEqual(expect.objectContaining({state: 'dead-lettered'}));
+      expect(snapshotOf(parts.store, 'message-1:reaction')).toEqual(expect.objectContaining({state: 'dead-lettered'}));
+      expect(failedReasonOf(replyId())).toBe('target-failed');
+    });
+
+    it('go out after the message when it is sent again', async () => {
+      await parts.repository.retryTextMessage({
+        conversation: parts.conversation,
+        textMessage: 'old',
+        mentions: [],
+        messageId: 'message-1',
+      });
+      await parts.clock.advance(1_000);
+
+      expect(sentIds()).toEqual(['message-1', replyId(), 'reaction:message-1']);
+    });
+
+    it('leave a reply that failed for a reason of its own failed when the message is sent again', async () => {
+      parts.records.set(replyId(), {...parts.records.get(replyId()), failed_reason: 'rejected'});
+
+      await parts.repository.retryTextMessage({
+        conversation: parts.conversation,
+        textMessage: 'old',
+        mentions: [],
+        messageId: 'message-1',
+      });
+      await parts.clock.advance(1_000);
+
+      expect(sentIds()).toEqual(['message-1', 'reaction:message-1']);
+    });
+
+    it('fail again when the reply is sent again while the message is failed', async () => {
+      await retryReply();
+      await parts.clock.advance(1_000);
+
+      expect(sentIds()).toEqual([]);
+      expect(snapshotOf(parts.store, replyId())).toEqual(expect.objectContaining({state: 'dead-lettered'}));
+      expect(failedReasonOf(replyId())).toBe('target-failed');
+    });
+
+    it('lose the reaction, and keep the reply with its Retry, when the message is deleted', async () => {
+      await parts.repository.deleteMessageForEveryone(
+        parts.conversation,
+        createMessage(parts, 'message-1', 'old', StatusType.FAILED),
+      );
+      expect(parts.outbox.findByCorrelationKey('message-1:reaction').outcome).toBe('operation-not-found');
+
+      await retryReply();
+      await parts.clock.advance(1_000);
+
+      expect(sentIds()).toEqual([replyId()]);
     });
   });
 });

@@ -43,7 +43,7 @@ import {ConversationRepository} from './conversationRepository';
 import {isMLSConversation, supportsReadReceipts} from './conversationSelectors';
 import {ConversationState} from './conversationState';
 import {ConversationVerificationState} from './conversationVerificationState';
-import {EventBuilder} from './eventBuilder';
+import {EventBuilder, type ClientConversationEvent} from './eventBuilder';
 import {EventMapper} from './eventMapper';
 import {getLinkPreviewFromString} from './linkPreviews';
 import {classifySendError, type SendErrorClass} from './outbox/classifySendError';
@@ -66,6 +66,7 @@ import {
   type MessagePayload,
   type PingPayload,
   type ReceiptPayload as OutboxReceiptPayload,
+  type StoredEvent,
   type StoredMention,
   type TextMessagePayload as OutboxTextPayload,
 } from './outbox/messageOutboxTypes';
@@ -299,9 +300,30 @@ type Hold = PermissionHold | {reason: 'editing'; conversationId: string};
 /** The message each conversation's input bar edits, by conversation id, for the holds that outlive a session */
 type EditedMessages = Record<string, string>;
 
+/** The message a reply quotes or a reaction is to */
+function referencedMessageId(payload: MessagePayload): string | undefined {
+  switch (payload.type) {
+    case 'reaction':
+      return payload.targetMessageId;
+    case 'text':
+      return payload.quote?.messageId;
+    default:
+      return undefined;
+  }
+}
+
+function changeTargetOf(payload: MessageChangePayload): string {
+  return payload.type === 'edit' ? payload.originalMessageId : payload.targetMessageId;
+}
+
 /** No timer counts as infinite */
 function shorterTimer(first: number | undefined, second: number | undefined): number | undefined {
   return first === undefined || second === undefined ? (first ?? second) : Math.min(first, second);
+}
+
+/** An enqueue with the key of a running attempt answers how that attempt ended, whichever way it ended. */
+function endsRunningAttempt(enqueueResult: EnqueueOutcome<unknown>): boolean {
+  return enqueueResult.outcome === 'operation-succeeded' || enqueueResult.outcome === 'operation-deleted';
 }
 
 export class MessageRepository {
@@ -317,6 +339,11 @@ export class MessageRepository {
   private readonly holds = new Map<string, Hold>();
   /** Conversation ids */
   private readonly openPrompts = new Set<string>();
+  /** The ids of the text and file operations that still have to go out */
+  private readonly waitingMessages = new Set<string>();
+  /** The unfinished replies and reactions in the lane of messages, by operation id, in the order they were first seen */
+  private readonly referrers = new Map<string, OperationView<MessagePayload>>();
+  private readonly changeUndoneListeners = new Set<(change: 'edit' | 'delete') => void>();
 
   private get coreServices(): NonNullable<Core['service']> {
     const coreServices = this.core.service;
@@ -2053,12 +2080,13 @@ export class MessageRepository {
           attempt: cancelRequestsWhenEnded(this.attemptReceiptOperation),
         }),
       ),
-      // A change to a message that was sent is forgotten when it can't go out, and the local change stays.
+      // A change to a message that was sent is forgotten when it can't go out, and the local change is taken back.
+      // Nothing shows whether it went through, so one made during a connectivity drop isn't worth sending much later.
       messageChange: handleOf(
         this.outbox.register({
           name: 'message-change',
           parsePayload: parseMessageChangePayload,
-          expiresAfterMilliseconds: TIME_IN_MILLIS.WEEK,
+          expiresAfterMilliseconds: TIME_IN_MILLIS.MINUTE,
           // eslint-disable-next-line @typescript-eslint/no-magic-numbers -- The duration reads best written out.
           attemptTimeoutMilliseconds: 2 * TIME_IN_MILLIS.MINUTE,
           maxAttempts: 1_000,
@@ -2167,6 +2195,50 @@ export class MessageRepository {
     });
     if (!this.isAccepted(outcome)) {
       await this.markMessage(conversation, messageId, StatusType.FAILED, 'rejected');
+      return;
+    }
+    await this.enqueueDependentsAgain(messageId);
+  }
+
+  /** The outbox has the message as failed. A message that was sent, or never was in the outbox, has not failed in it. */
+  private hasFailedInOutbox(messageId: string): boolean {
+    return this.findPendingMessage(messageId)?.state === 'dead-lettered';
+  }
+
+  /** The outbox also reports the operations it loads at startup as changed, so the referrers cover them too. */
+  private trackReferrer(operation: OperationView<MessagePayload>): void {
+    const isFinished = operation.state === 'succeeded' || operation.state === 'deleted';
+    if (isFinished || referencedMessageId(operation.payload) === undefined) {
+      this.referrers.delete(operation.id);
+    } else {
+      this.referrers.set(operation.id, operation);
+    }
+  }
+
+  /**
+   * The replies and reactions that failed with the message go out again behind it, in the order they were queued, so
+   * that the first one doesn't go out alone and ahead of the others. A reply that was rejected or declined on its own
+   * stays failed.
+   */
+  private async enqueueDependentsAgain(messageId: string): Promise<void> {
+    const inQueueOrder = [...this.referrers.values()].toSorted((earlier, later) => {
+      return earlier.queuedAt - later.queuedAt;
+    });
+    for (const {payload, state} of inQueueOrder) {
+      if (state !== 'dead-lettered' || referencedMessageId(payload) !== messageId) {
+        continue;
+      }
+      if (payload.type === 'text' && !(await this.hasFailedWithItsTarget(payload))) {
+        continue;
+      }
+      const enqueueResult = await this.outboxKinds.message.enqueue({
+        payload,
+        correlationKey: messageCorrelationKey(payload),
+        laneKey: laneOfMessages(payload.conversationId),
+      });
+      this.logger.info('The outbox answered sending again an operation that failed with its target', {
+        outcome: enqueueResult.outcome,
+      });
     }
   }
 
@@ -2174,6 +2246,13 @@ export class MessageRepository {
   private async timerOfShown(conversation: Conversation, messageId: string): Promise<number | undefined> {
     const timer = (await this.eventService.loadEvent(conversation.id, messageId))?.ephemeral_expires;
     return typeof timer === 'number' && timer !== 0 ? timer : undefined;
+  }
+
+  private async hasFailedWithItsTarget({conversationId, messageId}: OutboxTextPayload): Promise<boolean> {
+    const conversation = this.conversationState.findConversation(conversationId);
+    const record =
+      conversation === undefined ? undefined : await this.eventService.loadEvent(conversation.id, messageId);
+    return record?.failed_reason === 'target-failed';
   }
 
   private readonly attemptMessageOperation = async (
@@ -2186,6 +2265,11 @@ export class MessageRepository {
       case 'asset':
         return this.attemptAsset(payload, signal);
       case 'reaction':
+        // A reaction has no Retry of its own, so it fails with its target and goes out again with the target's Retry.
+        if (this.hasFailedInOutbox(payload.targetMessageId)) {
+          return {outcome: 'attempt-dead-lettered'};
+        }
+        return this.attemptChangeOperation({payload}, signal);
       case 'edit':
       case 'delete':
         return this.attemptChangeOperation({payload}, signal);
@@ -2198,6 +2282,11 @@ export class MessageRepository {
       return this.deleteForUnknownConversation();
     }
     await this.ensureShown(conversation, payload);
+    // The receiver would see a quote of a message it never got, so the reply fails and goes out after its target.
+    if (payload.quote !== undefined && this.hasFailedInOutbox(payload.quote.messageId)) {
+      await this.markMessage(conversation, payload.messageId, StatusType.FAILED, 'target-failed');
+      return {outcome: 'attempt-dead-lettered'};
+    }
     if (this.isDegraded(conversation)) {
       return this.holdForPermission(payload.messageId, [conversation], 'mark-declined');
     }
@@ -2285,7 +2374,10 @@ export class MessageRepository {
     );
   }
 
-  private readonly onMessageOperationChanged = ({payload, state, queuedAt}: OperationView<MessagePayload>): void => {
+  private readonly onMessageOperationChanged = (operation: OperationView<MessagePayload>): void => {
+    this.trackWaitingMessage(operation);
+    this.trackReferrer(operation);
+    const {payload, state, queuedAt} = operation;
     const conversation = this.conversationState.findConversation(payload.conversationId);
     if (conversation === undefined || payload.type === 'reaction' || payload.type === 'delete') {
       return;
@@ -2304,7 +2396,7 @@ export class MessageRepository {
           this.showOutboxState(conversation, payload.messageId);
           return this.showAsSending(conversation, payload.messageId);
         case 'dead-lettered':
-          return this.showAsFailedUnlessItIs(conversation, payload.messageId, queuedAt);
+          return this.showAsFailedUnlessItIs(conversation, payload, queuedAt);
         case 'deleted':
           await this.deleteMessageById(conversation, payload.messageId);
 
@@ -2327,15 +2419,33 @@ export class MessageRepository {
 
   /**
    * A message that was given up without a reason of its own either expired, or waited behind a message that failed
-   * and went with it. Its age tells them apart, and only the first one says that it expired.
+   * and went with it. Its age tells them apart, and only the first one says that it expired. A reply that went with
+   * the message it quotes failed because of it.
    */
-  private async showAsFailedUnlessItIs(conversation: Conversation, messageId: string, queuedAt: number): Promise<void> {
-    const record = await this.eventService.loadEvent(conversation.id, messageId);
+  private async showAsFailedUnlessItIs(
+    conversation: Conversation,
+    payload: OutboxTextPayload | AssetMessagePayload,
+    queuedAt: number,
+  ): Promise<void> {
+    const quotesFailedMessage =
+      payload.type === 'text' && payload.quote !== undefined && this.hasFailedInOutbox(payload.quote.messageId);
+    const record = await this.eventService.loadEvent(conversation.id, payload.messageId);
     if (record === undefined || this.isFailedRecord(record)) {
       return;
     }
     const hasExpired = this.serverTimeHandler.toServerTimestamp() - queuedAt >= TIME_IN_MILLIS.WEEK;
-    await this.markMessage(conversation, messageId, StatusType.FAILED, hasExpired ? 'expired' : 'generic');
+    const reason = match({hasExpired, quotesFailedMessage})
+      .returnType<FailedReason>()
+      .with({hasExpired: true}, () => {
+        return 'expired';
+      })
+      .with({quotesFailedMessage: true}, () => {
+        return 'target-failed';
+      })
+      .otherwise(() => {
+        return 'generic';
+      });
+    await this.markMessage(conversation, payload.messageId, StatusType.FAILED, reason);
   }
 
   private isFailedRecord(record: EventRecord): boolean {
@@ -2481,7 +2591,9 @@ export class MessageRepository {
       });
     if (!this.isAccepted(await this.enqueueAssetOperation(payload))) {
       await this.markMessage(conversation, messageId, StatusType.FAILED, 'rejected');
+      return;
     }
+    await this.enqueueDependentsAgain(messageId);
   }
 
   /** `false` when the record could not take the bytes, e.g. the storage quota is exceeded; the shown message keeps them */
@@ -2774,12 +2886,18 @@ export class MessageRepository {
     reactions: ReactionType,
   ): Promise<SendAndInjectResult> {
     const reaction = MessageBuilder.buildReactionMessage({originalMessageId: message.id, type: reactions});
-    const outcome = await this.enqueueChange({
+    const payload: Extract<MessageChangePayload, {type: 'reaction'}> = {
       type: 'reaction',
       conversationId: conversation.qualifiedId,
       targetMessageId: message.id,
       reactions,
-    });
+    };
+    const reactionsBefore = this.reactionsOfSelf(message);
+    const outcome = await this.enqueueChange(
+      reactionsBefore === undefined
+        ? payload
+        : {...payload, previousReactions: this.unsentReactionBase(messageCorrelationKey(payload)) ?? reactionsBefore},
+    );
     if (!this.isAccepted(outcome)) {
       return {id: reaction.messageId, sentAt: new Date().toISOString(), state: SendAndInjectSendingState.FAILED};
     }
@@ -2821,15 +2939,16 @@ export class MessageRepository {
         !originalMessage.hasMultipartAsset()
       ) {
         const {payload} = pending;
-        await this.enqueueAgainIfAttemptEnded(
-          () => {
-            return this.editPendingMessage(conversation, textMessage, originalMessage, mentions, payload);
-          },
-          // An attempt started meanwhile and went through, so the message was sent.
-          () => {
-            return this.enqueueEditAfterMessage(conversation, textMessage, originalMessage, mentions);
-          },
-        );
+        const editPendingMessage = (): Promise<EnqueueOutcome<unknown>> => {
+          return this.editPendingMessage(conversation, textMessage, originalMessage, mentions, payload);
+        };
+        // An attempt started meanwhile. One that was deleted never sent the message, so the new version still takes
+        // its place. One that went through sent the message.
+        await this.enqueueAgainIfAttemptEnded(editPendingMessage, ({outcome}) => {
+          return outcome === 'operation-deleted'
+            ? editPendingMessage()
+            : this.enqueueEditAfterMessage(conversation, textMessage, originalMessage, mentions);
+        });
       } else {
         await this.enqueueEditAfterMessage(conversation, textMessage, originalMessage, mentions);
         // The message was held while its text could still be replaced. Now it goes, and the edit goes behind it.
@@ -2858,7 +2977,7 @@ export class MessageRepository {
     });
     if (this.isAccepted(enqueueResult)) {
       await this.updateMessageTextLocally(conversation, originalMessage, textMessage, mentions);
-    } else if (enqueueResult.outcome !== 'operation-succeeded') {
+    } else if (!endsRunningAttempt(enqueueResult)) {
       // The message is still held for the edit that the outbox refused.
       await this.activeOutbox.release(originalMessage.id);
     }
@@ -2878,7 +2997,7 @@ export class MessageRepository {
       })
       .flat()
       .filter(Boolean);
-    const outcome = await this.enqueueChange({
+    const payload: OutboxEditPayload = {
       type: 'edit',
       conversationId: conversation.qualifiedId,
       originalMessageId: originalMessage.id,
@@ -2886,7 +3005,13 @@ export class MessageRepository {
       text: textMessage,
       mentions: this.toStoredMentions(mentions),
       attachments: isNonEmptyArray(attachments) ? attachments : undefined,
-    });
+    };
+    const shownEvent = await this.eventService.loadEvent(conversation.id, originalMessage.id);
+    const outcome = await this.enqueueChange(
+      shownEvent === undefined
+        ? payload
+        : {...payload, previousEvent: this.unsentEditBase(payload, shownEvent) ?? shownEvent},
+    );
     this.isAccepted(outcome);
     return outcome;
   }
@@ -2965,7 +3090,10 @@ export class MessageRepository {
       }
     }
     if (pending === undefined || !isDeletable || this.isUnconfirmed(pending)) {
-      const removalResult = await this.enqueueChange(removal);
+      const shownEvent = await this.eventService.loadEvent(conversation.id, message.id);
+      const removalResult = await this.enqueueChange(
+        shownEvent === undefined ? removal : {...removal, removedEvent: shownEvent},
+      );
       this.isAccepted(removalResult);
       if (this.isOutboxUnavailable(removalResult)) {
         this.logger.warn('The message stays, because the outbox could not save its removal');
@@ -2976,8 +3104,69 @@ export class MessageRepository {
   }
 
   /**
+   * What the message was before the edits that still wait to be sent: the first of them has it, and a later edit that
+   * replaces it takes it back to the same. A later edit is of the message the earlier one made, or of the same
+   * message when the first one was replaced.
+   */
+  private unsentEditBase(payload: OutboxEditPayload, shownEvent: StoredEvent): StoredEvent | undefined {
+    const replacedMessageId = (shownEvent as {data?: {replacing_message_id?: string}}).data?.replacing_message_id;
+    const candidates = [
+      this.outboxKinds.messageChange.find(messageCorrelationKey(payload)),
+      replacedMessageId === undefined
+        ? undefined
+        : this.outboxKinds.messageChange.find(
+            messageCorrelationKey({...payload, originalMessageId: replacedMessageId}),
+          ),
+    ];
+    for (const findResult of candidates) {
+      if (
+        findResult?.outcome === 'operation-found' &&
+        findResult.operation.payload.type === 'edit' &&
+        this.isUnsent(findResult.operation) &&
+        (findResult.operation.payload.messageId === payload.originalMessageId ||
+          findResult.operation.payload.originalMessageId === payload.originalMessageId)
+      ) {
+        return findResult.operation.payload.previousEvent;
+      }
+    }
+    return undefined;
+  }
+
+  /** What the self user's reactions to the message were before the reaction that still waits to be sent */
+  private unsentReactionBase(correlationKey: string): string | undefined {
+    const findResult = this.outboxKinds.messageChange.find(correlationKey);
+    if (findResult.outcome !== 'operation-found' || findResult.operation.payload.type !== 'reaction') {
+      return undefined;
+    }
+    return this.isUnsent(findResult.operation) ? findResult.operation.payload.previousReactions : undefined;
+  }
+
+  /** An attempt in flight may never have reached the receiver, so what it sends isn't confirmed either. */
+  private isUnsent({state}: OperationView<unknown>): boolean {
+    return state === 'queued' || state === 'on-hold' || state === 'in-progress';
+  }
+
+  private reactionsOfSelf(message: Message): string | undefined {
+    const selfUser = this.userState.self();
+    if (selfUser === undefined || !(message instanceof ContentMessage)) {
+      return undefined;
+    }
+    return message
+      .reactions()
+      .filter(([, users]) => {
+        return users.some(user => {
+          return matchQualifiedIds(user, selfUser.qualifiedId);
+        });
+      })
+      .map(([reaction]) => {
+        return reaction;
+      })
+      .join(',');
+  }
+
+  /**
    * The message of a change is never shown as failed. A change that can't go out, or that the user declines to send,
-   * is deleted, and the optimistic change stays local.
+   * is deleted, and the optimistic change is taken back.
    */
   private readonly attemptChangeOperation = async (
     {payload}: Pick<OperationView<MessageChangePayload>, 'payload'>,
@@ -3052,12 +3241,109 @@ export class MessageRepository {
     state,
   }: Pick<OperationView<MessageChangePayload>, 'payload' | 'state'>): void => {
     const conversation = this.conversationState.findConversation(payload.conversationId);
-    if (conversation !== undefined && payload.type === 'edit' && state === 'queued') {
+    if (conversation === undefined) {
+      return;
+    }
+    if (state === 'deleted') {
+      // Only the deletion of a message deletes a change while the outbox still has the change's target, and the target
+      // goes right after its changes, so there is nothing left to take the change back on.
+      if (this.findPendingMessage(changeTargetOf(payload)) === undefined) {
+        this.activeFireAndForgetInvoker.fireAndForget(() => {
+          return this.takeBackUnsentChange(conversation, payload);
+        });
+      }
+      return;
+    }
+    if (payload.type === 'edit' && state === 'queued') {
       this.activeFireAndForgetInvoker.fireAndForget(() => {
         return this.ensureShown(conversation, payload);
       });
     }
   };
+
+  /**
+   * A change deleted unsent is taken back, so that the sender doesn't keep a change nobody received. The sender is
+   * told about edits and removals. A change stored without what it takes to take it back stays.
+   */
+  private async takeBackUnsentChange(conversation: Conversation, payload: MessageChangePayload): Promise<void> {
+    switch (payload.type) {
+      case 'reaction':
+        if (payload.previousReactions !== undefined) {
+          const previous = MessageBuilder.buildReactionMessage({
+            originalMessageId: payload.targetMessageId,
+            type: payload.previousReactions,
+          });
+          await this.injectOptimisticMessage(previous, conversation);
+        }
+        return;
+      case 'edit':
+        if (payload.previousEvent !== undefined && (await this.restoreEditedMessage(conversation, payload))) {
+          this.notifyChangeUndone('edit');
+        }
+        return;
+      case 'delete':
+      case 'hide':
+        if (
+          payload.removedEvent !== undefined &&
+          (await this.restoreRemovedMessage(conversation, payload.removedEvent))
+        ) {
+          this.notifyChangeUndone('delete');
+        }
+    }
+  }
+
+  /**
+   * The stored record gets the version from before the edit back, with nothing left over from the edit. `false` when
+   * the edit is no longer what is shown, e.g. because a later edit replaced it.
+   */
+  private async restoreEditedMessage(
+    conversation: Conversation,
+    {messageId, previousEvent}: OutboxEditPayload,
+  ): Promise<boolean> {
+    const current = await this.eventService.loadEvent(conversation.id, messageId);
+    if (current === undefined || current.id !== messageId || previousEvent === undefined) {
+      return false;
+    }
+    const leftOver = Object.fromEntries(
+      Object.keys(current)
+        .filter(key => {
+          return !(key in previousEvent);
+        })
+        .map(key => {
+          return [key, undefined];
+        }),
+    );
+    // The shown message is replaced by the update of the record.
+    await this.eventService.replaceEvent({...leftOver, ...previousEvent, primary_key: current.primary_key});
+    return true;
+  }
+
+  /** `false` when the message is there already */
+  private async restoreRemovedMessage(conversation: Conversation, removed: StoredEvent): Promise<boolean> {
+    if (
+      typeof removed.id !== 'string' ||
+      (await this.eventService.loadEvent(conversation.id, removed.id)) !== undefined
+    ) {
+      return false;
+    }
+    const {primary_key: _primaryKey, ...event} = removed;
+    await this.eventRepository.injectEvent(event as ClientConversationEvent);
+    return true;
+  }
+
+  /** Called when an edit or a removal was taken back because it could not be sent. Returns how to stop listening. */
+  public onChangeUndone(listener: (change: 'edit' | 'delete') => void): () => void {
+    this.changeUndoneListeners.add(listener);
+    return () => {
+      this.changeUndoneListeners.delete(listener);
+    };
+  }
+
+  private notifyChangeUndone(change: 'edit' | 'delete'): void {
+    for (const listener of this.changeUndoneListeners) {
+      listener(change);
+    }
+  }
 
   // Holds
   //
@@ -3338,19 +3624,22 @@ export class MessageRepository {
    */
   private async enqueueChange(payload: MessageChangePayload): Promise<EnqueueOutcome<unknown>> {
     const correlationKey = messageCorrelationKey(payload);
-    const targetMessageId = payload.type === 'edit' ? payload.originalMessageId : payload.targetMessageId;
+    const targetMessageId = changeTargetOf(payload);
     const followsTarget =
       this.findPendingMessage(targetMessageId) !== undefined || this.findPendingMessage(correlationKey) !== undefined;
-    const enqueueChangeRequest = (): Promise<EnqueueOutcome<unknown>> => {
-      return this.outboxKinds.messageChange.enqueue({
-        payload,
-        correlationKey,
-        laneKey: laneOfChanges(payload.conversationId),
-      });
-    };
-    // A running attempt of the change sent an older payload.
-    const enqueueInLaneOfChanges = (): Promise<EnqueueOutcome<unknown>> => {
-      return this.enqueueAgainIfAttemptEnded(enqueueChangeRequest, enqueueChangeRequest);
+    const enqueueInLaneOfChanges = (attemptEnding?: EnqueueOutcome<unknown>): Promise<EnqueueOutcome<unknown>> => {
+      const enqueueRequest = async (ended?: EnqueueOutcome<unknown>): Promise<EnqueueOutcome<unknown>> => {
+        const change = await this.followingEarlierEdit(payload, ended ?? attemptEnding);
+        return this.outboxKinds.messageChange.enqueue({
+          payload: change,
+          correlationKey: messageCorrelationKey(change),
+          laneKey: laneOfChanges(payload.conversationId),
+        });
+      };
+      // A running attempt of the change sent an older payload.
+      return this.enqueueAgainIfAttemptEnded(() => {
+        return enqueueRequest();
+      }, enqueueRequest);
     };
     if (payload.type === 'hide' || !followsTarget) {
       return enqueueInLaneOfChanges();
@@ -3363,21 +3652,45 @@ export class MessageRepository {
           laneKey: laneOfMessages(payload.conversationId),
         });
       },
-      // The earlier version went out meanwhile, so this is a change to a message that was sent.
+      // The earlier version ended meanwhile, so this is a change to a message that was sent or is gone.
       enqueueInLaneOfChanges,
     );
   }
 
   /**
+   * An edit that waited for the running attempt of an earlier edit of the same message edits what that edit made,
+   * because the message it was written for was replaced when the earlier edit went through.
+   */
+  private async followingEarlierEdit(
+    payload: MessageChangePayload,
+    attemptEnding: EnqueueOutcome<unknown> | undefined,
+  ): Promise<MessageChangePayload> {
+    if (payload.type !== 'edit' || attemptEnding?.outcome !== 'operation-succeeded') {
+      return payload;
+    }
+    const earlier = attemptEnding.operation.payload as MessageChangePayload;
+    if (earlier.type !== 'edit') {
+      return payload;
+    }
+    const conversation = this.conversationState.findConversation(payload.conversationId);
+    if (conversation !== undefined) {
+      // The edit that went through may never have been shown here, and this edit replaces what it made.
+      await this.ensureShown(conversation, earlier);
+    }
+    const shownEvent = await this.eventService.loadEvent(payload.conversationId.id, earlier.messageId);
+    return {...payload, originalMessageId: earlier.messageId, previousEvent: shownEvent ?? payload.previousEvent};
+  }
+
+  /**
    * An enqueue with the key of a running attempt answers how that attempt ended and doesn't queue the payload, so
-   * `enqueueAgain` queues it instead. The kernel should queue the payload itself.
+   * `enqueueAgain` queues it instead, told how the attempt ended. The kernel should queue the payload itself.
    */
   private async enqueueAgainIfAttemptEnded(
     enqueue: () => Promise<EnqueueOutcome<unknown>>,
-    enqueueAgain: () => Promise<EnqueueOutcome<unknown>>,
+    enqueueAgain: (attemptEnding: EnqueueOutcome<unknown>) => Promise<EnqueueOutcome<unknown>>,
   ): Promise<EnqueueOutcome<unknown>> {
     const enqueueResult = await enqueue();
-    return enqueueResult.outcome === 'operation-succeeded' ? enqueueAgain() : enqueueResult;
+    return endsRunningAttempt(enqueueResult) ? enqueueAgain(enqueueResult) : enqueueResult;
   }
 
   /** `undefined` once the message went through, or when it never was in the outbox */
@@ -3417,6 +3730,24 @@ export class MessageRepository {
     }
     const pending = this.findPendingMessage(messageId);
     return pending !== undefined && !this.isUnconfirmed(pending);
+  }
+
+  /**
+   * Counts the text and file messages that still have to go out, for the warning at logout. Failed messages,
+   * changes and pings don't count.
+   */
+  public countPendingMessages(): number {
+    return this.waitingMessages.size;
+  }
+
+  /** The outbox also reports the operations it loads at startup as changed, so the count covers them too. */
+  private trackWaitingMessage(operation: OperationView<MessagePayload>): void {
+    const isMessage = operation.payload.type === 'text' || operation.payload.type === 'asset';
+    if (isMessage && this.isUnsent(operation)) {
+      this.waitingMessages.add(operation.id);
+    } else {
+      this.waitingMessages.delete(operation.id);
+    }
   }
 
   // Shared by the kinds
