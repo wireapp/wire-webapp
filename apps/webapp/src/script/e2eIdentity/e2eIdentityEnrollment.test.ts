@@ -21,6 +21,7 @@ import {waitFor} from '@testing-library/react';
 import {CredentialType} from '../core/messagingProtocols/mls';
 import {LowPrecisionTaskScheduler} from '../core/util/lowPrecisionTaskScheduler';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {noop} from 'noop-esm';
 import {task} from 'true-myth';
 import {container} from 'tsyringe';
@@ -98,7 +99,12 @@ const modalMock = jest.spyOn(PrimaryModal, 'show');
 
 describe('E2EIHandler', () => {
   const clock = createDeterministicClock({initialUnixEpochMicroseconds: 1_700_000_000_000_000n});
-  const params = {discoveryUrl: 'http://example.com', gracePeriodInSeconds: 30, clock};
+  const params = {
+    discoveryUrl: 'http://example.com',
+    fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+    gracePeriodInSeconds: 30,
+    clock,
+  };
   const user = new User('userId', 'domain', translateForTest);
   user.name('John Doe');
   user.username('johndoe');

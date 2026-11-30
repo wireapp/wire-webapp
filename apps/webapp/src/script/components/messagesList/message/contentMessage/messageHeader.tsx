@@ -110,6 +110,7 @@ export function MessageHeader({
   uieName = '',
   children,
 }: MessageHeaderParams): ReactElement {
+  const {fireAndForgetInvoker} = useApplicationContext();
   const {user: sender} = useKoSubscribableChildren(message, ['user']);
   const {isAvailable, isBlocked} = useKoSubscribableChildren(sender, ['isAvailable', 'isBlocked']);
 
@@ -119,6 +120,7 @@ export function MessageHeader({
         <Avatar
           tabIndex={focusTabIndex}
           participant={sender}
+          fireAndForgetInvoker={fireAndForgetInvoker}
           onAvatarClick={onClickAvatar}
           avatarSize={AVATAR_SIZE.X_SMALL}
         />

@@ -122,15 +122,16 @@ describe('CellsRepository bulk Bin actions', () => {
         {Name: 'delete', JobUuid: 'second-job'},
       ],
     };
-    const resolved = jest.fn();
-
     const deletion = repository.deleteNodes({uuids: ['file-uuid', 'folder-uuid'], permanently: true});
-    void deletion.then(resolved);
-    await Promise.resolve();
+    const deletionCompletion = (async (): Promise<boolean> => {
+      await deletion;
+      return true;
+    })();
+    const isDeletionResolved = await Promise.race([deletionCompletion, Promise.resolve(false)]);
 
     expect(deleteNodes).toHaveBeenCalledTimes(1);
     expect(deleteNodes).toHaveBeenCalledWith({uuids: ['file-uuid', 'folder-uuid'], permanently: true});
-    expect(resolved).not.toHaveBeenCalled();
+    expect(isDeletionResolved).toBe(false);
 
     completions[0](response);
     await expect(deletion).resolves.toBe(response);

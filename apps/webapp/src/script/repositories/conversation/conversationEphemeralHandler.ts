@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isUndefined} from '@sindresorhus/is';
 import ko from 'knockout';
 
@@ -70,7 +71,11 @@ export class ConversationEphemeralHandler extends AbstractConversationEventHandl
     return isTimerReset ? messageTimer : clamp(messageTimer, TIMER_RANGE.MIN, TIMER_RANGE.MAX);
   }
 
-  constructor(eventService: EventService, eventListeners: Record<string, (...args: any[]) => void>) {
+  constructor(
+    eventService: EventService,
+    eventListeners: Record<string, (...args: any[]) => void>,
+    private readonly fireAndForgetInvoker: FireAndForgetInvoker,
+  ) {
     super();
 
     const defaultEventListeners = {onMessageTimeout: noop};
@@ -137,8 +142,11 @@ export class ConversationEphemeralHandler extends AbstractConversationEventHandl
           ephemeral_started: Number(messageEntity.ephemeral_started()),
         };
 
-        if (messageEntity.primary_key !== undefined) {
-          this.eventService.updateEvent(messageEntity.primary_key, changes);
+        const primaryKey = messageEntity.primary_key;
+        if (!isUndefined(primaryKey)) {
+          this.fireAndForgetInvoker.fireAndForget(async () => {
+            await this.eventService.updateEvent(primaryKey, changes);
+          });
         }
         break;
       }
@@ -200,8 +208,11 @@ export class ConversationEphemeralHandler extends AbstractConversationEventHandl
       ephemeral_expires: true,
     };
 
-    if (messageEntity.primary_key !== undefined) {
-      this.eventService.updateEvent(messageEntity.primary_key, changes);
+    const primaryKey = messageEntity.primary_key;
+    if (!isUndefined(primaryKey)) {
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.eventService.updateEvent(primaryKey, changes);
+      });
     }
     this.logger.info(`Obfuscated asset message '${messageEntity.id}'`);
   }
@@ -221,8 +232,11 @@ export class ConversationEphemeralHandler extends AbstractConversationEventHandl
       ephemeral_expires: true,
     };
 
-    if (messageEntity.primary_key !== undefined) {
-      this.eventService.updateEvent(messageEntity.primary_key, changes);
+    const primaryKey = messageEntity.primary_key;
+    if (!isUndefined(primaryKey)) {
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.eventService.updateEvent(primaryKey, changes);
+      });
     }
     this.logger.info(`Obfuscated image message '${messageEntity.id}'`);
   }
@@ -271,8 +285,11 @@ export class ConversationEphemeralHandler extends AbstractConversationEventHandl
       ephemeral_expires: true,
     };
 
-    if (messageEntity.primary_key !== undefined) {
-      this.eventService.updateEvent(messageEntity.primary_key, changes);
+    const primaryKey = messageEntity.primary_key;
+    if (!isUndefined(primaryKey)) {
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.eventService.updateEvent(primaryKey, changes);
+      });
     }
     this.logger.info(`Obfuscated text message '${messageEntity.id}'`);
   }

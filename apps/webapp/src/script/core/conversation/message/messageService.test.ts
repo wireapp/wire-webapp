@@ -26,6 +26,7 @@ import {StatusCodes} from 'http-status-codes';
 import {v4 as uuidv4} from 'uuid';
 
 import {APIClient} from '../../../apiClient/apiClient';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {GenericMessage, Text} from '@wireapp/protocol-messaging';
 
 import {MessageService} from './messageService';
@@ -94,7 +95,10 @@ const apiClients: APIClient[] = [];
 const buildMessageService = async (): Promise<
   readonly [MessageService, {readonly apiClient: APIClient; readonly proteusService: ProteusService}]
 > => {
-  const apiClient = new APIClient({platform: nodePlatform});
+  const apiClient = new APIClient({
+    platform: nodePlatform,
+    fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+  });
   apiClients.push(apiClient);
   const [proteusService] = await buildProteusService();
   const messageService = new MessageService(apiClient, proteusService);

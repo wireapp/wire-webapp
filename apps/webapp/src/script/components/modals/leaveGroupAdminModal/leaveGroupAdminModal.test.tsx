@@ -20,6 +20,7 @@
 import React from 'react';
 
 import {act, fireEvent, render, waitFor, type RenderResult} from '@testing-library/react';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {User} from '../../../repositories/entity/user';
 import {generateConversation} from '../../../../../test/helper/conversationGenerator';
@@ -44,9 +45,13 @@ jest.mock('./adminSearchInput', () => {
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
 );
+const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: jest.fn()});
 
 const renderModalWithRootProvider = (): RenderResult => {
-  return render(withTheme(<LeaveGroupAdminModal translate={translateForTest} />), {wrapper: rootProviderWrapper});
+  return render(
+    withTheme(<LeaveGroupAdminModal translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />),
+    {wrapper: rootProviderWrapper},
+  );
 };
 
 const createEligibleUser = (id: string): User => {

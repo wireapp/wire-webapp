@@ -18,6 +18,7 @@
  */
 
 import ko from 'knockout';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {DefaultConversationRoleName} from '../apiClient/conversation/conversationRole';
 import {FEATURE_KEY, FEATURE_STATUS, type FeatureList} from '../apiClient/team/feature/featureList.types';
 
@@ -129,7 +130,9 @@ describe('ActionsViewModel.leaveConversation', () => {
 
     const {vm} = buildActionsViewModel({selfUser, translate});
 
-    void vm.blockUser(userToBlock);
+    createFireAndForgetInvoker({reportError: jest.fn()}).fireAndForget(() => {
+      return vm.blockUser(userToBlock);
+    });
 
     expect(translate).toHaveBeenCalledWith('modalUserBlockAction');
     expect(translate).toHaveBeenCalledWith('modalUserBlockMessage', {user: userToBlock.name()});
@@ -156,7 +159,9 @@ describe('ActionsViewModel.leaveConversation', () => {
 
       const {vm} = buildActionsViewModel({translate: translateForTest, selfUser, teamFeatures: undefined});
 
-      void vm.leaveConversation(conversation);
+      createFireAndForgetInvoker({reportError: jest.fn()}).fireAndForget(() => {
+        return vm.leaveConversation(conversation);
+      });
 
       expect(PrimaryModal.show).toHaveBeenCalledWith(
         PrimaryModal.type.OPTION,
@@ -185,7 +190,9 @@ describe('ActionsViewModel.leaveConversation', () => {
         teamFeatures: featureWithPreventAdminLessGroups,
       });
 
-      void vm.leaveConversation(conversation);
+      createFireAndForgetInvoker({reportError: jest.fn()}).fireAndForget(() => {
+        return vm.leaveConversation(conversation);
+      });
 
       expect(PrimaryModal.show).toHaveBeenCalledWith(
         PrimaryModal.type.OPTION,

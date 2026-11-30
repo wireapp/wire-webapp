@@ -18,6 +18,7 @@
  */
 
 import {fireEvent, render, waitFor, act} from '@testing-library/react';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {noop} from 'noop-esm';
 import {container} from 'tsyringe';
 
@@ -30,10 +31,11 @@ import {LinkPreview} from '../../../../repositories/entity/message/linkPreview';
 import {MediumImage} from '../../../../repositories/entity/message/mediumImage';
 import {Text} from '../../../../repositories/entity/message/text';
 import {User} from '../../../../repositories/entity/user';
-import {withTheme, withThemeAndRootContext} from '../../../../auth/util/test/testUtil';
+import {withThemeAndRootContext} from '../../../../auth/util/test/testUtil';
 import {MessageCategory} from '../../../../message/messageCategory';
 import {
   createRootContextValueForTest,
+  createExecutingFireAndForgetInvokerForTest,
   createRootProviderWrapperForTest,
 } from '../../../testSupport/rootContextTestSupport';
 import {translateForTest} from '../../../../util/test/translateForTest';
@@ -108,8 +110,13 @@ const createAudioMessage = (): ContentMessage => {
 };
 
 describe('Collection', () => {
+  const reportFireAndForgetError = jest.fn<void, [unknown]>();
+  const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: reportFireAndForgetError});
   const rootProviderWrapper = createRootProviderWrapperForTest(
-    createRootContextValueForTest({translate: translateForTest}),
+    createRootContextValueForTest({
+      fireAndForgetInvoker,
+      translate: translateForTest,
+    }),
   );
   const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
   const messages = [createImageMessage(), createLinkMessage(), createAudioMessage(), createFileMessage()];
@@ -142,6 +149,7 @@ describe('Collection', () => {
     conversation.cellsState(CONVERSATION_CELLS_STATE.READY);
     const wrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
+        fireAndForgetInvoker,
         translate: translateForTest,
         isFeatureToggleEnabled: name => {
           return name === driveOffboardingFeatureToggleName && isEnabled;
@@ -162,6 +170,10 @@ describe('Collection', () => {
       ),
     );
 
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
+    expect(reportFireAndForgetError).not.toHaveBeenCalled();
     await waitFor(() => {
       expect(view.getAllByText('CollectionItem')).toHaveLength(messages.length);
     });
@@ -172,7 +184,7 @@ describe('Collection', () => {
     const config = Config.getConfig();
     jest.spyOn(Config, 'getConfig').mockReturnValue({...config, FEATURE: {...config.FEATURE, ENABLE_CELLS: true}});
     const view = render(
-      withTheme(
+      withThemeAndRootContext(
         <Collection
           assetRepository={mockAssetRepository}
           conversation={conversation}
@@ -180,10 +192,14 @@ describe('Collection', () => {
           messageRepository={mockMessageRepository}
           selfUser={mockSelfUser}
         />,
+        rootProviderWrapper,
       ),
-      {wrapper: rootProviderWrapper},
     );
 
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
+    expect(reportFireAndForgetError).not.toHaveBeenCalled();
     await waitFor(() => {
       expect(view.getAllByText('CollectionItem')).toHaveLength(messages.length);
     });
@@ -192,7 +208,7 @@ describe('Collection', () => {
 
   it('displays all image assets', async () => {
     const {getAllByText, getByText, queryByText} = render(
-      withTheme(
+      withThemeAndRootContext(
         <Collection
           assetRepository={mockAssetRepository}
           conversation={conversation}
@@ -200,10 +216,14 @@ describe('Collection', () => {
           messageRepository={mockMessageRepository}
           selfUser={mockSelfUser}
         />,
+        rootProviderWrapper,
       ),
-      {wrapper: rootProviderWrapper},
     );
 
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
+    expect(reportFireAndForgetError).not.toHaveBeenCalled();
     await waitFor(() => {
       return getAllByText('CollectionItem');
     });
@@ -221,7 +241,7 @@ describe('Collection', () => {
     mockConversationRepository.getEventsForCategory.mockResolvedValueOnce(imageMessages);
 
     const {getAllByText, getByText} = render(
-      withTheme(
+      withThemeAndRootContext(
         <Collection
           assetRepository={mockAssetRepository}
           messageRepository={mockMessageRepository}
@@ -229,10 +249,14 @@ describe('Collection', () => {
           conversationRepository={mockConversationRepository as any}
           selfUser={mockSelfUser}
         />,
+        rootProviderWrapper,
       ),
-      {wrapper: rootProviderWrapper},
     );
 
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
+    expect(reportFireAndForgetError).not.toHaveBeenCalled();
     await waitFor(() => {
       return getAllByText('CollectionItem');
     });
@@ -245,7 +269,7 @@ describe('Collection', () => {
   it('should display search results when term is typed', async () => {
     jest.useFakeTimers();
     const {getAllByText, queryByText, getByTestId} = render(
-      withTheme(
+      withThemeAndRootContext(
         <Collection
           assetRepository={mockAssetRepository}
           messageRepository={mockMessageRepository}
@@ -253,10 +277,14 @@ describe('Collection', () => {
           conversationRepository={mockConversationRepository as any}
           selfUser={mockSelfUser}
         />,
+        rootProviderWrapper,
       ),
-      {wrapper: rootProviderWrapper},
     );
 
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
+    expect(reportFireAndForgetError).not.toHaveBeenCalled();
     await waitFor(() => {
       return getAllByText('CollectionItem');
     });
@@ -283,7 +311,7 @@ describe('Collection', () => {
     jest.useFakeTimers();
 
     const {getAllByText, getByTestId, queryByText} = render(
-      withTheme(
+      withThemeAndRootContext(
         <Collection
           assetRepository={mockAssetRepository}
           messageRepository={mockMessageRepository}
@@ -291,8 +319,8 @@ describe('Collection', () => {
           conversationRepository={mockConversationRepository as any}
           selfUser={mockSelfUser}
         />,
+        rootProviderWrapper,
       ),
-      {wrapper: rootProviderWrapper},
     );
 
     await waitFor(() => {
@@ -311,7 +339,10 @@ describe('Collection', () => {
 
 describe('FullSearch', () => {
   const rootProviderWrapper = createRootProviderWrapperForTest(
-    createRootContextValueForTest({translate: translateForTest}),
+    createRootContextValueForTest({
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+      translate: translateForTest,
+    }),
   );
 
   afterEach(() => {
@@ -326,9 +357,9 @@ describe('FullSearch', () => {
       query: 'term',
     });
 
-    const {getByTestId} = render(withTheme(<FullSearch change={change} searchProvider={searchProvider} />), {
-      wrapper: rootProviderWrapper,
-    });
+    const {getByTestId} = render(
+      withThemeAndRootContext(<FullSearch change={change} searchProvider={searchProvider} />, rootProviderWrapper),
+    );
 
     await act(async () => {
       fireEvent.change(getByTestId('full-search-header-input'), {target: {value: ' term '}});
@@ -351,9 +382,9 @@ describe('FullSearch', () => {
     jest.useFakeTimers();
     const searchProvider = jest.fn().mockResolvedValue({messageEntities: [], query: 'term'});
 
-    const {getByTestId, getByText, queryByText} = render(withTheme(<FullSearch searchProvider={searchProvider} />), {
-      wrapper: rootProviderWrapper,
-    });
+    const {getByTestId, getByText, queryByText} = render(
+      withThemeAndRootContext(<FullSearch searchProvider={searchProvider} />, rootProviderWrapper),
+    );
 
     await act(async () => {
       fireEvent.change(getByTestId('full-search-header-input'), {target: {value: 'term'}});
@@ -388,8 +419,7 @@ describe('FullSearch', () => {
     });
 
     const {container: renderedContainer, getByTestId} = render(
-      withTheme(<FullSearch searchProvider={searchProvider} />),
-      {wrapper: rootProviderWrapper},
+      withThemeAndRootContext(<FullSearch searchProvider={searchProvider} />, rootProviderWrapper),
     );
     const input = getByTestId('full-search-header-input');
 

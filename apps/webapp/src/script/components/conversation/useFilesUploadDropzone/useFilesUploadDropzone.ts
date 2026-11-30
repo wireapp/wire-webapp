@@ -55,6 +55,7 @@ interface UseFilesUploadDropzoneParams {
   isDisabled: boolean;
   isFileDropAllowed: boolean;
   cellsRepository: CellsRepository;
+  fireAndForgetInvoker: RootContextValue['fireAndForgetInvoker'];
   translate: RootContextValue['translate'];
   conversation?: Pick<Conversation, 'id' | 'qualifiedId'>;
   buildFileMetadata?: typeof buildCellFileMetadata;
@@ -75,6 +76,7 @@ export const useFilesUploadDropzone = ({
   isCellsEnabled,
   isFileDropAllowed,
   cellsRepository,
+  fireAndForgetInvoker,
   translate,
   conversation = {id: '', qualifiedId: {id: '', domain: ''}},
   buildFileMetadata = buildCellFileMetadata,
@@ -103,11 +105,13 @@ export const useFilesUploadDropzone = ({
     onDrop: createFileDropHandler({
       isFileDropAllowed,
       onFileDrop: checkFileSharingPermission((acceptedFiles: File[], rejectedFiles: FileRejection[]) => {
-        void processIncomingFiles(acceptedFiles, rejectedFiles, files, MAX_SIZE, MAX_FILES, conversation.id).catch(
-          (error: unknown) => {
+        fireAndForgetInvoker.fireAndForget(async () => {
+          try {
+            await processIncomingFiles(acceptedFiles, rejectedFiles, files, MAX_SIZE, MAX_FILES, conversation.id);
+          } catch (error: unknown) {
             logger.error('Processing incoming files failed', {error});
-          },
-        );
+          }
+        });
       }, translate),
     }),
     onError: (error: Error) => {

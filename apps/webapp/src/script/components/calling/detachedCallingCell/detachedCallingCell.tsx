@@ -37,6 +37,7 @@ interface DetachedCallingCellProps {
   propertiesRepository: PropertiesRepository;
   callingRepository: CallingRepository;
   fireAndForgetInvoker: FireAndForgetInvoker;
+  cancelScreenSelection: () => void;
   toggleScreenshare: (call: Call, desktopScreenShareMenu: DesktopScreenShareMenu) => void;
   callState?: CallState;
   userState?: UserState;
@@ -46,6 +47,7 @@ export const DetachedCallingCell: FunctionComponent<DetachedCallingCellProps> = 
   propertiesRepository,
   callingRepository,
   fireAndForgetInvoker,
+  cancelScreenSelection,
   toggleScreenshare,
   callState = container.resolve(CallState),
   userState = container.resolve(UserState),
@@ -70,6 +72,7 @@ export const DetachedCallingCell: FunctionComponent<DetachedCallingCellProps> = 
           propertiesRepository={propertiesRepository}
           callingRepository={callingRepository}
           fireAndForgetInvoker={fireAndForgetInvoker}
+          cancelScreenSelection={cancelScreenSelection}
           toggleScreenshare={toggleScreenshare}
         />
       </WindowContextProvider>

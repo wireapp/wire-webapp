@@ -17,11 +17,14 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+
 import {getLogger} from '../../../logger/getLogger';
 
 interface IntervalTask {
   firingDate: number;
-  task: () => void;
+  task: () => Promise<unknown> | void;
+  fireAndForgetInvoker: FireAndForgetInvoker;
 }
 
 interface ScheduleLowPrecisionTaskParams extends IntervalTask {
@@ -37,7 +40,13 @@ interface CancelLowPrecisionTaskParams {
 const logger = getLogger('@wireapp/core/TaskScheduler');
 const intervals: Record<number, {timeoutId: NodeJS.Timeout; tasks: Record<string, IntervalTask>}> = {};
 
-const addTask = ({key, firingDate, task, intervalDelay}: ScheduleLowPrecisionTaskParams): void => {
+const addTask = ({
+  fireAndForgetInvoker,
+  key,
+  firingDate,
+  task,
+  intervalDelay,
+}: ScheduleLowPrecisionTaskParams): void => {
   const existingIntervalId = intervals[intervalDelay]?.timeoutId;
   if (existingIntervalId !== undefined) {
     clearInterval(existingIntervalId);
@@ -45,9 +54,9 @@ const addTask = ({key, firingDate, task, intervalDelay}: ScheduleLowPrecisionTas
 
   const tasks = intervals[intervalDelay]?.tasks ?? {};
 
-  tasks[key] = {firingDate, task};
+  tasks[key] = {firingDate, task, fireAndForgetInvoker};
 
-  const timeoutId = setInterval(async () => {
+  const timeoutId = setInterval(() => {
     const nowTime = new Date().getTime();
 
     const tasks = intervals[intervalDelay]?.tasks;
@@ -64,10 +73,12 @@ const addTask = ({key, firingDate, task, intervalDelay}: ScheduleLowPrecisionTas
       }
 
       if (intervalTask.firingDate <= nowTime) {
-        const {task} = intervalTask;
+        const {fireAndForgetInvoker, task} = intervalTask;
         logger.info(`Executing task with key "${key}"`);
         delete tasks[key];
-        task();
+        fireAndForgetInvoker.fireAndForget(async () => {
+          await task();
+        });
       }
     }
   }, intervalDelay);

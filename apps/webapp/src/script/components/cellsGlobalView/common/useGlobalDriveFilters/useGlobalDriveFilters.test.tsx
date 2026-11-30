@@ -18,6 +18,7 @@
  */
 
 import {renderHook} from '@testing-library/react';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import ko from 'knockout';
 import {container} from 'tsyringe';
 
@@ -61,6 +62,7 @@ const conversationRepository = {
     return [];
   },
 } as unknown as ConversationRepository;
+const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: jest.fn()});
 
 describe('useGlobalDriveFilters', () => {
   beforeEach(() => {
@@ -84,7 +86,12 @@ describe('useGlobalDriveFilters', () => {
   it('exposes file type filter items in the required display order', () => {
     const {result} = renderHook(
       () => {
-        return useGlobalDriveFilters({cellsRepository, conversationRepository, translate: translateForTest});
+        return useGlobalDriveFilters({
+          cellsRepository,
+          conversationRepository,
+          fireAndForgetInvoker,
+          translate: translateForTest,
+        });
       },
       {
         wrapper: createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateForTest})),

@@ -43,12 +43,15 @@ const mockedStore = {
 const createRecurringTaskSchedulerForTest = (): {
   fireAndForgetInvoker: FireAndForgetInvoker;
   recurringTaskScheduler: RecurringTaskScheduler;
+  reportError: jest.Mock;
 } => {
-  const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: jest.fn<void, [unknown]>()});
+  const reportError = jest.fn<void, [unknown]>();
+  const fireAndForgetInvoker = createFireAndForgetInvoker({reportError});
 
   return {
     fireAndForgetInvoker,
     recurringTaskScheduler: new RecurringTaskScheduler(mockedStore, fireAndForgetInvoker),
+    reportError,
   };
 };
 
@@ -72,6 +75,27 @@ describe('RecurringTaskScheduler', () => {
 
     await advanceJestTimersWithPromise(TimeUtil.TimeInMillis.MINUTE + 1);
     expect(task).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports scheduled task failures and reschedules recurring work', async () => {
+    await mockedStore.clearAll();
+    const {
+      fireAndForgetInvoker,
+      recurringTaskScheduler: scheduler,
+      reportError,
+    } = createRecurringTaskSchedulerForTest();
+    const taskError = new Error('Recurring task failed');
+    const task = jest.fn().mockRejectedValue(taskError);
+    const taskKey = 'failing-recurring-task';
+
+    await scheduler.registerTask({every: TimeUtil.TimeInMillis.MINUTE, task, key: taskKey});
+    await advanceJestTimersWithPromise(TimeUtil.TimeInMillis.MINUTE + 1);
+    await fireAndForgetInvoker.waitUntilAllSettled();
+
+    expect(reportError).toHaveBeenCalledWith(taskError);
+    expect(await scheduler.hasTask(taskKey)).toBe(true);
+
+    await scheduler.cancelTask(taskKey);
   });
 
   it('resumes a task after re-registering a recurring task', async () => {

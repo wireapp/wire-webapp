@@ -20,6 +20,7 @@
 import {nodePlatform} from './platform';
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {AxiosHeaders, AxiosResponse} from 'axios';
 import nock from 'nock';
 import {Maybe} from 'true-myth';
@@ -32,6 +33,11 @@ import {AccessTokenStore} from '../../auth/accessTokenStore';
 import {Cookie} from '../../auth/cookie';
 import {CookieStore} from '../../auth/cookieStore';
 import {HttpClient} from '../../http/httpClient';
+const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
+  reportError() {
+    return undefined;
+  },
+});
 
 describe('getCookieExpiration', () => {
   it.each([null, 'Infinity'] as const)('represents %s expiration as Infinity', expires => {
@@ -54,7 +60,8 @@ describe('sendRequestWithCookie', () => {
     }
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await fireAndForgetInvokerForTest.waitUntilAllSettled();
     nock.cleanAll();
     nock.restore();
     CookieStore.deleteCookie();
@@ -70,6 +77,7 @@ describe('sendRequestWithCookie', () => {
       .reply(200, {access_token: 'new-token'});
     const httpClient = new HttpClient({urls: {name: 'test', rest: backendUrl, ws: ''}}, new AccessTokenStore(), {
       cookie: nodePlatform.cookie,
+      fireAndForgetInvoker: fireAndForgetInvokerForTest,
     });
 
     const response = await sendRequestWithCookie<{access_token: string}>(httpClient, {
@@ -93,6 +101,7 @@ describe('sendRequestWithCookie', () => {
         .reply(200, {access_token: 'new-token'});
       const httpClient = new HttpClient({urls: {name: 'test', rest: backendUrl, ws: ''}}, new AccessTokenStore(), {
         cookie: nodePlatform.cookie,
+        fireAndForgetInvoker: fireAndForgetInvokerForTest,
       });
 
       const response = await sendRequestWithCookie<{access_token: string}>(httpClient, {

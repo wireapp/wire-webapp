@@ -17,11 +17,19 @@
  *
  */
 
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
+
 import {NotificationAPI} from './notificationApi';
 
 import {AccessTokenStore} from '../../auth';
 import {HttpClient} from '../../http';
 import {nodePlatform} from '../../shims/node/platform';
+
+const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
+  reportError() {
+    return undefined;
+  },
+});
 
 const domain = 'https://test.zinfra.io';
 const testConfig = {urls: {rest: domain, ws: '', name: 'test'}};
@@ -79,7 +87,10 @@ const mockedResultData = {
   time: '2022-10-18T08:34:45Z',
 };
 
-const client = new HttpClient(testConfig, mockedAccessTokenStore as AccessTokenStore, {cookie: nodePlatform.cookie});
+const client = new HttpClient(testConfig, mockedAccessTokenStore as AccessTokenStore, {
+  cookie: nodePlatform.cookie,
+  fireAndForgetInvoker: fireAndForgetInvokerForTest,
+});
 
 const notificationAPI = new NotificationAPI(client);
 

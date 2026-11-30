@@ -20,6 +20,7 @@ import {fireEvent, render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import {ThemeProvider} from '../../../../../../uiKit/identity/theme/theme';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../page/testSupport/rootContextTestSupport';
 
 import {PdfAssetOptions} from './pdfAssetOptions';
 
@@ -32,6 +33,7 @@ const renderPdfAssetOptions = (canDownload = true): {onOpen: jest.Mock; onDownlo
       <PdfAssetOptions
         labels={{menu: 'cells.options.label', open: 'cells.options.open', download: 'cells.options.download'}}
         canDownload={canDownload}
+        fireAndForgetInvoker={createExecutingFireAndForgetInvokerForTest()}
         onOpen={onOpen}
         onDownload={onDownload}
       />

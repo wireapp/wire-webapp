@@ -18,6 +18,7 @@
  */
 
 import {nodePlatform} from '../../apiClient/shims/node/platform';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {Notification} from '../../apiClient/notification/notification';
 
@@ -54,7 +55,11 @@ describe('NotificationService', () => {
       const storeEngine = new MemoryEngine();
       await storeEngine.init('NotificationService.test');
 
-      const apiClient = new APIClient({platform: nodePlatform, urls: MOCK_BACKEND});
+      const apiClient = new APIClient({
+        platform: nodePlatform,
+        urls: MOCK_BACKEND,
+        fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+      });
       apiClients.push(apiClient);
 
       const notificationService = new NotificationService(apiClient, storeEngine, mockedConversationService);
@@ -90,7 +95,11 @@ describe('NotificationService', () => {
       async source => {
         const storeEngine = new MemoryEngine();
         await storeEngine.init('NotificationService.test');
-        const apiClient = new APIClient({platform: nodePlatform, urls: MOCK_BACKEND});
+        const apiClient = new APIClient({
+          platform: nodePlatform,
+          urls: MOCK_BACKEND,
+          fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+        });
         apiClients.push(apiClient);
         const handleEvent = jest.fn(async (event: BackendEvent): Promise<HandledEventResult> => {
           return {status: 'handled', payload: {event}};
@@ -154,7 +163,11 @@ describe('NotificationService', () => {
       const storeEngine = new MemoryEngine();
       await storeEngine.init('NotificationService.test');
 
-      const apiClient = new APIClient({platform: nodePlatform, urls: MOCK_BACKEND});
+      const apiClient = new APIClient({
+        platform: nodePlatform,
+        urls: MOCK_BACKEND,
+        fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+      });
       apiClients.push(apiClient);
       const notificationService = new NotificationService(apiClient, storeEngine, mockedConversationService);
       const payload = {event: {type: 'single'}} as unknown as HandledEventPayload;
@@ -178,7 +191,11 @@ describe('NotificationService', () => {
       const storeEngine = new MemoryEngine();
       await storeEngine.init('NotificationService.test');
 
-      const apiClient = new APIClient({platform: nodePlatform, urls: MOCK_BACKEND});
+      const apiClient = new APIClient({
+        platform: nodePlatform,
+        urls: MOCK_BACKEND,
+        fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+      });
       apiClients.push(apiClient);
       const notificationService = new NotificationService(apiClient, storeEngine, mockedConversationService);
       const firstPayload = {event: {type: 'first'}} as unknown as HandledEventPayload;
@@ -207,7 +224,11 @@ describe('NotificationService', () => {
       const storeEngine = new MemoryEngine();
       await storeEngine.init('NotificationService.test');
 
-      const apiClient = new APIClient({platform: nodePlatform, urls: MOCK_BACKEND});
+      const apiClient = new APIClient({
+        platform: nodePlatform,
+        urls: MOCK_BACKEND,
+        fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+      });
       apiClients.push(apiClient);
       const notificationService = new NotificationService(apiClient, storeEngine, mockedConversationService);
 
@@ -236,7 +257,11 @@ describe('NotificationService', () => {
       const storeEngine = new MemoryEngine();
       await storeEngine.init('NotificationService.test');
 
-      const apiClient = new APIClient({platform: nodePlatform, urls: MOCK_BACKEND});
+      const apiClient = new APIClient({
+        platform: nodePlatform,
+        urls: MOCK_BACKEND,
+        fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+      });
       apiClients.push(apiClient);
       const notificationService = new NotificationService(apiClient, storeEngine, mockedConversationService);
 
@@ -264,7 +289,11 @@ describe('NotificationService', () => {
         const storeEngine = new MemoryEngine();
         await storeEngine.init('NotificationService.test');
 
-        const apiClient = new APIClient({platform: nodePlatform, urls: MOCK_BACKEND});
+        const apiClient = new APIClient({
+          platform: nodePlatform,
+          urls: MOCK_BACKEND,
+          fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+        });
         apiClients.push(apiClient);
         const notificationService = new NotificationService(apiClient, storeEngine, mockedConversationService);
         notificationService.on(NotificationService.TOPIC.NOTIFICATION_ERROR, notificationError => {

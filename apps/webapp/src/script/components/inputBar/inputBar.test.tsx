@@ -43,6 +43,7 @@ import {Config} from '../../config';
 import {disableMessagePreprocessingFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
 import {translate} from '../../util/localizerUtil';
 import {
+  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../page/testSupport/rootContextTestSupport';
@@ -92,6 +93,7 @@ describe('InputBar', () => {
   const createRootProviderWrapper = (): CreateRootProviderWrapperResult => {
     return createRootProviderWrapperForTest(
       createRootContextValueForTest({
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
         translate: translateForTest,
       }),
     );
@@ -152,7 +154,12 @@ describe('InputBar', () => {
   beforeEach(() => {
     const propertiesService = new PropertiesService();
     const selfService = new SelfService();
-    propertiesRepository = new PropertiesRepository(propertiesService, selfService, translate);
+    propertiesRepository = new PropertiesRepository(
+      propertiesService,
+      selfService,
+      translate,
+      createExecutingFireAndForgetInvokerForTest(),
+    );
   });
 
   afterEach(() => {
@@ -242,6 +249,7 @@ describe('InputBar', () => {
 
     const renderWithMessagePreprocessingDisabled = (isDisabled: boolean): RenderResult => {
       const featureToggleRootContextValue = createRootContextValueForTest({
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
         isFeatureToggleEnabled: (featureToggleName: string) => {
           return featureToggleName === disableMessagePreprocessingFeatureToggleName && isDisabled;
         },

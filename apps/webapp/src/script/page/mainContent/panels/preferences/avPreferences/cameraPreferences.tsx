@@ -48,7 +48,7 @@ const CameraPreferencesComponent: FunctionComponent<CameraPreferencesProps> = ({
   refreshStream,
   hasActiveCameraStream,
 }: CameraPreferencesProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const [isRequesting, setIsRequesting] = useState(false);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const videoElement = useRef<HTMLVideoElement>(null);
@@ -100,8 +100,10 @@ const CameraPreferencesComponent: FunctionComponent<CameraPreferencesProps> = ({
   };
 
   useEffect(() => {
-    void debouncedRequestStream();
-  }, [videoInputDeviceId, videoInputDevices.length, debouncedRequestStream]);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await debouncedRequestStream();
+    });
+  }, [videoInputDeviceId, videoInputDevices.length, debouncedRequestStream, fireAndForgetInvoker]);
 
   useEffect(() => {
     if (videoElement.current !== null && stream !== null) {

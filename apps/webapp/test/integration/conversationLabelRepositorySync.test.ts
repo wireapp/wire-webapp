@@ -18,6 +18,7 @@
  */
 
 import {isNullOrUndefined} from '@sindresorhus/is';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import ko from 'knockout';
 import {asyncNoop} from 'noop-esm';
 import {
@@ -71,6 +72,7 @@ describe('ConversationLabelRepository Integration - Synchronization Fix', () => 
       }),
       propertiesService,
       translate,
+      createFireAndForgetInvoker({reportError: jest.fn()}),
     );
   });
 

@@ -18,6 +18,7 @@
  */
 
 import {isUint8Array, isUndefined} from '@sindresorhus/is';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import {container} from 'tsyringe';
 import {omit} from 'underscore';
@@ -86,6 +87,7 @@ type BackupRepositoryTestFixture = readonly [BackupRepository, BackupRepositoryT
 
 async function buildBackupRepository(testFactory: TestFactory): Promise<BackupRepositoryTestFixture> {
   const storageService = container.resolve(StorageService);
+  const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: jest.fn()});
   const engine = await createStorageEngine('test', DatabaseTypes.PERMANENT);
   storageService.init(engine);
 
@@ -102,7 +104,7 @@ async function buildBackupRepository(testFactory: TestFactory): Promise<BackupRe
   jest.spyOn(conversationRepository, 'updateConversations');
   jest.spyOn(conversationRepository, 'syncDeletedConversations').mockResolvedValue(undefined);
   return [
-    new BackupRepository(backupService, conversationRepository),
+    new BackupRepository(backupService, conversationRepository, fireAndForgetInvoker),
     {backupService, conversationRepository, storageService},
   ] as const;
 }

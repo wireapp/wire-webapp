@@ -18,11 +18,12 @@
  */
 
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
-import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
 import {task} from 'true-myth';
 
+import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
 import {User} from '../../../repositories/entity/user';
 import {
+  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
@@ -64,19 +65,22 @@ const expectClosed = async (): Promise<void> => {
 
 const renderModal = (joinMeeting: jest.Mock = jest.fn().mockResolvedValue(true)): void => {
   const rootProviderWrapper = createRootProviderWrapperForTest(
-    createRootContextValueForTest({translate: translateForTest}),
+    createRootContextValueForTest({
+      translate: translateForTest,
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+    }),
   );
 
   render(
-    <ThemeProvider>
+    withThemeAndRootContext(
       <MeetingPrepModal
         participant={participant}
         requestPreviewStream={pendingPreview}
         releasePreviewStream={jest.fn()}
         joinMeeting={joinMeeting}
-      />
-    </ThemeProvider>,
-    {wrapper: rootProviderWrapper},
+      />,
+      rootProviderWrapper,
+    ),
   );
 };
 

@@ -17,14 +17,23 @@
  *
  */
 
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {isUndefined} from '@sindresorhus/is';
 import {STATE} from '@wireapp/avs';
+
 import {GROUP_CONVERSATION_TYPE} from '../apiClient/conversation/conversation';
 
 import {PrimaryModal} from '../components/modals/primaryModal';
+import type {QualifiedId} from '../apiClient/user/qualifiedId';
+import {Call} from '../repositories/calling/call';
 import {LEAVE_CALL_REASON} from '../repositories/calling/enum/leaveCallReason';
+import {DesktopScreenShareMenu} from '../repositories/calling/callState';
+import type {Participant} from '../repositories/calling/participant';
 import {Conversation} from '../repositories/entity/conversation';
+import type {ElectronDesktopCapturerSource} from '../repositories/media/mediaDevicesHandler';
 import {type Translate} from '../util/localizerUtil';
 import {createUuid} from '../util/uuid';
+import {matchQualifiedIds} from '../util/qualifiedId';
 
 import {
   buildCall,
@@ -32,6 +41,8 @@ import {
   callState,
   mockAudioRepository,
   mockCallingRepository,
+  mockMediaDevicesHandler,
+  mockMediaStreamHandler,
 } from './callingViewModel.mocks';
 import {AudioType} from '../repositories/audio/audioType';
 import {translateForTest} from '../util/test/translateForTest';
@@ -43,8 +54,14 @@ describe('CallingViewModel', () => {
   afterEach(() => {
     callState.calls.removeAll();
     PrimaryModal.show = originalPrimaryModalShow;
+    (mockCallingRepository.findCall as jest.Mock).mockReset();
     (mockCallingRepository.startCall as jest.Mock).mockReset();
+    (mockCallingRepository.toggleScreenshare as jest.Mock).mockReset().mockResolvedValue(undefined);
     (mockAudioRepository.loop as jest.Mock).mockClear();
+    (mockMediaDevicesHandler.getScreenSources as jest.Mock).mockReset().mockResolvedValue([]);
+    (mockMediaStreamHandler.selectScreenToShare as jest.Mock).mockReset().mockImplementation(async showSelection => {
+      await showSelection();
+    });
     jest.clearAllMocks();
   });
 
@@ -139,6 +156,211 @@ describe('CallingViewModel', () => {
     });
   });
 
+  describe('screen sharing', () => {
+    function createScreenSource(sourceId: string): ElectronDesktopCapturerSource {
+      return {
+        display_id: '',
+        id: sourceId,
+        name: sourceId,
+        thumbnail: {} as HTMLCanvasElement,
+      };
+    }
+
+    function mockCallScreenSharingState(call: Call, isSharingScreen: boolean): void {
+      jest.spyOn(call, 'getSelfParticipant').mockReturnValue({
+        sharesScreen: () => {
+          return isSharingScreen;
+        },
+      } as unknown as Participant);
+    }
+
+    function registerActiveCall(call: Call): void {
+      callState.calls.push(call);
+      (mockCallingRepository.findCall as jest.Mock).mockImplementation((conversationId: QualifiedId) => {
+        return callState.calls().find(callInState => {
+          return matchQualifiedIds(callInState.conversation.qualifiedId, conversationId);
+        });
+      });
+    }
+
+    it('does not keep tracked work pending after the user cancels screen selection', async () => {
+      const [callingViewModel, {fireAndForgetInvoker}] = buildCallingViewModel(translateForTest);
+      const call = buildCall(new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest));
+      registerActiveCall(call);
+      mockCallScreenSharingState(call, false);
+      (mockMediaDevicesHandler.getScreenSources as jest.Mock).mockResolvedValue([
+        createScreenSource('screen:first'),
+        createScreenSource('window:first'),
+      ]);
+
+      callingViewModel.callActions.toggleScreenshare(call, DesktopScreenShareMenu.MAIN_WINDOW);
+      await fireAndForgetInvoker.waitUntilAllSettled();
+
+      expect(callState.hasAvailableScreensToShare()).toBe(true);
+
+      const staleChooseScreen = mockCallingRepository.onChooseScreen;
+      callingViewModel.onCancelScreenSelection();
+      staleChooseScreen('screen:first');
+      await fireAndForgetInvoker.waitUntilAllSettled();
+
+      expect(callState.selectableScreens()).toEqual([]);
+      expect(callState.selectableWindows()).toEqual([]);
+      expect(mockCallingRepository.toggleScreenshare).not.toHaveBeenCalled();
+    });
+
+    it('does not show the picker or start capture when the call ends during source enumeration', async () => {
+      const [callingViewModel, {fireAndForgetInvoker}] = buildCallingViewModel(translateForTest);
+      const call = buildCall(new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest));
+      registerActiveCall(call);
+      mockCallScreenSharingState(call, false);
+      let resolveScreenSources: ((sources: ElectronDesktopCapturerSource[]) => void) | undefined;
+      const pendingScreenSources = new Promise<ElectronDesktopCapturerSource[]>(resolve => {
+        resolveScreenSources = resolve;
+      });
+      (mockMediaDevicesHandler.getScreenSources as jest.Mock).mockReturnValue(pendingScreenSources);
+
+      callingViewModel.callActions.toggleScreenshare(call, DesktopScreenShareMenu.MAIN_WINDOW);
+
+      expect(mockMediaDevicesHandler.getScreenSources).toHaveBeenCalledTimes(1);
+      call.endedAt(1);
+
+      const resolveSources = resolveScreenSources;
+      if (isUndefined(resolveSources)) {
+        throw new Error('Screen source resolution callback was not initialized');
+      }
+      resolveSources([createScreenSource('screen:first'), createScreenSource('window:first')]);
+      await fireAndForgetInvoker.waitUntilAllSettled();
+
+      expect(callState.selectableScreens()).toEqual([]);
+      expect(callState.selectableWindows()).toEqual([]);
+      expect(callState.desktopScreenShareMenu()).toBe(DesktopScreenShareMenu.NONE);
+      expect(mockCallingRepository.toggleScreenshare).not.toHaveBeenCalled();
+    });
+
+    it('ignores a captured selection callback when its call is replaced', async () => {
+      const [callingViewModel, {fireAndForgetInvoker}] = buildCallingViewModel(translateForTest);
+      const conversation = new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
+      const call = buildCall(conversation);
+      registerActiveCall(call);
+      mockCallScreenSharingState(call, false);
+      (mockMediaDevicesHandler.getScreenSources as jest.Mock).mockResolvedValue([
+        createScreenSource('screen:first'),
+        createScreenSource('window:first'),
+      ]);
+
+      callingViewModel.callActions.toggleScreenshare(call, DesktopScreenShareMenu.MAIN_WINDOW);
+      await fireAndForgetInvoker.waitUntilAllSettled();
+
+      const staleChooseScreen = mockCallingRepository.onChooseScreen;
+      const replacementCall = buildCall(conversation);
+      callState.calls.replace(call, replacementCall);
+      staleChooseScreen('screen:first');
+      await fireAndForgetInvoker.waitUntilAllSettled();
+
+      expect(callState.selectableScreens()).toEqual([]);
+      expect(callState.selectableWindows()).toEqual([]);
+      expect(callState.desktopScreenShareMenu()).toBe(DesktopScreenShareMenu.NONE);
+      expect(mockCallingRepository.toggleScreenshare).not.toHaveBeenCalled();
+    });
+
+    it('does not start capture when no desktop sources are available', async () => {
+      const [callingViewModel, {fireAndForgetInvoker}] = buildCallingViewModel(translateForTest);
+      const call = buildCall(new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest));
+      registerActiveCall(call);
+      mockCallScreenSharingState(call, false);
+      (mockMediaDevicesHandler.getScreenSources as jest.Mock).mockResolvedValue([]);
+
+      callingViewModel.callActions.toggleScreenshare(call, DesktopScreenShareMenu.MAIN_WINDOW);
+      await fireAndForgetInvoker.waitUntilAllSettled();
+
+      expect(callState.selectableScreens()).toEqual([]);
+      expect(callState.selectableWindows()).toEqual([]);
+      expect(callState.desktopScreenShareMenu()).toBe(DesktopScreenShareMenu.NONE);
+      expect(mockCallingRepository.toggleScreenshare).not.toHaveBeenCalled();
+    });
+
+    it('starts capture after a desktop source is selected', async () => {
+      const [callingViewModel, {fireAndForgetInvoker}] = buildCallingViewModel(translateForTest);
+      const call = buildCall(new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest));
+      registerActiveCall(call);
+      mockCallScreenSharingState(call, false);
+      (mockMediaDevicesHandler.getScreenSources as jest.Mock).mockResolvedValue([
+        createScreenSource('screen:first'),
+        createScreenSource('window:first'),
+      ]);
+
+      callingViewModel.callActions.toggleScreenshare(call, DesktopScreenShareMenu.MAIN_WINDOW);
+      await fireAndForgetInvoker.waitUntilAllSettled();
+      mockCallingRepository.onChooseScreen('window:first');
+      await fireAndForgetInvoker.waitUntilAllSettled();
+
+      expect(mockCallingRepository.toggleScreenshare).toHaveBeenCalledWith(call);
+      expect(callState.selectableScreens()).toEqual([]);
+      expect(callState.selectableWindows()).toEqual([]);
+    });
+
+    it('starts capture directly when exactly one raw valid desktop source is available', async () => {
+      const [callingViewModel, {fireAndForgetInvoker}] = buildCallingViewModel(translateForTest);
+      const call = buildCall(new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest));
+      registerActiveCall(call);
+      mockCallScreenSharingState(call, false);
+      (mockMediaDevicesHandler.getScreenSources as jest.Mock).mockResolvedValue([createScreenSource('screen:first')]);
+
+      callingViewModel.callActions.toggleScreenshare(call, DesktopScreenShareMenu.MAIN_WINDOW);
+      await fireAndForgetInvoker.waitUntilAllSettled();
+
+      expect(mockCallingRepository.toggleScreenshare).toHaveBeenCalledWith(call);
+      expect(callState.hasAvailableScreensToShare()).toBe(false);
+    });
+
+    it('requires a click when multiple raw sources include one valid desktop source', async () => {
+      const [callingViewModel, {fireAndForgetInvoker}] = buildCallingViewModel(translateForTest);
+      const call = buildCall(new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest));
+      registerActiveCall(call);
+      mockCallScreenSharingState(call, false);
+      (mockMediaDevicesHandler.getScreenSources as jest.Mock).mockResolvedValue([
+        createScreenSource('screen:first'),
+        createScreenSource('invalid-source'),
+      ]);
+
+      callingViewModel.callActions.toggleScreenshare(call, DesktopScreenShareMenu.MAIN_WINDOW);
+      await fireAndForgetInvoker.waitUntilAllSettled();
+
+      expect(mockCallingRepository.toggleScreenshare).not.toHaveBeenCalled();
+      expect(callState.selectableScreens()).toHaveLength(1);
+
+      mockCallingRepository.onChooseScreen('screen:first');
+      await fireAndForgetInvoker.waitUntilAllSettled();
+
+      expect(mockCallingRepository.toggleScreenshare).toHaveBeenCalledWith(call);
+    });
+
+    it('uses the browser picker and tracks stopping an active share', async () => {
+      const [callingViewModel, {fireAndForgetInvoker}] = buildCallingViewModel(translateForTest);
+      const call = buildCall(new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest));
+      registerActiveCall(call);
+      const selfParticipant = {sharesScreen: jest.fn().mockReturnValue(false)};
+      jest.spyOn(call, 'getSelfParticipant').mockReturnValue(selfParticipant as unknown as Participant);
+      (mockMediaStreamHandler.selectScreenToShare as jest.Mock).mockResolvedValue(undefined);
+
+      callingViewModel.callActions.toggleScreenshare(call, DesktopScreenShareMenu.MAIN_WINDOW);
+      await fireAndForgetInvoker.waitUntilAllSettled();
+
+      expect(mockMediaStreamHandler.selectScreenToShare).toHaveBeenCalled();
+      expect(mockCallingRepository.toggleScreenshare).toHaveBeenCalledWith(call);
+
+      jest.clearAllMocks();
+      selfParticipant.sharesScreen.mockReturnValue(true);
+
+      const stopResult = callingViewModel.callActions.toggleScreenshare(call, DesktopScreenShareMenu.MAIN_WINDOW);
+      await fireAndForgetInvoker.waitUntilAllSettled();
+
+      expect(stopResult).toBeUndefined();
+      expect(mockMediaStreamHandler.selectScreenToShare).not.toHaveBeenCalled();
+      expect(mockCallingRepository.toggleScreenshare).toHaveBeenCalledWith(call);
+    });
+  });
+
   describe('MLS conference call', () => {
     beforeAll(() => {
       jest.useRealTimers();
@@ -158,9 +380,11 @@ describe('CallingViewModel', () => {
       callState.calls.push(joinedCall);
       PrimaryModal.show = primaryModalShow;
 
-      void callingViewModel.callActions.startAudio(
-        new Conversation('conversation2', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest),
-      );
+      createFireAndForgetInvoker({reportError: jest.fn()}).fireAndForget(() => {
+        return callingViewModel.callActions.startAudio(
+          new Conversation('conversation2', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest),
+        );
+      });
 
       expect(translate).toHaveBeenCalledWith('modalCallSecondOutgoingAction');
       expect(translate).toHaveBeenCalledWith('modalCallSecondOutgoingMessage');

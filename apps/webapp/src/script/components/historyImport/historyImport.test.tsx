@@ -33,6 +33,7 @@ import {BackupRepository} from '../../repositories/backup/backupRepository';
 import {User} from '../../repositories/entity/user';
 import * as RootProvider from '../../page/rootProvider';
 import {RootContextValue} from '../../page/rootProvider';
+import {createExecutingFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
 import * as BackupUtil from '../../util/backupUtil';
 import * as Util from '../../util/util';
 
@@ -174,9 +175,11 @@ describe('HistoryImport', () => {
     const translate = jest.fn((translationKey: string) => {
       return translationKey;
     });
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
     jest.spyOn(RootProvider, 'useApplicationContext').mockImplementation(() => {
       return {
+        fireAndForgetInvoker,
         translate,
       } as unknown as RootContextValue;
     });

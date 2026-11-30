@@ -27,6 +27,7 @@ import 'core-js/stable/structured-clone';
 import 'fake-indexeddb/auto';
 import 'jest-canvas-mock';
 import '@testing-library/jest-dom';
+import {container, instanceCachingFactory} from 'tsyringe';
 
 /**
  * ---------------------------------------------------------------------------
@@ -62,3 +63,23 @@ jest.mock('axios');
 jest.mock('@formkit/auto-animate/react');
 jest.mock('react-pdf');
 jest.mock('@wireapp/core-crypto');
+
+const reportDetachedTestFailure = jest.fn();
+const {createFireAndForgetInvoker} = require('@enormora/fire-and-forget');
+const {APIClient} = require('./src/script/service/apiClientSingleton');
+const {Core} = require('./src/script/service/coreSingleton');
+const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: reportDetachedTestFailure});
+const apiClient = new APIClient({fireAndForgetInvoker});
+container.register(APIClient, {
+  useFactory() {
+    return apiClient;
+  },
+});
+container.register(Core, {
+  useFactory: instanceCachingFactory(() => {
+    return new Core(apiClient, fireAndForgetInvoker);
+  }),
+});
+afterAll(() => {
+  apiClient.dispose();
+});

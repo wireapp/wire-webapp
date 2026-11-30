@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isFunction, isNan, isNonEmptyString, isNullOrUndefined, isTruthy, isUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 import axios from 'axios';
@@ -338,6 +339,7 @@ export class CallingRepository {
     private readonly serverTimeHandler: ServerTimeHandler,
     private readonly backgroundEffectsHandler: BackgroundEffectsHandler,
     private readonly translate: Translate,
+    readonly fireAndForgetInvoker: FireAndForgetInvoker,
     private readonly apiClient = container.resolve(APIClient),
     private readonly conversationState = container.resolve(ConversationState),
     private readonly callState = container.resolve(CallState),
@@ -652,11 +654,15 @@ export class CallingRepository {
     const selfParticipant = activeCall.getSelfParticipant();
 
     if (!selfParticipant.isMuted()) {
-      void this.refreshAudioInput();
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.refreshAudioInput();
+      });
     }
 
     if (selfParticipant.isSendingVideo()) {
-      void this.refreshVideoInput();
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.refreshVideoInput();
+      });
     }
   };
 
@@ -1111,7 +1117,11 @@ export class CallingRepository {
    * Subscribe to amplify topics.
    */
   subscribeToEvents(): void {
-    amplify.subscribe(WebAppEvents.CALL.EVENT_FROM_BACKEND, this.onCallEvent);
+    amplify.subscribe(WebAppEvents.CALL.EVENT_FROM_BACKEND, (event: CallingEvent, source: string) => {
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.onCallEvent(event, source);
+      });
+    });
     amplify.subscribe(WebAppEvents.PROPERTIES.UPDATE.CALL.ENABLE_VBR_ENCODING, this.toggleCbrEncoding);
     amplify.subscribe(WebAppEvents.PROPERTIES.UPDATED, ({settings}: WebappProperties) => {
       this.toggleCbrEncoding(settings.call.enable_vbr_encoding);
@@ -1486,7 +1496,7 @@ export class CallingRepository {
   }
 
   async startCall(conversation: Conversation, media?: CallMediaChoice): Promise<void | Call> {
-    void this.setViewModeMinimized();
+    this.setViewModeMinimized();
     if (isNullOrUndefined(this.selfUser) || !isNonEmptyString(this.selfClientId)) {
       this.logger.warn(
         `Calling repository is not initialized correctly \n ${JSON.stringify({
@@ -1656,7 +1666,9 @@ export class CallingRepository {
       if (newState === VIDEO_STATE.STOPPED) {
         selfParticipant.releaseVideoStream(true);
       } else {
-        this.warmupMediaStreams(call, false, true);
+        this.fireAndForgetInvoker.fireAndForget(async () => {
+          await this.warmupMediaStreams(call, false, true);
+        });
       }
     }
 
@@ -1850,7 +1862,9 @@ export class CallingRepository {
     if (!isUndefined(joinedCall) && isSharingScreen === true && isScreenSharingSourceFromDetachedWindow) {
       window.dispatchEvent(new CustomEvent(WebAppEvents.CALL.SCREEN_SHARING_ENDED));
       this.callState.isScreenSharingSourceFromDetachedWindow(false);
-      void this.toggleOnlyScreenshare(joinedCall);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.toggleOnlyScreenshare(joinedCall);
+      });
     }
   };
 
@@ -1930,7 +1944,7 @@ export class CallingRepository {
   }
 
   async answerCall(call: Call, callType?: CALL_TYPE, media?: CallMediaChoice): Promise<void> {
-    void this.setViewModeMinimized();
+    this.setViewModeMinimized();
     if (
       this.findCall(call.conversation.qualifiedId) === call &&
       call.state() === CALL_STATE.INCOMING &&
@@ -2174,6 +2188,7 @@ export class CallingRepository {
       const firingDate = new Date().getTime() + TIME_IN_MILLIS.MINUTE * callParticipantTimeoutInMinutes;
 
       TaskScheduler.addTask({
+        fireAndForgetInvoker: this.fireAndForgetInvoker,
         firingDate,
         key,
         // if timer expires = client is stale -> remove client from the subconversation
@@ -2353,8 +2368,10 @@ export class CallingRepository {
         this.removeCall(call);
       }
       if (this.pendingCallSetups.has(call)) {
-        void this.cleanupPendingCall(call).catch((error: unknown) => {
-          this.logger.error('Failed to clean up pending call', {error});
+        this.fireAndForgetInvoker.fireAndForget(async () => {
+          await this.cleanupPendingCall(call).catch((error: unknown) => {
+            this.logger.error('Failed to clean up pending call', {error});
+          });
         });
       }
     }
@@ -2634,7 +2651,9 @@ export class CallingRepository {
 
   private injectActivateEvent(conversationId: QualifiedId, userId: QualifiedId, time: string): void {
     const event = EventBuilder.buildVoiceChannelActivate(conversationId, userId, time, this.avsVersion);
-    this.eventRepository.injectEvent(event, EventSource.INJECTED);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.eventRepository.injectEvent(event, EventSource.INJECTED);
+    });
   }
 
   private injectDeactivateEvent(
@@ -2653,7 +2672,9 @@ export class CallingRepository {
       time,
       this.avsVersion,
     );
-    this.eventRepository.injectEvent(event, source);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.eventRepository.injectEvent(event, source);
+    });
   }
 
   private readonly sendMessage = (
@@ -2710,7 +2731,10 @@ export class CallingRepository {
      * rejected a call and to stop ringing.
      */
     if (typeof payload === 'string' && isMLSConversation(conversation) && myClientsOnly) {
-      return void this.messageRepository.sendCallingMessageToSelfMLSConversation(payload, conversation.qualifiedId);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.messageRepository.sendCallingMessageToSelfMLSConversation(payload, conversation.qualifiedId);
+      });
+      return;
     }
 
     const message = await this.messageRepository.sendCallingMessage(conversation, content, options);
@@ -2732,13 +2756,17 @@ export class CallingRepository {
   };
 
   readonly sendInCallEmoji = async (emojis: string, call: Call): Promise<void> => {
-    void this.messageRepository.sendInCallEmoji(call.conversation, {
-      [emojis]: 1,
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.messageRepository.sendInCallEmoji(call.conversation, {
+        [emojis]: 1,
+      });
     });
   };
 
   readonly sendInCallHandRaised = async (isHandUp: boolean, call: Call): Promise<void> => {
-    void this.messageRepository.sendInCallHandRaised(call.conversation, isHandUp);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.messageRepository.sendInCallHandRaised(call.conversation, isHandUp);
+    });
   };
 
   readonly sendModeratorMute = (conversationId: QualifiedId, participants: Participant[]): void => {
@@ -2746,17 +2774,25 @@ export class CallingRepository {
       const recipients = this.convertParticipantsToCallingMessageRecepients(
         participants.slice(offset, offset + MAX_MODERATOR_TARGET_USERS),
       );
-      void this.sendCallingMessage(
-        conversationId,
-        {type: CALL_MESSAGE_TYPE.REMOTE_MUTE, data: {targets: recipients}},
-        {nativePush: true, recipients},
-      );
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.sendCallingMessage(
+          conversationId,
+          {type: CALL_MESSAGE_TYPE.REMOTE_MUTE, data: {targets: recipients}},
+          {nativePush: true, recipients},
+        );
+      });
     }
   };
 
   readonly sendModeratorKick = (conversationId: QualifiedId, participants: Participant[]): void => {
     const recipients = this.convertParticipantsToCallingMessageRecepients(participants);
-    void this.sendCallingMessage(conversationId, {type: CALL_MESSAGE_TYPE.REMOTE_KICK}, {nativePush: true, recipients});
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.sendCallingMessage(
+        conversationId,
+        {type: CALL_MESSAGE_TYPE.REMOTE_KICK},
+        {nativePush: true, recipients},
+      );
+    });
   };
 
   private readonly sendSFTRequest: SFTRequestCallback = (context, url, data) => {
@@ -2830,7 +2866,7 @@ export class CallingRepository {
         },
       )
     ) {
-      void this.setViewModeMinimized();
+      this.setViewModeMinimized();
     }
 
     // There's nothing we need to do for non-mls calls
@@ -2859,7 +2895,9 @@ export class CallingRepository {
         conversation,
         call.getSelfParticipant().user.id,
       );
-      this.eventRepository.injectEvent(callingEvent);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.eventRepository.injectEvent(callingEvent);
+      });
     }
 
     if (reason === REASON.OUTDATED_CLIENT) {
@@ -3013,8 +3051,10 @@ export class CallingRepository {
       // A call that has been picked up by another device can still be in storage.
       // When a second call arrives in the same conversation, we need to clean that call first
       if (this.pendingCallSetups.has(storedCall)) {
-        void this.cleanupPendingCall(storedCall).catch((error: unknown) => {
-          this.logger.error('Failed to clean up replaced call', {error});
+        this.fireAndForgetInvoker.fireAndForget(async () => {
+          await this.cleanupPendingCall(storedCall).catch((error: unknown) => {
+            this.logger.error('Failed to clean up replaced call', {error});
+          });
         });
       } else {
         this.removeCall(storedCall);
@@ -3041,7 +3081,9 @@ export class CallingRepository {
     }
     call.state(CALL_STATE.INCOMING);
     if (canRing && isVideoCall) {
-      this.warmupMediaStreams(call, true, true);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.warmupMediaStreams(call, true, true);
+      });
     }
     this.injectActivateEvent(
       conversationId,
@@ -3207,7 +3249,9 @@ export class CallingRepository {
     if (isCurrentlyEstablished && newEstablishedStatus === AUDIO_STATE.CONNECTING) {
       call.epochCache.clean();
       call.epochCache.disable();
-      void this.leave1on1MLSConference(conversationId);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.leave1on1MLSConference(conversationId);
+      });
     }
   };
 
@@ -3489,7 +3533,9 @@ export class CallingRepository {
     const connectionTest = this.connectionTest;
     if (!isUndefined(connectionTest)) {
       this.wCall?.end(this.wUser, connectionTest.id);
-      void this.callClosed(REASON.CANCELED, connectionTest.id);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.callClosed(REASON.CANCELED, connectionTest.id);
+      });
     }
     this.callState.calls().forEach((call: Call) => {
       this.wCall?.end(this.wUser, this.serializeQualifiedId(call.conversation.qualifiedId));

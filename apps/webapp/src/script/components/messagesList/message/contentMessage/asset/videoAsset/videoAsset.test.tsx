@@ -28,6 +28,7 @@ import {ContentMessage} from '../../../../../../repositories/entity/message/cont
 import {FileAsset} from '../../../../../../repositories/entity/message/fileAsset';
 import {TeamState} from '../../../../../../repositories/team/teamState';
 import {
+  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../../../page/testSupport/rootContextTestSupport';
@@ -37,7 +38,10 @@ import {VideoAsset} from './videoAsset';
 
 describe('VideoAsset', () => {
   const rootProviderWrapper = createRootProviderWrapperForTest(
-    createRootContextValueForTest({translate: translateForTest}),
+    createRootContextValueForTest({
+      translate: translateForTest,
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+    }),
   );
 
   const previewBlob = new Blob([], {type: 'video/mp4'});

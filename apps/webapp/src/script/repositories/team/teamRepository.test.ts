@@ -18,9 +18,13 @@
  */
 
 import {CollaboratorPermission, TeamCollaborator} from '../../apiClient/team/team/collaborator/teamCollaborator';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {FeatureList, FEATURE_STATUS, CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
+import {TEAM_EVENT} from '../../apiClient/event/teamEvent';
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {UserType} from '../../apiClient/user/user';
+import {amplify} from 'amplify';
 
 import {randomUUID} from 'crypto';
 
@@ -36,6 +40,9 @@ import {TeamRepository} from './teamRepository';
 import {TeamService} from './teamService';
 import {TeamState} from './teamState';
 import {translateForTest} from '../../util/test/translateForTest';
+import {WebAppEvents} from '../../webAppEvents';
+import {EventSource} from '../event/eventSource';
+import {NOTIFICATION_HANDLING_STATE} from '../event/notificationHandlingState';
 
 type TeamRepositoryTestDependencies = {
   readonly userState: UserState;
@@ -44,6 +51,9 @@ type TeamRepositoryTestDependencies = {
   readonly assetRepository: AssetRepository;
   readonly teamService: TeamService;
   readonly translate: jest.Mock<string, [translationKey: string]>;
+  readonly onMemberDeleted: jest.Mock<Promise<void>, []>;
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
+  readonly reportError: jest.Mock;
 };
 type TeamRepositoryTestFixture = readonly [TeamRepository, TeamRepositoryTestDependencies];
 
@@ -61,13 +71,34 @@ function buildConnectionRepository(): TeamRepositoryTestFixture {
   const userRepository = {} as UserRepository;
   const assetRepository = {} as AssetRepository;
   const teamService = new TeamService({} as any);
-  const onMemberDeleted = jest.fn();
+  const onMemberDeleted = jest.fn<Promise<void>, []>().mockResolvedValue(undefined);
+  const reportError = jest.fn();
+  const fireAndForgetInvoker = createFireAndForgetInvoker({reportError});
   const translate = jest.fn((translationKey: string) => {
     return `translated:${translationKey}`;
   });
   return [
-    new TeamRepository(userRepository, assetRepository, onMemberDeleted, teamService, translate, userState, teamState),
-    {userState, teamState, userRepository, assetRepository, teamService, translate},
+    new TeamRepository(
+      userRepository,
+      assetRepository,
+      onMemberDeleted,
+      teamService,
+      translate,
+      fireAndForgetInvoker,
+      userState,
+      teamState,
+    ),
+    {
+      userState,
+      teamState,
+      userRepository,
+      assetRepository,
+      teamService,
+      translate,
+      onMemberDeleted,
+      fireAndForgetInvoker,
+      reportError,
+    },
   ] as const;
 }
 
@@ -88,6 +119,34 @@ describe('TeamRepository', () => {
   const team_metadata = teams_data.teams[0];
 
   const services_data: {has_more: boolean; services: any[]} = {has_more: false, services: []};
+
+  it('reports rejected Amplify subscription work through the injected invoker', async () => {
+    const [teamRepository, {teamState, onMemberDeleted, fireAndForgetInvoker, reportError}] =
+      buildConnectionRepository();
+    const teamEventError = new Error('Team deletion failed');
+    const notificationStateError = new Error('Team feature update failed');
+    const accountInfoError = new Error('Account info update failed');
+    onMemberDeleted.mockRejectedValueOnce(teamEventError);
+    const teamRepositoryWithUpdateFeatureConfig = teamRepository as unknown as {
+      updateFeatureConfig: () => Promise<unknown>;
+    };
+    jest.spyOn(teamRepositoryWithUpdateFeatureConfig, 'updateFeatureConfig').mockRejectedValue(notificationStateError);
+    jest.spyOn(teamRepository, 'sendAccountInfo').mockRejectedValue(accountInfoError);
+
+    amplify.publish(
+      WebAppEvents.TEAM.EVENT_FROM_BACKEND,
+      {type: TEAM_EVENT.DELETE, team: teamState.team().id},
+      EventSource.WEBSOCKET,
+    );
+    amplify.publish(WebAppEvents.EVENT.NOTIFICATION_HANDLING_STATE, NOTIFICATION_HANDLING_STATE.WEB_SOCKET);
+    amplify.publish(WebAppEvents.TEAM.UPDATE_INFO);
+
+    await fireAndForgetInvoker.waitUntilAllSettled();
+
+    expect(reportError).toHaveBeenCalledWith(teamEventError);
+    expect(reportError).toHaveBeenCalledWith(notificationStateError);
+    expect(reportError).toHaveBeenCalledWith(accountInfoError);
+  });
 
   describe('getTeam()', () => {
     it('returns the team entity', async () => {

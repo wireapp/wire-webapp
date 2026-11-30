@@ -18,6 +18,7 @@
  */
 
 import ko from 'knockout';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {CONVERSATION_PROTOCOL} from '../../../src/script/apiClient/team/feature/featureList.types';
 import {
   ConversationLabelRepository,
@@ -58,6 +59,7 @@ describe('ConversationLabelRepository Synchronization', () => {
       }),
       mockPropertiesService,
       translate,
+      createFireAndForgetInvoker({reportError: jest.fn()}),
     );
   });
 

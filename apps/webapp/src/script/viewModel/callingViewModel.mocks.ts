@@ -17,6 +17,8 @@
  *
  */
 
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import ko from 'knockout';
 import {container} from 'tsyringe';
 
@@ -30,6 +32,7 @@ import {CallingRepository} from '../repositories/calling/callingRepository';
 import {CallState} from '../repositories/calling/callState';
 import {Conversation} from '../repositories/entity/conversation';
 import {MediaDevicesHandler} from '../repositories/media/mediaDevicesHandler';
+import type {MediaStreamHandler} from '../repositories/media/mediaStreamHandler';
 import {Core} from '../service/coreSingleton';
 import {type Translate} from '../util/localizerUtil';
 
@@ -44,6 +47,7 @@ export const mockCallingRepository = {
   onCallClosed: jest.fn(),
   leaveCall: jest.fn(),
   rejectCall: jest.fn(),
+  toggleScreenshare: jest.fn().mockResolvedValue(undefined),
   setEpochInfo: jest.fn(),
   supportsConferenceCalling: true,
 } as unknown as CallingRepository;
@@ -53,11 +57,18 @@ export const mockAudioRepository = {
   stop: jest.fn(),
 } as unknown as AudioRepository;
 
-const mockMediaDevicesHandler = {
+export const mockMediaDevicesHandler = {
   initializeMediaDevices: jest.fn(() => {
     return Promise.resolve();
   }),
+  getScreenSources: jest.fn().mockResolvedValue([]),
 } as unknown as MediaDevicesHandler;
+
+export const mockMediaStreamHandler = {
+  selectScreenToShare: jest.fn(async (showScreenSelection: () => Promise<void>) => {
+    await showScreenSelection();
+  }),
+} as unknown as MediaStreamHandler;
 
 export const callState = new CallState();
 
@@ -67,17 +78,21 @@ export function buildCall(conversation: Conversation, convType = CONV_TYPE.ONEON
   } as any);
 }
 
-export function buildCallingViewModel(translate: Translate): readonly [CallingViewModel, {readonly core: Core}] {
+export function buildCallingViewModel(
+  translate: Translate,
+): readonly [CallingViewModel, {readonly core: Core; readonly fireAndForgetInvoker: FireAndForgetInvoker}] {
   const mockCore = container.resolve(Core);
+  const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: jest.fn()});
   const callingViewModel = new CallingViewModel(
     mockCallingRepository,
     mockAudioRepository,
     mockMediaDevicesHandler,
-    {} as any,
+    mockMediaStreamHandler,
     {} as any,
     {} as any,
     {} as any,
     translate,
+    fireAndForgetInvoker,
     {} as any,
     callState,
     {
@@ -87,5 +102,5 @@ export function buildCallingViewModel(translate: Translate): readonly [CallingVi
     } as any,
   );
 
-  return [callingViewModel, {core: mockCore}] as const;
+  return [callingViewModel, {core: mockCore, fireAndForgetInvoker}] as const;
 }

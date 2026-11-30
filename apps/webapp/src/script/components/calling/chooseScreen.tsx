@@ -30,11 +30,16 @@ import {KEY} from '../../util/keyboardUtil';
 import {captureModalFocusContext} from '../../util/modalFocusUtil';
 
 interface ChooseScreenProps {
+  cancelSelection: () => void;
   choose: (screenId: string) => void;
   callState?: CallState;
 }
 
-function ChooseScreen({choose, callState = container.resolve(CallState)}: ChooseScreenProps): JSX.Element {
+function ChooseScreen({
+  cancelSelection,
+  choose,
+  callState = container.resolve(CallState),
+}: ChooseScreenProps): JSX.Element {
   const {translate} = useApplicationContext();
   const {selectableScreens, selectableWindows} = useKoSubscribableChildren(callState, [
     'selectableScreens',
@@ -48,9 +53,10 @@ function ChooseScreen({choose, callState = container.resolve(CallState)}: Choose
     requestAnimationFrame(() => {
       restoreFocusRef.current?.();
     });
+    cancelSelection();
     callState.selectableScreens([]);
     callState.selectableWindows([]);
-  }, [callState, restoreFocusRef]);
+  }, [callState, cancelSelection, restoreFocusRef]);
 
   const handleChoose = useCallback(
     (screenId: string) => {

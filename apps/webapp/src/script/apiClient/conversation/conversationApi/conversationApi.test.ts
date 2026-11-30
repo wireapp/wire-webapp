@@ -19,6 +19,7 @@
 
 import {nodePlatform} from '../../shims/node/platform';
 
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {AxiosResponse} from 'axios';
 
 import {randomUUID} from 'crypto';
@@ -27,6 +28,12 @@ import {ConversationAPI} from './conversationApi';
 
 import {AccessTokenStore} from '../../auth';
 import {HttpClient} from '../../http';
+
+const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
+  reportError() {
+    return undefined;
+  },
+});
 
 const domain = 'https://test.zinfra.io';
 const testConfig = {urls: {rest: domain, ws: '', name: 'test'}};
@@ -39,7 +46,10 @@ const mockedAccessTokenStore: Partial<AccessTokenStore> = {
   },
 };
 
-const client = new HttpClient(testConfig, mockedAccessTokenStore as AccessTokenStore, {cookie: nodePlatform.cookie});
+const client = new HttpClient(testConfig, mockedAccessTokenStore as AccessTokenStore, {
+  cookie: nodePlatform.cookie,
+  fireAndForgetInvoker: fireAndForgetInvokerForTest,
+});
 
 jest.spyOn(client, 'sendJSON').mockImplementation(() => {
   return Promise.resolve<AxiosResponse>({
@@ -62,6 +72,10 @@ const generateQualifiedId = (): {domain: string; id: ReturnType<typeof randomUUI
 };
 
 describe('ConversationAPI', () => {
+  afterEach(async () => {
+    await fireAndForgetInvokerForTest.waitUntilAllSettled();
+  });
+
   describe('getConversationList', () => {
     it('returns a full list of conversations', async () => {
       const allIds = Array.from({length: 10}, generateQualifiedId);

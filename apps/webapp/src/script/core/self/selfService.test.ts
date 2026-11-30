@@ -18,6 +18,7 @@
  */
 
 import {nodePlatform} from '../../apiClient/shims/node/platform';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 
@@ -37,7 +38,11 @@ describe('SelfService', () => {
     let apiClient: APIClient;
 
     beforeEach(() => {
-      apiClient = new APIClient({platform: nodePlatform, urls: MOCK_BACKEND});
+      apiClient = new APIClient({
+        platform: nodePlatform,
+        urls: MOCK_BACKEND,
+        fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+      });
       apiClient.backendFeatures.supportsMLS = true;
     });
 

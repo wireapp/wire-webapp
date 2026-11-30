@@ -20,6 +20,7 @@
 import {nodePlatform} from '../shims/node/platform';
 
 import assert from 'assert';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNullOrUndefined} from '@sindresorhus/is';
 import nock from 'nock';
 import {AxiosHeaders, AxiosResponse} from 'axios';
@@ -36,6 +37,12 @@ type HttpClientDependenciesForTest = {
   readonly observedDelayInMilliseconds: number[];
   readonly setTimeout: jest.Mock<ReturnType<typeof globalThis.setTimeout>, [() => void, number]>;
 };
+
+const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
+  reportError() {
+    return undefined;
+  },
+});
 
 function createHttpClientDependenciesForTest(): HttpClientDependenciesForTest {
   const observedDelayInMilliseconds: number[] = [];
@@ -75,7 +82,8 @@ describe('HttpClient', () => {
     }
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await fireAndForgetInvokerForTest.waitUntilAllSettled();
     nock.cleanAll();
     nock.restore();
   });
@@ -105,6 +113,7 @@ describe('HttpClient', () => {
 
       const client = new HttpClient(testConfig, mockedAccessTokenStore as AccessTokenStore, {
         cookie: nodePlatform.cookie,
+        fireAndForgetInvoker: fireAndForgetInvokerForTest,
       });
       client.refreshAccessToken = () => {
         const accessTokenData = mockedAccessTokenStore.accessTokenData;
@@ -127,6 +136,7 @@ describe('HttpClient', () => {
 
       const client = new HttpClient(testConfig, mockedAccessTokenStore as AccessTokenStore, {
         cookie: nodePlatform.cookie,
+        fireAndForgetInvoker: fireAndForgetInvokerForTest,
       });
       client.refreshAccessToken = () => {
         return Promise.reject(new Error('Should not refresh access token'));
@@ -153,6 +163,7 @@ describe('HttpClient', () => {
 
     const client = new HttpClient(testConfig, mockedAccessTokenStore as AccessTokenStore, {
       cookie: nodePlatform.cookie,
+      fireAndForgetInvoker: fireAndForgetInvokerForTest,
     });
 
     client.refreshAccessToken = () => {
@@ -178,6 +189,7 @@ describe('HttpClient', () => {
     ).forEach(([expirationDate, expected]) => {
       const client = new HttpClient(testConfig, mockedAccessTokenStore as AccessTokenStore, {
         cookie: nodePlatform.cookie,
+        fireAndForgetInvoker: fireAndForgetInvokerForTest,
       });
 
       it(`returns the validation state (${JSON.stringify(expirationDate)})`, () => {
@@ -203,6 +215,7 @@ describe('HttpClient', () => {
         const httpClientDependenciesForTest = createHttpClientDependenciesForTest();
         const client = new HttpClient(testConfig, mockedAccessTokenStore as AccessTokenStore, {
           cookie: nodePlatform.cookie,
+          fireAndForgetInvoker: fireAndForgetInvokerForTest,
           dependencies: httpClientDependenciesForTest,
         });
         const response = createAxiosResponseForTest({ok: true});
@@ -224,6 +237,7 @@ describe('HttpClient', () => {
       const httpClientDependenciesForTest = createHttpClientDependenciesForTest();
       const client = new HttpClient(testConfig, mockedAccessTokenStore as AccessTokenStore, {
         cookie: nodePlatform.cookie,
+        fireAndForgetInvoker: fireAndForgetInvokerForTest,
         dependencies: httpClientDependenciesForTest,
       });
       const tooManyRequestsError = createRetryableBackendError(StatusCode.TOO_MANY_REQUESTS);
@@ -248,6 +262,7 @@ describe('HttpClient', () => {
       const httpClientDependenciesForTest = createHttpClientDependenciesForTest();
       const client = new HttpClient(testConfig, mockedAccessTokenStore as AccessTokenStore, {
         cookie: nodePlatform.cookie,
+        fireAndForgetInvoker: fireAndForgetInvokerForTest,
         dependencies: httpClientDependenciesForTest,
       });
       const response = createAxiosResponseForTest({ok: true});
@@ -268,6 +283,7 @@ describe('HttpClient', () => {
       const httpClientDependenciesForTest = createHttpClientDependenciesForTest();
       const client = new HttpClient(testConfig, mockedAccessTokenStore as AccessTokenStore, {
         cookie: nodePlatform.cookie,
+        fireAndForgetInvoker: fireAndForgetInvokerForTest,
         dependencies: httpClientDependenciesForTest,
       });
       const serviceUnavailableError = new BackendError(
@@ -287,6 +303,7 @@ describe('HttpClient', () => {
       const httpClientDependenciesForTest = createHttpClientDependenciesForTest();
       const client = new HttpClient(testConfig, mockedAccessTokenStore as AccessTokenStore, {
         cookie: nodePlatform.cookie,
+        fireAndForgetInvoker: fireAndForgetInvokerForTest,
         dependencies: httpClientDependenciesForTest,
       });
       const nonRetryableBackendError = new BackendError('Bad request', undefined, StatusCode.BAD_REQUEST);
@@ -302,6 +319,7 @@ describe('HttpClient', () => {
       const httpClientDependenciesForTest = createHttpClientDependenciesForTest();
       const client = new HttpClient(testConfig, mockedAccessTokenStore as AccessTokenStore, {
         cookie: nodePlatform.cookie,
+        fireAndForgetInvoker: fireAndForgetInvokerForTest,
         dependencies: httpClientDependenciesForTest,
       });
       const response = createAxiosResponseForTest({ok: true});
@@ -343,6 +361,7 @@ describe('HttpClient', () => {
       });
       const client = new HttpClient(testConfig, mockedAccessTokenStore as AccessTokenStore, {
         cookie: nodePlatform.cookie,
+        fireAndForgetInvoker: fireAndForgetInvokerForTest,
         dependencies: {
           clearTimeout,
           setTimeout,
@@ -389,6 +408,7 @@ describe('HttpClient', () => {
       });
       const client = new HttpClient(testConfig, mockedAccessTokenStore as AccessTokenStore, {
         cookie: nodePlatform.cookie,
+        fireAndForgetInvoker: fireAndForgetInvokerForTest,
         dependencies: {
           clearTimeout,
           setTimeout,

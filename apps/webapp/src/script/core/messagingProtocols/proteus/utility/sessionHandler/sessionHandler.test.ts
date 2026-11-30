@@ -25,6 +25,7 @@ import {QualifiedId} from '../../../../../apiClient/user/qualifiedId';
 import {QualifiedUserPreKeyBundleMap} from '../../../../../apiClient/user/userPreKeyBundleMap';
 
 import {APIClient} from '../../../../../apiClient/apiClient';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {constructSessionId, initSession, initSessions} from './sessionHandler';
 
@@ -74,7 +75,11 @@ describe('SessionHandler', () => {
   let apiClient: APIClient;
 
   beforeEach(() => {
-    apiClient = new APIClient({platform: nodePlatform, urls: APIClient.BACKEND.STAGING});
+    apiClient = new APIClient({
+      platform: nodePlatform,
+      urls: APIClient.BACKEND.STAGING,
+      fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+    });
     jest.spyOn(apiClient.api.user, 'postMultiPreKeyBundles').mockImplementation(generatePrekeys);
   });
 

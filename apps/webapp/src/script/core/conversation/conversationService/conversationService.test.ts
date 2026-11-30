@@ -38,6 +38,7 @@ import {noop} from 'noop-esm';
 import {Result, task} from 'true-myth';
 
 import {APIClient} from '../../../apiClient/apiClient';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {CoreCryptoError, MlsError, MlsError_Tags} from '@wireapp/core-crypto';
 import {GenericMessage} from '@wireapp/protocol-messaging';
 
@@ -149,7 +150,11 @@ describe('ConversationService', () => {
   });
 
   async function buildConversationService(coreDatabase?: CoreDatabase): Promise<ConversationServiceTestSetup> {
-    const client = new APIClient({platform: nodePlatform, urls: APIClient.BACKEND.STAGING});
+    const client = new APIClient({
+      platform: nodePlatform,
+      urls: APIClient.BACKEND.STAGING,
+      fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+    });
     apiClients.push(client);
     jest.spyOn(client.api.conversation, 'postMlsMessage').mockReturnValue(
       Promise.resolve({
@@ -947,7 +952,11 @@ describe('ConversationService', () => {
     });
 
     it('defers MLS epoch recovery during notification replay and runs recovery after LIVE', async () => {
-      const client = new APIClient({platform: nodePlatform, urls: APIClient.BACKEND.STAGING});
+      const client = new APIClient({
+        platform: nodePlatform,
+        urls: APIClient.BACKEND.STAGING,
+        fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+      });
       apiClients.push(client);
       jest.spyOn(client.api.conversation, 'postMlsMessage').mockResolvedValue({
         events: [],

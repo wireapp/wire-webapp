@@ -38,6 +38,7 @@ import {UserState} from '../../repositories/user/userState';
 import {withTheme, withThemeAndRootContext} from '../../auth/util/test/testUtil';
 import {translateForTest} from '../../util/test/translateForTest';
 import {
+  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../page/testSupport/rootContextTestSupport';
@@ -64,8 +65,9 @@ const getAllActions = (queryFunction: (id: string) => HTMLElement | null): HTMLE
     });
 };
 
+const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 const rootProviderWrapper = createRootProviderWrapperForTest(
-  createRootContextValueForTest({translate: translateForTest}),
+  createRootContextValueForTest({translate: translateForTest, fireAndForgetInvoker}),
 );
 
 function renderWithRootProvider(node: React.ReactElement): RenderResult {
@@ -341,7 +343,7 @@ describe('UserActions', () => {
     const {getByTestId, getByText} = renderWithRootProvider(
       <>
         <UserActions {...props} />
-        <PrimaryModalComponent translate={translateForTest} />
+        <PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />
       </>,
     );
 

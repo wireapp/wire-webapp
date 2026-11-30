@@ -1,3 +1,5 @@
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
+
 import {BackgroundEffectsController} from './backgroundEffectsController';
 import {backgroundEffectsStore} from '../useBackgroundEffectsStore';
 import {SELFIE_MULTICLASS_MODEL_PATH, SELFIE_SEGMENTER_MODEL_PATH} from './pipe/options';
@@ -7,7 +9,7 @@ describe('BackgroundEffectsController effective quality', () => {
 
   beforeEach(() => {
     backgroundEffectsStore.setState(backgroundEffectsStore.getInitialState(), true);
-    controller = new BackgroundEffectsController();
+    controller = new BackgroundEffectsController(createFireAndForgetInvoker({reportError: jest.fn()}));
     // Simulate an active processing session
     // Starting media pipeline isn't available in this test environment.
     Reflect.set(controller, 'refcount', 1);

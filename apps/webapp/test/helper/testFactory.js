@@ -20,6 +20,7 @@
 // @ts-check
 
 import 'core-js/full/reflect';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 // Polyfill for "tsyringe" dependency injection
 import {ClientClassification} from '../../src/script/apiClient/client/clientClassification';
@@ -75,15 +76,14 @@ import {BackgroundEffectsHandler} from '../../src/script/repositories/media/back
 export class TestFactory {
   /** @type {APIClient} */
   #apiClient;
+  #fireAndForgetInvoker = createFireAndForgetInvoker({reportError: jest.fn()});
 
   /** @param {Core | undefined} core */
   constructor(core = undefined) {
     container.clearInstances();
-    this.#apiClient = new APIClient();
+    this.#apiClient = new APIClient({fireAndForgetInvoker: this.#fireAndForgetInvoker});
     container.registerInstance(APIClient, this.#apiClient);
-    if (core !== undefined) {
-      container.registerInstance(Core, core);
-    }
+    container.registerInstance(Core, core ?? new Core(this.#apiClient, this.#fireAndForgetInvoker));
     /** @type {StorageService} */
     this.storage_service = Object.create(StorageService.prototype);
     /** @type {StorageRepository} */
@@ -195,6 +195,7 @@ export class TestFactory {
       this.event_service,
       this.notification_service,
       serverTimeHandler,
+      this.#fireAndForgetInvoker,
       userRepository['userState'],
     );
 
@@ -210,7 +211,12 @@ export class TestFactory {
 
     this.connection_service = new ConnectionService();
     this.user_service = new UserService(this.storage_service);
-    this.propertyRepository = new PropertiesRepository(new PropertiesService(), new SelfService(), translate);
+    this.propertyRepository = new PropertiesRepository(
+      new PropertiesService(),
+      new SelfService(),
+      translate,
+      this.#fireAndForgetInvoker,
+    );
 
     const userState = new UserState();
     const selfUser = new User('self-id', '', translate);
@@ -226,6 +232,7 @@ export class TestFactory {
       serverTimeHandler,
       this.propertyRepository,
       translate,
+      this.#fireAndForgetInvoker,
       userState,
     );
 
@@ -278,6 +285,7 @@ export class TestFactory {
       () => Promise.resolve(),
       this.team_service,
       translate,
+      this.#fireAndForgetInvoker,
       userRepository['userState'],
       new TeamState(userRepository['userState']),
     );
@@ -285,9 +293,10 @@ export class TestFactory {
   }
 
   /**
+   * @param {import('@enormora/fire-and-forget').FireAndForgetInvoker} [fireAndForgetInvoker]
    * @returns {Promise<SelfRepository>} The self repository.
    */
-  async exposeSelfActors() {
+  async exposeSelfActors(fireAndForgetInvoker = this.#fireAndForgetInvoker) {
     const userRepository = await this.exposeUserActors();
     const teamRepository = await this.exposeTeamActors();
     const clientRepository = await this.exposeClientActors();
@@ -299,6 +308,7 @@ export class TestFactory {
       userRepository,
       teamRepository,
       clientRepository,
+      fireAndForgetInvoker,
       userRepository['userState'],
     );
 
@@ -319,7 +329,12 @@ export class TestFactory {
     }
     this.conversation_service = new ConversationService(this.event_service);
 
-    this.propertyRepository = new PropertiesRepository(new PropertiesService(), new SelfService(), translate);
+    this.propertyRepository = new PropertiesRepository(
+      new PropertiesService(),
+      new SelfService(),
+      translate,
+      this.#fireAndForgetInvoker,
+    );
 
     if (
       this.user_repository === undefined ||
@@ -356,6 +371,7 @@ export class TestFactory {
       this.assetRepository,
       new AudioRepository(),
       translate,
+      this.#fireAndForgetInvoker,
       userRepository['userState'],
       clientState,
     );
@@ -375,6 +391,7 @@ export class TestFactory {
       serverTimeHandler,
       translate,
       {isMarkAsUnreadFeatureEnabled: false},
+      this.#fireAndForgetInvoker,
       userRepository['userState'],
       teamRepository['teamState'],
       conversationState,
@@ -399,7 +416,7 @@ export class TestFactory {
     }
     const mediaConstraintsHandler = new MediaConstraintsHandler();
     const mediaStreamHandler = new MediaStreamHandler(mediaConstraintsHandler);
-    const mediaDevicesHandler = new MediaDevicesHandler();
+    const mediaDevicesHandler = new MediaDevicesHandler(this.#fireAndForgetInvoker);
     /** @type {BackgroundEffectsHandler} */
     const backgroundEffectsHandler = Object.create(BackgroundEffectsHandler.prototype);
 
@@ -412,6 +429,7 @@ export class TestFactory {
       serverTimeHandler,
       backgroundEffectsHandler,
       translate,
+      this.#fireAndForgetInvoker,
       undefined,
       conversationRepository['conversationState'],
     );
@@ -427,7 +445,11 @@ export class TestFactory {
     if (this.message_repository === undefined) {
       throw new Error('Message repository was not initialized');
     }
-    this.tracking_repository = new EventTrackingRepository(this.message_repository, container.resolve(APIClient));
+    this.tracking_repository = new EventTrackingRepository(
+      this.message_repository,
+      container.resolve(APIClient),
+      this.#fireAndForgetInvoker,
+    );
 
     return this.tracking_repository;
   }

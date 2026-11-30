@@ -20,9 +20,10 @@
 import {fireEvent, render, waitFor} from '@testing-library/react';
 
 import {GiphyRepository} from '../../repositories/extension/giphyRepository';
-import {withTheme} from '../../auth/util/test/testUtil';
+import {withThemeAndRootContext} from '../../auth/util/test/testUtil';
 import {translateForTest} from '../../util/test/translateForTest';
 import {
+  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../page/testSupport/rootContextTestSupport';
@@ -41,14 +42,19 @@ const getDefaultProps = (): GetDefaultPropsResult => {
 
 const closeButtonId = 'do-close-giphy-modal';
 const rootProviderWrapper = createRootProviderWrapperForTest(
-  createRootContextValueForTest({translate: translateForTest}),
+  createRootContextValueForTest({
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+    translate: translateForTest,
+  }),
 );
 
 describe('Giphy', () => {
   it('rendered modal', async () => {
     const {getByText, getByTestId} = render(
-      withTheme(<Giphy {...getDefaultProps()} defaultGiphyState={GiphyState.RESULT} />),
-      {wrapper: rootProviderWrapper},
+      withThemeAndRootContext(
+        <Giphy {...getDefaultProps()} defaultGiphyState={GiphyState.RESULT} />,
+        rootProviderWrapper,
+      ),
     );
     await waitFor(() => {
       return getByTestId(closeButtonId);
@@ -57,7 +63,7 @@ describe('Giphy', () => {
   });
 
   it('closes giphy modal', async () => {
-    const {getByTestId} = render(withTheme(<Giphy {...getDefaultProps()} />), {wrapper: rootProviderWrapper});
+    const {getByTestId} = render(withThemeAndRootContext(<Giphy {...getDefaultProps()} />, rootProviderWrapper));
     await waitFor(() => {
       return getByTestId(closeButtonId);
     });
@@ -69,7 +75,7 @@ describe('Giphy', () => {
 
   it('shows a message and disables GIF actions when a search returns no results', async () => {
     const props = {...getDefaultProps(), inputValue: 'int aa'};
-    const {findByText, getByRole} = render(withTheme(<Giphy {...props} />), {wrapper: rootProviderWrapper});
+    const {findByText, getByRole} = render(withThemeAndRootContext(<Giphy {...props} />, rootProviderWrapper));
 
     expect(await findByText('extensionsGiphyNoGifs')).toBeVisible();
     expect(props.giphyRepository.getGifs).toHaveBeenCalledWith('int aa');
@@ -80,8 +86,10 @@ describe('Giphy', () => {
 
   it('shows a message in the error state', async () => {
     const {getByText, getByTestId} = render(
-      withTheme(<Giphy {...getDefaultProps()} defaultGiphyState={GiphyState.ERROR} />),
-      {wrapper: rootProviderWrapper},
+      withThemeAndRootContext(
+        <Giphy {...getDefaultProps()} defaultGiphyState={GiphyState.ERROR} />,
+        rootProviderWrapper,
+      ),
     );
 
     await waitFor(() => {

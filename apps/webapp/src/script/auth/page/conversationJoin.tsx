@@ -41,7 +41,6 @@ import {Column, Columns} from '../../uiKit/layout/column/column';
 import {H1} from '../../uiKit/typography/heading/heading';
 import {Muted} from '../../uiKit/typography/text/text';
 import {isBackendError} from '../../util/typePredicateUtil';
-import {noop} from '../../util/util';
 import {AppAlreadyOpen} from '../component/appAlreadyOpen';
 import {JoinGuestLinkPasswordModal} from '../component/joinGuestLinkPasswordModal';
 import {WirelessContainer} from '../component/wirelessContainer';
@@ -76,7 +75,7 @@ const ConversationJoinComponent: FunctionComponent<Props & ConnectedProps & Disp
   generalError,
   doGetAllClients,
 }: Props & ConnectedProps & DispatchProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const nameInput = useRef<HTMLInputElement>(null);
 
   const conversationHasPassword = conversationInfo?.has_password;
@@ -109,22 +108,27 @@ const ConversationJoinComponent: FunctionComponent<Props & ConnectedProps & Disp
     setConversationKey(localConversationKey);
     setExpiresIn(localExpiresIn);
     setIsValidLink(true);
-    void doInit({isImmediateLogin: false, shouldValidateLocalClient: true})
-      .catch(noop)
-      .then(async () => {
+    fireAndForgetInvoker.fireAndForget(async () => {
+      try {
+        await doInit({isImmediateLogin: false, shouldValidateLocalClient: true});
+      } catch {
+        // Initialization failures are tolerated while checking a guest link.
+      }
+
+      try {
         if (isNonEmptyString(localConversationCode) && isNonEmptyString(localConversationKey)) {
           await doCheckConversationCode(localConversationKey, localConversationCode);
           await doGetConversationInfoByCode(localConversationKey, localConversationCode);
         }
         await doGetAllClients();
-      })
-      .catch((error: unknown) => {
+      } catch (error: unknown) {
         if (isBackendError(error) && error.label === BackendErrorLabel.INVALID_CREDENTIALS) {
           return;
         }
         setIsValidLink(false);
-      });
-  }, [doCheckConversationCode, doGetAllClients, doGetConversationInfoByCode, doInit]);
+      }
+    });
+  }, [doCheckConversationCode, doGetAllClients, doGetConversationInfoByCode, doInit, fireAndForgetInvoker]);
 
   const routeToApp = (conversation: string = '', domain: string = ''): void => {
     const conversationPath = isNonEmptyString(conversation)
@@ -195,7 +199,9 @@ const ConversationJoinComponent: FunctionComponent<Props & ConnectedProps & Disp
               return error.label.endsWith(errorType);
             });
             if (!isValidationError) {
-              void doLogout();
+              fireAndForgetInvoker.fireAndForget(async () => {
+                await doLogout();
+              });
               console.warn('Unable to create wireless account', error);
               setShowEntropyForm(false);
             }

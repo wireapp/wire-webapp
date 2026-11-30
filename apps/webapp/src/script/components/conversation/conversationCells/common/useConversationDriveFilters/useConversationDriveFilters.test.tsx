@@ -18,6 +18,7 @@
  */
 
 import {renderHook} from '@testing-library/react';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import type {CellsRepository} from '../../../../../repositories/cells/cellsRepository';
 import type {ConversationRepository} from '../../../../../repositories/conversation/conversationRepository';
@@ -54,12 +55,18 @@ const conversationRepository = {
     return [];
   },
 } as unknown as ConversationRepository;
+const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: jest.fn()});
 
 describe('useConversationDriveFilters', () => {
   it('exposes file type filter items in the required display order', () => {
     const {result} = renderHook(
       () => {
-        return useConversationDriveFilters({cellsRepository, conversationRepository, translate: translateForTest});
+        return useConversationDriveFilters({
+          cellsRepository,
+          conversationRepository,
+          fireAndForgetInvoker,
+          translate: translateForTest,
+        });
       },
       {
         wrapper: createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateForTest})),

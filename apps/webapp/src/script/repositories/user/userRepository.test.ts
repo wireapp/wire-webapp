@@ -18,6 +18,7 @@
  */
 
 import {RECEIPT_MODE} from '../../apiClient/conversation/data/conversationReceiptModeUpdateData';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {USER_EVENT, UserUpdateEvent} from '../../apiClient/event/userEvent';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import type {User as APIClientUser} from '../../apiClient/user/user';
@@ -74,7 +75,8 @@ async function buildUserRepository(translate: Translate): Promise<UserRepository
   const assetRepository = new AssetRepository();
   const selfService = new SelfService();
   const clientRepository = new ClientRepository({} as any, {} as any, translate);
-  const propertyRepository = new PropertiesRepository({} as any, {} as any, translate);
+  const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: jest.fn()});
+  const propertyRepository = new PropertiesRepository({} as any, {} as any, translate, fireAndForgetInvoker);
   const userState = new UserState();
   const teamState = new TeamState();
 
@@ -86,6 +88,7 @@ async function buildUserRepository(translate: Translate): Promise<UserRepository
     serverTimeHandler,
     propertyRepository,
     translate,
+    fireAndForgetInvoker,
     userState,
     teamState,
   );

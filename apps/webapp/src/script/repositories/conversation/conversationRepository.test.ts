@@ -18,6 +18,8 @@
  */
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {faker} from '@faker-js/faker';
 import {waitFor} from '@testing-library/react';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
@@ -135,6 +137,8 @@ type ConversationRepositoryTestDependencies = {
   readonly messageRepository: MessageRepository;
   readonly conversationService: ConversationService;
   readonly core: Core;
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
+  readonly reportError: jest.Mock;
 };
 type ConversationRepositoryTestFixture = readonly [ConversationRepository, ConversationRepositoryTestDependencies];
 type GeneratedConversation = {
@@ -221,6 +225,8 @@ function buildConversationRepository(
   const userRepository = {on: noop} as unknown as UserRepository;
   const userState = new UserState();
   const core = createConversationCoreForTest();
+  const reportError = jest.fn();
+  const fireAndForgetInvoker = createFireAndForgetInvoker({reportError});
 
   const conversationRepository = new ConversationRepository(
     conversationService,
@@ -235,6 +241,7 @@ function buildConversationRepository(
     {} as any,
     translate,
     {isMarkAsUnreadFeatureEnabled},
+    fireAndForgetInvoker,
     userState,
     teamState,
     conversationState,
@@ -254,6 +261,8 @@ function buildConversationRepository(
       messageRepository,
       conversationService,
       core,
+      fireAndForgetInvoker,
+      reportError,
     },
   ] as const;
 }
@@ -298,11 +307,33 @@ describe('conversation group selection', () => {
   });
 });
 
-describe('ConversationRepository', () => {
-  afterEach(() => {
-    testFactory.dispose();
+describe('ConversationRepository detached subscriptions', () => {
+  it('reports rejected backend conversation events to the injected invoker', async () => {
+    const [, {fireAndForgetInvoker, reportError}] = buildConversationRepository(translateForTest);
+
+    amplify.publish(WebAppEvents.CONVERSATION.EVENT_FROM_BACKEND, undefined, EventRepository.SOURCE.STREAM);
+
+    await fireAndForgetInvoker.waitUntilAllSettled();
+
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({message: 'Conversation Repository Event Handling: Event missing'}),
+    );
   });
 
+  it('reports rejected conversation state persistence to the injected invoker', async () => {
+    const [, {conversationService, fireAndForgetInvoker, reportError}] = buildConversationRepository(translateForTest);
+    const error = new Error('Conversation state persistence failed');
+    jest.spyOn(conversationService, 'saveConversationStateInDb').mockRejectedValue(error);
+
+    amplify.publish(WebAppEvents.CONVERSATION.PERSIST_STATE, _generateConversation());
+
+    await fireAndForgetInvoker.waitUntilAllSettled();
+
+    expect(reportError).toHaveBeenCalledWith(error);
+  });
+});
+
+describe('ConversationRepository', () => {
   const originalPrimaryModalShow = PrimaryModal.show;
   let testFactory: TestFactory;
 
@@ -361,6 +392,7 @@ describe('ConversationRepository', () => {
   afterEach(() => {
     const conversationRepository = requireValueForTest(testFactory.conversation_repository);
     conversationRepository['conversationState'].conversations.removeAll();
+    testFactory.dispose();
     container.clearInstances();
   });
 
@@ -3927,6 +3959,12 @@ describe('ConversationRepository', () => {
           user.id = createUuid();
           user.name(faker.person.fullName());
         });
+
+        return Promise.resolve(
+          unavailableUsers.map(user => {
+            return Promise.resolve(user);
+          }),
+        );
       });
 
       await conversationRepo.refreshUnavailableParticipants(conversation);
@@ -3935,6 +3973,23 @@ describe('ConversationRepository', () => {
       expect(unavailableUsers[0].name).toBeTruthy();
       expect(unavailableUsers[1].name).toBeTruthy();
       expect(unavailableUsers[2].name).toBeTruthy();
+    });
+
+    it('propagates failure from an individual user refresh', async () => {
+      const conversation = _generateConversation();
+      const unavailableUser = generateUser();
+      unavailableUser.id = '';
+      unavailableUser.name('');
+      conversation.participating_user_ets.push(unavailableUser);
+
+      const conversationRepo = await testFactory.exposeConversationActors();
+      const refreshError = new Error('User refresh failed');
+      const rejectedUserRefresh: Promise<User> = Promise.reject(refreshError);
+      spyOn(requireValueForTest(testFactory.user_repository), 'refreshUsers').and.returnValue(
+        Promise.resolve([rejectedUserRefresh]),
+      );
+
+      await expect(conversationRepo.refreshUnavailableParticipants(conversation)).rejects.toBe(refreshError);
     });
   });
 
@@ -3971,6 +4026,12 @@ describe('ConversationRepository', () => {
           user.id = createUuid();
           user.name(faker.person.fullName());
         });
+
+        return Promise.resolve(
+          unavailableUsers1.concat(unavailableUsers2).map(user => {
+            return Promise.resolve(user);
+          }),
+        );
       });
 
       await conversationRepo['refreshAllConversationsUnavailableParticipants']();
@@ -3982,6 +4043,24 @@ describe('ConversationRepository', () => {
       expect(unavailableUsers2[0].name).toBeTruthy();
       expect(unavailableUsers2[1].name).toBeTruthy();
       expect(unavailableUsers2[2].name).toBeTruthy();
+    });
+
+    it('propagates failure from an individual user refresh', async () => {
+      const conversation = _generateConversation();
+      const unavailableUser = generateUser();
+      unavailableUser.id = '';
+      unavailableUser.name('');
+      conversation.participating_user_ets.push(unavailableUser);
+
+      const conversationRepo = await testFactory.exposeConversationActors();
+      requireValueForTest(testFactory.conversation_repository)['conversationState'].conversations([conversation]);
+      const refreshError = new Error('User refresh failed');
+      const rejectedUserRefresh: Promise<User> = Promise.reject(refreshError);
+      spyOn(requireValueForTest(testFactory.user_repository), 'refreshUsers').and.returnValue(
+        Promise.resolve([rejectedUserRefresh]),
+      );
+
+      await expect(conversationRepo['refreshAllConversationsUnavailableParticipants']()).rejects.toBe(refreshError);
     });
   });
 

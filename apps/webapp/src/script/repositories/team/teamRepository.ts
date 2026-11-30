@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNonEmptyArray, isNonEmptyString, isNullOrUndefined, isUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 import {task} from 'true-myth';
@@ -108,12 +109,31 @@ export class TeamRepository extends TypedEventEmitter<Events> {
 
   private hasPersistedSupportedProtocols: boolean = localStorage.getItem(HAS_PERSISTED_SUPPORTED_PROTOCOLS) === 'true';
 
+  private readonly onBackendTeamEvent = (...eventArguments: Parameters<TeamRepository['onTeamEvent']>): void => {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.onTeamEvent(...eventArguments);
+    });
+  };
+
+  private readonly onNotificationHandlingState = (handlingState: NOTIFICATION_HANDLING_STATE): void => {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.updateTeamConfig(handlingState);
+    });
+  };
+
+  private readonly onTeamUpdateInfo = (): void => {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.sendAccountInfo();
+    });
+  };
+
   constructor(
     userRepository: UserRepository,
     assetRepository: AssetRepository,
     private readonly onMemberDetete: () => Promise<void>,
     readonly teamService: TeamService = new TeamService(),
     private readonly translate: Translate,
+    private readonly fireAndForgetInvoker: FireAndForgetInvoker,
     private readonly userState = container.resolve(UserState),
     private readonly teamState = container.resolve(TeamState),
   ) {
@@ -126,9 +146,9 @@ export class TeamRepository extends TypedEventEmitter<Events> {
 
     this.userRepository.getTeamMembersFromUsers = this.getTeamMembersFromUsers;
 
-    amplify.subscribe(WebAppEvents.TEAM.EVENT_FROM_BACKEND, this.onTeamEvent);
-    amplify.subscribe(WebAppEvents.EVENT.NOTIFICATION_HANDLING_STATE, this.updateTeamConfig);
-    amplify.subscribe(WebAppEvents.TEAM.UPDATE_INFO, this.sendAccountInfo.bind(this));
+    amplify.subscribe(WebAppEvents.TEAM.EVENT_FROM_BACKEND, this.onBackendTeamEvent);
+    amplify.subscribe(WebAppEvents.EVENT.NOTIFICATION_HANDLING_STATE, this.onNotificationHandlingState);
+    amplify.subscribe(WebAppEvents.TEAM.UPDATE_INFO, this.onTeamUpdateInfo);
   }
 
   getRoleBadge(userId: string): string {
@@ -230,7 +250,9 @@ export class TeamRepository extends TypedEventEmitter<Events> {
     ) {
       this.updatePersistedSupportedProtocols();
       this.showReloadAppModal();
-      void this.scheduleReloadAppModal();
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.scheduleReloadAppModal();
+      });
     }
 
     return {
@@ -407,7 +429,9 @@ export class TeamRepository extends TypedEventEmitter<Events> {
       );
     }
     // doesn't need to be awaited because it publishes the account info over amplify.
-    this.sendAccountInfo();
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.sendAccountInfo();
+    });
     return teamEntity;
   }
 

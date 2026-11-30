@@ -18,6 +18,7 @@
  */
 
 import {ConnectionStatus} from '../../apiClient/connection/connectionStatus';
+import {createFireAndForgetInvoker, type FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import {MessageSendingState} from '../../core/conversation';
@@ -90,6 +91,7 @@ type MessageRepositoryDependencies = {
   userRepository: UserRepository;
   userState: UserState;
   conversationState: ConversationState;
+  fireAndForgetInvoker: FireAndForgetInvoker;
 };
 
 type MessageRepositoryPrivateMethodsForTest = {
@@ -106,7 +108,7 @@ function getConversationServiceForTest(core: Account): NonNullable<NonNullable<A
 
 async function buildMessageRepository(
   translate: Translate,
-): Promise<[MessageRepository, MessageRepositoryDependencies]> {
+): Promise<[MessageRepository, MessageRepositoryDependencies, jest.Mock]> {
   const userState = new UserState();
   userState.self(selfUser);
   const clientState = new ClientState();
@@ -116,6 +118,8 @@ async function buildMessageRepository(
   });
 
   const teamState = new TeamState();
+  const reportError = jest.fn();
+  const fireAndForgetInvoker = createFireAndForgetInvoker({reportError});
 
   const conversationState = new ConversationState(userState);
   const selfConversation = new Conversation(selfUser.id, '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
@@ -127,8 +131,8 @@ async function buildMessageRepository(
       return conversationRepository;
     },
     cryptographyRepository: new CryptographyRepository({} as any),
-    eventRepository: new EventRepository(new EventService({} as any), {} as any, {} as any, {} as any),
-    propertiesRepository: new PropertiesRepository({} as any, {} as any, translate),
+    eventRepository: new EventRepository(new EventService({} as any), {} as any, {} as any, fireAndForgetInvoker),
+    propertiesRepository: new PropertiesRepository({} as any, {} as any, translate, fireAndForgetInvoker),
     serverTimeHandler: serverTimeHandler,
     userRepository: {
       findUserById: jest.fn(),
@@ -137,6 +141,7 @@ async function buildMessageRepository(
     assetRepository: {} as AssetRepository,
     audioRepository: new AudioRepository(),
     translate,
+    fireAndForgetInvoker,
     userState,
     clientState,
     conversationState,
@@ -147,7 +152,7 @@ async function buildMessageRepository(
   const deps = Object.values(dependencies) as ConstructorParameters<typeof MessageRepository>;
   const messageRepository = new MessageRepository(...deps);
   jest.spyOn(messageRepository as any, 'updateMessageAsSent').mockReturnValue(undefined);
-  return [messageRepository, dependencies];
+  return [messageRepository, dependencies, reportError];
 }
 
 describe('MessageRepository', () => {
@@ -175,6 +180,30 @@ describe('MessageRepository', () => {
     id: createUuid(),
     state: MessageSendingState.OUTGOING_SENT,
   };
+
+  describe('uploadFiles', () => {
+    it('observes every detached upload failure while returning immediately', async () => {
+      const [messageRepository, {fireAndForgetInvoker}, reportError] = await buildMessageRepository(translateForTest);
+      const uploadError = new Error('Upload failed');
+      const uploadFileTarget = messageRepository as unknown as Record<
+        string,
+        (...values: unknown[]) => Promise<unknown>
+      >;
+      const uploadFile = jest.spyOn(uploadFileTarget, 'uploadFile').mockRejectedValue(uploadError);
+      const conversation = generateConversation();
+
+      const returnValue = messageRepository.uploadFiles(conversation, [new Blob(['first']), new Blob(['second'])]);
+
+      expect(returnValue).toBeUndefined();
+      expect(uploadFile).toHaveBeenCalledTimes(2);
+
+      await fireAndForgetInvoker.waitUntilAllSettled();
+
+      expect(reportError).toHaveBeenCalledTimes(2);
+      expect(reportError).toHaveBeenNthCalledWith(1, uploadError);
+      expect(reportError).toHaveBeenNthCalledWith(2, uploadError);
+    });
+  });
 
   describe('read receipts after migration', () => {
     it.each([

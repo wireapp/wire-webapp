@@ -18,6 +18,7 @@
  */
 
 import {createDeterministicClock, type DeterministicClock} from '@enormora/clock/deterministic-clock';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {nodePlatform} from '../../../apiClient/shims/node/platform';
 
@@ -93,7 +94,11 @@ const buildSubconversationService = async (
   isFederated = false,
   random: () => number = Math.random,
 ): Promise<SubconversationServiceTestSetup> => {
-  const apiClient = new APIClient({platform: nodePlatform, urls: APIClient.BACKEND.STAGING});
+  const apiClient = new APIClient({
+    platform: nodePlatform,
+    urls: APIClient.BACKEND.STAGING,
+    fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+  });
   apiClients.push(apiClient);
   apiClient.backendFeatures.isFederated = isFederated;
 
@@ -115,7 +120,14 @@ const buildSubconversationService = async (
   const coreDatabase = await openDB('core-test-db');
   const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
 
-  const subconversationService = new SubconversationService(apiClient, coreDatabase, clock, mlsService, random);
+  const subconversationService = new SubconversationService(
+    apiClient,
+    coreDatabase,
+    clock,
+    mlsService,
+    createFireAndForgetInvoker({reportError: jest.fn()}),
+    random,
+  );
 
   return [subconversationService, {apiClient, mlsService, coreDatabase, clock}] as const;
 };

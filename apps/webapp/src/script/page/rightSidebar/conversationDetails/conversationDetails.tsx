@@ -136,7 +136,7 @@ const ConversationDetails = forwardRef<HTMLDivElement, ConversationDetailsProps>
     },
     ref,
   ) => {
-    const {translate} = useApplicationContext();
+    const {fireAndForgetInvoker, translate} = useApplicationContext();
     const [selectedService, setSelectedService] = useState<ServiceEntity>();
 
     const roleRepository = conversationRepository.conversationRoleRepository;
@@ -309,14 +309,20 @@ const ConversationDetails = forwardRef<HTMLDivElement, ConversationDetailsProps>
     const isServiceMode = isSingleUserMode && !isUndefined(firstParticipant) && firstParticipant.isService;
 
     useEffect(() => {
-      void conversationRepository.refreshUnavailableParticipants(activeConversation);
-    }, [activeConversation, conversationRepository]);
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await conversationRepository.refreshUnavailableParticipants(activeConversation);
+      });
+    }, [activeConversation, conversationRepository, fireAndForgetInvoker]);
 
     useEffect(() => {
-      if (isNonEmptyString(team.id) && isSingleUserMode && !isUndefined(firstParticipant)) {
-        void teamRepository.updateTeamMembersByIds(team.id, [firstParticipant.id], true);
+      const teamId = team.id;
+      if (isNonEmptyString(teamId) && isSingleUserMode && !isUndefined(firstParticipant)) {
+        const firstParticipantId = firstParticipant.id;
+        fireAndForgetInvoker.fireAndForget(async () => {
+          await teamRepository.updateTeamMembersByIds(teamId, [firstParticipantId], true);
+        });
       }
-    }, [firstParticipant, isSingleUserMode, team, teamRepository]);
+    }, [firstParticipant, isSingleUserMode, team, teamRepository, fireAndForgetInvoker]);
 
     useEffect(() => {
       const getService = async (): Promise<void> => {
@@ -330,8 +336,10 @@ const ConversationDetails = forwardRef<HTMLDivElement, ConversationDetailsProps>
         }
       };
 
-      void getService();
-    }, [firstParticipant, integrationRepository]);
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await getService();
+      });
+    }, [firstParticipant, integrationRepository, fireAndForgetInvoker]);
 
     return (
       <div

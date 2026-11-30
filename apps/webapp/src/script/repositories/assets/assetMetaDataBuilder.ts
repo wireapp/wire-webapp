@@ -62,11 +62,15 @@ export const buildMetadata = (file: File | Blob): Promise<Metadata | void> => {
 export const buildMetadataAudio = async (audioFile: File | Blob): Promise<AudioMetadata> => {
   const buffer = await loadFileBuffer(audioFile);
   const audioContext = new AudioContext();
-  audioContext.close();
-  const audioBuffer = await audioContext.decodeAudioData(buffer as ArrayBuffer);
-  const durationInMillis = audioBuffer.duration * TIME_IN_MILLIS.SECOND;
-  const normalizedLoudness = normalizeLoudness(audioBuffer);
-  return {durationInMillis, normalizedLoudness};
+  try {
+    const audioBuffer = await audioContext.decodeAudioData(buffer as ArrayBuffer);
+    const durationInMillis = audioBuffer.duration * TIME_IN_MILLIS.SECOND;
+    const normalizedLoudness = normalizeLoudness(audioBuffer);
+
+    return {durationInMillis, normalizedLoudness};
+  } finally {
+    await audioContext.close();
+  }
 };
 
 export const buildMetadataImage = (imageFile: File | Blob): Promise<ImageMetadata> => {

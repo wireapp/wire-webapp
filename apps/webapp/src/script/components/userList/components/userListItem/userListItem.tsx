@@ -70,7 +70,7 @@ export const UserListItem: FunctionComponent<UserListItemProps> = ({
   onClick,
   onKeyDown,
 }: UserListItemProps) => {
-  const {translate, isFeatureToggleEnabled} = useApplicationContext();
+  const {fireAndForgetInvoker, translate, isFeatureToggleEnabled} = useApplicationContext();
   const checkboxId = useId();
 
   const {isDirectGuest, expirationText, isPendingOnboarding} = useKoSubscribableChildren(user, [
@@ -118,7 +118,13 @@ export const UserListItem: FunctionComponent<UserListItemProps> = ({
 
   const participantContent = (
     <div css={listItem(noInteraction)} data-uie-name="item-user" data-uie-value={userName}>
-      <Avatar avatarSize={AVATAR_SIZE.SMALL} participant={user} aria-hidden="true" css={{margin: '0 16px'}} />
+      <Avatar
+        avatarSize={AVATAR_SIZE.SMALL}
+        participant={user}
+        fireAndForgetInvoker={fireAndForgetInvoker}
+        aria-hidden="true"
+        css={{margin: '0 16px'}}
+      />
 
       <ParticipantItemContent
         groupId={groupId}

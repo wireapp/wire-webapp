@@ -32,6 +32,7 @@ import {
 } from './sharedDriveUploadStatusContext';
 import {SharedDriveUploadStatusPopupHost} from './sharedDriveUploadStatusPopupHost';
 import {
+  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
@@ -167,7 +168,11 @@ const renderHost = (
         isFileTabActive={isFileTabActive}
       />
     ),
-    {wrapper: createRootProviderWrapperForTest(createRootContextValueForTest({translate}))},
+    {
+      wrapper: createRootProviderWrapperForTest(
+        createRootContextValueForTest({fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(), translate}),
+      ),
+    },
   );
 };
 

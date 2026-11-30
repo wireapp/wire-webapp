@@ -19,6 +19,7 @@
 
 import {isUndefined} from '@sindresorhus/is';
 import {APIClient} from '../../apiClient/apiClient';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {ClientClassification} from '../../apiClient/client/clientClassification';
 import {ClientType} from '../../apiClient/client/clientType';
 import {BackendEvent} from '../../apiClient/event/backendEvent';
@@ -147,7 +148,12 @@ describe('EventRepository', () => {
 
     it('accepts "conversation.voice-channel-deactivate" (missed call) events', async () => {
       const fakeProp: any = undefined;
-      const eventRepo = new EventRepository({} as any, fakeProp, fakeProp, fakeProp);
+      const eventRepo = new EventRepository(
+        {} as any,
+        fakeProp,
+        fakeProp,
+        createFireAndForgetInvoker({reportError: jest.fn()}),
+      );
       eventRepo.notificationHandlingState(NOTIFICATION_HANDLING_STATE.WEB_SOCKET);
       jest.spyOn<any, any>(eventRepo, 'distributeEvent').mockReturnValue(undefined);
 
@@ -198,6 +204,7 @@ describe('EventRepository', () => {
         mockEventService,
         mockNotificationService,
         mockServerTimeHandler,
+        createFireAndForgetInvoker({reportError: jest.fn()}),
         mockUserState,
       );
 
@@ -272,7 +279,13 @@ describe('EventRepository', () => {
     let eventRepository: EventRepository;
 
     beforeEach(() => {
-      eventRepository = new EventRepository({} as any, {} as any, {} as any, {} as any);
+      eventRepository = new EventRepository(
+        {} as any,
+        {} as any,
+        {} as any,
+        createFireAndForgetInvoker({reportError: jest.fn()}),
+        {} as any,
+      );
       eventRepository.setEventProcessors([]);
       jest.spyOn(amplify, 'publish').mockReturnValue(true);
     });
@@ -388,6 +401,7 @@ describe('EventRepository', () => {
         mockEventService,
         mockNotificationService,
         mockServerTimeHandler,
+        createFireAndForgetInvoker({reportError: jest.fn()}),
         {} as any,
       );
 
@@ -562,8 +576,15 @@ describe('EventRepository', () => {
 
     it('recovers notifications after a healthy transport loses its application consumer', async () => {
       jest.spyOn(Runtime, 'isElectron').mockReturnValue(true);
-      using apiClient = new APIClient({platform: browserPlatform});
-      const account = new Account(apiClient);
+      using apiClient = new APIClient({
+        platform: browserPlatform,
+        fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+      });
+      const account = new Account(apiClient, {
+        coreCryptoConfig: {enabled: false, wasmFilePath: ''},
+        fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+        nbPrekeys: 100,
+      });
       account['currentClient'] = {
         id: 'test-client',
         class: ClientClassification.DESKTOP,
@@ -923,6 +944,7 @@ describe('EventRepository', () => {
         mockEventService,
         mockNotificationService,
         mockServerTimeHandler,
+        createFireAndForgetInvoker({reportError: jest.fn()}),
         {} as any,
       );
       jest.spyOn<any, any>(eventRepository, 'handleEvent').mockResolvedValue(undefined);
@@ -964,6 +986,7 @@ describe('EventRepository', () => {
         mockEventService,
         mockNotificationService,
         mockServerTimeHandler,
+        createFireAndForgetInvoker({reportError: jest.fn()}),
         {} as any,
       );
       jest.spyOn<any, any>(eventRepository, 'handleIncomingEvent').mockResolvedValue(undefined);

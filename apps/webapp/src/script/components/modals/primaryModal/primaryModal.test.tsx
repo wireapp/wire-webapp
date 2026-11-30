@@ -17,10 +17,12 @@
  *
  */
 
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {render, fireEvent, act} from '@testing-library/react';
 
 import {withTheme} from '../../../auth/util/test/testUtil';
 import {
+  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
@@ -31,8 +33,9 @@ import {PrimaryModalType} from './primaryModalTypes';
 import {PrimaryModal, removeCurrentModal, usePrimaryModalState} from '.';
 import {translateForTest} from '../../../util/test/translateForTest';
 
+const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 const rootProviderWrapper = createRootProviderWrapperForTest(
-  createRootContextValueForTest({translate: translateForTest}),
+  createRootContextValueForTest({translate: translateForTest, fireAndForgetInvoker}),
 );
 
 describe('PrimaryModal', () => {
@@ -42,7 +45,10 @@ describe('PrimaryModal', () => {
 
   it('replaces confirmation with a loading modal and lets Escape dismiss it', () => {
     const close = jest.fn();
-    render(withTheme(<PrimaryModalComponent translate={translateForTest} />), {wrapper: rootProviderWrapper});
+    render(
+      withTheme(<PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />),
+      {wrapper: rootProviderWrapper},
+    );
     act(() => {
       PrimaryModal.show(PrimaryModal.type.CONFIRM, {close, text: {title: 'Confirm'}}, 'upload', translateForTest);
       PrimaryModal.replace(
@@ -64,9 +70,10 @@ describe('PrimaryModal', () => {
 
   it('places an optional force choice after the actions and submits the selected value', () => {
     const action = jest.fn();
-    const {getByTestId, getByRole} = render(withTheme(<PrimaryModalComponent translate={translateForTest} />), {
-      wrapper: rootProviderWrapper,
-    });
+    const {getByTestId, getByRole} = render(
+      withTheme(<PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />),
+      {wrapper: rootProviderWrapper},
+    );
     act(() => {
       PrimaryModal.show(
         PrimaryModal.type.OPTION,
@@ -90,10 +97,51 @@ describe('PrimaryModal', () => {
   });
 
   describe('Confirm', () => {
+    it.each(['primaryAction', 'secondaryAction'] as const)(
+      'reports a rejected %s while closing the modal immediately',
+      async actionName => {
+        const reportError = jest.fn();
+        const modalInvoker = createFireAndForgetInvoker({reportError});
+        const actionCompletion = Promise.withResolvers<void>();
+        const action = jest.fn().mockReturnValue(actionCompletion.promise);
+        const {getByRole} = render(
+          withTheme(<PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={modalInvoker} />),
+          {wrapper: rootProviderWrapper},
+        );
+        act(() => {
+          PrimaryModal.show(
+            PrimaryModal.type.CONFIRM,
+            {
+              closeOnConfirm: true,
+              closeOnSecondaryAction: true,
+              text: {title: 'Confirm'},
+              [actionName]: {text: 'Run action', action},
+            },
+            undefined,
+            translateForTest,
+          );
+        });
+
+        fireEvent.click(getByRole('button', {name: 'Run action'}));
+
+        expect(action).toHaveBeenCalledTimes(1);
+        expect(usePrimaryModalState.getState().currentModalId).toBeNull();
+        expect(reportError).not.toHaveBeenCalled();
+
+        const actionError = new Error('Modal action failed');
+        await act(async () => {
+          actionCompletion.reject(actionError);
+          await modalInvoker.waitUntilAllSettled();
+        });
+        expect(reportError).toHaveBeenCalledWith(actionError);
+      },
+    );
+
     it('does not render when no item is in the queue', async () => {
-      const {getByTestId} = render(<PrimaryModalComponent translate={translateForTest} />, {
-        wrapper: rootProviderWrapper,
-      });
+      const {getByTestId} = render(
+        <PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />,
+        {wrapper: rootProviderWrapper},
+      );
       const primaryModalWrapper = getByTestId('primary-modals-container');
       expect(primaryModalWrapper.children).toHaveLength(0);
     });
@@ -286,9 +334,10 @@ describe('PrimaryModal', () => {
       const translate = (translationKey: string): string => {
         return `translated:${translationKey}`;
       };
-      const {getByText} = render(withTheme(<PrimaryModalComponent translate={translateForTest} />), {
-        wrapper: rootProviderWrapper,
-      });
+      const {getByText} = render(
+        withTheme(<PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />),
+        {wrapper: rootProviderWrapper},
+      );
 
       act(() => {
         PrimaryModal.show(PrimaryModalType.SESSION_RESET, {}, undefined, translate);
@@ -328,7 +377,7 @@ const renderPrimaryModal = ({
   type,
 }: RenderPrimaryModalParameters): RenderPrimaryModalResult => {
   const {getByTestId, getAllByTestId, queryByTestId, getByLabelText} = render(
-    withTheme(<PrimaryModalComponent translate={translateForTest} />),
+    withTheme(<PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />),
     {
       wrapper: rootProviderWrapper,
     },

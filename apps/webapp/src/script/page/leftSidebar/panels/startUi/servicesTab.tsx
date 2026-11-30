@@ -49,7 +49,7 @@ export const ServicesTab: FunctionComponent<{
   onClickService: (service: ServiceEntity) => void;
   searchQuery: string;
 }) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const isInitial = false;
   const [services, setServices] = useState<ServiceEntity[]>(integrationRepository.services());
   const manageServicesUrl = getManageServicesUrl('client_landing');
@@ -69,8 +69,10 @@ export const ServicesTab: FunctionComponent<{
   }, SEARCH_DEBOUNCE_MILLISECONDS);
 
   useEffect(() => {
-    void debouncedSearch();
-  }, [debouncedSearch]);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await debouncedSearch();
+    });
+  }, [debouncedSearch, fireAndForgetInvoker]);
 
   return (
     <>

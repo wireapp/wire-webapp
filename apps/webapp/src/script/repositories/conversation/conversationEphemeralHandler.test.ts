@@ -24,6 +24,7 @@ import type {EventService} from '../event/eventService';
 import {translateForTest} from '../../util/test/translateForTest';
 
 import {ConversationEphemeralHandler} from './conversationEphemeralHandler';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 describe('ConversationEphemeralHandler', () => {
   it.each([
@@ -38,7 +39,11 @@ describe('ConversationEphemeralHandler', () => {
     const message = new ContentMessage('timed-message', translateForTest);
     message.ephemeral_expires(expiration);
     const onMessageTimeout = jest.fn();
-    const ephemeralHandler = new ConversationEphemeralHandler({} as EventService, {onMessageTimeout});
+    const ephemeralHandler = new ConversationEphemeralHandler(
+      {} as EventService,
+      {onMessageTimeout},
+      createFireAndForgetInvoker({reportError: jest.fn()}),
+    );
 
     try {
       const validatedMessages = await ephemeralHandler.validateMessages([message]);
@@ -60,7 +65,11 @@ describe('ConversationEphemeralHandler', () => {
     message.assets([new Text('text-asset', 'Test Message')]);
     message.ephemeral_expires('0');
     const onMessageTimeout = jest.fn();
-    const ephemeralHandler = new ConversationEphemeralHandler({} as EventService, {onMessageTimeout});
+    const ephemeralHandler = new ConversationEphemeralHandler(
+      {} as EventService,
+      {onMessageTimeout},
+      createFireAndForgetInvoker({reportError: jest.fn()}),
+    );
 
     try {
       const validatedMessages = await ephemeralHandler.validateMessages([message]);

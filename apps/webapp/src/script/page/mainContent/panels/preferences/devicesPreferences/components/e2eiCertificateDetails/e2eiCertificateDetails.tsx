@@ -43,8 +43,8 @@ export const E2EICertificateDetails: FunctionComponent<E2EICertificateDetailsPro
   identity,
   isCurrentDevice,
 }: E2EICertificateDetailsProps) => {
-  const {translate} = useApplicationContext();
-  const [certificate, status] = useCertificateStatus(identity, isCurrentDevice);
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
+  const [certificate, status] = useCertificateStatus({fireAndForgetInvoker, identity, isCurrentDevice});
 
   const isActivated = status !== MLSStatuses.NOT_ACTIVATED;
 

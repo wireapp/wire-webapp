@@ -383,13 +383,15 @@ export const AppMain: FunctionComponent<AppMainProps> = (properties: AppMainProp
 
   useLayoutEffect(() => {
     if (!locked) {
-      void initializeApp();
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await initializeApp();
+      });
     }
     // `initializeApp` is intentionally invoked only when the lock state changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locked]);
 
-  useE2EIFeatureConfigUpdate(repositories.team, clock);
+  useE2EIFeatureConfigUpdate({teamRepository: repositories.team, clock, fireAndForgetInvoker});
 
   const showLeftSidebar = (isMobileView && isMobileLeftSidebarView) || (!isMobileView && !isLeftSidebarHidden);
   const showMainContent =
@@ -468,6 +470,7 @@ export const AppMain: FunctionComponent<AppMainProps> = (properties: AppMainProp
                 propertiesRepository={repositories.properties}
                 callingRepository={repositories.calling}
                 fireAndForgetInvoker={fireAndForgetInvoker}
+                cancelScreenSelection={mainView.calling.onCancelScreenSelection}
                 toggleScreenshare={mainView.calling.callActions.toggleScreenshare}
               />
             )}
@@ -477,11 +480,17 @@ export const AppMain: FunctionComponent<AppMainProps> = (properties: AppMainProp
                 propertiesRepository={repositories.properties}
                 callingRepository={repositories.calling}
                 fireAndForgetInvoker={fireAndForgetInvoker}
+                cancelScreenSelection={mainView.calling.onCancelScreenSelection}
                 toggleScreenshare={mainView.calling.callActions.toggleScreenshare}
               />
             )}
 
-            {isScreenshareActive && <ChooseScreen choose={repositories.calling.onChooseScreen} />}
+            {isScreenshareActive && (
+              <ChooseScreen
+                cancelSelection={mainView.calling.onCancelScreenSelection}
+                choose={repositories.calling.onChooseScreen}
+              />
+            )}
 
             <LegalHoldModal
               selfUser={selfUser}

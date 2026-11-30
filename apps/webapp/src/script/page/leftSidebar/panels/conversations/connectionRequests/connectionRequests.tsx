@@ -37,7 +37,7 @@ export const ConnectionRequests: FunctionComponent<ConnectionRequestsProps> = ({
   connectionRequests,
   onConnectionRequestClick,
 }: ConnectionRequestsProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const contentState = useAppState(state => {
     return state.contentState;
   });
@@ -73,7 +73,11 @@ export const ConnectionRequests: FunctionComponent<ConnectionRequestsProps> = ({
         >
           <div className="conversation-list-cell-left">
             {connectionRequestsCount === 1 ? (
-              <Avatar participant={connectionRequests[0]} avatarSize={AVATAR_SIZE.SMALL} />
+              <Avatar
+                participant={connectionRequests[0]}
+                avatarSize={AVATAR_SIZE.SMALL}
+                fireAndForgetInvoker={fireAndForgetInvoker}
+              />
             ) : (
               <GroupAvatar />
             )}

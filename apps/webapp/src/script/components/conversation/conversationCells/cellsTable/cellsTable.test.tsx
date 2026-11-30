@@ -332,10 +332,11 @@ const renderCellsTable = ({
   hideTable: () => void;
   showTable: () => void;
 } => {
+  const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
   const wrapper = createRootProviderWrapperForTest(
     createRootContextValueForTest({
       translate: translateSelectionForTest,
-      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+      fireAndForgetInvoker,
       clock,
       isFeatureToggleEnabled: featureToggleName => {
         return isBulkRestoreEnabled && featureToggleName === driveBulkRestoreFeatureToggleName;
@@ -409,7 +410,7 @@ const renderCellsTable = ({
             isEnabled
             isFileTabActive
           />
-          <PrimaryModalComponent translate={translateSelectionForTest} />
+          <PrimaryModalComponent translate={translateSelectionForTest} fireAndForgetInvoker={fireAndForgetInvoker} />
         </SharedDriveUploadStatusProvider>
       </ThemeProvider>
     );

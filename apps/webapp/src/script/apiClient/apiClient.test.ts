@@ -20,6 +20,7 @@
 import {nodePlatform} from './shims/node/platform';
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {Maybe} from 'true-myth';
 
 import {AccentColor} from '../commons/util';
@@ -33,12 +34,21 @@ import {AuthAPI} from './auth/authApi';
 import {Cookie} from './auth/cookie';
 import {CookieStore} from './auth/cookieStore';
 import {ClientType} from './client';
-import {Config, MINIMUM_API_VERSION} from './config';
+import {MINIMUM_API_VERSION} from './config';
 import {BackendErrorLabel, StatusCode} from './http';
 import {Self, SelfAPI} from './self';
 import {UserAPI, UserType} from './user';
 
-const testConfig: Config = {urls: APIClient.BACKEND.PRODUCTION};
+const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
+  reportError() {
+    return undefined;
+  },
+});
+
+const testConfig = {
+  urls: APIClient.BACKEND.PRODUCTION,
+  fireAndForgetInvoker: fireAndForgetInvokerForTest,
+};
 
 const apiClients: APIClient[] = [];
 
@@ -49,7 +59,8 @@ describe('APIClient', () => {
     }
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await fireAndForgetInvokerForTest.waitUntilAllSettled();
     nock.cleanAll();
     nock.restore();
   });
@@ -333,7 +344,7 @@ describe('APIClient', () => {
     });
 
     it('constructs StoreEngine when only the URLs is provided', () => {
-      using client = new APIClient({platform: nodePlatform, urls: APIClient.BACKEND.PRODUCTION});
+      using client = new APIClient({...testConfig, platform: nodePlatform});
       expect(client.transport.http['client'].defaults.baseURL).toBe(APIClient.BACKEND.PRODUCTION.rest);
       expect(client.transport.ws['baseUrl']).toBe(APIClient.BACKEND.PRODUCTION.ws);
     });

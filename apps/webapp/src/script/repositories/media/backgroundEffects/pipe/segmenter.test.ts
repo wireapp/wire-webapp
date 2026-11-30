@@ -23,6 +23,7 @@ import {defaultWorkerOpts} from './options';
 import {getSegmenterModelUpdatedOptions, runSegmenter, updateSegmenterOptions} from './segmenter';
 import {ImageSegmenter} from '@mediapipe/tasks-vision';
 import {getSafeLogger} from '../helper/logger';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 jest.mock('@enormora/clock/clock', () => {
   return {
@@ -197,7 +198,14 @@ describe('segmenter tests', () => {
         wasmBinaryPath: '/mock/vision_wasm_internal.wasm',
       };
 
-      await runSegmenter(canvas, readable, {...defaultWorkerOpts, ...baseOptions}, jest.fn(), jest.fn());
+      await runSegmenter({
+        canvas,
+        readable,
+        workerOptions: {...defaultWorkerOpts, ...baseOptions},
+        fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+        onMetrics: jest.fn(),
+        onPerformanceSample: jest.fn(),
+      });
 
       updateSegmenterOptions({
         ...defaultWorkerOpts,
@@ -235,18 +243,19 @@ describe('segmenter tests', () => {
       removeEventListener: jest.fn(),
     } as unknown as OffscreenCanvas;
 
-    await runSegmenter(
+    await runSegmenter({
       canvas,
       readable,
-      {
+      workerOptions: {
         ...defaultWorkerOpts,
         modelPath: 'model-a.tflite',
         wasmLoaderPath: '/mock/vision_wasm_internal.js',
         wasmBinaryPath: '/mock/vision_wasm_internal.wasm',
       },
-      jest.fn(),
-      jest.fn(),
-    );
+      fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+      onMetrics: jest.fn(),
+      onPerformanceSample: jest.fn(),
+    });
 
     const loggerCreation = (getSafeLogger as jest.MockedFunction<typeof getSafeLogger>).mock.results[0];
     if (loggerCreation?.type !== 'return') {
@@ -273,11 +282,13 @@ describe('segmenter tests', () => {
       const readable = {
         pipeTo: jest.fn().mockResolvedValue(undefined),
       } as unknown as ReadableStream;
+      const reportError = jest.fn();
+      const fireAndForgetInvoker = createFireAndForgetInvoker({reportError});
 
-      await runSegmenter(
+      await runSegmenter({
         canvas,
         readable,
-        {
+        workerOptions: {
           ...defaultWorkerOpts,
           enabled: true,
           quality: 'auto',
@@ -285,9 +296,10 @@ describe('segmenter tests', () => {
           wasmLoaderPath: '/mock/vision_wasm_internal.js',
           wasmBinaryPath: '/mock/vision_wasm_internal.wasm',
         },
-        jest.fn(),
-        jest.fn(),
-      );
+        fireAndForgetInvoker,
+        onMetrics: jest.fn(),
+        onPerformanceSample: jest.fn(),
+      });
 
       const {WebGLRenderer} = await import('./renderer');
       const {createClock} = await import('@enormora/clock/clock');
@@ -310,6 +322,17 @@ describe('segmenter tests', () => {
 
       const secondRenderer = (WebGLRenderer as unknown as jest.Mock).mock.results[1].value;
       expect(secondRenderer).toBeDefined();
+
+      listeners.get('webglcontextlost')?.(lostEvent);
+      const rendererError = new Error('Renderer could not be recreated');
+      (WebGLRenderer as unknown as jest.Mock).mockImplementationOnce(() => {
+        throw rendererError;
+      });
+      listeners.get('webglcontextrestored')?.({} as Event);
+
+      await fireAndForgetInvoker.waitUntilAllSettled();
+
+      expect(reportError).toHaveBeenCalledWith(rendererError);
     });
   });
 
@@ -379,10 +402,10 @@ describe('segmenter tests', () => {
         pipeTo: jest.fn().mockResolvedValue(undefined),
       } as unknown as ReadableStream;
 
-      await runSegmenter(
+      await runSegmenter({
         canvas,
         readable,
-        {
+        workerOptions: {
           ...defaultWorkerOpts,
           enabled: true,
           quality: 'auto',
@@ -390,9 +413,10 @@ describe('segmenter tests', () => {
           wasmLoaderPath: '/mock/vision_wasm_internal.js',
           wasmBinaryPath: '/mock/vision_wasm_internal.wasm',
         },
-        jest.fn(),
-        jest.fn(),
-      );
+        fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+        onMetrics: jest.fn(),
+        onPerformanceSample: jest.fn(),
+      });
 
       const lostEvent = {
         preventDefault: jest.fn(),
@@ -464,10 +488,10 @@ describe('segmenter tests', () => {
         removeEventListener: jest.fn(),
       } as unknown as OffscreenCanvas;
 
-      await runSegmenter(
+      await runSegmenter({
         canvas,
         readable,
-        {
+        workerOptions: {
           ...defaultWorkerOpts,
           enabled: false,
           quality: 'bypass',
@@ -475,9 +499,10 @@ describe('segmenter tests', () => {
           wasmLoaderPath: '/mock/vision_wasm_internal.js',
           wasmBinaryPath: '/mock/vision_wasm_internal.wasm',
         },
-        jest.fn(),
-        jest.fn(),
-      );
+        fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+        onMetrics: jest.fn(),
+        onPerformanceSample: jest.fn(),
+      });
 
       const frame = {
         codedWidth: 640,
@@ -563,7 +588,14 @@ describe('segmenter tests', () => {
         wasmBinaryPath: '/mock/vision_wasm_internal.wasm',
       };
 
-      await runSegmenter(canvas, readable, {...defaultWorkerOpts, ...options}, jest.fn(), jest.fn());
+      await runSegmenter({
+        canvas,
+        readable,
+        workerOptions: {...defaultWorkerOpts, ...options},
+        fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+        onMetrics: jest.fn(),
+        onPerformanceSample: jest.fn(),
+      });
 
       const frame = {
         codedWidth: 640,
@@ -650,7 +682,14 @@ describe('segmenter tests', () => {
           enableFilters: false,
         };
 
-        await runSegmenter(canvas, readable, options, jest.fn(), jest.fn());
+        await runSegmenter({
+          canvas,
+          readable,
+          workerOptions: options,
+          fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+          onMetrics: jest.fn(),
+          onPerformanceSample: jest.fn(),
+        });
 
         const createFrame = (timestamp: number): VideoFrame => {
           return {
@@ -710,10 +749,10 @@ describe('segmenter tests', () => {
         removeEventListener: jest.fn(),
       } as unknown as OffscreenCanvas;
 
-      await runSegmenter(
+      await runSegmenter({
         canvas,
         readable,
-        {
+        workerOptions: {
           ...defaultWorkerOpts,
           enabled: true,
           quality: 'auto',
@@ -722,9 +761,10 @@ describe('segmenter tests', () => {
           wasmLoaderPath: '/mock/vision_wasm_internal.js',
           wasmBinaryPath: '/mock/vision_wasm_internal.wasm',
         },
-        jest.fn(),
-        jest.fn(),
-      );
+        fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+        onMetrics: jest.fn(),
+        onPerformanceSample: jest.fn(),
+      });
 
       const frame = {
         codedWidth: 640,

@@ -109,16 +109,20 @@ export const PeopleTab: FunctionComponent<PeopleTabProps> = ({
 
     const abortController = new AbortController();
 
-    void teamRepository.loadTeamAppsAndCollaborators(teamId, abortController).catch((error: unknown) => {
-      if (!abortController.signal.aborted) {
-        logger.error('Failed to load team apps and collaborators', {error});
+    fireAndForgetInvoker.fireAndForget(async () => {
+      try {
+        await teamRepository.loadTeamAppsAndCollaborators(teamId, abortController);
+      } catch (error: unknown) {
+        if (!abortController.signal.aborted) {
+          logger.error('Failed to load team apps and collaborators', {error});
+        }
       }
     });
 
     return () => {
       abortController.abort();
     };
-  }, [isTeam, teamId, teamRepository]);
+  }, [fireAndForgetInvoker, isTeam, teamId, teamRepository]);
 
   const filteredApps = useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -210,9 +214,11 @@ export const PeopleTab: FunctionComponent<PeopleTabProps> = ({
 
   useEffect(() => {
     if (!isTeam) {
-      void getTopPeople().then(setTopPeople);
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await getTopPeople().then(setTopPeople);
+      });
     }
-  }, [getTopPeople, isTeam]);
+  }, [fireAndForgetInvoker, getTopPeople, isTeam]);
 
   const debouncedSearch = useDebouncedCallback(async () => {
     setHasFederationError(false);
@@ -324,7 +330,11 @@ export const PeopleTab: FunctionComponent<PeopleTabProps> = ({
               <h3 className="start-ui-list-header start-ui-list-header-top-people">{translate('searchTopPeople')}</h3>
               <div className="search-list-theme-black">
                 <div className="top-people">
-                  <TopPeople users={topPeople} clickOnUser={onClickContact} />
+                  <TopPeople
+                    users={topPeople}
+                    clickOnUser={onClickContact}
+                    fireAndForgetInvoker={fireAndForgetInvoker}
+                  />
                 </div>
               </div>
             </div>

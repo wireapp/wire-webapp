@@ -18,6 +18,7 @@
  */
 
 import {waitFor} from '@testing-library/react';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {noop} from 'noop-esm';
 
 import {AssetRepository, AssetUploadOptions} from './assetRepository';
@@ -95,7 +96,10 @@ describe('encrypted PDF uploads', () => {
   });
 
   it('uploads only ciphertext and decrypts the preview with its independent key', async () => {
-    using apiClient = new APIClient({platform: nodePlatform});
+    using apiClient = new APIClient({
+      platform: nodePlatform,
+      fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+    });
     const service = new AssetService(apiClient);
     const post = jest.spyOn(apiClient.api.asset, 'postAsset').mockImplementation(() => {
       return {

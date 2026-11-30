@@ -29,6 +29,7 @@ import {UserState} from '../repositories/user/userState';
 import type {UserRepository} from '../repositories/user/userRepository';
 
 import {SidebarTabs, useSidebarStore} from '../page/leftSidebar/panels/conversations/useSidebarStore';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {ContentState, useAppState} from '../page/useAppState';
 
 import {ContentViewModel} from './contentViewModel';
@@ -57,9 +58,14 @@ const buildContentViewModel = (): ContentViewModel => {
     message: {} as unknown as MessageRepository,
   } as unknown as ViewModelRepositories;
 
-  return new ContentViewModel(mainViewModel, repositories, (text: string) => {
-    return text;
-  });
+  return new ContentViewModel(
+    mainViewModel,
+    repositories,
+    (text: string) => {
+      return text;
+    },
+    createFireAndForgetInvoker({reportError: jest.fn()}),
+  );
 };
 
 describe('ContentViewModel', () => {

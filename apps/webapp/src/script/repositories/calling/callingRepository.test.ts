@@ -18,6 +18,8 @@
  */
 
 import {CONVERSATION_TYPE, GROUP_CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
+import {createFireAndForgetInvoker, type FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {isUndefined} from '@sindresorhus/is';
 import {DefaultConversationRoleName} from '../../apiClient/conversation/conversationRole';
 import {CONVERSATION_EVENT} from '../../apiClient/event/conversationEvent';
 import {Calling, GenericMessage} from '@wireapp/protocol-messaging';
@@ -138,6 +140,7 @@ function createCallingRepositoryForTest({
   translate = translateWithPrefixForTest,
   userRepository = {} as UserRepository,
   apiClient = {} as APIClient,
+  fireAndForgetInvoker = createFireAndForgetInvoker({reportError: jest.fn()}),
   sftHttpClient,
 }: {
   backgroundEffectsHandler?: BackgroundEffectsHandler;
@@ -151,6 +154,7 @@ function createCallingRepositoryForTest({
   translate?: typeof translateWithPrefixForTest;
   userRepository?: UserRepository;
   apiClient?: APIClient;
+  fireAndForgetInvoker?: FireAndForgetInvoker;
   sftHttpClient?: Pick<typeof axios, 'post'>;
 } = {}): CallingRepositoryTestSetup {
   return {
@@ -165,6 +169,7 @@ function createCallingRepositoryForTest({
       serverTimeHandler as ServerTimeHandler,
       backgroundEffectsHandler,
       translate,
+      fireAndForgetInvoker,
       apiClient,
       conversationState,
       callState,
@@ -288,6 +293,37 @@ describe('AVS connection test', () => {
   });
 });
 
+describe('incoming backend call subscription', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('reports rejected call events from the Amplify listener', async () => {
+    const taskError = new Error('Incoming call event failed');
+    const reportError = jest.fn();
+    const fireAndForgetInvoker = createFireAndForgetInvoker({reportError});
+    const subscribeSpy = jest.spyOn(amplify, 'subscribe');
+    const {repository} = createCallingRepositoryForTest({fireAndForgetInvoker});
+    const eventSubscriptions = subscribeSpy.mock.calls.filter(([topic]) => {
+      return topic === WebAppEvents.CALL.EVENT_FROM_BACKEND;
+    });
+    const eventSubscription = eventSubscriptions.at(0);
+
+    if (isUndefined(eventSubscription)) {
+      throw new Error('The backend call event listener was not registered');
+    }
+
+    const onCallEventSpy = jest.spyOn(repository, 'onCallEvent').mockRejectedValue(taskError);
+    const eventListener = eventSubscription[1] as (event: CallingEvent, source: string) => void;
+    eventListener({} as CallingEvent, EventRepository.SOURCE.WEB_SOCKET);
+
+    await fireAndForgetInvoker.waitUntilAllSettled();
+
+    expect(onCallEventSpy).toHaveBeenCalledTimes(1);
+    expect(reportError).toHaveBeenCalledWith(taskError);
+  });
+});
+
 describe('CallingRepository AVS logging', () => {
   afterEach(() => {
     jest.restoreAllMocks();
@@ -366,10 +402,6 @@ describe('CallingRepository AVS logging', () => {
 describe('CallingRepository', () => {
   beforeAll(initializeBrowserAvs);
 
-  afterEach(() => {
-    testFactory.dispose();
-  });
-
   let testFactory: TestFactory;
   let callingRepository: CallingRepository;
   let wCall: Wcall;
@@ -405,6 +437,7 @@ describe('CallingRepository', () => {
     callingRepository['conversationState'].conversations([]);
     callingRepository.destroy();
     jest.restoreAllMocks();
+    testFactory.dispose();
     container.clearInstances();
   });
 
@@ -2901,6 +2934,7 @@ describe('central acquire call media flow', () => {
       {} as any,
       backgroundEffectsHandler,
       {} as any,
+      createFireAndForgetInvoker({reportError: jest.fn()}),
       {} as any,
       {} as any,
       callState,
@@ -3558,6 +3592,7 @@ describe('set background effect', () => {
       {} as any,
       backgroundEffectsHandler,
       {} as any,
+      createFireAndForgetInvoker({reportError: jest.fn()}),
       {} as any,
       {} as any,
       callState,

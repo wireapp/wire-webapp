@@ -25,7 +25,7 @@ import 'core-js/full/reflect';
 import {ClientType} from '../apiClient/client/clientType';
 
 import {Maybe} from 'true-myth';
-import {container} from 'tsyringe';
+import {container, instanceCachingFactory} from 'tsyringe';
 
 import {configureLogging} from '../logger/getLogger';
 import {Runtime} from '../commons/util/runtime';
@@ -272,8 +272,15 @@ export async function startApplication(options: StartApplicationOptions): Promis
   const {applicationObservability} = applicationServices;
   const apiClient = new APIClient({
     clock: applicationServices.clock,
+    fireAndForgetInvoker,
   });
-  const core = new Core(apiClient);
+  container.registerInstance(APIClient, apiClient);
+  container.register(Core, {
+    useFactory: instanceCachingFactory(() => {
+      return new Core(apiClient, fireAndForgetInvoker);
+    }),
+  });
+  container.resolve(Core);
   const cleanupIncrementalHttpRetryBackoffReset = createIncrementalHttpRetryBackoffReset({
     apiClient,
     visibilityState() {
@@ -296,8 +303,6 @@ export async function startApplication(options: StartApplicationOptions): Promis
     },
   });
 
-  container.registerInstance(APIClient, apiClient);
-  container.registerInstance(Core, core);
   function disposeApplicationResources(): void {
     using disposableApiClient = apiClient;
     cleanupIncrementalHttpRetryBackoffReset();

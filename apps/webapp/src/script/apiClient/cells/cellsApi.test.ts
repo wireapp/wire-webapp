@@ -17,7 +17,7 @@
  *
  */
 
-import {nodePlatform} from '../shims/node/platform';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {AxiosResponse} from 'axios';
 import {
@@ -41,6 +41,13 @@ import {S3Service} from './cellsStorage/s3Service';
 import {AccessTokenStore} from '../auth/accessTokenStore';
 import {HttpClient} from '../http';
 import {cellsConfigMock} from '../mocks/cells';
+import {nodePlatform} from '../shims/node/platform';
+
+const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
+  reportError() {
+    return undefined;
+  },
+});
 
 jest.mock('cells-sdk-ts');
 jest.mock('uuid');
@@ -52,6 +59,10 @@ describe('CellsAPI', () => {
   let mockStorage: jest.Mocked<CellsStorage>;
   let mockNodeServiceApi: jest.Mocked<NodeServiceApi>;
   let testFile: File;
+
+  afterEach(async () => {
+    await fireAndForgetInvokerForTest.waitUntilAllSettled();
+  });
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -100,6 +111,7 @@ describe('CellsAPI', () => {
 
     cellsAPI = new CellsAPI({
       cookie: nodePlatform.cookie,
+      fireAndForgetInvoker: fireAndForgetInvokerForTest,
       accessTokenStore: {} as AccessTokenStore,
       httpClientConfig: {
         urls: {
@@ -122,6 +134,7 @@ describe('CellsAPI', () => {
 
     const api = new CellsAPI({
       cookie: nodePlatform.cookie,
+      fireAndForgetInvoker: fireAndForgetInvokerForTest,
       accessTokenStore: {} as AccessTokenStore,
       httpClientConfig: {
         urls: {
@@ -851,6 +864,7 @@ describe('CellsAPI', () => {
     it('rejects calls before initialization without sending a request', async () => {
       const uninitializedAPI = new CellsAPI({
         cookie: nodePlatform.cookie,
+        fireAndForgetInvoker: fireAndForgetInvokerForTest,
         accessTokenStore: {} as AccessTokenStore,
         httpClientConfig: {} as never,
       });

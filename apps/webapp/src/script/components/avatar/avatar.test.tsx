@@ -17,12 +17,19 @@
  *
  */
 
-import {fireEvent, render} from '@testing-library/react';
+import {fireEvent, render, waitFor} from '@testing-library/react';
 
 import {User} from '../../repositories/entity/user';
 import {ServiceEntity} from '../../repositories/integration/serviceEntity';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {container} from 'tsyringe';
+import {AssetRemoteData} from '../../repositories/assets/assetRemoteData';
+import {AssetRepository} from '../../repositories/assets/assetRepository';
+import {viewportObserver} from '../../util/dom/viewportObserver';
 import {
   createRootContextValueForTest,
+  createExecutingFireAndForgetInvokerForTest,
+  createFireAndForgetInvokerForTest,
   createRootProviderWrapperForTest,
 } from '../../page/testSupport/rootContextTestSupport';
 
@@ -32,6 +39,7 @@ import {translateForTest} from '../../util/test/translateForTest';
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
 );
+const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: jest.fn()});
 
 describe('Avatar', () => {
   it('executes onClick with current participant', () => {
@@ -39,6 +47,7 @@ describe('Avatar', () => {
     participant.name('Anton Bertha');
 
     const props = {
+      fireAndForgetInvoker,
       onAvatarClick: jest.fn(),
       participant,
     };
@@ -56,7 +65,9 @@ describe('Avatar', () => {
     participant.name('Anton Bertha');
     participant.isTemporaryGuest(true);
 
-    const {getByTestId} = render(<Avatar participant={participant} />, {wrapper: rootProviderWrapper});
+    const {getByTestId} = render(<Avatar participant={participant} fireAndForgetInvoker={fireAndForgetInvoker} />, {
+      wrapper: rootProviderWrapper,
+    });
     expect(getByTestId('element-avatar-temporary-guest')).not.toBeNull();
   });
 
@@ -64,7 +75,9 @@ describe('Avatar', () => {
     const participant = new ServiceEntity({id: 'id'});
     participant.name('Anton Bertha');
 
-    const {getByTestId} = render(<Avatar participant={participant} />, {wrapper: rootProviderWrapper});
+    const {getByTestId} = render(<Avatar participant={participant} fireAndForgetInvoker={fireAndForgetInvoker} />, {
+      wrapper: rootProviderWrapper,
+    });
     expect(getByTestId('element-avatar-service')).not.toBeNull();
   });
 
@@ -76,7 +89,9 @@ describe('Avatar', () => {
     participant.name('Anton Bertha');
     participant.isService = true;
 
-    const {getByTestId} = render(<Avatar participant={participant} />, {wrapper: rootProviderWrapper});
+    const {getByTestId} = render(<Avatar participant={participant} fireAndForgetInvoker={fireAndForgetInvoker} />, {
+      wrapper: rootProviderWrapper,
+    });
     expect(getByTestId('element-avatar-service')).not.toBeNull();
   });
 
@@ -84,7 +99,66 @@ describe('Avatar', () => {
     const participant = new User('id', '', translateForTest);
     participant.name('Anton Bertha');
 
-    const {getByTestId} = render(<Avatar participant={participant} />, {wrapper: rootProviderWrapper});
+    const {getByTestId} = render(<Avatar participant={participant} fireAndForgetInvoker={fireAndForgetInvoker} />, {
+      wrapper: rootProviderWrapper,
+    });
+    expect(getByTestId('element-avatar-user')).not.toBeNull();
+  });
+
+  it('uses the explicitly passed invoker for user avatar image work', async () => {
+    const rootContextInvoker = createFireAndForgetInvokerForTest();
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+    const fireAndForgetInvokerSpy = jest.spyOn(fireAndForgetInvoker, 'fireAndForget');
+    const wrapper = createRootProviderWrapperForTest(
+      createRootContextValueForTest({fireAndForgetInvoker: rootContextInvoker, translate: translateForTest}),
+    );
+    const originalTrackElement = viewportObserver.trackElement;
+    const assetRepository = container.resolve(AssetRepository);
+    const getObjectUrl = jest.spyOn(assetRepository, 'getObjectUrl').mockResolvedValue('blob:user-avatar');
+    const participant = new User('id', '', translateForTest);
+    participant.name('Anton Bertha');
+    const pictureResource = {downloadProgress: 0} as AssetRemoteData;
+    participant.previewPictureResource(pictureResource);
+
+    viewportObserver.trackElement = (_element, onVisibilityChange) => {
+      onVisibilityChange(true, true);
+    };
+
+    try {
+      render(
+        <Avatar
+          participant={participant}
+          fireAndForgetInvoker={fireAndForgetInvoker}
+          translateFunction={translateForTest}
+        />,
+        {wrapper},
+      );
+
+      await waitFor(() => {
+        expect(getObjectUrl).toHaveBeenCalledWith(pictureResource);
+      });
+      await fireAndForgetInvoker.waitUntilAllSettled();
+
+      expect(fireAndForgetInvokerSpy).toHaveBeenCalledTimes(1);
+      expect(rootContextInvoker.fireAndForget).not.toHaveBeenCalled();
+    } finally {
+      viewportObserver.trackElement = originalTrackElement;
+      getObjectUrl.mockRestore();
+    }
+  });
+
+  it('uses the supplied translation when rendered without a RootProvider', () => {
+    const participant = new User('id', '', translateForTest);
+    participant.name('Anton Bertha');
+
+    const {getByTestId} = render(
+      <Avatar
+        participant={participant}
+        fireAndForgetInvoker={fireAndForgetInvoker}
+        translateFunction={translateForTest}
+      />,
+    );
+
     expect(getByTestId('element-avatar-user')).not.toBeNull();
   });
 });

@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNonEmptyString} from '@sindresorhus/is';
 import ko from 'knockout';
 
@@ -70,8 +71,10 @@ export class ContentMessage extends Message {
     this.assets.push(asset_et);
   }
 
-  copy(): void {
-    copyText((this.getFirstAsset() as TextAsset).text);
+  copy(fireAndForgetInvoker: FireAndForgetInvoker): void {
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await copyText((this.getFirstAsset() as TextAsset).text);
+    });
   }
 
   /**
@@ -114,14 +117,18 @@ export class ContentMessage extends Message {
   /**
    * Download message content.
    */
-  download(assetRepository: AssetRepository): void {
+  download(assetRepository: AssetRepository, fireAndForgetInvoker: FireAndForgetInvoker): void {
     const asset_et = this.getFirstAsset() as FileAsset | MediumImage;
 
     if (typeof (asset_et as MediumImage).resource === 'function') {
-      assetRepository.download((asset_et as MediumImage).resource(), this.getContentName());
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await assetRepository.download((asset_et as MediumImage).resource(), this.getContentName());
+      });
     } else if (typeof (asset_et as FileAsset).original_resource === 'function') {
       const fileAsset: FileAsset = asset_et;
-      assetRepository.downloadFile(fileAsset);
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await assetRepository.downloadFile(fileAsset);
+      });
     }
   }
 

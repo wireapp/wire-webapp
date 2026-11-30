@@ -18,6 +18,7 @@
  */
 
 import {FEATURE_STATUS, FeatureList} from '../../apiClient/team/feature/featureList.types';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import type {AxiosResponse} from 'axios';
 
 import {TeamService} from './teamService';
@@ -27,7 +28,7 @@ describe('TeamService feature responses', () => {
   it.each([FEATURE_STATUS.ENABLED, FEATURE_STATUS.DISABLED])(
     'returns the explicitly supplied %s feature response through the real API client',
     async status => {
-      using apiClient = new APIClient();
+      using apiClient = new APIClient({fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()})});
       const teamService = new TeamService(apiClient);
       const featureResponse: FeatureList = {fileSharing: {status}};
       const sendJSON = jest
@@ -43,7 +44,7 @@ describe('TeamService feature responses', () => {
   );
 
   it('rejects with the original error when the explicitly controlled HTTP request fails', async () => {
-    using apiClient = new APIClient();
+    using apiClient = new APIClient({fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()})});
     const teamService = new TeamService(apiClient);
     const error = new Error('Feature endpoint unavailable');
     jest.spyOn(apiClient.transport.http, 'sendJSON').mockRejectedValue(error);
@@ -52,7 +53,7 @@ describe('TeamService feature responses', () => {
   });
 
   it('provides compatibility defaults for initial loading', () => {
-    using apiClient = new APIClient();
+    using apiClient = new APIClient({fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()})});
     const teamService = new TeamService(apiClient);
     const defaults = teamService.getDefaultTeamFeatures();
 

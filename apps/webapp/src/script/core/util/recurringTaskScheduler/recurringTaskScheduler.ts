@@ -89,6 +89,7 @@ export class RecurringTaskScheduler {
 
     const taskConfig = {
       firingDate,
+      fireAndForgetInvoker: this.fireAndForgetInvoker,
       key,
       task: executeTask,
     };

@@ -70,7 +70,7 @@ const SharedDrive: FunctionComponent<SharedDriveProps> = ({
   onBack,
   onClose,
 }: SharedDriveProps) => {
-  const {isFeatureToggleEnabled, translate} = useApplicationContext();
+  const {fireAndForgetInvoker, isFeatureToggleEnabled, translate} = useApplicationContext();
   const {isCellsEnabled: isCellsEnabledForTeam} = useKoSubscribableChildren(teamState, ['isCellsEnabled']);
   const {
     cellsState,
@@ -157,6 +157,7 @@ const SharedDrive: FunctionComponent<SharedDriveProps> = ({
                 <Avatar
                   avatarSize={AVATAR_SIZE.SMALL}
                   participant={participant}
+                  fireAndForgetInvoker={fireAndForgetInvoker}
                   aria-hidden="true"
                   css={sharedDriveAvatarCss}
                 />

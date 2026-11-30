@@ -44,7 +44,7 @@ const PrivacySection: FunctionComponent<PrivacySectionProps> = ({
   appLockRepository,
   appLockState = container.resolve(AppLockState),
 }: PrivacySectionProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {isAppLockEnabled, isAppLockAvailable, isAppLockEnforced, appLockInactivityTimeoutSecs} =
     useKoSubscribableChildren(appLockState, [
       'isAppLockEnabled',
@@ -65,19 +65,23 @@ const PrivacySection: FunctionComponent<PrivacySectionProps> = ({
   const changeReceiptMode = (event: React.ChangeEvent<HTMLInputElement>): void => {
     const isChecked = event.target.checked;
 
-    void propertiesRepository.updateProperty(
-      PropertiesRepository.CONFIG.WIRE_RECEIPT_MODE.key,
-      isChecked ? RECEIPT_MODE.ON : RECEIPT_MODE.OFF,
-    );
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await propertiesRepository.updateProperty(
+        PropertiesRepository.CONFIG.WIRE_RECEIPT_MODE.key,
+        isChecked ? RECEIPT_MODE.ON : RECEIPT_MODE.OFF,
+      );
+    });
   };
 
   const handleTypingModeChange = (event: React.ChangeEvent<HTMLInputElement>): void => {
     const isChecked = event.target.checked;
 
-    void propertiesRepository.updateProperty(
-      PropertiesRepository.CONFIG.WIRE_TYPING_INDICATOR_MODE.key,
-      isChecked ? CONVERSATION_TYPING_INDICATOR_MODE.ON : CONVERSATION_TYPING_INDICATOR_MODE.OFF,
-    );
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await propertiesRepository.updateProperty(
+        PropertiesRepository.CONFIG.WIRE_TYPING_INDICATOR_MODE.key,
+        isChecked ? CONVERSATION_TYPING_INDICATOR_MODE.ON : CONVERSATION_TYPING_INDICATOR_MODE.OFF,
+      );
+    });
   };
 
   return (

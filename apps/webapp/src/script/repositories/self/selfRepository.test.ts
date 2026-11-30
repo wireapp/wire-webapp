@@ -18,6 +18,8 @@
  */
 
 import {waitFor} from '@testing-library/react';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {amplify} from 'amplify';
 import {FeatureList} from '../../apiClient/team/feature/featureList.types';
 import {CONVERSATION_PROTOCOL, FEATURE_KEY, FEATURE_STATUS} from '../../apiClient/team/feature/featureList.types';
 import {UserType} from '../../apiClient/user/user';
@@ -27,6 +29,7 @@ import {ClientEntity} from '../client';
 import {TestFactory} from '../../../../test/helper/testFactory';
 import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
 import {TIME_IN_MILLIS} from '../../util/timeUtil';
+import {WebAppEvents} from '../../webAppEvents';
 
 import {SelfRepository} from './selfRepository';
 import * as SelfSupportedProtocols from './selfSupportedProtocols/selfSupportedProtocols';
@@ -35,6 +38,7 @@ import {Core} from '../../service/coreSingleton';
 import {createCoreTestFixture} from '../../util/test/createCoreTestFixture';
 
 let testFactory: TestFactory;
+let selfRepositoryForSubscriptionCleanup: SelfRepository | undefined;
 
 type MLSFeatureConfig = {
   allowedCipherSuites: number[];
@@ -56,6 +60,18 @@ const generateMLSFeatureConfig = (supportedProtocols: CONVERSATION_PROTOCOL[]): 
 
 describe('SelfRepository', () => {
   afterEach(() => {
+    if (selfRepositoryForSubscriptionCleanup !== undefined) {
+      const userRepositories = [
+        selfRepositoryForSubscriptionCleanup['userRepository'],
+        selfRepositoryForSubscriptionCleanup['teamRepository']['userRepository'],
+      ];
+      userRepositories.forEach(userRepository => {
+        amplify.unsubscribe(WebAppEvents.CLIENT.REMOVE, userRepository['removeClientFromUser']);
+      });
+      amplify.unsubscribe(WebAppEvents.CLIENT.REMOVE, selfRepositoryForSubscriptionCleanup['onSelfClientRemoved']);
+      selfRepositoryForSubscriptionCleanup = undefined;
+    }
+
     testFactory.dispose();
   });
 
@@ -66,6 +82,34 @@ describe('SelfRepository', () => {
         service: {client: {deleteClient: jest.fn()}, self: {putSupportedProtocols: jest.fn()}},
       }),
     );
+  });
+
+  it('reports rejected team feature listeners through the injected invoker', async () => {
+    const reportError = jest.fn();
+    const fireAndForgetInvoker = createFireAndForgetInvoker({reportError});
+    const selfRepository = await testFactory.exposeSelfActors(fireAndForgetInvoker);
+    selfRepositoryForSubscriptionCleanup = selfRepository;
+    const error = new Error('Self supported protocol refresh failed');
+    jest.spyOn(selfRepository, 'refreshSelfSupportedProtocols').mockRejectedValue(error);
+
+    selfRepository['teamRepository'].emit('featureConfigUpdated', {
+      prevFeatureList: {
+        [FEATURE_KEY.MLS]: {
+          config: generateMLSFeatureConfig([CONVERSATION_PROTOCOL.PROTEUS]),
+          status: FEATURE_STATUS.ENABLED,
+        },
+      },
+      newFeatureList: {
+        [FEATURE_KEY.MLS]: {
+          config: generateMLSFeatureConfig([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]),
+          status: FEATURE_STATUS.ENABLED,
+        },
+      },
+    });
+
+    await fireAndForgetInvoker.waitUntilAllSettled();
+
+    expect(reportError).toHaveBeenCalledWith(error);
   });
 
   afterEach(() => {
@@ -101,7 +145,9 @@ describe('SelfRepository', () => {
         type: UserType.REGULAR,
       });
 
-      void selfRepository.initialisePeriodicSelfSupportedProtocolsCheck();
+      createFireAndForgetInvoker({reportError: jest.fn()}).fireAndForget(() => {
+        return selfRepository.initialisePeriodicSelfSupportedProtocolsCheck();
+      });
 
       await waitFor(() => {
         expect(selfUser.supportedProtocols()).toEqual(evaluatedProtocols);

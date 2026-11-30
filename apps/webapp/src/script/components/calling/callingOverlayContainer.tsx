@@ -43,6 +43,7 @@ interface CallingContainerProps {
   readonly propertiesRepository: PropertiesRepository;
   readonly callingRepository: CallingRepository;
   readonly fireAndForgetInvoker: FireAndForgetInvoker;
+  readonly cancelScreenSelection: () => void;
   readonly callState?: CallState;
   readonly toggleScreenshare: (call: Call, desktopScreenShareMenu: DesktopScreenShareMenu) => void;
 }
@@ -67,6 +68,7 @@ function CallingContainerWithJoinedCall({
   propertiesRepository,
   callingRepository,
   fireAndForgetInvoker,
+  cancelScreenSelection,
   callState,
   joinedCall,
   toggleScreenshare,
@@ -218,7 +220,9 @@ function CallingContainerWithJoinedCall({
         />
       )}
 
-      {isScreenshareActive && <ChooseScreen choose={callingRepository.onChooseScreen} />}
+      {isScreenshareActive && (
+        <ChooseScreen cancelSelection={cancelScreenSelection} choose={callingRepository.onChooseScreen} />
+      )}
     </Fragment>
   );
 }

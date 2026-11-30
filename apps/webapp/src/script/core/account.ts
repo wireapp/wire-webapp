@@ -19,7 +19,7 @@
 
 import {createClock} from '@enormora/clock';
 import type {Clock} from '@enormora/clock/clock';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isBoolean, isNonEmptyString, isUndefined} from '@sindresorhus/is';
 import {once} from 'lodash';
 import {asyncNoop, noop} from 'noop-esm';
@@ -186,6 +186,8 @@ interface AccountOptions {
   coreCryptoConfig?: CoreCryptoConfig;
   /** Clock shared by services which need wall time or retry scheduling. */
   clock?: Clock;
+  /** Invokes detached application work and reports rejected promises. */
+  fireAndForgetInvoker: FireAndForgetInvoker;
 
   /** Number of prekeys to generate when creating a new device (defaults to 2)
    * Prekeys are Diffie-Hellmann public keys which allow offline initiation of a secure Proteus session between two devices.
@@ -229,6 +231,7 @@ export const AccountLocalStorageStore = LocalStorageStore('core_account');
 export class Account extends TypedEventEmitter<Events> {
   private readonly apiClient: APIClient;
   private readonly logger: Logger;
+  public readonly fireAndForgetInvoker: FireAndForgetInvoker;
   /** this is the client the consumer is currently using. Will be set as soon as `initClient` is called and will be rest upon logout */
   private currentClient?: RegisteredClient;
   private storeEngine?: CRUDEngine;
@@ -287,17 +290,14 @@ export class Account extends TypedEventEmitter<Events> {
    */
   constructor(
     apiClient: APIClient,
-    private readonly options: AccountOptions = {
-      nbPrekeys: 100,
-      coreCryptoConfig: {wasmFilePath: '', enabled: false},
-    },
+    private readonly options: AccountOptions,
   ) {
     super();
     this.clock = options.clock ?? createClock();
     this.apiClient = apiClient;
+    this.fireAndForgetInvoker = options.fireAndForgetInvoker;
     this.backendFeatures = this.apiClient.backendFeatures;
     this.logger = getLogger('@wireapp/core/Account');
-    const accountLogger = this.logger;
     this.recurringTaskScheduler = new RecurringTaskScheduler(
       {
         get: async key => {
@@ -311,11 +311,7 @@ export class Account extends TypedEventEmitter<Events> {
           await this.db?.delete('recurringTasks', key);
         },
       },
-      createFireAndForgetInvoker({
-        reportError(error) {
-          accountLogger.error('failed to execute fire-and-forget action', {error});
-        },
-      }),
+      this.fireAndForgetInvoker,
     );
 
     apiClient.on(APIClient.TOPIC.COOKIE_REFRESH, async (cookie?: Cookie) => {
@@ -622,7 +618,13 @@ export class Account extends TypedEventEmitter<Events> {
     const clientService = new ClientService(this.apiClient, proteusService, this.storeEngine, this.clock);
 
     if (clientType === CryptoClientType.CORE_CRYPTO && (await this.apiClient.supportsMLS())) {
-      mlsService = new MLSService(this.apiClient, cryptoClient.getNativeClient(), this.db, this.recurringTaskScheduler);
+      mlsService = new MLSService(
+        this.apiClient,
+        cryptoClient.getNativeClient(),
+        this.db,
+        this.recurringTaskScheduler,
+        this.fireAndForgetInvoker,
+      );
 
       e2eServiceExternal = new E2EIServiceExternal(
         cryptoClient.getNativeClient(),
@@ -638,7 +640,13 @@ export class Account extends TypedEventEmitter<Events> {
     const connectionService = new ConnectionService(this.apiClient);
     const giphyService = new GiphyService(this.apiClient);
     const linkPreviewService = new LinkPreviewService(assetService);
-    const subconversationService = new SubconversationService(this.apiClient, this.db, this.clock, mlsService);
+    const subconversationService = new SubconversationService(
+      this.apiClient,
+      this.db,
+      this.clock,
+      mlsService,
+      this.fireAndForgetInvoker,
+    );
     const conversationService = new ConversationService(
       this.apiClient,
       proteusService,
@@ -1238,39 +1246,41 @@ export class Account extends TypedEventEmitter<Events> {
   ) => {
     return async (notification: Notification, source: NotificationSource): Promise<void> => {
       const connectionContext = getCurrentWebSocketConnectionContext();
-      void this.notificationProcessingQueue
-        .add(async () => {
-          try {
-            const firstNotificationPayload = notification.payload[0];
-            const notificationTime = isUndefined(firstNotificationPayload)
-              ? null
-              : this.getNotificationEventTime(firstNotificationPayload);
-            if (isNonEmptyString(notificationTime)) {
-              onNotificationStreamProgress(notificationTime);
-            }
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.notificationProcessingQueue
+          .add(async () => {
+            try {
+              const firstNotificationPayload = notification.payload[0];
+              const notificationTime = isUndefined(firstNotificationPayload)
+                ? null
+                : this.getNotificationEventTime(firstNotificationPayload);
+              if (isNonEmptyString(notificationTime)) {
+                onNotificationStreamProgress(notificationTime);
+              }
 
-            const accountServices = this.service;
-            if (isUndefined(accountServices)) {
-              throw new Error('Services are not set.');
-            }
-            const messages = accountServices.notification.handleNotification(notification, source);
+              const accountServices = this.service;
+              if (isUndefined(accountServices)) {
+                throw new Error('Services are not set.');
+              }
+              const messages = accountServices.notification.handleNotification(notification, source);
 
-            for await (const message of messages) {
-              await handleEvent(message, source);
+              for await (const message of messages) {
+                await handleEvent(message, source);
+              }
+            } catch (error: unknown) {
+              const {errorName, errorMessage} = getSafeNotificationErrorDetails(error);
+              this.logger.error('Legacy notification processing failed', {
+                subsystem: 'websocket-lifecycle',
+                event: 'legacy-notification-failure',
+                ...connectionContext.unwrapOr({}),
+                source,
+                errorName,
+                errorMessage,
+              });
             }
-          } catch (error: unknown) {
-            const {errorName, errorMessage} = getSafeNotificationErrorDetails(error);
-            this.logger.error('Legacy notification processing failed', {
-              subsystem: 'websocket-lifecycle',
-              event: 'legacy-notification-failure',
-              ...connectionContext.unwrapOr({}),
-              source,
-              errorName,
-              errorMessage,
-            });
-          }
-        })
-        .catch(this.handleNotificationQueueError);
+          })
+          .catch(this.handleNotificationQueueError);
+      });
     };
   };
 
@@ -1481,13 +1491,15 @@ export class Account extends TypedEventEmitter<Events> {
   ) => {
     return async (notificationId: string) => {
       if (this.hasMLSDevice) {
-        void queueConversationRejoin('all-conversations', () => {
-          const accountServices = this.service;
-          if (isUndefined(accountServices)) {
-            throw new Error('Services are not set.');
-          }
+        this.fireAndForgetInvoker.fireAndForget(async () => {
+          await queueConversationRejoin('all-conversations', () => {
+            const accountServices = this.service;
+            if (isUndefined(accountServices)) {
+              throw new Error('Services are not set.');
+            }
 
-          return accountServices.conversation.handleConversationsEpochMismatch();
+            return accountServices.conversation.handleConversationsEpochMismatch();
+          });
         });
       }
 
@@ -1568,7 +1580,9 @@ export class Account extends TypedEventEmitter<Events> {
         },
         notificationId => {
           if (!isObsolete()) {
-            void handleMissedNotifications(notificationId);
+            this.fireAndForgetInvoker.fireAndForget(async () => {
+              await handleMissedNotifications(notificationId);
+            });
           }
         },
         abortController.unwrapOr(undefined),
@@ -1580,42 +1594,44 @@ export class Account extends TypedEventEmitter<Events> {
 
       // We need to wait for the notification stream to be fully handled before releasing the message sending queue.
       // This is due to the nature of how message are encrypted, any change in mls epoch needs to happen before we start encrypting any kind of messages
-      void this.notificationProcessingQueue
-        .add(async () => {
-          const socketSignal = getSocketSignal();
-          function isObsoleteTransition(): boolean {
-            return isObsolete() || isSocketCancelled(socketSignal);
-          }
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.notificationProcessingQueue
+          .add(async () => {
+            const socketSignal = getSocketSignal();
+            function isObsoleteTransition(): boolean {
+              return isObsolete() || isSocketCancelled(socketSignal);
+            }
 
-          if (isObsoleteTransition()) {
-            return;
-          }
-          const connectionContext = getCurrentWebSocketConnectionContext();
-          await this.rehydrateMlsPendingProposalsTasksOnLiveTransition();
-          if (isObsoleteTransition()) {
-            return;
-          }
-          await this.service?.conversation.runDeferredEpochRecovery();
-          if (isObsoleteTransition()) {
-            return;
-          }
-          this.logger.info('Legacy notification catch-up completed', {
-            subsystem: 'websocket-lifecycle',
-            event: 'legacy-catchup-complete',
-            ...lifecycle,
-            ...connectionContext.unwrapOr({}),
-            ...results,
-            pendingMessages: getQueueLength(),
-          });
-          resumeProposalProcessing();
-          resumeMessageSending();
-          resumeRejoiningMLSConversations();
-          onConnectionStateChanged(ConnectionState.LIVE);
-          if (!isObsoleteTransition()) {
-            this.apiClient.transport.ws.unlock();
-          }
-        })
-        .catch(this.handleNotificationQueueError);
+            if (isObsoleteTransition()) {
+              return;
+            }
+            const connectionContext = getCurrentWebSocketConnectionContext();
+            await this.rehydrateMlsPendingProposalsTasksOnLiveTransition();
+            if (isObsoleteTransition()) {
+              return;
+            }
+            await this.service?.conversation.runDeferredEpochRecovery();
+            if (isObsoleteTransition()) {
+              return;
+            }
+            this.logger.info('Legacy notification catch-up completed', {
+              subsystem: 'websocket-lifecycle',
+              event: 'legacy-catchup-complete',
+              ...lifecycle,
+              ...connectionContext.unwrapOr({}),
+              ...results,
+              pendingMessages: getQueueLength(),
+            });
+            resumeProposalProcessing();
+            resumeMessageSending();
+            resumeRejoiningMLSConversations();
+            onConnectionStateChanged(ConnectionState.LIVE);
+            if (!isObsoleteTransition()) {
+              this.apiClient.transport.ws.unlock();
+            }
+          })
+          .catch(this.handleNotificationQueueError);
+      });
     };
   };
 
@@ -1665,10 +1681,14 @@ export class Account extends TypedEventEmitter<Events> {
         return;
       }
       if (Account.checkIsConsumable(notification)) {
-        void handleNotification(notification, NotificationSource.WEBSOCKET);
+        account.fireAndForgetInvoker.fireAndForget(async () => {
+          await handleNotification(notification, NotificationSource.WEBSOCKET);
+        });
         return;
       }
-      void handleLegacyNotification(notification, NotificationSource.WEBSOCKET);
+      account.fireAndForgetInvoker.fireAndForget(async () => {
+        await handleLegacyNotification(notification, NotificationSource.WEBSOCKET);
+      });
     }
 
     function onSocketStateChanged(socketState: WEBSOCKET_STATE): void {
