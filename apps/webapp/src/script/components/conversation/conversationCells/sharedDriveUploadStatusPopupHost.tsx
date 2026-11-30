@@ -195,14 +195,19 @@ export const SharedDriveUploadStatusPopupHost: FunctionComponent<SharedDriveUplo
         });
       };
       pendingIds.forEach(uploadId => {
-        fireAndForgetInvoker.fireAndForget(async () => {
-          try {
-            await controller.cancel(uploadId);
-          } catch {
-            // Cancellation failure still releases the row's pending state.
-          } finally {
-            finishCancellation(uploadId);
-          }
+        fireAndForgetInvoker.fireAndForget(() => {
+          return Promise.resolve()
+            .then(() => {
+              return controller.cancel(uploadId);
+            })
+            .then(
+              () => {
+                return finishCancellation(uploadId);
+              },
+              () => {
+                return finishCancellation(uploadId);
+              },
+            );
         });
       });
     },
@@ -256,14 +261,15 @@ export const SharedDriveUploadStatusPopupHost: FunctionComponent<SharedDriveUplo
       };
       uploadsToRetry.forEach(upload => {
         const retry = upload.action === 'publish' ? controller.retryPublish : controller.retryUpload;
-        fireAndForgetInvoker.fireAndForget(async () => {
-          try {
-            await retry(upload.uploadId);
-          } catch {
-            // Retry failure still releases the row's pending state.
-          } finally {
-            finishRetry(upload.uploadId);
-          }
+        fireAndForgetInvoker.fireAndForget(() => {
+          return retry(upload.uploadId).then(
+            () => {
+              return finishRetry(upload.uploadId);
+            },
+            () => {
+              return finishRetry(upload.uploadId);
+            },
+          );
         });
       });
     },

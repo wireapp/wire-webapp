@@ -97,6 +97,47 @@ describe('PrimaryModal', () => {
   });
 
   describe('Confirm', () => {
+    it('keeps the modal open when the action throws synchronously', () => {
+      const actionError = new Error('Modal action threw synchronously');
+      const reportedBrowserErrors: unknown[] = [];
+      const {getByRole} = render(
+        withTheme(<PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />),
+        {wrapper: rootProviderWrapper},
+      );
+      act(() => {
+        PrimaryModal.show(
+          PrimaryModal.type.CONFIRM,
+          {
+            closeOnConfirm: true,
+            text: {title: 'Confirm'},
+            primaryAction: {
+              text: 'Run action',
+              action() {
+                throw actionError;
+              },
+            },
+          },
+          'synchronous-action',
+          translateForTest,
+        );
+      });
+
+      function recordBrowserError(event: ErrorEvent): void {
+        reportedBrowserErrors.push(event.error);
+        event.preventDefault();
+      }
+
+      window.addEventListener('error', recordBrowserError);
+      try {
+        fireEvent.click(getByRole('button', {name: 'Run action'}));
+      } finally {
+        window.removeEventListener('error', recordBrowserError);
+      }
+
+      expect(reportedBrowserErrors).toEqual([actionError]);
+      expect(usePrimaryModalState.getState().currentModalId).toBe('synchronous-action');
+    });
+
     it.each(['primaryAction', 'secondaryAction'] as const)(
       'reports a rejected %s while closing the modal immediately',
       async actionName => {
@@ -133,7 +174,7 @@ describe('PrimaryModal', () => {
           actionCompletion.reject(actionError);
           await modalInvoker.waitUntilAllSettled();
         });
-        expect(reportError).toHaveBeenCalledWith(actionError);
+        expect(reportError.mock.calls).toEqual([[actionError]]);
       },
     );
 

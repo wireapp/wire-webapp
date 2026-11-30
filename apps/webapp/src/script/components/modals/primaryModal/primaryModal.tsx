@@ -178,8 +178,9 @@ export const PrimaryModalComponent: FC<PrimaryModalComponentProps> = (properties
   const invokeAction = useCallback(
     (action?: Function): void => {
       if (isFunction(action)) {
+        const actionResult: unknown = action();
         fireAndForgetInvoker.fireAndForget(async () => {
-          return action();
+          return actionResult;
         });
       }
     },

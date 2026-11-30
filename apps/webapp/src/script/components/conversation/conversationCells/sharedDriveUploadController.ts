@@ -373,12 +373,15 @@ export const createSharedDriveUploadController = ({
       settleWork(work, false);
       return;
     }
-    fireAndForgetInvoker.fireAndForget(async () => {
-      try {
-        settleWork(work, await execution);
-      } catch {
-        settleWork(work, false);
-      }
+    fireAndForgetInvoker.fireAndForget(() => {
+      return execution.then(
+        succeeded => {
+          return settleWork(work, succeeded);
+        },
+        () => {
+          return settleWork(work, false);
+        },
+      );
     });
   };
 

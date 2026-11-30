@@ -176,14 +176,37 @@ describe('MeetingPrepSurface', () => {
     expect(screen.getByRole('button', {name: 'callJoin'})).toBeEnabled();
   });
 
-  it('shows the loading indicator while the camera preview is pending', () => {
-    renderSurface();
+  it('shows the loading indicator while the camera preview is pending', async () => {
+    const previewCompletion = Promise.withResolvers<MediaStream>();
+    function requestPreviewStream(): ReturnType<RequestMeetingPrepPreview> {
+      return task.tryOrElse(
+        () => {
+          return meetingPrepPreviewErrors.requestFailed;
+        },
+        () => {
+          return previewCompletion.promise;
+        },
+      );
+    }
+    const {fireAndForgetInvoker} = renderSurface({requestPreviewStream});
+    const previewStream = {
+      getVideoTracks(): MediaStreamTrack[] {
+        return [];
+      },
+    } as unknown as MediaStream;
 
-    fireEvent.click(screen.getByRole('button', {name: 'preferencesAVCamera'}));
+    try {
+      fireEvent.click(screen.getByRole('button', {name: 'preferencesAVCamera'}));
 
-    expect(screen.queryByText('callNoCameraAccess')).not.toBeInTheDocument();
-    expect(screen.getByText('Ada')).toBeInTheDocument();
-    expect(document.querySelector('[data-uie-name="background-effect-initializing"]')).toBeInTheDocument();
+      expect(screen.queryByText('callNoCameraAccess')).not.toBeInTheDocument();
+      expect(screen.getByText('Ada')).toBeInTheDocument();
+      expect(document.querySelector('[data-uie-name="background-effect-initializing"]')).toBeInTheDocument();
+    } finally {
+      await act(async () => {
+        previewCompletion.resolve(previewStream);
+        await fireAndForgetInvoker.waitUntilAllSettled();
+      });
+    }
   });
 
   it('hides the camera loading indicator after the preview video can play', async () => {
@@ -394,8 +417,23 @@ describe('MeetingPrepSurface', () => {
     expect(screen.queryByRole('option', {name: 'Camera 1'})).not.toBeInTheDocument();
   });
 
-  it('keeps only one device list open and removes the preview when the camera is off', () => {
-    renderSurface();
+  it('keeps only one device list open and removes the preview when the camera is off', async () => {
+    const previewStream = {
+      getVideoTracks: jest.fn(() => {
+        return [];
+      }),
+    } as unknown as MediaStream;
+    function requestPreviewStream(): ReturnType<RequestMeetingPrepPreview> {
+      return task.tryOrElse(
+        () => {
+          return meetingPrepPreviewErrors.requestFailed;
+        },
+        () => {
+          return Promise.resolve(previewStream);
+        },
+      );
+    }
+    const {fireAndForgetInvoker} = renderSurface({requestPreviewStream});
 
     fireEvent.click(screen.getByRole('button', {name: 'videoCallOverlayOpenMicrophoneAndSpeakerOptions'}));
     fireEvent.click(screen.getByRole('button', {name: 'videoCallMenuMoreCameraSettings'}));
@@ -407,5 +445,8 @@ describe('MeetingPrepSurface', () => {
     fireEvent.click(screen.getByRole('button', {name: 'preferencesAVCamera'}));
 
     expect(screen.getByText('Ada')).toBeInTheDocument();
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
   });
 });
