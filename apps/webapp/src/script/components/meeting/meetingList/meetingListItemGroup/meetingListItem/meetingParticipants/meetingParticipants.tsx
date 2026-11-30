@@ -30,7 +30,9 @@ import {useApplicationContext} from '../../../../../../page/rootProvider';
 import type {Conversation} from '../../../../../../repositories/entity/conversation';
 import type {User} from '../../../../../../repositories/entity/user';
 import {matchQualifiedIds} from '../../../../../../util/qualifiedId';
-import {StackedAvatars} from '../../../../../avatar';
+import {Avatar, AVATAR_SIZE, StackedAvatars} from '../../../../../avatar';
+import {inviteeItemStyles, inviteeTagStyles} from '../../../../meetingInvitees/meetingInvitees.styles';
+import {MeetingInviteesPopover} from '../../../../meetingInvitees/meetingInviteesPopover';
 
 interface MeetingParticipantsProps {
   qualifiedConversation: QualifiedId;
@@ -52,14 +54,14 @@ const MeetingParticipantsContent: FunctionComponent<MeetingParticipantsContentPr
   const {translate} = useApplicationContext();
   const participants = useMeetingParticipants(conversation, qualifiedCreator);
   const avatarRingColor = isOngoing ? 'var(--accent-color-highlight)' : 'var(--text-input-background)';
+  const isOrganizer = (participant: User): boolean => {
+    return matchQualifiedIds(participant.qualifiedId, qualifiedCreator);
+  };
   const getParticipantLabel = (participant: User, name: string): string => {
-    return matchQualifiedIds(participant.qualifiedId, qualifiedCreator)
+    return isOrganizer(participant)
       ? translate(
           'meetings.participant.nameWithOrganizer',
-          {
-            name,
-            organizer: translate('meetings.participant.organizer'),
-          },
+          {name, organizer: translate('meetings.participant.organizer')},
           undefined,
           true,
         )
@@ -72,12 +74,30 @@ const MeetingParticipantsContent: FunctionComponent<MeetingParticipantsContentPr
 
   return (
     <div css={wrapperStyles} data-uie-name="meeting-participants">
-      <StackedAvatars
-        participants={participants}
-        getParticipantLabel={getParticipantLabel}
-        avatarRingColor={avatarRingColor}
-        dataUieName="meeting-participants-avatars"
-      />
+      <MeetingInviteesPopover
+        title={translate('meetings.prep.inviteesTitle', {count: participants.length})}
+        closeLabel={translate('meetings.prep.closeInvitees')}
+        trigger={
+          <StackedAvatars
+            participants={participants}
+            getParticipantLabel={getParticipantLabel}
+            avatarRingColor={avatarRingColor}
+            dataUieName="meeting-participants-avatars"
+          />
+        }
+      >
+        {participants.map(participant => {
+          return (
+            <li key={`${participant.qualifiedId.id}@${participant.qualifiedId.domain}`} css={inviteeItemStyles}>
+              <Avatar participant={participant} avatarSize={AVATAR_SIZE.X_SMALL} hideAvailabilityStatus />
+              <span>{participant.name()}</span>
+              {isOrganizer(participant) && (
+                <span css={inviteeTagStyles}>{translate('meetings.participant.organizer')}</span>
+              )}
+            </li>
+          );
+        })}
+      </MeetingInviteesPopover>
     </div>
   );
 };

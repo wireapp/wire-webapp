@@ -210,13 +210,13 @@ describe('MeetingPrepPanel', () => {
 
   it('shows the invitees only when someone else is invited', () => {
     const {update} = renderPanel(startInMilliseconds);
-    expect(screen.getByTestId('meeting-prep-invitees')).toHaveTextContent('meetings.prep.invited');
+    expect(screen.getByTestId('meeting-invitees')).toHaveAttribute('aria-label', 'meetings.prep.inviteesTitle');
 
     update({invitees: [createUser('ada', 'Ada')]});
-    expect(screen.queryByTestId('meeting-prep-invitees')).toBeNull();
+    expect(screen.queryByTestId('meeting-invitees')).toBeNull();
 
     update({invitees: []});
-    expect(screen.queryByTestId('meeting-prep-invitees')).toBeNull();
+    expect(screen.queryByTestId('meeting-invitees')).toBeNull();
   });
 
   it('offers the connection test only when the container provides it', () => {
