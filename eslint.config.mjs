@@ -524,7 +524,13 @@ const productionConfigs = [
       '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-var-requires': 'off',
       '@typescript-eslint/no-non-null-assertion': 'error',
-      '@typescript-eslint/no-floating-promises': 'warn',
+      '@typescript-eslint/no-floating-promises': [
+        'error',
+        {
+          checkThenables: true,
+          ignoreVoid: false,
+        },
+      ],
       '@typescript-eslint/use-unknown-in-catch-callback-variable': 'error',
       '@typescript-eslint/array-type': [
         'error',
@@ -574,7 +580,7 @@ const productionConfigs = [
       'tools/releaseSummary/**/*.ts',
       'tools/runtimeVerification/**/*.ts',
       'tools/serverPackaging/**/*.ts',
-      'tools/testReporting/**/*.ts',
+      'tools/testReporting/**/*.{ts,mts}',
     ],
     languageOptions: {
       parserOptions: {
@@ -788,7 +794,6 @@ const productionConfigs = [
       'apps/webapp/src/script/components/calling/fullscreenVideoCall.tsx',
     ],
     rules: {
-      '@typescript-eslint/no-floating-promises': 'error',
       'no-void': 'error',
     },
   },
