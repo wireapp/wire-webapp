@@ -19,9 +19,13 @@
 
 import {type ReactElement, type ReactNode, useCallback, useId, useRef, useState} from 'react';
 
+import {isUndefined} from '@sindresorhus/is';
+
+import {MeetingEmailInvitees} from './meetingEmailInvitees';
 import {
   inviteeItemsStyles,
   inviteesCloseStyles,
+  inviteesEmailTitleStyles,
   inviteesHeadStyles,
   inviteesListStyles,
   inviteesRootStyles,
@@ -37,6 +41,7 @@ interface MeetingInviteesPopoverProps {
   closeLabel: string;
   trigger: ReactNode;
   children: ReactNode;
+  emailSection?: {title: string; emails: readonly string[]};
 }
 
 export const MeetingInviteesPopover = ({
@@ -44,6 +49,7 @@ export const MeetingInviteesPopover = ({
   closeLabel,
   trigger,
   children,
+  emailSection,
 }: MeetingInviteesPopoverProps): ReactElement => {
   const [isOpen, setIsOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -99,7 +105,19 @@ export const MeetingInviteesPopover = ({
               <CloseIcon color="var(--foreground-fade-56)" width={12} height={12} aria-hidden="true" />
             </button>
           </div>
-          <ul css={inviteeItemsStyles}>{children}</ul>
+          <ul css={inviteeItemsStyles} aria-labelledby={`${listId}-title`}>
+            {children}
+          </ul>
+          {!isUndefined(emailSection) && (
+            <>
+              <h3 id={`${listId}-email-title`} css={inviteesEmailTitleStyles}>
+                {emailSection.title}
+              </h3>
+              <ul css={inviteeItemsStyles} aria-labelledby={`${listId}-email-title`}>
+                <MeetingEmailInvitees emails={emailSection.emails} />
+              </ul>
+            </>
+          )}
         </div>
       )}
     </div>
