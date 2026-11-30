@@ -72,6 +72,7 @@ export type MeetingPrepSurfaceProps = {
   readonly meetingEndTime: Maybe<string>;
   readonly isCallInProgress: boolean;
   readonly invitees: readonly User[];
+  readonly invitedEmails?: readonly string[];
   readonly organizerId: Maybe<QualifiedId>;
   readonly brandName: string;
   readonly supportUrl?: string;
@@ -150,6 +151,7 @@ export const MeetingPrepSurface: FunctionComponent<MeetingPrepSurfaceProps> = ({
   meetingEndTime,
   isCallInProgress,
   invitees,
+  invitedEmails = [],
   organizerId,
   brandName,
   supportUrl,
@@ -425,6 +427,7 @@ export const MeetingPrepSurface: FunctionComponent<MeetingPrepSurfaceProps> = ({
             meetingEndTime={meetingEndTime}
             isCallInProgress={isCallInProgress}
             invitees={invitees}
+            invitedEmails={invitedEmails}
             organizerId={organizerId}
             deviceSection={
               <MeetingPrepDevices

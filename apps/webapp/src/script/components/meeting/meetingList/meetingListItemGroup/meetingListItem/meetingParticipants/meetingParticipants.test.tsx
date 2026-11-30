@@ -51,6 +51,7 @@ describe('MeetingParticipants', () => {
     const previousConversations = conversationState.conversations();
     const organizer = new User(qualifiedCreator.id, qualifiedCreator.domain, translate);
     organizer.name('Organizer');
+    organizer.email('guest@example.com');
     const selfUser = new User(qualifiedSelf.id, qualifiedSelf.domain, translate);
     selfUser.name('Self');
     const others = ['Ada', 'Bo', 'Cy'].map((name, index) => {
@@ -72,7 +73,11 @@ describe('MeetingParticipants', () => {
     try {
       const rendered = render(
         <ThemeProvider>
-          <MeetingParticipants qualifiedConversation={qualifiedConversation} qualifiedCreator={qualifiedCreator} />
+          <MeetingParticipants
+            qualifiedConversation={qualifiedConversation}
+            qualifiedCreator={qualifiedCreator}
+            invitedEmails={[' guest@example.com ', 'GUEST@example.com']}
+          />
         </ThemeProvider>,
         {wrapper: createRootProviderWrapperForTest(createRootContextValueForTest({translate}))},
       );
@@ -81,14 +86,23 @@ describe('MeetingParticipants', () => {
       expect(trigger).toHaveTextContent('+1');
       fireEvent.click(trigger);
 
-      const list = screen.getByRole('region', {name: 'Invited (5)'});
+      const list = screen.getByRole('region', {name: 'Invited participants (5)'});
       expect(trigger).toHaveAttribute('aria-expanded', 'true');
       expect(list).toHaveTextContent('Organizer');
       expect(list).toHaveTextContent('Self');
       expect(list).toHaveTextContent('Ada');
       expect(list).toHaveTextContent('Bo');
       expect(list).toHaveTextContent('Cy');
-      expect(list.querySelectorAll('li')).toHaveLength(5);
+      expect(list.querySelectorAll('li')).toHaveLength(6);
+      expect(
+        screen.getAllByRole('heading').map(heading => {
+          return heading.textContent;
+        }),
+      ).toEqual(['Invited participants (5)', 'Invited by email (1)']);
+      expect(list.querySelectorAll('ul')[0].querySelectorAll('li')).toHaveLength(5);
+      expect(list.querySelectorAll('ul')[1].querySelectorAll('li')).toHaveLength(1);
+      expect(screen.getByRole('list', {name: 'Invited by email (1)'})).toHaveTextContent('guest@example.com');
+      expect(screen.getAllByText('guest@example.com')).toHaveLength(1);
       expect(screen.getAllByText('Organizer')).toHaveLength(2);
 
       fireEvent.keyDown(list, {key: 'Escape'});

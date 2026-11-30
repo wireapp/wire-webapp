@@ -37,11 +37,15 @@ const createUser = (id: string, name: string): User => {
 
 const invitees = [createUser('ada', 'Ada'), createUser('self', 'Kim'), createUser('bo', 'Bo')];
 
-const renderInvitees = (organizerId = Maybe.just({id: 'ada', domain: 'wire.test'})): {onModalKeyDown: jest.Mock} => {
+const renderInvitees = (
+  organizerId = Maybe.just({id: 'ada', domain: 'wire.test'}),
+  invitedEmails: readonly string[] = [],
+  users: readonly User[] = invitees,
+): {onModalKeyDown: jest.Mock} => {
   const onModalKeyDown = jest.fn();
   render(
     <div onKeyDown={onModalKeyDown}>
-      <MeetingInvitees invitees={invitees} organizerId={organizerId} />
+      <MeetingInvitees invitees={users} invitedEmails={invitedEmails} organizerId={organizerId} />
       <button type="button">outside</button>
     </div>,
     {wrapper: createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateForTest}))},
@@ -64,13 +68,13 @@ describe('MeetingInvitees', () => {
   it('opens the list of invitees with the organizer marked', () => {
     renderInvitees();
     expect(trigger()).toHaveAttribute('aria-label', 'meetings.prep.inviteesTitle');
-    expect(trigger()).not.toHaveTextContent('meetings.prep.invited');
     fireEvent.click(trigger());
 
     const list = screen.getByRole('region', {name: 'meetings.prep.inviteesTitle'});
     expect(trigger()).toHaveAttribute('aria-expanded', 'true');
     expect(list).toHaveTextContent('Kim');
     expect(list).toHaveTextContent('Ada');
+    expect(screen.getAllByRole('heading')).toHaveLength(1);
     expect(screen.getAllByText('meetings.participant.organizer')).toHaveLength(1);
   });
 
@@ -79,6 +83,27 @@ describe('MeetingInvitees', () => {
     fireEvent.click(trigger());
 
     expect(screen.queryByText('meetings.participant.organizer')).not.toBeInTheDocument();
+  });
+
+  it('shows email invitations as separate rows and deduplicates addresses like the picker', () => {
+    const participant = createUser('guest', 'Guest');
+    participant.email('guest@example.com');
+    renderInvitees(Maybe.nothing(), [' guest@example.com ', 'GUEST@example.com', 'other@example.com'], [participant]);
+    fireEvent.click(trigger());
+
+    const list = screen.getByRole('region');
+    expect(list.querySelectorAll('li')).toHaveLength(3);
+    expect(
+      screen.getAllByRole('heading').map(heading => {
+        return heading.textContent;
+      }),
+    ).toEqual(['meetings.prep.inviteesTitle', 'meetings.prep.emailInviteesTitle']);
+    expect(list.querySelectorAll('ul')[0]).toHaveTextContent('Guest');
+    expect(list.querySelectorAll('ul')[1]).toHaveTextContent('other@example.com');
+    expect(screen.getByRole('list', {name: 'meetings.prep.emailInviteesTitle'})).toHaveTextContent('guest@example.com');
+    expect(list).toHaveTextContent('Guest');
+    expect(screen.getAllByText('guest@example.com')).toHaveLength(1);
+    expect(list).toHaveTextContent('other@example.com');
   });
 
   it('closes on Escape without reaching the modal, and gives focus back to the row', () => {

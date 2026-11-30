@@ -215,6 +215,10 @@ describe('MeetingPrepPanel', () => {
     update({invitees: [createUser('ada', 'Ada')]});
     expect(screen.queryByTestId('meeting-invitees')).toBeNull();
 
+    update({invitedEmails: ['guest@example.com']});
+    fireEvent.click(screen.getByTestId('meeting-invitees'));
+    expect(screen.getByRole('region')).toHaveTextContent('guest@example.com');
+
     update({invitees: []});
     expect(screen.queryByTestId('meeting-invitees')).toBeNull();
   });

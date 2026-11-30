@@ -21,6 +21,7 @@ import {type ReactElement} from 'react';
 
 import {type Maybe} from 'true-myth';
 
+import {getEmailInviteesForDisplay} from './meetingEmailInvitees';
 import {inviteeItemStyles, inviteeTagStyles} from './meetingInvitees.styles';
 import {MeetingInviteesPopover} from './meetingInviteesPopover';
 
@@ -32,12 +33,19 @@ import {Avatar, AVATAR_SIZE, StackedAvatars} from '../../avatar';
 
 interface MeetingInviteesProps {
   readonly invitees: readonly User[];
+  readonly invitedEmails?: readonly string[];
   readonly organizerId: Maybe<QualifiedId>;
   readonly avatarRingColor?: string;
 }
 
-export const MeetingInvitees = ({invitees, organizerId, avatarRingColor}: MeetingInviteesProps): ReactElement => {
+export const MeetingInvitees = ({
+  invitees,
+  invitedEmails = [],
+  organizerId,
+  avatarRingColor,
+}: MeetingInviteesProps): ReactElement => {
   const {translate} = useApplicationContext();
+  const emailInvitees = getEmailInviteesForDisplay(invitedEmails);
 
   const isOrganizer = (invitee: User): boolean => {
     return organizerId.mapOr(false, id => {
@@ -65,6 +73,11 @@ export const MeetingInvitees = ({invitees, organizerId, avatarRingColor}: Meetin
     <MeetingInviteesPopover
       title={title}
       closeLabel={translate('meetings.prep.closeInvitees')}
+      emailSection={
+        emailInvitees.length > 0
+          ? {title: translate('meetings.prep.emailInviteesTitle', {count: emailInvitees.length}), emails: emailInvitees}
+          : undefined
+      }
       trigger={
         <StackedAvatars
           participants={[...invitees]}

@@ -43,6 +43,7 @@ import {Button, ButtonVariant} from '../../../uiKit/inputs/button/button';
 import {formatLocale} from '../../../util/timeUtil';
 import {EncryptedBadge} from '../../calling/encryptedBadge/encryptedBadge';
 import {NetworkIcon} from '../../icon';
+import {getEmailInviteesForDisplay} from '../meetingInvitees/meetingEmailInvitees';
 import {MeetingInvitees} from '../meetingInvitees/meetingInvitees';
 
 /** One person invited is the user alone: the row says nothing then. */
@@ -55,6 +56,7 @@ interface MeetingPrepPanelProps {
   readonly meetingEndTime: Maybe<string>;
   readonly isCallInProgress: boolean;
   readonly invitees: readonly User[];
+  readonly invitedEmails?: readonly string[];
   readonly organizerId: Maybe<QualifiedId>;
   /** The setup callout and device rows, built by the surface that owns the devices. */
   readonly deviceSection: ReactNode;
@@ -77,6 +79,7 @@ export const MeetingPrepPanel = ({
   meetingEndTime,
   isCallInProgress,
   invitees,
+  invitedEmails = [],
   organizerId,
   deviceSection,
   brandName,
@@ -159,7 +162,10 @@ export const MeetingPrepPanel = ({
         </p>
       </div>
 
-      {invitees.length >= MINIMUM_INVITEES_SHOWN && <MeetingInvitees invitees={invitees} organizerId={organizerId} />}
+      {invitees.length > 0 &&
+        (invitees.length >= MINIMUM_INVITEES_SHOWN || getEmailInviteesForDisplay(invitedEmails).length > 0) && (
+          <MeetingInvitees invitees={invitees} invitedEmails={invitedEmails} organizerId={organizerId} />
+        )}
 
       {deviceSection}
 

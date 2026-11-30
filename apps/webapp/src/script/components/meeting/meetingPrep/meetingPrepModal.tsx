@@ -44,6 +44,7 @@ export type MeetingPrepModalProps = {
   readonly participant: User;
   readonly isCallInProgress: boolean;
   readonly invitees: readonly User[];
+  readonly invitedEmails?: readonly string[];
   readonly brandName: string;
   readonly supportUrl?: string;
   /** Opens Settings > Troubleshooting. Nothing when the troubleshooter is not available. */
@@ -58,6 +59,7 @@ export const MeetingPrepModal: FunctionComponent<MeetingPrepModalProps> = ({
   participant,
   isCallInProgress,
   invitees,
+  invitedEmails = [],
   brandName,
   supportUrl,
   openTroubleshooting,
@@ -132,6 +134,7 @@ export const MeetingPrepModal: FunctionComponent<MeetingPrepModalProps> = ({
           meetingEndTime={Maybe.of(session.value.meetingEndTime)}
           isCallInProgress={isCallInProgress}
           invitees={invitees}
+          invitedEmails={invitedEmails}
           organizerId={Maybe.of(session.value.qualifiedOrganizerId)}
           brandName={brandName}
           supportUrl={supportUrl}

@@ -76,6 +76,13 @@ export const inviteesTitleStyles: CSSObject = {
   fontWeight: 600,
 };
 
+export const inviteesEmailTitleStyles: CSSObject = {
+  ...inviteesTitleStyles,
+  marginTop: 8,
+  padding: '12px 6px 8px',
+  borderTop: '1px solid var(--foreground-fade-16)',
+};
+
 export const inviteesCloseStyles: CSSObject = {
   display: 'inline-flex',
   width: 24,
