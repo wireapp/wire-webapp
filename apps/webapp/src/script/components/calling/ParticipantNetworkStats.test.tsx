@@ -1,10 +1,11 @@
-import {render, screen, within, waitFor} from '@testing-library/react';
+import {act, render, screen, within, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {useState} from 'react';
 import type {NetworkQualityInterval} from '../../repositories/calling/networkQualityInterval';
 
 import {ParticipantNetworkStats, ParticipantNetworkStatsProvider} from './ParticipantNetworkStats';
 import type {ParticipantNetworkSample} from '../../repositories/calling/participantNetworkStats';
+import {NETWORK_STATS_HISTORY_WINDOW_MS, type NetworkStatsHistoryEntry} from '../../repositories/calling/networkStatsHistory';
 
 const selfSample: ParticipantNetworkSample = {
   receivedAt: 1000,
@@ -72,7 +73,8 @@ describe('participant network statistics preview', () => {
     );
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.getByText('Poor')).toBeInTheDocument();
-    expect(within(screen.getByRole('region', {name: 'Video statistics'})).getAllByText('—')).toHaveLength(5);
+    expect(within(screen.getByRole('region', {name: 'Video statistics'})).getByText('No video')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', {name: 'Video statistics'})).queryByText('—')).not.toBeInTheDocument();
     expect(screen.queryByText('-1%')).not.toBeInTheDocument();
   });
 
@@ -152,5 +154,34 @@ describe('participant network statistics preview', () => {
     await user.selectOptions(select, '5');
     expect(select).toHaveValue('10');
     expect(screen.getByRole('alert')).toHaveTextContent('Cannot update AVS interval');
+  });
+
+  it('renders collected video history only when opened, retains gaps, and returns to No video on expiry', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(1000000);
+    const user = userEvent.setup({advanceTimers: jest.advanceTimersByTime});
+    const video = {...peerSample.video[0], trackId: 'remote-video'};
+    const before: ParticipantNetworkSample = {...peerSample, receivedAt: 998000, video: [video]};
+    const missing: ParticipantNetworkSample = {...peerSample, receivedAt: 999000, video: []};
+    const resumed: ParticipantNetworkSample = {...peerSample, receivedAt: 1000000, video: [video]};
+    const history: NetworkStatsHistoryEntry[] = [before, missing].map(sample => { return {receivedAt: sample.receivedAt, intervalSeconds: 1, sample}; });
+    const view = render(<ParticipantNetworkStats name="Alice" isSelf={false} sample={missing} history={history} />);
+    try {
+      expect(screen.queryByRole('img', {name: /history over/})).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', {name: 'Network statistics for Alice'}));
+      expect(screen.getByText('No video')).toBeInTheDocument();
+      expect(screen.getByRole('img', {name: /Video 1 Bandwidth history/})).toBeInTheDocument();
+      const complete = [...history, {receivedAt: resumed.receivedAt, intervalSeconds: 1, sample: resumed}];
+      view.rerender(<ParticipantNetworkStats name="Alice" isSelf={false} sample={resumed} history={complete} />);
+      expect(screen.queryByText('No video')).not.toBeInTheDocument();
+      expect(screen.getByRole('img', {name: /Video 1 Bandwidth history/}).querySelectorAll('polyline')).toHaveLength(2);
+      act(() => { jest.advanceTimersByTime(NETWORK_STATS_HISTORY_WINDOW_MS); });
+      view.rerender(<ParticipantNetworkStats name="Alice" isSelf={false} history={complete} />);
+      expect(screen.getByText('No video')).toBeInTheDocument();
+      expect(screen.queryByRole('img', {name: /Video 1 Bandwidth history/})).not.toBeInTheDocument();
+    } finally {
+      view.unmount();
+      jest.useRealTimers();
+    }
   });
 });

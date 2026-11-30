@@ -17,12 +17,13 @@
  *
  */
 
-import {createContext, useContext, useId, useState, type ReactNode} from 'react';
+import {createContext, useContext, useEffect, useId, useState, type ReactNode} from 'react';
 
 import {Button, Dialog, DialogTrigger, Popover} from 'react-aria-components';
 
-import {QUALITY, type AudioMetrics, type VideoMetrics} from '@wireapp/avs';
+import {QUALITY} from '@wireapp/avs';
 
+import {NetworkStatsChart, historyColors, networkTrackKey, videoIsAvailable} from './networkStatsChart';
 import {
   networkStatsButton,
   networkStatsDialog,
@@ -37,7 +38,15 @@ import {
   isNetworkQualityInterval,
   type NetworkQualityInterval,
 } from '../../repositories/calling/networkQualityInterval';
-import type {ParticipantNetworkSample} from '../../repositories/calling/participantNetworkStats';
+import {
+  NETWORK_STATS_HISTORY_WINDOW_MS,
+  type NetworkStatsHistoryEntry,
+} from '../../repositories/calling/networkStatsHistory';
+import type {
+  ParticipantNetworkSample,
+  NetworkAudioMetrics,
+  NetworkVideoMetrics,
+} from '../../repositories/calling/participantNetworkStats';
 import {CloseIcon} from '../../uiKit/dataDisplay/icon/closeIcon';
 import {StatisticsIcon} from '../../uiKit/dataDisplay/icon/statisticsIcon';
 import {NetworkIcon} from '../icon';
@@ -93,14 +102,15 @@ const bitrate = (value: number | undefined): string => {
     : metric(value / bitsPerKilobit, ' kbit/s');
 };
 
-const StatRows = ({rows}: {rows: [string, string][]}): ReactNode => {
+const StatRows = ({rows, charts = {}}: {rows: [string, string][]; charts?: Record<string, ReactNode>}): ReactNode => {
   return (
     <dl css={networkStatsRows}>
       {rows.map(([label, value]) => {
         return (
-          <div key={label}>
+          <div key={label} css={{flexWrap: 'wrap'}}>
             <dt>{label}</dt>
             <dd>{value}</dd>
+            {charts[label] !== undefined && <div css={{width: '100%'}}>{charts[label]}</div>}
           </div>
         );
       })}
@@ -111,19 +121,65 @@ const StatRows = ({rows}: {rows: [string, string][]}): ReactNode => {
 const MediaStats = ({
   label,
   tracks,
+  history,
+  showCharts,
+  now,
 }: {
   label: 'Audio' | 'Video';
-  tracks: (AudioMetrics | VideoMetrics)[];
+  tracks: (NetworkAudioMetrics | NetworkVideoMetrics)[];
+  history: NetworkStatsHistoryEntry[];
+  showCharts: boolean;
+  now: number;
 }): ReactNode => {
-  const displayed: (AudioMetrics | VideoMetrics | undefined)[] = tracks.length === 0 ? [undefined] : tracks;
-  return displayed.map((track, index) => {
+  const kind = label === 'Video' ? 'video' : 'audio';
+  const valid = (track: NetworkAudioMetrics | NetworkVideoMetrics): boolean => {
+    return label !== 'Video' || videoIsAvailable(track);
+  };
+  const displayed = new Map<string, NetworkAudioMetrics | NetworkVideoMetrics | undefined>();
+  tracks.forEach((track, index) => {
+    if (valid(track)) {
+      displayed.set(networkTrackKey(track, index), track);
+    }
+  });
+  if (showCharts) {
+    history.forEach(entry => {
+      if (entry.receivedAt <= now - NETWORK_STATS_HISTORY_WINDOW_MS) {
+        return;
+      }
+      entry.sample?.[kind].forEach((track, index) => {
+        const key = networkTrackKey(track, index);
+        if (valid(track) && !displayed.has(key)) {
+          displayed.set(key, undefined);
+        }
+      });
+    });
+  }
+  if (displayed.size === 0) {
+    return (
+      <section aria-label={`${label} statistics`}>
+        <h3>{label}</h3>
+        {label === 'Video' ? (
+          <p css={{color: 'var(--gray-60)', margin: '5px 0'}}>No video</p>
+        ) : (
+          <StatRows
+            rows={[
+              ['Bandwidth', '—'],
+              ['Jitter', '—'],
+              ['Packet loss', '—'],
+            ]}
+          />
+        )}
+      </section>
+    );
+  }
+  return [...displayed].map(([key, track], index) => {
     const video = track !== undefined && 'width' in track ? track : undefined;
     const rows: [string, string][] = [
-      ['Bandwidth', bitrate(track?.bitrate)],
-      ['Jitter', metric(track?.jitter, ' ms')],
-      ['Packet loss', metric(track?.loss, '%')],
+      ['Bandwidth', track === undefined ? '' : bitrate(track.bitrate)],
+      ['Jitter', track === undefined ? '' : metric(track.jitter, ' ms')],
+      ['Packet loss', track === undefined ? '' : metric(track.loss, '%')],
     ];
-    if (label === 'Video') {
+    if (label === 'Video' && track !== undefined) {
       rows.push(
         [
           'Resolution',
@@ -132,13 +188,60 @@ const MediaStats = ({
         ['Frame rate', metric(video?.fps, ' fps')],
       );
     }
+    const charts: Record<string, ReactNode> = {};
+    if (showCharts) {
+      for (const [title, field, color, format] of [
+        ['Bandwidth', 'bitrate', historyColors.bitrate, bitrate],
+        [
+          'Jitter',
+          'jitter',
+          historyColors.jitter,
+          (value: number) => {
+            return metric(value, ' ms');
+          },
+        ],
+        [
+          'Packet loss',
+          'loss',
+          historyColors.loss,
+          (value: number) => {
+            return metric(value, '%');
+          },
+        ],
+      ] as const) {
+        charts[title] = (
+          <NetworkStatsChart
+            history={history}
+            now={now}
+            color={color}
+            label={`${label} ${index + 1} ${title}`}
+            format={format}
+            select={sample => {
+              const previous = sample[kind].find((candidate, candidateIndex) => {
+                return networkTrackKey(candidate, candidateIndex) === key;
+              });
+              return previous !== undefined && valid(previous) ? previous[field] : undefined;
+            }}
+          />
+        );
+      }
+    }
     return (
-      <section key={`${label}-${index}`} aria-label={`${label} statistics${index > 0 ? ` ${index + 1}` : ''}`}>
+      <section key={key} aria-label={`${label} statistics${index > 0 ? ` ${index + 1}` : ''}`}>
         <h3>
           {label}
-          {tracks.length > 1 ? ` · Track ${index + 1}` : ''}
+          {displayed.size > 1 ? ` · Track ${index + 1}` : ''}
         </h3>
-        <StatRows rows={rows} />
+        {track === undefined && (
+          <p css={{color: 'var(--gray-60)', margin: '5px 0'}}>{label === 'Video' ? 'No video' : 'No audio'}</p>
+        )}
+        <StatRows rows={rows} charts={charts} />
+        {showCharts && (
+          <div css={{display: 'flex', justifyContent: 'space-between', color: 'var(--gray-60)', fontSize: 10}}>
+            <span>5 min ago</span>
+            <span>Now</span>
+          </div>
+        )}
       </section>
     );
   });
@@ -149,11 +252,13 @@ export const ParticipantNetworkStats = ({
   isSelf,
   variant = 'tile',
   sample,
+  history = [],
 }: {
   name: string;
   isSelf: boolean;
   variant?: 'tile' | 'toolbar';
   sample?: ParticipantNetworkSample;
+  history?: NetworkStatsHistoryEntry[];
 }): ReactNode => {
   const id = useId();
   const shared = useContext(OpenStatsContext);
@@ -161,6 +266,20 @@ export const ParticipantNetworkStats = ({
   const [intervalError, setIntervalError] = useState<string | null>(null);
   const [localOpen, setLocalOpen] = useState(false);
   const isOpen = shared === null ? localOpen : shared.id === id;
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+    setNow(Date.now());
+    const refreshMs = 1000;
+    const timer = setInterval(() => {
+      setNow(Date.now());
+    }, refreshMs);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [isOpen]);
   const quality = sample?.quality;
   const qualityLabel = quality == null ? 'Unknown' : (qualityLabels[quality] ?? 'Unknown');
   const qualityColor = quality == null ? 'var(--gray-60)' : (qualityColors[quality] ?? 'var(--gray-60)');
@@ -286,7 +405,31 @@ export const ParticipantNetworkStats = ({
                 </strong>
               </div>
             )}
-            {isSelf && <StatRows rows={[['Connection RTT', metric(sample?.rttMs ?? undefined, ' ms')]]} />}
+            {isSelf && (
+              <StatRows
+                rows={[['Connection RTT', metric(sample?.rttMs ?? undefined, ' ms')]]}
+                charts={
+                  isOpen
+                    ? {
+                        'Connection RTT': (
+                          <NetworkStatsChart
+                            history={history}
+                            now={now}
+                            label="Connection RTT"
+                            color={historyColors.bitrate}
+                            format={value => {
+                              return metric(value, ' ms');
+                            }}
+                            select={point => {
+                              return point.rttMs ?? undefined;
+                            }}
+                          />
+                        ),
+                      }
+                    : {}
+                }
+              />
+            )}
             {isSelf && (
               <StatRows
                 rows={[
@@ -296,8 +439,8 @@ export const ParticipantNetworkStats = ({
                 ]}
               />
             )}
-            <MediaStats label="Audio" tracks={sample?.audio ?? []} />
-            <MediaStats label="Video" tracks={sample?.video ?? []} />
+            <MediaStats label="Audio" tracks={sample?.audio ?? []} history={history} showCharts={isOpen} now={now} />
+            <MediaStats label="Video" tracks={sample?.video ?? []} history={history} showCharts={isOpen} now={now} />
           </Dialog>
         </Popover>
       </DialogTrigger>

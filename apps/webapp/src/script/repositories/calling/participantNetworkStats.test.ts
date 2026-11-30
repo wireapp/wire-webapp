@@ -47,9 +47,10 @@ describe('AVS participant network samples', () => {
 
   beforeEach(() => {
     participants.forEach(peer => {
-      peer.networkStats(undefined);
+      peer.clearNetworkStats();
     });
   });
+  afterEach(() => { participants.forEach(peer => { peer.clearNetworkStats(); }); });
 
   it('assigns TX to self and RX by qualified user and client, preserving multiple tracks', () => {
     const info = NetworkQualityInfoSchema.parse({

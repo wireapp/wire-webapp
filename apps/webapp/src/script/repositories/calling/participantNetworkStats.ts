@@ -21,9 +21,13 @@ import type {AudioMetrics, VideoMetrics, TrackSource} from '@wireapp/avs';
 
 import type {Call} from './Call';
 import type {NetworkQualityInfo} from './calling.schema';
+import {DEFAULT_NETWORK_QUALITY_INTERVAL} from './networkQualityInterval';
 import type {Participant} from './Participant';
 
 import {matchQualifiedIds} from '../../util/qualifiedId';
+
+export type NetworkAudioMetrics = AudioMetrics & {trackId?: string};
+export type NetworkVideoMetrics = VideoMetrics & {trackId?: string};
 
 export type ParticipantNetworkSample = {
   receivedAt: number;
@@ -31,8 +35,8 @@ export type ParticipantNetworkSample = {
   rttMs: number | null;
   connection?: NetworkQualityInfo['connection'];
   peer?: NetworkQualityInfo['peer'];
-  audio: AudioMetrics[];
-  video: VideoMetrics[];
+  audio: NetworkAudioMetrics[];
+  video: NetworkVideoMetrics[];
 };
 
 const matchesUser = (participant: Participant, serializedId: string): boolean => {
@@ -79,6 +83,7 @@ export const updateParticipantNetworkStats = (
   callbackUserId: string,
   callbackClientId: string,
   receivedAt: number,
+  intervalSeconds = DEFAULT_NETWORK_QUALITY_INTERVAL,
 ): void => {
   if (info.tx === undefined || info.rx === undefined) {
     return;
@@ -86,15 +91,18 @@ export const updateParticipantNetworkStats = (
   const self = call.getSelfParticipant();
   const quality = info.quality === 0 ? null : info.quality;
   const rttMs = info.rtt !== undefined && info.rtt > 0 ? info.rtt : null;
-  self.networkStats({
-    receivedAt,
-    quality,
-    rttMs,
-    connection: info.connection,
-    peer: info.peer,
-    audio: [info.tx.audio],
-    video: [info.tx.video],
-  });
+  self.recordNetworkStats(
+    {
+      receivedAt,
+      quality,
+      rttMs,
+      connection: info.connection,
+      peer: info.peer,
+      audio: [info.tx.audio],
+      video: [info.tx.video],
+    },
+    intervalSeconds,
+  );
 
   const peers = call.participants().filter(participant => {
     return participant !== self;
@@ -143,6 +151,6 @@ export const updateParticipantNetworkStats = (
     }
   }
   samples.forEach((sample, participant) => {
-    participant.networkStats(sample);
+    participant.recordNetworkStats(sample, intervalSeconds);
   });
 };

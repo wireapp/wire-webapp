@@ -215,7 +215,14 @@ export const VideoControls: FunctionComponent<VideoControlsProps> = ({
     sharesCamera: selfSharesCamera,
     handRaisedAt: selfHandRaisedAt,
     networkStats,
-  } = useKoSubscribableChildren(selfParticipant, ['sharesScreen', 'sharesCamera', 'handRaisedAt', 'networkStats']);
+    networkStatsHistory,
+  } = useKoSubscribableChildren(selfParticipant, [
+    'sharesScreen',
+    'sharesCamera',
+    'handRaisedAt',
+    'networkStats',
+    'networkStatsHistory',
+  ]);
   const {
     ENABLE_PRESS_SPACE_TO_UNMUTE: isPressSpaceToUnmuteEnable,
     ENABLE_IN_CALL_REACTIONS: isInCallReactionsEnable,
@@ -1004,7 +1011,13 @@ export const VideoControls: FunctionComponent<VideoControlsProps> = ({
         {isDesktop && (
           <>
             <li className="video-controls__item">
-              <ParticipantNetworkStats name="My connection" isSelf variant="toolbar" sample={networkStats} />
+              <ParticipantNetworkStats
+                name="My connection"
+                isSelf
+                variant="toolbar"
+                sample={networkStats}
+                history={networkStatsHistory}
+              />
             </li>
             {isInCallHandRaiseControlVisible && (
               <li className="video-controls__item">

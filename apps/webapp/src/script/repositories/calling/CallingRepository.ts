@@ -285,7 +285,7 @@ export class CallingRepository {
     if (interval === 0) {
       this.callState.calls().forEach(call => {
         call.participants().forEach(participant => {
-          participant.networkStats(undefined);
+          participant.pauseNetworkStats();
         });
       });
     }
@@ -917,7 +917,14 @@ export class CallingRepository {
       return;
     }
 
-    updateParticipantNetworkStats(call, qualityInfo, userId, clientId, Date.now());
+    updateParticipantNetworkStats(
+      call,
+      qualityInfo,
+      userId,
+      clientId,
+      Date.now(),
+      this.networkQualityIntervalSeconds(),
+    );
     if (quality === UNKNOWN_NETWORK_QUALITY) {
       return;
     }
@@ -1007,7 +1014,7 @@ export class CallingRepository {
   private removeCall(call: Call): void {
     const index = this.callState.calls().indexOf(call);
     call.participants().forEach(participant => {
-      participant.networkStats(undefined);
+      participant.clearNetworkStats();
     });
     call.getSelfParticipant().releaseMediaStream(true);
     call.participants.removeAll();
@@ -2975,6 +2982,9 @@ export class CallingRepository {
       return;
     }
     selfParticipant.releaseMediaStream(true);
+    call.participants().forEach(participant => {
+      participant.clearNetworkStats();
+    });
     call.removeAllAudio();
     selfParticipant.videoState(VIDEO_STATE.STOPPED);
     const isGroupCall = call.conversation.isGroupOrChannel() || call.conversation.isMeeting();
@@ -3186,6 +3196,7 @@ export class CallingRepository {
       call.participants.unshift(participant);
     });
     removedMembers.forEach(participant => {
+      participant.clearNetworkStats();
       call.participants.remove(participant);
     });
 

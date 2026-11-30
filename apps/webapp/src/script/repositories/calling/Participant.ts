@@ -22,6 +22,7 @@ import ko, {computed, observable, pureComputed} from 'knockout';
 import {VIDEO_STATE} from '@wireapp/avs';
 import {AvsDebugger} from '@wireapp/avs-debugger';
 
+import {NetworkStatsHistory, NETWORK_STATS_HISTORY_WINDOW_MS} from './networkStatsHistory';
 import type {ParticipantNetworkSample} from './participantNetworkStats';
 
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
@@ -36,6 +37,28 @@ export type ClientId = string;
 
 export class Participant {
   public readonly networkStats = observable<ParticipantNetworkSample | undefined>();
+  private readonly statsHistory = new NetworkStatsHistory(() => {
+    const latest = this.networkStats();
+    if (latest !== undefined && latest.receivedAt <= Date.now() - NETWORK_STATS_HISTORY_WINDOW_MS) {
+      this.networkStats(undefined);
+    }
+  });
+  public readonly networkStatsHistory = this.statsHistory.entries;
+
+  recordNetworkStats(sample: ParticipantNetworkSample, intervalSeconds: number): void {
+    this.statsHistory.append(sample, intervalSeconds);
+    this.networkStats(sample);
+  }
+
+  pauseNetworkStats(): void {
+    this.statsHistory.pause();
+    this.networkStats(undefined);
+  }
+
+  clearNetworkStats(): void {
+    this.statsHistory.clear();
+    this.networkStats(undefined);
+  }
   // Video
   public readonly videoState = observable(VIDEO_STATE.STOPPED);
   // The (self-) participant hold everytime the original video and this will never change.
@@ -142,7 +165,7 @@ export class Participant {
   }
 
   releaseMediaStream(stopTracks: boolean): void {
-    this.networkStats(undefined);
+    this.clearNetworkStats();
     this.releaseVideoStream(stopTracks);
     this.releaseAudioStream();
   }
