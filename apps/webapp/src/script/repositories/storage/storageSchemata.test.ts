@@ -18,9 +18,196 @@
  */
 
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
-import {Dexie} from 'dexie';
+import {Dexie, type Transaction} from 'dexie';
 
 import {StorageSchemata} from './storageSchemata';
+
+type StorageSchema = (typeof StorageSchemata.SCHEMATA)[number];
+
+function getStorageSchemaForVersion(versionNumber: number): StorageSchema {
+  const storageSchema = StorageSchemata.SCHEMATA.filter(schema => {
+    return schema.version === versionNumber;
+  }).at(0);
+  assertNotNullOrUndefined(storageSchema);
+
+  return storageSchema;
+}
+
+describe('historical storage schema version six', () => {
+  it('backfills conversation, session, and pre-key record IDs before opening completes', async () => {
+    const databaseName = 'schema-six-record-id-backfill-test';
+    const versionFiveSchema = getStorageSchemaForVersion(5);
+    const versionSixSchema = getStorageSchemaForVersion(6);
+    const oldDatabase = new Dexie(databaseName);
+    const upgradedDatabase = new Dexie(databaseName);
+    const conversationPrimaryKey = 'conversation-primary-key';
+    const sessionPrimaryKey = 'session-primary-key';
+    const preKeyPrimaryKey = 'pre-key-primary-key';
+
+    oldDatabase.version(versionFiveSchema.version).stores(versionFiveSchema.schema);
+
+    try {
+      await oldDatabase.open();
+      await Promise.all([
+        oldDatabase
+          .table(StorageSchemata.OBJECT_STORE.CONVERSATIONS)
+          .put({last_event_timestamp: 123}, conversationPrimaryKey),
+        oldDatabase.table(StorageSchemata.OBJECT_STORE.SESSIONS).put({serialised: 'session'}, sessionPrimaryKey),
+        oldDatabase.table(StorageSchemata.OBJECT_STORE.PRE_KEYS).put({serialised: 'pre-key'}, preKeyPrimaryKey),
+      ]);
+      oldDatabase.close();
+
+      const upgrade = versionSixSchema.upgrade;
+      assertNotNullOrUndefined(upgrade);
+      upgradedDatabase.version(versionFiveSchema.version).stores(versionFiveSchema.schema);
+      upgradedDatabase
+        .version(versionSixSchema.version)
+        .stores(versionSixSchema.schema)
+        .upgrade(transaction => {
+          return upgrade(transaction, upgradedDatabase);
+        });
+
+      await upgradedDatabase.open();
+
+      const [conversation, session, preKey] = await Promise.all([
+        upgradedDatabase.table(StorageSchemata.OBJECT_STORE.CONVERSATIONS).get(conversationPrimaryKey),
+        upgradedDatabase.table(StorageSchemata.OBJECT_STORE.SESSIONS).get(sessionPrimaryKey),
+        upgradedDatabase.table(StorageSchemata.OBJECT_STORE.PRE_KEYS).get(preKeyPrimaryKey),
+      ]);
+
+      expect(conversation).toEqual({id: conversationPrimaryKey, last_event_timestamp: 123});
+      expect(session).toEqual({id: sessionPrimaryKey, serialised: 'session'});
+      expect(preKey).toEqual({id: preKeyPrimaryKey, serialised: 'pre-key'});
+    } finally {
+      oldDatabase.close();
+      await upgradedDatabase.delete();
+    }
+  });
+
+  it('rejects when a conversation, session, or pre-key ID backfill write fails', async () => {
+    const versionSixSchema = getStorageSchemaForVersion(6);
+    const upgrade = versionSixSchema.upgrade;
+    const writeError = new Error('record ID write failed');
+    assertNotNullOrUndefined(upgrade);
+    const table = {
+      toCollection: () => {
+        return {
+          primaryKeys: async () => {
+            return ['record-primary-key'];
+          },
+        };
+      },
+      update: async () => {
+        throw writeError;
+      },
+    };
+    const transaction = {
+      table: () => {
+        return table;
+      },
+    } as unknown as Transaction;
+
+    await expect(upgrade(transaction)).rejects.toBe(writeError);
+  });
+});
+
+describe('historical storage schema version eleven', () => {
+  it('moves the legacy local client to its reserved key and preserves other clients', async () => {
+    const databaseName = 'schema-eleven-local-client-rekey-test';
+    const versionTenSchema = getStorageSchemaForVersion(10);
+    const versionElevenSchema = getStorageSchemaForVersion(11);
+    const oldDatabase = new Dexie(databaseName);
+    const upgradedDatabase = new Dexie(databaseName);
+    const legacyLocalClientKey = 'legacy-local-client-key';
+    const otherClientKey = 'other-client-key';
+    const localClient = {
+      class: 'permanent',
+      id: 'local-client-id',
+      primary_key: 'local_identity',
+      meta: {is_verified: true, primary_key: 'local_identity'},
+    };
+    const otherClient = {
+      class: 'permanent',
+      id: 'other-client-id',
+      primary_key: otherClientKey,
+      meta: {is_verified: true, primary_key: otherClientKey},
+    };
+
+    oldDatabase.version(versionTenSchema.version).stores(versionTenSchema.schema);
+
+    try {
+      await oldDatabase.open();
+      await Promise.all([
+        oldDatabase.table(StorageSchemata.OBJECT_STORE.CLIENTS).put(localClient, legacyLocalClientKey),
+        oldDatabase.table(StorageSchemata.OBJECT_STORE.CLIENTS).put(otherClient, otherClientKey),
+      ]);
+      oldDatabase.close();
+
+      const upgrade = versionElevenSchema.upgrade;
+      assertNotNullOrUndefined(upgrade);
+      upgradedDatabase.version(versionTenSchema.version).stores(versionTenSchema.schema);
+      upgradedDatabase
+        .version(versionElevenSchema.version)
+        .stores(versionElevenSchema.schema)
+        .upgrade(transaction => {
+          return upgrade(transaction, upgradedDatabase);
+        });
+
+      await upgradedDatabase.open();
+
+      const clients = upgradedDatabase.table(StorageSchemata.OBJECT_STORE.CLIENTS);
+      const [rekeyedLocalClient, oldLocalClient, retainedOtherClient] = await Promise.all([
+        clients.get('local_identity'),
+        clients.get(legacyLocalClientKey),
+        clients.get(otherClientKey),
+      ]);
+
+      expect(rekeyedLocalClient).toEqual(localClient);
+      expect(oldLocalClient).toBeUndefined();
+      expect(retainedOtherClient).toEqual(otherClient);
+    } finally {
+      oldDatabase.close();
+      await upgradedDatabase.delete();
+    }
+  });
+
+  it('deletes the legacy key before writing the reserved key and rejects failed writes', async () => {
+    const versionElevenSchema = getStorageSchemaForVersion(11);
+    const upgrade = versionElevenSchema.upgrade;
+    const writeError = new Error('reserved client write failed');
+    const writeOrder: string[] = [];
+    assertNotNullOrUndefined(upgrade);
+    const client = {
+      meta: {primary_key: 'local_identity'},
+      primary_key: 'local_identity',
+    };
+    const clientTable = {
+      toCollection: () => {
+        return {
+          each: async (callback: (clientRecord: unknown, cursor: {primaryKey: string}) => void) => {
+            callback(client, {primaryKey: 'legacy-local-client-key'});
+          },
+        };
+      },
+      delete: async (primaryKey: string) => {
+        writeOrder.push(`delete:${primaryKey}`);
+      },
+      put: async (clientRecord: unknown, primaryKey: string) => {
+        expect(clientRecord).toEqual(client);
+        writeOrder.push(`put:${primaryKey}`);
+        throw writeError;
+      },
+    };
+    const transaction = {
+      table: () => {
+        return clientTable;
+      },
+    } as unknown as Transaction;
+
+    await expect(upgrade(transaction)).rejects.toBe(writeError);
+    expect(writeOrder).toEqual(['delete:legacy-local-client-key', 'put:local_identity']);
+  });
+});
 
 describe('historical storage schema version seven', () => {
   it.each([null, false, 0, NaN, '', undefined, {}, {content: 'mapped-content'}])(
@@ -58,7 +245,7 @@ describe('historical storage schema version seven', () => {
         .version(7)
         .stores(migration.schema)
         .upgrade(transaction => {
-          upgrade(transaction);
+          return upgrade(transaction);
         });
 
       try {
