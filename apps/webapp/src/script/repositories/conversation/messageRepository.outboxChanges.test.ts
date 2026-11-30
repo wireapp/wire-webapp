@@ -617,6 +617,57 @@ describe('MessageRepository routes changes through the outbox', () => {
       expect(parts.send.mock.calls[1][0].payload.edited.text.content).toBe('newer');
     });
 
+    it('sends the second edit as an edit of the message the first edit made, where the first went through', async () => {
+      await startOutbox(parts);
+      const message = createMessage(parts, 'sent-1', 'old', StatusType.SENT);
+      const finishSending = await holdFirstSend();
+      await parts.repository.sendMessageEdit(parts.conversation, 'new', message, []);
+      await waitForAttempt();
+
+      const second = parts.repository.sendMessageEdit(parts.conversation, 'newer', message, []);
+      await parts.clock.settle();
+      finishSending();
+      await second;
+      await parts.clock.settle();
+
+      const [first, followUp] = parts.send.mock.calls.map(([call]) => {
+        return call.payload;
+      });
+      expect(first.edited.replacingMessageId).toBe('sent-1');
+      expect(followUp.edited.replacingMessageId).toBe(first.messageId);
+    });
+
+    it('shows the first edit before the second edit replaces it, where showing the first edit failed', async () => {
+      await startOutbox(parts);
+      const message = createMessage(parts, 'sent-1', 'old', StatusType.SENT);
+      const finishSending = await holdFirstSend();
+      const keepEvent = parts.injectEvent.getMockImplementation() as (event: StoredEvent) => Promise<void>;
+      let failing = true;
+      // An edit is stored only where the message it replaces is
+      parts.injectEvent.mockImplementation(async (event: StoredEvent) => {
+        const replacedId = (event.data as {replacing_message_id?: string} | undefined)?.replacing_message_id;
+        if (failing || (replacedId !== undefined && !parts.records.has(replacedId))) {
+          throw new Error('storage failed');
+        }
+        return keepEvent(event);
+      });
+      await parts.repository.sendMessageEdit(parts.conversation, 'new', message, []);
+      await waitForAttempt();
+      const second = parts.repository.sendMessageEdit(parts.conversation, 'newer', message, []);
+      await parts.clock.settle();
+      failing = false;
+
+      finishSending();
+      await second;
+      await parts.clock.settle();
+
+      const [first, followUp] = parts.send.mock.calls.map(([call]) => {
+        return call.payload;
+      });
+      expect(followUp.edited.replacingMessageId).toBe(first.messageId);
+      expect(parts.records.get(followUp.messageId)?.data?.content).toBe('newer');
+    });
+
     it('keeps the record from before a first edit that is still being sent, for the edit of the message it made', async () => {
       await startOutbox(parts);
       const first = {primary_key: 'primary-key', id: 'sent-1', data: {content: 'old'}};

@@ -3627,16 +3627,19 @@ export class MessageRepository {
     const targetMessageId = changeTargetOf(payload);
     const followsTarget =
       this.findPendingMessage(targetMessageId) !== undefined || this.findPendingMessage(correlationKey) !== undefined;
-    const enqueueInLaneOfChanges = (): Promise<EnqueueOutcome<unknown>> => {
-      const enqueueRequest = (): Promise<EnqueueOutcome<unknown>> => {
+    const enqueueInLaneOfChanges = (attemptEnding?: EnqueueOutcome<unknown>): Promise<EnqueueOutcome<unknown>> => {
+      const enqueueRequest = async (ended?: EnqueueOutcome<unknown>): Promise<EnqueueOutcome<unknown>> => {
+        const change = await this.followingEarlierEdit(payload, ended ?? attemptEnding);
         return this.outboxKinds.messageChange.enqueue({
-          payload,
-          correlationKey,
+          payload: change,
+          correlationKey: messageCorrelationKey(change),
           laneKey: laneOfChanges(payload.conversationId),
         });
       };
       // A running attempt of the change sent an older payload.
-      return this.enqueueAgainIfAttemptEnded(enqueueRequest, enqueueRequest);
+      return this.enqueueAgainIfAttemptEnded(() => {
+        return enqueueRequest();
+      }, enqueueRequest);
     };
     if (payload.type === 'hide' || !followsTarget) {
       return enqueueInLaneOfChanges();
@@ -3652,6 +3655,30 @@ export class MessageRepository {
       // The earlier version ended meanwhile, so this is a change to a message that was sent or is gone.
       enqueueInLaneOfChanges,
     );
+  }
+
+  /**
+   * An edit that waited for the running attempt of an earlier edit of the same message edits what that edit made,
+   * because the message it was written for was replaced when the earlier edit went through.
+   */
+  private async followingEarlierEdit(
+    payload: MessageChangePayload,
+    attemptEnding: EnqueueOutcome<unknown> | undefined,
+  ): Promise<MessageChangePayload> {
+    if (payload.type !== 'edit' || attemptEnding?.outcome !== 'operation-succeeded') {
+      return payload;
+    }
+    const earlier = attemptEnding.operation.payload as MessageChangePayload;
+    if (earlier.type !== 'edit') {
+      return payload;
+    }
+    const conversation = this.conversationState.findConversation(payload.conversationId);
+    if (conversation !== undefined) {
+      // The edit that went through may never have been shown here, and this edit replaces what it made.
+      await this.ensureShown(conversation, earlier);
+    }
+    const shownEvent = await this.eventService.loadEvent(payload.conversationId.id, earlier.messageId);
+    return {...payload, originalMessageId: earlier.messageId, previousEvent: shownEvent ?? payload.previousEvent};
   }
 
   /**
