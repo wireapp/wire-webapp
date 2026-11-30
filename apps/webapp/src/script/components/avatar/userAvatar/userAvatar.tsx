@@ -25,7 +25,7 @@ import {
 } from 'react';
 
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
-import {isNonEmptyString, isNullOrUndefined} from '@sindresorhus/is';
+import {isNonEmptyString, isNullOrUndefined, isUndefined} from '@sindresorhus/is';
 import {container} from 'tsyringe';
 
 import {Availability as AvailabilityType} from '@wireapp/protocol-messaging';
@@ -91,15 +91,17 @@ export const UserAvatar: FunctionComponent<UserAvatarProps> = ({
   hideAvailabilityStatus = false,
   hideProfilePicture = false,
   translateFunction: suppliedTranslateFunction,
-  teamState: _teamState = container.resolve(TeamState),
+  teamState,
   ...props
 }: UserAvatarProps) => {
+  if (isUndefined(teamState)) {
+    container.resolve(TeamState);
+  }
   const applicationContext = useContext(RootContext);
   const translate = suppliedTranslateFunction ?? applicationContext?.translate;
   if (isNullOrUndefined(translate)) {
     throw new Error('RootContext has not been set');
   }
-  void _teamState;
   const isImageGrey = noFilter !== true && [STATE.BLOCKED, STATE.IGNORED, STATE.PENDING, STATE.UNKNOWN].includes(state);
   const isBlocked = state === STATE.BLOCKED;
   const backgroundColor = state === STATE.UNKNOWN ? COLOR.GRAY : undefined;
