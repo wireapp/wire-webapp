@@ -131,6 +131,7 @@ const MeetingListItemComponent: FunctionComponent<MeetingListItemProps> = ({
         <MeetingParticipants
           qualifiedConversation={meetingSeries.qualified_conversation}
           qualifiedCreator={meetingSeries.qualified_creator}
+          invitedEmails={meetingSeries.invited_emails}
           isOngoing={isOngoing}
         />
         <MeetingStatus

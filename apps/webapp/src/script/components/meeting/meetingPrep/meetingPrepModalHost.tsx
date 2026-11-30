@@ -35,6 +35,8 @@ import {useApplicationContext} from '../../../page/rootProvider';
 import {MediaStreamHandler} from '../../../repositories/media/mediaStreamHandler';
 import {UserState} from '../../../repositories/user/userState';
 import {navigate} from '../../../router/router';
+import {matchQualifiedIds} from '../../../util/qualifiedId';
+import {useMeetingStore} from '../meetingStore/meetingStoreProvider';
 
 const openTroubleshooting = (): void => {
   navigate('/preferences/troubleshooting');
@@ -55,6 +57,13 @@ export const MeetingPrepModalHost: FunctionComponent = () => {
   const session = useMeetingPrepModal(state => {
     return state.session;
   });
+  const meetingSeries = useMeetingStore(state => {
+    return state.meetingSeries.find(series => {
+      return session.mapOr(false, ({qualifiedMeetingId}) => {
+        return matchQualifiedIds(series.qualified_id, qualifiedMeetingId);
+      });
+    });
+  });
   // Memoised on the stored session, so the conversation subscriptions do not restart on every render.
   const qualifiedConversationId = useMemo(() => {
     return session.map(({qualifiedConversationId: conversationId}) => {
@@ -68,6 +77,7 @@ export const MeetingPrepModalHost: FunctionComponent = () => {
       participant={participant}
       isCallInProgress={isCallInProgress}
       invitees={invitees}
+      invitedEmails={participant.isTemporaryGuest() ? [] : (meetingSeries?.invited_emails ?? [])}
       brandName={brandName}
       supportUrl={configUrls.SUPPORT.CALL_ENCRYPTION}
       openTroubleshooting={
