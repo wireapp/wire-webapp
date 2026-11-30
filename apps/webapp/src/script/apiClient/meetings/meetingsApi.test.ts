@@ -34,6 +34,7 @@ describe('MeetingsAPI', () => {
     start_time: '2026-06-16T10:00:00.000Z',
     end_time: '2026-06-16T11:00:00.000Z',
     has_password: false,
+    invited_emails: [],
     title: 'Weekly sync',
     qualified_conversation: {id: 'conversation-id', domain: 'example.com'},
     qualified_creator: {id: 'creator-id', domain: 'example.com'},

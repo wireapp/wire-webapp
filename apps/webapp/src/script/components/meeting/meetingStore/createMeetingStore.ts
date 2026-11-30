@@ -289,7 +289,7 @@ export const createMeetingStore = (deps: MeetingStoreDeps, initialState?: Meetin
                   meetingInstance,
                   selectedUsers,
                   deps.clock,
-                  apiMeeting.invited_emails ?? [],
+                  apiMeeting.invited_emails,
                 );
 
                 return {

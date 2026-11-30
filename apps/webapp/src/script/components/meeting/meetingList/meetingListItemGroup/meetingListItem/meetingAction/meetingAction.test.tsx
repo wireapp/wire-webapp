@@ -51,6 +51,7 @@ const series: MeetingSeries = {
   qualified_conversation: {id: 'conversation-id', domain: 'example.com'},
   tzid: 'Europe/Berlin',
   has_password: false,
+  invited_emails: [],
 };
 const meetingInstance: MeetingInstance = {meetingSeries: series, start, end};
 const selfUser = new User('host-id', 'example.com', translateForTest);

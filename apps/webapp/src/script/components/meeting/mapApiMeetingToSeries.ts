@@ -62,6 +62,7 @@ export const mapApiMeetingToSeries = (apiMeeting: ApiMeeting): Result<MeetingSer
     qualified_id: apiMeeting.qualified_id,
     qualified_creator: apiMeeting.qualified_creator,
     has_password: apiMeeting.has_password,
+    invited_emails: apiMeeting.invited_emails,
     ...(!isUndefined(apiMeeting.link) && {link: apiMeeting.link}),
     title: apiMeeting.title,
     tzid: apiMeeting.tzid,

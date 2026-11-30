@@ -31,6 +31,7 @@ export type MeetingSeries = {
   qualified_id: QualifiedId;
   qualified_creator: QualifiedId;
   has_password: boolean;
+  invited_emails: string[];
   link?: string;
   title: string;
   tzid: string;
