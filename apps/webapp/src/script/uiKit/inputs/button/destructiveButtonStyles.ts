@@ -41,6 +41,19 @@ export const destructiveButtonStyles: CSSObject = {
     color: 'var(--text-input-placeholder)',
   },
 
+  'body.theme-dark &&': {
+    backgroundColor: 'var(--danger-button-bg)',
+    color: '#fff',
+
+    '&:hover:not(:disabled), &:focus-visible:not(:disabled)': {
+      backgroundColor: 'var(--danger-button-hover-bg)',
+    },
+
+    '&:active:not(:disabled)': {
+      backgroundColor: 'var(--danger-button-active-bg)',
+    },
+  },
+
   '@media (forced-colors: active)': {
     border: '1px solid ButtonText',
     background: 'ButtonFace',

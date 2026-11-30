@@ -53,6 +53,12 @@ describe('MeetingLink in the confirmation modal', () => {
     expect(screen.getByRole('textbox', {name: 'meetings.meetingLink.title'})).toHaveAttribute('tabindex', '0');
     expect(screen.getByRole('button', {name: 'meetings.meetingLink.copyLink'})).toBeInTheDocument();
     expect(screen.getByRole('button', {name: 'meetings.meetingLink.cancel'})).toBeInTheDocument();
+    expect(screen.getAllByRole('button').map(button => {
+      return button.textContent;
+    })).toEqual([
+      'meetings.meetingLink.cancel',
+      'meetings.meetingLink.copyLink',
+    ]);
     expect(window.getComputedStyle(screen.getByTestId('copy-to-clipboard-icon')).fill).toBe('currentColor');
   });
 
