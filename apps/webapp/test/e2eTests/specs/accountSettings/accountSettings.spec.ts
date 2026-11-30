@@ -17,12 +17,52 @@
  *
  */
 
+import {isEmptyString, isPlainObject, isString} from '@sindresorhus/is';
 import {getUser, User} from '../../data/user';
 import {readRequiredEnvironmentVariable} from '../../environment/readRequiredEnvironmentVariable';
 import {PageManager} from '../../pageManager';
 import {connectWithUser, loginUser, logOutUser} from '../../utils/userActions';
 
 import {test, expect, LOGIN_TIMEOUT, withLogin} from '../../test.fixtures';
+import {
+  installBrowserLogDownloadDestination,
+  readBrowserLogArchive,
+  readPersistedBrowserLogs,
+} from './browserLogTestHelpers';
+
+const applicationLogsArchiveFilename = 'calling-log-download-test.zip';
+const callingLogComponent = '@wireapp/webapp/avs';
+const connectedPeerConnectionMessage = 'connectionHandler state: connected';
+
+function isCallingPeerConnectionRecord(line: string): boolean {
+  if (isEmptyString(line)) {
+    return false;
+  }
+
+  let record: unknown;
+  try {
+    record = JSON.parse(line);
+  } catch {
+    return false;
+  }
+
+  if (!isPlainObject(record)) {
+    return false;
+  }
+
+  const component = record['component'];
+  const message = record['msg'];
+
+  return component === callingLogComponent && isString(message) && message.includes(connectedPeerConnectionMessage);
+}
+
+function hasCallingPeerConnectionLog(logContents: Iterable<string>): boolean {
+  return [...logContents].some(contents => {
+    return contents.split('\n').some(line => {
+      return isCallingPeerConnectionRecord(line);
+    });
+  });
+}
 
 test.describe('account settings', () => {
   let owner: User;
@@ -140,28 +180,54 @@ test.describe('account settings', () => {
   );
 
   test('Verify I can retrieve calling logs', {tag: ['@TC-1725', '@regression']}, async ({createPage}) => {
-    const [memberAPage, memberBPage] = await Promise.all([
-      createPage(withLogin(memberA)),
-      createPage(withLogin(memberB)),
-    ]);
+    const memberAPagePromise = createPage(async page => {
+      await installBrowserLogDownloadDestination(page, applicationLogsArchiveFilename);
+    }, withLogin(memberA));
+    const memberBPagePromise = createPage(withLogin(memberB));
+    const [memberAPage, memberBPage] = await Promise.all([memberAPagePromise, memberBPagePromise]);
     await connectWithUser(memberAPage, memberB);
 
-    const memberAPages = PageManager.from(memberAPage).webapp.pages;
+    const memberAPageManager = PageManager.from(memberAPage);
+    const memberAPages = memberAPageManager.webapp.pages;
     const memberBPages = PageManager.from(memberBPage).webapp.pages;
 
     await memberAPages.conversationList().getConversation(memberB.fullName, {protocol: 'mls'}).open();
-
     await memberAPages.conversation().startCall();
     await memberBPages.calling().clickAcceptCallButton();
 
-    const expectedLog = '@wireapp/webapp/avs'; // get one phone call
+    await expect(memberAPages.calling().callDuration).toBeVisible();
+    await expect(memberBPages.calling().callDuration).toBeVisible();
+
+    await memberAPages.calling().clickLeaveCallButton();
+    await expect(memberAPages.calling().callCell).toBeHidden();
+    await expect(memberBPages.calling().callCell).toBeHidden();
+
     await expect
-      .poll(async () => {
-        return (await memberAPage.consoleMessages()).map(m => {
-          return m.text();
-        });
-      })
-      .toEqual(expect.arrayContaining([expect.stringContaining(expectedLog)]));
+      .poll(
+        async () => {
+          const persistedLogs = await readPersistedBrowserLogs(memberAPage);
+
+          return hasCallingPeerConnectionLog(persistedLogs);
+        },
+        {message: 'A connected AVS peer-connection record should be persisted to OPFS'},
+      )
+      .toBe(true);
+
+    await memberAPageManager.webapp.components.conversationSidebar().clickPreferencesButton();
+    await memberAPageManager.webapp.pages.settings().clickAboutButton();
+
+    const diagnosticLogs = memberAPage.getByRole('group', {name: 'Diagnostic logs', exact: true});
+    const downloadButton = diagnosticLogs.getByRole('button', {name: 'Download application logs', exact: true});
+    await downloadButton.click();
+    await expect(memberAPage.locator('html')).toHaveAttribute('data-log-picker-activation', 'true');
+    await expect(downloadButton).toBeEnabled();
+    await expect(diagnosticLogs.getByRole('alert')).not.toBeVisible();
+
+    const archivedLogs = await readBrowserLogArchive(memberAPage, applicationLogsArchiveFilename);
+    expect(
+      hasCallingPeerConnectionLog(archivedLogs.values()),
+      `Downloaded application logs should contain a connected AVS peer-connection record from ${callingLogComponent}`,
+    ).toBe(true);
   });
 
   test('Verify new username is synced across the devices', {tag: ['@TC-1938', '@regression']}, async ({createPage}) => {

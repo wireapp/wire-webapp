@@ -17,27 +17,17 @@
  *
  */
 
-import {Uint8ArrayReader, Uint8ArrayWriter, ZipReader} from '@zip.js/zip.js/index-native.js';
+import {isDefined} from 'ts-extras';
 
 import {PageManager} from '../../pageManager';
 import {expect, test, withLogin} from '../../test.fixtures';
 import {logDirectoryName} from '../../../../src/script/logger/logPersistenceConfiguration';
+import {installBrowserLogDownloadDestination, readBrowserLogArchive} from './browserLogTestHelpers';
 
 test('downloads browser logs through a real Chromium writable file stream', async ({createPage, createUser}) => {
   const user = await createUser();
   const page = await createPage(async page => {
-    await page.addInitScript(() => {
-      // Replace only the OS dialog. Keep native createWritable, write, and close.
-      window.showSaveFilePicker = async function selectLogDestination(options: {
-        readonly suggestedName?: string;
-      }): Promise<FileSystemFileHandle> {
-        document.documentElement.dataset.logPickerActivation = String(navigator.userActivation.isActive);
-        document.documentElement.dataset.logPickerFilename = options.suggestedName;
-        const root = await navigator.storage.getDirectory();
-
-        return root.getFileHandle('browser-log-download-test.zip', {create: true});
-      };
-    });
+    await installBrowserLogDownloadDestination(page, 'browser-log-download-test.zip');
   }, withLogin(user));
   const accountIdentifier = 'a'.repeat(64);
   const sessionIdentifier = '00000000-0000-4000-8000-000000000001';
@@ -90,36 +80,18 @@ test('downloads browser logs through a real Chromium writable file stream', asyn
   await expect(downloadButton).toBeEnabled();
   await expect(page.getByRole('alert')).not.toBeVisible();
 
-  const archiveBytes = await page.evaluate(async () => {
-    const root = await navigator.storage.getDirectory();
-    const handle = await root.getFileHandle('browser-log-download-test.zip');
-    const file = await handle.getFile();
-
-    return Array.from(new Uint8Array(await file.arrayBuffer()));
-  });
-  const reader = new ZipReader(new Uint8ArrayReader(Uint8Array.from(archiveBytes)), {
-    checkCrc32: true,
-    useWebWorkers: false,
-  });
-  try {
-    const entries = await reader.getEntries();
-    const expectedLogs = new Map(
-      logFiles.map(logFile => {
-        return [logFile.archivePath, logFile.contents];
-      }),
-    );
-    const archivedLogs = new Map<string, string>();
-    for (const entry of entries) {
-      if (expectedLogs.has(entry.filename)) {
-        if (entry.directory) {
-          throw new Error('Expected a log file in the archive');
-        }
-        const contents = await entry.getData(new Uint8ArrayWriter());
-        archivedLogs.set(entry.filename, new TextDecoder().decode(contents));
-      }
+  const expectedLogs = new Map(
+    logFiles.map(logFile => {
+      return [logFile.archivePath, logFile.contents];
+    }),
+  );
+  const archivedLogs = await readBrowserLogArchive(page, 'browser-log-download-test.zip');
+  const archivedExpectedLogs = new Map<string, string>();
+  for (const [archivePath] of expectedLogs) {
+    const contents = archivedLogs.get(archivePath);
+    if (isDefined(contents)) {
+      archivedExpectedLogs.set(archivePath, contents);
     }
-    expect(archivedLogs).toEqual(expectedLogs);
-  } finally {
-    await reader.close();
   }
+  expect(archivedExpectedLogs).toEqual(expectedLogs);
 });
