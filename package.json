@@ -173,7 +173,7 @@
     "@types/js-yaml": "4.0.9",
     "@types/jsdom": "30.0.0",
     "@types/linkify-it": "5.0.0",
-    "@types/lodash": "4.17.27",
+    "@types/lodash": "4.17.28",
     "@types/markdown-it": "14.2.0",
     "@types/node": "26.6.11",
     "@types/open-graph": "0.2.6",
