@@ -25,6 +25,8 @@ import {UserlistMode} from '../..';
 import {pendingOnboardingStatusFeatureToggleName} from '../../../../featureToggles/startupFeatureToggleNames';
 import {useApplicationContext} from '../../../../page/rootProvider';
 import {User} from '../../../../repositories/entity/User';
+import {ChevronIcon} from '../../../../uiKit/dataDisplay/icon/chevronIcon';
+import {CirclePlusIcon} from '../../../../uiKit/dataDisplay/icon/circlePlusIcon';
 import {Checkbox, CheckboxLabel} from '../../../../uiKit/inputs/checkbox/checkbox';
 import {TabIndex} from '../../../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../../../util/componentUtil';
@@ -66,6 +68,7 @@ export const UserListItem: FunctionComponent<UserListItemProps> = ({
   noInteraction,
   noUnderline = false,
   showPendingOnboarding = false,
+  showArrow,
   user,
   onClick,
   onKeyDown,
@@ -136,6 +139,15 @@ export const UserListItem: FunctionComponent<UserListItemProps> = ({
           pendingOnboarding: isPendingOnboardingShown,
         }}
       />
+      {showArrow && <ChevronIcon aria-hidden="true" width={12} height={12} css={{flexShrink: 0, marginLeft: 8}} />}
+      {mode === UserlistMode.CONNECT && (
+        <CirclePlusIcon
+          aria-hidden="true"
+          width={20}
+          height={20}
+          css={{flexShrink: 0, marginLeft: 8, color: 'var(--accent-color)'}}
+        />
+      )}
     </div>
   );
 

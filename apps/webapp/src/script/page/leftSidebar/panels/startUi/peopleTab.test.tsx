@@ -33,6 +33,7 @@ import {TeamEntity} from '../../../../repositories/team/TeamEntity';
 import {TeamRepository} from '../../../../repositories/team/TeamRepository';
 import {TeamState} from '../../../../repositories/team/TeamState';
 import {UserState} from '../../../../repositories/user/userState';
+import {ROLE} from '../../../../repositories/user/userPermission';
 import {translateForTest} from '../../../../util/test/translateForTest';
 
 import {PeopleTab, PeopleTabProps, SearchResultsData} from './peopleTab';
@@ -191,6 +192,191 @@ describe('PeopleTab', () => {
 
     expect(screen.getByText('Bob Test')).toBeInTheDocument();
   });
+
+  it('groups teammates and connected guests separately from public results, with collapsible sections', async () => {
+    const teammate = createUser({id: 'team-user', name: 'Marie Team', username: 'marie_team'});
+    const connectedGuest = createUser({id: 'connected-user', name: 'Marie Contact', username: 'marie_contact'});
+    const unconnectedTeammate = createUser({
+      id: 'unconnected',
+      name: 'Marie Unconnected',
+      username: 'marie_unconnected',
+    });
+    const publicUser = createUser({id: 'public-user', name: 'Marie Public', username: 'marie_public'});
+    const selfUser = createUser({id: 'self', name: 'Self', username: 'self'});
+    selfUser.teamId = 'team-id';
+    teammate.teamId = 'team-id';
+    unconnectedTeammate.teamId = 'team-id';
+    const teamState = createTeamState();
+    Object.defineProperty(teamState, 'teamUsers', {
+      value: ko.pureComputed(() => {
+        return [teammate, connectedGuest, unconnectedTeammate];
+      }),
+    });
+    const userState = new UserState();
+    Object.defineProperty(userState, 'connectedUsers', {
+      value: ko.pureComputed(() => {
+        return [connectedGuest];
+      }),
+    });
+    const conversationState = createConversationState([], teamState);
+    conversationState.hasConversationWith = user => {
+      return user.id === teammate.id;
+    };
+    const onClickContact = jest.fn();
+    const onClickUser = jest.fn();
+    const onSearchResults = jest.fn();
+    const properties: PeopleTabProps = {
+      canInviteTeamMembers: false,
+      canSearchUnconnectedUsers: true,
+      conversationRepository: {} as PeopleTabProps['conversationRepository'],
+      conversationState,
+      isFederated: false,
+      isTeam: true,
+      onClickApp: jest.fn(),
+      onClickContact,
+      onClickUser,
+      onSearchResults,
+      searchQuery: 'marie',
+      searchRepository: {
+        normalizeQuery: (query: string) => {
+          return {query};
+        },
+        searchUserInSet: searchUsersByQuery,
+        searchByName: jest.fn().mockResolvedValue([teammate, connectedGuest, publicUser]),
+      } as unknown as PeopleTabProps['searchRepository'],
+      selfUser,
+      teamRepository: {
+        isSelfConnectedTo: (id: string) => {
+          return id === connectedGuest.id;
+        },
+        filterExternals: async (users: User[]) => {
+          return users;
+        },
+      } as unknown as PeopleTabProps['teamRepository'],
+      teamState,
+      userRepository: {} as PeopleTabProps['userRepository'],
+      userState,
+    };
+    const wrapper = createRootProviderWrapperForTest(
+      createRootContextValueForTest({
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+        translate: translateForTest,
+      }),
+    );
+    const {rerender} = render(withThemeAndRootContext(<PeopleTab {...properties} />, wrapper));
+    const publicSection = await screen.findByRole('button', {name: /searchPublicWire/});
+    expect(publicSection).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Marie Public')).not.toBeInTheDocument();
+    expect(onSearchResults).toHaveBeenLastCalledWith({
+      contacts: expect.arrayContaining([teammate, connectedGuest, unconnectedTeammate]),
+      others: [publicUser],
+    });
+    expect(screen.getByText('Marie Unconnected')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Marie Team'));
+    expect(onClickContact).toHaveBeenCalledWith(teammate, expect.anything());
+    fireEvent.click(publicSection);
+    fireEvent.click(screen.getByText('Marie Public'));
+    expect(onClickUser).toHaveBeenCalledWith(publicUser, expect.anything());
+    const contactsSection = screen.getByRole('button', {name: /searchYourContacts/});
+    fireEvent.click(contactsSection);
+    expect(screen.queryByText('Marie Team')).not.toBeInTheDocument();
+    expect(contactsSection).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(contactsSection);
+    expect(screen.getByText('Marie Team')).toBeInTheDocument();
+    rerender(withThemeAndRootContext(<PeopleTab {...properties} searchQuery="" />, wrapper));
+    await waitFor(() => {
+      return expect(screen.queryByRole('button', {name: /searchPublicWire/})).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('Marie Team')).toBeInTheDocument();
+    expect(screen.getByText('Marie Contact')).toBeInTheDocument();
+    expect(screen.getByText('Marie Unconnected')).toBeInTheDocument();
+  });
+
+  it.each([
+    {hasConversation: true, isConnected: false, visible: true},
+    {hasConversation: false, isConnected: true, visible: true},
+    {hasConversation: false, isConnected: false, visible: false},
+    {hasConversation: false, isConnected: false, visible: false, query: 'external_contact'},
+    {hasConversation: false, isConnected: false, visible: false, query: 'External Contact'},
+  ])(
+    'filters external contacts by existing relationship: %j',
+    async ({hasConversation, isConnected, visible, query = 'external'}) => {
+      const external = createUser({id: 'external', name: 'External Contact', username: 'external_contact'});
+      const selfUser = createUser({id: 'self', name: 'Self', username: 'self'});
+      selfUser.teamId = 'team-id';
+      external.teamId = 'team-id';
+      const teamState = createTeamState();
+      teamState.memberRoles({[external.id]: ROLE.PARTNER});
+      Object.defineProperty(teamState, 'teamUsers', {
+        value: ko.pureComputed(() => {
+          return [external];
+        }),
+      });
+      const conversationState = createConversationState([], teamState);
+      conversationState.hasConversationWith = () => {
+        return hasConversation;
+      };
+      const onSearchResults = jest.fn();
+      const onClickContact = jest.fn();
+      const properties: PeopleTabProps = {
+        canInviteTeamMembers: false,
+        canSearchUnconnectedUsers: true,
+        conversationRepository: {} as PeopleTabProps['conversationRepository'],
+        conversationState,
+        isFederated: false,
+        isTeam: true,
+        onClickApp: jest.fn(),
+        onClickContact,
+        onClickUser: jest.fn(),
+        onSearchResults,
+        searchQuery: '',
+        searchRepository: {
+          normalizeQuery: (query: string) => {
+            return {query};
+          },
+          searchUserInSet: searchUsersByQuery,
+          searchByName: jest.fn().mockResolvedValue([external]),
+        } as unknown as PeopleTabProps['searchRepository'],
+        selfUser,
+        teamRepository: {
+          isSelfConnectedTo: () => {
+            return isConnected;
+          },
+          filterExternals: jest.fn().mockResolvedValue([]),
+        } as unknown as PeopleTabProps['teamRepository'],
+        teamState,
+        userRepository: {} as PeopleTabProps['userRepository'],
+        userState: new UserState(),
+      };
+      const wrapper = createRootProviderWrapperForTest(
+        createRootContextValueForTest({
+          fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+          translate: translateForTest,
+        }),
+      );
+      const {rerender} = render(withThemeAndRootContext(<PeopleTab {...properties} />, wrapper));
+      expect(screen.queryByText('External Contact') !== null).toBe(visible);
+
+      rerender(withThemeAndRootContext(<PeopleTab {...properties} searchQuery={query} />, wrapper));
+      await waitFor(() => {
+        expect(properties.teamRepository.filterExternals).toHaveBeenCalled();
+        expect(onSearchResults).toHaveBeenLastCalledWith({
+          contacts: visible ? [external] : [],
+          others: visible ? [] : [external],
+        });
+      });
+      expect(screen.queryByText('External Contact') !== null).toBe(visible);
+      if (visible) {
+        fireEvent.click(screen.getByText('External Contact'));
+        expect(onClickContact).toHaveBeenCalledWith(external, expect.anything());
+      } else {
+        fireEvent.click(screen.getByRole('button', {name: /searchPublicWire/}));
+        fireEvent.click(screen.getByText('External Contact'));
+        expect(properties.onClickUser).toHaveBeenCalledWith(external, expect.anything());
+        expect(onClickContact).not.toHaveBeenCalled();
+      }
+    },
+  );
 
   it('renders team apps from teamState.teamApps, filters them by the search query, and routes clicks through onClickApp', async () => {
     const emmaApp = createUser({id: 'emma-app-id', name: 'Emma App', username: 'emmaapp'});
