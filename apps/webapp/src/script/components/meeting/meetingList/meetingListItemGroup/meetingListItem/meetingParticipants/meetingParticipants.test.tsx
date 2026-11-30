@@ -42,6 +42,68 @@ const qualifiedSelf: QualifiedId = {id: 'self-id', domain: 'example.com'};
 const specialCharacterName = `Eldon Bauch ±§!@#{}[]:"|;'\\<>?,./$%^&*()`;
 
 describe('MeetingParticipants', () => {
+  it('opens the complete invitee list from the meeting row and closes it with Escape', () => {
+    setStrings({en});
+    const userState = container.resolve(UserState);
+    const conversationState = container.resolve(ConversationState);
+    const previousUsers = userState.users();
+    const previousSelf = userState.self();
+    const previousConversations = conversationState.conversations();
+    const organizer = new User(qualifiedCreator.id, qualifiedCreator.domain, translate);
+    organizer.name('Organizer');
+    const selfUser = new User(qualifiedSelf.id, qualifiedSelf.domain, translate);
+    selfUser.name('Self');
+    const others = ['Ada', 'Bo', 'Cy'].map((name, index) => {
+      const user = new User(`other-${index}`, qualifiedSelf.domain, translate);
+      user.name(name);
+      return user;
+    });
+    const conversation = new Conversation(
+      qualifiedConversation.id,
+      qualifiedConversation.domain,
+      CONVERSATION_PROTOCOL.PROTEUS,
+      translate,
+    );
+    conversation.participating_user_ets([organizer, ...others]);
+    userState.self(selfUser);
+    userState.users([organizer, ...others]);
+    conversationState.conversations([conversation]);
+
+    try {
+      const rendered = render(
+        <ThemeProvider>
+          <MeetingParticipants qualifiedConversation={qualifiedConversation} qualifiedCreator={qualifiedCreator} />
+        </ThemeProvider>,
+        {wrapper: createRootProviderWrapperForTest(createRootContextValueForTest({translate}))},
+      );
+
+      const trigger = screen.getByTestId('meeting-invitees');
+      expect(trigger).toHaveTextContent('+1');
+      fireEvent.click(trigger);
+
+      const list = screen.getByRole('region', {name: 'Invited (5)'});
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      expect(list).toHaveTextContent('Organizer');
+      expect(list).toHaveTextContent('Self');
+      expect(list).toHaveTextContent('Ada');
+      expect(list).toHaveTextContent('Bo');
+      expect(list).toHaveTextContent('Cy');
+      expect(list.querySelectorAll('li')).toHaveLength(5);
+      expect(screen.getAllByText('Organizer')).toHaveLength(2);
+
+      fireEvent.keyDown(list, {key: 'Escape'});
+      expect(screen.queryByRole('region')).not.toBeInTheDocument();
+      expect(trigger).toHaveFocus();
+      rendered.unmount();
+    } finally {
+      act(() => {
+        userState.users(previousUsers);
+        userState.self(previousSelf);
+        conversationState.conversations(previousConversations);
+      });
+    }
+  });
+
   it('preserves special characters in the organizer tooltip', () => {
     setStrings({en});
     const userState = container.resolve(UserState);

@@ -328,10 +328,9 @@ export const MeetingList: FunctionComponent<MeetingListProps> = ({
               ref={listVirtualizer.measureElement}
               style={{
                 position: 'absolute',
-                top: 0,
+                top: virtualItem.start,
                 left: 0,
                 width: '100%',
-                transform: `translateY(${virtualItem.start}px)`,
               }}
             >
               {item.type === 'dayHeader' ? (
