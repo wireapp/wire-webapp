@@ -17,7 +17,7 @@
  *
  */
 
-import type {FunctionComponent} from 'react';
+import type {FunctionComponent, ReactElement} from 'react';
 
 import {MessagesList} from './messageList';
 import {MessagesListParams} from './messageList.types';
@@ -25,7 +25,14 @@ import {VirtualizedMessageListWrapper} from './virtualizedMessageListWrapper';
 
 import {Config} from '../../config';
 
-export const MessageListWrapper: FunctionComponent<MessagesListParams> = ({
+type MessageListWrapperProps = MessagesListParams & {
+  /** Passed in: reading the app context here would add a cycle through rootProvider to conversation */
+  isOutboxEnabled: boolean;
+  /** Shown while offline; `null` while there is none */
+  offlineNotice: ReactElement | null;
+};
+
+export const MessageListWrapper: FunctionComponent<MessageListWrapperProps> = ({
   assetRepository,
   conversation,
   cancelPendingReadReceiptsForConversation,
@@ -50,7 +57,9 @@ export const MessageListWrapper: FunctionComponent<MessagesListParams> = ({
   isRightSidebarOpen = false,
   isConversationLoaded,
   updateConversationLastRead,
-}: MessagesListParams) => {
+  isOutboxEnabled,
+  offlineNotice,
+}: MessageListWrapperProps) => {
   const isVirtualizedMessagesListEnabled = Config.getConfig().FEATURE.ENABLE_VIRTUALIZED_MESSAGES_LIST;
 
   if (isVirtualizedMessagesListEnabled) {
@@ -80,6 +89,8 @@ export const MessageListWrapper: FunctionComponent<MessagesListParams> = ({
         setMsgElementsFocusable={setMsgElementsFocusable}
         isRightSidebarOpen={isRightSidebarOpen}
         updateConversationLastRead={updateConversationLastRead}
+        offlineNotice={offlineNotice}
+        splitBySendingState={isOutboxEnabled && offlineNotice !== null}
       />
     );
   }
@@ -109,6 +120,8 @@ export const MessageListWrapper: FunctionComponent<MessagesListParams> = ({
       setMsgElementsFocusable={setMsgElementsFocusable}
       isRightSidebarOpen={isRightSidebarOpen}
       updateConversationLastRead={updateConversationLastRead}
+      isOutboxEnabled={isOutboxEnabled}
+      offlineNotice={offlineNotice}
     />
   );
 };

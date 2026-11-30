@@ -17,7 +17,16 @@
  *
  */
 
-import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FunctionComponent} from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FunctionComponent,
+  type ReactElement,
+} from 'react';
 
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNonEmptyArray, isNumber, isUndefined} from '@sindresorhus/is';
@@ -38,6 +47,7 @@ import {MessagesListParams} from '../messageList.types';
 import {UploadAssets} from '../uploadAssets';
 import {verticallyCenterMessage} from '../utils/helpers';
 import {filterMessages} from '../utils/messagesFilter';
+import {findFirstOutgoingMessage} from '../utils/sendingState';
 import {useConversationReadBoundary} from '../utils/useConversationReadBoundary';
 import {useLoadConversation} from '../utils/useLoadConversation';
 import {useScrollToLastUnreadMessage} from '../utils/useScrollToLastUnreadMessage';
@@ -57,6 +67,10 @@ const MARKER_ESTIMATE = 56;
 interface Props extends Omit<MessagesListParams, 'isRightSidebarOpen' | 'onLoading'> {
   parentElement: HTMLDivElement;
   onLoading: (isLoading: boolean) => void;
+  /** Shown above the first message that waits to be sent, or at the end of the list; `null` while there is none */
+  offlineNotice: ReactElement | null;
+  /** Messages in another sending state than the one before them start a group of their own */
+  splitBySendingState: boolean;
 }
 
 type LoadMessagesForTimestampSelectionOptions = {
@@ -108,6 +122,8 @@ export const VirtualizedMessagesList: FunctionComponent<Props> = ({
   updateConversationLastRead,
   onLoading,
   isConversationLoaded,
+  offlineNotice,
+  splitBySendingState,
 }: Props) => {
   const {fireAndForgetInvoker} = useApplicationContext();
   const {
@@ -143,13 +159,15 @@ export const VirtualizedMessagesList: FunctionComponent<Props> = ({
     hasManualUnreadMarker,
   } = useConversationReadBoundary(conversation);
 
+  const firstOutgoingMessage = offlineNotice === null ? undefined : findFirstOutgoingMessage(filteredMessages);
   const groupedMessages = useMemo(() => {
     return groupMessagesBySenderAndTime({
       messages: filteredMessages,
       lastReadTimestamp: conversationLastReadTimestamp,
       includeInitialUnreadSeparator: hasManualUnreadMarker,
+      splitBySendingState,
     });
-  }, [conversationLastReadTimestamp, filteredMessages, hasManualUnreadMarker]);
+  }, [conversationLastReadTimestamp, filteredMessages, hasManualUnreadMarker, splitBySendingState]);
 
   const [highlightedMessage, setHighlightedMessage] = useState<string | undefined>(conversation.initialMessage()?.id);
 
@@ -389,6 +407,7 @@ export const VirtualizedMessagesList: FunctionComponent<Props> = ({
                   index={virtualItem.index}
                   message={item.message}
                   hideHeader={item.shouldGroup}
+                  offlineNotice={item.message === firstOutgoingMessage ? offlineNotice : null}
                   messageActions={messageActions}
                   conversation={conversation}
                   cancelPendingReadReceiptsForConversation={cancelPendingReadReceiptsForConversation}
@@ -430,6 +449,20 @@ export const VirtualizedMessagesList: FunctionComponent<Props> = ({
             </div>
           );
         })}
+
+        {offlineNotice !== null && firstOutgoingMessage === undefined && (
+          <div
+            key={`offline-notice-${conversation.id}`}
+            ref={virtualizer.measureElement}
+            style={{
+              position: 'absolute',
+              width: '100%',
+              transform: `translateY(${virtualizer.getTotalSize()}px)`,
+            }}
+          >
+            {offlineNotice}
+          </div>
+        )}
 
         {currentConversationProcessQueue?.length > 0 && (
           <div

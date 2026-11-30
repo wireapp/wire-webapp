@@ -105,6 +105,7 @@ const createBaseProps = (
       sendTextWithLinkPreview: jest.fn(),
       retryUploadFile: jest.fn(),
       toggleReaction: jest.fn(),
+      getOutboxState: jest.fn().mockReturnValue(undefined),
     } as any,
     loadUsersByIdsFromDb: jest.fn().mockResolvedValue([]),
     messageActions: {

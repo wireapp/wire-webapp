@@ -124,7 +124,14 @@ function createOutboxSpy(): OutboxSpy {
     pause: jest.fn(),
     resume: jest.fn(),
     register: jest.fn(() => {
-      return {outcome: 'kind-registered', handle: {}};
+      return {
+        outcome: 'kind-registered',
+        handle: {
+          find: jest.fn(() => {
+            return {outcome: 'operation-not-found'};
+          }),
+        },
+      };
     }),
   } as unknown as OutboxSpy;
 }
@@ -237,6 +244,7 @@ describe('MessageRepository as the port of the message kinds', () => {
       ephemeral_expires: createObservable<boolean | number>(false),
       failed_reason: jest.fn(),
       written_time: jest.fn(),
+      outboxState: jest.fn(),
       primary_key: 'primary-key',
       readReceipts: () => {
         return [];
@@ -581,5 +589,38 @@ describe('MessageRepository outbox lifecycle', () => {
     expect(() => {
       amplify.publish(WebAppEvents.EVENT.NOTIFICATION_HANDLING_STATE, NOTIFICATION_HANDLING_STATE.WEB_SOCKET);
     }).not.toThrow();
+  });
+});
+
+describe('MessageRepository.getOutboxState', () => {
+  afterEach(() => {
+    amplify.unsubscribeAll(WebAppEvents.EVENT.NOTIFICATION_HANDLING_STATE);
+  });
+
+  function buildWithFoundOperation(state: string | undefined): MessageRepository {
+    const outbox = createOutboxSpy();
+    const find = jest.fn(() => {
+      return state === undefined ? {outcome: 'operation-not-found'} : {outcome: 'operation-found', operation: {state}};
+    });
+    outbox.register.mockReturnValue({outcome: 'kind-registered', handle: {find}} as never);
+    return buildMessageRepository(outbox);
+  }
+
+  it.each([
+    ['queued', 'pending'],
+    ['on-hold', 'pending'],
+    ['in-progress', 'sending'],
+    ['dead-lettered', undefined],
+    ['succeeded', undefined],
+    [undefined, undefined],
+  ])('maps the outbox state %s to %s', (outboxState, expected) => {
+    expect(buildWithFoundOperation(outboxState).getOutboxState('message-id')).toBe(expected);
+  });
+
+  it('has no outbox state, and no message that was never attempted, without an outbox', () => {
+    const repository = buildMessageRepository();
+
+    expect(repository.getOutboxState('message-id')).toBeUndefined();
+    expect(repository.isPendingAndNeverAttempted('message-id')).toBe(false);
   });
 });

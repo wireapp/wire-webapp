@@ -23,8 +23,12 @@ import type {GenericMessage} from '@wireapp/protocol-messaging';
 
 import {BackendError} from '../../apiClient/http/backendError';
 import {BackendErrorLabel} from '../../apiClient/http/backendErrorLabel';
+import {NetworkError} from '../../apiClient/http/networkError';
 import {StatusType} from '../../message/statusType';
+import {translateForTest} from '../../util/test/translateForTest';
 import {WebAppEvents} from '../../webAppEvents';
+
+import {ContentMessage} from '../entity/message/contentMessage';
 
 import {ConversationVerificationState} from './conversationVerificationState';
 import {
@@ -318,6 +322,49 @@ describe('the message kinds through the outbox', () => {
 
       expect(parts.kit.outbox.findByCorrelationKey('ping').outcome).toBe('operation-not-found');
       expect(parts.deleteMessage).toHaveBeenCalledWith(parts.conversation, 'ping');
+    });
+  });
+
+  describe('the outbox state shown on the message', () => {
+    function showOnScreen(messageId: string): ContentMessage {
+      const shown = new ContentMessage(messageId, translateForTest);
+      shown.status(StatusType.SENDING);
+      parts.conversation.addMessage(shown);
+      return shown;
+    }
+
+    it('follows the message from waiting to sending, and clears once it was sent', async () => {
+      const shownB = showOnScreen('b');
+      const shownA = showOnScreen('a');
+
+      await enqueueText('a');
+      await enqueueText('b');
+
+      expect(shownA.outboxState()).toBe('sending');
+      expect(shownB.outboxState()).toBe('pending');
+
+      await sends[0].succeed();
+
+      expect(shownA.outboxState()).toBeUndefined();
+      expect(shownB.outboxState()).toBe('sending');
+    });
+
+    it('goes back to waiting when the send could not reach the backend', async () => {
+      const shown = showOnScreen('a');
+      await enqueueText('a');
+
+      await sends[0].fail(new NetworkError('offline'));
+
+      expect(shown.outboxState()).toBe('pending');
+    });
+
+    it('clears when the message failed', async () => {
+      const shown = showOnScreen('a');
+      await enqueueText('a');
+
+      await sends[0].fail(rejection);
+
+      expect(shown.outboxState()).toBeUndefined();
     });
   });
 

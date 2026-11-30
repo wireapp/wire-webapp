@@ -64,6 +64,7 @@ import {UserError} from '../../error/userError';
 import {
   driveBulkActionProgressFeatureToggleName,
   driveOffboardingFeatureToggleName,
+  pendingOfflineMessagesFeatureToggleName,
 } from '../../featureToggles/startupFeatureToggleNames';
 import {isMouseRightClickEvent, isAuxRightClickEvent} from '../../guards/mouse';
 import {isServiceEntity} from '../../guards/service';
@@ -92,12 +93,14 @@ import {getLogger} from '../../util/logger';
 import {safeMailOpen, safeWindowOpen} from '../../util/sanitizationUtil';
 import {formatBytes} from '../../util/util';
 import {createUuid} from '../../util/uuid';
+import {useNoInternetState} from '../../viewModel/warningsContainer/noInternetState';
 import {WebAppEvents} from '../../webAppEvents';
 import {CallingCell} from '../calling/callingCell';
 import {Giphy} from '../giphy';
 import {InputBar} from '../inputBar';
 import {ElementType, MessageDetails} from '../messagesList/message/contentMessage/asset/textMessageRenderer';
 import {MessageListWrapper} from '../messagesList/messageListWrapper';
+import {OfflineNotice} from '../messagesList/offlineNotice';
 import {showDetailViewModal} from '../modals/detailViewModal';
 import {PrimaryModal} from '../modals/primaryModal';
 import {showUserModal} from '../modals/userModal';
@@ -152,6 +155,11 @@ export function ConversationContent({
 
   const mainViewModel = useMainViewModel();
   const {fireAndForgetInvoker, isFeatureToggleEnabled, translate, clock} = useApplicationContext();
+  const hasNoInternet = useNoInternetState(state => {
+    return state.hasNoInternet;
+  });
+  const isOffline = isFeatureToggleEnabled(pendingOfflineMessagesFeatureToggleName) && hasNoInternet;
+  const offlineNotice = isOffline ? <OfflineNotice label={translate('outboxOfflineNotice')} /> : null;
   const {content: contentViewModel} = mainViewModel;
   const {conversationRepository, repositories} = contentViewModel;
   const sharedDriveUploadController = useMemo(() => {
@@ -886,6 +894,8 @@ export function ConversationContent({
                 isRightSidebarOpen={isRightSidebarOpen}
                 updateConversationLastRead={updateConversationLastRead}
                 cancelPendingReadReceiptsForConversation={cancelPendingReadReceiptsForConversation}
+                isOutboxEnabled={isFeatureToggleEnabled(pendingOfflineMessagesFeatureToggleName)}
+                offlineNotice={offlineNotice}
               />
 
               {showViewerPermission && !isFileTabActive && (

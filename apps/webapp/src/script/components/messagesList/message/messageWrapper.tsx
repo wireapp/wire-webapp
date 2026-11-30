@@ -147,6 +147,9 @@ export const MessageWrapper: FunctionComponent<MessageParams> = ({
 
     const canDelete = message.user().isMe && !conversation.isSelfUserRemoved() && message.isDeletable();
 
+    // Nobody can have the message yet, so one delete is all there is to offer
+    const isPendingDelete = canDelete && messageRepository.isPendingAndNeverAttempted(message.id);
+
     const canEdit = message.isEditable() && !conversation.isSelfUserRemoved();
 
     const hasDetails = !conversation.is1to1() && !message.isEphemeral() && !conversation.isSelfUserRemoved();
@@ -203,11 +206,11 @@ export const MessageWrapper: FunctionComponent<MessageParams> = ({
         click: () => {
           return messageActions.deleteMessage(conversation, message);
         },
-        label: translate('conversationContextMenuDelete'),
+        label: translate(isPendingDelete ? 'outboxDeletePending' : 'conversationContextMenuDelete'),
       });
     }
 
-    if (canDelete) {
+    if (canDelete && !isPendingDelete) {
       entries.push({
         click: () => {
           return messageActions.deleteMessageEveryone(conversation, message);
