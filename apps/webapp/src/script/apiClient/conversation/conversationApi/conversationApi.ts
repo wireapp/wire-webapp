@@ -52,6 +52,7 @@ import {
   ConversationRenameEvent,
 } from '../../event';
 import {BackendError, BackendErrorLabel, HttpClient} from '../../http';
+import {getRetryRequestConfig, RequestRetryOptions} from '../../http/failFastRequestConfig';
 import {CONVERSATION_PROTOCOL} from '../../team';
 import {QualifiedId} from '../../user';
 import {
@@ -697,8 +698,11 @@ export class ConversationAPI {
     conversationId: string,
     domain: string,
     messageData: ProtobufOTR.QualifiedNewOtrMessage,
+    retryOptions: RequestRetryOptions = {},
+    abortSignal?: AbortSignal,
   ): Promise<MessageSendingStatus> {
     const config: AxiosRequestConfig = {
+      ...getRetryRequestConfig(retryOptions),
       /*
        * We need to slice the content of what protobuf has generated in order for Axios to send the correct data (see https://github.com/axios/axios/issues/4068)
        * FIXME: The `slice` can be removed as soon as Axios publishes a version with the dataview issue fixed.
@@ -708,7 +712,7 @@ export class ConversationAPI {
       url: `/${ConversationAPI.URL.CONVERSATIONS}/${domain}/${conversationId}/${ConversationAPI.URL.PROTEUS}/${ConversationAPI.URL.MESSAGES}`,
     };
 
-    const response = await this.client.sendProtocolBuffer<MessageSendingStatus>(config, true);
+    const response = await this.client.sendProtocolBuffer<MessageSendingStatus>(config, true, abortSignal);
     return response.data;
   }
 
@@ -718,14 +722,19 @@ export class ConversationAPI {
    * @see https://messaginglayersecurity.rocks/mls-protocol/draft-ietf-mls-protocol.html#name-message-framing
    * @see https://staging-nginz-https.zinfra.io/api/swagger-ui/#/default/post_mls_messages
    */
-  public async postMlsMessage(messageData: Uint8Array): Promise<PostMlsMessageResponse> {
+  public async postMlsMessage(
+    messageData: Uint8Array,
+    retryOptions: RequestRetryOptions = {},
+    abortSignal?: AbortSignal,
+  ): Promise<PostMlsMessageResponse> {
     const config: AxiosRequestConfig = {
+      ...getRetryRequestConfig(retryOptions),
       data: messageData,
       method: 'post',
       url: `/${ConversationAPI.URL.MLS}/${ConversationAPI.URL.MESSAGES}`,
     };
 
-    const response = await this.client.sendProtocolMls<PostMlsMessageResponse>(config, true);
+    const response = await this.client.sendProtocolMls<PostMlsMessageResponse>(config, true, abortSignal);
     return response.data;
   }
 
