@@ -231,7 +231,7 @@ export const AccountLocalStorageStore = LocalStorageStore('core_account');
 export class Account extends TypedEventEmitter<Events> {
   private readonly apiClient: APIClient;
   private readonly logger: Logger;
-  public readonly fireAndForgetInvoker: FireAndForgetInvoker;
+  private readonly fireAndForgetInvoker: FireAndForgetInvoker;
   /** this is the client the consumer is currently using. Will be set as soon as `initClient` is called and will be rest upon logout */
   private currentClient?: RegisteredClient;
   private storeEngine?: CRUDEngine;
