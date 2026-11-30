@@ -24,8 +24,8 @@ import {createStore, StoreApi} from 'zustand/vanilla';
 import type {MeetingStoreState} from '../meetingStore/createMeetingStore';
 import {MeetingStoreProvider} from '../meetingStore/meetingStoreProvider';
 import type {MeetingSeries} from '../types/meetingSeries';
-import {PrimaryModalComponent} from '../../Modals/PrimaryModal/PrimaryModal';
-import {removeCurrentModal} from '../../Modals/PrimaryModal';
+import {PrimaryModalComponent} from '../../modals/primaryModal/primaryModal';
+import {removeCurrentModal} from '../../modals/primaryModal';
 import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
 import {
   createExecutingFireAndForgetInvokerForTest,

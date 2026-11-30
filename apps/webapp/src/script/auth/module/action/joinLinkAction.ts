@@ -23,7 +23,7 @@ import {StatusCodes} from 'http-status-codes';
 import {ConversationActionCreator} from './creator';
 import {LocalStorageKey} from './localStorageKeys';
 
-import {Config} from '../../../Config';
+import {Config} from '../../../config';
 import {
   joinedMeetingDestinationSchema,
   type JoinLinkResult,

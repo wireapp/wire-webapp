@@ -21,21 +21,19 @@ import type {FunctionComponent} from 'react';
 
 import {selectedEmailContentStyles} from './meetingParticipantsPicker.styles';
 
-import {useApplicationContext} from '../../../page/rootProvider';
 import {Checkbox, CheckboxLabel} from '../../../uiKit/inputs/checkbox/checkbox';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {listWrapper} from '../../participantItemContent/participantItem.styles';
 
 interface SelectedEmailInviteeProps {
   email: string;
-  noUnderline: boolean;
   onRemove: (email: string) => void;
+  translate: Translate;
 }
 
-export const SelectedEmailInvitee: FunctionComponent<SelectedEmailInviteeProps> = ({email, noUnderline, onRemove}) => {
-  const {translate} = useApplicationContext();
-
+export const SelectedEmailInvitee: FunctionComponent<SelectedEmailInviteeProps> = ({email, onRemove, translate}) => {
   return (
-    <li css={listWrapper({noUnderline})} data-uie-name="selected-email-invitee">
+    <li css={listWrapper({})} data-uie-name="selected-email-invitee">
       <Checkbox
         checked
         onChange={() => {
