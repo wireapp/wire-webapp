@@ -31,12 +31,21 @@
  *
  */
 
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNull} from '@sindresorhus/is';
 import Cookies from 'js-cookie';
 
 import {QUERY_KEY} from '../auth/route';
 
 const browserCompatibilityCheckTimeoutInMilliseconds = 10000;
+
+function reportBrowserCheckError(error: unknown): void {
+  console.error(error);
+}
+
+const browserCheckFireAndForgetInvoker = createFireAndForgetInvoker({
+  reportError: reportBrowserCheckError,
+});
 
 const isOauth = (): boolean => {
   return location?.hash?.includes(QUERY_KEY.SCOPE) ?? false;
@@ -72,56 +81,46 @@ const supportsCookies = (): boolean => {
 
 const redirectUnsupportedBrowser = (error: string): void => {
   location.href = '/unsupported/';
-  console.error(error);
+  reportBrowserCheckError(error);
 };
 
-function supportsIndexDB(onSupportCheckComplete: (isSupported: boolean) => void): void {
-  if (!('indexedDB' in window)) {
-    onSupportCheckComplete(false);
-    return;
-  }
-
-  if (navigator.userAgent.toLowerCase().indexOf('firefox') === -1) {
-    onSupportCheckComplete(true);
-    return;
-  }
-
-  // some versions of FF don't allow access to IndexDB in the private mode
-  let dbOpenRequest: IDBOpenDBRequest;
-
-  try {
-    dbOpenRequest = window.indexedDB.open('test');
-  } catch {
-    onSupportCheckComplete(false);
-    return;
-  }
-
-  let hasCompleted = false;
-  const connectionTimeout = setTimeout(() => {
-    completeSupportCheck(false);
-  }, browserCompatibilityCheckTimeoutInMilliseconds);
-
-  function completeSupportCheck(isSupported: boolean): void {
-    if (hasCompleted) {
-      return;
+const supportsIndexDB = (): Promise<boolean> => {
+  return new Promise<boolean>(resolve => {
+    if (!('indexedDB' in window)) {
+      return resolve(false);
     }
 
-    hasCompleted = true;
-    clearTimeout(connectionTimeout);
-    onSupportCheckComplete(isSupported);
-  }
-
-  dbOpenRequest.onerror = event => {
-    if (!isNull(dbOpenRequest.error)) {
-      event.preventDefault();
-      completeSupportCheck(false);
+    if (navigator.userAgent.toLowerCase().indexOf('firefox') === -1) {
+      return resolve(true);
     }
-  };
 
-  dbOpenRequest.onsuccess = () => {
-    completeSupportCheck(true);
-  };
-}
+    // some versions of FF don't allow access to IndexDB in the private mode
+    let dbOpenRequest: IDBOpenDBRequest;
+
+    try {
+      dbOpenRequest = window.indexedDB.open('test');
+    } catch {
+      return resolve(false);
+    }
+
+    const connectionTimeout = setTimeout(() => {
+      return resolve(false);
+    }, browserCompatibilityCheckTimeoutInMilliseconds);
+
+    dbOpenRequest.onerror = event => {
+      clearTimeout(connectionTimeout);
+      if (!isNull(dbOpenRequest.error)) {
+        event.preventDefault();
+        return resolve(false);
+      }
+    };
+
+    dbOpenRequest.onsuccess = () => {
+      clearTimeout(connectionTimeout);
+      return resolve(true);
+    };
+  });
+};
 
 const checkBrowser = (): void => {
   if (!supportsCookies()) {
@@ -142,10 +141,18 @@ const checkBrowser = (): void => {
     redirectUnsupportedBrowser("This browser doesn't support RTC to run the Wire app!");
     return;
   }
-  supportsIndexDB(isSupported => {
-    if (!isSupported) {
-      redirectUnsupportedBrowser("This browser doesn't support IndexDB to run the Wire app!");
-    }
+  const indexDbSupportCheck = supportsIndexDB()
+    .catch(() => {
+      return false;
+    })
+    .then(isSupported => {
+      if (!isSupported) {
+        redirectUnsupportedBrowser("This browser doesn't support IndexDB to run the Wire app!");
+      }
+    });
+
+  browserCheckFireAndForgetInvoker.fireAndForget(async () => {
+    await indexDbSupportCheck;
   });
 };
 

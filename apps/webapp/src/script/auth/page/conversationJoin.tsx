@@ -41,6 +41,7 @@ import {Column, Columns} from '../../uiKit/layout/column/column';
 import {H1} from '../../uiKit/typography/heading/heading';
 import {Muted} from '../../uiKit/typography/text/text';
 import {isBackendError} from '../../util/typePredicateUtil';
+import {noop} from '../../util/util';
 import {AppAlreadyOpen} from '../component/appAlreadyOpen';
 import {JoinGuestLinkPasswordModal} from '../component/joinGuestLinkPasswordModal';
 import {WirelessContainer} from '../component/wirelessContainer';
@@ -108,25 +109,24 @@ const ConversationJoinComponent: FunctionComponent<Props & ConnectedProps & Disp
     setConversationKey(localConversationKey);
     setExpiresIn(localExpiresIn);
     setIsValidLink(true);
-    fireAndForgetInvoker.fireAndForget(async () => {
-      try {
-        await doInit({isImmediateLogin: false, shouldValidateLocalClient: true});
-      } catch {
-        // Initialization failures are tolerated while checking a guest link.
-      }
-
-      try {
+    const guestLinkInitialization = doInit({isImmediateLogin: false, shouldValidateLocalClient: true})
+      .catch(noop)
+      .then(async () => {
         if (isNonEmptyString(localConversationCode) && isNonEmptyString(localConversationKey)) {
           await doCheckConversationCode(localConversationKey, localConversationCode);
           await doGetConversationInfoByCode(localConversationKey, localConversationCode);
         }
         await doGetAllClients();
-      } catch (error: unknown) {
+      })
+      .catch((error: unknown) => {
         if (isBackendError(error) && error.label === BackendErrorLabel.INVALID_CREDENTIALS) {
           return;
         }
         setIsValidLink(false);
-      }
+      });
+
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await guestLinkInitialization;
     });
   }, [doCheckConversationCode, doGetAllClients, doGetConversationInfoByCode, doInit, fireAndForgetInvoker]);
 
