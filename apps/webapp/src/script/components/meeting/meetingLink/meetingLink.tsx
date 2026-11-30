@@ -78,24 +78,25 @@ export const MeetingLink = ({
       <p css={meetingLinkStatusStyles} role="note">
         {hasPassword ? (
           <>
-            <ShieldIcon aria-hidden="true" /> {translate('meetings.meetingLink.passwordProtected')}
+            <ShieldIcon aria-hidden="true" />
+            <span>{translate('meetings.meetingLink.passwordProtected')}</span>
           </>
         ) : (
           translate('meetings.meetingLink.passwordUnprotected')
         )}
       </p>
       <footer css={footerStyles}>
+        {showCancel && (
+          <Button type="button" variant={ButtonVariant.SECONDARY} onClick={onClose}>
+            {translate('meetings.meetingLink.cancel')}
+          </Button>
+        )}
         <CopyToClipboardButton
           textToCopy={link}
           displayText={translate('meetings.meetingLink.copyLink')}
           copySuccessText={translate('meetings.meetingLink.copyLinkDone')}
           variant={ButtonVariant.PRIMARY}
         />
-        {showCancel && (
-          <Button type="button" variant={ButtonVariant.SECONDARY} onClick={onClose}>
-            {translate('meetings.meetingLink.cancel')}
-          </Button>
-        )}
       </footer>
     </>
   );

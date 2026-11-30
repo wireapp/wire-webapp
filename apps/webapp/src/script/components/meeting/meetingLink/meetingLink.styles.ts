@@ -19,6 +19,8 @@
 
 import type {CSSObject} from '@emotion/react';
 
+import {COLOR_V2} from '../../../uiKit/identity/colorsV2';
+
 export const meetingLinkModalFooterStyles: CSSObject = {
   display: 'flex',
   gap: '8px',
@@ -37,8 +39,21 @@ export const meetingLinkInputStyles: CSSObject = {
 };
 
 export const meetingLinkStatusStyles: CSSObject = {
-  alignItems: 'center',
+  alignItems: 'flex-start',
+  backgroundColor: COLOR_V2.AMBER_LIGHT_50,
+  borderRadius: '12px',
+  color: COLOR_V2.AMBER_LIGHT_700,
   display: 'flex',
-  gap: '4px',
+  gap: '8px',
+  lineHeight: '20px',
   marginTop: '12px',
+  padding: '12px 16px',
+  '& svg': {
+    flexShrink: 0,
+    marginTop: '2px',
+  },
+  'body.theme-dark &': {
+    backgroundColor: '#332b18',
+    color: '#f0d999',
+  },
 };
