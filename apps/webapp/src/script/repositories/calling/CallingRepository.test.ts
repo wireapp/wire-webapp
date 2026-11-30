@@ -289,7 +289,7 @@ describe('AVS connection test', () => {
 });
 
 describe('AVS network quality registration', () => {
-  it('registers one callback at a one-second interval and forwards the original payload', () => {
+  it('defaults to ten seconds and re-registers the same callback for every interval including Off', () => {
     const repository = createCallingRepositoryWithoutEventSubscriptions({post: jest.fn()});
     const setNetworkQualityHandler = jest
       .fn<ReturnType<Wcall['setNetworkQualityHandler']>, Parameters<Wcall['setNetworkQualityHandler']>>()
@@ -306,12 +306,27 @@ describe('AVS network quality registration', () => {
       processNotifications: jest.fn(),
     };
     const handler = jest.spyOn(repository, 'updateCallQuality' as never);
-    repository['createWUser'](api as unknown as Wcall, 'self', 'client');
+    repository['wUser'] = repository['createWUser'](api as unknown as Wcall, 'self', 'client');
+    repository['wCall'] = api as unknown as Wcall;
     expect(setNetworkQualityHandler).toHaveBeenCalledTimes(1);
-    expect(setNetworkQualityHandler).toHaveBeenCalledWith(7, expect.any(Function), 1, 0);
+    expect(setNetworkQualityHandler).toHaveBeenCalledWith(7, expect.any(Function), 10, 0);
     const callback = setNetworkQualityHandler.mock.calls[0][1];
     callback('conversation', 'user', 'client', '{invalid}', 0);
     expect(handler).toHaveBeenCalledWith('conversation', 'user', 'client', '{invalid}');
+    for (const interval of [1, 5, 20, 0, 10] as const) {
+      repository.setNetworkQualityIntervalSeconds(interval);
+      expect(setNetworkQualityHandler).toHaveBeenLastCalledWith(7, callback, interval, 0);
+      expect(repository.networkQualityIntervalSeconds()).toBe(interval);
+      handler.mockClear();
+      callback('conversation', 'user', 'client', '{invalid}', 0);
+      expect(handler).toHaveBeenCalledTimes(interval === 0 ? 0 : 1);
+    }
+    expect(setNetworkQualityHandler).toHaveBeenCalledTimes(6);
+    repository.setNetworkQualityIntervalSeconds(10);
+    expect(setNetworkQualityHandler).toHaveBeenCalledTimes(6);
+    setNetworkQualityHandler.mockReturnValue(22);
+    expect(() => { repository.setNetworkQualityIntervalSeconds(1); }).toThrow('Could not change');
+    expect(repository.networkQualityIntervalSeconds()).toBe(10);
   });
 });
 

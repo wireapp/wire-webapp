@@ -654,8 +654,16 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
 };
 
 const FullscreenVideoCall: FunctionComponent<FullscreenVideoCallProps> = props => {
+  const {networkQualityIntervalSeconds} = useKoSubscribableChildren(props.callingRepository, [
+    'networkQualityIntervalSeconds',
+  ]);
   return (
-    <ParticipantNetworkStatsProvider>
+    <ParticipantNetworkStatsProvider
+      intervalSeconds={networkQualityIntervalSeconds}
+      onIntervalChange={interval => {
+        props.callingRepository.setNetworkQualityIntervalSeconds(interval);
+      }}
+    >
       <FullscreenVideoCallContent {...props} />
     </ParticipantNetworkStatsProvider>
   );

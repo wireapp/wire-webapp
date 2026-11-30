@@ -1,5 +1,7 @@
 import {render, screen, within, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {useState} from 'react';
+import type {NetworkQualityInterval} from '../../repositories/calling/networkQualityInterval';
 
 import {ParticipantNetworkStats, ParticipantNetworkStatsProvider} from './ParticipantNetworkStats';
 import type {ParticipantNetworkSample} from '../../repositories/calling/participantNetworkStats';
@@ -105,5 +107,45 @@ describe('participant network statistics preview', () => {
     expect(screen.getByText('Video · Track 2')).toBeInTheDocument();
     expect(screen.getByText('420 kbit/s')).toBeInTheDocument();
     expect(screen.getByText('640 × 360')).toBeInTheDocument();
+  });
+
+  it('offers the agreed intervals in self statistics and shows Off for peers too', async () => {
+    const user = userEvent.setup();
+    const onChange = jest.fn();
+    const ControlledStats = (): React.ReactNode => {
+      const [interval, setInterval] = useState<NetworkQualityInterval>(10);
+      return <ParticipantNetworkStatsProvider intervalSeconds={interval} onIntervalChange={value => {
+        onChange(value); setInterval(value);
+      }}>
+        <ParticipantNetworkStats name="Me" isSelf variant="toolbar" />
+        <ParticipantNetworkStats name="Alice" isSelf={false} />
+      </ParticipantNetworkStatsProvider>;
+    };
+    render(<ControlledStats />);
+    await user.click(screen.getByRole('button', {name: 'My connection statistics'}));
+    const select = screen.getByRole('combobox', {name: 'Update interval'});
+    expect(select).toHaveValue('10');
+    expect(within(select).getAllByRole('option').map(option => { return option.getAttribute('value'); })).toEqual(['1', '5', '10', '20', '0']);
+    for (const interval of ['1', '5', '20', '10', '0']) {
+      await user.selectOptions(select, interval);
+      expect(onChange).toHaveBeenLastCalledWith(Number(interval));
+      expect(select).toHaveValue(interval);
+    }
+    expect(screen.getByRole('status')).toHaveTextContent('Statistics are off');
+    await user.click(screen.getByRole('button', {name: 'Network statistics for Alice'}));
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Statistics are off');
+  });
+
+  it('keeps the selected interval when AVS rejects the change', async () => {
+    const user = userEvent.setup();
+    render(<ParticipantNetworkStatsProvider intervalSeconds={10} onIntervalChange={() => {
+      throw new Error('Cannot update AVS interval');
+    }}><ParticipantNetworkStats name="Me" isSelf variant="toolbar" /></ParticipantNetworkStatsProvider>);
+    await user.click(screen.getByRole('button', {name: 'My connection statistics'}));
+    const select = screen.getByRole('combobox', {name: 'Update interval'});
+    await user.selectOptions(select, '5');
+    expect(select).toHaveValue('10');
+    expect(screen.getByRole('alert')).toHaveTextContent('Cannot update AVS interval');
   });
 });

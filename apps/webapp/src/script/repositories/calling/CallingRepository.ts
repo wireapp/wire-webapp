@@ -58,6 +58,11 @@ import {CallingViewMode, CallState, MuteState} from './CallState';
 import {CALL_MESSAGE_TYPE} from './enum/CallMessageType';
 import {LEAVE_CALL_REASON} from './enum/LeaveCallReason';
 import {isIncomingSetupOffer, shouldRejectStaleIncomingRing} from './incomingCallInvite';
+import {
+  DEFAULT_NETWORK_QUALITY_INTERVAL,
+  isNetworkQualityInterval,
+  type NetworkQualityInterval,
+} from './networkQualityInterval';
 import {ClientId, Participant, UserId} from './Participant';
 import {updateParticipantNetworkStats} from './participantNetworkStats';
 import {getAllowedSftOrigins, isAllowedSftUrl} from './sftUrl';
@@ -246,6 +251,43 @@ type SFTRequestCallback = (
 ) => number;
 
 export class CallingRepository {
+  public readonly networkQualityIntervalSeconds = ko.observable<NetworkQualityInterval>(
+    DEFAULT_NETWORK_QUALITY_INTERVAL,
+  );
+  private readonly networkQualityHandler: Parameters<Wcall['setNetworkQualityHandler']>[1] = (
+    conversationId,
+    userId,
+    clientId,
+    quality,
+  ) => {
+    if (this.networkQualityIntervalSeconds() !== 0) {
+      this.updateCallQuality(conversationId, userId, clientId, quality);
+    }
+  };
+
+  public setNetworkQualityIntervalSeconds(interval: NetworkQualityInterval): void {
+    if (!isNetworkQualityInterval(interval)) {
+      throw new Error('Unsupported network quality interval');
+    }
+    if (interval === this.networkQualityIntervalSeconds()) {
+      return;
+    }
+    if (this.wCall !== undefined && this.wUser !== 0) {
+      const result = this.wCall.setNetworkQualityHandler(this.wUser, this.networkQualityHandler, interval, 0);
+      if (result !== 0) {
+        this.logger.warn('Cannot update AVS network quality interval', {result});
+        throw new Error('Could not change the statistics interval. Please try again.');
+      }
+    }
+    this.networkQualityIntervalSeconds(interval);
+    if (interval === 0) {
+      this.callState.calls().forEach(call => {
+        call.participants().forEach(participant => {
+          participant.networkStats(undefined);
+        });
+      });
+    }
+  }
   private readonly pendingCallSetups = new WeakSet<Call>();
   private readonly acceptVersionWarning: (conversationId: QualifiedId) => void;
   private readonly callLog: string[];
@@ -743,13 +785,10 @@ export class CallingRepository {
       this.audioCbrChanged, // `acbrh`,
       this.videoStateChanged, // `vstateh`,
     );
-    const networkQualityIntervalSeconds = 1;
     const networkQualityResult = wCall.setNetworkQualityHandler(
       wUser,
-      (conversationId, userId, clientId, quality) => {
-        this.updateCallQuality(conversationId, userId, clientId, quality);
-      },
-      networkQualityIntervalSeconds,
+      this.networkQualityHandler,
+      this.networkQualityIntervalSeconds(),
       0,
     );
     if (networkQualityResult !== 0) {

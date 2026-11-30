@@ -30,17 +30,35 @@ import {
   networkStatsRows,
 } from './ParticipantNetworkStats.styles';
 
+import {
+  DEFAULT_NETWORK_QUALITY_INTERVAL,
+  NETWORK_QUALITY_INTERVALS,
+  isNetworkQualityInterval,
+  type NetworkQualityInterval,
+} from '../../repositories/calling/networkQualityInterval';
 import type {ParticipantNetworkSample} from '../../repositories/calling/participantNetworkStats';
 import {CloseIcon} from '../../uiKit/dataDisplay/icon/closeIcon';
 import {StatisticsIcon} from '../../uiKit/dataDisplay/icon/statisticsIcon';
 import {NetworkIcon} from '../icon';
 
-type OpenStats = {id: string | null; setId: (id: string | null) => void};
+type NetworkStatsSettings = {
+  intervalSeconds?: NetworkQualityInterval;
+  onIntervalChange?: (interval: NetworkQualityInterval) => void;
+};
+type OpenStats = {id: string | null; setId: (id: string | null) => void} & NetworkStatsSettings;
 const OpenStatsContext = createContext<OpenStats | null>(null);
 
-export const ParticipantNetworkStatsProvider = ({children}: {children: ReactNode}): ReactNode => {
+export const ParticipantNetworkStatsProvider = ({
+  children,
+  intervalSeconds = DEFAULT_NETWORK_QUALITY_INTERVAL,
+  onIntervalChange,
+}: {children: ReactNode} & NetworkStatsSettings): ReactNode => {
   const [id, setId] = useState<string | null>(null);
-  return <OpenStatsContext.Provider value={{id, setId}}>{children}</OpenStatsContext.Provider>;
+  return (
+    <OpenStatsContext.Provider value={{id, setId, intervalSeconds, onIntervalChange}}>
+      {children}
+    </OpenStatsContext.Provider>
+  );
 };
 
 const qualityLabels: Record<number, string> = {
@@ -138,6 +156,8 @@ export const ParticipantNetworkStats = ({
 }): ReactNode => {
   const id = useId();
   const shared = useContext(OpenStatsContext);
+  const intervalSeconds = shared?.intervalSeconds ?? DEFAULT_NETWORK_QUALITY_INTERVAL;
+  const [intervalError, setIntervalError] = useState<string | null>(null);
   const [localOpen, setLocalOpen] = useState(false);
   const isOpen = shared === null ? localOpen : shared.id === id;
   const quality = sample?.quality;
@@ -208,7 +228,50 @@ export const ParticipantNetworkStats = ({
                 <CloseIcon width={12} height={12} color="currentColor" aria-hidden="true" />
               </Button>
             </header>
-            {sample === undefined && <p role="status">Waiting for AVS statistics…</p>}
+            {isSelf && (
+              <div css={{marginBottom: 12}}>
+                <label css={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12}}>
+                  Update interval
+                  <select
+                    value={intervalSeconds}
+                    disabled={shared?.onIntervalChange === undefined}
+                    css={{
+                      padding: '6px 8px',
+                      borderRadius: 6,
+                      background: 'var(--app-bg)',
+                      color: 'var(--main-color)',
+                      border: '1px solid var(--separator-color)',
+                    }}
+                    onChange={event => {
+                      const interval = Number(event.target.value);
+                      if (!isNetworkQualityInterval(interval)) {
+                        return;
+                      }
+                      try {
+                        shared?.onIntervalChange?.(interval);
+                        setIntervalError(null);
+                      } catch (error) {
+                        setIntervalError(
+                          error instanceof Error ? error.message : 'Could not change the statistics interval.',
+                        );
+                      }
+                    }}
+                  >
+                    {NETWORK_QUALITY_INTERVALS.map(interval => {
+                      return (
+                        <option key={interval} value={interval}>
+                          {interval === 0 ? 'Off' : `${interval} ${interval === 1 ? 'second' : 'seconds'}`}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </label>
+                <small>Applies to all participants.</small>
+                {intervalError !== null && <p role="alert">{intervalError}</p>}
+              </div>
+            )}
+            {intervalSeconds === 0 && <p role="status">Statistics are off.</p>}
+            {intervalSeconds !== 0 && sample === undefined && <p role="status">Waiting for AVS statistics…</p>}
             {(isSelf || quality != null) && (
               <div className="quality">
                 <span>Connectivity quality</span>
