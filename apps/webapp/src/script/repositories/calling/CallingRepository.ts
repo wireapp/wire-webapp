@@ -59,7 +59,8 @@ import {CALL_MESSAGE_TYPE} from './enum/CallMessageType';
 import {LEAVE_CALL_REASON} from './enum/LeaveCallReason';
 import {isIncomingSetupOffer, shouldRejectStaleIncomingRing} from './incomingCallInvite';
 import {
-  DEFAULT_NETWORK_QUALITY_INTERVAL,
+  readStoredNetworkQualityInterval,
+  saveNetworkQualityInterval,
   isNetworkQualityInterval,
   type NetworkQualityInterval,
 } from './networkQualityInterval';
@@ -252,7 +253,7 @@ type SFTRequestCallback = (
 
 export class CallingRepository {
   public readonly networkQualityIntervalSeconds = ko.observable<NetworkQualityInterval>(
-    DEFAULT_NETWORK_QUALITY_INTERVAL,
+    readStoredNetworkQualityInterval(),
   );
   private readonly networkQualityHandler: Parameters<Wcall['setNetworkQualityHandler']>[1] = (
     conversationId,
@@ -280,6 +281,7 @@ export class CallingRepository {
       }
     }
     this.networkQualityIntervalSeconds(interval);
+    saveNetworkQualityInterval(interval);
     if (interval === 0) {
       this.callState.calls().forEach(call => {
         call.participants().forEach(participant => {

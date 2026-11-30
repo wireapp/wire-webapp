@@ -64,6 +64,7 @@ import {Call} from './Call';
 import {CallingRepository, MediaStreamQuery, setupDetachedWindowExternalLinksClick} from './CallingRepository';
 import {CallingViewMode, CallState, MuteState} from './CallState';
 import {type NetworkQuality, UNKNOWN_NETWORK_QUALITY} from './calling.schema';
+import {NETWORK_QUALITY_INTERVAL_STORAGE_KEY} from './networkQualityInterval';
 import assert from 'node:assert';
 
 import {parseSerializedCallingMessage} from './callingMessage.schema';
@@ -289,6 +290,8 @@ describe('AVS connection test', () => {
 });
 
 describe('AVS network quality registration', () => {
+  beforeEach(() => { localStorage.removeItem(NETWORK_QUALITY_INTERVAL_STORAGE_KEY); });
+  afterEach(() => { localStorage.removeItem(NETWORK_QUALITY_INTERVAL_STORAGE_KEY); });
   it('defaults to ten seconds and re-registers the same callback for every interval including Off', () => {
     const repository = createCallingRepositoryWithoutEventSubscriptions({post: jest.fn()});
     const setNetworkQualityHandler = jest
@@ -317,6 +320,7 @@ describe('AVS network quality registration', () => {
       repository.setNetworkQualityIntervalSeconds(interval);
       expect(setNetworkQualityHandler).toHaveBeenLastCalledWith(7, callback, interval, 0);
       expect(repository.networkQualityIntervalSeconds()).toBe(interval);
+      expect(localStorage.getItem(NETWORK_QUALITY_INTERVAL_STORAGE_KEY)).toBe(String(interval));
       handler.mockClear();
       callback('conversation', 'user', 'client', '{invalid}', 0);
       expect(handler).toHaveBeenCalledTimes(interval === 0 ? 0 : 1);
@@ -327,6 +331,13 @@ describe('AVS network quality registration', () => {
     setNetworkQualityHandler.mockReturnValue(22);
     expect(() => { repository.setNetworkQualityIntervalSeconds(1); }).toThrow('Could not change');
     expect(repository.networkQualityIntervalSeconds()).toBe(10);
+    expect(localStorage.getItem(NETWORK_QUALITY_INTERVAL_STORAGE_KEY)).toBe('10');
+    setNetworkQualityHandler.mockReturnValue(0);
+    repository.setNetworkQualityIntervalSeconds(0);
+    const restartedRepository = createCallingRepositoryWithoutEventSubscriptions({post: jest.fn()});
+    expect(restartedRepository.networkQualityIntervalSeconds()).toBe(0);
+    restartedRepository['createWUser'](api as unknown as Wcall, 'self', 'client');
+    expect(setNetworkQualityHandler).toHaveBeenLastCalledWith(7, expect.any(Function), 0, 0);
   });
 });
 
