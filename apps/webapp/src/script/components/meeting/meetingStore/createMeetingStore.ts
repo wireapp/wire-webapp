@@ -33,7 +33,7 @@ import {loadMeetingsList} from '../loadMeetingsList';
 import {mapApiMeetingToSeries} from '../mapApiMeetingToSeries';
 import {mapMeetingInstanceToScheduleFormState} from '../mapMeetingInstanceToScheduleFormState';
 import {meetingSubmitErrors, type MeetingSubmitErrors} from '../meetingSubmitErrors';
-import type {ScheduleMeetingFormState} from '../scheduleMeetingModal';
+import type {ScheduleMeetingFormState} from '../scheduleMeetingModal/scheduleMeetingTypes';
 import type {DeleteMeetingCommand} from '../shared/service/deleteMeeting';
 import {
   type CreateMeetingSuccess,

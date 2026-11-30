@@ -17,9 +17,9 @@
  *
  */
 
-import {Config} from '../../../../Config';
-import type {Translate} from '../../../../util/localizerUtil';
-import {isValidPassword} from '../../../../util/stringUtil';
+import {Config} from '../../../../config';
+import type {Translate} from '../../../../util/localizerUtil/translationTypes';
+import {isValidPassword} from '../../../../util/passwordUtil';
 
 export const meetingPasswordErrorKey = 'ValidationError.FIELD.PASSWORD.PATTERN_MISMATCH';
 export const meetingPasswordConfirmationErrorKey = 'meetings.password.mismatch';

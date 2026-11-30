@@ -29,15 +29,15 @@ import {
   type RequestMeetingPrepPreview,
 } from '../components/meeting/meetingPrep/meetingPrepTypes';
 import {useMeetingPrepModal} from '../components/meeting/meetingPrep/useMeetingPrepModal';
-import {User} from '../repositories/entity/User';
-import {MediaStreamHandler} from '../repositories/media/MediaStreamHandler';
+import {User} from '../repositories/entity/user';
+import {MediaStreamHandler} from '../repositories/media/mediaStreamHandler';
 import {UserState} from '../repositories/user/userState';
 import {
   createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../page/testSupport/rootContextTestSupport';
-import type {MainViewModel} from '../view_model/MainViewModel';
+import type {MainViewModel} from '../viewModel/mainViewModel';
 import {translateForTest} from '../util/test/translateForTest';
 
 import {joinedMeetingDestinationSchema, loginJoinDestination, openLoginMeetingPrep} from './meetingJoinDestination';
