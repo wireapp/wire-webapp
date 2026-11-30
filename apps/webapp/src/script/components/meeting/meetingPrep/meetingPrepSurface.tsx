@@ -53,19 +53,19 @@ import type {
 } from './meetingPrepTypes';
 import {meetingPrepDeviceKinds, meetingPrepMediaKinds, meetingPrepPreviewErrors} from './meetingPrepTypes';
 
-import {Config} from '../../../Config';
+import {Config} from '../../../config';
 import {InputLevel} from '../../../page/mainContent/panels/preferences/avPreferences/inputLevel';
 import {useApplicationContext} from '../../../page/rootProvider';
-import type {User} from '../../../repositories/entity/User';
+import type {User} from '../../../repositories/entity/user';
 import {useMediaDevicesStore} from '../../../repositories/media/useMediaDevicesStore';
 import {CloseIcon} from '../../../uiKit/dataDisplay/icon/closeIcon';
 import {Loading} from '../../../uiKit/dataDisplay/loading/loading';
 import {Button, ButtonVariant} from '../../../uiKit/inputs/button/button';
 import {formatLocale} from '../../../util/timeUtil';
 import {Avatar, AVATAR_SIZE} from '../../avatar';
-import {groupVideoBackgroundInitializingOverlay} from '../../calling/GroupVideoGridTile.styles';
+import {groupVideoBackgroundInitializingOverlay} from '../../calling/groupVideoGridTile.styles';
 import {useShowLoadingOverlay} from '../../calling/useShowLoadingOverlay';
-import {VideoControlsSelect} from '../../calling/VideoControls/VideoControlsSelect/VideoControlsSelect';
+import {VideoControlsSelect} from '../../calling/videoControls/videoControlsSelect/videoControlsSelect';
 import {CameraIcon, CameraOffIcon, ChevronIcon, MicOffIcon, MicOnIcon} from '../../icon';
 import {NoCameraMessage} from '../../noCameraMessage';
 

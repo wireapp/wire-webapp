@@ -24,7 +24,7 @@ import {amplify} from 'amplify';
 import {ErrorBoundary} from 'react-error-boundary';
 
 import {useApplicationContext} from '../../page/rootProvider';
-import {User} from '../../repositories/entity/User';
+import {User} from '../../repositories/entity/user';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {WebAppEvents} from '../../webAppEvents';
 import {Avatar, AVATAR_SIZE} from '../avatar';
@@ -32,7 +32,7 @@ import {UserBlockedBadge, UserVerificationBadges} from '../badge';
 import {UserClassifiedBar} from '../classifiedBar/classifiedBar';
 import {ErrorFallback} from '../errorFallback';
 import * as Icon from '../icon';
-import {UserInfo} from '../UserInfo';
+import {UserInfo} from '../userInfo';
 
 interface UserDetailsProps {
   badge?: string;

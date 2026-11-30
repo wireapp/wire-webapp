@@ -24,7 +24,7 @@ import {isEmptyString} from '@sindresorhus/is';
 import {UserlistMode} from '../..';
 import {pendingOnboardingStatusFeatureToggleName} from '../../../../featureToggles/startupFeatureToggleNames';
 import {useApplicationContext} from '../../../../page/rootProvider';
-import {User} from '../../../../repositories/entity/User';
+import {User} from '../../../../repositories/entity/user';
 import {ChevronIcon} from '../../../../uiKit/dataDisplay/icon/chevronIcon';
 import {CirclePlusIcon} from '../../../../uiKit/dataDisplay/icon/circlePlusIcon';
 import {Checkbox, CheckboxLabel} from '../../../../uiKit/inputs/checkbox/checkbox';
@@ -35,7 +35,7 @@ import {Avatar, AVATAR_SIZE} from '../../../avatar';
 import {UserStatusBadges} from '../../../badge';
 import {ParticipantItemContent} from '../../../participantItemContent';
 import {listItem, listWrapper} from '../../../participantItemContent/participantItem.styles';
-import {useUserName} from '../../../UserName';
+import {useUserName} from '../../../userName';
 
 export interface UserListItemProps {
   groupId?: string;

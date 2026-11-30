@@ -29,14 +29,14 @@ import {AssetRepository} from '../../../../../../repositories/assets/assetReposi
 import {AssetTransferState} from '../../../../../../repositories/assets/assetTransferState';
 import type {ContentMessage} from '../../../../../../repositories/entity/message/contentMessage';
 import type {FileAsset as FileAssetType} from '../../../../../../repositories/entity/message/fileAsset';
-import {TeamState} from '../../../../../../repositories/team/TeamState';
+import {TeamState} from '../../../../../../repositories/team/teamState';
 import {Button, ButtonVariant} from '../../../../../../uiKit/inputs/button/button';
 import {TabIndex} from '../../../../../../uiKit/utils/enums';
 import {useTimeout} from '../../../../../../uiKit/utils/useTimeout';
 import {useKoSubscribableChildren} from '../../../../../../util/componentUtil';
 import {formatSeconds} from '../../../../../../util/timeUtil';
 import {useEffectRef} from '../../../../../../util/useEffectRef';
-import {RestrictedVideo} from '../../../../../asset/RestrictedVideo';
+import {RestrictedVideo} from '../../../../../asset/restrictedVideo';
 import {MediaButton} from '../common/mediaButton/mediaButton';
 import {SeekBar} from '../common/seekBar/seekBar';
 import {AssetUrl, useAssetTransfer} from '../common/useAssetTransfer/useAssetTransfer';
