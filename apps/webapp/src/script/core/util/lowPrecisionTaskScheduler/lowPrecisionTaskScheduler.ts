@@ -18,12 +18,13 @@
  */
 
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {isObject} from '@sindresorhus/is';
 
 import {getLogger} from '../../../logger/getLogger';
 
 interface IntervalTask {
   firingDate: number;
-  task: () => Promise<unknown> | void;
+  task: () => PromiseLike<unknown> | void;
   fireAndForgetInvoker: FireAndForgetInvoker;
 }
 
@@ -74,11 +75,22 @@ const addTask = ({
 
       if (intervalTask.firingDate <= nowTime) {
         const {fireAndForgetInvoker, task} = intervalTask;
-        logger.info(`Executing task with key "${key}"`);
-        delete tasks[key];
-        fireAndForgetInvoker.fireAndForget(async () => {
-          await task();
-        });
+        try {
+          logger.info(`Executing task with key "${key}"`);
+          delete tasks[key];
+          const taskCompletion = task();
+
+          if (isObject(taskCompletion)) {
+            fireAndForgetInvoker.fireAndForget(async () => {
+              return taskCompletion;
+            });
+          }
+        } catch (error: unknown) {
+          fireAndForgetInvoker.fireAndForget(async () => {
+            throw error;
+          });
+          return;
+        }
       }
     }
   }, intervalDelay);

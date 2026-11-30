@@ -22,14 +22,18 @@ import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {LowPrecisionTaskScheduler} from './lowPrecisionTaskScheduler';
 
-const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: jest.fn()});
+const reportUnexpectedBackgroundError = jest.fn();
+const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: reportUnexpectedBackgroundError});
 
 describe('LowPrecisionTaskScheduler', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date(0));
   });
-  afterEach(() => {
+  afterEach(async () => {
+    await fireAndForgetInvoker.waitUntilAllSettled();
+    expect(reportUnexpectedBackgroundError).not.toHaveBeenCalled();
+    jest.clearAllTimers();
     jest.useRealTimers();
   });
 
@@ -84,10 +88,83 @@ describe('LowPrecisionTaskScheduler', () => {
       intervalDelay: 1000,
     });
 
-    await advanceJestTimersWithPromise(1001);
+    jest.advanceTimersByTime(1000);
     await errorReportingInvoker.waitUntilAllSettled();
     LowPrecisionTaskScheduler.cancelTask({key: 'rejected-task', intervalDelay: 1000});
 
+    expect(reportError.mock.calls).toEqual([[taskError]]);
+  });
+
+  it('reports synchronous failures and defers later due tasks until the next interval tick', async () => {
+    const taskError = new Error('Synchronous low precision task failed');
+    const reportError = jest.fn();
+    const errorReportingInvoker = createFireAndForgetInvoker({reportError});
+    const laterTask = jest.fn();
+
+    LowPrecisionTaskScheduler.addTask({
+      fireAndForgetInvoker: errorReportingInvoker,
+      key: 'synchronous-failure',
+      task: () => {
+        throw taskError;
+      },
+      firingDate: 0,
+      intervalDelay: 1000,
+    });
+    LowPrecisionTaskScheduler.addTask({
+      fireAndForgetInvoker: errorReportingInvoker,
+      key: 'later-task',
+      task: laterTask,
+      firingDate: 0,
+      intervalDelay: 1000,
+    });
+
+    jest.advanceTimersByTime(1000);
+    await errorReportingInvoker.waitUntilAllSettled();
+
+    expect(laterTask).not.toHaveBeenCalled();
+    expect(reportError).toHaveBeenCalledTimes(1);
+    expect(reportError).toHaveBeenCalledWith(taskError);
+
+    jest.advanceTimersByTime(1000);
+    await errorReportingInvoker.waitUntilAllSettled();
+
+    expect(laterTask).toHaveBeenCalledTimes(1);
+    expect(reportError).toHaveBeenCalledTimes(1);
+  });
+
+  it('continues the interval tick after a rejected task thenable', async () => {
+    const taskError = new Error('Rejected low precision task failed');
+    const reportError = jest.fn();
+    const errorReportingInvoker = createFireAndForgetInvoker({reportError});
+    const laterTask = jest.fn();
+    const taskCompletion: PromiseLike<never> = {
+      then(onFulfilled, onRejected) {
+        return Promise.reject(taskError).then(onFulfilled, onRejected);
+      },
+    };
+
+    LowPrecisionTaskScheduler.addTask({
+      fireAndForgetInvoker: errorReportingInvoker,
+      key: 'rejected-task',
+      task: () => {
+        return taskCompletion;
+      },
+      firingDate: 0,
+      intervalDelay: 1000,
+    });
+    LowPrecisionTaskScheduler.addTask({
+      fireAndForgetInvoker: errorReportingInvoker,
+      key: 'independent-task',
+      task: laterTask,
+      firingDate: 0,
+      intervalDelay: 1000,
+    });
+
+    jest.advanceTimersByTime(1000);
+    await errorReportingInvoker.waitUntilAllSettled();
+
+    expect(laterTask).toHaveBeenCalledTimes(1);
+    expect(reportError).toHaveBeenCalledTimes(1);
     expect(reportError).toHaveBeenCalledWith(taskError);
   });
 

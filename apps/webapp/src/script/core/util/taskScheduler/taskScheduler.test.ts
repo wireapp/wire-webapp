@@ -51,7 +51,7 @@ describe('TaskScheduler', () => {
     await advanceJestTimersWithPromise(1);
     await fireAndForgetInvoker.waitUntilAllSettled();
 
-    expect(reportError).toHaveBeenCalledWith(taskError);
+    expect(reportError.mock.calls).toEqual([[taskError]]);
     expect(TaskScheduler.hasActiveTask(taskKey)).toBe(false);
   });
 });

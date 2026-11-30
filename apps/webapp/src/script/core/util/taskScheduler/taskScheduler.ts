@@ -56,9 +56,9 @@ const addTask = ({fireAndForgetInvoker, task, firingDate, key, persist = false}:
 
   const timeout = setTimeout(
     () => {
-      logger.info(`Executing task with key "${key}"`);
-      delete activeTimeouts[key];
       fireAndForgetInvoker.fireAndForget(async () => {
+        logger.info(`Executing task with key "${key}"`);
+        delete activeTimeouts[key];
         TaskSchedulerStore.remove(key);
         await task();
       });
