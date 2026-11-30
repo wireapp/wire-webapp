@@ -18,7 +18,8 @@
  */
 
 import {createClock, type Clock} from '@enormora/clock/clock';
-import {isEmptyArray, isNonEmptyString, isNullOrUndefined} from '@sindresorhus/is';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {isEmptyArray, isNonEmptyString, isNullOrUndefined, isUndefined} from '@sindresorhus/is';
 import {match} from 'path-to-regexp';
 
 import {isConversationListTab, useSidebarStore} from '../page/leftSidebar/panels/conversations/useSidebarStore';
@@ -37,6 +38,8 @@ export const configureRouterClock = (clock: Clock): void => {
 };
 
 let routes: Routes = {};
+let fireAndForgetInvoker: FireAndForgetInvoker | undefined;
+let hasRegisteredRouteChangeListener = false;
 
 /**
  * Matches the current URL path against configured routes and triggers the appropriate handler.
@@ -103,15 +106,39 @@ const parseRoute = (): void | Promise<void> => {
 
   return routes['*']?.();
 };
-export const configureRoutes = (routeDefinitions: Routes): void => {
-  routes = {...defaultRoute, ...routeDefinitions};
-  window.addEventListener('hashchange', parseRoute);
-  parseRoute();
+
+function handleRouteChange(): void {
+  if (isUndefined(fireAndForgetInvoker)) {
+    return;
+  }
+
+  fireAndForgetInvoker.fireAndForget(async () => {
+    await parseRoute();
+  });
+}
+
+type ConfigureRoutesOptions = {
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
+  readonly routeDefinitions: Routes;
 };
+
+export function configureRoutes(options: ConfigureRoutesOptions): void {
+  const {fireAndForgetInvoker: configuredFireAndForgetInvoker, routeDefinitions} = options;
+  routes = {...defaultRoute, ...routeDefinitions};
+  fireAndForgetInvoker = configuredFireAndForgetInvoker;
+
+  if (!hasRegisteredRouteChangeListener) {
+    window.addEventListener('hashchange', handleRouteChange);
+    hasRegisteredRouteChangeListener = true;
+  }
+
+  handleRouteChange();
+}
+
 export const navigate = (path: string): void => {
   const isDeferred = setHistoryParam(path);
   if (!isDeferred) {
-    parseRoute();
+    handleRouteChange();
   }
 };
 
@@ -127,11 +154,15 @@ export const setHistoryParam = (path: string): boolean => {
     // never run. Force route re-evaluation async, matching the timing of a real hashchange, so
     // callers that synchronously update content state right after calling this still take effect
     // first.
+    if (isUndefined(fireAndForgetInvoker)) {
+      return shouldDefer;
+    }
+
     routerClock.setTimeout(() => {
       if (!isConversationListTab(useSidebarStore.getState().currentTab)) {
         return;
       }
-      parseRoute();
+      handleRouteChange();
     }, 0);
   }
 

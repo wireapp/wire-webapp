@@ -18,11 +18,24 @@
  */
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
+import {createFireAndForgetInvoker, type FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {waitFor} from '@testing-library/react';
 
 import {SidebarTabs, useSidebarStore} from '../page/leftSidebar/panels/conversations/useSidebarStore';
 
 import {configureRouterClock, configureRoutes, navigate, setHistoryParam} from './router';
+
+function createTestFireAndForgetInvoker(): FireAndForgetInvoker {
+  return createFireAndForgetInvoker({
+    reportError() {
+      return undefined;
+    },
+  });
+}
+
+function configureTestRoutes(routeDefinitions: Parameters<typeof configureRoutes>[0]['routeDefinitions']): void {
+  configureRoutes({routeDefinitions, fireAndForgetInvoker: createTestFireAndForgetInvoker()});
+}
 
 describe('Router', () => {
   afterEach(() => {
@@ -34,9 +47,64 @@ describe('Router', () => {
       const routes = {'/conv': jest.fn()};
 
       window.location.hash = '#/conv';
-      configureRoutes(routes);
+      configureTestRoutes(routes);
 
       expect(routes['/conv']).toHaveBeenCalled();
+    });
+
+    it('reports route handler failures through the configured invoker', async () => {
+      const error = new Error('route failed');
+      const reportError = jest.fn();
+      const fireAndForgetInvoker = createFireAndForgetInvoker({reportError});
+      const unhandledRejectionReasons: unknown[] = [];
+      function recordUnhandledRejection(reason: unknown): void {
+        unhandledRejectionReasons.push(reason);
+      }
+
+      process.on('unhandledRejection', recordUnhandledRejection);
+      try {
+        configureRoutes({
+          routeDefinitions: {
+            '/': async () => {
+              throw error;
+            },
+          },
+          fireAndForgetInvoker,
+        });
+
+        await fireAndForgetInvoker.waitUntilAllSettled();
+        await new Promise<void>(resolve => {
+          window.setTimeout(resolve, 0);
+        });
+
+        expect(reportError).toHaveBeenCalledWith(error);
+        expect(unhandledRejectionReasons).toEqual([]);
+      } finally {
+        process.off('unhandledRejection', recordUnhandledRejection);
+      }
+    });
+
+    it('keeps one stable hash listener when routes are configured more than once', async () => {
+      window.location.hash = '#/conversation/uuid';
+      await new Promise<void>(resolve => {
+        window.setTimeout(resolve, 0);
+      });
+
+      const firstInvoker = createTestFireAndForgetInvoker();
+      const secondInvoker = createTestFireAndForgetInvoker();
+      const firstRoute = jest.fn();
+      const secondRoute = jest.fn();
+
+      configureRoutes({routeDefinitions: {'/conversation/:id': firstRoute}, fireAndForgetInvoker: firstInvoker});
+      configureRoutes({routeDefinitions: {'/conversation/:id': secondRoute}, fireAndForgetInvoker: secondInvoker});
+      firstRoute.mockClear();
+      secondRoute.mockClear();
+
+      window.dispatchEvent(new Event('hashchange'));
+      await Promise.all([firstInvoker.waitUntilAllSettled(), secondInvoker.waitUntilAllSettled()]);
+
+      expect(firstRoute).not.toHaveBeenCalled();
+      expect(secondRoute).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -44,7 +112,7 @@ describe('Router', () => {
     it('allows to navigate to specific url and call the associated handler', () => {
       const routes = {conversation: jest.fn(), user: jest.fn()};
 
-      configureRoutes({
+      configureTestRoutes({
         '/conversation/:id': routes.conversation,
         '/user/:id': routes.user,
       });
@@ -70,7 +138,7 @@ describe('Router', () => {
 
       window.location.hash = '#/conversation/conversation-id';
       const conversationRoute = jest.fn();
-      configureRoutes({'/conversation/:id': conversationRoute});
+      configureTestRoutes({'/conversation/:id': conversationRoute});
       conversationRoute.mockClear();
 
       navigate('/conversation/conversation-id');
@@ -84,13 +152,13 @@ describe('Router', () => {
     it('triggers routing when a hashchange event is triggered', async () => {
       const handlers = {conversation: jest.fn()};
 
-      configureRoutes({'/conversation/:id': handlers.conversation});
+      configureTestRoutes({'/conversation/:id': handlers.conversation});
 
       expect(handlers.conversation).not.toHaveBeenCalled();
 
       window.location.hash = '#/conversation/uuid';
 
-      waitFor(() => {
+      await waitFor(() => {
         expect(handlers.conversation).toHaveBeenCalled();
       });
     });
@@ -115,7 +183,7 @@ describe('Router', () => {
       configureRouterClock(deterministicClock);
 
       const routes = {'/': jest.fn()};
-      configureRoutes(routes);
+      configureTestRoutes(routes);
       routes['/'].mockClear();
       window.location.hash = '#/';
 
@@ -133,7 +201,7 @@ describe('Router', () => {
       configureRouterClock(deterministicClock);
 
       const routes = {'/': jest.fn(), '/other': jest.fn()};
-      configureRoutes(routes);
+      configureTestRoutes(routes);
       routes['/'].mockClear();
 
       setHistoryParam('/other');
@@ -147,7 +215,7 @@ describe('Router', () => {
       configureRouterClock(deterministicClock);
 
       const conversationRoute = jest.fn();
-      configureRoutes({'/conversation/:id': conversationRoute});
+      configureTestRoutes({'/conversation/:id': conversationRoute});
       window.location.hash = '#/conversation/conversation-id';
       conversationRoute.mockClear();
 
@@ -163,7 +231,7 @@ describe('Router', () => {
       useSidebarStore.getState().setCurrentTab(SidebarTabs.RECENT);
 
       const rootRoute = jest.fn();
-      configureRoutes({'/': rootRoute});
+      configureTestRoutes({'/': rootRoute});
       rootRoute.mockClear();
       window.location.hash = '#/';
 
@@ -180,7 +248,7 @@ describe('Router', () => {
       useSidebarStore.getState().setCurrentTab(SidebarTabs.RECENT);
 
       const rootRoute = jest.fn();
-      configureRoutes({'/': rootRoute});
+      configureTestRoutes({'/': rootRoute});
       rootRoute.mockClear();
       window.location.hash = '#/';
 
