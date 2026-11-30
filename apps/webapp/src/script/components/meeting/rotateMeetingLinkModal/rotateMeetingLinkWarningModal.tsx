@@ -29,7 +29,7 @@ import {
 import {useApplicationContext} from '../../../page/rootProvider';
 import {Button, ButtonVariant, CloseIcon} from '../../../uiKit';
 import {handleEscDown} from '../../../util/keyboardUtil';
-import {ModalComponent} from '../../Modals/ModalComponent';
+import {ModalComponent} from '../../modals/modalComponent';
 import {
   bodyStyles,
   closeButtonStyles,

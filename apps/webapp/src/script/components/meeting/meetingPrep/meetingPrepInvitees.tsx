@@ -36,7 +36,7 @@ import {
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {useCloseOnEscapeOrOutsidePress} from '../../../hooks/useCloseOnEscapeOrOutsidePress';
 import {useApplicationContext} from '../../../page/rootProvider';
-import type {User} from '../../../repositories/entity/User';
+import type {User} from '../../../repositories/entity/user';
 import {ChevronDownIcon} from '../../../uiKit/dataDisplay/icon/chevronDownIcon';
 import {CloseIcon} from '../../../uiKit/dataDisplay/icon/closeIcon';
 import {matchQualifiedIds} from '../../../util/qualifiedId';

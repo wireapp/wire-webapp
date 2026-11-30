@@ -26,7 +26,7 @@ import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
-import {User} from '../../../repositories/entity/User';
+import {User} from '../../../repositories/entity/user';
 import {translateForTest} from '../../../util/test/translateForTest';
 
 const createUser = (id: string, name: string): User => {

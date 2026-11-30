@@ -30,7 +30,7 @@ import {Button, ButtonVariant, CloseIcon, ErrorMessage} from '../../../uiKit';
 import {handleEscDown} from '../../../util/keyboardUtil';
 import {getLogger} from '../../../util/logger';
 import {matchQualifiedIds} from '../../../util/qualifiedId';
-import {ModalComponent} from '../../Modals/ModalComponent';
+import {ModalComponent} from '../../modals/modalComponent';
 import {showMeetingLinkConfirmation} from '../meetingLink/meetingLink';
 import {useMeetingStore} from '../meetingStore/meetingStoreProvider';
 import {rotateMeetingLinkErrors} from '../meetingStore/rotateMeetingLinkErrors';

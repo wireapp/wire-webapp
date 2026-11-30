@@ -24,7 +24,7 @@ import {task} from 'true-myth';
 import {AddUsersFailureReasons} from '../../../core/conversation';
 import {createStore, type StoreApi} from 'zustand/vanilla';
 
-import {usePrimaryModalState} from '../../Modals/PrimaryModal';
+import {usePrimaryModalState} from '../../modals/primaryModal';
 
 import {useMeetingPrepModal} from '../meetingPrep/useMeetingPrepModal';
 import type {MeetingStoreState} from '../meetingStore/createMeetingStore';

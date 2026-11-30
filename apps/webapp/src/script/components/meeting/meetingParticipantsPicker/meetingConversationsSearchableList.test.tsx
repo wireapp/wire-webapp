@@ -68,7 +68,6 @@ describe('MeetingConversationsSearchableList', () => {
           onSelectConversation={onSelectConversation}
           isOpen
           onOpenChange={jest.fn()}
-          noUnderline={false}
         />,
         rootProviderWrapper,
       ),
@@ -96,7 +95,6 @@ describe('MeetingConversationsSearchableList', () => {
           onSelectConversation={jest.fn()}
           isOpen
           onOpenChange={onOpenChange}
-          noUnderline={false}
         />,
         rootProviderWrapper,
       ),
@@ -116,7 +114,6 @@ describe('MeetingConversationsSearchableList', () => {
           onSelectConversation={jest.fn()}
           isOpen
           onOpenChange={jest.fn()}
-          noUnderline={false}
         />,
         rootProviderWrapper,
       ),

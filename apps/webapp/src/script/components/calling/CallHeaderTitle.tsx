@@ -31,27 +31,32 @@ import {
 } from './CallHeaderTitle.styles';
 
 import type {QualifiedId} from '../../apiClient/user';
-import {useApplicationContext} from '../../page/rootProvider';
 import {CloseIcon} from '../../uiKit/dataDisplay/icon/closeIcon';
 import {TriangleIcon} from '../../uiKit/dataDisplay/icon/triangleIcon';
 import {isEscapeKey} from '../../util/keyboardUtil';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 import {matchQualifiedIds} from '../../util/qualifiedId';
 import {MeetingLink} from '../meeting/meetingLink/meetingLink';
-import {useMeetingStore} from '../meeting/meetingStore/meetingStoreProvider';
+import {useMeetingLinks} from '../meeting/meetingStore/meetingLinkContext';
 
 type CallHeaderTitleProps = {
   conversationId: QualifiedId;
   title: string;
   closeSignal: number;
   onOpen: () => void;
+  translate: Translate;
 };
 
-export const CallHeaderTitle = ({conversationId, title, closeSignal, onOpen}: CallHeaderTitleProps): ReactElement => {
-  const {translate} = useApplicationContext();
-  const meeting = useMeetingStore(state => {
-    return state.meetingSeries.find(series => {
-      return matchQualifiedIds(series.qualified_conversation, conversationId);
-    });
+export const CallHeaderTitle = ({
+  conversationId,
+  title,
+  closeSignal,
+  onOpen,
+  translate,
+}: CallHeaderTitleProps): ReactElement => {
+  const meetingSeries = useMeetingLinks();
+  const meeting = meetingSeries.find(series => {
+    return matchQualifiedIds(series.qualified_conversation, conversationId);
   });
   const [isOpen, setIsOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);

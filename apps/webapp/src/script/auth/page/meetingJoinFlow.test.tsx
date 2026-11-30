@@ -30,7 +30,7 @@ import {SingleSignOnForm} from './login/singleSignOnForm';
 import {MeetingJoin} from './meetingJoin';
 import {MeetingLinkGate, MeetingLinkSession} from './meetingLinkGate';
 
-import {Config} from '../../Config';
+import {Config} from '../../config';
 import {actionRoot} from '../module/action';
 import {MeetingAdmissionError} from '../module/action/authAction';
 import {type AppActions} from '../module/action/creator';

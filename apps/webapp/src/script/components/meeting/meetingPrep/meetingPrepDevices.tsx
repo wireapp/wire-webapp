@@ -52,7 +52,7 @@ import {useApplicationContext} from '../../../page/rootProvider';
 import {AlertIcon} from '../../../uiKit/dataDisplay/icon/alertIcon';
 import {ChevronDownIcon} from '../../../uiKit/dataDisplay/icon/chevronDownIcon';
 import {SpeakerIcon} from '../../../uiKit/dataDisplay/icon/speakerIcon';
-import {VideoControlsSelect} from '../../calling/VideoControls/VideoControlsSelect/VideoControlsSelect';
+import {VideoControlsSelect} from '../../calling/videoControls/videoControlsSelect/videoControlsSelect';
 import {CameraIcon, MicOnIcon} from '../../icon';
 
 type DeviceKind = 'microphone' | 'speaker' | 'camera';

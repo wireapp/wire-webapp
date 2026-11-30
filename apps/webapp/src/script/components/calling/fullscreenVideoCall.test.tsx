@@ -32,11 +32,7 @@ import {User} from '../../repositories/entity/user';
 import {PropertiesRepository} from '../../repositories/properties/propertiesRepository';
 import {PropertiesService} from '../../repositories/properties/propertiesService';
 import {SelfService} from '../../repositories/self/selfService';
-import {
-  buildCallingRepository,
-  buildMediaDevicesHandler,
-  withThemeAndRootContext,
-} from '../../auth/util/test/testUtil';
+import {buildCallingRepository, buildMediaDevicesHandler, withThemeAndRootContext} from '../../auth/util/test/testUtil';
 import type {MeetingStoreState} from '../meeting/meetingStore/createMeetingStore';
 import {MeetingStoreProvider} from '../meeting/meetingStore/meetingStoreProvider';
 import {translateForTest} from '../../util/test/translateForTest';
