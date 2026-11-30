@@ -75,43 +75,53 @@ const redirectUnsupportedBrowser = (error: string): void => {
   console.error(error);
 };
 
-const supportsIndexDB = (): Promise<boolean> => {
-  return new Promise<boolean>(resolve => {
-    if (!('indexedDB' in window)) {
-      return resolve(false);
+function supportsIndexDB(onSupportCheckComplete: (isSupported: boolean) => void): void {
+  if (!('indexedDB' in window)) {
+    onSupportCheckComplete(false);
+    return;
+  }
+
+  if (navigator.userAgent.toLowerCase().indexOf('firefox') === -1) {
+    onSupportCheckComplete(true);
+    return;
+  }
+
+  // some versions of FF don't allow access to IndexDB in the private mode
+  let dbOpenRequest: IDBOpenDBRequest;
+
+  try {
+    dbOpenRequest = window.indexedDB.open('test');
+  } catch {
+    onSupportCheckComplete(false);
+    return;
+  }
+
+  let hasCompleted = false;
+  const connectionTimeout = setTimeout(() => {
+    completeSupportCheck(false);
+  }, browserCompatibilityCheckTimeoutInMilliseconds);
+
+  function completeSupportCheck(isSupported: boolean): void {
+    if (hasCompleted) {
+      return;
     }
 
-    if (navigator.userAgent.toLowerCase().indexOf('firefox') === -1) {
-      return resolve(true);
+    hasCompleted = true;
+    clearTimeout(connectionTimeout);
+    onSupportCheckComplete(isSupported);
+  }
+
+  dbOpenRequest.onerror = event => {
+    if (!isNull(dbOpenRequest.error)) {
+      event.preventDefault();
+      completeSupportCheck(false);
     }
+  };
 
-    // some versions of FF don't allow access to IndexDB in the private mode
-    let dbOpenRequest: IDBOpenDBRequest;
-
-    try {
-      dbOpenRequest = window.indexedDB.open('test');
-    } catch {
-      return resolve(false);
-    }
-
-    const connectionTimeout = setTimeout(() => {
-      return resolve(false);
-    }, browserCompatibilityCheckTimeoutInMilliseconds);
-
-    dbOpenRequest.onerror = event => {
-      clearTimeout(connectionTimeout);
-      if (!isNull(dbOpenRequest.error)) {
-        event.preventDefault();
-        return resolve(false);
-      }
-    };
-
-    dbOpenRequest.onsuccess = () => {
-      clearTimeout(connectionTimeout);
-      return resolve(true);
-    };
-  });
-};
+  dbOpenRequest.onsuccess = () => {
+    completeSupportCheck(true);
+  };
+}
 
 const checkBrowser = (): void => {
   if (!supportsCookies()) {
@@ -132,15 +142,11 @@ const checkBrowser = (): void => {
     redirectUnsupportedBrowser("This browser doesn't support RTC to run the Wire app!");
     return;
   }
-  void supportsIndexDB()
-    .catch(() => {
-      return false;
-    })
-    .then(res => {
-      if (!res) {
-        redirectUnsupportedBrowser("This browser doesn't support IndexDB to run the Wire app!");
-      }
-    });
+  supportsIndexDB(isSupported => {
+    if (!isSupported) {
+      redirectUnsupportedBrowser("This browser doesn't support IndexDB to run the Wire app!");
+    }
+  });
 };
 
 checkBrowser();
