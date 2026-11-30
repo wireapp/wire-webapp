@@ -22,16 +22,16 @@ import ko from 'knockout';
 
 import {TemporaryGuestConversations} from './temporatyGuestConversations';
 
-import type {Call} from '../../../repositories/calling/Call';
-import {User} from '../../../repositories/entity/User';
+import type {Call} from '../../../repositories/calling/call';
+import {User} from '../../../repositories/entity/user';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../testSupport/rootContextTestSupport';
 import {ContentState, useAppState} from '../../useAppState';
 import {translateForTest} from '../../../util/test/translateForTest';
-import type {CallingViewModel} from '../../../view_model/CallingViewModel';
-import type {ListViewModel} from '../../../view_model/ListViewModel';
+import type {CallingViewModel} from '../../../viewModel/callingViewModel';
+import type {ListViewModel} from '../../../viewModel/listViewModel';
 
 jest.mock('../../../components/calling/CallingCell', () => {
   return {

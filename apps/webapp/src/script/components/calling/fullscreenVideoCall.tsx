@@ -391,6 +391,7 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
               <CallHeaderTitle
                 conversationId={conversation.qualifiedId}
                 title={conversationName}
+                translate={translate}
                 closeSignal={closeMeetingLinkSignal}
                 onOpen={() => {
                   setCloseSecurityExplainerSignal(signal => {

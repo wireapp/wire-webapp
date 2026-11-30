@@ -66,7 +66,7 @@ type MeetingStoreRootProps = {
  */
 export const MeetingStoreRoot: FunctionComponent<MeetingStoreRootProps> = ({children}: MeetingStoreRootProps) => {
   const {mainViewModel, clock, fireAndForgetInvoker, translate} = useApplicationContext();
-  const {canViewMeetings} = useMeetingsFeatureFlag();
+  const {canViewMeetings, canManageMeetings} = useMeetingsFeatureFlag();
   const meetingPrepSession = useMeetingPrepModal(state => {
     return state.session;
   });
@@ -293,7 +293,7 @@ export const MeetingStoreRoot: FunctionComponent<MeetingStoreRootProps> = ({chil
   }, [canViewMeetings, store, clock, fireAndForgetInvoker, mainViewModel, translate]);
 
   return (
-    <MeetingStoreProvider store={store}>
+    <MeetingStoreProvider store={store} canManageMeetings={canManageMeetings}>
       {children}
       <ThemeProvider>
         <RotateMeetingLinkModal />

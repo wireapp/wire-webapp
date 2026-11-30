@@ -34,7 +34,7 @@ import {troubleshooterFeatureToggleName} from '../../../featureToggles/startupFe
 import {useApplicationContext} from '../../../page/rootProvider';
 import {MediaStreamHandler} from '../../../repositories/media/mediaStreamHandler';
 import {UserState} from '../../../repositories/user/userState';
-import {navigate} from '../../../router/Router';
+import {navigate} from '../../../router/router';
 
 const openTroubleshooting = (): void => {
   navigate('/preferences/troubleshooting');

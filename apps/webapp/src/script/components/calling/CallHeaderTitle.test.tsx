@@ -67,7 +67,15 @@ const renderTitle = (
     return {meetingSeries: meetings} as MeetingStoreState;
   });
   const onOpen = jest.fn();
-  const title = <CallHeaderTitle conversationId={conversationId} title="Call title" closeSignal={0} onOpen={onOpen} />;
+  const title = (
+    <CallHeaderTitle
+      conversationId={conversationId}
+      title="Call title"
+      closeSignal={0}
+      onOpen={onOpen}
+      translate={translateForTest}
+    />
+  );
   const view = detachedDocument ? createPortal(title, detachedDocument.body) : title;
   const result = render(
     withThemeAndRootContext(<MeetingStoreProvider store={store}>{view}</MeetingStoreProvider>, wrapper),
@@ -172,6 +180,7 @@ describe('CallHeaderTitle', () => {
           <CallHeaderTitle
             conversationId={conversationId}
             title="Call title"
+            translate={translateForTest}
             closeSignal={closeLink}
             onOpen={() => {
               setCloseSecurity(value => {

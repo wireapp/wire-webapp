@@ -26,13 +26,13 @@ import {MeetingCallingView} from './meetingCallingView/meetingCallingView';
 import {meetingsContentWrapperStyles} from './meetingCallingView/meetingCallingView.styles';
 import {MeetingHeader} from './meetingHeader/meetingHeader';
 import {MeetingList} from './meetingList/meetingList';
+import {useCanManageMeetings} from './meetingStore/canManageMeetingsContext';
 import {useMeetingStore} from './meetingStore/meetingStoreProvider';
 import {MeetNowModal} from './meetNowModal/meetNowModal';
 import {ScheduleMeetingModal} from './scheduleMeetingModal';
 
 import {useApplicationContext} from '../../page/rootProvider';
 import {UserState} from '../../repositories/user/userState';
-import {useMeetingsFeatureFlag} from '../../util/useMeetingsFeatureFlag';
 
 export const Meetings: FunctionComponent = () => {
   const {fireAndForgetInvoker} = useApplicationContext();
@@ -50,7 +50,7 @@ export const Meetings: FunctionComponent = () => {
     return state.loadMeetings;
   });
   const selfUser = container.resolve(UserState).self();
-  const {canManageMeetings: teamCanManageMeetings} = useMeetingsFeatureFlag();
+  const teamCanManageMeetings = useCanManageMeetings();
   const canManageMeetings = teamCanManageMeetings && !selfUser.isTemporaryGuest();
 
   const refreshMeetings = useCallback(() => {

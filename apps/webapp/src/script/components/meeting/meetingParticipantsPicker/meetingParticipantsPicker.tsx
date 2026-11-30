@@ -80,7 +80,6 @@ export interface MeetingParticipantsPickerProps {
   disabled?: boolean;
   markInvalid?: boolean;
   required?: boolean;
-  noUnderline?: boolean;
   popoverPortalContainer?: HTMLElement;
 }
 
@@ -105,7 +104,6 @@ export const MeetingParticipantsPicker: FunctionComponent<MeetingParticipantsPic
   disabled = false,
   markInvalid = false,
   required = false,
-  noUnderline = false,
   popoverPortalContainer,
 }: MeetingParticipantsPickerProps) => {
   const {translate} = useApplicationContext();
@@ -147,7 +145,7 @@ export const MeetingParticipantsPicker: FunctionComponent<MeetingParticipantsPic
     isOpen,
   });
   const selectedEmailItems = (invitedEmails ?? []).map(email => {
-    return <SelectedEmailInvitee key={email} email={email} noUnderline={noUnderline} onRemove={removeEmail} />;
+    return <SelectedEmailInvitee key={email} email={email} onRemove={removeEmail} translate={translate} />;
   });
 
   return (
@@ -272,7 +270,6 @@ export const MeetingParticipantsPicker: FunctionComponent<MeetingParticipantsPic
               conversationRepository={conversationRepository}
               conversationState={conversationState}
               teamState={teamState}
-              noUnderline={noUnderline}
               allowRemoteSearch={isUndefined(onInvitedEmailsChange) || !isValidEmail(filter.trim())}
               filterRemoteTeamUsers
               showAllProvidedUsers
@@ -289,7 +286,6 @@ export const MeetingParticipantsPicker: FunctionComponent<MeetingParticipantsPic
               onSelectConversation={handleSelectConversation}
               isOpen={isConversationsOpen}
               onOpenChange={setIsConversationsOpen}
-              noUnderline={noUnderline}
               dataUieName={isNonEmptyString(dataUieName) ? `${dataUieName}-conversation-dropdown` : undefined}
             />
           </div>
