@@ -19,10 +19,11 @@
 
 import {amplify} from 'amplify';
 import ko from 'knockout';
+import {container} from 'tsyringe';
 
 import {Confirmation} from '@wireapp/protocol-messaging';
 
-import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
+import {CONVERSATION_PROTOCOL, FEATURE_STATUS, type FeatureList} from '../../apiClient/team/feature/featureList.types';
 import {MessageTimer} from '../../core/conversation/messageTimer/messageTimer';
 import {QuoteEntity} from '../../message/quoteEntity';
 import {StatusType} from '../../message/statusType';
@@ -194,17 +195,64 @@ describe('MessageRepository routing sends through the outbox', () => {
 
     it('keeps the timer each message was written with, when the timer changes between two queued messages', async () => {
       await startOutbox(parts);
-      const timer = jest.spyOn(parts.conversation, 'messageTimer').mockReturnValue(TEN_SECONDS);
+      const timer = jest.spyOn(parts.conversation, 'userRequestedMessageTimer').mockReturnValue(TEN_SECONDS);
 
       await sendText();
-      timer.mockReturnValue(0);
+      timer.mockReturnValue(undefined);
       await sendText();
       await parts.clock.settle();
 
       const timers = parts.store.operationIds().map(id => {
-        return (parts.store.history(id).at(-1)?.payload as {expireAfterMillis?: number}).expireAfterMillis;
+        return (parts.store.history(id).at(-1)?.payload as {userRequestedTimerMillis?: number})
+          .userRequestedTimerMillis;
       });
       expect(timers).toEqual([TEN_SECONDS, undefined]);
+    });
+
+    describe('while an admin enforces a timer when it is written', () => {
+      const ONE_MINUTE = 60_000;
+      const ONE_HOUR = 60 * ONE_MINUTE;
+      const teamState = container.resolve(TeamState);
+
+      function enforceTimer(enforcedTimeoutSeconds: number): void {
+        teamState.teamFeatures({
+          selfDeletingMessages: {status: FEATURE_STATUS.ENABLED, config: {enforcedTimeoutSeconds}},
+        } as FeatureList);
+      }
+
+      afterEach(() => {
+        teamState.teamFeatures(undefined);
+      });
+
+      it('stores the timer the user chose even while an admin enforces one, and sends it once the enforcement is lifted', async () => {
+        await startOutbox(parts);
+        parts.send.mockResolvedValue(sentResult());
+        parts.conversation.localMessageTimer(ONE_MINUTE);
+        enforceTimer(10);
+
+        await sendText();
+        enforceTimer(0);
+        parts.outbox.resume();
+        await parts.clock.settle();
+
+        expect(parts.send).toHaveBeenCalledTimes(1);
+        expect(Number(parts.send.mock.calls[0][0].payload.ephemeral?.expireAfterMillis)).toBe(ONE_MINUTE);
+        expect(parts.updateEvent).toHaveBeenCalledWith(expect.anything(), {ephemeral_expires: ONE_MINUTE});
+      });
+
+      it('sends the enforced timer when it is still enforced at send time and shorter than the user chose', async () => {
+        await startOutbox(parts);
+        parts.send.mockResolvedValue(sentResult());
+        parts.conversation.localMessageTimer(ONE_HOUR);
+        enforceTimer(10);
+
+        await sendText();
+        parts.outbox.resume();
+        await parts.clock.settle();
+
+        expect(parts.send).toHaveBeenCalledTimes(1);
+        expect(Number(parts.send.mock.calls[0][0].payload.ephemeral?.expireAfterMillis)).toBe(TEN_SECONDS);
+      });
     });
 
     it.each([

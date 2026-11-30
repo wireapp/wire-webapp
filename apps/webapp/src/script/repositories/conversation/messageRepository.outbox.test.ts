@@ -305,7 +305,7 @@ describe('MessageRepository as the port of the message kinds', () => {
         state: MessageSendingState.OUTGOING_SENT,
       });
 
-      await attempt(messageKind, {...textPayload, expireAfterMillis: TEN_SECONDS});
+      await attempt(messageKind, {...textPayload, userRequestedTimerMillis: TEN_SECONDS});
 
       expect(sentTimer(send)).toBe(TEN_SECONDS);
     });
@@ -322,6 +322,117 @@ describe('MessageRepository as the port of the message kinds', () => {
       await attempt(messageKind, textPayload);
 
       expect(sentTimer(send)).toBeUndefined();
+    });
+
+    describe('against the timer the conversation enforces when it is sent', () => {
+      const ONE_MINUTE = 60 * ONE_SECOND;
+
+      async function sendWith({written, enforced}: {written?: number; enforced?: number}): Promise<PortContext> {
+        const parts = setup();
+        jest.spyOn(parts.conversation, 'adminEnforcedMessageTimer').mockReturnValue(enforced);
+        parts.storedMessage.ephemeral_expires(written ?? false);
+        parts.send.mockResolvedValue({
+          id: 'message-1',
+          sentAt: new Date().toISOString(),
+          state: MessageSendingState.OUTGOING_SENT,
+        });
+        await attempt(parts.messageKind, {...textPayload, userRequestedTimerMillis: written});
+        return parts;
+      }
+
+      it('sends only the timer the user wrote the message with when nothing is enforced', async () => {
+        const {send, updateEvent} = await sendWith({written: ONE_MINUTE});
+
+        expect(sentTimer(send)).toBe(ONE_MINUTE);
+        expect(updateEvent).not.toHaveBeenCalledWith('primary-key', {ephemeral_expires: expect.anything()});
+      });
+
+      it('sends no timer when there is none', async () => {
+        const {send, updateEvent} = await sendWith({});
+
+        expect(sentTimer(send)).toBeUndefined();
+        expect(updateEvent).not.toHaveBeenCalledWith('primary-key', {ephemeral_expires: expect.anything()});
+      });
+
+      it('sends the enforced timer when it is shorter than the timer the user wrote the message with', async () => {
+        const {send, storedMessage, updateEvent} = await sendWith({written: ONE_MINUTE, enforced: TEN_SECONDS});
+
+        expect(sentTimer(send)).toBe(TEN_SECONDS);
+        expect(storedMessage.ephemeral_expires).toHaveBeenCalledWith(TEN_SECONDS);
+        expect(updateEvent).toHaveBeenCalledWith('primary-key', {ephemeral_expires: TEN_SECONDS});
+      });
+
+      it('sends the timer of the user when the enforced timer is longer', async () => {
+        const {send, updateEvent} = await sendWith({written: TEN_SECONDS, enforced: ONE_MINUTE});
+
+        expect(sentTimer(send)).toBe(TEN_SECONDS);
+        expect(updateEvent).not.toHaveBeenCalledWith('primary-key', {ephemeral_expires: expect.anything()});
+      });
+
+      it('sends a timer that was enforced while the message waited and the user had none, and shows it', async () => {
+        const {send, storedMessage, updateEvent} = await sendWith({enforced: TEN_SECONDS});
+
+        expect(sentTimer(send)).toBe(TEN_SECONDS);
+        expect(storedMessage.ephemeral_expires()).toBe(TEN_SECONDS);
+        expect(updateEvent).toHaveBeenCalledWith('primary-key', {ephemeral_expires: TEN_SECONDS});
+      });
+
+      it('sends the timer of the user when the enforced timer was removed while the message waited', async () => {
+        const {messageKind, send, storedMessage, updateEvent} = setup();
+        storedMessage.ephemeral_expires(TEN_SECONDS);
+        send.mockResolvedValue({
+          id: 'message-1',
+          sentAt: new Date().toISOString(),
+          state: MessageSendingState.OUTGOING_SENT,
+        });
+
+        await attempt(messageKind, {...textPayload, userRequestedTimerMillis: ONE_MINUTE});
+
+        expect(sentTimer(send)).toBe(ONE_MINUTE);
+        expect(storedMessage.ephemeral_expires()).toBe(ONE_MINUTE);
+        expect(updateEvent).toHaveBeenCalledWith('primary-key', {ephemeral_expires: ONE_MINUTE});
+      });
+
+      it('sends no timer and shows none when the enforced timer was removed and the user had none', async () => {
+        const {messageKind, send, storedMessage, updateEvent} = setup();
+        storedMessage.ephemeral_expires(TEN_SECONDS);
+        send.mockResolvedValue({
+          id: 'message-1',
+          sentAt: new Date().toISOString(),
+          state: MessageSendingState.OUTGOING_SENT,
+        });
+
+        await attempt(messageKind, textPayload);
+
+        expect(sentTimer(send)).toBeUndefined();
+        expect(storedMessage.ephemeral_expires()).toBe(false);
+        expect(updateEvent).toHaveBeenCalledWith('primary-key', {ephemeral_expires: false});
+      });
+
+      it('sends the shorter timer of every attempt, as the enforced timer changes between them', async () => {
+        const {messageKind, send, conversation, storedMessage} = setup();
+        const enforced = jest.spyOn(conversation, 'adminEnforcedMessageTimer');
+        send.mockRejectedValueOnce(new NetworkError('offline')).mockRejectedValueOnce(new NetworkError('offline'));
+        send.mockResolvedValue({
+          id: 'message-1',
+          sentAt: new Date().toISOString(),
+          state: MessageSendingState.OUTGOING_SENT,
+        });
+        const shownAfterAttempts: unknown[] = [];
+
+        for (const enforcedTimer of [2 * TEN_SECONDS, TEN_SECONDS, undefined]) {
+          enforced.mockReturnValue(enforcedTimer);
+          await attempt(messageKind, {...textPayload, userRequestedTimerMillis: ONE_MINUTE});
+          shownAfterAttempts.push(storedMessage.ephemeral_expires());
+        }
+
+        expect(
+          send.mock.calls.map(([{payload}]) => {
+            return Number(payload.ephemeral?.expireAfterMillis);
+          }),
+        ).toEqual([2 * TEN_SECONDS, TEN_SECONDS, ONE_MINUTE]);
+        expect(shownAfterAttempts).toEqual([2 * TEN_SECONDS, TEN_SECONDS, ONE_MINUTE]);
+      });
     });
   });
 

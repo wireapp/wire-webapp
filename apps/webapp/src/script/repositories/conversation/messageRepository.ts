@@ -162,6 +162,8 @@ type OptimisticMessageEvent = Parameters<EventRepository['injectEvent']>[0];
 
 const conversationStatisticsRoundingFactor = 6;
 
+export const OUTBOX_MESSAGE_REQUEST_TIMEOUT_MILLISECONDS = 15_000;
+
 type OutgoingText = {
   conversation: Conversation;
   textMessage: string;
@@ -295,6 +297,11 @@ type Hold = PermissionHold | {reason: 'editing'; conversationId: string};
 
 /** The message each conversation's input bar edits, by conversation id, for the holds that outlive a session */
 type EditedMessages = Record<string, string>;
+
+/** No timer counts as infinite */
+function shorterTimer(first: number | undefined, second: number | undefined): number | undefined {
+  return first === undefined || second === undefined ? (first ?? second) : Math.min(first, second);
+}
 
 export class MessageRepository {
   private readonly logger: Logger;
@@ -1287,8 +1294,43 @@ export class MessageRepository {
     return isNumber(messageTimer) && messageTimer !== 0 ? messageTimer : undefined;
   }
 
-  private wrapInTimer(message: GenericMessage, expireAfterMillis: number | undefined): GenericMessage {
-    return expireAfterMillis === undefined ? message : MessageBuilder.wrapInEphemeral(message, expireAfterMillis);
+  /** The shorter of the timer the user requested when writing the message and the one an admin enforces now */
+  private timerToSendOf(conversation: Conversation, payload: {userRequestedTimerMillis?: number}): number | undefined {
+    return shorterTimer(payload.userRequestedTimerMillis, conversation.adminEnforcedMessageTimer());
+  }
+
+  /** Every attempt shows the message with the timer it sends, so both ends expire together. */
+  private async showTimerToSend(
+    conversation: Conversation,
+    payload: {messageId: string; userRequestedTimerMillis?: number},
+  ): Promise<number | undefined> {
+    const timerToSend = this.timerToSendOf(conversation, payload);
+    await this.showTimer(conversation, payload.messageId, timerToSend);
+    return timerToSend;
+  }
+
+  private async showTimer(
+    conversation: Conversation,
+    messageId: string,
+    timerMillis: number | undefined,
+  ): Promise<void> {
+    try {
+      const messageEntity = await this.getMessageInConversationById(conversation, messageId);
+      const shown = timerMillis ?? false;
+      if (messageEntity.ephemeral_expires() === shown) {
+        return;
+      }
+      messageEntity.ephemeral_expires(shown);
+      await this.eventService.updateEvent(messageEntity.primary_key, {ephemeral_expires: shown});
+    } catch (error: unknown) {
+      if ((error as any).type !== ConversationError.TYPE.MESSAGE_NOT_FOUND) {
+        throw error;
+      }
+    }
+  }
+
+  private wrapInTimer(message: GenericMessage, timerMillis: number | undefined): GenericMessage {
+    return timerMillis === undefined ? message : MessageBuilder.wrapInEphemeral(message, timerMillis);
   }
 
   /**
@@ -1334,9 +1376,14 @@ export class MessageRepository {
       skipSelf,
       silentDegradationWarning,
       failFast,
-      abortSignal,
+      abortSignal: attemptSignal,
     }: BackendSendOptions = {},
   ): Promise<CoreSendOptions> {
+    // A timeout aborts like a lost connection, which the outbox retries
+    const abortSignal =
+      attemptSignal === undefined
+        ? undefined
+        : AbortSignal.any([attemptSignal, AbortSignal.timeout(OUTBOX_MESSAGE_REQUEST_TIMEOUT_MILLISECONDS)]);
     // Configure ephemeral messages
     this.conversationService.messageTimer.setConversationLevelTimer(conversation.id, conversation.messageTimer());
 
@@ -2060,7 +2107,7 @@ export class MessageRepository {
       mentions: this.toStoredMentions(mentions),
       quote: QuoteEntity === undefined ? undefined : {messageId: QuoteEntity.messageId, userId: QuoteEntity.userId},
       attachments: isNonEmptyArray(attachments) ? attachments : undefined,
-      expireAfterMillis: this.timerOf(conversation),
+      userRequestedTimerMillis: conversation.userRequestedMessageTimer(),
     };
     const outcome = await this.outboxKinds.message.enqueue({
       payload,
@@ -2088,7 +2135,7 @@ export class MessageRepository {
   }: TextMessageRetry): Promise<void> {
     await this.markMessage(conversation, messageId, StatusType.SENDING);
 
-    const expireAfterMillis = await this.timerOfShown(conversation, messageId);
+    const userRequestedTimerMillis = await this.timerOfShown(conversation, messageId);
     const payload = match(this.outboxKinds.message.find(messageId))
       .with(
         {outcome: 'operation-found', operation: {state: 'dead-lettered', payload: {type: 'text'}}},
@@ -2107,7 +2154,7 @@ export class MessageRepository {
           mentions: this.toStoredMentions(mentions),
           quote: QuoteEntity === undefined ? undefined : {messageId: QuoteEntity.messageId, userId: QuoteEntity.userId},
           attachments: isNonEmptyArray(attachments) ? attachments : undefined,
-          expireAfterMillis,
+          userRequestedTimerMillis,
         };
       });
     const outcome = await this.outboxKinds.message.enqueue({
@@ -2152,7 +2199,11 @@ export class MessageRepository {
       return this.holdForPermission(payload.messageId, [conversation], 'mark-declined');
     }
 
-    const message = await this.buildOutboxText(conversation, payload);
+    const message = await this.buildOutboxText(
+      conversation,
+      payload,
+      await this.showTimerToSend(conversation, payload),
+    );
     const sendResult = await this.sendShownMessage(conversation, payload.messageId, message, signal);
     if (sendResult.outcome === 'attempt-succeeded') {
       this.activeFireAndForgetInvoker.fireAndForget(() => {
@@ -2321,11 +2372,11 @@ export class MessageRepository {
     payload: ShownPayload,
   ): Promise<GenericMessage | undefined> {
     if (!('type' in payload)) {
-      return this.buildOutboxPing(conversation, payload);
+      return this.buildOutboxPing(conversation, payload, this.timerToSendOf(conversation, payload));
     }
     switch (payload.type) {
       case 'text':
-        return this.buildOutboxText(conversation, payload);
+        return this.buildOutboxText(conversation, payload, this.timerToSendOf(conversation, payload));
       case 'edit':
         return this.buildOutboxEdit(conversation, payload);
       case 'asset':
@@ -2349,14 +2400,13 @@ export class MessageRepository {
       this.logger.error('Error while building metadata for asset', {error});
       return;
     }
-    const expireAfterMillis = this.timerOf(conversation);
-    const message = this.wrapInTimer(MessageBuilder.buildFileMetaDataMessage({metaData}), expireAfterMillis);
+    const message = this.wrapInTimer(MessageBuilder.buildFileMetaDataMessage({metaData}), this.timerOf(conversation));
     const payload: AssetMessagePayload = {
       type: 'asset',
       conversationId: conversation.qualifiedId,
       messageId: message.messageId,
       asImage,
-      expireAfterMillis,
+      userRequestedTimerMillis: conversation.userRequestedMessageTimer(),
     };
     const enqueued = this.enqueueAssetOperation(payload);
     // Tracked before the enqueue settles, so that the first attempt waits until the asset is shown with its bytes.
@@ -2400,7 +2450,7 @@ export class MessageRepository {
       await this.markMessage(conversation, messageId, StatusType.FAILED, 'rejected');
       return;
     }
-    const expireAfterMillis = await this.timerOfShown(conversation, messageId);
+    const userRequestedTimerMillis = await this.timerOfShown(conversation, messageId);
     const payload = match(this.outboxKinds.message.find(messageId))
       .with(
         {outcome: 'operation-found', operation: {state: 'dead-lettered', payload: {type: 'asset'}}},
@@ -2416,7 +2466,7 @@ export class MessageRepository {
           conversationId: conversation.qualifiedId,
           messageId,
           asImage,
-          expireAfterMillis,
+          userRequestedTimerMillis,
         };
       });
     if (!this.isAccepted(await this.enqueueAssetOperation(payload))) {
@@ -2478,7 +2528,11 @@ export class MessageRepository {
     payload: AssetMessagePayload,
     signal: AbortSignal,
   ): Promise<AttemptOutcome> {
-    const message = await this.buildOutboxAsset(conversation, payload);
+    const message = await this.buildOutboxAsset(
+      conversation,
+      payload,
+      await this.showTimerToSend(conversation, payload),
+    );
     if (message === undefined) {
       return this.failShownMessage(conversation, payload.messageId, {
         type: 'rejected',
@@ -2497,7 +2551,7 @@ export class MessageRepository {
     const payload: PingPayload = {
       conversationId: conversation.qualifiedId,
       messageId: createUuid(),
-      expireAfterMillis: this.timerOf(conversation),
+      userRequestedTimerMillis: conversation.userRequestedMessageTimer(),
     };
     const enqueued = this.outboxKinds.ping.enqueue({
       payload,
@@ -2525,7 +2579,7 @@ export class MessageRepository {
       // A declined ping is deleted like any ping that can't go out, and leaves the screen with it.
       return this.holdForPermission(payload.messageId, [conversation], 'delete');
     }
-    const ping = this.buildOutboxPing(conversation, payload);
+    const ping = this.buildOutboxPing(conversation, payload, await this.showTimerToSend(conversation, payload));
     return this.sendSilently(ping, conversation, {failFast: true, abortSignal: signal, syncTimestamp: true});
   };
 
@@ -3433,6 +3487,7 @@ export class MessageRepository {
   private async buildOutboxText(
     conversation: Conversation,
     payload: OutboxTextPayload,
+    timerMillis: number | undefined,
     quote?: OutgoingQuote,
   ): Promise<GenericMessage> {
     const text = this.decorateTextMessage({text: payload.text}, conversation, {
@@ -3442,7 +3497,7 @@ export class MessageRepository {
     const message = isNonEmptyArray(payload.attachments)
       ? MessageBuilder.buildMultipartMessage(payload.attachments, text, payload.messageId)
       : MessageBuilder.buildTextMessage(text, payload.messageId);
-    return this.wrapInTimer(message, payload.expireAfterMillis);
+    return this.wrapInTimer(message, timerMillis);
   }
 
   private buildOutboxEdit(conversation: Conversation, payload: OutboxEditPayload): GenericMessage {
@@ -3463,14 +3518,18 @@ export class MessageRepository {
       : MessageBuilder.buildEditedTextMessage(text, payload.messageId);
   }
 
-  private buildOutboxPing(conversation: Conversation, {messageId, expireAfterMillis}: PingPayload): GenericMessage {
+  private buildOutboxPing(
+    conversation: Conversation,
+    {messageId}: PingPayload,
+    timerMillis: number | undefined,
+  ): GenericMessage {
     const ping = MessageBuilder.buildPingMessage({
       expectsReadConfirmation: this.expectReadReceipt(conversation),
       hotKnock: false,
       legalHoldStatus: conversation.legalHoldStatus(),
     });
     ping.messageId = messageId;
-    return this.wrapInTimer(ping, expireAfterMillis);
+    return this.wrapInTimer(ping, timerMillis);
   }
 
   private async uploadOutboxAsset(
@@ -3518,6 +3577,7 @@ export class MessageRepository {
   private async buildOutboxAsset(
     conversation: Conversation,
     payload: AssetMessagePayload,
+    timerMillis: number | undefined,
   ): Promise<GenericMessage | undefined> {
     const record = await this.eventService.loadEvent(conversation.id, payload.messageId);
     const upload = record === undefined ? undefined : readRecordedUpload(record);
@@ -3543,7 +3603,7 @@ export class MessageRepository {
       meta,
       asset,
     );
-    return this.wrapInTimer(message, payload.expireAfterMillis);
+    return this.wrapInTimer(message, timerMillis);
   }
 
   /** A message that is gone is left alone. */

@@ -48,8 +48,8 @@ const attachmentsSchema = z.custom<NonNullable<MultiPartContent['attachments']>>
 
 const mayBeDeliveredSchema = z.literal(true).optional();
 
-/** The self-deleting timer the conversation had when the message was written; absent when it had none */
-const expireAfterMillisSchema = z.number().positive().optional();
+/** The self-deleting timer the user had chosen when the message was written, whether or not an admin enforced one; absent when none */
+const userRequestedTimerMillisSchema = z.number().positive().optional();
 
 const textSchema = z.object({
   type: z.literal('text'),
@@ -59,7 +59,7 @@ const textSchema = z.object({
   mentions: z.array(mentionSchema),
   quote: quoteSchema.optional(),
   attachments: attachmentsSchema.optional(),
-  expireAfterMillis: expireAfterMillisSchema,
+  userRequestedTimerMillis: userRequestedTimerMillisSchema,
   mayBeDelivered: mayBeDeliveredSchema,
 });
 
@@ -68,7 +68,7 @@ const assetSchema = z.object({
   conversationId: conversationIdSchema,
   messageId: messageIdSchema,
   asImage: z.boolean(),
-  expireAfterMillis: expireAfterMillisSchema,
+  userRequestedTimerMillis: userRequestedTimerMillisSchema,
   mayBeDelivered: mayBeDeliveredSchema,
 });
 
@@ -129,7 +129,7 @@ const receiptPayloadSchema = z.discriminatedUnion('type', [
 const pingPayloadSchema = z.object({
   conversationId: conversationIdSchema,
   messageId: messageIdSchema,
-  expireAfterMillis: expireAfterMillisSchema,
+  userRequestedTimerMillis: userRequestedTimerMillisSchema,
 });
 
 export type StoredMention = z.infer<typeof mentionSchema>;

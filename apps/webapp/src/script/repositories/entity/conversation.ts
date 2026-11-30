@@ -186,6 +186,10 @@ export class Conversation {
   public readonly messages: ko.PureComputed<Message[]>;
   public readonly initialMessage: ko.Observable<Message | undefined>;
   public readonly messageTimer: ko.PureComputed<number>;
+  /** The timer that the team or the conversation sets for everyone, without the user's own choice; `undefined` when none */
+  public readonly adminEnforcedMessageTimer: ko.PureComputed<number | undefined>;
+  /** The timer the user chose for themselves, whether or not an admin enforces one; `undefined` when none or when self-deleting messages are unavailable here */
+  public readonly userRequestedMessageTimer: ko.PureComputed<number | undefined>;
   public readonly name: ko.Observable<string>;
   public readonly notificationState: ko.PureComputed<number>;
   public readonly participating_user_ets: ko.ObservableArray<User>;
@@ -559,6 +563,30 @@ export class Conversation {
         return this.localMessageTimer();
       }
       return 0;
+    });
+    this.userRequestedMessageTimer = ko.pureComputed(() => {
+      if (isFunction(this.cellsState) && this.cellsState() !== CONVERSATION_CELLS_STATE.DISABLED) {
+        return undefined;
+      }
+      if (!this.teamState.isSelfDeletingMessagesEnabled()) {
+        return undefined;
+      }
+      const localMessageTimer = this.localMessageTimer();
+      return isNumber(localMessageTimer) && localMessageTimer > 0 ? localMessageTimer : undefined;
+    });
+    this.adminEnforcedMessageTimer = ko.pureComputed(() => {
+      if (isFunction(this.cellsState) && this.cellsState() !== CONVERSATION_CELLS_STATE.DISABLED) {
+        return undefined;
+      }
+      if (!this.teamState.isSelfDeletingMessagesEnabled()) {
+        return undefined;
+      }
+      const enforcedTimeout = this.teamState.getEnforcedSelfDeletingMessagesTimeout();
+      if (isNumber(enforcedTimeout) && enforcedTimeout > 0) {
+        return enforcedTimeout;
+      }
+      const globalMessageTimer = this.globalMessageTimer();
+      return globalMessageTimer !== null && globalMessageTimer > 0 ? globalMessageTimer : undefined;
     });
     this.hasGlobalMessageTimer = ko.pureComputed(() => {
       const globalMessageTimer = this.globalMessageTimer();
