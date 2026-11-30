@@ -92,7 +92,7 @@ describe('participant network statistics preview', () => {
     });
   });
 
-  it('shows separate received video tracks without inventing an aggregate', async () => {
+  it('keeps one media card across slot changes and summarizes concurrent streams', async () => {
     const user = userEvent.setup();
     render(
       <ParticipantNetworkStats
@@ -100,15 +100,20 @@ describe('participant network statistics preview', () => {
         isSelf={false}
         sample={{
           ...peerSample,
-          video: [...peerSample.video, {bitrate: 420000, jitter: 20, loss: 1, width: 640, height: 360, fps: 15}],
+          video: [{...peerSample.video[0], trackId: 'current-main'}, {trackId: 'current-secondary', bitrate: 420000, jitter: 20, loss: 1, width: 640, height: 360, fps: 15}],
         }}
+        history={[{receivedAt: Date.now() - 1000, intervalSeconds: 1, sample: {...peerSample, receivedAt: Date.now() - 1000, video: [{...peerSample.video[0], trackId: 'old-slot'}]}}]}
       />,
     );
     await user.click(screen.getByRole('button', {name: 'Network statistics for Alice'}));
-    expect(screen.getByText('Video · Track 1')).toBeInTheDocument();
-    expect(screen.getByText('Video · Track 2')).toBeInTheDocument();
-    expect(screen.getByText('420 kbit/s')).toBeInTheDocument();
-    expect(screen.getByText('640 × 360')).toBeInTheDocument();
+    expect(screen.getAllByRole('region', {name: 'Video statistics'})).toHaveLength(1);
+    expect(screen.getAllByRole('region', {name: 'Audio statistics'})).toHaveLength(1);
+    expect(screen.queryByText(/Track \d/)).not.toBeInTheDocument();
+    expect(screen.queryByText('No video')).not.toBeInTheDocument();
+    expect(screen.getByText('1.5 Mbit/s')).toBeInTheDocument();
+    expect(screen.getByText('20 ms')).toBeInTheDocument();
+    expect(screen.getByText('1%', {selector: 'dd'})).toBeInTheDocument();
+    expect(screen.getByText('1280 × 720')).toBeInTheDocument();
   });
 
   it('offers the agreed intervals in self statistics and shows Off for peers too', async () => {
@@ -170,15 +175,15 @@ describe('participant network statistics preview', () => {
       expect(screen.queryByRole('img', {name: /history over/})).not.toBeInTheDocument();
       await user.click(screen.getByRole('button', {name: 'Network statistics for Alice'}));
       expect(screen.getByText('No video')).toBeInTheDocument();
-      expect(screen.getByRole('img', {name: /Video 1 Bandwidth history/})).toBeInTheDocument();
+      expect(screen.getByRole('img', {name: /Video Bandwidth history/})).toBeInTheDocument();
       const complete = [...history, {receivedAt: resumed.receivedAt, intervalSeconds: 1, sample: resumed}];
       view.rerender(<ParticipantNetworkStats name="Alice" isSelf={false} sample={resumed} history={complete} />);
       expect(screen.queryByText('No video')).not.toBeInTheDocument();
-      expect(screen.getByRole('img', {name: /Video 1 Bandwidth history/}).querySelectorAll('polyline')).toHaveLength(2);
+      expect(screen.getByRole('img', {name: /Video Bandwidth history/}).querySelectorAll('polyline')).toHaveLength(2);
       act(() => { jest.advanceTimersByTime(NETWORK_STATS_HISTORY_WINDOW_MS); });
       view.rerender(<ParticipantNetworkStats name="Alice" isSelf={false} history={complete} />);
       expect(screen.getByText('No video')).toBeInTheDocument();
-      expect(screen.queryByRole('img', {name: /Video 1 Bandwidth history/})).not.toBeInTheDocument();
+      expect(screen.queryByRole('img', {name: /Video Bandwidth history/})).not.toBeInTheDocument();
     } finally {
       view.unmount();
       jest.useRealTimers();

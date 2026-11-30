@@ -1017,6 +1017,7 @@ export const VideoControls: FunctionComponent<VideoControlsProps> = ({
                 variant="toolbar"
                 sample={networkStats}
                 history={networkStatsHistory}
+                isScreensharing={selfSharesScreen}
               />
             </li>
             {isInCallHandRaiseControlVisible && (

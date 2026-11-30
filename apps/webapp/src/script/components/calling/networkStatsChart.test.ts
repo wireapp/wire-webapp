@@ -1,4 +1,4 @@
-import {networkHistorySegments, videoIsAvailable} from './networkStatsChart';
+import {networkHistorySegments, videoIsAvailable, summarizeNetworkMedia} from './networkStatsChart';
 import type {NetworkStatsHistoryEntry} from '../../repositories/calling/networkStatsHistory';
 import type {ParticipantNetworkSample} from '../../repositories/calling/participantNetworkStats';
 
@@ -29,5 +29,25 @@ describe('network history graph segments', () => {
     expect(videoIsAvailable({...sample(1000).video[0], width: 0, height: 0, fps: 0, bitrate: 0})).toBe(false);
     expect(videoIsAvailable({...sample(1000).video[0], fps: -1, bitrate: -1})).toBe(false);
     expect(videoIsAvailable(sample(1000).video[0])).toBe(true);
+  });
+
+  it('starts a new segment on a slot change without needing a missing sample', () => {
+    const first = point(1000);
+    const replacement = point(2000);
+    if (replacement.sample === undefined) { throw new Error('Missing sample'); }
+    replacement.sample.video[0].trackId = 'replacement';
+    const segments = networkHistorySegments([first, replacement], select, 2000,
+      value => {return summarizeNetworkMedia(value.video, 'video')?.sourceKey});
+    expect(segments.map(segment => { return segment.length; })).toEqual([1, 1]);
+  });
+
+  it('ignores array ordering and sums bandwidth while keeping worst-case jitter and loss', () => {
+    const first = {...sample(1000).video[0], trackId: 'first', bitrate: 100, jitter: 3, loss: 0.5};
+    const second = {...first, trackId: 'second', bitrate: 200, jitter: 10, loss: 2};
+    const combined = summarizeNetworkMedia([first, second], 'video');
+    expect(combined?.metrics).toMatchObject({bitrate: 300, jitter: 10, loss: 2});
+    expect(summarizeNetworkMedia([second, first], 'video')).toEqual(combined);
+    expect(summarizeNetworkMedia([], 'audio')).toBeUndefined();
+    expect(summarizeNetworkMedia([{...first, bitrate: -1}, second], 'video')?.metrics.bitrate).toBe(-1);
   });
 });

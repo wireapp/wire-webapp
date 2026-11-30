@@ -97,7 +97,14 @@ export const networkStatsDialog: CSSObject = {
   },
   '.quality strong': {display: 'flex', alignItems: 'center', gap: 6, fontSize: 12},
   '.quality i': {width: 7, height: 7, background: '#27883e', borderRadius: '50%'},
-  section: {borderTop: '1px solid var(--separator-color)', paddingTop: 10, marginTop: 10},
+  section: {
+    background: 'var(--app-bg-secondary)',
+    border: '1px solid var(--separator-color)',
+    borderRadius: 12,
+    padding: 12,
+    marginTop: 12,
+    overflow: 'hidden',
+  },
   h3: {fontSize: 13, fontWeight: 600, margin: '0 0 5px'},
 };
 

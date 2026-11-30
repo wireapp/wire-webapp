@@ -223,7 +223,13 @@ const GroupVideoGridTile: FunctionComponent<GroupVideoGridTileProps> = ({
       {nameContainer}
 
       {!minimized && !isSelfParticipant && (
-        <ParticipantNetworkStats name={name} isSelf={false} sample={networkStats} history={networkStatsHistory} />
+        <ParticipantNetworkStats
+          name={name}
+          isSelf={false}
+          sample={networkStats}
+          history={networkStatsHistory}
+          isScreensharing={sharesScreen}
+        />
       )}
 
       {(hasPausedVideo || isSwitchingVideoResolution || doVideoReconnecting) && (
