@@ -38,9 +38,10 @@ type HttpClientDependenciesForTest = {
   readonly setTimeout: jest.Mock<ReturnType<typeof globalThis.setTimeout>, [() => void, number]>;
 };
 
+const reportedDetachedErrors: unknown[] = [];
 const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
-  reportError() {
-    return undefined;
+  reportError(error: unknown) {
+    reportedDetachedErrors.push(error);
   },
 });
 
@@ -84,6 +85,7 @@ describe('HttpClient', () => {
 
   afterEach(async () => {
     await fireAndForgetInvokerForTest.waitUntilAllSettled();
+    expect(reportedDetachedErrors.splice(0)).toEqual([]);
     nock.cleanAll();
     nock.restore();
   });

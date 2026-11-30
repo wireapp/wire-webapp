@@ -26,15 +26,17 @@ import {APIClient} from '../apiClient';
 import {Config, MINIMUM_API_VERSION} from '../config';
 import {MeetingRecurrenceFrequency} from './meetingRecurrence';
 
+const reportedDetachedErrors: unknown[] = [];
 const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
-  reportError() {
-    return undefined;
+  reportError(error: unknown) {
+    reportedDetachedErrors.push(error);
   },
 });
 
 describe('MeetingsAPI', () => {
   afterEach(async () => {
     await fireAndForgetInvokerForTest.waitUntilAllSettled();
+    expect(reportedDetachedErrors.splice(0)).toEqual([]);
   });
 
   const testConfig: Config & {readonly fireAndForgetInvoker: FireAndForgetInvoker} = {

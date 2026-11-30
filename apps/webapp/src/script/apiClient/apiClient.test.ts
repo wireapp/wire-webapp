@@ -39,9 +39,10 @@ import {BackendErrorLabel, StatusCode} from './http';
 import {Self, SelfAPI} from './self';
 import {UserAPI, UserType} from './user';
 
+const reportedDetachedErrors: unknown[] = [];
 const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
-  reportError() {
-    return undefined;
+  reportError(error: unknown) {
+    reportedDetachedErrors.push(error);
   },
 });
 
@@ -61,6 +62,7 @@ describe('APIClient', () => {
 
   afterEach(async () => {
     await fireAndForgetInvokerForTest.waitUntilAllSettled();
+    expect(reportedDetachedErrors.splice(0)).toEqual([]);
     nock.cleanAll();
     nock.restore();
   });

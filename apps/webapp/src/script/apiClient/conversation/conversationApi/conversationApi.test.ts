@@ -29,9 +29,10 @@ import {ConversationAPI} from './conversationApi';
 import {AccessTokenStore} from '../../auth';
 import {HttpClient} from '../../http';
 
+const reportedDetachedErrors: unknown[] = [];
 const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
-  reportError() {
-    return undefined;
+  reportError(error: unknown) {
+    reportedDetachedErrors.push(error);
   },
 });
 
@@ -74,6 +75,7 @@ const generateQualifiedId = (): {domain: string; id: ReturnType<typeof randomUUI
 describe('ConversationAPI', () => {
   afterEach(async () => {
     await fireAndForgetInvokerForTest.waitUntilAllSettled();
+    expect(reportedDetachedErrors.splice(0)).toEqual([]);
   });
 
   describe('getConversationList', () => {

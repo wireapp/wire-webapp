@@ -43,9 +43,10 @@ import {HttpClient} from '../http';
 import {cellsConfigMock} from '../mocks/cells';
 import {nodePlatform} from '../shims/node/platform';
 
+const reportedDetachedErrors: unknown[] = [];
 const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
-  reportError() {
-    return undefined;
+  reportError(error: unknown) {
+    reportedDetachedErrors.push(error);
   },
 });
 
@@ -62,6 +63,7 @@ describe('CellsAPI', () => {
 
   afterEach(async () => {
     await fireAndForgetInvokerForTest.waitUntilAllSettled();
+    expect(reportedDetachedErrors.splice(0)).toEqual([]);
   });
 
   beforeEach(() => {

@@ -30,9 +30,10 @@ import {AccessTokenStore} from '../../auth/accessTokenStore';
 import {Cookie} from '../../auth/cookie';
 import {CookieStore} from '../../auth/cookieStore';
 import {HttpClient} from '../../http/httpClient';
+const reportedDetachedErrors: unknown[] = [];
 const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
-  reportError() {
-    return undefined;
+  reportError(error: unknown) {
+    reportedDetachedErrors.push(error);
   },
 });
 
@@ -45,6 +46,7 @@ describe('browser cookies', () => {
 
   afterEach(async () => {
     await fireAndForgetInvokerForTest.waitUntilAllSettled();
+    expect(reportedDetachedErrors.splice(0)).toEqual([]);
     nock.cleanAll();
     nock.restore();
     CookieStore.deleteCookie();

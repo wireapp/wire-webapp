@@ -25,9 +25,10 @@ import {AccessTokenStore} from '../../auth';
 import {HttpClient} from '../../http';
 import {nodePlatform} from '../../shims/node/platform';
 
+const reportedDetachedErrors: unknown[] = [];
 const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
-  reportError() {
-    return undefined;
+  reportError(error: unknown) {
+    reportedDetachedErrors.push(error);
   },
 });
 
@@ -98,4 +99,12 @@ const getAllNotificationsResult = (): ReturnType<NotificationAPI['getAllNotifica
   return notificationAPI.getAllNotifications(mockedClientId, mockedNotificationId);
 };
 
-export {client, notificationAPI, getAllNotificationsResult, mockedResultData, mockedNotificationId};
+export {
+  client,
+  fireAndForgetInvokerForTest,
+  getAllNotificationsResult,
+  mockedNotificationId,
+  mockedResultData,
+  notificationAPI,
+  reportedDetachedErrors,
+};

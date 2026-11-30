@@ -23,9 +23,10 @@ import type {Config} from './config';
 import {Priority} from './priority';
 import {PriorityQueue} from './priorityQueue';
 
+const reportedDetachedErrors: unknown[] = [];
 const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
-  reportError() {
-    return undefined;
+  reportError(error: unknown) {
+    reportedDetachedErrors.push(error);
   },
 });
 
@@ -46,6 +47,7 @@ describe('PriorityQueue', () => {
     }
 
     await fireAndForgetInvokerForTest.waitUntilAllSettled();
+    expect(reportedDetachedErrors.splice(0)).toEqual([]);
   });
 
   describe('"add"', () => {

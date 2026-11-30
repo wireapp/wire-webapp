@@ -26,13 +26,19 @@ import {APIClient} from '../apiClient';
 import {ClientType} from '../client/clientType';
 import {StatusCode} from '../http';
 
+const reportedDetachedErrors: unknown[] = [];
 const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
-  reportError() {
-    return undefined;
+  reportError(error: unknown) {
+    reportedDetachedErrors.push(error);
   },
 });
 
 describe('AuthAPI', () => {
+  afterEach(async () => {
+    await fireAndForgetInvokerForTest.waitUntilAllSettled();
+    expect(reportedDetachedErrors.splice(0)).toEqual([]);
+  });
+
   it('sets the client to permanent', async () => {
     using apiClient = new APIClient({platform: nodePlatform, fireAndForgetInvoker: fireAndForgetInvokerForTest});
 
