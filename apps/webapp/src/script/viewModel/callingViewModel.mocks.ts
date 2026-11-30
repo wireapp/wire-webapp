@@ -17,7 +17,6 @@
  *
  */
 
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import ko from 'knockout';
 import {container} from 'tsyringe';
@@ -26,6 +25,7 @@ import {CALL_TYPE, CONV_TYPE} from '@wireapp/avs';
 
 import {CallingViewModel} from './callingViewModel';
 
+import {createExecutingFireAndForgetInvokerForTest} from '../page/testSupport/rootContextTestSupport';
 import type {AudioRepository} from '../repositories/audio/audioRepository';
 import {Call} from '../repositories/calling/call';
 import {CallingRepository} from '../repositories/calling/callingRepository';
@@ -80,9 +80,9 @@ export function buildCall(conversation: Conversation, convType = CONV_TYPE.ONEON
 
 export function buildCallingViewModel(
   translate: Translate,
+  fireAndForgetInvoker: FireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest(),
 ): readonly [CallingViewModel, {readonly core: Core; readonly fireAndForgetInvoker: FireAndForgetInvoker}] {
   const mockCore = container.resolve(Core);
-  const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: jest.fn()});
   const callingViewModel = new CallingViewModel(
     mockCallingRepository,
     mockAudioRepository,

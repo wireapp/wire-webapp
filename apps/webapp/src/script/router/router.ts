@@ -39,7 +39,6 @@ export const configureRouterClock = (clock: Clock): void => {
 
 let routes: Routes = {};
 let fireAndForgetInvoker: FireAndForgetInvoker | undefined;
-let hasRegisteredRouteChangeListener = false;
 
 /**
  * Matches the current URL path against configured routes and triggers the appropriate handler.
@@ -112,9 +111,12 @@ function handleRouteChange(): void {
     return;
   }
 
-  fireAndForgetInvoker.fireAndForget(async () => {
-    await parseRoute();
-  });
+  const routeCompletion = parseRoute();
+  if (!isUndefined(routeCompletion)) {
+    fireAndForgetInvoker.fireAndForget(async () => {
+      return routeCompletion;
+    });
+  }
 }
 
 type ConfigureRoutesOptions = {
@@ -127,11 +129,7 @@ export function configureRoutes(options: ConfigureRoutesOptions): void {
   routes = {...defaultRoute, ...routeDefinitions};
   fireAndForgetInvoker = configuredFireAndForgetInvoker;
 
-  if (!hasRegisteredRouteChangeListener) {
-    window.addEventListener('hashchange', handleRouteChange);
-    hasRegisteredRouteChangeListener = true;
-  }
-
+  window.addEventListener('hashchange', handleRouteChange);
   handleRouteChange();
 }
 
@@ -154,10 +152,6 @@ export const setHistoryParam = (path: string): boolean => {
     // never run. Force route re-evaluation async, matching the timing of a real hashchange, so
     // callers that synchronously update content state right after calling this still take effect
     // first.
-    if (isUndefined(fireAndForgetInvoker)) {
-      return shouldDefer;
-    }
-
     routerClock.setTimeout(() => {
       if (!isConversationListTab(useSidebarStore.getState().currentTab)) {
         return;

@@ -232,7 +232,7 @@ describe('ChooseScreen', () => {
       options?: MatcherOptions | undefined,
       waitForElementOptions?: waitForOptions | undefined,
     ) => Promise<HTMLElement[]>;
-    props: {cancelSelection: jest.Mock<any, any, any>; choose: jest.Mock<any, any, any>};
+    props: {choose: jest.Mock<any, any, any>};
     focusContext: {
       targetDocument: Document;
       createFocusRestorationCallback: () => jest.Mock<any, any, any>;
@@ -246,7 +246,7 @@ describe('ChooseScreen', () => {
     const focusContext = createFocusContext();
     (captureModalFocusContext as jest.Mock).mockReturnValue(focusContext);
 
-    const props = {cancelSelection: jest.fn(), choose: jest.fn()};
+    const props = {choose: jest.fn()};
     const renderedComponent = render(<ChooseScreen {...props} />, {wrapper: rootProviderWrapper});
 
     return {props, focusContext, ...renderedComponent};
@@ -275,16 +275,15 @@ describe('ChooseScreen', () => {
   });
 
   it('calls cancel on escape', () => {
-    const {props} = setup();
+    setup();
 
     fireEvent.keyDown(document, {code: 'Escape', key: 'Escape'});
     expect(callState.selectableScreens()).toEqual([]);
     expect(callState.selectableWindows()).toEqual([]);
-    expect(props.cancelSelection).toHaveBeenCalledTimes(1);
   });
 
   it('calls cancel on cancel button click', () => {
-    const {container, props} = setup();
+    const {container} = setup();
 
     const cancelButton = container.querySelector('[data-uie-name="do-choose-screen-cancel"]');
     expect(cancelButton).not.toBeNull();
@@ -292,7 +291,6 @@ describe('ChooseScreen', () => {
     fireEvent.click(requireValueForTest(cancelButton));
     expect(callState.selectableScreens()).toEqual([]);
     expect(callState.selectableWindows()).toEqual([]);
-    expect(props.cancelSelection).toHaveBeenCalledTimes(1);
   });
 
   it('chooses the correct screens on click', () => {

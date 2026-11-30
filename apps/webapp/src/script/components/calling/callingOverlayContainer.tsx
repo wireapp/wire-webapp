@@ -43,7 +43,6 @@ interface CallingContainerProps {
   readonly propertiesRepository: PropertiesRepository;
   readonly callingRepository: CallingRepository;
   readonly fireAndForgetInvoker: FireAndForgetInvoker;
-  readonly cancelScreenSelection: () => void;
   readonly callState?: CallState;
   readonly toggleScreenshare: (call: Call, desktopScreenShareMenu: DesktopScreenShareMenu) => void;
 }
@@ -68,7 +67,6 @@ function CallingContainerWithJoinedCall({
   propertiesRepository,
   callingRepository,
   fireAndForgetInvoker,
-  cancelScreenSelection,
   callState,
   joinedCall,
   toggleScreenshare,
@@ -207,7 +205,9 @@ function CallingContainerWithJoinedCall({
           switchMicrophoneInput={switchMicrophoneInput}
           switchSpeakerOutput={switchSpeakerOutput}
           switchVideoBackgroundEffect={effect => {
-            return callingRepository.switchVideoBackgroundEffect(effect);
+            fireAndForgetInvoker.fireAndForget(async () => {
+              await callingRepository.switchVideoBackgroundEffect(effect);
+            });
           }}
           fireAndForgetInvoker={fireAndForgetInvoker}
           setMaximizedParticipant={setMaximizedParticipant}
@@ -220,9 +220,7 @@ function CallingContainerWithJoinedCall({
         />
       )}
 
-      {isScreenshareActive && (
-        <ChooseScreen cancelSelection={cancelScreenSelection} choose={callingRepository.onChooseScreen} />
-      )}
+      {isScreenshareActive && <ChooseScreen choose={callingRepository.onChooseScreen} />}
     </Fragment>
   );
 }

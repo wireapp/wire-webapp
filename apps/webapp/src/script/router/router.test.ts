@@ -18,28 +18,23 @@
  */
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
-import {createFireAndForgetInvoker, type FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {waitFor} from '@testing-library/react';
 
 import {SidebarTabs, useSidebarStore} from '../page/leftSidebar/panels/conversations/useSidebarStore';
+import {
+  createExecutingFireAndForgetInvokerForTest,
+  expectFireAndForgetInvokerErrorsForTest,
+} from '../page/testSupport/rootContextTestSupport';
 
 import {configureRouterClock, configureRoutes, navigate, setHistoryParam} from './router';
 
-function createTestFireAndForgetInvoker(): FireAndForgetInvoker {
-  return createFireAndForgetInvoker({
-    reportError() {
-      return undefined;
-    },
-  });
-}
-
 function configureTestRoutes(routeDefinitions: Parameters<typeof configureRoutes>[0]['routeDefinitions']): void {
-  configureRoutes({routeDefinitions, fireAndForgetInvoker: createTestFireAndForgetInvoker()});
+  configureRoutes({routeDefinitions, fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest()});
 }
 
 describe('Router', () => {
   afterEach(() => {
-    window.location.hash = '#';
+    window.history.replaceState(null, '', '#');
   });
 
   describe('configureRoutes', () => {
@@ -54,44 +49,25 @@ describe('Router', () => {
 
     it('reports route handler failures through the configured invoker', async () => {
       const error = new Error('route failed');
-      const reportError = jest.fn();
-      const fireAndForgetInvoker = createFireAndForgetInvoker({reportError});
-      const unhandledRejectionReasons: unknown[] = [];
-      function recordUnhandledRejection(reason: unknown): void {
-        unhandledRejectionReasons.push(reason);
-      }
-
-      process.on('unhandledRejection', recordUnhandledRejection);
-      try {
-        configureRoutes({
-          routeDefinitions: {
-            '/': async () => {
-              throw error;
-            },
+      const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+      window.history.replaceState(null, '', '#/');
+      configureRoutes({
+        routeDefinitions: {
+          '/': async () => {
+            throw error;
           },
-          fireAndForgetInvoker,
-        });
+        },
+        fireAndForgetInvoker,
+      });
 
-        await fireAndForgetInvoker.waitUntilAllSettled();
-        await new Promise<void>(resolve => {
-          window.setTimeout(resolve, 0);
-        });
-
-        expect(reportError).toHaveBeenCalledWith(error);
-        expect(unhandledRejectionReasons).toEqual([]);
-      } finally {
-        process.off('unhandledRejection', recordUnhandledRejection);
-      }
+      await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker, [error]);
     });
 
     it('keeps one stable hash listener when routes are configured more than once', async () => {
-      window.location.hash = '#/conversation/uuid';
-      await new Promise<void>(resolve => {
-        window.setTimeout(resolve, 0);
-      });
+      window.history.replaceState(null, '', '#/conversation/uuid');
 
-      const firstInvoker = createTestFireAndForgetInvoker();
-      const secondInvoker = createTestFireAndForgetInvoker();
+      const firstInvoker = createExecutingFireAndForgetInvokerForTest();
+      const secondInvoker = createExecutingFireAndForgetInvokerForTest();
       const firstRoute = jest.fn();
       const secondRoute = jest.fn();
 

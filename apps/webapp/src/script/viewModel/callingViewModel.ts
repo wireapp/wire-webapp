@@ -18,7 +18,7 @@
  */
 
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
-import {isNonEmptyString, isUndefined} from '@sindresorhus/is';
+import {isUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 import ko from 'knockout';
 import {noop} from 'noop-esm';
@@ -44,7 +44,7 @@ import {ConversationState} from '../repositories/conversation/conversationState'
 import {ConversationVerificationState} from '../repositories/conversation/conversationVerificationState';
 import type {Conversation} from '../repositories/entity/conversation';
 import type {User} from '../repositories/entity/user';
-import type {MediaDevicesHandler} from '../repositories/media/mediaDevicesHandler';
+import type {ElectronDesktopCapturerSource, MediaDevicesHandler} from '../repositories/media/mediaDevicesHandler';
 import type {MediaStreamHandler} from '../repositories/media/mediaStreamHandler';
 import {mediaDevicesStore} from '../repositories/media/useMediaDevicesStore';
 import {isPermissionGranted} from '../repositories/permission/permissionHandlers';
@@ -60,12 +60,6 @@ import {safeWindowOpen} from '../util/sanitizationUtil';
 import {WebAppEvents} from '../webAppEvents';
 
 const callStateSettleDelayInMilliseconds = 1000;
-
-type ActiveScreenShareSelection = {
-  readonly call: Call;
-  readonly selectionId: number;
-  readonly subscriptions: readonly ko.Subscription[];
-};
 
 export interface CallActions {
   answer: (call: Call, media?: CallMediaChoice) => Promise<boolean>;
@@ -91,9 +85,6 @@ export class CallingViewModel {
   readonly activeCalls: ko.PureComputed<Call[]>;
   readonly callActions: CallActions;
   readonly isSelfVerified: ko.Computed<boolean>;
-  private screenShareSelectionGeneration = 0;
-  private activeScreenShareSelection: ActiveScreenShareSelection | undefined;
-
   constructor(
     readonly callingRepository: CallingRepository,
     readonly audioRepository: AudioRepository,
@@ -154,16 +145,17 @@ export class CallingViewModel {
         return;
       }
 
-      this.fireAndForgetInvoker.fireAndForget(async () => {
-        await audioRepository.loop(soundId);
-        const stateSubscription = ko.computed(() => {
-          const shouldStopSound = call.state() !== initialCallState || !isUndefined(call.reason());
-          if (shouldStopSound) {
-            window.setTimeout(() => {
-              audioRepository.stop(soundId);
-              stateSubscription.dispose();
-            });
-          }
+      this.fireAndForgetInvoker.fireAndForget(() => {
+        return audioRepository.loop(soundId).then(() => {
+          const stateSubscription = ko.computed(() => {
+            const shouldStopSound = call.state() !== initialCallState || !isUndefined(call.reason());
+            if (shouldStopSound) {
+              window.setTimeout(() => {
+                audioRepository.stop(soundId);
+                stateSubscription.dispose();
+              });
+            }
+          });
         });
       });
     };
@@ -382,73 +374,61 @@ export class CallingViewModel {
       toggleMute: (call: Call, muteState: boolean) => {
         this.callingRepository.muteCall(call, muteState);
       },
-      toggleScreenshare: (call, desktopScreenShareMenu): void => {
-        if (!this.isCallAttemptActive(call)) {
-          this.onCancelScreenSelection();
-          return;
-        }
+      toggleScreenshare: (call, desktopScreenShareMenu): Promise<void> => {
+        const operation = (async (): Promise<void> => {
+          const selfParticipant = call.getSelfParticipant();
+          if (!isUndefined(selfParticipant) && selfParticipant.sharesScreen()) {
+            return this.callingRepository.toggleScreenshare(call);
+          }
 
-        const isAlreadySharingScreen = call.getSelfParticipant().sharesScreen();
-        if (isAlreadySharingScreen) {
-          this.onCancelScreenSelection();
-          this.fireAndForgetInvoker.fireAndForget(async () => {
-            if (!this.isCallAttemptActive(call)) {
-              return;
-            }
-
-            await this.callingRepository.toggleScreenshare(call);
-          });
-          return;
-        }
-
-        const selectionId = this.beginScreenShareSelection();
-
-        this.fireAndForgetInvoker.fireAndForget(async () => {
-          let didShowDesktopScreenSelection = false;
-
-          const showScreenSelection = async (): Promise<void> => {
-            didShowDesktopScreenSelection = true;
-            this.beginDesktopScreenSelection(selectionId, call, desktopScreenShareMenu);
-
-            let sources: Awaited<ReturnType<MediaDevicesHandler['getScreenSources']>>;
-            try {
-              sources = await this.mediaDevicesHandler.getScreenSources();
-            } catch (error: unknown) {
-              this.cancelScreenShareSelection(selectionId);
-              throw error;
-            }
-
-            if (!this.isActiveScreenShareSelection(selectionId)) {
-              return;
-            }
-
-            const screenSources = sources.filter(source => {
-              return source.id.startsWith('screen');
+          const showScreenSelection = (): Promise<void> => {
+            this.callState.desktopScreenShareMenu(desktopScreenShareMenu);
+            return new Promise(resolve => {
+              this.callingRepository.onChooseScreen = (deviceId: string): void => {
+                setScreenInputDeviceId(deviceId);
+                this.callState.selectableScreens([]);
+                this.callState.selectableWindows([]);
+                resolve();
+              };
+              this.fireAndForgetInvoker.fireAndForget(async () => {
+                const sources: ElectronDesktopCapturerSource[] = await this.mediaDevicesHandler.getScreenSources();
+                if (sources.length === 1) {
+                  this.callingRepository.onChooseScreen(sources[0].id);
+                  return;
+                }
+                this.callState.selectableScreens(
+                  sources.filter(source => {
+                    return source.id.startsWith('screen');
+                  }),
+                );
+                this.callState.selectableWindows(
+                  sources.filter(source => {
+                    return source.id.startsWith('window');
+                  }),
+                );
+              });
             });
-            const windowSources = sources.filter(source => {
-              return source.id.startsWith('window');
-            });
-            const firstValidSource = screenSources.at(0) ?? windowSources.at(0);
-            if (isUndefined(firstValidSource)) {
-              this.cancelScreenShareSelection(selectionId);
-              return;
-            }
-
-            if (sources.length === 1) {
-              this.callingRepository.onChooseScreen(firstValidSource.id);
-              return;
-            }
-
-            this.callState.selectableScreens(screenSources);
-            this.callState.selectableWindows(windowSources);
           };
 
-          await this.mediaStreamHandler.selectScreenToShare(showScreenSelection);
+          const screenSelectionPromise = this.mediaStreamHandler.selectScreenToShare(showScreenSelection);
+          screenSelectionPromise
+            .then(() => {
+              this.fireAndForgetInvoker.fireAndForget(async () => {
+                await this.callingRepository.toggleScreenshare(call);
+              });
+            })
+            .catch((error: unknown) => {
+              this.fireAndForgetInvoker.fireAndForget(async () => {
+                throw error;
+              });
+            });
+        })();
 
-          if (!didShowDesktopScreenSelection && this.isCurrentScreenShareSelection(selectionId)) {
-            this.finishNativeScreenSelection(selectionId, call);
-          }
+        this.fireAndForgetInvoker.fireAndForget(() => {
+          return operation;
         });
+
+        return operation;
       },
     };
   }
@@ -631,164 +611,5 @@ export class CallingViewModel {
 
   hasAccessToCamera(): boolean {
     return isPermissionGranted(PermissionType.CAMERA);
-  }
-
-  readonly onCancelScreenSelection = (): void => {
-    this.cancelScreenShareSelection();
-  };
-
-  private beginScreenShareSelection(): number {
-    this.cancelScreenShareSelection();
-
-    return this.screenShareSelectionGeneration;
-  }
-
-  private beginDesktopScreenSelection(
-    selectionId: number,
-    call: Call,
-    desktopScreenShareMenu: DesktopScreenShareMenu,
-  ): void {
-    if (!this.isCurrentScreenShareSelection(selectionId)) {
-      return;
-    }
-
-    if (!this.isCallAttemptActive(call)) {
-      this.cancelScreenShareSelection(selectionId);
-      return;
-    }
-
-    const callingViewModel = this;
-    function cancelSelectionWhenCallIsInactive(): void {
-      if (!callingViewModel.isCallAttemptActive(call)) {
-        callingViewModel.cancelScreenShareSelection(selectionId);
-      }
-    }
-
-    const subscriptions = [
-      call.endedAt.subscribe(cancelSelectionWhenCallIsInactive),
-      this.callState.calls.subscribe(cancelSelectionWhenCallIsInactive),
-    ];
-
-    this.activeScreenShareSelection = {call, selectionId, subscriptions};
-    this.callState.desktopScreenShareMenu(desktopScreenShareMenu);
-    this.callingRepository.onChooseScreen = (screenId: string): void => {
-      this.chooseScreenForSelection(selectionId, screenId);
-    };
-  }
-
-  private chooseScreenForSelection(selectionId: number, screenId: string): void {
-    if (!this.isActiveScreenShareSelection(selectionId)) {
-      return;
-    }
-
-    if (!isNonEmptyString(screenId)) {
-      this.cancelScreenShareSelection(selectionId);
-      return;
-    }
-
-    const activeScreenShareSelection = this.activeScreenShareSelection;
-    if (isUndefined(activeScreenShareSelection)) {
-      return;
-    }
-
-    this.finishScreenShareSelection(selectionId);
-    mediaDevicesStore.getState().setScreenInputDeviceId(screenId);
-    this.fireAndForgetInvoker.fireAndForget(async () => {
-      if (!this.isCallAttemptActive(activeScreenShareSelection.call)) {
-        return;
-      }
-
-      await this.callingRepository.toggleScreenshare(activeScreenShareSelection.call);
-    });
-  }
-
-  private finishNativeScreenSelection(selectionId: number, call: Call): void {
-    if (!this.isCurrentScreenShareSelection(selectionId)) {
-      return;
-    }
-
-    if (!this.isCallAttemptActive(call)) {
-      this.cancelScreenShareSelection(selectionId);
-      return;
-    }
-
-    this.finishScreenShareSelection(selectionId);
-    this.fireAndForgetInvoker.fireAndForget(async () => {
-      if (!this.isCallAttemptActive(call)) {
-        return;
-      }
-
-      await this.callingRepository.toggleScreenshare(call);
-    });
-  }
-
-  private finishScreenShareSelection(selectionId: number): void {
-    if (!this.isCurrentScreenShareSelection(selectionId)) {
-      return;
-    }
-
-    this.screenShareSelectionGeneration += 1;
-    this.disposeActiveScreenShareSelection();
-    this.callingRepository.onChooseScreen = noop;
-    this.clearScreenShareSelectionState();
-  }
-
-  private cancelScreenShareSelection(selectionId?: number): void {
-    const shouldCancelSelection = isUndefined(selectionId) || this.isCurrentScreenShareSelection(selectionId);
-    if (!shouldCancelSelection) {
-      return;
-    }
-
-    this.screenShareSelectionGeneration += 1;
-    this.disposeActiveScreenShareSelection();
-    this.callingRepository.onChooseScreen = noop;
-    this.clearScreenShareSelectionState();
-  }
-
-  private disposeActiveScreenShareSelection(): void {
-    const activeScreenShareSelection = this.activeScreenShareSelection;
-    if (!isUndefined(activeScreenShareSelection)) {
-      activeScreenShareSelection.subscriptions.forEach(subscription => {
-        subscription.dispose();
-      });
-    }
-
-    this.activeScreenShareSelection = undefined;
-  }
-
-  private clearScreenShareSelectionState(): void {
-    this.callState.selectableScreens([]);
-    this.callState.selectableWindows([]);
-    this.callState.desktopScreenShareMenu(DesktopScreenShareMenu.NONE);
-  }
-
-  private isCurrentScreenShareSelection(selectionId: number): boolean {
-    return this.screenShareSelectionGeneration === selectionId;
-  }
-
-  private isCallAttemptActive(call: Call): boolean {
-    const currentCall = this.callingRepository.findCall(call.conversation.qualifiedId);
-    const isSameCallAttempt = currentCall === call;
-    const hasNotEnded = call.endedAt() === 0;
-
-    return isSameCallAttempt && hasNotEnded;
-  }
-
-  private isActiveScreenShareSelection(selectionId: number): boolean {
-    const activeSelection = this.activeScreenShareSelection;
-    if (isUndefined(activeSelection)) {
-      return false;
-    }
-
-    if (activeSelection.selectionId !== selectionId) {
-      return false;
-    }
-
-    if (!this.isCallAttemptActive(activeSelection.call)) {
-      this.cancelScreenShareSelection(selectionId);
-      return false;
-    }
-
-    return this.isCurrentScreenShareSelection(selectionId);
   }
 }

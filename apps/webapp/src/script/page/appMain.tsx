@@ -284,49 +284,47 @@ export const AppMain: FunctionComponent<AppMainProps> = (properties: AppMainProp
     };
 
     configureRouterClock(clock);
-    configureRoutes({
-      routeDefinitions: {
-        '/': showMostRecentConversation,
-        '/conversation/:conversationId/:domain': showConversationMessages,
-        '/conversation/:conversationId': showConversationMessages,
-        '/conversation/:conversationId/:domain/files': showConversationFiles,
-        '/conversation/:conversationId/files': showConversationFiles,
-        '/conversation/:conversationId/:domain/files/*path': showConversationFiles,
-        '/conversation/:conversationId/files/*path': showConversationFiles,
-        '/preferences/about': () => {
-          return mainView.list.openPreferencesAbout();
-        },
-        '/preferences/account': () => {
-          return mainView.list.openPreferencesAccount();
-        },
-        '/preferences/av': () => {
-          return mainView.list.openPreferencesAudioVideo();
-        },
-        '/preferences/troubleshooting': () => {
-          return canUseTroubleshooter(isFeatureToggleEnabled)
-            ? mainView.list.openPreferences(ContentState.PREFERENCES_TROUBLESHOOTING)
-            : navigate('/');
-        },
-        '/preferences/devices': () => {
-          return mainView.list.openPreferencesDevices();
-        },
-        '/preferences/options': () => {
-          return mainView.list.openPreferencesOptions();
-        },
-        '/meetings': () => {
-          return canUseMeetings({
-            isTeamMeetingsFeatureEnabled: teamState.isMeetingsEnabled(),
-            apiVersion: core.backendFeatures.version,
-          })
-            ? mainView.list.openMeetingsList()
-            : navigate('/');
-        },
-        '/user/:userId/:domain': showUserProfile,
-        '/user/:domain/:userId': showUserProfile,
-        '/user/:userId': showUserProfile,
+    const routeDefinitions = {
+      '/': showMostRecentConversation,
+      '/conversation/:conversationId/:domain': showConversationMessages,
+      '/conversation/:conversationId': showConversationMessages,
+      '/conversation/:conversationId/:domain/files': showConversationFiles,
+      '/conversation/:conversationId/files': showConversationFiles,
+      '/conversation/:conversationId/:domain/files/*path': showConversationFiles,
+      '/conversation/:conversationId/files/*path': showConversationFiles,
+      '/preferences/about': () => {
+        return mainView.list.openPreferencesAbout();
       },
-      fireAndForgetInvoker,
-    });
+      '/preferences/account': () => {
+        return mainView.list.openPreferencesAccount();
+      },
+      '/preferences/av': () => {
+        return mainView.list.openPreferencesAudioVideo();
+      },
+      '/preferences/troubleshooting': () => {
+        return canUseTroubleshooter(isFeatureToggleEnabled)
+          ? mainView.list.openPreferences(ContentState.PREFERENCES_TROUBLESHOOTING)
+          : navigate('/');
+      },
+      '/preferences/devices': () => {
+        return mainView.list.openPreferencesDevices();
+      },
+      '/preferences/options': () => {
+        return mainView.list.openPreferencesOptions();
+      },
+      '/meetings': () => {
+        return canUseMeetings({
+          isTeamMeetingsFeatureEnabled: teamState.isMeetingsEnabled(),
+          apiVersion: core.backendFeatures.version,
+        })
+          ? mainView.list.openMeetingsList()
+          : navigate('/');
+      },
+      '/user/:userId/:domain': showUserProfile,
+      '/user/:domain/:userId': showUserProfile,
+      '/user/:userId': showUserProfile,
+    };
+    configureRoutes({routeDefinitions, fireAndForgetInvoker});
 
     const redirect = localStorage.getItem(App.LOCAL_STORAGE_LOGIN_REDIRECT_KEY);
 
@@ -470,7 +468,6 @@ export const AppMain: FunctionComponent<AppMainProps> = (properties: AppMainProp
                 propertiesRepository={repositories.properties}
                 callingRepository={repositories.calling}
                 fireAndForgetInvoker={fireAndForgetInvoker}
-                cancelScreenSelection={mainView.calling.onCancelScreenSelection}
                 toggleScreenshare={mainView.calling.callActions.toggleScreenshare}
               />
             )}
@@ -480,17 +477,11 @@ export const AppMain: FunctionComponent<AppMainProps> = (properties: AppMainProp
                 propertiesRepository={repositories.properties}
                 callingRepository={repositories.calling}
                 fireAndForgetInvoker={fireAndForgetInvoker}
-                cancelScreenSelection={mainView.calling.onCancelScreenSelection}
                 toggleScreenshare={mainView.calling.callActions.toggleScreenshare}
               />
             )}
 
-            {isScreenshareActive && (
-              <ChooseScreen
-                cancelSelection={mainView.calling.onCancelScreenSelection}
-                choose={repositories.calling.onChooseScreen}
-              />
-            )}
+            {isScreenshareActive && <ChooseScreen choose={repositories.calling.onChooseScreen} />}
 
             <LegalHoldModal
               selfUser={selfUser}
