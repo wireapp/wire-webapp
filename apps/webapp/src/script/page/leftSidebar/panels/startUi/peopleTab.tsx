@@ -110,13 +110,11 @@ export const PeopleTab: FunctionComponent<PeopleTabProps> = ({
     const abortController = new AbortController();
 
     fireAndForgetInvoker.fireAndForget(async () => {
-      try {
-        await teamRepository.loadTeamAppsAndCollaborators(teamId, abortController);
-      } catch (error: unknown) {
+      await teamRepository.loadTeamAppsAndCollaborators(teamId, abortController).catch((error: unknown) => {
         if (!abortController.signal.aborted) {
           logger.error('Failed to load team apps and collaborators', {error});
         }
-      }
+      });
     });
 
     return () => {

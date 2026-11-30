@@ -61,18 +61,18 @@ export const ServicesTab: FunctionComponent<{
     safeWindowOpen(manageServicesUrl);
   };
 
-  const debouncedSearch = useDebouncedCallback(async () => {
-    const results = await integrationRepository.searchForServices(searchQuery);
-    if (!isNullOrUndefined(results)) {
-      setServices(results);
-    }
+  const debouncedSearch = useDebouncedCallback(() => {
+    fireAndForgetInvoker.fireAndForget(async () => {
+      const results = await integrationRepository.searchForServices(searchQuery);
+      if (!isNullOrUndefined(results)) {
+        setServices(results);
+      }
+    });
   }, SEARCH_DEBOUNCE_MILLISECONDS);
 
   useEffect(() => {
-    fireAndForgetInvoker.fireAndForget(async () => {
-      await debouncedSearch();
-    });
-  }, [debouncedSearch, fireAndForgetInvoker]);
+    debouncedSearch();
+  }, [debouncedSearch]);
 
   return (
     <>

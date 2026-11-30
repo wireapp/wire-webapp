@@ -91,7 +91,9 @@ const CameraPreferencesComponent: FunctionComponent<CameraPreferencesProps> = ({
   }, [hasActiveCameraStream, refreshStream, streamHandler]);
 
   // Debounce to handle rapid device changes (removeAllDevices + enumerateDevices)
-  const debouncedRequestStream = useDebouncedCallback(requestStream, DEBOUNCE_TIMEOUT);
+  const debouncedRequestStream = useDebouncedCallback(() => {
+    fireAndForgetInvoker.fireAndForget(requestStream);
+  }, DEBOUNCE_TIMEOUT);
 
   const cleanUpVideoSrc = (): void => {
     if (videoElement.current !== null) {
@@ -100,10 +102,8 @@ const CameraPreferencesComponent: FunctionComponent<CameraPreferencesProps> = ({
   };
 
   useEffect(() => {
-    fireAndForgetInvoker.fireAndForget(async () => {
-      await debouncedRequestStream();
-    });
-  }, [videoInputDeviceId, videoInputDevices.length, debouncedRequestStream, fireAndForgetInvoker]);
+    debouncedRequestStream();
+  }, [videoInputDeviceId, videoInputDevices.length, debouncedRequestStream]);
 
   useEffect(() => {
     if (videoElement.current !== null && stream !== null) {

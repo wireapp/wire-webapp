@@ -79,13 +79,13 @@ const MicrophonePreferences: FunctionComponent<MicrophonePreferencesProps> = ({
   };
 
   // Debounce to handle rapid device changes (removeAllDevices + enumerateDevices)
-  const debouncedRequestStream = useDebouncedCallback(requestStream, DEBOUNCE_TIMEOUT);
+  const debouncedRequestStream = useDebouncedCallback(() => {
+    fireAndForgetInvoker.fireAndForget(requestStream);
+  }, DEBOUNCE_TIMEOUT);
 
   useEffect(() => {
-    fireAndForgetInvoker.fireAndForget(async () => {
-      await debouncedRequestStream();
-    });
-  }, [audioInputDeviceId, audioInputDevices.length, debouncedRequestStream, fireAndForgetInvoker]);
+    debouncedRequestStream();
+  }, [audioInputDeviceId, audioInputDevices.length, debouncedRequestStream]);
 
   useEffect(() => {
     return () => {
