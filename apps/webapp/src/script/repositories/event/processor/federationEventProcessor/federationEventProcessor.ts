@@ -72,41 +72,43 @@ export class FederationEventProcessor implements EventProcessor {
    * @param deletedDomain the domain that stopped federating
    */
   private onFederationDelete = debounce((deletedDomain: string) => {
-    this.fireAndForgetInvoker.fireAndForget(async () => {
-      const allConversations = this.conversationState.conversations().filter(conversation => {
-        return !this.conversationState.isSelfConversation(conversation);
-      });
+    return this.observeEventProcessing(this.processFederationDeletion(deletedDomain));
+  }, federationEventDebounceInMilliseconds);
 
-      const {conversationsToDeleteUsers, conversationsToLeave, connectionRequestsToDelete, conversationsToDisable} =
-        getFederationDeleteEventUpdates(deletedDomain, allConversations);
+  private async processFederationDeletion(deletedDomain: string): Promise<void> {
+    const allConversations = this.conversationState.conversations().filter(conversation => {
+      return !this.conversationState.isSelfConversation(conversation);
+    });
 
-      conversationsToLeave.forEach(conversation => {
-        this.fireAndForgetInvoker.fireAndForget(async () => {
-          await this.insertFederationStopSystemMessage(conversation, [deletedDomain]);
-          await this.removeMembers(conversation, [this.selfUser]);
-        });
-      });
+    const {conversationsToDeleteUsers, conversationsToLeave, connectionRequestsToDelete, conversationsToDisable} =
+      getFederationDeleteEventUpdates(deletedDomain, allConversations);
 
-      connectionRequestsToDelete.forEach(conversation => {
-        this.conversationState.conversations.remove(conversation);
-      });
-
-      conversationsToDisable.forEach(conversation => {
-        this.fireAndForgetInvoker.fireAndForget(async () => {
-          conversation.status(ConversationStatus.PAST_MEMBER);
-          conversation.firstUserEntity()?.markConnectionAsUnknown();
-          await this.insertFederationStopSystemMessage(conversation, [deletedDomain]);
-        });
-      });
-
-      conversationsToDeleteUsers.forEach(({conversation, users}) => {
-        this.fireAndForgetInvoker.fireAndForget(async () => {
-          await this.insertFederationStopSystemMessage(conversation, [deletedDomain]);
-          await this.removeDeletedFederationUsers(conversation, users);
-        });
+    conversationsToLeave.forEach(conversation => {
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.insertFederationStopSystemMessage(conversation, [deletedDomain]);
+        await this.removeMembers(conversation, [this.selfUser]);
       });
     });
-  }, federationEventDebounceInMilliseconds);
+
+    connectionRequestsToDelete.forEach(conversation => {
+      this.conversationState.conversations.remove(conversation);
+    });
+
+    conversationsToDisable.forEach(conversation => {
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        conversation.status(ConversationStatus.PAST_MEMBER);
+        conversation.firstUserEntity()?.markConnectionAsUnknown();
+        await this.insertFederationStopSystemMessage(conversation, [deletedDomain]);
+      });
+    });
+
+    conversationsToDeleteUsers.forEach(({conversation, users}) => {
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.insertFederationStopSystemMessage(conversation, [deletedDomain]);
+        await this.removeDeletedFederationUsers(conversation, users);
+      });
+    });
+  }
 
   /**
    * For the `federation.connectionRemoved` event: (Backend A & B stopped federating, user is on C)
@@ -123,17 +125,27 @@ export class FederationEventProcessor implements EventProcessor {
    * @param domains The domains that stopped federating with each other
    */
   private readonly onFederationConnectionRemove = debounce((domains: string[]) => {
-    this.fireAndForgetInvoker.fireAndForget(async () => {
-      const allConversations = this.conversationState.conversations();
-
-      const result = getUsersToDeleteFromFederatedConversations(domains, allConversations);
-
-      for (const {conversation, usersToRemove} of result) {
-        await this.insertFederationStopSystemMessage(conversation, domains);
-        await this.removeDeletedFederationUsers(conversation, usersToRemove);
-      }
-    });
+    return this.observeEventProcessing(this.processFederationConnectionRemoval(domains));
   }, federationEventDebounceInMilliseconds);
+
+  private async processFederationConnectionRemoval(domains: string[]): Promise<void> {
+    const allConversations = this.conversationState.conversations();
+    const result = getUsersToDeleteFromFederatedConversations(domains, allConversations);
+
+    for (const {conversation, usersToRemove} of result) {
+      await this.insertFederationStopSystemMessage(conversation, domains);
+      await this.removeDeletedFederationUsers(conversation, usersToRemove);
+    }
+  }
+
+  private observeEventProcessing(eventProcessing: Promise<void>): Promise<void> {
+    this.fireAndForgetInvoker.fireAndForget(() => {
+      return eventProcessing;
+    });
+
+    // Underscore returns this promise when another event is received during processing.
+    return eventProcessing;
+  }
 
   private async removeDeletedFederationUsers(conversation: Conversation, users: User[]): Promise<void> {
     if (users.length === 0) {

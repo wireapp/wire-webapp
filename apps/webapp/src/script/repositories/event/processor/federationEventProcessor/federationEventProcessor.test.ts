@@ -26,6 +26,7 @@ import {ConversationState} from '../../../conversation/conversationState';
 import {CONVERSATION} from '../../../event/client';
 import {EventRepository} from '../../../event/eventRepository';
 import type {ServerTimeHandler} from '../../../../time/serverTimeHandler';
+import type {IncomingEvent} from '../../eventProcessor';
 import {TeamState} from '../../../team/teamState';
 import {UserState} from '../../../user/userState';
 import {generateConversation} from '../../../../../../test/helper/conversationGenerator';
@@ -102,6 +103,8 @@ describe('FederationEventProcessor', () => {
     const secondConversationRemoved = new Promise<void>(resolve => {
       resolveSecondConversationRemoved = resolve;
     });
+    const nextDebouncedEventStarted = Promise.withResolvers<void>();
+    let firstConversationStopCount = 0;
     const injectedEvents: InjectedConversationEvent[] = [];
     const fixture = createFederationEventProcessorFixture({
       conversations: [firstConversation, secondConversation],
@@ -109,8 +112,13 @@ describe('FederationEventProcessor', () => {
         injectedEvents.push({conversation: event.conversation, type: event.type});
 
         if (event.type === CONVERSATION.FEDERATION_STOP && event.conversation === firstConversationId) {
-          resolveFirstStopEventStarted();
-          await firstStopEventPending;
+          firstConversationStopCount += 1;
+          if (firstConversationStopCount === 1) {
+            resolveFirstStopEventStarted();
+            await firstStopEventPending;
+          } else {
+            nextDebouncedEventStarted.resolve();
+          }
         }
 
         if (event.type === CONVERSATION_EVENT.MEMBER_LEAVE && event.conversation === secondConversationId) {
@@ -119,19 +127,25 @@ describe('FederationEventProcessor', () => {
       },
     });
 
-    await fixture.processor.processEvent({
+    const connectionRemoved: IncomingEvent = {
       type: FEDERATION_EVENT.FEDERATION_CONNECTION_REMOVED,
       domains: [domainOne, domainTwo],
-    });
+    };
+    await fixture.processor.processEvent(connectionRemoved);
     await firstStopEventStarted;
 
     expect(injectedEvents).toEqual([{conversation: firstConversationId, type: CONVERSATION.FEDERATION_STOP}]);
 
+    const eventsWhenOverlappingDispatchCompletes = fixture.processor.processEvent(connectionRemoved).then(() => {
+      return [...injectedEvents];
+    });
     resolveFirstStopEvent();
     await secondConversationRemoved;
+    const completedEvents = await eventsWhenOverlappingDispatchCompletes;
+    await nextDebouncedEventStarted.promise;
     await fixture.fireAndForgetInvoker.waitUntilAllSettled();
 
-    expect(injectedEvents).toEqual([
+    expect(completedEvents).toEqual([
       {conversation: firstConversationId, type: CONVERSATION.FEDERATION_STOP},
       {conversation: firstConversationId, type: CONVERSATION_EVENT.MEMBER_LEAVE},
       {conversation: secondConversationId, type: CONVERSATION.FEDERATION_STOP},
@@ -169,6 +183,6 @@ describe('FederationEventProcessor', () => {
     await eventInjectionStarted;
     await fixture.fireAndForgetInvoker.waitUntilAllSettled();
 
-    expect(fixture.reportError).toHaveBeenCalledWith(taskError);
+    expect(fixture.reportError.mock.calls).toEqual([[taskError]]);
   });
 });
