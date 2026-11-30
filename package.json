@@ -278,7 +278,7 @@
     "ts-node": "10.9.2",
     "type-fest": "5.10.0",
     "typescript": "npm:@typescript/typescript6@6.0.2",
-    "worker-timers": "8.0.34",
+    "worker-timers": "8.0.36",
     "ws": "8.23.0"
   },
   "allowScripts": {
