@@ -40,9 +40,9 @@ import {TimeInMillis} from '../../../../commons/util/timeUtil';
 import {Decoder} from '../../../../commons/base64/decoder';
 
 import {randomUUID, UUID} from 'crypto';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {APIClient} from '../../../../apiClient/apiClient';
+import {createExecutingFireAndForgetInvokerForCoreTest} from '../../../../../../test/core/jest.setup';
 import {
   CipherSuite as Ciphersuite,
   ClientId,
@@ -177,7 +177,7 @@ const createKeyPackageRef = ({
 const createMLSService = async (): Promise<MLSServiceTestSetup> => {
   const apiClient = new APIClient({
     platform: nodePlatform,
-    fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
   });
   apiClients.push(apiClient);
   const basicCredentialRef = createCredentialRef(CredentialType.Basic);
@@ -211,7 +211,7 @@ const createMLSService = async (): Promise<MLSServiceTestSetup> => {
   } as unknown as jest.Mocked<CoreCrypto>;
 
   const mockedDb = await openDB('core-test-db');
-  const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: jest.fn<void, [unknown]>()});
+  const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForCoreTest();
   const recurringTaskScheduler = new RecurringTaskScheduler(
     {
       delete: key => {

@@ -17,7 +17,9 @@
  *
  */
 
+import {isArray, isFunction} from '@sindresorhus/is';
 import {
+  act,
   render,
   waitFor,
   type Matcher,
@@ -222,16 +224,28 @@ describe('HistoryImport', () => {
 
     setup({isEncrypted: true});
 
-    await waitFor(() => {
-      expect(showSpy).toHaveBeenCalledTimes(1);
-    });
+    try {
+      await waitFor(() => {
+        expect(showSpy).toHaveBeenCalledTimes(1);
+      });
 
-    expect(showSpy).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      'history-import-password-modal',
-      expect.any(Function),
-    );
+      expect(showSpy).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        'history-import-password-modal',
+        expect.any(Function),
+      );
+    } finally {
+      const secondaryActions = showSpy.mock.calls.at(0)?.[1]?.secondaryAction;
+      const cancelPasswordPrompt = isArray(secondaryActions)
+        ? secondaryActions.at(0)?.action
+        : secondaryActions?.action;
+      if (isFunction(cancelPasswordPrompt)) {
+        act(() => {
+          cancelPasswordPrompt();
+        });
+      }
+    }
   });
 
   it('starts a fresh import when a new file is uploaded, but not when the same file re-renders', async () => {

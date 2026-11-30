@@ -18,7 +18,6 @@
  */
 
 import {fireEvent, render, waitFor, act} from '@testing-library/react';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {noop} from 'noop-esm';
 import {container} from 'tsyringe';
 
@@ -36,6 +35,7 @@ import {MessageCategory} from '../../../../message/messageCategory';
 import {
   createRootContextValueForTest,
   createExecutingFireAndForgetInvokerForTest,
+  expectFireAndForgetInvokerErrorsForTest,
   createRootProviderWrapperForTest,
 } from '../../../testSupport/rootContextTestSupport';
 import {translateForTest} from '../../../../util/test/translateForTest';
@@ -110,8 +110,7 @@ const createAudioMessage = (): ContentMessage => {
 };
 
 describe('Collection', () => {
-  const reportFireAndForgetError = jest.fn<void, [unknown]>();
-  const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: reportFireAndForgetError});
+  const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
   const rootProviderWrapper = createRootProviderWrapperForTest(
     createRootContextValueForTest({
       fireAndForgetInvoker,
@@ -171,9 +170,8 @@ describe('Collection', () => {
     );
 
     await act(async () => {
-      await fireAndForgetInvoker.waitUntilAllSettled();
+      await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker);
     });
-    expect(reportFireAndForgetError).not.toHaveBeenCalled();
     await waitFor(() => {
       expect(view.getAllByText('CollectionItem')).toHaveLength(messages.length);
     });
@@ -197,9 +195,8 @@ describe('Collection', () => {
     );
 
     await act(async () => {
-      await fireAndForgetInvoker.waitUntilAllSettled();
+      await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker);
     });
-    expect(reportFireAndForgetError).not.toHaveBeenCalled();
     await waitFor(() => {
       expect(view.getAllByText('CollectionItem')).toHaveLength(messages.length);
     });
@@ -221,9 +218,8 @@ describe('Collection', () => {
     );
 
     await act(async () => {
-      await fireAndForgetInvoker.waitUntilAllSettled();
+      await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker);
     });
-    expect(reportFireAndForgetError).not.toHaveBeenCalled();
     await waitFor(() => {
       return getAllByText('CollectionItem');
     });
@@ -254,9 +250,8 @@ describe('Collection', () => {
     );
 
     await act(async () => {
-      await fireAndForgetInvoker.waitUntilAllSettled();
+      await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker);
     });
-    expect(reportFireAndForgetError).not.toHaveBeenCalled();
     await waitFor(() => {
       return getAllByText('CollectionItem');
     });
@@ -282,9 +277,8 @@ describe('Collection', () => {
     );
 
     await act(async () => {
-      await fireAndForgetInvoker.waitUntilAllSettled();
+      await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker);
     });
-    expect(reportFireAndForgetError).not.toHaveBeenCalled();
     await waitFor(() => {
       return getAllByText('CollectionItem');
     });
@@ -297,6 +291,7 @@ describe('Collection', () => {
 
     await act(async () => {
       jest.advanceTimersByTime(1);
+      await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker);
     });
     expect(mockConversationRepository.searchInConversation).toHaveBeenCalledWith(
       conversation,
@@ -423,38 +418,45 @@ describe('FullSearch', () => {
     );
     const input = getByTestId('full-search-header-input');
 
-    await act(async () => {
-      fireEvent.change(input, {target: {value: 'term'}});
-      jest.advanceTimersByTime(500);
-    });
-    await waitFor(() => {
-      return expect(searchProvider).toHaveBeenCalledTimes(1);
-    });
+    try {
+      await act(async () => {
+        fireEvent.change(input, {target: {value: 'term'}});
+        jest.advanceTimersByTime(500);
+      });
+      await waitFor(() => {
+        return expect(searchProvider).toHaveBeenCalledTimes(1);
+      });
 
-    await act(async () => {
-      fireEvent.change(input, {target: {value: 'terms'}});
-      jest.advanceTimersByTime(500);
-    });
-    await waitFor(() => {
-      return expect(searchProvider).toHaveBeenCalledTimes(2);
-    });
-    expect(searchProvider).toHaveBeenLastCalledWith('terms', expect.any(AbortSignal));
+      await act(async () => {
+        fireEvent.change(input, {target: {value: 'terms'}});
+        jest.advanceTimersByTime(500);
+      });
+      await waitFor(() => {
+        return expect(searchProvider).toHaveBeenCalledTimes(2);
+      });
+      expect(searchProvider).toHaveBeenLastCalledWith('terms', expect.any(AbortSignal));
 
-    await act(async () => {
-      resolveSecondSearch({messageEntities: [createTextMessage('latest terms result')], query: 'terms'});
-    });
-    await waitFor(() => {
+      await act(async () => {
+        resolveSecondSearch({messageEntities: [createTextMessage('latest terms result')], query: 'terms'});
+      });
+      await waitFor(() => {
+        expect(renderedContainer.querySelector('[data-uie-name="full-search-item-text"]')?.textContent).toBe(
+          'latest terms result',
+        );
+      });
+
+      await act(async () => {
+        resolveFirstSearch({messageEntities: [createTextMessage('stale term result')], query: 'term'});
+      });
+
       expect(renderedContainer.querySelector('[data-uie-name="full-search-item-text"]')?.textContent).toBe(
         'latest terms result',
       );
-    });
-
-    await act(async () => {
-      resolveFirstSearch({messageEntities: [createTextMessage('stale term result')], query: 'term'});
-    });
-
-    expect(renderedContainer.querySelector('[data-uie-name="full-search-item-text"]')?.textContent).toBe(
-      'latest terms result',
-    );
+    } finally {
+      await act(async () => {
+        resolveFirstSearch({messageEntities: [], query: 'term'});
+        resolveSecondSearch({messageEntities: [], query: 'terms'});
+      });
+    }
   });
 });

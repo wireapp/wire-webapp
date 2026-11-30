@@ -27,7 +27,7 @@ import 'core-js/stable/structured-clone';
 import 'fake-indexeddb/auto';
 import 'jest-canvas-mock';
 import '@testing-library/jest-dom';
-import {container, instanceCachingFactory} from 'tsyringe';
+import {container, Lifecycle} from 'tsyringe';
 
 /**
  * ---------------------------------------------------------------------------
@@ -64,22 +64,37 @@ jest.mock('@formkit/auto-animate/react');
 jest.mock('react-pdf');
 jest.mock('@wireapp/core-crypto');
 
-const reportDetachedTestFailure = jest.fn();
-const {createFireAndForgetInvoker} = require('@enormora/fire-and-forget');
+const {
+  createExecutingFireAndForgetInvokerForTest,
+  expectFireAndForgetInvokerErrorsForTest,
+} = require('./src/script/commons/util/testUtils');
 const {APIClient} = require('./src/script/service/apiClientSingleton');
 const {Core} = require('./src/script/service/coreSingleton');
-const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: reportDetachedTestFailure});
-const apiClient = new APIClient({fireAndForgetInvoker});
-container.register(APIClient, {
+const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+const testApiClientFactoryToken = Symbol('test API client factory');
+const testCoreFactoryToken = Symbol('test Core factory');
+const testApiClients = new Set();
+container.register(testApiClientFactoryToken, {
   useFactory() {
+    const apiClient = new APIClient({fireAndForgetInvoker});
+    testApiClients.add(apiClient);
+
     return apiClient;
   },
 });
-container.register(Core, {
-  useFactory: instanceCachingFactory(() => {
+container.register(APIClient, {useToken: testApiClientFactoryToken}, {lifecycle: Lifecycle.Singleton});
+container.register(testCoreFactoryToken, {
+  useFactory(dependencyContainer) {
+    const apiClient = dependencyContainer.resolve(APIClient);
+
     return new Core(apiClient, fireAndForgetInvoker);
-  }),
+  },
 });
-afterAll(() => {
-  apiClient.dispose();
+container.register(Core, {useToken: testCoreFactoryToken}, {lifecycle: Lifecycle.Singleton});
+afterAll(async function disposeApplicationTestServices() {
+  testApiClients.forEach(apiClient => {
+    apiClient.dispose();
+  });
+
+  await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker);
 });

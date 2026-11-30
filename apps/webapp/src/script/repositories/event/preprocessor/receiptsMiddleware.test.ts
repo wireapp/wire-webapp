@@ -18,7 +18,7 @@
  */
 
 import {CONVERSATION_TYPE} from '../../../apiClient/conversation/conversation';
-import {createFireAndForgetInvoker, type FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {RECEIPT_MODE} from '../../../apiClient/conversation/data/conversationReceiptModeUpdateData';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 
@@ -35,6 +35,10 @@ import {ReceiptsMiddleware} from './receiptsMiddleware';
 
 import {ClientEvent} from '../client';
 import {translateForTest} from '../../../util/test/translateForTest';
+import {
+  createExecutingFireAndForgetInvokerForTest,
+  expectFireAndForgetInvokerErrorsForTest,
+} from '../../../page/testSupport/rootContextTestSupport';
 
 type ReadReceiptEventServiceStub = {
   loadEvents: jest.Mock<Promise<unknown[]>, [conversationId: string, eventIds: string[]]>;
@@ -44,7 +48,6 @@ type ReadReceiptMiddlewareDependencies = {
   eventService: ReadReceiptEventServiceStub;
   selfUser: User;
   fireAndForgetInvoker: FireAndForgetInvoker;
-  reportError: jest.Mock;
 };
 type ReadReceiptMiddlewareFixture = readonly [ReceiptsMiddleware, ReadReceiptMiddlewareDependencies];
 
@@ -54,12 +57,11 @@ function buildReadReceiptMiddleware(): ReadReceiptMiddlewareFixture {
     loadEvents: jest.fn<Promise<unknown[]>, [conversationId: string, eventIds: string[]]>().mockResolvedValue([]),
     replaceEvent: jest.fn(),
   };
-  const reportError = jest.fn();
-  const fireAndForgetInvoker = createFireAndForgetInvoker({reportError});
+  const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
   return [
     new ReceiptsMiddleware(eventService as unknown as EventService, {} as any, selfUser, fireAndForgetInvoker),
-    {eventService, selfUser, fireAndForgetInvoker, reportError},
+    {eventService, selfUser, fireAndForgetInvoker},
   ] as const;
 }
 
@@ -81,7 +83,7 @@ describe('ReceiptsMiddleware', () => {
         {} as any,
         repository,
         new User('self', '', translateForTest),
-        createFireAndForgetInvoker({reportError: jest.fn()}),
+        createExecutingFireAndForgetInvokerForTest(),
       );
       const event = {
         conversation: conversation.id,
@@ -167,8 +169,7 @@ describe('ReceiptsMiddleware', () => {
     });
 
     it('observes confirmation update failures without delaying event processing', async () => {
-      const [readReceiptMiddleware, {eventService, selfUser, fireAndForgetInvoker, reportError}] =
-        buildReadReceiptMiddleware();
+      const [readReceiptMiddleware, {eventService, selfUser, fireAndForgetInvoker}] = buildReadReceiptMiddleware();
       const originalEvents = [{from: selfUser.id}, {from: selfUser.id}];
       const updateError = new Error('Could not update confirmed message');
       eventService.loadEvents.mockResolvedValue(originalEvents);
@@ -181,9 +182,7 @@ describe('ReceiptsMiddleware', () => {
       expect(processedEvent).toBe(event);
       expect(eventService.replaceEvent).toHaveBeenCalledTimes(2);
 
-      await fireAndForgetInvoker.waitUntilAllSettled();
-
-      expect(reportError).toHaveBeenCalledWith(updateError);
+      await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker, [updateError]);
     });
   });
 });

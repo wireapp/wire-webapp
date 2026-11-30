@@ -18,7 +18,6 @@
  */
 
 import {nodePlatform} from '../apiClient/shims/node/platform';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {AuthAPI} from '../apiClient/auth/authApi';
 import {isNullOrUndefined, isPlainObject} from '@sindresorhus/is';
@@ -73,6 +72,7 @@ import type {MetaClient} from './client/clientService';
 import {ConnectionState} from './connectionState/connectionState';
 import type {MLSService} from './messagingProtocols/mls';
 import {NotificationSource} from './notification';
+import {createExecutingFireAndForgetInvokerForCoreTest} from '../../../test/core/jest.setup';
 
 function getAccountServiceForTest(account: Account): NonNullable<Account['service']> {
   if (isNullOrUndefined(account.service)) {
@@ -94,7 +94,7 @@ const apiClients: APIClient[] = [];
 function createAccountForTest(apiClient: APIClient): Account {
   return new Account(apiClient, {
     coreCryptoConfig: {enabled: false, wasmFilePath: ''},
-    fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
     nbPrekeys: 100,
   });
 }
@@ -103,7 +103,7 @@ async function createAccount(): Promise<{account: Account; apiClient: APIClient}
   const apiClient = new APIClient({
     platform: nodePlatform,
     urls: MOCK_BACKEND,
-    fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
   });
   apiClients.push(apiClient);
   const account = createAccountForTest(apiClient);
@@ -138,7 +138,7 @@ describe('Account', () => {
   it('handles non-Error notification queue rejections', () => {
     using apiClient = new APIClient({
       platform: nodePlatform,
-      fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
     });
     const account = createAccountForTest(apiClient);
 
@@ -152,7 +152,7 @@ describe('Account', () => {
       const apiClient = new APIClient({
         platform: nodePlatform,
         urls: MOCK_BACKEND,
-        fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
       });
       apiClients.push(apiClient);
       const account = createAccountForTest(apiClient);
@@ -343,7 +343,7 @@ describe('Account', () => {
     it('initializes the Protocol buffers', async () => {
       const apiClient = new APIClient({
         platform: nodePlatform,
-        fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
       });
       apiClients.push(apiClient);
       const account = createAccountForTest(apiClient);
@@ -366,7 +366,7 @@ describe('Account', () => {
       const apiClient = new APIClient({
         platform: nodePlatform,
         urls: MOCK_BACKEND,
-        fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
       });
       apiClients.push(apiClient);
       const account = createAccountForTest(apiClient);
@@ -386,7 +386,7 @@ describe('Account', () => {
       const apiClient = new APIClient({
         platform: nodePlatform,
         urls: MOCK_BACKEND,
-        fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
       });
       apiClients.push(apiClient);
       const account = createAccountForTest(apiClient);

@@ -17,8 +17,12 @@
  *
  */
 
-import {advanceJestTimersWithPromise} from '../../../commons/util/testUtils';
-import {createFireAndForgetInvoker, type FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {
+  advanceJestTimersWithPromise,
+  createExecutingFireAndForgetInvokerForTest,
+  expectFireAndForgetInvokerErrorsForTest,
+} from '../../../commons/util/testUtils';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {TimeUtil} from '../../../commons/util';
 
@@ -43,15 +47,12 @@ const mockedStore = {
 const createRecurringTaskSchedulerForTest = (): {
   fireAndForgetInvoker: FireAndForgetInvoker;
   recurringTaskScheduler: RecurringTaskScheduler;
-  reportError: jest.Mock;
 } => {
-  const reportError = jest.fn<void, [unknown]>();
-  const fireAndForgetInvoker = createFireAndForgetInvoker({reportError});
+  const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
   return {
     fireAndForgetInvoker,
     recurringTaskScheduler: new RecurringTaskScheduler(mockedStore, fireAndForgetInvoker),
-    reportError,
   };
 };
 
@@ -79,20 +80,15 @@ describe('RecurringTaskScheduler', () => {
 
   it('reports scheduled task failures and reschedules recurring work', async () => {
     await mockedStore.clearAll();
-    const {
-      fireAndForgetInvoker,
-      recurringTaskScheduler: scheduler,
-      reportError,
-    } = createRecurringTaskSchedulerForTest();
+    const {fireAndForgetInvoker, recurringTaskScheduler: scheduler} = createRecurringTaskSchedulerForTest();
     const taskError = new Error('Recurring task failed');
     const task = jest.fn().mockRejectedValue(taskError);
     const taskKey = 'failing-recurring-task';
 
     await scheduler.registerTask({every: TimeUtil.TimeInMillis.MINUTE, task, key: taskKey});
     await advanceJestTimersWithPromise(TimeUtil.TimeInMillis.MINUTE + 1);
-    await fireAndForgetInvoker.waitUntilAllSettled();
+    await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker, [taskError]);
 
-    expect(reportError).toHaveBeenCalledWith(taskError);
     expect(await scheduler.hasTask(taskKey)).toBe(true);
 
     await scheduler.cancelTask(taskKey);

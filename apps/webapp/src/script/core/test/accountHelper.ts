@@ -17,7 +17,7 @@
  *
  */
 
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 
 import {nodePlatform} from '../../apiClient/shims/node/platform';
 
@@ -36,7 +36,7 @@ module.exports = {
       password,
     };
     const backend = APIClient.BACKEND.STAGING;
-    const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: jest.fn()});
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const apiClient = new APIClient({platform: nodePlatform, urls: backend, fireAndForgetInvoker});
     const account = new Account(apiClient, {
       coreCryptoConfig: {enabled: false, wasmFilePath: ''},

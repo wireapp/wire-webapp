@@ -18,17 +18,13 @@
  */
 
 import {APIClient} from '../apiClient/apiClient';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {createExecutingFireAndForgetInvokerForTest} from '../commons/util/testUtils';
 import {AccessTokenData} from '../apiClient/auth/accessTokenData';
 import {Cookie} from '../apiClient/auth/cookie';
 import {CookieStore} from '../apiClient/auth/cookieStore';
 import {ClientType} from '../apiClient/client/clientType';
 import {browserPlatform} from '../apiClient/shims/browser/platform';
-const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
-  reportError() {
-    return undefined;
-  },
-});
+const fireAndForgetInvokerForTest = createExecutingFireAndForgetInvokerForTest();
 
 const {AxiosHeaders} = jest.requireActual<typeof import('axios')>('axios');
 

@@ -19,14 +19,10 @@
 
 import {Config} from '../config';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {createExecutingFireAndForgetInvokerForTest} from '../commons/util/testUtils';
 import {APIClient} from './apiClientSingleton';
 
-const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
-  reportError() {
-    return undefined;
-  },
-});
+const fireAndForgetInvokerForTest = createExecutingFireAndForgetInvokerForTest();
 
 describe('APIClientSingleton', () => {
   afterEach(async () => {

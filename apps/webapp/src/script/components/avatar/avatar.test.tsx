@@ -21,7 +21,6 @@ import {fireEvent, render, waitFor} from '@testing-library/react';
 
 import {User} from '../../repositories/entity/user';
 import {ServiceEntity} from '../../repositories/integration/serviceEntity';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {container} from 'tsyringe';
 import {AssetRemoteData} from '../../repositories/assets/assetRemoteData';
 import {AssetRepository} from '../../repositories/assets/assetRepository';
@@ -39,7 +38,7 @@ import {translateForTest} from '../../util/test/translateForTest';
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
 );
-const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: jest.fn()});
+const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
 describe('Avatar', () => {
   it('executes onClick with current participant', () => {

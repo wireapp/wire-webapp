@@ -24,7 +24,7 @@ import type {EventService} from '../event/eventService';
 import {translateForTest} from '../../util/test/translateForTest';
 
 import {ConversationEphemeralHandler} from './conversationEphemeralHandler';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {createFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
 
 describe('ConversationEphemeralHandler', () => {
   it.each([
@@ -42,7 +42,7 @@ describe('ConversationEphemeralHandler', () => {
     const ephemeralHandler = new ConversationEphemeralHandler(
       {} as EventService,
       {onMessageTimeout},
-      createFireAndForgetInvoker({reportError: jest.fn()}),
+      createFireAndForgetInvokerForTest(),
     );
 
     try {
@@ -68,7 +68,7 @@ describe('ConversationEphemeralHandler', () => {
     const ephemeralHandler = new ConversationEphemeralHandler(
       {} as EventService,
       {onMessageTimeout},
-      createFireAndForgetInvoker({reportError: jest.fn()}),
+      createFireAndForgetInvokerForTest(),
     );
 
     try {

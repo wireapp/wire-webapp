@@ -20,7 +20,7 @@
 // @ts-check
 
 import 'core-js/full/reflect';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {createExecutingFireAndForgetInvokerForTest} from '../../src/script/commons/util/testUtils';
 
 // Polyfill for "tsyringe" dependency injection
 import {ClientClassification} from '../../src/script/apiClient/client/clientClassification';
@@ -76,7 +76,7 @@ import {BackgroundEffectsHandler} from '../../src/script/repositories/media/back
 export class TestFactory {
   /** @type {APIClient} */
   #apiClient;
-  #fireAndForgetInvoker = createFireAndForgetInvoker({reportError: jest.fn()});
+  #fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
   /** @param {Core | undefined} core */
   constructor(core = undefined) {

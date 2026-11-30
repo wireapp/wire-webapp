@@ -26,10 +26,10 @@ import {StatusCodes} from 'http-status-codes';
 import {v4 as uuidv4} from 'uuid';
 
 import {APIClient} from '../../../apiClient/apiClient';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {GenericMessage, Text} from '@wireapp/protocol-messaging';
 
 import {MessageService} from './messageService';
+import {createExecutingFireAndForgetInvokerForCoreTest} from '../../../../../test/core/jest.setup';
 
 import type {ProteusService} from '../../messagingProtocols/proteus';
 import {
@@ -97,7 +97,7 @@ const buildMessageService = async (): Promise<
 > => {
   const apiClient = new APIClient({
     platform: nodePlatform,
-    fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
   });
   apiClients.push(apiClient);
   const [proteusService] = await buildProteusService();

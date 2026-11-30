@@ -25,11 +25,11 @@ import {QualifiedId} from '../../../../../apiClient/user/qualifiedId';
 import {QualifiedUserPreKeyBundleMap} from '../../../../../apiClient/user/userPreKeyBundleMap';
 
 import {APIClient} from '../../../../../apiClient/apiClient';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {constructSessionId, initSession, initSessions} from './sessionHandler';
 
 import {CryptoClient} from '../../proteusService/cryptoClient';
+import {createExecutingFireAndForgetInvokerForCoreTest} from '../../../../../../../test/core/jest.setup';
 
 function generatePrekeys(recipients: QualifiedUserClients): Promise<{
   qualified_user_client_prekeys: QualifiedUserPreKeyBundleMap;
@@ -78,7 +78,7 @@ describe('SessionHandler', () => {
     apiClient = new APIClient({
       platform: nodePlatform,
       urls: APIClient.BACKEND.STAGING,
-      fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
     });
     jest.spyOn(apiClient.api.user, 'postMultiPreKeyBundles').mockImplementation(generatePrekeys);
   });

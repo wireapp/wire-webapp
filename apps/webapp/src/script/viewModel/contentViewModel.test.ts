@@ -29,7 +29,7 @@ import {UserState} from '../repositories/user/userState';
 import type {UserRepository} from '../repositories/user/userRepository';
 
 import {SidebarTabs, useSidebarStore} from '../page/leftSidebar/panels/conversations/useSidebarStore';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {createExecutingFireAndForgetInvokerForTest} from '../commons/util/testUtils';
 import {ContentState, useAppState} from '../page/useAppState';
 
 import {ContentViewModel} from './contentViewModel';
@@ -64,7 +64,7 @@ const buildContentViewModel = (): ContentViewModel => {
     (text: string) => {
       return text;
     },
-    createFireAndForgetInvoker({reportError: jest.fn()}),
+    createExecutingFireAndForgetInvokerForTest(),
   );
 };
 

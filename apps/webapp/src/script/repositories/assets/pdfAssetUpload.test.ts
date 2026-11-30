@@ -18,7 +18,6 @@
  */
 
 import {waitFor} from '@testing-library/react';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {noop} from 'noop-esm';
 
 import {AssetRepository, AssetUploadOptions} from './assetRepository';
@@ -31,6 +30,7 @@ import {RequestCancellationError} from '../../apiClient/user/userError';
 import {createCoreTestFixture} from '../../util/test/createCoreTestFixture';
 import {AssetService} from '../../core/conversation/assetService/assetService';
 import {createStartupFeatureTogglesFromLocationSearch} from '../../featureToggles/startupFeatureToggles';
+import {createFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
 
 describe('encrypted PDF uploads', () => {
   const enabledToggles = createStartupFeatureTogglesFromLocationSearch('?enabled-features=e2e-pdf-preview');
@@ -98,7 +98,7 @@ describe('encrypted PDF uploads', () => {
   it('uploads only ciphertext and decrypts the preview with its independent key', async () => {
     using apiClient = new APIClient({
       platform: nodePlatform,
-      fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+      fireAndForgetInvoker: createFireAndForgetInvokerForTest(),
     });
     const service = new AssetService(apiClient);
     const post = jest.spyOn(apiClient.api.asset, 'postAsset').mockImplementation(() => {

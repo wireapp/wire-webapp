@@ -18,7 +18,7 @@
  */
 
 import {ConnectionStatus} from '../../apiClient/connection/connectionStatus';
-import {createFireAndForgetInvoker, type FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import {MessageSendingState} from '../../core/conversation';
@@ -59,6 +59,10 @@ import {MessageTimer} from '../../core/conversation/messageTimer/messageTimer';
 import {generateQualifiedId} from '../../../../test/helper/userGenerator';
 import type {Translate} from '../../util/localizerUtil';
 import {translateForTest} from '../../util/test/translateForTest';
+import {
+  createExecutingFireAndForgetInvokerForTest,
+  expectFireAndForgetInvokerErrorsForTest,
+} from '../../page/testSupport/rootContextTestSupport';
 import {createUuid} from '../../util/uuid';
 
 import {ConversationRepository} from './conversationRepository';
@@ -108,7 +112,7 @@ function getConversationServiceForTest(core: Account): NonNullable<NonNullable<A
 
 async function buildMessageRepository(
   translate: Translate,
-): Promise<[MessageRepository, MessageRepositoryDependencies, jest.Mock]> {
+): Promise<[MessageRepository, MessageRepositoryDependencies]> {
   const userState = new UserState();
   userState.self(selfUser);
   const clientState = new ClientState();
@@ -118,8 +122,7 @@ async function buildMessageRepository(
   });
 
   const teamState = new TeamState();
-  const reportError = jest.fn();
-  const fireAndForgetInvoker = createFireAndForgetInvoker({reportError});
+  const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
   const conversationState = new ConversationState(userState);
   const selfConversation = new Conversation(selfUser.id, '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
@@ -152,7 +155,7 @@ async function buildMessageRepository(
   const deps = Object.values(dependencies) as ConstructorParameters<typeof MessageRepository>;
   const messageRepository = new MessageRepository(...deps);
   jest.spyOn(messageRepository as any, 'updateMessageAsSent').mockReturnValue(undefined);
-  return [messageRepository, dependencies, reportError];
+  return [messageRepository, dependencies];
 }
 
 describe('MessageRepository', () => {
@@ -183,7 +186,7 @@ describe('MessageRepository', () => {
 
   describe('uploadFiles', () => {
     it('observes every detached upload failure while returning immediately', async () => {
-      const [messageRepository, {fireAndForgetInvoker}, reportError] = await buildMessageRepository(translateForTest);
+      const [messageRepository, {fireAndForgetInvoker}] = await buildMessageRepository(translateForTest);
       const uploadError = new Error('Upload failed');
       const uploadFileTarget = messageRepository as unknown as Record<
         string,
@@ -197,11 +200,7 @@ describe('MessageRepository', () => {
       expect(returnValue).toBeUndefined();
       expect(uploadFile).toHaveBeenCalledTimes(2);
 
-      await fireAndForgetInvoker.waitUntilAllSettled();
-
-      expect(reportError).toHaveBeenCalledTimes(2);
-      expect(reportError).toHaveBeenNthCalledWith(1, uploadError);
-      expect(reportError).toHaveBeenNthCalledWith(2, uploadError);
+      await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker, [uploadError, uploadError]);
     });
   });
 

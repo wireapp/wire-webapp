@@ -18,7 +18,6 @@
  */
 
 import {renderHook} from '@testing-library/react';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import ko from 'knockout';
 import {container} from 'tsyringe';
 
@@ -31,6 +30,7 @@ import {ConversationState} from '../../../../repositories/conversation/conversat
 import type {ConversationRepository} from '../../../../repositories/conversation/conversationRepository';
 import {TeamState} from '../../../../repositories/team/teamState';
 import {
+  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../page/testSupport/rootContextTestSupport';
@@ -62,7 +62,7 @@ const conversationRepository = {
     return [];
   },
 } as unknown as ConversationRepository;
-const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: jest.fn()});
+const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
 describe('useGlobalDriveFilters', () => {
   beforeEach(() => {

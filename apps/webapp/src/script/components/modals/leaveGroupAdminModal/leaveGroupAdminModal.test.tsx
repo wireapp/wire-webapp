@@ -20,13 +20,13 @@
 import React from 'react';
 
 import {act, fireEvent, render, waitFor, type RenderResult} from '@testing-library/react';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {User} from '../../../repositories/entity/user';
 import {generateConversation} from '../../../../../test/helper/conversationGenerator';
 import {withTheme} from '../../../auth/util/test/testUtil';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {
+  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
@@ -45,7 +45,7 @@ jest.mock('./adminSearchInput', () => {
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
 );
-const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: jest.fn()});
+const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
 const renderModalWithRootProvider = (): RenderResult => {
   return render(

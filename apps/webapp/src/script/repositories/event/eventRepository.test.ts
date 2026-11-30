@@ -19,7 +19,6 @@
 
 import {isUndefined} from '@sindresorhus/is';
 import {APIClient} from '../../apiClient/apiClient';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {ClientClassification} from '../../apiClient/client/clientClassification';
 import {ClientType} from '../../apiClient/client/clientType';
 import {BackendEvent} from '../../apiClient/event/backendEvent';
@@ -45,6 +44,7 @@ import {NOTIFICATION_HANDLING_STATE} from './notificationHandlingState';
 
 import {TestFactory} from '../../../../test/helper/testFactory';
 import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
 
 const testFactory = new TestFactory();
 
@@ -152,7 +152,7 @@ describe('EventRepository', () => {
         {} as any,
         fakeProp,
         fakeProp,
-        createFireAndForgetInvoker({reportError: jest.fn()}),
+        createExecutingFireAndForgetInvokerForTest(),
       );
       eventRepo.notificationHandlingState(NOTIFICATION_HANDLING_STATE.WEB_SOCKET);
       jest.spyOn<any, any>(eventRepo, 'distributeEvent').mockReturnValue(undefined);
@@ -204,7 +204,7 @@ describe('EventRepository', () => {
         mockEventService,
         mockNotificationService,
         mockServerTimeHandler,
-        createFireAndForgetInvoker({reportError: jest.fn()}),
+        createExecutingFireAndForgetInvokerForTest(),
         mockUserState,
       );
 
@@ -283,7 +283,7 @@ describe('EventRepository', () => {
         {} as any,
         {} as any,
         {} as any,
-        createFireAndForgetInvoker({reportError: jest.fn()}),
+        createExecutingFireAndForgetInvokerForTest(),
         {} as any,
       );
       eventRepository.setEventProcessors([]);
@@ -401,7 +401,7 @@ describe('EventRepository', () => {
         mockEventService,
         mockNotificationService,
         mockServerTimeHandler,
-        createFireAndForgetInvoker({reportError: jest.fn()}),
+        createExecutingFireAndForgetInvokerForTest(),
         {} as any,
       );
 
@@ -578,11 +578,11 @@ describe('EventRepository', () => {
       jest.spyOn(Runtime, 'isElectron').mockReturnValue(true);
       using apiClient = new APIClient({
         platform: browserPlatform,
-        fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
       });
       const account = new Account(apiClient, {
         coreCryptoConfig: {enabled: false, wasmFilePath: ''},
-        fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
         nbPrekeys: 100,
       });
       account['currentClient'] = {
@@ -944,7 +944,7 @@ describe('EventRepository', () => {
         mockEventService,
         mockNotificationService,
         mockServerTimeHandler,
-        createFireAndForgetInvoker({reportError: jest.fn()}),
+        createExecutingFireAndForgetInvokerForTest(),
         {} as any,
       );
       jest.spyOn<any, any>(eventRepository, 'handleEvent').mockResolvedValue(undefined);
@@ -986,7 +986,7 @@ describe('EventRepository', () => {
         mockEventService,
         mockNotificationService,
         mockServerTimeHandler,
-        createFireAndForgetInvoker({reportError: jest.fn()}),
+        createExecutingFireAndForgetInvokerForTest(),
         {} as any,
       );
       jest.spyOn<any, any>(eventRepository, 'handleIncomingEvent').mockResolvedValue(undefined);

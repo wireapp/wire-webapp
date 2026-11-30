@@ -18,7 +18,7 @@
  */
 
 import {CONVERSATION_TYPE, GROUP_CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
-import {createFireAndForgetInvoker, type FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isUndefined} from '@sindresorhus/is';
 import {DefaultConversationRoleName} from '../../apiClient/conversation/conversationRole';
 import {CONVERSATION_EVENT} from '../../apiClient/event/conversationEvent';
@@ -80,6 +80,10 @@ import {createCoreTestFixture} from '../../util/test/createCoreTestFixture';
 import {Warnings} from '../../viewModel/warningsContainer';
 import {z} from 'zod';
 import {translateForTest} from '../../util/test/translateForTest';
+import {
+  createExecutingFireAndForgetInvokerForTest,
+  expectFireAndForgetInvokerErrorsForTest,
+} from '../../page/testSupport/rootContextTestSupport';
 import {MessageRepository} from '../conversation/messageRepository';
 import {MediaStreamHandler} from '../media/mediaStreamHandler';
 import {MediaDevicesHandler} from '../media/mediaDevicesHandler';
@@ -140,7 +144,7 @@ function createCallingRepositoryForTest({
   translate = translateWithPrefixForTest,
   userRepository = {} as UserRepository,
   apiClient = {} as APIClient,
-  fireAndForgetInvoker = createFireAndForgetInvoker({reportError: jest.fn()}),
+  fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest(),
   sftHttpClient,
 }: {
   backgroundEffectsHandler?: BackgroundEffectsHandler;
@@ -300,8 +304,7 @@ describe('incoming backend call subscription', () => {
 
   it('reports rejected call events from the Amplify listener', async () => {
     const taskError = new Error('Incoming call event failed');
-    const reportError = jest.fn();
-    const fireAndForgetInvoker = createFireAndForgetInvoker({reportError});
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const subscribeSpy = jest.spyOn(amplify, 'subscribe');
     const {repository} = createCallingRepositoryForTest({fireAndForgetInvoker});
     const eventSubscriptions = subscribeSpy.mock.calls.filter(([topic]) => {
@@ -317,10 +320,8 @@ describe('incoming backend call subscription', () => {
     const eventListener = eventSubscription[1] as (event: CallingEvent, source: string) => void;
     eventListener({} as CallingEvent, EventRepository.SOURCE.WEB_SOCKET);
 
-    await fireAndForgetInvoker.waitUntilAllSettled();
-
     expect(onCallEventSpy).toHaveBeenCalledTimes(1);
-    expect(reportError).toHaveBeenCalledWith(taskError);
+    await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker, [taskError]);
   });
 });
 
@@ -2934,7 +2935,7 @@ describe('central acquire call media flow', () => {
       {} as any,
       backgroundEffectsHandler,
       {} as any,
-      createFireAndForgetInvoker({reportError: jest.fn()}),
+      createExecutingFireAndForgetInvokerForTest(),
       {} as any,
       {} as any,
       callState,
@@ -3592,7 +3593,7 @@ describe('set background effect', () => {
       {} as any,
       backgroundEffectsHandler,
       {} as any,
-      createFireAndForgetInvoker({reportError: jest.fn()}),
+      createExecutingFireAndForgetInvokerForTest(),
       {} as any,
       {} as any,
       callState,

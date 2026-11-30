@@ -18,7 +18,7 @@
  */
 
 import {objectHasOwn} from 'ts-extras';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {createFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
 
 import {User} from '../entity/user';
 import type {SelfService} from '../self/selfService';
@@ -43,7 +43,7 @@ function createPropertiesRepository(webappProperty: unknown): PropertiesReposito
     new PropertiesService(apiClient),
     {} as SelfService,
     translateForTest,
-    createFireAndForgetInvoker({reportError: jest.fn()}),
+    createFireAndForgetInvokerForTest(),
   );
 }
 

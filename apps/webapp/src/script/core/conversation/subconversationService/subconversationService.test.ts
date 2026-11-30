@@ -18,7 +18,6 @@
  */
 
 import {createDeterministicClock, type DeterministicClock} from '@enormora/clock/deterministic-clock';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {nodePlatform} from '../../../apiClient/shims/node/platform';
 
@@ -35,6 +34,7 @@ import {SubconversationService} from './subconversationService';
 import {MLSService, MLSServiceEvents} from '../../messagingProtocols/mls';
 import {CoreDatabase, openDB} from '../../storage/coreDb';
 import {constructFullyQualifiedClientId} from '../../util/fullyQualifiedClientIdUtils';
+import {createExecutingFireAndForgetInvokerForCoreTest} from '../../../../../test/core/jest.setup';
 
 type SubconversationServiceTestSetup = readonly [
   SubconversationService,
@@ -97,7 +97,7 @@ const buildSubconversationService = async (
   const apiClient = new APIClient({
     platform: nodePlatform,
     urls: APIClient.BACKEND.STAGING,
-    fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
   });
   apiClients.push(apiClient);
   apiClient.backendFeatures.isFederated = isFederated;
@@ -125,7 +125,7 @@ const buildSubconversationService = async (
     coreDatabase,
     clock,
     mlsService,
-    createFireAndForgetInvoker({reportError: jest.fn()}),
+    createExecutingFireAndForgetInvokerForCoreTest(),
     random,
   );
 

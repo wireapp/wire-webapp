@@ -18,7 +18,6 @@
  */
 
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 
 import type {CallingRepository} from '../calling/callingRepository';
@@ -47,6 +46,7 @@ import type {MessageRepository} from './messageRepository';
 
 import {Core} from '../../service/coreSingleton';
 import {serverTimeHandler} from '../../time/serverTimeHandler';
+import {createExecutingFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
 
 type TeamMemberLeaveTestDependencies = {
   readonly conversationState: ConversationState;
@@ -149,7 +149,7 @@ function buildConversationRepository(): TeamMemberLeaveTestFixture {
     serverTimeHandler,
     translate,
     {isMarkAsUnreadFeatureEnabled: false},
-    createFireAndForgetInvoker({reportError: jest.fn()}),
+    createExecutingFireAndForgetInvokerForTest(),
     userState,
     teamState,
     conversationState,

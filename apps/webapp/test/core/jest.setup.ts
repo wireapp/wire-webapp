@@ -21,6 +21,11 @@ import 'fake-indexeddb/auto';
 
 import nodeCrypto from 'crypto';
 
+export {
+  createExecutingFireAndForgetInvokerForTest as createExecutingFireAndForgetInvokerForCoreTest,
+  expectFireAndForgetInvokerErrorsForTest as expectFireAndForgetInvokerErrorsForCoreTest,
+} from '../../src/script/commons/util/testUtils';
+
 // Storage Mock
 function storageMock(): Storage {
   let storage: any = {};

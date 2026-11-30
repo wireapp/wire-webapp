@@ -1417,7 +1417,12 @@ describe('CellsTable selection', () => {
       expect(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'})).toBeDisabled();
       expect(screen.queryByRole('button', {name: 'Restore'})).not.toBeInTheDocument();
       expect(repository.deleteNodes).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        pendingStatus.resolve({Status: 'Finished'});
+        await pendingStatus.promise;
+      });
     } finally {
+      pendingStatus.resolve({Status: 'Finished'});
       window.location.hash = originalHash;
     }
   });
@@ -4323,11 +4328,8 @@ describe('CellsTable internal drag and drop', () => {
   });
 
   it('does not start a second move while the first request is pending', async () => {
-    const moveNodes = jest.fn().mockImplementation(() => {
-      return new Promise(() => {
-        return undefined;
-      });
-    });
+    const moveCompletion = Promise.withResolvers<unknown>();
+    const moveNodes = jest.fn().mockReturnValue(moveCompletion.promise);
     renderCellsTable({cellsRepository: {moveNodes} as unknown as CellsRepository});
     fireEvent.click(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'}));
     const transfer = createInternalDragTransfer();
@@ -4338,6 +4340,10 @@ describe('CellsTable internal drag and drop', () => {
 
     expect(moveNodes).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('row', {name: /Wire logs\.pdf/})).toHaveAttribute('draggable', 'false');
+    await act(async () => {
+      moveCompletion.resolve(undefined);
+      await moveCompletion.promise;
+    });
   });
 
   it('does not allow dragging without Move permission', () => {

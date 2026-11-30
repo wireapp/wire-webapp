@@ -18,12 +18,12 @@
  */
 
 import {act, fireEvent, render, screen, waitFor, type RenderResult} from '@testing-library/react';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
 
 import {AVATAR_SIZE} from '..';
 import {User} from '../../../repositories/entity/user';
 import {
+  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
@@ -32,7 +32,7 @@ import type {Translate} from '../../../util/localizerUtil';
 
 import {ParticipantAvatarTooltip} from './participantAvatarTooltip';
 
-const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: jest.fn()});
+const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
 const createUser = (id: string, name: string): User => {
   const user = new User(id, 'example.com', translateForTest);

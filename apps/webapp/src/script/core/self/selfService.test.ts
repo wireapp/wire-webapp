@@ -18,13 +18,13 @@
  */
 
 import {nodePlatform} from '../../apiClient/shims/node/platform';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 
 import {APIClient} from '../../apiClient/apiClient';
 
 import {SelfService} from './selfService';
+import {createExecutingFireAndForgetInvokerForCoreTest} from '../../../../test/core/jest.setup';
 
 const BASE_URL = 'mock-backend.wire.com';
 const MOCK_BACKEND = {
@@ -41,7 +41,7 @@ describe('SelfService', () => {
       apiClient = new APIClient({
         platform: nodePlatform,
         urls: MOCK_BACKEND,
-        fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
       });
       apiClient.backendFeatures.supportsMLS = true;
     });

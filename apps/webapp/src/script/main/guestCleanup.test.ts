@@ -22,7 +22,7 @@ describe('startGuestCleanup', () => {
 
     await fireAndForgetInvoker.waitUntilAllSettled();
 
-    expect(reportError).toHaveBeenCalledWith(leaveGuestRoomError);
+    expect(reportError.mock.calls).toEqual([[leaveGuestRoomError]]);
     expect(deleteDatabase).toHaveBeenCalledTimes(1);
   });
 });

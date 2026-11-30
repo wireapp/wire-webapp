@@ -18,16 +18,16 @@
  */
 
 import {BackgroundEffectsHandler, ReleasableMediaStream} from './backgroundEffectsHandler';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {backgroundEffectsStore} from './useBackgroundEffectsStore';
 import {DEFAULT_BUILTIN_BACKGROUND_ID} from './videoBackgroundEffects';
 import {SELFIE_MULTICLASS_MODEL_PATH, SELFIE_SEGMENTER_MODEL_PATH} from './backgroundEffects/pipe/options';
 import {detectCapabilities} from './backgroundEffects';
+import {createFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
 
 function createBackgroundEffectsHandlerForTest(
   controller: ConstructorParameters<typeof BackgroundEffectsHandler>[0],
 ): BackgroundEffectsHandler {
-  return new BackgroundEffectsHandler(controller, createFireAndForgetInvoker({reportError: jest.fn()}));
+  return new BackgroundEffectsHandler(controller, createFireAndForgetInvokerForTest());
 }
 
 // Mocks

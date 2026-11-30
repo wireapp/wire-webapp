@@ -23,9 +23,9 @@ import {v4 as uuidv4} from 'uuid';
 import {noop} from 'noop-esm';
 
 import {APIClient} from '../../../apiClient/apiClient';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {AssetService} from './assetService';
+import {createExecutingFireAndForgetInvokerForCoreTest} from '../../../../../test/core/jest.setup';
 import {crypto as nodeCrypto} from '../../cryptography/assetCryptography/crypto.node';
 
 describe('AssetService', () => {
@@ -33,7 +33,7 @@ describe('AssetService', () => {
     it('downloads remote assets and passes the progress callback as the final argument', () => {
       using apiClient = new APIClient({
         platform: nodePlatform,
-        fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
       });
       const assetService = new AssetService(apiClient, nodeCrypto);
       const progressCallback = jest.fn();
@@ -63,7 +63,7 @@ describe('AssetService', () => {
     it('builds an encrypted asset payload', async () => {
       using apiClient = new APIClient({
         platform: nodePlatform,
-        fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
       });
       const assetService = new AssetService(apiClient, nodeCrypto);
 
@@ -94,7 +94,7 @@ describe('AssetService', () => {
     it('allows cancelling asset upload', async () => {
       using apiClient = new APIClient({
         platform: nodePlatform,
-        fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
       });
       const assetService = new AssetService(apiClient, nodeCrypto);
 
@@ -113,7 +113,7 @@ describe('AssetService', () => {
     it('exposes upload progress', async () => {
       using apiClient = new APIClient({
         platform: nodePlatform,
-        fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
       });
       const assetService = new AssetService(apiClient, nodeCrypto);
 

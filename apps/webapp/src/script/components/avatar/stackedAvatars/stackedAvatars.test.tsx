@@ -18,10 +18,10 @@
  */
 
 import {render, screen, type RenderResult} from '@testing-library/react';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {User} from '../../../repositories/entity/user';
 import {
+  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
@@ -29,7 +29,7 @@ import {translateForTest} from '../../../util/test/translateForTest';
 
 import {StackedAvatars} from './stackedAvatars';
 
-const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: jest.fn()});
+const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
 const createUser = (id: string, name: string): User => {
   const user = new User(id, 'example.com', translateForTest);

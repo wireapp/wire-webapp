@@ -43,6 +43,7 @@ import {translateForTest} from '../../util/test/translateForTest';
 import {WebAppEvents} from '../../webAppEvents';
 import {EventSource} from '../event/eventSource';
 import {NOTIFICATION_HANDLING_STATE} from '../event/notificationHandlingState';
+import {createExecutingFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
 
 type TeamRepositoryTestDependencies = {
   readonly userState: UserState;
@@ -53,11 +54,13 @@ type TeamRepositoryTestDependencies = {
   readonly translate: jest.Mock<string, [translationKey: string]>;
   readonly onMemberDeleted: jest.Mock<Promise<void>, []>;
   readonly fireAndForgetInvoker: FireAndForgetInvoker;
-  readonly reportError: jest.Mock;
 };
 type TeamRepositoryTestFixture = readonly [TeamRepository, TeamRepositoryTestDependencies];
+const teamRepositoriesForSubscriptionCleanup = new Set<TeamRepository>();
 
-function buildConnectionRepository(): TeamRepositoryTestFixture {
+function buildConnectionRepository(
+  fireAndForgetInvoker: FireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest(),
+): TeamRepositoryTestFixture {
   const team = new TeamEntity(randomUUID());
   const userState = new UserState();
   const selfUser = new User('self-id', 'self-domain', translateForTest);
@@ -72,22 +75,23 @@ function buildConnectionRepository(): TeamRepositoryTestFixture {
   const assetRepository = {} as AssetRepository;
   const teamService = new TeamService({} as any);
   const onMemberDeleted = jest.fn<Promise<void>, []>().mockResolvedValue(undefined);
-  const reportError = jest.fn();
-  const fireAndForgetInvoker = createFireAndForgetInvoker({reportError});
   const translate = jest.fn((translationKey: string) => {
     return `translated:${translationKey}`;
   });
+  const teamRepository = new TeamRepository(
+    userRepository,
+    assetRepository,
+    onMemberDeleted,
+    teamService,
+    translate,
+    fireAndForgetInvoker,
+    userState,
+    teamState,
+  );
+  teamRepositoriesForSubscriptionCleanup.add(teamRepository);
+
   return [
-    new TeamRepository(
-      userRepository,
-      assetRepository,
-      onMemberDeleted,
-      teamService,
-      translate,
-      fireAndForgetInvoker,
-      userState,
-      teamState,
-    ),
+    teamRepository,
     {
       userState,
       teamState,
@@ -97,12 +101,23 @@ function buildConnectionRepository(): TeamRepositoryTestFixture {
       translate,
       onMemberDeleted,
       fireAndForgetInvoker,
-      reportError,
     },
   ] as const;
 }
 
 describe('TeamRepository', () => {
+  afterEach(function unsubscribeTeamRepositoryEventsForTest(): void {
+    teamRepositoriesForSubscriptionCleanup.forEach(teamRepository => {
+      amplify.unsubscribe(WebAppEvents.TEAM.EVENT_FROM_BACKEND, teamRepository['onBackendTeamEvent']);
+      amplify.unsubscribe(
+        WebAppEvents.EVENT.NOTIFICATION_HANDLING_STATE,
+        teamRepository['onNotificationHandlingState'],
+      );
+      amplify.unsubscribe(WebAppEvents.TEAM.UPDATE_INFO, teamRepository['onTeamUpdateInfo']);
+    });
+    teamRepositoriesForSubscriptionCleanup.clear();
+  });
+
   const teams_data = {
     teams: [
       {
@@ -121,8 +136,13 @@ describe('TeamRepository', () => {
   const services_data: {has_more: boolean; services: any[]} = {has_more: false, services: []};
 
   it('reports rejected Amplify subscription work through the injected invoker', async () => {
-    const [teamRepository, {teamState, onMemberDeleted, fireAndForgetInvoker, reportError}] =
-      buildConnectionRepository();
+    const reportedErrors: unknown[] = [];
+    const fireAndForgetInvoker = createFireAndForgetInvoker({
+      reportError(error: unknown) {
+        reportedErrors.push(error);
+      },
+    });
+    const [teamRepository, {teamState, onMemberDeleted}] = buildConnectionRepository(fireAndForgetInvoker);
     const teamEventError = new Error('Team deletion failed');
     const notificationStateError = new Error('Team feature update failed');
     const accountInfoError = new Error('Account info update failed');
@@ -143,9 +163,8 @@ describe('TeamRepository', () => {
 
     await fireAndForgetInvoker.waitUntilAllSettled();
 
-    expect(reportError).toHaveBeenCalledWith(teamEventError);
-    expect(reportError).toHaveBeenCalledWith(notificationStateError);
-    expect(reportError).toHaveBeenCalledWith(accountInfoError);
+    expect(reportedErrors).toHaveLength(3);
+    expect(reportedErrors).toEqual(expect.arrayContaining([teamEventError, notificationStateError, accountInfoError]));
   });
 
   describe('getTeam()', () => {

@@ -38,7 +38,6 @@ import {noop} from 'noop-esm';
 import {Result, task} from 'true-myth';
 
 import {APIClient} from '../../../apiClient/apiClient';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {CoreCryptoError, MlsError, MlsError_Tags} from '@wireapp/core-crypto';
 import {GenericMessage} from '@wireapp/protocol-messaging';
 
@@ -56,6 +55,7 @@ import {CoreDatabase, openDB} from '../../storage/coreDb';
 import * as PayloadHelper from '../../test/payloadHelper';
 import * as MessageBuilder from '../message/messageBuilder';
 import {SubconversationService} from '../subconversationService/subconversationService';
+import {createExecutingFireAndForgetInvokerForCoreTest} from '../../../../../test/core/jest.setup';
 
 type ConversationServiceTestSetup = readonly [
   ConversationService,
@@ -153,7 +153,7 @@ describe('ConversationService', () => {
     const client = new APIClient({
       platform: nodePlatform,
       urls: APIClient.BACKEND.STAGING,
-      fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
     });
     apiClients.push(client);
     jest.spyOn(client.api.conversation, 'postMlsMessage').mockReturnValue(
@@ -955,7 +955,7 @@ describe('ConversationService', () => {
       const client = new APIClient({
         platform: nodePlatform,
         urls: APIClient.BACKEND.STAGING,
-        fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
       });
       apiClients.push(client);
       jest.spyOn(client.api.conversation, 'postMlsMessage').mockResolvedValue({

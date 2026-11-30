@@ -18,7 +18,6 @@
  */
 
 import ko from 'knockout';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {DefaultConversationRoleName} from '../apiClient/conversation/conversationRole';
 import {FEATURE_KEY, FEATURE_STATUS, type FeatureList} from '../apiClient/team/feature/featureList.types';
 
@@ -34,6 +33,10 @@ import {SelfRepository} from '../repositories/self/selfRepository';
 import {TeamState} from '../repositories/team/teamState';
 import {UserState} from '../repositories/user/userState';
 import {generateConversation} from '../../../test/helper/conversationGenerator';
+import {
+  createExecutingFireAndForgetInvokerForTest,
+  expectFireAndForgetInvokerErrorsForTest,
+} from '../commons/util/testUtils';
 import type {Translate} from '../util/localizerUtil';
 import {translateForTest} from '../util/test/translateForTest';
 import {createUuid} from '../util/uuid';
@@ -89,11 +92,14 @@ function buildActionsViewModel(options: BuildActionsViewModelOptions): ActionsVi
     clearConversation: jest.fn().mockResolvedValue(undefined),
     conversationRoleRepository: {setMemberConversationRole},
   } as unknown as ConversationRepository;
+  const connectionRepository = {
+    blockUser: jest.fn().mockResolvedValue(undefined),
+  } as unknown as ConnectionRepository;
 
   const vm = new ActionsViewModel(
     {} as SelfRepository,
     {} as CellsRepository,
-    {} as ConnectionRepository,
+    connectionRepository,
     conversationRepository,
     {} as IntegrationRepository,
     {} as MessageRepository,
@@ -104,6 +110,16 @@ function buildActionsViewModel(options: BuildActionsViewModelOptions): ActionsVi
   );
 
   return {vm, setMemberConversationRole, leaveConversationMock};
+}
+
+async function completePrimaryModalActionForTest(): Promise<void> {
+  const modalOptions = (PrimaryModal.show as jest.Mock).mock.lastCall?.[1];
+  const primaryAction = modalOptions?.primaryAction?.action;
+  if (primaryAction === undefined) {
+    throw new Error('Expected the primary modal action to be available');
+  }
+
+  await primaryAction();
 }
 
 // ─── tests ───────────────────────────────────────────────────────────────────
@@ -121,7 +137,7 @@ describe('ActionsViewModel.leaveConversation', () => {
     return jest.restoreAllMocks();
   });
 
-  it('uses the injected translate function for modal copy', () => {
+  it('uses the injected translate function for modal copy', async () => {
     const selfUser = new User('self-id', 'example.com', translateForTest);
     const userToBlock = makeEligibleUser('blocked-user');
     const translate = jest.fn((translationKey: Parameters<Translate>[0]) => {
@@ -129,8 +145,9 @@ describe('ActionsViewModel.leaveConversation', () => {
     }) as Translate;
 
     const {vm} = buildActionsViewModel({selfUser, translate});
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
-    createFireAndForgetInvoker({reportError: jest.fn()}).fireAndForget(() => {
+    fireAndForgetInvoker.fireAndForget(() => {
       return vm.blockUser(userToBlock);
     });
 
@@ -149,17 +166,21 @@ describe('ActionsViewModel.leaveConversation', () => {
       undefined,
       translate,
     );
+
+    await completePrimaryModalActionForTest();
+    await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker);
   });
 
   describe('feature flag off', () => {
-    it('shows the standard PrimaryModal leave flow when PREVENT_ADMIN_LESS_GROUPS is disabled', () => {
+    it('shows the standard PrimaryModal leave flow when PREVENT_ADMIN_LESS_GROUPS is disabled', async () => {
       const selfUser = new User('self-id', 'example.com', translateForTest);
       const conversation = generateConversation({users: [makeEligibleUser()]});
       conversation.roles({[selfUser.id]: DefaultConversationRoleName.WIRE_ADMIN});
 
       const {vm} = buildActionsViewModel({translate: translateForTest, selfUser, teamFeatures: undefined});
+      const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
-      createFireAndForgetInvoker({reportError: jest.fn()}).fireAndForget(() => {
+      fireAndForgetInvoker.fireAndForget(() => {
         return vm.leaveConversation(conversation);
       });
 
@@ -170,11 +191,14 @@ describe('ActionsViewModel.leaveConversation', () => {
         translateForTest,
       );
       expect(mockShow).not.toHaveBeenCalled();
+
+      await completePrimaryModalActionForTest();
+      await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker);
     });
   });
 
   describe('feature flag on', () => {
-    it('shows the standard PrimaryModal leave flow when the self user is not the last admin', () => {
+    it('shows the standard PrimaryModal leave flow when the self user is not the last admin', async () => {
       const selfUser = new User('self-id', 'example.com', translateForTest);
       const otherAdmin = makeEligibleUser('other-admin');
       const conversation = generateConversation({users: [otherAdmin]});
@@ -189,8 +213,9 @@ describe('ActionsViewModel.leaveConversation', () => {
         selfUser,
         teamFeatures: featureWithPreventAdminLessGroups,
       });
+      const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
-      createFireAndForgetInvoker({reportError: jest.fn()}).fireAndForget(() => {
+      fireAndForgetInvoker.fireAndForget(() => {
         return vm.leaveConversation(conversation);
       });
 
@@ -201,6 +226,9 @@ describe('ActionsViewModel.leaveConversation', () => {
         translateForTest,
       );
       expect(mockShow).not.toHaveBeenCalled();
+
+      await completePrimaryModalActionForTest();
+      await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker);
     });
 
     it('opens the LeaveGroupAdminModal when the self user is the last admin and eligible users exist', async () => {

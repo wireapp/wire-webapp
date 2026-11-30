@@ -18,7 +18,6 @@
  */
 
 import {isUint8Array, isUndefined} from '@sindresorhus/is';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import {container} from 'tsyringe';
 import {omit} from 'underscore';
@@ -48,6 +47,7 @@ import {handleZipEvent} from './zipWorker';
 import {Config} from '../../config';
 import {DatabaseTypes, createStorageEngine} from '../../service/storeEngineProvider';
 import {translateForTest} from '../../util/test/translateForTest';
+import {createExecutingFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
 
 const conversationId = '35a9a89d-70dc-4d9e-88a2-4d8758458a6a';
 
@@ -87,7 +87,7 @@ type BackupRepositoryTestFixture = readonly [BackupRepository, BackupRepositoryT
 
 async function buildBackupRepository(testFactory: TestFactory): Promise<BackupRepositoryTestFixture> {
   const storageService = container.resolve(StorageService);
-  const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: jest.fn()});
+  const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
   const engine = await createStorageEngine('test', DatabaseTypes.PERMANENT);
   storageService.init(engine);
 

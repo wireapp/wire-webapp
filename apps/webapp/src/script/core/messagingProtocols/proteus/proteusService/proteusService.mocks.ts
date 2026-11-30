@@ -17,12 +17,11 @@
  *
  */
 
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
-
 import {CryptoClient} from './cryptoClient';
 import {CoreCryptoWrapper} from './cryptoClient/coreCryptoWrapper/coreCryptoWrapper';
 import {ProteusService} from './proteusService';
 
+import {createExecutingFireAndForgetInvokerForCoreTest} from '../../../../../../test/core/jest.setup';
 import {APIClient} from '../../../../apiClient/apiClient';
 import {ClientType} from '../../../../apiClient/client/clientType';
 import {nodePlatform} from '../../../../apiClient/shims/node/platform';
@@ -37,7 +36,7 @@ export const buildProteusService = async (): Promise<
   const apiClient = new APIClient({
     platform: nodePlatform,
     urls: APIClient.BACKEND.STAGING,
-    fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
   });
   createdApiClients.push(apiClient);
 

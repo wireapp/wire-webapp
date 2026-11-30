@@ -19,9 +19,11 @@
 
 import {MediaDeviceType} from './mediaDeviceType';
 import {MediaDevicesHandler} from './mediaDevicesHandler';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isUndefined} from '@sindresorhus/is';
-import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
+import {
+  createExecutingFireAndForgetInvokerForTest,
+  requireValueForTest,
+} from '../../page/testSupport/rootContextTestSupport';
 import {mediaDevicesStore} from './useMediaDevicesStore';
 import {loadValue, storeValue} from '../../util/storageUtil';
 
@@ -192,7 +194,7 @@ describe('MediaDevicesHandler', () => {
         ]),
       );
 
-      const devicesHandler = new MediaDevicesHandler(createFireAndForgetInvoker({reportError: jest.fn()}));
+      const devicesHandler = new MediaDevicesHandler(createExecutingFireAndForgetInvokerForTest());
       await devicesHandler.initializeMediaDevices(true);
 
       setTimeout(() => {
@@ -210,7 +212,7 @@ describe('MediaDevicesHandler', () => {
         ]),
       );
 
-      const devicesHandler = new MediaDevicesHandler(createFireAndForgetInvoker({reportError: jest.fn()}));
+      const devicesHandler = new MediaDevicesHandler(createExecutingFireAndForgetInvokerForTest());
       await devicesHandler.initializeMediaDevices(true);
 
       const {
@@ -241,7 +243,7 @@ describe('MediaDevicesHandler', () => {
         ]),
       );
 
-      const devicesHandler = new MediaDevicesHandler(createFireAndForgetInvoker({reportError: jest.fn()}));
+      const devicesHandler = new MediaDevicesHandler(createExecutingFireAndForgetInvokerForTest());
       await devicesHandler.initializeMediaDevices(true);
 
       expect(enumerateDevicesSpy.calls.count()).toBe(2);
@@ -290,7 +292,7 @@ describe('MediaDevicesHandler', () => {
         ]),
       );
 
-      const devicesHandler = new MediaDevicesHandler(createFireAndForgetInvoker({reportError: jest.fn()}));
+      const devicesHandler = new MediaDevicesHandler(createExecutingFireAndForgetInvokerForTest());
       await devicesHandler.initializeMediaDevices(true);
 
       const audioInputState = mediaDevicesStore.getState().audio.input;
@@ -322,7 +324,7 @@ describe('MediaDevicesHandler', () => {
       });
       enumerateDevicesSpy.and.returnValue(initialEnumeration);
 
-      const devicesHandler = new MediaDevicesHandler(createFireAndForgetInvoker({reportError: jest.fn()}));
+      const devicesHandler = new MediaDevicesHandler(createExecutingFireAndForgetInvokerForTest());
       if (isUndefined(completeInitialEnumeration)) {
         throw new Error('Expected the initial media-device enumeration to be pending');
       }
@@ -358,7 +360,7 @@ describe('MediaDevicesHandler', () => {
         ]),
       );
 
-      const devicesHandler = new MediaDevicesHandler(createFireAndForgetInvoker({reportError: jest.fn()}));
+      const devicesHandler = new MediaDevicesHandler(createExecutingFireAndForgetInvokerForTest());
       await devicesHandler.initializeMediaDevices(true);
 
       enumerateDevicesSpy.and.returnValue(
@@ -407,7 +409,7 @@ describe('MediaDevicesHandler', () => {
         ]),
       );
 
-      const devicesHandler = new MediaDevicesHandler(createFireAndForgetInvoker({reportError: jest.fn()}));
+      const devicesHandler = new MediaDevicesHandler(createExecutingFireAndForgetInvokerForTest());
       await devicesHandler.initializeMediaDevices(true);
 
       enumerateDevicesSpy.and.returnValue(
@@ -451,7 +453,7 @@ describe('MediaDevicesHandler', () => {
         ]),
       );
 
-      const devicesHandler = new MediaDevicesHandler(createFireAndForgetInvoker({reportError: jest.fn()}));
+      const devicesHandler = new MediaDevicesHandler(createExecutingFireAndForgetInvokerForTest());
       await devicesHandler.initializeMediaDevices(true);
 
       const store = mediaDevicesStore.getState();
