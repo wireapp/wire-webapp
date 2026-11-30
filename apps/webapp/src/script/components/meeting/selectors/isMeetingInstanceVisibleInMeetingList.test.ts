@@ -36,6 +36,7 @@ const createMeetingSeries = (overrides: Partial<MeetingSeries> = {}): MeetingSer
     qualified_conversation: {id: 'conv-id', domain: 'example.com'},
     tzid: 'Europe/Berlin',
     has_password: false,
+    invited_emails: [],
     ...overrides,
   };
 };

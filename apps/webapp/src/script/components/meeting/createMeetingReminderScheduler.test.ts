@@ -38,6 +38,7 @@ const createMeetingSeries = (overrides: Partial<MeetingSeries> = {}): MeetingSer
     title: 'Weekly sync',
     tzid: 'UTC',
     has_password: false,
+    invited_emails: [],
     ...overrides,
   };
 };

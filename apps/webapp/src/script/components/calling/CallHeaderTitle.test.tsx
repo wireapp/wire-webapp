@@ -49,6 +49,7 @@ const series = (id: string, link?: string, hasPassword = false): MeetingSeries =
     title: 'Meeting',
     link,
     has_password: hasPassword,
+    invited_emails: [],
     series_start_date: '',
     series_end_date: '',
     duration_ms: 0,

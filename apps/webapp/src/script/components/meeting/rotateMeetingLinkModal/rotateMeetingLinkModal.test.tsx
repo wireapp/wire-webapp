@@ -56,6 +56,7 @@ const meeting: MeetingSeries = {
   title: 'Weekly sync',
   tzid: 'Europe/Berlin',
   has_password: false,
+  invited_emails: [],
 };
 
 const createMeetingStore = (

@@ -96,6 +96,7 @@ const createMeetingSeries = (start: string, end: string, title: string): Meeting
     qualified_conversation: {id: 'conv-id', domain: 'example.com'},
     tzid: 'Europe/Berlin',
     has_password: false,
+    invited_emails: [],
   };
 };
 

@@ -53,6 +53,7 @@ describe('createMeetingStore', () => {
     qualified_id: {id: 'meeting-id', domain: 'example.com'},
     tzid: 'Europe/Berlin',
     has_password: false,
+    invited_emails: [],
   };
 
   const meetingSeriesEntry = {
@@ -67,6 +68,7 @@ describe('createMeetingStore', () => {
     recurrence: 'doesNotRepeat' as const,
     tzid: 'Europe/Berlin',
     has_password: false,
+    invited_emails: [],
   };
 
   const listMeetingInstance = {

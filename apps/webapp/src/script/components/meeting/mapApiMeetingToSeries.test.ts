@@ -40,6 +40,7 @@ const createApiMeeting = (
     start_time: '2026-06-15T10:00:00.000Z',
     end_time: '2026-06-15T11:00:00.000Z',
     has_password: false,
+    invited_emails: [],
     title: 'Weekly sync',
     qualified_conversation: {id: 'conv-id', domain: 'example.com'},
     qualified_creator: {id: 'creator-id', domain: 'example.com'},
@@ -68,6 +69,7 @@ describe('mapApiMeetingToSeries', () => {
       qualified_creator: {id: 'creator-id', domain: 'example.com'},
       link: 'https://wire.example/meeting/abc',
       has_password: false,
+      invited_emails: [],
       tzid: 'Europe/Berlin',
     });
   });
@@ -76,6 +78,13 @@ describe('mapApiMeetingToSeries', () => {
     const result = mapApiMeetingToSeries(createApiMeeting({title: 'One-off'}));
 
     expect(unwrap(result).recurrence).toBe('doesNotRepeat');
+  });
+
+  it('preserves invited emails, including an empty array', () => {
+    const result = mapApiMeetingToSeries({...createApiMeeting(), invited_emails: ['guest@example.com']});
+
+    expect(unwrap(result).invited_emails).toEqual(['guest@example.com']);
+    expect(unwrap(mapApiMeetingToSeries(createApiMeeting())).invited_emails).toEqual([]);
   });
 
   it('maps recurrence_until from API recurrence', () => {

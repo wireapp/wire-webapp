@@ -35,6 +35,7 @@ const createMeetingSeries = (overrides: Partial<MeetingSeries> = {}): MeetingSer
     title: 'Meeting',
     tzid: 'Europe/Berlin',
     has_password: false,
+    invited_emails: [],
     ...overrides,
   };
 };

@@ -45,6 +45,7 @@ describe('meetingSchema', () => {
     start_time: '2026-06-16T10:00:00.000Z',
     end_time: '2026-06-16T11:00:00.000Z',
     has_password: false,
+    invited_emails: [],
     title: 'Weekly sync',
     qualified_conversation: {id: 'conversation-id', domain: 'example.com'},
     qualified_creator: {id: 'creator-id', domain: 'example.com'},
@@ -268,7 +269,7 @@ describe('meetingSchema', () => {
     expect(actualResult.success).toBe(false);
   });
 
-  it('accepts optional recurrence and invited emails', () => {
+  it('accepts recurrence and invited emails', () => {
     const result = meetingSchema.safeParse({
       ...validMeeting,
       recurrence: {frequency: MeetingRecurrenceFrequency.WEEKLY, interval: 2},
@@ -290,8 +291,10 @@ describe('meetingSchema', () => {
 
   it('rejects meetings missing required fields', () => {
     const {title, ...meetingWithoutTitle} = validMeeting;
+    const {invited_emails, ...meetingWithoutInvitedEmails} = validMeeting;
 
     expect(meetingSchema.safeParse(meetingWithoutTitle).success).toBe(false);
+    expect(meetingSchema.safeParse(meetingWithoutInvitedEmails).success).toBe(false);
   });
 
   it('rejects invalid datetime fields', () => {

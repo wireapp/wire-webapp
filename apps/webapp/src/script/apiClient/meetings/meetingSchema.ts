@@ -42,7 +42,7 @@ const meetingRecurrenceSchema = z.object({
 
 const meetingFieldsSchema = {
   created_at: utcTimeSchema,
-  invited_emails: z.array(z.string()).optional(),
+  invited_emails: z.array(z.string()),
   end_time: utcTimeSchema,
   has_password: z.boolean(),
   qualified_conversation: qualifiedIdSchema,
