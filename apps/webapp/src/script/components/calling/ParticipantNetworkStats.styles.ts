@@ -19,6 +19,19 @@
 
 import type {CSSObject} from '@emotion/react';
 
+export const networkStatsToolbarIcon = (isOff: boolean): CSSObject => {
+  return {
+    display: 'inline-flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 1,
+    lineHeight: 1,
+    color: isOff ? 'var(--gray-60)' : 'inherit',
+    '> span': {fontSize: 9, lineHeight: '9px', fontWeight: 600, letterSpacing: '0.4px'},
+  };
+};
+
 export const networkStatsButton: CSSObject = {
   display: 'flex',
   alignItems: 'center',

@@ -125,6 +125,7 @@ describe('participant network statistics preview', () => {
     await user.click(screen.getByRole('button', {name: 'My connection statistics'}));
     const select = screen.getByRole('combobox', {name: 'Update interval'});
     expect(select).toHaveValue('10');
+    expect(screen.getByRole('button', {name: 'My connection statistics'})).not.toHaveTextContent('OFF');
     expect(within(select).getAllByRole('option').map(option => { return option.getAttribute('value'); })).toEqual(['1', '5', '10', '20', '0']);
     for (const interval of ['1', '5', '20', '10', '0']) {
       await user.selectOptions(select, interval);
@@ -132,9 +133,13 @@ describe('participant network statistics preview', () => {
       expect(select).toHaveValue(interval);
     }
     expect(screen.getByRole('status')).toHaveTextContent('Statistics are off');
+    expect(screen.getByRole('button', {name: 'My connection statistics (off)'})).toHaveTextContent('OFF');
     await user.click(screen.getByRole('button', {name: 'Network statistics for Alice'}));
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Statistics are off');
+    await user.click(screen.getByRole('button', {name: 'My connection statistics (off)'}));
+    await user.selectOptions(screen.getByRole('combobox', {name: 'Update interval'}), '5');
+    expect(screen.getByRole('button', {name: 'My connection statistics'})).not.toHaveTextContent('OFF');
   });
 
   it('keeps the selected interval when AVS rejects the change', async () => {

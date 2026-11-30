@@ -28,6 +28,7 @@ import {
   networkStatsDialog,
   networkStatsPopover,
   networkStatsRows,
+  networkStatsToolbarIcon,
 } from './ParticipantNetworkStats.styles';
 
 import {
@@ -173,6 +174,7 @@ export const ParticipantNetworkStats = ({
     route = 'Direct';
   }
   const isToolbar = variant === 'toolbar';
+  const isOff = intervalSeconds === 0;
   const label = isToolbar ? 'My connection statistics' : `Network statistics for ${name}`;
   const setOpen = (open: boolean): void => {
     if (shared === null) {
@@ -199,11 +201,14 @@ export const ParticipantNetworkStats = ({
         <Button
           css={isToolbar ? undefined : networkStatsButton}
           className={isToolbar ? 'video-controls__button_primary' : undefined}
-          aria-label={label}
+          aria-label={isToolbar && isOff ? `${label} (off)` : label}
           data-uie-name="network-stats-trigger"
         >
           {isToolbar ? (
-            <StatisticsIcon width={18} height={18} />
+            <span css={networkStatsToolbarIcon(isOff)}>
+              <StatisticsIcon width={18} height={18} />
+              {isOff && <span aria-hidden="true">OFF</span>}
+            </span>
           ) : (
             <NetworkIcon width={18} height={18} css={{'& path': {fill: 'currentColor'}}} />
           )}
