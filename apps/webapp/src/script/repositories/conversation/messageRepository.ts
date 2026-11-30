@@ -874,7 +874,7 @@ export class MessageRepository {
     originalId?: string,
   ): Promise<AssetMetadataMessage | null> {
     try {
-      const metadata = await buildMetadata(file);
+      const metadata = await buildMetadata(file, this.fireAndForgetInvoker);
       const meta = {
         audio: isAudio(file) && !isUndefined(metadata) ? metadata : null,
         video: isVideo(file) && !isUndefined(metadata) ? metadata : null,
@@ -929,7 +929,7 @@ export class MessageRepository {
 
     const asset = await this.assetRepository.uploadFile(file, messageId, options, isAuditLogEnabled);
 
-    const metadata = asImage ? ((await buildMetadata(file)) as ImageMetadata) : undefined;
+    const metadata = asImage ? ((await buildMetadata(file, this.fireAndForgetInvoker)) as ImageMetadata) : undefined;
     const commonMessageData = {
       asset: asset,
       expectsReadConfirmation: this.expectReadReceipt(conversation),

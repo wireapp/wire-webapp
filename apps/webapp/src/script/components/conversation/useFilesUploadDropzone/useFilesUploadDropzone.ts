@@ -19,7 +19,7 @@
 
 import {useState} from 'react';
 
-import {isNullOrUndefined} from '@sindresorhus/is';
+import {isNullOrUndefined, isUndefined} from '@sindresorhus/is';
 import {Accept, DropzoneInputProps, FileRejection, useDropzone, type DropzoneRootProps} from 'react-dropzone';
 
 import {buildCellFileMetadata} from './buildCellFileMetadata/buildCellFileMetadata';
@@ -58,7 +58,7 @@ interface UseFilesUploadDropzoneParams {
   fireAndForgetInvoker: RootContextValue['fireAndForgetInvoker'];
   translate: RootContextValue['translate'];
   conversation?: Pick<Conversation, 'id' | 'qualifiedId'>;
-  buildFileMetadata?: typeof buildCellFileMetadata;
+  buildFileMetadata?: (file: File) => ReturnType<typeof buildCellFileMetadata>;
 }
 
 type UseFilesUploadDropzoneResult = {
@@ -79,7 +79,7 @@ export const useFilesUploadDropzone = ({
   fireAndForgetInvoker,
   translate,
   conversation = {id: '', qualifiedId: {id: '', domain: ''}},
-  buildFileMetadata = buildCellFileMetadata,
+  buildFileMetadata,
 }: UseFilesUploadDropzoneParams): UseFilesUploadDropzoneResult => {
   const {addFiles, getFiles, updateFile} = useFileUploadState();
   const files = getFiles({conversationId: conversation.id});
@@ -245,7 +245,9 @@ export const useFilesUploadDropzone = ({
     await Promise.all(
       files.map(async file => {
         try {
-          const metadata = await buildFileMetadata(file);
+          const metadata = isUndefined(buildFileMetadata)
+            ? await buildCellFileMetadata(file, fireAndForgetInvoker)
+            : await buildFileMetadata(file);
 
           if (isNullOrUndefined(metadata)) {
             return;
