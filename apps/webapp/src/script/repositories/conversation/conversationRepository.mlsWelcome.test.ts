@@ -25,9 +25,9 @@ import {task} from 'true-myth';
 import {ConversationId, CoreCrypto, CredentialType, DecryptedMessage, DeviceStatus} from '@wireapp/core-crypto';
 import {GenericMessage} from '@wireapp/protocol-messaging';
 
-import {generateAPIConversation} from '../../../../test/helper/ConversationGenerator';
-import {TestFactory} from '../../../../test/helper/TestFactory';
-import {generateUser} from '../../../../test/helper/UserGenerator';
+import {generateAPIConversation} from '../../../../test/helper/conversationGenerator';
+import {TestFactory} from '../../../../test/helper/testFactory';
+import {generateUser} from '../../../../test/helper/userGenerator';
 import {ClientType} from '../../apiClient/client/clientType';
 import {BackendEvent} from '../../apiClient/event/backendEvent';
 import {CONVERSATION_EVENT, ConversationCreateEvent} from '../../apiClient/event/conversationEvent';
@@ -47,8 +47,8 @@ import {Core} from '../../service/coreSingleton';
 import {createCoreTestFixture} from '../../util/test/createCoreTestFixture';
 import {WebAppEvents} from '../../webAppEvents';
 
-import {ConversationRepository} from './ConversationRepository';
-import {EventBuilder} from './EventBuilder';
+import {ConversationRepository} from './conversationRepository';
+import {EventBuilder} from './eventBuilder';
 
 // The core suite's mock includes MLS value types missing from the default webapp mock.
 jest.mock('@wireapp/core-crypto', () => {
