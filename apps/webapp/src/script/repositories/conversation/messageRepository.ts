@@ -2269,7 +2269,7 @@ export class MessageRepository {
         if (this.hasFailedInOutbox(payload.targetMessageId)) {
           return {outcome: 'attempt-dead-lettered'};
         }
-        return this.attemptChangeOperation({payload});
+        return this.attemptChangeOperation({payload}, signal);
       case 'edit':
       case 'delete':
         return this.attemptChangeOperation({payload}, signal);
