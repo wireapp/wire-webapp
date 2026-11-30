@@ -773,13 +773,12 @@ export class ConversationRepository {
     if (isEmptyArray(unavailableUsers)) {
       return;
     }
-    await Promise.all(
-      await this.userRepository.refreshUsers(
-        unavailableUsers.map(user => {
-          return user.qualifiedId;
-        }),
-      ),
+    const userUpdates = await this.userRepository.refreshUsers(
+      unavailableUsers.map(user => {
+        return user.qualifiedId;
+      }),
     );
+    this.observeUserUpdates(userUpdates);
   }
 
   private async refreshAllConversationsUnavailableParticipants(): Promise<void> {
@@ -792,13 +791,20 @@ export class ConversationRepository {
     if (isEmptyArray(allUnavailableUsers)) {
       return;
     }
-    await Promise.all(
-      await this.userRepository.refreshUsers(
-        allUnavailableUsers.map(user => {
-          return user.qualifiedId;
-        }),
-      ),
+    const userUpdates = await this.userRepository.refreshUsers(
+      allUnavailableUsers.map(user => {
+        return user.qualifiedId;
+      }),
     );
+    this.observeUserUpdates(userUpdates);
+  }
+
+  private observeUserUpdates(userUpdates: readonly Promise<User>[]): void {
+    for (const userUpdate of userUpdates) {
+      this.fireAndForgetInvoker.fireAndForget(() => {
+        return userUpdate;
+      });
+    }
   }
 
   /**
@@ -4480,20 +4486,19 @@ export class ConversationRepository {
    * Add "missed events" system message to conversation.
    */
   private readonly onMissedEvents = (): void => {
-    this.fireAndForgetInvoker.fireAndForget(async () => {
-      await Promise.all(
-        this.conversationState
-          .filteredConversations()
-          .filter(conversationEntity => {
-            return !conversationEntity.isSelfUserRemoved() && !conversationEntity.isRequest();
-          })
-          .map(async conversationEntity => {
-            const currentTimestamp = this.serverTimeHandler.toServerTimestamp();
-            const missedEvent = EventBuilder.buildMissed(conversationEntity, currentTimestamp);
-            await this.eventRepository.injectEvent(missedEvent);
-          }),
-      );
-    });
+    this.conversationState
+      .filteredConversations()
+      .filter(conversationEntity => {
+        return !conversationEntity.isSelfUserRemoved() && !conversationEntity.isRequest();
+      })
+      .forEach(conversationEntity => {
+        const currentTimestamp = this.serverTimeHandler.toServerTimestamp();
+        const missedEvent = EventBuilder.buildMissed(conversationEntity, currentTimestamp);
+        const injectedEvent = this.eventRepository.injectEvent(missedEvent);
+        this.fireAndForgetInvoker.fireAndForget(() => {
+          return injectedEvent;
+        });
+      });
   };
 
   public readonly injectJoinedAfterMigrationFinalisationMessage = (conversation: Conversation): void => {
@@ -5554,13 +5559,11 @@ export class ConversationRepository {
   }
 
   public async cleanupEphemeralMessages(): Promise<void> {
-    this.fireAndForgetInvoker.fireAndForget(async () => {
-      await Promise.all(
-        this.conversationState.conversations().map(async conversationEntity => {
-          const messages = (await this.eventService.loadEphemeralEvents(conversationEntity.id)) as EventRecord[];
-          await this.validateMessages(messages, conversationEntity);
-        }),
-      );
+    this.conversationState.conversations().forEach(conversationEntity => {
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        const messages = (await this.eventService.loadEphemeralEvents(conversationEntity.id)) as EventRecord[];
+        await this.validateMessages(messages, conversationEntity);
+      });
     });
   }
 }

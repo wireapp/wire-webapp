@@ -987,7 +987,12 @@ export class UserRepository extends TypedEventEmitter<Events> {
       return user.qualifiedId;
     });
     this.fireAndForgetInvoker.fireAndForget(async () => {
-      await Promise.all(await this.refreshUsers(userIds));
+      const userUpdates = await this.refreshUsers(userIds);
+      for (const userUpdate of userUpdates) {
+        this.fireAndForgetInvoker.fireAndForget(() => {
+          return userUpdate;
+        });
+      }
     });
   };
 
