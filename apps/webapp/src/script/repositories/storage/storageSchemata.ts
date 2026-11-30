@@ -18,10 +18,9 @@
  */
 
 import {isTruthy} from '@sindresorhus/is';
-import type {Dexie, IndexableType, Transaction} from 'dexie';
+import type {Dexie, Transaction} from 'dexie';
 
 import {ConversationRecord} from './record';
-import type {ClientRecord} from './record/clientRecord';
 
 import {categoryFromEvent} from '../../message/messageCategorization';
 import {base64ToArray} from '../../util/util';
@@ -45,15 +44,6 @@ type StorageObjectStore = {
   readonly PRE_KEYS: 'prekeys';
   readonly SESSIONS: 'sessions';
   readonly USERS: 'users';
-};
-
-type LegacyClientRecord = ClientRecord & {
-  readonly primary_key?: string;
-};
-
-type ClientRecordToRekey = {
-  readonly client: LegacyClientRecord;
-  readonly primaryKey: IndexableType;
 };
 
 export class StorageSchemata {
@@ -156,23 +146,36 @@ export class StorageSchemata {
           const conversationTable = transaction.table(StorageSchemata.OBJECT_STORE.CONVERSATIONS);
           const sessionTable = transaction.table(StorageSchemata.OBJECT_STORE.SESSIONS);
           const preKeyTable = transaction.table(StorageSchemata.OBJECT_STORE.PRE_KEYS);
-          const [conversationKeys, sessionKeys, preKeyKeys] = await Promise.all([
-            conversationTable.toCollection().primaryKeys(),
-            sessionTable.toCollection().primaryKeys(),
-            preKeyTable.toCollection().primaryKeys(),
-          ]);
+          const writeErrors: unknown[] = [];
+          const writes: Promise<void>[] = [];
+          async function observeWrite(write: Promise<unknown>): Promise<void> {
+            try {
+              await write;
+            } catch (error: unknown) {
+              writeErrors.push(error);
+            }
+          }
+          const conversationKeyScan = conversationTable.toCollection().eachKey(key => {
+            writes.push(observeWrite(conversationTable.update(key, {id: key})));
+          });
+          const sessionKeyScan = sessionTable.toCollection().eachKey(key => {
+            writes.push(observeWrite(sessionTable.update(key, {id: key})));
+          });
+          const preKeyScan = preKeyTable.toCollection().eachKey(key => {
+            writes.push(observeWrite(preKeyTable.update(key, {id: key})));
+          });
+          const scanResults = await Promise.allSettled([conversationKeyScan, sessionKeyScan, preKeyScan]);
+          await Promise.all(writes);
 
-          await Promise.all([
-            ...conversationKeys.map(primaryKey => {
-              return conversationTable.update(primaryKey, {id: primaryKey});
-            }),
-            ...sessionKeys.map(primaryKey => {
-              return sessionTable.update(primaryKey, {id: primaryKey});
-            }),
-            ...preKeyKeys.map(primaryKey => {
-              return preKeyTable.update(primaryKey, {id: primaryKey});
-            }),
-          ]);
+          for (const scanResult of scanResults) {
+            if (scanResult.status === 'rejected') {
+              throw scanResult.reason;
+            }
+          }
+
+          if (writeErrors.length > 0) {
+            throw writeErrors.at(0);
+          }
         },
         version: 6,
       },
@@ -270,22 +273,36 @@ export class StorageSchemata {
         upgrade: async (transaction: Transaction): Promise<void> => {
           const localClientPrimaryKey = 'local_identity';
           const clientTable = transaction.table(StorageSchemata.OBJECT_STORE.CLIENTS);
-          const clientsToRekey: ClientRecordToRekey[] = [];
+          const writeErrors: unknown[] = [];
+          const writes: Promise<void>[] = [];
+          async function observeWrite(write: Promise<unknown>): Promise<void> {
+            try {
+              await write;
+            } catch (error: unknown) {
+              writeErrors.push(error);
+            }
+          }
 
-          await clientTable.toCollection().each((client, cursor) => {
-            const legacyClient = client as LegacyClientRecord;
-            const isExpectedMetaPrimaryKey = legacyClient.meta.primary_key === localClientPrimaryKey;
-            const isExpectedPrimaryKey = legacyClient.primary_key === localClientPrimaryKey;
+          const clientScan = clientTable.toCollection().each((client, cursor) => {
+            const isExpectedMetaPrimaryKey = client.meta.primary_key === localClientPrimaryKey;
+            const isExpectedPrimaryKey = client.primary_key === localClientPrimaryKey;
             const isExpectedClient = isExpectedMetaPrimaryKey && isExpectedPrimaryKey;
 
             if (isExpectedClient) {
-              clientsToRekey.push({client: legacyClient, primaryKey: cursor.primaryKey});
+              writes.push(observeWrite(clientTable.delete(cursor.primaryKey)));
+              writes.push(observeWrite(clientTable.put(client, localClientPrimaryKey)));
             }
           });
 
-          for (const clientToRekey of clientsToRekey) {
-            await clientTable.delete(clientToRekey.primaryKey);
-            await clientTable.put(clientToRekey.client, localClientPrimaryKey);
+          const [scanResult] = await Promise.allSettled([clientScan]);
+          await Promise.all(writes);
+
+          if (scanResult.status === 'rejected') {
+            throw scanResult.reason;
+          }
+
+          if (writeErrors.length > 0) {
+            throw writeErrors.at(0);
           }
         },
         version: 11,

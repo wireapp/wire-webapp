@@ -92,8 +92,8 @@ describe('historical storage schema version six', () => {
     const table = {
       toCollection: () => {
         return {
-          primaryKeys: async () => {
-            return ['record-primary-key'];
+          eachKey: async (callback: (primaryKey: string) => void) => {
+            callback('record-primary-key');
           },
         };
       },
@@ -175,6 +175,7 @@ describe('historical storage schema version eleven', () => {
     const versionElevenSchema = getStorageSchemaForVersion(11);
     const upgrade = versionElevenSchema.upgrade;
     const writeError = new Error('reserved client write failed');
+    const deleteCompletion = Promise.withResolvers<void>();
     const writeOrder: string[] = [];
     assertNotNullOrUndefined(upgrade);
     const client = {
@@ -191,6 +192,7 @@ describe('historical storage schema version eleven', () => {
       },
       delete: async (primaryKey: string) => {
         writeOrder.push(`delete:${primaryKey}`);
+        await deleteCompletion.promise;
       },
       put: async (clientRecord: unknown, primaryKey: string) => {
         expect(clientRecord).toEqual(client);
@@ -204,8 +206,65 @@ describe('historical storage schema version eleven', () => {
       },
     } as unknown as Transaction;
 
-    await expect(upgrade(transaction)).rejects.toBe(writeError);
+    const upgradeCompletion = upgrade(transaction);
     expect(writeOrder).toEqual(['delete:legacy-local-client-key', 'put:local_identity']);
+    deleteCompletion.resolve();
+    await expect(upgradeCompletion).rejects.toBe(writeError);
+  });
+
+  it('preserves the first matching local client encountered by the cursor', async () => {
+    const databaseName = 'schema-eleven-local-client-cursor-order-test';
+    const versionTenSchema = getStorageSchemaForVersion(10);
+    const versionElevenSchema = getStorageSchemaForVersion(11);
+    const oldDatabase = new Dexie(databaseName);
+    const upgradedDatabase = new Dexie(databaseName);
+    const legacyLocalClient = {
+      class: 'permanent',
+      id: 'earlier-legacy-client',
+      primary_key: 'local_identity',
+      meta: {is_verified: true, primary_key: 'local_identity'},
+    };
+    const existingReservedClient = {
+      class: 'permanent',
+      id: 'existing-reserved-client',
+      primary_key: 'local_identity',
+      meta: {is_verified: true, primary_key: 'local_identity'},
+    };
+
+    oldDatabase.version(versionTenSchema.version).stores(versionTenSchema.schema);
+
+    try {
+      await oldDatabase.open();
+      await Promise.all([
+        oldDatabase.table(StorageSchemata.OBJECT_STORE.CLIENTS).put(legacyLocalClient, 'a-legacy'),
+        oldDatabase.table(StorageSchemata.OBJECT_STORE.CLIENTS).put(existingReservedClient, 'local_identity'),
+      ]);
+      oldDatabase.close();
+
+      const upgrade = versionElevenSchema.upgrade;
+      assertNotNullOrUndefined(upgrade);
+      upgradedDatabase.version(versionTenSchema.version).stores(versionTenSchema.schema);
+      upgradedDatabase
+        .version(versionElevenSchema.version)
+        .stores(versionElevenSchema.schema)
+        .upgrade(transaction => {
+          return upgrade(transaction, upgradedDatabase);
+        });
+
+      await upgradedDatabase.open();
+
+      const clients = upgradedDatabase.table(StorageSchemata.OBJECT_STORE.CLIENTS);
+      const [rekeyedLocalClient, deletedLegacyClient] = await Promise.all([
+        clients.get('local_identity'),
+        clients.get('a-legacy'),
+      ]);
+
+      expect(rekeyedLocalClient).toEqual(legacyLocalClient);
+      expect(deletedLegacyClient).toBeUndefined();
+    } finally {
+      oldDatabase.close();
+      await upgradedDatabase.delete();
+    }
   });
 });
 
