@@ -743,13 +743,13 @@ export class CallingRepository {
       this.audioCbrChanged, // `acbrh`,
       this.videoStateChanged, // `vstateh`,
     );
-    const tenSeconds = 10;
+    const networkQualityIntervalSeconds = 1;
     const networkQualityResult = wCall.setNetworkQualityHandler(
       wUser,
       (conversationId, userId, clientId, quality) => {
         this.updateCallQuality(conversationId, userId, clientId, quality);
       },
-      tenSeconds,
+      networkQualityIntervalSeconds,
       0,
     );
     if (networkQualityResult !== 0) {

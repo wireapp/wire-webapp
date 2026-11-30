@@ -218,9 +218,7 @@ export const ParticipantNetworkStats = ({
                 </strong>
               </div>
             )}
-            <StatRows
-              rows={[[isSelf ? 'Connection RTT' : 'Round trip time', metric(sample?.rttMs ?? undefined, ' ms')]]}
-            />
+            {isSelf && <StatRows rows={[['Connection RTT', metric(sample?.rttMs ?? undefined, ' ms')]]} />}
             {isSelf && (
               <StatRows
                 rows={[

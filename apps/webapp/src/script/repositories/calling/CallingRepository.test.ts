@@ -289,7 +289,7 @@ describe('AVS connection test', () => {
 });
 
 describe('AVS network quality registration', () => {
-  it('registers one ten-second callback and forwards the original payload', () => {
+  it('registers one callback at a one-second interval and forwards the original payload', () => {
     const repository = createCallingRepositoryWithoutEventSubscriptions({post: jest.fn()});
     const setNetworkQualityHandler = jest
       .fn<ReturnType<Wcall['setNetworkQualityHandler']>, Parameters<Wcall['setNetworkQualityHandler']>>()
@@ -308,7 +308,7 @@ describe('AVS network quality registration', () => {
     const handler = jest.spyOn(repository, 'updateCallQuality' as never);
     repository['createWUser'](api as unknown as Wcall, 'self', 'client');
     expect(setNetworkQualityHandler).toHaveBeenCalledTimes(1);
-    expect(setNetworkQualityHandler).toHaveBeenCalledWith(7, expect.any(Function), 10, 0);
+    expect(setNetworkQualityHandler).toHaveBeenCalledWith(7, expect.any(Function), 1, 0);
     const callback = setNetworkQualityHandler.mock.calls[0][1];
     callback('conversation', 'user', 'client', '{invalid}', 0);
     expect(handler).toHaveBeenCalledWith('conversation', 'user', 'client', '{invalid}');
