@@ -33,7 +33,7 @@ import {translateForTest} from '../../../util/test/translateForTest';
 import type {CallingViewModel} from '../../../viewModel/callingViewModel';
 import type {ListViewModel} from '../../../viewModel/listViewModel';
 
-jest.mock('../../../components/calling/CallingCell', () => {
+jest.mock('../../../components/calling/callingCell', () => {
   return {
     CallingCell: ({call}: {call: Call}) => {
       return <div data-testid={`call-${call.conversation.id}`} />;
