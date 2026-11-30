@@ -155,10 +155,9 @@ const StartUI: FunctionComponent<StartUIProps> = ({
       <div className="start-ui-header-user-input" data-uie-name="enter-search">
         <SearchInput
           input={searchQuery}
-          placeholder={translate('searchPeopleOnlyPlaceholder')}
+          placeholder={translate('searchConnectPlaceholder')}
           setInput={setSearchQuery}
           onEnter={openFirstConversation}
-          forceDark
         />
       </div>
       {showServiceTab && (

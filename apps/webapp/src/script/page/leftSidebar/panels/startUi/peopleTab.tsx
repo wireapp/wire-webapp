@@ -24,6 +24,7 @@ import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import {partition} from 'underscore';
 import {useDebouncedCallback} from 'use-debounce';
 
+import {ContactSearchSection} from './components/contactSearchSection';
 import {TopPeople} from './components/topPeople';
 
 import {BackendErrorLabel} from '../../../../apiClient/http/backendErrorLabel';
@@ -132,7 +133,7 @@ export const PeopleTab: FunctionComponent<PeopleTabProps> = ({
     });
   }, [teamApps, searchQuery]);
 
-  const getLocalUsers = (unfiltered?: boolean): User[] => {
+  const getLocalUsers = (): User[] => {
     const connectedUsers = conversationState.connectedUsers();
     if (!canSearchUnconnectedUsers) {
       return connectedUsers;
@@ -143,25 +144,24 @@ export const PeopleTab: FunctionComponent<PeopleTabProps> = ({
     if (!isTeam) {
       contacts = userState.connectedUsers();
     } else {
-      const teamUsers = teamState.teamUsers();
-
-      contacts =
-        unfiltered === true
-          ? teamUsers
-          : teamUsers.filter(user => {
-              return conversationState.hasConversationWith(user) || teamRepository.isSelfConnectedTo(user.id);
-            });
+      // Includes all teammates and connected users, even without an existing conversation.
+      contacts = teamState.teamUsers();
     }
 
     return contacts.filter(user => {
-      return user.isAvailable();
+      return (
+        user.isAvailable() &&
+        !user.isMe &&
+        !user.isDeleted &&
+        !user.isBlocked() &&
+        (!teamState.isExternal(user.id) ||
+          conversationState.hasConversationWith(user) ||
+          teamRepository.isSelfConnectedTo(user.id))
+      );
     });
   };
 
   const [results, setResults] = useState<SearchResultsData>({contacts: getLocalUsers(), others: []});
-  const searchOnFederatedDomain = (): string => {
-    return '';
-  };
   const hasResults = results.contacts.length + results.others.length + filteredApps.length > 0;
 
   const manageTeamUrl = getManageTeamUrl('client_landing');
@@ -176,12 +176,20 @@ export const PeopleTab: FunctionComponent<PeopleTabProps> = ({
       return user.teamId === selfTeamId;
     });
     const nonExternalContacts = await teamRepository.filterExternals(contacts);
+    const externalUsers = contacts.filter(user => {
+      return !nonExternalContacts.some(contact => {
+        return contact.id === user.id && contact.domain === user.domain;
+      });
+    });
+    const [connectedOthers, publicUsers] = partition(others, user => {
+      return user.isConnected();
+    });
     return {
       ...searchResults,
-      contacts: [...searchResults.contacts, ...nonExternalContacts].toSorted((userA, userB) => {
+      contacts: [...searchResults.contacts, ...nonExternalContacts, ...connectedOthers].toSorted((userA, userB) => {
         return sortByPriority(userA.name(), userB.name(), query);
       }),
-      others: others,
+      others: [...externalUsers, ...publicUsers],
     };
   };
 
@@ -222,19 +230,12 @@ export const PeopleTab: FunctionComponent<PeopleTabProps> = ({
       onSearchResults(undefined);
       return;
     }
-    const localSearchSources = getLocalUsers(true);
+    const localSearchSources = getLocalUsers();
 
     const contactResults = searchRepository.searchUserInSet(searchQuery, localSearchSources);
-    const filteredResults = contactResults.filter(user => {
-      return (
-        conversationState.hasConversationWith(user) ||
-        teamRepository.isSelfConnectedTo(user.id) ||
-        user.username() === query
-      );
-    });
 
     const localSearchResults: SearchResultsData = {
-      contacts: filteredResults,
+      contacts: contactResults,
       others: [],
     };
     setResults(localSearchResults);
@@ -242,11 +243,10 @@ export const PeopleTab: FunctionComponent<PeopleTabProps> = ({
     if (canSearchUnconnectedUsers) {
       try {
         const userEntities = await searchRepository.searchByName(searchQuery, selfUser.teamId);
-        const localUserIds = localSearchResults.contacts.map(({id}) => {
-          return id;
-        });
         const onlyRemoteUsers = userEntities.filter(user => {
-          return !localUserIds.includes(user.id);
+          return !localSearchResults.contacts.some(contact => {
+            return contact.id === user.id && contact.domain === user.domain;
+          });
         });
         const results = inTeam
           ? await organizeTeamSearchResults(onlyRemoteUsers, localSearchResults, query)
@@ -258,6 +258,9 @@ export const PeopleTab: FunctionComponent<PeopleTabProps> = ({
           setResults(results);
         }
       } catch (error: unknown) {
+        if (currentSearchQuery.current !== searchQuery) {
+          return;
+        }
         if (isBackendError(error)) {
           if (error.code === HTTP_STATUS.UNPROCESSABLE_ENTITY) {
             return setHasFederationError(true);
@@ -364,47 +367,45 @@ export const PeopleTab: FunctionComponent<PeopleTabProps> = ({
         </>
       )}
       <div className="start-ui-list-search-results">
-        {results.contacts.length > 0 && (
-          <div className="contacts">
-            {isTeam ? (
-              <h3 className="start-ui-list-header start-ui-list-header-contacts">{translate('searchContacts')}</h3>
-            ) : (
-              <h3 className="start-ui-list-header start-ui-list-header-connections">
-                {translate('searchConnections')}
-              </h3>
-            )}
-            <div className="search-list-theme-black">
-              <UserList
-                onClick={user => {
-                  return onClickContact(user);
-                }}
-                conversationRepository={conversationRepository}
-                mode={UserlistMode.COMPACT}
-                users={results.contacts}
-                selfUser={selfUser}
-                showPendingOnboarding
-              />
-            </div>
-          </div>
-        )}
+        <ContactSearchSection
+          title={translate('searchYourContacts')}
+          description={translate(isTeam ? 'searchYourContactsDescription' : 'searchConnectionsDescription')}
+          count={results.contacts.length}
+          defaultExpanded
+        >
+          <UserList
+            onClick={onClickContact}
+            conversationRepository={conversationRepository}
+            mode={UserlistMode.COMPACT}
+            users={results.contacts}
+            selfUser={selfUser}
+            showPendingOnboarding
+            noUnderline
+            showTeamProfileArrows
+            conversationState={conversationState}
+          />
+          {searchQuery.trim().length > 0 && results.contacts.length === 0 && (
+            <p className="connect-search-empty">
+              {translate(isTeam ? 'searchNoTeamMatches' : 'searchNoContactMatches')}
+            </p>
+          )}
+        </ContactSearchSection>
 
-        {results.others.length > 0 && (
-          <div className="others">
-            <h3 className="start-ui-list-header">
-              {isNonEmptyString(searchOnFederatedDomain())
-                ? translate('searchOthersFederation', {domainName: searchOnFederatedDomain()})
-                : translate('searchOthers')}
-            </h3>
-            <div className="search-list-theme-black">
-              <UserList
-                users={results.others}
-                onClick={onClickUser}
-                mode={UserlistMode.OTHERS}
-                conversationRepository={conversationRepository}
-                selfUser={selfUser}
-              />
-            </div>
-          </div>
+        {searchQuery.trim().length > 0 && results.others.length > 0 && (
+          <ContactSearchSection
+            title={translate('searchPublicWire')}
+            description={translate('searchPublicWireDescription')}
+            count={results.others.length}
+          >
+            <UserList
+              users={results.others}
+              onClick={onClickUser}
+              mode={UserlistMode.CONNECT}
+              conversationRepository={conversationRepository}
+              selfUser={selfUser}
+              noUnderline
+            />
+          </ContactSearchSection>
         )}
 
         {filteredApps.length > 0 && (

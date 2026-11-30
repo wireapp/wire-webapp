@@ -22,6 +22,7 @@ import {noop} from 'noop-esm';
 
 import {pendingOnboardingStatusFeatureToggleName} from '../../../../featureToggles/startupFeatureToggleNames';
 import {User} from '../../../../repositories/entity/User';
+import {ThemeProvider} from '../../../../uiKit/identity/theme';
 import {translateForTest} from '../../../../util/test/translateForTest';
 import {
   createRootContextValueForTest,
@@ -94,6 +95,38 @@ describe('UserListItem', () => {
 
     const rerenderedAvatar = container.querySelector('[data-uie-name="element-avatar-user"]');
     expect(rerenderedAvatar).toBe(initialAvatar);
+  });
+
+  it.each([false, true])('uses client guest status (%s) for Connect search results', isGuest => {
+    const user = new User('public-user', 'example.com', translateForTest);
+    user.name('Alice Example');
+    user.isGuest(isGuest);
+
+    const {queryByTestId} = render(
+      <ThemeProvider>
+        <UserListItem
+          canSelect={false}
+          external={false}
+          isHighlighted={false}
+          isSelected={false}
+          isSelfVerified={false}
+          mode={UserlistMode.CONNECT}
+          noInteraction={false}
+          noUnderline={false}
+          onClick={noop}
+          onKeyDown={noop}
+          showArrow={false}
+          user={user}
+        />
+      </ThemeProvider>,
+      {wrapper: rootProviderWrapper},
+    );
+
+    if (isGuest) {
+      expect(queryByTestId('status-guest')).toBeInTheDocument();
+    } else {
+      expect(queryByTestId('status-guest')).not.toBeInTheDocument();
+    }
   });
 
   describe('pending onboarding', () => {
