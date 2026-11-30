@@ -20,7 +20,7 @@
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import {Maybe} from 'true-myth';
 
-import {MeetingPrepInvitees} from './meetingPrepInvitees';
+import {MeetingInvitees} from './meetingInvitees';
 
 import {
   createRootContextValueForTest,
@@ -35,13 +35,13 @@ const createUser = (id: string, name: string): User => {
   return user;
 };
 
-const invitees = [createUser('self', 'Kim'), createUser('ada', 'Ada'), createUser('bo', 'Bo')];
+const invitees = [createUser('ada', 'Ada'), createUser('self', 'Kim'), createUser('bo', 'Bo')];
 
 const renderInvitees = (organizerId = Maybe.just({id: 'ada', domain: 'wire.test'})): {onModalKeyDown: jest.Mock} => {
   const onModalKeyDown = jest.fn();
   render(
     <div onKeyDown={onModalKeyDown}>
-      <MeetingPrepInvitees invitees={invitees} organizerId={organizerId} />
+      <MeetingInvitees invitees={invitees} organizerId={organizerId} />
       <button type="button">outside</button>
     </div>,
     {wrapper: createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateForTest}))},
@@ -50,12 +50,21 @@ const renderInvitees = (organizerId = Maybe.just({id: 'ada', domain: 'wire.test'
 };
 
 const trigger = (): HTMLElement => {
-  return screen.getByTestId('meeting-prep-invitees');
+  return screen.getByTestId('meeting-invitees');
 };
 
-describe('MeetingPrepInvitees', () => {
+describe('MeetingInvitees', () => {
+  it('labels the organizer avatar for hover in the green room', () => {
+    renderInvitees();
+
+    expect(screen.getByLabelText('meetings.participant.nameWithOrganizer')).toBeInTheDocument();
+    expect(screen.getByLabelText('Kim')).toBeInTheDocument();
+  });
+
   it('opens the list of invitees with the organizer marked', () => {
     renderInvitees();
+    expect(trigger()).toHaveAttribute('aria-label', 'meetings.prep.inviteesTitle');
+    expect(trigger()).not.toHaveTextContent('meetings.prep.invited');
     fireEvent.click(trigger());
 
     const list = screen.getByRole('region', {name: 'meetings.prep.inviteesTitle'});

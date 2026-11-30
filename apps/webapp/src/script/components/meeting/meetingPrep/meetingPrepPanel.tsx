@@ -22,7 +22,6 @@ import {type ReactElement, type ReactNode, useEffect, useState} from 'react';
 import {type Maybe, maybe} from 'true-myth';
 import {match} from 'ts-pattern';
 
-import {MeetingPrepInvitees} from './meetingPrepInvitees';
 import {
   meetingPrepChipsStyles,
   meetingPrepJoinSentenceStyles,
@@ -44,6 +43,7 @@ import {Button, ButtonVariant} from '../../../uiKit/inputs/button/button';
 import {formatLocale} from '../../../util/timeUtil';
 import {EncryptedBadge} from '../../calling/encryptedBadge/encryptedBadge';
 import {NetworkIcon} from '../../icon';
+import {MeetingInvitees} from '../meetingInvitees/meetingInvitees';
 
 /** One person invited is the user alone: the row says nothing then. */
 const MINIMUM_INVITEES_SHOWN = 2;
@@ -159,9 +159,7 @@ export const MeetingPrepPanel = ({
         </p>
       </div>
 
-      {invitees.length >= MINIMUM_INVITEES_SHOWN && (
-        <MeetingPrepInvitees invitees={invitees} organizerId={organizerId} />
-      )}
+      {invitees.length >= MINIMUM_INVITEES_SHOWN && <MeetingInvitees invitees={invitees} organizerId={organizerId} />}
 
       {deviceSection}
 

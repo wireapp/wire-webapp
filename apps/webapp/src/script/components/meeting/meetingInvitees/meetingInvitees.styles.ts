@@ -19,22 +19,20 @@
 
 import {CSSObject} from '@emotion/react';
 
-export const meetingPrepInviteesRootStyles: CSSObject = {
+export const inviteesRootStyles: CSSObject = {
   position: 'relative',
   outline: 'none',
-  marginTop: 4,
 };
 
-export const meetingPrepInviteesTriggerStyles: CSSObject = {
+export const inviteesTriggerStyles: CSSObject = {
   display: 'inline-flex',
   alignItems: 'center',
-  gap: 10,
-  margin: '0 0 0 -2px',
-  padding: '2px 6px 2px 2px',
+  margin: 0,
+  padding: 2,
   border: 'none',
   borderRadius: 8,
   background: 'transparent',
-  color: 'var(--text-input-placeholder)',
+  color: 'var(--main-color)',
   cursor: 'pointer',
   font: 'inherit',
   fontSize: 14,
@@ -49,9 +47,9 @@ export const meetingPrepInviteesTriggerStyles: CSSObject = {
   },
 };
 
-export const meetingPrepInviteesListStyles: CSSObject = {
+export const inviteesListStyles: CSSObject = {
   position: 'absolute',
-  zIndex: 25,
+  zIndex: 'var(--z-index-level-1)',
   top: 'calc(100% + 6px)',
   left: 0,
   width: 'min(300px, calc(100vw - 16px))',
@@ -65,20 +63,20 @@ export const meetingPrepInviteesListStyles: CSSObject = {
   color: 'var(--main-color)',
 };
 
-export const meetingPrepInviteesHeadStyles: CSSObject = {
+export const inviteesHeadStyles: CSSObject = {
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
   padding: '4px 6px 8px',
 };
 
-export const meetingPrepInviteesTitleStyles: CSSObject = {
+export const inviteesTitleStyles: CSSObject = {
   margin: 0,
   fontSize: 14,
   fontWeight: 600,
 };
 
-export const meetingPrepInviteesCloseStyles: CSSObject = {
+export const inviteesCloseStyles: CSSObject = {
   display: 'inline-flex',
   width: 24,
   height: 24,
@@ -95,13 +93,13 @@ export const meetingPrepInviteesCloseStyles: CSSObject = {
   },
 };
 
-export const meetingPrepInviteeItemsStyles: CSSObject = {
+export const inviteeItemsStyles: CSSObject = {
   margin: 0,
   padding: 0,
   listStyle: 'none',
 };
 
-export const meetingPrepInviteeItemStyles: CSSObject = {
+export const inviteeItemStyles: CSSObject = {
   display: 'flex',
   alignItems: 'center',
   gap: 10,
@@ -110,7 +108,7 @@ export const meetingPrepInviteeItemStyles: CSSObject = {
   fontSize: 14,
 };
 
-export const meetingPrepInviteeTagStyles: CSSObject = {
+export const inviteeTagStyles: CSSObject = {
   marginLeft: 'auto',
   color: 'var(--text-input-placeholder)',
   fontSize: 12,
