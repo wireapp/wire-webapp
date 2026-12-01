@@ -21,12 +21,13 @@ import type {Page, Response, Route} from '@playwright/test';
 type HeldMeetingCreationRequest = {
   getRequestCount: () => number;
   release: () => Promise<Response>;
+  fail: () => Promise<void>;
   dispose: () => Promise<void>;
 };
 
 export const holdMeetingCreationRequest = async (page: Page): Promise<HeldMeetingCreationRequest> => {
   const creationUrl = /\/meetings\/?(?:\?.*)?$/;
-  const gate = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<'continue' | 'abort'>();
   const pendingRequests: Promise<void>[] = [];
 
   let requestCount = 0;
@@ -38,7 +39,11 @@ export const holdMeetingCreationRequest = async (page: Page): Promise<HeldMeetin
 
     requestCount += 1;
 
-    const pendingRequest = gate.promise.then(() => {
+    const pendingRequest = gate.promise.then(action => {
+      if (action === 'abort') {
+        return route.abort('internetdisconnected');
+      }
+
       return route.continue();
     });
 
@@ -58,12 +63,18 @@ export const holdMeetingCreationRequest = async (page: Page): Promise<HeldMeetin
         return candidate.request().method() === 'POST' && creationUrl.test(candidate.url());
       });
 
-      gate.resolve();
+      gate.resolve('continue');
       return response;
     },
 
+    fail: async (): Promise<void> => {
+      gate.resolve('abort');
+      await Promise.all(pendingRequests);
+    },
+
     dispose: async (): Promise<void> => {
-      gate.resolve();
+      // Abort any request still held when the test finishes.
+      gate.resolve('abort');
       await page.unroute(creationUrl, handler);
       await Promise.all(pendingRequests);
     },

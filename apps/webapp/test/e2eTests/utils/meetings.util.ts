@@ -35,15 +35,34 @@ export const loginWithMeetingsEnabled = (user: Pick<User, 'email' | 'password'>)
 type CreateMeetingsTeamResult = Promise<{team: Team; members: User[]; owner: User}>;
 export const createMeetingsTeam = async (
   createUser: () => Promise<User>,
-  createTeam: (name: string, options: {users: User[]; features: {meetings: true; mls: true}}) => Promise<Team>,
+  createTeam: (
+    name: string,
+    options: {
+      users: User[];
+      features: {
+        meetings: true;
+        mls: true;
+        conferenceCalling?: boolean;
+      };
+    },
+  ) => Promise<Team>,
   memberCount: number,
+  options: {conferenceCalling?: boolean} = {},
 ): CreateMeetingsTeamResult => {
   const members = await Promise.all(
     Array.from({length: memberCount}, () => {
       return createUser();
     }),
   );
-  const team = await createTeam('Meetings', {users: members, features: {meetings: true, mls: true}});
+
+  const team = await createTeam('Meetings', {
+    users: members,
+    features: {
+      meetings: true,
+      mls: true,
+      ...options,
+    },
+  });
 
   return {team, members, owner: team.owner};
 };
