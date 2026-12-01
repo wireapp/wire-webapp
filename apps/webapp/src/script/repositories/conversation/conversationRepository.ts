@@ -749,9 +749,12 @@ export class ConversationRepository {
       return conversationEntity;
     } catch (originalError: unknown) {
       if (isError(originalError)) {
-        const code = typeof originalError === 'object' && 'code' in originalError ? originalError.code : null;
         this.logger.error(originalError.message);
-        if (code === HTTP_STATUS.NOT_FOUND) {
+        if (
+          isBackendError(originalError) &&
+          originalError.code === HTTP_STATUS.NOT_FOUND &&
+          originalError.label === BackendErrorLabel.NO_CONVERSATION
+        ) {
           await this.deleteConversationLocally(qualifiedId, false);
         }
         const error = new ConversationError(
@@ -3897,12 +3900,12 @@ export class ConversationRepository {
     }
 
     const {conversation, qualified_conversation, data: eventData, type} = eventJson;
-    const dataConversationId: string | undefined = (eventData as any)?.conversationId;
-    // data.conversationId is always the conversationId that should be read first. If not found we can fallback to qualified_conversation or conversation
-    const conversationId: QualifiedId =
-      dataConversationId !== undefined
-        ? {domain: '', id: dataConversationId}
-        : (qualified_conversation ?? {domain: '', id: conversation});
+    // Read/clear sync messages target a different conversation than their self-conversation envelope.
+    const syncConversationId =
+      type === CONVERSATION_EVENT.MEMBER_UPDATE
+        ? (eventData as {qualifiedConversationId?: QualifiedId}).qualifiedConversationId
+        : undefined;
+    const conversationId: QualifiedId = syncConversationId ?? qualified_conversation ?? {domain: '', id: conversation};
 
     const inSelfConversation = this.conversationState.isSelfConversation(conversationId);
     if (inSelfConversation) {
@@ -4893,11 +4896,11 @@ export class ConversationRepository {
       if (!isFromSelf) {
         throw new ConversationError(ConversationError.TYPE.WRONG_USER, ConversationError.MESSAGE.WRONG_USER);
       }
-      const conversationEntity = await this.getConversationById({domain: '', id: eventData.conversation_id});
+      const conversationEntity = await this.getConversationById(eventData.qualifiedConversationId);
       return await this.messageRepository.deleteMessageById(conversationEntity, eventData.message_id);
     } catch (error: unknown) {
       this.logger.warn(
-        `Failed to delete message '${eventData.message_id}' for conversation '${eventData.conversation_id}'`,
+        `Failed to delete message '${eventData.message_id}' for conversation '${eventData.qualifiedConversationId.id}'`,
         {error},
       );
       throw error;
