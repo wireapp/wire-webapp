@@ -1549,7 +1549,9 @@ export const CellsTable = ({
                           bulkDownload.unavailableReason === null ? undefined : bulkDownloadDescriptionId
                         }
                         onClick={() => {
-                          void bulkDownload.start();
+                          fireAndForgetInvoker.fireAndForget(async () => {
+                            await bulkDownload.start();
+                          });
                         }}
                       >
                         {translate('cells.bulkDownload.button')}
