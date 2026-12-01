@@ -524,7 +524,13 @@ const productionConfigs = [
       '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-var-requires': 'off',
       '@typescript-eslint/no-non-null-assertion': 'error',
-      '@typescript-eslint/no-floating-promises': 'warn',
+      '@typescript-eslint/no-floating-promises': [
+        'error',
+        {
+          checkThenables: true,
+          ignoreVoid: false,
+        },
+      ],
       '@typescript-eslint/use-unknown-in-catch-callback-variable': 'error',
       '@typescript-eslint/array-type': [
         'error',
@@ -574,7 +580,7 @@ const productionConfigs = [
       'tools/releaseSummary/**/*.ts',
       'tools/runtimeVerification/**/*.ts',
       'tools/serverPackaging/**/*.ts',
-      'tools/testReporting/**/*.ts',
+      'tools/testReporting/**/*.{ts,mts}',
     ],
     languageOptions: {
       parserOptions: {
@@ -744,54 +750,6 @@ const productionConfigs = [
       ],
     },
   },
-  {
-    files: [
-      'apps/webapp/src/script/components/Badge/components/VerificationBadges/VerificationBadges.tsx',
-      'apps/webapp/src/script/components/Cells/common/useCellPublicLink/useCellPublicLink.ts',
-      'apps/webapp/src/script/components/CellsGlobalView/CellsGlobalView.tsx',
-      'apps/webapp/src/script/components/CellsGlobalView/CellsHeader/CellsFilters/CellsFiltersMenu/CellsFiltersMenu.tsx',
-      'apps/webapp/src/script/components/CellsGlobalView/CellsHeader/CellsFilters/CellsFiltersMenu/useGetAllTags/useGetAllTags.ts',
-      'apps/webapp/src/script/components/CellsGlobalView/CellsTable/CellsTableColumns/CellsShareModal/CellsShareModal.tsx',
-      'apps/webapp/src/script/components/CellsGlobalView/CellsTable/CellsTableColumns/CellsTableRowOptions/CellsTableRowOptions.tsx',
-      'apps/webapp/src/script/components/CellsGlobalView/useSearchCellsNodes/useSearchCellsNodes.ts',
-      'apps/webapp/src/script/components/ConfigToolbar/ConfigToolbar.tsx',
-      'apps/webapp/src/script/components/conversation/conversation.tsx',
-      'apps/webapp/src/script/components/conversation/conversationCells/conversationCells.tsx',
-      'apps/webapp/src/script/components/conversation/conversationCells/cellsTable/cellsTableColumns/cellsNodeShareModal/cellsNodeShareModal.tsx',
-      'apps/webapp/src/script/components/conversation/conversationCells/cellsTable/cellsTableColumns/cellsTableRowOptions/cellsMoveNodeModal/cellsMoveNodeModal.tsx',
-      'apps/webapp/src/script/components/conversation/conversationCells/cellsTable/cellsTableColumns/cellsTableRowOptions/cellsMoveNodeModal/useGetCellsFolders/useGetCellsFolders.ts',
-      'apps/webapp/src/script/components/conversation/conversationCells/cellsTable/cellsTableColumns/cellsTableRowOptions/cellsTableRowOptions.tsx',
-      'apps/webapp/src/script/components/conversation/conversationCells/cellsTable/cellsTableColumns/cellsTableRowOptions/cellsTagsModal/useTagsManagement/useGetAllTags/useGetAllTags.ts',
-      'apps/webapp/src/script/components/conversation/conversationCells/cellsTable/cellsTableColumns/cellsTableRowOptions/cellsTagsModal/useTagsManagement/useTagsManagement.ts',
-      'apps/webapp/src/script/components/conversation/conversationCells/common/useGetAllTags/useGetAllTags.ts',
-      'apps/webapp/src/script/components/conversation/conversationCells/useConversationSearch/useConversationSearchFiles.ts',
-      'apps/webapp/src/script/components/conversation/conversationCells/useGetAllCellsNodes/useGetAllCellsNodes.ts',
-      'apps/webapp/src/script/components/conversation/conversationCells/useRefreshCellsState/useRefreshCellsState.ts',
-      'apps/webapp/src/script/components/fileFullscreenModal/fileEditor/fileEditor.tsx',
-      'apps/webapp/src/script/components/inputBar/InputBar.tsx',
-      'apps/webapp/src/script/components/inputBar/FilePreviews/useFilePreview/useFilePreview.ts',
-      'apps/webapp/src/script/components/inputBar/usePing/usePing.ts',
-      'apps/webapp/src/script/components/inputBar/useMessageHandling/useDraftState/useDraftState.ts',
-      'apps/webapp/src/script/components/messagesList/message/contentMessage/asset/common/useGetAssetUrl/useGetAssetUrl.ts',
-      'apps/webapp/src/script/components/messagesList/message/contentMessage/asset/multipartAssets/multipartAssets.tsx',
-      'apps/webapp/src/script/components/messagesList/message/contentMessage/asset/multipartAssets/useGetMultipartAsset/useGetMultipartAsset.ts',
-      'apps/webapp/src/script/components/messagesList/message/messageWrapper.tsx',
-      'apps/webapp/src/script/components/messagesList/virtualizedMessagesList/virtualizedMessagesList.tsx',
-      'apps/webapp/src/script/components/messagesList/virtualizedMessagesList/useLoadMessages.ts',
-      'apps/webapp/src/script/components/messagesList/utils/useLoadConversation.ts',
-      'apps/webapp/src/script/components/modals/fileHistoryModal/fileVersionItem.tsx',
-      'apps/webapp/src/script/components/modals/fileHistoryModal/hooks/useFileVersions.ts',
-      'apps/webapp/src/script/components/modals/detailViewModal/detailViewModalFooter.tsx',
-      'apps/webapp/src/script/components/userSearchableList/userSearchableList.tsx',
-      'apps/webapp/src/script/components/calling/callingCell/callingCell.tsx',
-      'apps/webapp/src/script/components/calling/callingOverlayContainer.tsx',
-      'apps/webapp/src/script/components/calling/fullscreenVideoCall.tsx',
-    ],
-    rules: {
-      '@typescript-eslint/no-floating-promises': 'error',
-      'no-void': 'error',
-    },
-  },
 ].map(addProductionFileIgnores);
 
 const testTypeScriptFilePatterns = [
@@ -891,6 +849,7 @@ const config = [
     settings: importSettings,
     rules: {
       'no-console': 'warn',
+      'no-void': 'error',
       'import/no-named-as-default-member': 'error',
       'import/no-named-as-default': 'error',
       'no-restricted-properties': [

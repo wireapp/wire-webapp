@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import axios, {AxiosError, AxiosHeaders, AxiosInstance, AxiosRequestConfig, AxiosResponse} from 'axios';
 import axiosRetry, {isNetworkOrIdempotentRequestError, exponentialDelay} from 'axios-retry';
 import {gzip} from 'pako';
@@ -72,6 +73,7 @@ export type HttpClientDependencies = {
 export type HttpClientConfiguration = {
   readonly cookie: CookiePlatform;
   readonly dependencies?: HttpClientDependencies;
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
 };
 
 export interface HttpClient {
@@ -157,6 +159,7 @@ export class HttpClient extends EventEmitter {
     this.logger = getLogger('@wireapp/api-client/http/HttpClient');
 
     this.requestQueue = new PriorityQueue({
+      fireAndForgetInvoker: httpClientConfiguration.fireAndForgetInvoker,
       maxRetries: 0,
       retryDelay: TimeUtil.TimeInMillis.SECOND,
     });

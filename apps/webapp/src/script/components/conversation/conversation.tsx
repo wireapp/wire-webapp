@@ -172,9 +172,10 @@ export function ConversationContent({
     return createSharedDriveUploadController({
       createUploadId: createUuid,
       createSource,
+      fireAndForgetInvoker,
       uploadStrategy: createDraftSharedDriveUploadStrategy({manager: uploadManager}),
     });
-  }, [repositories.cells]);
+  }, [fireAndForgetInvoker, repositories.cells]);
   const [isConversationLoaded, setIsConversationLoaded] = useState<boolean>(false);
   const [inputValue, setInputValue] = useState<string>('');
   const [isGiphyModalOpen, setIsGiphyModalOpen] = useState<boolean>(false);
@@ -731,6 +732,7 @@ export function ConversationContent({
     useFilesUploadDropzone({
       isTeam: inTeam,
       cellsRepository: repositories.cells,
+      fireAndForgetInvoker,
       conversation: activeConversation,
       isCellsEnabled: isCellsEnabled,
       isDisabled: false,
@@ -860,6 +862,7 @@ export function ConversationContent({
               })}
 
               <MessageListWrapperComponent
+                fireAndForgetInvoker={fireAndForgetInvoker}
                 conversation={activeConversation}
                 selfUser={selfUser}
                 conversationRepository={conversationRepository}

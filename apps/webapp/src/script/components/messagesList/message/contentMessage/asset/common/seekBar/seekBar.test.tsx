@@ -20,6 +20,7 @@
 import {act, render} from '@testing-library/react';
 
 import {SeekBar} from './seekBar';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../../page/testSupport/rootContextTestSupport';
 
 const createAudioElement = (currentTime: number, maxTime: number): HTMLAudioElement => {
   const audioElement = document.createElement('audio');
@@ -44,6 +45,7 @@ describe('SeekBar', () => {
       dark: false,
       disabled: false,
       mediaElement: audioElement,
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
     };
 
     const {getByTestId, rerender} = render(<SeekBar {...props} />);

@@ -68,6 +68,7 @@ import {BackgroundEffectsController} from '../../../repositories/media/backgroun
 import {BackgroundEffectsHandler} from '../../../repositories/media/backgroundEffectsHandler';
 import {MediaDevicesHandler} from '../../../repositories/media/mediaDevicesHandler';
 import {
+  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
@@ -143,19 +144,32 @@ export function withThemeAndRootContext(
   return <StyledApp themeId={THEME_ID.DEFAULT}>{rootProviderWrapperForTest({children: component})}</StyledApp>;
 }
 
-const wrapComponent = (
-  component: React.ReactNode,
-  store: MockStoreEnhanced<RecursivePartial<RootState>, ThunkDispatch<RootState, Api, AnyAction>>,
-): React.ReactElement => {
-  return withRouter(withTheme(withStore(withIntl(component), store)));
+type WrapComponentOptions = {
+  readonly component: React.ReactNode;
+  readonly rootProviderWrapperForTest: ReturnType<typeof createRootProviderWrapperForTest>;
+  readonly store: MockStoreEnhanced<RecursivePartial<RootState>, ThunkDispatch<RootState, Api, AnyAction>>;
+};
+
+const wrapComponent = (options: WrapComponentOptions): React.ReactElement => {
+  const {component, rootProviderWrapperForTest, store} = options;
+
+  return withRouter(withThemeAndRootContext(withStore(withIntl(component), store), rootProviderWrapperForTest));
 };
 
 export const mountComponent = (
   component: React.ReactNode,
   store: MockStoreEnhanced<RecursivePartial<RootState>, ThunkDispatch<RootState, Api, AnyAction>>,
 ): RenderResult => {
-  return render(wrapComponent(component, store));
+  return render(wrapComponent({component, rootProviderWrapperForTest: rootProviderWrapper, store}));
 };
+
+type MountComponentWithRootProviderOptions = WrapComponentOptions;
+
+export function mountComponentWithRootProvider(options: MountComponentWithRootProviderOptions): RenderResult {
+  const {component, rootProviderWrapperForTest, store} = options;
+
+  return render(wrapComponent({component, rootProviderWrapperForTest, store}));
+}
 
 export function generateUsers(nbUsers: number, domain: string): User[] {
   const users: User[] = [];
@@ -233,7 +247,10 @@ export const buildCallingRepository = (): CallingRepository => {
     getQuality: jest.fn(),
     getCapabilityInfo: jest.fn(),
   } as unknown as BackgroundEffectsController;
-  const backgroundEffectsHandler = new BackgroundEffectsHandler(controller);
+  const backgroundEffectsHandler = new BackgroundEffectsHandler(
+    controller,
+    createExecutingFireAndForgetInvokerForTest(),
+  );
 
   return {
     getBackgroundEffectsHandler: () => {

@@ -17,11 +17,15 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {isObject} from '@sindresorhus/is';
+
 import {getLogger} from '../../../logger/getLogger';
 
 interface IntervalTask {
   firingDate: number;
-  task: () => void;
+  task: () => PromiseLike<unknown> | void;
+  fireAndForgetInvoker: FireAndForgetInvoker;
 }
 
 interface ScheduleLowPrecisionTaskParams extends IntervalTask {
@@ -37,7 +41,13 @@ interface CancelLowPrecisionTaskParams {
 const logger = getLogger('@wireapp/core/TaskScheduler');
 const intervals: Record<number, {timeoutId: NodeJS.Timeout; tasks: Record<string, IntervalTask>}> = {};
 
-const addTask = ({key, firingDate, task, intervalDelay}: ScheduleLowPrecisionTaskParams): void => {
+const addTask = ({
+  fireAndForgetInvoker,
+  key,
+  firingDate,
+  task,
+  intervalDelay,
+}: ScheduleLowPrecisionTaskParams): void => {
   const existingIntervalId = intervals[intervalDelay]?.timeoutId;
   if (existingIntervalId !== undefined) {
     clearInterval(existingIntervalId);
@@ -45,9 +55,9 @@ const addTask = ({key, firingDate, task, intervalDelay}: ScheduleLowPrecisionTas
 
   const tasks = intervals[intervalDelay]?.tasks ?? {};
 
-  tasks[key] = {firingDate, task};
+  tasks[key] = {firingDate, task, fireAndForgetInvoker};
 
-  const timeoutId = setInterval(async () => {
+  const timeoutId = setInterval(() => {
     const nowTime = new Date().getTime();
 
     const tasks = intervals[intervalDelay]?.tasks;
@@ -64,10 +74,23 @@ const addTask = ({key, firingDate, task, intervalDelay}: ScheduleLowPrecisionTas
       }
 
       if (intervalTask.firingDate <= nowTime) {
-        const {task} = intervalTask;
-        logger.info(`Executing task with key "${key}"`);
-        delete tasks[key];
-        task();
+        const {fireAndForgetInvoker, task} = intervalTask;
+        try {
+          logger.info(`Executing task with key "${key}"`);
+          delete tasks[key];
+          const taskCompletion = task();
+
+          if (isObject(taskCompletion)) {
+            fireAndForgetInvoker.fireAndForget(async () => {
+              return taskCompletion;
+            });
+          }
+        } catch (error: unknown) {
+          fireAndForgetInvoker.fireAndForget(async () => {
+            throw error;
+          });
+          return;
+        }
       }
     }
   }, intervalDelay);

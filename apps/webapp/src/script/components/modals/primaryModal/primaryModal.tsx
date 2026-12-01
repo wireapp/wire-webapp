@@ -19,7 +19,8 @@
 
 import {FC, FormEvent, MouseEvent, useState, useRef, ChangeEvent, useEffect, useMemo, useCallback} from 'react';
 
-import {isNullOrUndefined} from '@sindresorhus/is';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {isFunction, isNullOrUndefined} from '@sindresorhus/is';
 import {arrayIncludes, objectKeys} from 'ts-extras';
 
 import {CheckboxOption} from './checkboxOption/checkboxOption';
@@ -49,9 +50,11 @@ import {FadingScrollbar} from '../../fadingScrollbar';
 
 interface PrimaryModalComponentProps {
   readonly translate: Translate;
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
 }
 
-export const PrimaryModalComponent: FC<PrimaryModalComponentProps> = ({translate}) => {
+export const PrimaryModalComponent: FC<PrimaryModalComponentProps> = (properties: PrimaryModalComponentProps) => {
+  const {translate, fireAndForgetInvoker} = properties;
   const [inputValue, updateInputValue] = useState<string>('');
   const [passwordValue, setPasswordValue] = useState<string>('');
   const [passwordInput, updatePasswordWithRules] = useState<string>('');
@@ -172,6 +175,18 @@ export const PrimaryModalComponent: FC<PrimaryModalComponentProps> = ({translate
     return !inputActionEnabled && !actionEnabled;
   };
 
+  const invokeAction = useCallback(
+    (action?: Function): void => {
+      if (isFunction(action)) {
+        const actionResult: unknown = action();
+        fireAndForgetInvoker.fireAndForget(async () => {
+          return actionResult;
+        });
+      }
+    },
+    [fireAndForgetInvoker],
+  );
+
   const performAction = (action?: Function, closeAfter = true, skipValidation = false) => {
     return (event: FormEvent<HTMLFormElement> | MouseEvent<HTMLButtonElement>) => {
       event.preventDefault();
@@ -191,19 +206,17 @@ export const PrimaryModalComponent: FC<PrimaryModalComponentProps> = ({translate
         return;
       }
 
-      if (typeof action === 'function') {
-        action();
-      }
+      invokeAction(action);
       if (closeAfter) {
         removeCurrentModal();
       }
     };
   };
 
-  const confirm = (): void => {
+  function confirm(): unknown {
     const action = content?.primaryAction?.action;
     if (isNullOrUndefined(action)) {
-      return;
+      return undefined;
     }
     const actions = {
       [PrimaryModalType.OPTION]: () => {
@@ -228,11 +241,11 @@ export const PrimaryModalComponent: FC<PrimaryModalComponentProps> = ({translate
 
     const currentType = content?.currentType;
     if (arrayIncludes(objectKeys(actions), currentType)) {
-      actions[currentType]();
-      return;
+      return actions[currentType]();
     }
-    action();
-  };
+
+    return action();
+  }
 
   const onOptionChange = (event: ChangeEvent<HTMLInputElement>): void => {
     updateOptionChecked(event.target.checked);
@@ -248,9 +261,13 @@ export const PrimaryModalComponent: FC<PrimaryModalComponentProps> = ({translate
   const closeAction = useCallback(() => {
     if (hasPasswordWithRules) {
       const [closeActionItem] = secondaryActions;
-      closeActionItem?.action?.();
+      if (isFunction(closeActionItem?.action)) {
+        invokeAction(() => {
+          return closeActionItem.action?.();
+        });
+      }
     }
-  }, [hasPasswordWithRules, secondaryActions]);
+  }, [hasPasswordWithRules, invokeAction, secondaryActions]);
 
   // Auto-focus close button when modal opens
   useEffect(() => {
@@ -285,11 +302,15 @@ export const PrimaryModalComponent: FC<PrimaryModalComponentProps> = ({translate
 
       if (isEnterKey(event) && primaryAction?.runActionOnEnterClick === true) {
         event.preventDefault();
-        primaryAction?.action?.();
+        if (isFunction(primaryAction.action)) {
+          invokeAction(() => {
+            return primaryAction.action?.();
+          });
+        }
         removeCurrentModal();
       }
     },
-    [closeAction, primaryAction],
+    [closeAction, invokeAction, primaryAction],
   );
 
   useEffect(() => {

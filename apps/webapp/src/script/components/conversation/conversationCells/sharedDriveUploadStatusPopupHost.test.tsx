@@ -17,11 +17,10 @@
  *
  */
 
-import {act, render, screen, waitFor, within, type RenderResult} from '@testing-library/react';
+import {act, fireEvent, render, screen, waitFor, within, type RenderResult} from '@testing-library/react';
 import type {FunctionComponent, ReactElement} from 'react';
 import {Maybe} from 'true-myth';
 import userEvent from '@testing-library/user-event';
-import {noop} from 'noop-esm';
 import type {UploadState} from '../../../repositories/cells/upload';
 import type {Translate} from '../../../util/localizerUtil';
 import type {SharedDriveUploadController} from './sharedDriveUploadController';
@@ -32,6 +31,7 @@ import {
 } from './sharedDriveUploadStatusContext';
 import {SharedDriveUploadStatusPopupHost} from './sharedDriveUploadStatusPopupHost';
 import {
+  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
@@ -167,7 +167,11 @@ const renderHost = (
         isFileTabActive={isFileTabActive}
       />
     ),
-    {wrapper: createRootProviderWrapperForTest(createRootContextValueForTest({translate}))},
+    {
+      wrapper: createRootProviderWrapperForTest(
+        createRootContextValueForTest({fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(), translate}),
+      ),
+    },
   );
 };
 
@@ -675,7 +679,8 @@ describe('SharedDriveUploadStatusPopupHost', () => {
   it('keeps other status rows visible while row cancellation is pending', async () => {
     const user = userEvent.setup();
     const controller = createController();
-    controller.cancel.mockReturnValue(new Promise<void>(noop));
+    const cancellationCompletion = Promise.withResolvers<void>();
+    controller.cancel.mockReturnValue(cancellationCompletion.promise);
 
     const view = renderHost(controller, conversationQualifiedId);
     const cancel = within(view.getByRole('group')).getByRole('button', {
@@ -686,6 +691,35 @@ describe('SharedDriveUploadStatusPopupHost', () => {
     expect(controller.cancel).toHaveBeenCalledWith('upload-1');
     expect(view.queryByRole('status')).toBeInTheDocument();
     expect(view.queryByRole('status')).toBeInTheDocument();
+
+    await act(async () => {
+      cancellationCompletion.resolve();
+    });
+  });
+
+  it('marks a row pending before invoking its deferred cancellation', async () => {
+    const controller = createController();
+    const cancellationCompletion = Promise.withResolvers<void>();
+    controller.cancel.mockReturnValue(cancellationCompletion.promise);
+
+    const view = renderHost(controller, conversationQualifiedId);
+    const cancel = within(view.getByRole('group')).getByRole('button', {
+      name: 'conversationAssetUploadCancel',
+    });
+    fireEvent.click(cancel);
+
+    expect(cancel).toBeDisabled();
+    expect(controller.cancel).not.toHaveBeenCalled();
+
+    await waitFor(() => {
+      return expect(controller.cancel).toHaveBeenCalledWith('upload-1');
+    });
+    await act(async () => {
+      cancellationCompletion.resolve();
+    });
+    await waitFor(() => {
+      return expect(cancel).not.toBeDisabled();
+    });
   });
 
   it('keeps each row cancel disabled until its own batch cancellation settles', async () => {
@@ -866,7 +900,8 @@ describe('SharedDriveUploadStatusPopupHost', () => {
   it('calls retry for a failed upload and prevents duplicate retries for the same row', async () => {
     const user = userEvent.setup();
     const controller = createController(failedState);
-    controller.retryUpload.mockReturnValue(new Promise<void>(noop));
+    const retryCompletion = Promise.withResolvers<void>();
+    controller.retryUpload.mockReturnValue(retryCompletion.promise);
     const view = renderHost(controller, conversationQualifiedId);
     await user.click(view.getByRole('button', {name: 'cells.uploadStatus.expand'}));
 
@@ -877,6 +912,10 @@ describe('SharedDriveUploadStatusPopupHost', () => {
     expect(controller.retryUpload).toHaveBeenCalledTimes(1);
     expect(controller.retryUpload).toHaveBeenCalledWith('upload-1');
     expect(retry).toBeDisabled();
+
+    await act(async () => {
+      retryCompletion.resolve();
+    });
   });
 
   it('tracks retry state independently for failed rows', async () => {

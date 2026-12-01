@@ -34,7 +34,7 @@ interface ServiceListItemProps {
 }
 
 export const ServiceListItem: FunctionComponent<ServiceListItemProps> = ({service, onClick}: ServiceListItemProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {name: serviceName} = useKoSubscribableChildren(service, ['name']);
 
   const onServiceClick = (): void => {
@@ -59,7 +59,13 @@ export const ServiceListItem: FunctionComponent<ServiceListItemProps> = ({servic
       css={listWrapper({noUnderline: true})}
     >
       <div css={listItem()}>
-        <Avatar avatarSize={AVATAR_SIZE.SMALL} participant={service} aria-hidden="true" css={{margin: '0 16px'}} />
+        <Avatar
+          avatarSize={AVATAR_SIZE.SMALL}
+          participant={service}
+          fireAndForgetInvoker={fireAndForgetInvoker}
+          aria-hidden="true"
+          css={{margin: '0 16px'}}
+        />
 
         <ParticipantItemContent participant={service} showArrow />
       </div>

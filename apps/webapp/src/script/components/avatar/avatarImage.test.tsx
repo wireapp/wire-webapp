@@ -24,6 +24,7 @@ import {AssetRemoteData} from '../../repositories/assets/assetRemoteData';
 import {AssetRepository} from '../../repositories/assets/assetRepository';
 import {User} from '../../repositories/entity/user';
 import {viewportObserver} from '../../util/dom/viewportObserver';
+import {createExecutingFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
 
 import {AvatarImage} from './avatarImage';
 import {translateForTest} from '../../util/test/translateForTest';
@@ -59,6 +60,7 @@ describe('AvatarImage', () => {
       assetRepository: assetRepo,
       avatarAlt: participant.name(),
       avatarSize: AVATAR_SIZE.LARGE,
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
       devicePixelRatio: 2,
       mediumPicture: participant.mediumPictureResource(),
       previewPicture: participant.previewPictureResource(),
@@ -86,6 +88,7 @@ describe('AvatarImage', () => {
       assetRepository: assetRepo,
       avatarAlt: participant.name(),
       avatarSize: AVATAR_SIZE.LARGE,
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
       devicePixelRatio: 1,
       mediumPicture: participant.mediumPictureResource(),
       previewPicture: participant.previewPictureResource(),
@@ -112,6 +115,7 @@ describe('AvatarImage', () => {
       assetRepository: assetRepo,
       avatarAlt: participant.name(),
       avatarSize: AVATAR_SIZE.SMALL,
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
       devicePixelRatio: 2,
       mediumPicture: participant.mediumPictureResource(),
       previewPicture: participant.previewPictureResource(),
@@ -135,6 +139,7 @@ describe('AvatarImage', () => {
       assetRepository: assetRepo,
       avatarAlt: participant.name(),
       avatarSize: AVATAR_SIZE.LARGE,
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
       mediumPicture: participant.mediumPictureResource(),
       previewPicture: participant.previewPictureResource(),
     };
@@ -163,6 +168,7 @@ describe('AvatarImage', () => {
         assetRepository={assetRepo}
         avatarAlt={participant.name()}
         avatarSize={AVATAR_SIZE.SMALL}
+        fireAndForgetInvoker={createExecutingFireAndForgetInvokerForTest()}
         mediumPicture={participant.mediumPictureResource()}
         previewPicture={participant.previewPictureResource()}
       />,
@@ -177,6 +183,7 @@ describe('AvatarImage', () => {
         assetRepository={assetRepo}
         avatarAlt={participant.name()}
         avatarSize={AVATAR_SIZE.SMALL}
+        fireAndForgetInvoker={createExecutingFireAndForgetInvokerForTest()}
         mediumPicture={undefined}
         previewPicture={undefined}
       />,

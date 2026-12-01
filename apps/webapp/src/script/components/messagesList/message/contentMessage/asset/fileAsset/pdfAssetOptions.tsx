@@ -19,6 +19,8 @@
 
 import {useRef, type FunctionComponent} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+
 import {wrapperStyles, triggerStyles} from './pdfAssetOptions.styles';
 
 import {MoreIcon} from '../../../../../../uiKit/dataDisplay/icon/moreIcon';
@@ -27,6 +29,7 @@ import {DropdownMenu} from '../../../../../../uiKit/surface/dropdownMenu/dropdow
 interface PdfAssetOptionsProps {
   labels: {menu: string; open: string; download: string};
   canDownload: boolean;
+  fireAndForgetInvoker: FireAndForgetInvoker;
   onOpen: (trigger: HTMLElement) => void;
   onDownload: () => Promise<void> | void;
 }
@@ -34,6 +37,7 @@ interface PdfAssetOptionsProps {
 export const PdfAssetOptions: FunctionComponent<PdfAssetOptionsProps> = ({
   labels,
   canDownload,
+  fireAndForgetInvoker,
   onOpen,
   onDownload,
 }: PdfAssetOptionsProps) => {
@@ -53,7 +57,9 @@ export const PdfAssetOptions: FunctionComponent<PdfAssetOptionsProps> = ({
       return;
     }
 
-    void onDownload();
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await onDownload();
+    });
   };
 
   return (

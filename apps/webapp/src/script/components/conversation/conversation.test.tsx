@@ -33,6 +33,7 @@ import {withThemeAndRootContext} from '../../auth/util/test/testUtil';
 import {Config} from '../../config';
 import {driveOffboardingFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
 import {
+  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../page/testSupport/rootContextTestSupport';
@@ -89,7 +90,12 @@ describe('Conversation', () => {
     const eventRepository = await testFactory.exposeEventActors();
     const searchRepository = await testFactory.exposeSearchActors();
     const storageRepository = await testFactory.exposeStorageActors();
-    const propertiesRepository = new PropertiesRepository(new PropertiesService(), new SelfService(), translateForTest);
+    const propertiesRepository = new PropertiesRepository(
+      new PropertiesService(),
+      new SelfService(),
+      translateForTest,
+      createExecutingFireAndForgetInvokerForTest(),
+    );
     const conversationRepository = {
       sendTypingStart: jest.fn(),
       sendTypingStop: jest.fn(),
@@ -156,6 +162,7 @@ describe('Conversation', () => {
 
     const rootProviderWrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
         isFeatureToggleEnabled: featureToggleName => {
           return featureToggleName === driveOffboardingFeatureToggleName;
         },

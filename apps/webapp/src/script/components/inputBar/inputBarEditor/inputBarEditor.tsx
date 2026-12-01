@@ -19,6 +19,7 @@
 
 import {MutableRefObject, type FunctionComponent} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {LexicalEditor} from 'lexical';
 
 import {RichTextEditor} from './richTextEditor';
@@ -48,6 +49,7 @@ interface InputBarEditorProps {
   getMentionCandidates: (search?: string | null) => User[];
   saveDraftState: (editorState: string, plainMessage: string, replyId?: string) => void;
   loadDraftState: () => Promise<DraftState>;
+  fireAndForgetInvoker: FireAndForgetInvoker;
   disableMessagePreprocessing: boolean;
   replaceEmojis: boolean;
   children: React.ReactNode;
@@ -70,6 +72,7 @@ export const InputBarEditor: FunctionComponent<InputBarEditorProps> = ({
   getMentionCandidates,
   saveDraftState,
   loadDraftState,
+  fireAndForgetInvoker,
   disableMessagePreprocessing,
   replaceEmojis,
   children,
@@ -93,6 +96,7 @@ export const InputBarEditor: FunctionComponent<InputBarEditorProps> = ({
       showMarkdownPreview={showMarkdownPreview}
       saveDraftState={saveDraftState}
       loadDraftState={loadDraftState}
+      fireAndForgetInvoker={fireAndForgetInvoker}
       onShiftTab={onShiftTab}
       onSend={onSend}
       onBlur={onBlur}

@@ -132,7 +132,7 @@ export const DeviceDetails: FunctionComponent<DeviceDetailsProps> = ({
   logger,
   conversationState = container.resolve(ConversationState),
 }: DeviceDetailsProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const [fingerprintRemote, setFingerprintRemote] = useState<string>();
   const [isResettingSession, setIsResettingSession] = useState(false);
 
@@ -145,10 +145,12 @@ export const DeviceDetails: FunctionComponent<DeviceDetailsProps> = ({
 
   useEffect(() => {
     setFingerprintRemote(undefined);
-    void cryptographyRepository.getRemoteFingerprint(user.qualifiedId, device.id).then(remoteFingerprint => {
-      return setFingerprintRemote(remoteFingerprint);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await cryptographyRepository.getRemoteFingerprint(user.qualifiedId, device.id).then(remoteFingerprint => {
+        return setFingerprintRemote(remoteFingerprint);
+      });
     });
-  }, [cryptographyRepository, device, user.qualifiedId]);
+  }, [cryptographyRepository, device, user.qualifiedId, fireAndForgetInvoker]);
 
   const clickToToggleDeviceVerification = (): void => {
     const toggleVerified = !isVerified;

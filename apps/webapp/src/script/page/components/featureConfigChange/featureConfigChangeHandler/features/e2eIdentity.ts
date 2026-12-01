@@ -18,9 +18,10 @@
  */
 
 import type {Clock} from '@enormora/clock/clock';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNonEmptyString, isTruthy, isUndefined} from '@sindresorhus/is';
 
-import {FEATURE_STATUS, FEATURE_KEY, FeatureList} from '../../../../../apiClient/team/feature/featureList.types';
+import {FEATURE_STATUS, FEATURE_KEY, type FeatureList} from '../../../../../apiClient/team/feature/featureList.types';
 import {E2EIHandler} from '../../../../../e2eIdentity';
 import {hasE2EIVerificationExpiration, hasMLSDefaultProtocol} from '../../../../../guards/protocol';
 import {supportsMLS} from '../../../../../util/util';
@@ -53,9 +54,16 @@ export const getE2EIConfig = (config: FeatureList): FeatureList[FEATURE_KEY.MLSE
   return e2eiConfig;
 };
 
-export const configureE2EI = (config: FeatureList, clock: Clock): undefined | Promise<E2EIHandler> => {
+type ConfigureE2EIOptions = {
+  readonly teamFeatures: FeatureList;
+  readonly clock: Clock;
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
+};
+
+export const configureE2EI = (options: ConfigureE2EIOptions): undefined | Promise<E2EIHandler> => {
+  const {teamFeatures, clock, fireAndForgetInvoker} = options;
   // Either get the current E2EIdentity handler instance or create a new one
-  const e2eiConfig = getE2EIConfig(config);
+  const e2eiConfig = getE2EIConfig(teamFeatures);
   if (isUndefined(e2eiConfig)) {
     return undefined;
   }
@@ -70,5 +78,6 @@ export const configureE2EI = (config: FeatureList, clock: Clock): undefined | Pr
     // reachable CRL endpoint, so it is always preferred when the deployment provides one.
     crlProxy: isNonEmptyString(e2eiConfig.config.crlProxy) ? e2eiConfig.config.crlProxy : undefined,
     clock,
+    fireAndForgetInvoker,
   });
 };

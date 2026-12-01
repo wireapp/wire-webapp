@@ -72,6 +72,7 @@ import type {MetaClient} from './client/clientService';
 import {ConnectionState} from './connectionState/connectionState';
 import type {MLSService} from './messagingProtocols/mls';
 import {NotificationSource} from './notification';
+import {createExecutingFireAndForgetInvokerForCoreTest} from '../../../test/core/jest.setup';
 
 function getAccountServiceForTest(account: Account): NonNullable<Account['service']> {
   if (isNullOrUndefined(account.service)) {
@@ -90,10 +91,22 @@ const MOCK_BACKEND = {
 
 const apiClients: APIClient[] = [];
 
+function createAccountForTest(apiClient: APIClient): Account {
+  return new Account(apiClient, {
+    coreCryptoConfig: {enabled: false, wasmFilePath: ''},
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+    nbPrekeys: 100,
+  });
+}
+
 async function createAccount(): Promise<{account: Account; apiClient: APIClient}> {
-  const apiClient = new APIClient({platform: nodePlatform, urls: MOCK_BACKEND});
+  const apiClient = new APIClient({
+    platform: nodePlatform,
+    urls: MOCK_BACKEND,
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+  });
   apiClients.push(apiClient);
-  const account = new Account(apiClient);
+  const account = createAccountForTest(apiClient);
   await account['initServices']({
     clientType: ClientType.TEMPORARY,
     userId: '',
@@ -123,8 +136,11 @@ const waitFor = (assertion: () => void): Promise<void> => {
 
 describe('Account', () => {
   it('handles non-Error notification queue rejections', () => {
-    using apiClient = new APIClient({platform: nodePlatform});
-    const account = new Account(apiClient);
+    using apiClient = new APIClient({
+      platform: nodePlatform,
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+    });
+    const account = createAccountForTest(apiClient);
 
     expect(() => {
       account['handleNotificationQueueError']('unexpected rejection');
@@ -133,9 +149,13 @@ describe('Account', () => {
 
   describe('getLocalClient', () => {
     it('returns Err when the client service has not been initialized', async () => {
-      const apiClient = new APIClient({platform: nodePlatform, urls: MOCK_BACKEND});
+      const apiClient = new APIClient({
+        platform: nodePlatform,
+        urls: MOCK_BACKEND,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+      });
       apiClients.push(apiClient);
-      const account = new Account(apiClient);
+      const account = createAccountForTest(apiClient);
 
       await expect(account.getLocalClient()).resolves.toEqual(
         result.err(new Error('Client service is not initialized.')),
@@ -321,9 +341,12 @@ describe('Account', () => {
     });
 
     it('initializes the Protocol buffers', async () => {
-      const apiClient = new APIClient({platform: nodePlatform});
+      const apiClient = new APIClient({
+        platform: nodePlatform,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+      });
       apiClients.push(apiClient);
-      const account = new Account(apiClient);
+      const account = createAccountForTest(apiClient);
 
       await account['initServices']({clientType: ClientType.TEMPORARY, userId: ''});
 
@@ -340,9 +363,13 @@ describe('Account', () => {
 
   describe('"login"', () => {
     it('logs in with correct credentials', async () => {
-      const apiClient = new APIClient({platform: nodePlatform, urls: MOCK_BACKEND});
+      const apiClient = new APIClient({
+        platform: nodePlatform,
+        urls: MOCK_BACKEND,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+      });
       apiClients.push(apiClient);
-      const account = new Account(apiClient);
+      const account = createAccountForTest(apiClient);
 
       await account['initServices']({clientType: ClientType.TEMPORARY, userId: ''});
       const {clientType, userId} = await account.login({
@@ -356,9 +383,13 @@ describe('Account', () => {
     });
 
     it('does not log in with incorrect credentials', async () => {
-      const apiClient = new APIClient({platform: nodePlatform, urls: MOCK_BACKEND});
+      const apiClient = new APIClient({
+        platform: nodePlatform,
+        urls: MOCK_BACKEND,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+      });
       apiClients.push(apiClient);
-      const account = new Account(apiClient);
+      const account = createAccountForTest(apiClient);
       let backendError;
 
       await account['initServices']({clientType: ClientType.TEMPORARY, userId: ''});

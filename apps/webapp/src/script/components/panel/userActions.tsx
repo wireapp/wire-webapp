@@ -130,7 +130,7 @@ const UserActions: FunctionComponent<UserActionsProps> = ({
   teamState = container.resolve(TeamState),
   conversationState = container.resolve(ConversationState),
 }: UserActionsProps) => {
-  const {translate, isFeatureToggleEnabled} = useApplicationContext();
+  const {fireAndForgetInvoker, translate, isFeatureToggleEnabled} = useApplicationContext();
   const {
     isAvailable,
     isBlocked,
@@ -169,7 +169,9 @@ const UserActions: FunctionComponent<UserActionsProps> = ({
     const conversationEntity = await actionsViewModel.getOrCreate1to1Conversation(userEntity);
     if (showConversation) {
       setCurrentSidebarTab(SidebarTabs.RECENT);
-      void actionsViewModel.open1to1Conversation(conversationEntity);
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await actionsViewModel.open1to1Conversation(conversationEntity);
+      });
     }
   };
 

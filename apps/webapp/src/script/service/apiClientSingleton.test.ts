@@ -19,12 +19,19 @@
 
 import {Config} from '../config';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
+import {createExecutingFireAndForgetInvokerForTest} from '../commons/util/testUtils';
 import {APIClient} from './apiClientSingleton';
 
+const fireAndForgetInvokerForTest = createExecutingFireAndForgetInvokerForTest();
+
 describe('APIClientSingleton', () => {
+  afterEach(async () => {
+    await fireAndForgetInvokerForTest.waitUntilAllSettled();
+  });
+
   it('uses the injected Clock for API client timestamps', () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 1_234_000n});
-    using apiClient = new APIClient({clock});
+    using apiClient = new APIClient({clock, fireAndForgetInvoker: fireAndForgetInvokerForTest});
 
     expect(apiClient.clock).toBe(clock);
     expect(apiClient.config.wallClock.currentTimestampInMilliseconds).toBe(1_234);
@@ -36,7 +43,7 @@ describe('APIClientSingleton', () => {
 
   it('executes API client timeouts when the injected Clock advances', () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    using apiClient = new APIClient({clock});
+    using apiClient = new APIClient({clock, fireAndForgetInvoker: fireAndForgetInvokerForTest});
     const timeoutCallback = jest.fn();
 
     apiClient.config.wallClock.setTimeout(timeoutCallback, 100);
@@ -50,7 +57,7 @@ describe('APIClientSingleton', () => {
 
   it('clears API client timeouts through the injected Clock', () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    using apiClient = new APIClient({clock});
+    using apiClient = new APIClient({clock, fireAndForgetInvoker: fireAndForgetInvokerForTest});
     const timeoutCallback = jest.fn();
 
     const timeoutIdentifier = apiClient.config.wallClock.setTimeout(timeoutCallback, 100);
@@ -62,7 +69,10 @@ describe('APIClientSingleton', () => {
   });
 
   it('configures wire client metadata headers for backend requests', () => {
-    using apiClient = new APIClient({clock: createDeterministicClock({initialUnixEpochMicroseconds: 0n})});
+    using apiClient = new APIClient({
+      clock: createDeterministicClock({initialUnixEpochMicroseconds: 0n}),
+      fireAndForgetInvoker: fireAndForgetInvokerForTest,
+    });
 
     expect(apiClient.config.headers).toEqual({
       'Wire-Client': 'Web',
@@ -71,7 +81,10 @@ describe('APIClientSingleton', () => {
   });
 
   it('uses the incremental http retry backoff http client by default', () => {
-    using apiClient = new APIClient({clock: createDeterministicClock({initialUnixEpochMicroseconds: 0n})});
+    using apiClient = new APIClient({
+      clock: createDeterministicClock({initialUnixEpochMicroseconds: 0n}),
+      fireAndForgetInvoker: fireAndForgetInvokerForTest,
+    });
 
     expect(apiClient.transport.http['incrementalRetryBackoffRunner']).toBeDefined();
   });

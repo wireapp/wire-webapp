@@ -155,6 +155,7 @@ export const ConversationCells = memo(
     const {filters, filterState, clearAllFilters} = useConversationDriveFilters({
       cellsRepository,
       conversationRepository,
+      fireAndForgetInvoker,
       translate,
     });
 

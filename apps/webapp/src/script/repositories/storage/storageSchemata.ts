@@ -27,7 +27,7 @@ import {base64ToArray} from '../../util/util';
 
 interface DexieSchema {
   schema: Record<string, string>;
-  upgrade?: (transaction: Transaction, database?: Dexie) => void;
+  upgrade?: (transaction: Transaction, database?: Dexie) => PromiseLike<unknown> | void;
   version: number;
 }
 
@@ -111,7 +111,7 @@ export class StorageSchemata {
           [StorageSchemata.OBJECT_STORE.SESSIONS]: '',
         },
         upgrade: (transaction: Transaction) => {
-          transaction
+          return transaction
             .table(StorageSchemata.OBJECT_STORE.CLIENTS)
             .toCollection()
             .modify(client => {
@@ -142,25 +142,40 @@ export class StorageSchemata {
           [StorageSchemata.OBJECT_STORE.PRE_KEYS]: '',
           [StorageSchemata.OBJECT_STORE.SESSIONS]: '',
         },
-        upgrade: (transaction: Transaction, database: Dexie) => {
-          transaction
-            .table(StorageSchemata.OBJECT_STORE.CONVERSATIONS)
-            .toCollection()
-            .eachKey(key => {
-              database.table(StorageSchemata.OBJECT_STORE.CONVERSATIONS).update(key, {id: key});
-            });
-          transaction
-            .table(StorageSchemata.OBJECT_STORE.SESSIONS)
-            .toCollection()
-            .eachKey(key => {
-              database.table(StorageSchemata.OBJECT_STORE.SESSIONS).update(key, {id: key});
-            });
-          transaction
-            .table(StorageSchemata.OBJECT_STORE.PRE_KEYS)
-            .toCollection()
-            .eachKey(key => {
-              database.table(StorageSchemata.OBJECT_STORE.PRE_KEYS).update(key, {id: key});
-            });
+        upgrade: async (transaction: Transaction): Promise<void> => {
+          const conversationTable = transaction.table(StorageSchemata.OBJECT_STORE.CONVERSATIONS);
+          const sessionTable = transaction.table(StorageSchemata.OBJECT_STORE.SESSIONS);
+          const preKeyTable = transaction.table(StorageSchemata.OBJECT_STORE.PRE_KEYS);
+          const writeErrors: unknown[] = [];
+          const writes: Promise<void>[] = [];
+          async function observeWrite(write: Promise<unknown>): Promise<void> {
+            try {
+              await write;
+            } catch (error: unknown) {
+              writeErrors.push(error);
+            }
+          }
+          const conversationKeyScan = conversationTable.toCollection().eachKey(key => {
+            writes.push(observeWrite(conversationTable.update(key, {id: key})));
+          });
+          const sessionKeyScan = sessionTable.toCollection().eachKey(key => {
+            writes.push(observeWrite(sessionTable.update(key, {id: key})));
+          });
+          const preKeyScan = preKeyTable.toCollection().eachKey(key => {
+            writes.push(observeWrite(preKeyTable.update(key, {id: key})));
+          });
+          const scanResults = await Promise.allSettled([conversationKeyScan, sessionKeyScan, preKeyScan]);
+          await Promise.all(writes);
+
+          for (const scanResult of scanResults) {
+            if (scanResult.status === 'rejected') {
+              throw scanResult.reason;
+            }
+          }
+
+          if (writeErrors.length > 0) {
+            throw writeErrors.at(0);
+          }
         },
         version: 6,
       },
@@ -175,7 +190,7 @@ export class StorageSchemata {
           [StorageSchemata.OBJECT_STORE.SESSIONS]: '',
         },
         upgrade: (transaction: Transaction) => {
-          transaction
+          return transaction
             .table(StorageSchemata.OBJECT_STORE.CONVERSATION_EVENTS)
             .toCollection()
             .modify(event => {
@@ -199,7 +214,7 @@ export class StorageSchemata {
           [StorageSchemata.OBJECT_STORE.SESSIONS]: '',
         },
         upgrade: (transaction: Transaction) => {
-          transaction
+          return transaction
             .table(StorageSchemata.OBJECT_STORE.CONVERSATION_EVENTS)
             .toCollection()
             .modify(event => {
@@ -235,7 +250,7 @@ export class StorageSchemata {
           [StorageSchemata.OBJECT_STORE.SESSIONS]: '',
         },
         upgrade: (transaction: Transaction) => {
-          transaction
+          return transaction
             .table(StorageSchemata.OBJECT_STORE.CONVERSATION_EVENTS)
             .toCollection()
             .modify(event => {
@@ -255,22 +270,40 @@ export class StorageSchemata {
           [StorageSchemata.OBJECT_STORE.PRE_KEYS]: '',
           [StorageSchemata.OBJECT_STORE.SESSIONS]: '',
         },
-        upgrade: (transaction: Transaction) => {
+        upgrade: async (transaction: Transaction): Promise<void> => {
           const localClientPrimaryKey = 'local_identity';
+          const clientTable = transaction.table(StorageSchemata.OBJECT_STORE.CLIENTS);
+          const writeErrors: unknown[] = [];
+          const writes: Promise<void>[] = [];
+          async function observeWrite(write: Promise<unknown>): Promise<void> {
+            try {
+              await write;
+            } catch (error: unknown) {
+              writeErrors.push(error);
+            }
+          }
 
-          transaction
-            .table(StorageSchemata.OBJECT_STORE.CLIENTS)
-            .toCollection()
-            .each((client, cursor) => {
-              const isExpectedMetaPrimaryKey = client.meta.primary_key === localClientPrimaryKey;
-              const isExpectedPrimaryKey = client.primary_key === localClientPrimaryKey;
+          const clientScan = clientTable.toCollection().each((client, cursor) => {
+            const isExpectedMetaPrimaryKey = client.meta.primary_key === localClientPrimaryKey;
+            const isExpectedPrimaryKey = client.primary_key === localClientPrimaryKey;
+            const isExpectedClient = isExpectedMetaPrimaryKey && isExpectedPrimaryKey;
 
-              const isExpectedClient = isExpectedMetaPrimaryKey && isExpectedPrimaryKey;
-              if (isExpectedClient) {
-                transaction.table(StorageSchemata.OBJECT_STORE.CLIENTS).delete(cursor.primaryKey);
-                transaction.table(StorageSchemata.OBJECT_STORE.CLIENTS).put(client, localClientPrimaryKey);
-              }
-            });
+            if (isExpectedClient) {
+              writes.push(observeWrite(clientTable.delete(cursor.primaryKey)));
+              writes.push(observeWrite(clientTable.put(client, localClientPrimaryKey)));
+            }
+          });
+
+          const [scanResult] = await Promise.allSettled([clientScan]);
+          await Promise.all(writes);
+
+          if (scanResult.status === 'rejected') {
+            throw scanResult.reason;
+          }
+
+          if (writeErrors.length > 0) {
+            throw writeErrors.at(0);
+          }
         },
         version: 11,
       },
@@ -288,24 +321,26 @@ export class StorageSchemata {
           [StorageSchemata.OBJECT_STORE.SESSIONS]: '',
         },
         upgrade: (transaction: Transaction) => {
-          transaction
+          const keyUpdates = transaction
             .table(StorageSchemata.OBJECT_STORE.KEYS)
             .toCollection()
             .modify(record => {
               record.serialised = base64ToArray(record.serialised).buffer;
             });
-          transaction
+          const preKeyUpdates = transaction
             .table(StorageSchemata.OBJECT_STORE.PRE_KEYS)
             .toCollection()
             .modify(record => {
               record.serialised = base64ToArray(record.serialised).buffer;
             });
-          transaction
+          const sessionUpdates = transaction
             .table(StorageSchemata.OBJECT_STORE.SESSIONS)
             .toCollection()
             .modify(record => {
               record.serialised = base64ToArray(record.serialised).buffer;
             });
+
+          return Promise.all([keyUpdates, preKeyUpdates, sessionUpdates]);
         },
         version: 12,
       },
@@ -323,7 +358,7 @@ export class StorageSchemata {
           [StorageSchemata.OBJECT_STORE.SESSIONS]: '',
         },
         upgrade: (transaction: Transaction, database: Dexie) => {
-          transaction
+          return transaction
             .table(StorageSchemata.OBJECT_STORE.CONVERSATION_EVENTS)
             .toCollection()
             .toArray()
@@ -347,7 +382,7 @@ export class StorageSchemata {
           [StorageSchemata.OBJECT_STORE.SESSIONS]: '',
         },
         upgrade: (transaction: Transaction) => {
-          transaction
+          return transaction
             .table(StorageSchemata.OBJECT_STORE.EVENTS)
             .toCollection()
             .modify(event => {

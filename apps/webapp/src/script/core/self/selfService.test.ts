@@ -24,6 +24,7 @@ import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.ty
 import {APIClient} from '../../apiClient/apiClient';
 
 import {SelfService} from './selfService';
+import {createExecutingFireAndForgetInvokerForCoreTest} from '../../../../test/core/jest.setup';
 
 const BASE_URL = 'mock-backend.wire.com';
 const MOCK_BACKEND = {
@@ -37,7 +38,11 @@ describe('SelfService', () => {
     let apiClient: APIClient;
 
     beforeEach(() => {
-      apiClient = new APIClient({platform: nodePlatform, urls: MOCK_BACKEND});
+      apiClient = new APIClient({
+        platform: nodePlatform,
+        urls: MOCK_BACKEND,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+      });
       apiClient.backendFeatures.supportsMLS = true;
     });
 

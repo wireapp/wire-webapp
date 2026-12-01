@@ -46,6 +46,7 @@ import type {MessageRepository} from './messageRepository';
 
 import {Core} from '../../service/coreSingleton';
 import {serverTimeHandler} from '../../time/serverTimeHandler';
+import {createExecutingFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
 
 type TeamMemberLeaveTestDependencies = {
   readonly conversationState: ConversationState;
@@ -148,6 +149,7 @@ function buildConversationRepository(): TeamMemberLeaveTestFixture {
     serverTimeHandler,
     translate,
     {isMarkAsUnreadFeatureEnabled: false},
+    createExecutingFireAndForgetInvokerForTest(),
     userState,
     teamState,
     conversationState,

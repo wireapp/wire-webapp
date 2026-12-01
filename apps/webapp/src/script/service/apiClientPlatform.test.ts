@@ -18,11 +18,13 @@
  */
 
 import {APIClient} from '../apiClient/apiClient';
+import {createExecutingFireAndForgetInvokerForTest} from '../commons/util/testUtils';
 import {AccessTokenData} from '../apiClient/auth/accessTokenData';
 import {Cookie} from '../apiClient/auth/cookie';
 import {CookieStore} from '../apiClient/auth/cookieStore';
 import {ClientType} from '../apiClient/client/clientType';
 import {browserPlatform} from '../apiClient/shims/browser/platform';
+const fireAndForgetInvokerForTest = createExecutingFireAndForgetInvokerForTest();
 
 const {AxiosHeaders} = jest.requireActual<typeof import('axios')>('axios');
 
@@ -45,7 +47,8 @@ function readBlob(blob: Blob): Promise<ArrayBuffer> {
 }
 
 describe('browser API-client platform', () => {
-  afterEach(() => {
+  afterEach(async () => {
+    await fireAndForgetInvokerForTest.waitUntilAllSettled();
     CookieStore.deleteCookie();
     jest.restoreAllMocks();
   });
@@ -84,7 +87,10 @@ describe('browser API-client platform', () => {
   });
 
   it('uses browser cookie handling for login, token refresh, and logout', async () => {
-    using client = new APIClient({platform: browserPlatform});
+    using client = new APIClient({
+      platform: browserPlatform,
+      fireAndForgetInvoker: fireAndForgetInvokerForTest,
+    });
     const existingCookie = new Cookie('node-session', 'Infinity');
     CookieStore.setCookie(existingCookie);
     const accessToken: AccessTokenData = {

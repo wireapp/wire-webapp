@@ -54,7 +54,7 @@ const TimedMessages: FC<TimedMessagesPanelProps> = ({
   repositories,
   teamState,
 }) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const [currentMessageTimer, setCurrentMessageTimer] = useState(0);
   const [messageTimes, setMessageTimes] = useState<MessageTime[]>([]);
 
@@ -104,7 +104,9 @@ const TimedMessages: FC<TimedMessagesPanelProps> = ({
     const finalTimer = value === 0 ? null : value;
 
     activeConversation.globalMessageTimer(finalTimer);
-    void repositories.conversation.updateConversationMessageTimer(activeConversation, finalTimer);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await repositories.conversation.updateConversationMessageTimer(activeConversation, finalTimer);
+    });
   };
 
   return (

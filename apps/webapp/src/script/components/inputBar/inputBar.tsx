@@ -283,6 +283,7 @@ function InputBarContent({
     pastedFile: fileHandling.pastedFile,
     sendPastedFile: fileHandling.sendPastedFile,
     translate,
+    fireAndForgetInvoker,
   });
 
   if (!isNull(fileHandling.pastedFile) && isCellsEnabled && isFileUploadAllowed) {
@@ -304,6 +305,7 @@ function InputBarContent({
     messageRepository,
     conversation,
     cancelMesssageEditing,
+    fireAndForgetInvoker,
   });
 
   const handleSendMessage = useCallback(() => {
@@ -348,6 +350,7 @@ function InputBarContent({
                   <Avatar
                     className="cursor-default"
                     participant={selfUser}
+                    fireAndForgetInvoker={fireAndForgetInvoker}
                     avatarSize={AVATAR_SIZE.X_SMALL}
                     hideAvailabilityStatus
                   />
@@ -379,6 +382,7 @@ function InputBarContent({
                   getMentionCandidates={getMentionCandidates}
                   saveDraftState={draftState.save}
                   loadDraftState={draftState.load}
+                  fireAndForgetInvoker={fireAndForgetInvoker}
                   disableMessagePreprocessing={disableMessagePreprocessing}
                   replaceEmojis={shouldReplaceEmoji}
                 >

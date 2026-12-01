@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {
   createColumnHelper,
   type ColumnDefBase,
@@ -75,6 +76,7 @@ type GetCellsTableColumnsResult = (
 )[];
 export const getCellsTableColumns = ({
   cellsRepository,
+  fireAndForgetInvoker,
   conversationQualifiedId,
   conversationName,
   labels,
@@ -91,6 +93,7 @@ export const getCellsTableColumns = ({
   selectionDisabled,
 }: {
   cellsRepository: CellsRepository;
+  fireAndForgetInvoker: FireAndForgetInvoker;
   conversationQualifiedId: QualifiedId;
   conversationName: string;
   labels: CellsTableLabels;
@@ -161,7 +164,13 @@ export const getCellsTableColumns = ({
     columnHelper.accessor('owner', {
       header: labels.owner,
       cell: info => {
-        return <CellsTableOwnerColumn owner={info.getValue()} user={info.row.original.user} />;
+        return (
+          <CellsTableOwnerColumn
+            owner={info.getValue()}
+            user={info.row.original.user}
+            fireAndForgetInvoker={fireAndForgetInvoker}
+          />
+        );
       },
       size: 170,
     }),

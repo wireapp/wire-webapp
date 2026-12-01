@@ -29,6 +29,7 @@ import {APIClient} from '../../../../../apiClient/apiClient';
 import {constructSessionId, initSession, initSessions} from './sessionHandler';
 
 import {CryptoClient} from '../../proteusService/cryptoClient';
+import {createExecutingFireAndForgetInvokerForCoreTest} from '../../../../../../../test/core/jest.setup';
 
 function generatePrekeys(recipients: QualifiedUserClients): Promise<{
   qualified_user_client_prekeys: QualifiedUserPreKeyBundleMap;
@@ -74,7 +75,11 @@ describe('SessionHandler', () => {
   let apiClient: APIClient;
 
   beforeEach(() => {
-    apiClient = new APIClient({platform: nodePlatform, urls: APIClient.BACKEND.STAGING});
+    apiClient = new APIClient({
+      platform: nodePlatform,
+      urls: APIClient.BACKEND.STAGING,
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+    });
     jest.spyOn(apiClient.api.user, 'postMultiPreKeyBundles').mockImplementation(generatePrekeys);
   });
 

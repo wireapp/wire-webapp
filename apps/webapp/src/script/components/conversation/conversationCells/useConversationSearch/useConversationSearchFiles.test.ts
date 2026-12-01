@@ -294,8 +294,9 @@ describe('useConversationSearchFiles', () => {
       useCellsStore.getState().setStatus('success');
     });
 
+    let reloadPromise: Promise<void> = Promise.resolve();
     act(() => {
-      void result.current.handleReload();
+      reloadPromise = result.current.handleReload();
     });
 
     expect(useCellsStore.getState().status).toBe('loading');
@@ -306,6 +307,7 @@ describe('useConversationSearchFiles', () => {
     await act(() => {
       return fireAndForgetInvoker.waitUntilAllSettled();
     });
+    await reloadPromise;
   });
 
   it('does not write to the store when disabled mid-flight', async () => {

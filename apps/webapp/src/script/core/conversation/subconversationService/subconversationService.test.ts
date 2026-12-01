@@ -34,6 +34,7 @@ import {SubconversationService} from './subconversationService';
 import {MLSService, MLSServiceEvents} from '../../messagingProtocols/mls';
 import {CoreDatabase, openDB} from '../../storage/coreDb';
 import {constructFullyQualifiedClientId} from '../../util/fullyQualifiedClientIdUtils';
+import {createExecutingFireAndForgetInvokerForCoreTest} from '../../../../../test/core/jest.setup';
 
 type SubconversationServiceTestSetup = readonly [
   SubconversationService,
@@ -93,7 +94,11 @@ const buildSubconversationService = async (
   isFederated = false,
   random: () => number = Math.random,
 ): Promise<SubconversationServiceTestSetup> => {
-  const apiClient = new APIClient({platform: nodePlatform, urls: APIClient.BACKEND.STAGING});
+  const apiClient = new APIClient({
+    platform: nodePlatform,
+    urls: APIClient.BACKEND.STAGING,
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+  });
   apiClients.push(apiClient);
   apiClient.backendFeatures.isFederated = isFederated;
 
@@ -115,7 +120,14 @@ const buildSubconversationService = async (
   const coreDatabase = await openDB('core-test-db');
   const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
 
-  const subconversationService = new SubconversationService(apiClient, coreDatabase, clock, mlsService, random);
+  const subconversationService = new SubconversationService(
+    apiClient,
+    coreDatabase,
+    clock,
+    mlsService,
+    createExecutingFireAndForgetInvokerForCoreTest(),
+    random,
+  );
 
   return [subconversationService, {apiClient, mlsService, coreDatabase, clock}] as const;
 };

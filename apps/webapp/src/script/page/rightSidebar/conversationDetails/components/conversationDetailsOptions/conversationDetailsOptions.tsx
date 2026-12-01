@@ -122,7 +122,7 @@ function ConversationDetailsOptionsContent({
   firstParticipant,
   isParticipantBlocked,
 }: ConversationDetailsOptionsContentProps): ReactElement {
-  const {isFeatureToggleEnabled, translate} = useApplicationContext();
+  const {fireAndForgetInvoker, isFeatureToggleEnabled, translate} = useApplicationContext();
   const {isMutable, receiptMode, is1to1, isRequest, isSelfUserRemoved, isChannel, isGroupOrChannel, cellsState} =
     useKoSubscribableChildren(activeConversation, [
       'isMutable',
@@ -156,6 +156,7 @@ function ConversationDetailsOptionsContent({
     isTeam,
     isParticipantBlocked,
     translate,
+    fireAndForgetInvoker,
   });
 
   const isActiveGroupParticipant = isGroupOrChannel && !isSelfUserRemoved;

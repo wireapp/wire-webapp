@@ -23,6 +23,7 @@ import {JobsTaskStatus, RestActionStatus, type RestPerformActionResponse} from '
 import {noop} from 'noop-esm';
 import {Maybe} from 'true-myth';
 
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../page/testSupport/rootContextTestSupport';
 import {
   checkCellsBackgroundActionJobs,
   getCellsBackgroundActionEvidence,
@@ -40,6 +41,7 @@ const createCheckOptions = (): Parameters<typeof checkCellsBackgroundActionJobs>
     },
     actionName: 'delete' as const,
     jobUuids: ['job-1'],
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
     clock: createDeterministicClock({initialUnixEpochMicroseconds: 0n}),
     isCurrent: () => {
       return true;

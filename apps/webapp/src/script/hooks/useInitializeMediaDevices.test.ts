@@ -21,6 +21,7 @@ import {renderHook, waitFor} from '@testing-library/react';
 
 import {MediaDevicesHandler} from '../repositories/media/mediaDevicesHandler';
 import {MediaStreamHandler} from '../repositories/media/mediaStreamHandler';
+import {createExecutingFireAndForgetInvokerForTest} from '../page/testSupport/rootContextTestSupport';
 
 import {useInitializeMediaDevices} from './useInitializeMediaDevices';
 
@@ -47,7 +48,11 @@ describe('useInitializeMediaDevices', () => {
     const streamHandler = createStreamHandler(jest.fn().mockResolvedValue(stream));
 
     const {result} = renderHook(() => {
-      return useInitializeMediaDevices(devicesHandler, streamHandler);
+      return useInitializeMediaDevices({
+        devicesHandler,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+        streamHandler,
+      });
     });
 
     expect(result.current.areMediaDevicesInitialized).toBe(false);
@@ -67,7 +72,11 @@ describe('useInitializeMediaDevices', () => {
     const streamHandler = createStreamHandler(jest.fn().mockRejectedValue(new Error('Permission denied')));
 
     const {result} = renderHook(() => {
-      return useInitializeMediaDevices(devicesHandler, streamHandler);
+      return useInitializeMediaDevices({
+        devicesHandler,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+        streamHandler,
+      });
     });
 
     expect(result.current.areMediaDevicesInitialized).toBe(false);
@@ -84,7 +93,11 @@ describe('useInitializeMediaDevices', () => {
     const streamHandler = createStreamHandler();
 
     const {result} = renderHook(() => {
-      return useInitializeMediaDevices(devicesHandler, streamHandler);
+      return useInitializeMediaDevices({
+        devicesHandler,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+        streamHandler,
+      });
     });
 
     expect(result.current.areMediaDevicesInitialized).toBe(false);

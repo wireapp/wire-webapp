@@ -104,8 +104,14 @@ export const UserVerificationBadges: FunctionComponent<{
   groupId?: string;
   isSelfUser?: boolean;
 }> = ({user, groupId, isSelfUser}: {user: User; groupId?: string; isSelfUser?: boolean}) => {
+  const {fireAndForgetInvoker} = useApplicationContext();
   const {is_verified: isProteusVerified} = useKoSubscribableChildren(user, ['is_verified']);
-  const {deviceIdentities} = useUserIdentity(user.qualifiedId, groupId, isSelfUser);
+  const {deviceIdentities} = useUserIdentity({
+    userId: user.qualifiedId,
+    groupId,
+    updateAfterEnrollment: isSelfUser,
+    fireAndForgetInvoker,
+  });
 
   const mlsStatuses = getMLSStatuses({
     identities: deviceIdentities,

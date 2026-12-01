@@ -112,6 +112,7 @@ const usePreviewStream = (
   requestPreviewStream: RequestMeetingPrepPreview,
   releasePreviewStream: (stream: MediaStream) => void,
 ): MeetingPrepPreviewState => {
+  const {fireAndForgetInvoker} = useApplicationContext();
   const [stream, setStream] = useState<Maybe<MediaStream>>(Maybe.nothing());
   const [error, setError] = useState<Maybe<MeetingPrepPreviewError>>(Maybe.nothing());
 
@@ -131,19 +132,21 @@ const usePreviewStream = (
       mediaKind: channel,
     });
 
-    void pendingPreview.then(result => {
-      if (result.isErr || disposed) {
-        if (result.isErr && !disposed) {
-          setError(Maybe.just(result.error));
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await pendingPreview.then(result => {
+        if (result.isErr || disposed) {
+          if (result.isErr && !disposed) {
+            setError(Maybe.just(result.error));
+          }
+          if (result.isOk) {
+            releasePreviewStream(result.value);
+          }
+          return;
         }
-        if (result.isOk) {
-          releasePreviewStream(result.value);
-        }
-        return;
-      }
 
-      streamToRelease = result.value;
-      setStream(Maybe.just(result.value));
+        streamToRelease = result.value;
+        setStream(Maybe.just(result.value));
+      });
     });
 
     return () => {
@@ -153,7 +156,7 @@ const usePreviewStream = (
       }
       setStream(Maybe.nothing());
     };
-  }, [channel, deviceId, enabled, releasePreviewStream, requestPreviewStream]);
+  }, [channel, deviceId, enabled, fireAndForgetInvoker, releasePreviewStream, requestPreviewStream]);
 
   return {stream, error};
 };
@@ -168,7 +171,7 @@ export const MeetingPrepSurface: FunctionComponent<MeetingPrepSurfaceProps> = ({
   requestPreviewStream,
   releasePreviewStream,
 }: MeetingPrepSurfaceProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const [cameraEnabled, setCameraEnabled] = useState(false);
   const [microphoneEnabled, setMicrophoneEnabled] = useState(false);
   const [microphoneMenuOpen, setMicrophoneMenuOpen] = useState(false);
@@ -299,9 +302,12 @@ export const MeetingPrepSurface: FunctionComponent<MeetingPrepSurfaceProps> = ({
 
     isJoiningRef.current = true;
     setIsJoining(true);
-    void Promise.resolve(onJoin({cameraEnabled, microphoneEnabled})).finally(() => {
+    const joining = Promise.resolve(onJoin({cameraEnabled, microphoneEnabled})).finally(() => {
       isJoiningRef.current = false;
       setIsJoining(false);
+    });
+    fireAndForgetInvoker.fireAndForget(() => {
+      return joining;
     });
   };
 
@@ -451,7 +457,12 @@ export const MeetingPrepSurface: FunctionComponent<MeetingPrepSurfaceProps> = ({
         <div css={meetingPrepSelfViewStyles}>
           {!cameraEnabled ? (
             <div css={meetingPrepAvatarStyles}>
-              <Avatar participant={participant} avatarSize={AVATAR_SIZE.X_LARGE} hideAvailabilityStatus />
+              <Avatar
+                participant={participant}
+                avatarSize={AVATAR_SIZE.X_LARGE}
+                fireAndForgetInvoker={fireAndForgetInvoker}
+                hideAvailabilityStatus
+              />
             </div>
           ) : (
             showVideo && renderCameraPreview()

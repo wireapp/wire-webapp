@@ -43,11 +43,13 @@ export const SelfFingerprint: FunctionComponent<SelfFingerprintProps> = ({
   noPadding,
   clientState = container.resolve(ClientState),
 }: SelfFingerprintProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const [localFingerprint, setLocalFingerprint] = useState<string>('');
   useEffect(() => {
-    void cryptographyRepository.getLocalFingerprint().then(setLocalFingerprint);
-  }, [cryptographyRepository]);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await cryptographyRepository.getLocalFingerprint().then(setLocalFingerprint);
+    });
+  }, [cryptographyRepository, fireAndForgetInvoker]);
 
   const currentClient = clientState.currentClient;
 

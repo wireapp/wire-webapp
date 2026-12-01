@@ -48,7 +48,7 @@ export const ConnectRequests: FunctionComponent<ConnectRequestsProps> = ({
 }: ConnectRequestsProps) => {
   const connectRequestsRefEnd = useRef<HTMLDivElement | null>(null);
   const temporaryConnectRequestsCount = useRef<number>(0);
-  const {mainViewModel, translate} = useApplicationContext();
+  const {fireAndForgetInvoker, mainViewModel, translate} = useApplicationContext();
   const {classifiedDomains} = useKoSubscribableChildren(teamState, ['classifiedDomains']);
   const {connectRequests: unsortedConnectionRequests} = useKoSubscribableChildren(userState, ['connectRequests']);
   const connectionRequests = unsortedConnectionRequests.toSorted((user1, user2) => {
@@ -92,7 +92,9 @@ export const ConnectRequests: FunctionComponent<ConnectRequestsProps> = ({
   const actionsViewModel = mainViewModel.actions;
 
   const onIgnoreClick = (userEntity: User): void => {
-    void actionsViewModel.ignoreConnectionRequest(userEntity);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await actionsViewModel.ignoreConnectionRequest(userEntity);
+    });
   };
 
   const onAcceptClick = async (userEntity: User): Promise<void> => {
@@ -149,6 +151,7 @@ export const ConnectRequests: FunctionComponent<ConnectRequestsProps> = ({
                   className="connect-request-avatar avatar-no-filter cursor-default"
                   participant={connectRequest}
                   avatarSize={AVATAR_SIZE.X_LARGE}
+                  fireAndForgetInvoker={fireAndForgetInvoker}
                   noBadge
                   noFilter
                   hideAvailabilityStatus
@@ -173,7 +176,9 @@ export const ConnectRequests: FunctionComponent<ConnectRequestsProps> = ({
 
                   <Button
                     onClick={() => {
-                      return void onAcceptClick(connectRequest);
+                      fireAndForgetInvoker.fireAndForget(async () => {
+                        await onAcceptClick(connectRequest);
+                      });
                     }}
                     data-uie-name="do-accept"
                     aria-label={translate('connectionRequestConnect')}

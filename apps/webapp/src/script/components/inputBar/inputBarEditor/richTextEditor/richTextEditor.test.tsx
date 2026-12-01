@@ -28,6 +28,7 @@ import {MessageContent} from '../../common/messageContent/messageContent';
 import {User} from '../../../../repositories/entity/user';
 import {unwrap} from '../../../../util/test/resultTestSupport';
 import {translateForTest} from '../../../../util/test/translateForTest';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../page/testSupport/rootContextTestSupport';
 
 import {RichTextEditor} from './richTextEditor';
 
@@ -118,6 +119,7 @@ function renderRichTextEditor(
       loadDraftState={async () => {
         return {editorState: null};
       }}
+      fireAndForgetInvoker={createExecutingFireAndForgetInvokerForTest()}
       onUpdate={onUpdate}
       onArrowUp={noop}
       onEscape={noop}

@@ -58,7 +58,7 @@ export const DeviceDetailsPreferences: FunctionComponent<DevicesPreferencesProps
   onClose,
   onResetSession,
 }: DevicesPreferencesProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {isVerified} = useKoSubscribableChildren(device.meta, ['isVerified']);
   const [resetState, setResetState] = useState<SessionResetState>(SessionResetState.RESET);
   const [fingerprint, setFingerprint] = useState<string | undefined>();
@@ -76,8 +76,10 @@ export const DeviceDetailsPreferences: FunctionComponent<DevicesPreferencesProps
   };
 
   useEffect(() => {
-    void getFingerprint(device).then(setFingerprint);
-  }, [device, getFingerprint]);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await getFingerprint(device).then(setFingerprint);
+    });
+  }, [device, getFingerprint, fireAndForgetInvoker]);
 
   return (
     <div

@@ -552,7 +552,9 @@ export class ListViewModel {
 
   readonly clickToArchive = (conversationEntity = this.conversationState.activeConversation()): void => {
     if (this.isActivatedAccount() && conversationEntity !== undefined) {
-      void this.actionsViewModel.archiveConversation(conversationEntity);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.actionsViewModel.archiveConversation(conversationEntity);
+      });
     }
   };
 
@@ -582,22 +584,28 @@ export class ListViewModel {
     const hideConversation = this.shouldHideConversation(conversationEntity);
     const nextConversationEntity = this.conversationRepository.getNextConversation(conversationEntity);
 
-    void this.actionsViewModel.cancelConnectionRequest(userEntity, hideConversation, nextConversationEntity);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.actionsViewModel.cancelConnectionRequest(userEntity, hideConversation, nextConversationEntity);
+    });
   };
 
   readonly clickToClear = (conversationEntity = this.conversationState.activeConversation()): void => {
     if (conversationEntity !== undefined) {
-      void this.actionsViewModel.clearConversation(conversationEntity);
+      this.actionsViewModel.clearConversation(conversationEntity);
     }
   };
 
   readonly clickToLeave = (conversationEntity: Conversation): void => {
-    void this.actionsViewModel.leaveConversation(conversationEntity);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.actionsViewModel.leaveConversation(conversationEntity);
+    });
   };
 
   readonly clickToToggleMute = (conversationEntity = this.conversationState.activeConversation()): void => {
     if (conversationEntity !== undefined) {
-      void this.actionsViewModel.toggleMuteConversation(conversationEntity);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.actionsViewModel.toggleMuteConversation(conversationEntity);
+      });
     }
   };
 
@@ -608,10 +616,14 @@ export class ListViewModel {
   };
 
   readonly clickToUnarchive = (conversationEntity: Conversation): void => {
-    void this.conversationRepository.unarchiveConversation(conversationEntity, true, 'manual un-archive').then(() => {
-      if (isEmptyArray(this.conversationState.archivedConversations())) {
-        this.switchList(ListState.CONVERSATIONS);
-      }
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.conversationRepository
+        .unarchiveConversation(conversationEntity, true, 'manual un-archive')
+        .then(() => {
+          if (isEmptyArray(this.conversationState.archivedConversations())) {
+            this.switchList(ListState.CONVERSATIONS);
+          }
+        });
     });
   };
 

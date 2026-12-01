@@ -40,13 +40,26 @@ interface EnrichedFieldsProps {
   showAvailability?: boolean;
 }
 
-export const useEnrichedFields = (
-  user: User,
-  {addEmail, addDomain}: {addDomain: boolean; addEmail: boolean},
-  translate: RootContextValue['translate'],
-  richProfileRepository: RichProfileRepository = container.resolve(RichProfileRepository),
-  onFieldsLoaded: (richFields: RichInfoField[]) => void = noop,
-): RichInfoField[] => {
+type UseEnrichedFieldsOptions = {
+  readonly user: User;
+  readonly addDomain: boolean;
+  readonly addEmail: boolean;
+  readonly translate: RootContextValue['translate'];
+  readonly fireAndForgetInvoker: RootContextValue['fireAndForgetInvoker'];
+  readonly richProfileRepository?: RichProfileRepository;
+  readonly onFieldsLoaded?: (richFields: RichInfoField[]) => void;
+};
+
+export const useEnrichedFields = (options: UseEnrichedFieldsOptions): RichInfoField[] => {
+  const {
+    user,
+    addDomain,
+    addEmail,
+    translate,
+    fireAndForgetInvoker,
+    richProfileRepository = container.resolve(RichProfileRepository),
+    onFieldsLoaded = noop,
+  } = options;
   const [fields, setFields] = useState<RichInfoField[]>([]);
   const {email} = useKoSubscribableChildren(user, ['email']);
   useEffect(() => {
@@ -75,11 +88,13 @@ export const useEnrichedFields = (
       }
     };
 
-    void loadRichFields();
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await loadRichFields();
+    });
     return () => {
       cancel = true;
     };
-  }, [addDomain, addEmail, email, onFieldsLoaded, richProfileRepository, translate, user]);
+  }, [addDomain, addEmail, email, onFieldsLoaded, richProfileRepository, translate, user, fireAndForgetInvoker]);
   return fields;
 };
 
@@ -90,14 +105,16 @@ const EnrichedFields: FunctionComponent<EnrichedFieldsProps> = ({
   user,
   showAvailability = false,
 }: EnrichedFieldsProps) => {
-  const {translate} = useApplicationContext();
-  const fields = useEnrichedFields(
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
+  const fields = useEnrichedFields({
     user,
-    {addDomain: showDomain, addEmail: true},
+    addDomain: showDomain,
+    addEmail: true,
     translate,
+    fireAndForgetInvoker,
     richProfileRepository,
     onFieldsLoaded,
-  );
+  });
 
   const {availability} = useKoSubscribableChildren(user, ['availability']);
   const enrichedFieldsId = useId();
