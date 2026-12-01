@@ -247,7 +247,7 @@
     "jsdom-worker": "0.3.0",
     "less": "4.9.1",
     "less-loader": "13.1.1",
-    "nock": "15.0.6",
+    "nock": "15.0.7",
     "node-fetch": "2.7.0",
     "os-browserify": "0.3.0",
     "patch-package": "8.0.1",
