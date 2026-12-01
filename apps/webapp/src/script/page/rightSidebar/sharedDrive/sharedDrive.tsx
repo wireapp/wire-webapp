@@ -61,7 +61,7 @@ interface SharedDriveProps {
 }
 
 const SharedDrive: FunctionComponent<SharedDriveProps> = ({activeConversation, onBack, onClose}: SharedDriveProps) => {
-  const {translate} = useApplicationContext();
+  const {translate, fireAndForgetInvoker} = useApplicationContext();
   const {
     isSelfUserRemoved,
     participating_user_ets: participatingUsers,
