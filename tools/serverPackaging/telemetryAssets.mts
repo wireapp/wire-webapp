@@ -17,19 +17,16 @@
  *
  */
 
-const {copySync}: typeof import('fs-extra') = require('fs-extra');
+import fs from 'fs-extra';
 
-const {resolve}: typeof import('node:path') = require('node:path');
+import {resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
 
 function copyTelemetryAsset(serverOutputDirectory: string): void {
-  const sourceFilePath = require.resolve('countly-sdk-web/lib/countly.min.js');
+  const sourceFilePath = fileURLToPath(import.meta.resolve('countly-sdk-web/lib/countly.min.js'));
   const destinationFilePath = resolve(serverOutputDirectory, 'libs/wire/telemetry/embed.js');
 
-  copySync(sourceFilePath, destinationFilePath);
+  fs.copySync(sourceFilePath, destinationFilePath);
 }
 
-export type TelemetryAssetFunctions = {
-  readonly copyTelemetryAsset: typeof copyTelemetryAsset;
-};
-
-module.exports = {copyTelemetryAsset};
+export {copyTelemetryAsset};
