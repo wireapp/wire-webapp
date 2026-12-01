@@ -17,7 +17,10 @@ describe('call-local network statistics history', () => {
     history = new NetworkStatsHistory(onExpiry);
     onExpiry.mockClear();
   });
-  afterEach(() => { history.clear(); jest.useRealTimers(); });
+  afterEach(() => {
+    history.clear();
+    jest.useRealTimers();
+  });
 
   it('retains a bounded five-minute window while samples arrive', () => {
     for (let index = 0; index < 400; index++) {
@@ -25,7 +28,11 @@ describe('call-local network statistics history', () => {
       jest.advanceTimersByTime(1000);
     }
     expect(history.entries().length).toBeLessThanOrEqual(300);
-    expect(history.entries().every(entry => { return entry.receivedAt > Date.now() - NETWORK_STATS_HISTORY_WINDOW_MS; })).toBe(true);
+    expect(
+      history.entries().every(entry => {
+        return entry.receivedAt > Date.now() - NETWORK_STATS_HISTORY_WINDOW_MS;
+      }),
+    ).toBe(true);
     expect(jest.getTimerCount()).toBe(1);
   });
 

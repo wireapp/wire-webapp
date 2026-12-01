@@ -3,25 +3,54 @@ import type {NetworkStatsHistoryEntry} from '../../repositories/calling/networkS
 import type {ParticipantNetworkSample} from '../../repositories/calling/participantNetworkStats';
 
 const sample = (receivedAt: number, bitrate = 100): ParticipantNetworkSample => {
-  return {receivedAt, quality: 1, rttMs: 20, audio: [], video: [{trackId: 'video', bitrate, jitter: 0, loss: 0, width: 640, height: 360, fps: 30}]};
+  return {
+    receivedAt,
+    quality: 1,
+    rttMs: 20,
+    audio: [],
+    video: [{trackId: 'video', bitrate, jitter: 0, loss: 0, width: 640, height: 360, fps: 30}],
+  };
 };
 const point = (receivedAt: number, bitrate = 100, intervalSeconds = 1): NetworkStatsHistoryEntry => {
   return {receivedAt, intervalSeconds, sample: sample(receivedAt, bitrate)};
 };
-const select = (value: ParticipantNetworkSample): number | undefined => { return value.video[0]?.bitrate; };
+const select = (value: ParticipantNetworkSample): number | undefined => {
+  return value.video[0]?.bitrate;
+};
 
 describe('network history graph segments', () => {
   it('leaves gaps for missing video, unavailable values and Off instead of drawing zeros', () => {
-    const history = [point(1000), {...point(2000), sample: {...sample(2000), video: []}}, point(3000),
-      {receivedAt: 3500, intervalSeconds: 0}, point(4000), point(5000, -1), point(6000, 0)];
+    const history = [
+      point(1000),
+      {...point(2000), sample: {...sample(2000), video: []}},
+      point(3000),
+      {receivedAt: 3500, intervalSeconds: 0},
+      point(4000),
+      point(5000, -1),
+      point(6000, 0),
+    ];
     const segments = networkHistorySegments(history, select, 6000);
-    expect(segments.map(segment => { return segment.map(value => { return value.receivedAt; }); })).toEqual([[1000], [3000], [4000], [6000]]);
+    expect(
+      segments.map(segment => {
+        return segment.map(value => {
+          return value.receivedAt;
+        });
+      }),
+    ).toEqual([[1000], [3000], [4000], [6000]]);
     expect(segments[3][0].value).toBe(0);
   });
 
   it('uses timestamps for twenty-second intervals, breaking a missed interval and pruning old values', () => {
-    const segments = networkHistorySegments([point(1000), point(350000, 100, 20), point(370000, 200, 20), point(430000, 300, 20)], select, 430000);
-    expect(segments.map(segment => { return segment.length; })).toEqual([2, 1]);
+    const segments = networkHistorySegments(
+      [point(1000), point(350000, 100, 20), point(370000, 200, 20), point(430000, 300, 20)],
+      select,
+      430000,
+    );
+    expect(
+      segments.map(segment => {
+        return segment.length;
+      }),
+    ).toEqual([2, 1]);
   });
 
   it('detects absent video without mistaking unknown dimensions for an absent stream', () => {
@@ -34,11 +63,18 @@ describe('network history graph segments', () => {
   it('starts a new segment on a slot change without needing a missing sample', () => {
     const first = point(1000);
     const replacement = point(2000);
-    if (replacement.sample === undefined) { throw new Error('Missing sample'); }
+    if (replacement.sample === undefined) {
+      throw new Error('Missing sample');
+    }
     replacement.sample.video[0].trackId = 'replacement';
-    const segments = networkHistorySegments([first, replacement], select, 2000,
-      value => {return summarizeNetworkMedia(value.video, 'video')?.sourceKey});
-    expect(segments.map(segment => { return segment.length; })).toEqual([1, 1]);
+    const segments = networkHistorySegments([first, replacement], select, 2000, value => {
+      return summarizeNetworkMedia(value.video, 'video')?.sourceKey;
+    });
+    expect(
+      segments.map(segment => {
+        return segment.length;
+      }),
+    ).toEqual([1, 1]);
   });
 
   it('ignores array ordering and sums bandwidth while keeping worst-case jitter and loss', () => {

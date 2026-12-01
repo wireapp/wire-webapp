@@ -5,7 +5,10 @@ import type {NetworkQualityInterval} from '../../repositories/calling/networkQua
 
 import {ParticipantNetworkStats, ParticipantNetworkStatsProvider} from './ParticipantNetworkStats';
 import type {ParticipantNetworkSample} from '../../repositories/calling/participantNetworkStats';
-import {NETWORK_STATS_HISTORY_WINDOW_MS, type NetworkStatsHistoryEntry} from '../../repositories/calling/networkStatsHistory';
+import {
+  NETWORK_STATS_HISTORY_WINDOW_MS,
+  type NetworkStatsHistoryEntry,
+} from '../../repositories/calling/networkStatsHistory';
 
 const selfSample: ParticipantNetworkSample = {
   receivedAt: 1000,
@@ -100,9 +103,22 @@ describe('participant network statistics preview', () => {
         isSelf={false}
         sample={{
           ...peerSample,
-          video: [{...peerSample.video[0], trackId: 'current-main'}, {trackId: 'current-secondary', bitrate: 420000, jitter: 20, loss: 1, width: 640, height: 360, fps: 15}],
+          video: [
+            {...peerSample.video[0], trackId: 'current-main'},
+            {trackId: 'current-secondary', bitrate: 420000, jitter: 20, loss: 1, width: 640, height: 360, fps: 15},
+          ],
         }}
-        history={[{receivedAt: Date.now() - 1000, intervalSeconds: 1, sample: {...peerSample, receivedAt: Date.now() - 1000, video: [{...peerSample.video[0], trackId: 'old-slot'}]}}]}
+        history={[
+          {
+            receivedAt: Date.now() - 1000,
+            intervalSeconds: 1,
+            sample: {
+              ...peerSample,
+              receivedAt: Date.now() - 1000,
+              video: [{...peerSample.video[0], trackId: 'old-slot'}],
+            },
+          },
+        ]}
       />,
     );
     await user.click(screen.getByRole('button', {name: 'Network statistics for Alice'}));
@@ -121,19 +137,31 @@ describe('participant network statistics preview', () => {
     const onChange = jest.fn();
     const ControlledStats = (): React.ReactNode => {
       const [interval, setInterval] = useState<NetworkQualityInterval>(10);
-      return <ParticipantNetworkStatsProvider intervalSeconds={interval} onIntervalChange={value => {
-        onChange(value); setInterval(value);
-      }}>
-        <ParticipantNetworkStats name="Me" isSelf variant="toolbar" />
-        <ParticipantNetworkStats name="Alice" isSelf={false} />
-      </ParticipantNetworkStatsProvider>;
+      return (
+        <ParticipantNetworkStatsProvider
+          intervalSeconds={interval}
+          onIntervalChange={value => {
+            onChange(value);
+            setInterval(value);
+          }}
+        >
+          <ParticipantNetworkStats name="Me" isSelf variant="toolbar" />
+          <ParticipantNetworkStats name="Alice" isSelf={false} />
+        </ParticipantNetworkStatsProvider>
+      );
     };
     render(<ControlledStats />);
     await user.click(screen.getByRole('button', {name: 'My connection statistics'}));
     const select = screen.getByRole('combobox', {name: 'Update interval'});
     expect(select).toHaveValue('10');
     expect(screen.getByRole('button', {name: 'My connection statistics'})).not.toHaveTextContent('OFF');
-    expect(within(select).getAllByRole('option').map(option => { return option.getAttribute('value'); })).toEqual(['1', '5', '10', '20', '0']);
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map(option => {
+          return option.getAttribute('value');
+        }),
+    ).toEqual(['1', '5', '10', '20', '0']);
     for (const interval of ['1', '5', '20', '10', '0']) {
       await user.selectOptions(select, interval);
       expect(onChange).toHaveBeenLastCalledWith(Number(interval));
@@ -151,9 +179,16 @@ describe('participant network statistics preview', () => {
 
   it('keeps the selected interval when AVS rejects the change', async () => {
     const user = userEvent.setup();
-    render(<ParticipantNetworkStatsProvider intervalSeconds={10} onIntervalChange={() => {
-      throw new Error('Cannot update AVS interval');
-    }}><ParticipantNetworkStats name="Me" isSelf variant="toolbar" /></ParticipantNetworkStatsProvider>);
+    render(
+      <ParticipantNetworkStatsProvider
+        intervalSeconds={10}
+        onIntervalChange={() => {
+          throw new Error('Cannot update AVS interval');
+        }}
+      >
+        <ParticipantNetworkStats name="Me" isSelf variant="toolbar" />
+      </ParticipantNetworkStatsProvider>,
+    );
     await user.click(screen.getByRole('button', {name: 'My connection statistics'}));
     const select = screen.getByRole('combobox', {name: 'Update interval'});
     await user.selectOptions(select, '5');
@@ -169,7 +204,9 @@ describe('participant network statistics preview', () => {
     const before: ParticipantNetworkSample = {...peerSample, receivedAt: 998000, video: [video]};
     const missing: ParticipantNetworkSample = {...peerSample, receivedAt: 999000, video: []};
     const resumed: ParticipantNetworkSample = {...peerSample, receivedAt: 1000000, video: [video]};
-    const history: NetworkStatsHistoryEntry[] = [before, missing].map(sample => { return {receivedAt: sample.receivedAt, intervalSeconds: 1, sample}; });
+    const history: NetworkStatsHistoryEntry[] = [before, missing].map(sample => {
+      return {receivedAt: sample.receivedAt, intervalSeconds: 1, sample};
+    });
     const view = render(<ParticipantNetworkStats name="Alice" isSelf={false} sample={missing} history={history} />);
     try {
       expect(screen.queryByRole('img', {name: /history over/})).not.toBeInTheDocument();
@@ -180,7 +217,9 @@ describe('participant network statistics preview', () => {
       view.rerender(<ParticipantNetworkStats name="Alice" isSelf={false} sample={resumed} history={complete} />);
       expect(screen.queryByText('No video')).not.toBeInTheDocument();
       expect(screen.getByRole('img', {name: /Video Bandwidth history/}).querySelectorAll('polyline')).toHaveLength(2);
-      act(() => { jest.advanceTimersByTime(NETWORK_STATS_HISTORY_WINDOW_MS); });
+      act(() => {
+        jest.advanceTimersByTime(NETWORK_STATS_HISTORY_WINDOW_MS);
+      });
       view.rerender(<ParticipantNetworkStats name="Alice" isSelf={false} history={complete} />);
       expect(screen.getByText('No video')).toBeInTheDocument();
       expect(screen.queryByRole('img', {name: /Video Bandwidth history/})).not.toBeInTheDocument();

@@ -12,8 +12,20 @@ const history: NetworkStatsHistoryEntry[] = [
 
 describe('network chart inspection', () => {
   const renderChart = (): SVGElement => {
-    render(<NetworkStatsChart history={history} now={300000} label="Connection RTT" color="#c43c91"
-      format={value => {return `${value} ms`}} select={sample => {return sample.rttMs ?? undefined}} />);
+    render(
+      <NetworkStatsChart
+        history={history}
+        now={300000}
+        label="Connection RTT"
+        color="#c43c91"
+        format={value => {
+          return `${value} ms`;
+        }}
+        select={sample => {
+          return sample.rttMs ?? undefined;
+        }}
+      />,
+    );
     const chart = screen.getByRole('img', {name: /Connection RTT history/});
     jest.spyOn(chart, 'getBoundingClientRect').mockReturnValue({left: 0, top: 0, width: 240, height: 46} as DOMRect);
     return chart as unknown as SVGElement;
@@ -21,9 +33,11 @@ describe('network chart inspection', () => {
 
   it('shows time and the nearest actual measurement, without interpolating at twenty-second intervals', () => {
     const chart = renderChart();
-    fireEvent.mouseMove(chart, {clientX: 3 + 35000 / 300000 * 234});
+    fireEvent.mouseMove(chart, {clientX: 3 + (35000 / 300000) * 234});
     expect(screen.getByRole('tooltip')).toHaveTextContent('200 ms');
-    expect(screen.getByRole('tooltip')).toHaveTextContent(new Date(40000).toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit', second: '2-digit'}));
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      new Date(40000).toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit', second: '2-digit'}),
+    );
     expect(chart.querySelector('line')).toHaveAttribute('stroke-dasharray', '2 2');
     expect(screen.queryByText('175 ms')).not.toBeInTheDocument();
     fireEvent.mouseLeave(chart);
@@ -32,10 +46,12 @@ describe('network chart inspection', () => {
 
   it('does not show values in gaps but allows inspecting an isolated recorded point', () => {
     const chart = renderChart();
-    fireEvent.mouseMove(chart, {clientX: 3 + 70000 / 300000 * 234});
+    fireEvent.mouseMove(chart, {clientX: 3 + (70000 / 300000) * 234});
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
     const dot = chart.querySelector('[data-history-time="100000"]');
-    if (dot === null) { throw new Error('Missing measurement dot'); }
+    if (dot === null) {
+      throw new Error('Missing measurement dot');
+    }
     fireEvent.mouseMove(dot, {clientX: 81});
     expect(screen.getByRole('tooltip')).toHaveTextContent('300 ms');
   });

@@ -290,8 +290,12 @@ describe('AVS connection test', () => {
 });
 
 describe('AVS network quality registration', () => {
-  beforeEach(() => { localStorage.removeItem(NETWORK_QUALITY_INTERVAL_STORAGE_KEY); });
-  afterEach(() => { localStorage.removeItem(NETWORK_QUALITY_INTERVAL_STORAGE_KEY); });
+  beforeEach(() => {
+    localStorage.removeItem(NETWORK_QUALITY_INTERVAL_STORAGE_KEY);
+  });
+  afterEach(() => {
+    localStorage.removeItem(NETWORK_QUALITY_INTERVAL_STORAGE_KEY);
+  });
   it('defaults to ten seconds and re-registers the same callback for every interval including Off', () => {
     const repository = createCallingRepositoryWithoutEventSubscriptions({post: jest.fn()});
     const setNetworkQualityHandler = jest
@@ -329,7 +333,9 @@ describe('AVS network quality registration', () => {
     repository.setNetworkQualityIntervalSeconds(10);
     expect(setNetworkQualityHandler).toHaveBeenCalledTimes(6);
     setNetworkQualityHandler.mockReturnValue(22);
-    expect(() => { repository.setNetworkQualityIntervalSeconds(1); }).toThrow('Could not change');
+    expect(() => {
+      repository.setNetworkQualityIntervalSeconds(1);
+    }).toThrow('Could not change');
     expect(repository.networkQualityIntervalSeconds()).toBe(10);
     expect(localStorage.getItem(NETWORK_QUALITY_INTERVAL_STORAGE_KEY)).toBe('10');
     setNetworkQualityHandler.mockReturnValue(0);

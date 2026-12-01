@@ -29,15 +29,25 @@ describe('persisted network statistics interval', () => {
   });
 
   it('works when local storage is inaccessible', () => {
-    jest.spyOn(window, 'localStorage', 'get').mockImplementation(() => { throw new Error('Access denied'); });
+    jest.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+      throw new Error('Access denied');
+    });
     expect(readStoredNetworkQualityInterval()).toBe(DEFAULT_NETWORK_QUALITY_INTERVAL);
-    expect(() => { saveNetworkQualityInterval(0); }).not.toThrow();
+    expect(() => {
+      saveNetworkQualityInterval(0);
+    }).not.toThrow();
   });
 
   it('tolerates failed storage reads and writes', () => {
-    jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('Read denied'); });
-    jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Storage full'); });
+    jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('Read denied');
+    });
+    jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('Storage full');
+    });
     expect(readStoredNetworkQualityInterval()).toBe(DEFAULT_NETWORK_QUALITY_INTERVAL);
-    expect(() => { saveNetworkQualityInterval(5); }).not.toThrow();
+    expect(() => {
+      saveNetworkQualityInterval(5);
+    }).not.toThrow();
   });
 });
