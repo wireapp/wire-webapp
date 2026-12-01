@@ -19,6 +19,7 @@
 
 import {
   applockRefactoredFeatureToggleName,
+  driveBulkDownloadFeatureToggleName,
   driveBulkRestoreFeatureToggleName,
   driveBulkActionProgressFeatureToggleName,
   markAsUnreadFeatureToggleName,
@@ -31,6 +32,14 @@ import {
 } from './startupFeatureToggleNames';
 
 describe('selectPreviewDefaultEnabledStartupFeatureToggleNames', () => {
+  it('enables Drive bulk download by default', () => {
+    expect(startupFeatureToggleRegistry).toContainEqual({
+      name: driveBulkDownloadFeatureToggleName,
+      previewDefaultEnabled: true,
+    });
+    expect(previewDefaultEnabledStartupFeatureToggleNames).toContain(driveBulkDownloadFeatureToggleName);
+  });
+
   it('enables Mark as unread by default in preview builds', () => {
     expect(startupFeatureToggleRegistry).toContainEqual({
       name: markAsUnreadFeatureToggleName,
