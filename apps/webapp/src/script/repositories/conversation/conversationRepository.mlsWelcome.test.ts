@@ -32,6 +32,7 @@ import {ClientType} from '../../apiClient/client/clientType';
 import {BackendEvent} from '../../apiClient/event/backendEvent';
 import {CONVERSATION_EVENT, ConversationCreateEvent} from '../../apiClient/event/conversationEvent';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 import {ConversationService as CoreConversationService} from '../../core/conversation';
 import {SubconversationService} from '../../core/conversation/subconversationService/subconversationService';
 import {MLSService} from '../../core/messagingProtocols/mls';
@@ -51,9 +52,11 @@ import {ConversationRepository} from './conversationRepository';
 import {EventBuilder} from './eventBuilder';
 
 // The core suite's mock includes MLS value types missing from the default webapp mock.
-jest.mock('@wireapp/core-crypto', () => {
-  return jest.requireActual('../../../../test/core/__mocks__/@wireapp/core-crypto');
-});
+// setupTests already loads the default mock, so a jest.mock factory here would be ignored; extend the cached module instead.
+Object.assign(
+  jest.requireMock('@wireapp/core-crypto'),
+  jest.requireActual('../../../../test/core/__mocks__/@wireapp/core-crypto'),
+);
 
 describe('MLS group creation and welcome ordering', () => {
   const conversationId = {id: 'c246a4bf-dd23-4e27-970f-a20a7c0986af', domain: 'wire.com'};
@@ -80,7 +83,13 @@ describe('MLS group creation and welcome ordering', () => {
     const apiClient = container.resolve(APIClient);
     apiClient.context = {clientId: '0000000000000001', userId: 'self-id', clientType: ClientType.PERMANENT};
     database = await openDB('mls-welcome-order-test');
-    mls = new MLSService(apiClient, {} as CoreCrypto, database, {} as RecurringTaskScheduler);
+    mls = new MLSService(
+      apiClient,
+      {} as CoreCrypto,
+      database,
+      {} as RecurringTaskScheduler,
+      createExecutingFireAndForgetInvokerForTest(),
+    );
     const welcomeFinished = new Promise<void>(resolve => {
       finishWelcome = resolve;
     });
@@ -161,7 +170,7 @@ describe('MLS group creation and welcome ordering', () => {
   });
 
   afterEach(() => {
-    amplify.unsubscribe(WebAppEvents.CONVERSATION.EVENT_FROM_BACKEND, repository['onConversationEvent']);
+    amplify.unsubscribe(WebAppEvents.CONVERSATION.EVENT_FROM_BACKEND, repository['onBackendConversationEvent']);
     finishWelcome?.();
     database?.close();
     factory.dispose();
