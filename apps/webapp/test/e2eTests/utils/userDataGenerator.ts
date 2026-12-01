@@ -51,7 +51,7 @@ export const generateFirstName = (): string => {
 
 export const generateWireEmail = (firstName: string, lastName: string): string => {
   return faker.internet
-    .email({firstName: sanitizeName(firstName), lastName: sanitizeName(lastName), provider: 'wire.engineering'})
+    .email({firstName: sanitizeName(firstName), lastName: `${sanitizeName(lastName)}${faker.string.numeric(4)}`, provider: 'wire.engineering'})
     .toLowerCase();
 };
 
