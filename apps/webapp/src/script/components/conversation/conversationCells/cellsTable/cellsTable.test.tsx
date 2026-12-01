@@ -40,7 +40,11 @@ import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../page/testSupport/rootContextTestSupport';
-import {driveBulkRestoreFeatureToggleName} from '../../../../featureToggles/startupFeatureToggleNames';
+import {
+  driveBulkDownloadFeatureToggleName,
+  driveBulkRestoreFeatureToggleName,
+  previewDefaultEnabledStartupFeatureToggleNames,
+} from '../../../../featureToggles/startupFeatureToggleNames';
 import {CellNode, CellNodeType} from '../../../../types/cellNode';
 import type {Translate} from '../../../../util/localizerUtil/translationTypes';
 import {translateForTest} from '../../../../util/test/translateForTest';
@@ -318,6 +322,7 @@ const renderCellsTable = ({
   selectionScopeKey = 'conversation:/files',
   resetStatusOnScopeChange = false,
   isBulkRestoreEnabled = true,
+  isBulkDownloadEnabled = previewDefaultEnabledStartupFeatureToggleNames.includes(driveBulkDownloadFeatureToggleName),
   cellsRepository = {} as CellsRepository,
   initialNodes,
   selfUserDriveRole = CELLS_SELF_USER_DRIVE_ROLE.EDITOR,
@@ -341,6 +346,7 @@ const renderCellsTable = ({
   readonly selectionScopeKey?: string;
   readonly resetStatusOnScopeChange?: boolean;
   readonly isBulkRestoreEnabled?: boolean;
+  readonly isBulkDownloadEnabled?: boolean;
   readonly cellsRepository?: CellsRepository;
   readonly initialNodes?: CellNode[];
   readonly onRefresh?: () => void;
@@ -372,7 +378,10 @@ const renderCellsTable = ({
       fireAndForgetInvoker,
       clock,
       isFeatureToggleEnabled: featureToggleName => {
-        return isBulkRestoreEnabled && featureToggleName === driveBulkRestoreFeatureToggleName;
+        return (
+          (isBulkRestoreEnabled && featureToggleName === driveBulkRestoreFeatureToggleName) ||
+          (isBulkDownloadEnabled && featureToggleName === driveBulkDownloadFeatureToggleName)
+        );
       },
     }),
   );
@@ -493,6 +502,17 @@ describe('CellsTable selection', () => {
       return;
     }
     Object.defineProperty(globalThis, 'ReadableStream', originalReadableStreamDescriptor);
+  });
+
+  it.each([true, false])('only offers Download when its feature flag is ON: %s', async isBulkDownloadEnabled => {
+    const user = userEvent.setup();
+    renderCellsTable({isBulkDownloadEnabled});
+    await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+    if (isBulkDownloadEnabled) {
+      expect(screen.getByRole('button', {name: 'Download'})).toBeEnabled();
+    } else {
+      expect(screen.queryByRole('button', {name: 'Download'})).not.toBeInTheDocument();
+    }
   });
 
   it('downloads selected files and folders without keeping a completion message', async () => {

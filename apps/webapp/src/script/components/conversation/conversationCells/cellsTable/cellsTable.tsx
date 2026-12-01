@@ -80,7 +80,10 @@ import {useBulkDownloadSelection} from './useBulkDownloadSelection';
 import {usePermanentDeleteReconciliation} from './usePermanentDeleteReconciliation';
 
 import {QualifiedId} from '../../../../apiClient/user/qualifiedId';
-import {driveBulkRestoreFeatureToggleName} from '../../../../featureToggles/startupFeatureToggleNames';
+import {
+  driveBulkDownloadFeatureToggleName,
+  driveBulkRestoreFeatureToggleName,
+} from '../../../../featureToggles/startupFeatureToggleNames';
 import {useApplicationContext} from '../../../../page/rootProvider';
 import {CellsRepository} from '../../../../repositories/cells/cellsRepository';
 import type {Conversation} from '../../../../repositories/entity/conversation';
@@ -1024,7 +1027,7 @@ export const CellsTable = ({
     selectedCount: selectedNodeIds.size,
     canDownload: canPerformCurrentDriveAction(CELLS_ACTION.DOWNLOAD),
     isSupportedLocation: !isInRecycleBin(),
-    isSelectionEnabled: selectionEnabled && isSelectionEnabled,
+    isSelectionEnabled: isSelectionEnabled && isFeatureToggleEnabled(driveBulkDownloadFeatureToggleName),
     isSelectionDisabled,
     translate,
     formatBytes,

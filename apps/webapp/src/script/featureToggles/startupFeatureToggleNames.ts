@@ -21,6 +21,7 @@ export const applockRefactoredFeatureToggleName = 'applock-refactored';
 export const conversationListCollapseFeatureToggleName = 'conversation-list-collapse';
 export const forTestsOnlyFeatureToggleName = 'for-tests-only';
 export const disableMessagePreprocessingFeatureToggleName = 'disable-message-preprocessing';
+export const driveBulkDownloadFeatureToggleName = 'drive-bulk-download';
 export const driveBulkRestoreFeatureToggleName = 'drive-bulk-restore';
 export const driveBulkActionProgressFeatureToggleName = 'drive-bulk-action-progress';
 export const driveOffboardingFeatureToggleName = 'drive-offboarding';
@@ -36,6 +37,7 @@ export const startupFeatureToggleRegistry = [
   {name: conversationListCollapseFeatureToggleName, previewDefaultEnabled: false},
   {name: forTestsOnlyFeatureToggleName, previewDefaultEnabled: false},
   {name: disableMessagePreprocessingFeatureToggleName, previewDefaultEnabled: false},
+  {name: driveBulkDownloadFeatureToggleName, previewDefaultEnabled: true},
   {name: driveBulkRestoreFeatureToggleName, previewDefaultEnabled: false},
   {name: driveBulkActionProgressFeatureToggleName, previewDefaultEnabled: true},
   {name: driveOffboardingFeatureToggleName, previewDefaultEnabled: true},
