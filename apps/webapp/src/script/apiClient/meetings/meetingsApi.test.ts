@@ -19,14 +19,30 @@
 
 import {nodePlatform} from '../shims/node/platform';
 
+import {createFireAndForgetInvoker, type FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {ZodError} from 'zod';
 
 import {APIClient} from '../apiClient';
 import {Config, MINIMUM_API_VERSION} from '../config';
 import {MeetingRecurrenceFrequency} from './meetingRecurrence';
 
+const reportedDetachedErrors: unknown[] = [];
+const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
+  reportError(error: unknown) {
+    reportedDetachedErrors.push(error);
+  },
+});
+
 describe('MeetingsAPI', () => {
-  const testConfig: Config = {urls: {rest: 'https://test.zinfra.io', ws: '', name: 'test'}};
+  afterEach(async () => {
+    await fireAndForgetInvokerForTest.waitUntilAllSettled();
+    expect(reportedDetachedErrors.splice(0)).toEqual([]);
+  });
+
+  const testConfig: Config & {readonly fireAndForgetInvoker: FireAndForgetInvoker} = {
+    urls: {rest: 'https://test.zinfra.io', ws: '', name: 'test'},
+    fireAndForgetInvoker: fireAndForgetInvokerForTest,
+  };
 
   const validMeeting = {
     created_at: '2026-06-15T09:00:00.000Z',

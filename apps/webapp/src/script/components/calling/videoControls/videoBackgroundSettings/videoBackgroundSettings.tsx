@@ -35,16 +35,16 @@ import {
   tilePreviewStyles,
 } from './videoBackgroundSettings.styles';
 
-import {Config} from '../../../../Config';
+import {Config} from '../../../../config';
 import {useApplicationContext} from '../../../../page/rootProvider';
 import {BackgroundEffectsQuality} from '../../../../repositories/media/useBackgroundEffectsStore';
-import type {BackgroundEffectSelection, BuiltinBackground} from '../../../../repositories/media/VideoBackgroundEffects';
+import type {BackgroundEffectSelection, BuiltinBackground} from '../../../../repositories/media/videoBackgroundEffects';
 import {BlurHighIcon} from '../../../../uiKit/dataDisplay/icon/blurHighIcon';
 import {BlurLowIcon} from '../../../../uiKit/dataDisplay/icon/blurLowIcon';
 import {CircleIcon} from '../../../../uiKit/dataDisplay/icon/circleIcon';
 import {FadingScrollbar} from '../../../fadingScrollbar';
 import * as Icon from '../../../icon';
-import {RadioGroup} from '../../../Radio';
+import {RadioGroup} from '../../../radio';
 
 interface VideoBackgroundSettingsProps {
   selectedEffect: BackgroundEffectSelection;

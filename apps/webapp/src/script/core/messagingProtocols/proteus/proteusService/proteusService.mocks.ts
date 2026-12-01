@@ -21,6 +21,7 @@ import {CryptoClient} from './cryptoClient';
 import {CoreCryptoWrapper} from './cryptoClient/coreCryptoWrapper/coreCryptoWrapper';
 import {ProteusService} from './proteusService';
 
+import {createExecutingFireAndForgetInvokerForCoreTest} from '../../../../../../test/core/jest.setup';
 import {APIClient} from '../../../../apiClient/apiClient';
 import {ClientType} from '../../../../apiClient/client/clientType';
 import {nodePlatform} from '../../../../apiClient/shims/node/platform';
@@ -32,7 +33,11 @@ const createdApiClients: APIClient[] = [];
 export const buildProteusService = async (): Promise<
   [ProteusService, {apiClient: APIClient; cryptoClient: CryptoClient}]
 > => {
-  const apiClient = new APIClient({platform: nodePlatform, urls: APIClient.BACKEND.STAGING});
+  const apiClient = new APIClient({
+    platform: nodePlatform,
+    urls: APIClient.BACKEND.STAGING,
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+  });
   createdApiClients.push(apiClient);
 
   apiClient.context = {

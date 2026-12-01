@@ -30,7 +30,7 @@ import {CallParticipantsListItemHandRaiseIcon} from './callParticipantsListItemH
 import {CallParticipantStatusIcons} from './callParticipantStatusIcons';
 
 import {useApplicationContext} from '../../../page/rootProvider';
-import {Participant} from '../../../repositories/calling/Participant';
+import {Participant} from '../../../repositories/calling/participant';
 import {TabIndex} from '../../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
 import {handleKeyDown, KEY} from '../../../util/keyboardUtil';
@@ -55,7 +55,7 @@ export const CallParticipantsListItem: FunctionComponent<CallParticipantsListIte
   isLast = false,
   handRaisedAt = null,
 }: CallParticipantsListItemProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {user} = callParticipant;
   const {isMe: isSelf, isFederated} = user;
   const {isAudioEstablished} = useKoSubscribableChildren(callParticipant, ['isAudioEstablished']);
@@ -100,6 +100,7 @@ export const CallParticipantsListItem: FunctionComponent<CallParticipantsListIte
         <Avatar
           avatarSize={AVATAR_SIZE.SMALL}
           participant={user}
+          fireAndForgetInvoker={fireAndForgetInvoker}
           aria-hidden="true"
           css={callParticipantAvatar(isAudioEstablished)}
         />

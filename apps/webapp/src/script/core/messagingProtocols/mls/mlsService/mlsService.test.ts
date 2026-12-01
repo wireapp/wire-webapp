@@ -36,13 +36,13 @@ import {
 import {BackendError} from '../../../../apiClient/http/backendError';
 import {BackendErrorLabel} from '../../../../apiClient/http/backendErrorLabel';
 import {StatusCode} from '../../../../apiClient/http';
-import {TimeInMillis} from '../../../../commons/util/TimeUtil';
+import {TimeInMillis} from '../../../../commons/util/timeUtil';
 import {Decoder} from '../../../../commons/base64/decoder';
 
 import {randomUUID, UUID} from 'crypto';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {APIClient} from '../../../../apiClient/apiClient';
+import {createExecutingFireAndForgetInvokerForCoreTest} from '../../../../../../test/core/jest.setup';
 import {
   CipherSuite as Ciphersuite,
   ClientId,
@@ -175,7 +175,10 @@ const createKeyPackageRef = ({
 };
 
 const createMLSService = async (): Promise<MLSServiceTestSetup> => {
-  const apiClient = new APIClient({platform: nodePlatform});
+  const apiClient = new APIClient({
+    platform: nodePlatform,
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+  });
   apiClients.push(apiClient);
   const basicCredentialRef = createCredentialRef(CredentialType.Basic);
   const transactionContext = {
@@ -208,6 +211,7 @@ const createMLSService = async (): Promise<MLSServiceTestSetup> => {
   } as unknown as jest.Mocked<CoreCrypto>;
 
   const mockedDb = await openDB('core-test-db');
+  const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForCoreTest();
   const recurringTaskScheduler = new RecurringTaskScheduler(
     {
       delete: key => {
@@ -220,10 +224,10 @@ const createMLSService = async (): Promise<MLSServiceTestSetup> => {
         await mockedDb.put('recurringTasks', {key, firingDate: timestamp}, key);
       },
     },
-    createFireAndForgetInvoker({reportError: jest.fn<void, [unknown]>()}),
+    fireAndForgetInvoker,
   );
 
-  const mlsService = new MLSService(apiClient, mockCoreCrypto, mockedDb, recurringTaskScheduler);
+  const mlsService = new MLSService(apiClient, mockCoreCrypto, mockedDb, recurringTaskScheduler, fireAndForgetInvoker);
 
   mlsService['_config'] = {
     ...defaultMLSInitConfig,

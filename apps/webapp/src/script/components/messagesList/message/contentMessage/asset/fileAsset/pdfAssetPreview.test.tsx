@@ -17,7 +17,7 @@
  *
  */
 
-import {useState, type FunctionComponent} from 'react';
+import {useMemo, useState, type FunctionComponent} from 'react';
 
 import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react';
 import {noop} from 'noop-esm';
@@ -27,13 +27,14 @@ import {PdfAssetPreview} from './pdfAssetPreview';
 import {PdfModalTestStub} from './pdfModalTestStub';
 import {ChatPdfModalToken, type ChatPdfModalComponent} from './chatPdfModal';
 
-import {FileFullscreenModal} from '../../../../../FileFullscreenModal/FileFullscreenModal';
+import {FileFullscreenModal} from '../../../../../fileFullscreenModal/fileFullscreenModal';
 
+import {withThemeAndRootContext} from '../../../../../../auth/util/test/testUtil';
 import {AssetRemoteData} from '../../../../../../repositories/assets/assetRemoteData';
 import {translateForTest} from '../../../../../../util/test/translateForTest';
-import {ThemeProvider} from '../../../../../../uiKit/identity/theme/theme';
 import {
   createRootContextValueForTest,
+  createExecutingFireAndForgetInvokerForTest,
   createRootProviderWrapperForTest,
   requireValueForTest,
 } from '../../../../../../page/testSupport/rootContextTestSupport';
@@ -61,10 +62,14 @@ const PreviewHarness: FunctionComponent<PreviewHarnessProps> = ({
   onDownload = noop,
 }: PreviewHarnessProps) => {
   const [isOpen, setIsOpen] = useState(false);
+  const fireAndForgetInvoker = useMemo(() => {
+    return createExecutingFireAndForgetInvokerForTest();
+  }, []);
 
   return (
     <PdfAssetPreview
       FullscreenModalComponent={useRegisteredModal ? undefined : (FullscreenModalComponent ?? PdfModalTestStub)}
+      fireAndForgetInvoker={fireAndForgetInvoker}
       id="pdf-preview"
       thumbnailResource={thumbnailResource}
       originalResource={originalResource}
@@ -121,18 +126,23 @@ describe('PdfAssetPreview', () => {
   it('resolves the registered dialog renderer when no viewer adapter is injected', async () => {
     container.registerInstance(ChatPdfModalToken, PdfModalTestStub);
     const loadAsset = jest.fn().mockResolvedValueOnce(png).mockResolvedValueOnce(pdf);
-    const wrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateForTest}));
+    const wrapper = createRootProviderWrapperForTest(
+      createRootContextValueForTest({
+        translate: translateForTest,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+      }),
+    );
     render(
-      <ThemeProvider>
+      withThemeAndRootContext(
         <PreviewHarness
           useRegisteredModal
           thumbnailResource={makeResource('thumbnail')}
           originalResource={makeResource('original')}
           label="Open report.pdf"
           loadAsset={loadAsset}
-        />
-      </ThemeProvider>,
-      {wrapper},
+        />,
+        wrapper,
+      ),
     );
     enterViewport();
 
@@ -149,18 +159,23 @@ describe('PdfAssetPreview', () => {
       resolvePdf = resolve;
     });
     const loadAsset = jest.fn().mockResolvedValueOnce(png).mockReturnValue(pendingPdf);
-    const wrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateForTest}));
+    const wrapper = createRootProviderWrapperForTest(
+      createRootContextValueForTest({
+        translate: translateForTest,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+      }),
+    );
     render(
-      <ThemeProvider>
+      withThemeAndRootContext(
         <PreviewHarness
           FullscreenModalComponent={FileFullscreenModal}
           thumbnailResource={makeResource('thumbnail')}
           originalResource={makeResource('original')}
           label="Open report.pdf"
           loadAsset={loadAsset}
-        />
-      </ThemeProvider>,
-      {wrapper},
+        />,
+        wrapper,
+      ),
     );
     enterViewport();
 

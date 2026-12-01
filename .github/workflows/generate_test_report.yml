@@ -55,7 +55,7 @@ jobs:
         env:
           BRANCH: ${{ github.ref_name }}
           CI: 'true'
-        run: npx ts-node --project ./tsconfig.tools.json ./tools/testReporting/generateUnitTestReports.ts
+        run: node ./tools/testReporting/runUnitTestReports.mts
 
       - name: Upload complete unit test reports
         if: always()

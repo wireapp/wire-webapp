@@ -48,13 +48,13 @@ import {DetachedCallingCell} from '../components/calling/detachedCallingCell';
 import {ConfigToolbar} from '../components/configToolbar/configToolbar';
 import {SharedDriveUploadStatusScope} from '../components/conversation/conversationCells/sharedDriveUploadStatusContext';
 import {ErrorFallback} from '../components/errorFallback';
-import {CreateConversationModal} from '../components/Modals/CreateConversation/CreateConversaionModal';
-import {FileHistoryModal} from '../components/Modals/FileHistoryModal/FileHistoryModal';
-import {GroupCreationModal} from '../components/Modals/GroupCreation/GroupCreationModal';
-import {LegalHoldModal} from '../components/Modals/LegalHoldModal/LegalHoldModal';
-import {PrimaryModal} from '../components/Modals/PrimaryModal';
-import {showUserModal, UserModal} from '../components/Modals/UserModal';
-import {Config} from '../Config';
+import {CreateConversationModal} from '../components/modals/createConversation/createConversaionModal';
+import {FileHistoryModal} from '../components/modals/fileHistoryModal/fileHistoryModal';
+import {GroupCreationModal} from '../components/modals/groupCreation/groupCreationModal';
+import {LegalHoldModal} from '../components/modals/legalHoldModal/legalHoldModal';
+import {PrimaryModal} from '../components/modals/primaryModal';
+import {showUserModal, UserModal} from '../components/modals/userModal';
+import {Config} from '../config';
 import {
   driveBulkActionProgressFeatureToggleName,
   type StartupFeatureToggleName,
@@ -69,10 +69,10 @@ import {
   initialiseMigrationOfProteusConversations,
   joinUnestablishedMixedConversations,
 } from '../mls/mlsMigration/migrationInitialiser';
-import {CallingViewMode, CallState, DesktopScreenShareMenu} from '../repositories/calling/CallState';
-import {ConversationState} from '../repositories/conversation/ConversationState';
-import {User} from '../repositories/entity/User';
-import {TeamState} from '../repositories/team/TeamState';
+import {CallingViewMode, CallState, DesktopScreenShareMenu} from '../repositories/calling/callState';
+import {ConversationState} from '../repositories/conversation/conversationState';
+import {User} from '../repositories/entity/user';
+import {TeamState} from '../repositories/team/teamState';
 import {AppLockRepository} from '../repositories/user/appLockRepository';
 import {showInitialModal} from '../repositories/user/availabilityModal';
 import {UserState} from '../repositories/user/userState';
@@ -226,7 +226,9 @@ export const AppMain: FunctionComponent<AppMainProps> = (properties: AppMainProp
     }
 
     const showConversationMessages = (conversationId: string, domain = apiContext.domain ?? ''): void => {
-      void mainView.content.showConversation({id: conversationId, domain});
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await mainView.content.showConversation({id: conversationId, domain});
+      });
     };
 
     const showConversationFiles = async (
@@ -282,7 +284,7 @@ export const AppMain: FunctionComponent<AppMainProps> = (properties: AppMainProp
     };
 
     configureRouterClock(clock);
-    configureRoutes({
+    const routeDefinitions = {
       '/': showMostRecentConversation,
       '/conversation/:conversationId/:domain': showConversationMessages,
       '/conversation/:conversationId': showConversationMessages,
@@ -321,7 +323,8 @@ export const AppMain: FunctionComponent<AppMainProps> = (properties: AppMainProp
       '/user/:userId/:domain': showUserProfile,
       '/user/:domain/:userId': showUserProfile,
       '/user/:userId': showUserProfile,
-    });
+    };
+    configureRoutes({routeDefinitions, fireAndForgetInvoker});
 
     const redirect = localStorage.getItem(App.LOCAL_STORAGE_LOGIN_REDIRECT_KEY);
 
@@ -378,13 +381,15 @@ export const AppMain: FunctionComponent<AppMainProps> = (properties: AppMainProp
 
   useLayoutEffect(() => {
     if (!locked) {
-      void initializeApp();
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await initializeApp();
+      });
     }
     // `initializeApp` is intentionally invoked only when the lock state changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locked]);
 
-  useE2EIFeatureConfigUpdate(repositories.team, clock);
+  useE2EIFeatureConfigUpdate({teamRepository: repositories.team, clock, fireAndForgetInvoker});
 
   const showLeftSidebar = (isMobileView && isMobileLeftSidebarView) || (!isMobileView && !isLeftSidebarHidden);
   const showMainContent =

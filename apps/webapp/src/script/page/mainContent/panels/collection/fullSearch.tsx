@@ -73,12 +73,13 @@ type FullSearchProps = {
 
 function FullSearch(props: FullSearchProps): JSX.Element {
   const {searchProvider, click = noop, change = noop} = props;
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const inputRef = useRef<HTMLInputElement>(null);
   const [element, setElement] = useEffectRef<HTMLDivElement>();
   const {hasNoResults, messageCount, messages, searchValue, setMessageCount, updateSearchValue} = useFullSearch({
     change,
     debounceMilliseconds: DEBOUNCE_TIME,
+    fireAndForgetInvoker,
     initialMessageCount: MAX_VISIBLE_MESSAGES,
     minimumSearchLength: MINIMUM_SEARCH_LENGTH,
     searchProvider,
@@ -177,6 +178,7 @@ function FullSearch(props: FullSearchProps): JSX.Element {
         {messages.slice(0, messageCount).map(message => {
           return (
             <FullSearchItem
+              fireAndForgetInvoker={fireAndForgetInvoker}
               key={message.id}
               message={message}
               onClick={() => {

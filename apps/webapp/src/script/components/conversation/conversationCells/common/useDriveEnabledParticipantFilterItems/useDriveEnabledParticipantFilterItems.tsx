@@ -17,10 +17,12 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+
 import {stringifyQualifiedId} from '../../../../../core/util/qualifiedIdUtil';
-import type {ConversationRepository} from '../../../../../repositories/conversation/ConversationRepository';
-import type {Conversation} from '../../../../../repositories/entity/Conversation';
-import type {User} from '../../../../../repositories/entity/User';
+import type {ConversationRepository} from '../../../../../repositories/conversation/conversationRepository';
+import type {Conversation} from '../../../../../repositories/entity/conversation';
+import type {User} from '../../../../../repositories/entity/user';
 import {matchQualifiedIds} from '../../../../../util/qualifiedId';
 import {Avatar, AVATAR_SIZE} from '../../../../avatar';
 import type {FilterItem} from '../cellsFiltersBar/filterConfig';
@@ -58,8 +60,10 @@ export const getDriveEnabledParticipants = (conversationRepository: Conversation
 };
 
 export const useDriveEnabledParticipantFilterItems = ({
+  fireAndForgetInvoker,
   conversationRepository,
 }: {
+  fireAndForgetInvoker: FireAndForgetInvoker;
   conversationRepository: ConversationRepository;
 }): FilterItem[] => {
   return getDriveEnabledParticipants(conversationRepository).map(user => {
@@ -67,7 +71,9 @@ export const useDriveEnabledParticipantFilterItems = ({
       id: getCreatedByFilterId(user),
       label: user.name(),
       subLabel: user.handle,
-      startContent: <Avatar participant={user} avatarSize={AVATAR_SIZE.SMALL} />,
+      startContent: (
+        <Avatar participant={user} avatarSize={AVATAR_SIZE.SMALL} fireAndForgetInvoker={fireAndForgetInvoker} />
+      ),
     };
   });
 };

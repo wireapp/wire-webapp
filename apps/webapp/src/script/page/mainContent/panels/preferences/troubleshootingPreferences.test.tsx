@@ -35,8 +35,9 @@ import {
   MOCK_SCAN_DELAY_MILLISECONDS,
   type TroubleshooterService,
 } from '../../../../repositories/troubleshooter/troubleshooterService';
-import {Config} from '../../../../Config';
+import {Config} from '../../../../config';
 import {
+  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../testSupport/rootContextTestSupport';
@@ -54,7 +55,13 @@ const setup = (
 } => {
   const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
   const repository = createTroubleshooterRepository(service ?? createMockTroubleshooterService(clock), clock);
-  const wrapper = createRootProviderWrapperForTest(createRootContextValueForTest({clock, translate: translateForTest}));
+  const wrapper = createRootProviderWrapperForTest(
+    createRootContextValueForTest({
+      clock,
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+      translate: translateForTest,
+    }),
+  );
   const view = render(
     <ThemeProvider>
       <TroubleshootingPreferences repository={repository} />
@@ -191,7 +198,11 @@ describe('TroubleshootingPreferences', () => {
     expect(screen.getByText('troubleshooter.group.network.title').closest('details')).not.toHaveAttribute('open');
     unmount();
     const wrapper = createRootProviderWrapperForTest(
-      createRootContextValueForTest({clock, translate: translateForTest}),
+      createRootContextValueForTest({
+        clock,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+        translate: translateForTest,
+      }),
     );
     render(
       <ThemeProvider>

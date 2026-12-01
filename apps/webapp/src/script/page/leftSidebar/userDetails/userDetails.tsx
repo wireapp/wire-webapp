@@ -25,8 +25,8 @@ import * as styles from './userDetails.styles';
 
 import {Avatar, AVATAR_SIZE} from '../../../components/avatar';
 import {UserVerificationBadges} from '../../../components/badge';
-import {LegalHoldDot} from '../../../components/LegalHoldDot';
-import {User} from '../../../repositories/entity/User';
+import {LegalHoldDot} from '../../../components/legalHoldDot';
+import {User} from '../../../repositories/entity/user';
 import {AvailabilityContextMenu} from '../../../ui/availabilityContextMenu';
 import {TabIndex} from '../../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
@@ -70,7 +70,7 @@ const UserDetailsComponent: FunctionComponent<UserDetailsProps> = ({
   groupId,
   isSideBarOpen = false,
 }: UserDetailsProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {
     name: userName,
     username: userHandle,
@@ -95,6 +95,7 @@ const UserDetailsComponent: FunctionComponent<UserDetailsProps> = ({
         <Avatar
           className={cx('see-through', {'user-details-avatar': !isTeam})}
           participant={user}
+          fireAndForgetInvoker={fireAndForgetInvoker}
           avatarSize={AVATAR_SIZE.MEDIUM}
           avatarAlt={translate('selfProfileImageAlt')}
         />

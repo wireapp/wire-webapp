@@ -38,7 +38,7 @@ import {Video} from './video';
 
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {useApplicationContext} from '../../page/rootProvider';
-import type {Participant} from '../../repositories/calling/Participant';
+import type {Participant} from '../../repositories/calling/participant';
 import {Loading} from '../../uiKit/dataDisplay/loading/loading';
 import {TabIndex} from '../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
@@ -63,7 +63,7 @@ const GroupVideoGridTile: FunctionComponent<GroupVideoGridTileProps> = ({
   isMaximized,
   onTileDoubleClick,
 }: GroupVideoGridTileProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {
     isMuted,
     videoState,
@@ -175,6 +175,7 @@ const GroupVideoGridTile: FunctionComponent<GroupVideoGridTileProps> = ({
           <Avatar
             avatarSize={minimized ? AVATAR_SIZE.MEDIUM : AVATAR_SIZE.LARGE}
             participant={participant?.user}
+            fireAndForgetInvoker={fireAndForgetInvoker}
             hideAvailabilityStatus
           />
         </div>

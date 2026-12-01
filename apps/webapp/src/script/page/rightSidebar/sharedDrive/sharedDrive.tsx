@@ -47,10 +47,10 @@ import {
 import {FadingScrollbar} from '../../../components/fadingScrollbar';
 import * as Icon from '../../../components/icon';
 import {ParticipantItemContent} from '../../../components/participantItemContent';
-import {BaseToggle} from '../../../components/toggle/BaseToggle';
+import {BaseToggle} from '../../../components/toggle/baseToggle';
 import {driveOffboardingFeatureToggleName} from '../../../featureToggles/startupFeatureToggleNames';
-import type {Conversation} from '../../../repositories/entity/Conversation';
-import type {User} from '../../../repositories/entity/User';
+import type {Conversation} from '../../../repositories/entity/conversation';
+import type {User} from '../../../repositories/entity/user';
 import {TabIndex} from '../../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
 import {capitalizeFirstChar, sortUsersByPriority} from '../../../util/stringUtil';
@@ -70,7 +70,7 @@ const SharedDrive: FunctionComponent<SharedDriveProps> = ({
   onBack,
   onClose,
 }: SharedDriveProps) => {
-  const {isFeatureToggleEnabled, translate} = useApplicationContext();
+  const {fireAndForgetInvoker, isFeatureToggleEnabled, translate} = useApplicationContext();
   const {isCellsEnabled: isCellsEnabledForTeam} = useKoSubscribableChildren(teamState, ['isCellsEnabled']);
   const {
     cellsState,
@@ -157,6 +157,7 @@ const SharedDrive: FunctionComponent<SharedDriveProps> = ({
                 <Avatar
                   avatarSize={AVATAR_SIZE.SMALL}
                   participant={participant}
+                  fireAndForgetInvoker={fireAndForgetInvoker}
                   aria-hidden="true"
                   css={sharedDriveAvatarCss}
                 />

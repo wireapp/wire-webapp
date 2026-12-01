@@ -19,9 +19,10 @@
 
 import React, {forwardRef} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import cx from 'classnames';
 
-import {User} from '../../../../../../repositories/entity/User';
+import {User} from '../../../../../../repositories/entity/user';
 import {TabIndex} from '../../../../../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../../../../../util/componentUtil';
 import {handleKeyDown, KEY} from '../../../../../../util/keyboardUtil';
@@ -33,10 +34,11 @@ type MentionSuggestionsItemProps = {
   onMouseEnter: () => void;
   onSuggestionClick: () => void;
   suggestion: User;
+  fireAndForgetInvoker: FireAndForgetInvoker;
 };
 
 const MentionSuggestionsItemComponent: React.ForwardRefRenderFunction<HTMLDivElement, MentionSuggestionsItemProps> = (
-  {suggestion, onSuggestionClick, onMouseEnter, isSelected},
+  {suggestion, fireAndForgetInvoker, onSuggestionClick, onMouseEnter, isSelected},
   ref,
 ) => {
   const {name, expirationRemainingText, isTemporaryGuest, isExternal, isDirectGuest} = useKoSubscribableChildren(
@@ -72,6 +74,7 @@ const MentionSuggestionsItemComponent: React.ForwardRefRenderFunction<HTMLDivEle
     >
       <Avatar
         participant={suggestion}
+        fireAndForgetInvoker={fireAndForgetInvoker}
         avatarSize={AVATAR_SIZE.XXX_SMALL}
         className="mention-suggestion-list__item__avatar"
         hideAvailabilityStatus

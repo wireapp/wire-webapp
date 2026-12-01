@@ -25,9 +25,9 @@ import {DeviceSelect} from './deviceSelect';
 
 import * as Icon from '../../../../../components/icon';
 import {NoCameraMessage} from '../../../../../components/noCameraMessage';
-import {Config} from '../../../../../Config';
-import {MediaStreamHandler} from '../../../../../repositories/media/MediaStreamHandler';
-import {MediaType} from '../../../../../repositories/media/MediaType';
+import {Config} from '../../../../../config';
+import {MediaStreamHandler} from '../../../../../repositories/media/mediaStreamHandler';
+import {MediaType} from '../../../../../repositories/media/mediaType';
 import {useMediaDevicesStore} from '../../../../../repositories/media/useMediaDevicesStore';
 import {getLogger} from '../../../../../util/logger';
 import {useApplicationContext} from '../../../../rootProvider';
@@ -48,7 +48,7 @@ const CameraPreferencesComponent: FunctionComponent<CameraPreferencesProps> = ({
   refreshStream,
   hasActiveCameraStream,
 }: CameraPreferencesProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const [isRequesting, setIsRequesting] = useState(false);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const videoElement = useRef<HTMLVideoElement>(null);
@@ -91,7 +91,9 @@ const CameraPreferencesComponent: FunctionComponent<CameraPreferencesProps> = ({
   }, [hasActiveCameraStream, refreshStream, streamHandler]);
 
   // Debounce to handle rapid device changes (removeAllDevices + enumerateDevices)
-  const debouncedRequestStream = useDebouncedCallback(requestStream, DEBOUNCE_TIMEOUT);
+  const debouncedRequestStream = useDebouncedCallback(() => {
+    fireAndForgetInvoker.fireAndForget(requestStream);
+  }, DEBOUNCE_TIMEOUT);
 
   const cleanUpVideoSrc = (): void => {
     if (videoElement.current !== null) {
@@ -100,7 +102,7 @@ const CameraPreferencesComponent: FunctionComponent<CameraPreferencesProps> = ({
   };
 
   useEffect(() => {
-    void debouncedRequestStream();
+    debouncedRequestStream();
   }, [videoInputDeviceId, videoInputDevices.length, debouncedRequestStream]);
 
   useEffect(() => {

@@ -22,6 +22,7 @@ import {Upload} from '@aws-sdk/lib-storage';
 import {XhrHttpHandler} from '@aws-sdk/xhr-http-handler';
 import {FetchHttpHandler} from '@smithy/fetch-http-handler';
 import {NodeServiceApi} from 'cells-sdk-ts';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {CellsStorageError} from './cellsStorage';
 import {createAbortableXhrHttpHandler, MAX_QUEUE_SIZE, PART_SIZE, S3Service} from './s3Service';
@@ -31,6 +32,13 @@ import {HttpClient} from '../../http';
 import {cellsConfigMock} from '../../mocks/cells';
 import {nodePlatform} from '../../shims/node/platform';
 import {CellsAPI} from '../cellsApi';
+
+const reportedDetachedErrors: unknown[] = [];
+const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
+  reportError(error: unknown) {
+    reportedDetachedErrors.push(error);
+  },
+});
 
 jest.mock('@aws-sdk/client-s3', () => {
   const actualS3Module = jest.requireActual('@aws-sdk/client-s3');
@@ -44,6 +52,11 @@ jest.mock('@aws-sdk/lib-storage');
 describe('S3Service', () => {
   let service: S3Service;
   let mockSend: jest.Mock;
+
+  afterEach(async () => {
+    await fireAndForgetInvokerForTest.waitUntilAllSettled();
+    expect(reportedDetachedErrors.splice(0)).toEqual([]);
+  });
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -216,6 +229,7 @@ describe('S3Service', () => {
       });
       const api = new CellsAPI({
         cookie: nodePlatform.cookie,
+        fireAndForgetInvoker: fireAndForgetInvokerForTest,
         accessTokenStore: accessTokenStore as unknown as AccessTokenStore,
         httpClientConfig: {
           urls: {rest: 'https://cells.example.test', name: 'cells', ws: 'wss://cells.example.test'},

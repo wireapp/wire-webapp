@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNonEmptyString, isNull, isTruthy} from '@sindresorhus/is';
 import {omit} from 'underscore';
 
@@ -38,15 +39,15 @@ import {
 } from './error';
 import {createMetaData, exportHistory, importLegacyBackupToDatabase} from './legacyBackup.helper';
 
-import {Config} from '../../Config';
+import {Config} from '../../config';
 import {chunk} from '../../util/arrayUtil';
 import {Logger, getLogger} from '../../util/logger';
 import {constructUserPrimaryKey} from '../../util/storageUtil';
 import {WebWorker} from '../../util/worker';
-import type {ConversationRepository} from '../conversation/ConversationRepository';
-import {isReadableConversation} from '../conversation/ConversationSelectors';
-import type {Conversation} from '../entity/Conversation';
-import {User} from '../entity/User';
+import type {ConversationRepository} from '../conversation/conversationRepository';
+import {isReadableConversation} from '../conversation/conversationSelectors';
+import type {Conversation} from '../entity/conversation';
+import {User} from '../entity/user';
 import {EventRecord, UserRecord} from '../storage';
 import {ConversationRecord} from '../storage/record/conversationRecord';
 import {StorageSchemata} from '../storage/storageSchemata';
@@ -67,7 +68,11 @@ export class BackupRepository {
   private canceled: boolean = false;
   private worker: WebWorker;
 
-  constructor(backupService: BackupService, conversationRepository: ConversationRepository) {
+  constructor(
+    backupService: BackupService,
+    conversationRepository: ConversationRepository,
+    private readonly fireAndForgetInvoker: FireAndForgetInvoker,
+  ) {
     this.logger = getLogger('BackupRepository');
 
     this.backupService = backupService;
@@ -366,7 +371,9 @@ export class BackupRepository {
     await this.conversationRepository.updateConversations(readableConversations);
     await this.conversationRepository.initAllLocal1To1Conversations();
     // doesn't need to be awaited
-    void this.conversationRepository.syncDeletedConversations();
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.conversationRepository.syncDeletedConversations();
+    });
   }
 
   private async importConversations(

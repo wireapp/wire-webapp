@@ -30,28 +30,29 @@ import {
 import {CONVERSATION_CELLS_STATE} from '../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL, FEATURE_STATUS} from '../../apiClient/team/feature/featureList.types';
 import {withThemeAndRootContext} from '../../auth/util/test/testUtil';
-import {Config} from '../../Config';
+import {Config} from '../../config';
 import {driveOffboardingFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
 import {
+  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../page/testSupport/rootContextTestSupport';
 import {AssetRepository} from '../../repositories/assets/assetRepository';
 import {CellsRepository} from '../../repositories/cells/cellsRepository';
-import {ConversationRepository} from '../../repositories/conversation/ConversationRepository';
-import {MessageRepository} from '../../repositories/conversation/MessageRepository';
-import {Conversation} from '../../repositories/entity/Conversation';
-import {User} from '../../repositories/entity/User';
+import {ConversationRepository} from '../../repositories/conversation/conversationRepository';
+import {MessageRepository} from '../../repositories/conversation/messageRepository';
+import {Conversation} from '../../repositories/entity/conversation';
+import {User} from '../../repositories/entity/user';
 import {PropertiesRepository} from '../../repositories/properties/propertiesRepository';
 import {PropertiesService} from '../../repositories/properties/propertiesService';
-import {SelfService} from '../../repositories/self/SelfService';
-import {TeamState} from '../../repositories/team/TeamState';
+import {SelfService} from '../../repositories/self/selfService';
+import {TeamState} from '../../repositories/team/teamState';
 import {translateForTest} from '../../util/test/translateForTest';
 import {MainViewModel, type ViewModelRepositories} from '../../viewModel/mainViewModel';
 import {MessageListWrapper} from '../messagesList/messageListWrapper';
 import {TitleBar} from '../titleBar';
 
-import {TestFactory} from '../../../../test/helper/TestFactory';
+import {TestFactory} from '../../../../test/helper/testFactory';
 
 const conversationId = 'conversation';
 const conversationDomain = 'example.com';
@@ -89,7 +90,12 @@ describe('Conversation', () => {
     const eventRepository = await testFactory.exposeEventActors();
     const searchRepository = await testFactory.exposeSearchActors();
     const storageRepository = await testFactory.exposeStorageActors();
-    const propertiesRepository = new PropertiesRepository(new PropertiesService(), new SelfService(), translateForTest);
+    const propertiesRepository = new PropertiesRepository(
+      new PropertiesService(),
+      new SelfService(),
+      translateForTest,
+      createExecutingFireAndForgetInvokerForTest(),
+    );
     const conversationRepository = {
       sendTypingStart: jest.fn(),
       sendTypingStop: jest.fn(),
@@ -156,6 +162,7 @@ describe('Conversation', () => {
 
     const rootProviderWrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
         isFeatureToggleEnabled: featureToggleName => {
           return featureToggleName === driveOffboardingFeatureToggleName;
         },

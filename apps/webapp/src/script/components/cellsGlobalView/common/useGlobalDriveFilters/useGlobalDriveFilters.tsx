@@ -19,9 +19,11 @@
 
 import {useCallback, useMemo, useState} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+
 import type {RootContextValue} from '../../../../page/rootProvider';
 import {CellsRepository} from '../../../../repositories/cells/cellsRepository';
-import {ConversationRepository} from '../../../../repositories/conversation/ConversationRepository';
+import {ConversationRepository} from '../../../../repositories/conversation/conversationRepository';
 import type {
   FilterConfig,
   FilterItem,
@@ -39,14 +41,16 @@ import {useGetAllTags} from '../../../conversation/conversationCells/common/useG
 export const useGlobalDriveFilters = ({
   cellsRepository,
   conversationRepository,
+  fireAndForgetInvoker,
   translate,
 }: {
   cellsRepository: CellsRepository;
   conversationRepository: ConversationRepository;
+  fireAndForgetInvoker: FireAndForgetInvoker;
   translate: RootContextValue['translate'];
 }): {filters: FilterConfig[]; filterState: GlobalDriveFiltersState} => {
   const {tags: allTags} = useGetAllTags({cellsRepository});
-  const creatorItems = useDriveEnabledParticipantFilterItems({conversationRepository});
+  const creatorItems = useDriveEnabledParticipantFilterItems({conversationRepository, fireAndForgetInvoker});
   const conversationItems = useDriveEnabledConversationFilterItems({conversationRepository});
 
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);

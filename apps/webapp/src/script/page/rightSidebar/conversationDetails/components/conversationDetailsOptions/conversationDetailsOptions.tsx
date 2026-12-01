@@ -32,14 +32,14 @@ import {
 } from '../../../../../components/conversation/conversationCells/common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
 import * as Icon from '../../../../../components/icon';
 import {PanelActions} from '../../../../../components/panel/panelActions';
-import {ReceiptModeToggle} from '../../../../../components/toggle/ReceiptModeToggle';
+import {ReceiptModeToggle} from '../../../../../components/toggle/receiptModeToggle';
 import {driveOffboardingFeatureToggleName} from '../../../../../featureToggles/startupFeatureToggleNames';
-import {ConversationRepository} from '../../../../../repositories/conversation/ConversationRepository';
-import {ConversationRoleRepository} from '../../../../../repositories/conversation/ConversationRoleRepository';
-import {supportsReadReceipts} from '../../../../../repositories/conversation/ConversationSelectors';
-import {Conversation} from '../../../../../repositories/entity/Conversation';
-import {User} from '../../../../../repositories/entity/User';
-import {TeamState} from '../../../../../repositories/team/TeamState';
+import {ConversationRepository} from '../../../../../repositories/conversation/conversationRepository';
+import {ConversationRoleRepository} from '../../../../../repositories/conversation/conversationRoleRepository';
+import {supportsReadReceipts} from '../../../../../repositories/conversation/conversationSelectors';
+import {Conversation} from '../../../../../repositories/entity/conversation';
+import {User} from '../../../../../repositories/entity/user';
+import {TeamState} from '../../../../../repositories/team/teamState';
 import {CollectionIcon} from '../../../../../uiKit/dataDisplay/icon/collectionIcon';
 import {HideIcon} from '../../../../../uiKit/dataDisplay/icon/hideIcon';
 import {HistoryIcon} from '../../../../../uiKit/dataDisplay/icon/historyIcon';
@@ -122,7 +122,7 @@ function ConversationDetailsOptionsContent({
   firstParticipant,
   isParticipantBlocked,
 }: ConversationDetailsOptionsContentProps): ReactElement {
-  const {isFeatureToggleEnabled, translate} = useApplicationContext();
+  const {fireAndForgetInvoker, isFeatureToggleEnabled, translate} = useApplicationContext();
   const {isMutable, receiptMode, is1to1, isRequest, isSelfUserRemoved, isChannel, isGroupOrChannel, cellsState} =
     useKoSubscribableChildren(activeConversation, [
       'isMutable',
@@ -156,6 +156,7 @@ function ConversationDetailsOptionsContent({
     isTeam,
     isParticipantBlocked,
     translate,
+    fireAndForgetInvoker,
   });
 
   const isActiveGroupParticipant = isGroupOrChannel && !isSelfUserRemoved;

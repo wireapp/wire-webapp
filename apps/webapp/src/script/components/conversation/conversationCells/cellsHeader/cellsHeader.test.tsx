@@ -32,6 +32,7 @@ import en from '../../../../../i18n/en-US.json';
 
 import type {CellsRepository} from '../../../../repositories/cells/cellsRepository';
 import {
+  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../page/testSupport/rootContextTestSupport';
@@ -114,6 +115,7 @@ const renderCellsHeader = (
   const {clock, ...headerProperties} = properties;
   const wrapper = createRootProviderWrapperForTest(
     createRootContextValueForTest({
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
       translate: translateFunction,
       clock,
     }),

@@ -40,11 +40,11 @@ report-dependencies:
 stylesheet-lint:
     cd apps/webapp && prettier --ignore-path ../../.prettierignore --check "**/*.less" && stylelint --ignore-path .gitignore "**/*.less"
 
-# The 684-warning baseline covers 273 enum declarations, 279 other warnings and 132 console calls.
+# The 588-warning baseline covers 273 enum declarations, 183 other warnings and 132 console calls.
 [arg("fix", long, value="true")]
 [group('lint')]
 eslint fix="false":
-    eslint . --config eslint.config.mjs --max-warnings=684 --cache --cache-strategy content --cache-location ./target/eslintcache {{ if fix == "true" { "--fix" } else { "" } }}
+    eslint . --config eslint.config.mjs --max-warnings=588 --cache --cache-strategy content --cache-location ./target/eslintcache {{ if fix == "true" { "--fix" } else { "" } }}
 
 # Run all repository lint checks, including circular dependencies.
 [group('lint')]
@@ -86,14 +86,14 @@ type-check:
 build-server:
     rimraf apps/server/build/server
     node "{{native_typescript_compiler_path}}" --project apps/server/tsconfig.build.json --outDir apps/server/build/server
-    WIRE_WEBAPP_SERVER_OUTPUT_PATH=apps/server/build/server node apps/server/bin/copy_server_assets.js
+    WIRE_WEBAPP_SERVER_OUTPUT_PATH=apps/server/build/server node apps/server/bin/copyServerAssets.js
 
 # Type-check and bundle the production server with its runtime assets.
 [group('build')]
 build-server-bundle:
     node "{{native_typescript_compiler_path}}" --project apps/server/tsconfig.build.json --noEmit
     rspack build --config apps/server/rspack.config.mts --json=apps/server/build/server-bundle-stats.json
-    WIRE_WEBAPP_SERVER_OUTPUT_PATH=apps/server/build/bundle node apps/server/bin/copy_server_assets.js --bundle
+    WIRE_WEBAPP_SERVER_OUTPUT_PATH=apps/server/build/bundle node apps/server/bin/copyServerAssets.js --bundle
 
 # Assemble the bundle with an existing webapp build and its shared metadata.
 [group('build')]
@@ -142,7 +142,7 @@ prepare-development-server:
     rimraf apps/server/dist apps/server/build/metadata
     WIRE_WEBAPP_BUILD_METADATA_PATH=apps/server/build/metadata/version.json node apps/server/bin/generateVersionFile.mts
     node "{{native_typescript_compiler_path}}" --project apps/server/tsconfig.build.json --incremental
-    WIRE_WEBAPP_SERVER_OUTPUT_PATH=apps/server/dist node apps/server/bin/copy_server_assets.js
+    WIRE_WEBAPP_SERVER_OUTPUT_PATH=apps/server/dist node apps/server/bin/copyServerAssets.js
     cp apps/server/build/metadata/version.json apps/server/dist/version.json
 
 # Compile the server once, then watch its sources and restart the server.

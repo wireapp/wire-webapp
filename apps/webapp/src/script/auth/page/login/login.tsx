@@ -33,9 +33,9 @@ import type {ConversationJoinData} from '../../../apiClient/conversation/data/co
 import {BackendError} from '../../../apiClient/http/backendError';
 import {BackendErrorLabel, SyntheticErrorLabel} from '../../../apiClient/http/backendErrorLabel';
 import {UrlUtil} from '../../../commons/util';
-import {Runtime} from '../../../commons/util/Runtime';
+import {Runtime} from '../../../commons/util/runtime';
 import {LogoFullIcon} from '../../../components/icon';
-import {Config} from '../../../Config';
+import {Config} from '../../../config';
 import {useApplicationContext} from '../../../page/rootProvider';
 import {Loading} from '../../../uiKit/dataDisplay/loading/loading';
 import {Button, ButtonVariant} from '../../../uiKit/inputs/button/button';
@@ -107,7 +107,7 @@ const LoginComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
   embedded,
   account,
 }: Props & ConnectedProps & DispatchProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const millisecondsPerSecond = 1000;
   const secondsPerMinute = 60;
   const twoFactorExpiryMinutes = 10;
@@ -175,9 +175,11 @@ const LoginComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
   useEffect(() => {
     const queryClientType = UrlUtil.getURLParameter(QUERY_KEY.CLIENT_TYPE);
     if (queryClientType === ClientType.TEMPORARY) {
-      void pushLoginData({clientType: ClientType.TEMPORARY});
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await pushLoginData({clientType: ClientType.TEMPORARY});
+      });
     }
-  }, [pushLoginData]);
+  }, [pushLoginData, fireAndForgetInvoker]);
 
   useEffect(() => {
     // Redirect to prefilled SSO login if default SSO code is set on backend unless we're following the guest link flow
@@ -228,20 +230,26 @@ const LoginComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
   }, [defaultSSOCode, doInit, doInitializeClient, getEntropy, isOauth, navigate, shouldEnterSSO]);
 
   useEffect(() => {
-    void resetAuthError();
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await resetAuthError();
+    });
     return () => {
-      void resetAuthError();
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await resetAuthError();
+      });
     };
-  }, [resetAuthError]);
+  }, [resetAuthError, fireAndForgetInvoker]);
 
   useEffect(() => {
     const isImmediateLogin = UrlUtil.hasURLParameter(QUERY_KEY.IMMEDIATE_LOGIN);
     const is2FAEntropy = UrlUtil.hasURLParameter(QUERY_KEY.TWO_FACTOR) && isEntropyRequired;
 
     if ((isImmediateLogin && !is2FAEntropy) || isOauth) {
-      void immediateLogin();
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await immediateLogin();
+      });
     }
-  }, [immediateLogin, isEntropyRequired, isOauth]);
+  }, [immediateLogin, isEntropyRequired, isOauth, fireAndForgetInvoker]);
 
   const handleSubmit = async (
     formLoginData: Partial<LoginData>,
@@ -381,7 +389,9 @@ const LoginComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
     setTwoFactorSubmitError('');
     // Do not auto submit if already failed once
     if (!twoFactorSubmitFailedOnce) {
-      void handleSubmit({...twoFactorLoginData, verificationCode: code}, []);
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await handleSubmit({...twoFactorLoginData, verificationCode: code}, []);
+      });
     }
   };
 
@@ -430,7 +440,9 @@ const LoginComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
             <JoinGuestLinkPasswordModal
               onClose={() => {
                 setIsLinkPasswordModalOpen(false);
-                void resetAuthError();
+                fireAndForgetInvoker.fireAndForget(async () => {
+                  await resetAuthError();
+                });
                 setValidationErrors([]);
               }}
               error={conversationError}
@@ -548,8 +560,10 @@ const LoginComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
                         {!Runtime.isDesktopApp() && (
                           <Checkbox
                             onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
-                              void pushLoginData({
-                                clientType: event.target.checked ? ClientType.TEMPORARY : ClientType.PERMANENT,
+                              fireAndForgetInvoker.fireAndForget(async () => {
+                                await pushLoginData({
+                                  clientType: event.target.checked ? ClientType.TEMPORARY : ClientType.PERMANENT,
+                                });
                               });
                             }}
                             checked={loginData.clientType === ClientType.TEMPORARY}

@@ -25,12 +25,16 @@ import {noop} from 'noop-esm';
 import {APIClient} from '../../../apiClient/apiClient';
 
 import {AssetService} from './assetService';
+import {createExecutingFireAndForgetInvokerForCoreTest} from '../../../../../test/core/jest.setup';
 import {crypto as nodeCrypto} from '../../cryptography/assetCryptography/crypto.node';
 
 describe('AssetService', () => {
   describe('downloadRawAsset', () => {
     it('downloads remote assets and passes the progress callback as the final argument', () => {
-      using apiClient = new APIClient({platform: nodePlatform});
+      using apiClient = new APIClient({
+        platform: nodePlatform,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+      });
       const assetService = new AssetService(apiClient, nodeCrypto);
       const progressCallback = jest.fn();
       const request = {
@@ -57,7 +61,10 @@ describe('AssetService', () => {
 
   describe('"uploadAsset"', () => {
     it('builds an encrypted asset payload', async () => {
-      using apiClient = new APIClient({platform: nodePlatform});
+      using apiClient = new APIClient({
+        platform: nodePlatform,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+      });
       const assetService = new AssetService(apiClient, nodeCrypto);
 
       const assetServerData = {
@@ -85,7 +92,10 @@ describe('AssetService', () => {
     });
 
     it('allows cancelling asset upload', async () => {
-      using apiClient = new APIClient({platform: nodePlatform});
+      using apiClient = new APIClient({
+        platform: nodePlatform,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+      });
       const assetService = new AssetService(apiClient, nodeCrypto);
 
       const apiUpload = {
@@ -101,7 +111,10 @@ describe('AssetService', () => {
     });
 
     it('exposes upload progress', async () => {
-      using apiClient = new APIClient({platform: nodePlatform});
+      using apiClient = new APIClient({
+        platform: nodePlatform,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+      });
       const assetService = new AssetService(apiClient, nodeCrypto);
 
       const apiUpload = {

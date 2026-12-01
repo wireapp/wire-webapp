@@ -17,6 +17,8 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+
 import {TaskSchedulerStore} from './taskScheduler.store';
 
 import {getLogger} from '../../../logger/getLogger';
@@ -24,6 +26,7 @@ import {getLogger} from '../../../logger/getLogger';
 const logger = getLogger('@wireapp/core/TaskScheduler');
 
 type ScheduleTaskParams = {
+  fireAndForgetInvoker: FireAndForgetInvoker;
   task: () => Promise<void> | void;
   firingDate: number;
   key: string;
@@ -39,7 +42,7 @@ const activeTimeouts: Record<string, NodeJS.Timeout> = {};
  * @param firingDate execution date
  * @param key unique key for the task
  */
-const addTask = ({task, firingDate, key, persist = false}: ScheduleTaskParams): void => {
+const addTask = ({fireAndForgetInvoker, task, firingDate, key, persist = false}: ScheduleTaskParams): void => {
   const now = Date.now();
   const execute = new Date(firingDate);
   const delay = execute.getTime() - now;
@@ -52,11 +55,13 @@ const addTask = ({task, firingDate, key, persist = false}: ScheduleTaskParams): 
   }
 
   const timeout = setTimeout(
-    async () => {
-      logger.info(`Executing task with key "${key}"`);
-      delete activeTimeouts[key];
-      TaskSchedulerStore.remove(key);
-      await task();
+    () => {
+      fireAndForgetInvoker.fireAndForget(async () => {
+        logger.info(`Executing task with key "${key}"`);
+        delete activeTimeouts[key];
+        TaskSchedulerStore.remove(key);
+        await task();
+      });
     },
     delay > 0 ? delay : 0,
   );
@@ -89,10 +94,10 @@ const cancelTask = (key: string): void => {
  * @param task function to be executed
  * @param key unique key for the task
  */
-const continueTask = ({key, task}: Omit<ScheduleTaskParams, 'firingDate' | 'persist'>): void => {
+const continueTask = ({fireAndForgetInvoker, key, task}: Omit<ScheduleTaskParams, 'firingDate' | 'persist'>): void => {
   const activeTaskEndTime = TaskSchedulerStore.get(key);
   if (activeTaskEndTime !== undefined) {
-    addTask({task, firingDate: activeTaskEndTime, key, persist: true});
+    addTask({fireAndForgetInvoker, task, firingDate: activeTaskEndTime, key, persist: true});
   }
 };
 

@@ -27,19 +27,19 @@ import {PeopleTab, SearchResultsData} from './peopleTab';
 import {ServicesTab} from './servicesTab';
 
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
-import {showInviteModal} from '../../../../components/Modals/InviteModal';
-import {showServiceModal} from '../../../../components/Modals/ServiceModal';
-import {showUserModal} from '../../../../components/Modals/UserModal';
-import {SearchInput} from '../../../../components/SearchInput';
-import {Config} from '../../../../Config';
-import {ConversationRepository} from '../../../../repositories/conversation/ConversationRepository';
-import {ConversationState} from '../../../../repositories/conversation/ConversationState';
-import {User} from '../../../../repositories/entity/User';
-import {IntegrationRepository} from '../../../../repositories/integration/IntegrationRepository';
-import {ServiceEntity} from '../../../../repositories/integration/ServiceEntity';
+import {showInviteModal} from '../../../../components/modals/inviteModal';
+import {showServiceModal} from '../../../../components/modals/serviceModal';
+import {showUserModal} from '../../../../components/modals/userModal';
+import {SearchInput} from '../../../../components/searchInput';
+import {Config} from '../../../../config';
+import {ConversationRepository} from '../../../../repositories/conversation/conversationRepository';
+import {ConversationState} from '../../../../repositories/conversation/conversationState';
+import {User} from '../../../../repositories/entity/user';
+import {IntegrationRepository} from '../../../../repositories/integration/integrationRepository';
+import {ServiceEntity} from '../../../../repositories/integration/serviceEntity';
 import {SearchRepository} from '../../../../repositories/search/searchRepository';
-import {TeamRepository} from '../../../../repositories/team/TeamRepository';
-import {TeamState} from '../../../../repositories/team/TeamState';
+import {TeamRepository} from '../../../../repositories/team/teamRepository';
+import {TeamState} from '../../../../repositories/team/teamState';
 import {generatePermissionHelpers} from '../../../../repositories/user/userPermission';
 import {UserRepository} from '../../../../repositories/user/userRepository';
 import {UserState} from '../../../../repositories/user/userState';
@@ -80,14 +80,16 @@ const StartUI: FunctionComponent<StartUIProps> = ({
   isFederated,
   selfUser,
 }: StartUIProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const brandName = Config.getConfig().BRAND_NAME;
   const {canInviteTeamMembers, canSearchUnconnectedUsers, canManageServices, canChatWithServices} =
     generatePermissionHelpers(selfUser.teamRole());
 
   useEffect(() => {
-    void conversationRepository.loadMissingConversations();
-  }, [conversationRepository]);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await conversationRepository.loadMissingConversations();
+    });
+  }, [conversationRepository, fireAndForgetInvoker]);
 
   const actions = mainViewModel.actions;
   const isTeam = teamState.isTeam();
@@ -140,6 +142,7 @@ const StartUI: FunctionComponent<StartUIProps> = ({
       actionsViewModel: mainViewModel.actions,
       integrationRepository: integrationRepository,
       service: service,
+      fireAndForgetInvoker,
     });
   };
 

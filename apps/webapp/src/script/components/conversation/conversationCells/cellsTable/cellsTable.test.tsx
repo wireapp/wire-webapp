@@ -26,11 +26,11 @@ import {noop} from 'noop-esm';
 import {BackendError} from '../../../../apiClient/http/backendError';
 import {StatusCode} from '../../../../apiClient/http';
 import {ThemeProvider, themes, THEME_ID} from '../../../../uiKit/identity/theme/theme';
-import {PrimaryModalComponent} from '../../../Modals/PrimaryModal/PrimaryModal';
+import {PrimaryModalComponent} from '../../../modals/primaryModal/primaryModal';
 import {JobsTaskStatus, RestActionStatus} from 'cells-sdk-ts';
 import {Maybe} from 'true-myth';
 import {CellsRepository} from '../../../../repositories/cells/cellsRepository';
-import type {Conversation} from '../../../../repositories/entity/Conversation';
+import type {Conversation} from '../../../../repositories/entity/conversation';
 import {
   createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
@@ -332,10 +332,11 @@ const renderCellsTable = ({
   hideTable: () => void;
   showTable: () => void;
 } => {
+  const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
   const wrapper = createRootProviderWrapperForTest(
     createRootContextValueForTest({
       translate: translateSelectionForTest,
-      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+      fireAndForgetInvoker,
       clock,
       isFeatureToggleEnabled: featureToggleName => {
         return isBulkRestoreEnabled && featureToggleName === driveBulkRestoreFeatureToggleName;
@@ -409,7 +410,7 @@ const renderCellsTable = ({
             isEnabled
             isFileTabActive
           />
-          <PrimaryModalComponent translate={translateSelectionForTest} />
+          <PrimaryModalComponent translate={translateSelectionForTest} fireAndForgetInvoker={fireAndForgetInvoker} />
         </SharedDriveUploadStatusProvider>
       </ThemeProvider>
     );
@@ -1416,7 +1417,12 @@ describe('CellsTable selection', () => {
       expect(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'})).toBeDisabled();
       expect(screen.queryByRole('button', {name: 'Restore'})).not.toBeInTheDocument();
       expect(repository.deleteNodes).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        pendingStatus.resolve({Status: 'Finished'});
+        await pendingStatus.promise;
+      });
     } finally {
+      pendingStatus.resolve({Status: 'Finished'});
       window.location.hash = originalHash;
     }
   });
@@ -4322,11 +4328,8 @@ describe('CellsTable internal drag and drop', () => {
   });
 
   it('does not start a second move while the first request is pending', async () => {
-    const moveNodes = jest.fn().mockImplementation(() => {
-      return new Promise(() => {
-        return undefined;
-      });
-    });
+    const moveCompletion = Promise.withResolvers<unknown>();
+    const moveNodes = jest.fn().mockReturnValue(moveCompletion.promise);
     renderCellsTable({cellsRepository: {moveNodes} as unknown as CellsRepository});
     fireEvent.click(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'}));
     const transfer = createInternalDragTransfer();
@@ -4337,6 +4340,10 @@ describe('CellsTable internal drag and drop', () => {
 
     expect(moveNodes).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('row', {name: /Wire logs\.pdf/})).toHaveAttribute('draggable', 'false');
+    await act(async () => {
+      moveCompletion.resolve(undefined);
+      await moveCompletion.promise;
+    });
   });
 
   it('does not allow dragging without Move permission', () => {

@@ -21,7 +21,7 @@ import {act, fireEvent, render, waitFor, screen} from '@testing-library/react';
 import {ClientType} from '../../../apiClient/client/clientType';
 import {BackendError} from '../../../apiClient/http/backendError';
 import {BackendErrorLabel} from '../../../apiClient/http/backendErrorLabel';
-import {Runtime} from '../../../commons/util/Runtime';
+import {Runtime} from '../../../commons/util/runtime';
 import {TypeUtil} from '../../../commons/util';
 import {StatusCodes} from 'http-status-codes';
 import {Provider} from 'react-redux';
@@ -30,7 +30,7 @@ import {HashRouter as Router, Route, Routes} from 'react-router';
 import {Login} from './login';
 import * as authHelpers from '../../util/helpers';
 
-import {Config, Configuration} from '../../../Config';
+import {Config, Configuration} from '../../../config';
 import {configureStore} from '../../configureStore';
 import {actionRoot} from '../../module/action';
 import {AuthActionCreator} from '../../module/action/creator';
@@ -38,7 +38,13 @@ import {LabeledError} from '../../module/action/labeledError';
 import {initialRootState, ThunkDispatch} from '../../module/reducer';
 import {ROUTE} from '../../route';
 import {mockStoreFactory} from '../../util/test/mockStoreFactory';
-import {mountComponent, withIntl, withTheme} from '../../util/test/testUtil';
+import {mountComponent, mountComponentWithRootProvider, withIntl, withTheme} from '../../util/test/testUtil';
+import {
+  createExecutingFireAndForgetInvokerForTest,
+  createRootContextValueForTest,
+  createRootProviderWrapperForTest,
+} from '../../../page/testSupport/rootContextTestSupport';
+import {translateForTest} from '../../../util/test/translateForTest';
 
 describe('Login', () => {
   const originalUrl = window.location.href;
@@ -302,7 +308,16 @@ describe.each([
     jest.spyOn(actionRoot.authAction, 'doInit').mockReturnValue(() => {
       return Promise.reject(new Error('No existing session'));
     });
-    mountComponent(<Login />, mockStoreFactory()(initialRootState));
+    mountComponentWithRootProvider({
+      component: <Login />,
+      rootProviderWrapperForTest: createRootProviderWrapperForTest(
+        createRootContextValueForTest({
+          fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+          translate: translateForTest,
+        }),
+      ),
+      store: mockStoreFactory()(initialRootState),
+    });
 
     await waitFor(() => {
       expect(replace).toHaveBeenCalledWith(expect.any(Object), expect.any(String), `#/sso/${query}`);
@@ -321,7 +336,16 @@ describe.each([
       );
     });
     const push = jest.spyOn(history, 'pushState').mockReturnValue(undefined);
-    mountComponent(<Login />, mockStoreFactory()(initialRootState));
+    mountComponentWithRootProvider({
+      component: <Login />,
+      rootProviderWrapperForTest: createRootProviderWrapperForTest(
+        createRootContextValueForTest({
+          fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+          translate: translateForTest,
+        }),
+      ),
+      store: mockStoreFactory()(initialRootState),
+    });
 
     await waitFor(() => {
       expect(push).toHaveBeenCalledWith(expect.any(Object), expect.any(String), `#${ROUTE.CLIENTS}${query}`);
@@ -339,13 +363,21 @@ describe.each([
     });
 
     await act(async () => {
-      mountComponent(
-        <Routes>
-          <Route path={`${ROUTE.LOGIN}/*`} element={<Login />} />
-          <Route path={`${ROUTE.SSO}/*`} element={<div>Unexpected SSO redirect</div>} />
-        </Routes>,
-        mockStoreFactory()(initialRootState),
-      );
+      mountComponentWithRootProvider({
+        component: (
+          <Routes>
+            <Route path={`${ROUTE.LOGIN}/*`} element={<Login />} />
+            <Route path={`${ROUTE.SSO}/*`} element={<div>Unexpected SSO redirect</div>} />
+          </Routes>
+        ),
+        rootProviderWrapperForTest: createRootProviderWrapperForTest(
+          createRootContextValueForTest({
+            fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+            translate: translateForTest,
+          }),
+        ),
+        store: mockStoreFactory()(initialRootState),
+      });
     });
 
     expect(init).toHaveBeenCalled();

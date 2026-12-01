@@ -20,8 +20,9 @@
 import {renderHook} from '@testing-library/react';
 
 import type {CellsRepository} from '../../../../../repositories/cells/cellsRepository';
-import type {ConversationRepository} from '../../../../../repositories/conversation/ConversationRepository';
+import type {ConversationRepository} from '../../../../../repositories/conversation/conversationRepository';
 import {
+  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../../page/testSupport/rootContextTestSupport';
@@ -54,12 +55,18 @@ const conversationRepository = {
     return [];
   },
 } as unknown as ConversationRepository;
+const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
 describe('useConversationDriveFilters', () => {
   it('exposes file type filter items in the required display order', () => {
     const {result} = renderHook(
       () => {
-        return useConversationDriveFilters({cellsRepository, conversationRepository, translate: translateForTest});
+        return useConversationDriveFilters({
+          cellsRepository,
+          conversationRepository,
+          fireAndForgetInvoker,
+          translate: translateForTest,
+        });
       },
       {
         wrapper: createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateForTest})),

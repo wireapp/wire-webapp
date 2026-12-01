@@ -17,8 +17,7 @@
  *
  */
 
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
-import {TimeInMillis} from '../../../../commons/util/TimeUtil';
+import {TimeInMillis} from '../../../../commons/util/timeUtil';
 import axios from 'axios';
 import {Maybe, result, task, type Task} from 'true-myth';
 
@@ -50,6 +49,7 @@ import {RecurringTaskScheduler} from '../../../util/recurringTaskScheduler';
 import {TaskScheduler} from '../../../util/taskScheduler';
 import {MLSService} from '../mlsService';
 import {createMLSClientId} from '../utils/mlsId';
+import {createExecutingFireAndForgetInvokerForCoreTest} from '../../../../../../test/core/jest.setup';
 
 type InitializedService = E2EIServiceTestSetup[1] & {
   readonly authenticate: jest.Mock;
@@ -118,7 +118,7 @@ async function buildE2EIService(dbName = 'core-test-db'): Promise<E2EIServiceTes
         await mockedDb.put('recurringTasks', {key, firingDate: timestamp}, key);
       },
     },
-    createFireAndForgetInvoker({reportError: jest.fn<void, [unknown]>()}),
+    createExecutingFireAndForgetInvokerForCoreTest(),
   );
 
   const pkiEnvironment = {

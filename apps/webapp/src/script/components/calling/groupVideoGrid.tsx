@@ -20,6 +20,7 @@
 import {CSSProperties, ReactNode, useEffect, useState, type FunctionComponent} from 'react';
 
 import {css} from '@emotion/react';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNan, isNullOrUndefined} from '@sindresorhus/is';
 
 import {GroupVideoGridTile} from './groupVideoGridTile';
@@ -30,8 +31,8 @@ import {Video} from './video';
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {useActiveWindowMatchMedia} from '../../hooks/useActiveWindowMatchMedia';
 import {useApplicationContext} from '../../page/rootProvider';
-import {Call} from '../../repositories/calling/Call';
-import type {Participant} from '../../repositories/calling/Participant';
+import {Call} from '../../repositories/calling/call';
+import type {Participant} from '../../repositories/calling/participant';
 import type {Grid} from '../../repositories/calling/videoGridHandler';
 import {Loading} from '../../uiKit/dataDisplay/loading/loading';
 import {QUERY} from '../../uiKit/utils/mediaQueries';
@@ -70,6 +71,7 @@ const PARTICIPANTS_DESKTOP_EDGE_CASE = 3;
 const MIN_PARTICIPANTS_FOR_MAXIMIZED_VIEW = 2;
 
 interface GroupVideoThumbnailProps {
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
   readonly thumbnail: Participant;
   readonly minimized: boolean;
   readonly maximizedParticipant: Participant | null;
@@ -81,6 +83,7 @@ function GroupVideoThumbnail({
   minimized,
   maximizedParticipant,
   selfParticipant,
+  fireAndForgetInvoker,
 }: GroupVideoThumbnailProps): ReactNode {
   const thumbnail = useKoSubscribableChildren(thumbnailParticipant, [
     'hasActiveVideo',
@@ -166,6 +169,7 @@ function GroupVideoThumbnail({
             <Avatar
               avatarSize={minimized ? AVATAR_SIZE.SMALL : AVATAR_SIZE.MEDIUM}
               participant={selfParticipant.user}
+              fireAndForgetInvoker={fireAndForgetInvoker}
               hideAvailabilityStatus
             />
           </div>
@@ -251,7 +255,7 @@ const GroupVideoGrid: FunctionComponent<GroupVideoGripProps> = ({
   call,
   setMaximizedParticipant,
 }: GroupVideoGripProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const isMobile = useActiveWindowMatchMedia(QUERY.mobile);
   const isTablet = useActiveWindowMatchMedia(QUERY.tablet);
   const isDesktop = useActiveWindowMatchMedia(QUERY.desktop);
@@ -386,6 +390,7 @@ const GroupVideoGrid: FunctionComponent<GroupVideoGripProps> = ({
       </div>
       {!isNullOrUndefined(grid.thumbnail) && (
         <GroupVideoThumbnail
+          fireAndForgetInvoker={fireAndForgetInvoker}
           thumbnail={grid.thumbnail}
           minimized={minimized}
           maximizedParticipant={maximizedParticipant}
