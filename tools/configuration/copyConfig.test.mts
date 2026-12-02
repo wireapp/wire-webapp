@@ -19,33 +19,53 @@
 
 //@ts-check
 
-import {ensureDir, readdirSync, remove, writeFile} from 'fs-extra';
+import {ensureDir, readFile, readdirSync, remove, writeFile} from 'fs-extra';
+import JSZip from 'jszip';
+import {arrayFirst, assertDefined, objectEntries} from 'ts-extras';
 
+import {mkdtemp} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {Readable} from 'node:stream';
 import path from 'node:path';
-
-import {downloadFileAsync} from './configurationFileOperations.mts';
 
 import {CopyConfig} from './copyConfig.mts';
 const LIB_ROOT = path.resolve(__dirname);
-const TEMP_DIR = path.resolve(LIB_ROOT, '../../target/configuration-test');
 const SPEC_FIXTURES = './spec/fixtures';
+let temporaryDirectoryPath: string | undefined;
 
-jest.mock('./configurationFileOperations.mts', () => {
-  return {
-    ...jest.requireActual('./configurationFileOperations.mts'),
-    downloadFileAsync: jest.fn().mockReturnValue(Promise.resolve()),
-  };
-});
+function getTemporaryDirectoryPath(): string {
+  assertDefined(temporaryDirectoryPath, 'The per-test temporary directory has not been created');
+
+  return temporaryDirectoryPath;
+}
+
+type DownloadRequest = {
+  readonly url: string;
+};
+
+async function createConfigurationArchive(): Promise<Buffer> {
+  const archive = new JSZip();
+  archive.folder('wire-web-config-default-master');
+  archive.file('wire-web-config-default-master/package.json', '{"name":"wire-web-config-default"}');
+
+  return archive.generateAsync({type: 'nodebuffer'});
+}
 
 describe('CopyConfig', () => {
-  afterEach(() => {
-    return remove(TEMP_DIR);
+  beforeEach(async () => {
+    temporaryDirectoryPath = await mkdtemp(path.join(tmpdir(), 'wire-configuration-test-'));
+  });
+
+  afterEach(async () => {
+    const temporaryDirectoryPathForCleanup = getTemporaryDirectoryPath();
+    temporaryDirectoryPath = undefined;
+    await remove(temporaryDirectoryPathForCleanup);
   });
 
   describe('constructor', () => {
     it('can be configured using environment variables', async () => {
       process.env.WIRE_CONFIGURATION_EXTERNAL_DIR = 'externalDir';
-      process.env.WIRE_CONFIGURATION_FILES = `${SPEC_FIXTURES}/**:${TEMP_DIR};${SPEC_FIXTURES}/test1.txt:[${TEMP_DIR}/test1.txt,${TEMP_DIR}/test2.txt]`;
+      process.env.WIRE_CONFIGURATION_FILES = `${SPEC_FIXTURES}/**:${getTemporaryDirectoryPath()};${SPEC_FIXTURES}/test1.txt:[${getTemporaryDirectoryPath()}/test1.txt,${getTemporaryDirectoryPath()}/test2.txt]`;
 
       const copyConfig = new CopyConfig({
         files: {},
@@ -56,8 +76,11 @@ describe('CopyConfig', () => {
       expect(copyConfig.options.externalDir.endsWith('externalDir')).toBe(true);
       // @ts-ignore
       expect(copyConfig.options.files).toEqual({
-        [`${SPEC_FIXTURES}/**`]: TEMP_DIR,
-        [`${SPEC_FIXTURES}/test1.txt`]: [`${TEMP_DIR}/test1.txt`, `${TEMP_DIR}/test2.txt`],
+        [`${SPEC_FIXTURES}/**`]: getTemporaryDirectoryPath(),
+        [`${SPEC_FIXTURES}/test1.txt`]: [
+          `${getTemporaryDirectoryPath()}/test1.txt`,
+          `${getTemporaryDirectoryPath()}/test2.txt`,
+        ],
       });
 
       delete process.env.WIRE_CONFIGURATION_EXTERNAL_DIR;
@@ -70,7 +93,7 @@ describe('CopyConfig', () => {
       const copyConfig = new CopyConfig({
         externalDir: LIB_ROOT,
         files: {
-          [`${SPEC_FIXTURES}/test1.txt`]: `${TEMP_DIR}/test1.txt`,
+          [`${SPEC_FIXTURES}/test1.txt`]: `${getTemporaryDirectoryPath()}/test1.txt`,
         },
         repositoryUrl: '',
       });
@@ -79,7 +102,7 @@ describe('CopyConfig', () => {
 
       expect(copiedResult.length).toBe(1);
 
-      const copiedFiles = readdirSync(TEMP_DIR);
+      const copiedFiles = readdirSync(getTemporaryDirectoryPath());
       expect(copiedFiles.includes('test1.txt')).toBe(true);
     });
 
@@ -87,7 +110,7 @@ describe('CopyConfig', () => {
       const copyConfig = new CopyConfig({
         externalDir: LIB_ROOT,
         files: {
-          [`${SPEC_FIXTURES}/.env.test`]: `${TEMP_DIR}/.env`,
+          [`${SPEC_FIXTURES}/.env.test`]: `${getTemporaryDirectoryPath()}/.env`,
         },
         repositoryUrl: '',
       });
@@ -101,7 +124,7 @@ describe('CopyConfig', () => {
       const copyConfig = new CopyConfig({
         externalDir: LIB_ROOT,
         files: {
-          [`${SPEC_FIXTURES}/**`]: TEMP_DIR,
+          [`${SPEC_FIXTURES}/**`]: getTemporaryDirectoryPath(),
         },
         repositoryUrl: '',
       });
@@ -110,7 +133,7 @@ describe('CopyConfig', () => {
 
       expect(copiedResult.length).toBe(1 + 1);
 
-      const copiedFiles = readdirSync(TEMP_DIR);
+      const copiedFiles = readdirSync(getTemporaryDirectoryPath());
 
       expect(copiedFiles.includes('test1.txt')).toBe(true);
       expect(copiedFiles.includes('test2.txt')).toBe(true);
@@ -120,7 +143,7 @@ describe('CopyConfig', () => {
       const copyConfig = new CopyConfig({
         externalDir: LIB_ROOT,
         files: {
-          'non-existant': TEMP_DIR,
+          'non-existant': getTemporaryDirectoryPath(),
         },
         repositoryUrl: '',
       });
@@ -136,13 +159,13 @@ describe('CopyConfig', () => {
     });
 
     it('overwrites destination files', async () => {
-      await ensureDir(TEMP_DIR);
-      await writeFile(path.join(TEMP_DIR, 'test1.txt'), '');
+      await ensureDir(getTemporaryDirectoryPath());
+      await writeFile(path.join(getTemporaryDirectoryPath(), 'test1.txt'), '');
 
       const copyConfig = new CopyConfig({
         externalDir: LIB_ROOT,
         files: {
-          [`${SPEC_FIXTURES}/test1.txt`]: `${TEMP_DIR}/test1.txt`,
+          [`${SPEC_FIXTURES}/test1.txt`]: `${getTemporaryDirectoryPath()}/test1.txt`,
         },
         repositoryUrl: '',
       });
@@ -153,48 +176,85 @@ describe('CopyConfig', () => {
     });
 
     it('downloads zip archives from an https url', async () => {
-      await ensureDir(TEMP_DIR);
-      await writeFile(path.join(TEMP_DIR, 'test1.txt'), '');
-
       const HTTPS_URL = 'https://github.com/wireapp/wire-web-config-default#master';
       const ZIP_URL = 'https://github.com/wireapp/wire-web-config-default/archive/master.zip';
+      const REPOSITORY_DIRECTORY = path.join(getTemporaryDirectoryPath(), 'repository');
+      const OUTPUT_DIRECTORY = path.join(getTemporaryDirectoryPath(), 'output');
+      const downloadRequests: DownloadRequest[] = [];
+      const archiveBytes = await createConfigurationArchive();
 
       const copyConfig = new CopyConfig({
+        baseDir: REPOSITORY_DIRECTORY,
         files: {
-          './package.json': TEMP_DIR,
+          './package.json': OUTPUT_DIRECTORY,
         },
         forceDownload: true,
         repositoryUrl: HTTPS_URL,
       });
 
-      jest.spyOn(copyConfig, 'copyDirOrFile').mockReturnValue(Promise.resolve([]));
+      await copyConfig.copy(async url => {
+        downloadRequests.push({url});
 
-      await copyConfig.copy();
+        return Readable.from([archiveBytes]);
+      });
 
-      expect(jest.mocked(downloadFileAsync)).toHaveBeenCalledWith(ZIP_URL, expect.any(String));
+      expect(downloadRequests).toStrictEqual([{url: ZIP_URL}]);
+      expect(await readFile(path.join(OUTPUT_DIRECTORY, 'package.json'), 'utf8')).toBe(
+        '{"name":"wire-web-config-default"}',
+      );
     });
   });
 
   it('downloads zip archives from a git url', async () => {
-    await ensureDir(TEMP_DIR);
-    await writeFile(path.join(TEMP_DIR, 'test1.txt'), '');
-
     const GIT_URL = 'git@github.com:wireapp/wire-web-config-default#master';
     const ZIP_URL = 'https://github.com/wireapp/wire-web-config-default/archive/master.zip';
+    const REPOSITORY_DIRECTORY = path.join(getTemporaryDirectoryPath(), 'repository');
+    const OUTPUT_DIRECTORY = path.join(getTemporaryDirectoryPath(), 'output');
+    const downloadRequests: DownloadRequest[] = [];
+    const archiveBytes = await createConfigurationArchive();
 
     const copyConfig = new CopyConfig({
+      baseDir: REPOSITORY_DIRECTORY,
       files: {
-        './package.json': TEMP_DIR,
+        './package.json': OUTPUT_DIRECTORY,
       },
       forceDownload: true,
       repositoryUrl: GIT_URL,
     });
 
-    jest.spyOn(copyConfig, 'copyDirOrFile').mockReturnValue(Promise.resolve([]));
+    await copyConfig.copy(async url => {
+      downloadRequests.push({url});
 
-    await copyConfig.copy();
+      return Readable.from([archiveBytes]);
+    });
 
-    expect(jest.mocked(downloadFileAsync)).toHaveBeenCalledWith(ZIP_URL, expect.any(String));
+    expect(downloadRequests).toStrictEqual([{url: ZIP_URL}]);
+    expect(await readFile(path.join(OUTPUT_DIRECTORY, 'package.json'), 'utf8')).toBe(
+      '{"name":"wire-web-config-default"}',
+    );
+  });
+
+  it('reports archive stream errors', async () => {
+    const archiveStreamError = new Error('Configuration archive stream failed');
+    const archiveStream = new Readable({
+      read() {
+        this.destroy(archiveStreamError);
+      },
+    });
+    const copyConfig = new CopyConfig({
+      baseDir: path.join(getTemporaryDirectoryPath(), 'repository'),
+      files: {
+        './package.json': path.join(getTemporaryDirectoryPath(), 'output'),
+      },
+      forceDownload: true,
+      repositoryUrl: 'https://github.com/wireapp/wire-web-config-default#master',
+    });
+
+    await expect(
+      copyConfig.copy(async () => {
+        return archiveStream;
+      }),
+    ).rejects.toThrow(archiveStreamError);
   });
 
   describe('getFilesFromString', () => {
@@ -209,8 +269,7 @@ describe('CopyConfig', () => {
 
       // @ts-ignore
       const resolvedPaths = copyConfig.getFilesFromString(copyString);
-      expect(Object.keys(resolvedPaths)[0]).toBe('C:\\source');
-      expect(Object.values(resolvedPaths)[0]).toBe('D:\\target');
+      expect(arrayFirst(objectEntries(resolvedPaths))).toStrictEqual(['C:\\source', 'D:\\target']);
     });
   });
 });

@@ -87,8 +87,6 @@ describe('StringUtil', () => {
   });
 
   describe('serializeArgs - Browser Safe Tests', () => {
-    jest.setTimeout(30000);
-
     it('should truncate a very large string', () => {
       const largeString = 'a'.repeat(1_000_000); // 1MB string (should truncate)
 
@@ -121,7 +119,7 @@ describe('StringUtil', () => {
 
       expect(typeof result[0]).toBe('string'); // Should still be a valid JSON string
       expect(result[0].length).toBeLessThanOrEqual(1_000_010); // Should be within the truncation limit
-    });
+    }, 30000);
 
     it('should serialize a normal object correctly', () => {
       const obj = {a: 1, b: 'test', c: [1, 2, 3]};
