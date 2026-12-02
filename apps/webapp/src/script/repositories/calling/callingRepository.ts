@@ -635,6 +635,7 @@ export class CallingRepository {
     this.selfUser = selfUser;
     this.selfClientId = clientId;
     const callingInstance = await getAvsInstance();
+    this.logger.info('AVS loaded', {version: Config.getConfig().AVS_VERSION});
 
     this.wCall = this.configureCallingApi(callingInstance);
     this.wUser = this.createWUser(this.wCall, this.serializeQualifiedId(this.selfUser.qualifiedId), clientId);
