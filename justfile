@@ -183,6 +183,16 @@ docker *dockerArguments:
 test *jestArguments:
     jest --config ./jest.config.js "$@"
 
+# Run the migrated unit test projects together with Vitest.
+[group('testing')]
+test-vitest *vitestArguments:
+    vitest run --config ./vitest.config.mts "$@"
+
+# Run the migrated unit test projects in Vitest watch mode.
+[group('testing')]
+test-vitest-watch *vitestArguments:
+    vitest watch --config ./vitest.config.mts "$@"
+
 # Run Playwright with the webapp's shared configuration.
 [group('testing')]
 e2e-test *playwrightArguments:
