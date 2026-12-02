@@ -19,9 +19,20 @@
 
 import {Asset, GenericMessage} from '@wireapp/protocol-messaging';
 
-import {buildFileDataMessage} from './messageBuilder';
+import {buildClearedMessage, buildFileDataMessage} from './messageBuilder';
 
 import {FileAssetContent} from '../content';
+
+describe('buildClearedMessage', () => {
+  it('includes the qualified target in the encoded sync message', () => {
+    const conversationId = {id: 'target-conversation', domain: 'remote.wire.test'};
+    const message = buildClearedMessage(conversationId, 1234);
+    const decoded = GenericMessage.decode(GenericMessage.encode(message).finish());
+
+    expect(decoded.cleared?.qualifiedConversationId).toEqual(conversationId);
+    expect(decoded.cleared?.clearedTimestamp.toString()).toBe('1234');
+  });
+});
 
 describe('buildFileDataMessage', () => {
   const content: FileAssetContent = {

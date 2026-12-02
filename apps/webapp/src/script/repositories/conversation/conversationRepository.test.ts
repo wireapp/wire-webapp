@@ -22,6 +22,7 @@ import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {faker} from '@faker-js/faker';
 import {waitFor} from '@testing-library/react';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
+import {GenericMessage} from '@wireapp/protocol-messaging';
 import {ClientClassification} from '../../apiClient/client/clientClassification';
 import {ConnectionStatus} from '../../apiClient/connection/connectionStatus';
 import {
@@ -53,6 +54,7 @@ import {BackendErrorLabel} from '../../apiClient/http/backendErrorLabel';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {ClientMLSError, ClientMLSErrorLabel} from '../../core/messagingProtocols/mls';
+import {GenericMessageType} from '../../core/conversation';
 import {amplify} from 'amplify';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import ko from 'knockout';
@@ -72,6 +74,7 @@ import {LEAVE_CALL_REASON} from '../calling/enum/leaveCallReason';
 import {ClientEntity} from '../client/clientEntity';
 import {ConnectionEntity} from '../connection/connectionEntity';
 import {ConnectionRepository} from '../connection/connectionRepository';
+import {CryptographyMapper} from '../cryptography/cryptographyMapper';
 import {Conversation} from '../entity/conversation';
 import {CompositeMessage} from '../entity/message/compositeMessage';
 import {ContentMessage} from '../entity/message/contentMessage';
@@ -555,6 +558,50 @@ describe('ConversationRepository', () => {
       expect(stored.name()).toBe('New title');
       expect(stored.isGuest()).toBe(true);
     });
+  });
+
+  describe('fetchConversationById', () => {
+    it.each([
+      {code: HTTP_STATUS.NOT_FOUND, label: BackendErrorLabel.NO_CONVERSATION, shouldDelete: true},
+      {code: HTTP_STATUS.NOT_FOUND, label: 'no-endpoint', shouldDelete: false},
+      {code: HTTP_STATUS.NOT_FOUND, label: undefined, shouldDelete: false},
+      {code: HTTP_STATUS.SERVICE_UNAVAILABLE, label: BackendErrorLabel.NO_CONVERSATION, shouldDelete: false},
+      {code: undefined, label: BackendErrorLabel.NO_CONVERSATION, shouldDelete: false},
+      {code: undefined, label: undefined, shouldDelete: false},
+    ])(
+      'handles fetch error $code / $label without mistaking it for a missing conversation',
+      async ({code, label, shouldDelete}) => {
+        const repository = requireValueForTest(testFactory.conversation_repository);
+        const conversation = _generateConversation({protocol: CONVERSATION_PROTOCOL.MLS});
+        await repository['saveConversation'](conversation);
+        const error = Object.assign(new Error('Conversation fetch failed'), {code, label});
+        jest.spyOn(repository['conversationService'], 'getConversationById').mockRejectedValue(error);
+        const deleteLocally = jest.spyOn(repository, 'deleteConversationLocally');
+        const deleteFromDb = jest
+          .spyOn(repository['conversationService'], 'deleteConversationFromDb')
+          .mockResolvedValue(conversation.id);
+        const wipeMLS = jest
+          .spyOn(repository['conversationService'], 'wipeMLSCapableConversation')
+          .mockResolvedValue(undefined);
+        jest.spyOn(repository['callingRepository'], 'leaveCall').mockImplementation(noop);
+
+        await expect(repository['fetchConversationById'](conversation.qualifiedId)).rejects.toBeInstanceOf(
+          ConversationError,
+        );
+
+        if (shouldDelete) {
+          expect(deleteLocally).toHaveBeenCalledWith(conversation.qualifiedId, false);
+          expect(deleteFromDb).toHaveBeenCalledWith(conversation.id);
+          expect(wipeMLS).toHaveBeenCalledWith(conversation);
+          expect(repository['conversationState'].findConversation(conversation.qualifiedId)).toBeUndefined();
+        } else {
+          expect(deleteLocally).not.toHaveBeenCalled();
+          expect(deleteFromDb).not.toHaveBeenCalled();
+          expect(wipeMLS).not.toHaveBeenCalled();
+          expect(repository['conversationState'].findConversation(conversation.qualifiedId)).toBe(conversation);
+        }
+      },
+    );
   });
 
   describe('saveMeetingConversationFromBackend', () => {
@@ -2106,6 +2153,114 @@ describe('ConversationRepository', () => {
   });
 
   describe('handleConversationEvent', () => {
+    it.each([GenericMessageType.LAST_READ, GenericMessageType.CLEARED, GenericMessageType.HIDDEN])(
+      'applies a legacy %s to the cached target without losing its domain',
+      async content => {
+        const repository = requireValueForTest(testFactory.conversation_repository);
+        const target = {id: createUuid(), domain: 'remote.wire.test'};
+        const conversation = _generateConversation({id: target});
+        await repository['saveConversation'](conversation);
+        const selfUser = generateUser();
+        const timestamp = Date.now();
+        jest.spyOn(repository['userState'], 'self').mockReturnValue(selfUser);
+        const fetchConversation = jest.spyOn(repository['conversationService'], 'getConversationById');
+        const clearContent = spyOn(repository as any, 'clearConversationContent').and.returnValue(Promise.resolve());
+        const hideMessage = jest.spyOn(repository['messageRepository'], 'deleteMessageById').mockResolvedValue(1);
+        const envelope = createMessageAddEvent({
+          overrides: {
+            from: selfUser.id,
+            conversation: selfConversation.id,
+            qualified_conversation: selfConversation.qualifiedId,
+          },
+        });
+        const message = GenericMessage.fromObject({
+          messageId: createUuid(),
+          [content]: {
+            conversationId: target.id,
+            lastReadTimestamp: timestamp,
+            clearedTimestamp: timestamp,
+            messageId: 'message-to-hide',
+          },
+        });
+        const decoded = GenericMessage.decode(GenericMessage.encode(message).finish());
+        const event = await new CryptographyMapper().mapGenericMessage(decoded, envelope);
+        assertNotNullOrUndefined(event);
+
+        await repository['handleConversationEvent'](
+          event as Parameters<ConversationRepository['handleConversationEvent']>[0],
+        );
+
+        expect(fetchConversation).not.toHaveBeenCalled();
+        expect(repository['conversationState'].findConversation(target)).toBe(conversation);
+        expect(conversation.qualifiedId).toEqual(target);
+        if (content === GenericMessageType.LAST_READ) {
+          expect(conversation.last_read_timestamp()).toBe(timestamp);
+        } else if (content === GenericMessageType.CLEARED) {
+          expect(clearContent).toHaveBeenCalledWith(conversation, timestamp);
+        } else {
+          expect(hideMessage).toHaveBeenCalledWith(conversation, 'message-to-hide');
+        }
+      },
+    );
+
+    it.each([GenericMessageType.LAST_READ, GenericMessageType.CLEARED, GenericMessageType.HIDDEN])(
+      'fetches and caches the qualified target of %s before the group is locally available',
+      async content => {
+        const repository = requireValueForTest(testFactory.conversation_repository);
+        const target = {id: createUuid(), domain: 'remote.wire.test'};
+        const deprecatedId = 'deprecated-id-must-not-be-used';
+        const selfUser = generateUser();
+        const timestamp = Date.now();
+        jest.spyOn(repository['userState'], 'self').mockReturnValue(selfUser);
+        jest.spyOn(repository['conversationService'], 'loadConversation').mockResolvedValue(undefined);
+        const fetchConversation = jest
+          .spyOn(repository['conversationService'], 'getConversationById')
+          .mockResolvedValue(generateAPIConversation({id: target}));
+        jest.spyOn(repository, 'updateParticipatingUserEntities').mockImplementation(async conversation => {
+          return conversation;
+        });
+        const clearContent = spyOn(repository as any, 'clearConversationContent').and.returnValue(Promise.resolve());
+        const hideMessage = jest.spyOn(repository['messageRepository'], 'deleteMessageById').mockResolvedValue(1);
+        const envelope = createMessageAddEvent({
+          overrides: {
+            from: selfUser.id,
+            conversation: selfConversation.id,
+            qualified_conversation: selfConversation.qualifiedId,
+          },
+        });
+        const message = GenericMessage.fromObject({
+          messageId: createUuid(),
+          [content]: {
+            conversationId: deprecatedId,
+            qualifiedConversationId: target,
+            lastReadTimestamp: timestamp,
+            clearedTimestamp: timestamp,
+            messageId: 'message-to-hide',
+          },
+        });
+        const event = await new CryptographyMapper().mapGenericMessage(message, envelope);
+        assertNotNullOrUndefined(event);
+        expect(repository['conversationState'].findConversation(target)).toBeUndefined();
+
+        await repository['handleConversationEvent'](
+          event as Parameters<ConversationRepository['handleConversationEvent']>[0],
+        );
+
+        expect(fetchConversation).toHaveBeenCalledTimes(1);
+        expect(fetchConversation).toHaveBeenCalledWith(target);
+        const cached = repository['conversationState'].findConversation(target);
+        expect(cached?.qualifiedId).toEqual(target);
+        expect(repository['conversationState'].findConversation({id: deprecatedId, domain: ''})).toBeUndefined();
+        if (content === GenericMessageType.LAST_READ) {
+          expect(cached?.last_read_timestamp()).toBe(timestamp);
+        } else if (content === GenericMessageType.CLEARED) {
+          expect(clearContent).toHaveBeenCalledWith(cached, timestamp);
+        } else {
+          expect(hideMessage).toHaveBeenCalledWith(cached, 'message-to-hide');
+        }
+      },
+    );
+
     it('detects events send by a user not in the conversation', () => {
       const selfUser = generateUser();
       const conversationEntity = _generateConversation();
@@ -3208,7 +3363,7 @@ describe('ConversationRepository', () => {
         const messageHiddenEvent: MessageHiddenEvent = {
           conversation: selfConversation.id,
           data: {
-            conversation_id: conversation_et.id,
+            qualifiedConversationId: conversation_et.qualifiedId,
             message_id: messageId,
           },
           from: createUuid(),
@@ -3234,7 +3389,7 @@ describe('ConversationRepository', () => {
         const messageHiddenEvent: MessageHiddenEvent = {
           conversation: selfConversation.id,
           data: {
-            conversation_id: conversation_et.id,
+            qualifiedConversationId: conversation_et.qualifiedId,
             message_id: messageId,
           },
           from: selfUser.id,
@@ -3259,7 +3414,7 @@ describe('ConversationRepository', () => {
         const messageHiddenEvent: MessageHiddenEvent = {
           conversation: createUuid(),
           data: {
-            conversation_id: conversation_et.id,
+            qualifiedConversationId: conversation_et.qualifiedId,
             message_id: messageId,
           },
           from: selfUser.id,
