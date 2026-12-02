@@ -14,65 +14,64 @@ const history: NetworkStatsHistoryEntry[] = [
 ];
 
 describe('connection statistics integration', () => {
-describe('network chart inspection', () => {
-  const renderChart = (): SVGElement => {
-    render(
-      <NetworkStatsChart
-        history={history}
-        now={300000}
-        label="Connection RTT"
-        color="#c43c91"
-        format={value => {
-          return `${value} ms`;
-        }}
-        select={sample => {
-          return sample.rttMs ?? undefined;
-        }}
-      />,
-    );
-    const chart = screen.getByRole('img', {name: /Connection RTT history/});
-    if (!(chart instanceof SVGElement)) throw new Error('Expected an SVG chart');
-    jest.spyOn(chart, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 240, 46));
-    return chart;
-  };
+  describe('network chart inspection', () => {
+    const renderChart = (): SVGElement => {
+      render(
+        <NetworkStatsChart
+          history={history}
+          now={300000}
+          label="Connection RTT"
+          color="#c43c91"
+          format={value => {
+            return `${value} ms`;
+          }}
+          select={sample => {
+            return sample.rttMs ?? undefined;
+          }}
+        />,
+      );
+      const chart = screen.getByRole('img', {name: /Connection RTT history/});
+      if (!(chart instanceof SVGElement)) throw new Error('Expected an SVG chart');
+      jest.spyOn(chart, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 240, 46));
+      return chart;
+    };
 
-  it('shows time and the nearest actual measurement, without interpolating at twenty-second intervals', () => {
-    const chart = renderChart();
-    fireEvent.mouseMove(chart, {clientX: 3 + (35000 / 300000) * 234});
-    expect(screen.getByRole('tooltip')).toHaveTextContent('200 ms');
-    expect(screen.getByRole('tooltip')).toHaveTextContent(
-      new Date(40000).toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit', second: '2-digit'}),
-    );
-    expect(chart.querySelector('line')).toHaveAttribute('stroke-dasharray', '2 2');
-    expect(screen.queryByText('175 ms')).not.toBeInTheDocument();
-    fireEvent.mouseLeave(chart);
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    it('shows time and the nearest actual measurement, without interpolating at twenty-second intervals', () => {
+      const chart = renderChart();
+      fireEvent.mouseMove(chart, {clientX: 3 + (35000 / 300000) * 234});
+      expect(screen.getByRole('tooltip')).toHaveTextContent('200 ms');
+      expect(screen.getByRole('tooltip')).toHaveTextContent(
+        new Date(40000).toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit', second: '2-digit'}),
+      );
+      expect(chart.querySelector('line')).toHaveAttribute('stroke-dasharray', '2 2');
+      expect(screen.queryByText('175 ms')).not.toBeInTheDocument();
+      fireEvent.mouseLeave(chart);
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    });
+
+    it('does not show values in gaps but allows inspecting an isolated recorded point', () => {
+      const chart = renderChart();
+      fireEvent.mouseMove(chart, {clientX: 3 + (70000 / 300000) * 234});
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+      const dot = chart.querySelector('[data-history-time="100000"]');
+      if (dot === null) {
+        throw new Error('Missing measurement dot');
+      }
+      fireEvent.mouseMove(dot, {clientX: 81});
+      expect(screen.getByRole('tooltip')).toHaveTextContent('300 ms');
+    });
+
+    it('labels zero and the upper scale value without changing the fixed chart height', () => {
+      renderChart();
+      expect(screen.getByText('0 ms')).toBeInTheDocument();
+      expect(screen.getByText('330 ms')).toBeInTheDocument();
+      expect(screen.getByText('Peak 300 ms')).toBeInTheDocument();
+    });
   });
 
-  it('does not show values in gaps but allows inspecting an isolated recorded point', () => {
-    const chart = renderChart();
-    fireEvent.mouseMove(chart, {clientX: 3 + (70000 / 300000) * 234});
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
-    const dot = chart.querySelector('[data-history-time="100000"]');
-    if (dot === null) {
-      throw new Error('Missing measurement dot');
-    }
-    fireEvent.mouseMove(dot, {clientX: 81});
-    expect(screen.getByRole('tooltip')).toHaveTextContent('300 ms');
+  // Use real locale strings for the statistics UI assertions.
+  beforeAll(() => {
+    setStrings({en: statsEnglish, de: statsGerman});
+    setLocale('en');
   });
-
-  it('labels zero and the upper scale value without changing the fixed chart height', () => {
-    renderChart();
-    expect(screen.getByText('0 ms')).toBeInTheDocument();
-    expect(screen.getByText('330 ms')).toBeInTheDocument();
-    expect(screen.getByText('Peak 300 ms')).toBeInTheDocument();
-  });
-});
-
-// Use real locale strings for the statistics UI assertions.
-beforeAll(() => {
-  setStrings({en: statsEnglish, de: statsGerman});
-  setLocale('en');
-});
-
 });

@@ -70,191 +70,206 @@ const rootProviderWrapper = createRootProviderWrapperForTest(
 );
 
 describe('connection statistics integration', () => {
-describe('fullscreenVideoCall', () => {
-  const createProps = (): FullscreenVideoCallProps => {
-    const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
-    spyOn(conversation, 'supportsVideoCall').and.returnValue(true);
-    const selfUser = new User('', '', translateForTest);
-    selfUser.isMe = true;
-    const call = new Call(
-      {domain: '', id: ''},
-      new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest),
-      0,
-      new Participant(selfUser, ''),
-      0,
-      buildMediaDevicesHandler(),
-    );
-    const props: Partial<FullscreenVideoCallProps> = {
-      call,
-      canShareScreen: false,
-      conversation: conversation,
-      isChoosingScreen: false,
-      isMuted: false,
-      propertiesRepository: new PropertiesRepository(
-        {} as PropertiesService,
-        {} as SelfService,
-        translate,
-        createExecutingFireAndForgetInvokerForTest(),
-      ),
-      mediaDevicesHandler: buildMediaDevicesHandler(),
-      callingRepository: buildCallingRepository(),
-      videoGrid: {grid: [], thumbnail: null} as Grid,
+  describe('fullscreenVideoCall', () => {
+    const createProps = (): FullscreenVideoCallProps => {
+      const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
+      spyOn(conversation, 'supportsVideoCall').and.returnValue(true);
+      const selfUser = new User('', '', translateForTest);
+      selfUser.isMe = true;
+      const call = new Call(
+        {domain: '', id: ''},
+        new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest),
+        0,
+        new Participant(selfUser, ''),
+        0,
+        buildMediaDevicesHandler(),
+      );
+      const props: Partial<FullscreenVideoCallProps> = {
+        call,
+        canShareScreen: false,
+        conversation: conversation,
+        isChoosingScreen: false,
+        isMuted: false,
+        propertiesRepository: new PropertiesRepository(
+          {} as PropertiesService,
+          {} as SelfService,
+          translate,
+          createExecutingFireAndForgetInvokerForTest(),
+        ),
+        mediaDevicesHandler: buildMediaDevicesHandler(),
+        callingRepository: buildCallingRepository(),
+        videoGrid: {grid: [], thumbnail: null} as Grid,
+      };
+      return props as FullscreenVideoCallProps;
     };
-    return props as FullscreenVideoCallProps;
-  };
 
-  beforeEach(() => {
-    jest.useFakeTimers();
-  });
-
-  afterEach(() => {
-    jest.restoreAllMocks();
-    jest.useRealTimers();
-  });
-
-  it('uses the existing sidebar for stats and switches back to participants', () => {
-    useMatchMediaMock.mockImplementation(query => {return query === QUERY.desktop});
-    const props = createProps();
-    const view = render(withTheme(<FullscreenVideoCall {...props} />), {wrapper: rootProviderWrapper});
-    const stats = view.getByRole('button', {name: 'Connection statistics'});
-    act(() => {return stats.click()});
-    expect(stats).toHaveAttribute('aria-expanded', 'true');
-    expect(view.getByText('Connection statistics', {selector: 'p'})).toBeInTheDocument();
-    expect(view.container.querySelectorAll('.call-ui__participant-list__wrapper')).toHaveLength(1);
-    const participants = view.container.querySelector<HTMLButtonElement>(
-      '[data-uie-name="do-toggle-call-participants-list"]',
-    );
-    if (!participants) throw new Error('Expected the participant sidebar button');
-    act(() => {return participants.click()});
-    expect(stats).toHaveAttribute('aria-expanded', 'false');
-    expect(view.queryByText('Connection statistics', {selector: 'p'})).not.toBeInTheDocument();
-    expect(participants).toHaveAttribute('aria-checked', 'true');
-    act(() => {return stats.click()});
-    expect(participants).toHaveAttribute('aria-checked', 'false');
-    expect(stats).toHaveAttribute('aria-expanded', 'true');
-    act(() => {return stats.click()});
-    expect(view.container.querySelector('.call-ui__participant-list__wrapper')).toBeNull();
-  });
-
-  it.each([false, true])('opens stats from the compact menu (mobile=%s) and shows Off', mobile => {
-    useMatchMediaMock.mockImplementation(query => {return mobile && query === QUERY.mobile});
-    const props = createProps();
-    Object.defineProperty(props.callingRepository, 'networkQualityIntervalSeconds', {value: observable(0)});
-    const view = render(withTheme(<FullscreenVideoCall {...props} />), {wrapper: rootProviderWrapper});
-    act(() => {return view.getByTestId('video-controls-menu-more-interactions').click()});
-    act(() => {return view.getByText('Connection statistics (Off)').click()});
-    expect(view.getByText('Connection statistics', {selector: 'p'})).toBeInTheDocument();
-    expect(view.getByRole('status')).toHaveTextContent('Statistics are off.');
-  });
-
-  it('always shows the security line in the timer', () => {
-    const {getByTestId} = render(
-      withThemeAndRootContext(<FullscreenVideoCall {...createProps()} />, rootProviderWrapper),
-    );
-
-    expect(getByTestId('video-timer').contains(getByTestId('call-security-line'))).toBe(true);
-  });
-
-  it('has no active speaker toggle for calls with more less than 3 participants', () => {
-    const props = createProps();
-    const {queryByTestId} = render(withTheme(<FullscreenVideoCall {...props} />), {wrapper: rootProviderWrapper});
-
-    expect(queryByTestId('do-call-controls-video-call-view')).toBeNull();
-  });
-
-  it('resets the maximized participant on active speaker switch', async () => {
-    useMatchMediaMock.mockImplementation(mediaQuery => {
-      return mediaQuery === QUERY.desktop;
-    });
-    const setMaximizedSpy = jasmine.createSpy();
-    const props = createProps();
-    props.setMaximizedParticipant = setMaximizedSpy;
-    props.setActiveCallViewTab = noop;
-    props.call.addParticipant(new Participant(new User('a', '', translateForTest), 'a'));
-    props.call.addParticipant(new Participant(new User('b', '', translateForTest), 'b'));
-    props.call.addParticipant(new Participant(new User('c', '', translateForTest), 'd'));
-    props.call.addParticipant(new Participant(new User('e', '', translateForTest), 'f'));
-
-    const {getByTestId, getByText} = render(withTheme(<FullscreenVideoCall {...props} />), {
-      wrapper: rootProviderWrapper,
-    });
-    const callViewToggleButton = getByTestId('do-call-controls-video-call-view');
-
-    act(() => {
-      callViewToggleButton.click();
+    beforeEach(() => {
+      jest.useFakeTimers();
     });
 
-    await waitFor(() => {
-      return expect(getByText(statsEnglish.videoCallOverlayViewModeLabel)).toBeDefined();
+    afterEach(() => {
+      jest.restoreAllMocks();
+      jest.useRealTimers();
     });
 
-    const viewModeAllSpeakersOption = getByText(statsEnglish.videoCallOverlayViewModeSpeakers);
-    act(() => {
-      viewModeAllSpeakersOption.click();
+    it('uses the existing sidebar for stats and switches back to participants', () => {
+      useMatchMediaMock.mockImplementation(query => {
+        return query === QUERY.desktop;
+      });
+      const props = createProps();
+      const view = render(withTheme(<FullscreenVideoCall {...props} />), {wrapper: rootProviderWrapper});
+      const stats = view.getByRole('button', {name: 'Connection statistics'});
+      act(() => {
+        return stats.click();
+      });
+      expect(stats).toHaveAttribute('aria-expanded', 'true');
+      expect(view.getByText('Connection statistics', {selector: 'p'})).toBeInTheDocument();
+      expect(view.container.querySelectorAll('.call-ui__participant-list__wrapper')).toHaveLength(1);
+      const participants = view.container.querySelector<HTMLButtonElement>(
+        '[data-uie-name="do-toggle-call-participants-list"]',
+      );
+      if (!participants) throw new Error('Expected the participant sidebar button');
+      act(() => {
+        return participants.click();
+      });
+      expect(stats).toHaveAttribute('aria-expanded', 'false');
+      expect(view.queryByText('Connection statistics', {selector: 'p'})).not.toBeInTheDocument();
+      expect(participants).toHaveAttribute('aria-checked', 'true');
+      act(() => {
+        return stats.click();
+      });
+      expect(participants).toHaveAttribute('aria-checked', 'false');
+      expect(stats).toHaveAttribute('aria-expanded', 'true');
+      act(() => {
+        return stats.click();
+      });
+      expect(view.container.querySelector('.call-ui__participant-list__wrapper')).toBeNull();
     });
 
-    expect(setMaximizedSpy).toHaveBeenCalledWith(props.call, null);
+    it.each([false, true])('opens stats from the compact menu (mobile=%s) and shows Off', mobile => {
+      useMatchMediaMock.mockImplementation(query => {
+        return mobile && query === QUERY.mobile;
+      });
+      const props = createProps();
+      Object.defineProperty(props.callingRepository, 'networkQualityIntervalSeconds', {value: observable(0)});
+      const view = render(withTheme(<FullscreenVideoCall {...props} />), {wrapper: rootProviderWrapper});
+      act(() => {
+        return view.getByTestId('video-controls-menu-more-interactions').click();
+      });
+      act(() => {
+        return view.getByText('Connection statistics (Off)').click();
+      });
+      expect(view.getByText('Connection statistics', {selector: 'p'})).toBeInTheDocument();
+      expect(view.getByRole('status')).toHaveTextContent('Statistics are off.');
+    });
+
+    it('always shows the security line in the timer', () => {
+      const {getByTestId} = render(
+        withThemeAndRootContext(<FullscreenVideoCall {...createProps()} />, rootProviderWrapper),
+      );
+
+      expect(getByTestId('video-timer').contains(getByTestId('call-security-line'))).toBe(true);
+    });
+
+    it('has no active speaker toggle for calls with more less than 3 participants', () => {
+      const props = createProps();
+      const {queryByTestId} = render(withTheme(<FullscreenVideoCall {...props} />), {wrapper: rootProviderWrapper});
+
+      expect(queryByTestId('do-call-controls-video-call-view')).toBeNull();
+    });
+
+    it('resets the maximized participant on active speaker switch', async () => {
+      useMatchMediaMock.mockImplementation(mediaQuery => {
+        return mediaQuery === QUERY.desktop;
+      });
+      const setMaximizedSpy = jasmine.createSpy();
+      const props = createProps();
+      props.setMaximizedParticipant = setMaximizedSpy;
+      props.setActiveCallViewTab = noop;
+      props.call.addParticipant(new Participant(new User('a', '', translateForTest), 'a'));
+      props.call.addParticipant(new Participant(new User('b', '', translateForTest), 'b'));
+      props.call.addParticipant(new Participant(new User('c', '', translateForTest), 'd'));
+      props.call.addParticipant(new Participant(new User('e', '', translateForTest), 'f'));
+
+      const {getByTestId, getByText} = render(withTheme(<FullscreenVideoCall {...props} />), {
+        wrapper: rootProviderWrapper,
+      });
+      const callViewToggleButton = getByTestId('do-call-controls-video-call-view');
+
+      act(() => {
+        callViewToggleButton.click();
+      });
+
+      await waitFor(() => {
+        return expect(getByText(statsEnglish.videoCallOverlayViewModeLabel)).toBeDefined();
+      });
+
+      const viewModeAllSpeakersOption = getByText(statsEnglish.videoCallOverlayViewModeSpeakers);
+      act(() => {
+        viewModeAllSpeakersOption.click();
+      });
+
+      expect(setMaximizedSpy).toHaveBeenCalledWith(props.call, null);
+    });
+
+    it('traps focus when Tab key is pressed', () => {
+      const props = createProps();
+      const callState = new CallState();
+      callState.viewMode(CallingViewMode.FULL_SCREEN);
+      props.callState = callState;
+
+      render(withTheme(<FullscreenVideoCall {...props} />), {wrapper: rootProviderWrapper});
+
+      const wrapper = document.querySelector('[data-uie-name="fullscreen-video-call"]') as HTMLElement;
+
+      const event = new KeyboardEvent('keydown', {
+        key: KEY.TAB,
+        bubbles: true,
+        cancelable: true,
+      });
+
+      const preventDefaultSpy = jest.spyOn(event, 'preventDefault');
+      const stopPropagationSpy = jest.spyOn(event, 'stopPropagation');
+
+      act(() => {
+        wrapper.dispatchEvent(event);
+      });
+
+      expect(preventDefaultSpy).toHaveBeenCalled();
+      expect(stopPropagationSpy).toHaveBeenCalled();
+    });
+
+    it('does not trap focus when pressed key is not Tab', () => {
+      const props = createProps();
+      const callState = new CallState();
+      callState.viewMode(CallingViewMode.FULL_SCREEN);
+      props.callState = callState;
+
+      render(withTheme(<FullscreenVideoCall {...props} />), {wrapper: rootProviderWrapper});
+
+      const wrapper = document.querySelector('[data-uie-name="fullscreen-video-call"]') as HTMLElement;
+
+      const event = new KeyboardEvent('keydown', {
+        key: KEY.SPACE,
+        bubbles: true,
+        cancelable: true,
+      });
+
+      const preventDefaultSpy = jest.spyOn(event, 'preventDefault');
+      const stopPropagationSpy = jest.spyOn(event, 'stopPropagation');
+
+      act(() => {
+        wrapper.dispatchEvent(event);
+      });
+
+      expect(preventDefaultSpy).not.toHaveBeenCalled();
+      expect(stopPropagationSpy).not.toHaveBeenCalled();
+    });
   });
 
-  it('traps focus when Tab key is pressed', () => {
-    const props = createProps();
-    const callState = new CallState();
-    callState.viewMode(CallingViewMode.FULL_SCREEN);
-    props.callState = callState;
-
-    render(withTheme(<FullscreenVideoCall {...props} />), {wrapper: rootProviderWrapper});
-
-    const wrapper = document.querySelector('[data-uie-name="fullscreen-video-call"]') as HTMLElement;
-
-    const event = new KeyboardEvent('keydown', {
-      key: KEY.TAB,
-      bubbles: true,
-      cancelable: true,
-    });
-
-    const preventDefaultSpy = jest.spyOn(event, 'preventDefault');
-    const stopPropagationSpy = jest.spyOn(event, 'stopPropagation');
-
-    act(() => {
-      wrapper.dispatchEvent(event);
-    });
-
-    expect(preventDefaultSpy).toHaveBeenCalled();
-    expect(stopPropagationSpy).toHaveBeenCalled();
+  // Use real locale strings for the statistics UI assertions.
+  beforeAll(() => {
+    setStrings({en: statsEnglish, de: statsGerman});
+    setLocale('en');
   });
-
-  it('does not trap focus when pressed key is not Tab', () => {
-    const props = createProps();
-    const callState = new CallState();
-    callState.viewMode(CallingViewMode.FULL_SCREEN);
-    props.callState = callState;
-
-    render(withTheme(<FullscreenVideoCall {...props} />), {wrapper: rootProviderWrapper});
-
-    const wrapper = document.querySelector('[data-uie-name="fullscreen-video-call"]') as HTMLElement;
-
-    const event = new KeyboardEvent('keydown', {
-      key: KEY.SPACE,
-      bubbles: true,
-      cancelable: true,
-    });
-
-    const preventDefaultSpy = jest.spyOn(event, 'preventDefault');
-    const stopPropagationSpy = jest.spyOn(event, 'stopPropagation');
-
-    act(() => {
-      wrapper.dispatchEvent(event);
-    });
-
-    expect(preventDefaultSpy).not.toHaveBeenCalled();
-    expect(stopPropagationSpy).not.toHaveBeenCalled();
-  });
-});
-
-// Use real locale strings for the statistics UI assertions.
-beforeAll(() => {
-  setStrings({en: statsEnglish, de: statsGerman});
-  setLocale('en');
-});
-
 });
