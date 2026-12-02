@@ -17,6 +17,9 @@
  *
  */
 
+import {fn, spyOn} from '@vitest/spy';
+import type {Mock, Mocked, MockedFunction} from '@vitest/spy';
+
 import {TimeInMillis} from '../../../../commons/util/timeUtil';
 import axios from 'axios';
 import {Maybe, result, task, type Task} from 'true-myth';
@@ -41,7 +44,7 @@ import {
 
 import {E2EIServiceExternal, type PkiEnvironmentFactory} from './e2eiServiceExternal';
 
-import {openDB} from '../../../storage/coreDb';
+import {CoreDatabase, deleteDB, openDB} from '../../../storage/coreDb';
 import {getUUID} from '../../../test/payloadHelper';
 import {parseFullQualifiedClientId} from '../../../util/fullyQualifiedClientIdUtils';
 import {stringifyQualifiedId} from '../../../util/qualifiedIdUtil';
@@ -52,7 +55,7 @@ import {createMLSClientId} from '../utils/mlsId';
 import {createExecutingFireAndForgetInvokerForTest as createExecutingFireAndForgetInvokerForCoreTest} from '../../../../commons/util/testUtils';
 
 type InitializedService = E2EIServiceTestSetup[1] & {
-  readonly authenticate: jest.Mock;
+  readonly authenticate: Mock;
   readonly hooks: PkiEnvironmentHooks;
   readonly service: E2EIServiceExternal;
 };
@@ -60,50 +63,51 @@ type InitializedService = E2EIServiceTestSetup[1] & {
 type E2EIServiceTestSetup = readonly [
   E2EIServiceExternal,
   {
-    readonly apiClient: jest.Mocked<APIClient>;
-    readonly loadLocalClient: jest.Mock<Task<Maybe<RegisteredClient>, Error>, []>;
-    readonly coreCrypto: jest.Mocked<CoreCrypto>;
+    readonly apiClient: Mocked<APIClient>;
+    readonly loadLocalClient: Mock<() => Task<Maybe<RegisteredClient>, Error>>;
+    readonly coreCrypto: Mocked<CoreCrypto>;
     readonly mlsService: MLSService;
-    readonly pkiEnvironment: jest.Mocked<PkiEnvironment>;
-    readonly pkiEnvironmentFactory: jest.MockedFunction<PkiEnvironmentFactory>;
+    readonly pkiEnvironment: Mocked<PkiEnvironment>;
+    readonly pkiEnvironmentFactory: MockedFunction<PkiEnvironmentFactory>;
     readonly recurringTaskScheduler: RecurringTaskScheduler;
-    readonly transactionContext: jest.Mocked<CoreCryptoContext>;
+    readonly transactionContext: Mocked<CoreCryptoContext>;
   },
 ];
 
 async function buildE2EIService(dbName = 'core-test-db'): Promise<E2EIServiceTestSetup> {
   const transactionContext = {
-    checkCredentials: jest.fn().mockResolvedValue(undefined),
-  } as unknown as jest.Mocked<CoreCryptoContext>;
+    checkCredentials: fn().mockResolvedValue(undefined),
+  } as unknown as Mocked<CoreCryptoContext>;
 
   const coreCrypto = {
-    getUserIdentities: jest.fn(),
-    getClientIds: jest.fn().mockResolvedValue([]),
-    getPkiEnvironment: jest.fn().mockResolvedValue(undefined),
-    transaction: jest.fn(fn => {
+    getUserIdentities: fn(),
+    getClientIds: fn().mockResolvedValue([]),
+    getPkiEnvironment: fn().mockResolvedValue(undefined),
+    transaction: fn(fn => {
       return fn(transactionContext);
     }),
-  } as unknown as jest.Mocked<CoreCrypto>;
+  } as unknown as Mocked<CoreCrypto>;
 
   const apiClient = {
     validatedClientId: 'client-id',
     api: {
       client: {
-        getNonce: jest.fn(),
-        getAccessToken: jest.fn(),
+        getNonce: fn(),
+        getAccessToken: fn(),
       },
     },
-  } as unknown as jest.Mocked<APIClient>;
+  } as unknown as Mocked<APIClient>;
 
-  const loadLocalClient = jest.fn<Task<Maybe<RegisteredClient>, Error>, []>();
+  const loadLocalClient = fn<() => Task<Maybe<RegisteredClient>, Error>>();
 
   const mockedDb = await openDB(dbName);
+  openedCoreDatabases.push(mockedDb);
 
   const mockedMLSService = {
-    on: jest.fn(),
-    getClientIds: jest.fn(),
-    conversationExists: jest.fn(),
-    isInitializedMLSClient: jest.fn(),
+    on: fn(),
+    getClientIds: fn(),
+    conversationExists: fn(),
+    isInitializedMLSClient: fn(),
   } as unknown as MLSService;
 
   const recurringTaskScheduler = new RecurringTaskScheduler(
@@ -122,15 +126,12 @@ async function buildE2EIService(dbName = 'core-test-db'): Promise<E2EIServiceTes
   );
 
   const pkiEnvironment = {
-    addTrustAnchor: jest.fn(),
-    addIntermediateCert: jest.fn(),
-    getTrustAnchors: jest.fn().mockResolvedValue([]),
-  } as unknown as jest.Mocked<PkiEnvironment>;
+    addTrustAnchor: fn(),
+    addIntermediateCert: fn(),
+    getTrustAnchors: fn().mockResolvedValue([]),
+  } as unknown as Mocked<PkiEnvironment>;
 
-  const pkiEnvironmentFactory: jest.MockedFunction<PkiEnvironmentFactory> = jest.fn<
-    ReturnType<PkiEnvironmentFactory>,
-    Parameters<PkiEnvironmentFactory>
-  >(() => {
+  const pkiEnvironmentFactory: MockedFunction<PkiEnvironmentFactory> = fn<PkiEnvironmentFactory>(() => {
     // Mirrors `createPkiEnvironment` in coreCryptoWrapper, which sets the environment on CoreCrypto
     coreCrypto.getPkiEnvironment.mockResolvedValue(pkiEnvironment);
     return task.resolve(pkiEnvironment);
@@ -180,7 +181,8 @@ const groupId = 'AAEAAhJrE+8TbFFUqiagedTYDUMAZWxuYS53aXJlLmxpbms=';
 const discoveryUrl = 'https://some.crl.discovery.url';
 const mockedRootCA = 'cert';
 const federatedCerts = ['federatedCert1', 'federatedCert2'];
-const axiosMock = axios as jest.Mocked<typeof axios>;
+const axiosMock = axios as Mocked<typeof axios>;
+const openedCoreDatabases: CoreDatabase[] = [];
 
 describe('E2EIServiceExternal', () => {
   describe('isFreshMLSSelfClient', () => {
@@ -203,7 +205,7 @@ describe('E2EIServiceExternal', () => {
         type: ClientType.PERMANENT,
       };
       loadLocalClient.mockReturnValue(task.resolve(Maybe.just(localClient)));
-      jest.spyOn(mlsService, 'isInitializedMLSClient').mockReturnValue(initialized);
+      spyOn(mlsService, 'isInitializedMLSClient').mockReturnValue(initialized);
 
       await expect(service.isFreshMLSSelfClient()).resolves.toEqual(result.ok(initialized === false));
       expect(mlsService.isInitializedMLSClient).toHaveBeenCalledWith(localClient);
@@ -220,7 +222,7 @@ describe('E2EIServiceExternal', () => {
   });
 
   beforeEach(() => {
-    axiosMock.get = jest.fn(async url => {
+    axiosMock.get = fn(async url => {
       if (url === `${discoveryUrl}/roots.pem`) {
         return {data: mockedRootCA};
       }
@@ -231,18 +233,28 @@ describe('E2EIServiceExternal', () => {
 
       return {data: null};
     }) as unknown as typeof axiosMock.get;
-    axiosMock.request = jest.fn(async () => {
+    axiosMock.request = fn(async () => {
       return {status: 200, headers: {}, data: new ArrayBuffer(0)};
     }) as unknown as typeof axiosMock.request;
-    axiosMock.create = jest.fn(() => {
+    axiosMock.create = fn(() => {
       return axiosMock;
     }) as unknown as typeof axiosMock.create;
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     TaskScheduler.cancelTask('check-credentials');
     TaskScheduler.cancelTask('update-intermediate-certificates');
-    jest.clearAllMocks();
+
+    const databasesToDelete = new Map<string, CoreDatabase>();
+    openedCoreDatabases.forEach(database => {
+      database.close();
+      databasesToDelete.set(database.name, database);
+    });
+    openedCoreDatabases.length = 0;
+
+    for (const database of databasesToDelete.values()) {
+      await deleteDB(database);
+    }
   });
 
   describe('getUsersIdentities', () => {
@@ -252,7 +264,7 @@ describe('E2EIServiceExternal', () => {
       const user2 = {domain: 'elna.wire.link', id: 'b7d287e4-7bbd-40e0-a550-6b18dcaf5f31'};
       const userIds = [user1, user2];
 
-      jest.spyOn(mlsService, 'conversationExists').mockResolvedValue(false);
+      spyOn(mlsService, 'conversationExists').mockResolvedValue(false);
 
       const userIdentities = await service.getUsersIdentities(groupId, userIds);
 
@@ -276,7 +288,7 @@ describe('E2EIServiceExternal', () => {
         ]),
       );
 
-      jest.spyOn(mlsService, 'conversationExists').mockResolvedValue(true);
+      spyOn(mlsService, 'conversationExists').mockResolvedValue(true);
 
       const userIdentities = await service.getUsersIdentities(groupId, userIds);
 
@@ -310,7 +322,7 @@ describe('E2EIServiceExternal', () => {
         }),
       );
 
-      jest.spyOn(mlsService, 'conversationExists').mockResolvedValue(true);
+      spyOn(mlsService, 'conversationExists').mockResolvedValue(true);
 
       const userIdentities = await service.getUsersIdentities(groupId, userIds);
 
@@ -346,7 +358,7 @@ describe('E2EIServiceExternal', () => {
         createMLSClientId(userOnSecondDomain, secondX509DeviceId),
         createMLSClientId(userOnSecondDomain, secondBasicDeviceId),
       ]);
-      jest.spyOn(mlsService, 'conversationExists').mockResolvedValue(true);
+      spyOn(mlsService, 'conversationExists').mockResolvedValue(true);
 
       const userIdentities = await service.getUsersIdentities(groupId, [userOnFirstDomain, userOnSecondDomain]);
 
@@ -385,8 +397,8 @@ describe('E2EIServiceExternal', () => {
 
       const clientIds = [user1, user2];
 
-      jest.spyOn(mlsService, 'getClientIds').mockResolvedValue(clientIds);
-      jest.spyOn(mlsService, 'conversationExists').mockResolvedValue(false);
+      spyOn(mlsService, 'getClientIds').mockResolvedValue(clientIds);
+      spyOn(mlsService, 'conversationExists').mockResolvedValue(false);
 
       const userIdentities = await service.getAllGroupUsersIdentities(groupId);
 
@@ -408,8 +420,8 @@ describe('E2EIServiceExternal', () => {
       };
       const clientIds = [user1, user2];
 
-      jest.spyOn(mlsService, 'getClientIds').mockResolvedValue(clientIds);
-      jest.spyOn(mlsService, 'conversationExists').mockResolvedValue(true);
+      spyOn(mlsService, 'getClientIds').mockResolvedValue(clientIds);
+      spyOn(mlsService, 'conversationExists').mockResolvedValue(true);
 
       coreCrypto.getUserIdentities.mockResolvedValue(
         new Map([
@@ -429,7 +441,7 @@ describe('E2EIServiceExternal', () => {
   });
 
   describe('initialize', () => {
-    const authenticate = jest.fn(async () => {
+    const authenticate = fn(async () => {
       return 'id-token';
     });
 
@@ -486,13 +498,13 @@ describe('E2EIServiceExternal', () => {
   });
 
   describe('credentials check', () => {
-    const authenticate = jest.fn(async () => {
+    const authenticate = fn(async () => {
       return 'id-token';
     });
 
     it('emits credentialsChecked after a successful check', async () => {
       const [service] = await buildE2EIService('credentialsCheckedEvent');
-      const listener = jest.fn();
+      const listener = fn();
       service.on('credentialsChecked', listener);
 
       await service.initialize(discoveryUrl, authenticate);
@@ -502,7 +514,7 @@ describe('E2EIServiceExternal', () => {
 
     it('logs a failed check without emitting credentialsChecked', async () => {
       const [service, {transactionContext}] = await buildE2EIService('credentialsCheckFailure');
-      const listener = jest.fn();
+      const listener = fn();
       service.on('credentialsChecked', listener);
       transactionContext.checkCredentials.mockRejectedValueOnce(new Error('CRL endpoint unavailable'));
 
@@ -516,7 +528,7 @@ describe('E2EIServiceExternal', () => {
       const [service, {coreCrypto, transactionContext}] = await buildE2EIService(
         'credentialsCheckInvalidOwnCredential',
       );
-      const listener = jest.fn();
+      const listener = fn();
       service.on('credentialsChecked', listener);
       const invalidCredentialsError = CoreCryptoError.Mls.new({
         mlsError: MlsError.Other.new({
@@ -559,7 +571,7 @@ describe('E2EIServiceExternal', () => {
     it('schedules a check every 24 hours and runs it once on first initialization', async () => {
       const [service, {recurringTaskScheduler, transactionContext}] =
         await buildE2EIService('credentialsCheckSchedule');
-      const registerTask = jest.spyOn(recurringTaskScheduler, 'registerTask');
+      const registerTask = spyOn(recurringTaskScheduler, 'registerTask');
 
       await service.initialize(discoveryUrl, authenticate);
 
@@ -586,7 +598,7 @@ describe('E2EIServiceExternal', () => {
   describe('PKI environment hooks', () => {
     const initializeService = async (dbName: string, crlProxy?: string): Promise<InitializedService> => {
       const [service, dependencies] = await buildE2EIService(dbName);
-      const authenticate = jest.fn(async () => {
+      const authenticate = fn(async () => {
         return 'id-token';
       });
       await service.initialize(discoveryUrl, authenticate, {crlProxy});
@@ -611,7 +623,7 @@ describe('E2EIServiceExternal', () => {
 
     it('forwards the backend nonce request to the client api', async () => {
       const {apiClient, hooks} = await initializeService('hooksBackendNonce');
-      (apiClient.api.client.getNonce as jest.Mock).mockResolvedValue('backend-nonce');
+      (apiClient.api.client.getNonce as Mock).mockResolvedValue('backend-nonce');
 
       await expect(hooks.getBackendNonce()).resolves.toBe('backend-nonce');
       expect(apiClient.api.client.getNonce).toHaveBeenCalledWith('client-id');
@@ -619,7 +631,7 @@ describe('E2EIServiceExternal', () => {
 
     it('forwards the backend access token request to the client api', async () => {
       const {apiClient, hooks} = await initializeService('hooksBackendAccessToken');
-      (apiClient.api.client.getAccessToken as jest.Mock).mockResolvedValue({
+      (apiClient.api.client.getAccessToken as Mock).mockResolvedValue({
         token: 'access-token',
         type: 'DPoP',
         expires_in: 60,
@@ -635,7 +647,7 @@ describe('E2EIServiceExternal', () => {
     it('performs ACME requests with the given method, headers and body', async () => {
       const {hooks} = await initializeService('hooksHttpRequest');
       const responseBody = new TextEncoder().encode('{"ok":true}').buffer;
-      axiosMock.request = jest.fn(async () => {
+      axiosMock.request = fn(async () => {
         return {status: 200, headers: {'replay-nonce': 'nonce'}, data: responseBody};
       }) as unknown as typeof axiosMock.request;
 

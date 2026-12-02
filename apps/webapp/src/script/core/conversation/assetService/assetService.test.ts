@@ -17,6 +17,8 @@
  *
  */
 
+import {fn, spyOn} from '@vitest/spy';
+
 import {nodePlatform} from '../../../apiClient/shims/node/platform';
 
 import {v4 as uuidv4} from 'uuid';
@@ -36,12 +38,12 @@ describe('AssetService', () => {
         fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
       });
       const assetService = new AssetService(apiClient, nodeCrypto);
-      const progressCallback = jest.fn();
+      const progressCallback = fn();
       const request = {
         cancel: noop,
         response: Promise.resolve({buffer: new ArrayBuffer(0)}),
       };
-      const getAssetSpy = jest.spyOn(apiClient.api.asset, 'getAsset').mockReturnValue(request);
+      const getAssetSpy = spyOn(apiClient.api.asset, 'getAsset').mockReturnValue(request);
       const assetData = {
         assetKey: uuidv4(),
         assetDomain: 'asset-server.test.wire.com',
@@ -74,7 +76,7 @@ describe('AssetService', () => {
         expires: '',
       };
 
-      jest.spyOn(apiClient.api.asset, 'postAsset').mockReturnValue({
+      spyOn(apiClient.api.asset, 'postAsset').mockReturnValue({
         cancel: noop,
         response: Promise.resolve(assetServerData),
       });
@@ -99,11 +101,11 @@ describe('AssetService', () => {
       const assetService = new AssetService(apiClient, nodeCrypto);
 
       const apiUpload = {
-        cancel: jest.fn(),
+        cancel: fn(),
         response: Promise.resolve({} as any),
       };
 
-      jest.spyOn(apiClient.api.asset, 'postAsset').mockReturnValue(apiUpload);
+      spyOn(apiClient.api.asset, 'postAsset').mockReturnValue(apiUpload);
 
       const asset = await assetService.uploadAsset(Buffer.from([1, 2, 3]));
       asset.cancel();
@@ -118,16 +120,16 @@ describe('AssetService', () => {
       const assetService = new AssetService(apiClient, nodeCrypto);
 
       const apiUpload = {
-        cancel: jest.fn(),
+        cancel: fn(),
         response: Promise.resolve({} as any),
       };
 
-      jest.spyOn(apiClient.api.asset, 'postAsset').mockImplementation((_asset, _options, progressCallback) => {
+      spyOn(apiClient.api.asset, 'postAsset').mockImplementation((_asset, _options, progressCallback) => {
         progressCallback?.(1);
         return apiUpload;
       });
 
-      const onProgress = jest.fn();
+      const onProgress = fn();
       await assetService.uploadAsset(Buffer.from([1, 2, 3]), {}, onProgress);
       expect(onProgress).toHaveBeenCalledWith(1);
     });

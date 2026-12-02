@@ -17,15 +17,17 @@
  *
  */
 
+import {fn} from '@vitest/spy';
+
 import {PrekeyTracker} from './prekeysTracker';
 
 describe('PrekeysGenerator', () => {
   const baseConfig = {
     nbPrekeys: 10,
-    onNewPrekeys: jest.fn(),
+    onNewPrekeys: fn(),
   };
   const mockPrekeyTracker = {
-    newPrekey: jest.fn().mockResolvedValue(Uint8Array.from([])),
+    newPrekey: fn().mockResolvedValue(Uint8Array.from([])),
   };
 
   it('triggers the threshold callback when number of prekeys hits the limit', async () => {

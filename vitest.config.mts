@@ -23,6 +23,7 @@ import {defineConfig} from 'vitest/config';
 
 const repositoryRoot = import.meta.dirname;
 const webappSource = 'apps/webapp/src/script';
+const coreTestDirectory = 'apps/webapp/test/core';
 const serverCoverage = 'apps/server/{*,configuration/**/*,routes/**/*,util/**/*}.{js,ts}';
 
 export default defineConfig({
@@ -49,6 +50,27 @@ export default defineConfig({
             `${webappSource}/apiClient/**/*.{spec,test}.{js,jsx,ts,tsx}`,
           ],
           exclude: ['**/dist/**', '**/build/**'],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'core-lib',
+          environment: 'node',
+          globals: true,
+          clearMocks: true,
+          // Use the Core Jest SDK fixture for tests with controlled Core Crypto dependencies.
+          alias: [
+            {
+              find: /^@wireapp\/core-crypto$/,
+              replacement: resolve(repositoryRoot, coreTestDirectory, '__mocks__/@wireapp/core-crypto.ts'),
+            },
+          ],
+          setupFiles: [`${coreTestDirectory}/coreTestSetup.ts`],
+          include: [
+            `${webappSource}/core/**/__tests__/**/*.{js,jsx,ts,tsx}`,
+            `${webappSource}/core/**/*.{spec,test}.{js,jsx,ts,tsx}`,
+          ],
         },
       },
       {

@@ -17,29 +17,23 @@
  *
  */
 
+import {spyOn} from '@vitest/spy';
+
 import type {ProteusService} from './proteusService';
-import * as GenericMessageParams from '../utility/getGenericMessageParams';
 
 import {ClientClassification} from '../../../../apiClient/client/clientClassification';
 import {Conversation} from '../../../../apiClient/conversation/conversation';
 import {NewConversation} from '../../../../apiClient/conversation/newConversation';
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
 
-import {MessageSendingState} from '../../../conversation';
+import {MessageSendingState, MessageTargetMode} from '../../../conversation';
 import {buildTextMessage} from '../../../conversation/message/messageBuilder';
 import {buildProteusService, cleanupProteusServiceMocks} from './proteusService.mocks';
-
-jest.mock('../utility/getGenericMessageParams', () => {
-  return {
-    getGenericMessageParams: jest.fn(),
-  };
-});
-const MockedGenericMessageParams = GenericMessageParams as jest.Mocked<typeof GenericMessageParams>;
 
 const prepareProteusService = async (): Promise<ProteusService> => {
   const [proteusService, {apiClient}] = await buildProteusService();
 
-  jest.spyOn(apiClient.api.user, 'postListClients').mockImplementation(() => {
+  spyOn(apiClient.api.user, 'postListClients').mockImplementation(() => {
     return Promise.resolve({
       qualified_user_map: {
         'test-domain': {
@@ -52,7 +46,7 @@ const prepareProteusService = async (): Promise<ProteusService> => {
       },
     });
   });
-  jest.spyOn(apiClient.api.conversation, 'postConversation').mockImplementation(data => {
+  spyOn(apiClient.api.conversation, 'postConversation').mockImplementation(data => {
     return Promise.resolve(data as Conversation);
   });
 
@@ -68,18 +62,17 @@ describe('sendGenericMessage', () => {
     it(`indicates when sending was canceled`, async () => {
       const proteusService = await prepareProteusService();
 
-      MockedGenericMessageParams.getGenericMessageParams.mockResolvedValue({
-        error: true,
-      } as any);
-      jest
-        .spyOn(proteusService['messageService'], 'sendMessage')
-        .mockReturnValue(Promise.resolve({time: '', canceled: true} as any));
+      spyOn(proteusService['messageService'], 'sendMessage').mockReturnValue(
+        Promise.resolve({time: '', canceled: true} as any),
+      );
 
       const message = buildTextMessage({text: 'test'});
       const payloadBundle = await proteusService.sendMessage({
         payload: message,
         conversationId: {id: 'conv1', domain: ''},
         protocol: CONVERSATION_PROTOCOL.PROTEUS,
+        targetMode: MessageTargetMode.USERS_CLIENTS,
+        userIds: {'test-domain': {'test-user': ['test-client']}},
       });
 
       expect(payloadBundle.state).toBe(MessageSendingState.CANCELED);
@@ -90,10 +83,6 @@ describe('sendGenericMessage', () => {
 describe('createConversation', () => {
   afterEach(() => {
     cleanupProteusServiceMocks();
-  });
-
-  afterAll(() => {
-    jest.clearAllTimers();
   });
 
   describe('calls the api with valid conversation data', () => {
