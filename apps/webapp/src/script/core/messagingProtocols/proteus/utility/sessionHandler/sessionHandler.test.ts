@@ -29,7 +29,7 @@ import {APIClient} from '../../../../../apiClient/apiClient';
 import {constructSessionId, initSession, initSessions} from './sessionHandler';
 
 import {CryptoClient} from '../../proteusService/cryptoClient';
-import {createExecutingFireAndForgetInvokerForCoreTest} from '../../../../../../../test/core/jest.setup';
+import {createExecutingFireAndForgetInvokerForTest as createExecutingFireAndForgetInvokerForCoreTest} from '../../../../../commons/util/testUtils';
 
 function generatePrekeys(recipients: QualifiedUserClients): Promise<{
   qualified_user_client_prekeys: QualifiedUserPreKeyBundleMap;

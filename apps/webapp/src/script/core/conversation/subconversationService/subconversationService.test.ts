@@ -34,7 +34,7 @@ import {SubconversationService} from './subconversationService';
 import {MLSService, MLSServiceEvents} from '../../messagingProtocols/mls';
 import {CoreDatabase, openDB} from '../../storage/coreDb';
 import {constructFullyQualifiedClientId} from '../../util/fullyQualifiedClientIdUtils';
-import {createExecutingFireAndForgetInvokerForCoreTest} from '../../../../../test/core/jest.setup';
+import {createExecutingFireAndForgetInvokerForTest as createExecutingFireAndForgetInvokerForCoreTest} from '../../../commons/util/testUtils';
 
 type SubconversationServiceTestSetup = readonly [
   SubconversationService,

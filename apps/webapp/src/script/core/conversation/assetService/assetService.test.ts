@@ -25,7 +25,7 @@ import {noop} from 'noop-esm';
 import {APIClient} from '../../../apiClient/apiClient';
 
 import {AssetService} from './assetService';
-import {createExecutingFireAndForgetInvokerForCoreTest} from '../../../../../test/core/jest.setup';
+import {createExecutingFireAndForgetInvokerForTest as createExecutingFireAndForgetInvokerForCoreTest} from '../../../commons/util/testUtils';
 import {crypto as nodeCrypto} from '../../cryptography/assetCryptography/crypto.node';
 
 describe('AssetService', () => {

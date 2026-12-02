@@ -49,7 +49,7 @@ import {RecurringTaskScheduler} from '../../../util/recurringTaskScheduler';
 import {TaskScheduler} from '../../../util/taskScheduler';
 import {MLSService} from '../mlsService';
 import {createMLSClientId} from '../utils/mlsId';
-import {createExecutingFireAndForgetInvokerForCoreTest} from '../../../../../../test/core/jest.setup';
+import {createExecutingFireAndForgetInvokerForTest as createExecutingFireAndForgetInvokerForCoreTest} from '../../../../commons/util/testUtils';
 
 type InitializedService = E2EIServiceTestSetup[1] & {
   readonly authenticate: jest.Mock;

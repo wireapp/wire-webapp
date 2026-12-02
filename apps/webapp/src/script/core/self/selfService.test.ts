@@ -24,7 +24,7 @@ import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.ty
 import {APIClient} from '../../apiClient/apiClient';
 
 import {SelfService} from './selfService';
-import {createExecutingFireAndForgetInvokerForCoreTest} from '../../../../test/core/jest.setup';
+import {createExecutingFireAndForgetInvokerForTest as createExecutingFireAndForgetInvokerForCoreTest} from '../../commons/util/testUtils';
 
 const BASE_URL = 'mock-backend.wire.com';
 const MOCK_BACKEND = {

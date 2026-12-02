@@ -42,7 +42,7 @@ import {Decoder} from '../../../../commons/base64/decoder';
 import {randomUUID, UUID} from 'crypto';
 
 import {APIClient} from '../../../../apiClient/apiClient';
-import {createExecutingFireAndForgetInvokerForCoreTest} from '../../../../../../test/core/jest.setup';
+import {createExecutingFireAndForgetInvokerForTest as createExecutingFireAndForgetInvokerForCoreTest} from '../../../../commons/util/testUtils';
 import {
   CipherSuite as Ciphersuite,
   ClientId,

@@ -29,7 +29,7 @@ import {MemoryEngine} from '../storage/engine/memoryEngine';
 import {ConversationService} from '../conversation';
 
 import {HandledEventPayload, HandledEventResult, NotificationService, NotificationSource} from '.';
-import {createExecutingFireAndForgetInvokerForCoreTest} from '../../../../test/core/jest.setup';
+import {createExecutingFireAndForgetInvokerForTest as createExecutingFireAndForgetInvokerForCoreTest} from '../../commons/util/testUtils';
 
 const BASE_URL = 'mock-backend.wire.com';
 const MOCK_BACKEND = {

@@ -72,7 +72,7 @@ import type {MetaClient} from './client/clientService';
 import {ConnectionState} from './connectionState/connectionState';
 import type {MLSService} from './messagingProtocols/mls';
 import {NotificationSource} from './notification';
-import {createExecutingFireAndForgetInvokerForCoreTest} from '../../../test/core/jest.setup';
+import {createExecutingFireAndForgetInvokerForTest as createExecutingFireAndForgetInvokerForCoreTest} from '../commons/util/testUtils';
 
 function getAccountServiceForTest(account: Account): NonNullable<Account['service']> {
   if (isNullOrUndefined(account.service)) {

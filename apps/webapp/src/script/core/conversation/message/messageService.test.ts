@@ -29,7 +29,7 @@ import {APIClient} from '../../../apiClient/apiClient';
 import {GenericMessage, Text} from '@wireapp/protocol-messaging';
 
 import {MessageService} from './messageService';
-import {createExecutingFireAndForgetInvokerForCoreTest} from '../../../../../test/core/jest.setup';
+import {createExecutingFireAndForgetInvokerForTest as createExecutingFireAndForgetInvokerForCoreTest} from '../../../commons/util/testUtils';
 
 import type {ProteusService} from '../../messagingProtocols/proteus';
 import {
