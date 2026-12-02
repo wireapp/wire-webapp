@@ -1,5 +1,5 @@
 import {NetworkStatsHistory, NETWORK_STATS_HISTORY_WINDOW_MS} from './networkStatsHistory';
-import type {ParticipantNetworkSample} from './participantNetworkStats';
+import type {ParticipantNetworkSample} from './networkStats.types';
 import {Participant} from './participant';
 import {User} from '../entity/user';
 import {translateForTest} from '../../util/test/translateForTest';

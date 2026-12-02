@@ -30,18 +30,19 @@ import {
   isNetworkQualityInterval,
   type NetworkQualityInterval,
 } from '../../repositories/calling/networkQualityInterval';
-import {
-  NETWORK_STATS_HISTORY_WINDOW_MS,
-  type NetworkStatsHistoryEntry,
-} from '../../repositories/calling/networkStatsHistory';
 import type {
   ParticipantNetworkSample,
   NetworkAudioMetrics,
   NetworkVideoMetrics,
-} from '../../repositories/calling/participantNetworkStats';
+} from '../../repositories/calling/networkStats.types';
+import {
+  NETWORK_STATS_HISTORY_WINDOW_MS,
+  type NetworkStatsHistoryEntry,
+} from '../../repositories/calling/networkStatsHistory';
 import {ChevronDownIcon} from '../../uiKit/dataDisplay/icon/chevronDownIcon';
 import {StatisticsIcon} from '../../uiKit/dataDisplay/icon/statisticsIcon';
-import {translate, type TranslationKey} from '../../util/localizerUtil';
+import {translate} from '../../util/localizerUtil/translate';
+import type {TranslationKey} from '../../util/localizerUtil/translationTypes';
 
 type NetworkStatsSettings = {
   intervalSeconds?: NetworkQualityInterval;

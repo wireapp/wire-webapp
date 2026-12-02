@@ -19,7 +19,7 @@
 
 import {observable} from 'knockout';
 
-import type {ParticipantNetworkSample} from './participantNetworkStats';
+import type {ParticipantNetworkSample} from './networkStats.types';
 
 const minutes = 5;
 const secondsPerMinute = 60;

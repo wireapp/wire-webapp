@@ -19,16 +19,16 @@
 
 import {useId, useState, type ReactNode} from 'react';
 
-import {
-  NETWORK_STATS_HISTORY_WINDOW_MS,
-  type NetworkStatsHistoryEntry,
-} from '../../repositories/calling/networkStatsHistory';
 import type {
   ParticipantNetworkSample,
   NetworkAudioMetrics,
   NetworkVideoMetrics,
-} from '../../repositories/calling/participantNetworkStats';
-import {translate} from '../../util/localizerUtil';
+} from '../../repositories/calling/networkStats.types';
+import {
+  NETWORK_STATS_HISTORY_WINDOW_MS,
+  type NetworkStatsHistoryEntry,
+} from '../../repositories/calling/networkStatsHistory';
+import {translate} from '../../util/localizerUtil/translate';
 
 const gapTolerance = 1.5;
 const millisecondsPerSecond = 1000;

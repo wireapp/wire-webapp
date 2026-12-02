@@ -10,7 +10,7 @@ import {
   ParticipantNetworkStatsProvider,
   NetworkStatsToolbarButton,
 } from './participantNetworkStats';
-import type {ParticipantNetworkSample} from '../../repositories/calling/participantNetworkStats';
+import type {ParticipantNetworkSample} from '../../repositories/calling/networkStats.types';
 import {
   NETWORK_STATS_HISTORY_WINDOW_MS,
   type NetworkStatsHistoryEntry,

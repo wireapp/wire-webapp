@@ -17,39 +17,25 @@
  *
  */
 
-import type {AudioMetrics, VideoMetrics, TrackSource} from '@wireapp/avs';
+import type {TrackSource} from '@wireapp/avs';
 
-import type {Call} from './call';
 import type {NetworkQualityInfo} from './calling.schema';
 import {DEFAULT_NETWORK_QUALITY_INTERVAL} from './networkQualityInterval';
-import type {Participant} from './participant';
+import type {NetworkStatsCall, NetworkStatsParticipant, ParticipantNetworkSample} from './networkStats.types';
 
 import {matchQualifiedIds} from '../../util/qualifiedId';
 
-export type NetworkAudioMetrics = AudioMetrics & {trackId?: string};
-export type NetworkVideoMetrics = VideoMetrics & {trackId?: string};
-
-export type ParticipantNetworkSample = {
-  receivedAt: number;
-  quality: number | null;
-  rttMs: number | null;
-  connection?: NetworkQualityInfo['connection'];
-  peer?: NetworkQualityInfo['peer'];
-  audio: NetworkAudioMetrics[];
-  video: NetworkVideoMetrics[];
-};
-
-const matchesUser = (participant: Participant, serializedId: string): boolean => {
+const matchesUser = (participant: NetworkStatsParticipant, serializedId: string): boolean => {
   const [id, domain = ''] = serializedId.split('@');
   return matchQualifiedIds(participant.user.qualifiedId, {id, domain});
 };
 
 /** Use explicit AVS identity first. Unlabelled SFT tracks must never be assigned to an arbitrary user. */
 const findTrackParticipant = (
-  participants: Participant[],
+  participants: NetworkStatsParticipant[],
   source: TrackSource,
-  fallback?: Participant,
-): Participant | undefined => {
+  fallback?: NetworkStatsParticipant,
+): NetworkStatsParticipant | undefined => {
   const candidates = participants.filter(participant => {
     return (
       (source.userId === null || source.userId === '' || matchesUser(participant, source.userId)) &&
@@ -78,7 +64,7 @@ const findTrackParticipant = (
 };
 
 export const updateParticipantNetworkStats = (
-  call: Pick<Call, 'getSelfParticipant' | 'participants'>,
+  call: NetworkStatsCall,
   info: NetworkQualityInfo,
   callbackUserId: string,
   callbackClientId: string,
@@ -113,9 +99,9 @@ export const updateParticipantNetworkStats = (
           return matchesUser(participant, callbackUserId) && participant.clientId === callbackClientId;
         })
       : undefined;
-  const samples = new Map<Participant, ParticipantNetworkSample>();
+  const samples = new Map<NetworkStatsParticipant, ParticipantNetworkSample>();
   // An SFT sample is a full RX snapshot; clear streams that disappeared. A P2P sample only updates its endpoint.
-  let snapshotParticipants: Participant[] = [];
+  let snapshotParticipants: NetworkStatsParticipant[] = [];
   if (info.peer === 'Server') {
     snapshotParticipants = peers;
   } else if (endpoint !== undefined) {
@@ -130,7 +116,7 @@ export const updateParticipantNetworkStats = (
       video: [],
     });
   }
-  const getSample = (participant: Participant): ParticipantNetworkSample => {
+  const getSample = (participant: NetworkStatsParticipant): ParticipantNetworkSample => {
     let sample = samples.get(participant);
     if (sample === undefined) {
       sample = {receivedAt, quality: null, rttMs: null, audio: [], video: []};

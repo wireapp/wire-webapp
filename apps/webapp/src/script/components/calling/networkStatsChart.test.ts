@@ -1,6 +1,6 @@
 import {networkHistorySegments, videoIsAvailable, summarizeNetworkMedia} from './networkStatsChart';
 import type {NetworkStatsHistoryEntry} from '../../repositories/calling/networkStatsHistory';
-import type {ParticipantNetworkSample} from '../../repositories/calling/participantNetworkStats';
+import type {ParticipantNetworkSample} from '../../repositories/calling/networkStats.types';
 
 const sample = (receivedAt: number, bitrate = 100): ParticipantNetworkSample => {
   return {

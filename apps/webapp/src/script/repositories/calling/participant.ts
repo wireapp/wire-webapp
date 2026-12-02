@@ -22,8 +22,8 @@ import ko, {computed, observable, pureComputed} from 'knockout';
 import {VIDEO_STATE} from '@wireapp/avs';
 import {AvsDebugger} from '@wireapp/avs-debugger';
 
+import type {ParticipantNetworkSample} from './networkStats.types';
 import {NetworkStatsHistory, NETWORK_STATS_HISTORY_WINDOW_MS} from './networkStatsHistory';
-import type {ParticipantNetworkSample} from './participantNetworkStats';
 
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {getLogger, Logger} from '../../util/logger';
