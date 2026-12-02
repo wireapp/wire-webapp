@@ -17,6 +17,8 @@
  *
  */
 
+import {spyOn} from '@vitest/spy';
+
 import {nodePlatform} from '../shims/node/platform';
 
 import {AxiosHeaders} from 'axios';
@@ -48,7 +50,7 @@ describe('AuthAPI', () => {
       password: 'email@example.com',
     };
 
-    jest.spyOn(apiClient.transport.http, 'sendJSON').mockReturnValue(
+    spyOn(apiClient.transport.http, 'sendJSON').mockReturnValue(
       Promise.resolve({
         config: {headers: new AxiosHeaders()},
         data: '',
@@ -83,7 +85,7 @@ describe('AuthAPI', () => {
       password: 'email@example.com',
     };
 
-    jest.spyOn(apiClient.transport.http, 'sendJSON').mockReturnValue(
+    spyOn(apiClient.transport.http, 'sendJSON').mockReturnValue(
       Promise.resolve({
         config: {headers: new AxiosHeaders()},
         data: '',

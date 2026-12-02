@@ -17,6 +17,8 @@
  *
  */
 
+import {clearAllMocks, fn, restoreAllMocks, spyOn} from '@vitest/spy';
+
 import {nodePlatform} from './shims/node/platform';
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
@@ -55,6 +57,8 @@ const apiClients: APIClient[] = [];
 
 describe('APIClient', () => {
   beforeEach(() => {
+    clearAllMocks();
+
     if (!nock.isActive()) {
       nock.activate();
     }
@@ -72,7 +76,7 @@ describe('APIClient', () => {
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    restoreAllMocks();
     apiClients.forEach(client => {
       client.dispose();
     });
@@ -129,14 +133,14 @@ describe('APIClient', () => {
     function createCookieRefreshClient(): APIClient {
       const client = new APIClient({...testConfig, platform: nodePlatform});
       apiClients.push(client);
-      jest.spyOn(client.transport.ws, 'connect').mockReturnValue(client.transport.ws);
+      spyOn(client.transport.ws, 'connect').mockReturnValue(client.transport.ws);
 
       return client;
     }
 
     it('forwards cookies before opening a WebSocket', () => {
       const client = createCookieRefreshClient();
-      const onCookieRefresh = jest.fn();
+      const onCookieRefresh = fn();
       client.on(APIClient.TOPIC.COOKIE_REFRESH, onCookieRefresh);
 
       CookieStore.setCookie(refreshedCookie);
@@ -146,7 +150,7 @@ describe('APIClient', () => {
 
     it('releases each subscription across repeated client creation and disposal', () => {
       const initialListenerCount = CookieStore.emitter.listenerCount(CookieStore.TOPIC.COOKIE_REFRESH);
-      const onCookieRefresh = jest.fn();
+      const onCookieRefresh = fn();
       const lifecycleRepetitions = 50;
 
       for (let repetition = 0; repetition < lifecycleRepetitions; repetition++) {
@@ -163,7 +167,7 @@ describe('APIClient', () => {
 
     it('keeps notifications active across WebSocket disconnects and reconnects without duplicates', () => {
       const client = createCookieRefreshClient();
-      const onCookieRefresh = jest.fn();
+      const onCookieRefresh = fn();
       client.on(APIClient.TOPIC.COOKIE_REFRESH, onCookieRefresh);
 
       client.disconnect();
@@ -183,8 +187,8 @@ describe('APIClient', () => {
     it('disposes only its own subscription without changing the shared cookie', () => {
       const firstClient = createCookieRefreshClient();
       const secondClient = createCookieRefreshClient();
-      const onFirstCookieRefresh = jest.fn();
-      const onSecondCookieRefresh = jest.fn();
+      const onFirstCookieRefresh = fn();
+      const onSecondCookieRefresh = fn();
       firstClient.on(APIClient.TOPIC.COOKIE_REFRESH, onFirstCookieRefresh);
       secondClient.on(APIClient.TOPIC.COOKIE_REFRESH, onSecondCookieRefresh);
 
@@ -201,10 +205,10 @@ describe('APIClient', () => {
       'stops cookie notifications even if %s fails and permits cleanup to be retried',
       disposalMethod => {
         const client = createCookieRefreshClient();
-        const onCookieRefresh = jest.fn();
+        const onCookieRefresh = fn();
         client.on(APIClient.TOPIC.COOKIE_REFRESH, onCookieRefresh);
         const disconnectFailure = new Error('WebSocket disconnection failed');
-        jest.spyOn(client.transport.ws, 'disconnect').mockImplementationOnce(() => {
+        spyOn(client.transport.ws, 'disconnect').mockImplementationOnce(() => {
           throw disconnectFailure;
         });
 
@@ -226,8 +230,8 @@ describe('APIClient', () => {
     it('releases its cookie subscription and disconnects through the Disposable protocol', () => {
       const client = createCookieRefreshClient();
       const disposable: Disposable = client;
-      const onCookieRefresh = jest.fn();
-      const disconnect = jest.spyOn(client.transport.ws, 'disconnect');
+      const onCookieRefresh = fn();
+      const disconnect = spyOn(client.transport.ws, 'disconnect');
       client.on(APIClient.TOPIC.COOKIE_REFRESH, onCookieRefresh);
 
       disposable[Symbol.dispose]();
@@ -240,7 +244,7 @@ describe('APIClient', () => {
 
     it('automatically releases its cookie subscription at scope exit', () => {
       const initialListenerCount = CookieStore.emitter.listenerCount(CookieStore.TOPIC.COOKIE_REFRESH);
-      const onCookieRefresh = jest.fn();
+      const onCookieRefresh = fn();
 
       {
         using client = new APIClient({...testConfig, platform: nodePlatform});
@@ -257,7 +261,7 @@ describe('APIClient', () => {
 
     it('automatically releases its cookie subscription when a scope throws', () => {
       const initialListenerCount = CookieStore.emitter.listenerCount(CookieStore.TOPIC.COOKIE_REFRESH);
-      const onCookieRefresh = jest.fn();
+      const onCookieRefresh = fn();
       const scopeFailure = new Error('Resource scope failed');
 
       expect(() => {
@@ -274,9 +278,9 @@ describe('APIClient', () => {
 
     it('delivers notifications when initializing an HTTP-only session after disconnect', async () => {
       const client = createCookieRefreshClient();
-      const onCookieRefresh = jest.fn();
+      const onCookieRefresh = fn();
       client.on(APIClient.TOPIC.COOKIE_REFRESH, onCookieRefresh);
-      jest.spyOn(client.transport.http, 'refreshAccessToken').mockResolvedValue(accessTokenData);
+      spyOn(client.transport.http, 'refreshAccessToken').mockResolvedValue(accessTokenData);
       client.disconnect();
 
       await client.init(ClientType.NONE, refreshedCookie);
@@ -286,11 +290,11 @@ describe('APIClient', () => {
 
     it('delivers cookie deletion and login notifications across logout and repeated login', async () => {
       const client = createCookieRefreshClient();
-      const onCookieRefresh = jest.fn();
+      const onCookieRefresh = fn();
       client.on(APIClient.TOPIC.COOKIE_REFRESH, onCookieRefresh);
-      jest.spyOn(client.api.auth, 'postLogout').mockResolvedValue(undefined);
-      jest.spyOn(client.api.self, 'getSelf').mockResolvedValue(selfExample);
-      jest.spyOn(client.api.auth, 'postLogin').mockImplementation(async () => {
+      spyOn(client.api.auth, 'postLogout').mockResolvedValue(undefined);
+      spyOn(client.api.self, 'getSelf').mockResolvedValue(selfExample);
+      spyOn(client.api.auth, 'postLogin').mockImplementation(async () => {
         CookieStore.setCookie(refreshedCookie);
 
         return accessTokenData;
@@ -308,7 +312,7 @@ describe('APIClient', () => {
 
     it('keeps notifications active when logging in with a token after disconnect', async () => {
       const client = createCookieRefreshClient();
-      const onCookieRefresh = jest.fn();
+      const onCookieRefresh = fn();
       client.on(APIClient.TOPIC.COOKIE_REFRESH, onCookieRefresh);
       client.disconnect();
 
@@ -320,13 +324,13 @@ describe('APIClient', () => {
 
     it('delivers cookie notifications when registration replaces an existing session', async () => {
       const client = createCookieRefreshClient();
-      const onCookieRefresh = jest.fn();
+      const onCookieRefresh = fn();
       client.on(APIClient.TOPIC.COOKIE_REFRESH, onCookieRefresh);
       client.context = {clientType: ClientType.NONE, userId: accessTokenData.user};
-      jest.spyOn(client.api.auth, 'postLogout').mockResolvedValue(undefined);
-      jest.spyOn(client.api.self, 'getSelf').mockResolvedValue(selfExample);
-      jest.spyOn(client.transport.http, 'refreshAccessToken').mockResolvedValue(accessTokenData);
-      jest.spyOn(client.api.auth, 'postRegister').mockImplementation(async () => {
+      spyOn(client.api.auth, 'postLogout').mockResolvedValue(undefined);
+      spyOn(client.api.self, 'getSelf').mockResolvedValue(selfExample);
+      spyOn(client.transport.http, 'refreshAccessToken').mockResolvedValue(accessTokenData);
+      spyOn(client.api.auth, 'postRegister').mockImplementation(async () => {
         CookieStore.setCookie(refreshedCookie);
 
         return selfExample;
@@ -401,9 +405,9 @@ describe('APIClient', () => {
     it('uses highest common version', async () => {
       const client = new APIClient({...testConfig, platform: nodePlatform});
       apiClients.push(client);
-      jest
-        .spyOn(client.transport.http, 'sendRequest')
-        .mockReturnValue({data: {supported: [MINIMUM_API_VERSION, MINIMUM_API_VERSION + 1]}} as any);
+      spyOn(client.transport.http, 'sendRequest').mockReturnValue({
+        data: {supported: [MINIMUM_API_VERSION, MINIMUM_API_VERSION + 1]},
+      } as any);
       const {version, isFederated, federationEndpoints} = await client.useVersion(
         MINIMUM_API_VERSION,
         MINIMUM_API_VERSION + 2,
@@ -416,7 +420,7 @@ describe('APIClient', () => {
     it('uses dev version if available and requested', async () => {
       const client = new APIClient({...testConfig, platform: nodePlatform});
       apiClients.push(client);
-      jest.spyOn(client.transport.http, 'sendRequest').mockReturnValue({
+      spyOn(client.transport.http, 'sendRequest').mockReturnValue({
         data: {supported: [MINIMUM_API_VERSION, MINIMUM_API_VERSION + 1], development: [MINIMUM_API_VERSION + 2]},
       } as any);
       const {version, isFederated, federationEndpoints} = await client.useVersion(
@@ -432,7 +436,7 @@ describe('APIClient', () => {
     it('ignores dev version if not requested', async () => {
       const client = new APIClient({...testConfig, platform: nodePlatform});
       apiClients.push(client);
-      jest.spyOn(client.transport.http, 'sendRequest').mockReturnValue({
+      spyOn(client.transport.http, 'sendRequest').mockReturnValue({
         data: {supported: [MINIMUM_API_VERSION, MINIMUM_API_VERSION + 1], development: [MINIMUM_API_VERSION + 2]},
       } as any);
       const {version, isFederated, federationEndpoints} = await client.useVersion(
@@ -448,7 +452,7 @@ describe('APIClient', () => {
     it('ignores dev version if not listed in the supported versions', async () => {
       const client = new APIClient({...testConfig, platform: nodePlatform});
       apiClients.push(client);
-      jest.spyOn(client.transport.http, 'sendRequest').mockReturnValue({
+      spyOn(client.transport.http, 'sendRequest').mockReturnValue({
         data: {supported: [MINIMUM_API_VERSION, MINIMUM_API_VERSION + 1], development: [MINIMUM_API_VERSION + 2]},
       } as any);
       const {version, isFederated, federationEndpoints} = await client.useVersion(
@@ -464,9 +468,9 @@ describe('APIClient', () => {
     it('returns the backend federation state', async () => {
       const client = new APIClient({...testConfig, platform: nodePlatform});
       apiClients.push(client);
-      jest
-        .spyOn(client.transport.http, 'sendRequest')
-        .mockReturnValue({data: {supported: [MINIMUM_API_VERSION, MINIMUM_API_VERSION + 1], federation: true}} as any);
+      spyOn(client.transport.http, 'sendRequest').mockReturnValue({
+        data: {supported: [MINIMUM_API_VERSION, MINIMUM_API_VERSION + 1], federation: true},
+      } as any);
       const {isFederated} = await client.useVersion(MINIMUM_API_VERSION, MINIMUM_API_VERSION + 2);
       expect(isFederated).toBe(true);
     });
@@ -645,9 +649,9 @@ describe('APIClient', () => {
       apiClients.push(client);
       const testError = new Error('Test rejection');
 
-      jest.spyOn(client.api.auth, 'postLogout').mockReturnValue(Promise.reject(testError));
-      jest.spyOn(client['accessTokenStore'], 'delete').mockReturnValue(Promise.resolve(undefined));
-      jest.spyOn(client['logger'], 'warn').mockReturnValue(undefined);
+      spyOn(client.api.auth, 'postLogout').mockReturnValue(Promise.reject(testError));
+      spyOn(client['accessTokenStore'], 'delete').mockReturnValue(Promise.resolve(undefined));
+      spyOn(client['logger'], 'warn').mockReturnValue(undefined);
 
       await client.logout();
       expect(client['logger'].warn).toHaveBeenCalledWith('Failed to log out on the backend', {error: testError});
@@ -657,9 +661,9 @@ describe('APIClient', () => {
       const client = new APIClient({...testConfig, platform: nodePlatform});
       apiClients.push(client);
 
-      jest.spyOn(client.api.auth, 'postLogout');
-      jest.spyOn(client['accessTokenStore'], 'delete').mockReturnValue(Promise.resolve(undefined));
-      jest.spyOn(client['logger'], 'warn').mockReturnValue(undefined);
+      spyOn(client.api.auth, 'postLogout');
+      spyOn(client['accessTokenStore'], 'delete').mockReturnValue(Promise.resolve(undefined));
+      spyOn(client['logger'], 'warn').mockReturnValue(undefined);
 
       await client.logout({skipLogoutRequest: true});
       expect(client['logger'].warn).not.toHaveBeenCalled();

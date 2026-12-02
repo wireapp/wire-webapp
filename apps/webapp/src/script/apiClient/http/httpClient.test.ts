@@ -17,6 +17,9 @@
  *
  */
 
+import {clearAllMocks, fn} from '@vitest/spy';
+import type {Mock} from '@vitest/spy';
+
 import {nodePlatform} from '../shims/node/platform';
 
 import assert from 'assert';
@@ -32,10 +35,15 @@ import {AccessTokenStore, AuthAPI} from '../auth';
 
 import {BackendError, StatusCode} from '.';
 
+type ClearTimeoutMock = Mock<(timeoutIdentifier: ReturnType<typeof globalThis.setTimeout>) => void>;
+type SetTimeoutMock = Mock<
+  (handler: () => void, delayInMilliseconds: number) => ReturnType<typeof globalThis.setTimeout>
+>;
+
 type HttpClientDependenciesForTest = {
-  readonly clearTimeout: jest.Mock<void, [ReturnType<typeof globalThis.setTimeout>]>;
+  readonly clearTimeout: ClearTimeoutMock;
   readonly observedDelayInMilliseconds: number[];
-  readonly setTimeout: jest.Mock<ReturnType<typeof globalThis.setTimeout>, [() => void, number]>;
+  readonly setTimeout: SetTimeoutMock;
 };
 
 const reportedDetachedErrors: unknown[] = [];
@@ -47,13 +55,13 @@ const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
 
 function createHttpClientDependenciesForTest(): HttpClientDependenciesForTest {
   const observedDelayInMilliseconds: number[] = [];
-  const setTimeout = jest.fn((handler: () => void, delayInMilliseconds: number) => {
+  const setTimeout = fn((handler: () => void, delayInMilliseconds: number) => {
     observedDelayInMilliseconds.push(delayInMilliseconds);
     handler();
 
     return 1 as unknown as ReturnType<typeof globalThis.setTimeout>;
   });
-  const clearTimeout = jest.fn();
+  const clearTimeout = fn();
 
   return {
     clearTimeout,
@@ -78,6 +86,8 @@ function createAxiosResponseForTest<ResponseValue>(data: ResponseValue): AxiosRe
 
 describe('HttpClient', () => {
   beforeEach(() => {
+    clearAllMocks();
+
     if (!nock.isActive()) {
       nock.activate();
     }
@@ -222,8 +232,7 @@ describe('HttpClient', () => {
         });
         const response = createAxiosResponseForTest({ok: true});
 
-        client._sendRequest = jest
-          .fn()
+        client._sendRequest = fn()
           .mockRejectedValueOnce(createRetryableBackendError(retryableStatusCode))
           .mockResolvedValueOnce(response);
 
@@ -244,7 +253,7 @@ describe('HttpClient', () => {
       });
       const tooManyRequestsError = createRetryableBackendError(StatusCode.TOO_MANY_REQUESTS);
 
-      client._sendRequest = jest.fn().mockRejectedValueOnce(tooManyRequestsError);
+      client._sendRequest = fn().mockRejectedValueOnce(tooManyRequestsError);
 
       await expect(
         client.sendRequest(
@@ -269,8 +278,7 @@ describe('HttpClient', () => {
       });
       const response = createAxiosResponseForTest({ok: true});
 
-      client._sendRequest = jest
-        .fn()
+      client._sendRequest = fn()
         .mockRejectedValueOnce(createRetryableBackendError(StatusCode.INTERNAL_SERVER_ERROR))
         .mockResolvedValueOnce(response);
 
@@ -294,7 +302,7 @@ describe('HttpClient', () => {
         StatusCode.SERVICE_UNAVAILABLE,
       );
 
-      client._sendRequest = jest.fn().mockRejectedValueOnce(serviceUnavailableError);
+      client._sendRequest = fn().mockRejectedValueOnce(serviceUnavailableError);
 
       await expect(client.sendRequest({method: 'GET', url: '/conversations'})).rejects.toBe(serviceUnavailableError);
       expect(client._sendRequest).toHaveBeenCalledTimes(1);
@@ -310,7 +318,7 @@ describe('HttpClient', () => {
       });
       const nonRetryableBackendError = new BackendError('Bad request', undefined, StatusCode.BAD_REQUEST);
 
-      client._sendRequest = jest.fn().mockRejectedValueOnce(nonRetryableBackendError);
+      client._sendRequest = fn().mockRejectedValueOnce(nonRetryableBackendError);
 
       await expect(client.sendRequest({method: 'GET', url: '/conversations'})).rejects.toBe(nonRetryableBackendError);
       expect(client._sendRequest).toHaveBeenCalledTimes(1);
@@ -326,8 +334,7 @@ describe('HttpClient', () => {
       });
       const response = createAxiosResponseForTest({ok: true});
 
-      client._sendRequest = jest
-        .fn()
+      client._sendRequest = fn()
         .mockRejectedValueOnce(createRetryableBackendError(StatusCode.INTERNAL_SERVER_ERROR))
         .mockResolvedValueOnce(response)
         .mockRejectedValueOnce(createRetryableBackendError(StatusCode.INTERNAL_SERVER_ERROR))
@@ -352,8 +359,8 @@ describe('HttpClient', () => {
       const waitWasScheduled = new Promise<void>(resolve => {
         resolveWaitWasScheduled = resolve;
       });
-      const clearTimeout = jest.fn();
-      const setTimeout = jest.fn((handler: () => void, delayInMilliseconds: number) => {
+      const clearTimeout = fn();
+      const setTimeout = fn((handler: () => void, delayInMilliseconds: number) => {
         scheduledTimeoutHandler = handler;
         observedDelayInMilliseconds.push(delayInMilliseconds);
         assert(resolveWaitWasScheduled !== undefined);
@@ -371,8 +378,7 @@ describe('HttpClient', () => {
       });
       const response = createAxiosResponseForTest({ok: true});
 
-      client._sendRequest = jest
-        .fn()
+      client._sendRequest = fn()
         .mockRejectedValueOnce(createRetryableBackendError(StatusCode.INTERNAL_SERVER_ERROR))
         .mockResolvedValueOnce(response);
 
@@ -399,8 +405,8 @@ describe('HttpClient', () => {
         resolveWaitWasScheduled = resolve;
       });
       const abortController = new AbortController();
-      const clearTimeout = jest.fn();
-      const setTimeout = jest.fn((handler: () => void, delayInMilliseconds: number) => {
+      const clearTimeout = fn();
+      const setTimeout = fn((handler: () => void, delayInMilliseconds: number) => {
         scheduledTimeoutHandler = handler;
         observedDelayInMilliseconds.push(delayInMilliseconds);
         assert(resolveWaitWasScheduled !== undefined);
@@ -417,9 +423,7 @@ describe('HttpClient', () => {
         },
       });
 
-      client._sendRequest = jest
-        .fn()
-        .mockRejectedValueOnce(createRetryableBackendError(StatusCode.INTERNAL_SERVER_ERROR));
+      client._sendRequest = fn().mockRejectedValueOnce(createRetryableBackendError(StatusCode.INTERNAL_SERVER_ERROR));
 
       const responsePromise = client.sendRequest({method: 'GET', url: '/conversations'}, false, abortController);
       await waitWasScheduled;
