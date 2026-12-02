@@ -69,6 +69,7 @@ const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
 );
 
+describe('connection statistics integration', () => {
 describe('fullscreenVideoCall', () => {
   const createProps = (): FullscreenVideoCallProps => {
     const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
@@ -112,11 +113,11 @@ describe('fullscreenVideoCall', () => {
   });
 
   it('uses the existing sidebar for stats and switches back to participants', () => {
-    useMatchMediaMock.mockImplementation(query => query === QUERY.desktop);
+    useMatchMediaMock.mockImplementation(query => {return query === QUERY.desktop});
     const props = createProps();
     const view = render(withTheme(<FullscreenVideoCall {...props} />), {wrapper: rootProviderWrapper});
     const stats = view.getByRole('button', {name: 'Connection statistics'});
-    act(() => stats.click());
+    act(() => {return stats.click()});
     expect(stats).toHaveAttribute('aria-expanded', 'true');
     expect(view.getByText('Connection statistics', {selector: 'p'})).toBeInTheDocument();
     expect(view.container.querySelectorAll('.call-ui__participant-list__wrapper')).toHaveLength(1);
@@ -124,24 +125,24 @@ describe('fullscreenVideoCall', () => {
       '[data-uie-name="do-toggle-call-participants-list"]',
     );
     if (!participants) throw new Error('Expected the participant sidebar button');
-    act(() => participants.click());
+    act(() => {return participants.click()});
     expect(stats).toHaveAttribute('aria-expanded', 'false');
     expect(view.queryByText('Connection statistics', {selector: 'p'})).not.toBeInTheDocument();
     expect(participants).toHaveAttribute('aria-checked', 'true');
-    act(() => stats.click());
+    act(() => {return stats.click()});
     expect(participants).toHaveAttribute('aria-checked', 'false');
     expect(stats).toHaveAttribute('aria-expanded', 'true');
-    act(() => stats.click());
+    act(() => {return stats.click()});
     expect(view.container.querySelector('.call-ui__participant-list__wrapper')).toBeNull();
   });
 
   it.each([false, true])('opens stats from the compact menu (mobile=%s) and shows Off', mobile => {
-    useMatchMediaMock.mockImplementation(query => mobile && query === QUERY.mobile);
+    useMatchMediaMock.mockImplementation(query => {return mobile && query === QUERY.mobile});
     const props = createProps();
     Object.defineProperty(props.callingRepository, 'networkQualityIntervalSeconds', {value: observable(0)});
     const view = render(withTheme(<FullscreenVideoCall {...props} />), {wrapper: rootProviderWrapper});
-    act(() => view.getByTestId('video-controls-menu-more-interactions').click());
-    act(() => view.getByText('Connection statistics (Off)').click());
+    act(() => {return view.getByTestId('video-controls-menu-more-interactions').click()});
+    act(() => {return view.getByText('Connection statistics (Off)').click()});
     expect(view.getByText('Connection statistics', {selector: 'p'})).toBeInTheDocument();
     expect(view.getByRole('status')).toHaveTextContent('Statistics are off.');
   });
@@ -254,4 +255,6 @@ describe('fullscreenVideoCall', () => {
 beforeAll(() => {
   setStrings({en: statsEnglish, de: statsGerman});
   setLocale('en');
+});
+
 });

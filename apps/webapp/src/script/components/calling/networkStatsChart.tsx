@@ -18,7 +18,6 @@
  */
 
 import {useId, useState, type ReactNode} from 'react';
-import {translate} from '../../util/localizerUtil';
 
 import {
   NETWORK_STATS_HISTORY_WINDOW_MS,
@@ -29,6 +28,7 @@ import type {
   NetworkAudioMetrics,
   NetworkVideoMetrics,
 } from '../../repositories/calling/participantNetworkStats';
+import {translate} from '../../util/localizerUtil';
 
 const gapTolerance = 1.5;
 const millisecondsPerSecond = 1000;

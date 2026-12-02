@@ -13,6 +13,7 @@ const history: NetworkStatsHistoryEntry[] = [
   {receivedAt: 100000, intervalSeconds: 20, sample: {receivedAt: 100000, quality: 1, rttMs: 300, audio: [], video: []}},
 ];
 
+describe('connection statistics integration', () => {
 describe('network chart inspection', () => {
   const renderChart = (): SVGElement => {
     render(
@@ -72,4 +73,6 @@ describe('network chart inspection', () => {
 beforeAll(() => {
   setStrings({en: statsEnglish, de: statsGerman});
   setLocale('en');
+});
+
 });

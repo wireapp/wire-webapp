@@ -1,3 +1,4 @@
+import {noop} from 'noop-esm';
 import {setStrings, setLocale} from '../../../../util/localizerUtil';
 import statsEnglish from '../../../../../i18n/en-US.json';
 import statsGerman from '../../../../../i18n/de-DE.json';
@@ -26,6 +27,7 @@ const participant = (name: string, media: 'screen' | 'video' | 'audio' | 'none',
   return p;
 };
 
+describe('connection statistics integration', () => {
 describe('participant statistics sidebar', () => {
   it('pins self and orders media groups alphabetically without changing the source array', () => {
     const people = [
@@ -38,7 +40,7 @@ describe('participant statistics sidebar', () => {
       participant('Amy', 'audio'),
       participant('Aaron', 'screen'),
     ];
-    expect([...people].sort(compareStatsParticipants).map(p => p.user.name())).toEqual([
+    expect([...people].sort(compareStatsParticipants).map(p => {return p.user.name()})).toEqual([
       'Self',
       'Aaron',
       'Zack',
@@ -59,22 +61,22 @@ describe('participant statistics sidebar', () => {
       <CallingParticipantList
         participants={[alice, bob]}
         handRaisedParticipants={[]}
-        callingRepository={{sendModeratorMute: () => {}}}
+        callingRepository={{sendModeratorMute: noop}}
         conversation={{qualifiedId: {id: 'conversation', domain: 'example.com'}}}
         showParticipants
         showStats
-        onClose={() => {}}
+        onClose={noop}
       />,
       {wrapper},
     );
-    const rows = () => within(screen.getByRole('list')).getAllByRole('button');
+    const rows = (): HTMLElement[] => {return within(screen.getByRole('list')).getAllByRole('button')};
     expect(rows()[0]).toHaveTextContent('Bob');
     await user.click(screen.getByRole('button', {name: /Alice/}));
     expect(screen.getByRole('region', {name: 'Network statistics for Alice'})).toBeInTheDocument();
     await user.click(screen.getByRole('button', {name: /Bob/}));
     expect(screen.queryByRole('region', {name: 'Network statistics for Alice'})).not.toBeInTheDocument();
     expect(screen.getByRole('region', {name: 'Network statistics for Bob'})).toBeInTheDocument();
-    act(() => alice.videoState(VIDEO_STATE.SCREENSHARE));
+    act(() => {return alice.videoState(VIDEO_STATE.SCREENSHARE)});
     expect(rows()[0]).toHaveTextContent('Alice');
     await user.click(screen.getByRole('button', {name: /Bob/}));
     expect(screen.queryByRole('region', {name: 'Network statistics for Bob'})).not.toBeInTheDocument();
@@ -87,11 +89,11 @@ describe('participant statistics sidebar', () => {
       <CallingParticipantList
         participants={[alice, self]}
         handRaisedParticipants={[]}
-        callingRepository={{sendModeratorMute: () => {}}}
+        callingRepository={{sendModeratorMute: noop}}
         conversation={{qualifiedId: {id: 'conversation', domain: 'example.com'}}}
         showParticipants
         showStats
-        onClose={() => {}}
+        onClose={noop}
       />,
       {wrapper},
     );
@@ -131,11 +133,11 @@ it('localizes stats captions and hides participant status icons in the stats lis
       <CallingParticipantList
         participants={[self, other]}
         handRaisedParticipants={[]}
-        callingRepository={{sendModeratorMute: () => {}}}
+        callingRepository={{sendModeratorMute: noop}}
         conversation={{qualifiedId: {id: 'conversation', domain: 'example.com'}}}
         showParticipants
         showStats
-        onClose={() => {}}
+        onClose={noop}
       />,
       {wrapper},
     );
@@ -160,4 +162,6 @@ it('localizes stats captions and hides participant status icons in the stats lis
   } finally {
     setLocale('en');
   }
+});
+
 });

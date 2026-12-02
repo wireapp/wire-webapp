@@ -31,12 +31,12 @@ import {CallParticipantStatusIcons} from './callParticipantStatusIcons';
 
 import {useApplicationContext} from '../../../page/rootProvider';
 import {Participant} from '../../../repositories/calling/participant';
+import {ChevronDownIcon} from '../../../uiKit/dataDisplay/icon/chevronDownIcon';
 import {TabIndex} from '../../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
 import {handleKeyDown, KEY} from '../../../util/keyboardUtil';
 import {setContextMenuPosition} from '../../../util/util';
 import {Avatar, AVATAR_SIZE} from '../../avatar';
-import {ChevronDownIcon} from '../../../uiKit/dataDisplay/icon/chevronDownIcon';
 import {UserStatusBadges} from '../../badge';
 
 interface CallParticipantsListItemProps {
@@ -100,7 +100,7 @@ export const CallParticipantsListItem: FunctionComponent<CallParticipantsListIte
 
   return (
     <div
-      {...(onToggle
+      {...(onToggle !== undefined
         ? {
             role: 'button',
             tabIndex: TabIndex.FOCUSABLE,
@@ -143,28 +143,29 @@ export const CallParticipantsListItem: FunctionComponent<CallParticipantsListIte
           <CallParticipantsListItemHandRaiseIcon handRaisedAt={handRaisedAt} />
         )}
 
-        {onToggle ? null : isAudioEstablished ? (
-          <>
-            <UserStatusBadges
-              config={{
-                guest: isDirectGuest && !isFederated,
-                federated: isFederated,
-                external: isExternal,
-                verified: isSelfVerified && isVerified,
-              }}
-            />
-            <CallParticipantStatusIcons callParticipant={callParticipant} />
-          </>
-        ) : (
-          <span css={callParticipantConnecting}>{translate('videoCallParticipantConnecting')}</span>
-        )}
-        {onToggle && (
+        {onToggle === undefined &&
+          (isAudioEstablished ? (
+            <>
+              <UserStatusBadges
+                config={{
+                  guest: isDirectGuest && !isFederated,
+                  federated: isFederated,
+                  external: isExternal,
+                  verified: isSelfVerified && isVerified,
+                }}
+              />
+              <CallParticipantStatusIcons callParticipant={callParticipant} />
+            </>
+          ) : (
+            <span css={callParticipantConnecting}>{translate('videoCallParticipantConnecting')}</span>
+          ))}
+        {onToggle !== undefined && (
           <ChevronDownIcon
             width={12}
             height={12}
             color="currentColor"
             aria-hidden="true"
-            css={{flexShrink: 0, marginLeft: 8, transform: expanded ? 'rotate(180deg)' : undefined}}
+            css={{flexShrink: 0, marginLeft: 8, transform: expanded === true ? 'rotate(180deg)' : undefined}}
           />
         )}
       </div>

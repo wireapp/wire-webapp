@@ -53,9 +53,11 @@ export const ParticipantNetworkStatsProvider = ({
   children,
   intervalSeconds = DEFAULT_NETWORK_QUALITY_INTERVAL,
   onIntervalChange,
-}: {children: ReactNode} & NetworkStatsSettings): ReactNode => (
-  <NetworkStatsContext.Provider value={{intervalSeconds, onIntervalChange}}>{children}</NetworkStatsContext.Provider>
-);
+}: {children: ReactNode} & NetworkStatsSettings): ReactNode => {
+  return (
+    <NetworkStatsContext.Provider value={{intervalSeconds, onIntervalChange}}>{children}</NetworkStatsContext.Provider>
+  );
+};
 
 const statsLabels = new Map<string, TranslationKey>(
   Object.entries({
@@ -217,9 +219,12 @@ const MediaStats = ({
   }
   const charts: Record<string, ReactNode> = {};
   if (showCharts) {
-    const chartDefinitions: ReadonlyArray<
-      readonly [string, 'bitrate' | 'jitter' | 'loss', string, (value: number) => string]
-    > = [
+    const chartDefinitions: readonly (readonly [
+      string,
+      'bitrate' | 'jitter' | 'loss',
+      string,
+      (value: number) => string,
+    ])[] = [
       ['Bandwidth', 'bitrate', historyColors.bitrate, bitrate],
       [
         'Jitter',
@@ -275,7 +280,9 @@ const MediaStats = ({
   );
 };
 
-export const useNetworkStatsSettings = (): NetworkStatsSettings => useContext(NetworkStatsContext);
+export const useNetworkStatsSettings = (): NetworkStatsSettings => {
+  return useContext(NetworkStatsContext);
+};
 
 export const NetworkStatsToolbarButton = ({expanded, onPress}: {expanded: boolean; onPress: () => void}): ReactNode => {
   const {intervalSeconds} = useContext(NetworkStatsContext);
@@ -285,7 +292,7 @@ export const NetworkStatsToolbarButton = ({expanded, onPress}: {expanded: boolea
     <button
       type="button"
       className={expanded ? 'video-controls__button_primary active' : 'video-controls__button_primary'}
-      aria-label={isOff ? label + ' (Off)' : label}
+      aria-label={isOff ? `${label} (Off)` : label}
       aria-expanded={expanded}
       onClick={onPress}
     >

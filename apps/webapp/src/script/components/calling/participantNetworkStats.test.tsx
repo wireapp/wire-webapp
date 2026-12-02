@@ -3,7 +3,7 @@ import statsEnglish from '../../../i18n/en-US.json';
 import statsGerman from '../../../i18n/de-DE.json';
 import {act, render, screen, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {useState} from 'react';
+import {useState, type ReactNode} from 'react';
 import type {NetworkQualityInterval} from '../../repositories/calling/networkQualityInterval';
 import {
   ParticipantNetworkStats,
@@ -33,6 +33,7 @@ const peerSample: ParticipantNetworkSample = {
   video: [{bitrate: 1080000, jitter: 12, loss: 0.12, width: 1280, height: 720, fps: 30}],
 };
 
+describe('connection statistics integration', () => {
 beforeAll(() => {
   setStrings({en: statsEnglish, de: statsGerman});
   setLocale('en');
@@ -71,7 +72,7 @@ describe('sidebar network statistics', () => {
   it('shares interval and Off state between settings and the toolbar and re-enables collection', async () => {
     const user = userEvent.setup();
     const press = jest.fn<void, []>();
-    const Wrapper = () => {
+    const Wrapper = (): ReactNode => {
       const [interval, setInterval] = useState<NetworkQualityInterval>(10);
       return (
         <ParticipantNetworkStatsProvider intervalSeconds={interval} onIntervalChange={setInterval}>
@@ -163,4 +164,6 @@ it('keeps waiting through initial empty samples and clears it on a real connecti
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
   view.rerender(<ParticipantNetworkStats name="Me" isSelf sections="connection" sample={{...empty, quality: 1}} />);
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
+});
+
 });

@@ -74,7 +74,7 @@ export const CallParticipantItemContent: FunctionComponent<CallParticipantItemCo
             </button>
           )}
         </div>
-        {subtitle && (
+        {subtitle !== undefined && subtitle.length > 0 && (
           <small css={{color: 'var(--gray-60)', fontSize: 11, fontWeight: 'normal', marginTop: 2}}>{subtitle}</small>
         )}
       </div>

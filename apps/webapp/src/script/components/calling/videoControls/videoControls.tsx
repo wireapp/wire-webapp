@@ -70,6 +70,7 @@ import {GridIcon} from '../../../uiKit/dataDisplay/icon/gridIcon';
 import {ImageIcon} from '../../../uiKit/dataDisplay/icon/imageIcon';
 import {MoreIcon} from '../../../uiKit/dataDisplay/icon/moreIcon';
 import {RaiseHandIcon} from '../../../uiKit/dataDisplay/icon/raiseHandIcon';
+import {StatisticsIcon} from '../../../uiKit/dataDisplay/icon/statisticsIcon';
 import {TabIndex} from '../../../uiKit/utils/enums';
 import {QUERY} from '../../../uiKit/utils/mediaQueries';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
@@ -78,7 +79,6 @@ import {CallViewTab} from '../../../viewModel/callingViewModel';
 import {WebAppEvents} from '../../../webAppEvents';
 import * as Icon from '../../icon';
 import {NetworkStatsToolbarButton, translateStatsLabel, useNetworkStatsSettings} from '../participantNetworkStats';
-import {StatisticsIcon} from '../../../uiKit/dataDisplay/icon/statisticsIcon';
 
 type BackgroundOptionValue = 'none' | 'blur-high' | 'blur-low' | 'virtual' | 'settings';
 
@@ -609,12 +609,14 @@ export const VideoControls: FunctionComponent<VideoControlsProps> = ({
           },
         },
         ...emojiBarEntry,
-        ...(toggleStatsList
+        ...(toggleStatsList !== undefined
           ? [
               {
                 click: toggleStatsList,
                 label: translateStatsLabel('Connection statistics') + (statsInterval === 0 ? ' (Off)' : ''),
-                icon: () => <StatisticsIcon width={16} height={16} />,
+                icon: () => {
+                  return <StatisticsIcon width={16} height={16} />;
+                },
               } satisfies ContextMenuEntry,
             ]
           : []),
@@ -1018,7 +1020,9 @@ export const VideoControls: FunctionComponent<VideoControlsProps> = ({
         {isDesktop && (
           <>
             <li className="video-controls__item">
-              {toggleStatsList && <NetworkStatsToolbarButton expanded={isStatsListOpen} onPress={toggleStatsList} />}
+              {toggleStatsList !== undefined && (
+                <NetworkStatsToolbarButton expanded={isStatsListOpen} onPress={toggleStatsList} />
+              )}
             </li>
             {isInCallHandRaiseControlVisible && (
               <li className="video-controls__item">

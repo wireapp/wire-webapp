@@ -205,8 +205,12 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
   const [isParticipantsListOpen, toggleParticipantsList] = useToggleState(false);
   const [isStatsListOpen, setIsStatsListOpen] = useState(false);
   const toggleStatsList = (): void => {
-    setIsStatsListOpen(open => !open);
-    if (isParticipantsListOpen) toggleParticipantsList();
+    setIsStatsListOpen(open => {
+      return !open;
+    });
+    if (isParticipantsListOpen) {
+      toggleParticipantsList();
+    }
     setIsBackgroundSidebarOpen(false);
   };
   const toggleParticipantSidebar = (): void => {
@@ -221,7 +225,9 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
     setIsBackgroundSidebarOpen(newValue);
     if (newValue) {
       setIsStatsListOpen(false);
-      if (isParticipantsListOpen) toggleParticipantsList();
+      if (isParticipantsListOpen) {
+        toggleParticipantsList();
+      }
     }
 
     if (isBackgroundSidebarOpen && !newValue) {
@@ -472,7 +478,12 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
               conversation={conversation}
               participants={
                 isStatsListOpen
-                  ? [selfParticipant, ...participants.filter(p => p !== selfParticipant && !p.user.isMe)]
+                  ? [
+                      selfParticipant,
+                      ...participants.filter(participant => {
+                        return participant !== selfParticipant && !participant.user.isMe;
+                      }),
+                    ]
                   : participants
               }
               showStats={isStatsListOpen}
@@ -571,7 +582,12 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
           conversation={conversation}
           participants={
             isStatsListOpen
-              ? [selfParticipant, ...participants.filter(p => p !== selfParticipant && !p.user.isMe)]
+              ? [
+                  selfParticipant,
+                  ...participants.filter(participant => {
+                    return participant !== selfParticipant && !participant.user.isMe;
+                  }),
+                ]
               : participants
           }
           showStats={isStatsListOpen}
