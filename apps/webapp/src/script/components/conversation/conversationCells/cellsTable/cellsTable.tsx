@@ -90,6 +90,7 @@ import type {Conversation} from '../../../../repositories/entity/conversation';
 import {CellNode, CellNodeType} from '../../../../types/cellNode';
 import {ArrowIcon} from '../../../../uiKit/dataDisplay/icon/arrowIcon';
 import {CloseIcon} from '../../../../uiKit/dataDisplay/icon/closeIcon';
+import {DownloadIcon} from '../../../../uiKit/dataDisplay/icon/downloadIcon';
 import {TrashIcon} from '../../../../uiKit/dataDisplay/icon/trashIcon';
 import {UploadIcon} from '../../../../uiKit/dataDisplay/icon/uploadIcon';
 import {Button, ButtonVariant} from '../../../../uiKit/inputs/button/button';
@@ -1566,6 +1567,7 @@ export const CellsTable = ({
                           });
                         }}
                       >
+                        <DownloadIcon aria-hidden="true" color="currentColor" />
                         {translate('cells.bulkDownload.button')}
                       </button>
                     )}
