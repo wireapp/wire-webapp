@@ -19,8 +19,6 @@
 
 import * as RandomUtil from './randomUtil';
 
-jest.useRealTimers();
-
 /**
  * @testEnvironment node
  */
