@@ -21,6 +21,7 @@ import type {ReactNode, FunctionComponent} from 'react';
 
 import {isNonEmptyString} from '@sindresorhus/is';
 
+import {isDownloadStatusActive, type SharedDriveDownloadStatus} from './sharedDriveDownloadStatus';
 import type {SharedDriveUploadStatus, SharedDriveUploadStatusKind} from './sharedDriveUploadStatus';
 import type {SharedDriveMoveStatus} from './sharedDriveUploadStatusContext';
 import {
@@ -58,6 +59,8 @@ import {CloseIcon} from '../../../uiKit/dataDisplay/icon/closeIcon';
 import {FolderIcon} from '../../../uiKit/dataDisplay/icon/files/folderIcon';
 import {ReloadIcon} from '../../../uiKit/dataDisplay/icon/reloadIcon';
 import {SharedDriveUploadStatusIcon} from '../../../uiKit/dataDisplay/icon/sharedDriveUploadStatusIcon';
+import {Button, ButtonVariant} from '../../../uiKit/inputs/button/button';
+import {IconButton, IconButtonVariant} from '../../../uiKit/inputs/iconButton/iconButton';
 import {getFileExtension} from '../../../util/util';
 import {FileTypeIcon} from '../common/fileTypeIcon/fileTypeIcon';
 
@@ -67,6 +70,121 @@ type UploadActionState = boolean | ((uploadId: string) => boolean);
 
 const getProgressTransform = (progress: number): string => {
   return `scaleX(${Math.min(1, Math.max(0, progress))})`;
+};
+
+interface SharedDriveDownloadActivityProps {
+  readonly download: SharedDriveDownloadStatus;
+  readonly title: string;
+  readonly destination: string;
+  readonly statusLabel: string;
+  readonly isExpanded: boolean;
+  readonly toggleLabel: string;
+  readonly dismissLabel: string;
+  readonly onToggle: () => void;
+  readonly onDismiss: () => void;
+}
+
+const SharedDriveDownloadStatusPopup: FunctionComponent<SharedDriveDownloadActivityProps> = ({
+  download,
+  title,
+  destination,
+  statusLabel,
+  isExpanded,
+  toggleLabel,
+  dismissLabel,
+  onToggle,
+  onDismiss,
+}) => {
+  const isActive = isDownloadStatusActive(download);
+  const isFailure = download.kind === 'failed';
+  const terminalRole = isFailure ? 'alert' : 'status';
+  const headerRole = isActive ? 'status' : terminalRole;
+  const headerDescription = !isExpanded && !isActive ? statusLabel : destination;
+  const rowStatusKind = isActive ? 'uploading' : 'uploaded';
+  const rowsId = 'shared-drive-download-status-rows';
+  return (
+    <div css={sharedDriveUploadStatusPopupStyles} data-uie-name="shared-drive-upload-status-popup">
+      <div role="group" aria-labelledby="shared-drive-download-title" css={sharedDriveUploadStatusPopupContentStyles}>
+        <div
+          css={sharedDriveUploadStatusPopupTextStyles}
+          role={isActive || !isExpanded ? headerRole : undefined}
+          aria-atomic="true"
+        >
+          <strong id="shared-drive-download-title" css={sharedDriveUploadStatusPopupTitleStyles} title={title}>
+            {title}
+          </strong>
+          <span
+            css={[
+              sharedDriveUploadStatusPopupDestinationStyles,
+              !isExpanded && {whiteSpace: 'normal', overflowWrap: 'anywhere'},
+            ]}
+            title={headerDescription}
+          >
+            {headerDescription}
+          </span>
+        </div>
+        <div css={sharedDriveUploadStatusPopupHeaderActionsStyles}>
+          {!isActive && (
+            <Button
+              variant={ButtonVariant.SECONDARY}
+              css={[sharedDriveUploadStatusPopupHeaderCancelStyles, {marginBottom: 0}]}
+              onClick={onDismiss}
+            >
+              {dismissLabel}
+            </Button>
+          )}
+          <IconButton
+            variant={IconButtonVariant.SECONDARY}
+            css={[sharedDriveUploadStatusPopupToggleStyles, {marginBottom: 0}]}
+            aria-label={toggleLabel}
+            aria-expanded={isExpanded}
+            aria-controls={rowsId}
+            onClick={onToggle}
+          >
+            <ChevronIcon
+              direction={isExpanded ? 'down' : 'up'}
+              css={sharedDriveUploadStatusPopupToggleIconStyles}
+              color="currentColor"
+              aria-hidden="true"
+            />
+          </IconButton>
+        </div>
+      </div>
+      {(isActive || download.kind === 'completed') && (
+        <div
+          role={isActive ? 'progressbar' : undefined}
+          aria-hidden={isActive ? undefined : true}
+          aria-label={isActive ? download.fileName : undefined}
+          aria-valuetext={isActive ? statusLabel : undefined}
+          css={sharedDriveUploadStatusPopupProgressStyles(isExpanded, rowStatusKind)}
+          data-uie-name="shared-drive-download-progress"
+        />
+      )}
+      <div
+        id={rowsId}
+        role="list"
+        aria-labelledby="shared-drive-download-title"
+        css={sharedDriveUploadStatusPopupRowsStyles}
+        hidden={!isExpanded}
+      >
+        <div css={[sharedDriveUploadStatusPopupRowStyles, {fontVariantNumeric: 'tabular-nums'}]} role="listitem">
+          <div css={{display: 'flex', flex: 1, minWidth: 0}} role={isActive ? undefined : terminalRole}>
+            <SharedDriveStatusRowLeading
+              wrapStatus
+              icon={
+                <div css={sharedDriveUploadStatusPopupRowIconStyles} aria-hidden="true">
+                  <FileTypeIcon extension="zip" size={24} />
+                </div>
+              }
+              name={download.fileName}
+              status={statusLabel}
+              kind={isFailure ? 'failed' : rowStatusKind}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 };
 
 interface SharedDriveMoveActivityProps {
@@ -171,6 +289,7 @@ interface SharedDriveStatusRowLeadingProps {
   readonly name: string;
   readonly status: string;
   readonly kind: SharedDriveUploadStatusKind;
+  readonly wrapStatus: boolean;
 }
 
 const SharedDriveStatusRowLeading: FunctionComponent<SharedDriveStatusRowLeadingProps> = ({
@@ -178,15 +297,22 @@ const SharedDriveStatusRowLeading: FunctionComponent<SharedDriveStatusRowLeading
   name,
   status,
   kind,
+  wrapStatus,
 }) => {
   return (
-    <div css={sharedDriveUploadStatusPopupRowLeadingStyles}>
+    <div css={[sharedDriveUploadStatusPopupRowLeadingStyles, wrapStatus && {flex: '1 1 auto'}]}>
       {icon}
       <div css={sharedDriveUploadStatusPopupRowTextStyles}>
         <strong css={sharedDriveUploadStatusPopupRowFileNameStyles} title={name}>
           {name}
         </strong>
-        <span css={sharedDriveUploadStatusPopupRowStatusStyles(kind)} title={status}>
+        <span
+          css={[
+            sharedDriveUploadStatusPopupRowStatusStyles(kind),
+            wrapStatus && {whiteSpace: 'normal', overflowWrap: 'anywhere', overflow: 'visible', textOverflow: 'clip'},
+          ]}
+          title={status}
+        >
           {status}
         </span>
       </div>
@@ -355,6 +481,7 @@ const SharedDriveUploadStatusPopupContent: FunctionComponent<SharedDriveUploadSt
               data-uie-name="shared-drive-upload-status-row"
             >
               <SharedDriveStatusRowLeading
+                wrapStatus={false}
                 icon={statusIcon(row)}
                 name={row.fileName}
                 status={rowStatusLabel(row)}
@@ -436,8 +563,11 @@ const moveItemIcon = (item: SharedDriveMoveStatus['items'][number]): ReactNode =
 };
 
 export const SharedDriveUploadStatusPopup: FunctionComponent<
-  SharedDriveUploadStatusPopupProps | SharedDriveMoveActivityProps
+  SharedDriveUploadStatusPopupProps | SharedDriveMoveActivityProps | SharedDriveDownloadActivityProps
 > = props => {
+  if ('download' in props) {
+    return <SharedDriveDownloadStatusPopup {...props} />;
+  }
   if ('move' in props) {
     const {
       move,
@@ -547,6 +677,7 @@ export const SharedDriveUploadStatusPopup: FunctionComponent<
             return (
               <div key={item.id} css={sharedDriveUploadStatusPopupRowStyles} role="listitem">
                 <SharedDriveStatusRowLeading
+                  wrapStatus={false}
                   icon={moveItemIcon(item)}
                   name={item.name}
                   status={statusLabel}

@@ -35,6 +35,7 @@ import {
   type BackgroundActionObservation,
   type BackgroundMoveOperation,
 } from './sharedDriveBackgroundActionController';
+import {isDownloadStatusActive, type SharedDriveDownloadStatus} from './sharedDriveDownloadStatus';
 import type {SharedDriveMoveStatus} from './sharedDriveMoveStatus';
 import type {DismissedUpload} from './sharedDriveUploadStatus';
 
@@ -47,6 +48,10 @@ export type {
 } from './sharedDriveMoveStatus';
 
 type SharedDriveUploadStatusContextValue = {
+  readonly getDownloadStatus: (conversationQualifiedId: string) => Maybe<SharedDriveDownloadStatus>;
+  readonly updateDownloadStatus: (status: SharedDriveDownloadStatus) => void;
+  readonly dismissDownloadStatus: (conversationQualifiedId: string) => void;
+  readonly clearActiveDownloadStatus: (conversationQualifiedId: string) => void;
   readonly dismissedUpload: Maybe<DismissedUpload>;
   readonly dismissUpload: (upload: DismissedUpload) => void;
   readonly getMoveStatus: (conversationQualifiedId: string) => Maybe<SharedDriveMoveStatus>;
@@ -69,6 +74,18 @@ type SharedDriveUploadStatusContextValue = {
 };
 
 const SharedDriveUploadStatusContext = createContext<SharedDriveUploadStatusContextValue>({
+  getDownloadStatus: () => {
+    return Maybe.nothing();
+  },
+  updateDownloadStatus: () => {
+    return undefined;
+  },
+  dismissDownloadStatus: () => {
+    return undefined;
+  },
+  clearActiveDownloadStatus: () => {
+    return undefined;
+  },
   dismissedUpload: Maybe.nothing(),
   dismissUpload: () => {
     return undefined;
@@ -142,6 +159,30 @@ export const SharedDriveUploadStatusProvider: FunctionComponent<SharedDriveUploa
   initialMoveStatus = Maybe.nothing(),
   resetOnScopeChange = Maybe.nothing(),
 }: SharedDriveUploadStatusProviderProps) => {
+  const [downloadStatuses, setDownloadStatuses] = useState<ReadonlyMap<string, SharedDriveDownloadStatus>>(() => {
+    return new Map();
+  });
+  const getDownloadStatus = (conversationQualifiedId: string): Maybe<SharedDriveDownloadStatus> => {
+    return Maybe.of(downloadStatuses.get(conversationQualifiedId));
+  };
+  const dismissDownloadStatus = (conversationQualifiedId: string): void => {
+    setDownloadStatuses(current => {
+      const next = new Map(current);
+      next.delete(conversationQualifiedId);
+      return next;
+    });
+  };
+  const clearActiveDownloadStatus = useCallback((conversationQualifiedId: string): void => {
+    setDownloadStatuses(current => {
+      const status = Maybe.of(current.get(conversationQualifiedId));
+      if (status.isNothing || !isDownloadStatusActive(status.value)) {
+        return current;
+      }
+      const next = new Map(current);
+      next.delete(conversationQualifiedId);
+      return next;
+    });
+  }, []);
   const [dismissedUpload, setDismissedUpload] = useState<Maybe<DismissedUpload>>(initialDismissedUpload);
   const [pendingEmptyBinRefreshes, setPendingEmptyBinRefreshes] = useState<ReadonlySet<string>>(() => {
     return new Set();
@@ -166,6 +207,18 @@ export const SharedDriveUploadStatusProvider: FunctionComponent<SharedDriveUploa
       ? new Map([[initialMoveStatus.value.conversationQualifiedId, initialMoveStatus.value]])
       : new Map();
   });
+  const updateDownloadStatus = (status: SharedDriveDownloadStatus): void => {
+    if (status.kind === 'starting') {
+      setMoveStatuses(current => {
+        const next = new Map(current);
+        next.delete(status.conversationQualifiedId);
+        return next;
+      });
+    }
+    setDownloadStatuses(current => {
+      return new Map(current).set(status.conversationQualifiedId, status);
+    });
+  };
   const currentScopeKey = useRef(resetOnScopeChange);
   currentScopeKey.current = resetOnScopeChange;
   const currentMoveIds = useRef(
@@ -217,6 +270,11 @@ export const SharedDriveUploadStatusProvider: FunctionComponent<SharedDriveUploa
   });
   const startMoveStatus = useCallback(
     (status: SharedDriveMoveStatus) => {
+      setDownloadStatuses(current => {
+        const next = new Map(current);
+        next.delete(status.conversationQualifiedId);
+        return next;
+      });
       currentMoveIds.current.set(status.conversationQualifiedId, {id: status.id, scopeKey: currentScopeKey.current});
       backgroundActionController.register(status);
       setMoveStatuses(current => {
@@ -261,6 +319,7 @@ export const SharedDriveUploadStatusProvider: FunctionComponent<SharedDriveUploa
     moveId.current = Maybe.nothing();
     setActiveMoveId(Maybe.nothing());
     setMoveStatuses(new Map());
+    setDownloadStatuses(new Map());
     setPendingEmptyBinRefreshes(new Set());
   }, [backgroundActionController, resetOnScopeChange]);
   useEffect(() => {
@@ -305,6 +364,10 @@ export const SharedDriveUploadStatusProvider: FunctionComponent<SharedDriveUploa
   return (
     <SharedDriveUploadStatusContext.Provider
       value={{
+        getDownloadStatus,
+        updateDownloadStatus,
+        dismissDownloadStatus,
+        clearActiveDownloadStatus,
         dismissedUpload,
         dismissUpload,
         getMoveStatus,

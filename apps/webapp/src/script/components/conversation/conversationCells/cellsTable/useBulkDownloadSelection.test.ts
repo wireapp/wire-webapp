@@ -56,6 +56,7 @@ describe('useBulkDownloadSelection', () => {
       ({conversationKey, path}) => {
         return useBulkDownloadSelection({
           conversationKey,
+          conversationName: conversationKey === 'conversation-A' ? 'Design team' : 'Product team',
           onDownloaded,
           cellsRepository,
           selectedNodes: [{path, isDownloadable: true}],
@@ -114,6 +115,7 @@ describe('useBulkDownloadSelection', () => {
         return expect(downloadBlob).toHaveBeenCalledTimes(1);
       });
       expect(downloadSelectionArchive.mock.calls[1][0].paths).toEqual(['file-C']);
+      expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'Product team.zip', 'application/zip');
       expect(onDownloaded).toHaveBeenCalledTimes(1);
     } finally {
       unmount();
@@ -154,6 +156,7 @@ describe('useBulkDownloadSelection', () => {
       const {result, unmount} = renderHook(() => {
         return useBulkDownloadSelection({
           conversationKey: 'conversation-A',
+          conversationName: 'Product team',
           onDownloaded,
           cellsRepository,
           selectedNodes: [{path: 'file-A', isDownloadable: true}],

@@ -871,6 +871,7 @@ export const CellsTable = ({
   const bulkDownload = useBulkDownloadSelection({
     cellsRepository,
     conversationKey: currentConversationQualifiedId,
+    conversationName,
     onDownloaded: () => {
       if (
         selectionScopeKeyRef.current === selectionScopeKey &&
@@ -1688,12 +1689,6 @@ export const CellsTable = ({
             </div>,
             selectionBarAnchor,
           )}
-        {bulkDownload.isVisible && bulkDownload.statusMessage !== null && selectedNodeIds.size > 0 && (
-          <div css={moveOutcomeMessageStyles} role={bulkDownload.isFailure ? 'alert' : 'status'}>
-            <span aria-hidden={bulkDownload.isFailure ? undefined : true}>{bulkDownload.statusMessage}</span>
-            {!bulkDownload.isFailure && <span className="visually-hidden">{bulkDownload.announcement}</span>}
-          </div>
-        )}
         {bulkDownload.isVisible && bulkDownload.unavailableReason !== null && (
           <div css={moveOutcomeMessageStyles} role="status">
             <span id={bulkDownloadDescriptionId}>

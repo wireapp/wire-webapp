@@ -17,8 +17,8 @@
  *
  */
 
-import {act, fireEvent, render, screen, waitFor, within, type RenderResult} from '@testing-library/react';
-import type {FunctionComponent, ReactElement} from 'react';
+import {act, fireEvent, render, renderHook, screen, waitFor, within, type RenderResult} from '@testing-library/react';
+import type {FunctionComponent, ReactElement, ReactNode} from 'react';
 import {Maybe} from 'true-myth';
 import userEvent from '@testing-library/user-event';
 import type {UploadState} from '../../../repositories/cells/upload';
@@ -35,6 +35,7 @@ import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
+import {ThemeProvider, themes, THEME_ID} from '../../../uiKit/identity/theme/theme';
 import {translateForTest} from '../../../util/test/translateForTest';
 
 const conversationQualifiedId = 'conversation@example.com';
@@ -176,6 +177,65 @@ const renderHost = (
 };
 
 describe('SharedDriveUploadStatusPopupHost', () => {
+  it.each(['completed', 'failed'] as const)('persists %s downloads by conversation until dismissed', kind => {
+    const controller = createController([]);
+    let conversation = conversationQualifiedId;
+    let isFileTabActive = true;
+    const RootWrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateForTest}));
+    const wrapper = ({children}: {children: ReactNode}): ReactElement => {
+      return (
+        <RootWrapper>
+          <ThemeProvider theme={themes[THEME_ID.LIGHT]}>
+            <SharedDriveUploadStatusProvider>
+              {children}
+              <SharedDriveUploadStatusPopupHost
+                controller={controller}
+                conversationQualifiedId={conversation}
+                isEnabled
+                isFileTabActive={isFileTabActive}
+              />
+            </SharedDriveUploadStatusProvider>
+          </ThemeProvider>
+        </RootWrapper>
+      );
+    };
+    const {result, rerender} = renderHook(useSharedDriveUploadStatus, {wrapper});
+    act(() => {
+      result.current.updateDownloadStatus({
+        conversationQualifiedId,
+        fileName: 'bulk-download.zip',
+        kind,
+        bytesReceived: 1024,
+      });
+    });
+    expect(screen.getByText('bulk-download.zip')).toBeInTheDocument();
+    expect(screen.getByRole(kind === 'failed' ? 'alert' : 'status')).toHaveTextContent(
+      kind === 'failed' ? 'cells.bulkDownload.failed' : 'cells.bulkDownload.completed',
+    );
+    isFileTabActive = false;
+    rerender();
+    expect(screen.queryByText('bulk-download.zip')).not.toBeInTheDocument();
+    isFileTabActive = true;
+    conversation = otherConversationQualifiedId;
+    rerender();
+    expect(screen.queryByText('bulk-download.zip')).not.toBeInTheDocument();
+    act(() => {
+      result.current.updateDownloadStatus({
+        conversationQualifiedId: otherConversationQualifiedId,
+        fileName: 'other.zip',
+        kind: 'completed',
+        bytesReceived: 2048,
+      });
+    });
+    fireEvent.click(screen.getByRole('button', {name: 'fileCardDefaultCloseButtonLabel'}));
+    expect(screen.queryByText('other.zip')).not.toBeInTheDocument();
+    conversation = conversationQualifiedId;
+    rerender();
+    expect(screen.getByText('bulk-download.zip')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', {name: 'fileCardDefaultCloseButtonLabel'}));
+    expect(screen.queryByText('bulk-download.zip')).not.toBeInTheDocument();
+  });
+
   it('uses the existing popup for indeterminate move status and prioritizes it over concurrent upload status', () => {
     const controller = createController();
     renderHost(controller, conversationQualifiedId, true, true, translateMoveSummaryForTest, {
