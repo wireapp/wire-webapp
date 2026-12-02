@@ -143,7 +143,7 @@ export const bulkActionButtonStyles: CSSObject = {
   color: 'var(--main-color)',
   cursor: 'pointer',
 
-  '&:hover, &:focus-visible': {
+  '&:hover:not(:disabled), &:focus-visible': {
     backgroundColor: 'var(--accent-color-fade-24)',
   },
 
@@ -152,10 +152,19 @@ export const bulkActionButtonStyles: CSSObject = {
     outlineOffset: '2px',
   },
 
+  '&:disabled': {
+    cursor: 'default',
+    backgroundColor: 'var(--button-tertiary-disabled-bg)',
+    color: 'var(--text-input-placeholder)',
+  },
+
   '@media (forced-colors: active)': {
     borderColor: 'ButtonText',
     background: 'ButtonFace',
     color: 'ButtonText',
+    '&:disabled': {
+      color: 'GrayText',
+    },
   },
 };
 

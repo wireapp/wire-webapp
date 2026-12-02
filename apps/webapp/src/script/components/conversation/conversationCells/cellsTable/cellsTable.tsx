@@ -701,6 +701,9 @@ export const CellsTable = ({
   };
 
   const handleBulkMoveStart = (summary: SharedDriveMoveSummary): Maybe<string> => {
+    if (bulkDownload.isActive) {
+      return Maybe.nothing();
+    }
     const id = createMoveStatusId();
     if (!tryStartMove({id, kind: 'processing', conversationQualifiedId: currentConversationQualifiedId, ...summary})) {
       return Maybe.nothing();
@@ -852,8 +855,8 @@ export const CellsTable = ({
     }
   };
 
-  const isSelectionDisabled =
-    isMoveActive ||
+  const isConflictingBulkActionActive =
+    (isMoveActive && maybe.isJust(currentMoveStatus) && currentMoveStatus.value.kind !== 'completed') ||
     isBulkMoveRequestPending ||
     isBackgroundMovePending ||
     isBulkMoveToBinPending ||
@@ -861,8 +864,47 @@ export const CellsTable = ({
     isPermanentDeletePending ||
     isPermanentDeleteUnresolved;
 
+  const selectedNodes = nodes.filter(node => {
+    return selectedNodeIds.has(node.id);
+  });
+  const bulkDownload = useBulkDownloadSelection({
+    cellsRepository,
+    conversationKey: currentConversationQualifiedId,
+    onDownloaded: () => {
+      if (
+        selectionScopeKeyRef.current === selectionScopeKey &&
+        hasSameSelection(selectedNodeIdsRef.current, Array.from(selectedNodeIds))
+      ) {
+        setSelectedNodeIds(new Set());
+      }
+    },
+    selectedNodes: selectedNodes.map(node => {
+      return {
+        path: node.path,
+        isDownloadable: canPerformCellsAction({
+          action: CELLS_ACTION.DOWNLOAD,
+          selfUserDriveRole: node.selfUserDriveRole,
+        }),
+      };
+    }),
+    selectedCount: selectedNodeIds.size,
+    canDownload: canPerformCurrentDriveAction(CELLS_ACTION.DOWNLOAD),
+    isSupportedLocation: !isInRecycleBin(),
+    isSelectionEnabled: isSelectionEnabled && isFeatureToggleEnabled(driveBulkDownloadFeatureToggleName),
+    isSelectionDisabled:
+      isConflictingBulkActionActive ||
+      isBulkMovePreviewOpen ||
+      isBulkMoveToBinConfirmationOpen ||
+      isBulkMoveOutcomeUnresolved ||
+      isBulkMoveToBinNeedsReview,
+    translate,
+    formatBytes,
+    downloadBlob,
+  });
+  const isSelectionDisabled = isConflictingBulkActionActive || bulkDownload.isActive;
+
   const handleToggleSelection = (nodeId: string, isSelected: boolean): void => {
-    if (isSelectionDisabled) {
+    if (isSelectionDisabled || bulkDownload.isActive) {
       return;
     }
     activeDriveDrag.current = null;
@@ -879,7 +921,7 @@ export const CellsTable = ({
   };
 
   const handleTogglePageSelection = (isSelected: boolean): void => {
-    if (isSelectionDisabled) {
+    if (isSelectionDisabled || bulkDownload.isActive) {
       return;
     }
     activeDriveDrag.current = null;
@@ -1010,29 +1052,6 @@ export const CellsTable = ({
   });
 
   const rows = table.getRowModel().rows;
-  const selectedNodes = nodes.filter(node => {
-    return selectedNodeIds.has(node.id);
-  });
-  const bulkDownload = useBulkDownloadSelection({
-    cellsRepository,
-    selectedNodes: selectedNodes.map(node => {
-      return {
-        path: node.path,
-        isDownloadable: canPerformCellsAction({
-          action: CELLS_ACTION.DOWNLOAD,
-          selfUserDriveRole: node.selfUserDriveRole,
-        }),
-      };
-    }),
-    selectedCount: selectedNodeIds.size,
-    canDownload: canPerformCurrentDriveAction(CELLS_ACTION.DOWNLOAD),
-    isSupportedLocation: !isInRecycleBin(),
-    isSelectionEnabled: isSelectionEnabled && isFeatureToggleEnabled(driveBulkDownloadFeatureToggleName),
-    isSelectionDisabled,
-    translate,
-    formatBytes,
-    downloadBlob,
-  });
   const selectedFilesTotalSize =
     selectedNodes.length === selectedNodeIds.size ? getSelectedFilesTotalSize(selectedNodes) : Maybe.nothing();
   const restoreResolution = resolveRestoreTargets({selectedNodes});
@@ -1062,10 +1081,6 @@ export const CellsTable = ({
     selectedNodes.length > 0 &&
     selectedNodes.length === selectedNodeIds.size &&
     !isBulkMoveOutcomeUnresolved &&
-    !isBulkMoveRequestPending &&
-    !isBackgroundMovePending &&
-    !isMoveActive &&
-    !isBulkMoveToBinPending &&
     !isBulkMoveToBinNeedsReview &&
     !isInRecycleBin() &&
     canPerformCurrentDriveAction(CELLS_ACTION.MOVE) &&
@@ -1078,10 +1093,6 @@ export const CellsTable = ({
     selectedNodes.length > 0 &&
     selectedNodes.length === selectedNodeIds.size &&
     !isBulkMoveOutcomeUnresolved &&
-    !isBulkMoveRequestPending &&
-    !isBackgroundMovePending &&
-    !isMoveActive &&
-    !isBulkMoveToBinPending &&
     !isBulkMoveToBinNeedsReview &&
     !isInRecycleBin() &&
     canPerformCurrentDriveAction(CELLS_ACTION.DELETE) &&
@@ -1229,7 +1240,7 @@ export const CellsTable = ({
 
   const handleConfirmBulkMoveToBin = useCallback(async (): Promise<void> => {
     const captured = capturedBulkMoveToBin;
-    if (captured === null || isBulkMoveToBinPendingRef.current) {
+    if (captured === null || isBulkMoveToBinPendingRef.current || bulkDownload.isActive) {
       return;
     }
 
@@ -1282,6 +1293,7 @@ export const CellsTable = ({
       }
     }
   }, [
+    bulkDownload,
     capturedBulkMoveToBin,
     currentConversationQualifiedId,
     isCapturedBulkMoveToBinSelectionCurrent,
@@ -1354,7 +1366,7 @@ export const CellsTable = ({
       dataTransferTypes: Array.from(event.dataTransfer.types),
       selectedNodeIds: selectedNodeIdsRef.current,
       selectionScopeKey: selectionScopeKeyRef.current,
-      canMoveSelection,
+      canMoveSelection: canMoveSelection && !isSelectionDisabled && !bulkDownload.isActive,
       destination,
       nodes,
       conversationQualifiedId,
@@ -1373,7 +1385,7 @@ export const CellsTable = ({
     const selected = getDriveDragNodesForEvent(destination, event);
     activeDriveDrag.current = null;
     setActiveFolderDropTarget(null, false);
-    if (selected === null || isDropMoveSubmitting.current || isMoveActive) {
+    if (selected === null || isDropMoveSubmitting.current || isMoveActive || bulkDownload.isActive) {
       return;
     }
 
@@ -1625,7 +1637,11 @@ export const CellsTable = ({
                         css={bulkActionButtonStyles}
                         type="button"
                         aria-haspopup="dialog"
+                        disabled={isSelectionDisabled}
                         onClick={() => {
+                          if (isSelectionDisabled || bulkDownload.isActive) {
+                            return;
+                          }
                           return setIsBulkMovePreviewOpen(true);
                         }}
                       >
@@ -1638,7 +1654,11 @@ export const CellsTable = ({
                         css={bulkActionButtonStyles}
                         type="button"
                         aria-haspopup="dialog"
+                        disabled={isSelectionDisabled}
                         onClick={() => {
+                          if (isSelectionDisabled || bulkDownload.isActive) {
+                            return;
+                          }
                           const summary: SharedDriveMoveSummary = {
                             action: 'move',
                             items: selectedNodes.map(node => {
@@ -1668,7 +1688,8 @@ export const CellsTable = ({
           )}
         {bulkDownload.isVisible && bulkDownload.statusMessage !== null && selectedNodeIds.size > 0 && (
           <div css={moveOutcomeMessageStyles} role={bulkDownload.isFailure ? 'alert' : 'status'}>
-            {bulkDownload.statusMessage}
+            <span aria-hidden={bulkDownload.isFailure ? undefined : true}>{bulkDownload.statusMessage}</span>
+            {!bulkDownload.isFailure && <span className="visually-hidden">{bulkDownload.announcement}</span>}
           </div>
         )}
         {bulkDownload.isVisible && bulkDownload.unavailableReason !== null && (
@@ -1841,9 +1862,14 @@ export const CellsTable = ({
                       event.stopPropagation();
                       handleToggleSelection(node.id, !selectedNodeIds.has(node.id));
                     }}
-                    draggable={canMoveSelection && selectedNodeIds.has(node.id)}
+                    draggable={canMoveSelection && !isSelectionDisabled && selectedNodeIds.has(node.id)}
                     onDragStart={event => {
-                      if (!canMoveSelection || !selectedNodeIds.has(node.id)) {
+                      if (
+                        isSelectionDisabled ||
+                        bulkDownload.isActive ||
+                        !canMoveSelection ||
+                        !selectedNodeIds.has(node.id)
+                      ) {
                         event.preventDefault();
                         return;
                       }
