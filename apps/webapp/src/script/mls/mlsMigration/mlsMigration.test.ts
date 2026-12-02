@@ -25,6 +25,7 @@ import {translateForTest} from '../../util/test/translateForTest';
 import {TIME_IN_MILLIS} from '../../util/timeUtil';
 
 import {Conversation} from '../../repositories/entity/conversation';
+import {ConversationStatus} from '../../repositories/conversation/conversationStatus';
 import {User} from '../../repositories/entity/user';
 
 import {MLSMigrationStatus} from './migrationStatus';
@@ -149,6 +150,76 @@ describe('initialiseMLSMigrationFlow', () => {
       allGroupConversations,
       selfUser.qualifiedId,
     );
+  });
+
+  it('skips past-member conversations in every migration stage on startup and subsequent checks', async () => {
+    const selfUser = createSelfUser(selfTeamId);
+    const activeProteusConversation = createGroupConversation(selfTeamId, CONVERSATION_PROTOCOL.PROTEUS);
+    const activeMixedConversation = createGroupConversation(selfTeamId, CONVERSATION_PROTOCOL.MIXED);
+    const otherTeamMixedConversation = createGroupConversation('other-team', CONVERSATION_PROTOCOL.MIXED);
+    const removedProteusConversation = createGroupConversation(selfTeamId, CONVERSATION_PROTOCOL.PROTEUS);
+    const removedMixedConversation = createGroupConversation(selfTeamId, CONVERSATION_PROTOCOL.MIXED);
+    const removedOtherTeamConversation = createGroupConversation('other-team', CONVERSATION_PROTOCOL.MIXED);
+    const removedConversations = [removedProteusConversation, removedMixedConversation, removedOtherTeamConversation];
+    removedConversations.forEach(conversation => {
+      conversation.status(ConversationStatus.PAST_MEMBER);
+    });
+    const selfTeamGroupConversations = [
+      activeProteusConversation,
+      activeMixedConversation,
+      removedProteusConversation,
+      removedMixedConversation,
+    ];
+    const conversationRepository = {
+      getAllTeamGroupConversations: () => {
+        return selfTeamGroupConversations;
+      },
+      getAllGroupConversations: () => {
+        return [...selfTeamGroupConversations, otherTeamMixedConversation, removedOtherTeamConversation];
+      },
+    };
+    const dependencies = createMigrationFlowDependencies();
+
+    await initialiseMLSMigrationFlow({
+      selfUser,
+      conversationRepository,
+      getTeamMLSMigrationStatus: () => {
+        return MLSMigrationStatus.ONGOING;
+      },
+      refreshAllKnownUsers: jest.fn(asyncNoop),
+      dependencies,
+    });
+
+    expect(dependencies.initialiseMigrationOfProteusConversations).toHaveBeenLastCalledWith(
+      [activeProteusConversation, activeMixedConversation],
+      selfUser.qualifiedId,
+    );
+    expect(dependencies.finaliseMigrationOfMixedConversations).toHaveBeenLastCalledWith([
+      activeProteusConversation,
+      activeMixedConversation,
+    ]);
+    expect(dependencies.joinUnestablishedMixedConversations).toHaveBeenLastCalledWith(
+      [activeProteusConversation, activeMixedConversation, otherTeamMixedConversation],
+      selfUser.qualifiedId,
+    );
+
+    activeMixedConversation.status(ConversationStatus.PAST_MEMBER);
+    const [{task}] = jest.mocked(dependencies.registerTask).mock.calls[0];
+    await task();
+
+    expect(dependencies.initialiseMigrationOfProteusConversations).toHaveBeenLastCalledWith(
+      [activeProteusConversation],
+      selfUser.qualifiedId,
+    );
+    expect(dependencies.finaliseMigrationOfMixedConversations).toHaveBeenLastCalledWith([activeProteusConversation]);
+    expect(dependencies.joinUnestablishedMixedConversations).toHaveBeenLastCalledWith(
+      [activeProteusConversation, otherTeamMixedConversation],
+      selfUser.qualifiedId,
+    );
+    expect(removedProteusConversation.protocol).toBe(CONVERSATION_PROTOCOL.PROTEUS);
+    expect(removedMixedConversation.protocol).toBe(CONVERSATION_PROTOCOL.MIXED);
+    expect(selfTeamGroupConversations).toContain(removedProteusConversation);
+    expect(selfTeamGroupConversations).toContain(removedMixedConversation);
   });
 
   it('does not initialise or finalise automatic migration for a user without a team', async () => {
