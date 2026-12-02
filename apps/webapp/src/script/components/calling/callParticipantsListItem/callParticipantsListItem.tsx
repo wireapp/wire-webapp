@@ -36,6 +36,7 @@ import {useKoSubscribableChildren} from '../../../util/componentUtil';
 import {handleKeyDown, KEY} from '../../../util/keyboardUtil';
 import {setContextMenuPosition} from '../../../util/util';
 import {Avatar, AVATAR_SIZE} from '../../avatar';
+import {ChevronDownIcon} from '../../../uiKit/dataDisplay/icon/chevronDownIcon';
 import {UserStatusBadges} from '../../badge';
 
 interface CallParticipantsListItemProps {
@@ -45,6 +46,10 @@ interface CallParticipantsListItemProps {
   isSelfVerified?: boolean;
   isLast?: boolean;
   handRaisedAt?: number | null;
+  onToggle?: () => void;
+  expanded?: boolean;
+  controlsId?: string;
+  subtitle?: string;
 }
 
 export const CallParticipantsListItem: FunctionComponent<CallParticipantsListItemProps> = ({
@@ -54,6 +59,10 @@ export const CallParticipantsListItem: FunctionComponent<CallParticipantsListIte
   onContextMenu,
   isLast = false,
   handRaisedAt = null,
+  onToggle,
+  expanded,
+  controlsId,
+  subtitle,
 }: CallParticipantsListItemProps) => {
   const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {user} = callParticipant;
@@ -91,7 +100,21 @@ export const CallParticipantsListItem: FunctionComponent<CallParticipantsListIte
 
   return (
     <div
-      {...reactiveProps}
+      {...(onToggle
+        ? {
+            role: 'button',
+            tabIndex: TabIndex.FOCUSABLE,
+            onClick: onToggle,
+            'aria-expanded': expanded,
+            'aria-controls': controlsId,
+            onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                onToggle();
+              }
+            },
+          }
+        : reactiveProps)}
       data-uie-name="item-user"
       data-uie-value={userName}
       css={callParticipantListItemWrapper(isLast)}
@@ -107,6 +130,7 @@ export const CallParticipantsListItem: FunctionComponent<CallParticipantsListIte
 
         <CallParticipantItemContent
           isAudioEstablished={isAudioEstablished}
+          subtitle={subtitle}
           user={user}
           isSelf={isSelf}
           showContextMenu={showContextMenu}
@@ -119,7 +143,7 @@ export const CallParticipantsListItem: FunctionComponent<CallParticipantsListIte
           <CallParticipantsListItemHandRaiseIcon handRaisedAt={handRaisedAt} />
         )}
 
-        {isAudioEstablished ? (
+        {onToggle ? null : isAudioEstablished ? (
           <>
             <UserStatusBadges
               config={{
@@ -133,6 +157,15 @@ export const CallParticipantsListItem: FunctionComponent<CallParticipantsListIte
           </>
         ) : (
           <span css={callParticipantConnecting}>{translate('videoCallParticipantConnecting')}</span>
+        )}
+        {onToggle && (
+          <ChevronDownIcon
+            width={12}
+            height={12}
+            color="currentColor"
+            aria-hidden="true"
+            css={{flexShrink: 0, marginLeft: 8, transform: expanded ? 'rotate(180deg)' : undefined}}
+          />
         )}
       </div>
     </div>

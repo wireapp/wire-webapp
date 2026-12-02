@@ -17,7 +17,7 @@
  *
  */
 
-import React, {type FunctionComponent} from 'react';
+import React, {useEffect, useId, useState, type FunctionComponent} from 'react';
 
 import cx from 'classnames';
 
@@ -38,15 +38,18 @@ import {sortUsersByPriority} from '../../../../util/stringUtil';
 import {FadingScrollbar} from '../../../fadingScrollbar';
 import * as Icon from '../../../icon';
 import {CallParticipantsListItem} from '../../callParticipantsListItem';
+import {ParticipantNetworkStats, translateStatsLabel} from '../../participantNetworkStats';
+import {useKoSubscribableChildren} from '../../../../util/componentUtil';
 
 interface CallingParticipantListProps {
-  callingRepository: Pick<CallingRepository, 'supportsScreenSharing' | 'sendModeratorMute'>;
-  conversation: Conversation;
+  callingRepository: Pick<CallingRepository, 'sendModeratorMute'>;
+  conversation: Pick<Conversation, 'qualifiedId'>;
   isModerator?: boolean;
   isSelfVerified?: boolean;
   participants: Participant[];
   handRaisedParticipants: Participant[];
   showParticipants?: boolean;
+  showStats?: boolean;
   onClose: () => void;
 }
 
@@ -58,9 +61,22 @@ export const CallingParticipantList: FunctionComponent<CallingParticipantListPro
   participants,
   handRaisedParticipants,
   showParticipants,
+  showStats = false,
   onClose,
 }: CallingParticipantListProps) => {
   const {translate} = useApplicationContext();
+  const selfParticipant = participants.find(participant => participant.user.isMe);
+  const [, refresh] = useState(0);
+  const [expanded, setExpanded] = useState<Participant | null>(null);
+  useEffect(() => {
+    if (!showStats) return;
+    const subscriptions = participants.flatMap(p =>
+      [p.sharesScreen, p.sharesCamera, p.isAudioEstablished, p.isMuted, p.user.name].map(value =>
+        value.subscribe(() => refresh(revision => revision + 1), undefined, 'change'),
+      ),
+    );
+    return () => subscriptions.forEach(subscription => subscription.dispose());
+  }, [participants, showStats]);
 
   const getParticipantContext = (event: React.MouseEvent<HTMLDivElement>, participant: Participant): void => {
     event.preventDefault();
@@ -111,7 +127,13 @@ export const CallingParticipantList: FunctionComponent<CallingParticipantListPro
             <Icon.CloseIcon />
           </button>
         </div>
-        {handRaisedParticipants.length > 0 && (
+        {showStats && (
+          <p css={[labelStyles, {borderBottom: '1px solid var(--border-color)', margin: 0}]}>
+            {translateStatsLabel('Connection statistics')}
+          </p>
+        )}
+        {showStats && selfParticipant && <SelfConnectionStats participant={selfParticipant} />}
+        {!showStats && handRaisedParticipants.length > 0 && (
           <>
             <p css={labelWithIconStyles}>
               {translate('videoCallOverlayParticipantsRaisedHandListLabel', {count: handRaisedParticipants.length})}
@@ -140,31 +162,126 @@ export const CallingParticipantList: FunctionComponent<CallingParticipantListPro
             </ul>
           </>
         )}
-        <p css={labelStyles}>{translate('videoCallOverlayParticipantsListLabel', {count: participants.length})}</p>
+        <p
+          css={[
+            labelStyles,
+            showStats && {borderTop: '1px solid var(--border-color)', margin: 0, fontSize: 13, fontWeight: 600},
+          ]}
+        >
+          {showStats
+            ? translateStatsLabel('Participant statistics')
+            : translate('videoCallOverlayParticipantsListLabel', {count: participants.length})}
+        </p>
         <ul className="call-ui__participant-list" data-uie-name="list-call-ui-participants">
           {participants
             .slice()
             .toSorted((participantA, participantB) => {
-              return sortUsersByPriority(participantA.user, participantB.user);
+              return showStats
+                ? compareStatsParticipants(participantA, participantB)
+                : sortUsersByPriority(participantA.user, participantB.user);
             })
             .map((participant, index, participantsArray) => {
               return (
                 <li key={participant.clientId} className="call-ui__participant-list__participant">
-                  <CallParticipantsListItem
-                    key={participant.clientId}
-                    callParticipant={participant}
-                    isSelfVerified={isSelfVerified}
-                    showContextMenu={isModerator === true}
-                    onContextMenu={event => {
-                      return getParticipantContext(event, participant);
-                    }}
-                    isLast={participantsArray.length === index}
-                  />
+                  {showStats ? (
+                    <ParticipantStatsRow
+                      participant={participant}
+                      isSelfVerified={isSelfVerified}
+                      expanded={expanded === participant}
+                      onToggle={() => setExpanded(current => (current === participant ? null : participant))}
+                    />
+                  ) : (
+                    <>
+                      <CallParticipantsListItem
+                        key={participant.clientId}
+                        callParticipant={participant}
+                        isSelfVerified={isSelfVerified}
+                        showContextMenu={isModerator === true}
+                        onContextMenu={event => {
+                          return getParticipantContext(event, participant);
+                        }}
+                        isLast={participantsArray.length === index}
+                      />
+                    </>
+                  )}
                 </li>
               );
             })}
         </ul>
       </FadingScrollbar>
     </div>
+  );
+};
+
+/** Keep self first, then active screen, video and audio, alphabetically within each group. */
+export const compareStatsParticipants = (a: Participant, b: Participant): number => {
+  const rank = (p: Participant): number =>
+    p.user.isMe ? -1 : p.sharesScreen() ? 0 : p.sharesCamera() ? 1 : p.isAudioEstablished() && !p.isMuted() ? 2 : 3;
+  return rank(a) - rank(b) || a.user.name().localeCompare(b.user.name(), undefined, {sensitivity: 'base'});
+};
+
+const ParticipantStatsRow = ({
+  participant,
+  expanded,
+  onToggle,
+  isSelfVerified,
+}: {
+  participant: Participant;
+  isSelfVerified?: boolean;
+  expanded: boolean;
+  onToggle: () => void;
+}) => {
+  const {networkStats, networkStatsHistory, sharesScreen, sharesCamera, isAudioEstablished, isMuted} =
+    useKoSubscribableChildren(participant, [
+      'networkStats',
+      'networkStatsHistory',
+      'sharesScreen',
+      'sharesCamera',
+      'isAudioEstablished',
+      'isMuted',
+    ]);
+  const {name} = useKoSubscribableChildren(participant.user, ['name']);
+  const id = useId();
+  return (
+    <>
+      <CallParticipantsListItem
+        callParticipant={participant}
+        showContextMenu={false}
+        onContextMenu={() => {}}
+        isSelfVerified={isSelfVerified}
+        onToggle={onToggle}
+        expanded={expanded}
+        controlsId={id}
+        subtitle={`${translateStatsLabel(sharesScreen ? 'Screenshare' : sharesCamera ? 'Video' : isAudioEstablished && !isMuted ? 'Audio' : 'No active media')} · ${translateStatsLabel(participant.user.isMe ? 'Sending' : 'Receiving')}`}
+      />
+      <div id={id} hidden={!expanded}>
+        {expanded && (
+          <ParticipantNetworkStats
+            name={name}
+            isSelf={participant.user.isMe}
+            sample={networkStats}
+            history={networkStatsHistory}
+            isScreensharing={sharesScreen}
+            sections="media"
+          />
+        )}
+      </div>
+    </>
+  );
+};
+
+const SelfConnectionStats = ({participant}: {participant: Participant}) => {
+  const {networkStats, networkStatsHistory} = useKoSubscribableChildren(participant, [
+    'networkStats',
+    'networkStatsHistory',
+  ]);
+  return (
+    <ParticipantNetworkStats
+      name={translateStatsLabel('My connection')}
+      isSelf
+      sample={networkStats}
+      history={networkStatsHistory}
+      sections="connection"
+    />
   );
 };

@@ -1,12 +1,12 @@
 import {observableArray} from 'knockout';
 import type {NetworkQualityStats} from '@wireapp/avs';
 
-import type {Call} from './Call';
+import type {Call} from './call';
 import {NetworkQualityInfoSchema} from './calling.schema';
-import {Participant} from './Participant';
+import {Participant} from './participant';
 import {updateParticipantNetworkStats} from './participantNetworkStats';
 
-import {User} from '../entity/User';
+import {User} from '../entity/user';
 import {translateForTest} from '../../util/test/translateForTest';
 
 const audio = {bitrate: 32000, jitter: 5, loss: 0.5};
@@ -38,12 +38,12 @@ describe('AVS participant network samples', () => {
   const aliceMobile = participant('alice', 'mobile');
   const federatedAlice = participant('alice', 'desktop', 'other.example');
   const participants = [self, alice, aliceMobile, federatedAlice];
-  const call = {
+  const call: Pick<Call, 'getSelfParticipant' | 'participants'> = {
     getSelfParticipant: () => {
       return self;
     },
     participants: observableArray(participants),
-  } as unknown as Call;
+  };
 
   beforeEach(() => {
     participants.forEach(peer => {
@@ -129,22 +129,24 @@ describe('AVS participant network samples', () => {
   });
 
   it('matches unlabelled tracks against the participant media stream and retains unknown quality as unknown', () => {
-    alice.audioStream({
-      getTracks: () => {
-        return [{id: 'audio-track'}];
-      },
-    } as unknown as MediaStream);
-    const info = NetworkQualityInfoSchema.parse({
-      ...sample,
-      quality: 0,
-      rx: {
-        audio: [{...audio, trackId: 'audio-track', userId: null, clientId: null}],
-        video: [],
-      },
-    });
-    updateParticipantNetworkStats(call, info, 'sft', 'sft', 1000);
-    expect(alice.networkStats()?.audio[0].bitrate).toBe(32000);
-    expect(self.networkStats()?.quality).toBeNull();
-    alice.audioStream(undefined);
+    const track = new window.RTCAudioSource().createTrack();
+    const audioStream = new MediaStream([track]);
+    alice.audioStream(audioStream);
+    try {
+      const info = NetworkQualityInfoSchema.parse({
+        ...sample,
+        quality: 0,
+        rx: {
+          audio: [{...audio, trackId: track.id, userId: null, clientId: null}],
+          video: [],
+        },
+      });
+      updateParticipantNetworkStats(call, info, 'sft', 'sft', 1000);
+      expect(alice.networkStats()?.audio[0].bitrate).toBe(32000);
+      expect(self.networkStats()?.quality).toBeNull();
+    } finally {
+      track.stop();
+      alice.audioStream(undefined);
+    }
   });
 });

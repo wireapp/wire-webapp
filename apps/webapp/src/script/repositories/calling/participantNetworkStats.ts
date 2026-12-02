@@ -19,10 +19,10 @@
 
 import type {AudioMetrics, VideoMetrics, TrackSource} from '@wireapp/avs';
 
-import type {Call} from './Call';
+import type {Call} from './call';
 import type {NetworkQualityInfo} from './calling.schema';
 import {DEFAULT_NETWORK_QUALITY_INTERVAL} from './networkQualityInterval';
-import type {Participant} from './Participant';
+import type {Participant} from './participant';
 
 import {matchQualifiedIds} from '../../util/qualifiedId';
 
@@ -78,7 +78,7 @@ const findTrackParticipant = (
 };
 
 export const updateParticipantNetworkStats = (
-  call: Call,
+  call: Pick<Call, 'getSelfParticipant' | 'participants'>,
   info: NetworkQualityInfo,
   callbackUserId: string,
   callbackClientId: string,

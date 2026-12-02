@@ -32,7 +32,6 @@ import {
   groupVideoPauseOverlayLabel,
   groupVideoTileWrapper,
 } from './groupVideoGridTile.styles';
-import {ParticipantNetworkStats} from './ParticipantNetworkStats';
 import {useShowLoadingOverlay} from './useShowLoadingOverlay';
 import {Video} from './video';
 
@@ -73,8 +72,6 @@ const GroupVideoGridTile: FunctionComponent<GroupVideoGridTileProps> = ({
     isActivelySpeaking,
     isAudioEstablished,
     isSwitchingVideoResolution,
-    networkStats,
-    networkStatsHistory,
   } = useKoSubscribableChildren(participant, [
     'isMuted',
     'handRaisedAt',
@@ -84,8 +81,6 @@ const GroupVideoGridTile: FunctionComponent<GroupVideoGridTileProps> = ({
     'videoState',
     'isAudioEstablished',
     'isSwitchingVideoResolution',
-    'networkStats',
-    'networkStatsHistory',
   ]);
 
   const {name} = useKoSubscribableChildren(participant?.user, ['name']);
@@ -222,16 +217,6 @@ const GroupVideoGridTile: FunctionComponent<GroupVideoGridTileProps> = ({
       )}
 
       {nameContainer}
-
-      {!minimized && !isSelfParticipant && (
-        <ParticipantNetworkStats
-          name={name}
-          isSelf={false}
-          sample={networkStats}
-          history={networkStatsHistory}
-          isScreensharing={sharesScreen}
-        />
-      )}
 
       {(hasPausedVideo || isSwitchingVideoResolution || doVideoReconnecting) && (
         <div className="group-video-grid__pause-overlay">

@@ -66,7 +66,7 @@ import {Call} from './call';
 import {CallingRepository, MediaStreamQuery, setupDetachedWindowExternalLinksClick} from './callingRepository';
 import {CallingViewMode, CallState, MuteState} from './callState';
 import {type NetworkQuality, UNKNOWN_NETWORK_QUALITY} from './calling.schema';
-import {NETWORK_QUALITY_INTERVAL_STORAGE_KEY} from './networkQualityInterval';
+import {NETWORK_QUALITY_INTERVAL_STORAGE_KEY, type NetworkQualityInterval} from './networkQualityInterval';
 import assert from 'node:assert';
 
 import {parseSerializedCallingMessage} from './callingMessage.schema';
@@ -339,25 +339,47 @@ describe('AVS network quality registration', () => {
       .fn<ReturnType<Wcall['setNetworkQualityHandler']>, Parameters<Wcall['setNetworkQualityHandler']>>()
       .mockReturnValue(0);
     const api = {
-      create: jest.fn().mockReturnValue(7),
+      create: jest.fn<ReturnType<Wcall['create']>, Parameters<Wcall['create']>>().mockReturnValue(7),
       setNetworkQualityHandler,
-      setMuteHandler: jest.fn(),
-      setStateHandler: jest.fn(),
-      setParticipantChangedHandler: jest.fn(),
-      setReqClientsHandler: jest.fn(),
-      setReqNewEpochHandler: jest.fn(),
-      setActiveSpeakerHandler: jest.fn(),
-      processNotifications: jest.fn(),
+      setMuteHandler: jest.fn<ReturnType<Wcall['setMuteHandler']>, Parameters<Wcall['setMuteHandler']>>(),
+      setStateHandler: jest.fn<ReturnType<Wcall['setStateHandler']>, Parameters<Wcall['setStateHandler']>>(),
+      setParticipantChangedHandler: jest.fn<
+        ReturnType<Wcall['setParticipantChangedHandler']>,
+        Parameters<Wcall['setParticipantChangedHandler']>
+      >(),
+      setReqClientsHandler: jest.fn<
+        ReturnType<Wcall['setReqClientsHandler']>,
+        Parameters<Wcall['setReqClientsHandler']>
+      >(),
+      setReqNewEpochHandler: jest.fn<
+        ReturnType<Wcall['setReqNewEpochHandler']>,
+        Parameters<Wcall['setReqNewEpochHandler']>
+      >(),
+      setActiveSpeakerHandler: jest.fn<
+        ReturnType<Wcall['setActiveSpeakerHandler']>,
+        Parameters<Wcall['setActiveSpeakerHandler']>
+      >(),
+      processNotifications: jest.fn<
+        ReturnType<Wcall['processNotifications']>,
+        Parameters<Wcall['processNotifications']>
+      >(),
     };
-    const handler = jest.spyOn(repository, 'updateCallQuality' as never);
-    repository['wUser'] = repository['createWUser'](api as unknown as Wcall, 'self', 'client');
-    repository['wCall'] = api as unknown as Wcall;
+    const handler = jest.fn<
+      ReturnType<(typeof repository)['updateCallQuality']>,
+      Parameters<(typeof repository)['updateCallQuality']>
+    >();
+    Object.defineProperty(repository, 'updateCallQuality', {value: handler});
+    // Only the AVS registration methods are exercised here; the full WASM API is intentionally not instantiated.
+    const registrationApi = api as unknown as Wcall;
+    repository['wUser'] = repository['createWUser'](registrationApi, 'self', 'client');
+    repository['wCall'] = registrationApi;
     expect(setNetworkQualityHandler).toHaveBeenCalledTimes(1);
     expect(setNetworkQualityHandler).toHaveBeenCalledWith(7, expect.any(Function), 10, 0);
     const callback = setNetworkQualityHandler.mock.calls[0][1];
     callback('conversation', 'user', 'client', '{invalid}', 0);
     expect(handler).toHaveBeenCalledWith('conversation', 'user', 'client', '{invalid}');
-    for (const interval of [1, 5, 20, 0, 10] as const) {
+    const changedIntervals: NetworkQualityInterval[] = [1, 5, 20, 0, 10];
+    for (const interval of changedIntervals) {
       repository.setNetworkQualityIntervalSeconds(interval);
       expect(setNetworkQualityHandler).toHaveBeenLastCalledWith(7, callback, interval, 0);
       expect(repository.networkQualityIntervalSeconds()).toBe(interval);
@@ -379,7 +401,7 @@ describe('AVS network quality registration', () => {
     repository.setNetworkQualityIntervalSeconds(0);
     const restartedRepository = createCallingRepositoryWithoutEventSubscriptions({post: jest.fn()});
     expect(restartedRepository.networkQualityIntervalSeconds()).toBe(0);
-    restartedRepository['createWUser'](api as unknown as Wcall, 'self', 'client');
+    restartedRepository['createWUser'](registrationApi, 'self', 'client');
     expect(setNetworkQualityHandler).toHaveBeenLastCalledWith(7, expect.any(Function), 0, 0);
   });
 });

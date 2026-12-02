@@ -1,3 +1,7 @@
+import {setStrings, setLocale} from '../../util/localizerUtil';
+import {observable} from 'knockout';
+import statsEnglish from '../../../i18n/en-US.json';
+import statsGerman from '../../../i18n/de-DE.json';
 /*
  * Wire
  * Copyright (C) 2019 Wire Swiss GmbH
@@ -107,6 +111,41 @@ describe('fullscreenVideoCall', () => {
     jest.useRealTimers();
   });
 
+  it('uses the existing sidebar for stats and switches back to participants', () => {
+    useMatchMediaMock.mockImplementation(query => query === QUERY.desktop);
+    const props = createProps();
+    const view = render(withTheme(<FullscreenVideoCall {...props} />), {wrapper: rootProviderWrapper});
+    const stats = view.getByRole('button', {name: 'Connection statistics'});
+    act(() => stats.click());
+    expect(stats).toHaveAttribute('aria-expanded', 'true');
+    expect(view.getByText('Connection statistics', {selector: 'p'})).toBeInTheDocument();
+    expect(view.container.querySelectorAll('.call-ui__participant-list__wrapper')).toHaveLength(1);
+    const participants = view.container.querySelector<HTMLButtonElement>(
+      '[data-uie-name="do-toggle-call-participants-list"]',
+    );
+    if (!participants) throw new Error('Expected the participant sidebar button');
+    act(() => participants.click());
+    expect(stats).toHaveAttribute('aria-expanded', 'false');
+    expect(view.queryByText('Connection statistics', {selector: 'p'})).not.toBeInTheDocument();
+    expect(participants).toHaveAttribute('aria-checked', 'true');
+    act(() => stats.click());
+    expect(participants).toHaveAttribute('aria-checked', 'false');
+    expect(stats).toHaveAttribute('aria-expanded', 'true');
+    act(() => stats.click());
+    expect(view.container.querySelector('.call-ui__participant-list__wrapper')).toBeNull();
+  });
+
+  it.each([false, true])('opens stats from the compact menu (mobile=%s) and shows Off', mobile => {
+    useMatchMediaMock.mockImplementation(query => mobile && query === QUERY.mobile);
+    const props = createProps();
+    Object.defineProperty(props.callingRepository, 'networkQualityIntervalSeconds', {value: observable(0)});
+    const view = render(withTheme(<FullscreenVideoCall {...props} />), {wrapper: rootProviderWrapper});
+    act(() => view.getByTestId('video-controls-menu-more-interactions').click());
+    act(() => view.getByText('Connection statistics (Off)').click());
+    expect(view.getByText('Connection statistics', {selector: 'p'})).toBeInTheDocument();
+    expect(view.getByRole('status')).toHaveTextContent('Statistics are off.');
+  });
+
   it('always shows the security line in the timer', () => {
     const {getByTestId} = render(
       withThemeAndRootContext(<FullscreenVideoCall {...createProps()} />, rootProviderWrapper),
@@ -145,10 +184,10 @@ describe('fullscreenVideoCall', () => {
     });
 
     await waitFor(() => {
-      return expect(getByText('videoCallOverlayViewModeLabel')).toBeDefined();
+      return expect(getByText(statsEnglish.videoCallOverlayViewModeLabel)).toBeDefined();
     });
 
-    const viewModeAllSpeakersOption = getByText('videoCallOverlayViewModeSpeakers');
+    const viewModeAllSpeakersOption = getByText(statsEnglish.videoCallOverlayViewModeSpeakers);
     act(() => {
       viewModeAllSpeakersOption.click();
     });
@@ -209,4 +248,10 @@ describe('fullscreenVideoCall', () => {
     expect(preventDefaultSpy).not.toHaveBeenCalled();
     expect(stopPropagationSpy).not.toHaveBeenCalled();
   });
+});
+
+// Use real locale strings for the statistics UI assertions.
+beforeAll(() => {
+  setStrings({en: statsEnglish, de: statsGerman});
+  setLocale('en');
 });

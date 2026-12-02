@@ -77,7 +77,8 @@ import {handleKeyDown, isEscapeKey, KEY} from '../../../util/keyboardUtil';
 import {CallViewTab} from '../../../viewModel/callingViewModel';
 import {WebAppEvents} from '../../../webAppEvents';
 import * as Icon from '../../icon';
-import {ParticipantNetworkStats} from '../ParticipantNetworkStats';
+import {NetworkStatsToolbarButton, translateStatsLabel, useNetworkStatsSettings} from '../participantNetworkStats';
+import {StatisticsIcon} from '../../../uiKit/dataDisplay/icon/statisticsIcon';
 
 type BackgroundOptionValue = 'none' | 'blur-high' | 'blur-low' | 'virtual' | 'settings';
 
@@ -159,6 +160,8 @@ interface VideoControlsProps {
   isMuted: boolean;
   isParticipantsListOpen: boolean;
   toggleParticipantsList: () => void;
+  isStatsListOpen?: boolean;
+  toggleStatsList?: () => void;
   canShareScreen: boolean;
   conversation: Conversation;
   mediaDevicesHandler: MediaDevicesHandler;
@@ -188,6 +191,8 @@ export const VideoControls: FunctionComponent<VideoControlsProps> = ({
   isMuted,
   isParticipantsListOpen,
   toggleParticipantsList,
+  isStatsListOpen = false,
+  toggleStatsList,
   canShareScreen,
   conversation,
   minimize,
@@ -209,20 +214,13 @@ export const VideoControls: FunctionComponent<VideoControlsProps> = ({
   callState = container.resolve(CallState),
 }: VideoControlsProps) => {
   const {translate} = useApplicationContext();
+  const {intervalSeconds: statsInterval} = useNetworkStatsSettings();
   const selfParticipant = call.getSelfParticipant();
   const {
     sharesScreen: selfSharesScreen,
     sharesCamera: selfSharesCamera,
     handRaisedAt: selfHandRaisedAt,
-    networkStats,
-    networkStatsHistory,
-  } = useKoSubscribableChildren(selfParticipant, [
-    'sharesScreen',
-    'sharesCamera',
-    'handRaisedAt',
-    'networkStats',
-    'networkStatsHistory',
-  ]);
+  } = useKoSubscribableChildren(selfParticipant, ['sharesScreen', 'sharesCamera', 'handRaisedAt']);
   const {
     ENABLE_PRESS_SPACE_TO_UNMUTE: isPressSpaceToUnmuteEnable,
     ENABLE_IN_CALL_REACTIONS: isInCallReactionsEnable,
@@ -611,6 +609,15 @@ export const VideoControls: FunctionComponent<VideoControlsProps> = ({
           },
         },
         ...emojiBarEntry,
+        ...(toggleStatsList
+          ? [
+              {
+                click: toggleStatsList,
+                label: translateStatsLabel('Connection statistics') + (statsInterval === 0 ? ' (Off)' : ''),
+                icon: () => <StatisticsIcon width={16} height={16} />,
+              } satisfies ContextMenuEntry,
+            ]
+          : []),
         {
           click: toggleParticipantsList,
           label: isParticipantsListOpen
@@ -629,7 +636,7 @@ export const VideoControls: FunctionComponent<VideoControlsProps> = ({
     }, WebAppEvents.PROPERTIES.UPDATE.CALL.ENABLE_PRESS_SPACE_TO_UNMUTE) === true;
   const isPressSpaceToUnmuteEnabled = isPressSpaceToUnmutePreferenceEnabled && isPressSpaceToUnmuteEnable;
 
-  const isMoreInteractionsMenuActive = isParticipantsListOpen || showEmojisBar || isSelfHandRaised;
+  const isMoreInteractionsMenuActive = isParticipantsListOpen || isStatsListOpen || showEmojisBar || isSelfHandRaised;
 
   const isInCallHandRaiseControlVisible = isInCallHandRaiseEnable && !is1to1Conversation;
 
@@ -1011,14 +1018,7 @@ export const VideoControls: FunctionComponent<VideoControlsProps> = ({
         {isDesktop && (
           <>
             <li className="video-controls__item">
-              <ParticipantNetworkStats
-                name="My connection"
-                isSelf
-                variant="toolbar"
-                sample={networkStats}
-                history={networkStatsHistory}
-                isScreensharing={selfSharesScreen}
-              />
+              {toggleStatsList && <NetworkStatsToolbarButton expanded={isStatsListOpen} onPress={toggleStatsList} />}
             </li>
             {isInCallHandRaiseControlVisible && (
               <li className="video-controls__item">

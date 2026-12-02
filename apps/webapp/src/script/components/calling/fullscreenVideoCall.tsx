@@ -37,7 +37,7 @@ import {
 } from './fullscreenVideoCall.styles';
 import {GroupVideoGrid} from './groupVideoGrid';
 import {Pagination} from './pagination/pagination';
-import {ParticipantNetworkStatsProvider} from './ParticipantNetworkStats';
+import {ParticipantNetworkStatsProvider} from './participantNetworkStats';
 import {useCallAlertState} from './useCallAlertState';
 import {VideoBackgroundPerformancePanel} from './videoControls/videoBackgroundPerformancePanel/videoBackgroundPerformancePanel';
 import {VideoBackgroundSettings} from './videoControls/videoBackgroundSettings/videoBackgroundSettings';
@@ -203,11 +203,26 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
   };
 
   const [isParticipantsListOpen, toggleParticipantsList] = useToggleState(false);
+  const [isStatsListOpen, setIsStatsListOpen] = useState(false);
+  const toggleStatsList = (): void => {
+    setIsStatsListOpen(open => !open);
+    if (isParticipantsListOpen) toggleParticipantsList();
+    setIsBackgroundSidebarOpen(false);
+  };
+  const toggleParticipantSidebar = (): void => {
+    setIsStatsListOpen(false);
+    setIsBackgroundSidebarOpen(false);
+    toggleParticipantsList();
+  };
   const [isBackgroundSidebarOpen, setIsBackgroundSidebarOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
 
   const backgroundSidebarHandler = (newValue: boolean): void => {
     setIsBackgroundSidebarOpen(newValue);
+    if (newValue) {
+      setIsStatsListOpen(false);
+      if (isParticipantsListOpen) toggleParticipantsList();
+    }
 
     if (isBackgroundSidebarOpen && !newValue) {
       wrapperRef.current?.focus();
@@ -450,16 +465,21 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
             />
           )}
 
-          {isMobile && isParticipantsListOpen && (
+          {isMobile && (isParticipantsListOpen || isStatsListOpen) && (
             <CallingParticipantList
               handRaisedParticipants={handRaisedParticipants}
               callingRepository={callingRepository}
               conversation={conversation}
-              participants={participants}
+              participants={
+                isStatsListOpen
+                  ? [selfParticipant, ...participants.filter(p => p !== selfParticipant && !p.user.isMe)]
+                  : participants
+              }
+              showStats={isStatsListOpen}
               isModerator={isModerator}
               isSelfVerified={selfUser?.is_verified()}
               showParticipants={true}
-              onClose={toggleParticipantsList}
+              onClose={isStatsListOpen ? toggleStatsList : toggleParticipantSidebar}
             />
           )}
           {isMobile && isBackgroundSidebarOpen && (
@@ -517,7 +537,9 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
               propertiesRepository={propertiesRepository}
               isMuted={isMuted}
               isParticipantsListOpen={isParticipantsListOpen}
-              toggleParticipantsList={toggleParticipantsList}
+              toggleParticipantsList={toggleParticipantSidebar}
+              isStatsListOpen={isStatsListOpen}
+              toggleStatsList={toggleStatsList}
               canShareScreen={canShareScreen}
               conversation={conversation}
               mediaDevicesHandler={mediaDevicesHandler}
@@ -542,16 +564,21 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
           </>
         )}
       </div>
-      {!isMobile && isParticipantsListOpen && (
+      {!isMobile && (isParticipantsListOpen || isStatsListOpen) && (
         <CallingParticipantList
           handRaisedParticipants={handRaisedParticipants}
           callingRepository={callingRepository}
           conversation={conversation}
-          participants={participants}
+          participants={
+            isStatsListOpen
+              ? [selfParticipant, ...participants.filter(p => p !== selfParticipant && !p.user.isMe)]
+              : participants
+          }
+          showStats={isStatsListOpen}
           isModerator={isModerator}
           isSelfVerified={selfUser?.is_verified()}
           showParticipants={true}
-          onClose={toggleParticipantsList}
+          onClose={isStatsListOpen ? toggleStatsList : toggleParticipantSidebar}
         />
       )}
       {!isMobile && isBackgroundSidebarOpen && (

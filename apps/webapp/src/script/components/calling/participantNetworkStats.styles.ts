@@ -32,68 +32,20 @@ export const networkStatsToolbarIcon = (isOff: boolean): CSSObject => {
   };
 };
 
-export const networkStatsButton: CSSObject = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  width: 32,
-  height: 32,
-  padding: 0,
-  border: '1px solid transparent',
-  borderRadius: '50%',
-  background: 'rgba(24, 26, 29, 0.48)',
-  color: '#dce0e3',
-  opacity: 0.65,
-  cursor: 'pointer',
-  transition: 'opacity 150ms ease, background 150ms ease',
-  '&[data-hovered], &[data-pressed], &[aria-expanded="true"]': {opacity: 1, background: 'rgba(24, 26, 29, 0.8)'},
-  '&[data-focus-visible]': {opacity: 1, outline: '2px solid var(--accent-color)', outlineOffset: 2},
-};
-
-export const networkStatsPopover: CSSObject = {
-  width: 280,
-  maxWidth: 'calc(100vw - 24px)',
-  maxHeight: 'calc(100dvh - 32px)',
-  overflowY: 'auto',
-  background: 'var(--app-bg)',
-  color: 'var(--main-color)',
-  border: '1px solid var(--separator-color)',
-  borderRadius: 14,
-  boxShadow: '0 8px 32px rgba(0, 0, 0, 0.28)',
-  zIndex: 100,
-};
-
-export const networkStatsDialog: CSSObject = {
+export const networkStatsPanel: CSSObject = {
   padding: 16,
   outline: 'none',
   fontSize: 13,
-  header: {display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 14},
-  'header strong': {
-    display: 'block',
-    maxWidth: 200,
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-  },
   small: {display: 'block', color: 'var(--gray-60)', fontSize: 11, marginTop: 4},
-  'header button': {
-    border: 0,
-    background: 'transparent',
-    color: 'inherit',
-    cursor: 'pointer',
-    padding: 6,
-    alignSelf: 'flex-start',
-    borderRadius: 4,
-  },
   '.quality': {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-    padding: '10px 8px',
+    padding: '0 0 12px',
     background: 'var(--app-bg-secondary)',
     borderRadius: 8,
-    marginBottom: 4,
+    marginBottom: 8,
   },
   '.quality strong': {display: 'flex', alignItems: 'center', gap: 6, fontSize: 12},
   '.quality i': {width: 7, height: 7, background: '#27883e', borderRadius: '50%'},

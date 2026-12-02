@@ -1,3 +1,6 @@
+import {setStrings, setLocale} from '../../util/localizerUtil';
+import statsEnglish from '../../../i18n/en-US.json';
+import statsGerman from '../../../i18n/de-DE.json';
 import {fireEvent, render, screen} from '@testing-library/react';
 
 import {NetworkStatsChart} from './networkStatsChart';
@@ -27,8 +30,9 @@ describe('network chart inspection', () => {
       />,
     );
     const chart = screen.getByRole('img', {name: /Connection RTT history/});
-    jest.spyOn(chart, 'getBoundingClientRect').mockReturnValue({left: 0, top: 0, width: 240, height: 46} as DOMRect);
-    return chart as unknown as SVGElement;
+    if (!(chart instanceof SVGElement)) throw new Error('Expected an SVG chart');
+    jest.spyOn(chart, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 240, 46));
+    return chart;
   };
 
   it('shows time and the nearest actual measurement, without interpolating at twenty-second intervals', () => {
@@ -62,4 +66,10 @@ describe('network chart inspection', () => {
     expect(screen.getByText('330 ms')).toBeInTheDocument();
     expect(screen.getByText('Peak 300 ms')).toBeInTheDocument();
   });
+});
+
+// Use real locale strings for the statistics UI assertions.
+beforeAll(() => {
+  setStrings({en: statsEnglish, de: statsGerman});
+  setLocale('en');
 });

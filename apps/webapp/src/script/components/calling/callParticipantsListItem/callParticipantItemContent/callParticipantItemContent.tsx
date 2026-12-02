@@ -39,6 +39,7 @@ interface CallParticipantItemContentProps {
   user: User;
   isAudioEstablished: boolean;
   isSelf?: boolean;
+  subtitle?: string;
   showContextMenu: boolean;
   onDropdownClick: (event: React.MouseEvent<HTMLButtonElement>) => void;
 }
@@ -47,6 +48,7 @@ export const CallParticipantItemContent: FunctionComponent<CallParticipantItemCo
   user,
   isAudioEstablished,
   isSelf = false,
+  subtitle,
   showContextMenu,
   onDropdownClick,
 }: CallParticipantItemContentProps) => {
@@ -72,6 +74,9 @@ export const CallParticipantItemContent: FunctionComponent<CallParticipantItemCo
             </button>
           )}
         </div>
+        {subtitle && (
+          <small css={{color: 'var(--gray-60)', fontSize: 11, fontWeight: 'normal', marginTop: 2}}>{subtitle}</small>
+        )}
       </div>
     </div>
   );

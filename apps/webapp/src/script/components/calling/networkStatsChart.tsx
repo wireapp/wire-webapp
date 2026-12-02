@@ -18,6 +18,7 @@
  */
 
 import {useId, useState, type ReactNode} from 'react';
+import {translate} from '../../util/localizerUtil';
 
 import {
   NETWORK_STATS_HISTORY_WINDOW_MS,
@@ -39,7 +40,7 @@ const lineWidth = 1.5;
 const scaleHeadroom = 1.1;
 const markerRadius = 3;
 
-export const historyColors = {bitrate: '#c43c91', jitter: '#8864c4', loss: '#358f9b'} as const;
+export const historyColors = {bitrate: '#c43c91', jitter: '#8864c4', loss: '#358f9b'};
 export type HistoryPoint = {receivedAt: number; value: number};
 
 export const videoIsAvailable = (track: NetworkAudioMetrics | NetworkVideoMetrics): track is NetworkVideoMetrics => {
@@ -229,7 +230,9 @@ export const NetworkStatsChart = ({
           visibility: hoveredPoint === undefined ? 'visible' : 'hidden',
         }}
       >
-        {segments.length === 0 ? 'No measurements yet' : `Peak ${format(peak)}`}
+        {segments.length === 0
+          ? translate('videoCallStatsNoMeasurements')
+          : translate('videoCallStatsPeak', {value: format(peak)})}
       </div>
       {hoveredPoint !== undefined && (
         <div
@@ -281,7 +284,7 @@ export const NetworkStatsChart = ({
         </div>
         <svg
           role="img"
-          aria-label={`${label} history over the last five minutes`}
+          aria-label={translate('videoCallStatsHistoryLabel', {label})}
           viewBox={`0 0 ${width} ${height}`}
           preserveAspectRatio="none"
           aria-describedby={hoveredPoint === undefined ? undefined : tooltipId}
@@ -292,8 +295,8 @@ export const NetworkStatsChart = ({
               setHover(null);
               return;
             }
-            const exactTime = (event.target as SVGElement).dataset.historyTime;
-            if (exactTime !== undefined) {
+            const exactTime = event.target instanceof Element ? event.target.getAttribute('data-history-time') : null;
+            if (exactTime !== null && exactTime.trim() !== '' && Number.isFinite(Number(exactTime))) {
               setHover({time: Number(exactTime), exact: true});
               return;
             }

@@ -1,7 +1,7 @@
 import {NetworkStatsHistory, NETWORK_STATS_HISTORY_WINDOW_MS} from './networkStatsHistory';
 import type {ParticipantNetworkSample} from './participantNetworkStats';
-import {Participant} from './Participant';
-import {User} from '../entity/User';
+import {Participant} from './participant';
+import {User} from '../entity/user';
 import {translateForTest} from '../../util/test/translateForTest';
 
 const sample = (): ParticipantNetworkSample => {
@@ -9,7 +9,7 @@ const sample = (): ParticipantNetworkSample => {
 };
 
 describe('call-local network statistics history', () => {
-  const onExpiry = jest.fn();
+  const onExpiry = jest.fn<void, []>();
   let history: NetworkStatsHistory;
   beforeEach(() => {
     jest.useFakeTimers();
