@@ -86,14 +86,14 @@ type-check:
 build-server:
     rimraf apps/server/build/server
     node "{{native_typescript_compiler_path}}" --project apps/server/tsconfig.build.json --outDir apps/server/build/server
-    WIRE_WEBAPP_SERVER_OUTPUT_PATH=apps/server/build/server node apps/server/bin/copyServerAssets.js
+    WIRE_WEBAPP_SERVER_OUTPUT_PATH=apps/server/build/server node apps/server/bin/copyServerAssets.mts
 
 # Type-check and bundle the production server with its runtime assets.
 [group('build')]
 build-server-bundle:
     node "{{native_typescript_compiler_path}}" --project apps/server/tsconfig.build.json --noEmit
     rspack build --config apps/server/rspack.config.mts --json=apps/server/build/server-bundle-stats.json
-    WIRE_WEBAPP_SERVER_OUTPUT_PATH=apps/server/build/bundle node apps/server/bin/copyServerAssets.js --bundle
+    WIRE_WEBAPP_SERVER_OUTPUT_PATH=apps/server/build/bundle node apps/server/bin/copyServerAssets.mts --bundle
 
 # Assemble the bundle with an existing webapp build and its shared metadata.
 [group('build')]
@@ -115,14 +115,14 @@ build-webapp-internal:
 [group('build')]
 package-server-internal: build-server-bundle build-webapp-internal
     node apps/server/bin/assembleBuild.mts internal artifact
-    node tools/serverPackaging/zip.js
+    node tools/serverPackaging/zip.mjs
 
 # Build, verify, and package the public server deployment artifact as a ZIP.
 [group('build')]
 package-server-public: build-server-bundle build-webapp-public
     node apps/server/bin/assembleBuild.mts public artifact
     node tools/buildArtifact/verifyPublicProductionBundle.ts
-    node tools/serverPackaging/zip.js
+    node tools/serverPackaging/zip.mjs
 
 # Build the development webapp with Rspack.
 [group('build')]
@@ -142,7 +142,7 @@ prepare-development-server:
     rimraf apps/server/dist apps/server/build/metadata
     WIRE_WEBAPP_BUILD_METADATA_PATH=apps/server/build/metadata/version.json node apps/server/bin/generateVersionFile.mts
     node "{{native_typescript_compiler_path}}" --project apps/server/tsconfig.build.json --incremental
-    WIRE_WEBAPP_SERVER_OUTPUT_PATH=apps/server/dist node apps/server/bin/copyServerAssets.js
+    WIRE_WEBAPP_SERVER_OUTPUT_PATH=apps/server/dist node apps/server/bin/copyServerAssets.mts
     cp apps/server/build/metadata/version.json apps/server/dist/version.json
 
 # Compile the server once, then watch its sources and restart the server.
@@ -169,19 +169,29 @@ run-development-server:
 # Configure the webapp, generate its React icon components, and validate their types.
 [group('setup')]
 configure-webapp:
-    cd apps/webapp && node ../../tools/configuration/cli.mts ./.copyconfigrc.js
-    cd apps/webapp && ts-node ./bin/generateReactIcons.ts
+    cd apps/webapp && node ../../tools/configuration/cli.mts
+    cd apps/webapp && node ./bin/generateReactIcons.mts
     cd apps/webapp && node "{{native_typescript_compiler_path}}" --project ./tsconfig.generated-icons.json --noEmit
 
 # Build and publish a Docker image after packaging the application.
 [group('release')]
 docker *dockerArguments:
-    node ./tools/dockerPublication/pushDocker.js "$@"
+    node ./tools/dockerPublication/pushDocker.mts "$@"
 
 # Run all unit tests with native Jest multi-project execution.
 [group('testing')]
 test *jestArguments:
     jest --config ./jest.config.js "$@"
+
+# Run the migrated unit test projects together with Vitest.
+[group('testing')]
+test-vitest *vitestArguments:
+    vitest run --config ./vitest.config.mts "$@"
+
+# Run the migrated unit test projects in Vitest watch mode.
+[group('testing')]
+test-vitest-watch *vitestArguments:
+    vitest watch --config ./vitest.config.mts "$@"
 
 # Run Playwright with the webapp's shared configuration.
 [group('testing')]
@@ -209,12 +219,12 @@ test-watch:
 # Extract i18next strings from webapp JavaScript, HTML, and template files.
 [group('translation')]
 translate-extract:
-    cd apps/webapp && i18next-scanner --config ../../i18next-scanner.config.js 'src/{page,script}/**/*.{js,html,htm}'
+    cd apps/webapp && i18next-scanner --config ../../i18next-scanner.config.cjs 'src/{page,script}/**/*.{js,html,htm}'
 
 # Extract FormatJS strings and merge them into the canonical English source file.
 [group('translation')]
 translate-merge:
-    cd apps/webapp && formatjs extract --format './bin/translationsExtractFormatter.js' --out-file './src/i18n/en-US.json' 'src/**/*.{ts,tsx,js,jsx}' --ignore 'src/**/*.d.ts' --additional-function-names t
+    cd apps/webapp && formatjs extract --format './bin/translationsExtractFormatter.mjs' --out-file './src/i18n/en-US.json' 'src/**/*.{ts,tsx,js,jsx}' --ignore 'src/**/*.d.ts' --additional-function-names t
 
 # Validate translated locale placeholders against the canonical English source.
 [group('translation')]

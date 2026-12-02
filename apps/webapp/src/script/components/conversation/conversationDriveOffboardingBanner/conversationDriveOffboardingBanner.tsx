@@ -17,19 +17,27 @@
  *
  */
 
-const {copySync}: typeof import('fs-extra') = require('fs-extra');
+import type {FunctionComponent} from 'react';
 
-const {resolve}: typeof import('node:path') = require('node:path');
+import {bannerStyles} from './conversationDriveOffboardingBanner.styles';
 
-function copyTelemetryAsset(serverOutputDirectory: string): void {
-  const sourceFilePath = require.resolve('countly-sdk-web/lib/countly.min.js');
-  const destinationFilePath = resolve(serverOutputDirectory, 'libs/wire/telemetry/embed.js');
+import {InfoIcon} from '../../../uiKit/dataDisplay/icon/infoIcon';
 
-  copySync(sourceFilePath, destinationFilePath);
+interface ConversationDriveOffboardingBannerProps {
+  title: string;
+  description: string;
 }
 
-export type TelemetryAssetFunctions = {
-  readonly copyTelemetryAsset: typeof copyTelemetryAsset;
+export const ConversationDriveOffboardingBanner: FunctionComponent<ConversationDriveOffboardingBannerProps> = ({
+  title,
+  description,
+}) => {
+  return (
+    <div css={bannerStyles} role="status" data-uie-name="drive-offboarding-banner">
+      <InfoIcon aria-hidden="true" />
+      <span>
+        <strong>{title}</strong> {description}
+      </span>
+    </div>
+  );
 };
-
-module.exports = {copyTelemetryAsset};

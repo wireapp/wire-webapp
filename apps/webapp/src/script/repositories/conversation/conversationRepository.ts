@@ -142,7 +142,7 @@ import * as LegalHoldEvaluator from '../../legalHold/legalHoldEvaluator';
 import type {MappedEvent} from '../../legalHold/legalHoldEvaluator';
 import {MessageCategory} from '../../message/messageCategory';
 import {SystemMessageType} from '../../message/systemMessageType';
-import {ensureMLSGroupIsEstablished, initMLSGroupConversation} from '../../mls';
+import {ensureMLSGroupIsEstablished} from '../../mls';
 import {Core} from '../../service/coreSingleton';
 import {ServerTimeHandler} from '../../time/serverTimeHandler';
 import {getNextItem} from '../../util/arrayUtil';
@@ -4649,30 +4649,6 @@ export class ConversationRepository {
     const updatedMessageEntity = await this.updateMessageUserEntities(messageEntity);
     if (!isNullOrUndefined(conversationEntity) && !isNullOrUndefined(updatedMessageEntity)) {
       conversationEntity.addMessage(updatedMessageEntity);
-    }
-
-    /**
-     * if user joins a mls conversation using a guest link they do not receive a welcome message
-     * and we only receive the group creation event instead
-     * In this case we need to establish the mls group conversation
-     */
-    const isMLSConversation = isMLSCapableConversation(conversationEntity);
-
-    if (isMLSConversation) {
-      const isAlreadyEstablished = await this.conversationService.isMLSGroupEstablishedLocally(
-        conversationEntity.groupId,
-      );
-
-      const selfUser = this.userState.self();
-
-      if (isNullOrUndefined(selfUser?.qualifiedId)) {
-        throw new Error('Self user qualified ID is not defined');
-      }
-
-      // If the group is not established yet, we need to establish it
-      if (!isAlreadyEstablished) {
-        await initMLSGroupConversation(conversationEntity, this, {core: this.core});
-      }
     }
 
     return {conversationEntity, messageEntity: updatedMessageEntity};

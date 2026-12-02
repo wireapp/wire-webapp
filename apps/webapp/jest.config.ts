@@ -19,6 +19,8 @@
 
 import type {Config} from 'jest';
 import {createRequire} from 'node:module';
+
+// The shared root Jest configuration remains CommonJS until the Jest migration.
 const rootJestConfiguration = createRequire(import.meta.url)('../../jest.config.js') as Pick<
   Config,
   'coverageReporters' | 'reporters'
@@ -99,6 +101,7 @@ const config: Config = {
   // Override transform to use babel-jest for webapp (uses React automatic runtime with Emotion)
   transform: {
     '^.+\\.mjs$': 'babel-jest',
+    '^.+\\.mts$': 'babel-jest',
     '^.+\\.[tj]sx?$': 'babel-jest',
   },
 };
