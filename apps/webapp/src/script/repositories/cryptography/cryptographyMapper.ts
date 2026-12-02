@@ -598,7 +598,10 @@ export class CryptographyMapper {
     return {
       data: {
         cleared_timestamp: cleared.clearedTimestamp.toString(),
-        qualifiedConversationId: cleared.qualifiedConversationId as QualifiedId,
+        qualifiedConversationId: (cleared.qualifiedConversationId ?? {
+          id: cleared.conversationId,
+          domain: '',
+        }) as QualifiedId,
       },
       type: CONVERSATION_EVENT.MEMBER_UPDATE,
     };
@@ -711,7 +714,10 @@ export class CryptographyMapper {
   private _mapHidden(hidden: MessageHide): MappedHidden {
     return {
       data: {
-        qualifiedConversationId: hidden.qualifiedConversationId as QualifiedId,
+        qualifiedConversationId: (hidden.qualifiedConversationId ?? {
+          id: hidden.conversationId,
+          domain: '',
+        }) as QualifiedId,
         message_id: hidden.messageId,
       },
       type: ClientEvent.CONVERSATION.MESSAGE_HIDDEN,
@@ -728,7 +734,10 @@ export class CryptographyMapper {
   private _mapLastRead(lastRead: LastRead): MappedLastRead {
     return {
       data: {
-        qualifiedConversationId: lastRead.qualifiedConversationId as QualifiedId,
+        qualifiedConversationId: (lastRead.qualifiedConversationId ?? {
+          id: lastRead.conversationId,
+          domain: '',
+        }) as QualifiedId,
         last_read_timestamp: lastRead.lastReadTimestamp.toString(),
       },
       type: CONVERSATION_EVENT.MEMBER_UPDATE,

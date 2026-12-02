@@ -2154,6 +2154,56 @@ describe('ConversationRepository', () => {
 
   describe('handleConversationEvent', () => {
     it.each([GenericMessageType.LAST_READ, GenericMessageType.CLEARED, GenericMessageType.HIDDEN])(
+      'applies a legacy %s to the cached target without losing its domain',
+      async content => {
+        const repository = requireValueForTest(testFactory.conversation_repository);
+        const target = {id: createUuid(), domain: 'remote.wire.test'};
+        const conversation = _generateConversation({id: target});
+        await repository['saveConversation'](conversation);
+        const selfUser = generateUser();
+        const timestamp = Date.now();
+        jest.spyOn(repository['userState'], 'self').mockReturnValue(selfUser);
+        const fetchConversation = jest.spyOn(repository['conversationService'], 'getConversationById');
+        const clearContent = spyOn(repository as any, 'clearConversationContent').and.returnValue(Promise.resolve());
+        const hideMessage = jest.spyOn(repository['messageRepository'], 'deleteMessageById').mockResolvedValue(1);
+        const envelope = createMessageAddEvent({
+          overrides: {
+            from: selfUser.id,
+            conversation: selfConversation.id,
+            qualified_conversation: selfConversation.qualifiedId,
+          },
+        });
+        const message = GenericMessage.fromObject({
+          messageId: createUuid(),
+          [content]: {
+            conversationId: target.id,
+            lastReadTimestamp: timestamp,
+            clearedTimestamp: timestamp,
+            messageId: 'message-to-hide',
+          },
+        });
+        const decoded = GenericMessage.decode(GenericMessage.encode(message).finish());
+        const event = await new CryptographyMapper().mapGenericMessage(decoded, envelope);
+        assertNotNullOrUndefined(event);
+
+        await repository['handleConversationEvent'](
+          event as Parameters<ConversationRepository['handleConversationEvent']>[0],
+        );
+
+        expect(fetchConversation).not.toHaveBeenCalled();
+        expect(repository['conversationState'].findConversation(target)).toBe(conversation);
+        expect(conversation.qualifiedId).toEqual(target);
+        if (content === GenericMessageType.LAST_READ) {
+          expect(conversation.last_read_timestamp()).toBe(timestamp);
+        } else if (content === GenericMessageType.CLEARED) {
+          expect(clearContent).toHaveBeenCalledWith(conversation, timestamp);
+        } else {
+          expect(hideMessage).toHaveBeenCalledWith(conversation, 'message-to-hide');
+        }
+      },
+    );
+
+    it.each([GenericMessageType.LAST_READ, GenericMessageType.CLEARED, GenericMessageType.HIDDEN])(
       'fetches and caches the qualified target of %s before the group is locally available',
       async content => {
         const repository = requireValueForTest(testFactory.conversation_repository);
