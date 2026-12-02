@@ -17,6 +17,8 @@
  *
  */
 
+import {clearAllMocks, spyOn} from '@vitest/spy';
+
 import {AxiosError, AxiosResponse} from 'axios';
 
 import {
@@ -32,6 +34,10 @@ import {
 import {BackendError, BackendErrorLabel} from '../../http';
 
 describe('NotificationAPI', () => {
+  beforeEach(() => {
+    clearAllMocks();
+  });
+
   afterEach(async () => {
     await fireAndForgetInvokerForTest.waitUntilAllSettled();
     expect(reportedDetachedErrors.splice(0)).toEqual([]);
@@ -45,7 +51,7 @@ describe('NotificationAPI', () => {
 
   describe('"getAllNotifications"', () => {
     it('returns a list of notifications', async () => {
-      jest.spyOn(client, 'sendJSON').mockImplementationOnce(() => {
+      spyOn(client, 'sendJSON').mockImplementationOnce(() => {
         return Promise.resolve<AxiosResponse>({
           status: 200,
           data: {...mockedResultData},
@@ -66,7 +72,7 @@ describe('NotificationAPI', () => {
           data: {},
         } as AxiosResponse,
       } as AxiosError;
-      jest.spyOn(client, 'sendJSON').mockImplementationOnce(() => {
+      spyOn(client, 'sendJSON').mockImplementationOnce(() => {
         return Promise.reject<AxiosResponse>(ErrorResponse);
       });
       const result = await getAllNotificationsResult();
@@ -83,7 +89,7 @@ describe('NotificationAPI', () => {
           data: {...mockedResultData},
         } as AxiosResponse,
       } as AxiosError;
-      jest.spyOn(client, 'sendJSON').mockImplementationOnce(() => {
+      spyOn(client, 'sendJSON').mockImplementationOnce(() => {
         return Promise.reject<AxiosResponse>(ErrorResponse);
       });
       const result = await getAllNotificationsResult();
@@ -98,8 +104,7 @@ describe('NotificationAPI', () => {
       //first call returns not found backend error
       //function gets called again without 'since' param under the hood
       //second call returns all the notifications with id of missed notification
-      jest
-        .spyOn(client, 'sendJSON')
+      spyOn(client, 'sendJSON')
         .mockImplementationOnce(() => {
           return Promise.reject(ErrorResponse);
         })
@@ -124,8 +129,7 @@ describe('NotificationAPI', () => {
       //function gets called again without 'since' param under the hood
       //second call returns the first page of notifications with has_more
       //third call returns next page of notifications
-      jest
-        .spyOn(client, 'sendJSON')
+      spyOn(client, 'sendJSON')
         .mockImplementationOnce(() => {
           return Promise.reject(ErrorResponse);
         })
@@ -161,8 +165,7 @@ describe('NotificationAPI', () => {
         } as AxiosResponse,
       } as AxiosError;
 
-      jest
-        .spyOn(client, 'sendJSON')
+      spyOn(client, 'sendJSON')
         .mockImplementationOnce(() => {
           return Promise.reject(ErrorResponse);
         })

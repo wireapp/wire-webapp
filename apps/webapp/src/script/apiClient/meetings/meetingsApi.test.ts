@@ -17,6 +17,8 @@
  *
  */
 
+import {clearAllMocks, spyOn} from '@vitest/spy';
+
 import {nodePlatform} from '../shims/node/platform';
 
 import {createFireAndForgetInvoker, type FireAndForgetInvoker} from '@enormora/fire-and-forget';
@@ -34,6 +36,10 @@ const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
 });
 
 describe('MeetingsAPI', () => {
+  beforeEach(() => {
+    clearAllMocks();
+  });
+
   afterEach(async () => {
     await fireAndForgetInvokerForTest.waitUntilAllSettled();
     expect(reportedDetachedErrors.splice(0)).toEqual([]);
@@ -93,13 +99,13 @@ describe('MeetingsAPI', () => {
   it('sends meeting requests through the versioned HTTP client', async () => {
     using client = new APIClient({...testConfig, platform: nodePlatform});
 
-    jest.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
+    spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
       data: {supported: [MINIMUM_API_VERSION, 17], domain: 'test.zinfra.io'},
     } as never);
 
     await client.useVersion(MINIMUM_API_VERSION, 17);
 
-    const sendJSONSpy = jest.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: []} as never);
+    const sendJSONSpy = spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: []} as never);
 
     await client.api.meetings.getMeetingsList();
 
@@ -115,13 +121,13 @@ describe('MeetingsAPI', () => {
   it('throws when meeting responses fail schema validation', async () => {
     using client = new APIClient({...testConfig, platform: nodePlatform});
 
-    jest.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
+    spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
       data: {supported: [MINIMUM_API_VERSION, 17], domain: 'test.zinfra.io'},
     } as never);
 
     await client.useVersion(MINIMUM_API_VERSION, 17);
 
-    jest.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: [{title: 'invalid'}]} as never);
+    spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: [{title: 'invalid'}]} as never);
 
     await expect(client.api.meetings.getMeetingsList()).rejects.toBeInstanceOf(ZodError);
   });
@@ -129,13 +135,13 @@ describe('MeetingsAPI', () => {
   it('returns parsed meeting responses for valid payloads', async () => {
     using client = new APIClient({...testConfig, platform: nodePlatform});
 
-    jest.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
+    spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
       data: {supported: [MINIMUM_API_VERSION, 17], domain: 'test.zinfra.io'},
     } as never);
 
     await client.useVersion(MINIMUM_API_VERSION, 17);
 
-    jest.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: validMeeting} as never);
+    spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: validMeeting} as never);
 
     const meeting = await client.api.meetings.getMeeting({id: 'meeting-id', domain: 'example.com'});
 
@@ -145,13 +151,13 @@ describe('MeetingsAPI', () => {
   it('returns parsed create meeting responses with embedded conversation', async () => {
     using client = new APIClient({...testConfig, platform: nodePlatform});
 
-    jest.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
+    spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
       data: {supported: [MINIMUM_API_VERSION, 17], domain: 'test.zinfra.io'},
     } as never);
 
     await client.useVersion(MINIMUM_API_VERSION, 17);
 
-    const sendJSONSpy = jest.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({
+    const sendJSONSpy = spyOn(client.transport.http, 'sendJSON').mockResolvedValue({
       data: validMeetingWithConversation,
     } as never);
 
@@ -182,13 +188,13 @@ describe('MeetingsAPI', () => {
   it('returns parsed update meeting responses with embedded conversation', async () => {
     using client = new APIClient({...testConfig, platform: nodePlatform});
 
-    jest.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
+    spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
       data: {supported: [MINIMUM_API_VERSION, 17], domain: 'test.zinfra.io'},
     } as never);
 
     await client.useVersion(MINIMUM_API_VERSION, 17);
 
-    jest.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: validMeetingWithConversation} as never);
+    spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: validMeetingWithConversation} as never);
 
     const meeting = await client.api.meetings.updateMeeting(
       {id: 'meeting-id', domain: 'example.com'},
@@ -208,13 +214,13 @@ describe('MeetingsAPI', () => {
   it('deletes a meeting by qualified id', async () => {
     using client = new APIClient({...testConfig, platform: nodePlatform});
 
-    jest.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
+    spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
       data: {supported: [MINIMUM_API_VERSION, 17], domain: 'test.zinfra.io'},
     } as never);
 
     await client.useVersion(MINIMUM_API_VERSION, 17);
 
-    const sendJSONSpy = jest.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: undefined} as never);
+    const sendJSONSpy = spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: undefined} as never);
 
     await client.api.meetings.deleteMeeting({id: 'meeting-id', domain: 'example.com'});
 
@@ -271,13 +277,13 @@ describe('MeetingsAPI', () => {
   ] as const)('disables infinite network retries for %s', async (_name, callMeetingsApi, responseData) => {
     using client = new APIClient({...testConfig, platform: nodePlatform});
 
-    jest.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
+    spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
       data: {supported: [MINIMUM_API_VERSION, 17], domain: 'test.zinfra.io'},
     } as never);
 
     await client.useVersion(MINIMUM_API_VERSION, 17);
 
-    const sendJSONSpy = jest.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: responseData} as never);
+    const sendJSONSpy = spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: responseData} as never);
 
     await callMeetingsApi(client.api.meetings);
 

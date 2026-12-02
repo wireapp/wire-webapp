@@ -17,6 +17,8 @@
  *
  */
 
+import {clearAllMocks, fn} from '@vitest/spy';
+
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import type {Config} from './config';
@@ -35,8 +37,8 @@ function createPriorityQueue(options: Partial<Config> = {}): PriorityQueue {
 }
 
 describe('PriorityQueue', () => {
-  beforeAll(() => {
-    jest.useRealTimers();
+  beforeEach(() => {
+    clearAllMocks();
   });
 
   let queue: PriorityQueue;
@@ -178,7 +180,7 @@ describe('PriorityQueue', () => {
     });
 
     it('does not retry execution with maxRetries set to 0', async () => {
-      const task = jest.fn().mockReturnValue(Promise.reject(new Error('nope')));
+      const task = fn().mockReturnValue(Promise.reject(new Error('nope')));
 
       queue = createPriorityQueue({maxRetries: 0});
       try {
@@ -190,7 +192,7 @@ describe('PriorityQueue', () => {
     });
 
     it('does retry execution with maxRetries set to 1', async () => {
-      const task = jest.fn().mockReturnValue(Promise.reject(new Error('nope')));
+      const task = fn().mockReturnValue(Promise.reject(new Error('nope')));
 
       queue = createPriorityQueue({maxRetries: 1});
       try {
@@ -213,7 +215,7 @@ describe('PriorityQueue', () => {
       const secondRequest = queue.add(() => {
         return requestCompletion;
       }, Priority.LOW);
-      const deletedRequest = jest.fn(() => {
+      const deletedRequest = fn(() => {
         return requestCompletion;
       });
       const deletedRequestPromise = queue.add(deletedRequest, Priority.LOW, 'delete-me');
@@ -247,7 +249,7 @@ describe('PriorityQueue', () => {
       const runningRequest = queue.add(() => {
         return requestCompletion;
       });
-      const queuedRequest = jest.fn(() => {
+      const queuedRequest = fn(() => {
         return requestCompletion;
       });
       const queuedRequestPromises = [queue.add(queuedRequest), queue.add(queuedRequest)];
