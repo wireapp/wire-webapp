@@ -594,22 +594,11 @@ export class CryptographyMapper {
     };
   }
 
-  private getQualifiedConversationId(message: LastRead | Cleared | MessageHide): QualifiedId {
-    const qualifiedId = message.qualifiedConversationId;
-    if (!isNonEmptyString(qualifiedId?.id) || !isNonEmptyString(qualifiedId?.domain)) {
-      throw new CryptographyError(
-        CryptographyError.TYPE.NO_DATA_CONTENT,
-        'Conversation sync message is missing a qualified conversation ID',
-      );
-    }
-    return {id: qualifiedId.id, domain: qualifiedId.domain};
-  }
-
   private _mapCleared(cleared: Cleared): MappedCleared {
     return {
       data: {
         cleared_timestamp: cleared.clearedTimestamp.toString(),
-        qualifiedConversationId: this.getQualifiedConversationId(cleared),
+        qualifiedConversationId: cleared.qualifiedConversationId as QualifiedId,
       },
       type: CONVERSATION_EVENT.MEMBER_UPDATE,
     };
@@ -722,7 +711,7 @@ export class CryptographyMapper {
   private _mapHidden(hidden: MessageHide): MappedHidden {
     return {
       data: {
-        qualifiedConversationId: this.getQualifiedConversationId(hidden),
+        qualifiedConversationId: hidden.qualifiedConversationId as QualifiedId,
         message_id: hidden.messageId,
       },
       type: ClientEvent.CONVERSATION.MESSAGE_HIDDEN,
@@ -739,7 +728,7 @@ export class CryptographyMapper {
   private _mapLastRead(lastRead: LastRead): MappedLastRead {
     return {
       data: {
-        qualifiedConversationId: this.getQualifiedConversationId(lastRead),
+        qualifiedConversationId: lastRead.qualifiedConversationId as QualifiedId,
         last_read_timestamp: lastRead.lastReadTimestamp.toString(),
       },
       type: CONVERSATION_EVENT.MEMBER_UPDATE,

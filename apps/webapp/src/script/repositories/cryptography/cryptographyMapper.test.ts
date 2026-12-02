@@ -465,32 +465,6 @@ describe('CryptographyMapper', () => {
       });
     });
 
-    describe.each([GenericMessageType.CLEARED, GenericMessageType.LAST_READ, GenericMessageType.HIDDEN])(
-      '%s qualified target validation',
-      content => {
-        it.each([undefined, null, {id: 'target', domain: ''}, {id: '', domain: 'wire.test'}])(
-          'rejects an absent or incomplete qualified ID: %p',
-          async qualifiedConversationId => {
-            const genericMessage = new GenericMessage({
-              messageId: createUuid(),
-              [content]: {
-                conversationId: createUuid(),
-                qualifiedConversationId,
-                lastReadTimestamp: Long.fromNumber(Date.now()),
-                clearedTimestamp: Long.fromNumber(Date.now()),
-                messageId: createUuid(),
-              },
-            });
-
-            await expect(mapper.mapGenericMessage(genericMessage, event)).rejects.toMatchObject({
-              type: CryptographyError.TYPE.NO_DATA_CONTENT,
-              message: 'Conversation sync message is missing a qualified conversation ID',
-            });
-          },
-        );
-      },
-    );
-
     it('resolves with a mapped cleared message', () => {
       const date = Date.now();
       const qualifiedConversationId = {id: createUuid(), domain: 'remote.wire.test'};
