@@ -19,10 +19,8 @@
 
 //@ts-check
 
-import axios, {type AxiosResponse} from 'axios';
 import {ensureDir, readFile, readdirSync, remove, writeFile} from 'fs-extra';
 import JSZip from 'jszip';
-import sinon from 'sinon';
 import {arrayFirst, assertDefined, objectEntries} from 'ts-extras';
 
 import {mkdtemp} from 'node:fs/promises';
@@ -53,30 +51,12 @@ async function createConfigurationArchive(): Promise<Buffer> {
   return archive.generateAsync({type: 'nodebuffer'});
 }
 
-function stubConfigurationArchiveDownload(downloadRequests: DownloadRequest[], archiveBytes: Buffer): void {
-  sinon.stub(axios, 'request').callsFake(async requestConfiguration => {
-    downloadRequests.push({
-      url: requestConfiguration.url ?? '',
-    });
-
-    return {
-      data: Readable.from([archiveBytes]),
-      status: 200,
-      statusText: 'OK',
-      headers: {},
-      config: requestConfiguration,
-    } as AxiosResponse<Readable>;
-  });
-}
-
 describe('CopyConfig', () => {
   beforeEach(async () => {
     temporaryDirectoryPath = await mkdtemp(path.join(tmpdir(), 'wire-configuration-test-'));
   });
 
   afterEach(async () => {
-    sinon.restore();
-
     const temporaryDirectoryPathForCleanup = getTemporaryDirectoryPath();
     temporaryDirectoryPath = undefined;
     await remove(temporaryDirectoryPathForCleanup);
@@ -203,8 +183,6 @@ describe('CopyConfig', () => {
       const downloadRequests: DownloadRequest[] = [];
       const archiveBytes = await createConfigurationArchive();
 
-      stubConfigurationArchiveDownload(downloadRequests, archiveBytes);
-
       const copyConfig = new CopyConfig({
         baseDir: REPOSITORY_DIRECTORY,
         files: {
@@ -214,7 +192,11 @@ describe('CopyConfig', () => {
         repositoryUrl: HTTPS_URL,
       });
 
-      await copyConfig.copy();
+      await copyConfig.copy(async url => {
+        downloadRequests.push({url});
+
+        return Readable.from([archiveBytes]);
+      });
 
       expect(downloadRequests).toStrictEqual([{url: ZIP_URL}]);
       expect(await readFile(path.join(OUTPUT_DIRECTORY, 'package.json'), 'utf8')).toBe(
@@ -231,8 +213,6 @@ describe('CopyConfig', () => {
     const downloadRequests: DownloadRequest[] = [];
     const archiveBytes = await createConfigurationArchive();
 
-    stubConfigurationArchiveDownload(downloadRequests, archiveBytes);
-
     const copyConfig = new CopyConfig({
       baseDir: REPOSITORY_DIRECTORY,
       files: {
@@ -242,12 +222,39 @@ describe('CopyConfig', () => {
       repositoryUrl: GIT_URL,
     });
 
-    await copyConfig.copy();
+    await copyConfig.copy(async url => {
+      downloadRequests.push({url});
+
+      return Readable.from([archiveBytes]);
+    });
 
     expect(downloadRequests).toStrictEqual([{url: ZIP_URL}]);
     expect(await readFile(path.join(OUTPUT_DIRECTORY, 'package.json'), 'utf8')).toBe(
       '{"name":"wire-web-config-default"}',
     );
+  });
+
+  it('reports archive stream errors', async () => {
+    const archiveStreamError = new Error('Configuration archive stream failed');
+    const archiveStream = new Readable({
+      read() {
+        this.destroy(archiveStreamError);
+      },
+    });
+    const copyConfig = new CopyConfig({
+      baseDir: path.join(getTemporaryDirectoryPath(), 'repository'),
+      files: {
+        './package.json': path.join(getTemporaryDirectoryPath(), 'output'),
+      },
+      forceDownload: true,
+      repositoryUrl: 'https://github.com/wireapp/wire-web-config-default#master',
+    });
+
+    await expect(
+      copyConfig.copy(async () => {
+        return archiveStream;
+      }),
+    ).rejects.toThrow(archiveStreamError);
   });
 
   describe('getFilesFromString', () => {
