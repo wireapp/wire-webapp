@@ -17,6 +17,8 @@
  *
  */
 
+import {createClock} from '@enormora/clock/clock';
+import type {Clock, TimeoutIdentifier} from '@enormora/clock/clock';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {TaskSchedulerStore} from './taskScheduler.store';
@@ -33,81 +35,95 @@ type ScheduleTaskParams = {
   persist?: boolean;
 };
 
-const activeTimeouts: Record<string, NodeJS.Timeout> = {};
-
-/**
- * Execute a task at a given time.
- *
- * @param task function to be executed
- * @param firingDate execution date
- * @param key unique key for the task
- */
-const addTask = ({fireAndForgetInvoker, task, firingDate, key, persist = false}: ScheduleTaskParams): void => {
-  const now = Date.now();
-  const execute = new Date(firingDate);
-  const delay = execute.getTime() - now;
-
-  if (TaskSchedulerStore.has(key)) {
-    TaskSchedulerStore.remove(key);
-  }
-  if (activeTimeouts[key] !== undefined) {
-    cancelTask(key);
-  }
-
-  const timeout = setTimeout(
-    () => {
-      fireAndForgetInvoker.fireAndForget(async () => {
-        logger.info(`Executing task with key "${key}"`);
-        delete activeTimeouts[key];
-        TaskSchedulerStore.remove(key);
-        await task();
-      });
-    },
-    delay > 0 ? delay : 0,
-  );
-
-  // add the task to the list of active tasks
-  activeTimeouts[key] = timeout;
-  if (persist) {
-    TaskSchedulerStore.add(key, firingDate);
-  }
-
-  logger.info(`New scheduled task to be executed at "${execute}" with key "${key}"`);
+type TaskSchedulerClock = Pick<Clock, 'currentUnixEpochMilliseconds' | 'setTimeout' | 'clearTimeout'>;
+type TaskSchedulerPersistence = Pick<typeof TaskSchedulerStore, 'get' | 'has' | 'add' | 'remove'>;
+export type TaskSchedulerDependencies = {
+  readonly clock: TaskSchedulerClock;
+  readonly persistence: TaskSchedulerPersistence;
 };
 
-/**
- * Cancel a scheduled task early
- *
- * @param key unique key for the task
- */
-const cancelTask = (key: string): void => {
-  const timeout = activeTimeouts[key];
-  if (timeout !== undefined) {
-    clearTimeout(timeout);
-    delete activeTimeouts[key];
-    logger.info(`Scheduled task with key "${key}" prematurely cleared`);
+type TaskSchedulerApi = {
+  readonly addTask: (options: ScheduleTaskParams) => void;
+  readonly cancelTask: (key: string) => void;
+  readonly continueTask: (options: Omit<ScheduleTaskParams, 'firingDate' | 'persist'>) => void;
+  readonly hasActiveTask: (key: string) => boolean;
+};
+
+export function createTaskScheduler(options: TaskSchedulerDependencies): TaskSchedulerApi {
+  const {clock, persistence} = options;
+  const activeTimeouts = new Map<string, TimeoutIdentifier>();
+
+  /**
+   * Execute a task at a given time.
+   *
+   * @param task function to be executed
+   * @param firingDate execution date
+   * @param key unique key for the task
+   */
+  function addTask(options: ScheduleTaskParams): void {
+    const {fireAndForgetInvoker, task, firingDate, key, persist = false} = options;
+    const execute = new Date(firingDate);
+    const delay = execute.getTime() - clock.currentUnixEpochMilliseconds;
+
+    if (persistence.has(key)) {
+      persistence.remove(key);
+    }
+    if (activeTimeouts.has(key)) {
+      cancelTask(key);
+    }
+
+    const timeoutIdentifier = clock.setTimeout(
+      () => {
+        fireAndForgetInvoker.fireAndForget(async () => {
+          logger.info(`Executing task with key "${key}"`);
+          activeTimeouts.delete(key);
+          persistence.remove(key);
+          await task();
+        });
+      },
+      delay > 0 ? delay : 0,
+    );
+
+    activeTimeouts.set(key, timeoutIdentifier);
+    if (persist) {
+      persistence.add(key, firingDate);
+    }
+
+    logger.info(`New scheduled task to be executed at "${execute}" with key "${key}"`);
   }
-};
 
-/**
- * Checks if a task has been scheduled in the past and reschedules it
- * @param task function to be executed
- * @param key unique key for the task
- */
-const continueTask = ({fireAndForgetInvoker, key, task}: Omit<ScheduleTaskParams, 'firingDate' | 'persist'>): void => {
-  const activeTaskEndTime = TaskSchedulerStore.get(key);
-  if (activeTaskEndTime !== undefined) {
-    addTask({fireAndForgetInvoker, task, firingDate: activeTaskEndTime, key, persist: true});
+  /**
+   * Cancel a scheduled task early
+   *
+   * @param key unique key for the task
+   */
+  function cancelTask(key: string): void {
+    const timeoutIdentifier = activeTimeouts.get(key);
+    if (timeoutIdentifier !== undefined) {
+      clock.clearTimeout(timeoutIdentifier);
+      activeTimeouts.delete(key);
+      logger.info(`Scheduled task with key "${key}" prematurely cleared`);
+    }
   }
-};
 
-const hasActiveTask = (key: string): boolean => {
-  return activeTimeouts[key] !== undefined;
-};
+  /**
+   * Checks if a task has been scheduled in the past and reschedules it
+   * @param task function to be executed
+   * @param key unique key for the task
+   */
+  function continueTask(options: Omit<ScheduleTaskParams, 'firingDate' | 'persist'>): void {
+    const {fireAndForgetInvoker, key, task} = options;
+    const activeTaskEndTime = persistence.get(key);
+    if (activeTaskEndTime !== undefined) {
+      addTask({fireAndForgetInvoker, task, firingDate: activeTaskEndTime, key, persist: true});
+    }
+  }
 
-export const TaskScheduler = {
-  addTask,
-  cancelTask,
-  continueTask,
-  hasActiveTask,
-};
+  function hasActiveTask(key: string): boolean {
+    return activeTimeouts.has(key);
+  }
+
+  return {addTask, cancelTask, continueTask, hasActiveTask};
+}
+
+export const TaskScheduler = createTaskScheduler({clock: createClock(), persistence: TaskSchedulerStore});

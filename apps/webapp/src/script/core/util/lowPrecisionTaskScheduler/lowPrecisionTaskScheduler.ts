@@ -17,108 +17,121 @@
  *
  */
 
+import {createClock} from '@enormora/clock/clock';
+import type {Clock, IntervalIdentifier} from '@enormora/clock/clock';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isObject} from '@sindresorhus/is';
 
 import {getLogger} from '../../../logger/getLogger';
 
-interface IntervalTask {
+type IntervalTask = {
   firingDate: number;
   task: () => PromiseLike<unknown> | void;
   fireAndForgetInvoker: FireAndForgetInvoker;
-}
+};
 
-interface ScheduleLowPrecisionTaskParams extends IntervalTask {
+type ScheduleLowPrecisionTaskParams = IntervalTask & {
   key: string;
   intervalDelay: number;
-}
+};
 
-interface CancelLowPrecisionTaskParams {
+type CancelLowPrecisionTaskParams = {
   key: string;
   intervalDelay: number;
-}
+};
+
+type LowPrecisionTaskSchedulerClock = Pick<Clock, 'currentUnixEpochMilliseconds' | 'setInterval' | 'clearInterval'>;
+type IntervalRegistration = {
+  readonly timeoutIdentifier: IntervalIdentifier;
+  tasks: Record<string, IntervalTask>;
+};
+
+export type LowPrecisionTaskSchedulerDependencies = {
+  readonly clock: LowPrecisionTaskSchedulerClock;
+};
 
 const logger = getLogger('@wireapp/core/TaskScheduler');
-const intervals: Record<number, {timeoutId: NodeJS.Timeout; tasks: Record<string, IntervalTask>}> = {};
 
-const addTask = ({
-  fireAndForgetInvoker,
-  key,
-  firingDate,
-  task,
-  intervalDelay,
-}: ScheduleLowPrecisionTaskParams): void => {
-  const existingIntervalId = intervals[intervalDelay]?.timeoutId;
-  if (existingIntervalId !== undefined) {
-    clearInterval(existingIntervalId);
-  }
+type LowPrecisionTaskSchedulerApi = {
+  readonly addTask: (options: ScheduleLowPrecisionTaskParams) => void;
+  readonly cancelTask: (options: CancelLowPrecisionTaskParams) => void;
+};
 
-  const tasks = intervals[intervalDelay]?.tasks ?? {};
+export function createLowPrecisionTaskScheduler(
+  options: LowPrecisionTaskSchedulerDependencies,
+): LowPrecisionTaskSchedulerApi {
+  const {clock} = options;
+  const intervals = new Map<number, IntervalRegistration>();
 
-  tasks[key] = {firingDate, task, fireAndForgetInvoker};
-
-  const timeoutId = setInterval(() => {
-    const nowTime = new Date().getTime();
-
-    const tasks = intervals[intervalDelay]?.tasks;
-
-    if (tasks === undefined) {
-      return;
+  function addTask(options: ScheduleLowPrecisionTaskParams): void {
+    const {fireAndForgetInvoker, key, firingDate, task, intervalDelay} = options;
+    const existingInterval = intervals.get(intervalDelay);
+    if (existingInterval !== undefined) {
+      clock.clearInterval(existingInterval.timeoutIdentifier);
     }
 
-    for (const key in tasks) {
-      const intervalTask = tasks[key];
+    const tasks = existingInterval?.tasks ?? {};
+    tasks[key] = {firingDate, task, fireAndForgetInvoker};
 
-      if (intervalTask === undefined) {
-        continue;
+    const timeoutIdentifier = clock.setInterval(() => {
+      const currentUnixEpochMilliseconds = clock.currentUnixEpochMilliseconds;
+      const scheduledTasks = intervals.get(intervalDelay)?.tasks;
+
+      if (scheduledTasks === undefined) {
+        return;
       }
 
-      if (intervalTask.firingDate <= nowTime) {
-        const {fireAndForgetInvoker, task} = intervalTask;
-        try {
-          logger.info(`Executing task with key "${key}"`);
-          delete tasks[key];
-          const taskCompletion = task();
+      for (const scheduledTaskKey in scheduledTasks) {
+        const intervalTask = scheduledTasks[scheduledTaskKey];
 
-          if (isObject(taskCompletion)) {
+        if (intervalTask === undefined) {
+          continue;
+        }
+
+        if (intervalTask.firingDate <= currentUnixEpochMilliseconds) {
+          const {fireAndForgetInvoker, task} = intervalTask;
+          try {
+            logger.info(`Executing task with key "${scheduledTaskKey}"`);
+            delete scheduledTasks[scheduledTaskKey];
+            const taskCompletion = task();
+
+            if (isObject(taskCompletion)) {
+              fireAndForgetInvoker.fireAndForget(async () => {
+                return taskCompletion;
+              });
+            }
+          } catch (error: unknown) {
             fireAndForgetInvoker.fireAndForget(async () => {
-              return taskCompletion;
+              throw error;
             });
+            return;
           }
-        } catch (error: unknown) {
-          fireAndForgetInvoker.fireAndForget(async () => {
-            throw error;
-          });
-          return;
         }
       }
-    }
-  }, intervalDelay);
+    }, intervalDelay);
 
-  logger.info(`New scheduled task to be executed at "${new Date(firingDate)}" with key "${key}"`);
-  intervals[intervalDelay] = {timeoutId, tasks};
-};
+    logger.info(`New scheduled task to be executed at "${new Date(firingDate)}" with key "${key}"`);
+    intervals.set(intervalDelay, {timeoutIdentifier, tasks});
+  }
 
-interface CancelLowPrecisionTaskParams {
-  key: string;
-  intervalDelay: number;
-}
+  function cancelTask(options: CancelLowPrecisionTaskParams): void {
+    const {intervalDelay, key} = options;
+    const intervalRegistration = intervals.get(intervalDelay);
+    if (intervalRegistration !== undefined) {
+      const newTasks = {...intervalRegistration.tasks};
+      delete newTasks[key];
 
-const cancelTask = ({intervalDelay, key}: CancelLowPrecisionTaskParams): void => {
-  if (intervals[intervalDelay] !== undefined) {
-    const tasks = intervals[intervalDelay].tasks ?? {};
+      intervalRegistration.tasks = newTasks;
 
-    const newTasks = {...tasks};
-    delete newTasks[key];
-
-    intervals[intervalDelay].tasks = newTasks;
-
-    logger.info(`Scheduled task with key "${key}" prematurely cleared`);
-    if (Object.keys(newTasks).length === 0) {
-      clearInterval(intervals[intervalDelay].timeoutId);
-      delete intervals[intervalDelay];
+      logger.info(`Scheduled task with key "${key}" prematurely cleared`);
+      if (Object.keys(newTasks).length === 0) {
+        clock.clearInterval(intervalRegistration.timeoutIdentifier);
+        intervals.delete(intervalDelay);
+      }
     }
   }
-};
 
-export const LowPrecisionTaskScheduler = {addTask, cancelTask};
+  return {addTask, cancelTask};
+}
+
+export const LowPrecisionTaskScheduler = createLowPrecisionTaskScheduler({clock: createClock()});

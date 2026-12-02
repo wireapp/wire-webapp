@@ -57,8 +57,8 @@ describe('buildFileDataMessage', () => {
     expect(decoded.asset?.preview?.remote?.assetId).toBe('thumbnail');
     expect(decoded.asset?.preview?.remote?.assetDomain).toBe('preview.wire.test');
     expect(decoded.asset?.preview?.remote?.assetToken).toBe('preview-token');
-    expect(decoded.asset?.preview?.remote?.otrKey).toEqual(preview.remote?.otrKey);
-    expect(decoded.asset?.preview?.remote?.sha256).toEqual(preview.remote?.sha256);
+    expect(Uint8Array.from(decoded.asset?.preview?.remote?.otrKey ?? [])).toEqual(preview.remote?.otrKey);
+    expect(Uint8Array.from(decoded.asset?.preview?.remote?.sha256 ?? [])).toEqual(preview.remote?.sha256);
     expect(decoded.asset?.preview?.mimeType).toBe('image/png');
     expect(decoded.asset?.preview?.image?.width).toBe(320);
   });

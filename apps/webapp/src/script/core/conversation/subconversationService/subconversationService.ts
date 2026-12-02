@@ -146,7 +146,7 @@ export class SubconversationService extends TypedEventEmitter<Events> {
         await this.mlsService.registerConversation(subconversationGroupId, [], {parentGroupId: groupId});
       } else {
         const epochUpdateTime = new Date(subconversationEpochTimestamp).getTime();
-        const epochAge = new Date().getTime() - epochUpdateTime;
+        const epochAge = this.clock.currentUnixEpochMilliseconds - epochUpdateTime;
 
         if (epochAge > TimeInMillis.DAY) {
           // If subconversation does exist, but it's older than 24h, delete and re-join

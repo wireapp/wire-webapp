@@ -18,6 +18,7 @@
  */
 
 import {createDeterministicClock, type DeterministicClock} from '@enormora/clock/deterministic-clock';
+import {clearAllMocks, fn, restoreAllMocks, spyOn} from '@vitest/spy';
 
 import {nodePlatform} from '../../../apiClient/shims/node/platform';
 
@@ -32,9 +33,9 @@ import {APIClient} from '../../../apiClient/apiClient';
 import {SubconversationService} from './subconversationService';
 
 import {MLSService, MLSServiceEvents} from '../../messagingProtocols/mls';
-import {CoreDatabase, openDB} from '../../storage/coreDb';
+import {CoreDatabase, deleteDB, openDB} from '../../storage/coreDb';
 import {constructFullyQualifiedClientId} from '../../util/fullyQualifiedClientIdUtils';
-import {createExecutingFireAndForgetInvokerForCoreTest} from '../../../../../test/core/jest.setup';
+import {createExecutingFireAndForgetInvokerForTest as createExecutingFireAndForgetInvokerForCoreTest} from '../../../commons/util/testUtils';
 
 type SubconversationServiceTestSetup = readonly [
   SubconversationService,
@@ -79,6 +80,7 @@ const getSubconversationResponse = ({
 };
 
 const apiClients: APIClient[] = [];
+const coreDatabases: CoreDatabase[] = [];
 const ASYNC_WORK_FLUSH_COUNT = 50;
 
 const waitForAsyncWork = async (condition: () => boolean): Promise<void> => {
@@ -103,21 +105,22 @@ const buildSubconversationService = async (
   apiClient.backendFeatures.isFederated = isFederated;
 
   const mlsService = {
-    conversationExists: jest.fn(),
-    wipeConversation: jest.fn(),
-    registerConversation: jest.fn(),
-    getEpoch: jest.fn(),
-    joinByExternalCommit: jest.fn(),
-    getGroupIdFromConversationId: jest.fn(),
-    exportSecretKey: jest.fn(),
-    getClientIds: jest.fn(),
-    renewKeyMaterial: jest.fn(),
-    on: jest.fn(),
-    off: jest.fn(),
-    removeClientsFromConversation: jest.fn(),
+    conversationExists: fn(),
+    wipeConversation: fn(),
+    registerConversation: fn(),
+    getEpoch: fn(),
+    joinByExternalCommit: fn(),
+    getGroupIdFromConversationId: fn(),
+    exportSecretKey: fn(),
+    getClientIds: fn(),
+    renewKeyMaterial: fn(),
+    on: fn(),
+    off: fn(),
+    removeClientsFromConversation: fn(),
   } as unknown as MLSService;
 
   const coreDatabase = await openDB('core-test-db');
+  coreDatabases.push(coreDatabase);
   const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
 
   const subconversationService = new SubconversationService(
@@ -133,18 +136,22 @@ const buildSubconversationService = async (
 };
 
 describe('SubconversationService', () => {
-  afterEach(() => {
+  afterEach(async () => {
     apiClients.forEach(client => {
       client.dispose();
     });
     apiClients.length = 0;
+    coreDatabases.forEach(coreDatabase => {
+      coreDatabase.close();
+    });
+    await Promise.all(coreDatabases.map(deleteDB));
+    coreDatabases.length = 0;
   });
 
   describe('joinConferenceSubconversation', () => {
     afterEach(() => {
-      jest.useRealTimers();
-      jest.restoreAllMocks();
-      jest.clearAllMocks();
+      restoreAllMocks();
+      clearAllMocks();
     });
 
     it('wipes group locally (if it exists) before registering a group if remote epoch is equal 0', async () => {
@@ -162,8 +169,8 @@ describe('SubconversationService', () => {
         subconversationId: SUBCONVERSATION_ID.CONFERENCE,
       });
 
-      jest.spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce(subconversationResponse);
-      jest.spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(true);
+      spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce(subconversationResponse);
+      spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(true);
 
       await subconversationService.joinConferenceSubconversation(parentConversationId, parentGroupId);
 
@@ -186,8 +193,8 @@ describe('SubconversationService', () => {
         subconversationId: SUBCONVERSATION_ID.CONFERENCE,
       });
 
-      jest.spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce(subconversationResponse);
-      jest.spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(false);
+      spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce(subconversationResponse);
+      spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(false);
 
       await subconversationService.joinConferenceSubconversation(parentConversationId, parentGroupId);
 
@@ -196,18 +203,18 @@ describe('SubconversationService', () => {
     });
 
     it('deletes conference subconversation from backend if group is already established and epoch is older than one day, then rejoins', async () => {
-      const [subconversationService, {apiClient, mlsService}] = await buildSubconversationService();
+      const [subconversationService, {apiClient, mlsService, clock}] = await buildSubconversationService();
 
       const parentConversationId = {id: 'parentConversationId', domain: 'domain'};
       const parentGroupId = 'parentGroupId';
       const subconversationGroupId = 'subconversationGroupId';
       const initialSubconversationEpoch = 1;
 
-      jest.useFakeTimers();
       const currentTimeISO = '2023-10-24T12:00:00.000Z';
-      jest.setSystemTime(new Date(currentTimeISO));
+      const currentUnixEpochMicroseconds = BigInt(Date.parse(currentTimeISO)) * 1_000n;
+      clock.setCurrentUnixEpochMicroseconds(currentUnixEpochMicroseconds);
 
-      jest.spyOn(apiClient.api.conversation, 'deleteSubconversation').mockResolvedValueOnce();
+      spyOn(apiClient.api.conversation, 'deleteSubconversation').mockResolvedValueOnce();
 
       // epoch time is older than 24h
       const epochTimestamp = '2023-10-23T11:00:00.000Z';
@@ -220,7 +227,7 @@ describe('SubconversationService', () => {
         subconversationId: SUBCONVERSATION_ID.CONFERENCE,
       });
 
-      jest.spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce(subconversationResponse);
+      spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce(subconversationResponse);
 
       // After deletion, epoch is 0
       const subconversationEpochAfterDeletion = 0;
@@ -232,12 +239,9 @@ describe('SubconversationService', () => {
         subconversationId: SUBCONVERSATION_ID.CONFERENCE,
       });
 
-      jest.spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce(subconversationResponse2);
+      spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce(subconversationResponse2);
 
-      await Promise.all([
-        subconversationService.joinConferenceSubconversation(parentConversationId, parentGroupId),
-        jest.runAllTimersAsync(),
-      ]);
+      await subconversationService.joinConferenceSubconversation(parentConversationId, parentGroupId);
 
       expect(apiClient.api.conversation.deleteSubconversation).toHaveBeenCalledWith(
         parentConversationId,
@@ -253,18 +257,18 @@ describe('SubconversationService', () => {
     });
 
     it('joins conference subconversation with external commit if group is already established and epoch is younger than one day', async () => {
-      const [subconversationService, {apiClient, mlsService}] = await buildSubconversationService();
+      const [subconversationService, {apiClient, mlsService, clock}] = await buildSubconversationService();
 
       const parentConversationId = {id: 'parentConversationId', domain: 'domain'};
       const subconversationGroupId = 'subconversationGroupId';
       const parentGroupId = 'parentGroupId';
       const subconversationEpoch = 1;
 
-      jest.useFakeTimers();
       const currentTimeISO = '2023-10-24T12:00:00.000Z';
-      jest.setSystemTime(new Date(currentTimeISO));
+      const currentUnixEpochMicroseconds = BigInt(Date.parse(currentTimeISO)) * 1_000n;
+      clock.setCurrentUnixEpochMicroseconds(currentUnixEpochMicroseconds);
 
-      jest.spyOn(apiClient.api.conversation, 'deleteSubconversation').mockResolvedValueOnce();
+      spyOn(apiClient.api.conversation, 'deleteSubconversation').mockResolvedValueOnce();
 
       // epoch time is younger than 24h
       const epochTimestamp = '2023-10-23T13:00:00.000Z';
@@ -277,12 +281,9 @@ describe('SubconversationService', () => {
         subconversationId: SUBCONVERSATION_ID.CONFERENCE,
       });
 
-      jest.spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce(subconversationResponse);
+      spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce(subconversationResponse);
 
-      await Promise.all([
-        subconversationService.joinConferenceSubconversation(parentConversationId, parentGroupId),
-        jest.runAllTimersAsync(),
-      ]);
+      await subconversationService.joinConferenceSubconversation(parentConversationId, parentGroupId);
 
       expect(apiClient.api.conversation.deleteSubconversation).not.toHaveBeenCalled();
       expect(mlsService.registerConversation).not.toHaveBeenCalled();
@@ -305,12 +306,12 @@ describe('SubconversationService', () => {
         subconversationId: SUBCONVERSATION_ID.CONFERENCE,
       });
 
-      jest.spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValue(subconversationResponse);
-      jest.spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(false);
+      spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValue(subconversationResponse);
+      spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(false);
 
-      jest
-        .spyOn(mlsService, 'registerConversation')
-        .mockRejectedValueOnce(new BackendError('', BackendErrorLabel.MLS_STALE_MESSAGE, StatusCode.CONFLICT));
+      spyOn(mlsService, 'registerConversation').mockRejectedValueOnce(
+        new BackendError('', BackendErrorLabel.MLS_STALE_MESSAGE, StatusCode.CONFLICT),
+      );
 
       await subconversationService.joinConferenceSubconversation(parentConversationId, parentGroupId);
 
@@ -320,7 +321,7 @@ describe('SubconversationService', () => {
     });
 
     it('joins by external commit when another client won the race to establish the subconversation', async () => {
-      const [subconversationService, {apiClient, mlsService}] = await buildSubconversationService();
+      const [subconversationService, {apiClient, mlsService, clock}] = await buildSubconversationService();
 
       const parentConversationId = {id: 'parentConversationId', domain: 'domain'};
       const parentGroupId = 'parentGroupId';
@@ -338,23 +339,22 @@ describe('SubconversationService', () => {
       // ...but by the time it commits, somebody else already did, so the epoch has moved on
       const establishedByOtherClient = getSubconversationResponse({
         epoch: 1,
-        epochTimestamp: new Date().toISOString(),
+        epochTimestamp: clock.currentDate.toISOString(),
         parentConversationId,
         groupId: subconversationGroupId,
         subconversationId: SUBCONVERSATION_ID.CONFERENCE,
       });
 
-      jest
-        .spyOn(apiClient.api.conversation, 'getSubconversation')
+      spyOn(apiClient.api.conversation, 'getSubconversation')
         .mockResolvedValueOnce(notEstablishedYet)
         .mockResolvedValueOnce(establishedByOtherClient);
-      jest.spyOn(mlsService, 'conversationExists').mockResolvedValue(false);
+      spyOn(mlsService, 'conversationExists').mockResolvedValue(false);
 
       // The rejected commit has to surface here, otherwise the join is considered successful while
       // this client stays behind the group's epoch and can never decrypt any media
-      jest
-        .spyOn(mlsService, 'registerConversation')
-        .mockRejectedValueOnce(new BackendError('', BackendErrorLabel.MLS_STALE_MESSAGE, StatusCode.CONFLICT));
+      spyOn(mlsService, 'registerConversation').mockRejectedValueOnce(
+        new BackendError('', BackendErrorLabel.MLS_STALE_MESSAGE, StatusCode.CONFLICT),
+      );
 
       await subconversationService.joinConferenceSubconversation(parentConversationId, parentGroupId);
 
@@ -363,22 +363,21 @@ describe('SubconversationService', () => {
     });
 
     it('retries stale external commits with bounded jittered backoff', async () => {
-      const random = jest.fn().mockReturnValueOnce(0).mockReturnValueOnce(1);
+      const random = fn<() => number>().mockReturnValueOnce(0).mockReturnValueOnce(1);
       const [subconversationService, {apiClient, mlsService, clock}] = await buildSubconversationService(false, random);
       const parentConversationId = {id: 'parentConversationId', domain: 'domain'};
       const parentGroupId = 'parentGroupId';
       const subconversationResponse = getSubconversationResponse({
         epoch: 1,
-        epochTimestamp: new Date().toISOString(),
+        epochTimestamp: clock.currentDate.toISOString(),
         parentConversationId,
         groupId: 'subconversationGroupId',
       });
       const staleMessage = new BackendError('', BackendErrorLabel.MLS_STALE_MESSAGE, StatusCode.CONFLICT);
 
-      const timeoutSpy = jest.spyOn(clock, 'setTimeout');
-      jest.spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValue(subconversationResponse);
-      const joinSpy = jest
-        .spyOn(mlsService, 'joinByExternalCommit')
+      const timeoutSpy = spyOn(clock, 'setTimeout');
+      spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValue(subconversationResponse);
+      const joinSpy = spyOn(mlsService, 'joinByExternalCommit')
         .mockRejectedValueOnce(staleMessage)
         .mockRejectedValueOnce(staleMessage)
         .mockRejectedValueOnce(staleMessage);
@@ -414,15 +413,15 @@ describe('SubconversationService', () => {
       const parentConversationId = {id: 'parentConversationId', domain: 'domain'};
       const staleMessage = new BackendError('', BackendErrorLabel.MLS_STALE_MESSAGE, StatusCode.CONFLICT);
 
-      jest.spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValue(
+      spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValue(
         getSubconversationResponse({
           epoch: 1,
-          epochTimestamp: new Date().toISOString(),
+          epochTimestamp: clock.currentDate.toISOString(),
           parentConversationId,
           groupId: 'subconversationGroupId',
         }),
       );
-      const joinSpy = jest.spyOn(mlsService, 'joinByExternalCommit').mockRejectedValue(staleMessage);
+      const joinSpy = spyOn(mlsService, 'joinByExternalCommit').mockRejectedValue(staleMessage);
 
       const join = subconversationService.joinConferenceSubconversation(parentConversationId, 'parentGroupId');
       const rejection = expect(join).rejects.toBe(staleMessage);
@@ -443,21 +442,21 @@ describe('SubconversationService', () => {
       const [subconversationService, {apiClient, mlsService, clock}] = await buildSubconversationService();
       const parentConversationId = {id: 'parentConversationId', domain: 'domain'};
       const staleMessage = new BackendError('', BackendErrorLabel.MLS_STALE_MESSAGE, StatusCode.CONFLICT);
-      jest.spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValue(
+      spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValue(
         getSubconversationResponse({
           epoch: 1,
-          epochTimestamp: new Date().toISOString(),
+          epochTimestamp: clock.currentDate.toISOString(),
           parentConversationId,
           groupId: 'subconversationGroupId',
         }),
       );
-      const joinSpy = jest.spyOn(mlsService, 'joinByExternalCommit').mockRejectedValue(staleMessage);
+      const joinSpy = spyOn(mlsService, 'joinByExternalCommit').mockRejectedValue(staleMessage);
 
       const subscription = subconversationService.subscribeToEpochUpdates(
         parentConversationId,
         'parentGroupId',
-        jest.fn(),
-        jest.fn(),
+        fn(),
+        fn(),
       );
       const rejection = expect(subscription).rejects.toMatchObject({name: 'AbortError'});
       await waitForAsyncWork(() => {
@@ -486,11 +485,11 @@ describe('SubconversationService', () => {
         subconversationId: SUBCONVERSATION_ID.CONFERENCE,
       });
 
-      jest.spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce(subconversationResponse);
-      jest.spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(false);
+      spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce(subconversationResponse);
+      spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(false);
 
       const updatedEpoch = 1n;
-      jest.spyOn(mlsService, 'getEpoch').mockResolvedValueOnce(updatedEpoch);
+      spyOn(mlsService, 'getEpoch').mockResolvedValueOnce(updatedEpoch);
 
       const response = await subconversationService.joinConferenceSubconversation(parentConversationId, parentGroupId);
 
@@ -523,7 +522,7 @@ describe('SubconversationService', () => {
         subconversationGroupId,
       );
 
-      jest.spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(false);
+      spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(false);
 
       await subconversationService.leaveConferenceSubconversation(parentConversationId);
       const groupId = await subconversationService.getSubconversationGroupId(
@@ -547,8 +546,8 @@ describe('SubconversationService', () => {
         subconversationGroupId,
       );
 
-      jest.spyOn(apiClient.api.conversation, 'deleteSubconversationSelf');
-      jest.spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(true);
+      spyOn(apiClient.api.conversation, 'deleteSubconversationSelf');
+      spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(true);
 
       await subconversationService.leaveConferenceSubconversation(parentConversationId);
       const groupId = await subconversationService.getSubconversationGroupId(
@@ -586,7 +585,7 @@ describe('SubconversationService', () => {
       const parentConversationId = {id: 'parentConversationId', domain: 'domain'};
       const parentConversationGroupId = 'parentConversationGroupId';
 
-      jest.spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(false);
+      spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(false);
 
       const response = await subconversationService.getSubconversationEpochInfo(
         parentConversationId,
@@ -603,13 +602,13 @@ describe('SubconversationService', () => {
       const parentConversationGroupId = 'parentConversationGroupId';
       const subconversationGroupId = 'subconversationGroupId';
 
-      jest.spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(true);
+      spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(true);
 
       const mockedEpoch = 2n;
-      jest.spyOn(mlsService, 'getEpoch').mockResolvedValueOnce(mockedEpoch);
+      spyOn(mlsService, 'getEpoch').mockResolvedValueOnce(mockedEpoch);
 
       const mockedSecretKey = 'mockedSecretKey';
-      jest.spyOn(mlsService, 'exportSecretKey').mockResolvedValueOnce(mockedSecretKey);
+      spyOn(mlsService, 'exportSecretKey').mockResolvedValueOnce(mockedSecretKey);
 
       await subconversationService.saveSubconversationGroupId(
         parentConversationId,
@@ -632,7 +631,7 @@ describe('SubconversationService', () => {
         {userId: 'userId2', clientId: 'clientId2', domain: 'domain'},
       ];
 
-      jest.spyOn(mlsService, 'getClientIds').mockImplementation(async groupId => {
+      spyOn(mlsService, 'getClientIds').mockImplementation(async groupId => {
         if (groupId === parentConversationGroupId) {
           return parentConversationMemberIds;
         }
@@ -678,11 +677,12 @@ describe('SubconversationService', () => {
       );
 
       const mockedEpochInfo = {epoch: Number(mockedInitialEpoch), keyLength: 32, members: [], secretKey: ''};
-      jest.spyOn(subconversationService, 'getSubconversationEpochInfo').mockResolvedValueOnce(mockedEpochInfo);
-      jest
-        .spyOn(subconversationService, 'joinConferenceSubconversation')
-        .mockResolvedValue({epoch: Number(mockedInitialEpoch), groupId: subconversationGroupId});
-      jest.spyOn(mlsService, 'getEpoch').mockResolvedValue(mockedInitialEpoch);
+      spyOn(subconversationService, 'getSubconversationEpochInfo').mockResolvedValueOnce(mockedEpochInfo);
+      spyOn(subconversationService, 'joinConferenceSubconversation').mockResolvedValue({
+        epoch: Number(mockedInitialEpoch),
+        groupId: subconversationGroupId,
+      });
+      spyOn(mlsService, 'getEpoch').mockResolvedValue(mockedInitialEpoch);
 
       const findConversationByGroupId = (groupId: string): QualifiedId | undefined => {
         if (groupId === parentConversationGroupId) {
@@ -692,7 +692,7 @@ describe('SubconversationService', () => {
         return undefined;
       };
 
-      const onEpochUpdateCallback = jest.fn();
+      const onEpochUpdateCallback = fn();
 
       const unsubscribe = await subconversationService.subscribeToEpochUpdates(
         parentConversationId,
@@ -741,7 +741,7 @@ describe('SubconversationService', () => {
         subconversationGroupId,
       );
 
-      jest.spyOn(mlsService, 'conversationExists').mockResolvedValue(false);
+      spyOn(mlsService, 'conversationExists').mockResolvedValue(false);
 
       const user = {id: 'userId', domain: 'domain'};
       const clientId = 'clientId';
@@ -764,7 +764,7 @@ describe('SubconversationService', () => {
         subconversationGroupId,
       );
 
-      jest.spyOn(mlsService, 'conversationExists').mockResolvedValue(true);
+      spyOn(mlsService, 'conversationExists').mockResolvedValue(true);
 
       const subconversationMemberIds: {
         userId: string;
@@ -775,7 +775,7 @@ describe('SubconversationService', () => {
         {userId: 'userId2', clientId: 'clientId2', domain: 'domain2'},
       ];
 
-      jest.spyOn(mlsService, 'getClientIds').mockResolvedValueOnce(subconversationMemberIds);
+      spyOn(mlsService, 'getClientIds').mockResolvedValueOnce(subconversationMemberIds);
 
       const user = {id: 'userId3', domain: 'domain3'};
       const clientId = 'clientId3';
@@ -798,7 +798,7 @@ describe('SubconversationService', () => {
         subconversationGroupId,
       );
 
-      jest.spyOn(mlsService, 'conversationExists').mockResolvedValue(true);
+      spyOn(mlsService, 'conversationExists').mockResolvedValue(true);
 
       const user = {id: 'userId3', domain: 'domain3'};
       const clientId = 'clientId3';
@@ -814,7 +814,7 @@ describe('SubconversationService', () => {
         {userId: clientToRemove.user.id, clientId: clientToRemove.clientId, domain: clientToRemove.user.domain},
       ];
 
-      jest.spyOn(mlsService, 'getClientIds').mockResolvedValueOnce(subconversationMemberIds);
+      spyOn(mlsService, 'getClientIds').mockResolvedValueOnce(subconversationMemberIds);
 
       await subconversationService.removeClientFromConferenceSubconversation(parentConversationId, clientToRemove);
 

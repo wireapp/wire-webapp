@@ -17,41 +17,65 @@
  *
  */
 
+import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
+import {fn} from '@vitest/spy';
+
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
-import {advanceJestTimersWithPromise} from '../../../commons/util/testUtils';
+import {createTaskScheduler} from './taskScheduler';
 
-import {TaskScheduler} from './taskScheduler';
+type TaskSchedulerForTest = {
+  readonly clock: ReturnType<typeof createDeterministicClock>;
+  readonly scheduler: ReturnType<typeof createTaskScheduler>;
+};
+
+function createTaskSchedulerForTest(): TaskSchedulerForTest {
+  const taskDates = new Map<string, number>();
+  const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
+
+  return {
+    clock,
+    scheduler: createTaskScheduler({
+      clock,
+      persistence: {
+        get(key: string) {
+          return taskDates.get(key);
+        },
+        has(key: string) {
+          return taskDates.has(key);
+        },
+        add(key: string, firingDate: number) {
+          taskDates.set(key, firingDate);
+        },
+        remove(key: string) {
+          taskDates.delete(key);
+        },
+      },
+    }),
+  };
+}
 
 describe('TaskScheduler', () => {
-  beforeEach(() => {
-    jest.useFakeTimers();
-    jest.setSystemTime(new Date(0));
-  });
-
-  afterEach(() => {
-    jest.useRealTimers();
-  });
-
   it('reports scheduled task failures', async () => {
     const taskError = new Error('Scheduled task failed');
-    const reportError = jest.fn();
+    const reportError = fn<(error: unknown) => void>();
     const fireAndForgetInvoker = createFireAndForgetInvoker({reportError});
     const taskKey = 'rejected-scheduled-task';
+    const {clock, scheduler} = createTaskSchedulerForTest();
 
-    TaskScheduler.addTask({
+    scheduler.addTask({
       fireAndForgetInvoker,
       task: async () => {
         throw taskError;
       },
-      firingDate: Date.now(),
+      firingDate: clock.currentUnixEpochMilliseconds,
       key: taskKey,
     });
 
-    await advanceJestTimersWithPromise(1);
+    clock.advanceByMilliseconds(1);
     await fireAndForgetInvoker.waitUntilAllSettled();
 
     expect(reportError.mock.calls).toEqual([[taskError]]);
-    expect(TaskScheduler.hasActiveTask(taskKey)).toBe(false);
+    expect(scheduler.hasActiveTask(taskKey)).toBe(false);
   });
 });
