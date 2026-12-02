@@ -290,6 +290,7 @@ export class ConversationMapper {
     conversationEntity: Conversation,
     conversationData: Partial<Record<keyof Conversation, any>>,
   ): Conversation {
+    const previousProtocol = conversationEntity.protocol;
     Object.entries(conversationData).forEach(([key, value]: [keyof Conversation, string]) => {
       if (key !== 'id') {
         if (value !== undefined && objectHasOwn(conversationEntity, key)) {
@@ -301,6 +302,12 @@ export class ConversationMapper {
         }
       }
     });
+
+    if (conversationEntity.protocol !== previousProtocol) {
+      // Protocol is a plain property, but a legacy team conversation's type classification
+      // changes during migration. Refresh the computeds that depend on the observable type.
+      conversationEntity.type.valueHasMutated();
+    }
 
     return conversationEntity;
   }

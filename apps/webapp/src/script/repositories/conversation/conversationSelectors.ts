@@ -73,18 +73,26 @@ export function isTeamConversation(conversation: Conversation): boolean {
 
 export function isProteusTeam1to1Conversation({
   name,
+  protocol,
   type,
   inTeam,
   otherMembersLength,
 }: {
   name: string | undefined;
+  protocol: CONVERSATION_PROTOCOL;
   type: CONVERSATION_TYPE;
   inTeam: boolean;
   otherMembersLength: number;
 }): boolean {
   const isGroupConversation = type === CONVERSATION_TYPE.REGULAR;
   const hasOneParticipant = otherMembersLength === 1;
-  return isGroupConversation && hasOneParticipant && inTeam && !isNonEmptyString(name);
+  return (
+    protocol === CONVERSATION_PROTOCOL.PROTEUS &&
+    isGroupConversation &&
+    hasOneParticipant &&
+    inTeam &&
+    !isNonEmptyString(name)
+  );
 }
 
 export function isBackendProteus1to1Conversation(conversation: BackendConversation): boolean {
@@ -96,6 +104,7 @@ export function isBackendProteus1to1Conversation(conversation: BackendConversati
   return (
     isProteusTeam1to1Conversation({
       name,
+      protocol: conversation.protocol,
       type,
       inTeam: isNonEmptyString(team),
       otherMembersLength: members.others.length,
@@ -123,6 +132,15 @@ const is1to1ConversationWithUser = <Protocol extends CONVERSATION_PROTOCOL.PROTE
         : isMLSConversation(conversation);
 
     if (!doesProtocolMatch) {
+      return false;
+    }
+
+    // A migrated legacy team group must never replace the backend's canonical MLS 1:1,
+    // even if an earlier resolution incorrectly attached the contact's connection to it.
+    if (
+      protocol === CONVERSATION_PROTOCOL.MLS &&
+      (conversation.type() !== CONVERSATION_TYPE.ONE_TO_ONE || isNonEmptyString(conversation.teamId))
+    ) {
       return false;
     }
 
