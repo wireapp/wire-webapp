@@ -49,7 +49,7 @@ const TemporaryGuestConversations: FunctionComponent<TemporaryGuestConversations
   const {activeCalls} = useKoSubscribableChildren(callingViewModel, ['activeCalls']);
   const isAccountCreationEnabled = Config.getConfig().FEATURE.ENABLE_ACCOUNT_REGISTRATION;
   const openPreferences = (): void => {
-    void listViewModel.openPreferencesAccount();
+    listViewModel.openPreferencesAccount();
   };
 
   const createAccount = (): void => {

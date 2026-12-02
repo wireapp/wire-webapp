@@ -68,7 +68,7 @@ const CollectionDetails: FunctionComponent<CollectionDetailsProps> = ({
   onClose = noop,
   onImageClick,
 }: CollectionDetailsProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {display_name} = useKoSubscribableChildren(conversation, ['display_name']);
 
   return (
@@ -96,6 +96,7 @@ const CollectionDetails: FunctionComponent<CollectionDetailsProps> = ({
                   {groupMessages.map(message => {
                     return (
                       <CollectionItem
+                        fireAndForgetInvoker={fireAndForgetInvoker}
                         message={message}
                         key={message.id}
                         allMessages={messages}

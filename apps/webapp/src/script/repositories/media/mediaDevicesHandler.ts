@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isArray, isNullOrUndefined, isNonEmptyString} from '@sindresorhus/is';
 
 import type {ElectronDesktopCapturerSource} from './desktopCapturerSource';
@@ -128,7 +129,7 @@ export class MediaDevicesHandler {
   /**
    * Construct a new MediaDevices handler.
    */
-  constructor() {
+  constructor(private readonly fireAndForgetInvoker: FireAndForgetInvoker) {
     this.logger = getLogger('MediaDevicesHandler');
 
     const supportsUserMedia = Runtime.isSupportingUserMedia();
@@ -136,7 +137,9 @@ export class MediaDevicesHandler {
 
     this.subscribeToDevicePersistence();
 
-    void this.initializeMediaDevices(false, false);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.initializeMediaDevices(false, false);
+    });
   }
 
   private initializeDeviceState(supportsUserMedia: boolean): void {
@@ -264,7 +267,9 @@ export class MediaDevicesHandler {
   private subscribeToDevices(): void {
     navigator.mediaDevices.ondevicechange = () => {
       this.logger.info('List of available MediaDevices has changed');
-      this.refreshMediaDevices();
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.refreshMediaDevices();
+      });
     };
   }
 

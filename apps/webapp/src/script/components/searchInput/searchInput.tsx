@@ -46,7 +46,7 @@ export const SearchInput: FunctionComponent<SearchInputProps> = ({
   setInput,
   forceDark,
 }: SearchInputProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const innerElement = useRef<HTMLDivElement>(null);
   const inputElement = useRef<HTMLInputElement>(null);
 
@@ -86,7 +86,9 @@ export const SearchInput: FunctionComponent<SearchInputProps> = ({
             onKeyDown={(event: React.KeyboardEvent<HTMLInputElement>) => {
               if (isEnterKey(event.nativeEvent)) {
                 event.preventDefault();
-                void onEnter?.(event);
+                fireAndForgetInvoker.fireAndForget(async () => {
+                  await onEnter?.(event);
+                });
               }
               return true;
             }}

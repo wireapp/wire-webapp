@@ -70,7 +70,7 @@ const UserDetailsComponent: FunctionComponent<UserDetailsProps> = ({
   groupId,
   isSideBarOpen = false,
 }: UserDetailsProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {
     name: userName,
     username: userHandle,
@@ -95,6 +95,7 @@ const UserDetailsComponent: FunctionComponent<UserDetailsProps> = ({
         <Avatar
           className={cx('see-through', {'user-details-avatar': !isTeam})}
           participant={user}
+          fireAndForgetInvoker={fireAndForgetInvoker}
           avatarSize={AVATAR_SIZE.MEDIUM}
           avatarAlt={translate('selfProfileImageAlt')}
         />

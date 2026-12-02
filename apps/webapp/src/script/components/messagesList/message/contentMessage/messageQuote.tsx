@@ -172,7 +172,7 @@ const QuotedMessage: FC<QuotedMessageProps> = ({
     'timestamp',
   ]);
   const messageFocusedTabIndex = useMessageFocusedTabIndex(isMessageFocused);
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
 
   return (
     <>
@@ -274,6 +274,7 @@ const QuotedMessage: FC<QuotedMessageProps> = ({
 
             {asset.isAudio() && (
               <AudioAsset
+                fireAndForgetInvoker={fireAndForgetInvoker}
                 message={quotedMessage}
                 className="message-quote__audio"
                 data-uie-name="media-audio-quote"

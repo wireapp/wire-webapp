@@ -205,7 +205,9 @@ function CallingContainerWithJoinedCall({
           switchMicrophoneInput={switchMicrophoneInput}
           switchSpeakerOutput={switchSpeakerOutput}
           switchVideoBackgroundEffect={effect => {
-            return callingRepository.switchVideoBackgroundEffect(effect);
+            fireAndForgetInvoker.fireAndForget(async () => {
+              await callingRepository.switchVideoBackgroundEffect(effect);
+            });
           }}
           fireAndForgetInvoker={fireAndForgetInvoker}
           setMaximizedParticipant={setMaximizedParticipant}

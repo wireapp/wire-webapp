@@ -19,6 +19,9 @@
 
 import type {FunctionComponent} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {isDefined} from 'ts-extras';
+
 import {EmojiPill} from './emojiPill';
 import {messageReactionWrapper} from './messageReactions.styles';
 
@@ -30,6 +33,7 @@ import type {Translate} from '../../../../../../util/localizerUtil';
 import {matchQualifiedIds} from '../../../../../../util/qualifiedId';
 
 export interface MessageReactionsListProps {
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
   translate: Translate;
   reactions: ReactionMap;
   handleReactionClick: (emoji: string) => void;
@@ -63,9 +67,7 @@ const MessageReactionsList: FunctionComponent<MessageReactionsListProps> = ({
               return matchQualifiedIds(qualifiedId, user.qualifiedId);
             });
           })
-          .filter((user): user is User => {
-            return typeof user !== 'undefined';
-          });
+          .filter(isDefined);
 
         return (
           <EmojiPill

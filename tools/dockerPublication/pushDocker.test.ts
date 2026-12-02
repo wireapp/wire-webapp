@@ -18,12 +18,14 @@
  */
 
 import assert from 'node:assert';
-import {spawnSync} from 'node:child_process';
+import {execFileSync, spawnSync} from 'node:child_process';
+import type {SpawnSyncOptions} from 'node:child_process';
 import {chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
+import {pathToFileURL} from 'node:url';
 
-const {
+import {
   createUniqueImageTag,
   readConfigurationVersion,
   resolveDockerContextPath,
@@ -31,7 +33,7 @@ const {
   runProcess,
   selectWebAppConfigurationEntry,
   selectReleaseCommit,
-} = require('./pushDocker');
+} from './pushDocker.mts';
 
 type DockerPublicationShellExecutionOptions = {
   readonly existingImmutableImage: boolean;
@@ -136,7 +138,7 @@ type ProcessEvent =
       kind: 'process';
       command: string;
       commandArguments: string[];
-      processOptions: Record<string, unknown>;
+      processOptions: SpawnSyncOptions;
     }
   | {
       kind: 'write';
@@ -145,6 +147,61 @@ type ProcessEvent =
     };
 
 describe('pushDocker metadata', () => {
+  it('runs the native ESM command entry point outside the repository', () => {
+    const dockerPublicationScriptPath = path.join(process.cwd(), 'tools/dockerPublication/pushDocker.mts');
+    const configurationEntry = selectWebAppConfigurationEntry('dev', undefined);
+    const configurationVersion = readConfigurationVersion({
+      configurationEntry,
+      configurationManifestPath: path.join(process.cwd(), 'apps/webapp/app-config/package.json'),
+    });
+    const expectedImageTag = createUniqueImageTag({
+      versionTag: 'dev',
+      configurationVersion,
+      releaseCommitSha: '1234567890abcdef',
+    });
+
+    const temporaryDirectory = mkdtempSync(path.join(tmpdir(), 'wire-webapp-docker-cli-'));
+    try {
+      writeFileSync(path.join(temporaryDirectory, '.env'), 'WIRE_WEBAPP_RELEASE_COMMIT_SHA=1234567890abcdef\n');
+
+      const actualImageTag = execFileSync(process.execPath, [dockerPublicationScriptPath, 'dev', '--print-image-tag'], {
+        cwd: temporaryDirectory,
+        encoding: 'utf8',
+        env: {},
+        timeout: 30_000,
+      }).trim();
+
+      expect(actualImageTag).toBe(expectedImageTag);
+    } finally {
+      rmSync(temporaryDirectory, {recursive: true, force: true});
+    }
+  });
+
+  it('does not load dotenv or execute Docker publication when imported as a native ESM module', () => {
+    const dockerPublicationScriptPath = path.join(process.cwd(), 'tools/dockerPublication/pushDocker.mts');
+    const temporaryDirectory = mkdtempSync(path.join(tmpdir(), 'wire-webapp-docker-import-'));
+    const importStatement = `
+      import assert from 'node:assert/strict';
+      await import(${JSON.stringify(pathToFileURL(dockerPublicationScriptPath).href)});
+      assert.equal(process.env.WIRE_WEBAPP_RELEASE_COMMIT_SHA, undefined);
+    `;
+
+    try {
+      writeFileSync(path.join(temporaryDirectory, '.env'), 'WIRE_WEBAPP_RELEASE_COMMIT_SHA=dotenv-should-not-load\n');
+
+      const actualOutput = execFileSync(process.execPath, ['--input-type=module', '--eval', importStatement], {
+        cwd: temporaryDirectory,
+        encoding: 'utf8',
+        env: {},
+        timeout: 30_000,
+      });
+
+      expect(actualOutput).toBe('');
+    } finally {
+      rmSync(temporaryDirectory, {recursive: true, force: true});
+    }
+  });
+
   it('selects production configuration for a stable SemVer Production tag', () => {
     const actualConfigurationEntry = selectWebAppConfigurationEntry('v1.1.0', 'v1.1.0');
 
@@ -363,7 +420,7 @@ describe('pushDocker metadata', () => {
             },
           });
         },
-        runProcess(command: string, commandArguments: string[], processOptions: Record<string, unknown>) {
+        runProcess(command: string, commandArguments: string[], processOptions: SpawnSyncOptions) {
           events.push({kind: 'process', command, commandArguments, processOptions});
         },
         writeFile(filePath: string, fileContents: string) {
@@ -448,6 +505,35 @@ describe('pushDocker metadata', () => {
     expect(writeEvent).toEqual({kind: 'write', filePath: outputPath, fileContents: actualImageTag});
   });
 
+  it('does not write an image tag when no optional output path is supplied', () => {
+    const processCommands: string[][] = [];
+    const releaseCommitSha = '1234567890abcdef';
+    const versionTag = '2026-07-15.1-production';
+    const configurationEntry = selectWebAppConfigurationEntry(versionTag, undefined);
+    const configurationVersion = readConfigurationVersion({
+      configurationEntry,
+      configurationManifestPath: path.join(process.cwd(), 'apps/webapp/app-config/package.json'),
+    });
+    const expectedImageTag = createUniqueImageTag({versionTag, configurationVersion, releaseCommitSha});
+
+    const actualImageTag = runDockerPublication({
+      commandLineArguments: [versionTag],
+      environment: {
+        DOCKER_PASSWORD: 'secret-password',
+        DOCKER_USERNAME: 'docker-user',
+        WIRE_WEBAPP_RELEASE_COMMIT_SHA: releaseCommitSha,
+      },
+      dependencies: {
+        runProcess(command: string, commandArguments: string[]) {
+          processCommands.push([command, ...commandArguments]);
+        },
+      },
+    });
+
+    expect(actualImageTag).toBe(expectedImageTag);
+    expect(processCommands).toHaveLength(8);
+  });
+
   it('uses the selected release image tag for both reuse and new image creation', () => {
     const expectedImageTag = '2026-07-15.1-production-v0.12.4-0-1234567';
     const immutableImageReference = `quay.io/wire/webapp:${expectedImageTag}`;
@@ -474,13 +560,13 @@ describe('pushDocker metadata', () => {
   });
 
   it('always disables the shell at the process boundary', () => {
-    let actualProcessOptions: Record<string, unknown> | undefined;
+    let actualProcessOptions: SpawnSyncOptions | undefined;
 
     runProcess(
       'docker',
       ['push', 'quay.io/wire/webapp:production'],
       {stdio: 'inherit'},
-      (_command: string, _commandArguments: string[], processOptions: Record<string, unknown>) => {
+      (_command: string, _commandArguments: string[], processOptions: SpawnSyncOptions) => {
         actualProcessOptions = processOptions;
         return {error: undefined, status: 0};
       },

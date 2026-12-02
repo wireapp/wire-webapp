@@ -18,15 +18,22 @@
  */
 
 import {advanceJestTimersWithPromise} from '../../../commons/util/testUtils';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {LowPrecisionTaskScheduler} from './lowPrecisionTaskScheduler';
+
+const reportUnexpectedBackgroundError = jest.fn();
+const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: reportUnexpectedBackgroundError});
 
 describe('LowPrecisionTaskScheduler', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date(0));
   });
-  afterEach(() => {
+  afterEach(async () => {
+    await fireAndForgetInvoker.waitUntilAllSettled();
+    expect(reportUnexpectedBackgroundError).not.toHaveBeenCalled();
+    jest.clearAllTimers();
     jest.useRealTimers();
   });
 
@@ -36,6 +43,7 @@ describe('LowPrecisionTaskScheduler', () => {
     });
 
     LowPrecisionTaskScheduler.addTask({
+      fireAndForgetInvoker,
       key: 'test-key',
       firingDate: 0,
       intervalDelay: 2000,
@@ -53,6 +61,7 @@ describe('LowPrecisionTaskScheduler', () => {
     });
 
     LowPrecisionTaskScheduler.addTask({
+      fireAndForgetInvoker,
       key: 'test-key',
       firingDate: 0,
       intervalDelay: 1000,
@@ -64,11 +73,107 @@ describe('LowPrecisionTaskScheduler', () => {
     expect(mockedTask).toHaveBeenCalled();
   });
 
+  it('reports scheduled task failures', async () => {
+    const taskError = new Error('Low precision task failed');
+    const reportError = jest.fn();
+    const errorReportingInvoker = createFireAndForgetInvoker({reportError});
+
+    LowPrecisionTaskScheduler.addTask({
+      fireAndForgetInvoker: errorReportingInvoker,
+      key: 'rejected-task',
+      task: async () => {
+        throw taskError;
+      },
+      firingDate: 0,
+      intervalDelay: 1000,
+    });
+
+    jest.advanceTimersByTime(1000);
+    await errorReportingInvoker.waitUntilAllSettled();
+    LowPrecisionTaskScheduler.cancelTask({key: 'rejected-task', intervalDelay: 1000});
+
+    expect(reportError.mock.calls).toEqual([[taskError]]);
+  });
+
+  it('reports synchronous failures and defers later due tasks until the next interval tick', async () => {
+    const taskError = new Error('Synchronous low precision task failed');
+    const reportError = jest.fn();
+    const errorReportingInvoker = createFireAndForgetInvoker({reportError});
+    const laterTask = jest.fn();
+
+    LowPrecisionTaskScheduler.addTask({
+      fireAndForgetInvoker: errorReportingInvoker,
+      key: 'synchronous-failure',
+      task: () => {
+        throw taskError;
+      },
+      firingDate: 0,
+      intervalDelay: 1000,
+    });
+    LowPrecisionTaskScheduler.addTask({
+      fireAndForgetInvoker: errorReportingInvoker,
+      key: 'later-task',
+      task: laterTask,
+      firingDate: 0,
+      intervalDelay: 1000,
+    });
+
+    jest.advanceTimersByTime(1000);
+    await errorReportingInvoker.waitUntilAllSettled();
+
+    expect(laterTask).not.toHaveBeenCalled();
+    expect(reportError).toHaveBeenCalledTimes(1);
+    expect(reportError).toHaveBeenCalledWith(taskError);
+
+    jest.advanceTimersByTime(1000);
+    await errorReportingInvoker.waitUntilAllSettled();
+
+    expect(laterTask).toHaveBeenCalledTimes(1);
+    expect(reportError).toHaveBeenCalledTimes(1);
+  });
+
+  it('continues the interval tick after a rejected task thenable', async () => {
+    const taskError = new Error('Rejected low precision task failed');
+    const reportError = jest.fn();
+    const errorReportingInvoker = createFireAndForgetInvoker({reportError});
+    const laterTask = jest.fn();
+    const taskCompletion: PromiseLike<never> = {
+      then(onFulfilled, onRejected) {
+        return Promise.reject(taskError).then(onFulfilled, onRejected);
+      },
+    };
+
+    LowPrecisionTaskScheduler.addTask({
+      fireAndForgetInvoker: errorReportingInvoker,
+      key: 'rejected-task',
+      task: () => {
+        return taskCompletion;
+      },
+      firingDate: 0,
+      intervalDelay: 1000,
+    });
+    LowPrecisionTaskScheduler.addTask({
+      fireAndForgetInvoker: errorReportingInvoker,
+      key: 'independent-task',
+      task: laterTask,
+      firingDate: 0,
+      intervalDelay: 1000,
+    });
+
+    jest.advanceTimersByTime(1000);
+    await errorReportingInvoker.waitUntilAllSettled();
+
+    expect(laterTask).toHaveBeenCalledTimes(1);
+    expect(reportError).toHaveBeenCalledTimes(1);
+    expect(reportError).toHaveBeenCalledWith(taskError);
+  });
+
   it('adds multiple tasks to schedule and runs it after given delay', async () => {
     const mockedTask1 = jest.fn().mockReturnValue(Promise.resolve('hello task 1'));
     const mockedTask2 = jest.fn().mockReturnValue(Promise.resolve('hello task 2'));
 
     LowPrecisionTaskScheduler.addTask({
+      fireAndForgetInvoker,
       key: 'test1-key',
       firingDate: 0,
       intervalDelay: 5000,
@@ -78,6 +183,7 @@ describe('LowPrecisionTaskScheduler', () => {
     await advanceJestTimersWithPromise(1000);
 
     LowPrecisionTaskScheduler.addTask({
+      fireAndForgetInvoker,
       key: 'test2-key',
       firingDate: 0,
       intervalDelay: 5000,
@@ -94,6 +200,7 @@ describe('LowPrecisionTaskScheduler', () => {
     const mockedTask1 = jest.fn().mockReturnValue(Promise.resolve('hello task 1'));
 
     LowPrecisionTaskScheduler.addTask({
+      fireAndForgetInvoker,
       key: 'same-key',
       firingDate: 5000,
       intervalDelay: 1000,
@@ -101,6 +208,7 @@ describe('LowPrecisionTaskScheduler', () => {
     });
 
     LowPrecisionTaskScheduler.addTask({
+      fireAndForgetInvoker,
       key: 'same-key',
       firingDate: 7000,
       intervalDelay: 1000,
@@ -119,6 +227,7 @@ describe('LowPrecisionTaskScheduler', () => {
     const mockedTask4 = jest.fn().mockReturnValue(Promise.resolve('hello task 4'));
 
     LowPrecisionTaskScheduler.addTask({
+      fireAndForgetInvoker,
       key: 'test3-key',
       firingDate: 0,
       intervalDelay: 4000,
@@ -128,6 +237,7 @@ describe('LowPrecisionTaskScheduler', () => {
     await advanceJestTimersWithPromise(1000);
 
     LowPrecisionTaskScheduler.addTask({
+      fireAndForgetInvoker,
       key: 'test4-key',
       firingDate: 0,
       intervalDelay: 4000,

@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNonEmptyString, isNull, isTruthy} from '@sindresorhus/is';
 import {omit} from 'underscore';
 
@@ -67,7 +68,11 @@ export class BackupRepository {
   private canceled: boolean = false;
   private worker: WebWorker;
 
-  constructor(backupService: BackupService, conversationRepository: ConversationRepository) {
+  constructor(
+    backupService: BackupService,
+    conversationRepository: ConversationRepository,
+    private readonly fireAndForgetInvoker: FireAndForgetInvoker,
+  ) {
     this.logger = getLogger('BackupRepository');
 
     this.backupService = backupService;
@@ -366,7 +371,9 @@ export class BackupRepository {
     await this.conversationRepository.updateConversations(readableConversations);
     await this.conversationRepository.initAllLocal1To1Conversations();
     // doesn't need to be awaited
-    void this.conversationRepository.syncDeletedConversations();
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.conversationRepository.syncDeletedConversations();
+    });
   }
 
   private async importConversations(

@@ -56,7 +56,7 @@ type ObserveOptions = CellsBackgroundActionSource &
   Partial<Pick<CellsBackgroundActionPollingOptions, 'onStatusSnapshot'>>;
 
 type CheckOptions = CellsBackgroundActionSource &
-  Pick<CellsBackgroundActionPollingOptions, 'jobUuids' | 'clock' | 'isCurrent'>;
+  Pick<CellsBackgroundActionPollingOptions, 'fireAndForgetInvoker' | 'jobUuids' | 'clock' | 'isCurrent'>;
 
 const isFailedStatus = (status: JobStatus | undefined): boolean => {
   return status === JobsTaskStatus.Error || status === JobsTaskStatus.Interrupted;
@@ -121,7 +121,7 @@ export const observeCellsBackgroundActionJobs = (options: ObserveOptions): (() =
 export const checkCellsBackgroundActionJobs = (
   options: CheckOptions,
 ): Readonly<{result: Promise<Maybe<CellsBackgroundActionCheck>>; cancel: () => void}> => {
-  const {jobUuids, clock, isCurrent} = options;
+  const {fireAndForgetInvoker, jobUuids, clock, isCurrent} = options;
   let cancel = noop;
   const result = new Promise<Maybe<CellsBackgroundActionCheck>>(resolve => {
     if (!isCurrent()) {
@@ -136,6 +136,7 @@ export const checkCellsBackgroundActionJobs = (
     let hasFailedJobs = false;
     const cancelPolling = pollCellsBackgroundActionJobs({
       jobUuids,
+      fireAndForgetInvoker,
       clock,
       isCurrent: () => {
         if (isCurrent()) {

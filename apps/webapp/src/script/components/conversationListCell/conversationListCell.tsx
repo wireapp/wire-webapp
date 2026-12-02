@@ -84,7 +84,7 @@ export const ConversationListCell: FunctionComponent<ConversationListCellProps> 
   resetConversationFocus,
   registerConversationElement,
 }: ConversationListCellProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {
     isGroup,
     is1to1,
@@ -290,7 +290,9 @@ export const ConversationListCell: FunctionComponent<ConversationListCellProps> 
 
           {isGroup && <GroupAvatar conversationID={conversation.id} className="conversation-list-cell-avatar-arrow" />}
 
-          {!isGroupOrChannel && users.length > 0 && <Avatar participant={users[0]} avatarSize={AVATAR_SIZE.SMALL} />}
+          {!isGroupOrChannel && users.length > 0 && (
+            <Avatar participant={users[0]} avatarSize={AVATAR_SIZE.SMALL} fireAndForgetInvoker={fireAndForgetInvoker} />
+          )}
         </div>
 
         <div className="conversation-list-cell-center">

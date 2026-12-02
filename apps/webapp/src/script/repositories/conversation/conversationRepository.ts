@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {
   isEmptyArray,
   isEmptyString,
@@ -223,6 +224,9 @@ type OneToOneMigrationResult = {shouldOpenMLS1to1Conversation: boolean; shouldIn
 type ConversationMuteStateData = {otr_muted_ref: string; otr_muted_status: number};
 type ConversationMuteStateEvent = {data: ConversationMuteStateData; from: string};
 type IncomingEvent = ConversationEvent | ClientConversationEvent;
+type MlsEventDistributedListenerArguments = Parameters<
+  Parameters<ConversationService['addMLSEventDistributedListener']>[0]
+>;
 type InitializedCoreServices = NonNullable<Core['service']>;
 type ConversationRepositoryConfig = {
   CONFIRMATION_THRESHOLD: TIME_IN_MILLIS;
@@ -263,6 +267,94 @@ export class ConversationRepository {
   private mlsConversationVerificationStateHandler?: MLSConversationVerificationStateHandler;
   private initiatingMlsConversationQualifiedIds: QualifiedId[] = [];
 
+  private readonly onConversationDeleteRequested = (conversationId: QualifiedId, skipNotification?: boolean): void => {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.deleteConversationLocally(conversationId, isUndefined(skipNotification) ? false : skipNotification);
+    });
+  };
+
+  private readonly onBackendConversationEvent = (
+    ...eventArguments: Parameters<ConversationRepository['onConversationEvent']>
+  ): void => {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.onConversationEvent(...eventArguments);
+    });
+  };
+
+  private readonly onConnectionMapped = (
+    ...eventArguments: Parameters<ConversationRepository['mapConnection']>
+  ): void => {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.mapConnection(...eventArguments);
+    });
+  };
+
+  private readonly onConversationStatePersistRequested = (conversation: Conversation): void => {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.saveConversationStateInDb(conversation);
+    });
+  };
+
+  private readonly onTeamMemberLeave = (
+    ...eventArguments: Parameters<ConversationRepository['teamMemberLeave']>
+  ): void => {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.teamMemberLeave(...eventArguments);
+    });
+  };
+
+  private readonly onUserUnblocked = (...eventArguments: Parameters<ConversationRepository['onUnblockUser']>): void => {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.onUnblockUser(...eventArguments);
+    });
+  };
+
+  private readonly onLegalHoldMessageInjectionRequested = (
+    ...eventArguments: Parameters<ConversationRepository['injectLegalHoldMessage']>
+  ): void => {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.injectLegalHoldMessage(...eventArguments);
+    });
+  };
+
+  private readonly onLocalMessageUpdated = (
+    ...eventArguments: Parameters<ConversationRepository['updateLocalMessageEntity']>
+  ): void => {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.updateLocalMessageEntity(...eventArguments);
+    });
+  };
+
+  private readonly onConversationJoinRequested = (
+    ...eventArguments: Parameters<ConversationRepository['onConversationJoin']>
+  ): void => {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.onConversationJoin(...eventArguments);
+    });
+  };
+
+  private readonly onSelfSupportedProtocolsUpdated = (): void => {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.initAllLocal1To1Conversations();
+    });
+  };
+
+  private readonly onUserSupportedProtocolsRefreshRequested = (
+    ...eventArguments: Parameters<ConversationRepository['onUserSupportedProtocolsUpdated']>
+  ): void => {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.onUserSupportedProtocolsUpdated(...eventArguments);
+    });
+  };
+
+  private readonly onDistributedMlsEvents = (...eventArguments: MlsEventDistributedListenerArguments): void => {
+    const [events] = eventArguments;
+
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.onMLSEventDistributed(events);
+    });
+  };
+
   private get coreServices(): InitializedCoreServices {
     const coreServices = this.core.service;
     if (isUndefined(coreServices)) {
@@ -300,6 +392,7 @@ export class ConversationRepository {
     private readonly serverTimeHandler: ServerTimeHandler,
     private readonly translate: Translate,
     private readonly options: ConversationRepositoryOptions,
+    private readonly fireAndForgetInvoker: FireAndForgetInvoker,
     private readonly userState = container.resolve(UserState),
     private readonly teamState = container.resolve(TeamState),
     private readonly conversationState = container.resolve(ConversationState),
@@ -428,15 +521,18 @@ export class ConversationRepository {
     this.initSubscriptions();
 
     this.stateHandler = new ConversationStateHandler(this.conversationService, this.translate);
-    this.ephemeralHandler = new ConversationEphemeralHandler(this.eventService, {
-      onMessageTimeout: this.handleMessageExpiration,
-    });
+    this.ephemeralHandler = new ConversationEphemeralHandler(
+      this.eventService,
+      {onMessageTimeout: this.handleMessageExpiration},
+      this.fireAndForgetInvoker,
+    );
 
     this.conversationLabelRepository = new ConversationLabelRepository(
       this.conversationState.conversations,
       this.conversationState.visibleConversations,
       propertyRepository.propertiesService,
       this.translate,
+      this.fireAndForgetInvoker,
     );
 
     this.conversationRoleRepository = new ConversationRoleRepository(this.teamRepository, this.conversationService);
@@ -469,27 +565,29 @@ export class ConversationRepository {
   };
 
   checkMessageTimer(messageEntity: ContentMessage): void {
-    this.ephemeralHandler.checkMessageTimer(messageEntity, this.serverTimeHandler.getTimeOffset());
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.ephemeralHandler.checkMessageTimer(messageEntity, this.serverTimeHandler.getTimeOffset());
+    });
   }
 
   private initSubscriptions(): void {
-    amplify.subscribe(WebAppEvents.CONVERSATION.DELETE, this.deleteConversationLocally);
-    amplify.subscribe(WebAppEvents.CONVERSATION.EVENT_FROM_BACKEND, this.onConversationEvent);
-    amplify.subscribe(WebAppEvents.CONVERSATION.MAP_CONNECTION, this.mapConnection);
+    amplify.subscribe(WebAppEvents.CONVERSATION.DELETE, this.onConversationDeleteRequested);
+    amplify.subscribe(WebAppEvents.CONVERSATION.EVENT_FROM_BACKEND, this.onBackendConversationEvent);
+    amplify.subscribe(WebAppEvents.CONVERSATION.MAP_CONNECTION, this.onConnectionMapped);
     amplify.subscribe(WebAppEvents.CONVERSATION.MISSED_EVENTS, this.onMissedEvents);
-    amplify.subscribe(WebAppEvents.CONVERSATION.PERSIST_STATE, this.saveConversationStateInDb);
+    amplify.subscribe(WebAppEvents.CONVERSATION.PERSIST_STATE, this.onConversationStatePersistRequested);
     amplify.subscribe(WebAppEvents.EVENT.NOTIFICATION_HANDLING_STATE, this.setNotificationHandlingState);
-    amplify.subscribe(WebAppEvents.TEAM.MEMBER_LEAVE, this.teamMemberLeave);
-    amplify.subscribe(WebAppEvents.USER.UNBLOCKED, this.onUnblockUser);
-    amplify.subscribe(WebAppEvents.CONVERSATION.INJECT_LEGAL_HOLD_MESSAGE, this.injectLegalHoldMessage);
+    amplify.subscribe(WebAppEvents.TEAM.MEMBER_LEAVE, this.onTeamMemberLeave);
+    amplify.subscribe(WebAppEvents.USER.UNBLOCKED, this.onUserUnblocked);
+    amplify.subscribe(WebAppEvents.CONVERSATION.INJECT_LEGAL_HOLD_MESSAGE, this.onLegalHoldMessageInjectionRequested);
 
-    this.eventService.addEventUpdatedListener(this.updateLocalMessageEntity);
+    this.eventService.addEventUpdatedListener(this.onLocalMessageUpdated);
     this.eventService.addEventDeletedListener(this.deleteLocalMessageEntity);
 
-    window.addEventListener<any>(WebAppEvents.CONVERSATION.JOIN, this.onConversationJoin);
+    window.addEventListener<any>(WebAppEvents.CONVERSATION.JOIN, this.onConversationJoinRequested);
 
-    this.selfRepository.on('selfSupportedProtocolsUpdated', this.initAllLocal1To1Conversations);
-    this.userRepository.on('supportedProtocolsUpdated', this.onUserSupportedProtocolsUpdated);
+    this.selfRepository.on('selfSupportedProtocolsUpdated', this.onSelfSupportedProtocolsUpdated);
+    this.userRepository.on('supportedProtocolsUpdated', this.onUserSupportedProtocolsRefreshRequested);
   }
 
   public initMLSConversationRecoveredListener(): void {
@@ -497,7 +595,7 @@ export class ConversationRepository {
   }
 
   public initMLSEventDistributedListener(): void {
-    return this.conversationService.addMLSEventDistributedListener(this.onMLSEventDistributed);
+    return this.conversationService.addMLSEventDistributedListener(this.onDistributedMlsEvents);
   }
 
   private readonly updateLocalMessageEntity = async ({
@@ -675,11 +773,12 @@ export class ConversationRepository {
     if (isEmptyArray(unavailableUsers)) {
       return;
     }
-    await this.userRepository.refreshUsers(
+    const userUpdates = await this.userRepository.refreshUsers(
       unavailableUsers.map(user => {
         return user.qualifiedId;
       }),
     );
+    this.observeUserUpdates(userUpdates);
   }
 
   private async refreshAllConversationsUnavailableParticipants(): Promise<void> {
@@ -692,11 +791,20 @@ export class ConversationRepository {
     if (isEmptyArray(allUnavailableUsers)) {
       return;
     }
-    await this.userRepository.refreshUsers(
+    const userUpdates = await this.userRepository.refreshUsers(
       allUnavailableUsers.map(user => {
         return user.qualifiedId;
       }),
     );
+    this.observeUserUpdates(userUpdates);
+  }
+
+  private observeUserUpdates(userUpdates: readonly Promise<User>[]): void {
+    for (const userUpdate of userUpdates) {
+      this.fireAndForgetInvoker.fireAndForget(() => {
+        return userUpdate;
+      });
+    }
   }
 
   /**
@@ -1083,7 +1191,9 @@ export class ConversationRepository {
     const handledConversationData = conversationEntities.map(conversationEntity => {
       return conversationEntity.serialize();
     });
-    this.conversationService.saveConversationsInDb(handledConversationData);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.conversationService.saveConversationsInDb(handledConversationData);
+    });
     return conversationEntities;
   }
 
@@ -1134,7 +1244,9 @@ export class ConversationRepository {
         const wrongMessageTypeForConversation = groupCreationMessageIn1to1 || one2oneConnectionMessageInGroupLike;
 
         if (wrongMessageTypeForConversation) {
-          this.messageRepository.deleteMessage(conversationEntity, firstMessage);
+          this.fireAndForgetInvoker.fireAndForget(async () => {
+            await this.messageRepository.deleteMessage(conversationEntity, firstMessage);
+          });
           conversationEntity.hasCreationMessage = false;
         } else {
           conversationEntity.hasCreationMessage = true;
@@ -1599,7 +1711,9 @@ export class ConversationRepository {
         return sortByPriority(conversationA.display_name(), conversationB.display_name(), query);
       })
       .map(conversationEntity => {
-        this.updateParticipatingUserEntities(conversationEntity);
+        this.fireAndForgetInvoker.fireAndForget(async () => {
+          await this.updateParticipatingUserEntities(conversationEntity);
+        });
         return conversationEntity;
       });
   }
@@ -3147,7 +3261,9 @@ export class ConversationRepository {
   ): void {
     switch (error.label) {
       case BackendErrorLabel.NOT_CONNECTED: {
-        this.handleUsersNotConnected(userIds);
+        this.fireAndForgetInvoker.fireAndForget(async () => {
+          await this.handleUsersNotConnected(userIds);
+        });
         break;
       }
 
@@ -3337,7 +3453,9 @@ export class ConversationRepository {
         ? hasResponse
         : EventBuilder.buildMemberLeave(conversationEntity, [user], selfUser.id, currentTimestamp);
 
-      this.eventRepository.injectEvent(event, EventRepository.SOURCE.BACKEND_RESPONSE);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.eventRepository.injectEvent(event, EventRepository.SOURCE.BACKEND_RESPONSE);
+      });
       return event;
     });
   }
@@ -3355,7 +3473,9 @@ export class ConversationRepository {
   ): Promise<ConversationRenameEvent | undefined> {
     const response = await this.conversationService.updateConversationName(conversationEntity.qualifiedId, name);
     if (!isNullOrUndefined(response)) {
-      this.eventRepository.injectEvent(response, EventRepository.SOURCE.BACKEND_RESPONSE);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.eventRepository.injectEvent(response, EventRepository.SOURCE.BACKEND_RESPONSE);
+      });
       return response;
     }
     return undefined;
@@ -3457,7 +3577,9 @@ export class ConversationRepository {
       messageTimer,
     );
     if (!isNullOrUndefined(response)) {
-      this.eventRepository.injectEvent(response, EventRepository.SOURCE.BACKEND_RESPONSE);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.eventRepository.injectEvent(response, EventRepository.SOURCE.BACKEND_RESPONSE);
+      });
     }
     return response;
   }
@@ -3471,7 +3593,9 @@ export class ConversationRepository {
       receiptMode,
     );
     if (!isNullOrUndefined(response)) {
-      this.eventRepository.injectEvent(response, EventRepository.SOURCE.BACKEND_RESPONSE);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.eventRepository.injectEvent(response, EventRepository.SOURCE.BACKEND_RESPONSE);
+      });
     }
     return response;
   }
@@ -3482,7 +3606,9 @@ export class ConversationRepository {
   ): Promise<ConversationAddPermissionUpdateEvent> {
     const response = await this.conversationService.putAddPermission(conversationId, addPermission);
     if (!isNullOrUndefined(response)) {
-      this.eventRepository.injectEvent(response, EventRepository.SOURCE.BACKEND_RESPONSE);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.eventRepository.injectEvent(response, EventRepository.SOURCE.BACKEND_RESPONSE);
+      });
     }
     return response;
   }
@@ -3582,7 +3708,9 @@ export class ConversationRepository {
       }
 
       const response = {data: payload, from: selfUser.id};
-      this.onMemberUpdate(conversationEntity, response);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.onMemberUpdate(conversationEntity, response);
+      });
 
       const {otr_muted_ref: mutedRef, otr_muted_status: mutedStatus} = payload;
       const logMessage = `Changed notification state of conversation to '${mutedStatus}' on '${mutedRef}'`;
@@ -3631,7 +3759,9 @@ export class ConversationRepository {
         BaseError.MESSAGE.MISSING_PARAMETER,
       );
     }
-    coreService.conversation.sendTypingStart(conversationEntity.qualifiedId);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await coreService.conversation.sendTypingStart(conversationEntity.qualifiedId);
+    });
   }
 
   public async sendTypingStop(conversationEntity: Conversation): Promise<void> {
@@ -3642,7 +3772,9 @@ export class ConversationRepository {
         BaseError.MESSAGE.MISSING_PARAMETER,
       );
     }
-    coreService.conversation.sendTypingStop(conversationEntity.qualifiedId);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await coreService.conversation.sendTypingStop(conversationEntity.qualifiedId);
+    });
   }
 
   private async toggleArchiveConversation(
@@ -3699,7 +3831,9 @@ export class ConversationRepository {
       data: payload,
       from: selfUser.id,
     };
-    this.onMemberUpdate(conversationEntity, response);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.onMemberUpdate(conversationEntity, response);
+    });
   }
 
   private handleTooManyMembersError(participants = ConversationRepository.CONFIG.GROUP.MAX_SIZE): void {
@@ -4331,7 +4465,13 @@ export class ConversationRepository {
         const isRemoteEvent = eventFromStream || eventFromWebSocket;
 
         if (isRemoteEvent) {
-          this.messageRepository.sendConfirmationStatus(conversationEntity, messageEntity, Confirmation.Type.DELIVERED);
+          this.fireAndForgetInvoker.fireAndForget(async () => {
+            await this.messageRepository.sendConfirmationStatus(
+              conversationEntity,
+              messageEntity,
+              Confirmation.Type.DELIVERED,
+            );
+          });
         }
 
         if (!eventFromStream) {
@@ -4356,8 +4496,11 @@ export class ConversationRepository {
       })
       .forEach(conversationEntity => {
         const currentTimestamp = this.serverTimeHandler.toServerTimestamp();
-        const missed_event = EventBuilder.buildMissed(conversationEntity, currentTimestamp);
-        this.eventRepository.injectEvent(missed_event);
+        const missedEvent = EventBuilder.buildMissed(conversationEntity, currentTimestamp);
+        const injectedEvent = this.eventRepository.injectEvent(missedEvent);
+        this.fireAndForgetInvoker.fireAndForget(() => {
+          return injectedEvent;
+        });
       });
   };
 
@@ -4367,7 +4510,9 @@ export class ConversationRepository {
       conversation,
       currentTimestamp,
     );
-    return void this.eventRepository.injectEvent(joinedAfterMLSMigrationFinalisationEvent);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.eventRepository.injectEvent(joinedAfterMLSMigrationFinalisationEvent);
+    });
   };
 
   private readonly injectMLSMigrationFinalisationOngoingCallMessage = (conversation: Conversation): void => {
@@ -4377,7 +4522,9 @@ export class ConversationRepository {
       currentTimestamp,
     );
 
-    return void this.eventRepository.injectEvent(mlsMigrationFinalisationOngoingCallEvent);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.eventRepository.injectEvent(mlsMigrationFinalisationOngoingCallEvent);
+    });
   };
 
   /**
@@ -4397,7 +4544,9 @@ export class ConversationRepository {
     const event = EventBuilder.buildMLSConversationRecovered(conversation, currentTimestamp);
 
     this.logger.info('Injecting MLS conversation recovered system message', {conversationId});
-    void this.eventRepository.injectEvent(event);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.eventRepository.injectEvent(event);
+    });
   };
 
   /**
@@ -5161,24 +5310,26 @@ export class ConversationRepository {
     const shouldDeleteMessage = !messageEntity.user().isMe || messageEntity.isPing();
     if (shouldDeleteMessage) {
       // TODO(federation) map domain
-      this.getConversationById({domain: '', id: messageEntity.conversation_id}).then(conversationEntity => {
-        const isPingFromSelf = messageEntity.user().isMe && messageEntity.isPing();
-        const deleteForSelf = isPingFromSelf || conversationEntity.isSelfUserRemoved();
-        if (deleteForSelf) {
-          return this.messageRepository.deleteMessage(conversationEntity, messageEntity);
-        }
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.getConversationById({domain: '', id: messageEntity.conversation_id}).then(conversationEntity => {
+          const isPingFromSelf = messageEntity.user().isMe && messageEntity.isPing();
+          const deleteForSelf = isPingFromSelf || conversationEntity.isSelfUserRemoved();
+          if (deleteForSelf) {
+            return this.messageRepository.deleteMessage(conversationEntity, messageEntity);
+          }
 
-        const selfUser = this.userState.self();
-        if (selfUser === undefined) {
-          throw new Error('Self user is not available');
-        }
+          const selfUser = this.userState.self();
+          if (selfUser === undefined) {
+            throw new Error('Self user is not available');
+          }
 
-        const userIds = conversationEntity.isGroupOrChannel()
-          ? [selfUser.qualifiedId, {domain: messageEntity.fromDomain ?? '', id: messageEntity.from}]
-          : undefined;
-        return this.messageRepository.deleteMessageForEveryone(conversationEntity, messageEntity, {
-          optimisticRemoval: true,
-          targetedUsers: userIds,
+          const userIds = conversationEntity.isGroupOrChannel()
+            ? [selfUser.qualifiedId, {domain: messageEntity.fromDomain ?? '', id: messageEntity.from}]
+            : undefined;
+          return this.messageRepository.deleteMessageForEveryone(conversationEntity, messageEntity, {
+            optimisticRemoval: true,
+            targetedUsers: userIds,
+          });
         });
       });
     }
@@ -5361,7 +5512,9 @@ export class ConversationRepository {
    */
   public addDeleteMessage(conversation: Conversation, messageId: string, time: string, messageEntity: Message): void {
     const deleteEvent = EventBuilder.buildDelete(conversation, messageId, time, messageEntity);
-    this.eventRepository.injectEvent(deleteEvent);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.eventRepository.injectEvent(deleteEvent);
+    });
   }
 
   //##############################################################################
@@ -5385,9 +5538,11 @@ export class ConversationRepository {
   }
 
   public async cleanupEphemeralMessages(): Promise<void> {
-    this.conversationState.conversations().forEach(async conversationEntity => {
-      const messages = (await this.eventService.loadEphemeralEvents(conversationEntity.id)) as EventRecord[];
-      this.validateMessages(messages, conversationEntity);
+    this.conversationState.conversations().forEach(conversationEntity => {
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        const messages = (await this.eventService.loadEphemeralEvents(conversationEntity.id)) as EventRecord[];
+        await this.validateMessages(messages, conversationEntity);
+      });
     });
   }
 }

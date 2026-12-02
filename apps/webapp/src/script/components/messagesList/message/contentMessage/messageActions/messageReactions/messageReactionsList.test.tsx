@@ -21,10 +21,15 @@ import {act, fireEvent, render, waitFor, within} from '@testing-library/react';
 
 import {User} from '../../../../../../repositories/entity/user';
 import {ReactionMap} from '../../../../../../repositories/storage';
-import {withTheme} from '../../../../../../auth/util/test/testUtil';
+import {withThemeAndRootContext} from '../../../../../../auth/util/test/testUtil';
 import {generateQualifiedId} from '../../../../../../../../test/helper/userGenerator';
 import type {Translate} from '../../../../../../util/localizerUtil';
 import {translateForTest} from '../../../../../../util/test/translateForTest';
+import {
+  createExecutingFireAndForgetInvokerForTest,
+  createRootContextValueForTest,
+  createRootProviderWrapperForTest,
+} from '../../../../../../page/testSupport/rootContextTestSupport';
 
 import {MessageReactionsList, MessageReactionsListProps} from './messageReactionsList';
 
@@ -40,8 +45,10 @@ const reactions: ReactionMap = [
   ['👍', [user2.qualifiedId]],
   ['😉', [user2.qualifiedId]],
 ];
+const fireAndForgetInvokerForTest = createExecutingFireAndForgetInvokerForTest();
 
 const defaultProps: MessageReactionsListProps = {
+  fireAndForgetInvoker: fireAndForgetInvokerForTest,
   translate: translateForTest,
   reactions: reactions,
   handleReactionClick: jest.fn(),
@@ -53,13 +60,23 @@ const defaultProps: MessageReactionsListProps = {
   users: [user1, user2, user3],
   loadUsersByIdsFromDb: jest.fn().mockResolvedValue([]),
 };
+
+const rootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({
+    translate: translateForTest,
+    fireAndForgetInvoker: fireAndForgetInvokerForTest,
+  }),
+);
+
 describe('MessageReactionsList', () => {
   afterEach(() => {
     jest.clearAllMocks();
   });
 
   it('renders a button for each reaction and user count', () => {
-    const {getAllByTitle} = render(withTheme(<MessageReactionsList {...defaultProps} />));
+    const {getAllByTitle} = render(
+      withThemeAndRootContext(<MessageReactionsList {...defaultProps} />, rootProviderWrapper),
+    );
 
     const winkButton = getAllByTitle('wink');
     const smileyFace1 = getAllByTitle('innocent');
@@ -91,7 +108,10 @@ describe('MessageReactionsList', () => {
     ];
 
     const {getByTitle} = render(
-      withTheme(<MessageReactionsList {...defaultProps} reactions={reactionsWithDepartedUser} />),
+      withThemeAndRootContext(
+        <MessageReactionsList {...defaultProps} reactions={reactionsWithDepartedUser} />,
+        rootProviderWrapper,
+      ),
     );
 
     expect(within(getByTitle('heart')).getByText('4')).toBeDefined();
@@ -111,7 +131,7 @@ describe('MessageReactionsList', () => {
     const reactionsWithDepartedUser: ReactionMap = [['❤️', [departedUser.qualifiedId, user1.qualifiedId]]];
 
     const {getByTitle} = render(
-      withTheme(
+      withThemeAndRootContext(
         <div id="wire-app">
           <MessageReactionsList
             {...defaultProps}
@@ -121,6 +141,7 @@ describe('MessageReactionsList', () => {
             loadUsersByIdsFromDb={loadUsersByIdsFromDb}
           />
         </div>,
+        rootProviderWrapper,
       ),
     );
 
@@ -155,7 +176,7 @@ describe('MessageReactionsList', () => {
     ];
 
     const {getByTitle} = render(
-      withTheme(
+      withThemeAndRootContext(
         <div id="wire-app">
           <MessageReactionsList
             {...defaultProps}
@@ -165,6 +186,7 @@ describe('MessageReactionsList', () => {
             loadUsersByIdsFromDb={loadUsersByIdsFromDb}
           />
         </div>,
+        rootProviderWrapper,
       ),
     );
 
@@ -187,7 +209,7 @@ describe('MessageReactionsList', () => {
     const loadUsersByIdsFromDb = jest.fn().mockResolvedValue([departedUser]);
     const reactionsWithDepartedUser: ReactionMap = [['❤️', [departedUser.qualifiedId]]];
     const {getByTitle} = render(
-      withTheme(
+      withThemeAndRootContext(
         <div id="wire-app">
           <MessageReactionsList
             {...defaultProps}
@@ -196,6 +218,7 @@ describe('MessageReactionsList', () => {
             loadUsersByIdsFromDb={loadUsersByIdsFromDb}
           />
         </div>,
+        rootProviderWrapper,
       ),
     );
 
@@ -224,7 +247,7 @@ describe('MessageReactionsList', () => {
     };
     const reactionsWithDepartedUser: ReactionMap = [['❤️', [departedUser.qualifiedId]]];
     const {getByTitle} = render(
-      withTheme(
+      withThemeAndRootContext(
         <div id="wire-app">
           <MessageReactionsList
             {...defaultProps}
@@ -234,6 +257,7 @@ describe('MessageReactionsList', () => {
             loadUsersByIdsFromDb={loadUsersByIdsFromDb}
           />
         </div>,
+        rootProviderWrapper,
       ),
     );
 
@@ -267,7 +291,9 @@ describe('MessageReactionsList', () => {
   });
 
   it('handles click on reaction button', () => {
-    const {getByTitle} = render(withTheme(<MessageReactionsList {...defaultProps} />));
+    const {getByTitle} = render(
+      withThemeAndRootContext(<MessageReactionsList {...defaultProps} />, rootProviderWrapper),
+    );
 
     fireEvent.click(getByTitle('+1'));
     const {handleReactionClick} = defaultProps;

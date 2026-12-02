@@ -55,12 +55,12 @@ const AVPreferencesComponent: FunctionComponent<AVPreferencesProps> = ({
   callingRepository,
   deviceSupport,
 }: AVPreferencesProps) => {
-  const {translate, isFeatureToggleEnabled} = useApplicationContext();
+  const {fireAndForgetInvoker, translate, isFeatureToggleEnabled} = useApplicationContext();
   const devicesHandler = container.resolve(MediaDevicesHandler);
   const constraintsHandler = container.resolve(MediaConstraintsHandler);
   const streamHandler = container.resolve(MediaStreamHandler);
   const {shouldReloadCamera} = useCameraReloadOnCallEnd(callingRepository);
-  const {areMediaDevicesInitialized} = useInitializeMediaDevices(devicesHandler, streamHandler);
+  const {areMediaDevicesInitialized} = useInitializeMediaDevices({devicesHandler, fireAndForgetInvoker, streamHandler});
 
   return (
     <PreferencesPage title={translate('preferencesAV')}>

@@ -18,6 +18,7 @@
  */
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../page/testSupport/rootContextTestSupport';
 import {act, renderHook, waitFor} from '@testing-library/react';
 import {JobsTaskStatus, RestActionStatus} from 'cells-sdk-ts';
 import {Maybe} from 'true-myth';
@@ -95,6 +96,7 @@ const createSetup = (): BulkRestoreTestSetup => {
   backgroundActionController.register(restoreStatus);
   const options: UseBulkRestoreOptions = {
     cellsRepository: {restoreNodes, lookupNodeByPath, getBackgroundActionInfo},
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
     clock,
     random: () => {
       return 0.5;
@@ -591,18 +593,19 @@ describe('useBulkRestore', () => {
       await result.current.restore([selected('a.txt')], 'bin-scope', restoreStatus);
     });
     onRefreshAndReportSuccess.mockClear();
-    onRefreshAndReportSuccess.mockReturnValue(
-      new Promise<boolean>(() => {
-        return undefined;
-      }),
-    );
+    const refreshRequest = Promise.withResolvers<boolean>();
+    onRefreshAndReportSuccess.mockReturnValue(refreshRequest.promise);
+    const refreshPromises: Promise<void>[] = [];
 
     act(() => {
-      void result.current.refreshReview();
-      void result.current.refreshReview();
+      refreshPromises.push(result.current.refreshReview(), result.current.refreshReview());
     });
 
     expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      refreshRequest.resolve(true);
+      await Promise.all(refreshPromises);
+    });
   });
   describe('when the view changes while the Bin refreshes after the restore', () => {
     it('still reports a completed restore whose refresh succeeded', async () => {

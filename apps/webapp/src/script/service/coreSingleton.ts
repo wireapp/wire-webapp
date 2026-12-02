@@ -17,8 +17,9 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isUndefined} from '@sindresorhus/is';
-import {container, singleton} from 'tsyringe';
+import {singleton} from 'tsyringe';
 
 import {APIClient} from './apiClientSingleton';
 import {createStorageEngine, DatabaseTypes} from './storeEngineProvider';
@@ -40,7 +41,7 @@ declare global {
 export class Core extends Account {
   public key?: Uint8Array;
 
-  constructor(apiClient = container.resolve(APIClient)) {
+  constructor(apiClient: APIClient, fireAndForgetInvoker: FireAndForgetInvoker) {
     const {
       FEATURE: {USE_CORE_CRYPTO, ENABLE_ENCRYPTION_AT_REST},
     } = Config.getConfig();
@@ -51,6 +52,7 @@ export class Core extends Account {
     });
     super(apiClient, {
       clock: apiClient.clock,
+      fireAndForgetInvoker,
       createStore: async (storeName, key) => {
         this.key = key;
         return createStorageEngine(storeName, DatabaseTypes.PERMANENT, {

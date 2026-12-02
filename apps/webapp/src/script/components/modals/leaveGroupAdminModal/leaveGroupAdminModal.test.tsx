@@ -26,6 +26,7 @@ import {generateConversation} from '../../../../../test/helper/conversationGener
 import {withTheme} from '../../../auth/util/test/testUtil';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {
+  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
@@ -44,9 +45,13 @@ jest.mock('./adminSearchInput', () => {
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
 );
+const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
 const renderModalWithRootProvider = (): RenderResult => {
-  return render(withTheme(<LeaveGroupAdminModal translate={translateForTest} />), {wrapper: rootProviderWrapper});
+  return render(
+    withTheme(<LeaveGroupAdminModal translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />),
+    {wrapper: rootProviderWrapper},
+  );
 };
 
 const createEligibleUser = (id: string): User => {

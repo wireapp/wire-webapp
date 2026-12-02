@@ -55,6 +55,7 @@ import {CoreDatabase, openDB} from '../../storage/coreDb';
 import * as PayloadHelper from '../../test/payloadHelper';
 import * as MessageBuilder from '../message/messageBuilder';
 import {SubconversationService} from '../subconversationService/subconversationService';
+import {createExecutingFireAndForgetInvokerForCoreTest} from '../../../../../test/core/jest.setup';
 
 type ConversationServiceTestSetup = readonly [
   ConversationService,
@@ -149,7 +150,11 @@ describe('ConversationService', () => {
   });
 
   async function buildConversationService(coreDatabase?: CoreDatabase): Promise<ConversationServiceTestSetup> {
-    const client = new APIClient({platform: nodePlatform, urls: APIClient.BACKEND.STAGING});
+    const client = new APIClient({
+      platform: nodePlatform,
+      urls: APIClient.BACKEND.STAGING,
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+    });
     apiClients.push(client);
     jest.spyOn(client.api.conversation, 'postMlsMessage').mockReturnValue(
       Promise.resolve({
@@ -947,7 +952,11 @@ describe('ConversationService', () => {
     });
 
     it('defers MLS epoch recovery during notification replay and runs recovery after LIVE', async () => {
-      const client = new APIClient({platform: nodePlatform, urls: APIClient.BACKEND.STAGING});
+      const client = new APIClient({
+        platform: nodePlatform,
+        urls: APIClient.BACKEND.STAGING,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+      });
       apiClients.push(client);
       jest.spyOn(client.api.conversation, 'postMlsMessage').mockResolvedValue({
         events: [],

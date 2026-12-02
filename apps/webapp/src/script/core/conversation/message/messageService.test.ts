@@ -29,6 +29,7 @@ import {APIClient} from '../../../apiClient/apiClient';
 import {GenericMessage, Text} from '@wireapp/protocol-messaging';
 
 import {MessageService} from './messageService';
+import {createExecutingFireAndForgetInvokerForCoreTest} from '../../../../../test/core/jest.setup';
 
 import type {ProteusService} from '../../messagingProtocols/proteus';
 import {
@@ -94,7 +95,10 @@ const apiClients: APIClient[] = [];
 const buildMessageService = async (): Promise<
   readonly [MessageService, {readonly apiClient: APIClient; readonly proteusService: ProteusService}]
 > => {
-  const apiClient = new APIClient({platform: nodePlatform});
+  const apiClient = new APIClient({
+    platform: nodePlatform,
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+  });
   apiClients.push(apiClient);
   const [proteusService] = await buildProteusService();
   const messageService = new MessageService(apiClient, proteusService);

@@ -21,15 +21,22 @@ import {AxiosError, AxiosResponse} from 'axios';
 
 import {
   client,
+  fireAndForgetInvokerForTest,
   getAllNotificationsResult,
   mockedNotificationId,
   mockedResultData,
   notificationAPI,
+  reportedDetachedErrors,
 } from './notificationsApi.mocks';
 
 import {BackendError, BackendErrorLabel} from '../../http';
 
 describe('NotificationAPI', () => {
+  afterEach(async () => {
+    await fireAndForgetInvokerForTest.waitUntilAllSettled();
+    expect(reportedDetachedErrors.splice(0)).toEqual([]);
+  });
+
   describe('constructor', () => {
     it('can be constructed', () => {
       expect(notificationAPI).toBeDefined();

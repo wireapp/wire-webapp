@@ -20,6 +20,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 
 import {CSSObject} from '@emotion/serialize';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNonEmptyString} from '@sindresorhus/is';
 import {Transition} from 'react-transition-group';
 import {container} from 'tsyringe';
@@ -38,6 +39,7 @@ interface AvatarImageProps {
   assetRepository?: AssetRepository;
   avatarAlt: string;
   avatarSize: AVATAR_SIZE;
+  fireAndForgetInvoker: FireAndForgetInvoker;
   backgroundColor?: string;
   borderRadius?: string;
   devicePixelRatio?: number;
@@ -53,6 +55,7 @@ const AvatarImage: React.FunctionComponent<AvatarImageProps> = ({
   backgroundColor = 'currentColor',
   borderRadius = '50%',
   devicePixelRatio = window.devicePixelRatio,
+  fireAndForgetInvoker,
   isGrey = false,
   mediumPicture,
   previewPicture,
@@ -80,21 +83,23 @@ const AvatarImage: React.FunctionComponent<AvatarImageProps> = ({
     const isCached = pictureResource.downloadProgress === completedDownloadPercentage;
     setShowTransition(!isCached && !isSmall);
 
-    void (async () => {
-      try {
-        const url = await assetRepository.getObjectUrl(pictureResource);
-        if (!cancelled && isNonEmptyString(url)) {
-          setAvatarImage(url);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await (async () => {
+        try {
+          const url = await assetRepository.getObjectUrl(pictureResource);
+          if (!cancelled && isNonEmptyString(url)) {
+            setAvatarImage(url);
+          }
+        } catch (error: unknown) {
+          console.warn('Failed to load avatar picture.', error);
         }
-      } catch (error: unknown) {
-        console.warn('Failed to load avatar picture.', error);
-      }
-    })();
+      })();
+    });
 
     return () => {
       cancelled = true;
     };
-  }, [previewPicture, mediumPicture, avatarSize, isVisible, assetRepository, devicePixelRatio]);
+  }, [previewPicture, mediumPicture, avatarSize, isVisible, assetRepository, devicePixelRatio, fireAndForgetInvoker]);
 
   const transitionImageStyles: Record<string, CSSObject> = {
     entered: {opacity: 1, transform: 'scale(1)'},

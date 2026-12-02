@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {AxiosHeaders} from 'axios';
 import {
   BackgroundActionInfoNameEnum,
@@ -124,6 +125,7 @@ export class CellsAPI {
   private accessTokenStore: AccessTokenStore;
   private httpClientConfig: HttpClient['config'];
   private readonly cookie: CookiePlatform;
+  private readonly fireAndForgetInvoker: FireAndForgetInvoker;
   private storageService: CellsStorage | null;
   private client: NodeServiceApi | null;
 
@@ -131,8 +133,10 @@ export class CellsAPI {
     accessTokenStore,
     httpClientConfig,
     cookie,
+    fireAndForgetInvoker,
   }: {
     accessTokenStore: AccessTokenStore;
+    readonly fireAndForgetInvoker: FireAndForgetInvoker;
     httpClientConfig: HttpClient['config'];
     readonly cookie: CookiePlatform;
   }) {
@@ -140,6 +144,7 @@ export class CellsAPI {
     this.accessTokenStore = accessTokenStore;
     this.httpClientConfig = httpClientConfig;
     this.cookie = cookie;
+    this.fireAndForgetInvoker = fireAndForgetInvoker;
     this.storageService = null;
     this.client = null;
   }
@@ -179,11 +184,14 @@ export class CellsAPI {
           headers: {...baseHttpClientConfig.headers, Authorization: `Bearer ${cellsConfig.pydio.apiKey}`},
         },
         this.accessTokenStore,
-        {cookie: this.cookie},
+        {cookie: this.cookie, fireAndForgetInvoker: this.fireAndForgetInvoker},
       );
     }
 
-    const http = new HttpClient(baseHttpClientConfig, this.accessTokenStore, {cookie: this.cookie});
+    const http = new HttpClient(baseHttpClientConfig, this.accessTokenStore, {
+      cookie: this.cookie,
+      fireAndForgetInvoker: this.fireAndForgetInvoker,
+    });
 
     // Add axios interceptor to automatically add Authorization header to every request
     // Althouht the HttpClient handles the authorization already (see _sendRequest), as we pass a custom axios instance to the NodeServiceApi, we need to add it manually

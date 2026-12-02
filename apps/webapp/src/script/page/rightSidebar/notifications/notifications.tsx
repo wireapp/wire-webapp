@@ -37,10 +37,12 @@ interface NotificationsProps {
 }
 
 const Notifications: FC<NotificationsProps> = ({activeConversation, onGoBack, onClose, repositories}) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {notificationState} = useKoSubscribableChildren(activeConversation, ['notificationState']);
   const saveOptionNotificationPreference = (value: number): void => {
-    void repositories.conversation.setNotificationState(activeConversation, value);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await repositories.conversation.setNotificationState(activeConversation, value);
+    });
   };
 
   const settings = useMemo(() => {

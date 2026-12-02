@@ -295,7 +295,8 @@ export async function buildClient(
       // We need to initialize the CoreCrypto package with the path to the WASM file
       // before creating the CoreCrypto instance.
       const output = await runtime.initializeWasm(wasmFilePath);
-      logger.info('CoreCrypto initialized', {output});
+      const version = runtime.getVersion();
+      logger.info('CoreCrypto initialized', {output, version});
       const coreCryptoDbName = getCoreCryptoDbName(storeEngine);
 
       let keyResult = await task
@@ -344,7 +345,7 @@ export async function buildClient(
           onNewPrekeys,
           onWipe: keyResult.value.deleteKey,
         },
-        runtime.getVersion(),
+        version,
       );
     },
   );

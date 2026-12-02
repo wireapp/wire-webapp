@@ -35,6 +35,10 @@ ls:
     .dir: camelCase
     .js: camelCase
     .*.js: camelCase
+    .mjs: camelCase
+    .*.mjs: camelCase
+    .mts: camelCase
+    .*.mts: camelCase
     .ts: camelCase
     .*.ts: camelCase
   apps/webapp/assets:
@@ -67,6 +71,8 @@ ls:
     .*.*.ts: camelCase
     .js: camelCase
     .*.js: camelCase
+    .mjs: camelCase
+    .*.mjs: camelCase
     .mts: camelCase
     .*.mts: camelCase
     .sh: camelCase
