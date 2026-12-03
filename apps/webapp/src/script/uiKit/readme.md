@@ -11,7 +11,7 @@ For licensing information, see the attached LICENSE file and the list of third-p
 ### Development
 
 ```bash
-rtk npx jest --config apps/webapp/test/uiKit/jest.config.js
+rtk npx just test-vitest --project browser apps/webapp/src/script/uiKit
 ```
 
 ### Creating New Components
@@ -52,7 +52,7 @@ When creating a new component, follow these guidelines:
 4. **Styles and Tests**
 
    - Keep styles in a separate file when that matches the component's organization
-   - Add focused Jest tests for observable behavior and important variants
+   - Add focused tests for observable behavior and important variants
 
 5. **Index File (index.ts)**
    - Export the component
