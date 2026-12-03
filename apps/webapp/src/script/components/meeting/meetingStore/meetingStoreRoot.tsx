@@ -19,6 +19,7 @@
 
 import {type ReactNode, useEffect, useMemo, type FunctionComponent} from 'react';
 
+import {amplify} from 'amplify';
 import {container} from 'tsyringe';
 
 import {Availability} from '@wireapp/protocol-messaging';
@@ -36,6 +37,7 @@ import {ThemeProvider} from '../../../uiKit';
 import {getLogger} from '../../../util/logger';
 import {formatTimeShort} from '../../../util/timeUtil';
 import {useMeetingsFeatureFlag} from '../../../util/useMeetingsFeatureFlag';
+import {WebAppEvents} from '../../../webAppEvents';
 import {createMeetingReminderOsNotifier} from '../createMeetingReminderOsNotifier';
 import {createMeetingReminderScheduler} from '../createMeetingReminderScheduler';
 import {createBrowserDeviceTimeZone} from '../deviceTimeZone';
@@ -62,7 +64,7 @@ type MeetingStoreRootProps = {
  * meeting lifecycle events, independently of whether the meetings view is currently rendered.
  */
 export const MeetingStoreRoot: FunctionComponent<MeetingStoreRootProps> = ({children}: MeetingStoreRootProps) => {
-  const {mainViewModel, clock, translate} = useApplicationContext();
+  const {mainViewModel, clock, fireAndForgetInvoker, translate} = useApplicationContext();
   const {isMeetingsEnabled} = useMeetingsFeatureFlag();
   const meetingPrepSession = useMeetingPrepModal(state => {
     return state.session;
@@ -211,19 +213,56 @@ export const MeetingStoreRoot: FunctionComponent<MeetingStoreRootProps> = ({chil
       return container.resolve(UserState).self().qualifiedId;
     };
 
+    let isMeetingStoreRootActive = true;
+    let meetingRecoveryQueued = false;
+
+    const recoverMeetingReminders = (): void => {
+      if (!isMeetingStoreRootActive || meetingRecoveryQueued) {
+        return;
+      }
+
+      meetingRecoveryQueued = true;
+      logger.info('meeting reminder recovery requested');
+      fireAndForgetInvoker.fireAndForget(async () => {
+        try {
+          await dispatcher.waitUntilAllSettled();
+          if (!isMeetingStoreRootActive) {
+            return;
+          }
+
+          const meetingSeries = store.getState().meetingSeries;
+          logger.info('meeting reminder recovery applying current meetings', {
+            meetingCount: meetingSeries.length,
+          });
+          reminderScheduler.reconcile(meetingSeries);
+          reminderScheduler.sync(meetingSeries);
+        } finally {
+          meetingRecoveryQueued = false;
+        }
+      });
+    };
+
+    const onMeetingCancelled = (
+      meetingId: GetSelfUserQualifiedIdResult,
+      options?: Parameters<typeof notificationHandlers.onMeetingCancelled>[1],
+    ): void => {
+      reminderScheduler.invalidate(meetingId);
+      notificationHandlers.onMeetingCancelled(meetingId, options);
+    };
+
     const unsubscribeFromMeetingLifecycleEvents = subscribeToMeetingLifecycleEvents({
       dispatcher,
       getSelfUserQualifiedId,
       notifyMeetingChange: notificationHandlers.notifyMeetingChange,
       notifyUpdate: notificationHandlers.notifyUpdate,
-      onMeetingCancelled: notificationHandlers.onMeetingCancelled,
+      onMeetingCancelled,
     });
     const unsubscribeFromMeetingConversationEvents = subscribeToMeetingConversationEvents({
       dispatcher,
       getMeetingSeries: () => {
         return store.getState().meetingSeries;
       },
-      onMeetingCancelled: notificationHandlers.onMeetingCancelled,
+      onMeetingCancelled,
     });
     const unsubscribeFromMeetingStore = store.subscribe((state, previousState) => {
       if (state.meetingSeries !== previousState.meetingSeries) {
@@ -236,8 +275,11 @@ export const MeetingStoreRoot: FunctionComponent<MeetingStoreRootProps> = ({chil
     reminderScheduler.sync(store.getState().meetingSeries);
     logger.info('meeting reminder scheduler initial sync', {meetingCount: store.getState().meetingSeries.length});
     dispatcher.enqueueInitialLoad();
+    amplify.subscribe(WebAppEvents.CONNECTION.ONLINE, recoverMeetingReminders);
 
     return () => {
+      isMeetingStoreRootActive = false;
+      amplify.unsubscribe(WebAppEvents.CONNECTION.ONLINE, recoverMeetingReminders);
       unsubscribeFromMeetingLifecycleEvents();
       unsubscribeFromMeetingConversationEvents();
       unsubscribeFromMeetingStore();
@@ -246,7 +288,7 @@ export const MeetingStoreRoot: FunctionComponent<MeetingStoreRootProps> = ({chil
       logger.info('meeting reminder scheduler stopped');
       reminderOsNotifier.stop();
     };
-  }, [isMeetingsEnabled, store, clock, mainViewModel, translate]);
+  }, [isMeetingsEnabled, store, clock, fireAndForgetInvoker, mainViewModel, translate]);
 
   return (
     <MeetingStoreProvider store={store}>
