@@ -6,22 +6,30 @@ import {createJoinConversationRedirectUrl, redirectToJoinConversation} from './r
 
 type JoinRedirectResponse = {
   readonly response: Response;
-  readonly redirect: jest.Mock;
-  readonly sendStatus: jest.Mock;
+  readonly redirectCalls: {readonly statusCode: number; readonly url: string}[];
+  readonly sentStatusCodes: number[];
 };
 
 function createJoinRedirectResponse(): JoinRedirectResponse {
-  const redirect = jest.fn();
-  const sendStatus = jest.fn();
+  const redirectCalls: {readonly statusCode: number; readonly url: string}[] = [];
+  const sentStatusCodes: number[] = [];
   const response = {
-    redirect,
-    sendStatus,
+    redirect(statusCode: number, url: string): Response {
+      redirectCalls.push({statusCode, url});
+
+      return response as unknown as Response;
+    },
+    sendStatus(statusCode: number): Response {
+      sentStatusCodes.push(statusCode);
+
+      return response as unknown as Response;
+    },
   } as unknown as Response;
 
   return {
     response,
-    redirect,
-    sendStatus,
+    redirectCalls,
+    sentStatusCodes,
   };
 }
 
@@ -77,17 +85,17 @@ describe('RedirectRoutes join redirect', () => {
     {query: {key: ['first-key', 'second-key'], code: 'code'}, description: 'repeated key'},
     {query: {key: 'key', code: ['first-code', 'second-code']}, description: 'repeated code'},
   ])('returns HTTP 400 for $description', ({query}) => {
-    const {response, redirect, sendStatus} = createJoinRedirectResponse();
+    const {response, redirectCalls, sentStatusCodes} = createJoinRedirectResponse();
     const request = createJoinRedirectRequest(query);
 
     redirectToJoinConversation(request, response);
 
-    expect(sendStatus).toHaveBeenNthCalledWith(1, HTTP_STATUS.BAD_REQUEST);
-    expect(redirect).not.toHaveBeenCalled();
+    expect(sentStatusCodes).toStrictEqual([HTTP_STATUS.BAD_REQUEST]);
+    expect(redirectCalls).toStrictEqual([]);
   });
 
   it('redirects valid join query parameters with HTTP 302', () => {
-    const {response, redirect, sendStatus} = createJoinRedirectResponse();
+    const {response, redirectCalls, sentStatusCodes} = createJoinRedirectResponse();
     const request = createJoinRedirectRequest({
       key: 'key',
       code: 'code',
@@ -95,11 +103,12 @@ describe('RedirectRoutes join redirect', () => {
 
     redirectToJoinConversation(request, response);
 
-    expect(redirect).toHaveBeenNthCalledWith(
-      1,
-      HTTP_STATUS.MOVED_TEMPORARILY,
-      '/auth/?join_key=key&join_code=code#/join-conversation',
-    );
-    expect(sendStatus).not.toHaveBeenCalled();
+    expect(redirectCalls).toStrictEqual([
+      {
+        statusCode: HTTP_STATUS.MOVED_TEMPORARILY,
+        url: '/auth/?join_key=key&join_code=code#/join-conversation',
+      },
+    ]);
+    expect(sentStatusCodes).toStrictEqual([]);
   });
 });

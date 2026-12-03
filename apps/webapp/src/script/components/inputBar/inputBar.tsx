@@ -41,22 +41,22 @@ import {useMessageHandling} from './useMessageHandling/useMessageHandling';
 import {usePing} from './usePing/usePing';
 import {useTypingIndicator} from './useTypingIndicator/useTypingIndicator';
 
-import {Config} from '../../Config';
+import {Config} from '../../config';
 import {disableMessagePreprocessingFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
 import {useUserPropertyValue} from '../../hooks/useUserProperty';
 import {useApplicationContext} from '../../page/rootProvider';
 import {CellsRepository} from '../../repositories/cells/cellsRepository';
 import {ConnectionEntity} from '../../repositories/connection/connectionEntity';
-import {ConversationRepository} from '../../repositories/conversation/ConversationRepository';
-import {MessageRepository} from '../../repositories/conversation/MessageRepository';
-import {Conversation} from '../../repositories/entity/Conversation';
-import {User} from '../../repositories/entity/User';
-import {EventRepository} from '../../repositories/event/EventRepository';
+import {ConversationRepository} from '../../repositories/conversation/conversationRepository';
+import {MessageRepository} from '../../repositories/conversation/messageRepository';
+import {Conversation} from '../../repositories/entity/conversation';
+import {User} from '../../repositories/entity/user';
+import {EventRepository} from '../../repositories/event/eventRepository';
 import {PropertiesRepository} from '../../repositories/properties/propertiesRepository';
 import {PROPERTIES_TYPE} from '../../repositories/properties/propertiesType';
 import {SearchRepository} from '../../repositories/search/searchRepository';
 import {StorageRepository} from '../../repositories/storage';
-import {TeamState} from '../../repositories/team/TeamState';
+import {TeamState} from '../../repositories/team/teamState';
 import {EventName} from '../../repositories/tracking/eventName';
 import {CONVERSATION_TYPING_INDICATOR_MODE} from '../../repositories/user/typingIndicatorMode';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
@@ -283,6 +283,7 @@ function InputBarContent({
     pastedFile: fileHandling.pastedFile,
     sendPastedFile: fileHandling.sendPastedFile,
     translate,
+    fireAndForgetInvoker,
   });
 
   if (!isNull(fileHandling.pastedFile) && isCellsEnabled && isFileUploadAllowed) {
@@ -304,6 +305,7 @@ function InputBarContent({
     messageRepository,
     conversation,
     cancelMesssageEditing,
+    fireAndForgetInvoker,
   });
 
   const handleSendMessage = useCallback(() => {
@@ -348,6 +350,7 @@ function InputBarContent({
                   <Avatar
                     className="cursor-default"
                     participant={selfUser}
+                    fireAndForgetInvoker={fireAndForgetInvoker}
                     avatarSize={AVATAR_SIZE.X_SMALL}
                     hideAvailabilityStatus
                   />
@@ -379,6 +382,7 @@ function InputBarContent({
                   getMentionCandidates={getMentionCandidates}
                   saveDraftState={draftState.save}
                   loadDraftState={draftState.load}
+                  fireAndForgetInvoker={fireAndForgetInvoker}
                   disableMessagePreprocessing={disableMessagePreprocessing}
                   replaceEmojis={shouldReplaceEmoji}
                 >

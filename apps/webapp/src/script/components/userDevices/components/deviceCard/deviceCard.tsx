@@ -25,12 +25,12 @@ import {ClientClassification} from '../../../../apiClient/client/clientClassific
 import {WireIdentity} from '../../../../e2eIdentity';
 import {FormattedId} from '../../../../page/mainContent/panels/preferences/devicesPreferences/components/formattedId';
 import {useApplicationContext} from '../../../../page/rootProvider';
-import {type ClientEntity} from '../../../../repositories/client/ClientEntity';
+import {type ClientEntity} from '../../../../repositories/client/clientEntity';
 import {handleKeyDown, KEY} from '../../../../util/keyboardUtil';
 import {splitFingerprint} from '../../../../util/stringUtil';
 import {DeviceVerificationBadges} from '../../../badge';
 import * as Icon from '../../../icon';
-import {LegalHoldDot} from '../../../LegalHoldDot';
+import {LegalHoldDot} from '../../../legalHoldDot';
 import {useMessageFocusedTabIndex} from '../../../messagesList/message/util';
 
 interface DeviceCardProps {

@@ -19,10 +19,13 @@
 
 import type {FunctionComponent} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+
 import {VideoAssetPlayer} from './videoAssetPlayer/videoAssetPlayer';
 import {VideoAssetSmall} from './videoAssetSmall/videoAssetSmall';
 
 interface VideoAssetCardProps {
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
   variant: 'large' | 'small';
   src?: string;
   extension: string;
@@ -36,6 +39,7 @@ interface VideoAssetCardProps {
 }
 
 export const VideoAssetCard: FunctionComponent<VideoAssetCardProps> = ({
+  fireAndForgetInvoker,
   variant,
   src,
   extension,
@@ -50,6 +54,7 @@ export const VideoAssetCard: FunctionComponent<VideoAssetCardProps> = ({
   if (variant === 'large') {
     return (
       <VideoAssetPlayer
+        fireAndForgetInvoker={fireAndForgetInvoker}
         id={id}
         url={src}
         isFileShareRestricted={false}

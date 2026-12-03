@@ -24,16 +24,19 @@ import {
   type FunctionComponent,
 } from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+
 import {PlaceholderAvatar} from './placeholderAvatar';
 import {ServiceAvatar} from './serviceAvatar';
 import {TemporaryGuestAvatar} from './temporaryGuestAvatar';
 import {UserAvatar} from './userAvatar';
 
 import {isAppOrServiceEntity} from '../../guards/service';
-import {User} from '../../repositories/entity/User';
-import {ServiceEntity} from '../../repositories/integration/ServiceEntity';
+import {User} from '../../repositories/entity/user';
+import {ServiceEntity} from '../../repositories/integration/serviceEntity';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {handleKeyDown, isKeyboardEvent, KEY} from '../../util/keyboardUtil';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 
 export enum AVATAR_SIZE {
   LARGE = 'avatar-l',
@@ -75,8 +78,7 @@ export const INITIALS_SIZE = {
   [AVATAR_SIZE.XXX_SMALL]: 8,
 };
 
-interface AvatarProps extends HTMLProps<HTMLDivElement> {
-  participant: User | ServiceEntity;
+type AvatarBaseProps = HTMLProps<HTMLDivElement> & {
   avatarSize?: AVATAR_SIZE;
   avatarAlt?: string;
   noBadge?: boolean;
@@ -85,17 +87,26 @@ interface AvatarProps extends HTMLProps<HTMLDivElement> {
   onAvatarClick?: (participant: User | ServiceEntity) => void;
   hideAvailabilityStatus?: boolean;
   hideProfilePicture?: boolean;
-}
+  translateFunction?: Translate;
+};
 
-const Avatar: FunctionComponent<AvatarProps> = ({
-  avatarSize = AVATAR_SIZE.LARGE,
-  noBadge = false,
-  noFilter = false,
-  onAvatarClick,
-  participant,
-  isResponsive = false,
-  ...props
-}: AvatarProps) => {
+type AvatarProps = AvatarBaseProps & {
+  participant: User | ServiceEntity;
+  fireAndForgetInvoker: FireAndForgetInvoker;
+};
+
+const Avatar: FunctionComponent<AvatarProps> = (options: AvatarProps) => {
+  const {
+    avatarSize = AVATAR_SIZE.LARGE,
+    noBadge = false,
+    noFilter = false,
+    onAvatarClick,
+    participant,
+    fireAndForgetInvoker,
+    translateFunction,
+    isResponsive = false,
+    ...props
+  } = options;
   const handleAvatarInteraction = (
     event: ReactMouseEvent<HTMLDivElement, MouseEvent> | ReactKeyBoardEvent<HTMLDivElement>,
   ): void => {
@@ -129,7 +140,13 @@ const Avatar: FunctionComponent<AvatarProps> = ({
 
   if (isAppOrServiceEntity(participant)) {
     return (
-      <ServiceAvatar avatarSize={avatarSize} participant={participant} onClick={handleAvatarInteraction} {...props} />
+      <ServiceAvatar
+        avatarSize={avatarSize}
+        fireAndForgetInvoker={fireAndForgetInvoker}
+        participant={participant}
+        onClick={handleAvatarInteraction}
+        {...props}
+      />
     );
   }
 
@@ -182,10 +199,12 @@ const Avatar: FunctionComponent<AvatarProps> = ({
       avatarSize={avatarSize}
       noBadge={noBadge}
       noFilter={noFilter}
+      fireAndForgetInvoker={fireAndForgetInvoker}
       onAvatarInteraction={handleAvatarInteraction}
       participant={participant}
       isResponsive={isResponsive}
       state={avatarState}
+      translateFunction={translateFunction}
       {...props}
     />
   );

@@ -22,7 +22,7 @@ import {useId, type FunctionComponent} from 'react';
 import {authorLabel, description, header, panel} from './serviceDetails.styles';
 
 import {useApplicationContext} from '../../page/rootProvider';
-import type {ServiceEntity} from '../../repositories/integration/ServiceEntity';
+import type {ServiceEntity} from '../../repositories/integration/serviceEntity';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {Avatar, AVATAR_SIZE} from '../avatar';
 
@@ -31,7 +31,7 @@ interface ServiceDetailsProps {
 }
 
 const ServiceDetails: FunctionComponent<ServiceDetailsProps> = ({service}: ServiceDetailsProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {providerName, name, author} = useKoSubscribableChildren(service, ['providerName', 'name', 'author']);
 
   const descriptionId = useId();
@@ -43,6 +43,7 @@ const ServiceDetails: FunctionComponent<ServiceDetailsProps> = ({service}: Servi
           css={header.avatar}
           participant={service}
           avatarSize={AVATAR_SIZE.X_LARGE}
+          fireAndForgetInvoker={fireAndForgetInvoker}
           data-uie-name="status-profile-picture"
         />
 

@@ -20,16 +20,17 @@
 import {FC, useEffect} from 'react';
 
 import {isNullOrUndefined} from '@sindresorhus/is';
+import {isDefined} from 'ts-extras';
 
 import {FadingScrollbar} from '../../../components/fadingScrollbar';
 import * as Icon from '../../../components/icon';
 import {ServiceDetails} from '../../../components/panel/serviceDetails';
-import {ConversationRepository} from '../../../repositories/conversation/ConversationRepository';
-import {Conversation} from '../../../repositories/entity/Conversation';
-import {User} from '../../../repositories/entity/User';
-import {IntegrationRepository} from '../../../repositories/integration/IntegrationRepository';
-import {ServiceEntity} from '../../../repositories/integration/ServiceEntity';
-import {TeamRepository} from '../../../repositories/team/TeamRepository';
+import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
+import {Conversation} from '../../../repositories/entity/conversation';
+import {User} from '../../../repositories/entity/user';
+import {IntegrationRepository} from '../../../repositories/integration/integrationRepository';
+import {ServiceEntity} from '../../../repositories/integration/serviceEntity';
+import {TeamRepository} from '../../../repositories/team/teamRepository';
 import {generatePermissionHelpers} from '../../../repositories/user/userPermission';
 import {TabIndex} from '../../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
@@ -67,7 +68,7 @@ const GroupParticipantService: FC<GroupParticipantServiceProps> = ({
   selfUser,
   isAddMode = false,
 }) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {
     inTeam,
     isActiveParticipant,
@@ -87,35 +88,49 @@ const GroupParticipantService: FC<GroupParticipantServiceProps> = ({
   const showActions = isActiveParticipant && serviceUser !== undefined && inTeam;
 
   const onOpen = (): void => {
-    void actionsViewModel.open1to1ConversationWithService(serviceEntity);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await actionsViewModel.open1to1ConversationWithService(serviceEntity);
+    });
   };
 
   const onRemove = (user: User): void => {
-    void actionsViewModel.removeFromConversation(activeConversation, user);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await actionsViewModel.removeFromConversation(activeConversation, user);
+    });
     onBack();
   };
 
   const onAdd = (): void => {
+    const serviceQualifiedId = serviceEntity.qualifiedId;
     if (serviceEntity.isService) {
-      void integrationRepository.addServiceToExistingConversation(activeConversation, serviceEntity);
-    } else if (serviceEntity.qualifiedId !== undefined) {
-      void conversationRepository.addUsers(activeConversation, [{qualifiedId: serviceEntity.qualifiedId}]);
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await integrationRepository.addServiceToExistingConversation(activeConversation, serviceEntity);
+      });
+    } else if (isDefined(serviceQualifiedId)) {
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await conversationRepository.addUsers(activeConversation, [{qualifiedId: serviceQualifiedId}]);
+      });
     }
     goToRoot();
   };
 
   useEffect(() => {
-    void integrationRepository.addProviderNameToParticipant(serviceEntity);
-  }, [integrationRepository, serviceEntity]);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await integrationRepository.addProviderNameToParticipant(serviceEntity);
+    });
+  }, [integrationRepository, serviceEntity, fireAndForgetInvoker]);
 
   useEffect(() => {
     // Set the author of the Service / App to the name of the team the user is in
-    if (!isNullOrUndefined(selfUser.teamId) && serviceEntity.author !== undefined) {
-      void teamRepository.getTeamNameById(selfUser.teamId).then(name => {
-        return serviceEntity.author?.(name);
+    const teamId = selfUser.teamId;
+    const updateAuthor = serviceEntity.author;
+    if (!isNullOrUndefined(teamId) && isDefined(updateAuthor)) {
+      fireAndForgetInvoker.fireAndForget(async () => {
+        const teamName = await teamRepository.getTeamNameById(teamId);
+        updateAuthor(teamName);
       });
     }
-  }, [serviceEntity, teamRepository, selfUser.teamId]);
+  }, [serviceEntity, teamRepository, selfUser.teamId, fireAndForgetInvoker]);
 
   return (
     <div id="group-participant-service" className="panel__page group-participant">

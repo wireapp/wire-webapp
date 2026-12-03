@@ -21,9 +21,10 @@ import {render} from '@testing-library/react';
 
 import {Availability} from '@wireapp/protocol-messaging';
 
-import {User} from '../../../repositories/entity/User';
-import {TeamState} from '../../../repositories/team/TeamState';
+import {User} from '../../../repositories/entity/user';
+import {TeamState} from '../../../repositories/team/teamState';
 import {
+  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
@@ -36,6 +37,7 @@ import {translateForTest} from '../../../util/test/translateForTest';
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
 );
+const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
 describe('UserAvatar', () => {
   it('shows participant initials if no avatar is defined', async () => {
@@ -48,7 +50,9 @@ describe('UserAvatar', () => {
       state: STATE.NONE,
     };
 
-    const {getByText} = render(<UserAvatar {...props} />, {wrapper: rootProviderWrapper});
+    const {getByText} = render(<UserAvatar fireAndForgetInvoker={fireAndForgetInvoker} {...props} />, {
+      wrapper: rootProviderWrapper,
+    });
 
     expect(getByText('AB')).not.toBeNull();
   });
@@ -63,7 +67,9 @@ describe('UserAvatar', () => {
       state: STATE.NONE,
     };
 
-    const {getByText} = render(<UserAvatar {...props} />, {wrapper: rootProviderWrapper});
+    const {getByText} = render(<UserAvatar fireAndForgetInvoker={fireAndForgetInvoker} {...props} />, {
+      wrapper: rootProviderWrapper,
+    });
 
     expect(getByText('A')).not.toBeNull();
   });
@@ -78,7 +84,9 @@ describe('UserAvatar', () => {
       state: STATE.NONE,
     };
 
-    const {queryByTestId} = render(<UserAvatar {...props} />, {wrapper: rootProviderWrapper});
+    const {queryByTestId} = render(<UserAvatar fireAndForgetInvoker={fireAndForgetInvoker} {...props} />, {
+      wrapper: rootProviderWrapper,
+    });
     expect(queryByTestId('element-avatar-user-badge-icon')).toBeNull();
   });
 
@@ -92,7 +100,9 @@ describe('UserAvatar', () => {
       state: STATE.BLOCKED,
     };
 
-    const {getByTestId} = render(<UserAvatar {...props} />, {wrapper: rootProviderWrapper});
+    const {getByTestId} = render(<UserAvatar fireAndForgetInvoker={fireAndForgetInvoker} {...props} />, {
+      wrapper: rootProviderWrapper,
+    });
     const badgeIcon = getByTestId('element-avatar-user-badge-icon');
 
     expect(badgeIcon.getAttribute('data-uie-value')).toEqual(STATE.BLOCKED);
@@ -108,7 +118,9 @@ describe('UserAvatar', () => {
       state: STATE.PENDING,
     };
 
-    const {getByTestId} = render(<UserAvatar {...props} />, {wrapper: rootProviderWrapper});
+    const {getByTestId} = render(<UserAvatar fireAndForgetInvoker={fireAndForgetInvoker} {...props} />, {
+      wrapper: rootProviderWrapper,
+    });
     const badgeIcon = getByTestId('element-avatar-user-badge-icon');
 
     expect(badgeIcon.getAttribute('data-uie-value')).toEqual(STATE.PENDING);
@@ -128,7 +140,9 @@ describe('UserAvatar', () => {
     };
 
     participant.availability(Availability.Type.AVAILABLE);
-    const {getByTestId} = render(<UserAvatar {...props} />, {wrapper: rootProviderWrapper});
+    const {getByTestId} = render(<UserAvatar fireAndForgetInvoker={fireAndForgetInvoker} {...props} />, {
+      wrapper: rootProviderWrapper,
+    });
 
     const statusAvailabilityIcon = getByTestId('status-availability-icon');
     expect(statusAvailabilityIcon.getAttribute('data-uie-value')).toEqual('available');
@@ -150,7 +164,9 @@ describe('UserAvatar', () => {
 
     participant.availability(Availability.Type.AWAY);
 
-    const {getByTestId} = render(<UserAvatar {...props} />, {wrapper: rootProviderWrapper});
+    const {getByTestId} = render(<UserAvatar fireAndForgetInvoker={fireAndForgetInvoker} {...props} />, {
+      wrapper: rootProviderWrapper,
+    });
 
     const statusAvailabilityIcon = getByTestId('status-availability-icon');
     expect(statusAvailabilityIcon.getAttribute('data-uie-value')).toEqual('away');
@@ -172,7 +188,9 @@ describe('UserAvatar', () => {
 
     participant.availability(Availability.Type.BUSY);
 
-    const {getByTestId} = render(<UserAvatar {...props} />, {wrapper: rootProviderWrapper});
+    const {getByTestId} = render(<UserAvatar fireAndForgetInvoker={fireAndForgetInvoker} {...props} />, {
+      wrapper: rootProviderWrapper,
+    });
 
     const statusAvailabilityIcon = getByTestId('status-availability-icon');
     expect(statusAvailabilityIcon.getAttribute('data-uie-value')).toEqual('busy');
@@ -189,7 +207,9 @@ describe('UserAvatar', () => {
       hideProfilePicture: true,
     };
 
-    const {queryByRole} = render(<UserAvatar {...props} />, {wrapper: rootProviderWrapper});
+    const {queryByRole} = render(<UserAvatar fireAndForgetInvoker={fireAndForgetInvoker} {...props} />, {
+      wrapper: rootProviderWrapper,
+    });
     expect(queryByRole('img')).toBeNull();
   });
 
@@ -204,7 +224,9 @@ describe('UserAvatar', () => {
       hideProfilePicture: false,
     };
 
-    const {getByRole} = render(<UserAvatar {...props} />, {wrapper: rootProviderWrapper});
+    const {getByRole} = render(<UserAvatar fireAndForgetInvoker={fireAndForgetInvoker} {...props} />, {
+      wrapper: rootProviderWrapper,
+    });
     expect(getByRole('img')).not.toBeNull();
   });
 
@@ -223,9 +245,12 @@ describe('UserAvatar', () => {
     };
 
     participant.availability(Availability.Type.AVAILABLE);
-    const {queryByTestId} = render(<UserAvatar {...props} hideAvailabilityStatus={true} />, {
-      wrapper: rootProviderWrapper,
-    });
+    const {queryByTestId} = render(
+      <UserAvatar fireAndForgetInvoker={fireAndForgetInvoker} {...props} hideAvailabilityStatus={true} />,
+      {
+        wrapper: rootProviderWrapper,
+      },
+    );
 
     const statusAvailabilityIcon = queryByTestId('status-availability-icon');
     expect(statusAvailabilityIcon).toBeNull();

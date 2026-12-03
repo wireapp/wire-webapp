@@ -19,6 +19,8 @@
 
 import type {Config} from 'jest';
 import {createRequire} from 'node:module';
+
+// The shared root Jest configuration remains CommonJS until the Jest migration.
 const rootJestConfiguration = createRequire(import.meta.url)('../../jest.config.js') as Pick<
   Config,
   'coverageReporters' | 'reporters'
@@ -41,6 +43,7 @@ const esmPackagesToTransform = [
   '@sindresorhus/is',
   '@stablelib/utf8',
   '@faker-js/faker',
+  '@vitest/spy',
   'keyboardjs',
 ];
 
@@ -85,7 +88,7 @@ const config: Config = {
   testPathIgnorePatterns: [
     '<rootDir>/server',
     '<rootDir>/.yalc',
-    '<rootDir>/test/e2e_tests',
+    '<rootDir>/test/e2eTests',
     '<rootDir>/src/script/core/',
     '<rootDir>/src/script/apiClient/',
     '<rootDir>/src/script/commons/',
@@ -99,6 +102,7 @@ const config: Config = {
   // Override transform to use babel-jest for webapp (uses React automatic runtime with Emotion)
   transform: {
     '^.+\\.mjs$': 'babel-jest',
+    '^.+\\.mts$': 'babel-jest',
     '^.+\\.[tj]sx?$': 'babel-jest',
   },
 };

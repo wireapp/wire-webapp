@@ -22,13 +22,14 @@ import {container} from 'tsyringe';
 
 import {CONVERSATION_PROTOCOL} from '../apiClient/team/feature/featureList.types';
 
-import type {ConversationRepository} from '../repositories/conversation/ConversationRepository';
-import type {MessageRepository} from '../repositories/conversation/MessageRepository';
-import {Conversation} from '../repositories/entity/Conversation';
+import type {ConversationRepository} from '../repositories/conversation/conversationRepository';
+import type {MessageRepository} from '../repositories/conversation/messageRepository';
+import {Conversation} from '../repositories/entity/conversation';
 import {UserState} from '../repositories/user/userState';
 import type {UserRepository} from '../repositories/user/userRepository';
 
 import {SidebarTabs, useSidebarStore} from '../page/leftSidebar/panels/conversations/useSidebarStore';
+import {createExecutingFireAndForgetInvokerForTest} from '../commons/util/testUtils';
 import {ContentState, useAppState} from '../page/useAppState';
 
 import {ContentViewModel} from './contentViewModel';
@@ -57,9 +58,14 @@ const buildContentViewModel = (): ContentViewModel => {
     message: {} as unknown as MessageRepository,
   } as unknown as ViewModelRepositories;
 
-  return new ContentViewModel(mainViewModel, repositories, (text: string) => {
-    return text;
-  });
+  return new ContentViewModel(
+    mainViewModel,
+    repositories,
+    (text: string) => {
+      return text;
+    },
+    createExecutingFireAndForgetInvokerForTest(),
+  );
 };
 
 describe('ContentViewModel', () => {

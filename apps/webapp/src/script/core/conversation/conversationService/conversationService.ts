@@ -59,8 +59,8 @@ import {
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 import {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {Decoder} from '../../../commons/base64/decoder';
-import {TypedEventEmitter} from '../../../commons/TypedEventEmitter/TypedEventEmitter';
-import {XOR} from '../../../commons/util/TypeUtil';
+import {TypedEventEmitter} from '../../../commons/typedEventEmitter/typedEventEmitter';
+import {XOR} from '../../../commons/util/typeUtil';
 import {getLogger} from '../../../logger/getLogger';
 import {MessageTimer, MessageSendingState, RemoveUsersParams} from '../../conversation/';
 import {MLSService, MLSServiceEvents} from '../../messagingProtocols/mls';
@@ -75,6 +75,7 @@ import {
   createDefaultMlsErrorMapper,
   minimalDefaultPolicies,
 } from '../../messagingProtocols/mls/recovery';
+import type {OrchestratorDeps} from '../../messagingProtocols/mls/recovery';
 import {getConversationQualifiedMembers, ProteusService} from '../../messagingProtocols/proteus';
 import {
   AddUsersToProteusConversationParams,
@@ -128,6 +129,7 @@ export class ConversationService extends TypedEventEmitter<Events> {
     private readonly isConnectionLive: () => boolean = () => {
       return true;
     },
+    recoveryClock?: OrchestratorDeps['clock'],
   ) {
     super();
     this.messageTimer = new MessageTimer();
@@ -145,6 +147,7 @@ export class ConversationService extends TypedEventEmitter<Events> {
       // Initialize MLS recovery orchestrator with default policies and single-flight de-duplication
       const mapper = createDefaultMlsErrorMapper();
       this.MLSRecoveryOrchestrator = new MlsRecoveryOrchestratorImpl(mapper, minimalDefaultPolicies, {
+        ...(recoveryClock !== undefined ? {clock: recoveryClock} : {}),
         // Call the low-level API to avoid nested recovery when orchestrator triggers an external commit join
         joinViaExternalCommit: (conversationId: QualifiedId) => {
           return this.performJoinByExternalCommitAPI(conversationId);

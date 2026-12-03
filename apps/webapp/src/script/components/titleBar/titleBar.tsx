@@ -32,11 +32,11 @@ import {PanelState} from '../../page/rightSidebar';
 import {useApplicationContext} from '../../page/rootProvider';
 import {useAppMainState, ViewType} from '../../page/state';
 import {ContentState} from '../../page/useAppState';
-import {CallState} from '../../repositories/calling/CallState';
-import {ConversationFilter} from '../../repositories/conversation/ConversationFilter';
-import {Conversation} from '../../repositories/entity/Conversation';
-import {User} from '../../repositories/entity/User';
-import {TeamState} from '../../repositories/team/TeamState';
+import {CallState} from '../../repositories/calling/callState';
+import {ConversationFilter} from '../../repositories/conversation/conversationFilter';
+import {Conversation} from '../../repositories/entity/conversation';
+import {User} from '../../repositories/entity/user';
+import {TeamState} from '../../repositories/team/teamState';
 import {CallIcon} from '../../uiKit/dataDisplay/icon/callIcon';
 import {IconButton, IconButtonVariant} from '../../uiKit/inputs/iconButton/iconButton';
 import {useMatchMedia} from '../../uiKit/layout/matchMedia/matchMedia';
@@ -54,7 +54,7 @@ import {WebAppEvents} from '../../webAppEvents';
 import {ConversationVerificationBadges} from '../badge';
 import {useCallAlertState} from '../calling/useCallAlertState';
 import * as Icon from '../icon';
-import {LegalHoldDot} from '../LegalHoldDot';
+import {LegalHoldDot} from '../legalHoldDot';
 
 interface TitleBarProps {
   callActions: CallActions;

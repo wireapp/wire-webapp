@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import createDeepmerge from '@fastify/deepmerge';
 import {isNan, isPlainObject} from '@sindresorhus/is';
 import {amplify} from 'amplify';
@@ -32,16 +33,16 @@ import {
   NotificationPreference,
   WebappProperties,
 } from '../../apiClient/user/data/userPropertiesSetData';
-import {PrimaryModal} from '../../components/Modals/PrimaryModal';
-import {PrimaryModalType} from '../../components/Modals/PrimaryModal/PrimaryModalTypes';
-import {Config} from '../../Config';
+import {PrimaryModal} from '../../components/modals/primaryModal';
+import {PrimaryModalType} from '../../components/modals/primaryModal/primaryModalTypes';
+import {Config} from '../../config';
 import {Environment} from '../../util/environment';
 import {type Translate} from '../../util/localizerUtil';
 import {getLogger, Logger} from '../../util/logger';
 import {loadValue} from '../../util/storageUtil';
 import {WebAppEvents} from '../../webAppEvents';
-import type {User} from '../entity/User';
-import type {SelfService} from '../self/SelfService';
+import type {User} from '../entity/user';
+import type {SelfService} from '../self/selfService';
 import {StorageKey} from '../storage';
 import {isTelemetryEnabledAtCurrentEnvironment} from '../tracking/telemetry.helpers';
 import {ConsentValue} from '../user/consentValue';
@@ -96,6 +97,7 @@ export class PropertiesRepository {
     propertiesService: PropertiesService,
     selfService: SelfService,
     private readonly translate: Translate,
+    private readonly fireAndForgetInvoker: FireAndForgetInvoker,
   ) {
     this.propertiesService = propertiesService;
     this.selfService = selfService;
@@ -317,8 +319,10 @@ export class PropertiesRepository {
           ? this.savePreferenceTemporaryGuestAccount(propertiesType, updatedPreference)
           : this.savePreferenceActivatedAccount(propertiesType, updatedPreference);
 
-      void savePromise.then(() => {
-        return this.publishPropertyUpdate(propertiesType, updatedPreference);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await savePromise.then(() => {
+          return this.publishPropertyUpdate(propertiesType, updatedPreference);
+        });
       });
     }
   }

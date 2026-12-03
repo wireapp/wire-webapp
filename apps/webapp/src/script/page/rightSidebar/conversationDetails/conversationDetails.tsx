@@ -40,15 +40,15 @@ import {EnrichedFields} from '../../../components/panel/enrichedFields';
 import {ServiceDetails} from '../../../components/panel/serviceDetails';
 import {UserDetails} from '../../../components/panel/userDetails';
 import {isServiceEntity} from '../../../guards/service';
-import {ConversationRepository} from '../../../repositories/conversation/ConversationRepository';
-import {ConversationVerificationState} from '../../../repositories/conversation/ConversationVerificationState';
-import {getNotificationText} from '../../../repositories/conversation/NotificationSetting';
-import {Conversation} from '../../../repositories/entity/Conversation';
-import {User} from '../../../repositories/entity/User';
-import {IntegrationRepository} from '../../../repositories/integration/IntegrationRepository';
-import {ServiceEntity} from '../../../repositories/integration/ServiceEntity';
-import {TeamRepository} from '../../../repositories/team/TeamRepository';
-import {TeamState} from '../../../repositories/team/TeamState';
+import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
+import {ConversationVerificationState} from '../../../repositories/conversation/conversationVerificationState';
+import {getNotificationText} from '../../../repositories/conversation/notificationSetting';
+import {Conversation} from '../../../repositories/entity/conversation';
+import {User} from '../../../repositories/entity/user';
+import {IntegrationRepository} from '../../../repositories/integration/integrationRepository';
+import {ServiceEntity} from '../../../repositories/integration/serviceEntity';
+import {TeamRepository} from '../../../repositories/team/teamRepository';
+import {TeamState} from '../../../repositories/team/teamState';
 import {Shortcut} from '../../../ui/shortcut';
 import {ShortcutType} from '../../../ui/shortcutType';
 import {TabIndex} from '../../../uiKit/utils/enums';
@@ -136,7 +136,7 @@ const ConversationDetails = forwardRef<HTMLDivElement, ConversationDetailsProps>
     },
     ref,
   ) => {
-    const {translate} = useApplicationContext();
+    const {fireAndForgetInvoker, translate} = useApplicationContext();
     const [selectedService, setSelectedService] = useState<ServiceEntity>();
 
     const roleRepository = conversationRepository.conversationRoleRepository;
@@ -309,14 +309,20 @@ const ConversationDetails = forwardRef<HTMLDivElement, ConversationDetailsProps>
     const isServiceMode = isSingleUserMode && !isUndefined(firstParticipant) && firstParticipant.isService;
 
     useEffect(() => {
-      void conversationRepository.refreshUnavailableParticipants(activeConversation);
-    }, [activeConversation, conversationRepository]);
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await conversationRepository.refreshUnavailableParticipants(activeConversation);
+      });
+    }, [activeConversation, conversationRepository, fireAndForgetInvoker]);
 
     useEffect(() => {
-      if (isNonEmptyString(team.id) && isSingleUserMode && !isUndefined(firstParticipant)) {
-        void teamRepository.updateTeamMembersByIds(team.id, [firstParticipant.id], true);
+      const teamId = team.id;
+      if (isNonEmptyString(teamId) && isSingleUserMode && !isUndefined(firstParticipant)) {
+        const firstParticipantId = firstParticipant.id;
+        fireAndForgetInvoker.fireAndForget(async () => {
+          await teamRepository.updateTeamMembersByIds(teamId, [firstParticipantId], true);
+        });
       }
-    }, [firstParticipant, isSingleUserMode, team, teamRepository]);
+    }, [firstParticipant, isSingleUserMode, team, teamRepository, fireAndForgetInvoker]);
 
     useEffect(() => {
       const getService = async (): Promise<void> => {
@@ -330,8 +336,10 @@ const ConversationDetails = forwardRef<HTMLDivElement, ConversationDetailsProps>
         }
       };
 
-      void getService();
-    }, [firstParticipant, integrationRepository]);
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await getService();
+      });
+    }, [firstParticipant, integrationRepository, fireAndForgetInvoker]);
 
     return (
       <div

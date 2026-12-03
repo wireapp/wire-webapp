@@ -17,7 +17,7 @@
  *
  */
 
-import {isArray, isObject, isString} from '@sindresorhus/is';
+import {isArray, isError, isObject, isString} from '@sindresorhus/is';
 
 import {spawn} from 'node:child_process';
 import {existsSync} from 'node:fs';
@@ -402,7 +402,7 @@ function runCommandAndCaptureOutput(
   });
 }
 
-async function main(): Promise<void> {
+export async function generateUnitTestReports(): Promise<void> {
   try {
     const reportSettings = readReportSettings();
     const testableProjects = await discoverTestableProjects();
@@ -438,11 +438,7 @@ async function main(): Promise<void> {
       process.exitCode = 1;
     }
   } catch (error: unknown) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(isError(error) ? error.message : String(error));
     process.exitCode = 1;
   }
-}
-
-if (require.main === module) {
-  void main();
 }

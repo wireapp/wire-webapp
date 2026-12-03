@@ -22,21 +22,23 @@ import {ConnectionStatus} from '../../apiClient/connection/connectionStatus';
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import {ClientMLSError, ClientMLSErrorLabel} from '../../core/messagingProtocols/mls';
+import {pendingOnboardingStatusFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
 import ko from 'knockout';
 import {container} from 'tsyringe';
 
-import {PrimaryModalComponent} from '../Modals/PrimaryModal/PrimaryModal';
+import {PrimaryModalComponent} from '../modals/primaryModal/primaryModal';
 import {ConnectionEntity} from '../../repositories/connection/connectionEntity';
-import {ConversationRoleRepository} from '../../repositories/conversation/ConversationRoleRepository';
-import {ConversationState} from '../../repositories/conversation/ConversationState';
-import {Conversation} from '../../repositories/entity/Conversation';
-import {User} from '../../repositories/entity/User';
-import {TeamEntity} from '../../repositories/team/TeamEntity';
-import {TeamState} from '../../repositories/team/TeamState';
+import {ConversationRoleRepository} from '../../repositories/conversation/conversationRoleRepository';
+import {ConversationState} from '../../repositories/conversation/conversationState';
+import {Conversation} from '../../repositories/entity/conversation';
+import {User} from '../../repositories/entity/user';
+import {TeamEntity} from '../../repositories/team/teamEntity';
+import {TeamState} from '../../repositories/team/teamState';
 import {UserState} from '../../repositories/user/userState';
-import {withTheme} from '../../auth/util/test/testUtil';
+import {withTheme, withThemeAndRootContext} from '../../auth/util/test/testUtil';
 import {translateForTest} from '../../util/test/translateForTest';
 import {
+  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../page/testSupport/rootContextTestSupport';
@@ -63,8 +65,9 @@ const getAllActions = (queryFunction: (id: string) => HTMLElement | null): HTMLE
     });
 };
 
+const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 const rootProviderWrapper = createRootProviderWrapperForTest(
-  createRootContextValueForTest({translate: translateForTest}),
+  createRootContextValueForTest({translate: translateForTest, fireAndForgetInvoker}),
 );
 
 function renderWithRootProvider(node: React.ReactElement): RenderResult {
@@ -340,7 +343,7 @@ describe('UserActions', () => {
     const {getByTestId, getByText} = renderWithRootProvider(
       <>
         <UserActions {...props} />
-        <PrimaryModalComponent translate={translateForTest} />
+        <PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />
       </>,
     );
 
@@ -503,11 +506,26 @@ describe('UserActions', () => {
       return {user, selfUser};
     };
 
+    const pendingOnboardingEnabledWrapper = createRootProviderWrapperForTest(
+      createRootContextValueForTest({
+        translate: translateForTest,
+        isFeatureToggleEnabled: featureName => {
+          return featureName === pendingOnboardingStatusFeatureToggleName;
+        },
+      }),
+    );
+
+    const renderWithPendingOnboardingEnabled = (node: React.ReactElement): RenderResult => {
+      return render(node, {wrapper: pendingOnboardingEnabledWrapper});
+    };
+
     it('disables start conversation in the single action layout and explains why', () => {
       const {user, selfUser} = createPendingTeamMember();
       const props = {actionsViewModel, isSelfActivated: true, onAction: noop, selfUser, user, isModal: true};
 
-      const {getByTestId} = renderWithRootProvider(withTheme(<UserActions {...props} />));
+      const {getByTestId} = render(
+        withThemeAndRootContext(<UserActions {...props} />, pendingOnboardingEnabledWrapper),
+      );
 
       const startConversationButton = getByTestId(ActionIdentifier[Actions.START_CONVERSATION]);
       const pendingOnboardingInfo = getByTestId('status-pending-onboarding-info');
@@ -522,13 +540,23 @@ describe('UserActions', () => {
       const {user, selfUser} = createPendingTeamMember();
       const props = {actionsViewModel, isSelfActivated: true, onAction: noop, selfUser, user};
 
-      const {getByTestId} = renderWithRootProvider(<UserActions {...props} />);
+      const {getByTestId} = renderWithPendingOnboardingEnabled(<UserActions {...props} />);
 
       const startConversationButton = getByTestId(ActionIdentifier[Actions.START_CONVERSATION]);
       const pendingOnboardingInfo = getByTestId('status-pending-onboarding-info');
 
       expect(startConversationButton).toBeDisabled();
       expect(startConversationButton.getAttribute('aria-describedby')).toBe(pendingOnboardingInfo.id);
+    });
+
+    it('keeps start conversation enabled when the feature toggle is disabled', () => {
+      const {user, selfUser} = createPendingTeamMember();
+      const props = {actionsViewModel, isSelfActivated: true, onAction: noop, selfUser, user};
+
+      const {getByTestId, queryByTestId} = renderWithRootProvider(<UserActions {...props} />);
+
+      expect(getByTestId(ActionIdentifier[Actions.START_CONVERSATION])).not.toBeDisabled();
+      expect(queryByTestId('status-pending-onboarding-info')).toBeNull();
     });
 
     const createPendingUnconnectedUser = (): User => {
@@ -546,16 +574,12 @@ describe('UserActions', () => {
 
     it('disables connect in the single action layout and explains why', () => {
       const user = createPendingUnconnectedUser();
-      const props = {
-        actionsViewModel,
-        isSelfActivated: true,
-        onAction: noop,
-        selfUser: new User('', '', translateForTest),
-        user,
-        isModal: true,
-      };
+      const selfUser = new User('', '', translateForTest);
+      const props = {actionsViewModel, isSelfActivated: true, onAction: noop, selfUser, user, isModal: true};
 
-      const {getByTestId} = renderWithRootProvider(withTheme(<UserActions {...props} />));
+      const {getByTestId} = render(
+        withThemeAndRootContext(<UserActions {...props} />, pendingOnboardingEnabledWrapper),
+      );
 
       const connectButton = getByTestId(ActionIdentifier[Actions.SEND_REQUEST]);
       const pendingOnboardingInfo = getByTestId('status-pending-onboarding-info');
@@ -568,15 +592,10 @@ describe('UserActions', () => {
 
     it('disables connect in the actions list and explains why', () => {
       const user = createPendingUnconnectedUser();
-      const props = {
-        actionsViewModel,
-        isSelfActivated: true,
-        onAction: noop,
-        selfUser: new User('', '', translateForTest),
-        user,
-      };
+      const selfUser = new User('', '', translateForTest);
+      const props = {actionsViewModel, isSelfActivated: true, onAction: noop, selfUser, user};
 
-      const {getByTestId} = renderWithRootProvider(<UserActions {...props} />);
+      const {getByTestId} = renderWithPendingOnboardingEnabled(<UserActions {...props} />);
 
       const connectButton = getByTestId(ActionIdentifier[Actions.SEND_REQUEST]);
       const pendingOnboardingInfo = getByTestId('status-pending-onboarding-info');
@@ -588,13 +607,19 @@ describe('UserActions', () => {
     it('keeps connect enabled for users who finished onboarding', () => {
       const user = createPendingUnconnectedUser();
       user.isPendingOnboarding(false);
-      const props = {
-        actionsViewModel,
-        isSelfActivated: true,
-        onAction: noop,
-        selfUser: new User('', '', translateForTest),
-        user,
-      };
+      const selfUser = new User('', '', translateForTest);
+      const props = {actionsViewModel, isSelfActivated: true, onAction: noop, selfUser, user};
+
+      const {getByTestId, queryByTestId} = renderWithPendingOnboardingEnabled(<UserActions {...props} />);
+
+      expect(getByTestId(ActionIdentifier[Actions.SEND_REQUEST])).not.toBeDisabled();
+      expect(queryByTestId('status-pending-onboarding-info')).toBeNull();
+    });
+
+    it('keeps connect enabled when the feature toggle is disabled', () => {
+      const user = createPendingUnconnectedUser();
+      const selfUser = new User('', '', translateForTest);
+      const props = {actionsViewModel, isSelfActivated: true, onAction: noop, selfUser, user};
 
       const {getByTestId, queryByTestId} = renderWithRootProvider(<UserActions {...props} />);
 

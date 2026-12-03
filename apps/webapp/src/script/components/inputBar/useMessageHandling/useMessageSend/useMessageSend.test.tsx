@@ -11,8 +11,10 @@
 import {act, renderHook} from '@testing-library/react';
 
 import {FileWithPreview, useFileUploadState} from '../../../conversation/useFilesUploadState/useFilesUploadState';
-import {Config} from '../../../../Config';
+import {Config} from '../../../../config';
 import {MessageHasher} from '../../../../message/messageHasher';
+import type {RootContextValue} from '../../../../page/rootProvider';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../page/testSupport/rootContextTestSupport';
 
 import {useMessageSend} from './useMessageSend';
 import {requireValueForTest} from '../../../../page/testSupport/rootContextTestSupport';
@@ -57,6 +59,7 @@ type CreatePropsResult = {
   sendPastedFile: jest.Mock<any, any, any>;
   messageContent: {text: string; mentions: never[]};
   translate: never;
+  fireAndForgetInvoker: RootContextValue['fireAndForgetInvoker'];
 };
 const createProps = (overrides: Record<string, unknown> = {}): CreatePropsResult => {
   return {
@@ -83,6 +86,7 @@ const createProps = (overrides: Record<string, unknown> = {}): CreatePropsResult
     translate: ((key: string) => {
       return key;
     }) as never,
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
     ...overrides,
   };
 };

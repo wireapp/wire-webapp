@@ -35,7 +35,7 @@ import type {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {runClientVersionCheck} from '../../applicationPeriodicChecks/runClientVersionCheck';
 import {startApplicationPeriodicChecks} from '../../applicationPeriodicChecks/startApplicationPeriodicChecks';
 import {SIGN_OUT_REASON} from '../../auth/signOutReason';
-import {Config, Configuration} from '../../Config';
+import {Config, Configuration} from '../../config';
 import {markAsUnreadFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
 import {StartupFeatureToggleName} from '../../featureToggles/startupFeatureToggles';
 import {useAppSoftLock} from '../../hooks/useAppSoftLock';
@@ -59,9 +59,9 @@ import {MainViewModel} from '../../viewModel/mainViewModel';
 import {WebAppEvents} from '../../webAppEvents';
 import {AppLoader} from '../appLoader/index';
 import {MeetingStoreRoot} from '../meeting/meetingStore/meetingStoreRoot';
-import {LeaveGroupAdminModal} from '../Modals/LeaveGroupAdminModal/LeaveGroupAdminModal';
-import {PrimaryModalComponent} from '../Modals/PrimaryModal/PrimaryModal';
-import {QualityFeedbackModal} from '../Modals/QualityFeedbackModal';
+import {LeaveGroupAdminModal} from '../modals/leaveGroupAdminModal/leaveGroupAdminModal';
+import {PrimaryModalComponent} from '../modals/primaryModal/primaryModal';
+import {QualityFeedbackModal} from '../modals/qualityFeedbackModal';
 
 type AppProps = {
   readonly downloadApplicationLogs: Maybe<ApplicationLogDownload>;
@@ -158,8 +158,10 @@ export const AppContainer: FunctionComponent<AppProps> = (properties: AppProps) 
   const [doesApplicationNeedForceReload, setDoesApplicationNeedForceReload] = useState(false);
   const clientAssetVersion = Config.getConfig().ASSET_VERSION;
   const runApplicationPeriodicCheck: () => void = useCallback(() => {
-    void runClientVersionCheck({ky, clientAssetVersion, setDoesApplicationNeedForceReload});
-  }, [clientAssetVersion]);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await runClientVersionCheck({ky, clientAssetVersion, setDoesApplicationNeedForceReload});
+    });
+  }, [clientAssetVersion, fireAndForgetInvoker]);
 
   useEffect(() => {
     return startApplicationPeriodicChecks({
@@ -222,6 +224,7 @@ export const AppContainer: FunctionComponent<AppProps> = (properties: AppProps) 
   return (
     <RootProvider value={rootContextValue}>
       <AppLoader
+        fireAndForgetInvoker={fireAndForgetInvoker}
         init={onProgress => {
           return app.initApp(clientType, onProgress, {
             dependencies: {
@@ -257,8 +260,8 @@ export const AppContainer: FunctionComponent<AppProps> = (properties: AppProps) 
       </AppLoader>
 
       <StyledApp themeId={themeId} css={{backgroundColor: 'unset', height: '100%'}}>
-        <PrimaryModalComponent translate={translate} />
-        <LeaveGroupAdminModal translate={translate} />
+        <PrimaryModalComponent translate={translate} fireAndForgetInvoker={fireAndForgetInvoker} />
+        <LeaveGroupAdminModal translate={translate} fireAndForgetInvoker={fireAndForgetInvoker} />
         <QualityFeedbackModal callingRepository={app.repository.calling} translate={translate} />
       </StyledApp>
 

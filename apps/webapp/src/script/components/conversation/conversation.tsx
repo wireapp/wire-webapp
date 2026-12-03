@@ -31,9 +31,8 @@ import {
   tabsWrapperStyles,
 } from './conversation.styles';
 import {
-  CellsSelfUserDriveRoleProvider,
+  CellsDriveAccessProvider,
   getSelfUserDriveRole,
-  shouldRestrictCellsViewerActions,
 } from './conversationCells/common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
 import {getCellsFilesPath} from './conversationCells/common/getCellsFilesPath/getCellsFilesPath';
 import {getCurrentFolderName} from './conversationCells/common/getCurrentFolderName/getCurrentFolderName';
@@ -45,12 +44,14 @@ import {
 } from './conversationCells/sharedDriveUploadController';
 import {SharedDriveUploadStatusScope} from './conversationCells/sharedDriveUploadStatusContext';
 import {SharedDriveUploadStatusPopupHost} from './conversationCells/sharedDriveUploadStatusPopupHost';
+import {ConversationDriveOffboardingBanner} from './conversationDriveOffboardingBanner/conversationDriveOffboardingBanner';
 import {ConversationFileDropzone} from './conversationFileDropzone/conversationFileDropzone';
 import {isConversationFileUploadAllowed} from './conversationFileDropzone/isConversationFileUploadAllowed/isConversationFileUploadAllowed';
 import {ConversationMessagesWrapper} from './conversationMessagesWrapper/conversationMessagesWrapper';
 import {ConversationTabPanel} from './conversationTabPanel/conversationTabPanel';
 import {ConversationTabs} from './conversationTabs/conversationTabs';
 import {ConversationViewerPermissionBanner} from './conversationViewerPermissionBanner/conversationViewerPermissionBanner';
+import {getConversationDriveRestriction} from './getConversationDriveRestriction';
 import {useReadReceiptSender} from './hooks/useReadReceipt';
 import {ReadOnlyConversationMessage} from './readOnlyConversationMessage';
 import {useFilesUploadDropzone} from './useFilesUploadDropzone/useFilesUploadDropzone';
@@ -59,7 +60,7 @@ import {checkFileSharingPermission} from './utils/checkFileSharingPermission';
 import {parseAccountDeepLink} from './utils/parseAccountDeepLink';
 
 import {CONVERSATION_CELLS_STATE} from '../../apiClient/conversation/conversation';
-import {Config} from '../../Config';
+import {Config} from '../../config';
 import {UserError} from '../../error/userError';
 import {
   driveBulkActionProgressFeatureToggleName,
@@ -71,18 +72,18 @@ import {MotionDuration} from '../../motion/motionDuration';
 import {RightSidebarParams} from '../../page/appMain';
 import {PanelState} from '../../page/rightSidebar';
 import {useApplicationContext, useMainViewModel} from '../../page/rootProvider';
-import {CallState} from '../../repositories/calling/CallState';
+import {CallState} from '../../repositories/calling/callState';
 import {createCellsRepositoryGateway} from '../../repositories/cells/cellsRepositoryGateway';
 import {createCellsUploadManager} from '../../repositories/cells/upload/manager';
-import {ConversationState} from '../../repositories/conversation/ConversationState';
-import {Conversation as ConversationEntity} from '../../repositories/entity/Conversation';
+import {ConversationState} from '../../repositories/conversation/conversationState';
+import {Conversation as ConversationEntity} from '../../repositories/entity/conversation';
 import {ContentMessage} from '../../repositories/entity/message/contentMessage';
 import {DecryptErrorMessage} from '../../repositories/entity/message/decryptErrorMessage';
 import {MemberMessage} from '../../repositories/entity/message/memberMessage';
 import {Message} from '../../repositories/entity/message/message';
-import {User} from '../../repositories/entity/User';
-import {ServiceEntity} from '../../repositories/integration/ServiceEntity';
-import {TeamState} from '../../repositories/team/TeamState';
+import {User} from '../../repositories/entity/user';
+import {ServiceEntity} from '../../repositories/integration/serviceEntity';
+import {TeamState} from '../../repositories/team/teamState';
 import {useMatchMedia} from '../../uiKit/layout/matchMedia/matchMedia';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {isLastReceivedMessage} from '../../util/conversationMessages';
@@ -93,15 +94,15 @@ import {safeMailOpen, safeWindowOpen} from '../../util/sanitizationUtil';
 import {formatBytes} from '../../util/util';
 import {createUuid} from '../../util/uuid';
 import {WebAppEvents} from '../../webAppEvents';
-import {CallingCell} from '../calling/CallingCell';
+import {CallingCell} from '../calling/callingCell';
 import {Giphy} from '../giphy';
 import {InputBar} from '../inputBar';
 import {ElementType, MessageDetails} from '../messagesList/message/contentMessage/asset/textMessageRenderer';
 import {MessageListWrapper} from '../messagesList/messageListWrapper';
-import {showDetailViewModal} from '../Modals/DetailViewModal';
-import {PrimaryModal} from '../Modals/PrimaryModal';
-import {showUserModal} from '../Modals/UserModal';
-import {showWarningModal} from '../Modals/utils/showWarningModal';
+import {showDetailViewModal} from '../modals/detailViewModal';
+import {PrimaryModal} from '../modals/primaryModal';
+import {showUserModal} from '../modals/userModal';
+import {showWarningModal} from '../modals/utils/showWarningModal';
 import {TitleBar} from '../titleBar';
 
 interface ConversationProps {
@@ -172,9 +173,10 @@ export function ConversationContent({
     return createSharedDriveUploadController({
       createUploadId: createUuid,
       createSource,
+      fireAndForgetInvoker,
       uploadStrategy: createDraftSharedDriveUploadStrategy({manager: uploadManager}),
     });
-  }, [repositories.cells]);
+  }, [fireAndForgetInvoker, repositories.cells]);
   const [isConversationLoaded, setIsConversationLoaded] = useState<boolean>(false);
   const [inputValue, setInputValue] = useState<string>('');
   const [isGiphyModalOpen, setIsGiphyModalOpen] = useState<boolean>(false);
@@ -710,10 +712,6 @@ export function ConversationContent({
   const isFileTabActive = activeTabIndex === 1;
 
   const isCellsEnabled = Config.getConfig().FEATURE.ENABLE_CELLS && cellsState !== CONVERSATION_CELLS_STATE.DISABLED;
-  const isDriveOffboardingEnabled =
-    isFeatureToggleEnabled(driveOffboardingFeatureToggleName) &&
-    !isCellsEnabledForTeam &&
-    cellsState === CONVERSATION_CELLS_STATE.READY;
   const isFileUploadAllowed = isConversationFileUploadAllowed({
     conversationTeamId: activeConversation?.teamId,
     selfUserTeamId: activeConversation?.selfUser()?.teamId,
@@ -731,6 +729,7 @@ export function ConversationContent({
     useFilesUploadDropzone({
       isTeam: inTeam,
       cellsRepository: repositories.cells,
+      fireAndForgetInvoker,
       conversation: activeConversation,
       isCellsEnabled: isCellsEnabled,
       isDisabled: false,
@@ -742,16 +741,24 @@ export function ConversationContent({
   const selfUserDriveRole = getSelfUserDriveRole({
     conversationTeamId: activeConversation?.teamId,
     selfUserTeamId: selfUser.teamId,
-    isCellsEnabledForTeam: !isDriveOffboardingEnabled,
   });
-  const showViewerPermission =
-    isCellsEnabled &&
-    shouldRestrictCellsViewerActions({
-      selfUserDriveRole,
-    });
+  const driveRestriction = getConversationDriveRestriction({
+    conversationTeamId: Maybe.of(activeConversation.teamId),
+    selfUserTeamId: Maybe.of(selfUser.teamId),
+    selfUserDriveRole,
+    cellsState,
+    isCellsEnabled,
+    isCellsEnabledForTeam,
+    isDriveOffboardingFeatureEnabled: isFeatureToggleEnabled(driveOffboardingFeatureToggleName),
+  });
+  const isDriveOffboardingEnabled = driveRestriction === 'offboarding';
+  const showViewerPermission = driveRestriction === 'viewer';
 
   return (
-    <CellsSelfUserDriveRoleProvider selfUserDriveRole={selfUserDriveRole}>
+    <CellsDriveAccessProvider
+      selfUserDriveRole={selfUserDriveRole}
+      isDriveOffboardingEnabled={isDriveOffboardingEnabled}
+    >
       <ConversationFileDropzone
         isDragAccept={isDragAccept}
         isFileDropAllowed={isFileUploadAllowed}
@@ -811,6 +818,12 @@ export function ConversationContent({
                     </div>
                   )}
                 </div>
+                {isDriveOffboardingEnabled && (
+                  <ConversationDriveOffboardingBanner
+                    title={translate('conversationDriveOffboardingTitle')}
+                    description={translate('conversationDriveOffboardingDescription')}
+                  />
+                )}
                 <ConversationTabPanel id="files" isActive={isFileTabActive}>
                   {isFileTabActive && (
                     <SharedDriveUploadProvider controller={sharedDriveUploadController}>
@@ -860,6 +873,7 @@ export function ConversationContent({
               })}
 
               <MessageListWrapperComponent
+                fireAndForgetInvoker={fireAndForgetInvoker}
                 conversation={activeConversation}
                 selfUser={selfUser}
                 conversationRepository={conversationRepository}
@@ -888,9 +902,10 @@ export function ConversationContent({
                 cancelPendingReadReceiptsForConversation={cancelPendingReadReceiptsForConversation}
               />
 
-              {showViewerPermission && !isFileTabActive && (
+              {driveRestriction !== 'none' && !isFileTabActive && (
                 <ConversationViewerPermissionBanner
-                  key={`${activeConversation.qualifiedId.id}@${activeConversation.qualifiedId.domain}`}
+                  key={`${activeConversation.qualifiedId.id}@${activeConversation.qualifiedId.domain}:${driveRestriction}`}
+                  restrictionReason={driveRestriction}
                   conversationId={`${activeConversation.qualifiedId.id}@${activeConversation.qualifiedId.domain}`}
                 />
               )}
@@ -944,6 +959,6 @@ export function ConversationContent({
           <Giphy giphyRepository={repositories.giphy} inputValue={inputValue} onClose={closeGiphy} />
         )}
       </ConversationFileDropzone>
-    </CellsSelfUserDriveRoleProvider>
+    </CellsDriveAccessProvider>
   );
 }

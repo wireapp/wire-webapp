@@ -41,12 +41,12 @@ import {TimedMessages} from './timedMessages';
 import {isReadableMessage} from '../../guards/message';
 import {isUserAppOrServiceEntity, isUserEntity} from '../../guards/panel';
 import {isAppOrServiceEntity} from '../../guards/service';
-import {ConversationState} from '../../repositories/conversation/ConversationState';
-import {Conversation} from '../../repositories/entity/Conversation';
+import {ConversationState} from '../../repositories/conversation/conversationState';
+import {Conversation} from '../../repositories/entity/conversation';
 import {Message} from '../../repositories/entity/message/message';
-import {User} from '../../repositories/entity/User';
-import {ServiceEntity} from '../../repositories/integration/ServiceEntity';
-import {TeamState} from '../../repositories/team/TeamState';
+import {User} from '../../repositories/entity/user';
+import {ServiceEntity} from '../../repositories/integration/serviceEntity';
+import {TeamState} from '../../repositories/team/teamState';
 import {UserState} from '../../repositories/user/userState';
 import {Core} from '../../service/coreSingleton';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
@@ -318,12 +318,7 @@ const RightSidebar: FC<RightSidebarProps> = ({
           )}
 
           {currentState === PanelState.SHARED_DRIVE && (
-            <SharedDrive
-              activeConversation={activeConversation}
-              teamState={teamState}
-              onClose={closePanel}
-              onBack={onBackClick}
-            />
+            <SharedDrive activeConversation={activeConversation} onClose={closePanel} onBack={onBackClick} />
           )}
 
           {(currentState === PanelState.GUEST_OPTIONS || currentState === PanelState.SERVICES_OPTIONS) && (

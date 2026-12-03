@@ -73,7 +73,6 @@ const ignores = [
   '!apps/server/configuration/server.config.ts',
   '!**/*.config.test.*',
   '!**/*.config.spec.*',
-  'apps/server/bin/copy_server_assets.js',
   'apps/server/dist/',
   'apps/server/build/',
   '**/lib/',
@@ -94,7 +93,7 @@ const productionFileIgnorePatterns = [
   '**/*.test.*',
   '**/*.spec.*',
   '**/jest.setup.*',
-  'apps/webapp/.copyconfigrc.js',
+  'apps/webapp/.copyconfigrc.mjs',
   'apps/webapp/jest.config.ts',
   'apps/webapp/playwright.config.ts',
   'apps/webapp/playwright.rspack.config.ts',
@@ -145,12 +144,6 @@ const legacyRules = {
   curly: 'error',
   'header-tony/header': 'off',
   'no-cond-assign': 'error',
-  'no-console': [
-    'error',
-    {
-      allow: ['error', 'info', 'warn'],
-    },
-  ],
   'no-const-assign': 'error',
   'no-dupe-class-members': 'error',
   'no-duplicate-case': 'error',
@@ -530,7 +523,13 @@ const productionConfigs = [
       '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-var-requires': 'off',
       '@typescript-eslint/no-non-null-assertion': 'error',
-      '@typescript-eslint/no-floating-promises': 'warn',
+      '@typescript-eslint/no-floating-promises': [
+        'error',
+        {
+          checkThenables: true,
+          ignoreVoid: false,
+        },
+      ],
       '@typescript-eslint/use-unknown-in-catch-callback-variable': 'error',
       '@typescript-eslint/array-type': [
         'error',
@@ -580,7 +579,7 @@ const productionConfigs = [
       'tools/releaseSummary/**/*.ts',
       'tools/runtimeVerification/**/*.ts',
       'tools/serverPackaging/**/*.ts',
-      'tools/testReporting/**/*.ts',
+      'tools/testReporting/**/*.{ts,mts}',
     ],
     languageOptions: {
       parserOptions: {
@@ -620,6 +619,7 @@ const productionConfigs = [
     files: [
       'tools/buildArtifact/**/*.mts',
       'tools/configuration/**/*.mts',
+      'tools/dockerPublication/**/*.mts',
       'tools/runtimeVerification/**/*.mts',
       'tools/serverPackaging/**/*.mts',
     ],
@@ -712,10 +712,10 @@ const productionConfigs = [
   },
   {
     files: [
-      'apps/webapp/src/script/components/Modals/PrimaryModal/**/*.{ts,tsx}',
-      'apps/webapp/src/script/components/Modals/LeaveGroupAdminModal/**/*.{ts,tsx}',
-      'apps/webapp/src/script/components/Modals/QualityFeedbackModal/**/*.{ts,tsx}',
-      'apps/webapp/src/script/components/Modals/DetailViewModal/**/*.{ts,tsx}',
+      'apps/webapp/src/script/components/modals/primaryModal/**/*.{ts,tsx}',
+      'apps/webapp/src/script/components/modals/leaveGroupAdminModal/**/*.{ts,tsx}',
+      'apps/webapp/src/script/components/modals/qualityFeedbackModal/**/*.{ts,tsx}',
+      'apps/webapp/src/script/components/modals/detailViewModal/**/*.{ts,tsx}',
     ],
     rules: {
       'no-restricted-imports': [
@@ -748,54 +748,6 @@ const productionConfigs = [
           ],
         },
       ],
-    },
-  },
-  {
-    files: [
-      'apps/webapp/src/script/components/Badge/components/VerificationBadges/VerificationBadges.tsx',
-      'apps/webapp/src/script/components/Cells/common/useCellPublicLink/useCellPublicLink.ts',
-      'apps/webapp/src/script/components/CellsGlobalView/CellsGlobalView.tsx',
-      'apps/webapp/src/script/components/CellsGlobalView/CellsHeader/CellsFilters/CellsFiltersMenu/CellsFiltersMenu.tsx',
-      'apps/webapp/src/script/components/CellsGlobalView/CellsHeader/CellsFilters/CellsFiltersMenu/useGetAllTags/useGetAllTags.ts',
-      'apps/webapp/src/script/components/CellsGlobalView/CellsTable/CellsTableColumns/CellsShareModal/CellsShareModal.tsx',
-      'apps/webapp/src/script/components/CellsGlobalView/CellsTable/CellsTableColumns/CellsTableRowOptions/CellsTableRowOptions.tsx',
-      'apps/webapp/src/script/components/CellsGlobalView/useSearchCellsNodes/useSearchCellsNodes.ts',
-      'apps/webapp/src/script/components/ConfigToolbar/ConfigToolbar.tsx',
-      'apps/webapp/src/script/components/conversation/conversation.tsx',
-      'apps/webapp/src/script/components/conversation/conversationCells/conversationCells.tsx',
-      'apps/webapp/src/script/components/conversation/conversationCells/cellsTable/cellsTableColumns/cellsNodeShareModal/cellsNodeShareModal.tsx',
-      'apps/webapp/src/script/components/conversation/conversationCells/cellsTable/cellsTableColumns/cellsTableRowOptions/cellsMoveNodeModal/cellsMoveNodeModal.tsx',
-      'apps/webapp/src/script/components/conversation/conversationCells/cellsTable/cellsTableColumns/cellsTableRowOptions/cellsMoveNodeModal/useGetCellsFolders/useGetCellsFolders.ts',
-      'apps/webapp/src/script/components/conversation/conversationCells/cellsTable/cellsTableColumns/cellsTableRowOptions/cellsTableRowOptions.tsx',
-      'apps/webapp/src/script/components/conversation/conversationCells/cellsTable/cellsTableColumns/cellsTableRowOptions/cellsTagsModal/useTagsManagement/useGetAllTags/useGetAllTags.ts',
-      'apps/webapp/src/script/components/conversation/conversationCells/cellsTable/cellsTableColumns/cellsTableRowOptions/cellsTagsModal/useTagsManagement/useTagsManagement.ts',
-      'apps/webapp/src/script/components/conversation/conversationCells/common/useGetAllTags/useGetAllTags.ts',
-      'apps/webapp/src/script/components/conversation/conversationCells/useConversationSearch/useConversationSearchFiles.ts',
-      'apps/webapp/src/script/components/conversation/conversationCells/useGetAllCellsNodes/useGetAllCellsNodes.ts',
-      'apps/webapp/src/script/components/conversation/conversationCells/useRefreshCellsState/useRefreshCellsState.ts',
-      'apps/webapp/src/script/components/FileFullscreenModal/FileEditor/FileEditor.tsx',
-      'apps/webapp/src/script/components/inputBar/InputBar.tsx',
-      'apps/webapp/src/script/components/inputBar/FilePreviews/useFilePreview/useFilePreview.ts',
-      'apps/webapp/src/script/components/inputBar/usePing/usePing.ts',
-      'apps/webapp/src/script/components/inputBar/useMessageHandling/useDraftState/useDraftState.ts',
-      'apps/webapp/src/script/components/messagesList/message/contentMessage/asset/common/useGetAssetUrl/useGetAssetUrl.ts',
-      'apps/webapp/src/script/components/messagesList/message/contentMessage/asset/multipartAssets/multipartAssets.tsx',
-      'apps/webapp/src/script/components/messagesList/message/contentMessage/asset/multipartAssets/useGetMultipartAsset/useGetMultipartAsset.ts',
-      'apps/webapp/src/script/components/messagesList/message/messageWrapper.tsx',
-      'apps/webapp/src/script/components/messagesList/virtualizedMessagesList/virtualizedMessagesList.tsx',
-      'apps/webapp/src/script/components/messagesList/virtualizedMessagesList/useLoadMessages.ts',
-      'apps/webapp/src/script/components/messagesList/utils/useLoadConversation.ts',
-      'apps/webapp/src/script/components/Modals/FileHistoryModal/FileVersionItem.tsx',
-      'apps/webapp/src/script/components/Modals/FileHistoryModal/hooks/useFileVersions.ts',
-      'apps/webapp/src/script/components/Modals/DetailViewModal/DetailViewModalFooter.tsx',
-      'apps/webapp/src/script/components/UserSearchableList/UserSearchableList.tsx',
-      'apps/webapp/src/script/components/calling/CallingCell/CallingCell.tsx',
-      'apps/webapp/src/script/components/calling/CallingOverlayContainer.tsx',
-      'apps/webapp/src/script/components/calling/FullscreenVideoCall.tsx',
-    ],
-    rules: {
-      '@typescript-eslint/no-floating-promises': 'error',
-      'no-void': 'error',
     },
   },
 ].map(addProductionFileIgnores);
@@ -896,6 +848,8 @@ const config = [
     },
     settings: importSettings,
     rules: {
+      'no-console': 'warn',
+      'no-void': 'error',
       'import/no-named-as-default-member': 'error',
       'import/no-named-as-default': 'error',
       'no-restricted-properties': [
@@ -1013,9 +967,9 @@ const config = [
     // These adapters intentionally consume legacy event and reaction shapes for stored-data compatibility.
     files: [
       'apps/webapp/src/script/message/messageHasher.ts',
-      'apps/webapp/src/script/repositories/conversation/EventBuilder/EventBuilder.ts',
-      'apps/webapp/src/script/repositories/conversation/EventMapper.ts',
-      'apps/webapp/src/script/repositories/event/EventService.ts',
+      'apps/webapp/src/script/repositories/conversation/eventBuilder/eventBuilder.ts',
+      'apps/webapp/src/script/repositories/conversation/eventMapper.ts',
+      'apps/webapp/src/script/repositories/event/eventService.ts',
       'apps/webapp/src/script/util/reactionUtil.ts',
     ],
     rules: {
@@ -1133,7 +1087,7 @@ const config = [
   },
   {
     files: jestTestFilePatterns,
-    ignores: ['apps/webapp/test/e2e_tests/**'],
+    ignores: ['apps/webapp/test/e2eTests/**'],
     plugins: {
       jest: jestPlugin,
     },

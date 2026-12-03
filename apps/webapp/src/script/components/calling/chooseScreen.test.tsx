@@ -29,7 +29,7 @@ import {
 } from '@testing-library/react';
 import {container} from 'tsyringe';
 
-import {CallState} from '../../repositories/calling/CallState';
+import {CallState} from '../../repositories/calling/callState';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -37,7 +37,7 @@ import {
 } from '../../page/testSupport/rootContextTestSupport';
 import {captureModalFocusContext} from '../../util/modalFocusUtil';
 
-import {ChooseScreen} from './ChooseScreen';
+import {ChooseScreen} from './chooseScreen';
 import {translateForTest} from '../../util/test/translateForTest';
 
 jest.mock('../../util/modalFocusUtil', () => {

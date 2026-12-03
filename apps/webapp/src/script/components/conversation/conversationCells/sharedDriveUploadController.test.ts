@@ -25,6 +25,7 @@ import type {
   UploadDraftRequest,
 } from '../../../repositories/cells/upload/gateway';
 import type {DraftIdentity} from '../../../repositories/cells/upload/identity';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../page/testSupport/rootContextTestSupport';
 import {Result, Task} from 'true-myth';
 
 import {
@@ -80,6 +81,7 @@ function createDirectUploadControllerHelper(
   const controller = createSharedDriveUploadController({
     createUploadId,
     createSource,
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
     uploadStrategy: createDirectSharedDriveUploadStrategy({
       cellsRepository,
       createAbortController: () => {
@@ -120,6 +122,7 @@ function createDraftUploadControllerHelper<T extends CellsUploadManager = jest.M
 ): {controller: ReturnType<typeof createSharedDriveUploadController>; manager: T} {
   const controller = createSharedDriveUploadController({
     createUploadId,
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
     createSource: jest.fn((sourceFile: File): UploadSource => {
       return {
         blob: sourceFile,
@@ -791,6 +794,7 @@ describe('createSharedDriveUploadController', () => {
       createSource: file => {
         return {blob: file, name: file.name, contentType: file.type, size: file.size};
       },
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
       uploadStrategy,
     });
     const uploadPromise = batchController.upload(

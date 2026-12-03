@@ -19,6 +19,7 @@
 
 import {FC} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNullOrUndefined} from '@sindresorhus/is';
 
 import {isOfCategory} from './utils';
@@ -33,12 +34,13 @@ import {MediumImage} from '../../../../repositories/entity/message/mediumImage';
 import {useKoSubscribableChildren} from '../../../../util/componentUtil';
 
 interface CollectionItemProps {
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
   allMessages: ContentMessage[];
   message: ContentMessage;
   onImageClick?: (message: ContentMessage) => void;
 }
 
-const CollectionItem: FC<CollectionItemProps> = ({message, onImageClick}) => {
+const CollectionItem: FC<CollectionItemProps> = ({fireAndForgetInvoker, message, onImageClick}) => {
   const {assets} = useKoSubscribableChildren(message, ['assets']);
   const firstAsset = assets[0];
   const {resource} = useKoSubscribableChildren(firstAsset as MediumImage, ['resource']);
@@ -66,7 +68,14 @@ const CollectionItem: FC<CollectionItemProps> = ({message, onImageClick}) => {
   }
 
   if (isOfCategory('audio', message) === true) {
-    return <AudioAsset className="collection-file" message={message} hasHeader={true} />;
+    return (
+      <AudioAsset
+        fireAndForgetInvoker={fireAndForgetInvoker}
+        className="collection-file"
+        message={message}
+        hasHeader={true}
+      />
+    );
   }
 
   return null;

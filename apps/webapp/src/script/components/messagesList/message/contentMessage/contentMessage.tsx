@@ -39,16 +39,16 @@ import {createRelativeTimestampFormatter, useRelativeTimestamp} from '../../../.
 import {EphemeralStatusType} from '../../../../message/ephemeralStatusType';
 import {StatusType} from '../../../../message/statusType';
 import {useApplicationContext} from '../../../../page/rootProvider';
-import {Conversation} from '../../../../repositories/entity/Conversation';
+import {Conversation} from '../../../../repositories/entity/conversation';
 import {CompositeMessage} from '../../../../repositories/entity/message/compositeMessage';
 import {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
 import type {FileAsset as FileAssetType} from '../../../../repositories/entity/message/fileAsset';
-import type {User} from '../../../../repositories/entity/User';
+import type {User} from '../../../../repositories/entity/user';
 import {ContextMenuEntry} from '../../../../ui/contextMenu';
 import {OutlineCheck} from '../../../../uiKit/dataDisplay/icon/outlineCheck';
 import {useKoSubscribableChildren} from '../../../../util/componentUtil';
 import {getMessageAriaLabel} from '../../../../util/conversationMessages';
-import {FileFullscreenModalSourceConversationProvider} from '../../../FileFullscreenModal/FileFullscreenModalSourceConversationContext';
+import {FileFullscreenModalSourceConversationProvider} from '../../../fileFullscreenModal/fileFullscreenModalSourceConversationContext';
 import {EphemeralTimer} from '../ephemeralTimer';
 import {MessageTime} from '../messageTime';
 import {ReadIndicator} from '../readIndicator';
@@ -100,7 +100,7 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
   loadUsersByIdsFromDb,
 }: ContentMessageProps) => {
   const messageRef = useRef<HTMLDivElement | null>(null);
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
 
   // check if current message is focused and its elements focusable
   const msgFocusState = useMemo(() => {
@@ -259,6 +259,7 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
             {assets.map(asset => {
               return (
                 <ContentAsset
+                  fireAndForgetInvoker={fireAndForgetInvoker}
                   key={asset.id}
                   asset={asset}
                   message={message}
@@ -332,6 +333,7 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
 
       {reactions.length > 0 && (
         <MessageReactionsList
+          fireAndForgetInvoker={fireAndForgetInvoker}
           translate={translate}
           reactions={reactions}
           selfUserId={selfId}

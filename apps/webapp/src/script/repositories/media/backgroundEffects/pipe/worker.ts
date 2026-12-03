@@ -17,6 +17,8 @@
  *
  */
 
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
+
 import {WorkerProcessVideoTrackOptions} from './options';
 import {runSegmenter, updateSegmenterOptions} from './segmenter';
 
@@ -26,6 +28,12 @@ import {getSafeLogger} from '../helper/logger';
 import {PerformanceSample} from '../helper/samples';
 
 const workerLogger = getSafeLogger('virtual-background-worker');
+const fireAndForgetInvoker = createFireAndForgetInvoker({
+  reportError(error: unknown): void {
+    workerLogger.error('[virtual-background] background task failed', {error});
+  },
+});
+
 globalThis.onmessage = ({data}) => {
   workerLogger.info(`[virtual-background] worker onmessage`, {data});
   const {name} = data as {name: string};
@@ -42,17 +50,18 @@ globalThis.onmessage = ({data}) => {
       readable: ReadableStream;
       options: WorkerProcessVideoTrackOptions;
     };
-    runSegmenter(
+    runSegmenter({
       canvas,
       readable,
-      opts,
-      (stats: Metrics) => {
+      workerOptions: opts,
+      fireAndForgetInvoker,
+      onMetrics: (stats: Metrics) => {
         globalThis.postMessage({name: 'stats', stats});
       },
-      (sample: PerformanceSample, mode: Mode) => {
+      onPerformanceSample: (sample: PerformanceSample, mode: Mode) => {
         globalThis.postMessage({name: 'performanceSample', sample, mode});
       },
-    ).catch((err: unknown) => {
+    }).catch((err: unknown) => {
       const errorMessage = err instanceof Error ? err.message : String(err);
       workerLogger.error(`[virtual-background] video error: ${errorMessage}`, {error: err});
       globalThis.postMessage({

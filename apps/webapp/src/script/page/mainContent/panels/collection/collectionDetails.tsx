@@ -22,7 +22,7 @@ import {Fragment, type FunctionComponent} from 'react';
 import {CollectionItem} from './collectionItem';
 
 import {FadingScrollbar} from '../../../../components/fadingScrollbar';
-import {Conversation} from '../../../../repositories/entity/Conversation';
+import {Conversation} from '../../../../repositories/entity/conversation';
 import {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
 import {useKoSubscribableChildren} from '../../../../util/componentUtil';
 import {formatLocale, isThisYear, isToday} from '../../../../util/timeUtil';
@@ -68,7 +68,7 @@ const CollectionDetails: FunctionComponent<CollectionDetailsProps> = ({
   onClose = noop,
   onImageClick,
 }: CollectionDetailsProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {display_name} = useKoSubscribableChildren(conversation, ['display_name']);
 
   return (
@@ -96,6 +96,7 @@ const CollectionDetails: FunctionComponent<CollectionDetailsProps> = ({
                   {groupMessages.map(message => {
                     return (
                       <CollectionItem
+                        fireAndForgetInvoker={fireAndForgetInvoker}
                         message={message}
                         key={message.id}
                         allMessages={messages}

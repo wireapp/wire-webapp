@@ -25,10 +25,10 @@ import {
   passwordFieldsStyles,
 } from './meetingLinkForm.styles';
 
-import {Config} from '../../../../Config';
+import {Config} from '../../../../config';
 import {CopyToClipboardButton} from '../../../copyToClipboardButton';
-import {PasswordFields, type PasswordFieldsProps} from '../../../PasswordFields/PasswordFields';
-import {PasswordGeneratorButton} from '../../../PasswordGeneratorButton';
+import {PasswordFields, type PasswordFieldsProps} from '../../../passwordFields/passwordFields';
+import {PasswordGeneratorButton} from '../../../passwordGeneratorButton';
 
 interface MeetingLinkFormProps extends Omit<PasswordFieldsProps, 'translate'> {
   translate: PasswordFieldsProps['translate'];

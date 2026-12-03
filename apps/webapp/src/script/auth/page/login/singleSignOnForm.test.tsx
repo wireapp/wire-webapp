@@ -36,7 +36,7 @@ import {translateForTest} from '../../../util/test/translateForTest';
 
 import {SingleSignOnForm} from './singleSignOnForm';
 
-import {Config, Configuration} from '../../../Config';
+import {Config, Configuration} from '../../../config';
 import germanMessages from '../../../../i18n/de-DE.json';
 import {configureStore} from '../../configureStore';
 import {actionRoot} from '../../module/action';
@@ -46,7 +46,12 @@ import {ValidationError} from '../../module/action/validationError';
 import {initialRootState, ThunkDispatch} from '../../module/reducer';
 import {ROUTE, QUERY_KEY} from '../../route';
 import {mockStoreFactory} from '../../util/test/mockStoreFactory';
-import {mountComponent, withIntl, withThemeAndRootContext} from '../../util/test/testUtil';
+import {
+  mountComponent,
+  mountComponentWithRootProvider,
+  withIntl,
+  withThemeAndRootContext,
+} from '../../util/test/testUtil';
 
 const codeOrEmailInputId = 'enter-code';
 const submitButtonId = 'do-sso-sign-in';
@@ -244,16 +249,24 @@ describe('SingleSignOnForm', () => {
     });
     const code = 'invalid-code';
 
-    const {getByTestId, container} = mountComponent(
-      <SingleSignOnForm
-        {...{
-          doLogin: () => {
-            return Promise.reject();
-          },
-        }}
-      />,
-      mockStoreFactory()(initialRootState),
-    );
+    const {getByTestId, container} = mountComponentWithRootProvider({
+      component: (
+        <SingleSignOnForm
+          {...{
+            doLogin: () => {
+              return Promise.reject();
+            },
+          }}
+        />
+      ),
+      rootProviderWrapperForTest: createRootProviderWrapperForTest(
+        createRootContextValueForTest({
+          fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+          translate: translateForTest,
+        }),
+      ),
+      store: mockStoreFactory()(initialRootState),
+    });
 
     const codeOrEmailInput = getByTestId(codeOrEmailInputId) as HTMLInputElement;
     const submitButton = getByTestId(submitButtonId) as HTMLInputElement;
@@ -278,16 +291,24 @@ describe('SingleSignOnForm', () => {
     });
     const email = 'email@mail.com';
 
-    const {getByTestId, container} = mountComponent(
-      <SingleSignOnForm
-        {...{
-          doLogin: () => {
-            return Promise.reject();
-          },
-        }}
-      />,
-      mockStoreFactory()(initialRootState),
-    );
+    const {getByTestId, container} = mountComponentWithRootProvider({
+      component: (
+        <SingleSignOnForm
+          {...{
+            doLogin: () => {
+              return Promise.reject();
+            },
+          }}
+        />
+      ),
+      rootProviderWrapperForTest: createRootProviderWrapperForTest(
+        createRootContextValueForTest({
+          fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+          translate: translateForTest,
+        }),
+      ),
+      store: mockStoreFactory()(initialRootState),
+    });
 
     const codeOrEmailInput = getByTestId(codeOrEmailInputId) as HTMLInputElement;
     const submitButton = getByTestId(submitButtonId) as HTMLInputElement;
@@ -320,17 +341,23 @@ describe('SingleSignOnForm', () => {
       return Promise.resolve({config_json_url: '', webapp_welcome_url: inputHost});
     });
     spyOn(actionRoot.navigationAction, 'doNavigate').and.returnValue(noop);
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
-    const {getByTestId, container} = mountComponent(
-      <SingleSignOnForm
-        {...{
-          doLogin: () => {
-            return Promise.reject();
-          },
-        }}
-      />,
-      mockStoreFactory()(initialRootState),
-    );
+    const {getByTestId, container} = mountComponentWithRootProvider({
+      component: (
+        <SingleSignOnForm
+          {...{
+            doLogin: () => {
+              return Promise.reject();
+            },
+          }}
+        />
+      ),
+      rootProviderWrapperForTest: createRootProviderWrapperForTest(
+        createRootContextValueForTest({fireAndForgetInvoker, translate: translateForTest}),
+      ),
+      store: mockStoreFactory()(initialRootState),
+    });
 
     const codeOrEmailInput = getByTestId(codeOrEmailInputId) as HTMLInputElement;
     const submitButton = getByTestId(submitButtonId) as HTMLInputElement;
@@ -345,6 +372,11 @@ describe('SingleSignOnForm', () => {
 
     await waitFor(() => {
       expect(actionRoot.authAction.doGetDomainInfo).toHaveBeenCalledTimes(1);
+    });
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
+    await waitFor(() => {
       expect(actionRoot.navigationAction.doNavigate).toHaveBeenCalledWith(expectedHost);
     });
   });
@@ -365,20 +397,26 @@ describe('SingleSignOnForm', () => {
       return Promise.resolve({config_json_url: '', webapp_welcome_url: inputHost});
     });
     spyOn(actionRoot.navigationAction, 'doNavigate').and.returnValue(noop);
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
-    const {getByTestId, container} = mountComponent(
-      <SingleSignOnForm
-        {...{
-          doLogin: () => {
-            return Promise.reject();
-          },
-        }}
-      />,
-      mockStoreFactory()({
+    const {getByTestId, container} = mountComponentWithRootProvider({
+      component: (
+        <SingleSignOnForm
+          {...{
+            doLogin: () => {
+              return Promise.reject();
+            },
+          }}
+        />
+      ),
+      rootProviderWrapperForTest: createRootProviderWrapperForTest(
+        createRootContextValueForTest({fireAndForgetInvoker, translate: translateForTest}),
+      ),
+      store: mockStoreFactory()({
         ...initialRootState,
         authState: {...initialRootState.authState, loginData: {clientType: ClientType.TEMPORARY}},
       }),
-    );
+    });
 
     const codeOrEmailInput = getByTestId(codeOrEmailInputId) as HTMLInputElement;
     const submitButton = getByTestId(submitButtonId) as HTMLInputElement;
@@ -395,6 +433,11 @@ describe('SingleSignOnForm', () => {
 
     await waitFor(() => {
       expect(actionRoot.authAction.doGetDomainInfo).toHaveBeenCalledTimes(1);
+    });
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
+    await waitFor(() => {
       expect(actionRoot.navigationAction.doNavigate).toHaveBeenCalledWith(expectedHost);
     });
   });

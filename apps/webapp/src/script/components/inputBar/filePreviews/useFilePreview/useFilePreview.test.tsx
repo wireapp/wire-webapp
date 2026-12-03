@@ -2,6 +2,7 @@ import {act, renderHook} from '@testing-library/react';
 
 import {FileWithPreview, useFileUploadState} from '../../../conversation/useFilesUploadState/useFilesUploadState';
 import {
+  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../page/testSupport/rootContextTestSupport';
@@ -11,14 +12,7 @@ import {useFilePreview} from './useFilePreview';
 
 const conversationId = 'local-conversation-id';
 const conversation = {id: 'qualified-conversation-id', domain: 'example.com'};
-const fireAndForgetInvoker = {
-  fireAndForget: jest.fn((action: () => Promise<void>) => {
-    return void action();
-  }),
-  waitUntilAllSettled: jest.fn(async () => {
-    return undefined;
-  }),
-};
+const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 const wrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest, fireAndForgetInvoker}),
 );

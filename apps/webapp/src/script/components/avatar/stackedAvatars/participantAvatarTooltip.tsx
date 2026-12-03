@@ -19,17 +19,19 @@
 
 import type {FunctionComponent} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNonEmptyString} from '@sindresorhus/is';
 
 import {avatarItemStyles} from './stackedAvatars.styles';
 
 import {Avatar, AVATAR_SIZE} from '..';
-import type {User} from '../../../repositories/entity/User';
+import type {User} from '../../../repositories/entity/user';
 import {Tooltip} from '../../../uiKit/dataDisplay/tooltip/tooltip';
-import {useUserName} from '../../UserName';
+import {useUserName} from '../../userName';
 
 interface ParticipantAvatarTooltipProps {
   participant: User;
+  fireAndForgetInvoker: FireAndForgetInvoker;
   getLabel?: (name: string) => string;
   index?: number;
   avatarSize: AVATAR_SIZE;
@@ -38,6 +40,7 @@ interface ParticipantAvatarTooltipProps {
 
 export const ParticipantAvatarTooltip: FunctionComponent<ParticipantAvatarTooltipProps> = ({
   participant,
+  fireAndForgetInvoker,
   getLabel,
   index = 0,
   avatarSize,
@@ -53,6 +56,7 @@ export const ParticipantAvatarTooltip: FunctionComponent<ParticipantAvatarToolti
     >
       <Avatar
         participant={participant}
+        fireAndForgetInvoker={fireAndForgetInvoker}
         aria-label={label}
         // Prevent the avatar's native tooltip from duplicating the custom tooltip above.
         title={undefined}

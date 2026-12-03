@@ -29,7 +29,7 @@ import {DiagnosticStatusIcon as StatusIcon} from './troubleshooting/diagnosticSt
 import * as styles from './troubleshooting/troubleshooting.styles';
 
 import * as Icon from '../../../../components/icon';
-import {Config} from '../../../../Config';
+import {Config} from '../../../../config';
 import {getScanResults, scanTransports} from '../../../../repositories/troubleshooter/scanResults';
 import type {
   TroubleshooterRepository,
@@ -98,7 +98,7 @@ const connectionRouteLabels = {
 const connectionTones = {ok: 'good', warning: 'warning', unknown: 'muted'} as const;
 
 export const TroubleshootingPreferences = ({repository}: {repository: TroubleshooterRepository}): JSX.Element => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {BRAND_NAME: brandName, VERSION: version} = Config.getConfig();
   const state = useStore(repository.store);
   useEffect(() => {
@@ -164,11 +164,15 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
   };
   const runConnection = (): void => {
     setCopyState('idle');
-    void repository.testConnection();
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await repository.testConnection();
+    });
   };
   const runScan = (): void => {
     setCopyState('idle');
-    void repository.runFullScan();
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await repository.runFullScan();
+    });
   };
   const timestamp = <T,>(result: DiagnosticResult<T>, scan: boolean): string => {
     const date = new Date(result.completedAt);
