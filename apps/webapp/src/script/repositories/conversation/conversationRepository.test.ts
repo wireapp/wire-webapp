@@ -115,12 +115,7 @@ import {ConversationService} from './conversationService';
 import {ConversationState} from './conversationState';
 import {ConversationStatus} from './conversationStatus';
 import {ConversationVerificationState} from './conversationVerificationState';
-import {
-  ButtonActionConfirmationEvent,
-  ButtonActionEvent,
-  DeleteEvent,
-  MessageHiddenEvent,
-} from './eventBuilder';
+import {ButtonActionConfirmationEvent, ButtonActionEvent, DeleteEvent, MessageHiddenEvent} from './eventBuilder';
 import {MessageRepository} from './messageRepository';
 import {NOTIFICATION_STATE} from './notificationSetting';
 
