@@ -284,9 +284,13 @@ export const MeetingPrepSurface: FunctionComponent<MeetingPrepSurfaceProps> = ({
 
     isJoiningRef.current = true;
     setIsJoining(true);
-    void Promise.resolve(onJoin({cameraEnabled, microphoneEnabled})).finally(() => {
-      isJoiningRef.current = false;
-      setIsJoining(false);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      try {
+        await onJoin({cameraEnabled, microphoneEnabled});
+      } finally {
+        isJoiningRef.current = false;
+        setIsJoining(false);
+      }
     });
   };
 

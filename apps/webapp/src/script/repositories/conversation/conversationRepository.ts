@@ -327,7 +327,9 @@ export class ConversationRepository {
     });
   };
 
-  private readonly onJoinLinkRequested = (...eventArguments: Parameters<ConversationRepository['onJoinLink']>): void => {
+  private readonly onJoinLinkRequested = (
+    ...eventArguments: Parameters<ConversationRepository['onJoinLink']>
+  ): void => {
     this.fireAndForgetInvoker.fireAndForget(async () => {
       await this.onJoinLink(...eventArguments);
     });

@@ -75,7 +75,7 @@ export const createMeetingPrepSpeakerTest = (
             })
           : Promise.resolve();
 
-      void routed
+      routed
         .then(() => {
           return audio.play();
         })

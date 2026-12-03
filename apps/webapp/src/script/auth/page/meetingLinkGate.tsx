@@ -113,7 +113,9 @@ const VerifyMeetingLink: FunctionComponent<PropsWithChildren<{link: MeetingLink}
 
   useEffect(() => {
     if (!completed.current && isUndefined(current) && state.kind === 'idle') {
-      void verify();
+      verify().catch((error: unknown) => {
+        setState({kind: 'error', error: toLinkError(error)});
+      });
     }
   }, [current, state.kind, verify]);
 
@@ -157,10 +159,14 @@ const VerifyMeetingLink: FunctionComponent<PropsWithChildren<{link: MeetingLink}
               ? undefined
               : () => {
                   if (isUndefined(current)) {
-                    void verify();
+                    verify().catch((error: unknown) => {
+                      setState({kind: 'error', error: toLinkError(error)});
+                    });
                   } else {
                     setState({kind: 'idle'});
-                    void retryAdmission.current?.(current.password);
+                    retryAdmission.current?.(current.password).catch((error: unknown) => {
+                      setState({kind: 'error', error: toLinkError(error)});
+                    });
                   }
                 }
           }

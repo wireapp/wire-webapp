@@ -44,7 +44,7 @@ export const MeetingInvitees = ({
   organizerId,
   avatarRingColor,
 }: MeetingInviteesProps): ReactElement => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const emailInvitees = getEmailInviteesForDisplay(invitedEmails);
 
   const isOrganizer = (invitee: User): boolean => {
@@ -81,6 +81,7 @@ export const MeetingInvitees = ({
       trigger={
         <StackedAvatars
           participants={[...invitees]}
+          fireAndForgetInvoker={fireAndForgetInvoker}
           getParticipantLabel={getParticipantLabel}
           avatarRingColor={avatarRingColor}
           dataUieName="meeting-participants-avatars"
@@ -90,7 +91,12 @@ export const MeetingInvitees = ({
       {invitees.map(invitee => {
         return (
           <li key={`${invitee.qualifiedId.id}@${invitee.qualifiedId.domain}`} css={inviteeItemStyles}>
-            <Avatar participant={invitee} avatarSize={AVATAR_SIZE.X_SMALL} hideAvailabilityStatus />
+            <Avatar
+              participant={invitee}
+              avatarSize={AVATAR_SIZE.X_SMALL}
+              fireAndForgetInvoker={fireAndForgetInvoker}
+              hideAvailabilityStatus
+            />
             <span>{invitee.name()}</span>
             {isOrganizer(invitee) && <span css={inviteeTagStyles}>{translate('meetings.participant.organizer')}</span>}
           </li>

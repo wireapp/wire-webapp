@@ -66,11 +66,13 @@ const MeetingLogin: FunctionComponent = () => {
   const joining = useRef(false);
 
   useEffect(() => {
-    void dispatch(actionRoot.authAction.doInit({isImmediateLogin: false, shouldValidateLocalClient: true})).finally(
-      () => {
-        const state = store.getState();
-        setSession(isAuthenticated(state) ? {kind: 'signedIn', name: getSelfName(state) ?? ''} : {kind: 'signedOut'});
-      },
+    const updateSession = (): void => {
+      const state = store.getState();
+      setSession(isAuthenticated(state) ? {kind: 'signedIn', name: getSelfName(state) ?? ''} : {kind: 'signedOut'});
+    };
+    dispatch(actionRoot.authAction.doInit({isImmediateLogin: false, shouldValidateLocalClient: true})).then(
+      updateSession,
+      updateSession,
     );
   }, [dispatch, store]);
 
@@ -130,7 +132,7 @@ const MeetingLogin: FunctionComponent = () => {
       await join();
     } catch (error: unknown) {
       setRegistrationError(toError(error));
-      void dispatch(actionRoot.authAction.resetAuthError());
+      await dispatch(actionRoot.authAction.resetAuthError());
       nameInput.current?.focus();
     } finally {
       setShowEntropy(false);
@@ -178,10 +180,14 @@ const MeetingLogin: FunctionComponent = () => {
               disabled={isSubmitting}
               logoutError={logoutError}
               handleSubmit={() => {
-                void join();
+                join().catch((error: unknown) => {
+                  verified?.onJoinError(error, join);
+                });
               }}
               handleLogout={() => {
-                void switchAccount();
+                switchAccount().catch((error: unknown) => {
+                  setLogoutError(toError(error));
+                });
               }}
             />
           ) : (
