@@ -190,6 +190,8 @@ type MappedGenericMessageMetadata = {
   qualified_from: MessageAddEvent['qualified_from'];
   status: StatusType | undefined;
   time: string;
+  /** When the sender says the message was written; claimed by the sender, so only ever shown */
+  written_time?: string;
 };
 type MappedGenericMessageNonEphemeralContent =
   | MappedAsset
@@ -219,6 +221,22 @@ type MappedGenericMessageEvent = MappedGenericMessageMetadata & MappedGenericMes
 type MappedEdited = MappedMultipart | MappedComposite | MappedText;
 type CryptographyMapperConfig = {MAX_MENTIONS_PER_MESSAGE: number};
 type MappedSessionReset = {type: typeof ClientEvent.CONVERSATION.SESSION_RESET};
+
+/** Structural: the proto package decodes it with its own copy of `long` */
+type Int64 = number | {toNumber: () => number};
+
+/** The field reads as zero when it is not set */
+function toWrittenTime(clientCreatedAtMillis: Int64 | null | undefined): string | undefined {
+  const millis =
+    typeof clientCreatedAtMillis === 'object' && clientCreatedAtMillis !== null
+      ? clientCreatedAtMillis.toNumber()
+      : clientCreatedAtMillis;
+  if (typeof millis !== 'number' || !Number.isSafeInteger(millis) || millis <= 0) {
+    return undefined;
+  }
+  const date = new Date(millis);
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+}
 
 export class CryptographyMapper {
   private readonly logger: Logger;
@@ -255,7 +273,12 @@ export class CryptographyMapper {
       genericMessage = await this._unwrapExternal(genericMessage.external as External, event);
     }
 
-    return this._mapGenericMessage(genericMessage, event);
+    const mappedEvent = this._mapGenericMessage(genericMessage, event);
+    // Read from the outermost message: an ephemeral one carries it on its wrapper, not on the message inside
+    const writtenTime = toWrittenTime(genericMessage.clientCreatedAtMillis);
+    return mappedEvent === undefined || writtenTime === undefined
+      ? mappedEvent
+      : {...mappedEvent, written_time: writtenTime};
   }
 
   private _mapGenericMessage(

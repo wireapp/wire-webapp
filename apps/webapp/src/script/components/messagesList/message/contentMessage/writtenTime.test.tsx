@@ -25,8 +25,9 @@ const sentTimestamp = Date.UTC(2026, 0, 1);
 
 describe('shouldShowWrittenTime', () => {
   it.each([
-    ['sent five minutes after it was written', 'sent', TIME_IN_MILLIS.FIVE_MINUTES, true],
-    ['sent just under five minutes after it was written', 'sent', TIME_IN_MILLIS.FIVE_MINUTES - 1, false],
+    ['sent just over five minutes after it was written', 'sent', TIME_IN_MILLIS.FIVE_MINUTES + 1, true],
+    ['sent exactly five minutes after it was written', 'sent', TIME_IN_MILLIS.FIVE_MINUTES, false],
+    ['sent before it says it was written', 'sent', -TIME_IN_MILLIS.HOUR, false],
     ['outgoing', 'outgoing', TIME_IN_MILLIS.HOUR, false],
     ['failed', 'failed', TIME_IN_MILLIS.HOUR, false],
   ] as const)('for a message %s: %s', (_, sendingState, writtenBefore, expected) => {
