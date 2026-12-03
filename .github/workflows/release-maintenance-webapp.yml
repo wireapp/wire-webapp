@@ -547,6 +547,7 @@ jobs:
       expectedBackendWs: wss://staging-nginz-ssl.zinfra.io/
       expectedVersion: ${{ needs.build_maintenance_artifact.outputs.artifact_version }}
       expectedCommit: ${{ needs.build_maintenance_artifact.outputs.artifact_commit }}
+      sourceCompatibilityIdentity: ${{ needs.prepare_maintenance_branch.outputs.source_production_tag }}
       grep: '@regression|@crit-flow-web'
       testinyRunName: WebApp maintenance ${{ needs.build_maintenance_artifact.outputs.artifact_version }}
     secrets:
