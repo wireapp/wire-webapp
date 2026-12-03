@@ -108,7 +108,7 @@ const renderModal = (
   render(
     withThemeAndRootContext(
       <MeetingStoreProvider store={store}>
-        <PrimaryModalComponent translate={translateForTest} />
+        <PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />
       </MeetingStoreProvider>,
       rootContextWrapper,
     ),

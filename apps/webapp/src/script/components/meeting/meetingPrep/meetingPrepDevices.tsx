@@ -228,9 +228,14 @@ export const MeetingPrepDevices = ({
       return;
     }
     setIsSpeakerTestPlaying(true);
-    void playSpeakerTest(speaker.selectedId).then(() => {
-      setIsSpeakerTestPlaying(false);
-    });
+    playSpeakerTest(speaker.selectedId).then(
+      () => {
+        setIsSpeakerTestPlaying(false);
+      },
+      () => {
+        setIsSpeakerTestPlaying(false);
+      },
+    );
   };
 
   const microphoneFallback = translate('preferencesAVMicrophone');

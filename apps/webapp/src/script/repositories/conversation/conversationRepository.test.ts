@@ -319,7 +319,7 @@ function unsubscribeConversationRepositoryEventsFromPreviousTest(): void {
     );
     window.removeEventListener(
       WebAppEvents.CONVERSATION.JOIN,
-      conversationRepository['onConversationJoinRequested'] as unknown as EventListener,
+      conversationRepository['onJoinLinkRequested'] as unknown as EventListener,
     );
   });
   conversationRepositoriesForSubscriptionCleanup.clear();

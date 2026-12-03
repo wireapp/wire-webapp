@@ -143,17 +143,19 @@ describe('meeting join redirect', () => {
     {domain: 'example.com', key: {}, code: 'code'},
     {domain: 'example.com', key: 'key', code: ['a', 'b']},
   ])('rejects malformed meeting queries: %j', query => {
-    const {response, sendStatus, redirect} = createJoinRedirectResponse();
+    const {response, sentStatusCodes, redirectCalls} = createJoinRedirectResponse();
     redirectToJoinMeeting(createJoinRedirectRequest(query), response);
-    expect(sendStatus).toHaveBeenCalledWith(400);
-    expect(redirect).not.toHaveBeenCalled();
+    expect(sentStatusCodes).toStrictEqual([HTTP_STATUS.BAD_REQUEST]);
+    expect(redirectCalls).toStrictEqual([]);
   });
   it('redirects valid meeting URLs with HTTP 302', () => {
-    const {response, redirect} = createJoinRedirectResponse();
+    const {response, redirectCalls} = createJoinRedirectResponse();
     redirectToJoinMeeting(createJoinRedirectRequest({domain: 'example.com', key: 'key', code: 'code'}), response);
-    expect(redirect).toHaveBeenCalledWith(
-      302,
-      '/auth/?meeting_domain=example.com&meeting_key=key&meeting_code=code#/join-meeting',
-    );
+    expect(redirectCalls).toStrictEqual([
+      {
+        statusCode: HTTP_STATUS.MOVED_TEMPORARILY,
+        url: '/auth/?meeting_domain=example.com&meeting_key=key&meeting_code=code#/join-meeting',
+      },
+    ]);
   });
 });
