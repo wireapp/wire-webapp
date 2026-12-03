@@ -42,6 +42,7 @@ import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import {noop} from 'noop-esm';
 import {Result, task} from 'true-myth';
 import {deleteDB as deleteIndexedDb, openDB as openIndexedDb} from 'idb';
+import * as testMocks from '@vitest/spy';
 
 import {APIClient} from '../../../apiClient/apiClient';
 import {CoreCryptoError, MlsError, MlsError_Tags} from '@wireapp/core-crypto';
@@ -1296,7 +1297,7 @@ describe('ConversationService', () => {
       const db = await upgradeBlacklistedConversations(ids);
       try {
         const [service, {apiClient}] = await buildConversationService(db);
-        const getByIds = jest
+        const getByIds = testMocks
           .spyOn(apiClient.api.conversation, 'getConversationsByQualifiedIds')
           .mockImplementation(async requested => {
             return {
@@ -1307,7 +1308,7 @@ describe('ConversationService', () => {
               }),
             };
           });
-        jest.spyOn(apiClient.api.conversation, 'getQualifiedConversationIds').mockResolvedValue(ids);
+        testMocks.spyOn(apiClient.api.conversation, 'getQualifiedConversationIds').mockResolvedValue(ids);
 
         const result = await service.getConversations();
 
@@ -1319,10 +1320,10 @@ describe('ConversationService', () => {
         expect(getByIds).toHaveBeenNthCalledWith(2, [affected.qualified_id]);
 
         const [restarted, {apiClient: restartedClient}] = await buildConversationService(db);
-        const restartedFetch = jest
+        const restartedFetch = testMocks
           .spyOn(restartedClient.api.conversation, 'getConversationsByQualifiedIds')
           .mockResolvedValue({found: [affected]});
-        jest.spyOn(restartedClient.api.conversation, 'getQualifiedConversationIds').mockResolvedValue(ids);
+        testMocks.spyOn(restartedClient.api.conversation, 'getQualifiedConversationIds').mockResolvedValue(ids);
 
         expect((await restarted.getConversations()).found).toEqual([affected]);
         expect(restartedFetch).toHaveBeenCalledTimes(1);
@@ -1338,11 +1339,13 @@ describe('ConversationService', () => {
       const db = await upgradeBlacklistedConversations([affected.qualified_id]);
       try {
         const [service, {apiClient}] = await buildConversationService(db);
-        const recoveryFetch = jest
+        const recoveryFetch = testMocks
           .spyOn(apiClient.api.conversation, 'getConversationsByQualifiedIds')
           .mockRejectedValueOnce(new Error('offline'))
           .mockResolvedValueOnce({found: [affected]});
-        const normalList = jest.spyOn(apiClient.api.conversation, 'getConversationList').mockResolvedValue({found: []});
+        const normalList = testMocks
+          .spyOn(apiClient.api.conversation, 'getConversationList')
+          .mockResolvedValue({found: []});
 
         await expect(service.getConversations()).resolves.toEqual({found: []});
         expect(await db.getAll('mlsTeamGroupBlacklistRecovery')).toEqual([affected.qualified_id]);
@@ -1370,12 +1373,12 @@ describe('ConversationService', () => {
       const db = await upgradeBlacklistedConversations(pending);
       try {
         const [service, {apiClient}] = await buildConversationService(db);
-        jest.spyOn(apiClient.api.conversation, 'getConversationsByQualifiedIds').mockResolvedValue({
+        testMocks.spyOn(apiClient.api.conversation, 'getConversationsByQualifiedIds').mockResolvedValue({
           found: [recoveryConversation(mismatched.id, {qualified_id: {...mismatched, domain: 'another-domain'}})],
           failed: [failed],
           not_found: [missing],
         });
-        jest.spyOn(apiClient.api.conversation, 'getConversationList').mockResolvedValue({found: []});
+        testMocks.spyOn(apiClient.api.conversation, 'getConversationList').mockResolvedValue({found: []});
 
         await service.getConversations();
 
