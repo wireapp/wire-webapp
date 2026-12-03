@@ -19,11 +19,14 @@
 
 import type {JSX} from 'react';
 
+import '@testing-library/jest-dom';
 import {useTheme} from '@emotion/react';
-import {render, screen} from '@testing-library/react';
+import {configure, getConfig, render, screen} from '@testing-library/react';
 
 import {THEME_ID, themes, type Theme} from '../../uiKit/identity/theme/theme';
 import {StyledApp} from '../../uiKit/layout/styledApp/styledApp';
+
+const originalTestIdAttribute = getConfig().testIdAttribute;
 
 function ThemeProbe(): JSX.Element {
   const theme: Theme = useTheme();
@@ -41,6 +44,16 @@ function ThemeProbe(): JSX.Element {
 }
 
 describe('UI kit source theme integration', () => {
+  beforeAll(() => {
+    configure({testIdAttribute: 'data-uie-name'});
+  });
+
+  afterAll(() => {
+    configure({testIdAttribute: originalTestIdAttribute});
+
+    expect(getConfig().testIdAttribute).toBe(originalTestIdAttribute);
+  });
+
   it.each([THEME_ID.LIGHT, THEME_ID.DARK])('provides and renders the %s Emotion theme', themeId => {
     render(
       <StyledApp themeId={themeId}>

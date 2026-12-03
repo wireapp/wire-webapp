@@ -32,6 +32,7 @@ export default defineConfig({
   oxc: {decorator: {legacy: true, emitDecoratorMetadata: false}},
   test: {
     globals: false,
+    env: {TZ: 'UTC'},
     maxWorkers: 2,
     pool: 'forks',
     // Projects shared with Jest opt into globals until their cutover.
@@ -48,6 +49,8 @@ export default defineConfig({
             'apps/server/**/*.{test,spec}.{js,jsx,ts,tsx,mts,cts,mjs,cjs}',
             `${webappSource}/apiClient/**/__tests__/**/*.{js,jsx,ts,tsx}`,
             `${webappSource}/apiClient/**/*.{spec,test}.{js,jsx,ts,tsx}`,
+            `${webappSource}/util/{qualifiedId,toError,stringUtil,timeUtil}.test.ts`,
+            `${webappSource}/util/test/createCoreTestFixture.test.ts`,
           ],
           exclude: ['**/dist/**', '**/build/**'],
         },
@@ -84,6 +87,21 @@ export default defineConfig({
             `${webappSource}/commons/**/__tests__/**/*.{js,jsx,ts,tsx,mts,cts,mjs,cjs}`,
             `${webappSource}/commons/**/*.{spec,test}.{js,jsx,ts,tsx,mts,cts,mjs,cjs}`,
             `${webappSource}/uiKit/**/{test,spec,*.test,*.spec}.{js,jsx,ts,tsx}`,
+            `${webappSource}/util/test/uiKitThemeIntegration.test.tsx`,
+          ],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'webapp',
+          environment: 'jsdom',
+          globals: true,
+          clearMocks: true,
+          setupFiles: ['apps/webapp/test/vitest/webappTestSetup.ts'],
+          include: [
+            `${webappSource}/util/fileTypeUtil.test.ts`,
+            `${webappSource}/service/applicationTestContainer.test.ts`,
           ],
         },
       },
