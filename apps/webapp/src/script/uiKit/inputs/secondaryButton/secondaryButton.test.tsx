@@ -19,12 +19,13 @@
 
 import {fireEvent, render, screen} from '@testing-library/react';
 import {noop} from 'noop-esm';
+import {fn} from '@vitest/spy';
 
 import {SecondaryButton} from './secondaryButton';
 
 describe('"SecondaryButton"', () => {
   it('fires onClick when clicked', () => {
-    const onClick = jest.fn();
+    const onClick = fn();
 
     render(
       <SecondaryButton onClick={onClick} fullWidth={false}>
@@ -38,7 +39,7 @@ describe('"SecondaryButton"', () => {
   });
 
   it('does not fire onClick when disabled', () => {
-    const onClick = jest.fn();
+    const onClick = fn();
 
     render(
       <SecondaryButton onClick={onClick} fullWidth={false} disabled>

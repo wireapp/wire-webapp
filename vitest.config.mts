@@ -76,12 +76,14 @@ export default defineConfig({
       {
         extends: true,
         test: {
-          name: 'commons-lib',
+          name: 'browser',
           environment: 'jsdom',
           globals: true,
+          clearMocks: true,
           include: [
             `${webappSource}/commons/**/__tests__/**/*.{js,jsx,ts,tsx,mts,cts,mjs,cjs}`,
             `${webappSource}/commons/**/*.{spec,test}.{js,jsx,ts,tsx,mts,cts,mjs,cjs}`,
+            `${webappSource}/uiKit/**/{test,spec,*.test,*.spec}.{js,jsx,ts,tsx}`,
           ],
         },
       },
