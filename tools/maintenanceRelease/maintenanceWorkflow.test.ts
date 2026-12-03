@@ -36,6 +36,19 @@ function findWorkflowStep(steps: readonly unknown[], expectedStepId: string): Re
   return undefined;
 }
 
+function findWorkflowStepByName(
+  steps: readonly unknown[],
+  expectedStepName: string,
+): Record<string, unknown> | undefined {
+  for (const workflowStep of steps) {
+    if (isPlainObject(workflowStep) && workflowStep.name === expectedStepName) {
+      return workflowStep;
+    }
+  }
+
+  return undefined;
+}
+
 describe('maintenance distribution workflow boundaries', () => {
   it('supports artifact-only distribution and validates optional customer metadata before publishing', () => {
     const releaseWorkflowPath = path.join(process.cwd(), '.github/workflows/release-maintenance-webapp.yml');
@@ -167,6 +180,78 @@ describe('maintenance distribution workflow boundaries', () => {
     );
   });
 
+  it('restores the current runtime only after the historical source build', () => {
+    const workflowDocument = load(
+      readFileSync(path.join(process.cwd(), '.github/workflows/release-maintenance-webapp.yml'), 'utf8'),
+    );
+    assert(isPlainObject(workflowDocument));
+    assert(isPlainObject(workflowDocument.jobs));
+    const buildJob = workflowDocument.jobs.build_maintenance_artifact;
+    assert(isPlainObject(buildJob));
+    assert(isArray(buildJob.steps));
+
+    const sourceRuntimeSetup = findWorkflowStepByName(buildJob.steps, 'Setup maintenance source Node.js');
+    const sourceBuild = findWorkflowStep(buildJob.steps, 'build_application');
+    const workflowRuntimeSetup = findWorkflowStepByName(buildJob.steps, 'Restore workflow tooling Node.js');
+    const workflowDependencies = findWorkflowStepByName(
+      buildJob.steps,
+      'Install current workflow tooling dependencies',
+    );
+    const artifactValidation = findWorkflowStep(buildJob.steps, 'validate_artifact_metadata');
+    assert(sourceRuntimeSetup !== undefined);
+    assert(sourceBuild !== undefined);
+    assert(workflowRuntimeSetup !== undefined);
+    assert(workflowDependencies !== undefined);
+    assert(artifactValidation !== undefined);
+    assert(isPlainObject(sourceRuntimeSetup.with));
+    assert(isPlainObject(workflowRuntimeSetup.with));
+
+    expect(sourceRuntimeSetup.with['node-version-file']).toBe('maintenance-source/.nvmrc');
+    expect(workflowRuntimeSetup.with['node-version-file']).toBe('workflow-source/.nvmrc');
+    expect(buildJob.steps.indexOf(sourceRuntimeSetup)).toBeLessThan(buildJob.steps.indexOf(sourceBuild));
+    expect(buildJob.steps.indexOf(sourceBuild)).toBeLessThan(buildJob.steps.indexOf(workflowRuntimeSetup));
+    expect(buildJob.steps.indexOf(workflowRuntimeSetup)).toBeLessThan(buildJob.steps.indexOf(workflowDependencies));
+    expect(buildJob.steps.indexOf(workflowDependencies)).toBeLessThan(buildJob.steps.indexOf(artifactValidation));
+  });
+
+  it('selects E2E compatibility from the validated release branch or Production tag', () => {
+    const precommitWorkflow = load(
+      readFileSync(path.join(process.cwd(), '.github/workflows/precommit-slot-run.yml'), 'utf8'),
+    );
+    const maintenanceWorkflow = load(
+      readFileSync(path.join(process.cwd(), '.github/workflows/release-maintenance-webapp.yml'), 'utf8'),
+    );
+    const releaseWorkflow = load(
+      readFileSync(path.join(process.cwd(), '.github/workflows/release-webapp.yml'), 'utf8'),
+    );
+    assert(isPlainObject(precommitWorkflow));
+    assert(isPlainObject(precommitWorkflow.on));
+    assert(isPlainObject(precommitWorkflow.on.workflow_call));
+    assert(isPlainObject(precommitWorkflow.on.workflow_call.inputs));
+    assert(isPlainObject(precommitWorkflow.jobs));
+    const e2eWorkflowCall = precommitWorkflow.jobs.e2e_tests;
+    assert(isPlainObject(e2eWorkflowCall));
+    assert(isPlainObject(e2eWorkflowCall.with));
+    expect(precommitWorkflow.on.workflow_call.inputs).toHaveProperty('sourceCompatibilityIdentity');
+    expect(e2eWorkflowCall.with.sourceCompatibilityIdentity).toBe('${{ inputs.sourceCompatibilityIdentity }}');
+
+    assert(isPlainObject(maintenanceWorkflow));
+    assert(isPlainObject(maintenanceWorkflow.jobs));
+    const maintenanceValidation = maintenanceWorkflow.jobs.validate_maintenance;
+    assert(isPlainObject(maintenanceValidation));
+    assert(isPlainObject(maintenanceValidation.with));
+    expect(maintenanceValidation.with.sourceCompatibilityIdentity).toBe(
+      '${{ needs.prepare_maintenance_branch.outputs.source_production_tag }}',
+    );
+
+    assert(isPlainObject(releaseWorkflow));
+    assert(isPlainObject(releaseWorkflow.jobs));
+    const releaseE2E = releaseWorkflow.jobs.run_e2e;
+    assert(isPlainObject(releaseE2E));
+    assert(isPlainObject(releaseE2E.with));
+    expect(releaseE2E.with.sourceCompatibilityIdentity).toBe('${{ needs.build_artifact.outputs.release_branch }}');
+  });
+
   it('keeps the main source build entry point on the npm and Just process', () => {
     const buildScriptPath = path.join(process.cwd(), 'tools/maintenance/build.sh');
     const maintenanceBuildScript = readFileSync(buildScriptPath, 'utf8');
@@ -196,7 +281,17 @@ describe('maintenance distribution workflow boundaries', () => {
     const fixtureDirectory = mkdtempSync(path.join(tmpdir(), 'maintenance-context-'));
     try {
       const sourceDirectory = path.join(fixtureDirectory, 'source');
+      const runtimeValidatorPath = path.join(
+        fixtureDirectory,
+        'workflow-source/tools/serverPackaging/validateDistributionRuntime.sh',
+      );
       mkdirSync(path.join(sourceDirectory, 'apps/server/dist/dbs'), {recursive: true});
+      mkdirSync(path.dirname(runtimeValidatorPath), {recursive: true});
+      writeFileSync(
+        runtimeValidatorPath,
+        '#!/usr/bin/env bash\nset -euo pipefail\n[[ "${3}" == --validate-maintenance-docker-inputs ]]\n',
+        {mode: 0o755},
+      );
       writeFileSync(path.join(sourceDirectory, 'apps/server/dist/dbs/GeoLite2-Country.mmdb'), 'country database');
       writeFileSync(path.join(sourceDirectory, 'apps/server/dist/index.js'), 'server bundle');
       writeFileSync(path.join(sourceDirectory, 'apps/server/Dockerfile'), 'FROM scratch');
@@ -210,7 +305,12 @@ describe('maintenance distribution workflow boundaries', () => {
 
       execFileSync('bash', ['-c', contextAssemblyStep.run.slice(0, checksumStepOffset)], {
         cwd: sourceDirectory,
-        env: {...process.env, RUNNER_TEMP: fixtureDirectory},
+        env: {
+          ...process.env,
+          GITHUB_WORKSPACE: fixtureDirectory,
+          RUNNER_TEMP: fixtureDirectory,
+          SOURCE_COMMIT_SHA: 'immutable-source',
+        },
       });
 
       const archivePath = path.join(fixtureDirectory, 'maintenance-distribution/maintenance-docker-context.tar.gz');

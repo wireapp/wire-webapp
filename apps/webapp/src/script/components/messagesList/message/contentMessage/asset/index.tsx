@@ -19,6 +19,7 @@
 
 import type {FunctionComponent} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import cx from 'classnames';
 
 import {AudioAsset} from './audioAsset/audioAsset';
@@ -49,6 +50,7 @@ import {includesOnlyEmojis} from '../../../../../util/emojiUtil';
 import {ReadIndicator} from '../../readIndicator';
 
 interface ContentAssetProps {
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
   asset: Asset;
   message: ContentMessage;
   onClickButton: (message: CompositeMessage, buttonId: string) => void;
@@ -62,6 +64,7 @@ interface ContentAssetProps {
 }
 
 const ContentAsset: FunctionComponent<ContentAssetProps> = ({
+  fireAndForgetInvoker,
   asset,
   message,
   selfId,
@@ -172,7 +175,9 @@ const ContentAsset: FunctionComponent<ContentAssetProps> = ({
       }
 
       if ((asset as FileAssetType).isAudio()) {
-        return <AudioAsset message={message} isFocusable={isMessageFocused} />;
+        return (
+          <AudioAsset fireAndForgetInvoker={fireAndForgetInvoker} message={message} isFocusable={isMessageFocused} />
+        );
       }
 
       if ((asset as FileAssetType).isVideo()) {

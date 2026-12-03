@@ -32,6 +32,7 @@ import en from '../../../../../i18n/en-US.json';
 
 import type {CellsRepository} from '../../../../repositories/cells/cellsRepository';
 import {
+  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../page/testSupport/rootContextTestSupport';
@@ -42,6 +43,7 @@ import {CellsHeader} from './cellsHeader';
 import type {SharedDriveUploadController} from '../sharedDriveUploadController';
 import {SharedDriveUploadStatusProvider} from '../sharedDriveUploadStatusContext';
 import {SharedDriveUploadStatusPopupHost} from '../sharedDriveUploadStatusPopupHost';
+import {CellsDriveAccessProvider} from '../common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
 import {getCellsFilesPath} from '../common/getCellsFilesPath/getCellsFilesPath';
 
 const cellsNewItemButtonLabel = 'cells.newItemMenu.button';
@@ -88,13 +90,14 @@ const uploadStatusController = {
 
 // The status popup host is rendered next to the header so bulk action progress is observable.
 const createHeaderTree = (properties: Partial<typeof defaultProperties>): ReactElement => {
+  const {id, domain} = properties.conversationQualifiedId ?? defaultProperties.conversationQualifiedId;
   return (
     <StyledApp themeId={THEME_ID.DEFAULT}>
       <SharedDriveUploadStatusProvider>
         <CellsHeader {...defaultProperties} {...properties} />
         <SharedDriveUploadStatusPopupHost
           controller={uploadStatusController}
-          conversationQualifiedId="conversation@example.com"
+          conversationQualifiedId={`${id}@${domain}`}
           isEnabled
           isFileTabActive
         />
@@ -113,6 +116,7 @@ const renderCellsHeader = (
   const {clock, ...headerProperties} = properties;
   const wrapper = createRootProviderWrapperForTest(
     createRootContextValueForTest({
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
       translate: translateFunction,
       clock,
     }),
@@ -274,7 +278,7 @@ describe('CellsHeader', () => {
       clock.advanceByMilliseconds(1000);
       await Promise.resolve();
     });
-    expect(getBackgroundActionInfo).toHaveBeenCalledTimes(1);
+    expect(getBackgroundActionInfo).toHaveBeenCalledTimes(2);
 
     currentPath = 'recycle_bin';
     rerender();
@@ -331,6 +335,26 @@ describe('CellsHeader', () => {
 
     sessionStorage.removeItem(dismissedKey);
     sessionStorage.removeItem('conversation-viewer-permission-banner-dismissed:another-conversation@wire.com');
+  });
+
+  it('shows viewer access for an offboarding editor without showing the role restriction banner', () => {
+    const wrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateForTest}));
+    const header = (isOffboarding: boolean): ReactElement => {
+      return (
+        <CellsDriveAccessProvider selfUserDriveRole="editor" isDriveOffboardingEnabled={isOffboarding}>
+          {createHeaderTree({isSearchViewOpen: false, showViewerPermission: false})}
+        </CellsDriveAccessProvider>
+      );
+    };
+    const view = render(header(true), {wrapper});
+
+    expect(screen.getByText('cells.sharedDriveAccess.viewerAccess')).toBeVisible();
+    expect(screen.queryByText('conversationFileUploadRestrictedOverlayDescription')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', {name: cellsNewItemButtonLabel})).not.toBeInTheDocument();
+
+    view.rerender(header(false));
+    expect(screen.queryByText('cells.sharedDriveAccess.viewerAccess')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', {name: cellsNewItemButtonLabel})).toBeVisible();
   });
 
   it('renders the new-item menu outside the recycle bin', () => {

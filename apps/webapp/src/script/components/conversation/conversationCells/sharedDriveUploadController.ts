@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNonEmptyString, isUndefined} from '@sindresorhus/is';
 import {Result} from 'true-myth';
 
@@ -113,6 +114,7 @@ type DraftUploadStrategyDependencies = {
 type Dependencies = {
   readonly createUploadId: () => string;
   readonly createSource: (file: File) => UploadSource;
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
   readonly uploadStrategy: SharedDriveUploadStrategy;
 };
 
@@ -313,6 +315,7 @@ type CreateSharedDriveUploadControllerResult = {
 export const createSharedDriveUploadController = ({
   createUploadId,
   createSource,
+  fireAndForgetInvoker,
   uploadStrategy,
 }: Dependencies): CreateSharedDriveUploadControllerResult => {
   const ids: string[] = [];
@@ -370,14 +373,16 @@ export const createSharedDriveUploadController = ({
       settleWork(work, false);
       return;
     }
-    void execution.then(
-      succeeded => {
-        return settleWork(work, succeeded);
-      },
-      () => {
-        return settleWork(work, false);
-      },
-    );
+    fireAndForgetInvoker.fireAndForget(() => {
+      return execution.then(
+        succeeded => {
+          return settleWork(work, succeeded);
+        },
+        () => {
+          return settleWork(work, false);
+        },
+      );
+    });
   };
 
   function pumpQueue(): void {

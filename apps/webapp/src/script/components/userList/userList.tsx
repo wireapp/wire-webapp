@@ -27,11 +27,11 @@ import {UserListItem} from './components/userListItem';
 import {collapseButton, collapseIcon} from './userList.styles';
 
 import {useApplicationContext} from '../../page/rootProvider';
-import type {ConversationRepository} from '../../repositories/conversation/ConversationRepository';
-import {ConversationState} from '../../repositories/conversation/ConversationState';
-import type {Conversation} from '../../repositories/entity/Conversation';
-import type {User} from '../../repositories/entity/User';
-import {TeamState} from '../../repositories/team/TeamState';
+import type {ConversationRepository} from '../../repositories/conversation/conversationRepository';
+import {ConversationState} from '../../repositories/conversation/conversationState';
+import type {Conversation} from '../../repositories/entity/conversation';
+import type {User} from '../../repositories/entity/user';
+import {TeamState} from '../../repositories/team/teamState';
 import {ChevronDownIcon} from '../../uiKit/dataDisplay/icon/chevronDownIcon';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {isEnterKey, isSpaceKey} from '../../util/keyboardUtil';
@@ -56,6 +56,7 @@ interface UserListProps {
   noSelfInteraction?: boolean;
   noUnderline?: boolean;
   showArrow?: boolean;
+  showPendingOnboarding?: boolean;
   onClick?: (userEntity: User, event: MouseEvent | KeyboardEvent | ChangeEvent) => void;
   onSelectUser?: (user: User) => void;
   reducedUserCount?: number;
@@ -87,6 +88,7 @@ export const UserList: FunctionComponent<UserListProps> = ({
   showEmptyAdmin = false,
   noSelfInteraction = false,
   showArrow = false,
+  showPendingOnboarding = false,
   teamState = container.resolve(TeamState),
   isSelectable = false,
   onSelectUser,
@@ -166,6 +168,7 @@ export const UserList: FunctionComponent<UserListProps> = ({
             onClick={onClickOrKeyPressed}
             onKeyDown={onUserKeyPressed}
             showArrow={showArrow}
+            showPendingOnboarding={showPendingOnboarding}
           />
         </li>
       );
@@ -183,6 +186,7 @@ export const UserList: FunctionComponent<UserListProps> = ({
       onUserKeyPressed,
       selectedUsers,
       showArrow,
+      showPendingOnboarding,
       teamState,
     ],
   );

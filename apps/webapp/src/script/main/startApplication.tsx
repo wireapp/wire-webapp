@@ -24,47 +24,64 @@ import 'core-js/full/reflect';
 
 import {ClientType} from '../apiClient/client/clientType';
 
-import {createRoot} from 'react-dom/client';
 import {Maybe} from 'true-myth';
-import {container} from 'tsyringe';
+import {container, instanceCachingFactory} from 'tsyringe';
 
 import {configureLogging} from '../logger/getLogger';
-import {Runtime} from '../commons/util/Runtime';
+import {Runtime} from '../commons/util/runtime';
 
 import {createApplicationServices} from './createApplicationServices';
+import {createAccountIdentifier} from '../logger/createAccountIdentifier';
+import {createAuthenticatedAccountBinding} from '../logger/createAuthenticatedAccountBinding';
+import {logRuntimeIdentity, logStartupRuntimeIdentity} from '../logger/logRuntimeIdentity';
+import {createAccountLogCleanup} from '../logger/createAccountLogCleanup';
 import {waitForDocumentContentLoaded} from './waitForDocumentContentLoaded';
 
 import {SIGN_OUT_REASON} from '../auth/signOutReason';
-import {
-  getCurrentCoreCryptoBrowserEnvironment,
-  isCoreCryptoEnabled,
-  redirectIfCoreCryptoUnsupported,
-} from '../browser/coreCryptoSupport';
 import {AppContainer} from '../components/appContainer/appContainer';
-import {Config} from '../Config';
+import {FileFullscreenModal} from '../components/fileFullscreenModal/fileFullscreenModal';
+import {
+  ChatPdfModalToken,
+  type ChatPdfModalComponent,
+} from '../components/messagesList/message/contentMessage/asset/fileAsset/chatPdfModal';
+import type {CoreCryptoSupport} from '../browser/coreCryptoSupport';
+import {initializeDesktopLogOutput} from '../browser/initializeDesktopLogOutput';
+import {selectBrowserLogSaveFilePicker} from '../browser/selectBrowserLogSaveFilePicker';
+import {initializeRuntimeErrorDiagnostics} from '../browser/initializeRuntimeErrorDiagnostics';
+import {renderWithCoreCryptoSupport} from '../browser/renderWithCoreCryptoSupport';
+import {Config} from '../config';
 import {initializeStartupFeatureToggleUrl} from '../featureToggles/initializeStartupFeatureToggleUrl';
 import {StartupFeatureToggleName} from '../featureToggles/startupFeatureToggleNames';
 import {createStartupFeatureTogglesFromLocationSearch} from '../featureToggles/startupFeatureToggles';
+import {createBrowserLogDownload} from '../logger/createBrowserLogDownload';
+import {selectApplicationLogDownload} from '../logger/selectApplicationLogDownload';
+import {createBrowserLogZipArchive} from '../logger/createBrowserLogZipArchive';
 import {createIncrementalHttpRetryBackoffReset} from '../lifecycle/createIncrementalHttpRetryBackoffReset';
 import {createFetchLatestBuildMetadata} from '../lifecycle/newVersionHandler';
 import {retireLegacyServiceWorker} from '../lifecycle/retireLegacyServiceWorker';
 import {createApplicationObservabilityFromConfig} from '../observability/createApplicationObservabilityFromConfig';
-import {doSimpleRedirect} from '../repositories/LifeCycleRepository/LifeCycleRepository';
+import {doSimpleRedirect} from '../repositories/lifeCycleRepository/lifeCycleRepository';
 import {StorageKey} from '../repositories/storage';
 import {APIClient} from '../service/apiClientSingleton';
 import {Core} from '../service/coreSingleton';
 import {translate} from '../util/localizerUtil';
 import {getStorage} from '../util/localStorage';
 import {getLogger} from '../util/logger';
-import {enableLogging} from '../logger/enableLogging';
+import {initializeLogging, type StartupLoggingOptions} from '../logger/initializeLogging';
 import {createBrowserLogPersistence, createLogWorkerConnection} from '../logger/createBrowserLogPersistence';
 import {loadValue} from '../util/storageUtil';
-import {supportsMLS} from '../util/util';
 import {exposeWrapperGlobals} from '../util/wrapper';
 
-export async function startApplication(
-  defaultEnabledFeatureToggleNames: readonly StartupFeatureToggleName[],
-): Promise<void> {
+type StartApplicationOptions = {
+  readonly defaultEnabledFeatureToggleNames: readonly StartupFeatureToggleName[];
+  readonly support: CoreCryptoSupport;
+  readonly logging: StartupLoggingOptions;
+};
+
+export async function startApplication(options: StartApplicationOptions): Promise<void> {
+  const {defaultEnabledFeatureToggleNames, support, logging} = options;
+  container.registerInstance<ChatPdfModalComponent>(ChatPdfModalToken, FileFullscreenModal);
+
   initializeStartupFeatureToggleUrl({
     url: new URL(window.location.href),
     defaultEnabledFeatureToggleNames,
@@ -77,15 +94,41 @@ export async function startApplication(
   const applicationBootstrapStartedAtMonotonicMicroseconds = clock.currentMonotonicMicroseconds;
   const config = Config.getConfig();
   const startupFeatureToggles = createStartupFeatureTogglesFromLocationSearch(window.location.search);
-  const persistentLogging = enableLogging({
+  const isElectron = Runtime.isElectron();
+  const isDesktopApp = Runtime.isDesktopApp();
+  const browserLogSaveFilePicker = selectBrowserLogSaveFilePicker({isElectron, browserWindow: window});
+  const browserLoggingAvailable = browserLogSaveFilePicker.isJust;
+  const desktopLogOutput = initializeDesktopLogOutput(clock);
+  function shouldWriteConsoleFallback(): boolean {
+    return desktopLogOutput.isNothing || !desktopLogOutput.value.hasConfirmedDelivery();
+  }
+
+  const browserLogDownload = createBrowserLogDownload({
+    showSaveFilePicker: browserLogSaveFilePicker,
+    clock,
+    getDirectory() {
+      return navigator.storage.getDirectory();
+    },
+    createArchive: createBrowserLogZipArchive,
+  });
+  const downloadApplicationLogs = selectApplicationLogDownload({
+    isElectron,
+    browserDownload: browserLogDownload,
+    readDesktopCapability() {
+      return window.desktopLogExport;
+    },
+  });
+  const persistentLogging = initializeLogging({
     clock,
     consoleOutput: console,
     locationSearch: window.location.search,
-    debugEnabled: config.FEATURE.ENABLE_DEBUG,
+    ...logging,
+    shouldWriteConsoleFallback: isDesktopApp ? shouldWriteConsoleFallback : undefined,
     storage: Maybe.of(getStorage()),
     configureLogging,
-    startupFeatureToggles,
-    isElectron: Runtime.isElectron(),
+    loggingEnabled: isElectron || browserLoggingAvailable,
+    browserPersistenceEnabled: !isElectron && browserLoggingAvailable,
+    desktopPersistenceOutput: desktopLogOutput.isJust ? desktopLogOutput.value.write : undefined,
     createPersistenceOutput() {
       return createBrowserLogPersistence({
         clock,
@@ -109,7 +152,7 @@ export async function startApplication(
           return Maybe.just(
             createLogWorkerConnection(
               new Worker(new URL('../logger/browserLogPersistenceWorker.ts', import.meta.url), {
-                name: 'browser-log-persistence',
+                name: 'wire-browser-log-persistence',
               }),
             ),
           );
@@ -117,10 +160,55 @@ export async function startApplication(
       });
     },
   });
+  initializeRuntimeErrorDiagnostics(window);
+  const runtimeIdentity = {
+    logger: getLogger('RuntimeIdentity'),
+    origin: window.location.origin,
+    version: config.VERSION,
+    assetVersion: config.ASSET_VERSION,
+  };
+  logStartupRuntimeIdentity({
+    logger: runtimeIdentity.logger,
+    origin: runtimeIdentity.origin,
+    version: runtimeIdentity.version,
+    assetVersion: runtimeIdentity.assetVersion,
+    clock,
+    consoleOutput: console,
+    isDesktopApp,
+    hasDesktopLogPersistence: desktopLogOutput.isJust,
+    locationSearch: window.location.search,
+  });
   const fireAndForgetInvokerLogger = getLogger('FireAndForgetInvoker');
   const fireAndForgetInvoker = createFireAndForgetInvoker({
     reportError(error) {
       fireAndForgetInvokerLogger.error('failed to execute fire-and-forget action', {error});
+    },
+  });
+  const persistentLoggingLogger = getLogger('BrowserLogPersistence');
+  const cleanupAccountLogs = createAccountLogCleanup({
+    isElectron,
+    persistence: persistentLogging,
+    hashQualifiedId(qualifiedId) {
+      return createAccountIdentifier({qualifiedId, encoder: new TextEncoder(), crypto: globalThis.crypto.subtle});
+    },
+    async getDirectory() {
+      return navigator.storage.getDirectory();
+    },
+    reportFailure() {
+      persistentLoggingLogger.warn('Account browser log deletion incomplete');
+    },
+  });
+  const onAuthenticatedAccount = createAuthenticatedAccountBinding({
+    fireAndForgetInvoker,
+    persistence: persistentLogging,
+    onAccountBound() {
+      logRuntimeIdentity(runtimeIdentity);
+    },
+    hashQualifiedId(qualifiedId) {
+      return createAccountIdentifier({qualifiedId, encoder: new TextEncoder(), crypto: globalThis.crypto.subtle});
+    },
+    reportFailure() {
+      persistentLoggingLogger.warn('Persistent browser logging disabled: authenticated account binding failed');
     },
   });
   const documentContentLoaded = waitForDocumentContentLoaded({
@@ -167,22 +255,6 @@ export async function startApplication(
     return;
   }
 
-  const coreCryptoEnabled = isCoreCryptoEnabled({
-    supportsMls: supportsMLS(),
-    useCoreCryptoOverride: config.FEATURE.USE_CORE_CRYPTO,
-  });
-  const redirectedForCoreCryptoSupport = redirectIfCoreCryptoUnsupported({
-    coreCryptoEnabled,
-    environment: getCurrentCoreCryptoBrowserEnvironment(),
-    onUnsupported(message) {
-      console.error(message);
-      window.location.replace(`${window.location.origin}/unsupported`);
-    },
-  });
-  if (redirectedForCoreCryptoSupport) {
-    return;
-  }
-
   const shouldPersist = loadValue<boolean>(StorageKey.AUTH.PERSIST);
 
   if (isUndefined(shouldPersist)) {
@@ -198,8 +270,17 @@ export async function startApplication(
   });
   const {isFeatureToggleEnabled} = startupFeatureToggles;
   const {applicationObservability} = applicationServices;
-  const apiClient = new APIClient({clock: applicationServices.clock});
-  const core = new Core(apiClient);
+  const apiClient = new APIClient({
+    clock: applicationServices.clock,
+    fireAndForgetInvoker,
+  });
+  container.registerInstance(APIClient, apiClient);
+  container.register(Core, {
+    useFactory: instanceCachingFactory(() => {
+      return new Core(apiClient, fireAndForgetInvoker);
+    }),
+  });
+  container.resolve(Core);
   const cleanupIncrementalHttpRetryBackoffReset = createIncrementalHttpRetryBackoffReset({
     apiClient,
     visibilityState() {
@@ -222,8 +303,6 @@ export async function startApplication(
     },
   });
 
-  container.registerInstance(APIClient, apiClient);
-  container.registerInstance(Core, core);
   function disposeApplicationResources(): void {
     using disposableApiClient = apiClient;
     cleanupIncrementalHttpRetryBackoffReset();
@@ -234,8 +313,13 @@ export async function startApplication(
 
   globalThis.addEventListener('unload', disposeApplicationResources);
 
-  createRoot(appContainer).render(
+  renderWithCoreCryptoSupport(
+    appContainer,
+    support,
     <AppContainer
+      downloadApplicationLogs={downloadApplicationLogs}
+      cleanupAccountLogs={cleanupAccountLogs}
+      onAuthenticatedAccount={onAuthenticatedAccount}
       config={config}
       clientType={shouldPersist ? ClientType.PERMANENT : ClientType.TEMPORARY}
       applicationObservability={applicationObservability}

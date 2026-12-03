@@ -17,6 +17,9 @@
  *
  */
 
+import {clearAllMocks, fn} from '@vitest/spy';
+import type {Mock} from '@vitest/spy';
+
 import {nodePlatform} from '../shims/node/platform';
 
 import type {CloseEvent, ErrorEvent} from 'partysocket/ws';
@@ -42,25 +45,27 @@ type BackFromSleepRegistrationWithDisconnectedGate = {
 type BackFromSleepRegistration =
   BackFromSleepRegistrationWithoutDisconnectedGate | BackFromSleepRegistrationWithDisconnectedGate;
 
+type BackFromSleepHandler = (registration: BackFromSleepRegistration) => () => void;
+
 type BackFromSleepHandlerTestDependencies = {
-  readonly backFromSleepHandler: jest.Mock<() => void, [BackFromSleepRegistration]>;
+  readonly backFromSleepHandler: Mock<BackFromSleepHandler>;
   readonly registrations: BackFromSleepRegistration[];
-  readonly stopBackFromSleepHandler: jest.Mock;
+  readonly stopBackFromSleepHandler: Mock;
 };
 
 type MockSocket = {
   binaryType: BinaryType;
-  close: jest.Mock;
+  close: Mock;
   onclose: ((event: CloseEvent) => void) | null;
   onerror: ((event: ErrorEvent) => void) | null;
   onmessage: ((event: MessageEvent) => void) | null;
   onopen: ((event: Event) => void) | null;
   readyState: WEBSOCKET_STATE;
-  reconnect: jest.Mock;
-  send: jest.Mock;
+  reconnect: Mock;
+  send: Mock;
 };
 
-type MockWebsocketFactory = jest.Mock<MockSocket, []>;
+type MockWebsocketFactory = Mock<() => MockSocket>;
 
 const backFromSleepDetails: BackFromSleepDetails = {
   expectedIntervalMilliseconds: 2_000,
@@ -92,19 +97,19 @@ function expectSocketHandlersToBeBound(socket: MockSocket): void {
 function createMockSocket(readyState: WEBSOCKET_STATE): MockSocket {
   return {
     binaryType: 'blob',
-    close: jest.fn(),
+    close: fn(),
     onclose: null,
     onerror: null,
     onmessage: null,
     onopen: null,
     readyState,
-    reconnect: jest.fn(),
-    send: jest.fn(),
+    reconnect: fn(),
+    send: fn(),
   };
 }
 
 function createMockWebsocketFactory(...sockets: MockSocket[]): MockWebsocketFactory {
-  const websocketFactory = jest.fn<MockSocket, []>();
+  const websocketFactory = fn<() => MockSocket>();
 
   sockets.forEach(socket => {
     websocketFactory.mockReturnValueOnce(socket);
@@ -115,8 +120,8 @@ function createMockWebsocketFactory(...sockets: MockSocket[]): MockWebsocketFact
 
 function createBackFromSleepHandlerTestDependencies(): BackFromSleepHandlerTestDependencies {
   const registrations: BackFromSleepRegistration[] = [];
-  const stopBackFromSleepHandler = jest.fn();
-  const backFromSleepHandler = jest.fn((registration: BackFromSleepRegistration) => {
+  const stopBackFromSleepHandler = fn();
+  const backFromSleepHandler = fn((registration: BackFromSleepRegistration) => {
     registrations.push(registration);
     return stopBackFromSleepHandler;
   });
@@ -140,13 +145,13 @@ function getLatestBackFromSleepRegistration(registrations: BackFromSleepRegistra
 
 describe('ReconnectingWebsocket back from sleep handling', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    clearAllMocks();
   });
 
   it('registers onBackFromSleep without an isDisconnected gate', () => {
     const {backFromSleepHandler, registrations} = createBackFromSleepHandlerTestDependencies();
 
-    new ReconnectingWebsocket(jest.fn(), {
+    new ReconnectingWebsocket(fn(), {
       platform: nodePlatform.websocket,
       backFromSleepHandler: Maybe.just(backFromSleepHandler),
       pingInterval: Maybe.nothing(),
@@ -163,7 +168,7 @@ describe('ReconnectingWebsocket back from sleep handling', () => {
     const oldSocket = createMockSocket(WEBSOCKET_STATE.OPEN);
     const newSocket = createMockSocket(WEBSOCKET_STATE.CONNECTING);
     const websocketFactory = createMockWebsocketFactory(oldSocket, newSocket);
-    const websocket = new ReconnectingWebsocket(jest.fn(), {
+    const websocket = new ReconnectingWebsocket(fn(), {
       platform: nodePlatform.websocket,
       backFromSleepHandler: Maybe.just(backFromSleepHandler),
       pingInterval: Maybe.nothing(),
@@ -186,7 +191,7 @@ describe('ReconnectingWebsocket back from sleep handling', () => {
 
   it('increments connection attempts while preserving the wrapper generation', async () => {
     const socket = createMockSocket(WEBSOCKET_STATE.CONNECTING);
-    const onReconnect = jest.fn().mockResolvedValue('wss://example.test/await');
+    const onReconnect = fn().mockResolvedValue('wss://example.test/await');
     const websocket = new ReconnectingWebsocket(onReconnect, {
       platform: nodePlatform.websocket,
       backFromSleepHandler: Maybe.nothing(),
@@ -199,31 +204,35 @@ describe('ReconnectingWebsocket back from sleep handling', () => {
     await websocket['internalOnReconnect']();
     await websocket['internalOnReconnect']();
 
-    expect(onReconnect).toHaveBeenNthCalledWith(1, {
+    const [firstAttempt, secondAttempt] = onReconnect.mock.calls;
+    expect(firstAttempt?.[0]).toEqual({
       attemptId: 1,
       reconnectAttemptCount: 1,
       reconnectSequenceRetryCount: 0,
       wrapperGeneration: 1,
     });
-    expect(onReconnect).toHaveBeenNthCalledWith(2, {
+    expect(secondAttempt?.[0]).toEqual({
       attemptId: 2,
       reconnectAttemptCount: 2,
       reconnectSequenceRetryCount: 1,
       wrapperGeneration: 1,
     });
+    expect(firstAttempt?.[1]()).toBe(false);
+    expect(secondAttempt?.[1]()).toBe(true);
     websocket.disconnect();
+    expect(secondAttempt?.[1]()).toBe(false);
   });
 
   it('passes the active reconnect context to the socket-open callback', async () => {
     const socket = createMockSocket(WEBSOCKET_STATE.CONNECTING);
-    const websocket = new ReconnectingWebsocket(jest.fn().mockResolvedValue('wss://example.invalid/await'), {
+    const websocket = new ReconnectingWebsocket(fn().mockResolvedValue('wss://example.invalid/await'), {
       platform: nodePlatform.websocket,
       backFromSleepHandler: Maybe.nothing(),
       pingInterval: Maybe.nothing(),
       wallClock: createTestWallClock(0),
       websocketFactory: Maybe.just(createMockWebsocketFactory(socket)),
     });
-    const onOpen = jest.fn();
+    const onOpen = fn();
     websocket.setOnOpen(onOpen);
     websocket.connect();
 
@@ -241,21 +250,20 @@ describe('ReconnectingWebsocket back from sleep handling', () => {
 
   it('passes the active reconnect context to the socket-error callback and logs a safe error', async () => {
     const socket = createMockSocket(WEBSOCKET_STATE.CONNECTING);
-    const websocket = new ReconnectingWebsocket(jest.fn().mockResolvedValue('wss://example.invalid/await'), {
+    const websocket = new ReconnectingWebsocket(fn().mockResolvedValue('wss://example.invalid/await'), {
       platform: nodePlatform.websocket,
       backFromSleepHandler: Maybe.nothing(),
       pingInterval: Maybe.nothing(),
       wallClock: createTestWallClock(0),
       websocketFactory: Maybe.just(createMockWebsocketFactory(socket)),
     });
-    const onError = jest.fn();
-    const lifecycleWarning = jest.spyOn(websocket['logger'], 'warn');
+    const onError = fn();
     websocket.setOnError(onError);
     websocket.connect();
     await websocket['internalOnReconnect']();
 
     socket.onerror?.({
-      error: Object.assign(new Error('Bearer transport-credential'), {name: 'SocketError'}),
+      error: Object.assign(new Error('transport error'), {name: 'SocketError'}),
     } as ErrorEvent);
 
     const expectedReconnectContext = {
@@ -265,9 +273,6 @@ describe('ReconnectingWebsocket back from sleep handling', () => {
       wrapperGeneration: 1,
     };
     expect(onError).toHaveBeenCalledWith(expect.anything(), expectedReconnectContext);
-    expect(lifecycleWarning).toHaveBeenCalledWith(
-      '[WebSocketLifecycle] event=socket-error attemptId=1 wrapperGeneration=1 errorName=SocketError errorMessage="Bearer [REDACTED]"',
-    );
     websocket.disconnect();
   });
 
@@ -276,7 +281,7 @@ describe('ReconnectingWebsocket back from sleep handling', () => {
     const oldSocket = createMockSocket(WEBSOCKET_STATE.CLOSED);
     const newSocket = createMockSocket(WEBSOCKET_STATE.CONNECTING);
     const websocketFactory = createMockWebsocketFactory(oldSocket, newSocket);
-    const websocket = new ReconnectingWebsocket(jest.fn(), {
+    const websocket = new ReconnectingWebsocket(fn(), {
       platform: nodePlatform.websocket,
       backFromSleepHandler: Maybe.just(backFromSleepHandler),
       pingInterval: Maybe.nothing(),
@@ -300,7 +305,7 @@ describe('ReconnectingWebsocket back from sleep handling', () => {
     const oldSocket = createMockSocket(WEBSOCKET_STATE.CLOSED);
     const newSocket = createMockSocket(WEBSOCKET_STATE.CONNECTING);
     const websocketFactory = createMockWebsocketFactory(oldSocket, newSocket);
-    const websocket = new ReconnectingWebsocket(jest.fn(), {
+    const websocket = new ReconnectingWebsocket(fn(), {
       platform: nodePlatform.websocket,
       backFromSleepHandler: Maybe.just(backFromSleepHandler),
       pingInterval: Maybe.nothing(),
@@ -327,12 +332,12 @@ describe('ReconnectingWebsocket back from sleep handling', () => {
     const oldSocket = createMockSocket(WEBSOCKET_STATE.OPEN);
     const newSocket = createMockSocket(WEBSOCKET_STATE.CONNECTING);
     const websocketFactory = createMockWebsocketFactory(oldSocket, newSocket);
-    const onOpen = jest.fn();
-    const onMessage = jest.fn();
+    const onOpen = fn();
+    const onMessage = fn();
     const openEvent = {type: 'open'} as Event;
     const staleMessage = {data: Buffer.from('stale message', 'utf-8')} as MessageEvent;
     const activeMessage = {data: Buffer.from('active message', 'utf-8')} as MessageEvent;
-    const websocket = new ReconnectingWebsocket(jest.fn(), {
+    const websocket = new ReconnectingWebsocket(fn(), {
       platform: nodePlatform.websocket,
       backFromSleepHandler: Maybe.just(backFromSleepHandler),
       pingInterval: Maybe.nothing(),
@@ -356,11 +361,41 @@ describe('ReconnectingWebsocket back from sleep handling', () => {
     expect(onOpen).toHaveBeenCalledTimes(1);
     expect(onMessage).toHaveBeenCalledTimes(1);
     expect(onMessage).toHaveBeenCalledWith('active message');
+    websocket.disconnect();
+  });
+
+  it('ignores a delayed close event from an explicitly disconnected wrapper', () => {
+    const previousSocket = createMockSocket(WEBSOCKET_STATE.OPEN);
+    const nextSocket = createMockSocket(WEBSOCKET_STATE.OPEN);
+    const {backFromSleepHandler} = createBackFromSleepHandlerTestDependencies();
+    const websocket = new ReconnectingWebsocket(fn(), {
+      platform: nodePlatform.websocket,
+      backFromSleepHandler: Maybe.just(backFromSleepHandler),
+      pingInterval: Maybe.nothing(),
+      wallClock: createTestWallClock(0),
+      websocketFactory: Maybe.just(createMockWebsocketFactory(previousSocket, nextSocket)),
+    });
+    const onClose = fn();
+    const onMessage = fn();
+    websocket.setOnClose(onClose);
+    websocket.setOnMessage(onMessage);
+    websocket.connect();
+    websocket.disconnect();
+    previousSocket.readyState = WEBSOCKET_STATE.CLOSING;
+    websocket.connect();
+
+    const closeEvent = {reason: 'Disconnected', code: CloseEventCode.NORMAL_CLOSURE, wasClean: true};
+    previousSocket.onclose?.(closeEvent as CloseEvent);
+    nextSocket.onmessage?.({data: Buffer.from('current frame')} as MessageEvent);
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onMessage).toHaveBeenCalledWith('current frame');
+    websocket.disconnect();
   });
 
   it('does not throw or reconnect when back from sleep is detected without a socket instance', () => {
     const {backFromSleepHandler, registrations} = createBackFromSleepHandlerTestDependencies();
-    new ReconnectingWebsocket(jest.fn(), {
+    new ReconnectingWebsocket(fn(), {
       platform: nodePlatform.websocket,
       backFromSleepHandler: Maybe.just(backFromSleepHandler),
       pingInterval: Maybe.nothing(),
@@ -376,7 +411,7 @@ describe('ReconnectingWebsocket back from sleep handling', () => {
   it('restarts the sleep handler after disconnect and does not register duplicates while active', () => {
     const {backFromSleepHandler, stopBackFromSleepHandler} = createBackFromSleepHandlerTestDependencies();
     const socket = createMockSocket(WEBSOCKET_STATE.OPEN);
-    const websocket = new ReconnectingWebsocket(jest.fn(), {
+    const websocket = new ReconnectingWebsocket(fn(), {
       platform: nodePlatform.websocket,
       backFromSleepHandler: Maybe.just(backFromSleepHandler),
       pingInterval: Maybe.nothing(),

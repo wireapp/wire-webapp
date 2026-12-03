@@ -27,10 +27,10 @@ import {Page} from './page';
 
 import {BackendErrorLabel, SyntheticErrorLabel} from '../../apiClient/http/backendErrorLabel';
 import {ConsentType} from '../../apiClient/self/consentType';
-import {Runtime} from '../../commons/util/Runtime';
+import {Runtime} from '../../commons/util/runtime';
 import {useApplicationContext} from '../../page/rootProvider';
 import {StorageKey} from '../../repositories/storage';
-import {navigate} from '../../router/Router';
+import {navigate} from '../../router/router';
 import {Button} from '../../uiKit/inputs/button/button';
 import {Form} from '../../uiKit/inputs/form/form';
 import {Input} from '../../uiKit/inputs/input/input';
@@ -67,7 +67,7 @@ const SetHandleComponent: FunctionComponent<Props & ConnectedProps & DispatchPro
   name,
   removeLocalStorage,
 }: Props & ConnectedProps & DispatchProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const [error, setError] = useState<unknown>(null);
   const [handle, setHandle] = useState('');
   const {state} = useLocation();
@@ -75,16 +75,20 @@ const SetHandleComponent: FunctionComponent<Props & ConnectedProps & DispatchPro
 
   useEffect(() => {
     if (hasSelfHandle) {
-      void removeLocalStorage(QUERY_KEY.JOIN_EXPIRES);
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await removeLocalStorage(QUERY_KEY.JOIN_EXPIRES);
+      });
       if (isNewAccount !== true) {
         window.location.replace(pathWithParams(EXTERNAL_ROUTE.WEBAPP));
       }
     }
-  }, [hasSelfHandle]);
+  }, [hasSelfHandle, fireAndForgetInvoker]);
 
   useEffect(() => {
-    (async () => {
-      doGetConsents();
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await doGetConsents();
+    });
+    fireAndForgetInvoker.fireAndForget(async () => {
       try {
         const suggestions = createSuggestions(name ?? '');
         const handle = await checkHandles(suggestions);
@@ -92,10 +96,10 @@ const SetHandleComponent: FunctionComponent<Props & ConnectedProps & DispatchPro
       } catch (error: unknown) {
         setError(error);
       }
-    })();
+    });
 
     trackTelemetryPageView(PageView.ACCOUNT_USERNAME_SCREEN_3);
-  }, []);
+  }, [fireAndForgetInvoker]);
 
   const updateConsent = (consentType: ConsentType, value: number): Promise<void> => {
     return doSetConsent(consentType, value);
@@ -129,12 +133,16 @@ const SetHandleComponent: FunctionComponent<Props & ConnectedProps & DispatchPro
   };
 
   const handleAcceptNewletterConsent = (): void => {
-    void updateConsent(ConsentType.MARKETING, 1);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await updateConsent(ConsentType.MARKETING, 1);
+    });
     storeValue(StorageKey.INITIAL_MAKRETING_CONSENT_ACCEPTED, true);
   };
 
   const handleDeclineNewletterConsent = (): void => {
-    void updateConsent(ConsentType.MARKETING, 0);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await updateConsent(ConsentType.MARKETING, 0);
+    });
     storeValue(StorageKey.INITIAL_MAKRETING_CONSENT_ACCEPTED, false);
   };
 

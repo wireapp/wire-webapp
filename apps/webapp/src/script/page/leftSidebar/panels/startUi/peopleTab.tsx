@@ -30,12 +30,12 @@ import {BackendErrorLabel} from '../../../../apiClient/http/backendErrorLabel';
 import * as Icon from '../../../../components/icon';
 import {UserList, UserlistMode} from '../../../../components/userList';
 import {getManageTeamUrl} from '../../../../externalRoute';
-import {ConversationRepository} from '../../../../repositories/conversation/ConversationRepository';
-import {ConversationState} from '../../../../repositories/conversation/ConversationState';
-import {User} from '../../../../repositories/entity/User';
+import {ConversationRepository} from '../../../../repositories/conversation/conversationRepository';
+import {ConversationState} from '../../../../repositories/conversation/conversationState';
+import {User} from '../../../../repositories/entity/user';
 import {SearchRepository} from '../../../../repositories/search/searchRepository';
-import {TeamRepository} from '../../../../repositories/team/TeamRepository';
-import {TeamState} from '../../../../repositories/team/TeamState';
+import {TeamRepository} from '../../../../repositories/team/teamRepository';
+import {TeamState} from '../../../../repositories/team/teamState';
 import {UserRepository} from '../../../../repositories/user/userRepository';
 import {UserState} from '../../../../repositories/user/userState';
 import {useKoSubscribableChildren} from '../../../../util/componentUtil';
@@ -109,16 +109,18 @@ export const PeopleTab: FunctionComponent<PeopleTabProps> = ({
 
     const abortController = new AbortController();
 
-    void teamRepository.loadTeamAppsAndCollaborators(teamId, abortController).catch((error: unknown) => {
-      if (!abortController.signal.aborted) {
-        logger.error('Failed to load team apps and collaborators', {error});
-      }
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await teamRepository.loadTeamAppsAndCollaborators(teamId, abortController).catch((error: unknown) => {
+        if (!abortController.signal.aborted) {
+          logger.error('Failed to load team apps and collaborators', {error});
+        }
+      });
     });
 
     return () => {
       abortController.abort();
     };
-  }, [isTeam, teamId, teamRepository]);
+  }, [fireAndForgetInvoker, isTeam, teamId, teamRepository]);
 
   const filteredApps = useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -210,9 +212,11 @@ export const PeopleTab: FunctionComponent<PeopleTabProps> = ({
 
   useEffect(() => {
     if (!isTeam) {
-      void getTopPeople().then(setTopPeople);
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await getTopPeople().then(setTopPeople);
+      });
     }
-  }, [getTopPeople, isTeam]);
+  }, [fireAndForgetInvoker, getTopPeople, isTeam]);
 
   const debouncedSearch = useDebouncedCallback(async () => {
     setHasFederationError(false);
@@ -324,7 +328,11 @@ export const PeopleTab: FunctionComponent<PeopleTabProps> = ({
               <h3 className="start-ui-list-header start-ui-list-header-top-people">{translate('searchTopPeople')}</h3>
               <div className="search-list-theme-black">
                 <div className="top-people">
-                  <TopPeople users={topPeople} clickOnUser={onClickContact} />
+                  <TopPeople
+                    users={topPeople}
+                    clickOnUser={onClickContact}
+                    fireAndForgetInvoker={fireAndForgetInvoker}
+                  />
                 </div>
               </div>
             </div>
@@ -382,6 +390,7 @@ export const PeopleTab: FunctionComponent<PeopleTabProps> = ({
                 mode={UserlistMode.COMPACT}
                 users={results.contacts}
                 selfUser={selfUser}
+                showPendingOnboarding
               />
             </div>
           </div>

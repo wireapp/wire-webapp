@@ -18,7 +18,7 @@
  */
 
 import {execFileSync} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 
@@ -76,7 +76,7 @@ describe('production server artifact', () => {
       writeFixtureFile(`apps/webapp/dist/${buildVariant}/index.html`, `${buildVariant} browser`);
       writeFixtureFile('.env.defaults', 'BACKEND_NAME=example');
       writeFixtureFile('apps/server/package.json', '{"dependencies":{"unwanted":"1.0.0"}}');
-      for (const scriptPath of ['apps/server/bin/assembleBuild.mts', 'tools/serverPackaging/zip.js']) {
+      for (const scriptPath of ['apps/server/bin/assembleBuild.mts', 'tools/serverPackaging/zip.mjs']) {
         const destinationPath = join(fixtureDirectory, scriptPath);
         mkdirSync(dirname(destinationPath), {recursive: true});
         cpSync(join(process.cwd(), scriptPath), destinationPath);
@@ -90,6 +90,7 @@ describe('production server artifact', () => {
           },
         );
       }
+      symlinkSync(join(process.cwd(), 'node_modules'), join(fixtureDirectory, 'node_modules'), 'dir');
 
       execFileSync(process.execPath, ['apps/server/bin/assembleBuild.mts', buildVariant, 'artifact'], {
         cwd: fixtureDirectory,
@@ -105,10 +106,7 @@ describe('production server artifact', () => {
       expect(readFileSync(join(artifactDirectory, '.env.defaults'), 'utf8')).toBe('BACKEND_NAME=example');
       expect(existsSync(join(artifactDirectory, 'static/index.js.map'))).toBe(false);
 
-      execFileSync(process.execPath, ['tools/serverPackaging/zip.js'], {
-        cwd: fixtureDirectory,
-        env: {...process.env, NODE_PATH: join(process.cwd(), 'node_modules')},
-      });
+      execFileSync(process.execPath, ['tools/serverPackaging/zip.mjs'], {cwd: fixtureDirectory});
       const archivePath = join(artifactDirectory, 's3/ebs.zip');
       const archiveEntries = execFileSync('unzip', ['-Z1', archivePath], {encoding: 'utf8'}).trim().split('\n');
       expect(archiveEntries).toEqual(

@@ -56,6 +56,9 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
+      - name: Verify Git LFS binary pointers
+        uses: $/.github/actions/verify-git-lfs-files
+
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
         with:
           node-version-file: '.nvmrc'
@@ -66,8 +69,9 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           USE_PUBLIC_RSPACK: ${{ inputs.usePublicRspack }}
-          WIRE_WEBAPP_BUILD_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
+          WIRE_WEBAPP_BUILD_COMMIT="$(git rev-parse HEAD)"
+          export WIRE_WEBAPP_BUILD_COMMIT
           short_commit_sha="${WIRE_WEBAPP_BUILD_COMMIT::7}"
           expected_version="dev-${short_commit_sha}"
 

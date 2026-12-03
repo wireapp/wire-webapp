@@ -17,6 +17,8 @@
  *
  */
 
+import {ReadableStream as NodeReadableStream} from 'node:stream/web';
+
 import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react';
 import type {ReactElement} from 'react';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
@@ -26,20 +28,27 @@ import {noop} from 'noop-esm';
 import {BackendError} from '../../../../apiClient/http/backendError';
 import {StatusCode} from '../../../../apiClient/http';
 import {ThemeProvider, themes, THEME_ID} from '../../../../uiKit/identity/theme/theme';
-import {PrimaryModalComponent} from '../../../Modals/PrimaryModal/PrimaryModal';
-import {JobsTaskStatus} from 'cells-sdk-ts';
+import {PrimaryModalComponent} from '../../../modals/primaryModal/primaryModal';
+import {JobsTaskStatus, RestActionStatus} from 'cells-sdk-ts';
 import {Maybe} from 'true-myth';
 import {CellsRepository} from '../../../../repositories/cells/cellsRepository';
-import type {Conversation} from '../../../../repositories/entity/Conversation';
+import type {Conversation} from '../../../../repositories/entity/conversation';
+import * as utilities from '../../../../util/util';
+
 import {
   createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../page/testSupport/rootContextTestSupport';
-import {driveBulkRestoreFeatureToggleName} from '../../../../featureToggles/startupFeatureToggleNames';
+import {
+  driveBulkDownloadFeatureToggleName,
+  driveBulkRestoreFeatureToggleName,
+  previewDefaultEnabledStartupFeatureToggleNames,
+} from '../../../../featureToggles/startupFeatureToggleNames';
 import {CellNode, CellNodeType} from '../../../../types/cellNode';
 import type {Translate} from '../../../../util/localizerUtil/translationTypes';
 import {translateForTest} from '../../../../util/test/translateForTest';
+import {CellsEmptyBinAction} from '../cellsHeader/cellsEmptyBinAction/cellsEmptyBinAction';
 import type {SharedDriveUploadController} from '../sharedDriveUploadController';
 import {SharedDriveUploadStatusProvider} from '../sharedDriveUploadStatusContext';
 import {SharedDriveUploadStatusPopupHost} from '../sharedDriveUploadStatusPopupHost';
@@ -51,6 +60,17 @@ import {
   CellsSelfUserDriveRoleProvider,
   CellsSelfUserDriveRole,
 } from '../common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
+
+const originalReadableStreamDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'ReadableStream');
+
+const createArchiveStream = (): ReadableStream<Uint8Array> => {
+  return new NodeReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new Uint8Array([0x50, 0x4b, 0x03, 0x04]));
+      controller.close();
+    },
+  }) as unknown as ReadableStream<Uint8Array>;
+};
 
 const translateSelectionForTest: Translate = (key, substitutions) => {
   if (key === 'cells.selection.selectedCount') {
@@ -67,6 +87,24 @@ const translateSelectionForTest: Translate = (key, substitutions) => {
   }
   if (key === 'cells.selection.move') {
     return 'Move';
+  }
+  if (key === 'cells.bulkDownload.button') {
+    return 'Download';
+  }
+  if (key === 'cells.bulkDownload.starting') {
+    return 'Preparing archive…';
+  }
+  if (key === 'cells.bulkDownload.progress') {
+    return `Downloading archive · ${substitutions?.bytes} received`;
+  }
+  if (key === 'cells.bulkDownload.failed') {
+    return 'Could not download the selected items. Select Download to try again.';
+  }
+  if (key === 'cells.bulkDownload.unavailable.forbidden') {
+    return 'You do not have permission to download every selected item.';
+  }
+  if (key === 'cells.bulkDownload.unavailable.selection-unavailable') {
+    return 'Some selected items are not available here. Refresh Shared Drive and select them again.';
   }
   if (key === 'cells.options.deletePermanently') {
     return 'Delete permanently';
@@ -171,7 +209,7 @@ const translateSelectionForTest: Translate = (key, substitutions) => {
     return `to ${substitutions?.destination}`;
   }
   if (key === 'cells.bulkMove.outcomeUnresolved') {
-    return 'Move status is unresolved. Verify the Drive before trying again.';
+    return 'Unable to verify the move status. Refresh Shared Drive';
   }
   if (key === 'cells.bulkMove.requestFailed') {
     return 'The move request failed. Some items may have moved. Refresh Drive to check item locations before trying again.';
@@ -282,13 +320,16 @@ const renderCellsTable = ({
   folderDropResetKey,
   selectionEnabled = true,
   selectionScopeKey = 'conversation:/files',
+  resetStatusOnScopeChange = false,
   isBulkRestoreEnabled = true,
+  isBulkDownloadEnabled = previewDefaultEnabledStartupFeatureToggleNames.includes(driveBulkDownloadFeatureToggleName),
   cellsRepository = {} as CellsRepository,
   initialNodes,
   selfUserDriveRole = CELLS_SELF_USER_DRIVE_ROLE.EDITOR,
   onRefresh = jest.fn(),
   onRefreshAndReportSuccess = jest.fn().mockResolvedValue(true),
   onRefreshAfterBulkMoveToBinOutcome = jest.fn().mockResolvedValue(true),
+  onRefreshAfterEmptyBinOutcome = jest.fn().mockResolvedValue(true),
   clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n}),
   random = () => {
     return 0.5;
@@ -303,12 +344,15 @@ const renderCellsTable = ({
   readonly folderDropResetKey?: number;
   readonly selectionEnabled?: boolean;
   readonly selectionScopeKey?: string;
+  readonly resetStatusOnScopeChange?: boolean;
   readonly isBulkRestoreEnabled?: boolean;
+  readonly isBulkDownloadEnabled?: boolean;
   readonly cellsRepository?: CellsRepository;
   readonly initialNodes?: CellNode[];
   readonly onRefresh?: () => void;
   readonly onRefreshAndReportSuccess?: () => Promise<boolean>;
   readonly onRefreshAfterBulkMoveToBinOutcome?: () => Promise<boolean>;
+  readonly onRefreshAfterEmptyBinOutcome?: () => Promise<boolean>;
   readonly selfUserDriveRole?: CellsSelfUserDriveRole;
   readonly clock?: ReturnType<typeof createDeterministicClock>;
   readonly random?: () => number;
@@ -324,14 +368,20 @@ const renderCellsTable = ({
   rerenderWithResetKey: (resetKey: number) => void;
   rerenderWithSelectionScope: (scopeKey: string, isSelectionEnabled?: boolean) => void;
   rerenderWithNodes: (nodes: CellNode[]) => void;
+  hideTable: () => void;
+  showTable: () => void;
 } => {
+  const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
   const wrapper = createRootProviderWrapperForTest(
     createRootContextValueForTest({
       translate: translateSelectionForTest,
-      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+      fireAndForgetInvoker,
       clock,
       isFeatureToggleEnabled: featureToggleName => {
-        return isBulkRestoreEnabled && featureToggleName === driveBulkRestoreFeatureToggleName;
+        return (
+          (isBulkRestoreEnabled && featureToggleName === driveBulkRestoreFeatureToggleName) ||
+          (isBulkDownloadEnabled && featureToggleName === driveBulkDownloadFeatureToggleName)
+        );
       },
     }),
   );
@@ -349,35 +399,52 @@ const renderCellsTable = ({
     scopeKey = selectionScopeKey,
     isSelectionEnabled = selectionEnabled,
     nodes = initialNodes ?? [folder, file],
+    isTableVisible = true,
   ): ReactElement => {
     return (
       <ThemeProvider theme={themes[themeId]}>
-        <SharedDriveUploadStatusProvider>
+        <SharedDriveUploadStatusProvider
+          resetOnScopeChange={resetStatusOnScopeChange ? Maybe.just(scopeKey) : Maybe.nothing()}
+        >
           <CellsSelfUserDriveRoleProvider selfUserDriveRole={selfUserDriveRole}>
-            <CellsTable
-              nodes={nodes}
-              isNodesLoading={false}
-              cellsRepository={cellsRepository}
-              conversation={{} as Conversation}
-              conversationQualifiedId={conversationQualifiedId}
-              conversationName="Conversation"
-              onRefresh={onRefresh}
-              onRefreshAndReportSuccess={onRefreshAndReportSuccess}
-              onRefreshAfterBulkMoveToBinOutcome={onRefreshAfterBulkMoveToBinOutcome}
-              onFolderDropTargetChange={onFolderDropTargetChange}
-              onDropFilesToFolder={onDropFilesToFolder}
-              onDropReadError={onDropReadError}
-              folderDropResetKey={resetKey}
-              getDirectionFor={() => {
-                return undefined;
-              }}
-              isSortingEnabled
-              onToggleSort={jest.fn()}
-              selectionEnabled={isSelectionEnabled}
-              selectionScopeKey={scopeKey}
-              selectionBarAnchor={selectionBarAnchor}
-              random={random}
-            />
+            {scopeKey === 'conversation:/bin' && (
+              <CellsEmptyBinAction
+                cellsRepository={cellsRepository}
+                conversationQualifiedId={conversationQualifiedId}
+                getCurrentCellsPath={() => {
+                  return 'recycle_bin';
+                }}
+                onRefreshAfterEmptyBinOutcome={onRefreshAfterEmptyBinOutcome}
+                onEmptyBinSubmitted={jest.fn()}
+                onInProgressChange={jest.fn()}
+              />
+            )}
+            {isTableVisible && (
+              <CellsTable
+                nodes={nodes}
+                isNodesLoading={false}
+                cellsRepository={cellsRepository}
+                conversation={{} as Conversation}
+                conversationQualifiedId={conversationQualifiedId}
+                conversationName="Conversation"
+                onRefresh={onRefresh}
+                onRefreshAndReportSuccess={onRefreshAndReportSuccess}
+                onRefreshAfterBulkMoveToBinOutcome={onRefreshAfterBulkMoveToBinOutcome}
+                onFolderDropTargetChange={onFolderDropTargetChange}
+                onDropFilesToFolder={onDropFilesToFolder}
+                onDropReadError={onDropReadError}
+                folderDropResetKey={resetKey}
+                getDirectionFor={() => {
+                  return undefined;
+                }}
+                isSortingEnabled
+                onToggleSort={jest.fn()}
+                selectionEnabled={isSelectionEnabled}
+                selectionScopeKey={scopeKey}
+                selectionBarAnchor={selectionBarAnchor}
+                random={random}
+              />
+            )}
           </CellsSelfUserDriveRoleProvider>
           <SharedDriveUploadStatusPopupHost
             controller={uploadStatusController}
@@ -385,7 +452,7 @@ const renderCellsTable = ({
             isEnabled
             isFileTabActive
           />
-          <PrimaryModalComponent translate={translateSelectionForTest} />
+          <PrimaryModalComponent translate={translateSelectionForTest} fireAndForgetInvoker={fireAndForgetInvoker} />
         </SharedDriveUploadStatusProvider>
       </ThemeProvider>
     );
@@ -400,6 +467,14 @@ const renderCellsTable = ({
     onDropReadError,
     onFolderDropTargetChange,
     unmount,
+    hideTable: () => {
+      return rerender(
+        renderTable(folderDropResetKey, selectionScopeKey, selectionEnabled, initialNodes ?? [folder, file], false),
+      );
+    },
+    showTable: () => {
+      return rerender(renderTable());
+    },
     rerenderWithResetKey: (resetKey: number) => {
       return rerender(renderTable(resetKey));
     },
@@ -413,6 +488,231 @@ const renderCellsTable = ({
 };
 
 describe('CellsTable selection', () => {
+  beforeAll(() => {
+    Object.defineProperty(globalThis, 'ReadableStream', {
+      configurable: true,
+      writable: true,
+      value: NodeReadableStream,
+    });
+  });
+
+  afterAll(() => {
+    if (originalReadableStreamDescriptor === undefined) {
+      Reflect.deleteProperty(globalThis, 'ReadableStream');
+      return;
+    }
+    Object.defineProperty(globalThis, 'ReadableStream', originalReadableStreamDescriptor);
+  });
+
+  it.each([true, false])('only offers Download when its feature flag is ON: %s', async isBulkDownloadEnabled => {
+    const user = userEvent.setup();
+    renderCellsTable({isBulkDownloadEnabled});
+    await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+    if (isBulkDownloadEnabled) {
+      expect(screen.getByRole('button', {name: 'Download'})).toBeEnabled();
+    } else {
+      expect(screen.queryByRole('button', {name: 'Download'})).not.toBeInTheDocument();
+    }
+  });
+
+  it('downloads selected files and folders without keeping a completion message', async () => {
+    const originalHash = window.location.hash;
+    window.location.hash = '#/conversation/conversation-id@example.com/files/team/Shared%20Drive/Reports';
+    const user = userEvent.setup();
+    const downloadSelectionArchive = jest.fn().mockImplementation(async () => {
+      return createArchiveStream();
+    });
+    const downloadBlob = jest.spyOn(utilities, 'downloadBlob').mockReturnValue(0);
+    const cellsRepository = {downloadSelectionArchive} as unknown as CellsRepository;
+    const nodes = [
+      createNode({
+        id: 'folder-id',
+        name: 'Folder',
+        path: 'team/Shared Drive/Reports/Folder',
+        type: CellNodeType.FOLDER,
+      }),
+      createNode({
+        id: 'file-id',
+        name: 'Report.pdf',
+        path: 'team/Shared Drive/Reports/Report.pdf',
+        type: CellNodeType.FILE,
+      }),
+    ];
+
+    try {
+      renderCellsTable({cellsRepository, initialNodes: nodes});
+      await user.click(screen.getByRole('checkbox', {name: 'Select Folder'}));
+      await user.click(screen.getByRole('checkbox', {name: 'Select Report.pdf'}));
+      await user.click(screen.getByRole('button', {name: 'Download'}));
+
+      await waitFor(() => {
+        expect(downloadSelectionArchive).toHaveBeenCalledWith({
+          paths: ['team/Shared Drive/Reports/Folder', 'team/Shared Drive/Reports/Report.pdf'],
+          archiveParentPath: 'team/Shared Drive/Reports',
+          abortController: expect.any(AbortController),
+        });
+      });
+      await waitFor(() => {
+        expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'bulk-download.zip', 'application/zip');
+      });
+      expect(screen.getByRole('button', {name: 'Download'})).toBeEnabled();
+      expect(screen.getAllByRole('status')).toHaveLength(1);
+      expect(screen.getByRole('status')).toHaveTextContent('2 selected');
+    } finally {
+      downloadBlob.mockRestore();
+      window.location.hash = originalHash;
+    }
+  });
+
+  it('explains and blocks download when one selected item is not permitted', async () => {
+    const user = userEvent.setup();
+    const downloadSelectionArchive = jest.fn().mockResolvedValue(createArchiveStream());
+    const nodes = [
+      createNode({id: 'allowed-file', name: 'Allowed.txt', type: CellNodeType.FILE}),
+      createNode({
+        id: 'denied-folder',
+        name: 'Restricted folder',
+        type: CellNodeType.FOLDER,
+        selfUserDriveRole: CELLS_SELF_USER_DRIVE_ROLE.VIEWER,
+      }),
+    ];
+    renderCellsTable({
+      cellsRepository: {downloadSelectionArchive} as unknown as CellsRepository,
+      initialNodes: nodes,
+    });
+
+    await user.click(screen.getByRole('checkbox', {name: 'Select Allowed.txt'}));
+    await user.click(screen.getByRole('checkbox', {name: 'Select Restricted folder'}));
+
+    expect(screen.getByText('You do not have permission to download every selected item.')).toBeInTheDocument();
+    expect(screen.getByRole('button', {name: 'Download'})).toBeDisabled();
+    expect(downloadSelectionArchive).not.toHaveBeenCalled();
+  });
+
+  it('reports byte progress and blocks another start until the archive is prepared', async () => {
+    const originalHash = window.location.hash;
+    window.location.hash = '#/conversation/conversation-id@example.com/files/team/Shared%20Drive';
+    const user = userEvent.setup();
+    let closeSource: (() => void) | undefined;
+    const stream = new NodeReadableStream<Uint8Array>(
+      {
+        start(controller) {
+          controller.enqueue(new Uint8Array([1, 2]));
+          closeSource = () => {
+            return controller.close();
+          };
+        },
+      },
+      {highWaterMark: 0},
+    ) as unknown as ReadableStream<Uint8Array>;
+    const downloadSelectionArchive = jest.fn().mockResolvedValue(stream);
+    const downloadBlob = jest.spyOn(utilities, 'downloadBlob').mockReturnValue(0);
+
+    try {
+      renderCellsTable({cellsRepository: {downloadSelectionArchive} as unknown as CellsRepository});
+      await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+      await user.click(screen.getByRole('button', {name: 'Download'}));
+
+      expect(await screen.findByText('Downloading archive · 2 B received')).toBeInTheDocument();
+      expect(screen.getByRole('button', {name: 'Download'})).toBeDisabled();
+      closeSource?.();
+      await waitFor(() => {
+        expect(downloadBlob).toHaveBeenCalledTimes(1);
+      });
+      expect(screen.queryByText('Downloading archive · 2 B received')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', {name: 'Download'})).toBeEnabled();
+      expect(downloadSelectionArchive).toHaveBeenCalledTimes(1);
+    } finally {
+      downloadBlob.mockRestore();
+      window.location.hash = originalHash;
+    }
+  });
+
+  it('ignores duplicate starts and aborts the active request when the table unmounts', async () => {
+    const originalHash = window.location.hash;
+    window.location.hash = '#/conversation/conversation-id@example.com/files/team/Shared%20Drive';
+    const user = userEvent.setup();
+    let resolveArchive: ((stream: ReadableStream<Uint8Array>) => void) | undefined;
+    const downloadSelectionArchive = jest.fn((_: Parameters<CellsRepository['downloadSelectionArchive']>[0]) => {
+      return new Promise<ReadableStream<Uint8Array>>(resolve => {
+        resolveArchive = resolve;
+      });
+    });
+    const downloadBlob = jest.spyOn(utilities, 'downloadBlob').mockReturnValue(0);
+    const table = renderCellsTable({cellsRepository: {downloadSelectionArchive} as unknown as CellsRepository});
+
+    try {
+      await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+      const downloadButton = screen.getByRole('button', {name: 'Download'});
+      await act(async () => {
+        fireEvent.click(downloadButton);
+        fireEvent.click(downloadButton);
+        await Promise.resolve();
+      });
+      await waitFor(() => {
+        expect(downloadSelectionArchive).toHaveBeenCalledTimes(1);
+      });
+      expect(
+        screen.queryByText('Could not download the selected items. Select Download to try again.'),
+      ).not.toBeInTheDocument();
+      const {abortController} = downloadSelectionArchive.mock.calls[0][0];
+
+      table.unmount();
+      expect(abortController?.signal.aborted).toBe(true);
+      await act(async () => {
+        resolveArchive?.(createArchiveStream());
+        await Promise.resolve();
+      });
+      expect(downloadBlob).not.toHaveBeenCalled();
+    } finally {
+      downloadBlob.mockRestore();
+      window.location.hash = originalHash;
+    }
+  });
+
+  it('shows a failure and keeps the selection available for an explicit retry', async () => {
+    const originalHash = window.location.hash;
+    window.location.hash = '#/conversation/conversation-id@example.com/files/team/Shared%20Drive';
+    const user = userEvent.setup();
+    const downloadSelectionArchive = jest.fn().mockRejectedValue(new Error('connection failed'));
+    renderCellsTable({cellsRepository: {downloadSelectionArchive} as unknown as CellsRepository});
+
+    await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+    try {
+      await user.click(screen.getByRole('button', {name: 'Download'}));
+
+      expect(
+        await screen.findByText('Could not download the selected items. Select Download to try again.'),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', {name: 'Download'})).toBeEnabled();
+      expect(downloadSelectionArchive).toHaveBeenCalledTimes(1);
+    } finally {
+      window.location.hash = originalHash;
+    }
+  });
+
+  it('does not offer bulk download in the Bin or search selection contexts', async () => {
+    const originalHash = window.location.hash;
+    const user = userEvent.setup();
+
+    try {
+      window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
+      const binTable = renderCellsTable({
+        selectionScopeKey: 'conversation:/bin',
+        initialNodes: [createNode({id: 'bin-file'})],
+      });
+      await user.click(screen.getByRole('checkbox', {name: 'Select Node name'}));
+      expect(screen.queryByRole('button', {name: 'Download'})).not.toBeInTheDocument();
+
+      binTable.unmount();
+      window.location.hash = '#/conversation/conversation-id@example.com/files/team/Shared%20Drive/search';
+      renderCellsTable({selectionEnabled: false});
+      expect(screen.queryByRole('button', {name: 'Download'})).not.toBeInTheDocument();
+    } finally {
+      window.location.hash = originalHash;
+    }
+  });
+
   it('hides page and row selection for a viewer', () => {
     renderCellsTable({selfUserDriveRole: CELLS_SELF_USER_DRIVE_ROLE.VIEWER});
 
@@ -698,6 +998,32 @@ describe('CellsTable selection', () => {
     expect(onRefreshAfterBulkMoveToBinOutcome).not.toHaveBeenCalled();
   });
 
+  it('keeps other moves locked after changing folders until Move to Bin finishes', async () => {
+    const user = userEvent.setup();
+    let resolveDelete: (response: {Status: string}) => void = () => {
+      return undefined;
+    };
+    const pendingDelete = new Promise<{Status: string}>(resolve => {
+      resolveDelete = resolve;
+    });
+    const deleteNodes = jest.fn().mockReturnValue(pendingDelete);
+    const view = renderCellsTable({cellsRepository: {deleteNodes} as unknown as CellsRepository});
+
+    await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+    await user.click(screen.getByRole('button', {name: 'Move to bin'}));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Move to Bin'}));
+    view.rerenderWithSelectionScope('conversation:/files/another-folder');
+
+    expect(screen.getByRole('checkbox', {name: 'Select Marketing images'})).toBeDisabled();
+    expect(screen.getByRole('row', {name: /Wire logs\.pdf/})).toHaveAttribute('draggable', 'false');
+    expect(deleteNodes).toHaveBeenCalledTimes(1);
+
+    resolveDelete({Status: 'Performed'});
+    await waitFor(() => {
+      expect(screen.getByRole('checkbox', {name: 'Select Marketing images'})).toBeEnabled();
+    });
+  });
+
   it('does not retry the batch mutation after a request error', async () => {
     const user = userEvent.setup();
     const deleteNodes = jest.fn().mockRejectedValue(new Error('network unavailable'));
@@ -767,6 +1093,115 @@ describe('CellsTable selection', () => {
     });
     expect(deleteNodes).toHaveBeenCalledTimes(1);
     expect(getBackgroundActionInfo).toHaveBeenCalledWith({name: 'delete', jobUuid: 'delete-job'});
+  });
+
+  it('completes a move-to-bin job after leaving the Files table', async () => {
+    const user = userEvent.setup();
+    const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
+    const deleteNodes = jest.fn().mockResolvedValue({
+      Status: 'Background',
+      BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
+    });
+    const getBackgroundActionInfo = jest
+      .fn()
+      .mockResolvedValueOnce({Status: 'Running'})
+      .mockResolvedValueOnce({Status: 'Finished'});
+    const onRefreshAfterBulkMoveToBinOutcome = jest.fn().mockResolvedValue(true);
+    const table = renderCellsTable({
+      cellsRepository: {deleteNodes, getBackgroundActionInfo} as unknown as CellsRepository,
+      onRefreshAfterBulkMoveToBinOutcome,
+      clock,
+    });
+
+    await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+    await user.click(screen.getByRole('button', {name: 'Move to bin'}));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Move to Bin'}));
+    await waitFor(() => {
+      expect(getBackgroundActionInfo).toHaveBeenCalledTimes(1);
+    });
+
+    table.hideTable();
+    expect(screen.getByText('Moving 1 items')).toBeInTheDocument();
+    await act(async () => {
+      clock.advanceByMilliseconds(1000);
+      await waitFor(() => {
+        expect(getBackgroundActionInfo).toHaveBeenCalledTimes(2);
+      });
+    });
+
+    expect(screen.getByText('Moved 1 items')).toBeInTheDocument();
+    expect(onRefreshAfterBulkMoveToBinOutcome).not.toHaveBeenCalled();
+    table.showTable();
+    expect(screen.getByText('Moved 1 items')).toBeInTheDocument();
+  });
+
+  it('refreshes an already open Bin when a move-to-bin job finishes', async () => {
+    const user = userEvent.setup();
+    const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
+    const deleteNodes = jest.fn().mockResolvedValue({
+      Status: 'Background',
+      BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
+    });
+    const getBackgroundActionInfo = jest
+      .fn()
+      .mockResolvedValueOnce({Status: 'Running'})
+      .mockResolvedValueOnce({Status: 'Finished'});
+    const onRefreshAfterBulkMoveToBinOutcome = jest.fn().mockResolvedValue(true);
+    const onRefreshAfterEmptyBinOutcome = jest.fn().mockResolvedValue(true);
+    const table = renderCellsTable({
+      cellsRepository: {deleteNodes, getBackgroundActionInfo} as unknown as CellsRepository,
+      onRefreshAfterBulkMoveToBinOutcome,
+      onRefreshAfterEmptyBinOutcome,
+      clock,
+    });
+
+    await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+    await user.click(screen.getByRole('button', {name: 'Move to bin'}));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Move to Bin'}));
+    await waitFor(() => {
+      expect(getBackgroundActionInfo).toHaveBeenCalledTimes(1);
+    });
+    table.rerenderWithSelectionScope('conversation:/bin');
+    expect(onRefreshAfterEmptyBinOutcome).not.toHaveBeenCalled();
+    expect(screen.getByText('Moving 1 selected items to Bin')).toBeInTheDocument();
+
+    await act(async () => {
+      clock.advanceByMilliseconds(1000);
+    });
+    await waitFor(() => {
+      expect(onRefreshAfterEmptyBinOutcome).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.queryByText('Moving 1 selected items to Bin')).not.toBeInTheDocument();
+    expect(onRefreshAfterBulkMoveToBinOutcome).not.toHaveBeenCalled();
+    expect(deleteNodes).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts move-to-bin observation when the request settles after leaving Files', async () => {
+    const user = userEvent.setup();
+    const request = Promise.withResolvers<Awaited<ReturnType<CellsRepository['deleteNodes']>>>();
+    const deleteNodes = jest.fn().mockReturnValue(request.promise);
+    const getBackgroundActionInfo = jest.fn().mockResolvedValue({Status: 'Finished'});
+    const table = renderCellsTable({
+      cellsRepository: {deleteNodes, getBackgroundActionInfo} as unknown as CellsRepository,
+    });
+
+    await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+    await user.click(screen.getByRole('button', {name: 'Move to bin'}));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Move to Bin'}));
+    table.hideTable();
+
+    await act(async () => {
+      request.resolve({
+        Status: RestActionStatus.Background,
+        BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
+      });
+      await request.promise;
+    });
+
+    await waitFor(() => {
+      expect(getBackgroundActionInfo).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByText('Moved 1 items')).toBeInTheDocument();
   });
 
   it('retries failed Move to Bin status reads with jittered backoff without repeating the delete', async () => {
@@ -1177,37 +1612,222 @@ describe('CellsTable selection', () => {
     }
   });
 
-  it('disables the action while the permanent-delete request is pending', async () => {
+  it.each([THEME_ID.LIGHT, THEME_ID.DARK])(
+    'blocks Bin selection and Restore during a permanent-delete request in %s',
+    async themeId => {
+      const originalHash = window.location.hash;
+      window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
+      const user = userEvent.setup();
+      let resolveDelete: (response: {Status: string}) => void = () => {
+        return undefined;
+      };
+      const deleteRequest = new Promise<{Status: string}>(resolve => {
+        resolveDelete = resolve;
+      });
+      const onRefresh = jest.fn();
+      const repository = {
+        deleteNodes: jest.fn().mockReturnValue(deleteRequest),
+      } as unknown as CellsRepository;
+
+      try {
+        renderCellsTable({cellsRepository: repository, onRefresh, themeId});
+        await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+        await user.click(screen.getByRole('button', {name: 'Delete permanently'}));
+        await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Delete'}));
+
+        expect(screen.getByRole('checkbox', {name: 'Select Marketing images'})).toBeChecked();
+        expect(screen.getByRole('checkbox', {name: 'Select Marketing images'})).toBeDisabled();
+        expect(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'})).toBeDisabled();
+        expect(screen.getByRole('checkbox', {name: 'Select all items on this page'})).toBeDisabled();
+        expect(screen.queryByRole('button', {name: 'Restore'})).not.toBeInTheDocument();
+        expect(repository.deleteNodes).toHaveBeenCalledTimes(1);
+
+        await act(async () => {
+          resolveDelete({Status: 'Performed'});
+          await deleteRequest;
+        });
+
+        expect(onRefresh).toHaveBeenCalledTimes(1);
+        expect(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'})).toBeEnabled();
+        expect(screen.queryByText('1 selected')).not.toBeInTheDocument();
+      } finally {
+        window.location.hash = originalHash;
+      }
+    },
+  );
+
+  it('blocks Bin selection while a permanent-delete job is reconciling', async () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
-    let resolveDelete: (response: {Status: string}) => void = () => {
-      return undefined;
-    };
-    const deleteRequest = new Promise<{Status: string}>(resolve => {
-      resolveDelete = resolve;
-    });
-    const onRefresh = jest.fn();
+    const pendingStatus = Promise.withResolvers<unknown>();
+    const getBackgroundActionInfo = jest.fn().mockReturnValue(pendingStatus.promise);
     const repository = {
-      deleteNodes: jest.fn().mockReturnValue(deleteRequest),
+      deleteNodes: jest.fn().mockResolvedValue({
+        Status: 'Background',
+        BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
+      }),
+      getBackgroundActionInfo,
     } as unknown as CellsRepository;
 
     try {
-      renderCellsTable({cellsRepository: repository, onRefresh});
+      renderCellsTable({cellsRepository: repository});
       await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
       await user.click(screen.getByRole('button', {name: 'Delete permanently'}));
       await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Delete'}));
 
-      expect(screen.getByRole('button', {name: 'Delete permanently'})).toBeDisabled();
+      await waitFor(() => {
+        expect(getBackgroundActionInfo).toHaveBeenCalledTimes(1);
+      });
+      expect(screen.getByRole('checkbox', {name: 'Select Marketing images'})).toBeChecked();
+      expect(screen.getByRole('checkbox', {name: 'Select Marketing images'})).toBeDisabled();
+      expect(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'})).toBeDisabled();
+      expect(screen.queryByRole('button', {name: 'Restore'})).not.toBeInTheDocument();
       expect(repository.deleteNodes).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        pendingStatus.resolve({Status: 'Finished'});
+        await pendingStatus.promise;
+      });
+    } finally {
+      pendingStatus.resolve({Status: 'Finished'});
+      window.location.hash = originalHash;
+    }
+  });
+
+  it('reports a permanent delete completed after leaving the Bin table', async () => {
+    const originalHash = window.location.hash;
+    window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
+    const user = userEvent.setup();
+    const request = Promise.withResolvers<Awaited<ReturnType<CellsRepository['deleteNodes']>>>();
+    const repository = {deleteNodes: jest.fn().mockReturnValue(request.promise)} as unknown as CellsRepository;
+
+    try {
+      const table = renderCellsTable({cellsRepository: repository});
+      await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+      await user.click(screen.getByRole('button', {name: 'Delete permanently'}));
+      await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Delete'}));
+      table.hideTable();
 
       await act(async () => {
-        resolveDelete({Status: 'Performed'});
-        await deleteRequest;
+        request.resolve({Status: RestActionStatus.Performed});
+        await request.promise;
       });
 
-      expect(onRefresh).toHaveBeenCalledTimes(1);
-      expect(screen.queryByRole('button', {name: 'Delete permanently'})).not.toBeInTheDocument();
+      expect(screen.getByText('cells.bulkDelete.status.deleted')).toBeInTheDocument();
+      expect(repository.deleteNodes).toHaveBeenCalledTimes(1);
+    } finally {
+      window.location.hash = originalHash;
+    }
+  });
+
+  it('continues a permanent delete job after leaving the Bin table', async () => {
+    const originalHash = window.location.hash;
+    window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
+    const user = userEvent.setup();
+    const getBackgroundActionInfo = jest
+      .fn()
+      .mockResolvedValueOnce({Status: 'Running'})
+      .mockResolvedValueOnce({Status: 'Finished'});
+    const repository = {
+      deleteNodes: jest.fn().mockResolvedValue({
+        Status: RestActionStatus.Background,
+        BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
+      }),
+      getBackgroundActionInfo,
+    } as unknown as CellsRepository;
+
+    try {
+      const table = renderCellsTable({cellsRepository: repository});
+      await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+      await user.click(screen.getByRole('button', {name: 'Delete permanently'}));
+      await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Delete'}));
+      await waitFor(() => {
+        expect(getBackgroundActionInfo).toHaveBeenCalledTimes(1);
+      });
+      table.hideTable();
+
+      await waitFor(() => {
+        expect(screen.getByText('cells.bulkDelete.status.deleted')).toBeInTheDocument();
+      });
+      expect(getBackgroundActionInfo).toHaveBeenCalledTimes(2);
+      expect(repository.deleteNodes).toHaveBeenCalledTimes(1);
+    } finally {
+      window.location.hash = originalHash;
+    }
+  });
+
+  it('reconnects permanent delete review after returning to the Bin', async () => {
+    const originalHash = window.location.hash;
+    window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
+    const user = userEvent.setup();
+    const request = Promise.withResolvers<Awaited<ReturnType<CellsRepository['deleteNodes']>>>();
+    const repository = {deleteNodes: jest.fn().mockReturnValue(request.promise)} as unknown as CellsRepository;
+    const onRefreshAndReportSuccess = jest.fn().mockResolvedValue(true);
+
+    try {
+      const table = renderCellsTable({cellsRepository: repository, onRefreshAndReportSuccess});
+      await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+      await user.click(screen.getByRole('button', {name: 'Delete permanently'}));
+      await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Delete'}));
+      table.hideTable();
+
+      await act(async () => {
+        request.reject(new Error('delete outcome unknown'));
+        await request.promise.catch(() => {
+          return undefined;
+        });
+      });
+      expect(screen.queryByRole('button', {name: 'Refresh Bin'})).not.toBeInTheDocument();
+
+      table.showTable();
+      const refreshButton = await screen.findByRole('button', {name: 'Refresh Bin'});
+      expect(screen.getByRole('checkbox', {name: 'Select Marketing images'})).toBeDisabled();
+      await user.click(refreshButton);
+      await waitFor(() => {
+        expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(1);
+      });
+      table.rerenderWithNodes([]);
+      await waitFor(() => {
+        expect(screen.getByRole('checkbox', {name: 'Select all items on this page'})).toBeInTheDocument();
+      });
+      expect(repository.deleteNodes).toHaveBeenCalledTimes(1);
+    } finally {
+      window.location.hash = originalHash;
+    }
+  });
+
+  it('unlocks Bin selection after refreshing a confirmed failed delete on return', async () => {
+    const originalHash = window.location.hash;
+    window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
+    const user = userEvent.setup();
+    const request = Promise.withResolvers<Awaited<ReturnType<CellsRepository['deleteNodes']>>>();
+    const repository = {deleteNodes: jest.fn().mockReturnValue(request.promise)} as unknown as CellsRepository;
+    const onRefreshAndReportSuccess = jest.fn().mockResolvedValue(true);
+
+    try {
+      const table = renderCellsTable({cellsRepository: repository, onRefreshAndReportSuccess});
+      await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+      await user.click(screen.getByRole('button', {name: 'Delete permanently'}));
+      await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Delete'}));
+      table.hideTable();
+
+      await act(async () => {
+        request.reject(new BackendError('Delete rejected', undefined, StatusCode.FORBIDDEN));
+        await request.promise.catch(() => {
+          return undefined;
+        });
+      });
+      table.showTable();
+
+      await user.click(await screen.findByRole('button', {name: 'Refresh Bin'}));
+      await waitFor(() => {
+        expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(1);
+      });
+      await waitFor(() => {
+        expect(screen.getByRole('checkbox', {name: 'Select Marketing images'})).toBeEnabled();
+      });
+      expect(screen.queryByRole('button', {name: 'Refresh Bin'})).not.toBeInTheDocument();
+      expect(repository.deleteNodes).toHaveBeenCalledTimes(1);
     } finally {
       window.location.hash = originalHash;
     }
@@ -2557,7 +3177,7 @@ describe('CellsTable selection', () => {
     await waitFor(() => {
       expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(1);
     });
-    expect(screen.queryByText('Move to folder')).not.toBeInTheDocument();
+    expect(screen.getByText('Move to folder')).toBeInTheDocument();
     expect(screen.getByText('Moving 1 items')).toBeInTheDocument();
     expect(repository.moveNodes).toHaveBeenCalledTimes(1);
     expect(onRefresh).not.toHaveBeenCalled();
@@ -2566,7 +3186,7 @@ describe('CellsTable selection', () => {
     rerenderWithSelectionScope('conversation:/files');
     rerenderWithSelectionScope('conversation:/files', false);
     rerenderWithSelectionScope('conversation:/files', true);
-    expect(screen.queryByText('Move to folder')).not.toBeInTheDocument();
+    expect(screen.getByText('Move to folder')).toBeInTheDocument();
     expect(screen.getByText('Moving 1 items')).toBeInTheDocument();
     expect(repository.moveNodes).toHaveBeenCalledTimes(1);
     expect(onRefresh).not.toHaveBeenCalled();
@@ -2709,7 +3329,7 @@ describe('CellsTable selection', () => {
       expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
     });
     expect(onRefresh).not.toHaveBeenCalled();
-    expect(screen.queryByText('Move to folder')).not.toBeInTheDocument();
+    expect(screen.getByText('Move to folder')).toBeInTheDocument();
     expect(screen.getByText('Moving 1 items')).toBeInTheDocument();
     expect(repository.moveNodes).toHaveBeenCalledTimes(1);
 
@@ -3115,7 +3735,7 @@ describe('CellsTable selection', () => {
     window.location.hash = originalHash;
   });
 
-  it('closes the destination dialog while tracking a background move', async () => {
+  it('keeps the destination dialog open while tracking a background move', async () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web';
     const user = userEvent.setup();
@@ -3140,14 +3760,18 @@ describe('CellsTable selection', () => {
     await waitFor(() => {
       expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(1);
     });
-    expect(screen.queryByText('Move to folder')).not.toBeInTheDocument();
+    expect(screen.getByText('Move to folder')).toBeInTheDocument();
     expect(screen.getByText('Moving 1 items')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', {name: 'Processing'})).toBeDisabled();
+    expect(within(dialog).getByRole('button', {name: 'Processing'})).toHaveTextContent('Processing');
+    expect(within(dialog).getByRole('button', {name: 'cells.modal.closeButton'})).toBeDisabled();
+    expect(within(dialog).queryByRole('button', {name: 'cells.moveNodeModal.cancelButton'})).not.toBeInTheDocument();
 
     rerenderWithSelectionScope('conversation:/files/subfolder');
     rerenderWithSelectionScope('conversation:/files');
     rerenderWithSelectionScope('conversation:/files', false);
     rerenderWithSelectionScope('conversation:/files', true);
-    expect(screen.queryByText('Move to folder')).not.toBeInTheDocument();
+    expect(screen.getByText('Move to folder')).toBeInTheDocument();
     expect(screen.getByText('Moving 1 items')).toBeInTheDocument();
     expect(repository.moveNodes).toHaveBeenCalledTimes(1);
 
@@ -3160,6 +3784,84 @@ describe('CellsTable selection', () => {
     expect(onRefresh).toHaveBeenCalledTimes(1);
     expect(screen.getByText('Moved 1 items')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    window.location.hash = originalHash;
+  });
+
+  it.each([THEME_ID.LIGHT, THEME_ID.DARK])(
+    'finishes a background move after the Files table unmounts in %s',
+    async themeId => {
+      const originalHash = window.location.hash;
+      window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web';
+      const user = userEvent.setup();
+      const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
+      const onRefresh = jest.fn();
+      const repository = {
+        getAllNodes: jest.fn().mockResolvedValue({Nodes: []}),
+        moveNodes: jest.fn().mockResolvedValue({
+          Status: 'Background',
+          BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}],
+        }),
+        getBackgroundMoveInfo: jest
+          .fn()
+          .mockResolvedValueOnce({Status: 'Running'})
+          .mockResolvedValueOnce({Status: 'Finished'}),
+      } as unknown as CellsRepository;
+      const table = renderCellsTable({cellsRepository: repository, onRefresh, clock, themeId});
+
+      await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+      await user.click(screen.getByRole('button', {name: 'Move'}));
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('button', {name: 'Move'}));
+      await waitFor(() => {
+        expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(1);
+      });
+
+      table.hideTable();
+      expect(screen.getByText('Moving 1 items')).toBeInTheDocument();
+      await act(async () => {
+        clock.advanceByMilliseconds(1000);
+        await waitFor(() => {
+          expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
+        });
+      });
+
+      expect(screen.getByText('Moved 1 items')).toBeInTheDocument();
+      expect(onRefresh).not.toHaveBeenCalled();
+      table.showTable();
+      expect(screen.getByText('Moved 1 items')).toBeInTheDocument();
+      window.location.hash = originalHash;
+    },
+  );
+
+  it('starts background observation when the move request settles after leaving Files', async () => {
+    const originalHash = window.location.hash;
+    window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web';
+    const user = userEvent.setup();
+    const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
+    const moveRequest = Promise.withResolvers<Awaited<ReturnType<CellsRepository['moveNodes']>>>();
+    const repository = {
+      getAllNodes: jest.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: jest.fn().mockReturnValue(moveRequest.promise),
+      getBackgroundMoveInfo: jest.fn().mockResolvedValue({Status: 'Finished'}),
+    } as unknown as CellsRepository;
+    const table = renderCellsTable({cellsRepository: repository, clock});
+
+    await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+    await user.click(screen.getByRole('button', {name: 'Move'}));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', {name: 'Move'}));
+    expect(screen.getByText('Moving 1 items')).toBeInTheDocument();
+
+    table.hideTable();
+    await act(async () => {
+      moveRequest.resolve({Status: 'Background', BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}]});
+      await moveRequest.promise;
+    });
+
+    await waitFor(() => {
+      expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByText('Moved 1 items')).toBeInTheDocument();
     window.location.hash = originalHash;
   });
 
@@ -3291,8 +3993,17 @@ describe('CellsTable selection', () => {
     await waitFor(() => {
       expect(repository.moveNodes).toHaveBeenCalledTimes(1);
     });
-    expect(screen.queryByText('Move to folder')).not.toBeInTheDocument();
+    expect(screen.getByText('Move to folder')).toBeInTheDocument();
     expect(screen.getByText('Moving 2 items')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', {name: 'Select Marketing images'})).toBeDisabled();
+    expect(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'})).toBeDisabled();
+    expect(screen.getByRole('checkbox', {name: 'Select all items on this page'})).toBeDisabled();
+    fireEvent.click(screen.getByRole('row', {name: /Wire logs\.pdf/}), {metaKey: true});
+    expect(screen.getByText('2 selected')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', {name: 'Processing'})).toBeDisabled();
+    expect(within(dialog).getByRole('button', {name: 'Processing'})).toHaveTextContent('Processing');
+    expect(within(dialog).getByRole('button', {name: 'cells.modal.closeButton'})).toBeDisabled();
+    expect(within(dialog).queryByRole('button', {name: 'cells.moveNodeModal.cancelButton'})).not.toBeInTheDocument();
     expect(screen.getByRole('progressbar', {name: 'Processing'})).toBeInTheDocument();
     expect(screen.queryByRole('button', {name: 'Move'})).not.toBeInTheDocument();
     expect(repository.moveNodes).toHaveBeenCalledTimes(1);
@@ -3336,7 +4047,7 @@ describe('CellsTable selection', () => {
     await waitFor(() => {
       expect(repository.moveNodes).toHaveBeenCalledTimes(1);
     });
-    expect(screen.queryByText('Move to folder')).not.toBeInTheDocument();
+    expect(screen.getByText('Move to folder')).toBeInTheDocument();
     expect(screen.getByText('Moving 1 items')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', {name: 'fileCardDefaultCloseButtonLabel'}));
@@ -3454,8 +4165,13 @@ describe('CellsTable selection', () => {
       await waitFor(() => {
         expect(repository.moveNodes).toHaveBeenCalledTimes(1);
       });
-      expect(screen.queryByText('Move to folder')).not.toBeInTheDocument();
+      expect(screen.getByText('Move to folder')).toBeInTheDocument();
       expect(screen.getByText('Moving 2 items')).toBeInTheDocument();
+      expect(screen.getByRole('checkbox', {name: 'Select Marketing images'})).toBeDisabled();
+      expect(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'})).toBeDisabled();
+      expect(within(dialog).getByRole('button', {name: 'Processing'})).toBeDisabled();
+      expect(within(dialog).getByRole('button', {name: 'Processing'})).toHaveTextContent('Processing');
+      expect(within(dialog).getByRole('button', {name: 'cells.modal.closeButton'})).toBeDisabled();
       await act(async () => {
         rejectMove(new Error('Move failed'));
       });
@@ -3537,6 +4253,50 @@ describe('CellsTable selection interactions', () => {
 });
 
 describe('CellsTable selection scope', () => {
+  it('resets pending move state when the folder scope changes and ignores the old response', async () => {
+    const originalHash = window.location.hash;
+    window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web';
+    const user = userEvent.setup();
+    let resolveMove: (response: object) => void = noop;
+    const pendingMove = new Promise<object>(resolve => {
+      resolveMove = resolve;
+    });
+    const repository = {
+      getAllNodes: jest.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: jest.fn().mockReturnValue(pendingMove),
+    } as unknown as CellsRepository;
+    const {rerenderWithSelectionScope} = renderCellsTable({
+      cellsRepository: repository,
+      folderPath: 'wire-cells-web/Marketing images',
+      resetStatusOnScopeChange: true,
+    });
+
+    await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+    await user.click(screen.getByRole('button', {name: 'Move'}));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', {name: 'cells.breadcrumb.files'}));
+    await user.click(within(dialog).getByRole('button', {name: 'Move'}));
+    await waitFor(() => {
+      expect(repository.moveNodes).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByText('Moving 1 items')).toBeInTheDocument();
+
+    rerenderWithSelectionScope('conversation:/files/subfolder');
+    expect(screen.queryByText('Moving 1 items')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'}));
+    expect(screen.getByRole('button', {name: 'Move'})).toBeInTheDocument();
+
+    await act(async () => {
+      resolveMove({
+        Status: 'Performed',
+        AffectedNodes: [{Uuid: 'folder-id', Path: 'conversation-id@example.com/wire-cells-web/Marketing images'}],
+      });
+    });
+    expect(screen.getByRole('button', {name: 'Move'})).toBeInTheDocument();
+    expect(screen.getByText('1 selected')).toBeInTheDocument();
+    window.location.hash = originalHash;
+  });
+
   it('clears selected nodes when the folder/view scope changes', () => {
     const {rerenderWithSelectionScope} = renderCellsTable();
     const checkbox = screen.getByRole('checkbox', {name: 'Select Marketing images'});
@@ -3642,6 +4402,100 @@ describe('CellsTable row modifier selection', () => {
   });
 });
 describe('CellsTable internal drag and drop', () => {
+  it('offers refresh after a background drop fails in an unmounted Files table', async () => {
+    let resolveStatus: (status: object) => void = noop;
+    const pendingStatus = new Promise<object>(resolve => {
+      resolveStatus = resolve;
+    });
+    const moveNodes = jest
+      .fn()
+      .mockResolvedValue({Status: 'Background', BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}]});
+    const getBackgroundMoveInfo = jest.fn().mockReturnValue(pendingStatus);
+    const onRefreshAndReportSuccess = jest.fn().mockResolvedValue(true);
+    const {hideTable, showTable} = renderCellsTable({
+      cellsRepository: {moveNodes, getBackgroundMoveInfo} as unknown as CellsRepository,
+      onRefreshAndReportSuccess,
+    });
+    fireEvent.click(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'}));
+    const transfer = createInternalDragTransfer();
+    fireEvent.dragStart(screen.getByRole('row', {name: /Wire logs\.pdf/}), {dataTransfer: transfer});
+    fireEvent.drop(screen.getByRole('row', {name: /Marketing images/}), {dataTransfer: transfer});
+    await waitFor(() => {
+      expect(getBackgroundMoveInfo).toHaveBeenCalledTimes(1);
+    });
+
+    hideTable();
+    showTable();
+    fireEvent.click(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'}));
+    const source = screen.getByRole('row', {name: /Wire logs\.pdf/});
+    expect(source).toHaveAttribute('draggable', 'false');
+    await act(async () => {
+      resolveStatus({Status: JobsTaskStatus.Error});
+    });
+    expect(await screen.findByRole('button', {name: 'cells.bulkMove.refreshDrive'})).toBeInTheDocument();
+    expect(moveNodes).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', {name: 'cells.bulkMove.refreshDrive'}));
+    await waitFor(() => {
+      expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('button', {name: 'cells.bulkMove.refreshDrive'})).not.toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'}));
+    expect(source).toHaveAttribute('draggable', 'true');
+  });
+
+  it('blocks another drop after the Files table remounts until the background move finishes', async () => {
+    const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
+    const moveNodes = jest
+      .fn()
+      .mockResolvedValueOnce({Status: 'Background', BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}]})
+      .mockResolvedValueOnce({Status: 'Performed', AffectedNodes: [{Uuid: 'file-id'}]});
+    const getBackgroundMoveInfo = jest
+      .fn()
+      .mockResolvedValueOnce({Status: 'Running'})
+      .mockResolvedValueOnce({Status: 'Finished'});
+    const {hideTable, showTable} = renderCellsTable({
+      cellsRepository: {moveNodes, getBackgroundMoveInfo} as unknown as CellsRepository,
+      clock,
+    });
+    fireEvent.click(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'}));
+    const source = screen.getByRole('row', {name: /Wire logs\.pdf/});
+    const transfer = createInternalDragTransfer();
+    fireEvent.dragStart(source, {dataTransfer: transfer});
+    fireEvent.drop(screen.getByRole('row', {name: /Marketing images/}), {dataTransfer: transfer});
+    await waitFor(() => {
+      expect(getBackgroundMoveInfo).toHaveBeenCalledTimes(1);
+    });
+
+    hideTable();
+    showTable();
+    const remountedSource = screen.getByRole('row', {name: /Wire logs\.pdf/});
+    const remountedTarget = screen.getByRole('row', {name: /Marketing images/});
+    expect(remountedSource).toHaveAttribute('draggable', 'false');
+    expect(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'})).toBeDisabled();
+    expect(screen.getByRole('checkbox', {name: 'Select all items on this page'})).toBeDisabled();
+    expect(screen.queryByRole('button', {name: 'Move'})).not.toBeInTheDocument();
+    const secondTransfer = createInternalDragTransfer();
+    fireEvent.dragStart(remountedSource, {dataTransfer: secondTransfer});
+    fireEvent.drop(remountedTarget, {dataTransfer: secondTransfer});
+    expect(moveNodes).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      clock.advanceByMilliseconds(1000);
+      await waitFor(() => {
+        expect(getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
+      });
+    });
+    expect(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'})).toBeEnabled();
+    fireEvent.click(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'}));
+    expect(remountedSource).toHaveAttribute('draggable', 'true');
+    const thirdTransfer = createInternalDragTransfer();
+    fireEvent.dragStart(remountedSource, {dataTransfer: thirdTransfer});
+    fireEvent.drop(remountedTarget, {dataTransfer: thirdTransfer});
+    await waitFor(() => {
+      expect(moveNodes).toHaveBeenCalledTimes(2);
+    });
+  });
+
   it('moves every selected item into a folder without opening the Move dialog or uploading files', async () => {
     const moveNodes = jest
       .fn()
@@ -3741,11 +4595,8 @@ describe('CellsTable internal drag and drop', () => {
   });
 
   it('does not start a second move while the first request is pending', async () => {
-    const moveNodes = jest.fn().mockImplementation(() => {
-      return new Promise(() => {
-        return undefined;
-      });
-    });
+    const moveCompletion = Promise.withResolvers<unknown>();
+    const moveNodes = jest.fn().mockReturnValue(moveCompletion.promise);
     renderCellsTable({cellsRepository: {moveNodes} as unknown as CellsRepository});
     fireEvent.click(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'}));
     const transfer = createInternalDragTransfer();
@@ -3756,6 +4607,10 @@ describe('CellsTable internal drag and drop', () => {
 
     expect(moveNodes).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('row', {name: /Wire logs\.pdf/})).toHaveAttribute('draggable', 'false');
+    await act(async () => {
+      moveCompletion.resolve(undefined);
+      await moveCompletion.promise;
+    });
   });
 
   it('does not allow dragging without Move permission', () => {
@@ -3983,6 +4838,127 @@ describe('CellsTable restoring selected Bin items', () => {
     expect(await screen.findByText('cells.bulkRestore.status.restored')).toBeInTheDocument();
     expect(screen.getAllByText('cells.bulkRestore.status.completed').length).toBeGreaterThan(0);
   });
+
+  it('completes a restore job after leaving the Bin table', async () => {
+    const user = userEvent.setup();
+    const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
+    const getBackgroundActionInfo = jest
+      .fn()
+      .mockResolvedValueOnce({Status: 'Running'})
+      .mockResolvedValueOnce({Status: 'Finished'});
+    const repository = createRepository({
+      restoreNodes: jest.fn().mockResolvedValue({
+        Status: 'Background',
+        BackgroundActions: [{Name: 'restore', JobUuid: 'restore-job'}],
+      }),
+      getBackgroundActionInfo,
+    });
+    const onRefreshAndReportSuccess = jest.fn().mockResolvedValue(true);
+    const table = renderCellsTable({
+      cellsRepository: repository,
+      onRefreshAndReportSuccess,
+      initialNodes: [createBinNode('a.txt')],
+      clock,
+    });
+
+    await user.click(screen.getByRole('checkbox', {name: 'Select a.txt'}));
+    await user.click(screen.getByRole('button', {name: 'Restore'}));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Restore'}));
+    await waitFor(() => {
+      expect(getBackgroundActionInfo).toHaveBeenCalledTimes(1);
+    });
+    table.hideTable();
+    await act(async () => {
+      clock.advanceByMilliseconds(1000);
+      await waitFor(() => {
+        expect(getBackgroundActionInfo).toHaveBeenCalledTimes(2);
+      });
+    });
+
+    expect(screen.getByText('cells.bulkRestore.status.restored')).toBeInTheDocument();
+    expect(onRefreshAndReportSuccess).not.toHaveBeenCalled();
+  });
+
+  it('reconnects restore review after returning to the Bin', async () => {
+    const user = userEvent.setup();
+    const request = Promise.withResolvers<Awaited<ReturnType<CellsRepository['restoreNodes']>>>();
+    const repository = createRepository({restoreNodes: jest.fn().mockReturnValue(request.promise)});
+    const onRefreshAndReportSuccess = jest.fn().mockResolvedValue(true);
+    const table = renderCellsTable({
+      cellsRepository: repository,
+      onRefreshAndReportSuccess,
+      initialNodes: [createBinNode('a.txt')],
+    });
+
+    await user.click(screen.getByRole('checkbox', {name: 'Select a.txt'}));
+    await user.click(screen.getByRole('button', {name: 'Restore'}));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Restore'}));
+    await waitFor(() => {
+      expect(repository.restoreNodes).toHaveBeenCalledTimes(1);
+    });
+    table.hideTable();
+    await act(async () => {
+      request.reject(new Error('backend restore failure'));
+      await request.promise.catch(() => {
+        return undefined;
+      });
+    });
+
+    expect(await screen.findByText('cells.bulkRestore.status.needsReview')).toBeInTheDocument();
+    expect(screen.queryByRole('button', {name: 'Refresh Bin'})).not.toBeInTheDocument();
+
+    table.showTable();
+    const refreshButton = await screen.findByRole('button', {name: 'Refresh Bin'});
+    expect(screen.queryByRole('checkbox', {name: 'Select a.txt'})).not.toBeInTheDocument();
+    await user.click(refreshButton);
+
+    await waitFor(() => {
+      expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(1);
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('cells.bulkRestore.status.needsReview')).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('checkbox', {name: 'Select a.txt'})).toBeEnabled();
+    expect(repository.restoreNodes).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([THEME_ID.LIGHT, THEME_ID.DARK])(
+    'blocks Bin selection and permanent Delete while Restore runs in %s mode',
+    async themeId => {
+      const user = userEvent.setup();
+      let resolveRestore: (response: {Status: string}) => void = noop;
+      const restoreNodes = jest.fn().mockReturnValue(
+        new Promise<{Status: string}>(resolve => {
+          resolveRestore = resolve;
+        }),
+      );
+      const deleteNodes = jest.fn();
+      const repository = createRepository({restoreNodes, deleteNodes});
+      renderCellsTable({
+        cellsRepository: repository,
+        initialNodes: [createBinNode('a.txt'), createBinNode('b.txt'), createBinNode('c.txt')],
+        themeId,
+      });
+
+      await user.click(screen.getByRole('checkbox', {name: 'Select a.txt'}));
+      await user.click(screen.getByRole('checkbox', {name: 'Select b.txt'}));
+      await user.click(screen.getByRole('button', {name: 'Restore'}));
+      await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Restore selected items'}));
+
+      expect(screen.getByRole('checkbox', {name: 'Select a.txt'})).toBeDisabled();
+      expect(screen.getByRole('checkbox', {name: 'Select b.txt'})).toBeDisabled();
+      expect(screen.getByRole('checkbox', {name: 'Select c.txt'})).toBeDisabled();
+      expect(screen.getByRole('checkbox', {name: 'Select all items on this page'})).toBeDisabled();
+      expect(screen.queryByRole('button', {name: 'Delete permanently'})).not.toBeInTheDocument();
+      expect(deleteNodes).not.toHaveBeenCalled();
+
+      await act(async () => {
+        resolveRestore({Status: 'Performed'});
+      });
+      expect(screen.getByRole('checkbox', {name: 'Select c.txt'})).toBeEnabled();
+      expect(screen.queryByText('2 selected')).not.toBeInTheDocument();
+    },
+  );
 
   it('shows a failed restore in the popup and clears it once the Bin refresh succeeds', async () => {
     const user = userEvent.setup();

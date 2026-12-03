@@ -16,14 +16,55 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+import {fn} from '@vitest/spy';
+
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {deleteDB, openDB} from 'idb';
+import {Maybe} from 'true-myth';
 
 import type {CoreCrypto, Database, DatabaseKey} from '@wireapp/core-crypto';
 
+import {configureLogging} from '../../../../../../logger/getLogger';
 import type {CRUDEngine} from '../../../../../storage/engine/crudEngine';
 
-import {buildClient, getCoreCryptoDbName, wipeCoreCryptoDb} from './coreCryptoWrapper';
+import {isCoreCryptoDatabaseOpenError} from './coreCryptoDatabaseOpenError';
+import {buildClient, coreCryptoLogger, getCoreCryptoDbName, wipeCoreCryptoDb} from './coreCryptoWrapper';
+
+describe('CoreCryptoWrapper logging', () => {
+  it('serializes CoreCrypto messages as strings and context as metadata at the mapped severity', () => {
+    const clock = createDeterministicClock({initialUnixEpochMicroseconds: 1_000_000n});
+    const serializedRecords: string[] = [];
+    configureLogging(
+      Maybe.just({
+        clock,
+        namespaces: Maybe.just('*'),
+        output() {},
+        persistenceOutput: Maybe.just(line => {
+          serializedRecords.push(line);
+        }),
+      }),
+    );
+    try {
+      coreCryptoLogger.log(3, 'Inspecting crypto state', undefined);
+      coreCryptoLogger.log(4, 'Opened crypto store', 'database');
+      coreCryptoLogger.log(5, 'Crypto warning', 'crypto');
+      coreCryptoLogger.log(6, 'Crypto operation failed', undefined);
+    } finally {
+      configureLogging(Maybe.nothing());
+    }
+
+    const actualRecords = serializedRecords.map(line => {
+      return JSON.parse(line);
+    });
+    const expectedComponent = '@wireapp/core/CoreCryptoWrapper';
+    expect(actualRecords).toEqual([
+      {level: 20, time: 1000, component: expectedComponent, msg: 'Inspecting crypto state'},
+      {level: 30, time: 1000, component: expectedComponent, msg: 'Opened crypto store', context: 'database'},
+      {level: 40, time: 1000, component: expectedComponent, msg: 'Crypto warning', context: 'crypto'},
+      {level: 50, time: 1000, component: expectedComponent, msg: 'Crypto operation failed'},
+    ]);
+  });
+});
 
 describe('CoreCryptoWrapper initialization', () => {
   const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
@@ -41,23 +82,23 @@ describe('CoreCryptoWrapper initialization', () => {
   });
 
   it('preserves the database after a failed open so migration can be retried', async () => {
-    const migrationError = new Error('migration interrupted');
-    const database = {uniffiDestroy: jest.fn()} as unknown as Database;
-    const coreCrypto = {uniffiDestroy: jest.fn()} as unknown as CoreCrypto;
+    const databaseOpenCause = new Error('Opaque database open failure');
+    const database = {uniffiDestroy: fn()} as unknown as Database;
+    const coreCrypto = {uniffiDestroy: fn()} as unknown as CoreCrypto;
     const databaseKey = {} as DatabaseKey;
-    const openDatabase = jest.fn().mockRejectedValueOnce(migrationError).mockResolvedValueOnce(database);
+    const openDatabase = fn().mockRejectedValueOnce(databaseOpenCause).mockResolvedValueOnce(database);
     const runtime = {
-      configureLogging: jest.fn(),
-      createCoreCrypto: jest.fn().mockReturnValue(coreCrypto),
-      createDatabaseKey: jest.fn().mockReturnValue(databaseKey),
-      getVersion: jest.fn().mockReturnValue('11.0.0'),
-      initializeWasm: jest.fn().mockResolvedValue(undefined),
-      migrateDatabaseKey: jest.fn().mockResolvedValue(undefined),
+      configureLogging: fn(),
+      createCoreCrypto: fn().mockReturnValue(coreCrypto),
+      createDatabaseKey: fn().mockReturnValue(databaseKey),
+      getVersion: fn().mockReturnValue('11.0.0'),
+      initializeWasm: fn().mockResolvedValue(undefined),
+      migrateDatabaseKey: fn().mockResolvedValue(undefined),
       openDatabase,
     };
-    const generateSecretKey = jest.fn(async (_keyId: string, keySize: 16 | 32) => {
+    const generateSecretKey = fn(async (_keyId: string, keySize: 16 | 32) => {
       return {
-        deleteKey: jest.fn().mockResolvedValue(undefined),
+        deleteKey: fn().mockResolvedValue(undefined),
         freshlyGenerated: false,
         key: new Uint8Array(keySize),
       };
@@ -65,13 +106,20 @@ describe('CoreCryptoWrapper initialization', () => {
     const build = (): ReturnType<typeof buildClient> => {
       return buildClient(
         storeEngine,
-        {clock, generateSecretKey, nbPrekeys: 100, onNewPrekeys: jest.fn()},
+        {clock, generateSecretKey, nbPrekeys: 100, onNewPrekeys: fn()},
         {enabled: true, wasmFilePath: ''},
         runtime,
       );
     };
 
-    await expect(build()).rejects.toBe(migrationError);
+    const openError = await build().catch((error: unknown) => {
+      return error;
+    });
+    expect(isCoreCryptoDatabaseOpenError(openError)).toBe(true);
+    if (!isCoreCryptoDatabaseOpenError(openError)) {
+      throw new Error('Expected a semantic CoreCrypto database open error');
+    }
+    expect(openError.cause).toBe(databaseOpenCause);
     await expect(indexedDB.databases()).resolves.toEqual(
       expect.arrayContaining([expect.objectContaining({name: databaseName})]),
     );
@@ -83,20 +131,19 @@ describe('CoreCryptoWrapper initialization', () => {
   it('reopens the same database and stored key after releasing the previous handles', async () => {
     const operations: string[] = [];
     const firstDatabase = {
-      uniffiDestroy: jest.fn(() => {
+      uniffiDestroy: fn(() => {
         operations.push('destroy first database');
       }),
     } as unknown as Database;
-    const secondDatabase = {uniffiDestroy: jest.fn()} as unknown as Database;
+    const secondDatabase = {uniffiDestroy: fn()} as unknown as Database;
     const firstCoreCrypto = {
-      uniffiDestroy: jest.fn(() => {
+      uniffiDestroy: fn(() => {
         operations.push('destroy first CoreCrypto');
       }),
     } as unknown as CoreCrypto;
-    const secondCoreCrypto = {uniffiDestroy: jest.fn()} as unknown as CoreCrypto;
+    const secondCoreCrypto = {uniffiDestroy: fn()} as unknown as CoreCrypto;
     const databaseKey = {} as DatabaseKey;
-    const openDatabase = jest
-      .fn()
+    const openDatabase = fn()
       .mockImplementationOnce(async () => {
         operations.push('open first database');
         return firstDatabase;
@@ -105,20 +152,20 @@ describe('CoreCryptoWrapper initialization', () => {
         operations.push('open second database');
         return secondDatabase;
       });
-    const createDatabaseKey = jest.fn().mockReturnValue(databaseKey);
+    const createDatabaseKey = fn().mockReturnValue(databaseKey);
     const runtime = {
-      configureLogging: jest.fn(),
-      createCoreCrypto: jest.fn().mockReturnValueOnce(firstCoreCrypto).mockReturnValueOnce(secondCoreCrypto),
+      configureLogging: fn(),
+      createCoreCrypto: fn().mockReturnValueOnce(firstCoreCrypto).mockReturnValueOnce(secondCoreCrypto),
       createDatabaseKey,
-      getVersion: jest.fn().mockReturnValue('11.0.0'),
-      initializeWasm: jest.fn().mockResolvedValue(undefined),
-      migrateDatabaseKey: jest.fn().mockResolvedValue(undefined),
+      getVersion: fn().mockReturnValue('11.0.0'),
+      initializeWasm: fn().mockResolvedValue(undefined),
+      migrateDatabaseKey: fn().mockResolvedValue(undefined),
       openDatabase,
     };
     const storedDatabaseKey = new Uint8Array(32).fill(7);
-    const generateSecretKey = jest.fn(async (keyId: string, keySize: 16 | 32) => {
+    const generateSecretKey = fn(async (keyId: string, keySize: 16 | 32) => {
       return {
-        deleteKey: jest.fn().mockResolvedValue(undefined),
+        deleteKey: fn().mockResolvedValue(undefined),
         freshlyGenerated: false,
         key: keyId === 'corecrypto-key-v2' ? storedDatabaseKey : new Uint8Array(keySize),
       };
@@ -126,7 +173,7 @@ describe('CoreCryptoWrapper initialization', () => {
     const build = (): ReturnType<typeof buildClient> => {
       return buildClient(
         storeEngine,
-        {clock, generateSecretKey, nbPrekeys: 100, onNewPrekeys: jest.fn()},
+        {clock, generateSecretKey, nbPrekeys: 100, onNewPrekeys: fn()},
         {enabled: true, wasmFilePath: ''},
         runtime,
       );

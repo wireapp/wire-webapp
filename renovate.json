@@ -2,15 +2,20 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended", ":semanticCommitsDisabled"],
   "constraints": {
-    "npm": "11.21.2"
+    "npm": "11.21.3"
   },
   "labels": ["renovate", "semver:patch"],
   "timezone": "Europe/Berlin",
-  "dependencyDashboard": true,
+  "dependencyDashboard": {
+    "enabled": true
+  },
   "rebaseWhen": "conflicted",
   "prConcurrentLimit": 5,
   "configMigration": true,
   "minimumReleaseAge": "3 days",
+  "npm": {
+    "minimumReleaseAgePackageManagerSync": true
+  },
   "lockFileMaintenance": {
     "enabled": true
   },
@@ -23,6 +28,11 @@
     {
       "matchUpdateTypes": ["major"],
       "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Allow Wire package updates without a release age delay",
+      "matchPackageNames": ["@wire/*", "@wireapp/*"],
+      "minimumReleaseAge": null
     },
     {
       "description": "Update the pinned Node.js runtime promptly",
@@ -69,8 +79,19 @@
       "pinDigests": true
     },
     {
+      "description": "Allow Playwright image updates from Microsoft Container Registry without a release timestamp",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["mcr.microsoft.com/playwright"],
+      "minimumReleaseAge": null,
+      "groupName": "playwright image",
+      "addLabels": ["run-e2e"]
+    },
+    {
+      "description": "Wait for both Playwright npm pins and all three workflow image references",
       "matchDepNames": ["playwright", "@playwright/test", "mcr.microsoft.com/playwright"],
+      "matchUpdateTypes": ["major", "minor", "patch"],
       "groupName": "playwright",
+      "minimumGroupSize": 5,
       "addLabels": ["run-e2e"]
     },
     {

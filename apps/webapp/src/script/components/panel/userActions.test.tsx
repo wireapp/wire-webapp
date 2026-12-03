@@ -22,25 +22,27 @@ import {ConnectionStatus} from '../../apiClient/connection/connectionStatus';
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import {ClientMLSError, ClientMLSErrorLabel} from '../../core/messagingProtocols/mls';
+import {pendingOnboardingStatusFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
 import ko from 'knockout';
 import {container} from 'tsyringe';
 
-import {PrimaryModalComponent} from '../Modals/PrimaryModal/PrimaryModal';
+import {PrimaryModalComponent} from '../modals/primaryModal/primaryModal';
 import {ConnectionEntity} from '../../repositories/connection/connectionEntity';
-import {ConversationRoleRepository} from '../../repositories/conversation/ConversationRoleRepository';
-import {ConversationState} from '../../repositories/conversation/ConversationState';
-import {Conversation} from '../../repositories/entity/Conversation';
-import {User} from '../../repositories/entity/User';
-import {TeamEntity} from '../../repositories/team/TeamEntity';
-import {TeamState} from '../../repositories/team/TeamState';
+import {ConversationRoleRepository} from '../../repositories/conversation/conversationRoleRepository';
+import {ConversationState} from '../../repositories/conversation/conversationState';
+import {Conversation} from '../../repositories/entity/conversation';
+import {User} from '../../repositories/entity/user';
+import {TeamEntity} from '../../repositories/team/teamEntity';
+import {TeamState} from '../../repositories/team/teamState';
 import {UserState} from '../../repositories/user/userState';
-import {withTheme} from '../../auth/util/test/testUtil';
+import {withTheme, withThemeAndRootContext} from '../../auth/util/test/testUtil';
 import {translateForTest} from '../../util/test/translateForTest';
 import {
+  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../page/testSupport/rootContextTestSupport';
-import {ActionsViewModel} from '../../view_model/ActionsViewModel';
+import {ActionsViewModel} from '../../viewModel/actionsViewModel';
 import {noop} from '../../util/util';
 
 import {ActionIdentifier, Actions, UserActions} from './userActions';
@@ -63,8 +65,9 @@ const getAllActions = (queryFunction: (id: string) => HTMLElement | null): HTMLE
     });
 };
 
+const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 const rootProviderWrapper = createRootProviderWrapperForTest(
-  createRootContextValueForTest({translate: translateForTest}),
+  createRootContextValueForTest({translate: translateForTest, fireAndForgetInvoker}),
 );
 
 function renderWithRootProvider(node: React.ReactElement): RenderResult {
@@ -340,7 +343,7 @@ describe('UserActions', () => {
     const {getByTestId, getByText} = renderWithRootProvider(
       <>
         <UserActions {...props} />
-        <PrimaryModalComponent translate={translateForTest} />
+        <PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />
       </>,
     );
 
@@ -480,6 +483,81 @@ describe('UserActions', () => {
     const identifier = ActionIdentifier[Actions.SEND_REQUEST];
     expect(queryByTestId(identifier)).not.toBeNull();
     expect(queryByTestId('do-close')).not.toBeNull();
+  });
+
+  describe('when the user is pending onboarding', () => {
+    const createPendingTeamMember = (): {user: User; selfUser: User} => {
+      const team = new TeamEntity('teamId');
+      teamState.team(team);
+
+      const user = new User('', '', translateForTest);
+      user.teamId = team.id;
+      user.isPendingOnboarding(true);
+      jest.spyOn(user, 'isAvailable').mockImplementation(
+        ko.pureComputed(() => {
+          return true;
+        }),
+      );
+
+      const selfUser = new User('', '', translateForTest);
+      selfUser.teamId = team.id;
+      userState.self(selfUser);
+
+      return {user, selfUser};
+    };
+
+    const pendingOnboardingEnabledWrapper = createRootProviderWrapperForTest(
+      createRootContextValueForTest({
+        translate: translateForTest,
+        isFeatureToggleEnabled: featureName => {
+          return featureName === pendingOnboardingStatusFeatureToggleName;
+        },
+      }),
+    );
+
+    const renderWithPendingOnboardingEnabled = (node: React.ReactElement): RenderResult => {
+      return render(node, {wrapper: pendingOnboardingEnabledWrapper});
+    };
+
+    it('disables start conversation in the single action layout and explains why', () => {
+      const {user, selfUser} = createPendingTeamMember();
+      const props = {actionsViewModel, isSelfActivated: true, onAction: noop, selfUser, user, isModal: true};
+
+      const {getByTestId} = render(
+        withThemeAndRootContext(<UserActions {...props} />, pendingOnboardingEnabledWrapper),
+      );
+
+      const startConversationButton = getByTestId(ActionIdentifier[Actions.START_CONVERSATION]);
+      const pendingOnboardingInfo = getByTestId('status-pending-onboarding-info');
+
+      expect(startConversationButton).toBeDisabled();
+      expect(startConversationButton.getAttribute('aria-describedby')).toBe(pendingOnboardingInfo.id);
+      expect(pendingOnboardingInfo.textContent).toContain('userOnboardingPendingStartConversationInfo');
+      expect(getByTestId('do-close')).not.toBeDisabled();
+    });
+
+    it('disables start conversation in the actions list and explains why', () => {
+      const {user, selfUser} = createPendingTeamMember();
+      const props = {actionsViewModel, isSelfActivated: true, onAction: noop, selfUser, user};
+
+      const {getByTestId} = renderWithPendingOnboardingEnabled(<UserActions {...props} />);
+
+      const startConversationButton = getByTestId(ActionIdentifier[Actions.START_CONVERSATION]);
+      const pendingOnboardingInfo = getByTestId('status-pending-onboarding-info');
+
+      expect(startConversationButton).toBeDisabled();
+      expect(startConversationButton.getAttribute('aria-describedby')).toBe(pendingOnboardingInfo.id);
+    });
+
+    it('keeps start conversation enabled when the feature toggle is disabled', () => {
+      const {user, selfUser} = createPendingTeamMember();
+      const props = {actionsViewModel, isSelfActivated: true, onAction: noop, selfUser, user};
+
+      const {getByTestId, queryByTestId} = renderWithRootProvider(<UserActions {...props} />);
+
+      expect(getByTestId(ActionIdentifier[Actions.START_CONVERSATION])).not.toBeDisabled();
+      expect(queryByTestId('status-pending-onboarding-info')).toBeNull();
+    });
   });
 
   it('displays a list when a single action is available in sidebar', () => {

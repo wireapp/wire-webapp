@@ -18,13 +18,14 @@
  */
 
 import type {Clock} from '@enormora/clock/clock';
-import {isNull, isObject, isSafeInteger} from '@sindresorhus/is';
-import {Maybe} from 'true-myth';
+import {isError, isNull, isObject, isSafeInteger, isString} from '@sindresorhus/is';
+import {Maybe, Result} from 'true-myth';
+import {objectHasOwn} from 'ts-extras';
 
 import {logDirectoryName, type LogPersistenceConfiguration} from './logPersistenceConfiguration';
 
 export type LogFileHandle = {
-  readonly getFile: () => Promise<{readonly size: number}>;
+  readonly getFile: () => Promise<{readonly size: number; readonly lastModified: number}>;
   readonly createSyncAccessHandle: () => Promise<LogAccessHandle>;
 };
 
@@ -48,13 +49,20 @@ export type OriginPrivateFileSystemLogStoreOptions = {
   readonly getDirectory: () => Promise<LogDirectory>;
   readonly clock: Pick<Clock, 'currentUnixEpochMilliseconds'>;
   readonly sessionIdentifier: string;
+  // A caller-derived SHA-256 digest encoded as lowercase hex, never a raw account ID or domain.
+  readonly accountIdentifier: Maybe<string>;
   readonly configuration: LogPersistenceConfiguration;
 };
 
 type StoredLogFile = {
   readonly name: string;
-  readonly createdAtMilliseconds: number;
+  readonly modifiedAtMilliseconds: number;
   readonly sizeBytes: number;
+};
+
+type ActiveLogFile = {
+  readonly filename: string;
+  readonly utcDay: number;
 };
 
 export type LogStore = {
@@ -70,13 +78,27 @@ type LogFileRetentionOptions = {
 };
 
 const newlineByte = 10;
+const accountIdentifierLength = 64;
+const millisecondsPerUtcDay = 86_400_000;
 
 // Only files owned by this version participate in retention. Never recurse into directories.
-const logFilenamePattern = /^log-(\d+)-([a-f0-9-]{36})-(\d+)\.jsonl$/u;
+export const logFilenamePattern = /^log-(\d+)-([a-f0-9-]{36})-(\d+)(?:-([a-f0-9]{64}))?\.jsonl$/u;
+
+function isValidSessionIdentifier(sessionIdentifier: unknown): boolean {
+  return isString(sessionIdentifier) && /^[a-f0-9-]{36}$/u.test(sessionIdentifier);
+}
+
+export function isValidAccountIdentifier(accountIdentifier: unknown): boolean {
+  return (
+    isString(accountIdentifier) &&
+    accountIdentifier.length === accountIdentifierLength &&
+    /^[a-f0-9]{64}$/u.test(accountIdentifier)
+  );
+}
 
 function shouldRemoveLogFile(options: LogFileRetentionOptions): boolean {
   const {file, currentTimeMilliseconds, totalStoredBytes, incomingBatchBytes, configuration} = options;
-  const expired = currentTimeMilliseconds - file.createdAtMilliseconds >= configuration.maximumAgeMilliseconds;
+  const expired = file.modifiedAtMilliseconds < currentTimeMilliseconds - configuration.maximumAgeMilliseconds;
 
   return (
     expired ||
@@ -120,8 +142,12 @@ function isValidWriteCount(writtenBytes: number, remainingBytes: number): boolea
   return isSafeInteger(writtenBytes) && writtenBytes > 0 && writtenBytes <= remainingBytes;
 }
 
-function isMissingEntry(error: unknown): boolean {
-  return isObject(error) && 'name' in error && error.name === 'NotFoundError';
+export function isMissingEntry(error: unknown): boolean {
+  if (error instanceof DOMException || isError(error)) {
+    return error.name === 'NotFoundError';
+  }
+
+  return isObject(error) && objectHasOwn(error, 'name') && error.name === 'NotFoundError';
 }
 
 async function listLogFiles(directory: LogDirectory): Promise<readonly StoredLogFile[]> {
@@ -139,7 +165,7 @@ async function listLogFiles(directory: LogDirectory): Promise<readonly StoredLog
 
     try {
       const file = await (await directory.getFileHandle(entry.name)).getFile();
-      files.push({name: entry.name, createdAtMilliseconds, sizeBytes: file.size});
+      files.push({name: entry.name, modifiedAtMilliseconds: file.lastModified, sizeBytes: file.size});
     } catch (error: unknown) {
       if (!isMissingEntry(error)) {
         throw error;
@@ -148,19 +174,30 @@ async function listLogFiles(directory: LogDirectory): Promise<readonly StoredLog
   }
 
   return files.toSorted((left, right) => {
-    const ageDifference = left.createdAtMilliseconds - right.createdAtMilliseconds;
+    const ageDifference = left.modifiedAtMilliseconds - right.modifiedAtMilliseconds;
 
     return ageDifference === 0 ? left.name.localeCompare(right.name) : ageDifference;
   });
 }
 
-export function createOriginPrivateFileSystemLogStore(options: OriginPrivateFileSystemLogStoreOptions): LogStore {
-  const {getDirectory, clock, sessionIdentifier, configuration} = options;
-  if (!/^[a-f0-9-]{36}$/u.test(sessionIdentifier)) {
-    throw new Error('Invalid log session identifier');
+export function createOriginPrivateFileSystemLogStore(
+  options: OriginPrivateFileSystemLogStoreOptions,
+): Result<LogStore, Error> {
+  const {getDirectory, clock, sessionIdentifier, accountIdentifier, configuration} = options;
+  if (!isValidSessionIdentifier(sessionIdentifier)) {
+    return Result.err(new Error('Invalid log session identifier'));
+  }
+  if (!accountIdentifier.map(isValidAccountIdentifier).unwrapOr(true)) {
+    return Result.err(new Error('Invalid log account identifier'));
   }
 
-  let activeFilename: Maybe<string> = Maybe.nothing();
+  const accountSuffix = accountIdentifier
+    .map(identifier => {
+      return `-${identifier}`;
+    })
+    .unwrapOr('');
+
+  let activeLogFile: Maybe<ActiveLogFile> = Maybe.nothing();
   let sequence = 0;
 
   async function closeAccessHandle(access: LogAccessHandle): Promise<void> {
@@ -169,7 +206,7 @@ export function createOriginPrivateFileSystemLogStore(options: OriginPrivateFile
       await access.close();
     } catch (error: unknown) {
       // A failed close has an uncertain commit; use a new file without replaying the batch.
-      activeFilename = Maybe.nothing();
+      activeLogFile = Maybe.nothing();
 
       throw error;
     }
@@ -187,6 +224,10 @@ export function createOriginPrivateFileSystemLogStore(options: OriginPrivateFile
     }
 
     const nowMilliseconds = clock.currentUnixEpochMilliseconds;
+    const utcDay = Math.floor(nowMilliseconds / millisecondsPerUtcDay);
+    const activeFilename = activeLogFile.andThen(file => {
+      return file.utcDay === utcDay ? Maybe.just(file.filename) : Maybe.nothing<string>();
+    });
     // The budget assumes single-instance operation; overlapping startup scans are not atomic.
     const files = await listLogFiles(directory);
     let totalBytes = files.reduce((total, file) => {
@@ -223,16 +264,17 @@ export function createOriginPrivateFileSystemLogStore(options: OriginPrivateFile
     if (activeFile.isNothing || activeFile.value.sizeBytes + batchBytes > configuration.maximumFileBytes) {
       // Previous sessions may end with interrupted bytes; never reopen them for appending.
       sequence += 1;
-      activeFilename = Maybe.just(`log-${nowMilliseconds}-${sessionIdentifier}-${sequence}.jsonl`);
+      const filename = `log-${nowMilliseconds}-${sessionIdentifier}-${sequence}${accountSuffix}.jsonl`;
+      activeLogFile = Maybe.just({filename, utcDay});
       activeFile = Maybe.nothing();
     }
 
-    const filename = activeFilename;
-    if (filename.isNothing) {
+    if (activeLogFile.isNothing) {
       throw new Error('Missing active log filename');
     }
+    const {filename} = activeLogFile.value;
 
-    const fileHandle = await directory.getFileHandle(filename.value, {create: true});
+    const fileHandle = await directory.getFileHandle(filename, {create: true});
     const access = await fileHandle.createSyncAccessHandle();
     let removeDamagedFile = false;
     try {
@@ -267,7 +309,7 @@ export function createOriginPrivateFileSystemLogStore(options: OriginPrivateFile
         throw error;
       }
     } catch (error: unknown) {
-      activeFilename = Maybe.nothing();
+      activeLogFile = Maybe.nothing();
 
       throw error;
     } finally {
@@ -275,11 +317,11 @@ export function createOriginPrivateFileSystemLogStore(options: OriginPrivateFile
         await closeAccessHandle(access);
       } finally {
         if (removeDamagedFile) {
-          await directory.removeEntry(filename.value);
+          await directory.removeEntry(filename);
         }
       }
     }
   }
 
-  return {append};
+  return Result.ok({append});
 }

@@ -19,15 +19,26 @@
 
 import {nodePlatform} from './platform';
 
+import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {AxiosHeaders, AxiosResponse} from 'axios';
 import nock from 'nock';
+import {Maybe} from 'true-myth';
 
 import {getCookieExpiration, retrieveCookie, sendRequestWithCookie} from './cookie';
 
+import {configureLogging} from '../../../logger/getLogger';
+import type {LogOutput} from '../../../logger/logOutput';
 import {AccessTokenStore} from '../../auth/accessTokenStore';
 import {Cookie} from '../../auth/cookie';
 import {CookieStore} from '../../auth/cookieStore';
 import {HttpClient} from '../../http/httpClient';
+const reportedDetachedErrors: unknown[] = [];
+const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
+  reportError(error: unknown) {
+    reportedDetachedErrors.push(error);
+  },
+});
 
 describe('getCookieExpiration', () => {
   it.each([null, 'Infinity'] as const)('represents %s expiration as Infinity', expires => {
@@ -44,9 +55,18 @@ describe('getCookieExpiration', () => {
 });
 
 describe('sendRequestWithCookie', () => {
-  afterEach(() => {
-    CookieStore.deleteCookie();
+  beforeEach(() => {
+    if (!nock.isActive()) {
+      nock.activate();
+    }
+  });
+
+  afterEach(async () => {
+    await fireAndForgetInvokerForTest.waitUntilAllSettled();
+    expect(reportedDetachedErrors.splice(0)).toEqual([]);
     nock.cleanAll();
+    nock.restore();
+    CookieStore.deleteCookie();
   });
 
   it('sends a stored session cookie and preserves existing request headers', async () => {
@@ -59,6 +79,7 @@ describe('sendRequestWithCookie', () => {
       .reply(200, {access_token: 'new-token'});
     const httpClient = new HttpClient({urls: {name: 'test', rest: backendUrl, ws: ''}}, new AccessTokenStore(), {
       cookie: nodePlatform.cookie,
+      fireAndForgetInvoker: fireAndForgetInvokerForTest,
     });
 
     const response = await sendRequestWithCookie<{access_token: string}>(httpClient, {
@@ -82,6 +103,7 @@ describe('sendRequestWithCookie', () => {
         .reply(200, {access_token: 'new-token'});
       const httpClient = new HttpClient({urls: {name: 'test', rest: backendUrl, ws: ''}}, new AccessTokenStore(), {
         cookie: nodePlatform.cookie,
+        fireAndForgetInvoker: fireAndForgetInvokerForTest,
       });
 
       const response = await sendRequestWithCookie<{access_token: string}>(httpClient, {
@@ -132,6 +154,33 @@ describe('retrieveCookie', () => {
 
     expect(CookieStore.getCookie()?.expiration).toBe(new Date('2038-01-19T03:14:07.000Z').toString());
     expect(CookieStore.getCookie()?.zuid).toBe('persistent-value');
+  });
+
+  it('serializes cookie expiration without the session value or its prefix', async () => {
+    const sessionValue = 'synthetic-session-cookie-value';
+    const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
+    const persistedLines: string[] = [];
+    configureLogging(
+      Maybe.just({
+        clock,
+        namespaces: Maybe.nothing<string>(),
+        output() {},
+        persistenceOutput: Maybe.just<LogOutput>(line => {
+          persistedLines.push(line);
+        }),
+      }),
+    );
+    try {
+      await retrieveCookie(createResponse([`zuid=${sessionValue}; Path=/access`]));
+    } finally {
+      configureLogging(Maybe.nothing());
+    }
+
+    const serialized = persistedLines.join('\n');
+    expect(serialized).toContain('Saved internal cookie');
+    expect(serialized).toContain('Infinity');
+    expect(serialized.includes(sessionValue.slice(0, 20))).toBe(false);
+    expect(CookieStore.getCookie()?.zuid).toBe(sessionValue);
   });
 
   it('ignores malformed cookie headers', async () => {

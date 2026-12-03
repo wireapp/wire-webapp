@@ -23,6 +23,7 @@ import type {Clock} from '@enormora/clock/clock';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {amplify} from 'amplify';
 import ky from 'ky';
+import type {Maybe} from 'true-myth';
 import {container} from 'tsyringe';
 
 import {getOtherInstanceAction} from './getOtherInstanceAction';
@@ -30,17 +31,19 @@ import {useAccentColor} from './hooks/useAccentColor';
 import {useTheme} from './hooks/useTheme';
 
 import {ClientType} from '../../apiClient/client/clientType';
+import type {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {runClientVersionCheck} from '../../applicationPeriodicChecks/runClientVersionCheck';
 import {startApplicationPeriodicChecks} from '../../applicationPeriodicChecks/startApplicationPeriodicChecks';
 import {SIGN_OUT_REASON} from '../../auth/signOutReason';
-import {Config, Configuration} from '../../Config';
+import {Config, Configuration} from '../../config';
 import {markAsUnreadFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
 import {StartupFeatureToggleName} from '../../featureToggles/startupFeatureToggles';
 import {useAppSoftLock} from '../../hooks/useAppSoftLock';
 import {useSingleInstance} from '../../hooks/useSingleInstance';
 import {useUserPropertyValue} from '../../hooks/useUserProperty';
 import type {FetchLatestBuildMetadata} from '../../lifecycle/newVersionHandler';
-import {setAppLocale} from '../../localization/Localizer';
+import {setAppLocale} from '../../localization/localizer';
+import type {ApplicationLogDownload} from '../../logger/applicationLogDownload';
 import {App} from '../../main/app';
 import type {ApplicationObservability} from '../../observability/applicationObservability';
 import {AppMain} from '../../page/appMain';
@@ -52,15 +55,18 @@ import {THEME_ID} from '../../uiKit/identity/theme/theme';
 import {StyledApp} from '../../uiKit/layout/styledApp/styledApp';
 import type {Translate} from '../../util/localizerUtil';
 import {TIME_IN_MILLIS} from '../../util/timeUtil';
-import {MainViewModel} from '../../view_model/MainViewModel';
+import {MainViewModel} from '../../viewModel/mainViewModel';
 import {WebAppEvents} from '../../webAppEvents';
 import {AppLoader} from '../appLoader/index';
 import {MeetingStoreRoot} from '../meeting/meetingStore/meetingStoreRoot';
-import {LeaveGroupAdminModal} from '../Modals/LeaveGroupAdminModal/LeaveGroupAdminModal';
-import {PrimaryModalComponent} from '../Modals/PrimaryModal/PrimaryModal';
-import {QualityFeedbackModal} from '../Modals/QualityFeedbackModal';
+import {LeaveGroupAdminModal} from '../modals/leaveGroupAdminModal/leaveGroupAdminModal';
+import {PrimaryModalComponent} from '../modals/primaryModal/primaryModal';
+import {QualityFeedbackModal} from '../modals/qualityFeedbackModal';
 
 type AppProps = {
+  readonly downloadApplicationLogs: Maybe<ApplicationLogDownload>;
+  readonly cleanupAccountLogs: (qualifiedId: Maybe<Readonly<QualifiedId>>) => Promise<void>;
+  readonly onAuthenticatedAccount: (qualifiedId: Readonly<QualifiedId>) => Promise<void>;
   readonly config: Configuration;
   readonly clientType: ClientType;
   readonly applicationObservability: ApplicationObservability;
@@ -76,6 +82,9 @@ type AppProps = {
 
 export const AppContainer: FunctionComponent<AppProps> = (properties: AppProps) => {
   const {
+    downloadApplicationLogs,
+    cleanupAccountLogs,
+    onAuthenticatedAccount,
     config,
     clientType,
     applicationObservability,
@@ -99,8 +108,9 @@ export const AppContainer: FunctionComponent<AppProps> = (properties: AppProps) 
       clock,
       fireAndForgetInvoker,
       {isMarkAsUnreadFeatureEnabled},
+      cleanupAccountLogs,
     );
-  }, [config, fireAndForgetInvoker, translate, clock, isMarkAsUnreadFeatureEnabled]);
+  }, [config, fireAndForgetInvoker, translate, clock, isMarkAsUnreadFeatureEnabled, cleanupAccountLogs]);
   const enableAutoLogin = Config.getConfig().FEATURE.ENABLE_AUTO_LOGIN;
   // Publishing application on the global scope for debug and testing purposes.
   window.wire.app = app;
@@ -148,8 +158,10 @@ export const AppContainer: FunctionComponent<AppProps> = (properties: AppProps) 
   const [doesApplicationNeedForceReload, setDoesApplicationNeedForceReload] = useState(false);
   const clientAssetVersion = Config.getConfig().ASSET_VERSION;
   const runApplicationPeriodicCheck: () => void = useCallback(() => {
-    void runClientVersionCheck({ky, clientAssetVersion, setDoesApplicationNeedForceReload});
-  }, [clientAssetVersion]);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await runClientVersionCheck({ky, clientAssetVersion, setDoesApplicationNeedForceReload});
+    });
+  }, [clientAssetVersion, fireAndForgetInvoker]);
 
   useEffect(() => {
     return startApplicationPeriodicChecks({
@@ -161,6 +173,7 @@ export const AppContainer: FunctionComponent<AppProps> = (properties: AppProps) 
 
   const rootContextValue = useMemo(() => {
     return {
+      downloadApplicationLogs,
       fireAndForgetInvoker,
       mainViewModel: mainView,
       clock,
@@ -182,7 +195,15 @@ export const AppContainer: FunctionComponent<AppProps> = (properties: AppProps) 
         },
       },
     };
-  }, [clock, doesApplicationNeedForceReload, fireAndForgetInvoker, isFeatureToggleEnabled, mainView, translate]);
+  }, [
+    clock,
+    doesApplicationNeedForceReload,
+    downloadApplicationLogs,
+    fireAndForgetInvoker,
+    isFeatureToggleEnabled,
+    mainView,
+    translate,
+  ]);
 
   const otherInstanceAction = getOtherInstanceAction({
     hasOtherInstance,
@@ -203,9 +224,11 @@ export const AppContainer: FunctionComponent<AppProps> = (properties: AppProps) 
   return (
     <RootProvider value={rootContextValue}>
       <AppLoader
+        fireAndForgetInvoker={fireAndForgetInvoker}
         init={onProgress => {
           return app.initApp(clientType, onProgress, {
             dependencies: {
+              onAuthenticatedAccount,
               applicationObservability,
               fetchLatestBuildMetadata,
               fireAndForgetInvoker,
@@ -237,8 +260,8 @@ export const AppContainer: FunctionComponent<AppProps> = (properties: AppProps) 
       </AppLoader>
 
       <StyledApp themeId={themeId} css={{backgroundColor: 'unset', height: '100%'}}>
-        <PrimaryModalComponent translate={translate} />
-        <LeaveGroupAdminModal translate={translate} />
+        <PrimaryModalComponent translate={translate} fireAndForgetInvoker={fireAndForgetInvoker} />
+        <LeaveGroupAdminModal translate={translate} fireAndForgetInvoker={fireAndForgetInvoker} />
         <QualityFeedbackModal callingRepository={app.repository.calling} translate={translate} />
       </StyledApp>
 

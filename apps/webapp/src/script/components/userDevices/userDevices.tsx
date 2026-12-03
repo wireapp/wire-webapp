@@ -22,18 +22,18 @@ import {useEffect, useMemo, useState, type FunctionComponent} from 'react';
 import {isNonEmptyString, isNullOrUndefined} from '@sindresorhus/is';
 
 import {DeviceDetails} from './components/deviceDetails';
-import {DeviceList} from './components/DeviceList';
-import {NoDevicesFound} from './components/NoDevicesFound';
-import {SelfFingerprint} from './components/SelfFingerprint';
+import {DeviceList} from './components/deviceList';
+import {NoDevicesFound} from './components/noDevicesFound';
+import {SelfFingerprint} from './components/selfFingerprint';
 import {FIND_MODE, UserDevicesState} from './userDevices.types';
 
 import {ClientClassification} from '../../apiClient/client/clientClassification';
 import {useUserIdentity} from '../../hooks/useDeviceIdentities';
 import {useApplicationContext} from '../../page/rootProvider';
 import {ClientRepository, ClientEntity} from '../../repositories/client';
-import {MessageRepository} from '../../repositories/conversation/MessageRepository';
-import {CryptographyRepository} from '../../repositories/cryptography/CryptographyRepository';
-import {User} from '../../repositories/entity/User';
+import {MessageRepository} from '../../repositories/conversation/messageRepository';
+import {CryptographyRepository} from '../../repositories/cryptography/cryptographyRepository';
+import {User} from '../../repositories/entity/user';
 import {partition} from '../../util/arrayUtil';
 import {getLogger} from '../../util/logger';
 import {capitalizeFirstChar} from '../../util/stringUtil';
@@ -71,9 +71,9 @@ export const UserDevices: FunctionComponent<UserDevicesProps> = ({
   cryptographyRepository,
   groupId,
 }: UserDevicesProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const [selectedClient, setSelectedClient] = useState<ClientEntity>();
-  const {getDeviceIdentity} = useUserIdentity(user.qualifiedId, groupId);
+  const {getDeviceIdentity} = useUserIdentity({userId: user.qualifiedId, groupId, fireAndForgetInvoker});
   const [deviceMode, setDeviceMode] = useState(FIND_MODE.REQUESTING);
   const [clients, setClients] = useState<ClientEntity[]>([]);
   const logger = useMemo(() => {
@@ -81,25 +81,27 @@ export const UserDevices: FunctionComponent<UserDevicesProps> = ({
   }, []);
 
   useEffect(() => {
-    void (async () => {
-      try {
-        const qualifiedUsersMap = Object.values(await clientRepository.getClientsByUserIds([user], true));
-        for (const qualifiedUsersMaps of qualifiedUsersMap) {
-          for (const clientEntities of Object.values(qualifiedUsersMaps)) {
-            setClients(sortUserDevices(clientEntities));
-            const hasDevices = clientEntities.length > 0;
-            const deviceMode = hasDevices ? FIND_MODE.FOUND : FIND_MODE.NOT_FOUND;
-            setDeviceMode(deviceMode);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await (async () => {
+        try {
+          const qualifiedUsersMap = Object.values(await clientRepository.getClientsByUserIds([user], true));
+          for (const qualifiedUsersMaps of qualifiedUsersMap) {
+            for (const clientEntities of Object.values(qualifiedUsersMaps)) {
+              setClients(sortUserDevices(clientEntities));
+              const hasDevices = clientEntities.length > 0;
+              const deviceMode = hasDevices ? FIND_MODE.FOUND : FIND_MODE.NOT_FOUND;
+              setDeviceMode(deviceMode);
+            }
           }
+        } catch (error: unknown) {
+          const errorMessage = (error as Error).message;
+          logger.error(
+            `Unable to retrieve clients for user '${user.id}': ${isNonEmptyString(errorMessage) ? errorMessage : error}`,
+          );
         }
-      } catch (error: unknown) {
-        const errorMessage = (error as Error).message;
-        logger.error(
-          `Unable to retrieve clients for user '${user.id}': ${isNonEmptyString(errorMessage) ? errorMessage : error}`,
-        );
-      }
-    })();
-  }, [clientRepository, logger, user]);
+      })();
+    });
+  }, [clientRepository, fireAndForgetInvoker, logger, user]);
 
   const clickOnDevice = (clientEntity: ClientEntity): void => {
     setSelectedClient(clientEntity);

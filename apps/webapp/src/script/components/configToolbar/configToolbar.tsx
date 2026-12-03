@@ -21,7 +21,7 @@ import {useEffect, useRef, useState} from 'react';
 
 import type {JSX} from '@emotion/react/jsx-runtime';
 import {isNonEmptyString, isNullOrUndefined, isUndefined} from '@sindresorhus/is';
-import keyboardjs from 'keyboardjs';
+import {bind, unbind} from 'keyboardjs';
 import {noop} from 'noop-esm';
 import {container} from 'tsyringe';
 
@@ -29,12 +29,12 @@ import {CallLogsUploadSettings} from './callLogsUploadSettings';
 import {wrapperStyles} from './configToolbar.styles';
 import {openDebugToolbarEventName} from './debugToolbarEvents';
 
-import {Config, Configuration} from '../../Config';
+import {Config, Configuration} from '../../config';
 import {StartupFeatureToggleName, startupFeatureToggleNames} from '../../featureToggles/startupFeatureToggleNames';
 import {updateLocationSearchForStartupFeatureToggle} from '../../featureToggles/startupFeatureToggleQueryParameters';
 import {useClickOutside} from '../../hooks/useClickOutside';
 import {useApplicationContext} from '../../page/rootProvider';
-import {ConversationState} from '../../repositories/conversation/ConversationState';
+import {ConversationState} from '../../repositories/conversation/conversationState';
 import {Button} from '../../uiKit/inputs/button/button';
 import {Input} from '../../uiKit/inputs/input/input';
 import {Switch} from '../../uiKit/inputs/switch/switch';
@@ -131,10 +131,10 @@ export function ConfigToolbar(): JSX.Element | null {
       });
     };
 
-    keyboardjs.bind(['command+shift+2', 'ctrl+shift+2'], handleKeyDown);
+    bind(['command+shift+2', 'ctrl+shift+2'], handleKeyDown);
 
     return () => {
-      keyboardjs.unbind(['command+shift+2', 'ctrl+shift+2'], handleKeyDown);
+      unbind(['command+shift+2', 'ctrl+shift+2'], handleKeyDown);
     };
   }, []);
 

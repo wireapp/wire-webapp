@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {AxiosHeaders} from 'axios';
 import {
   BackgroundActionInfoNameEnum,
@@ -39,6 +40,7 @@ import {
   RestSelection,
   GetByUuidFlagsEnum,
 } from 'cells-sdk-ts';
+import {isDefined} from 'ts-extras';
 
 import {Node, NodeVersions, RestNodeSchema, RestNodeVersionsSchema} from './cellsApi.schema';
 import {CellsStorage} from './cellsStorage/cellsStorage';
@@ -119,50 +121,71 @@ interface CellsConfig {
   };
 }
 
+type CellsAPIOptions = {
+  readonly accessTokenStore: AccessTokenStore;
+  readonly cookie: CookiePlatform;
+  readonly dependencies?: Partial<CellsAPIDependencies>;
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
+  readonly httpClientConfig: HttpClient['config'];
+};
+
+type CellsAPIDependencies = {
+  readonly createCellsSdkClient: (options: {readonly axiosInstance: HttpClient['client']}) => NodeServiceApi;
+  readonly createCellsStorageService: (options: {
+    readonly accessTokenStore: AccessTokenStore;
+    readonly config: CellsConfig['s3'];
+  }) => CellsStorage;
+};
+
+function createCellsSdkClient(options: {readonly axiosInstance: HttpClient['client']}): NodeServiceApi {
+  return new NodeServiceApi(undefined, undefined, options.axiosInstance);
+}
+
+function createCellsStorageService(options: {
+  readonly accessTokenStore: AccessTokenStore;
+  readonly config: CellsConfig['s3'];
+}): CellsStorage {
+  return new S3Service(options);
+}
+
 export class CellsAPI {
   private readonly logger: Logger;
   private accessTokenStore: AccessTokenStore;
   private httpClientConfig: HttpClient['config'];
   private readonly cookie: CookiePlatform;
+  private readonly fireAndForgetInvoker: FireAndForgetInvoker;
+  private readonly dependencies: CellsAPIDependencies;
   private storageService: CellsStorage | null;
   private client: NodeServiceApi | null;
 
-  constructor({
-    accessTokenStore,
-    httpClientConfig,
-    cookie,
-  }: {
-    accessTokenStore: AccessTokenStore;
-    httpClientConfig: HttpClient['config'];
-    readonly cookie: CookiePlatform;
-  }) {
+  constructor(options: CellsAPIOptions) {
+    const dependencies: CellsAPIDependencies = {
+      createCellsSdkClient: options.dependencies?.createCellsSdkClient ?? createCellsSdkClient,
+      createCellsStorageService: options.dependencies?.createCellsStorageService ?? createCellsStorageService,
+    };
+
     this.logger = getLogger('@wireapp/api-client/CellsAPI');
-    this.accessTokenStore = accessTokenStore;
-    this.httpClientConfig = httpClientConfig;
-    this.cookie = cookie;
+    this.accessTokenStore = options.accessTokenStore;
+    this.httpClientConfig = options.httpClientConfig;
+    this.cookie = options.cookie;
+    this.fireAndForgetInvoker = options.fireAndForgetInvoker;
+    this.dependencies = dependencies;
     this.storageService = null;
     this.client = null;
   }
 
-  initialize({
-    cellsConfig,
-    httpClient,
-    storageService,
-  }: {
-    cellsConfig: CellsConfig;
-    httpClient?: HttpClient;
-    storageService?: CellsStorage;
-  }): void {
-    const http = httpClient !== undefined ? httpClient : this.getHttpClient({cellsConfig});
+  initialize(options: {cellsConfig: CellsConfig; httpClient?: HttpClient; storageService?: CellsStorage}): void {
+    const http = isDefined(options.httpClient)
+      ? options.httpClient
+      : this.getHttpClient({cellsConfig: options.cellsConfig});
 
-    this.storageService =
-      storageService !== undefined
-        ? storageService
-        : new S3Service({
-            config: cellsConfig.s3,
-            accessTokenStore: this.accessTokenStore,
-          });
-    this.client = new NodeServiceApi(undefined, undefined, http.client);
+    this.storageService = isDefined(options.storageService)
+      ? options.storageService
+      : this.dependencies.createCellsStorageService({
+          config: options.cellsConfig.s3,
+          accessTokenStore: this.accessTokenStore,
+        });
+    this.client = this.dependencies.createCellsSdkClient({axiosInstance: http.client});
   }
 
   private getHttpClient({cellsConfig}: {cellsConfig: CellsConfig}): HttpClient {
@@ -179,11 +202,14 @@ export class CellsAPI {
           headers: {...baseHttpClientConfig.headers, Authorization: `Bearer ${cellsConfig.pydio.apiKey}`},
         },
         this.accessTokenStore,
-        {cookie: this.cookie},
+        {cookie: this.cookie, fireAndForgetInvoker: this.fireAndForgetInvoker},
       );
     }
 
-    const http = new HttpClient(baseHttpClientConfig, this.accessTokenStore, {cookie: this.cookie});
+    const http = new HttpClient(baseHttpClientConfig, this.accessTokenStore, {
+      cookie: this.cookie,
+      fireAndForgetInvoker: this.fireAndForgetInvoker,
+    });
 
     // Add axios interceptor to automatically add Authorization header to every request
     // Althouht the HttpClient handles the authorization already (see _sendRequest), as we pass a custom axios instance to the NodeServiceApi, we need to add it manually
@@ -429,7 +455,7 @@ export class CellsAPI {
       }),
       CopyMoveOptions: {TargetIsParent: true, TargetPath: targetPath},
       AwaitStatus: 'Finished',
-      AwaitTimeout: '5000ms',
+      AwaitTimeout: '60000ms',
     });
 
     return result.data;

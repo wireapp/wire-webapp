@@ -17,4 +17,4 @@
  *
  */
 
-export * from './taskScheduler';
+export {TaskScheduler} from './taskScheduler';

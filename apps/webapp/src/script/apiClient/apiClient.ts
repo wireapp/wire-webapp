@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isFunction, isUndefined} from '@sindresorhus/is';
 import 'core-js/actual/symbol/dispose';
 
@@ -50,7 +51,6 @@ import {HttpClient} from './http/';
 import {MeetingsAPI} from './meetings/meetingsApi';
 import {NotificationAPI} from './notification/';
 import {OAuthAPI} from './oauth/oAuthApi';
-import {ObfuscationUtil} from './obfuscation';
 import type {ApiClientPlatform} from './platform';
 import {SelfAPI} from './self/';
 import {ServiceProviderAPI} from './serviceProvider';
@@ -120,6 +120,7 @@ export type APIClientConfiguration = {
 
 export type APIClientConstructorConfiguration = Partial<Config> &
   Partial<Pick<APIClientConfiguration, 'wallClock'>> & {
+    readonly fireAndForgetInvoker: FireAndForgetInvoker;
     readonly platform: ApiClientPlatform;
   };
 
@@ -184,6 +185,7 @@ export type BackendVersionResponse = {
 /** Owns a cookie subscription until disposal, independently of session and WebSocket state. */
 export class APIClient extends EventEmitter implements Disposable {
   private readonly logger: Logger;
+  private readonly fireAndForgetInvoker: FireAndForgetInvoker;
 
   // APIs
   public api: Apis;
@@ -206,14 +208,19 @@ export class APIClient extends EventEmitter implements Disposable {
 
   constructor(config: APIClientConstructorConfiguration) {
     super();
-    this.config = {...defaultConfig, ...config};
+    const {fireAndForgetInvoker, ...apiClientConfig} = config;
+    this.fireAndForgetInvoker = fireAndForgetInvoker;
+    this.config = {...defaultConfig, ...apiClientConfig};
     this.accessTokenStore = new AccessTokenStore();
     this.accessTokenStore.on(AccessTokenStore.TOPIC.ACCESS_TOKEN_REFRESH, (accessToken: AccessTokenData) => {
       return this.emit(APIClient.TOPIC.ACCESS_TOKEN_REFRESH, accessToken);
     });
     this.logger = getLogger('@wireapp/api-client/Client');
 
-    const httpClient = new HttpClient(this.config, this.accessTokenStore, {cookie: this.config.platform.cookie});
+    const httpClient = new HttpClient(this.config, this.accessTokenStore, {
+      cookie: this.config.platform.cookie,
+      fireAndForgetInvoker: this.fireAndForgetInvoker,
+    });
     const webSocket = new WebSocketClient(this.config.urls.ws, httpClient, {
       wallClock: this.config.wallClock,
       platform: this.config.platform.websocket,
@@ -255,6 +262,7 @@ export class APIClient extends EventEmitter implements Disposable {
         httpClientConfig: this.config,
         cookie: this.config.platform.cookie,
         accessTokenStore: this.accessTokenStore,
+        fireAndForgetInvoker: this.fireAndForgetInvoker,
       });
     }
 
@@ -384,9 +392,7 @@ export class APIClient extends EventEmitter implements Disposable {
 
     const accessToken = await this.api.auth.postLogin(loginData);
 
-    this.logger.info(`Saved initial access token. It will expire in "${accessToken.expires_in}" seconds.`, {
-      accessToken: ObfuscationUtil.obfuscateAccessToken(accessToken),
-    });
+    this.logger.info('Saved initial access token', {expiresInSeconds: accessToken.expires_in});
 
     await this.accessTokenStore.updateToken(accessToken);
 

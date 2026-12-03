@@ -18,6 +18,7 @@
  */
 
 import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react';
+import type {ReactElement} from 'react';
 import {CONVERSATION_TYPE} from '../../../apiClient/conversation/conversation';
 import {DefaultConversationRoleName} from '../../../apiClient/conversation/conversationRole';
 import {
@@ -29,19 +30,29 @@ import ko from 'knockout';
 import {task} from 'true-myth';
 import {asyncNoop, noop} from 'noop-esm';
 
-import {Conversation} from '../../../repositories/entity/Conversation';
-import {withTheme} from '../../../auth/util/test/testUtil';
+import {Conversation} from '../../../repositories/entity/conversation';
+import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
 import {
+  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
 import {translateForTest} from '../../../util/test/translateForTest';
 
-import {ConversationMapper} from '../../../repositories/conversation/ConversationMapper';
+import {ConversationMapper} from '../../../repositories/conversation/conversationMapper';
 
 import {ManualMigrationProtocolDetails} from './manualMigrationProtocolDetails';
 
-const wrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateForTest}));
+const wrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+    translate: translateForTest,
+  }),
+);
+
+function wrapManualMigrationDetails(element: ReactElement): ReactElement {
+  return withThemeAndRootContext(element, wrapper);
+}
 const createConversation = (protocol = CONVERSATION_PROTOCOL.PROTEUS): Conversation => {
   const conversation = new Conversation('conversation', 'example.com', protocol, translateForTest);
   conversation.type(CONVERSATION_TYPE.REGULAR);
@@ -113,7 +124,7 @@ describe('manual migration protocol details', () => {
   it('only enables the gesture for conversation admins and closes confirmation on demotion', () => {
     const {props, repository} = arrange();
     props.conversation.roles({self: DefaultConversationRoleName.WIRE_MEMBER});
-    render(withTheme(<ManualMigrationProtocolDetails {...props} />), {wrapper});
+    render(wrapManualMigrationDetails(<ManualMigrationProtocolDetails {...props} />));
     expect(screen.queryByRole('button', {name: 'modalCreateGroupProtocolHeading PROTEUS'})).not.toBeInTheDocument();
     for (let index = 0; index < 5; index += 1) {
       fireEvent.click(screen.getByText('PROTEUS'));
@@ -134,7 +145,7 @@ describe('manual migration protocol details', () => {
 
   it('refreshes the protocol and closes confirmation after a remote protocol update', () => {
     const {props, repository} = arrange();
-    render(withTheme(<ManualMigrationProtocolDetails {...props} />), {wrapper});
+    render(wrapManualMigrationDetails(<ManualMigrationProtocolDetails {...props} />));
     activate();
     act(() => {
       ConversationMapper.updateProperties(props.conversation, {protocol: CONVERSATION_PROTOCOL.MLS});
@@ -149,7 +160,7 @@ describe('manual migration protocol details', () => {
 
   it('opens only on the fifth activation and cancellation sends no request', () => {
     const {props, repository} = arrange();
-    render(withTheme(<ManualMigrationProtocolDetails {...props} />), {wrapper});
+    render(wrapManualMigrationDetails(<ManualMigrationProtocolDetails {...props} />));
     activate(4);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     activate(1);
@@ -164,7 +175,7 @@ describe('manual migration protocol details', () => {
 
   it('resets the gesture on other clicks and revokes the dialog when the flag changes', () => {
     const {props, teamState} = arrange();
-    render(withTheme(<ManualMigrationProtocolDetails {...props} />), {wrapper});
+    render(wrapManualMigrationDetails(<ManualMigrationProtocolDetails {...props} />));
     activate(4);
     fireEvent.click(document.body);
     activate(1);
@@ -182,7 +193,7 @@ describe('manual migration protocol details', () => {
     const {props, repository} = arrange();
     const deferred = Promise.withResolvers<Conversation>();
     repository.updateConversationProtocol.mockReturnValueOnce(deferred.promise);
-    render(withTheme(<ManualMigrationProtocolDetails {...props} />), {wrapper});
+    render(wrapManualMigrationDetails(<ManualMigrationProtocolDetails {...props} />));
     activate();
     const confirm = screen.getByRole('button', {name: 'manualMlsMigrationConfirm'});
     fireEvent.click(confirm);
@@ -222,12 +233,12 @@ describe('manual migration protocol details', () => {
     const {props, repository} = arrange();
     const deferred = Promise.withResolvers<Conversation>();
     repository.updateConversationProtocol.mockReturnValueOnce(deferred.promise);
-    const panel = render(withTheme(<ManualMigrationProtocolDetails {...props} />), {wrapper});
+    const panel = render(wrapManualMigrationDetails(<ManualMigrationProtocolDetails {...props} />));
     activate();
     fireEvent.click(screen.getByRole('button', {name: 'manualMlsMigrationConfirm'}));
     panel.unmount();
 
-    render(withTheme(<ManualMigrationProtocolDetails {...props} />), {wrapper});
+    render(wrapManualMigrationDetails(<ManualMigrationProtocolDetails {...props} />));
     activate();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(repository.updateConversationProtocol).toHaveBeenCalledTimes(1);
@@ -247,7 +258,7 @@ describe('manual migration protocol details', () => {
         groupId: 'group',
       });
     });
-    render(withTheme(<ManualMigrationProtocolDetails {...props} />), {wrapper});
+    render(wrapManualMigrationDetails(<ManualMigrationProtocolDetails {...props} />));
     activate();
     fireEvent.click(screen.getByRole('button', {name: 'manualMlsMigrationConfirm'}));
     await waitFor(() => {
@@ -259,7 +270,7 @@ describe('manual migration protocol details', () => {
   it('keeps the shared Mixed state visible after establishment fails and retries from Mixed', async () => {
     const {props, repository} = arrange();
     repository.tryEstablishingMLSGroup.mockRejectedValueOnce('offline');
-    render(withTheme(<ManualMigrationProtocolDetails {...props} />), {wrapper});
+    render(wrapManualMigrationDetails(<ManualMigrationProtocolDetails {...props} />));
     activate();
     fireEvent.click(screen.getByRole('button', {name: 'manualMlsMigrationConfirm'}));
     await waitFor(() => {
@@ -287,11 +298,11 @@ describe('manual migration protocol details', () => {
     const {props, repository} = arrange();
     const deferred = Promise.withResolvers<Conversation>();
     repository.updateConversationProtocol.mockReturnValueOnce(deferred.promise);
-    const panel = render(withTheme(<ManualMigrationProtocolDetails {...props} />), {wrapper});
+    const panel = render(wrapManualMigrationDetails(<ManualMigrationProtocolDetails {...props} />));
     activate();
     fireEvent.click(screen.getByRole('button', {name: 'manualMlsMigrationConfirm'}));
     panel.unmount();
-    render(withTheme(<ManualMigrationProtocolDetails {...props} />), {wrapper});
+    render(wrapManualMigrationDetails(<ManualMigrationProtocolDetails {...props} />));
     await act(async () => {
       deferred.resolve(
         ConversationMapper.updateProperties(props.conversation, {
@@ -311,7 +322,7 @@ describe('manual migration protocol details', () => {
   it('shows failure in the modal until acknowledged and allows a fresh confirmation', async () => {
     const {props, repository} = arrange();
     repository.updateConversationProtocol.mockRejectedValueOnce({code: 409, label: 'migration-rejected'});
-    render(withTheme(<ManualMigrationProtocolDetails {...props} />), {wrapper});
+    render(wrapManualMigrationDetails(<ManualMigrationProtocolDetails {...props} />));
     activate();
     fireEvent.click(screen.getByRole('button', {name: 'manualMlsMigrationConfirm'}));
     await waitFor(() => {

@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNonEmptyArray} from '@sindresorhus/is';
 import {Task, result, task} from 'true-myth';
 
@@ -70,11 +71,13 @@ import {
   ConversationMLSMessageAddEvent,
   ConversationMLSWelcomeEvent,
 } from '../../../../apiClient/event/conversationEvent';
+import {BackendError} from '../../../../apiClient/http/backendError';
+import {BackendErrorLabel} from '../../../../apiClient/http/backendErrorLabel';
 import {QualifiedId} from '../../../../apiClient/user/qualifiedId';
 import {Converter} from '../../../../commons/base64/converter';
 import {Decoder} from '../../../../commons/base64/decoder';
 import {Encoder} from '../../../../commons/base64/encoder';
-import {TypedEventEmitter} from '../../../../commons/TypedEventEmitter/TypedEventEmitter';
+import {TypedEventEmitter} from '../../../../commons/typedEventEmitter/typedEventEmitter';
 import {TimeUtil} from '../../../../commons/util';
 import {getLogger} from '../../../../logger/getLogger';
 import {AddUsersFailure, AddUsersFailureReasons, KeyPackageClaimUser} from '../../../conversation';
@@ -160,6 +163,7 @@ export class MLSService extends TypedEventEmitter<Events> {
     private readonly coreCryptoClient: CoreCrypto,
     private readonly coreDatabase: CoreDatabase,
     private readonly recurringTaskScheduler: RecurringTaskScheduler,
+    private readonly fireAndForgetInvoker: FireAndForgetInvoker,
   ) {
     super();
 
@@ -428,6 +432,12 @@ export class MLSService extends TypedEventEmitter<Events> {
         reason: serializeAbortReason({
           message: UPLOAD_COMMIT_BUNDLE_ABORT_REASONS.BROKEN_MLS_CONVERSATION,
         }),
+      });
+    }
+
+    if (error instanceof BackendError && error.label === BackendErrorLabel.MLS_COMMIT_MISSING_REFERENCES) {
+      return MlsTransportError.MessageRejected.new({
+        reason: serializeAbortReason({message: UPLOAD_COMMIT_BUNDLE_ABORT_REASONS.MLS_COMMIT_MISSING_REFERENCES}),
       });
     }
 
@@ -1323,6 +1333,7 @@ export class MLSService extends TypedEventEmitter<Events> {
 
   private registerPendingProposalsTask(groupId: string, firingDate: number): void {
     TaskScheduler.addTask({
+      fireAndForgetInvoker: this.fireAndForgetInvoker,
       task: () => {
         this.logger.info('Trying to commit pending proposals from scheduled task', {groupId});
         return this.runPendingProposalsTask(groupId);

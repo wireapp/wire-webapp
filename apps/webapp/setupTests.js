@@ -27,6 +27,7 @@ import 'core-js/stable/structured-clone';
 import 'fake-indexeddb/auto';
 import 'jest-canvas-mock';
 import '@testing-library/jest-dom';
+import {container} from 'tsyringe';
 
 /**
  * ---------------------------------------------------------------------------
@@ -62,3 +63,28 @@ jest.mock('axios');
 jest.mock('@formkit/auto-animate/react');
 jest.mock('react-pdf');
 jest.mock('@wireapp/core-crypto');
+
+const {
+  createExecutingFireAndForgetInvokerForTest,
+  expectFireAndForgetInvokerErrorsForTest,
+} = require('./src/script/commons/util/testUtils');
+const {APIClient} = require('./src/script/service/apiClientSingleton');
+const {Core} = require('./src/script/service/coreSingleton');
+const {registerApplicationTestServices} = require('./src/script/util/test/registerApplicationTestServices');
+const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+const disposeApplicationTestServices = registerApplicationTestServices({
+  apiClientToken: APIClient,
+  container,
+  coreToken: Core,
+  createApiClient() {
+    return new APIClient({fireAndForgetInvoker});
+  },
+  createCore(apiClient) {
+    return new Core(apiClient, fireAndForgetInvoker);
+  },
+});
+afterAll(async function disposeApplicationTestServicesAfterJestSuite() {
+  disposeApplicationTestServices();
+
+  await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker);
+});

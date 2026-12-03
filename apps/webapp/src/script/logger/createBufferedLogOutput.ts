@@ -20,14 +20,19 @@
 import type {Clock, TimeoutIdentifier} from '@enormora/clock/clock';
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isUndefined} from '@sindresorhus/is';
+import {task, type Unit, type Task} from 'true-myth';
 
 import type {LogOutput} from './logOutput';
 import type {LogPersistenceConfiguration} from './logPersistenceConfiguration';
 
 type BufferedLogOutputOptions = {
-  readonly append: (lines: readonly string[]) => Promise<void>;
+  readonly append: (lines: readonly string[]) => Promise<void | 'dropped'>;
   readonly clock: Pick<Clock, 'setTimeout' | 'clearTimeout'>;
-  readonly configuration: LogPersistenceConfiguration;
+  readonly configuration: Pick<
+    LogPersistenceConfiguration,
+    'maximumFileBytes' | 'maximumTotalBytes' | 'maximumPendingBytes' | 'batchTargetBytes' | 'flushIntervalMilliseconds'
+  >;
+  readonly maximumBatchRecords: number;
 };
 
 type PendingRecord = {readonly line: string; readonly sizeBytes: number};
@@ -46,8 +51,18 @@ export type BufferedLogOutput = {
   readonly getStatistics: () => LogPersistenceStatistics;
 };
 
-export function createBufferedLogOutput(options: BufferedLogOutputOptions): BufferedLogOutput {
-  const {append, clock, configuration} = options;
+export type LogOutputTransitionFailure = 'unavailable' | 'busy' | 'drain-failed' | 'operation-failed';
+
+export type LogOutputTransition = Task<Unit, LogOutputTransitionFailure>;
+
+type LogOutputTransitionOperation = () => LogOutputTransition;
+
+type BufferedLogOutputWithBarrier = BufferedLogOutput & {
+  readonly runWithWriteBarrier: (operation: LogOutputTransitionOperation) => LogOutputTransition;
+};
+
+export function createBufferedLogOutput(options: BufferedLogOutputOptions): BufferedLogOutputWithBarrier {
+  const {append, clock, configuration, maximumBatchRecords} = options;
   const encoder = new TextEncoder();
   const maximumRecordBytes = Math.min(
     configuration.maximumFileBytes,
@@ -65,6 +80,8 @@ export function createBufferedLogOutput(options: BufferedLogOutputOptions): Buff
   let timer: TimeoutIdentifier | undefined;
   let draining: Promise<void> | undefined;
   let flushRequested = false;
+  let barrierClosed = false;
+  let transition: LogOutputTransition | undefined;
   const fireAndForgetInvoker = createFireAndForgetInvoker({
     reportError() {
       failures += 1;
@@ -87,9 +104,13 @@ export function createBufferedLogOutput(options: BufferedLogOutputOptions): Buff
     return isUndefined(timer) && isUndefined(draining);
   }
 
+  function shouldFlushImmediately(): boolean {
+    return pendingBytes >= configuration.batchTargetBytes || pending.length >= maximumBatchRecords;
+  }
+
   function scheduleFlush(): void {
     if (pending.length > 0 && shouldScheduleFlush()) {
-      if (pendingBytes >= configuration.batchTargetBytes) {
+      if (shouldFlushImmediately()) {
         fireAndForgetInvoker.fireAndForget(() => {
           return startDrain(false);
         });
@@ -117,6 +138,9 @@ export function createBufferedLogOutput(options: BufferedLogOutputOptions): Buff
         const batch: PendingRecord[] = [];
         const maximumBatchBytes = Math.min(configuration.maximumFileBytes, configuration.maximumTotalBytes);
         for (const record of pending) {
+          if (batch.length === maximumBatchRecords) {
+            break;
+          }
           if (inFlightBytes + record.sizeBytes > maximumBatchBytes) {
             break;
           }
@@ -127,11 +151,14 @@ export function createBufferedLogOutput(options: BufferedLogOutputOptions): Buff
         pending = pending.slice(batch.length);
         pendingBytes -= inFlightBytes;
         try {
-          await append(
+          const outcome = await append(
             batch.map(record => {
               return record.line;
             }),
           );
+          if (outcome === 'dropped') {
+            droppedRecords += batch.length;
+          }
         } catch {
           failures += 1;
           suspended = true;
@@ -162,7 +189,7 @@ export function createBufferedLogOutput(options: BufferedLogOutputOptions): Buff
   }
 
   function write(line: string): void {
-    if (disposed || suspended) {
+    if (shouldDropIncomingRecord()) {
       droppedRecords += 1;
 
       return;
@@ -199,17 +226,70 @@ export function createBufferedLogOutput(options: BufferedLogOutputOptions): Buff
 
     pending.push({line: terminatedLine, sizeBytes});
     pendingBytes += sizeBytes;
-    if (pendingBytes >= configuration.batchTargetBytes) {
+    if (shouldFlushImmediately()) {
       clearTimer();
     }
 
     scheduleFlush();
   }
 
+  function shouldDropIncomingRecord(): boolean {
+    return disposed || suspended || barrierClosed;
+  }
+
   async function flush(): Promise<void> {
+    if (barrierClosed) {
+      await transition;
+
+      return;
+    }
+
     // Explicit calls provide one recovery opportunity; failures never start a retry loop.
     suspended = false;
     await startDrain(true);
+  }
+
+  function runWithWriteBarrier(operation: LogOutputTransitionOperation): LogOutputTransition {
+    if (disposed) {
+      return task.reject('unavailable');
+    }
+    if (!isUndefined(transition)) {
+      return task.reject('busy');
+    }
+
+    // Close admission synchronously, before awaiting any earlier worker acknowledgement.
+    barrierClosed = true;
+    transition = drainAndTransition(operation);
+
+    return transition;
+  }
+
+  function drainAndTransition(operation: LogOutputTransitionOperation): LogOutputTransition {
+    return task
+      .tryOr<void, LogOutputTransitionFailure>('operation-failed', () => {
+        suspended = false;
+
+        return startDrain(true);
+      })
+      .andThen(() => {
+        if (suspended) {
+          return task.reject<Unit, LogOutputTransitionFailure>('drain-failed');
+        }
+
+        return operation();
+      })
+      .inspect(() => {
+        barrierClosed = false;
+        transition = undefined;
+      })
+      .inspectRejected(failure => {
+        if (failure !== 'drain-failed') {
+          failures += 1;
+          suspended = true;
+        }
+
+        transition = undefined;
+      });
   }
 
   async function dispose(): Promise<void> {
@@ -219,8 +299,13 @@ export function createBufferedLogOutput(options: BufferedLogOutputOptions): Buff
   }
 
   function getStatistics(): LogPersistenceStatistics {
-    return {droppedRecords, failures, pendingBytes: pendingBytes + inFlightBytes, suspended};
+    return {
+      droppedRecords,
+      failures,
+      pendingBytes: pendingBytes + inFlightBytes,
+      suspended: suspended || barrierClosed,
+    };
   }
 
-  return {write, flush, dispose, getStatistics};
+  return {write, flush, dispose, getStatistics, runWithWriteBarrier};
 }

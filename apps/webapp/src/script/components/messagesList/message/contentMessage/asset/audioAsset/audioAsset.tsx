@@ -19,6 +19,7 @@
 
 import {useEffect, useState, type FunctionComponent} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isUndefined} from '@sindresorhus/is';
 import cx from 'classnames';
 import {container} from 'tsyringe';
@@ -29,7 +30,7 @@ import {RestrictedAudio} from './restrictedAudio/restrictedAudio';
 import {AssetTransferState} from '../../../../../../repositories/assets/assetTransferState';
 import type {ContentMessage} from '../../../../../../repositories/entity/message/contentMessage';
 import type {FileAsset} from '../../../../../../repositories/entity/message/fileAsset';
-import {TeamState} from '../../../../../../repositories/team/TeamState';
+import {TeamState} from '../../../../../../repositories/team/teamState';
 import {useKoSubscribableChildren} from '../../../../../../util/componentUtil';
 import {getLogger} from '../../../../../../util/logger';
 import {formatSeconds} from '../../../../../../util/timeUtil';
@@ -43,6 +44,7 @@ import {AssetUrl, useAssetTransfer} from '../common/useAssetTransfer/useAssetTra
 const logger = getLogger('AudioAssetComponent');
 
 interface AudioAssetProps {
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
   className?: string;
   /* Does the asset have a visible header? */
   hasHeader?: boolean;
@@ -52,6 +54,7 @@ interface AudioAssetProps {
 }
 
 export const AudioAsset: FunctionComponent<AudioAssetProps> = ({
+  fireAndForgetInvoker,
   message,
   className,
   hasHeader = false,
@@ -77,7 +80,9 @@ export const AudioAsset: FunctionComponent<AudioAssetProps> = ({
 
   const onPlayButtonClicked = async (): Promise<void> => {
     if (!isUndefined(audioSrc)) {
-      audioElement?.play();
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await audioElement?.play();
+      });
     } else {
       asset.status(AssetTransferState.DOWNLOADING);
       try {
@@ -145,6 +150,7 @@ export const AudioAsset: FunctionComponent<AudioAssetProps> = ({
                           <AudioSeekBar audioElement={audioElement} asset={asset} disabled={isUndefined(audioSrc)} />
                         ) : (
                           <SeekBar
+                            fireAndForgetInvoker={fireAndForgetInvoker}
                             dark
                             mediaElement={audioElement}
                             disabled={isUndefined(audioSrc)}

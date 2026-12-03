@@ -20,7 +20,10 @@
 import {act, renderHook, waitFor} from '@testing-library/react';
 import {JobsTaskStatus} from 'cells-sdk-ts';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
+import {isUndefined} from '@sindresorhus/is';
 import type {CellsRepository} from '../../../../repositories/cells/cellsRepository';
+import type {SharedDriveMoveStatus} from '../sharedDriveUploadStatusContext';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../page/testSupport/rootContextTestSupport';
 
 import {
   usePermanentDeleteReconciliation,
@@ -36,9 +39,20 @@ interface ReconciliationTestSetup {
   readonly onRefreshAndReportSuccess: jest.Mock;
   readonly onDeleteCompleted: jest.Mock;
   readonly onReconciliationCompleted: jest.Mock;
+  readonly onReviewResolved: jest.Mock;
   readonly reportError: jest.Mock;
+  readonly onContinueAfterViewLeave: jest.Mock;
   readonly options: UsePermanentDeleteReconciliationOptions;
 }
+
+const deleteStatus: SharedDriveMoveStatus = {
+  id: 'delete-1',
+  conversationQualifiedId: 'conversation-id@wire.test',
+  action: 'permanentDelete',
+  items: [],
+  destinationPath: '',
+  kind: 'processing',
+};
 
 const createOptions = (): ReconciliationTestSetup => {
   const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
@@ -55,10 +69,13 @@ const createOptions = (): ReconciliationTestSetup => {
   const onRefreshAndReportSuccess = jest.fn().mockResolvedValue(true);
   const onDeleteCompleted = jest.fn();
   const onReconciliationCompleted = jest.fn();
+  const onReviewResolved = jest.fn();
   const reportError = jest.fn();
+  const onContinueAfterViewLeave = jest.fn();
   const options = {
     cellsRepository,
     clock,
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
     isCurrentScope: () => {
       return true;
     },
@@ -68,7 +85,9 @@ const createOptions = (): ReconciliationTestSetup => {
     onRefreshAndReportSuccess,
     onDeleteCompleted,
     onReconciliationCompleted,
+    onReviewResolved,
     reportError,
+    onContinueAfterViewLeave,
   };
 
   return {
@@ -80,7 +99,9 @@ const createOptions = (): ReconciliationTestSetup => {
     onRefreshAndReportSuccess,
     onDeleteCompleted,
     onReconciliationCompleted,
+    onReviewResolved,
     reportError,
+    onContinueAfterViewLeave,
     options,
   };
 };
@@ -97,7 +118,7 @@ describe('usePermanentDeleteReconciliation', () => {
     });
 
     await act(async () => {
-      await result.current.deletePermanently(['selected-node'], 'bin-scope', '/recycle_bin');
+      await result.current.deletePermanently(['selected-node'], 'bin-scope', '/recycle_bin', deleteStatus);
     });
 
     expect(deleteNodes).toHaveBeenCalledWith({uuids: ['selected-node'], permanently: true});
@@ -107,7 +128,8 @@ describe('usePermanentDeleteReconciliation', () => {
   });
 
   it('ignores a delete response that resolves after the hook unmounts', async () => {
-    const {deleteNodes, onRefresh, onDeleteCompleted, onRefreshAndReportSuccess, options} = createOptions();
+    const {deleteNodes, onRefresh, onDeleteCompleted, onRefreshAndReportSuccess, onContinueAfterViewLeave, options} =
+      createOptions();
     let resolveDelete: ((response: {Status: 'Performed'; BackgroundActions: []}) => void) | undefined;
     deleteNodes.mockImplementation(() => {
       return new Promise(resolve => {
@@ -120,7 +142,7 @@ describe('usePermanentDeleteReconciliation', () => {
 
     let deleteRequest: Promise<void> | undefined;
     act(() => {
-      deleteRequest = result.current.deletePermanently(['selected-node'], 'bin-scope', '/recycle_bin');
+      deleteRequest = result.current.deletePermanently(['selected-node'], 'bin-scope', '/recycle_bin', deleteStatus);
     });
     unmount();
 
@@ -132,6 +154,64 @@ describe('usePermanentDeleteReconciliation', () => {
     expect(onDeleteCompleted).not.toHaveBeenCalled();
     expect(onRefresh).not.toHaveBeenCalled();
     expect(onRefreshAndReportSuccess).not.toHaveBeenCalled();
+    expect(onContinueAfterViewLeave).toHaveBeenCalledWith({
+      kind: 'terminal',
+      status: deleteStatus,
+      statusKind: 'completed',
+    });
+  });
+
+  it('hands a background delete job to the app after unmount', async () => {
+    const {deleteNodes, onContinueAfterViewLeave, options} = createOptions();
+    let resolveDelete:
+      ((response: {Status: 'Background'; BackgroundActions: {Name: string; JobUuid: string}[]}) => void) | undefined;
+    deleteNodes.mockImplementation(() => {
+      return new Promise(resolve => {
+        resolveDelete = resolve;
+      });
+    });
+    const {result, unmount} = renderHook(() => {
+      return usePermanentDeleteReconciliation(options);
+    });
+
+    let deleteRequest: Promise<void> | undefined;
+    act(() => {
+      deleteRequest = result.current.deletePermanently(['selected-node'], 'bin-scope', '/recycle_bin', deleteStatus);
+    });
+    unmount();
+    await act(async () => {
+      resolveDelete?.({Status: 'Background', BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}]});
+      await deleteRequest;
+    });
+
+    expect(onContinueAfterViewLeave).toHaveBeenCalledWith({
+      kind: 'background',
+      status: deleteStatus,
+      jobUuids: ['delete-job'],
+    });
+  });
+
+  it('reports an unknown outcome after a finished job remains visible and the view unmounts', async () => {
+    const {getBackgroundActionInfo, onRefreshAndReportSuccess, onContinueAfterViewLeave, options} = createOptions();
+    getBackgroundActionInfo.mockResolvedValue({Status: JobsTaskStatus.Finished});
+    const {result, unmount} = renderHook(() => {
+      return usePermanentDeleteReconciliation(options);
+    });
+
+    await act(async () => {
+      await result.current.deletePermanently(['selected-node'], 'bin-scope', '/recycle_bin', deleteStatus);
+    });
+    await waitFor(() => {
+      expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(1);
+    });
+
+    unmount();
+
+    expect(onContinueAfterViewLeave).toHaveBeenCalledWith({
+      kind: 'terminal',
+      status: deleteStatus,
+      statusKind: 'status-unknown',
+    });
   });
 
   it('times out a pending status read and ignores its late result', async () => {
@@ -147,7 +227,7 @@ describe('usePermanentDeleteReconciliation', () => {
     });
 
     await act(async () => {
-      await result.current.deletePermanently(['selected-node'], 'bin-scope', '/recycle_bin');
+      await result.current.deletePermanently(['selected-node'], 'bin-scope', '/recycle_bin', deleteStatus);
     });
     await waitFor(() => {
       expect(getBackgroundActionInfo).toHaveBeenCalledTimes(1);
@@ -184,7 +264,7 @@ describe('usePermanentDeleteReconciliation', () => {
     });
 
     await act(async () => {
-      await result.current.deletePermanently(['selected-node'], 'bin-scope', '/recycle_bin');
+      await result.current.deletePermanently(['selected-node'], 'bin-scope', '/recycle_bin', deleteStatus);
     });
     await waitFor(() => {
       expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(1);
@@ -233,7 +313,7 @@ describe('usePermanentDeleteReconciliation', () => {
     });
 
     await act(async () => {
-      await result.current.deletePermanently(['selected-node'], 'bin-scope', '/recycle_bin');
+      await result.current.deletePermanently(['selected-node'], 'bin-scope', '/recycle_bin', deleteStatus);
       await waitFor(() => {
         expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(1);
       });
@@ -265,11 +345,16 @@ describe('usePermanentDeleteReconciliation', () => {
 
   it('does not let a stale manual refresh rejection clear the next review deadline', async () => {
     const {clock, onRefreshAndReportSuccess, reportError, options} = createOptions();
+    let shouldDeferManualRefreshes = false;
     const pendingRefreshes: Array<{
       resolve: (wasSuccessful: boolean) => void;
       reject: (error: Error) => void;
     }> = [];
     onRefreshAndReportSuccess.mockImplementation(() => {
+      if (!shouldDeferManualRefreshes) {
+        return Promise.resolve(true);
+      }
+
       return new Promise((resolve, reject) => {
         pendingRefreshes.push({resolve, reject});
       });
@@ -279,7 +364,7 @@ describe('usePermanentDeleteReconciliation', () => {
     });
 
     await act(async () => {
-      await result.current.deletePermanently(['selected-node'], 'bin-scope', '/recycle_bin');
+      await result.current.deletePermanently(['selected-node'], 'bin-scope', '/recycle_bin', deleteStatus);
     });
     await waitFor(() => {
       expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(1);
@@ -287,18 +372,20 @@ describe('usePermanentDeleteReconciliation', () => {
 
     await act(async () => {
       clock.advanceByMilliseconds(19_999);
-      await Promise.resolve();
+      await options.fireAndForgetInvoker.waitUntilAllSettled();
     });
     expect(result.current.isReconciling).toBe(true);
 
     await act(async () => {
       clock.advanceByMilliseconds(1);
-      await Promise.resolve();
+      await options.fireAndForgetInvoker.waitUntilAllSettled();
     });
     expect(result.current.isReconciling).toBe(false);
 
+    shouldDeferManualRefreshes = true;
+    let firstManualRefresh: Promise<void> = Promise.resolve();
     await act(async () => {
-      void result.current.refreshReview();
+      firstManualRefresh = result.current.refreshReview();
       await Promise.resolve();
     });
     expect(result.current.isRefreshingReview).toBe(true);
@@ -310,15 +397,20 @@ describe('usePermanentDeleteReconciliation', () => {
       expect(result.current.isRefreshingReview).toBe(false);
     });
 
+    let secondManualRefresh: Promise<void> = Promise.resolve();
     await act(async () => {
-      void result.current.refreshReview();
+      secondManualRefresh = result.current.refreshReview();
       await Promise.resolve();
     });
     expect(result.current.isRefreshingReview).toBe(true);
     const staleRefreshError = new Error('expired manual refresh failed');
+    const firstRefreshSettlement = pendingRefreshes.at(0);
+    if (isUndefined(firstRefreshSettlement)) {
+      throw new Error('Expected the first manual refresh to be pending');
+    }
     await act(async () => {
-      pendingRefreshes[1].reject(staleRefreshError);
-      await Promise.resolve();
+      firstRefreshSettlement.reject(staleRefreshError);
+      await firstManualRefresh;
     });
 
     expect(reportError).toHaveBeenCalledWith(staleRefreshError);
@@ -332,7 +424,12 @@ describe('usePermanentDeleteReconciliation', () => {
 
     await act(async () => {
       clock.advanceByMilliseconds(1);
-      await Promise.resolve();
+      const secondRefreshSettlement = pendingRefreshes.at(1);
+      if (isUndefined(secondRefreshSettlement)) {
+        throw new Error('Expected the second manual refresh to be pending');
+      }
+      secondRefreshSettlement.resolve(true);
+      await secondManualRefresh;
     });
     expect(result.current.isRefreshingReview).toBe(false);
   });

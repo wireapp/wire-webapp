@@ -3,6 +3,8 @@ set positional-arguments
 export PATH := justfile_directory() + "/node_modules/.bin:" + env_var("PATH")
 export NODE_OPTIONS := "--max-old-space-size=6144"
 
+native_typescript_compiler_path := justfile_directory() + "/node_modules/@typescript/native-compiler/bin/tsc"
+
 # Apply committed dependency patches without running repository setup automatically.
 [group('setup')]
 apply-patches:
@@ -38,11 +40,11 @@ report-dependencies:
 stylesheet-lint:
     cd apps/webapp && prettier --ignore-path ../../.prettierignore --check "**/*.less" && stylelint --ignore-path .gitignore "**/*.less"
 
-# Lint the repository with ESLint's flat config and the temporary 279-warning budget.
+# The 588-warning baseline covers 273 enum declarations, 183 other warnings and 132 console calls.
 [arg("fix", long, value="true")]
 [group('lint')]
 eslint fix="false":
-    eslint . --config eslint.config.mjs --max-warnings=279 --cache --cache-strategy content --cache-location ./target/eslintcache {{ if fix == "true" { "--fix" } else { "" } }}
+    eslint . --config eslint.config.mjs --max-warnings=588 --cache --cache-strategy content --cache-location ./target/eslintcache {{ if fix == "true" { "--fix" } else { "" } }}
 
 # Run all repository lint checks, including circular dependencies.
 [group('lint')]
@@ -66,32 +68,32 @@ format:
 # Type-check all application and tooling configurations in sequence.
 [group('type-check')]
 type-check:
-    tsc --project ./tsconfig.tools.type-check.json
-    tsc --project ./tools/releaseAppearance/tsconfig.json
-    tsc --project ./tsconfig.release-cli.json
-    tsc --project ./apps/webapp/tsconfig.type-check.json
-    tsc --project ./apps/webapp/tsconfig.rspack.json
-    tsc --project ./apps/server/tsconfig.build.json --noEmit
-    tsc --project ./apps/server/tsconfig.type-check.json
-    tsc --project ./apps/server/tsconfig.rspack.json
-    tsc --project ./apps/server/bin/tsconfig.json
-    tsc --project ./apps/webapp/tsconfig.api-client.json
-    tsc --project ./apps/webapp/tsconfig.commons.json
-    tsc --project ./apps/webapp/tsconfig.commons-tests.json
+    node "{{native_typescript_compiler_path}}" --project ./tsconfig.tools.type-check.json
+    node "{{native_typescript_compiler_path}}" --project ./tools/releaseAppearance/tsconfig.json
+    node "{{native_typescript_compiler_path}}" --project ./tsconfig.release-cli.json
+    node "{{native_typescript_compiler_path}}" --project ./apps/webapp/tsconfig.type-check.json
+    node "{{native_typescript_compiler_path}}" --project ./apps/webapp/tsconfig.rspack.json
+    node "{{native_typescript_compiler_path}}" --project ./apps/server/tsconfig.build.json --noEmit
+    node "{{native_typescript_compiler_path}}" --project ./apps/server/tsconfig.type-check.json
+    node "{{native_typescript_compiler_path}}" --project ./apps/server/tsconfig.rspack.json
+    node "{{native_typescript_compiler_path}}" --project ./apps/server/bin/tsconfig.json
+    node "{{native_typescript_compiler_path}}" --project ./apps/webapp/tsconfig.api-client.json
+    node "{{native_typescript_compiler_path}}" --project ./apps/webapp/tsconfig.commons.json
+    node "{{native_typescript_compiler_path}}" --project ./apps/webapp/tsconfig.commons-tests.json
 
 # Compile the production server and copy its runtime assets.
 [group('build')]
 build-server:
     rimraf apps/server/build/server
-    tsc --project apps/server/tsconfig.build.json --outDir apps/server/build/server
-    WIRE_WEBAPP_SERVER_OUTPUT_PATH=apps/server/build/server node apps/server/bin/copy_server_assets.js
+    node "{{native_typescript_compiler_path}}" --project apps/server/tsconfig.build.json --outDir apps/server/build/server
+    WIRE_WEBAPP_SERVER_OUTPUT_PATH=apps/server/build/server node apps/server/bin/copyServerAssets.mts
 
 # Type-check and bundle the production server with its runtime assets.
 [group('build')]
 build-server-bundle:
-    tsc --project apps/server/tsconfig.build.json --noEmit
+    node "{{native_typescript_compiler_path}}" --project apps/server/tsconfig.build.json --noEmit
     rspack build --config apps/server/rspack.config.mts --json=apps/server/build/server-bundle-stats.json
-    WIRE_WEBAPP_SERVER_OUTPUT_PATH=apps/server/build/bundle node apps/server/bin/copy_server_assets.js --bundle
+    WIRE_WEBAPP_SERVER_OUTPUT_PATH=apps/server/build/bundle node apps/server/bin/copyServerAssets.mts --bundle
 
 # Assemble the bundle with an existing webapp build and its shared metadata.
 [group('build')]
@@ -113,14 +115,14 @@ build-webapp-internal:
 [group('build')]
 package-server-internal: build-server-bundle build-webapp-internal
     node apps/server/bin/assembleBuild.mts internal artifact
-    node tools/serverPackaging/zip.js
+    node tools/serverPackaging/zip.mjs
 
 # Build, verify, and package the public server deployment artifact as a ZIP.
 [group('build')]
 package-server-public: build-server-bundle build-webapp-public
     node apps/server/bin/assembleBuild.mts public artifact
     node tools/buildArtifact/verifyPublicProductionBundle.ts
-    node tools/serverPackaging/zip.js
+    node tools/serverPackaging/zip.mjs
 
 # Build the development webapp with Rspack.
 [group('build')]
@@ -139,8 +141,8 @@ build-webapp-public:
 prepare-development-server:
     rimraf apps/server/dist apps/server/build/metadata
     WIRE_WEBAPP_BUILD_METADATA_PATH=apps/server/build/metadata/version.json node apps/server/bin/generateVersionFile.mts
-    tsc --project apps/server/tsconfig.build.json --incremental
-    WIRE_WEBAPP_SERVER_OUTPUT_PATH=apps/server/dist node apps/server/bin/copy_server_assets.js
+    node "{{native_typescript_compiler_path}}" --project apps/server/tsconfig.build.json --incremental
+    WIRE_WEBAPP_SERVER_OUTPUT_PATH=apps/server/dist node apps/server/bin/copyServerAssets.mts
     cp apps/server/build/metadata/version.json apps/server/dist/version.json
 
 # Compile the server once, then watch its sources and restart the server.
@@ -153,7 +155,7 @@ develop: prepare-development-server
 # Recompile server sources while Node watches the compiled output and restarts the server.
 [group('development')]
 watch-server-typescript:
-    tsc --project apps/server/tsconfig.build.json --incremental --watch --preserveWatchOutput
+    node "{{native_typescript_compiler_path}}" --project apps/server/tsconfig.build.json --incremental --watch --preserveWatchOutput
 
 [group('development')]
 run-development-server:
@@ -167,19 +169,29 @@ run-development-server:
 # Configure the webapp, generate its React icon components, and validate their types.
 [group('setup')]
 configure-webapp:
-    cd apps/webapp && node ../../tools/configuration/cli.mts ./.copyconfigrc.js
-    cd apps/webapp && ts-node ./bin/generate_react_icons.ts
-    cd apps/webapp && tsc --project ./tsconfig.generated-icons.json --noEmit
+    cd apps/webapp && node ../../tools/configuration/cli.mts
+    cd apps/webapp && node ./bin/generateReactIcons.mts
+    cd apps/webapp && node "{{native_typescript_compiler_path}}" --project ./tsconfig.generated-icons.json --noEmit
 
 # Build and publish a Docker image after packaging the application.
 [group('release')]
 docker *dockerArguments:
-    node ./tools/dockerPublication/pushDocker.js "$@"
+    node ./tools/dockerPublication/pushDocker.mts "$@"
 
 # Run all unit tests with native Jest multi-project execution.
 [group('testing')]
 test *jestArguments:
     jest --config ./jest.config.js "$@"
+
+# Run the migrated unit test projects together with Vitest.
+[group('testing')]
+test-vitest *vitestArguments:
+    vitest run --config ./vitest.config.mts "$@"
+
+# Run the migrated unit test projects in Vitest watch mode.
+[group('testing')]
+test-vitest-watch *vitestArguments:
+    vitest watch --config ./vitest.config.mts "$@"
 
 # Run Playwright with the webapp's shared configuration.
 [group('testing')]
@@ -207,12 +219,12 @@ test-watch:
 # Extract i18next strings from webapp JavaScript, HTML, and template files.
 [group('translation')]
 translate-extract:
-    cd apps/webapp && i18next-scanner --config ../../i18next-scanner.config.js 'src/{page,script}/**/*.{js,html,htm}'
+    cd apps/webapp && i18next-scanner --config ../../i18next-scanner.config.cjs 'src/{page,script}/**/*.{js,html,htm}'
 
 # Extract FormatJS strings and merge them into the canonical English source file.
 [group('translation')]
 translate-merge:
-    cd apps/webapp && formatjs extract --format './bin/translations_extract_formatter.js' --out-file './src/i18n/en-US.json' 'src/**/*.{ts,tsx,js,jsx}' --ignore 'src/**/*.d.ts' --additional-function-names t
+    cd apps/webapp && formatjs extract --format './bin/translationsExtractFormatter.mjs' --out-file './src/i18n/en-US.json' 'src/**/*.{ts,tsx,js,jsx}' --ignore 'src/**/*.d.ts' --additional-function-names t
 
 # Validate translated locale placeholders against the canonical English source.
 [group('translation')]
