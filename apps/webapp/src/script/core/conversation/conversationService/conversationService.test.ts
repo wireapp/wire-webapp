@@ -1285,12 +1285,27 @@ describe('ConversationService', () => {
       return openDB(name);
     }
 
-    it('recovers persisted MLS team groups after upgrade while preserving legitimate blacklist entries', async () => {
+    it('recovers persisted MLS team groups after metadata changes while preserving legitimate blacklist entries', async () => {
       const affected = recoveryConversation('affected');
+      const renamed = recoveryConversation('renamed', {name: 'Renamed after being blacklisted'});
+      const expanded = recoveryConversation('expanded', {
+        members: {
+          others: [
+            {id: 'other-user', status: 0},
+            {id: 'new-member', status: 0},
+          ],
+        },
+      });
+      const selfOnly = recoveryConversation('self-only', {members: {others: []}});
       const proteus = recoveryConversation('proteus', {protocol: CONVERSATION_PROTOCOL.PROTEUS});
       const canonical = recoveryConversation('canonical', {type: CONVERSATION_TYPE.ONE_TO_ONE, team: undefined});
-      const named = recoveryConversation('named', {name: 'Group name'});
-      const candidates = [affected, proteus, canonical, named];
+      const teamless = recoveryConversation('teamless', {team: undefined});
+      const recovered = [affected, renamed, expanded, selfOnly];
+      const preserved = [proteus, canonical, teamless];
+      const candidates = [...recovered, ...preserved];
+      const recoveredIds = recovered.map(conversation => {
+        return conversation.qualified_id;
+      });
       const ids = candidates.map(conversation => {
         return conversation.qualified_id;
       });
@@ -1312,22 +1327,28 @@ describe('ConversationService', () => {
 
         const result = await service.getConversations();
 
-        expect(result.found).toEqual([affected]);
-        expect(await db.getAll('conversationBlacklist')).toEqual(expect.arrayContaining(ids.slice(1)));
+        expect(result.found).toEqual(recovered);
+        expect(await db.getAll('conversationBlacklist')).toEqual(
+          expect.arrayContaining(
+            preserved.map(conversation => {
+              return conversation.qualified_id;
+            }),
+          ),
+        );
         expect(await db.getAll('conversationBlacklist')).toHaveLength(3);
         expect(await db.getAll('mlsTeamGroupBlacklistRecovery')).toEqual([]);
         expect(getByIds).toHaveBeenNthCalledWith(1, expect.arrayContaining(ids));
-        expect(getByIds).toHaveBeenNthCalledWith(2, [affected.qualified_id]);
+        expect(getByIds).toHaveBeenNthCalledWith(2, recoveredIds);
 
         const [restarted, {apiClient: restartedClient}] = await buildConversationService(db);
         const restartedFetch = testMocks
           .spyOn(restartedClient.api.conversation, 'getConversationsByQualifiedIds')
-          .mockResolvedValue({found: [affected]});
+          .mockResolvedValue({found: recovered});
         testMocks.spyOn(restartedClient.api.conversation, 'getQualifiedConversationIds').mockResolvedValue(ids);
 
-        expect((await restarted.getConversations()).found).toEqual([affected]);
+        expect((await restarted.getConversations()).found).toEqual(recovered);
         expect(restartedFetch).toHaveBeenCalledTimes(1);
-        expect(restartedFetch).toHaveBeenCalledWith([affected.qualified_id]);
+        expect(restartedFetch).toHaveBeenCalledWith(recoveredIds);
       } finally {
         db.close();
         await deleteIndexedDb(db.name);

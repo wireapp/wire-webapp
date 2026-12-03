@@ -275,14 +275,13 @@ export class ConversationService extends TypedEventEmitter<Events> {
         transaction.done,
         ...checked.map(async id => {
           const conversation = conversations.get(stringifyQualifiedId(id));
-          // This is the legacy shape that the old Proteus filter incorrectly blacklisted.
+          // An accessible MLS team group must not remain on the pre-upgrade blacklist.
+          // Its name and membership may have changed since the old Proteus filter hid it.
           const isAffectedGroup =
             !isUndefined(conversation) &&
             conversation.protocol === CONVERSATION_PROTOCOL.MLS &&
             conversation.type === CONVERSATION_TYPE.REGULAR &&
-            isNonEmptyString(conversation.team) &&
-            !isNonEmptyString(conversation.name) &&
-            conversation.members.others.length === 1;
+            isNonEmptyString(conversation.team);
 
           if (isAffectedGroup) {
             const blacklisted = await transaction.objectStore('conversationBlacklist').get(id.id);
