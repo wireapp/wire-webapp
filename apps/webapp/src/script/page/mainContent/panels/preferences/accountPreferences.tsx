@@ -94,7 +94,7 @@ export const AccountPreferences: FunctionComponent<AccountPreferencesProps> = ({
   conversationState = container.resolve(ConversationState),
 }: AccountPreferencesProps) => {
   const core = container.resolve(Core);
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {isTeam, teamName, isProfileLinkEnabled} = useKoSubscribableChildren(teamState, [
     'isTeam',
     'teamName',
@@ -118,7 +118,13 @@ export const AccountPreferences: FunctionComponent<AccountPreferencesProps> = ({
     Config.getConfig().FEATURE.ENABLE_TEAM_CREATION &&
     core.backendFeatures.version >= Config.getConfig().MIN_TEAM_CREATION_SUPPORTED_API_VERSION;
 
-  const richFields = useEnrichedFields(selfUser, {addDomain: showDomain, addEmail: false}, translate);
+  const richFields = useEnrichedFields({
+    user: selfUser,
+    addDomain: showDomain,
+    addEmail: false,
+    translate,
+    fireAndForgetInvoker,
+  });
   const domain = selfUser.domain;
 
   const clickOnLeaveGuestRoom = (): void => {
@@ -130,7 +136,9 @@ export const AccountPreferences: FunctionComponent<AccountPreferencesProps> = ({
           action: async (): Promise<void> => {
             try {
               await conversationRepository.leaveGuestRoom();
-              void clientRepository.logoutClient();
+              fireAndForgetInvoker.fireAndForget(async () => {
+                await clientRepository.logoutClient();
+              });
             } catch (error: unknown) {
               logger.warn('Error while leaving room', {error});
             }

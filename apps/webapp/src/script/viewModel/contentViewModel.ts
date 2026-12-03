@@ -17,11 +17,11 @@
  *
  */
 
-import {isEmptyArray, isNonEmptyArray, isNull, isUndefined} from '@sindresorhus/is';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {isEmptyArray, isError, isNonEmptyArray, isNull, isUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 import ko from 'knockout';
 import {container} from 'tsyringe';
-import {isError} from 'underscore';
 
 import type {MainViewModel, ViewModelRepositories} from './mainViewModel';
 
@@ -86,6 +86,7 @@ export class ContentViewModel {
     mainViewModel: MainViewModel,
     public repositories: ViewModelRepositories,
     private readonly translate: Translate,
+    private readonly fireAndForgetInvoker: FireAndForgetInvoker,
   ) {
     this.userState = container.resolve(UserState);
     this.conversationState = container.resolve(ConversationState);
@@ -99,7 +100,9 @@ export class ContentViewModel {
 
     const showMostRecentConversation = (): void => {
       const mostRecentConversation = this.conversationState.getMostRecentConversation();
-      this.showConversation(mostRecentConversation);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.showConversation(mostRecentConversation);
+      });
     };
 
     this.userState.connectRequests.subscribe(requests => {
@@ -295,7 +298,9 @@ export class ContentViewModel {
         this.conversationState.activeConversation(conversationEntity);
       }
 
-      void this.conversationRepository.refreshMLSConversationVerificationState(conversationEntity);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.conversationRepository.refreshMLSConversationVerificationState(conversationEntity);
+      });
       const messageEntity = openFirstSelfMention ? conversationEntity.getFirstUnreadSelfMention() : exposeMessageEntity;
       this.changeConversation(conversationEntity, messageEntity);
       this.showAndNavigate(conversationEntity, openNotificationSettings, filePath);

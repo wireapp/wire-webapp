@@ -20,6 +20,8 @@
 import {GetObjectCommand, S3Client, S3ServiceException} from '@aws-sdk/client-s3';
 import {Upload} from '@aws-sdk/lib-storage';
 import {XhrHttpHandler} from '@aws-sdk/xhr-http-handler';
+import {createClock, type Clock} from '@enormora/clock/clock';
+import {isUndefined} from '@sindresorhus/is';
 import {FetchHttpHandler} from '@smithy/fetch-http-handler';
 
 import {CellsStorage, CellsStorageError} from './cellsStorage';
@@ -31,6 +33,29 @@ interface S3ServiceConfig {
   bucket: string;
   endpoint: string;
   region: string;
+}
+
+type S3ServiceOptions = {
+  readonly accessTokenStore: AccessTokenStore;
+  readonly config: S3ServiceConfig;
+  readonly dependencies?: Partial<S3ServiceDependencies>;
+};
+
+type S3ServiceDependencies = {
+  readonly clock: Clock;
+  readonly createS3Client: (configuration: S3ClientConfiguration) => S3Client;
+  readonly createUpload: (configuration: S3UploadConfiguration) => Pick<Upload, 'on' | 'done'>;
+};
+
+type S3ClientConfiguration = NonNullable<ConstructorParameters<typeof S3Client>[0]>;
+type S3UploadConfiguration = ConstructorParameters<typeof Upload>[0];
+
+function createS3Client(configuration: S3ClientConfiguration): S3Client {
+  return new S3Client(configuration);
+}
+
+function createUpload(configuration: S3UploadConfiguration): Upload {
+  return new Upload(configuration);
 }
 
 export const MAX_QUEUE_SIZE = 3;
@@ -59,14 +84,20 @@ export class S3Service implements CellsStorage {
   private config: S3ServiceConfig;
   private bucket: string;
   private accessTokenStore: AccessTokenStore;
+  private readonly dependencies: S3ServiceDependencies;
   private client: S3Client;
   private currentAccessToken: string | undefined = undefined;
 
-  constructor({config, accessTokenStore}: {config: S3ServiceConfig; accessTokenStore: AccessTokenStore}) {
-    this.config = config;
-    this.bucket = config.bucket;
-    this.accessTokenStore = accessTokenStore;
-    const initialToken = accessTokenStore.getAccessToken();
+  constructor(options: S3ServiceOptions) {
+    this.config = options.config;
+    this.bucket = options.config.bucket;
+    this.accessTokenStore = options.accessTokenStore;
+    this.dependencies = {
+      clock: options.dependencies?.clock ?? createClock(),
+      createS3Client: options.dependencies?.createS3Client ?? createS3Client,
+      createUpload: options.dependencies?.createUpload ?? createUpload,
+    };
+    const initialToken = options.accessTokenStore.getAccessToken();
     this.client = this.createS3Client({accessToken: initialToken});
     this.currentAccessToken = initialToken;
   }
@@ -113,7 +144,7 @@ export class S3Service implements CellsStorage {
   }): Promise<void> {
     const client = this.getS3Client(abortController?.signal);
 
-    const upload = new Upload({
+    const upload = this.dependencies.createUpload({
       client,
       partSize: PART_SIZE,
       queueSize: MAX_QUEUE_SIZE,
@@ -175,7 +206,9 @@ export class S3Service implements CellsStorage {
 
     // Recreate the client if the access token has changed or expired
     const shouldRecreate =
-      this.currentAccessToken !== currentAccessToken || tokenExpiration === undefined || tokenExpiration <= Date.now();
+      this.currentAccessToken !== currentAccessToken ||
+      isUndefined(tokenExpiration) ||
+      tokenExpiration <= this.dependencies.clock.currentUnixEpochMilliseconds;
 
     if (shouldRecreate) {
       const newClient = this.createS3Client({accessToken: currentAccessToken});
@@ -198,7 +231,7 @@ export class S3Service implements CellsStorage {
     maxAttempts?: number;
     requestHandler?: XhrHttpHandler | FetchHttpHandler;
   }): S3Client {
-    return new S3Client({
+    return this.dependencies.createS3Client({
       endpoint: this.config.endpoint,
       forcePathStyle: true,
       region: this.config.region,

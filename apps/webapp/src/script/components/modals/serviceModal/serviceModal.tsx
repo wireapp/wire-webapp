@@ -19,6 +19,8 @@
 
 import type {FunctionComponent} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+
 import {SidebarTabs, useSidebarStore} from '../../../page/leftSidebar/panels/conversations/useSidebarStore';
 import {IntegrationRepository} from '../../../repositories/integration/integrationRepository';
 import {ServiceEntity} from '../../../repositories/integration/serviceEntity';
@@ -37,6 +39,7 @@ interface ServiceModalProps {
   readonly actionsViewModel: ActionsViewModel;
   readonly onClose?: () => void;
   readonly avatarSize?: AVATAR_SIZE;
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
 }
 
 const ServiceModal: FunctionComponent<ServiceModalProps> = ({
@@ -45,13 +48,16 @@ const ServiceModal: FunctionComponent<ServiceModalProps> = ({
   avatarSize = AVATAR_SIZE.LARGE,
   actionsViewModel,
   onClose,
+  fireAndForgetInvoker,
 }: ServiceModalProps) => {
   const {setCurrentTab: setCurrentSidebarTab} = useSidebarStore();
 
   const onOpenService = (): void => {
     onClose?.();
     setCurrentSidebarTab(SidebarTabs.RECENT);
-    void actionsViewModel.open1to1ConversationWithService(service);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await actionsViewModel.open1to1ConversationWithService(service);
+    });
   };
 
   const {providerName, name} = useKoSubscribableChildren(service, ['name', 'providerName']);
@@ -68,7 +74,7 @@ const ServiceModal: FunctionComponent<ServiceModalProps> = ({
 
           <div className="modal__body service-modal__body">
             <div className="service-modal__details">
-              <Avatar participant={service} avatarSize={avatarSize} />
+              <Avatar participant={service} avatarSize={avatarSize} fireAndForgetInvoker={fireAndForgetInvoker} />
 
               <div className="service-modal__details__content">
                 <h2 className="service-modal__name" data-uie-name="status-service-name">

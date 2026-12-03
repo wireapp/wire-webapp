@@ -18,9 +18,11 @@
  */
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {faker} from '@faker-js/faker';
 import {waitFor} from '@testing-library/react';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
+import {GenericMessage} from '@wireapp/protocol-messaging';
 import {ClientClassification} from '../../apiClient/client/clientClassification';
 import {ConnectionStatus} from '../../apiClient/connection/connectionStatus';
 import {
@@ -52,6 +54,7 @@ import {BackendErrorLabel} from '../../apiClient/http/backendErrorLabel';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {ClientMLSError, ClientMLSErrorLabel} from '../../core/messagingProtocols/mls';
+import {GenericMessageType} from '../../core/conversation';
 import {amplify} from 'amplify';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import ko from 'knockout';
@@ -71,6 +74,7 @@ import {LEAVE_CALL_REASON} from '../calling/enum/leaveCallReason';
 import {ClientEntity} from '../client/clientEntity';
 import {ConnectionEntity} from '../connection/connectionEntity';
 import {ConnectionRepository} from '../connection/connectionRepository';
+import {CryptographyMapper} from '../cryptography/cryptographyMapper';
 import {Conversation} from '../entity/conversation';
 import {CompositeMessage} from '../entity/message/compositeMessage';
 import {ContentMessage} from '../entity/message/contentMessage';
@@ -98,7 +102,11 @@ import {createDeleteEvent, createMessageAddEvent} from '../../../../test/helper/
 import type {Translate} from '../../util/localizerUtil';
 import {translateForTest} from '../../util/test/translateForTest';
 import {escapeRegex} from '../../util/sanitizationUtil';
-import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
+import {
+  createExecutingFireAndForgetInvokerForTest,
+  expectFireAndForgetInvokerErrorsForTest,
+  requireValueForTest,
+} from '../../page/testSupport/rootContextTestSupport';
 import {createUuid} from '../../util/uuid';
 
 import {ConversationDatabaseData, ConversationMapper} from './conversationMapper';
@@ -134,8 +142,11 @@ type ConversationRepositoryTestDependencies = {
   readonly messageRepository: MessageRepository;
   readonly conversationService: ConversationService;
   readonly core: Core;
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
 };
 type ConversationRepositoryTestFixture = readonly [ConversationRepository, ConversationRepositoryTestDependencies];
+const conversationRepositoriesForSubscriptionCleanup = new Set<ConversationRepository>();
+
 type GeneratedConversation = {
   members: {others: {qualified_id: QualifiedId}[]; self: {}};
   name: string;
@@ -220,6 +231,7 @@ function buildConversationRepository(
   const userRepository = {on: noop} as unknown as UserRepository;
   const userState = new UserState();
   const core = createConversationCoreForTest();
+  const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
   const conversationRepository = new ConversationRepository(
     conversationService,
@@ -234,12 +246,15 @@ function buildConversationRepository(
     {} as any,
     translate,
     {isMarkAsUnreadFeatureEnabled},
+    fireAndForgetInvoker,
     userState,
     teamState,
     conversationState,
     {} as any,
     core,
   );
+  conversationRepositoriesForSubscriptionCleanup.add(conversationRepository);
+
   return [
     conversationRepository,
     {
@@ -253,11 +268,45 @@ function buildConversationRepository(
       messageRepository,
       conversationService,
       core,
+      fireAndForgetInvoker,
     },
   ] as const;
 }
 
+function unsubscribeConversationRepositoryEventsFromPreviousTest(): void {
+  conversationRepositoriesForSubscriptionCleanup.forEach(conversationRepository => {
+    amplify.unsubscribe(WebAppEvents.CONVERSATION.DELETE, conversationRepository['onConversationDeleteRequested']);
+    amplify.unsubscribe(
+      WebAppEvents.CONVERSATION.EVENT_FROM_BACKEND,
+      conversationRepository['onBackendConversationEvent'],
+    );
+    amplify.unsubscribe(WebAppEvents.CONVERSATION.MAP_CONNECTION, conversationRepository['onConnectionMapped']);
+    amplify.unsubscribe(WebAppEvents.CONVERSATION.MISSED_EVENTS, conversationRepository['onMissedEvents']);
+    amplify.unsubscribe(
+      WebAppEvents.CONVERSATION.PERSIST_STATE,
+      conversationRepository['onConversationStatePersistRequested'],
+    );
+    amplify.unsubscribe(
+      WebAppEvents.EVENT.NOTIFICATION_HANDLING_STATE,
+      conversationRepository['setNotificationHandlingState'],
+    );
+    amplify.unsubscribe(WebAppEvents.TEAM.MEMBER_LEAVE, conversationRepository['onTeamMemberLeave']);
+    amplify.unsubscribe(WebAppEvents.USER.UNBLOCKED, conversationRepository['onUserUnblocked']);
+    amplify.unsubscribe(
+      WebAppEvents.CONVERSATION.INJECT_LEGAL_HOLD_MESSAGE,
+      conversationRepository['onLegalHoldMessageInjectionRequested'],
+    );
+    window.removeEventListener(
+      WebAppEvents.CONVERSATION.JOIN,
+      conversationRepository['onConversationJoinRequested'] as unknown as EventListener,
+    );
+  });
+  conversationRepositoriesForSubscriptionCleanup.clear();
+}
+
 describe('conversation group selection', () => {
+  beforeEach(unsubscribeConversationRepositoryEventsFromPreviousTest);
+
   it('selects self-team groups separately from groups across all teams', () => {
     const [conversationRepository, {conversationState, userState}] = buildConversationRepository(translateForTest);
     const selfTeamId = 'self-team';
@@ -297,10 +346,57 @@ describe('conversation group selection', () => {
   });
 });
 
-describe('ConversationRepository', () => {
-  afterEach(() => {
-    testFactory.dispose();
+describe('ConversationRepository detached subscriptions', () => {
+  beforeEach(unsubscribeConversationRepositoryEventsFromPreviousTest);
+
+  it('starts ephemeral cleanup for each conversation and reports each failure independently', async () => {
+    const [conversationRepository, {conversationState, eventRepository, fireAndForgetInvoker}] =
+      buildConversationRepository(translateForTest);
+    const firstConversation = _generateConversation();
+    const secondConversation = _generateConversation();
+    conversationState.conversations([firstConversation, secondConversation]);
+    const firstLoad = Promise.withResolvers<never>();
+    const secondLoad = Promise.withResolvers<never>();
+    const loadEphemeralEvents = jest
+      .spyOn(eventRepository.eventService, 'loadEphemeralEvents')
+      .mockReturnValueOnce(firstLoad.promise)
+      .mockReturnValueOnce(secondLoad.promise);
+
+    const cleanup = conversationRepository.cleanupEphemeralMessages();
+
+    expect(loadEphemeralEvents.mock.calls).toEqual([[firstConversation.id], [secondConversation.id]]);
+    await cleanup;
+
+    const firstError = new Error('First conversation cleanup failed');
+    const secondError = new Error('Second conversation cleanup failed');
+    firstLoad.reject(firstError);
+    secondLoad.reject(secondError);
+    await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker, [firstError, secondError]);
   });
+
+  it('reports rejected backend conversation events to the injected invoker', async () => {
+    const [, {fireAndForgetInvoker}] = buildConversationRepository(translateForTest);
+
+    amplify.publish(WebAppEvents.CONVERSATION.EVENT_FROM_BACKEND, undefined, EventRepository.SOURCE.STREAM);
+
+    await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker, [
+      expect.objectContaining({message: 'Conversation Repository Event Handling: Event missing'}),
+    ]);
+  });
+
+  it('reports rejected conversation state persistence to the injected invoker', async () => {
+    const [, {conversationService, fireAndForgetInvoker}] = buildConversationRepository(translateForTest);
+    const error = new Error('Conversation state persistence failed');
+    jest.spyOn(conversationService, 'saveConversationStateInDb').mockRejectedValue(error);
+
+    amplify.publish(WebAppEvents.CONVERSATION.PERSIST_STATE, _generateConversation());
+
+    await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker, [error]);
+  });
+});
+
+describe('ConversationRepository', () => {
+  beforeEach(unsubscribeConversationRepositoryEventsFromPreviousTest);
 
   const originalPrimaryModalShow = PrimaryModal.show;
   let testFactory: TestFactory;
@@ -360,6 +456,7 @@ describe('ConversationRepository', () => {
   afterEach(() => {
     const conversationRepository = requireValueForTest(testFactory.conversation_repository);
     conversationRepository['conversationState'].conversations.removeAll();
+    testFactory.dispose();
     container.clearInstances();
   });
 
@@ -460,6 +557,50 @@ describe('ConversationRepository', () => {
       expect(stored.name()).toBe('New title');
       expect(stored.isGuest()).toBe(true);
     });
+  });
+
+  describe('fetchConversationById', () => {
+    it.each([
+      {code: HTTP_STATUS.NOT_FOUND, label: BackendErrorLabel.NO_CONVERSATION, shouldDelete: true},
+      {code: HTTP_STATUS.NOT_FOUND, label: 'no-endpoint', shouldDelete: false},
+      {code: HTTP_STATUS.NOT_FOUND, label: undefined, shouldDelete: false},
+      {code: HTTP_STATUS.SERVICE_UNAVAILABLE, label: BackendErrorLabel.NO_CONVERSATION, shouldDelete: false},
+      {code: undefined, label: BackendErrorLabel.NO_CONVERSATION, shouldDelete: false},
+      {code: undefined, label: undefined, shouldDelete: false},
+    ])(
+      'handles fetch error $code / $label without mistaking it for a missing conversation',
+      async ({code, label, shouldDelete}) => {
+        const repository = requireValueForTest(testFactory.conversation_repository);
+        const conversation = _generateConversation({protocol: CONVERSATION_PROTOCOL.MLS});
+        await repository['saveConversation'](conversation);
+        const error = Object.assign(new Error('Conversation fetch failed'), {code, label});
+        jest.spyOn(repository['conversationService'], 'getConversationById').mockRejectedValue(error);
+        const deleteLocally = jest.spyOn(repository, 'deleteConversationLocally');
+        const deleteFromDb = jest
+          .spyOn(repository['conversationService'], 'deleteConversationFromDb')
+          .mockResolvedValue(conversation.id);
+        const wipeMLS = jest
+          .spyOn(repository['conversationService'], 'wipeMLSCapableConversation')
+          .mockResolvedValue(undefined);
+        jest.spyOn(repository['callingRepository'], 'leaveCall').mockImplementation(noop);
+
+        await expect(repository['fetchConversationById'](conversation.qualifiedId)).rejects.toBeInstanceOf(
+          ConversationError,
+        );
+
+        if (shouldDelete) {
+          expect(deleteLocally).toHaveBeenCalledWith(conversation.qualifiedId, false);
+          expect(deleteFromDb).toHaveBeenCalledWith(conversation.id);
+          expect(wipeMLS).toHaveBeenCalledWith(conversation);
+          expect(repository['conversationState'].findConversation(conversation.qualifiedId)).toBeUndefined();
+        } else {
+          expect(deleteLocally).not.toHaveBeenCalled();
+          expect(deleteFromDb).not.toHaveBeenCalled();
+          expect(wipeMLS).not.toHaveBeenCalled();
+          expect(repository['conversationState'].findConversation(conversation.qualifiedId)).toBe(conversation);
+        }
+      },
+    );
   });
 
   describe('saveMeetingConversationFromBackend', () => {
@@ -2011,6 +2152,114 @@ describe('ConversationRepository', () => {
   });
 
   describe('handleConversationEvent', () => {
+    it.each([GenericMessageType.LAST_READ, GenericMessageType.CLEARED, GenericMessageType.HIDDEN])(
+      'applies a legacy %s to the cached target without losing its domain',
+      async content => {
+        const repository = requireValueForTest(testFactory.conversation_repository);
+        const target = {id: createUuid(), domain: 'remote.wire.test'};
+        const conversation = _generateConversation({id: target});
+        await repository['saveConversation'](conversation);
+        const selfUser = generateUser();
+        const timestamp = Date.now();
+        jest.spyOn(repository['userState'], 'self').mockReturnValue(selfUser);
+        const fetchConversation = jest.spyOn(repository['conversationService'], 'getConversationById');
+        const clearContent = spyOn(repository as any, 'clearConversationContent').and.returnValue(Promise.resolve());
+        const hideMessage = jest.spyOn(repository['messageRepository'], 'deleteMessageById').mockResolvedValue(1);
+        const envelope = createMessageAddEvent({
+          overrides: {
+            from: selfUser.id,
+            conversation: selfConversation.id,
+            qualified_conversation: selfConversation.qualifiedId,
+          },
+        });
+        const message = GenericMessage.fromObject({
+          messageId: createUuid(),
+          [content]: {
+            conversationId: target.id,
+            lastReadTimestamp: timestamp,
+            clearedTimestamp: timestamp,
+            messageId: 'message-to-hide',
+          },
+        });
+        const decoded = GenericMessage.decode(GenericMessage.encode(message).finish());
+        const event = await new CryptographyMapper().mapGenericMessage(decoded, envelope);
+        assertNotNullOrUndefined(event);
+
+        await repository['handleConversationEvent'](
+          event as Parameters<ConversationRepository['handleConversationEvent']>[0],
+        );
+
+        expect(fetchConversation).not.toHaveBeenCalled();
+        expect(repository['conversationState'].findConversation(target)).toBe(conversation);
+        expect(conversation.qualifiedId).toEqual(target);
+        if (content === GenericMessageType.LAST_READ) {
+          expect(conversation.last_read_timestamp()).toBe(timestamp);
+        } else if (content === GenericMessageType.CLEARED) {
+          expect(clearContent).toHaveBeenCalledWith(conversation, timestamp);
+        } else {
+          expect(hideMessage).toHaveBeenCalledWith(conversation, 'message-to-hide');
+        }
+      },
+    );
+
+    it.each([GenericMessageType.LAST_READ, GenericMessageType.CLEARED, GenericMessageType.HIDDEN])(
+      'fetches and caches the qualified target of %s before the group is locally available',
+      async content => {
+        const repository = requireValueForTest(testFactory.conversation_repository);
+        const target = {id: createUuid(), domain: 'remote.wire.test'};
+        const deprecatedId = 'deprecated-id-must-not-be-used';
+        const selfUser = generateUser();
+        const timestamp = Date.now();
+        jest.spyOn(repository['userState'], 'self').mockReturnValue(selfUser);
+        jest.spyOn(repository['conversationService'], 'loadConversation').mockResolvedValue(undefined);
+        const fetchConversation = jest
+          .spyOn(repository['conversationService'], 'getConversationById')
+          .mockResolvedValue(generateAPIConversation({id: target}));
+        jest.spyOn(repository, 'updateParticipatingUserEntities').mockImplementation(async conversation => {
+          return conversation;
+        });
+        const clearContent = spyOn(repository as any, 'clearConversationContent').and.returnValue(Promise.resolve());
+        const hideMessage = jest.spyOn(repository['messageRepository'], 'deleteMessageById').mockResolvedValue(1);
+        const envelope = createMessageAddEvent({
+          overrides: {
+            from: selfUser.id,
+            conversation: selfConversation.id,
+            qualified_conversation: selfConversation.qualifiedId,
+          },
+        });
+        const message = GenericMessage.fromObject({
+          messageId: createUuid(),
+          [content]: {
+            conversationId: deprecatedId,
+            qualifiedConversationId: target,
+            lastReadTimestamp: timestamp,
+            clearedTimestamp: timestamp,
+            messageId: 'message-to-hide',
+          },
+        });
+        const event = await new CryptographyMapper().mapGenericMessage(message, envelope);
+        assertNotNullOrUndefined(event);
+        expect(repository['conversationState'].findConversation(target)).toBeUndefined();
+
+        await repository['handleConversationEvent'](
+          event as Parameters<ConversationRepository['handleConversationEvent']>[0],
+        );
+
+        expect(fetchConversation).toHaveBeenCalledTimes(1);
+        expect(fetchConversation).toHaveBeenCalledWith(target);
+        const cached = repository['conversationState'].findConversation(target);
+        expect(cached?.qualifiedId).toEqual(target);
+        expect(repository['conversationState'].findConversation({id: deprecatedId, domain: ''})).toBeUndefined();
+        if (content === GenericMessageType.LAST_READ) {
+          expect(cached?.last_read_timestamp()).toBe(timestamp);
+        } else if (content === GenericMessageType.CLEARED) {
+          expect(clearContent).toHaveBeenCalledWith(cached, timestamp);
+        } else {
+          expect(hideMessage).toHaveBeenCalledWith(cached, 'message-to-hide');
+        }
+      },
+    );
+
     describe('when the sender of an event is not a known participant', () => {
       const unknownSender = {domain: 'test.wire.link', id: messageSenderId};
 
@@ -3176,7 +3425,7 @@ describe('ConversationRepository', () => {
         const messageHiddenEvent: MessageHiddenEvent = {
           conversation: selfConversation.id,
           data: {
-            conversation_id: conversation_et.id,
+            qualifiedConversationId: conversation_et.qualifiedId,
             message_id: messageId,
           },
           from: createUuid(),
@@ -3202,7 +3451,7 @@ describe('ConversationRepository', () => {
         const messageHiddenEvent: MessageHiddenEvent = {
           conversation: selfConversation.id,
           data: {
-            conversation_id: conversation_et.id,
+            qualifiedConversationId: conversation_et.qualifiedId,
             message_id: messageId,
           },
           from: selfUser.id,
@@ -3227,7 +3476,7 @@ describe('ConversationRepository', () => {
         const messageHiddenEvent: MessageHiddenEvent = {
           conversation: createUuid(),
           data: {
-            conversation_id: conversation_et.id,
+            qualifiedConversationId: conversation_et.qualifiedId,
             message_id: messageId,
           },
           from: selfUser.id,
@@ -3974,6 +4223,12 @@ describe('ConversationRepository', () => {
           user.id = createUuid();
           user.name(faker.person.fullName());
         });
+
+        return Promise.resolve(
+          unavailableUsers.map(user => {
+            return Promise.resolve(user);
+          }),
+        );
       });
 
       await conversationRepo.refreshUnavailableParticipants(conversation);
@@ -3982,6 +4237,29 @@ describe('ConversationRepository', () => {
       expect(unavailableUsers[0].name).toBeTruthy();
       expect(unavailableUsers[1].name).toBeTruthy();
       expect(unavailableUsers[2].name).toBeTruthy();
+    });
+
+    it('finishes after fetching updates and reports an individual failure separately', async () => {
+      const conversation = _generateConversation();
+      const unavailableUser = generateUser();
+      unavailableUser.id = '';
+      unavailableUser.name('');
+      conversation.participating_user_ets.push(unavailableUser);
+
+      const [conversationRepo, {userRepository, fireAndForgetInvoker}] = buildConversationRepository(translateForTest);
+      const fetchUpdates = Promise.withResolvers<Promise<User>[]>();
+      const userUpdate = Promise.withResolvers<User>();
+      userRepository.refreshUsers = jest.fn().mockReturnValue(fetchUpdates.promise);
+
+      const refresh = conversationRepo.refreshUnavailableParticipants(conversation);
+
+      expect(userRepository.refreshUsers).toHaveBeenCalledWith([unavailableUser.qualifiedId]);
+      fetchUpdates.resolve([userUpdate.promise]);
+      await refresh;
+
+      const refreshError = new Error('User refresh failed');
+      userUpdate.reject(refreshError);
+      await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker, [refreshError]);
     });
   });
 
@@ -4018,6 +4296,12 @@ describe('ConversationRepository', () => {
           user.id = createUuid();
           user.name(faker.person.fullName());
         });
+
+        return Promise.resolve(
+          unavailableUsers1.concat(unavailableUsers2).map(user => {
+            return Promise.resolve(user);
+          }),
+        );
       });
 
       await conversationRepo['refreshAllConversationsUnavailableParticipants']();
@@ -4029,6 +4313,29 @@ describe('ConversationRepository', () => {
       expect(unavailableUsers2[0].name).toBeTruthy();
       expect(unavailableUsers2[1].name).toBeTruthy();
       expect(unavailableUsers2[2].name).toBeTruthy();
+    });
+
+    it('reports each failed user update without waiting for updates to finish', async () => {
+      const conversation = _generateConversation();
+      const unavailableUser = generateUser();
+      unavailableUser.id = '';
+      unavailableUser.name('');
+      conversation.participating_user_ets.push(unavailableUser);
+
+      const [conversationRepo, {conversationState, userRepository, fireAndForgetInvoker}] =
+        buildConversationRepository(translateForTest);
+      conversationState.conversations([conversation]);
+      const firstUpdate = Promise.withResolvers<User>();
+      const secondUpdate = Promise.withResolvers<User>();
+      userRepository.refreshUsers = jest.fn().mockResolvedValue([firstUpdate.promise, secondUpdate.promise]);
+
+      await conversationRepo['refreshAllConversationsUnavailableParticipants']();
+
+      const firstError = new Error('First user refresh failed');
+      const secondError = new Error('Second user refresh failed');
+      firstUpdate.reject(firstError);
+      secondUpdate.reject(secondError);
+      await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker, [firstError, secondError]);
     });
   });
 
@@ -4454,6 +4761,8 @@ describe('ConversationRepository', () => {
 });
 
 describe('leaveConversation', () => {
+  beforeEach(unsubscribeConversationRepositoryEventsFromPreviousTest);
+
   it.each([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MIXED, CONVERSATION_PROTOCOL.MLS])(
     'should leave %s conversation',
     async protocol => {
@@ -4485,6 +4794,8 @@ describe('leaveConversation', () => {
 });
 
 describe('deleteConversation', () => {
+  beforeEach(unsubscribeConversationRepositoryEventsFromPreviousTest);
+
   it('should delete conversation on backend and locally', async () => {
     const [conversationRepository, {teamState, conversationState, conversationService}] =
       buildConversationRepository(translateForTest);
@@ -4537,6 +4848,8 @@ describe('deleteConversation', () => {
 });
 
 describe('Proteus session reset', () => {
+  beforeEach(unsubscribeConversationRepositoryEventsFromPreviousTest);
+
   it('routes incoming session resets to the conversation timeline', async () => {
     const [repository] = buildConversationRepository(translateForTest);
     const conversation = _generateConversation({protocol: CONVERSATION_PROTOCOL.PROTEUS});
@@ -4556,6 +4869,8 @@ describe('Proteus session reset', () => {
 });
 
 describe('onMLSResetMessage', () => {
+  beforeEach(unsubscribeConversationRepositoryEventsFromPreviousTest);
+
   beforeEach(() => {
     jest.clearAllMocks();
   });
@@ -4642,6 +4957,8 @@ describe('onMLSResetMessage', () => {
 });
 
 describe('translation migration', () => {
+  beforeEach(unsubscribeConversationRepositoryEventsFromPreviousTest);
+
   it('passes injected translate to conversation label modal copy', () => {
     const translate = ((translationKey: string) => {
       return `translated:${translationKey}`;

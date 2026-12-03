@@ -19,6 +19,8 @@
 
 import type {FunctionComponent} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+
 import {getStackedAvatarDisplay} from './getStackedAvatarDisplay';
 import {ParticipantAvatarTooltip} from './participantAvatarTooltip';
 import {overflowCountStyles, wrapperStyles} from './stackedAvatars.styles';
@@ -28,6 +30,7 @@ import {AVATAR_SIZE} from '../avatar';
 
 interface StackedAvatarsProps {
   participants: User[];
+  fireAndForgetInvoker: FireAndForgetInvoker;
   getParticipantLabel?: (participant: User, name: string) => string;
   avatarSize?: AVATAR_SIZE;
   avatarRingColor?: string;
@@ -37,6 +40,7 @@ interface StackedAvatarsProps {
 
 export const StackedAvatars: FunctionComponent<StackedAvatarsProps> = ({
   participants,
+  fireAndForgetInvoker,
   getParticipantLabel,
   avatarSize = AVATAR_SIZE.X_SMALL,
   avatarRingColor = 'var(--text-input-background)',
@@ -57,6 +61,7 @@ export const StackedAvatars: FunctionComponent<StackedAvatarsProps> = ({
           <ParticipantAvatarTooltip
             key={`${participant.id}-${participant.domain}`}
             participant={participant}
+            fireAndForgetInvoker={fireAndForgetInvoker}
             getLabel={name => {
               return getParticipantLabel?.(participant, name) ?? name;
             }}

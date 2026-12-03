@@ -32,8 +32,14 @@ import {initialRootState} from '../module/reducer';
 import {initialAuthState} from '../module/reducer/authReducer';
 import {ROUTE} from '../route';
 import {mockStoreFactory} from '../util/test/mockStoreFactory';
-import {mountComponent} from '../util/test/testUtil';
+import {mountComponent, mountComponentWithRootProvider} from '../util/test/testUtil';
 import {getPrefixedSSOCode} from '../util/urlUtil';
+import {
+  createExecutingFireAndForgetInvokerForTest,
+  createRootContextValueForTest,
+  createRootProviderWrapperForTest,
+} from '../../page/testSupport/rootContextTestSupport';
+import {translateForTest} from '../../util/test/translateForTest';
 
 jest.mock('react-router', () => {
   return {
@@ -77,14 +83,20 @@ describe('when visiting the index page', () => {
       const historyPush = jest.spyOn(history, 'pushState');
       const doInit = jest.fn().mockResolvedValue(undefined);
       const IndexComponent = Index.WrappedComponent;
+      const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+      const rootProviderWrapper = createRootProviderWrapperForTest(
+        createRootContextValueForTest({fireAndForgetInvoker, translate: translateForTest}),
+      );
 
       try {
         await act(async () => {
-          mountComponent(
-            <IndexComponent doInit={doInit} defaultSSOCode={undefined} />,
-            mockStoreFactory()(initialRootState),
-          );
+          mountComponentWithRootProvider({
+            component: <IndexComponent doInit={doInit} defaultSSOCode={undefined} />,
+            rootProviderWrapperForTest: rootProviderWrapper,
+            store: mockStoreFactory()(initialRootState),
+          });
         });
+        await fireAndForgetInvoker.waitUntilAllSettled();
 
         expect(getLocalClient).toHaveBeenCalled();
         if (localClient.isJust) {

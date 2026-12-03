@@ -29,12 +29,39 @@ const commonRuntimePaths = ['apps/server/Dockerfile', 'run.sh', '.env.defaults',
 const bundleRuntimePaths = ['apps/server/dist/index.js.map', 'apps/server/dist/dbs/GeoLite2-Country.mmdb'];
 const historicalManifestPaths = ['package.json', 'apps/server/package.json'];
 const historicalProductionOnlyPaths = ['package-lock.json', '.npmrc'];
+const historicalDockerContextPaths = [
+  'libraries/config/package.json',
+  'libraries/config/lib/index.js',
+  'bin/yarn',
+  '.yarn/releases/yarn-4.cjs',
+  '.yarn/patches/fix.patch',
+  '.yarn/patches/second.patch',
+  'yarn.lock',
+  '.yarnrc.yml',
+];
+const historicalNpmDockerfile = `FROM node:24-alpine
+COPY package.json package-lock.json .npmrc ./
+COPY apps/server/package.json ./apps/server/package.json
+COPY libraries/config/package.json ./libraries/config/package.json
+RUN npm clean-install --omit=dev --workspace=@wireapp/server --include-workspace-root=false --ignore-scripts
+COPY libraries/config/lib ./libraries/config/lib
+`;
+const yarnDockerfileCopyInstructions = `FROM node:24-alpine
+COPY package.json yarn.lock .yarnrc.yml .npmrc* ./
+COPY bin/yarn ./bin/yarn
+COPY .yarn ./.yarn
+RUN chmod +x ./bin/yarn && ./bin/yarn workspaces focus @wireapp/server --production
+COPY libraries/config/lib ./libraries/config/lib
+`;
 
 type DistributionFixtureOptions = {
   readonly validatorPath: string;
   readonly sourceBuildRecipes: string | undefined;
   readonly missingPaths?: readonly string[];
   readonly emptyPath?: string;
+  readonly dockerfileContents?: string;
+  readonly tamperedPath?: string;
+  readonly extraYarnPath?: string;
   readonly sourceIsUnavailable?: boolean;
   readonly sourceRecipesAreUnreadable?: boolean;
 };
@@ -50,12 +77,31 @@ function validateDistributionFixture(options: DistributionFixtureOptions): Retur
       ...bundleRuntimePaths,
       ...historicalManifestPaths,
       ...historicalProductionOnlyPaths,
+      ...historicalDockerContextPaths,
     ]) {
       if (options.missingPaths?.includes(runtimePath) !== true) {
         const destinationPath = join(contextDirectory, runtimePath);
         mkdirSync(dirname(destinationPath), {recursive: true});
-        writeFileSync(destinationPath, runtimePath === options.emptyPath ? '' : 'runtime fixture');
+        const fixtureContents = runtimePath === options.emptyPath ? '' : 'runtime fixture';
+        const actualContents = runtimePath === options.tamperedPath ? 'tampered fixture' : fixtureContents;
+        writeFileSync(destinationPath, actualContents, {
+          mode: runtimePath === 'bin/yarn' ? 0o755 : 0o644,
+        });
       }
+    }
+    if (options.extraYarnPath !== undefined) {
+      const extraYarnFilePath = join(contextDirectory, options.extraYarnPath);
+      mkdirSync(dirname(extraYarnFilePath), {recursive: true});
+      writeFileSync(extraYarnFilePath, 'untracked fixture');
+    }
+    const dockerfileContents =
+      options.dockerfileContents ??
+      (options.validatorPath === 'tools/maintenanceRelease/validateMaintenanceDistribution.sh' &&
+      options.sourceBuildRecipes !== bundledBuildRecipes
+        ? historicalNpmDockerfile
+        : 'FROM scratch');
+    if (options.missingPaths?.includes('apps/server/Dockerfile') !== true) {
+      writeFileSync(join(contextDirectory, 'apps/server/Dockerfile'), dockerfileContents);
     }
     const executableDirectory = join(fixtureDirectory, 'executables');
     mkdirSync(executableDirectory);
@@ -65,15 +111,21 @@ function validateDistributionFixture(options: DistributionFixtureOptions): Retur
       `#!/usr/bin/env bash
 set -eu
 if [[ "\${FIXTURE_SOURCE_IS_UNAVAILABLE}" == true ]]; then exit 1; fi
-case "$*" in
+	case "$*" in
   'cat-file -e immutable-source^{commit}') exit 0 ;;
   'cat-file -e immutable-source:justfile') [[ "\${FIXTURE_HAS_JUSTFILE}" == true ]] ;;
-  'show immutable-source:justfile')
+	  'show immutable-source:justfile')
     if [[ "\${FIXTURE_SOURCE_RECIPES_ARE_UNREADABLE}" == true ]]; then
       echo 'Cannot read immutable source build recipes' >&2
       exit 1
     fi
-    printf '%s' "\${FIXTURE_BUILD_RECIPES}" ;;
+	    printf '%s' "\${FIXTURE_BUILD_RECIPES}" ;;
+	  'show immutable-source:apps/server/Dockerfile') printf '%s' "\${FIXTURE_DOCKERFILE}" ;;
+	  'ls-tree -r --name-only immutable-source -- .yarn/releases') printf '%s\\n' '.yarn/releases/yarn-4.cjs' ;;
+	  'ls-tree -r --name-only immutable-source -- .yarn/patches') printf '%s\\n' '.yarn/patches/fix.patch' '.yarn/patches/second.patch' ;;
+	  'show immutable-source:.yarn/releases/yarn-4.cjs') printf '%s' 'runtime fixture' ;;
+	  'show immutable-source:.yarn/patches/fix.patch') printf '%s' 'runtime fixture' ;;
+	  'show immutable-source:.yarn/patches/second.patch') printf '%s' 'runtime fixture' ;;
   *) echo "Unexpected Git request: $*" >&2; exit 1 ;;
 esac
 `,
@@ -101,6 +153,7 @@ esac
         maintenance_tag_commit_sha: 'immutable-source',
         FIXTURE_HAS_JUSTFILE: String(options.sourceBuildRecipes !== undefined),
         FIXTURE_BUILD_RECIPES: options.sourceBuildRecipes ?? '',
+        FIXTURE_DOCKERFILE: dockerfileContents,
         FIXTURE_SOURCE_IS_UNAVAILABLE: String(options.sourceIsUnavailable === true),
         FIXTURE_SOURCE_RECIPES_ARE_UNREADABLE: String(options.sourceRecipesAreUnreadable === true),
       },
@@ -150,10 +203,7 @@ describe.each([
       const verification = validateDistributionFixture({
         validatorPath,
         sourceBuildRecipes,
-        missingPaths:
-          validatorPath === 'tools/productionDistribution/validateProductionDistribution.sh'
-            ? bundleRuntimePaths
-            : [...bundleRuntimePaths, ...historicalProductionOnlyPaths],
+        missingPaths: bundleRuntimePaths,
       });
       expect(verification.status).toBe(0);
     },
@@ -180,12 +230,8 @@ describe.each([
         sourceBuildRecipes: historicalBuildRecipes,
         missingPaths: [missingPath],
       });
-      const isProductionDistribution =
-        validatorPath === 'tools/productionDistribution/validateProductionDistribution.sh';
-      expect(verification.status).toBe(isProductionDistribution === true ? 1 : 0);
-      if (isProductionDistribution === true) {
-        expect(verification.stderr).toContain(missingPath);
-      }
+      expect(verification.status).toBe(1);
+      expect(verification.stderr).toContain(missingPath);
     },
   );
 
@@ -206,6 +252,102 @@ describe.each([
       emptyPath: '.npmrc',
     });
     expect(verification.status).toBe(0);
+  });
+
+  it('validates every source-owned COPY input from the immutable historical Dockerfile', () => {
+    const verification = validateDistributionFixture({
+      validatorPath: 'tools/maintenanceRelease/validateMaintenanceDistribution.sh',
+      sourceBuildRecipes: historicalBuildRecipes,
+      dockerfileContents: yarnDockerfileCopyInstructions,
+    });
+
+    expect(verification.status).toBe(0);
+  });
+
+  it.each(['yarn.lock', 'libraries/config/package.json', 'libraries/config/lib/index.js'])(
+    'rejects an empty historical Yarn Docker input: %s',
+    emptyPath => {
+      const verification = validateDistributionFixture({
+        validatorPath: 'tools/maintenanceRelease/validateMaintenanceDistribution.sh',
+        sourceBuildRecipes: historicalBuildRecipes,
+        dockerfileContents: yarnDockerfileCopyInstructions,
+        emptyPath,
+      });
+
+      expect(verification.status).toBe(1);
+      expect(verification.stderr).toContain(`is empty: ${emptyPath}`);
+    },
+  );
+
+  it.each(['package-lock.json', 'libraries/config/package.json', 'libraries/config/lib/index.js'])(
+    'rejects an empty historical npm Docker input: %s',
+    emptyPath => {
+      const verification = validateDistributionFixture({
+        validatorPath: 'tools/maintenanceRelease/validateMaintenanceDistribution.sh',
+        sourceBuildRecipes: historicalBuildRecipes,
+        emptyPath,
+      });
+
+      expect(verification.status).toBe(1);
+      expect(verification.stderr).toContain(`is empty: ${emptyPath}`);
+    },
+  );
+
+  it('rejects a missing tracked Yarn patch even when another tracked patch remains', () => {
+    const verification = validateDistributionFixture({
+      validatorPath: 'tools/maintenanceRelease/validateMaintenanceDistribution.sh',
+      sourceBuildRecipes: historicalBuildRecipes,
+      dockerfileContents: yarnDockerfileCopyInstructions,
+      missingPaths: ['.yarn/patches/second.patch'],
+    });
+
+    expect(verification.status).toBe(1);
+    expect(verification.stderr).toContain('.yarn/patches/second.patch');
+  });
+
+  it('rejects Yarn release and patch contents that differ from the immutable source', () => {
+    const verification = validateDistributionFixture({
+      validatorPath: 'tools/maintenanceRelease/validateMaintenanceDistribution.sh',
+      sourceBuildRecipes: historicalBuildRecipes,
+      dockerfileContents: yarnDockerfileCopyInstructions,
+      tamperedPath: '.yarn/patches/second.patch',
+    });
+
+    expect(verification.status).toBe(1);
+    expect(verification.stderr).toContain('does not match immutable source file .yarn/patches/second.patch');
+  });
+
+  it('rejects untracked files included under source-owned Yarn directories', () => {
+    const verification = validateDistributionFixture({
+      validatorPath: 'tools/maintenanceRelease/validateMaintenanceDistribution.sh',
+      sourceBuildRecipes: historicalBuildRecipes,
+      dockerfileContents: yarnDockerfileCopyInstructions,
+      extraYarnPath: '.yarn/patches/untracked.patch',
+    });
+
+    expect(verification.status).toBe(1);
+    expect(verification.stderr).toContain('do not match the tracked files in immutable source');
+  });
+
+  it.each([
+    ['bin/yarn', 'bin/yarn'],
+    ['yarn.lock', 'yarn.lock'],
+    ['.yarnrc.yml', '.yarnrc.yml'],
+    ['.npmrc', '.npmrc'],
+    ['.yarn/releases/yarn-4.cjs', '.yarn/releases'],
+    ['.yarn/patches/fix.patch', '.yarn/patches'],
+    ['libraries/config/package.json', 'libraries/config/package.json'],
+    ['libraries/config/lib/index.js', 'libraries/config/lib/index.js'],
+  ])('rejects historical Yarn context missing %s', (missingPath, expectedDiagnosticPath) => {
+    const verification = validateDistributionFixture({
+      validatorPath: 'tools/maintenanceRelease/validateMaintenanceDistribution.sh',
+      sourceBuildRecipes: historicalBuildRecipes,
+      dockerfileContents: yarnDockerfileCopyInstructions,
+      missingPaths: [missingPath],
+    });
+
+    expect(verification.status).toBe(1);
+    expect(verification.stderr).toContain(expectedDiagnosticPath);
   });
 
   it('fails closed when the validated source revision cannot be inspected', () => {

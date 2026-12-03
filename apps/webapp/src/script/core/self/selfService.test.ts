@@ -17,6 +17,8 @@
  *
  */
 
+import {spyOn} from '@vitest/spy';
+
 import {nodePlatform} from '../../apiClient/shims/node/platform';
 
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
@@ -24,6 +26,7 @@ import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.ty
 import {APIClient} from '../../apiClient/apiClient';
 
 import {SelfService} from './selfService';
+import {createExecutingFireAndForgetInvokerForTest as createExecutingFireAndForgetInvokerForCoreTest} from '../../commons/util/testUtils';
 
 const BASE_URL = 'mock-backend.wire.com';
 const MOCK_BACKEND = {
@@ -37,7 +40,11 @@ describe('SelfService', () => {
     let apiClient: APIClient;
 
     beforeEach(() => {
-      apiClient = new APIClient({platform: nodePlatform, urls: MOCK_BACKEND});
+      apiClient = new APIClient({
+        platform: nodePlatform,
+        urls: MOCK_BACKEND,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+      });
       apiClient.backendFeatures.supportsMLS = true;
     });
 
@@ -50,7 +57,7 @@ describe('SelfService', () => {
 
       const supportedProtocols = [CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS];
 
-      jest.spyOn(apiClient.api.self, 'putSupportedProtocols').mockImplementation(jest.fn());
+      spyOn(apiClient.api.self, 'putSupportedProtocols').mockResolvedValue(undefined);
 
       await selfService.putSupportedProtocols(supportedProtocols);
 
@@ -62,7 +69,7 @@ describe('SelfService', () => {
 
       const supportedProtocols = undefined as any;
 
-      jest.spyOn(apiClient.api.self, 'putSupportedProtocols').mockImplementation(jest.fn());
+      spyOn(apiClient.api.self, 'putSupportedProtocols').mockResolvedValue(undefined);
 
       await expect(() => {
         return selfService.putSupportedProtocols(supportedProtocols);
@@ -74,7 +81,7 @@ describe('SelfService', () => {
 
       const supportedProtocols: CONVERSATION_PROTOCOL[] = [];
 
-      jest.spyOn(apiClient.api.self, 'putSupportedProtocols').mockImplementation(jest.fn());
+      spyOn(apiClient.api.self, 'putSupportedProtocols').mockResolvedValue(undefined);
 
       await expect(() => {
         return selfService.putSupportedProtocols(supportedProtocols);

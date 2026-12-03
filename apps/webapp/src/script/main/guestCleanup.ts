@@ -1,6 +1,6 @@
 /*
  * Wire
- * Copyright (C) 2018 Wire Swiss GmbH
+ * Copyright (C) 2026 Wire Swiss GmbH
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -17,12 +17,20 @@
  *
  */
 
-module.exports = {
-  parser: 'postcss-scss',
-  plugins: {
-    autoprefixer: {},
-    cssnano: {},
-    'postcss-import': {},
-    'postcss-preset-env': {},
-  },
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+
+export type GuestCleanupOptions = {
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
+  readonly leaveGuestRoom: () => Promise<unknown>;
+  readonly deleteDatabase: () => Promise<unknown>;
 };
+
+export function startGuestCleanup(options: GuestCleanupOptions): void {
+  options.fireAndForgetInvoker.fireAndForget(async () => {
+    await options.leaveGuestRoom();
+  });
+
+  options.fireAndForgetInvoker.fireAndForget(async () => {
+    await options.deleteDatabase();
+  });
+}

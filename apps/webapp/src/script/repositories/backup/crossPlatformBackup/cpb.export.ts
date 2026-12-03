@@ -48,15 +48,6 @@ import {CPBLogger, exportTable, isAssetAddEvent, isLocationAddEvent, isMessageAd
 const PROGRESSION_STEP = 10;
 const PROGRESSION_COMPLETE = 100;
 
-// Helper function to transform an Int8Array to an object
-const transformObjectToArray = (array: {[key: number]: number}): Int8Array => {
-  const result = new Int8Array(Object.keys(array).length);
-  for (const key in array) {
-    result[parseInt(key, 10)] = array[key];
-  }
-  return result;
-};
-
 /**
  * Export the history from the database to a Cross-Platform backup
  */
@@ -189,8 +180,8 @@ export const exportCPBHistoryFromDatabase = async ({
           assetParseData.content_type,
           Number.parseInt(`${assetParseData.content_length}`),
           assetParseData.info?.name ?? '',
-          transformObjectToArray(assetParseData.otr_key),
-          transformObjectToArray(assetParseData.sha256),
+          assetParseData.otr_key,
+          assetParseData.sha256,
           assetParseData.key,
           assetParseData.token,
           assetParseData.domain,

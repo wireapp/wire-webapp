@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isEmptyArray, isNonEmptyArray, isNonEmptyString, isNullOrUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 import ko from 'knockout';
@@ -89,6 +90,7 @@ export class ConversationLabelRepository extends TypedEventTarget<{type: 'conver
     private readonly conversations: ko.PureComputed<Conversation[]>,
     private readonly propertiesService: PropertiesService,
     private readonly translate: Translate,
+    private readonly fireAndForgetInvoker: FireAndForgetInvoker,
   ) {
     super();
     this.labels = ko.observableArray([]);
@@ -161,7 +163,9 @@ export class ConversationLabelRepository extends TypedEventTarget<{type: 'conver
         lastSyncTimestamp: Date.now(),
         version: (parsedStoredData?.version ?? 0) + 1,
       };
-      void this.propertiesService.putPropertiesByKey(propertiesKey, conversationLabelJson);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.propertiesService.putPropertiesByKey(propertiesKey, conversationLabelJson);
+      });
       this.persistValues(conversationLabelJson);
     }
   };
@@ -206,7 +210,9 @@ export class ConversationLabelRepository extends TypedEventTarget<{type: 'conver
             lastSyncTimestamp: Date.now(),
             version: (localData.version ?? 0) + 1,
           };
-          void this.propertiesService.putPropertiesByKey(propertiesKey, updatedData);
+          this.fireAndForgetInvoker.fireAndForget(async () => {
+            await this.propertiesService.putPropertiesByKey(propertiesKey, updatedData);
+          });
           this.persistValues(updatedData);
           return;
         }
@@ -224,7 +230,9 @@ export class ConversationLabelRepository extends TypedEventTarget<{type: 'conver
           lastSyncTimestamp: Date.now(),
           version: (localData.version ?? 0) + 1,
         };
-        void this.propertiesService.putPropertiesByKey(propertiesKey, updatedData);
+        this.fireAndForgetInvoker.fireAndForget(async () => {
+          await this.propertiesService.putPropertiesByKey(propertiesKey, updatedData);
+        });
         this.persistValues(updatedData);
       }
       // If both are null, labels remain empty (default state)

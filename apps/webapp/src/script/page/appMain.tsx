@@ -226,7 +226,9 @@ export const AppMain: FunctionComponent<AppMainProps> = (properties: AppMainProp
     }
 
     const showConversationMessages = (conversationId: string, domain = apiContext.domain ?? ''): void => {
-      void mainView.content.showConversation({id: conversationId, domain});
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await mainView.content.showConversation({id: conversationId, domain});
+      });
     };
 
     const showConversationFiles = async (
@@ -282,7 +284,7 @@ export const AppMain: FunctionComponent<AppMainProps> = (properties: AppMainProp
     };
 
     configureRouterClock(clock);
-    configureRoutes({
+    const routeDefinitions = {
       '/': showMostRecentConversation,
       '/conversation/:conversationId/:domain': showConversationMessages,
       '/conversation/:conversationId': showConversationMessages,
@@ -321,7 +323,8 @@ export const AppMain: FunctionComponent<AppMainProps> = (properties: AppMainProp
       '/user/:userId/:domain': showUserProfile,
       '/user/:domain/:userId': showUserProfile,
       '/user/:userId': showUserProfile,
-    });
+    };
+    configureRoutes({routeDefinitions, fireAndForgetInvoker});
 
     const redirect = localStorage.getItem(App.LOCAL_STORAGE_LOGIN_REDIRECT_KEY);
 
@@ -378,13 +381,15 @@ export const AppMain: FunctionComponent<AppMainProps> = (properties: AppMainProp
 
   useLayoutEffect(() => {
     if (!locked) {
-      void initializeApp();
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await initializeApp();
+      });
     }
     // `initializeApp` is intentionally invoked only when the lock state changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locked]);
 
-  useE2EIFeatureConfigUpdate(repositories.team, clock);
+  useE2EIFeatureConfigUpdate({teamRepository: repositories.team, clock, fireAndForgetInvoker});
 
   const showLeftSidebar = (isMobileView && isMobileLeftSidebarView) || (!isMobileView && !isLeftSidebarHidden);
   const showMainContent =

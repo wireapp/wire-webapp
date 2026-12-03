@@ -17,6 +17,9 @@
  *
  */
 
+import {fn} from '@vitest/spy';
+import type {Mock} from '@vitest/spy';
+
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {Maybe} from 'true-myth';
 
@@ -27,12 +30,13 @@ import {HttpClient} from '../../http';
 import {FeatureAPI, isBackendError} from './featureApi';
 import {FEATURE_STATUS} from './featureList.types';
 
-type FeatureConsoleOutput = Record<keyof Logger, jest.Mock<void, unknown[]>>;
+type FeatureConsoleSpy = Mock<(...logArguments: unknown[]) => void>;
+type FeatureConsoleOutput = Record<keyof Logger, FeatureConsoleSpy>;
 
 function withFeatureLoggingTest(testBody: (output: FeatureConsoleOutput) => Promise<void>): () => Promise<void> {
   async function runFeatureLoggingTest(): Promise<void> {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const output = {debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn()};
+    const output = {debug: fn(), info: fn(), warn: fn(), error: fn()};
 
     try {
       configureLogging(
@@ -77,7 +81,7 @@ describe('FeatureAPI.getAllFeatures()', () => {
         nextFeature: {status: 'enabled'},
       };
       const httpClient = {
-        sendJSON: jest.fn().mockResolvedValue({data: invalidResponse}),
+        sendJSON: fn().mockResolvedValue({data: invalidResponse}),
       } as unknown as HttpClient;
 
       const featureApi = new FeatureAPI(httpClient);

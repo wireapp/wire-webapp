@@ -154,7 +154,7 @@ export const MessageWrapper: FunctionComponent<MessageParams> = ({
     if (message.isDownloadable() && !isFileShareRestricted) {
       entries.push({
         click: () => {
-          return message.download(container.resolve(AssetRepository));
+          return message.download(container.resolve(AssetRepository), fireAndForgetInvoker);
         },
         label: translate('conversationContextMenuDownload'),
       });
@@ -172,7 +172,7 @@ export const MessageWrapper: FunctionComponent<MessageParams> = ({
     if (message.isCopyable() && !isFileShareRestricted) {
       entries.push({
         click: () => {
-          return message.copy();
+          return message.copy(fireAndForgetInvoker);
         },
         label: translate('conversationContextMenuCopy'),
       });

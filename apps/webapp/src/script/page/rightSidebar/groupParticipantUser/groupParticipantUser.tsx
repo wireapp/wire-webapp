@@ -74,7 +74,7 @@ const GroupParticipantUser: FC<GroupParticipantUserProps> = ({
   selfUser,
   isFederated = false,
 }) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {isGroupOrChannel, roles} = useKoSubscribableChildren(activeConversation, ['isGroupOrChannel', 'roles']);
   const {isTemporaryGuest, isAvailable} = useKoSubscribableChildren(currentUser, ['isTemporaryGuest', 'isAvailable']);
   const {classifiedDomains, team, isTeam} = useKoSubscribableChildren(teamState, [
@@ -127,10 +127,13 @@ const GroupParticipantUser: FC<GroupParticipantUserProps> = ({
   }, [currentUser, goToRoot]);
 
   useEffect(() => {
-    if (isNonEmptyString(team.id)) {
-      void teamRepository.updateTeamMembersByIds(team.id, [currentUser.id], true);
+    const teamId = team.id;
+    if (isNonEmptyString(teamId)) {
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await teamRepository.updateTeamMembersByIds(teamId, [currentUser.id], true);
+      });
     }
-  }, [currentUser, teamRepository, team]);
+  }, [currentUser, teamRepository, team, fireAndForgetInvoker]);
 
   useEffect(() => {
     if (isTemporaryGuest) {

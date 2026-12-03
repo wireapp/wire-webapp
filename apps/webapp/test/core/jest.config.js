@@ -17,7 +17,6 @@
  *
  */
 
-const {TextDecoder, TextEncoder} = require('util');
 const rootJestConfiguration = require('../../../../jest.config.js');
 
 module.exports = {
@@ -27,11 +26,7 @@ module.exports = {
   testEnvironment: 'node',
   clearMocks: true,
   cacheDirectory: '../../target/jest/cache',
-  setupFilesAfterEnv: ['<rootDir>/test/core/jest.setup.ts'],
-  globals: {
-    TextDecoder,
-    TextEncoder,
-  },
+  setupFilesAfterEnv: ['<rootDir>/test/core/coreTestSetup.ts'],
   transform: {
     '^.+\\.(ts|tsx)$': '@swc/jest',
     '^.+\\.(js|jsx|mjs)$': '@swc/jest',
@@ -43,7 +38,7 @@ module.exports = {
     '^@enormora/fire-and-forget$': '<rootDir>/../../node_modules/@enormora/fire-and-forget/index.js',
   },
   transformIgnorePatterns: [
-    '/node_modules/(?!(nock|@mswjs/interceptors|@open-draft/until|rettime|true-myth|ts-extras|uuid|noop-esm|p-queue|p-timeout|eventemitter3|@sindresorhus/is|@faker-js/faker|@enormora/clock|@enormora/fire-and-forget)/)',
+    '/node_modules/(?!(nock|@mswjs/interceptors|@open-draft/until|rettime|true-myth|ts-extras|uuid|noop-esm|p-queue|p-timeout|eventemitter3|@sindresorhus/is|@faker-js/faker|@enormora/clock|@enormora/fire-and-forget|@vitest/spy)/)',
   ],
   coveragePathIgnorePatterns: ['<rootDir>/src/script/apiClient/'],
   coverageDirectory: '../../target/coverage/apps/webapp/core',

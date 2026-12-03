@@ -74,7 +74,7 @@ const GuestOptions: FC<GuestOptionsProps> = ({
   teamState = container.resolve(TeamState),
 }) => {
   const [isLinkCopied, setIsLinkCopied] = useState<boolean>(false);
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const [conversationHasGuestLinkEnabled, setConversationHasGuestLinkEnabled] = useState<boolean>(false);
   const [optionPasswordSecured, setOptionPasswordSecured] = useState<PasswordPreference>(
     PasswordPreference.PASSWORD_SECURED,
@@ -282,8 +282,10 @@ const GuestOptions: FC<GuestOptionsProps> = ({
   }, [activeConversation, inTeam, isGuestLinkEnabled, teamRepository, updateCode]);
 
   useEffect(() => {
-    void initializeOptions();
-  }, [initializeOptions]);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await initializeOptions();
+    });
+  }, [initializeOptions, fireAndForgetInvoker]);
 
   const saveOptionPasswordSecured = (preference: PasswordPreference): void => {
     setOptionPasswordSecured(preference);

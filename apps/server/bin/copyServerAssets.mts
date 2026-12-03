@@ -19,24 +19,30 @@
  *
  */
 
-const fs = require('fs-extra');
-const path = require('path');
-const {copyTelemetryAsset} = require('../../../tools/serverPackaging/telemetryAssets.ts');
+import fs from 'fs-extra';
 
-const srcFolder = '../';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+import {copyTelemetryAsset} from '../../../tools/serverPackaging/telemetryAssets.mts';
+
+const sourceDirectory = path.resolve(import.meta.dirname, '..');
 const serverOutputDirectory = path.resolve(
-  process.env.WIRE_WEBAPP_SERVER_OUTPUT_PATH ?? path.resolve(__dirname, '../dist'),
+  process.env.WIRE_WEBAPP_SERVER_OUTPUT_PATH ?? path.join(sourceDirectory, 'dist'),
 );
 
 const assetFolders = ['.ebextensions/', 'robots/', 'templates/', 'certificate'];
 
 assetFolders.forEach(assetFolder => {
-  fs.copySync(path.resolve(__dirname, srcFolder, assetFolder), path.resolve(serverOutputDirectory, assetFolder));
+  fs.copySync(path.join(sourceDirectory, assetFolder), path.join(serverOutputDirectory, assetFolder));
 });
 
 copyTelemetryAsset(serverOutputDirectory);
 
 if (process.argv.includes('--bundle')) {
-  const countryDatabasePath = path.resolve(path.dirname(require.resolve('geolite2')), 'dbs/GeoLite2-Country.mmdb');
-  fs.copySync(countryDatabasePath, path.resolve(serverOutputDirectory, 'dbs/GeoLite2-Country.mmdb'));
+  const countryDatabasePath = path.join(
+    path.dirname(fileURLToPath(import.meta.resolve('geolite2'))),
+    'dbs/GeoLite2-Country.mmdb',
+  );
+  fs.copySync(countryDatabasePath, path.join(serverOutputDirectory, 'dbs/GeoLite2-Country.mmdb'));
 }

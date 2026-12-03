@@ -47,6 +47,7 @@ import {handleZipEvent} from './zipWorker';
 import {Config} from '../../config';
 import {DatabaseTypes, createStorageEngine} from '../../service/storeEngineProvider';
 import {translateForTest} from '../../util/test/translateForTest';
+import {createExecutingFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
 
 const conversationId = '35a9a89d-70dc-4d9e-88a2-4d8758458a6a';
 
@@ -86,6 +87,7 @@ type BackupRepositoryTestFixture = readonly [BackupRepository, BackupRepositoryT
 
 async function buildBackupRepository(testFactory: TestFactory): Promise<BackupRepositoryTestFixture> {
   const storageService = container.resolve(StorageService);
+  const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
   const engine = await createStorageEngine('test', DatabaseTypes.PERMANENT);
   storageService.init(engine);
 
@@ -102,7 +104,7 @@ async function buildBackupRepository(testFactory: TestFactory): Promise<BackupRe
   jest.spyOn(conversationRepository, 'updateConversations');
   jest.spyOn(conversationRepository, 'syncDeletedConversations').mockResolvedValue(undefined);
   return [
-    new BackupRepository(backupService, conversationRepository),
+    new BackupRepository(backupService, conversationRepository, fireAndForgetInvoker),
     {backupService, conversationRepository, storageService},
   ] as const;
 }
