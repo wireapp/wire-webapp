@@ -28,6 +28,110 @@ import type {CellsRepository} from '../../../../repositories/cells/cellsReposito
 import {translateForTest} from '../../../../util/test/translateForTest';
 
 describe('useBulkDownloadSelection', () => {
+  it.each(['resolve', 'reject'] as const)(
+    'ignores a late HTTP %s after cancelling and starting again',
+    async outcome => {
+      const originalStream = Object.getOwnPropertyDescriptor(globalThis, 'ReadableStream');
+      Object.defineProperty(globalThis, 'ReadableStream', {
+        configurable: true,
+        writable: true,
+        value: NodeReadableStream,
+      });
+      let settleOldRequest: () => void = noop;
+      let finishNewStream: () => void = noop;
+      const cancelOldStream = jest.fn();
+      const oldStream = new NodeReadableStream<Uint8Array>({cancel: cancelOldStream});
+      const newStream = new NodeReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array([3, 4]));
+          finishNewStream = () => {
+            controller.close();
+          };
+        },
+      });
+      const downloadSelectionArchive = jest
+        .fn()
+        .mockImplementationOnce(() => {
+          return new Promise((resolve, reject) => {
+            settleOldRequest = () => {
+              if (outcome === 'resolve') {
+                resolve(oldStream);
+              } else {
+                reject(new Error('late HTTP failure'));
+              }
+            };
+          });
+        })
+        .mockResolvedValueOnce(newStream);
+      const downloadBlob = jest.fn().mockReturnValue(0);
+      const onDownloaded = jest.fn();
+      const cellsRepository = {downloadSelectionArchive} as unknown as CellsRepository;
+      const {result, unmount} = renderHook(() => {
+        return useBulkDownloadSelection({
+          conversationKey: 'conversation-A',
+          conversationName: 'Product team',
+          onDownloaded,
+          cellsRepository,
+          selectedNodes: [{path: 'file-A', isDownloadable: true}],
+          selectedCount: 1,
+          canDownload: true,
+          isSupportedLocation: true,
+          isSelectionEnabled: true,
+          isSelectionDisabled: false,
+          translate: translateForTest,
+          formatBytes: String,
+          downloadBlob,
+        });
+      });
+      try {
+        let first = Promise.resolve();
+        act(() => {
+          first = result.current.start();
+        });
+        act(() => {
+          result.current.cancel();
+        });
+        expect(downloadSelectionArchive.mock.calls[0][0].abortController.signal.aborted).toBe(true);
+        expect(result.current.isActive).toBe(false);
+        expect(result.current.isDisabled).toBe(false);
+        expect(result.current.statusMessage).toBeNull();
+        let second = Promise.resolve();
+        act(() => {
+          second = result.current.start();
+        });
+        await act(async () => {
+          settleOldRequest();
+          await first;
+        });
+        expect(cancelOldStream).toHaveBeenCalledTimes(outcome === 'resolve' ? 1 : 0);
+        expect(result.current.isActive).toBe(true);
+        expect(result.current.isFailure).toBe(false);
+        expect(result.current.statusMessage).toBe(translateForTest('cells.bulkDownload.progress'));
+        expect(downloadBlob).not.toHaveBeenCalled();
+        expect(onDownloaded).not.toHaveBeenCalled();
+        await act(async () => {
+          await result.current.start();
+        });
+        expect(downloadSelectionArchive).toHaveBeenCalledTimes(2);
+        await act(async () => {
+          finishNewStream();
+          await second;
+        });
+        expect(result.current.isActive).toBe(false);
+        expect(downloadBlob).toHaveBeenCalledTimes(1);
+        expect(onDownloaded).toHaveBeenCalledTimes(1);
+        expect(downloadSelectionArchive.mock.calls[1][0].paths).toEqual(['file-A']);
+      } finally {
+        unmount();
+        if (originalStream) {
+          Object.defineProperty(globalThis, 'ReadableStream', originalStream);
+        } else {
+          Reflect.deleteProperty(globalThis, 'ReadableStream');
+        }
+      }
+    },
+  );
+
   it('keeps the lock across selection changes in one conversation and releases it on conversation switch', async () => {
     const originalStream = Object.getOwnPropertyDescriptor(globalThis, 'ReadableStream');
     Object.defineProperty(globalThis, 'ReadableStream', {
@@ -128,7 +232,7 @@ describe('useBulkDownloadSelection', () => {
   });
 
   it.each(['finish', 'fail'] as const)(
-    'does not save or complete an archive that settles after unmount: %s',
+    'cancels the ZIP reader on unmount without saving, even when cancellation settles with: %s',
     async outcome => {
       const originalStream = Object.getOwnPropertyDescriptor(globalThis, 'ReadableStream');
       Object.defineProperty(globalThis, 'ReadableStream', {
@@ -136,18 +240,14 @@ describe('useBulkDownloadSelection', () => {
         writable: true,
         value: NodeReadableStream,
       });
-      let settleStream: () => void = noop;
+      const cancelStream = jest.fn(() => {
+        return outcome === 'fail' ? Promise.reject(new Error('cancel failed')) : Promise.resolve();
+      });
       const source = new NodeReadableStream<Uint8Array>({
         start(controller) {
           controller.enqueue(new Uint8Array([1, 2]));
-          settleStream = () => {
-            if (outcome === 'finish') {
-              controller.close();
-            } else {
-              controller.error(new Error('late stream failure'));
-            }
-          };
         },
+        cancel: cancelStream,
       });
       const downloadSelectionArchive = jest.fn().mockResolvedValue(source);
       const downloadBlob = jest.fn().mockReturnValue(0);
@@ -181,9 +281,9 @@ describe('useBulkDownloadSelection', () => {
         unmount();
         expect(downloadSelectionArchive.mock.calls[0][0].abortController.signal.aborted).toBe(true);
         await act(async () => {
-          settleStream();
           await download;
         });
+        expect(cancelStream).toHaveBeenCalledTimes(1);
         expect(downloadBlob).not.toHaveBeenCalled();
         expect(onDownloaded).not.toHaveBeenCalled();
       } finally {

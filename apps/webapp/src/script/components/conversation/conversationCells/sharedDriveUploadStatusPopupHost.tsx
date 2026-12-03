@@ -301,6 +301,7 @@ export const SharedDriveUploadStatusPopupHost: FunctionComponent<SharedDriveUplo
     return (
       <SharedDriveUploadStatusPopup
         download={download}
+        cancelLabel={translate('conversationAssetUploadCancel')}
         statusLabel={statusLabel}
         title={translate('cells.bulkDownload.button')}
         destination={translate('cells.sharedDrive.title')}

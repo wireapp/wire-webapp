@@ -22,6 +22,7 @@ export interface SharedDriveDownloadStatus {
   readonly fileName: string;
   readonly kind: 'starting' | 'downloading' | 'preparing' | 'completed' | 'failed';
   readonly bytesReceived: number;
+  readonly onCancel: () => void;
 }
 
 export const isDownloadStatusActive = (status: SharedDriveDownloadStatus): boolean => {
