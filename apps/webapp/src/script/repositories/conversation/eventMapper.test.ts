@@ -41,6 +41,9 @@ import {SystemMessageType} from '../../message/systemMessageType';
 import {EventMapper} from './eventMapper';
 import {translateForTest} from '../../util/test/translateForTest';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
+import {GROUP_CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
+import {CONVERSATION_EVENT} from '../../apiClient/event/conversationEvent';
+import {MemberMessage} from '../entity/message/memberMessage';
 
 describe('Event Mapper', () => {
   let conversation: Conversation;
@@ -285,6 +288,28 @@ describe('Event Mapper', () => {
 
       expect(messageEntity.name()).toBe('translated:conversationSomeone');
       expect(translate).toHaveBeenCalledWith('conversationSomeone');
+    });
+  });
+
+  describe('member join', () => {
+    it('maps a creator joining a channel they created without joining as a join, not as the conversation creation', () => {
+      const creatorId = createUuid();
+      conversation.groupConversationType(GROUP_CONVERSATION_TYPE.CHANNEL);
+      conversation.creator = creatorId;
+      const event = {
+        conversation: conversation.id,
+        qualified_conversation: conversation.qualifiedId,
+        from: creatorId,
+        data: {user_ids: [creatorId], qualified_user_ids: [{domain: conversation.domain, id: creatorId}]},
+        time: '2026-09-30T10:00:00.000Z',
+        type: CONVERSATION_EVENT.MEMBER_JOIN as const,
+      };
+
+      const message = eventMapper.mapJsonEvent(event as any, conversation) as MemberMessage;
+
+      expect(message.isMemberJoin()).toBe(true);
+      expect(message.isGroupCreation()).toBe(false);
+      expect(message.userIds()).toEqual([{domain: conversation.domain, id: creatorId}]);
     });
   });
 

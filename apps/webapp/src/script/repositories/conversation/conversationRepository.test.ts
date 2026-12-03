@@ -111,7 +111,6 @@ import {
   ButtonActionConfirmationEvent,
   ButtonActionEvent,
   DeleteEvent,
-  EventBuilder,
   MessageHiddenEvent,
 } from './eventBuilder';
 import {MessageRepository} from './messageRepository';
@@ -205,7 +204,7 @@ function buildConversationRepository(
     },
     wipeMLSConversation: noop,
   } as ConversationService;
-  const messageRepository = {setClientMismatchHandler: noop} as unknown as MessageRepository;
+  const messageRepository = {setClientMismatchHandler: jest.fn()} as unknown as MessageRepository;
   // @ts-ignore
   const callingRepository = new CallingRepository();
   const connectionRepository = {
@@ -2012,78 +2011,141 @@ describe('ConversationRepository', () => {
   });
 
   describe('handleConversationEvent', () => {
-    it('detects events send by a user not in the conversation', () => {
-      const selfUser = generateUser();
-      const conversationEntity = _generateConversation();
-      const event = {
-        conversation: conversationEntity.id,
-        data: {},
-        from: messageSenderId,
-        id: createUuid(),
-        time: '2017-09-06T09:43:36.528Z',
-        type: 'conversation.message-add',
+    describe('when the sender of an event is not a known participant', () => {
+      const unknownSender = {domain: 'test.wire.link', id: messageSenderId};
+
+      type BackendMember = {id: string; qualified_id?: QualifiedId};
+      type Setup = {
+        conversationEntity: Conversation;
+        knownMember: QualifiedId;
+        getConversationById: jest.Mock;
+        injectEvent: jest.SpiedFunction<EventRepository['injectEvent']>;
+        checkParticipants: (type: string) => Promise<Conversation | null>;
+      };
+      const setup = (getBackendMembers: (knownMember: QualifiedId) => BackendMember[] | Error): Setup => {
+        const [conversationRepository, {conversationService, userState, eventRepository}] =
+          buildConversationRepository(translateForTest);
+        const conversationEntity = _generateConversation();
+        const knownMember = {domain: conversationEntity.domain, id: createUuid()};
+        conversationEntity.participating_user_ids([knownMember]);
+
+        jest.spyOn(userState, 'self').mockReturnValue(generateUser());
+        const backendMembers = getBackendMembers(knownMember);
+        const getConversationById = jest.fn(async () => {
+          if (backendMembers instanceof Error) {
+            throw backendMembers;
+          }
+          return {members: {others: backendMembers}};
+        });
+        conversationService.getConversationById = getConversationById as any;
+        jest.spyOn(conversationRepository as any, 'updateParticipatingUserEntities').mockResolvedValue(undefined);
+        jest.spyOn(conversationRepository as any, 'saveConversation').mockResolvedValue(conversationEntity);
+        const injectEvent = jest.spyOn(eventRepository, 'injectEvent');
+
+        const checkParticipants = (type: string): Promise<Conversation | null> => {
+          const event = {
+            conversation: conversationEntity.id,
+            data: {user_ids: [createUuid()]},
+            from: unknownSender.id,
+            qualified_from: unknownSender,
+            id: createUuid(),
+            time: '2017-09-06T09:43:36.528Z',
+            type,
+          };
+          return conversationRepository['checkConversationParticipants'](
+            conversationEntity,
+            event as any,
+            EventRepository.SOURCE.WEB_SOCKET,
+          );
+        };
+
+        return {conversationEntity, knownMember, getConversationById, injectEvent, checkParticipants};
       };
 
-      jest.spyOn(testFactory.user_repository, 'getUserById').mockResolvedValue(new User('', '', translateForTest));
-      spyOn(testFactory.conversation_repository, 'addMissingMember').and.returnValue(
-        Promise.resolve(conversationEntity),
-      );
-      spyOn(testFactory.conversation_repository, 'getConversationById').and.returnValue(
-        Promise.resolve(conversationEntity),
-      );
-      spyOn(testFactory.conversation_repository['userState'], 'self').and.returnValue(selfUser);
+      it('refreshes the participants from the backend when a message comes from an unknown sender', async () => {
+        const {conversationEntity, knownMember, getConversationById, injectEvent, checkParticipants} = setup(member => {
+          return [
+            {id: member.id, qualified_id: member},
+            {id: unknownSender.id, qualified_id: unknownSender},
+          ];
+        });
 
-      return testFactory.conversation_repository['handleConversationEvent'](event as any).then(() => {
-        expect(testFactory.conversation_repository.addMissingMember).toHaveBeenCalledWith(
-          conversationEntity,
-          [
-            {
-              domain: '',
-              id: event.from,
-            },
-          ],
-          new Date(event.time).getTime() - 1,
-        );
+        await checkParticipants(CONVERSATION_EVENT.OTR_MESSAGE_ADD);
+
+        expect(getConversationById).toHaveBeenCalledWith(conversationEntity.qualifiedId);
+        expect(conversationEntity.participating_user_ids()).toEqual([knownMember, unknownSender]);
+        expect(injectEvent).not.toHaveBeenCalled();
+      });
+
+      it('does not add a sender the backend does not list as a member, e.g. a team admin renaming a channel', async () => {
+        const {conversationEntity, knownMember, injectEvent, checkParticipants} = setup(member => {
+          // no qualified id: the conversation's domain is used
+          return [{id: member.id}];
+        });
+
+        await checkParticipants(CONVERSATION_EVENT.RENAME);
+
+        expect(conversationEntity.participating_user_ids()).toEqual([knownMember]);
+        expect(injectEvent).not.toHaveBeenCalled();
+      });
+
+      it('keeps the local participants when the refresh fails', async () => {
+        const {conversationEntity, knownMember, checkParticipants} = setup(() => {
+          return new Error('access denied');
+        });
+
+        await checkParticipants(CONVERSATION_EVENT.RENAME);
+
+        expect(conversationEntity.participating_user_ids()).toEqual([knownMember]);
+      });
+
+      it.each([
+        CONVERSATION_EVENT.MEMBER_JOIN,
+        CONVERSATION_EVENT.MEMBER_LEAVE,
+        ClientEvent.CONVERSATION.TEAM_MEMBER_LEAVE,
+        CONVERSATION_EVENT.MEMBER_UPDATE,
+        CONVERSATION_EVENT.SYSTEM_MEMBER_UPDATE,
+      ])('neither refreshes nor adds the sender for a %s event', async type => {
+        // e.g. a team admin managing a channel in Team Management without being a member of it (WPB-28205)
+        const {conversationEntity, knownMember, getConversationById, injectEvent, checkParticipants} = setup(() => {
+          return [];
+        });
+
+        await checkParticipants(type);
+
+        expect(getConversationById).not.toHaveBeenCalled();
+        expect(injectEvent).not.toHaveBeenCalled();
+        expect(conversationEntity.participating_user_ids()).toEqual([knownMember]);
       });
     });
 
-    it.each([
-      {type: CONVERSATION_EVENT.MEMBER_UPDATE, from: messageSenderId},
-      // system-initiated member-updates (e.g. adminless-group autopromotion) carry no `from`
-      {type: CONVERSATION_EVENT.SYSTEM_MEMBER_UPDATE, from: undefined},
-    ])('does not add the sender of a $type event as a participant even when unknown (WPB-28205)', ({type, from}) => {
-      const selfUser = generateUser();
+    it('refreshes the participants from the backend when a Proteus message is missing clients of unknown users', async () => {
+      const [
+        conversationRepository,
+        {conversationService, userState, userRepository, eventRepository, messageRepository},
+      ] = buildConversationRepository(translateForTest);
       const conversationEntity = _generateConversation();
-      const event = {
-        conversation: conversationEntity.id,
-        data: {
-          conversation_role: 'wire_admin',
-          target: selfUser.id,
-          qualified_target: selfUser.qualifiedId,
-        },
-        ...(from && {from}),
-        id: createUuid(),
-        time: '2017-09-06T09:43:36.528Z',
-        type,
-      };
+      const unknownMember = {domain: conversationEntity.domain, id: createUuid()};
 
-      jest.spyOn(testFactory.user_repository, 'getUserById').mockResolvedValue(new User('', '', translateForTest));
-      spyOn(testFactory.conversation_repository, 'addMissingMember').and.returnValue(
-        Promise.resolve(conversationEntity),
-      );
-      spyOn(testFactory.conversation_repository, 'getConversationById').and.returnValue(
-        Promise.resolve(conversationEntity),
-      );
-      spyOn(testFactory.conversation_repository['userState'], 'self').and.returnValue(selfUser);
-
-      return testFactory.conversation_repository['handleConversationEvent'](event as any).then(() => {
-        expect(testFactory.conversation_repository.addMissingMember).not.toHaveBeenCalled();
-        expect(
-          conversationEntity.participating_user_ids().some(participant => {
-            return participant.id === messageSenderId;
-          }),
-        ).toBe(false);
+      jest.spyOn(userState, 'self').mockReturnValue(generateUser());
+      conversationService.getConversationById = jest.fn().mockResolvedValue({
+        members: {others: [{id: unknownMember.id, qualified_id: unknownMember}]},
       });
+      userRepository.updateMissingUsersClients = jest.fn().mockResolvedValue([]);
+      jest.spyOn(conversationRepository as any, 'updateParticipatingUserEntities').mockResolvedValue(undefined);
+      jest.spyOn(conversationRepository as any, 'saveConversation').mockResolvedValue(conversationEntity);
+      const injectEvent = jest.spyOn(eventRepository, 'injectEvent');
+      const [[onClientMismatch]] = jest.mocked(messageRepository.setClientMismatchHandler).mock.calls;
+
+      await onClientMismatch(
+        {missing: {[unknownMember.domain]: {[unknownMember.id]: ['client-id']}}} as any,
+        conversationEntity,
+        true,
+      );
+
+      expect(conversationEntity.participating_user_ids()).toEqual([unknownMember]);
+      // no fake "joined" system message
+      expect(injectEvent).not.toHaveBeenCalled();
     });
 
     it('does not show an undefined conversation when archiving the only active conversation', async () => {
@@ -3335,21 +3397,6 @@ describe('ConversationRepository', () => {
         .then(user_ets => {
           expect(user_ets.length).toBe(3);
           expect(testFactory.conversation_repository['conversationState'].conversations().length).toBe(5);
-        });
-    });
-  });
-
-  describe('addMissingMember', () => {
-    it('injects a member-join event if unknown user is detected', () => {
-      const conversationId = createUuid();
-      const event = {conversation: conversationId, from: 'unknown-user-id'};
-      spyOn(testFactory.conversation_repository, 'getConversationById').and.returnValue(Promise.resolve({}));
-      spyOn(EventBuilder, 'buildMemberJoin').and.returnValue(event);
-
-      return testFactory.conversation_repository
-        .addMissingMember({id: conversationId} as Conversation, [{domain: '', id: 'unknown-user-id'}], 0)
-        .then(() => {
-          expect(testFactory.event_repository.injectEvent).toHaveBeenCalledWith(event, EventRepository.SOURCE.INJECTED);
         });
     });
   });
