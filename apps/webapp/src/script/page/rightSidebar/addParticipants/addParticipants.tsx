@@ -87,7 +87,7 @@ const AddParticipants: FC<AddParticipantsProps> = ({
   userState,
   selfUser,
 }) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {
     firstUserEntity,
     inTeam,
@@ -133,16 +133,20 @@ const AddParticipants: FC<AddParticipantsProps> = ({
 
     const abortController = new AbortController();
 
-    void teamRepository.loadTeamAppsAndCollaborators(teamId, abortController).catch((error: unknown) => {
-      if (!abortController.signal.aborted) {
-        logger.error('Failed to load team apps and collaborators', {error});
+    fireAndForgetInvoker.fireAndForget(async () => {
+      try {
+        await teamRepository.loadTeamAppsAndCollaborators(teamId, abortController);
+      } catch (error: unknown) {
+        if (!abortController.signal.aborted) {
+          logger.error('Failed to load team apps and collaborators', {error});
+        }
       }
     });
 
     return () => {
       abortController.abort();
     };
-  }, [isTeam, teamId, teamRepository]);
+  }, [fireAndForgetInvoker, isTeam, teamId, teamRepository]);
 
   const baseContacts = useMemo(() => {
     if (isTeam) {

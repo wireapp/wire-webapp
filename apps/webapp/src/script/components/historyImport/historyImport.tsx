@@ -68,7 +68,7 @@ const HistoryImport: FunctionComponent<HistoryImportProps> = ({
   file,
   switchContent,
 }: HistoryImportProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
 
   const [historyImportState, setHistoryImportState] = useState(HistoryImportState.PREPARING);
   const [error, setError] = useState<Error | null>(null);
@@ -228,8 +228,10 @@ const HistoryImport: FunctionComponent<HistoryImportProps> = ({
   );
 
   useEffect(() => {
-    void importHistory(file);
-  }, [file, importHistory]);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await importHistory(file);
+    });
+  }, [file, importHistory, fireAndForgetInvoker]);
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
     const file = event.target.files?.[0];

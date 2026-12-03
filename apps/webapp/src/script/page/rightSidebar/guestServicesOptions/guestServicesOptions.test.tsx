@@ -26,6 +26,7 @@ import {Conversation} from '../../../repositories/entity/conversation';
 import {TeamRepository} from '../../../repositories/team/teamRepository';
 import {TeamState} from '../../../repositories/team/teamState';
 import {
+  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../testSupport/rootContextTestSupport';
@@ -39,7 +40,10 @@ import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList
 
 const testFactory = new TestFactory();
 let conversationRepository: ConversationRepository;
-const rootContextValue = createRootContextValueForTest({translate: translateForTest});
+const rootContextValue = createRootContextValueForTest({
+  fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+  translate: translateForTest,
+});
 const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
 
 type GetDefaultParamsResult = {

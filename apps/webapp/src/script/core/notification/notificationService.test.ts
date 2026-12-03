@@ -17,6 +17,8 @@
  *
  */
 
+import {fn, spyOn} from '@vitest/spy';
+
 import {nodePlatform} from '../../apiClient/shims/node/platform';
 
 import {Notification} from '../../apiClient/notification/notification';
@@ -29,6 +31,7 @@ import {MemoryEngine} from '../storage/engine/memoryEngine';
 import {ConversationService} from '../conversation';
 
 import {HandledEventPayload, HandledEventResult, NotificationService, NotificationSource} from '.';
+import {createExecutingFireAndForgetInvokerForTest as createExecutingFireAndForgetInvokerForCoreTest} from '../../commons/util/testUtils';
 
 const BASE_URL = 'mock-backend.wire.com';
 const MOCK_BACKEND = {
@@ -38,6 +41,11 @@ const MOCK_BACKEND = {
 };
 
 const mockedConversationService = {} as unknown as ConversationService;
+
+type NotificationServiceTestBoundary = {
+  handleEvent: NotificationService['handleEvent'];
+  setLastNotificationId: NotificationService['setLastNotificationId'];
+};
 
 const apiClients: APIClient[] = [];
 
@@ -54,20 +62,23 @@ describe('NotificationService', () => {
       const storeEngine = new MemoryEngine();
       await storeEngine.init('NotificationService.test');
 
-      const apiClient = new APIClient({platform: nodePlatform, urls: MOCK_BACKEND});
+      const apiClient = new APIClient({
+        platform: nodePlatform,
+        urls: MOCK_BACKEND,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+      });
       apiClients.push(apiClient);
 
       const notificationService = new NotificationService(apiClient, storeEngine, mockedConversationService);
 
-      jest.spyOn(notificationService as any, 'handleEvent').mockImplementation(() => {
+      const serviceBoundary = notificationService as unknown as NotificationServiceTestBoundary;
+      spyOn(serviceBoundary, 'handleEvent').mockImplementation(() => {
         throw new Error('Test error');
       });
 
-      const promise = new Promise<void>(resolve => {
-        notificationService.on(NotificationService.TOPIC.NOTIFICATION_ERROR, notificationError => {
-          expect(notificationError.error.message).toBe('Test error');
-          resolve();
-        });
+      const {promise: reportedError, resolve: recordError} = Promise.withResolvers<Error>();
+      notificationService.once(NotificationService.TOPIC.NOTIFICATION_ERROR, notificationError => {
+        recordError(notificationError.error);
       });
 
       const notification = {
@@ -80,7 +91,7 @@ describe('NotificationService', () => {
       );
       await handledNotifications.next();
 
-      return promise;
+      expect((await reportedError).message).toBe('Test error');
     });
   });
 
@@ -90,9 +101,13 @@ describe('NotificationService', () => {
       async source => {
         const storeEngine = new MemoryEngine();
         await storeEngine.init('NotificationService.test');
-        const apiClient = new APIClient({platform: nodePlatform, urls: MOCK_BACKEND});
+        const apiClient = new APIClient({
+          platform: nodePlatform,
+          urls: MOCK_BACKEND,
+          fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+        });
         apiClients.push(apiClient);
-        const handleEvent = jest.fn(async (event: BackendEvent): Promise<HandledEventResult> => {
+        const handleEvent = fn(async (event: BackendEvent): Promise<HandledEventResult> => {
           return {status: 'handled', payload: {event}};
         });
         const conversationService = {handleEvent} as unknown as ConversationService;
@@ -154,15 +169,17 @@ describe('NotificationService', () => {
       const storeEngine = new MemoryEngine();
       await storeEngine.init('NotificationService.test');
 
-      const apiClient = new APIClient({platform: nodePlatform, urls: MOCK_BACKEND});
+      const apiClient = new APIClient({
+        platform: nodePlatform,
+        urls: MOCK_BACKEND,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+      });
       apiClients.push(apiClient);
       const notificationService = new NotificationService(apiClient, storeEngine, mockedConversationService);
       const payload = {event: {type: 'single'}} as unknown as HandledEventPayload;
 
-      const serviceWithHandleEvent = notificationService as unknown as {
-        handleEvent: () => Promise<HandledEventResult>;
-      };
-      jest.spyOn(serviceWithHandleEvent, 'handleEvent').mockResolvedValue({status: 'handled', payload});
+      const serviceBoundary = notificationService as unknown as NotificationServiceTestBoundary;
+      spyOn(serviceBoundary, 'handleEvent').mockResolvedValue({status: 'handled', payload});
 
       const notification = {payload: [{}], transient: true} as unknown as Notification;
       const handledNotifications = notificationService.handleNotification(
@@ -178,16 +195,18 @@ describe('NotificationService', () => {
       const storeEngine = new MemoryEngine();
       await storeEngine.init('NotificationService.test');
 
-      const apiClient = new APIClient({platform: nodePlatform, urls: MOCK_BACKEND});
+      const apiClient = new APIClient({
+        platform: nodePlatform,
+        urls: MOCK_BACKEND,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+      });
       apiClients.push(apiClient);
       const notificationService = new NotificationService(apiClient, storeEngine, mockedConversationService);
       const firstPayload = {event: {type: 'first'}} as unknown as HandledEventPayload;
       const secondPayload = {event: {type: 'second'}} as unknown as HandledEventPayload;
 
-      const serviceWithHandleEvent = notificationService as unknown as {
-        handleEvent: () => Promise<HandledEventResult>;
-      };
-      jest.spyOn(serviceWithHandleEvent, 'handleEvent').mockResolvedValue({
+      const serviceBoundary = notificationService as unknown as NotificationServiceTestBoundary;
+      spyOn(serviceBoundary, 'handleEvent').mockResolvedValue({
         status: 'handled',
         payload: [firstPayload, secondPayload],
       });
@@ -207,14 +226,17 @@ describe('NotificationService', () => {
       const storeEngine = new MemoryEngine();
       await storeEngine.init('NotificationService.test');
 
-      const apiClient = new APIClient({platform: nodePlatform, urls: MOCK_BACKEND});
+      const apiClient = new APIClient({
+        platform: nodePlatform,
+        urls: MOCK_BACKEND,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+      });
       apiClients.push(apiClient);
       const notificationService = new NotificationService(apiClient, storeEngine, mockedConversationService);
 
-      jest.spyOn(notificationService as any, 'handleEvent').mockReturnValue({});
-      const spySetLastNotificationId = jest
-        .spyOn(notificationService as any, 'setLastNotificationId')
-        .mockReturnValue({});
+      const serviceBoundary = notificationService as unknown as NotificationServiceTestBoundary;
+      spyOn(serviceBoundary, 'handleEvent').mockResolvedValue({status: 'ignored'});
+      const setLastNotificationId = spyOn(serviceBoundary, 'setLastNotificationId').mockResolvedValue('');
 
       const notification = {
         payload: [{}],
@@ -229,21 +251,24 @@ describe('NotificationService', () => {
       await handledNotifications.next();
       await handledNotifications.next();
 
-      expect(spySetLastNotificationId).toHaveBeenCalledTimes(1);
+      expect(setLastNotificationId).toHaveBeenCalledTimes(1);
     });
 
     it('does NOT update last notification ID when notification is transient', async () => {
       const storeEngine = new MemoryEngine();
       await storeEngine.init('NotificationService.test');
 
-      const apiClient = new APIClient({platform: nodePlatform, urls: MOCK_BACKEND});
+      const apiClient = new APIClient({
+        platform: nodePlatform,
+        urls: MOCK_BACKEND,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+      });
       apiClients.push(apiClient);
       const notificationService = new NotificationService(apiClient, storeEngine, mockedConversationService);
 
-      jest.spyOn(notificationService as any, 'handleEvent').mockReturnValue({});
-      const spySetLastNotificationId = jest
-        .spyOn(notificationService as any, 'setLastNotificationId')
-        .mockReturnValue({});
+      const serviceBoundary = notificationService as unknown as NotificationServiceTestBoundary;
+      spyOn(serviceBoundary, 'handleEvent').mockResolvedValue({status: 'ignored'});
+      const setLastNotificationId = spyOn(serviceBoundary, 'setLastNotificationId').mockResolvedValue('');
 
       const notification = {
         payload: [{}],
@@ -256,41 +281,44 @@ describe('NotificationService', () => {
       );
       await handledNotifications.next();
 
-      expect(spySetLastNotificationId).toHaveBeenCalledTimes(0);
+      expect(setLastNotificationId).toHaveBeenCalledTimes(0);
     });
 
     it('does NOT update last notification ID when event processing fails', async () => {
-      return new Promise<void>(async resolve => {
-        const storeEngine = new MemoryEngine();
-        await storeEngine.init('NotificationService.test');
+      const storeEngine = new MemoryEngine();
+      await storeEngine.init('NotificationService.test');
 
-        const apiClient = new APIClient({platform: nodePlatform, urls: MOCK_BACKEND});
-        apiClients.push(apiClient);
-        const notificationService = new NotificationService(apiClient, storeEngine, mockedConversationService);
-        notificationService.on(NotificationService.TOPIC.NOTIFICATION_ERROR, notificationError => {
-          expect(notificationError.error.message).toBe('Test error');
-          expect(spySetLastNotificationId).toHaveBeenCalledTimes(0);
-          resolve();
-        });
-
-        jest.spyOn(notificationService as any, 'handleEvent').mockImplementation(() => {
-          throw new Error('Test error');
-        });
-        const spySetLastNotificationId = jest
-          .spyOn(notificationService as any, 'setLastNotificationId')
-          .mockResolvedValue('');
-
-        const notification = {
-          payload: [{}],
-          transient: true,
-        } as unknown as Notification;
-
-        const handledNotifications = notificationService.handleNotification(
-          notification,
-          NotificationSource.NOTIFICATION_STREAM,
-        );
-        await handledNotifications.next();
+      const apiClient = new APIClient({
+        platform: nodePlatform,
+        urls: MOCK_BACKEND,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
       });
+      apiClients.push(apiClient);
+      const notificationService = new NotificationService(apiClient, storeEngine, mockedConversationService);
+      const serviceBoundary = notificationService as unknown as NotificationServiceTestBoundary;
+      const {promise: reportedError, resolve: recordError} = Promise.withResolvers<Error>();
+      notificationService.once(NotificationService.TOPIC.NOTIFICATION_ERROR, notificationError => {
+        recordError(notificationError.error);
+      });
+
+      spyOn(serviceBoundary, 'handleEvent').mockImplementation(() => {
+        throw new Error('Test error');
+      });
+      const setLastNotificationId = spyOn(serviceBoundary, 'setLastNotificationId').mockResolvedValue('');
+
+      const notification = {
+        payload: [{}],
+        transient: true,
+      } as unknown as Notification;
+
+      const handledNotifications = notificationService.handleNotification(
+        notification,
+        NotificationSource.NOTIFICATION_STREAM,
+      );
+      await handledNotifications.next();
+
+      expect((await reportedError).message).toBe('Test error');
+      expect(setLastNotificationId).toHaveBeenCalledTimes(0);
     });
   });
 });

@@ -17,4 +17,4 @@
  *
  */
 
-export * from './lowPrecisionTaskScheduler';
+export {LowPrecisionTaskScheduler} from './lowPrecisionTaskScheduler';

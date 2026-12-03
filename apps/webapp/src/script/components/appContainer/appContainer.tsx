@@ -158,8 +158,10 @@ export const AppContainer: FunctionComponent<AppProps> = (properties: AppProps) 
   const [doesApplicationNeedForceReload, setDoesApplicationNeedForceReload] = useState(false);
   const clientAssetVersion = Config.getConfig().ASSET_VERSION;
   const runApplicationPeriodicCheck: () => void = useCallback(() => {
-    void runClientVersionCheck({ky, clientAssetVersion, setDoesApplicationNeedForceReload});
-  }, [clientAssetVersion]);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await runClientVersionCheck({ky, clientAssetVersion, setDoesApplicationNeedForceReload});
+    });
+  }, [clientAssetVersion, fireAndForgetInvoker]);
 
   useEffect(() => {
     return startApplicationPeriodicChecks({
@@ -222,6 +224,7 @@ export const AppContainer: FunctionComponent<AppProps> = (properties: AppProps) 
   return (
     <RootProvider value={rootContextValue}>
       <AppLoader
+        fireAndForgetInvoker={fireAndForgetInvoker}
         init={onProgress => {
           return app.initApp(clientType, onProgress, {
             dependencies: {
@@ -257,8 +260,8 @@ export const AppContainer: FunctionComponent<AppProps> = (properties: AppProps) 
       </AppLoader>
 
       <StyledApp themeId={themeId} css={{backgroundColor: 'unset', height: '100%'}}>
-        <PrimaryModalComponent translate={translate} />
-        <LeaveGroupAdminModal translate={translate} />
+        <PrimaryModalComponent translate={translate} fireAndForgetInvoker={fireAndForgetInvoker} />
+        <LeaveGroupAdminModal translate={translate} fireAndForgetInvoker={fireAndForgetInvoker} />
         <QualityFeedbackModal callingRepository={app.repository.calling} translate={translate} />
       </StyledApp>
 

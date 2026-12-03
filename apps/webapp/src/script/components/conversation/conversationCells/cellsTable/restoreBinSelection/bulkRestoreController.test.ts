@@ -21,6 +21,7 @@ import {createElement, type ReactElement, type ReactNode} from 'react';
 
 import {act, renderHook} from '@testing-library/react';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../page/testSupport/rootContextTestSupport';
 import {RestActionStatus} from 'cells-sdk-ts';
 import {Maybe} from 'true-myth';
 
@@ -77,6 +78,7 @@ const createOptions = (
       lookupNodeByPath: jest.fn(),
       getBackgroundActionInfo: jest.fn(),
     },
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
     clock: createDeterministicClock({initialUnixEpochMicroseconds: 0n}),
     random: () => {
       return 0.5;

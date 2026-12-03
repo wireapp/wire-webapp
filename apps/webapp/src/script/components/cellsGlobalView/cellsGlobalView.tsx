@@ -59,7 +59,12 @@ export const CellsGlobalView = (properties: CellsGlobalViewProps): ReactElement 
   const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {nodes, status: nodesStatus, pagination} = useCellsStore();
 
-  const {filters, filterState} = useGlobalDriveFilters({cellsRepository, conversationRepository, translate});
+  const {filters, filterState} = useGlobalDriveFilters({
+    cellsRepository,
+    conversationRepository,
+    fireAndForgetInvoker,
+    translate,
+  });
   const {sort, getDirectionFor, toggleSort} = useCellsSorting('default', defaultGlobalFilesSort);
 
   const {searchValue, handleSearch, handleClearSearch, handleReload, increasePageSize} = useSearchCellsNodes({

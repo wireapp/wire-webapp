@@ -19,67 +19,100 @@
  *
  */
 
-const child = require('child_process');
-const nodeFileSystem = require('fs');
-const path = require('path');
+import {isPlainObject} from '@sindresorhus/is';
+import dotenv from 'dotenv';
+
+import {spawnSync, type SpawnSyncOptions} from 'node:child_process';
+import {existsSync, readFileSync, statSync, writeFileSync} from 'node:fs';
+import path from 'node:path';
 
 const shortenedCommitIdentifierLength = 7;
 
-require('dotenv').config({quiet: true});
+type ReleaseCommitSelectionOptions = {
+  readonly releaseCommitSha?: string;
+  readonly commandLineCommitSha?: string;
+  readonly githubSha?: string;
+};
 
-/**
- * This script creates a Docker image of "wire-webapp" and uploads it to:
- * https://quay.io/repository/wire/webapp?tab=tags
- *
- * To run this script, you need to have Docker installed (i.e. "Docker Desktop for Mac"). The docker daemon (or Docker for Desktop app) has to be started before running this script. Make sure to set "DOCKER_USERNAME" and "DOCKER_PASSWORD" in your local ".env" file or system environment variables.
- *
- * Note: You must run "npx just package-server-internal" from the repository root before creating the Docker image, otherwise the compiled JavaScript code (and other assets) won't be part of the bundle.
- *
- * Demo execution:
- * npx just docker staging '2021-08-25' '1240cfda9e609470cf1154e18f5bc582ca8907ff'
- */
+type UniqueImageTagOptions = {
+  readonly versionTag: string;
+  readonly configurationVersion: string;
+  readonly releaseCommitSha: string;
+};
 
-function selectReleaseCommit({releaseCommitSha, commandLineCommitSha, githubSha}) {
+type ConfigurationVersionOptions = {
+  readonly configurationEntry: string;
+  readonly configurationManifestPath: string;
+  readonly readFile?: (filePath: string, encoding: 'utf8') => string;
+};
+
+type DockerProcessResult = {
+  readonly error?: Error;
+  readonly status: number | null;
+};
+
+type DockerProcessFunction = (
+  command: string,
+  commandArguments: string[],
+  processOptions: SpawnSyncOptions,
+) => DockerProcessResult;
+
+type DockerPublicationProcessFunction = (
+  command: string,
+  commandArguments: string[],
+  processOptions: SpawnSyncOptions,
+) => void;
+
+type DockerPublicationDependencies = {
+  readonly runProcess?: DockerPublicationProcessFunction;
+  readonly writeFile?: typeof writeImageTag;
+  readonly readFile?: ConfigurationVersionOptions['readFile'];
+};
+
+type DockerPublicationOptions = {
+  readonly commandLineArguments: string[];
+  readonly environment: NodeJS.ProcessEnv;
+  readonly dependencies?: DockerPublicationDependencies;
+};
+
+function selectReleaseCommit(options: ReleaseCommitSelectionOptions): string | undefined {
+  const {releaseCommitSha, commandLineCommitSha, githubSha} = options;
+
   return releaseCommitSha || commandLineCommitSha || githubSha;
 }
 
-function createUniqueImageTag({versionTag, configurationVersion, releaseCommitSha}) {
+function createUniqueImageTag(options: UniqueImageTagOptions): string {
+  const {versionTag, configurationVersion, releaseCommitSha} = options;
+
   return `${versionTag.replace('/', '-')}-${configurationVersion}-${releaseCommitSha.substring(0, shortenedCommitIdentifierLength)}`;
 }
 
-/**
- * @typedef {object} ConfigurationVersionOptions
- * @property {string} configurationEntry
- * @property {string} configurationManifestPath
- * @property {(filePath: string, encoding: 'utf8') => string} [readFile]
- */
-
-/**
- * @param {ConfigurationVersionOptions} options
- * @returns {string}
- */
-function readConfigurationVersion(options) {
-  const {configurationEntry, configurationManifestPath, readFile = nodeFileSystem.readFileSync} = options;
-  let configurationManifestContents;
+function readConfigurationVersion(options: ConfigurationVersionOptions): string {
+  const {configurationEntry, configurationManifestPath, readFile = readFileSync} = options;
+  let configurationManifestContents: string;
 
   try {
     configurationManifestContents = readFile(configurationManifestPath, 'utf8');
-  } catch (error) {
+  } catch (error: unknown) {
     const errorMessage = error instanceof Error ? error.message : String(error);
     throw new Error(`Failed to read WebApp configuration manifest at ${configurationManifestPath}: ${errorMessage}`, {
       cause: error,
     });
   }
 
-  let appConfigPackage;
+  let parsedConfigurationManifest: unknown;
 
   try {
-    appConfigPackage = JSON.parse(configurationManifestContents);
-  } catch (error) {
+    parsedConfigurationManifest = JSON.parse(configurationManifestContents);
+  } catch (error: unknown) {
     throw new Error(`WebApp configuration manifest is not valid JSON: ${configurationManifestPath}`, {cause: error});
   }
 
-  const configurationDependency = appConfigPackage?.dependencies?.[configurationEntry];
+  const configurationDependencies =
+    isPlainObject(parsedConfigurationManifest) && isPlainObject(parsedConfigurationManifest.dependencies)
+      ? parsedConfigurationManifest.dependencies
+      : undefined;
+  const configurationDependency = configurationDependencies?.[configurationEntry];
   if (typeof configurationDependency !== 'string') {
     throw new Error(
       `WebApp configuration manifest is missing dependency ${configurationEntry}: ${configurationManifestPath}`,
@@ -96,13 +129,18 @@ function readConfigurationVersion(options) {
   return configurationVersion;
 }
 
-function selectWebAppConfigurationEntry(versionTag, productionTag) {
+function selectWebAppConfigurationEntry(versionTag: string, productionTag: string | undefined): string {
   const isProductionRelease = versionTag.includes('production') || productionTag === versionTag;
 
   return isProductionRelease ? 'wire-web-config-default-master' : 'wire-web-config-default-staging';
 }
 
-function runProcess(command, commandArguments, processOptions, spawnProcess = child.spawnSync) {
+function runProcess(
+  command: string,
+  commandArguments: string[],
+  processOptions: SpawnSyncOptions = {},
+  spawnProcess: DockerProcessFunction = spawnSync,
+): DockerProcessResult {
   const result = spawnProcess(command, commandArguments, {
     ...processOptions,
     shell: false,
@@ -121,7 +159,7 @@ function runProcess(command, commandArguments, processOptions, spawnProcess = ch
   return result;
 }
 
-function resolveDockerContextPath(configuredPath, workingDirectory) {
+function resolveDockerContextPath(configuredPath: string | undefined, workingDirectory: string): string {
   if (!configuredPath) {
     return workingDirectory;
   }
@@ -145,60 +183,41 @@ function resolveDockerContextPath(configuredPath, workingDirectory) {
   return resolvedDockerContextPath;
 }
 
-function requireDockerBuildPaths(dockerContextPath, dockerfilePath) {
-  if (!nodeFileSystem.existsSync(dockerContextPath)) {
+function requireDockerBuildPaths(dockerContextPath: string, dockerfilePath: string): void {
+  if (!existsSync(dockerContextPath)) {
     throw new Error(`Docker context directory does not exist: ${dockerContextPath}`);
   }
 
-  if (!nodeFileSystem.statSync(dockerContextPath).isDirectory()) {
+  if (!statSync(dockerContextPath).isDirectory()) {
     throw new Error(`Docker context path is not a directory: ${dockerContextPath}`);
   }
 
-  if (!nodeFileSystem.existsSync(dockerfilePath)) {
+  if (!existsSync(dockerfilePath)) {
     throw new Error(`Dockerfile does not exist: ${dockerfilePath}`);
   }
 
-  if (!nodeFileSystem.statSync(dockerfilePath).isFile()) {
+  if (!statSync(dockerfilePath).isFile()) {
     throw new Error(`Dockerfile path is not a file: ${dockerfilePath}`);
   }
 }
 
-function writeImageTag(outputPath, imageTag) {
-  if (outputPath) {
-    nodeFileSystem.writeFileSync(outputPath, imageTag);
+function writeImageTag(outputPath: string, imageTag: string): void {
+  if (outputPath === '') {
+    return;
   }
+
+  writeFileSync(outputPath, imageTag);
 }
 
-/**
- * @typedef {object} DockerPublicationOptions
- * @property {string[]} commandLineArguments
- * @property {NodeJS.ProcessEnv} environment
- * @property {{
- *   readonly runProcess?: typeof runProcess;
- *   readonly writeFile?: typeof writeImageTag;
- *   readonly readFile?: ConfigurationVersionOptions['readFile'];
- * }} [dependencies]
- */
-
-/**
- * @param {DockerPublicationOptions} options
- * @returns {string}
- */
-function runDockerPublication(options) {
+function runDockerPublication(options: DockerPublicationOptions): string {
   const {commandLineArguments, environment, dependencies = {}} = options;
-  const {
-    runProcess: executeProcess = runProcess,
-    writeFile = writeImageTag,
-    readFile = nodeFileSystem.readFileSync,
-  } = dependencies;
-  /** Version tag of webapp (e.g. "2023-11-09-staging.0", "dev") */
+  const {runProcess: executeProcess = runProcess, writeFile = writeImageTag, readFile = readFileSync} = dependencies;
   const versionTag = commandLineArguments[0].replace('/', '-');
   const uniqueTagOut = commandLineArguments[1] || '';
   const releaseCommitArgumentIndex = 2;
   const commandLineCommitSha = commandLineArguments[releaseCommitArgumentIndex]?.startsWith('--')
     ? undefined
     : commandLineArguments[releaseCommitArgumentIndex];
-  /** Commit ID of https://github.com/wireapp/wire-webapp (i.e. "1240cfda9e609470cf1154e18f5bc582ca8907ff") */
   const releaseCommitSha = selectReleaseCommit({
     releaseCommitSha: environment.WIRE_WEBAPP_RELEASE_COMMIT_SHA,
     commandLineCommitSha,
@@ -215,7 +234,7 @@ function runDockerPublication(options) {
   const commitShortSha = releaseCommitSha.substring(0, shortenedCommitIdentifierLength);
   const dockerRegistryDomain = 'quay.io';
   const repository = `${dockerRegistryDomain}/wire/webapp`;
-  const containerImageTags = [];
+  const containerImageTags: string[] = [];
   const requiredEnvironmentDefaultKeys = [
     'BACKEND_NAME',
     'BRAND_NAME',
@@ -230,12 +249,11 @@ function runDockerPublication(options) {
     }),
   ].join(' && ');
 
-  /** Defines which config version (listed in "app-config/package.json") is going to be used */
   const configurationEntry = selectWebAppConfigurationEntry(versionTag, environment.PRODUCTION_TAG);
   const configuredManifestPath = environment.WIRE_WEBAPP_CONFIG_MANIFEST_PATH;
   const configurationManifestPath =
     configuredManifestPath === undefined
-      ? path.resolve(__dirname, '../../apps/webapp/app-config/package.json')
+      ? path.resolve(import.meta.dirname, '../../apps/webapp/app-config/package.json')
       : path.resolve(configuredManifestPath);
   const configurationVersion = readConfigurationVersion({
     configurationEntry,
@@ -246,12 +264,11 @@ function runDockerPublication(options) {
 
   if (printImageTagOnly) {
     console.info(uniqueImageTag);
+
     return uniqueImageTag;
   }
 
-  /** One Docker image can have multiple tags, e.g. "production" (links always to the latest production build) & "2021-08-30-production.0-v0.28.25-0-1240cfd" (links to a fixed production build) */
   containerImageTags.push(`${repository}:${versionTag}`);
-
   containerImageTags.push(`${repository}:${uniqueImageTag}`);
 
   const dockerUsername = environment.DOCKER_USERNAME;
@@ -299,7 +316,9 @@ function runDockerPublication(options) {
   return uniqueImageTag;
 }
 
-if (require.main === module) {
+if (import.meta.main) {
+  dotenv.config({quiet: true});
+
   const runtimeArgumentPrefixLength = 2;
   runDockerPublication({
     commandLineArguments: process.argv.slice(runtimeArgumentPrefixLength),
@@ -307,7 +326,7 @@ if (require.main === module) {
   });
 }
 
-module.exports = {
+export {
   createUniqueImageTag,
   readConfigurationVersion,
   resolveDockerContextPath,

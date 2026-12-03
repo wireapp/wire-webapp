@@ -41,6 +41,7 @@ import {translateForTest} from '../../util/test/translateForTest';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
+  createExecutingFireAndForgetInvokerForTest,
 } from '../../page/testSupport/rootContextTestSupport';
 import {translate} from '../../util/localizerUtil';
 
@@ -84,7 +85,12 @@ describe('fullscreenVideoCall', () => {
       conversation: conversation,
       isChoosingScreen: false,
       isMuted: false,
-      propertiesRepository: new PropertiesRepository({} as PropertiesService, {} as SelfService, translate),
+      propertiesRepository: new PropertiesRepository(
+        {} as PropertiesService,
+        {} as SelfService,
+        translate,
+        createExecutingFireAndForgetInvokerForTest(),
+      ),
       mediaDevicesHandler: buildMediaDevicesHandler(),
       callingRepository: buildCallingRepository(),
       videoGrid: {grid: [], thumbnail: null} as Grid,

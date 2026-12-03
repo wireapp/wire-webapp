@@ -80,14 +80,16 @@ const StartUI: FunctionComponent<StartUIProps> = ({
   isFederated,
   selfUser,
 }: StartUIProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const brandName = Config.getConfig().BRAND_NAME;
   const {canInviteTeamMembers, canSearchUnconnectedUsers, canManageServices, canChatWithServices} =
     generatePermissionHelpers(selfUser.teamRole());
 
   useEffect(() => {
-    void conversationRepository.loadMissingConversations();
-  }, [conversationRepository]);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await conversationRepository.loadMissingConversations();
+    });
+  }, [conversationRepository, fireAndForgetInvoker]);
 
   const actions = mainViewModel.actions;
   const isTeam = teamState.isTeam();
@@ -140,6 +142,7 @@ const StartUI: FunctionComponent<StartUIProps> = ({
       actionsViewModel: mainViewModel.actions,
       integrationRepository: integrationRepository,
       service: service,
+      fireAndForgetInvoker,
     });
   };
 

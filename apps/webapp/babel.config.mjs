@@ -22,7 +22,7 @@ const presetEnvConfig = {
   modules: false,
 };
 
-module.exports = {
+export default {
   env: {
     test: {
       plugins: ['babel-plugin-transform-import-meta'],

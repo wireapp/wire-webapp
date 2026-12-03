@@ -332,13 +332,15 @@ describe('useSearchCellsNodes', () => {
       return fireAndForgetInvoker.waitUntilAllSettled();
     });
 
+    let reloadPromise: Promise<void> = Promise.resolve();
     act(() => {
-      void result.current.handleReload();
+      reloadPromise = result.current.handleReload();
     });
     unmount();
 
     await act(async () => {
       requestAfterUnmount.resolve({Nodes: [buildRestNodeStub('unmounted-file.pdf')]});
+      await reloadPromise;
       await flushMicrotasks();
     });
 

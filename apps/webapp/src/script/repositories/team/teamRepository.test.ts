@@ -18,9 +18,13 @@
  */
 
 import {CollaboratorPermission, TeamCollaborator} from '../../apiClient/team/team/collaborator/teamCollaborator';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {FeatureList, FEATURE_STATUS, CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
+import {TEAM_EVENT} from '../../apiClient/event/teamEvent';
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {UserType} from '../../apiClient/user/user';
+import {amplify} from 'amplify';
 
 import {randomUUID} from 'crypto';
 
@@ -36,6 +40,10 @@ import {TeamRepository} from './teamRepository';
 import {TeamService} from './teamService';
 import {TeamState} from './teamState';
 import {translateForTest} from '../../util/test/translateForTest';
+import {WebAppEvents} from '../../webAppEvents';
+import {EventSource} from '../event/eventSource';
+import {NOTIFICATION_HANDLING_STATE} from '../event/notificationHandlingState';
+import {createExecutingFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
 
 type TeamRepositoryTestDependencies = {
   readonly userState: UserState;
@@ -44,10 +52,15 @@ type TeamRepositoryTestDependencies = {
   readonly assetRepository: AssetRepository;
   readonly teamService: TeamService;
   readonly translate: jest.Mock<string, [translationKey: string]>;
+  readonly onMemberDeleted: jest.Mock<Promise<void>, []>;
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
 };
 type TeamRepositoryTestFixture = readonly [TeamRepository, TeamRepositoryTestDependencies];
+const teamRepositoriesForSubscriptionCleanup = new Set<TeamRepository>();
 
-function buildConnectionRepository(): TeamRepositoryTestFixture {
+function buildConnectionRepository(
+  fireAndForgetInvoker: FireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest(),
+): TeamRepositoryTestFixture {
   const team = new TeamEntity(randomUUID());
   const userState = new UserState();
   const selfUser = new User('self-id', 'self-domain', translateForTest);
@@ -61,17 +74,50 @@ function buildConnectionRepository(): TeamRepositoryTestFixture {
   const userRepository = {} as UserRepository;
   const assetRepository = {} as AssetRepository;
   const teamService = new TeamService({} as any);
-  const onMemberDeleted = jest.fn();
+  const onMemberDeleted = jest.fn<Promise<void>, []>().mockResolvedValue(undefined);
   const translate = jest.fn((translationKey: string) => {
     return `translated:${translationKey}`;
   });
+  const teamRepository = new TeamRepository(
+    userRepository,
+    assetRepository,
+    onMemberDeleted,
+    teamService,
+    translate,
+    fireAndForgetInvoker,
+    userState,
+    teamState,
+  );
+  teamRepositoriesForSubscriptionCleanup.add(teamRepository);
+
   return [
-    new TeamRepository(userRepository, assetRepository, onMemberDeleted, teamService, translate, userState, teamState),
-    {userState, teamState, userRepository, assetRepository, teamService, translate},
+    teamRepository,
+    {
+      userState,
+      teamState,
+      userRepository,
+      assetRepository,
+      teamService,
+      translate,
+      onMemberDeleted,
+      fireAndForgetInvoker,
+    },
   ] as const;
 }
 
 describe('TeamRepository', () => {
+  afterEach(function unsubscribeTeamRepositoryEventsForTest(): void {
+    teamRepositoriesForSubscriptionCleanup.forEach(teamRepository => {
+      amplify.unsubscribe(WebAppEvents.TEAM.EVENT_FROM_BACKEND, teamRepository['onBackendTeamEvent']);
+      amplify.unsubscribe(
+        WebAppEvents.EVENT.NOTIFICATION_HANDLING_STATE,
+        teamRepository['onNotificationHandlingState'],
+      );
+      amplify.unsubscribe(WebAppEvents.TEAM.UPDATE_INFO, teamRepository['onTeamUpdateInfo']);
+    });
+    teamRepositoriesForSubscriptionCleanup.clear();
+  });
+
   const teams_data = {
     teams: [
       {
@@ -88,6 +134,38 @@ describe('TeamRepository', () => {
   const team_metadata = teams_data.teams[0];
 
   const services_data: {has_more: boolean; services: any[]} = {has_more: false, services: []};
+
+  it('reports rejected Amplify subscription work through the injected invoker', async () => {
+    const reportedErrors: unknown[] = [];
+    const fireAndForgetInvoker = createFireAndForgetInvoker({
+      reportError(error: unknown) {
+        reportedErrors.push(error);
+      },
+    });
+    const [teamRepository, {teamState, onMemberDeleted}] = buildConnectionRepository(fireAndForgetInvoker);
+    const teamEventError = new Error('Team deletion failed');
+    const notificationStateError = new Error('Team feature update failed');
+    const accountInfoError = new Error('Account info update failed');
+    onMemberDeleted.mockRejectedValueOnce(teamEventError);
+    const teamRepositoryWithUpdateFeatureConfig = teamRepository as unknown as {
+      updateFeatureConfig: () => Promise<unknown>;
+    };
+    jest.spyOn(teamRepositoryWithUpdateFeatureConfig, 'updateFeatureConfig').mockRejectedValue(notificationStateError);
+    jest.spyOn(teamRepository, 'sendAccountInfo').mockRejectedValue(accountInfoError);
+
+    amplify.publish(
+      WebAppEvents.TEAM.EVENT_FROM_BACKEND,
+      {type: TEAM_EVENT.DELETE, team: teamState.team().id},
+      EventSource.WEBSOCKET,
+    );
+    amplify.publish(WebAppEvents.EVENT.NOTIFICATION_HANDLING_STATE, NOTIFICATION_HANDLING_STATE.WEB_SOCKET);
+    amplify.publish(WebAppEvents.TEAM.UPDATE_INFO);
+
+    await fireAndForgetInvoker.waitUntilAllSettled();
+
+    expect(reportedErrors).toHaveLength(3);
+    expect(reportedErrors).toEqual(expect.arrayContaining([teamEventError, notificationStateError, accountInfoError]));
+  });
 
   describe('getTeam()', () => {
     it('returns the team entity', async () => {

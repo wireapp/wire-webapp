@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNonEmptyString, isTruthy, isUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 import ko from 'knockout';
@@ -138,6 +139,7 @@ export class EventRepository {
     readonly eventService: EventService,
     readonly notificationService: NotificationService,
     private readonly serverTimeHandler: ServerTimeHandler,
+    private readonly fireAndForgetInvoker: FireAndForgetInvoker,
     private readonly userState = container.resolve(UserState),
   ) {
     this.logger = getLogger('EventRepository');
@@ -386,7 +388,9 @@ export class EventRepository {
       }
 
       this.logger.info('Internet connection regained. Re-establishing WebSocket connection...');
-      void connect('online');
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await connect('online');
+      });
     };
 
     const verifyConnectionHealthAndReconnect = async (trigger: 'focus' | 'visibility' | 'heartbeat'): Promise<void> => {
@@ -529,7 +533,9 @@ export class EventRepository {
       // In Electron, use window focus events instead of visibilitychange
       const handleFocus = (): void => {
         if (navigator.onLine) {
-          void verifyConnectionHealthAndReconnect('focus');
+          this.fireAndForgetInvoker.fireAndForget(async () => {
+            await verifyConnectionHealthAndReconnect('focus');
+          });
         }
       };
 
@@ -541,7 +547,9 @@ export class EventRepository {
       // In browser, use visibilitychange
       const handleVisibilityChange = (): void => {
         if (document.visibilityState === 'visible' && navigator.onLine) {
-          void verifyConnectionHealthAndReconnect('visibility');
+          this.fireAndForgetInvoker.fireAndForget(async () => {
+            await verifyConnectionHealthAndReconnect('visibility');
+          });
         }
       };
 
@@ -563,7 +571,9 @@ export class EventRepository {
     // Heartbeat intentionally verifies connection health while online, even when the
     // connection is not CLOSED, to detect stale "open-but-unhealthy" websocket states.
     const heartbeatInterval = window.setInterval(() => {
-      void verifyConnectionHealthAndReconnect('heartbeat');
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await verifyConnectionHealthAndReconnect('heartbeat');
+      });
     }, EventRepository.CONFIG.HEARTBEAT_INTERVAL);
 
     cleanupHandlers.push(() => {
@@ -639,7 +649,9 @@ export class EventRepository {
     const shouldUpdatePersistedId = missedNotificationId !== notificationId;
     if (shouldUpdatePersistedId) {
       amplify.publish(WebAppEvents.CONVERSATION.MISSED_EVENTS);
-      this.notificationService.saveMissedIdToDb(missedNotificationId);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.notificationService.saveMissedIdToDb(missedNotificationId);
+      });
     }
   };
 

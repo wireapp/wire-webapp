@@ -80,7 +80,7 @@ export const ManualMigrationProtocolDetails: FunctionComponent<Props> = ({
   teamState,
   repository,
 }: Props) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const [dialogState, setDialogState] = useState<MigrationDialogState>({phase: 'closed'});
   const isPending = useManualMigrationStore(state => {
     return state.pendingConversationIds.has(conversation.qualifiedId.id);
@@ -233,7 +233,9 @@ export const ManualMigrationProtocolDetails: FunctionComponent<Props> = ({
                   disabled={isBusy}
                   showLoading={isBusy}
                   onClick={() => {
-                    void confirm();
+                    fireAndForgetInvoker.fireAndForget(async () => {
+                      await confirm();
+                    });
                   }}
                 >
                   {translate('manualMlsMigrationConfirm')}

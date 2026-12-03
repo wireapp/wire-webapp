@@ -62,7 +62,7 @@ const GroupVideoGridTile: FunctionComponent<GroupVideoGridTileProps> = ({
   isMaximized,
   onTileDoubleClick,
 }: GroupVideoGridTileProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {
     isMuted,
     videoState,
@@ -170,6 +170,7 @@ const GroupVideoGridTile: FunctionComponent<GroupVideoGridTileProps> = ({
           <Avatar
             avatarSize={minimized ? AVATAR_SIZE.MEDIUM : AVATAR_SIZE.LARGE}
             participant={participant?.user}
+            fireAndForgetInvoker={fireAndForgetInvoker}
             hideAvailabilityStatus
           />
         </div>

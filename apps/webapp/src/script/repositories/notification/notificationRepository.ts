@@ -835,12 +835,16 @@ export class NotificationRepository {
     if (shouldPlaySound) {
       switch (messageEntity.super_type) {
         case SuperType.CONTENT: {
-          void this.audioRepository.play(AudioType.NEW_MESSAGE);
+          this.fireAndForgetInvoker.fireAndForget(async () => {
+            await this.audioRepository.play(AudioType.NEW_MESSAGE);
+          });
           break;
         }
 
         case SuperType.PING: {
-          void this.audioRepository.play(AudioType.INCOMING_PING);
+          this.fireAndForgetInvoker.fireAndForget(async () => {
+            await this.audioRepository.play(AudioType.INCOMING_PING);
+          });
           break;
         }
       }
@@ -967,7 +971,7 @@ export class NotificationRepository {
     };
 
     const onClick = (): void => {
-      void this.callingRepository.setViewModeMinimized();
+      this.callingRepository.setViewModeMinimized();
       notificationContent.trigger();
 
       if (presentationState.kind !== 'closed') {

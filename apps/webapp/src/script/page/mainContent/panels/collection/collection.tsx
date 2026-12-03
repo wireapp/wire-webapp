@@ -93,10 +93,11 @@ function Collection(props: CollectionProps): JSX.Element {
   const [detailCategory, setDetailCategory] = useState<Category | undefined>(undefined);
 
   useEffect(() => {
-    void conversationRepository.getEventsForCategory(conversation, MessageCategory.LINK_PREVIEW).then(allMessages => {
-      return setMessages(allMessages as ContentMessage[]);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      const allMessages = await conversationRepository.getEventsForCategory(conversation, MessageCategory.LINK_PREVIEW);
+      setMessages(allMessages as ContentMessage[]);
     });
-  }, [conversation, conversationRepository]);
+  }, [conversation, conversationRepository, fireAndForgetInvoker]);
 
   useEffect(() => {
     const addItem = (message: ContentMessage): void => {

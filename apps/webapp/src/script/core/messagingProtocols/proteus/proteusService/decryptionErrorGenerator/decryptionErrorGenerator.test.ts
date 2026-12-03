@@ -17,6 +17,10 @@
  *
  */
 
+import {spawnSync} from 'node:child_process';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+
 import {generateDecryptionError, ProteusErrors} from './decryptionErrorGenerator';
 
 import {CoreCryptoError, ProteusError} from '@wireapp/core-crypto';
@@ -31,7 +35,83 @@ const createStructuredProteusError = (errorCode: number): CoreCryptoError => {
 
 describe('generateDecryptionError', () => {
   it('does not load the legacy Proteus runtime with the mapper', () => {
-    expect(require.cache[require.resolve('@wireapp/proteus')]).toBeUndefined();
+    const mapperPath = resolve(
+      process.cwd(),
+      'apps/webapp/src/script/core/messagingProtocols/proteus/proteusService/decryptionErrorGenerator/decryptionErrorGenerator.ts',
+    );
+    const mapperUrl = pathToFileURL(mapperPath).href;
+    const childScript = `
+      import {readFileSync} from 'node:fs';
+      import {registerHooks} from 'node:module';
+      import {fileURLToPath} from 'node:url';
+      import {transformSync} from '@swc/core';
+
+      const mapperUrl = ${JSON.stringify(mapperUrl)};
+      const mapperPath = fileURLToPath(mapperUrl);
+      const mapperSource = readFileSync(mapperPath, 'utf8');
+      const proteusEntryUrl = new URL(import.meta.resolve('@wireapp/proteus'));
+      const proteusPackageName = '/@wireapp/proteus/';
+      const packageNameIndex = proteusEntryUrl.pathname.lastIndexOf(proteusPackageName);
+      if (packageNameIndex < 0) {
+        throw new Error('Could not locate the resolved Proteus package root');
+      }
+      const proteusPackageRootUrl = new URL(
+        proteusEntryUrl.pathname.slice(0, packageNameIndex + proteusPackageName.length),
+        proteusEntryUrl,
+      ).href;
+      const protectedImportErrorMessage = 'Legacy Proteus runtime import was blocked';
+
+      registerHooks({
+        resolve(specifier, context, nextResolve) {
+          const resolved = specifier === '../../../../errors/decryptionError' && context.parentURL === mapperUrl
+            ? nextResolve(specifier + '.ts', context)
+            : nextResolve(specifier, context);
+          if (resolved.url.startsWith(proteusPackageRootUrl)) {
+            throw new Error(protectedImportErrorMessage);
+          }
+          return resolved;
+        },
+        load(url, context, nextLoad) {
+          if (url !== mapperUrl) {
+            return nextLoad(url, context);
+          }
+          const transformedModule = transformSync(mapperSource, {
+            filename: mapperPath,
+            jsc: {parser: {syntax: 'typescript'}, target: 'es2022'},
+            module: {type: 'es6'},
+          });
+          return {format: 'module', source: transformedModule.code, shortCircuit: true};
+        },
+      });
+
+      await import(mapperUrl);
+
+      let blockedPositiveControlError;
+      try {
+        await import('@wireapp/proteus');
+      } catch (error) {
+        blockedPositiveControlError = error;
+      }
+      if (!(blockedPositiveControlError instanceof Error) || blockedPositiveControlError.message !== protectedImportErrorMessage) {
+        throw new Error('The Proteus runtime import guard did not reject its positive control');
+      }
+
+      console.log('PROTEUS_RUNTIME_IMPORT_GUARD_VERIFIED');
+    `;
+
+    const childProcess = spawnSync(process.execPath, ['--input-type=module', '--eval', childScript], {
+      cwd: process.cwd(),
+      encoding: 'utf8',
+      timeout: 5_000,
+    });
+
+    if (childProcess.status !== 0) {
+      const processErrorMessage = childProcess.error?.message ?? 'no spawn error';
+      throw new Error(
+        `Proteus module-loading guard subprocess exited with ${String(childProcess.status)} (${processErrorMessage}).\n${childProcess.stderr}\n${childProcess.stdout}`,
+      );
+    }
+    expect(childProcess.stdout).toContain('PROTEUS_RUNTIME_IMPORT_GUARD_VERIFIED');
   });
 
   it.each([ProteusErrors.TooDistantFuture, ProteusErrors.PreKeyMessageUnMatchedSignature])(

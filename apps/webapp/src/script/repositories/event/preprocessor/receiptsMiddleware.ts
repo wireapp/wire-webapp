@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isTruthy} from '@sindresorhus/is';
 
 import {RECEIPT_MODE} from '../../../apiClient/conversation/data/conversationReceiptModeUpdateData';
@@ -38,6 +39,7 @@ export class ReceiptsMiddleware implements EventMiddleware {
     private readonly eventService: EventService,
     private readonly conversationRepository: ConversationRepository,
     private readonly selfUser: User,
+    private readonly fireAndForgetInvoker: FireAndForgetInvoker,
   ) {
     this.logger = getLogger('ReceiptsMiddleware');
   }
@@ -66,8 +68,9 @@ export class ReceiptsMiddleware implements EventMiddleware {
         const messageIds = event.data.more_message_ids.concat(event.data.message_id);
         const originalEvents = await this.eventService.loadEvents(event.conversation, messageIds);
         originalEvents.forEach(originalEvent => {
-          // eslint-disable-next-line @typescript-eslint/no-floating-promises -- Receipt updates are intentionally started without awaiting this batch.
-          this.updateConfirmationStatus(originalEvent, event);
+          this.fireAndForgetInvoker.fireAndForget(async () => {
+            await this.updateConfirmationStatus(originalEvent, event);
+          });
         });
         this.logger.info(
           `Confirmed '${originalEvents.length}' messages with status '${event.data.status}' from '${event.from}'`,

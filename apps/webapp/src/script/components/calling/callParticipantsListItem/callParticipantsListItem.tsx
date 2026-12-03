@@ -55,7 +55,7 @@ export const CallParticipantsListItem: FunctionComponent<CallParticipantsListIte
   isLast = false,
   handRaisedAt = null,
 }: CallParticipantsListItemProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {user} = callParticipant;
   const {isMe: isSelf, isFederated} = user;
   const {isAudioEstablished} = useKoSubscribableChildren(callParticipant, ['isAudioEstablished']);
@@ -100,6 +100,7 @@ export const CallParticipantsListItem: FunctionComponent<CallParticipantsListIte
         <Avatar
           avatarSize={AVATAR_SIZE.SMALL}
           participant={user}
+          fireAndForgetInvoker={fireAndForgetInvoker}
           aria-hidden="true"
           css={callParticipantAvatar(isAudioEstablished)}
         />

@@ -57,16 +57,17 @@ export const DevicesPreferences: FunctionComponent<DevicesPreferencesProps> = ({
   verifyDevice,
   resetSession,
 }: DevicesPreferencesProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const [selectedDevice, setSelectedDevice] = useState<ClientEntity | undefined>();
   const [localFingerprint, setLocalFingerprint] = useState('');
 
   const {devices} = useKoSubscribableChildren(selfUser, ['devices']);
-  const {getDeviceIdentity} = useUserIdentity(
-    selfUser.qualifiedId,
-    conversationState.selfMLSConversation()?.groupId,
-    true,
-  );
+  const {getDeviceIdentity} = useUserIdentity({
+    userId: selfUser.qualifiedId,
+    groupId: conversationState.selfMLSConversation()?.groupId,
+    updateAfterEnrollment: true,
+    fireAndForgetInvoker,
+  });
   const currentClient = clientState.currentClient;
 
   const isSSO = selfUser.isNoPasswordSSO;
@@ -75,8 +76,10 @@ export const DevicesPreferences: FunctionComponent<DevicesPreferencesProps> = ({
   };
 
   useEffect(() => {
-    void cryptographyRepository.getLocalFingerprint().then(setLocalFingerprint);
-  }, [cryptographyRepository]);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await cryptographyRepository.getLocalFingerprint().then(setLocalFingerprint);
+    });
+  }, [cryptographyRepository, fireAndForgetInvoker]);
 
   if (selectedDevice !== undefined) {
     return (

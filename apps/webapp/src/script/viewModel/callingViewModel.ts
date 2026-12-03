@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 import ko from 'knockout';
@@ -84,7 +85,6 @@ export class CallingViewModel {
   readonly activeCalls: ko.PureComputed<Call[]>;
   readonly callActions: CallActions;
   readonly isSelfVerified: ko.Computed<boolean>;
-
   constructor(
     readonly callingRepository: CallingRepository,
     readonly audioRepository: AudioRepository,
@@ -94,6 +94,7 @@ export class CallingViewModel {
     readonly propertiesRepository: PropertiesRepository,
     private readonly selfUser: ko.Observable<User>,
     private readonly translate: Translate,
+    private readonly fireAndForgetInvoker: FireAndForgetInvoker,
     private readonly conversationState = container.resolve(ConversationState),
     readonly callState = container.resolve(CallState),
     private readonly teamState = container.resolve(TeamState),
@@ -144,14 +145,17 @@ export class CallingViewModel {
         return;
       }
 
-      audioRepository.loop(soundId).then(() => {
-        const stateSubscription = ko.computed(() => {
-          if (call.state() !== initialCallState || typeof call.reason() !== 'undefined') {
-            window.setTimeout(() => {
-              audioRepository.stop(soundId);
-              stateSubscription.dispose();
-            });
-          }
+      this.fireAndForgetInvoker.fireAndForget(() => {
+        return audioRepository.loop(soundId).then(() => {
+          const stateSubscription = ko.computed(() => {
+            const shouldStopSound = call.state() !== initialCallState || !isUndefined(call.reason());
+            if (shouldStopSound) {
+              window.setTimeout(() => {
+                audioRepository.stop(soundId);
+                stateSubscription.dispose();
+              });
+            }
+          });
         });
       });
     };
@@ -357,7 +361,9 @@ export class CallingViewModel {
       },
       switchCameraInput: (deviceId: string) => {
         setVideoInputDeviceId(deviceId);
-        this.callingRepository.refreshVideoInput();
+        this.fireAndForgetInvoker.fireAndForget(async () => {
+          await this.callingRepository.refreshVideoInput();
+        });
       },
       switchScreenInput: (deviceId: string) => {
         setScreenInputDeviceId(deviceId);
@@ -368,42 +374,61 @@ export class CallingViewModel {
       toggleMute: (call: Call, muteState: boolean) => {
         this.callingRepository.muteCall(call, muteState);
       },
-      toggleScreenshare: async (call, desktopScreenShareMenu): Promise<void> => {
-        const selfParticipant = call.getSelfParticipant();
-        const hasSelfParticipant = selfParticipant !== undefined;
-        if (hasSelfParticipant && selfParticipant.sharesScreen()) {
-          return this.callingRepository.toggleScreenshare(call);
-        }
-        const showScreenSelection = (): Promise<void> => {
-          this.callState.desktopScreenShareMenu(desktopScreenShareMenu);
-          return new Promise(resolve => {
-            this.callingRepository.onChooseScreen = (deviceId: string): void => {
-              setScreenInputDeviceId(deviceId);
-              this.callState.selectableScreens([]);
-              this.callState.selectableWindows([]);
-              resolve();
-            };
-            this.mediaDevicesHandler.getScreenSources().then((sources: ElectronDesktopCapturerSource[]) => {
-              if (sources.length === 1) {
-                return this.callingRepository.onChooseScreen(sources[0].id);
-              }
-              this.callState.selectableScreens(
-                sources.filter(source => {
-                  return source.id.startsWith('screen');
-                }),
-              );
-              this.callState.selectableWindows(
-                sources.filter(source => {
-                  return source.id.startsWith('window');
-                }),
-              );
-            });
-          });
-        };
+      toggleScreenshare: (call, desktopScreenShareMenu): Promise<void> => {
+        const operation = (async (): Promise<void> => {
+          const selfParticipant = call.getSelfParticipant();
+          if (!isUndefined(selfParticipant) && selfParticipant.sharesScreen()) {
+            return this.callingRepository.toggleScreenshare(call);
+          }
 
-        this.mediaStreamHandler.selectScreenToShare(showScreenSelection).then(() => {
-          return this.callingRepository.toggleScreenshare(call);
+          const showScreenSelection = (): Promise<void> => {
+            this.callState.desktopScreenShareMenu(desktopScreenShareMenu);
+            return new Promise(resolve => {
+              this.callingRepository.onChooseScreen = (deviceId: string): void => {
+                setScreenInputDeviceId(deviceId);
+                this.callState.selectableScreens([]);
+                this.callState.selectableWindows([]);
+                resolve();
+              };
+              this.fireAndForgetInvoker.fireAndForget(async () => {
+                const sources: ElectronDesktopCapturerSource[] = await this.mediaDevicesHandler.getScreenSources();
+                if (sources.length === 1) {
+                  this.callingRepository.onChooseScreen(sources[0].id);
+                  return;
+                }
+                this.callState.selectableScreens(
+                  sources.filter(source => {
+                    return source.id.startsWith('screen');
+                  }),
+                );
+                this.callState.selectableWindows(
+                  sources.filter(source => {
+                    return source.id.startsWith('window');
+                  }),
+                );
+              });
+            });
+          };
+
+          const screenSelectionPromise = this.mediaStreamHandler.selectScreenToShare(showScreenSelection);
+          screenSelectionPromise
+            .then(() => {
+              this.fireAndForgetInvoker.fireAndForget(async () => {
+                await this.callingRepository.toggleScreenshare(call);
+              });
+            })
+            .catch((error: unknown) => {
+              this.fireAndForgetInvoker.fireAndForget(async () => {
+                throw error;
+              });
+            });
+        })();
+
+        this.fireAndForgetInvoker.fireAndForget(() => {
+          return operation;
         });
+
+        return operation;
       },
     };
   }
@@ -587,9 +612,4 @@ export class CallingViewModel {
   hasAccessToCamera(): boolean {
     return isPermissionGranted(PermissionType.CAMERA);
   }
-
-  readonly onCancelScreenSelection = (): void => {
-    this.callState.selectableScreens([]);
-    this.callState.selectableWindows([]);
-  };
 }

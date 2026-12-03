@@ -100,7 +100,7 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
   loadUsersByIdsFromDb,
 }: ContentMessageProps) => {
   const messageRef = useRef<HTMLDivElement | null>(null);
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
 
   // check if current message is focused and its elements focusable
   const msgFocusState = useMemo(() => {
@@ -259,6 +259,7 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
             {assets.map(asset => {
               return (
                 <ContentAsset
+                  fireAndForgetInvoker={fireAndForgetInvoker}
                   key={asset.id}
                   asset={asset}
                   message={message}
@@ -332,6 +333,7 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
 
       {reactions.length > 0 && (
         <MessageReactionsList
+          fireAndForgetInvoker={fireAndForgetInvoker}
           translate={translate}
           reactions={reactions}
           selfUserId={selfId}

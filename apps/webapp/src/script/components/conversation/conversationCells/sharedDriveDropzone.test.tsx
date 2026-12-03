@@ -23,6 +23,7 @@ import {StyledApp} from '../../../uiKit/layout/styledApp/styledApp';
 import {THEME_ID} from '../../../uiKit/identity/theme/theme';
 
 import {
+  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
@@ -31,7 +32,10 @@ import {translateForTest} from '../../../util/test/translateForTest';
 import {SharedDriveDropzone} from './sharedDriveDropzone';
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
-  createRootContextValueForTest({translate: translateForTest}),
+  createRootContextValueForTest({
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+    translate: translateForTest,
+  }),
 );
 
 type CreateDataTransferResult = {files: File[]; types: string[]; dropEffect: string};

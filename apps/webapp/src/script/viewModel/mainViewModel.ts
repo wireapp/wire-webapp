@@ -109,7 +109,11 @@ export class MainViewModel {
     return this.core.backendFeatures.isFederated;
   }
 
-  constructor(repositories: ViewModelRepositories, translate: Translate, fireAndForgetInvoker: FireAndForgetInvoker) {
+  constructor(
+    repositories: ViewModelRepositories,
+    translate: Translate,
+    private readonly fireAndForgetInvoker: FireAndForgetInvoker,
+  ) {
     this.translate = translate;
     const userState = container.resolve(UserState);
     const teamState = container.resolve(TeamState);
@@ -138,8 +142,9 @@ export class MainViewModel {
       repositories.properties,
       userState.self,
       this.translate,
+      this.fireAndForgetInvoker,
     );
-    this.content = new ContentViewModel(this, repositories, this.translate);
-    this.list = new ListViewModel(this, repositories, this.translate, fireAndForgetInvoker);
+    this.content = new ContentViewModel(this, repositories, this.translate, this.fireAndForgetInvoker);
+    this.list = new ListViewModel(this, repositories, this.translate, this.fireAndForgetInvoker);
   }
 }
