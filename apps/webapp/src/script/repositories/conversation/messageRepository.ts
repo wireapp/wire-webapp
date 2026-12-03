@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {
   isFunction,
   isNonEmptyArray,
@@ -217,6 +218,7 @@ export class MessageRepository {
     private readonly assetRepository: AssetRepository,
     private readonly audioRepository: AudioRepository,
     private readonly translate: Translate,
+    private readonly fireAndForgetInvoker: FireAndForgetInvoker,
     private readonly outbox: Outbox | undefined,
     private readonly userState = container.resolve(UserState),
     private readonly clientState = container.resolve(ClientState),
@@ -299,7 +301,9 @@ export class MessageRepository {
       legalHoldStatus: conversation.legalHoldStatus(),
     });
 
-    void this.audioRepository.play(AudioType.OUTGOING_PING);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.audioRepository.play(AudioType.OUTGOING_PING);
+    });
     return this.sendAndInjectMessage(ping, conversation, {enableEphemeral: true});
   }
 
@@ -666,7 +670,9 @@ export class MessageRepository {
 
     const blob = await loadUrlBlob(url);
     const textMessage = this.translate('extensionsGiphyMessage', {tag: tag as string | number}, {}, true);
-    this.sendText({conversation: conversationEntity, message: textMessage, quote: QuoteEntity});
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.sendText({conversation: conversationEntity, message: textMessage, quote: QuoteEntity});
+    });
     return this.uploadImages(conversationEntity, [blob]);
   }
 
@@ -688,10 +694,11 @@ export class MessageRepository {
    */
   public uploadFiles(conversationEntity: Conversation, files: Blob[], asImage?: boolean): void {
     if (this.canUploadAssetsToConversation(conversationEntity)) {
-      Array.from(files).forEach(file => {
-        // eslint-disable-next-line @typescript-eslint/no-floating-promises -- Uploads are intentionally started without awaiting this batch.
-        this.uploadFile(conversationEntity, file, asImage);
-      });
+      for (const file of Array.from(files)) {
+        this.fireAndForgetInvoker.fireAndForget(async () => {
+          await this.uploadFile(conversationEntity, file, asImage);
+        });
+      }
     }
   }
 
@@ -875,7 +882,7 @@ export class MessageRepository {
     originalId?: string,
   ): Promise<AssetMetadataMessage | null> {
     try {
-      const metadata = await buildMetadata(file);
+      const metadata = await buildMetadata(file, this.fireAndForgetInvoker);
       const meta = {
         audio: isAudio(file) && !isUndefined(metadata) ? metadata : null,
         video: isVideo(file) && !isUndefined(metadata) ? metadata : null,
@@ -930,7 +937,7 @@ export class MessageRepository {
 
     const asset = await this.assetRepository.uploadFile(file, messageId, options, isAuditLogEnabled);
 
-    const metadata = asImage ? ((await buildMetadata(file)) as ImageMetadata) : undefined;
+    const metadata = asImage ? ((await buildMetadata(file, this.fireAndForgetInvoker)) as ImageMetadata) : undefined;
     const commonMessageData = {
       asset: asset,
       expectsReadConfirmation: this.expectReadReceipt(conversation),
@@ -1281,7 +1288,9 @@ export class MessageRepository {
    * Send a read receipt for the last message in a conversation.
    */
   sendReadReceipt(conversationEntity: Conversation, messageEntity: Message, moreMessageEntities: Message[] = []): void {
-    this.sendConfirmationStatus(conversationEntity, messageEntity, Confirmation.Type.READ, moreMessageEntities);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.sendConfirmationStatus(conversationEntity, messageEntity, Confirmation.Type.READ, moreMessageEntities);
+    });
   }
 
   /**
@@ -1336,10 +1345,12 @@ export class MessageRepository {
     };
     const {state} = await this.sendAndInjectMessage(confirmationMessage, conversationEntity, sendingOptions);
     if (state === MessageSendingState.CANCELED) {
-      this.sendAndInjectMessage(confirmationMessage, conversationEntity, {
-        ...sendingOptions,
-        // If the message was auto cancelled because of a mismatch, we will force sending the message only to the clients we know of (ignoring unverified clients)
-        targetMode: MessageTargetMode.USERS_CLIENTS,
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.sendAndInjectMessage(confirmationMessage, conversationEntity, {
+          ...sendingOptions,
+          // If the message was auto cancelled because of a mismatch, we will force sending the message only to the clients we know of (ignoring unverified clients)
+          targetMode: MessageTargetMode.USERS_CLIENTS,
+        });
       });
     }
   }
@@ -1443,13 +1454,17 @@ export class MessageRepository {
         targetMode: !isNullOrUndefined(userIds) ? MessageTargetMode.USERS : undefined,
       });
       if (options.optimisticRemoval !== true) {
-        this.deleteMessageById(conversation, message.id);
+        this.fireAndForgetInvoker.fireAndForget(async () => {
+          await this.deleteMessageById(conversation, message.id);
+        });
       }
     } catch (error: unknown) {
       const isConversationNotFound = isErrorWithCode(error) && error.code === HTTP_STATUS.NOT_FOUND;
       if (isConversationNotFound) {
         this.logger.warn(`Conversation '${conversationId}' not found. Deleting message for self user only.`);
-        this.deleteMessage(conversation, message);
+        this.fireAndForgetInvoker.fireAndForget(async () => {
+          await this.deleteMessage(conversation, message);
+        });
         return;
       }
       const logMessage = `Failed to delete message '${messageId}' in conversation '${conversationId}' for everyone`;
@@ -1545,9 +1560,11 @@ export class MessageRepository {
       referenceMessageId: message.id,
     });
     try {
-      this.sendAndInjectMessage(buttonMessage, conversation, {
-        nativePush: false,
-        skipInjection: true,
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.sendAndInjectMessage(buttonMessage, conversation, {
+          nativePush: false,
+          skipInjection: true,
+        });
       });
       const messageEntity = await this.getMessageInConversationById(conversation, message.id);
       await this.eventService.updateEventSequentially({primary_key: messageEntity.primary_key, ...changes});

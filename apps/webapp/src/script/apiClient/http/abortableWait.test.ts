@@ -17,15 +17,23 @@
  *
  */
 
+import {fn} from '@vitest/spy';
+import type {Mock} from '@vitest/spy';
+
 import {Maybe} from 'true-myth';
 
 import {AbortableWaitDependencies, createAbortableWait} from './abortableWait';
 
+type ClearTimeoutMock = Mock<(timeoutIdentifier: ReturnType<typeof globalThis.setTimeout>) => void>;
+type SetTimeoutMock = Mock<
+  (handler: () => void, delayInMilliseconds: number) => ReturnType<typeof globalThis.setTimeout>
+>;
+
 type AbortableWaitDependenciesForTest = {
   readonly abortableWaitDependencies: AbortableWaitDependencies;
-  readonly clearTimeout: jest.Mock<void, [ReturnType<typeof globalThis.setTimeout>]>;
+  readonly clearTimeout: ClearTimeoutMock;
   readonly invokeScheduledTimeout: () => void;
-  readonly setTimeout: jest.Mock<ReturnType<typeof globalThis.setTimeout>, [() => void, number]>;
+  readonly setTimeout: SetTimeoutMock;
 };
 
 type AbortableWaitDependenciesOverrides = Partial<AbortableWaitDependencies>;
@@ -35,7 +43,7 @@ function createAbortableWaitDependenciesForTest(
 ): AbortableWaitDependenciesForTest {
   let scheduledTimeoutHandler: (() => void) | undefined;
 
-  const setTimeout = jest.fn(
+  const setTimeout = fn(
     overrides.setTimeout ??
       ((handler: () => void) => {
         scheduledTimeoutHandler = handler;
@@ -43,7 +51,7 @@ function createAbortableWaitDependenciesForTest(
         return 123 as unknown as ReturnType<typeof globalThis.setTimeout>;
       }),
   );
-  const clearTimeout = jest.fn(overrides.clearTimeout);
+  const clearTimeout = fn(overrides.clearTimeout);
 
   return {
     abortableWaitDependencies: {

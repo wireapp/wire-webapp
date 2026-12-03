@@ -23,10 +23,15 @@ describe('encryptedStore', () => {
   describe('Store and restore secret values with default encryption', () => {
     it('Stores secret values', async () => {
       const store = await createEncryptedStore('test');
-      const value = Uint8Array.from([1, 2, 3]);
-      await store.saveSecretValue('test', value);
-      const result = await store.getSecretValue('test');
-      expect(result).toEqual(value);
+
+      try {
+        const value = Uint8Array.from([1, 2, 3]);
+        await store.saveSecretValue('test', value);
+        const result = await store.getSecretValue('test');
+        expect(result).toEqual(value);
+      } finally {
+        await store.wipe();
+      }
     });
   });
 
@@ -40,10 +45,14 @@ describe('encryptedStore', () => {
           return Promise.resolve(value);
         },
       });
-      const value = Uint8Array.from([1, 2, 3]);
-      await store.saveSecretValue('test', value);
-      const result = await store.getSecretValue('test');
-      expect(result).toEqual(value);
+      try {
+        const value = Uint8Array.from([1, 2, 3]);
+        await store.saveSecretValue('test', value);
+        const result = await store.getSecretValue('test');
+        expect(result).toEqual(value);
+      } finally {
+        await store.wipe();
+      }
     });
   });
 });

@@ -18,6 +18,7 @@
  */
 
 import {ConnectionStatus} from '../../apiClient/connection/connectionStatus';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import {MessageSendingState} from '../../core/conversation';
@@ -58,6 +59,10 @@ import {MessageTimer} from '../../core/conversation/messageTimer/messageTimer';
 import {generateQualifiedId} from '../../../../test/helper/userGenerator';
 import type {Translate} from '../../util/localizerUtil';
 import {translateForTest} from '../../util/test/translateForTest';
+import {
+  createExecutingFireAndForgetInvokerForTest,
+  expectFireAndForgetInvokerErrorsForTest,
+} from '../../page/testSupport/rootContextTestSupport';
 import {createUuid} from '../../util/uuid';
 
 import {ConversationRepository} from './conversationRepository';
@@ -90,6 +95,7 @@ type MessageRepositoryDependencies = {
   userRepository: UserRepository;
   userState: UserState;
   conversationState: ConversationState;
+  fireAndForgetInvoker: FireAndForgetInvoker;
 };
 
 type MessageRepositoryPrivateMethodsForTest = {
@@ -116,6 +122,7 @@ async function buildMessageRepository(
   });
 
   const teamState = new TeamState();
+  const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
   const conversationState = new ConversationState(userState);
   const selfConversation = new Conversation(selfUser.id, '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
@@ -127,8 +134,8 @@ async function buildMessageRepository(
       return conversationRepository;
     },
     cryptographyRepository: new CryptographyRepository({} as any),
-    eventRepository: new EventRepository(new EventService({} as any), {} as any, {} as any, {} as any),
-    propertiesRepository: new PropertiesRepository({} as any, {} as any, translate),
+    eventRepository: new EventRepository(new EventService({} as any), {} as any, {} as any, fireAndForgetInvoker),
+    propertiesRepository: new PropertiesRepository({} as any, {} as any, translate, fireAndForgetInvoker),
     serverTimeHandler: serverTimeHandler,
     userRepository: {
       findUserById: jest.fn(),
@@ -137,6 +144,7 @@ async function buildMessageRepository(
     assetRepository: {} as AssetRepository,
     audioRepository: new AudioRepository(),
     translate,
+    fireAndForgetInvoker,
     outbox: undefined,
     userState,
     clientState,
@@ -176,6 +184,26 @@ describe('MessageRepository', () => {
     id: createUuid(),
     state: MessageSendingState.OUTGOING_SENT,
   };
+
+  describe('uploadFiles', () => {
+    it('observes every detached upload failure while returning immediately', async () => {
+      const [messageRepository, {fireAndForgetInvoker}] = await buildMessageRepository(translateForTest);
+      const uploadError = new Error('Upload failed');
+      const uploadFileTarget = messageRepository as unknown as Record<
+        string,
+        (...values: unknown[]) => Promise<unknown>
+      >;
+      const uploadFile = jest.spyOn(uploadFileTarget, 'uploadFile').mockRejectedValue(uploadError);
+      const conversation = generateConversation();
+
+      const returnValue = messageRepository.uploadFiles(conversation, [new Blob(['first']), new Blob(['second'])]);
+
+      expect(returnValue).toBeUndefined();
+      expect(uploadFile).toHaveBeenCalledTimes(2);
+
+      await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker, [uploadError, uploadError]);
+    });
+  });
 
   describe('read receipts after migration', () => {
     it.each([

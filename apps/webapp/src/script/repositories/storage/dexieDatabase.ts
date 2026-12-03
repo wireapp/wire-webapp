@@ -52,7 +52,7 @@ export class DexieDatabase extends Dexie {
     super(dbName);
     this.logger = getLogger('Dexie');
 
-    void this.initDbSchema();
+    this.initDbSchema();
 
     this.amplify = this.table(StorageSchemata.OBJECT_STORE.AMPLIFY);
     this.clients = this.table(StorageSchemata.OBJECT_STORE.CLIENTS);
@@ -67,13 +67,13 @@ export class DexieDatabase extends Dexie {
     this.groupIds = this.table(StorageSchemata.OBJECT_STORE.GROUP_IDS);
   }
 
-  private readonly initDbSchema = async (): Promise<void> => {
+  private readonly initDbSchema = (): void => {
     StorageSchemata.SCHEMATA.forEach(({schema, upgrade, version}) => {
       const versionInstance = this.version(version).stores(schema);
       if (!isUndefined(upgrade)) {
         versionInstance.upgrade((transaction: Transaction) => {
           this.logger.warn(`Database upgrade to version '${version}'`, {databaseName: this.name, version});
-          upgrade(transaction, this);
+          return upgrade(transaction, this);
         });
       }
     });
@@ -85,7 +85,7 @@ export class DexieDatabase extends Dexie {
       if (!isUndefined(upgrade) && version > archiveVersion) {
         await this.transaction('rw', this.tables, transaction => {
           this.logger.info(`Running DB schema update for version '${version}'`, {databaseName: this.name, version});
-          upgrade(transaction, this);
+          return upgrade(transaction, this);
         });
       }
     }

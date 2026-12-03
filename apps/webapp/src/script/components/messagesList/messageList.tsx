@@ -19,6 +19,7 @@
 
 import React, {FC, useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNonEmptyString, isNullOrUndefined, isNumber, isUndefined} from '@sindresorhus/is';
 import cx from 'classnames';
 
@@ -56,6 +57,7 @@ const messageFocusDelayInMilliseconds = 1000;
 const messageHighlightDurationInMilliseconds = 5000;
 
 interface MessagesListParams {
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
   assetRepository: AssetRepository;
   cancelConnectionRequest: (message: MemberMessage) => void;
   conversation: Conversation;
@@ -85,6 +87,7 @@ interface MessagesListParams {
 }
 
 export const MessagesList: FC<MessagesListParams> = ({
+  fireAndForgetInvoker,
   assetRepository,
   conversation,
   cancelPendingReadReceiptsForConversation,
@@ -210,7 +213,9 @@ export const MessagesList: FC<MessagesListParams> = ({
     if (!isNullOrUndefined(lastMessage)) {
       if (!isLastReceivedMessage(lastMessage, conversation)) {
         // if the last loaded message is not the last of the conversation, we load the subsequent messages
-        conversationRepository.getSubsequentMessages(conversation, lastMessage);
+        fireAndForgetInvoker.fireAndForget(async () => {
+          await conversationRepository.getSubsequentMessages(conversation, lastMessage);
+        });
       }
     }
   };
@@ -218,21 +223,24 @@ export const MessagesList: FC<MessagesListParams> = ({
   useEffect(() => {
     onLoading(true);
     setLoaded(false);
-    loadConversation(conversation, conversation.initialMessage()).then(() => {
-      setTimeout(() => {
-        setLoaded(true);
-        onLoading(false);
-        // if new conversation is loaded but there are unread messages, previous conversation
-        // last message visibility might not be cleaned as this conversation last message is not loaded yet
-        if (!conversation.hasLastReceivedMessageLoaded()) {
-          conversation.isLastMessageVisible(false);
-        }
-      }, messageScrollDelayInMilliseconds);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await loadConversation(conversation, conversation.initialMessage()).then(() => {
+        setTimeout(() => {
+          setLoaded(true);
+          onLoading(false);
+          // if new conversation is loaded but there are unread messages, previous conversation
+          // last message visibility might not be cleaned as this conversation last message is not loaded yet
+          if (!conversation.hasLastReceivedMessageLoaded()) {
+            conversation.isLastMessageVisible(false);
+          }
+        }, messageScrollDelayInMilliseconds);
+      });
     });
+
     return () => {
       return conversation.release();
     };
-  }, [conversation]);
+  }, [conversation, fireAndForgetInvoker]);
 
   useLayoutEffect(() => {
     if (loaded && !isNullOrUndefined(messageListRef.current)) {
@@ -294,7 +302,9 @@ export const MessagesList: FC<MessagesListParams> = ({
       if (!conversation.hasLastReceivedMessageLoaded()) {
         updateConversationLastRead(conversation);
         conversation.release();
-        loadConversation(conversation);
+        fireAndForgetInvoker.fireAndForget(async () => {
+          await loadConversation(conversation);
+        });
       } else {
         // we just need to scroll down
         messageListRef.current?.scrollTo?.({behavior: 'smooth', top: messageListRef.current.scrollHeight});
@@ -392,7 +402,9 @@ export const MessagesList: FC<MessagesListParams> = ({
                         messageId,
                       );
                       conversation.removeMessages();
-                      conversationRepository.getMessagesWithOffset(conversation, messageEntity);
+                      fireAndForgetInvoker.fireAndForget(async () => {
+                        await conversationRepository.getMessagesWithOffset(conversation, messageEntity);
+                      });
                       setLoaded(true); // unblock automatic scroll triggers
                     }
                   }}

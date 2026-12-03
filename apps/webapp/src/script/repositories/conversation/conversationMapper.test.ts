@@ -322,6 +322,37 @@ describe('ConversationMapper', () => {
   });
 
   describe('updateProperties', () => {
+    it('updates legacy team 1:1 classification when its protocol changes in place', () => {
+      const conversation = new Conversation(
+        'legacy-team-group',
+        'test-domain',
+        CONVERSATION_PROTOCOL.PROTEUS,
+        translate,
+      );
+      conversation.teamId = 'team-id';
+      conversation.participating_user_ids([{id: 'other-user', domain: 'test-domain'}]);
+      const groupChanges = jest.fn();
+      const subscription = conversation.isGroup.subscribe(groupChanges);
+
+      try {
+        expect(conversation.is1to1()).toBe(true);
+        expect(conversation.isGroup()).toBe(false);
+
+        ConversationMapper.updateProperties(conversation, {protocol: CONVERSATION_PROTOCOL.MIXED, groupId: 'group-id'});
+
+        expect(conversation.is1to1()).toBe(false);
+        expect(conversation.isGroup()).toBe(true);
+        expect(groupChanges).toHaveBeenCalledWith(true);
+
+        ConversationMapper.updateProperties(conversation, {protocol: CONVERSATION_PROTOCOL.MLS});
+
+        expect(conversation.is1to1()).toBe(false);
+        expect(conversation.isGroup()).toBe(true);
+      } finally {
+        subscription.dispose();
+      }
+    });
+
     it('can update the properties of a conversation', () => {
       const creatorId = createUuid();
       const conversationsData = [payload.conversations.get.conversations[0]];

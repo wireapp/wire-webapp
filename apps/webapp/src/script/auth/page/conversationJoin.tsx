@@ -76,7 +76,7 @@ const ConversationJoinComponent: FunctionComponent<Props & ConnectedProps & Disp
   generalError,
   doGetAllClients,
 }: Props & ConnectedProps & DispatchProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const nameInput = useRef<HTMLInputElement>(null);
 
   const conversationHasPassword = conversationInfo?.has_password;
@@ -109,7 +109,7 @@ const ConversationJoinComponent: FunctionComponent<Props & ConnectedProps & Disp
     setConversationKey(localConversationKey);
     setExpiresIn(localExpiresIn);
     setIsValidLink(true);
-    void doInit({isImmediateLogin: false, shouldValidateLocalClient: true})
+    const guestLinkInitialization = doInit({isImmediateLogin: false, shouldValidateLocalClient: true})
       .catch(noop)
       .then(async () => {
         if (isNonEmptyString(localConversationCode) && isNonEmptyString(localConversationKey)) {
@@ -124,7 +124,11 @@ const ConversationJoinComponent: FunctionComponent<Props & ConnectedProps & Disp
         }
         setIsValidLink(false);
       });
-  }, [doCheckConversationCode, doGetAllClients, doGetConversationInfoByCode, doInit]);
+
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await guestLinkInitialization;
+    });
+  }, [doCheckConversationCode, doGetAllClients, doGetConversationInfoByCode, doInit, fireAndForgetInvoker]);
 
   const routeToApp = (conversation: string = '', domain: string = ''): void => {
     const conversationPath = isNonEmptyString(conversation)
@@ -195,7 +199,9 @@ const ConversationJoinComponent: FunctionComponent<Props & ConnectedProps & Disp
               return error.label.endsWith(errorType);
             });
             if (!isValidationError) {
-              void doLogout();
+              fireAndForgetInvoker.fireAndForget(async () => {
+                await doLogout();
+              });
               console.warn('Unable to create wireless account', error);
               setShowEntropyForm(false);
             }

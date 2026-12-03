@@ -94,7 +94,7 @@ export const CellsEmptyBinAction: FunctionComponent<CellsEmptyBinActionProps> = 
   onEmptyBinSubmitted,
   onInProgressChange,
 }: CellsEmptyBinActionProps) => {
-  const {clock, translate} = useApplicationContext();
+  const {clock, fireAndForgetInvoker, translate} = useApplicationContext();
   const canPerformCellsAction = useCellsActionPermissions();
   const [isConfirmationOpen, setIsConfirmationOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -199,13 +199,24 @@ export const CellsEmptyBinAction: FunctionComponent<CellsEmptyBinActionProps> = 
   useEffect(() => {
     if (isAtBinRoot && pendingEmptyBinRefreshes.has(scopeKey)) {
       consumeEmptyBinRefresh(scopeKey);
-      void refreshAfterOutcome();
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await refreshAfterOutcome();
+      });
     }
-  }, [consumeEmptyBinRefresh, isAtBinRoot, pendingEmptyBinRefreshes, refreshAfterOutcome, scopeKey]);
+  }, [
+    consumeEmptyBinRefresh,
+    isAtBinRoot,
+    pendingEmptyBinRefreshes,
+    refreshAfterOutcome,
+    scopeKey,
+    fireAndForgetInvoker,
+  ]);
 
   const refreshOrDeferUntilBackInBin = (): void => {
     if (isSameBinView()) {
-      void refreshAfterOutcome();
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await refreshAfterOutcome();
+      });
     } else {
       requestEmptyBinRefresh(initialScopeKey);
     }
@@ -233,6 +244,7 @@ export const CellsEmptyBinAction: FunctionComponent<CellsEmptyBinActionProps> = 
     observeBackgroundAction({
       cellsRepository,
       actionName: 'delete',
+      fireAndForgetInvoker,
       status: backgroundStatus.current.value,
       jobUuids,
       clock,
@@ -382,7 +394,9 @@ export const CellsEmptyBinAction: FunctionComponent<CellsEmptyBinActionProps> = 
               variant={ButtonVariant.TERTIARY}
               type="button"
               onClick={() => {
-                return void handleReview();
+                fireAndForgetInvoker.fireAndForget(async () => {
+                  await handleReview();
+                });
               }}
             >
               {translate('cells.emptyBin.refreshBin')}
@@ -402,7 +416,9 @@ export const CellsEmptyBinAction: FunctionComponent<CellsEmptyBinActionProps> = 
           </CellsModal.SecondaryButton>
           <CellsModal.PrimaryButton
             onClick={() => {
-              return void handleConfirm();
+              fireAndForgetInvoker.fireAndForget(async () => {
+                await handleConfirm();
+              });
             }}
             isDisabled={isSubmitting}
             isDestructive

@@ -59,7 +59,7 @@ const UserDetailsComponent: FunctionComponent<UserDetailsProps> = ({
     'isAvailable',
     'isBlocked',
   ]);
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
 
   useEffect(() => {
     // This will trigger a user refresh
@@ -87,6 +87,7 @@ const UserDetailsComponent: FunctionComponent<UserDetailsProps> = ({
       <Avatar
         className="panel-participant__avatar"
         participant={participant}
+        fireAndForgetInvoker={fireAndForgetInvoker}
         avatarSize={AVATAR_SIZE.X_LARGE}
         data-uie-name="status-profile-picture"
         style={avatarStyles}

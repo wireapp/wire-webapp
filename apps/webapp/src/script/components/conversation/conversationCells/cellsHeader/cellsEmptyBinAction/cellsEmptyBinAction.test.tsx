@@ -34,6 +34,7 @@ import {
 } from '../../common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
 import type {CellsRepository} from '../../../../../repositories/cells/cellsRepository';
 import {
+  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../../page/testSupport/rootContextTestSupport';
@@ -137,6 +138,7 @@ const renderEmptyBinAction = (
   } = {},
 ): RenderResult => {
   const rootContext = createRootContextValueForTest({
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
     translate: translateForTest,
     clock,
   });

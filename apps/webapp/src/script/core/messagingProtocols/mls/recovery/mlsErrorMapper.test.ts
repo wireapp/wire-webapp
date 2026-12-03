@@ -43,10 +43,6 @@ function map(error: unknown, extra?: {groupId?: string}): DomainMlsError {
 }
 
 describe('MlsErrorMapper', () => {
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
   it.each([
     new BackendError('missing proposals', BackendErrorLabel.MLS_COMMIT_MISSING_REFERENCES),
     makeRejectedError(

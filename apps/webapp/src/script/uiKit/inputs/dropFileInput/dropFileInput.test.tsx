@@ -20,6 +20,7 @@
 import type {FunctionComponent} from 'react';
 
 import {fireEvent, render} from '@testing-library/react';
+import {fn} from '@vitest/spy';
 
 import {DropFileInput, DropFileInputProps} from './dropFileInput';
 
@@ -37,8 +38,8 @@ const getDefaultProps = ({accept, multiple}: GetDefaultPropsType): DropFileInput
   return {
     accept,
     multiple,
-    onInvalidFilesDropError: jest.fn(),
-    onFilesUploaded: jest.fn(),
+    onInvalidFilesDropError: fn(),
+    onFilesUploaded: fn(),
     headingText: 'Drag & Drop an image \nor',
     labelText: 'select one from your device',
     description: 'Image (JPG/PNG) size up to 1 MB, minimum 200 x 600 px',

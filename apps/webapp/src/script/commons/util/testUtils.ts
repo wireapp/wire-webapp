@@ -17,10 +17,91 @@
  *
  */
 
+import {createFireAndForgetInvoker, type FireAndForgetInvoker} from '@enormora/fire-and-forget';
+
 declare const jest: {
   advanceTimersByTime: (time: number) => void;
   requireActual: <T>(moduleName: string) => T;
 };
+
+declare const afterEach: (callback: () => Promise<void>) => void;
+declare const expect: (actualValue: unknown) => {toEqual: (expectedValue: unknown) => void};
+
+type ExecutingInvokerWithReportedErrors = {
+  readonly invoker: FireAndForgetInvoker;
+  readonly reportedErrors: unknown[];
+};
+
+const executingInvokersWithDetachedWork = new Set<ExecutingInvokerWithReportedErrors>();
+const executingInvokersByPublicInvoker = new WeakMap<FireAndForgetInvoker, ExecutingInvokerWithReportedErrors>();
+
+export async function assertNoUnexpectedDetachedErrorsForTest(): Promise<void> {
+  const executingInvokers = new Set<ExecutingInvokerWithReportedErrors>();
+
+  while (executingInvokersWithDetachedWork.size > 0) {
+    const invokersWithPendingWork = Array.from(executingInvokersWithDetachedWork);
+    executingInvokersWithDetachedWork.clear();
+    invokersWithPendingWork.forEach(invoker => {
+      executingInvokers.add(invoker);
+    });
+
+    await Promise.all(
+      invokersWithPendingWork.map(async ({invoker}) => {
+        await invoker.waitUntilAllSettled();
+      }),
+    );
+  }
+
+  const reportedErrors = Array.from(executingInvokers).flatMap(({reportedErrors: errors}) => {
+    return [...errors];
+  });
+  executingInvokers.forEach(({reportedErrors}) => {
+    reportedErrors.length = 0;
+  });
+
+  expect(reportedErrors).toEqual([]);
+}
+
+afterEach(assertNoUnexpectedDetachedErrorsForTest);
+
+export async function expectFireAndForgetInvokerErrorsForTest(
+  fireAndForgetInvoker: FireAndForgetInvoker,
+  expectedErrors: readonly unknown[] = [],
+): Promise<void> {
+  const executingInvoker = executingInvokersByPublicInvoker.get(fireAndForgetInvoker);
+  if (executingInvoker === undefined) {
+    throw new Error('Expected an executing fire-and-forget test invoker');
+  }
+
+  await executingInvoker.invoker.waitUntilAllSettled();
+  const reportedErrors = [...executingInvoker.reportedErrors];
+  executingInvokersWithDetachedWork.delete(executingInvoker);
+  executingInvoker.reportedErrors.length = 0;
+
+  expect(reportedErrors).toEqual(expectedErrors);
+}
+
+export function createExecutingFireAndForgetInvokerForTest(): FireAndForgetInvoker {
+  const reportedErrors: unknown[] = [];
+  const invoker = createFireAndForgetInvoker({
+    reportError(error: unknown) {
+      reportedErrors.push(error);
+    },
+  });
+  const trackedInvoker = {invoker, reportedErrors};
+  const executingInvoker: FireAndForgetInvoker = {
+    fireAndForget(asyncAction) {
+      executingInvokersWithDetachedWork.add(trackedInvoker);
+      invoker.fireAndForget(asyncAction);
+    },
+    waitUntilAllSettled() {
+      return invoker.waitUntilAllSettled();
+    },
+  };
+  executingInvokersByPublicInvoker.set(executingInvoker, trackedInvoker);
+
+  return executingInvoker;
+}
 
 export const advanceJestTimersWithPromise = async (time: number): Promise<void> => {
   jest.advanceTimersByTime(time);

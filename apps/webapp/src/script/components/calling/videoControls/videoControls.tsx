@@ -458,7 +458,7 @@ export const VideoControls: FunctionComponent<VideoControlsProps> = ({
 
   const handleBackgroundSelect = useCallback(
     (effect: BackgroundEffectSelection) => {
-      void switchVideoBackgroundEffect(effect);
+      switchVideoBackgroundEffect(effect);
       if (isMobile) {
         setVideoOptionsOpen(false);
       }

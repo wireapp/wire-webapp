@@ -243,6 +243,7 @@ export function buildClearedMessage(conversationId: QualifiedId, timestamp: numb
   const clearedMessage = Cleared.create({
     clearedTimestamp: timestamp,
     conversationId: conversationId.id,
+    qualifiedConversationId: conversationId,
   });
 
   return GenericMessage.create({

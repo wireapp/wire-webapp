@@ -20,6 +20,7 @@
 import {useRef, useState} from 'react';
 
 import type {JSX} from '@emotion/react/jsx-runtime';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNan, isNonEmptyString} from '@sindresorhus/is';
 import {task} from 'true-myth';
 
@@ -46,6 +47,7 @@ import {matchQualifiedIds} from '../../../../../../util/qualifiedId';
 import {useMessageFocusedTabIndex} from '../../../util';
 
 interface EmojiPillProps {
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
   translate: Translate;
   emoji: string;
   emojiUnicode: string;
@@ -66,6 +68,7 @@ interface EmojiPillProps {
 const MAX_USER_NAMES_TO_SHOW = 2;
 
 export const EmojiPill = ({
+  fireAndForgetInvoker,
   translate,
   emoji,
   emojiUnicode,
@@ -235,10 +238,14 @@ export const EmojiPill = ({
           className="button-reset-default"
           data-uie-name="emoji-pill"
           onMouseEnter={() => {
-            void loadMissingReactingUsers();
+            fireAndForgetInvoker.fireAndForget(async () => {
+              await loadMissingReactingUsers();
+            });
           }}
           onFocus={() => {
-            void loadMissingReactingUsers();
+            fireAndForgetInvoker.fireAndForget(async () => {
+              await loadMissingReactingUsers();
+            });
           }}
           onClick={() => {
             handleReactionClick(emoji);

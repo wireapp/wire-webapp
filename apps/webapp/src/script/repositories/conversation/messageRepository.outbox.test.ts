@@ -22,6 +22,7 @@ import {amplify} from 'amplify';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import {MessageTimer} from '../../core/conversation/messageTimer/messageTimer';
 import type {Outbox} from '../../outbox';
+import {createExecutingFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
 import {serverTimeHandler} from '../../time/serverTimeHandler';
 import {createCoreTestFixture} from '../../util/test/createCoreTestFixture';
 import {translateForTest} from '../../util/test/translateForTest';
@@ -56,18 +57,21 @@ function buildMessageRepository(outbox?: Outbox): MessageRepository {
   const selfConversation = new Conversation(selfUser.id, '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
   conversationState.conversations([selfConversation]);
 
+  const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+
   return new MessageRepository(
     () => {
       return {} as ConversationRepository;
     },
     new CryptographyRepository({} as any),
-    new EventRepository(new EventService({} as any), {} as any, {} as any, {} as any),
-    new PropertiesRepository({} as any, {} as any, translateForTest),
+    new EventRepository(new EventService({} as any), {} as any, {} as any, fireAndForgetInvoker),
+    new PropertiesRepository({} as any, {} as any, translateForTest, fireAndForgetInvoker),
     serverTimeHandler,
     {} as UserRepository,
     {} as AssetRepository,
     new AudioRepository(),
     translateForTest,
+    fireAndForgetInvoker,
     outbox,
     userState,
     clientState,

@@ -19,13 +19,20 @@
 
 import type {FunctionComponent} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+
 import {MessagesList} from './messageList';
 import {MessagesListParams} from './messageList.types';
 import {VirtualizedMessageListWrapper} from './virtualizedMessageListWrapper';
 
 import {Config} from '../../config';
 
-export const MessageListWrapper: FunctionComponent<MessagesListParams> = ({
+type MessageListWrapperProperties = MessagesListParams & {
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
+};
+
+export const MessageListWrapper: FunctionComponent<MessageListWrapperProperties> = ({
+  fireAndForgetInvoker,
   assetRepository,
   conversation,
   cancelPendingReadReceiptsForConversation,
@@ -50,7 +57,7 @@ export const MessageListWrapper: FunctionComponent<MessagesListParams> = ({
   isRightSidebarOpen = false,
   isConversationLoaded,
   updateConversationLastRead,
-}: MessagesListParams) => {
+}: MessageListWrapperProperties) => {
   const isVirtualizedMessagesListEnabled = Config.getConfig().FEATURE.ENABLE_VIRTUALIZED_MESSAGES_LIST;
 
   if (isVirtualizedMessagesListEnabled) {
@@ -86,6 +93,7 @@ export const MessageListWrapper: FunctionComponent<MessagesListParams> = ({
 
   return (
     <MessagesList
+      fireAndForgetInvoker={fireAndForgetInvoker}
       conversation={conversation}
       cancelPendingReadReceiptsForConversation={cancelPendingReadReceiptsForConversation}
       selfUser={selfUser}

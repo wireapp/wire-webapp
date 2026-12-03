@@ -81,7 +81,7 @@ export const SharedDriveUploadStatusPopupHost: FunctionComponent<SharedDriveUplo
   isEnabled,
   isFileTabActive,
 }: SharedDriveUploadStatusPopupHostProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {
     dismissedUpload: contextDismissedUpload,
     dismissUpload: onDismissUpload,
@@ -195,21 +195,23 @@ export const SharedDriveUploadStatusPopupHost: FunctionComponent<SharedDriveUplo
         });
       };
       pendingIds.forEach(uploadId => {
-        void Promise.resolve()
-          .then(() => {
-            return controller.cancel(uploadId);
-          })
-          .then(
-            () => {
-              return finishCancellation(uploadId);
-            },
-            () => {
-              return finishCancellation(uploadId);
-            },
-          );
+        fireAndForgetInvoker.fireAndForget(() => {
+          return Promise.resolve()
+            .then(() => {
+              return controller.cancel(uploadId);
+            })
+            .then(
+              () => {
+                return finishCancellation(uploadId);
+              },
+              () => {
+                return finishCancellation(uploadId);
+              },
+            );
+        });
       });
     },
-    [cancellableUploadIds, cancellingUploadIds, controller],
+    [cancellableUploadIds, cancellingUploadIds, controller, fireAndForgetInvoker],
   );
   const cancelAllUploads = useCallback((): void => {
     return cancelUploadIds(
@@ -259,17 +261,19 @@ export const SharedDriveUploadStatusPopupHost: FunctionComponent<SharedDriveUplo
       };
       uploadsToRetry.forEach(upload => {
         const retry = upload.action === 'publish' ? controller.retryPublish : controller.retryUpload;
-        void retry(upload.uploadId).then(
-          () => {
-            return finishRetry(upload.uploadId);
-          },
-          () => {
-            return finishRetry(upload.uploadId);
-          },
-        );
+        fireAndForgetInvoker.fireAndForget(() => {
+          return retry(upload.uploadId).then(
+            () => {
+              return finishRetry(upload.uploadId);
+            },
+            () => {
+              return finishRetry(upload.uploadId);
+            },
+          );
+        });
       });
     },
-    [controller, retryableUploads, retryingUploadIds],
+    [controller, fireAndForgetInvoker, retryableUploads, retryingUploadIds],
   );
 
   useEffect(() => {

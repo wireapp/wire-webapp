@@ -128,7 +128,7 @@ export const Conversations: FunctionComponent<ConversationsProps> = ({
   selfUser,
   isConversationListCollapseEnabled,
 }: ConversationsProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const [conversationListRef, setConversationListRef] = useState<HTMLElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const focusConversationRef = useRef<FocusConversation>(() => {
@@ -509,7 +509,9 @@ export const Conversations: FunctionComponent<ConversationsProps> = ({
 
       if (nextTab === SidebarTabs.ARCHIVES) {
         // will eventually load missing events from the db
-        void conversationRepository.updateArchivedConversations();
+        fireAndForgetInvoker.fireAndForget(async () => {
+          await conversationRepository.updateArchivedConversations();
+        });
       }
 
       if (nextTab === SidebarTabs.MEETINGS && !isMeetingsEnabled) {
@@ -549,6 +551,7 @@ export const Conversations: FunctionComponent<ConversationsProps> = ({
       clearConversationFilter,
       setCurrentTab,
       listViewModel,
+      fireAndForgetInvoker,
     ],
   );
 

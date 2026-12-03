@@ -24,6 +24,7 @@ import {ProteusService} from './proteusService';
 import {APIClient} from '../../../../apiClient/apiClient';
 import {ClientType} from '../../../../apiClient/client/clientType';
 import {nodePlatform} from '../../../../apiClient/shims/node/platform';
+import {createExecutingFireAndForgetInvokerForTest as createExecutingFireAndForgetInvokerForCoreTest} from '../../../../commons/util/testUtils';
 import {getUUID} from '../../../test/payloadHelper';
 import {createMemoryEngine} from '../../../test/storeHelper';
 
@@ -32,7 +33,11 @@ const createdApiClients: APIClient[] = [];
 export const buildProteusService = async (): Promise<
   [ProteusService, {apiClient: APIClient; cryptoClient: CryptoClient}]
 > => {
-  const apiClient = new APIClient({platform: nodePlatform, urls: APIClient.BACKEND.STAGING});
+  const apiClient = new APIClient({
+    platform: nodePlatform,
+    urls: APIClient.BACKEND.STAGING,
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+  });
   createdApiClients.push(apiClient);
 
   apiClient.context = {

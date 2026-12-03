@@ -19,6 +19,7 @@
 
 import React, {type FunctionComponent} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNonEmptyObject, isNullOrUndefined} from '@sindresorhus/is';
 
 import {AdminSearchInput} from './adminSearchInput';
@@ -41,10 +42,12 @@ import {ModalComponent} from '../modalComponent';
 
 interface LeaveGroupAdminModalProps {
   readonly translate: Translate;
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
 }
 
 export const LeaveGroupAdminModal: FunctionComponent<LeaveGroupAdminModalProps> = ({
   translate,
+  fireAndForgetInvoker,
 }: LeaveGroupAdminModalProps) => {
   const {isOpen, params, selectedUser, clearContent, isLoading, hide, setSelectedUser, setClearContent, setIsLoading} =
     useLeaveGroupAdminModalStore();
@@ -127,6 +130,7 @@ export const LeaveGroupAdminModal: FunctionComponent<LeaveGroupAdminModalProps> 
         {hasEligibleUsers && (
           <AdminSearchInput
             translate={translate}
+            fireAndForgetInvoker={fireAndForgetInvoker}
             eligibleUsers={eligibleUsers}
             selectedUser={selectedUser}
             clearContent={clearContent}

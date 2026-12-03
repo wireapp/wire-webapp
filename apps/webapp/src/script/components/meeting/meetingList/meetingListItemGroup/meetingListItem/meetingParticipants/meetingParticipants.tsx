@@ -49,7 +49,7 @@ const MeetingParticipantsContent: FunctionComponent<MeetingParticipantsContentPr
   qualifiedCreator,
   isOngoing,
 }: MeetingParticipantsContentProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const participants = useMeetingParticipants(conversation, qualifiedCreator);
   const avatarRingColor = isOngoing ? 'var(--accent-color-highlight)' : 'var(--text-input-background)';
   const getParticipantLabel = (participant: User, name: string): string => {
@@ -74,6 +74,7 @@ const MeetingParticipantsContent: FunctionComponent<MeetingParticipantsContentPr
     <div css={wrapperStyles} data-uie-name="meeting-participants">
       <StackedAvatars
         participants={participants}
+        fireAndForgetInvoker={fireAndForgetInvoker}
         getParticipantLabel={getParticipantLabel}
         avatarRingColor={avatarRingColor}
         dataUieName="meeting-participants-avatars"

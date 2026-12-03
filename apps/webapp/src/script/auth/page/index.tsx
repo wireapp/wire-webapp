@@ -55,7 +55,7 @@ const IndexComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
   defaultSSOCode,
   doInit,
 }: Props & ConnectedProps & DispatchProps) => {
-  const {clock, translate} = useApplicationContext();
+  const {clock, fireAndForgetInvoker, translate} = useApplicationContext();
   const navigate = useNavigate();
   const {hasOtherInstance} = useSingleInstance(clock);
   const core = container.resolve(Core);
@@ -86,9 +86,11 @@ const IndexComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
 
   useEffect(() => {
     if (Config.getConfig().FEATURE.ENABLE_AUTO_LOGIN) {
-      void immediateLogin();
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await immediateLogin();
+      });
     }
-  }, [immediateLogin]);
+  }, [immediateLogin, fireAndForgetInvoker]);
 
   if (isNonEmptyString(defaultSSOCode) || isEnterpriseLoginV2Enabled) {
     // Redirect to prefilled SSO login if default SSO code is set on backend

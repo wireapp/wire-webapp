@@ -27,5 +27,6 @@ export class JoinedAfterMLSMigrationFinalisationMessage extends SystemMessage {
     super(translate);
     this.system_message_type = SystemMessageType.JOINED_AFTER_MLS_MIGRATION;
     this.caption = this.translate('conversationJoinedAfterMLSMigrationFinalisation');
+    this.affect_order(false);
   }
 }

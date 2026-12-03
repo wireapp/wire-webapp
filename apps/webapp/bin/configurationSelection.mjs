@@ -14,9 +14,10 @@
  *
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see http://www.gnu.org/licenses/.
+ *
  */
 
-const {objectHasOwn} = require('ts-extras');
+import {objectHasOwn} from 'ts-extras';
 
 const configurationDependencyKeyBySemanticProfile = {
   development: 'wire-web-config-default-staging',
@@ -105,7 +106,4 @@ function selectConfiguration(selectionInputs) {
   };
 }
 
-module.exports = {
-  configurationDependencyKeyForSemanticProfile,
-  selectConfiguration,
-};
+export {configurationDependencyKeyForSemanticProfile, selectConfiguration};

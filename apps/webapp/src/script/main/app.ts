@@ -31,6 +31,7 @@ import {task, type Maybe} from 'true-myth';
 import {container} from 'tsyringe';
 
 import {refreshApplication} from './applicationRefresh';
+import {startGuestCleanup} from './guestCleanup';
 import {loadAuthenticatedSelfUser} from './loadAuthenticatedSelfUser';
 import {loadLocalClient} from './loadLocalClient';
 import {reportStartupFailure} from './reportStartupFailure';
@@ -265,9 +266,11 @@ export class App {
     this.repository = this._setupRepositories();
 
     if (config.FEATURE.ENABLE_DEBUG) {
-      import('../util/debugUtil').then(({DebugUtil}) => {
-        this.debug = new DebugUtil(this.repository);
-        this.util = {debug: this.debug}; // Alias for QA
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await import('../util/debugUtil').then(({DebugUtil}) => {
+          this.debug = new DebugUtil(this.repository);
+          this.util = {debug: this.debug}; // Alias for QA
+        });
       });
     }
 
@@ -287,13 +290,18 @@ export class App {
     const selfService = new SelfService();
     const teamService = new TeamService();
     // Initialize permissions
-    void initializePermissions();
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await initializePermissions();
+    });
 
     const mediaConstraintsHandler = new MediaConstraintsHandler(container.resolve(UserState));
 
     const mediaStreamHandler = new MediaStreamHandler(mediaConstraintsHandler);
-    const mediaDevicesHandler = new MediaDevicesHandler();
-    const backgroundEffectsHandler = new BackgroundEffectsHandler(new BackgroundEffectsController());
+    const mediaDevicesHandler = new MediaDevicesHandler(this.fireAndForgetInvoker);
+    const backgroundEffectsHandler = new BackgroundEffectsHandler(
+      new BackgroundEffectsController(this.fireAndForgetInvoker),
+      this.fireAndForgetInvoker,
+    );
 
     container.registerInstance(MediaDevicesHandler, mediaDevicesHandler);
     container.registerInstance(MediaConstraintsHandler, mediaConstraintsHandler);
@@ -302,7 +310,12 @@ export class App {
     repositories.asset = container.resolve(AssetRepository);
 
     repositories.giphy = new GiphyRepository(new GiphyService());
-    repositories.properties = new PropertiesRepository(new PropertiesService(), selfService, this.translate);
+    repositories.properties = new PropertiesRepository(
+      new PropertiesService(),
+      selfService,
+      this.translate,
+      this.fireAndForgetInvoker,
+    );
     repositories.serverTime = serverTimeHandler;
     repositories.storage = new StorageRepository();
 
@@ -318,6 +331,7 @@ export class App {
       serverTimeHandler,
       repositories.properties,
       this.translate,
+      this.fireAndForgetInvoker,
     );
     repositories.connection = new ConnectionRepository(
       new ConnectionService(),
@@ -326,7 +340,12 @@ export class App {
       teamService,
       this.translate,
     );
-    repositories.event = new EventRepository(this.service.event, this.service.notification, serverTimeHandler);
+    repositories.event = new EventRepository(
+      this.service.event,
+      this.service.notification,
+      serverTimeHandler,
+      this.fireAndForgetInvoker,
+    );
     repositories.search = new SearchRepository(repositories.user);
 
     repositories.team = new TeamRepository(
@@ -337,6 +356,7 @@ export class App {
       },
       teamService,
       this.translate,
+      this.fireAndForgetInvoker,
     );
 
     const startupFeatureToggles = createStartupFeatureTogglesFromLocationSearch(window.location.search);
@@ -361,6 +381,7 @@ export class App {
       repositories.asset,
       repositories.audio,
       this.translate,
+      this.fireAndForgetInvoker,
       this.outbox,
     );
 
@@ -373,9 +394,16 @@ export class App {
       serverTimeHandler,
       backgroundEffectsHandler,
       this.translate,
+      this.fireAndForgetInvoker,
     );
 
-    repositories.self = new SelfRepository(selfService, repositories.user, repositories.team, repositories.client);
+    repositories.self = new SelfRepository(
+      selfService,
+      repositories.user,
+      repositories.team,
+      repositories.client,
+      this.fireAndForgetInvoker,
+    );
 
     repositories.conversation = new ConversationRepository(
       this.service.conversation,
@@ -390,11 +418,20 @@ export class App {
       serverTimeHandler,
       this.translate,
       this.conversationRepositoryOptions,
+      this.fireAndForgetInvoker,
     );
 
-    repositories.eventTracker = new EventTrackingRepository(repositories.message, this.apiClient);
+    repositories.eventTracker = new EventTrackingRepository(
+      repositories.message,
+      this.apiClient,
+      this.fireAndForgetInvoker,
+    );
 
-    repositories.backup = new BackupRepository(new BackupService(), repositories.conversation);
+    repositories.backup = new BackupRepository(
+      new BackupService(),
+      repositories.conversation,
+      this.fireAndForgetInvoker,
+    );
 
     repositories.integration = new IntegrationRepository(
       this.service.integration,
@@ -601,7 +638,9 @@ export class App {
       }
       this.core.on(CoreEvents.NEW_SESSION, ({userId, clientId}) => {
         const newClient = {class: ClientClassification.UNKNOWN, id: clientId};
-        void userRepository.addClientToUser(userId, newClient, true);
+        this.fireAndForgetInvoker.fireAndForget(async () => {
+          await userRepository.addClientToUser(userId, newClient, true);
+        });
       });
 
       this.core.service?.mls?.on(MLSServiceEvents.MLS_CLIENT_MISMATCH, async () => {
@@ -660,7 +699,11 @@ export class App {
         },
       });
 
-      const e2eiHandler = await configureE2EI(teamFeatures, clock);
+      const e2eiHandler = await configureE2EI({
+        teamFeatures,
+        clock,
+        fireAndForgetInvoker: this.fireAndForgetInvoker,
+      });
       configureDownloadPath(teamFeatures, this.translate);
 
       this.core.configureCoreCallbacks({
@@ -674,7 +717,12 @@ export class App {
       const eventStorageMiddleware = new EventStorageMiddleware(this.service.event, selfUser);
       const serviceMiddleware = new ServiceMiddleware(conversationRepository, userRepository, selfUser);
       const quotedMessageMiddleware = new QuotedMessageMiddleware(this.service.event);
-      const readReceiptMiddleware = new ReceiptsMiddleware(this.service.event, conversationRepository, selfUser);
+      const readReceiptMiddleware = new ReceiptsMiddleware(
+        this.service.event,
+        conversationRepository,
+        selfUser,
+        this.fireAndForgetInvoker,
+      );
       const repliesUpdaterMiddleware = new RepliesUpdaterMiddleware(this.service.event);
 
       eventRepository.setEventProcessMiddlewares([
@@ -685,12 +733,19 @@ export class App {
         repliesUpdaterMiddleware,
       ]);
       // Setup all the event processors
-      const federationEventProcessor = new FederationEventProcessor(eventRepository, serverTimeHandler, selfUser);
+      const federationEventProcessor = new FederationEventProcessor(
+        eventRepository,
+        serverTimeHandler,
+        selfUser,
+        this.fireAndForgetInvoker,
+      );
       eventRepository.setEventProcessors([federationEventProcessor]);
       eventLogger.log(AppInitializationStep.SetupEventProcessors);
       telemetry.timeStep(AppInitTimingsStep.RECEIVED_SELF_USER);
       const clientEntity = await this._initiateSelfUserClients(selfUser, clientRepository);
-      callingRepository.initAvs(selfUser, clientEntity.id);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await callingRepository.initAvs(selfUser, clientEntity.id);
+      });
 
       onProgress(this.translate('initValidatedClient'));
 
@@ -830,7 +885,9 @@ export class App {
       const clientEntities = await clientRepository.updateClientsForSelf();
 
       // We unblock the lock screen by loading this code asynchronously, to make it appear to the user that the app is done loading earlier.
-      void eventTrackerRepository.init(propertiesRepository.getUserConsentStatus().isTelemetryConsentGiven);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await eventTrackerRepository.init(propertiesRepository.getUserConsentStatus().isTelemetryConsentGiven);
+      });
 
       eventLogger.log(AppInitializationStep.ClientsUpdated, {count: clientEntities.length});
       telemetry.addStatistic(AppInitStatisticsValue.CLIENTS, clientEntities.length, clientStatisticsRoundingFactor);
@@ -1136,8 +1193,15 @@ export class App {
       if (selfUser.isActivatedAccount()) {
         this.repository.storage.terminate('window.onunload');
       } else {
-        this.repository.conversation.leaveGuestRoom();
-        this.repository.storage.deleteDatabase();
+        startGuestCleanup({
+          fireAndForgetInvoker: this.fireAndForgetInvoker,
+          leaveGuestRoom: () => {
+            return this.repository.conversation.leaveGuestRoom();
+          },
+          deleteDatabase: () => {
+            return this.repository.storage.deleteDatabase();
+          },
+        });
       }
 
       this.repository.notification.clearNotifications();
@@ -1219,7 +1283,9 @@ export class App {
       {
         type: ModalType.SELF_CERTIFICATE_REVOKED,
         primaryActionFn: () => {
-          return void this.repository.lifeCycle.logout(SIGN_OUT_REASON.APP_INIT, false);
+          this.fireAndForgetInvoker.fireAndForget(async () => {
+            await this.repository.lifeCycle.logout(SIGN_OUT_REASON.APP_INIT, false);
+          });
         },
       },
       this.translate,

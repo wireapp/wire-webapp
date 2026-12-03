@@ -32,7 +32,11 @@ import {Conversation} from '../repositories/entity/conversation';
 import {User} from '../repositories/entity/user';
 import {UserState} from '../repositories/user/userState';
 import {Core} from '../service/coreSingleton';
-import {requireValueForTest} from '../page/testSupport/rootContextTestSupport';
+import {
+  createExecutingFireAndForgetInvokerForTest,
+  expectFireAndForgetInvokerErrorsForTest,
+} from '../commons/util/testUtils';
+import {createFireAndForgetInvokerForTest, requireValueForTest} from '../page/testSupport/rootContextTestSupport';
 import * as util from '../util/util';
 
 import {E2EIHandler} from './e2eIdentityEnrollment';
@@ -98,7 +102,12 @@ const modalMock = jest.spyOn(PrimaryModal, 'show');
 
 describe('E2EIHandler', () => {
   const clock = createDeterministicClock({initialUnixEpochMicroseconds: 1_700_000_000_000_000n});
-  const params = {discoveryUrl: 'http://example.com', gracePeriodInSeconds: 30, clock};
+  const params = {
+    discoveryUrl: 'http://example.com',
+    fireAndForgetInvoker: createFireAndForgetInvokerForTest(),
+    gracePeriodInSeconds: 30,
+    clock,
+  };
   const user = new User('userId', 'domain', translateForTest);
   user.name('John Doe');
   user.username('johndoe');
@@ -115,6 +124,38 @@ describe('E2EIHandler', () => {
     const searchPrefix = search ? `?${search}` : '';
     window.history.replaceState({}, '', `/${searchPrefix}`);
   };
+
+  async function completeCurrentEnrollmentModalForTest(): Promise<void> {
+    const modalOptions = modalMock.mock.lastCall?.[1];
+    if (modalOptions === undefined) {
+      throw new Error('Expected the enrollment modal to be shown');
+    }
+
+    const secondaryActions = modalOptions.secondaryAction;
+    const snoozeAction = Array.isArray(secondaryActions) ? secondaryActions[0]?.action : secondaryActions?.action;
+    if (snoozeAction !== undefined) {
+      await snoozeAction();
+      return;
+    }
+
+    const primaryAction = modalOptions.primaryAction?.action;
+    if (primaryAction === undefined) {
+      throw new Error('Expected the forced enrollment modal to have a primary action');
+    }
+
+    const enrollmentCompletion = Promise.resolve(primaryAction());
+    await waitFor(() => {
+      expect(modalMock).toHaveBeenCalledTimes(3);
+    });
+
+    const successAction = modalMock.mock.lastCall?.[1].primaryAction?.action;
+    if (successAction === undefined) {
+      throw new Error('Expected the successful enrollment modal to have a primary action');
+    }
+
+    await successAction();
+    await enrollmentCompletion;
+  }
 
   beforeEach(() => {
     scheduleTask = jest.spyOn(LowPrecisionTaskScheduler, 'addTask').mockImplementation(noop);
@@ -466,7 +507,8 @@ describe('E2EIHandler', () => {
           generateWireIdentity(selfClientId, CredentialType.Basic, e2eIdentityVerification.MLSStatuses.VALID),
         );
 
-      const instance = await E2EIHandler.getInstance().initialize(params);
+      const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+      const instance = await E2EIHandler.getInstance().initialize({...params, fireAndForgetInvoker});
       await instance.startTimers();
 
       const enrollmentStore = getEnrollmentStore(user.qualifiedId, selfClientId);
@@ -486,6 +528,8 @@ describe('E2EIHandler', () => {
         expect(enrollmentStore.get.timer()).not.toEqual(mockedFireDate);
       });
 
+      await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker);
+
       return instance;
     });
 
@@ -499,7 +543,8 @@ describe('E2EIHandler', () => {
             generateWireIdentity(selfClientId, CredentialType.Basic, e2eIdentityVerification.MLSStatuses.VALID),
           );
 
-        const instance = await E2EIHandler.getInstance().initialize(params);
+        const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+        const instance = await E2EIHandler.getInstance().initialize({...params, fireAndForgetInvoker});
 
         const taskSchedulerMock = jest.spyOn(LowPrecisionTaskScheduler, 'addTask');
         const primaryModalMock = jest.spyOn(PrimaryModal, 'show');
@@ -508,6 +553,9 @@ describe('E2EIHandler', () => {
 
         expect(taskSchedulerMock).not.toHaveBeenCalled();
         expect(primaryModalMock).toHaveBeenCalled();
+
+        await completeCurrentEnrollmentModalForTest();
+        await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker);
       });
 
       it('without existing WireIdentity', async () => {
@@ -515,7 +563,8 @@ describe('E2EIHandler', () => {
         jest.spyOn(getE2EIServiceForTest(), 'isFreshMLSSelfClient').mockReturnValue(task.resolve(false));
         jest.spyOn(e2eIdentityVerification, 'getActiveWireIdentity').mockResolvedValue(undefined);
 
-        const instance = await E2EIHandler.getInstance().initialize(params);
+        const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+        const instance = await E2EIHandler.getInstance().initialize({...params, fireAndForgetInvoker});
 
         const taskSchedulerMock = jest.spyOn(LowPrecisionTaskScheduler, 'addTask');
         const primaryModalMock = jest.spyOn(PrimaryModal, 'show');
@@ -524,6 +573,9 @@ describe('E2EIHandler', () => {
 
         expect(taskSchedulerMock).not.toHaveBeenCalled();
         expect(primaryModalMock).toHaveBeenCalled();
+
+        await completeCurrentEnrollmentModalForTest();
+        await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker);
       });
 
       it('with pristine WireIdentity', async () => {
@@ -533,7 +585,8 @@ describe('E2EIHandler', () => {
           .spyOn(e2eIdentityVerification, 'getActiveWireIdentity')
           .mockResolvedValue(generateWireIdentity(selfClientId, CredentialType.X509));
 
-        const instance = await E2EIHandler.getInstance().initialize(params);
+        const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+        const instance = await E2EIHandler.getInstance().initialize({...params, fireAndForgetInvoker});
 
         const taskSchedulerMock = jest.spyOn(LowPrecisionTaskScheduler, 'addTask');
         const primaryModalMock = jest.spyOn(PrimaryModal, 'show');
@@ -542,6 +595,9 @@ describe('E2EIHandler', () => {
 
         expect(taskSchedulerMock).not.toHaveBeenCalled();
         expect(primaryModalMock).toHaveBeenCalled();
+
+        await completeCurrentEnrollmentModalForTest();
+        await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker);
       });
     });
   });

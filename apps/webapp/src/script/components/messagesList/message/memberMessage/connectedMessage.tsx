@@ -43,7 +43,7 @@ export const ConnectedMessage: FunctionComponent<ConnectedMessageProps> = ({
   showServicesWarning = false,
   classifiedDomains,
 }: ConnectedMessageProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {name, providerName, isOutgoingRequest} = useKoSubscribableChildren(user, [
     'name',
     'providerName',
@@ -68,6 +68,7 @@ export const ConnectedMessage: FunctionComponent<ConnectedMessageProps> = ({
       <Avatar
         avatarSize={AVATAR_SIZE.X_LARGE}
         participant={user}
+        fireAndForgetInvoker={fireAndForgetInvoker}
         noBadge={isOutgoingRequest}
         className="message-connected-avatar cursor-default"
         hideAvailabilityStatus
