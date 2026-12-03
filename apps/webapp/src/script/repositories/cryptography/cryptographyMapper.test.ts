@@ -182,6 +182,59 @@ describe('CryptographyMapper', () => {
       });
     });
 
+    describe('the time the sender says the message was written at', () => {
+      const writtenAt = Date.UTC(2026, 10, 16, 9, 30);
+
+      function encodedAndDecoded(message: GenericMessage): GenericMessage {
+        return GenericMessage.decode(GenericMessage.encode(message).finish());
+      }
+
+      it('is mapped as the written time of a decoded message', async () => {
+        const message = encodedAndDecoded(
+          new GenericMessage({
+            messageId: createUuid(),
+            text: new Text({content: 'hi'}),
+            clientCreatedAtMillis: writtenAt,
+          }),
+        );
+
+        await expect(mapper.mapGenericMessage(message, event)).resolves.toMatchObject({
+          time: event.time,
+          written_time: new Date(writtenAt).toISOString(),
+        });
+      });
+
+      it('is taken from the wrapper of an ephemeral message', async () => {
+        const message = encodedAndDecoded(
+          new GenericMessage({
+            messageId: createUuid(),
+            ephemeral: new Ephemeral({expireAfterMillis: Long.fromNumber(5_000), text: new Text({content: 'hi'})}),
+            clientCreatedAtMillis: writtenAt,
+          }),
+        );
+
+        await expect(mapper.mapGenericMessage(message, event)).resolves.toMatchObject({
+          ephemeral_expires: 5_000,
+          written_time: new Date(writtenAt).toISOString(),
+        });
+      });
+
+      it.each([
+        ['not set', undefined],
+        ['zero', 0],
+        ['negative', -1],
+      ])('is left out when it is %s', async (_, clientCreatedAtMillis) => {
+        const message = encodedAndDecoded(
+          new GenericMessage({messageId: createUuid(), text: new Text({content: 'hi'}), clientCreatedAtMillis}),
+        );
+
+        const mapped = await mapper.mapGenericMessage(message, event);
+
+        expect(mapped).toBeDefined();
+        expect(mapped).not.toHaveProperty('written_time');
+      });
+    });
+
     it.each([
       [0, 0],
       [NaN, 0],

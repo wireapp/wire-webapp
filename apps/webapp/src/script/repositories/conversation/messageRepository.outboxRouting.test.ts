@@ -193,6 +193,17 @@ describe('MessageRepository routing sends through the outbox', () => {
       expect(parts.injectEvent).toHaveBeenCalledTimes(1);
     });
 
+    it('stores the server time the message was written at, which every attempt sends', async () => {
+      await startOutbox(parts);
+
+      await sendText();
+      await parts.clock.settle();
+
+      expect(onlySnapshot(parts.store).payload).toEqual(
+        expect.objectContaining({writtenAt: parts.clock.getServerTime()}),
+      );
+    });
+
     it('keeps the timer each message was written with, when the timer changes between two queued messages', async () => {
       await startOutbox(parts);
       const timer = jest.spyOn(parts.conversation, 'userRequestedMessageTimer').mockReturnValue(TEN_SECONDS);
@@ -407,6 +418,28 @@ describe('MessageRepository routing sends through the outbox', () => {
         expect(parts.injectEvent).not.toHaveBeenCalled();
       });
 
+      it('says the message sent again was written when it was first shown, not when it is retried', async () => {
+        parts.records.set('message-1', sendingRecord({time: WRITTEN_AT}));
+        await startOutbox(parts);
+        await parts.clock.advance(60_000);
+
+        await retryText();
+
+        expect(onlySnapshot(parts.store).payload).toEqual(expect.objectContaining({writtenAt: Date.parse(WRITTEN_AT)}));
+      });
+
+      it('takes the written time a record kept over its time', async () => {
+        const writtenEarlier = '2025-12-31T23:00:00.000Z';
+        parts.records.set('message-1', sendingRecord({time: WRITTEN_AT, written_time: writtenEarlier}));
+        await startOutbox(parts);
+
+        await retryText();
+
+        expect(onlySnapshot(parts.store).payload).toEqual(
+          expect.objectContaining({writtenAt: Date.parse(writtenEarlier)}),
+        );
+      });
+
       it('shows the message as failed again when the outbox refuses it', async () => {
         storeFailedMessage();
         await startOutbox(parts);
@@ -444,7 +477,13 @@ describe('MessageRepository routing sends through the outbox', () => {
           state: 'queued',
           lane: {state: 'in-lane', laneKey: MESSAGES_LANE},
           limits: {attemptTimeout: {state: 'times-out-after', milliseconds: 10 * 60 * 1000}},
-          payload: {type: 'asset', conversationId: CONVERSATION_ID, messageId: expect.any(String), asImage: false},
+          payload: {
+            type: 'asset',
+            conversationId: CONVERSATION_ID,
+            messageId: expect.any(String),
+            asImage: false,
+            writtenAt: parts.clock.getServerTime(),
+          },
         }),
       );
       expect(snapshot.correlation).toEqual({state: 'correlated', correlationKey: messageIdOf(snapshot)});
@@ -571,7 +610,10 @@ describe('MessageRepository routing sends through the outbox', () => {
 
         expect(parts.records.get('asset-1')?.fileData).toBe(file);
         expect(onlySnapshot(parts.store)).toEqual(
-          expect.objectContaining({trigger: 'operation-queued', payload: failedPayload}),
+          expect.objectContaining({
+            trigger: 'operation-queued',
+            payload: {...failedPayload, writtenAt: Date.parse(WRITTEN_AT)},
+          }),
         );
         expect(parts.injectEvent).not.toHaveBeenCalled();
       });
