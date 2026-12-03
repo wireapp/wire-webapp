@@ -17,35 +17,75 @@
  *
  */
 
+import 'core-js/full/reflect';
+
+import {spyOn} from '@vitest/spy';
 import {container} from 'tsyringe';
 
+import {
+  createExecutingFireAndForgetInvokerForTest,
+  expectFireAndForgetInvokerErrorsForTest,
+} from '../commons/util/testUtils';
+import {CookieStore} from '../apiClient/auth/cookieStore';
+import {registerApplicationTestServices} from '../util/test/registerApplicationTestServices';
 import {APIClient} from './apiClientSingleton';
 import {Core} from './coreSingleton';
 
+const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+const applicationContainer = container.createChildContainer();
+const initialCookieRefreshListenerCount = CookieStore.emitter.listenerCount(CookieStore.TOPIC.COOKIE_REFRESH);
+const disposeApplicationTestServices = registerApplicationTestServices({
+  apiClientToken: APIClient,
+  container: applicationContainer,
+  coreToken: Core,
+  createApiClient: (): APIClient => {
+    return new APIClient({fireAndForgetInvoker});
+  },
+  createCore: (apiClient: APIClient): Core => {
+    return new Core(apiClient, fireAndForgetInvoker);
+  },
+});
+
 describe('application test container', () => {
+  afterAll(async () => {
+    disposeApplicationTestServices();
+    await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker);
+
+    expect(CookieStore.emitter.listenerCount(CookieStore.TOPIC.COOKIE_REFRESH)).toBe(initialCookieRefreshListenerCount);
+  });
+
   it('recreates singleton services after clearing instances and injects the replacement API client', async () => {
-    const originalApiClient = container.resolve(APIClient);
-    const originalCore = container.resolve(Core);
-    const originalWebSocketListenerCount = jest
-      .spyOn(originalApiClient.transport.ws, 'listenerCount')
-      .mockReturnValue(0);
+    const originalApiClient = applicationContainer.resolve(APIClient);
+    const originalCore = applicationContainer.resolve(Core);
+    const originalWebSocketListenerCount = spyOn(originalApiClient.transport.ws, 'listenerCount').mockReturnValue(0);
 
-    expect(container.resolve(APIClient)).toBe(originalApiClient);
-    expect(container.resolve(Core)).toBe(originalCore);
+    expect(applicationContainer.resolve(APIClient)).toBe(originalApiClient);
+    expect(applicationContainer.resolve(Core)).toBe(originalCore);
+    expect(CookieStore.emitter.listenerCount(CookieStore.TOPIC.COOKIE_REFRESH)).toBe(
+      initialCookieRefreshListenerCount + 1,
+    );
 
-    container.clearInstances();
+    applicationContainer.clearInstances();
 
-    const replacementApiClient = container.resolve(APIClient);
-    const replacementCore = container.resolve(Core);
-    const replacementWebSocketListenerCount = jest
-      .spyOn(replacementApiClient.transport.ws, 'listenerCount')
-      .mockReturnValue(0);
+    const replacementApiClient = applicationContainer.resolve(APIClient);
+    const replacementCore = applicationContainer.resolve(Core);
+    const replacementWebSocketListenerCount = spyOn(replacementApiClient.transport.ws, 'listenerCount').mockReturnValue(
+      0,
+    );
 
-    expect(replacementApiClient).not.toBe(originalApiClient);
-    expect(replacementCore).not.toBe(originalCore);
+    try {
+      expect(replacementApiClient).not.toBe(originalApiClient);
+      expect(replacementCore).not.toBe(originalCore);
+      expect(CookieStore.emitter.listenerCount(CookieStore.TOPIC.COOKIE_REFRESH)).toBe(
+        initialCookieRefreshListenerCount + 2,
+      );
 
-    await expect(replacementCore.isWebsocketHealthy()).resolves.toBe(false);
-    expect(replacementWebSocketListenerCount).toHaveBeenCalledTimes(1);
-    expect(originalWebSocketListenerCount).not.toHaveBeenCalled();
+      await expect(replacementCore.isWebsocketHealthy()).resolves.toBe(false);
+      expect(replacementWebSocketListenerCount).toHaveBeenCalledTimes(1);
+      expect(originalWebSocketListenerCount).not.toHaveBeenCalled();
+    } finally {
+      originalWebSocketListenerCount.mockRestore();
+      replacementWebSocketListenerCount.mockRestore();
+    }
   });
 });

@@ -27,7 +27,7 @@ import 'core-js/stable/structured-clone';
 import 'fake-indexeddb/auto';
 import 'jest-canvas-mock';
 import '@testing-library/jest-dom';
-import {container, Lifecycle} from 'tsyringe';
+import {container} from 'tsyringe';
 
 /**
  * ---------------------------------------------------------------------------
@@ -70,31 +70,21 @@ const {
 } = require('./src/script/commons/util/testUtils');
 const {APIClient} = require('./src/script/service/apiClientSingleton');
 const {Core} = require('./src/script/service/coreSingleton');
+const {registerApplicationTestServices} = require('./src/script/util/test/registerApplicationTestServices');
 const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
-const testApiClientFactoryToken = Symbol('test API client factory');
-const testCoreFactoryToken = Symbol('test Core factory');
-const testApiClients = new Set();
-container.register(testApiClientFactoryToken, {
-  useFactory() {
-    const apiClient = new APIClient({fireAndForgetInvoker});
-    testApiClients.add(apiClient);
-
-    return apiClient;
+const disposeApplicationTestServices = registerApplicationTestServices({
+  apiClientToken: APIClient,
+  container,
+  coreToken: Core,
+  createApiClient() {
+    return new APIClient({fireAndForgetInvoker});
   },
-});
-container.register(APIClient, {useToken: testApiClientFactoryToken}, {lifecycle: Lifecycle.Singleton});
-container.register(testCoreFactoryToken, {
-  useFactory(dependencyContainer) {
-    const apiClient = dependencyContainer.resolve(APIClient);
-
+  createCore(apiClient) {
     return new Core(apiClient, fireAndForgetInvoker);
   },
 });
-container.register(Core, {useToken: testCoreFactoryToken}, {lifecycle: Lifecycle.Singleton});
-afterAll(async function disposeApplicationTestServices() {
-  testApiClients.forEach(apiClient => {
-    apiClient.dispose();
-  });
+afterAll(async function disposeApplicationTestServicesAfterJestSuite() {
+  disposeApplicationTestServices();
 
   await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker);
 });
