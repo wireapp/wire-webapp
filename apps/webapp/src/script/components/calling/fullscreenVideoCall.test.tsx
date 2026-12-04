@@ -21,7 +21,8 @@ import statsGerman from '../../../i18n/de-DE.json';
  *
  */
 
-import {act, render, waitFor} from '@testing-library/react';
+import {act, cleanup, render, waitFor} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import {QUERY} from '../../uiKit/utils/mediaQueries';
 import {useMatchMedia} from '../../uiKit/layout/matchMedia/matchMedia';
@@ -105,62 +106,58 @@ describe('connection statistics integration', () => {
 
     beforeEach(() => {
       jest.useFakeTimers();
+      useMatchMediaMock.mockImplementation(query => {return query === QUERY.desktop});
     });
 
     afterEach(() => {
+      cleanup();
       jest.restoreAllMocks();
       jest.useRealTimers();
     });
 
-    it('uses the existing sidebar for stats and switches back to participants', () => {
-      useMatchMediaMock.mockImplementation(query => {
-        return query === QUERY.desktop;
-      });
+    it('opens statistics from the header and switches between details and participants', async () => {
+      const user = userEvent.setup({advanceTimers: jest.advanceTimersByTime});
       const props = createProps();
       const view = render(withTheme(<FullscreenVideoCall {...props} />), {wrapper: rootProviderWrapper});
-      const stats = view.getByRole('button', {name: 'Connection statistics'});
-      act(() => {
-        return stats.click();
-      });
+      const stats = view.getByRole('button', {name: 'Connection statistics: Unknown'});
+      await user.click(stats);
       expect(stats).toHaveAttribute('aria-expanded', 'true');
-      expect(view.getByText('Connection statistics', {selector: 'p'})).toBeInTheDocument();
-      expect(view.container.querySelectorAll('.call-ui__participant-list__wrapper')).toHaveLength(1);
-      const participants = view.container.querySelector<HTMLButtonElement>(
-        '[data-uie-name="do-toggle-call-participants-list"]',
-      );
-      if (!participants) throw new Error('Expected the participant sidebar button');
-      act(() => {
-        return participants.click();
-      });
+      expect(view.getByRole('dialog', {name: 'Connection statistics'})).toBeInTheDocument();
+      await user.click(view.getByRole('button', {name: 'Show details'}));
       expect(stats).toHaveAttribute('aria-expanded', 'false');
-      expect(view.queryByText('Connection statistics', {selector: 'p'})).not.toBeInTheDocument();
+      expect(view.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(view.getByRole('complementary', {name: 'Connection statistics'})).toBeInTheDocument();
+      expect(view.getByRole('combobox', {name: 'Update interval'})).toHaveValue('10');
+      expect(view.container.querySelector('.call-ui__participant-list__wrapper')).toBeNull();
+      const participants = view.getByTestId('do-toggle-call-participants-list');
+      await user.click(participants);
+      expect(view.queryByRole('complementary')).not.toBeInTheDocument();
       expect(participants).toHaveAttribute('aria-checked', 'true');
-      act(() => {
-        return stats.click();
-      });
+      expect(view.container.querySelectorAll('.call-ui__participant-list__wrapper')).toHaveLength(1);
+      await user.click(stats);
       expect(participants).toHaveAttribute('aria-checked', 'false');
       expect(stats).toHaveAttribute('aria-expanded', 'true');
-      act(() => {
-        return stats.click();
-      });
       expect(view.container.querySelector('.call-ui__participant-list__wrapper')).toBeNull();
+      await user.click(view.getByRole('button', {name: 'Show details'}));
+      await user.click(view.getByRole('button', {name: 'Close'}));
+      expect(view.queryByRole('complementary')).not.toBeInTheDocument();
     });
 
-    it.each([false, true])('opens stats from the compact menu (mobile=%s) and shows Off', mobile => {
-      useMatchMediaMock.mockImplementation(query => {
-        return mobile && query === QUERY.mobile;
-      });
+    it.each([false, true])('opens the header statistics and their details when Off (mobile=%s)', async mobile => {
+      useMatchMediaMock.mockImplementation(query => {return mobile ? query === QUERY.mobile : query === QUERY.desktop});
+      const user = userEvent.setup({advanceTimers: jest.advanceTimersByTime});
       const props = createProps();
       Object.defineProperty(props.callingRepository, 'networkQualityIntervalSeconds', {value: observable(0)});
       const view = render(withTheme(<FullscreenVideoCall {...props} />), {wrapper: rootProviderWrapper});
-      act(() => {
-        return view.getByTestId('video-controls-menu-more-interactions').click();
-      });
-      act(() => {
-        return view.getByText('Connection statistics (Off)').click();
-      });
-      expect(view.getByText('Connection statistics', {selector: 'p'})).toBeInTheDocument();
-      expect(view.getByRole('status')).toHaveTextContent('Statistics are off.');
+      await user.click(view.getByRole('button', {name: 'Connection statistics: Off'}));
+      expect(view.getByRole('heading', {name: 'Connection statistics are off'})).toBeInTheDocument();
+      await user.click(view.getByRole('button', {name: 'Show details'}));
+      expect(view.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(view.getByRole('complementary', {name: 'Connection statistics'})).toBeInTheDocument();
+      expect(view.getByRole('heading', {name: 'Your connection stats'})).toBeInTheDocument();
+      expect(view.getByRole('combobox', {name: 'Update interval'})).toHaveValue('0');
+      await user.click(view.getByRole('button', {name: 'Close'}));
+      expect(view.queryByRole('complementary')).not.toBeInTheDocument();
     });
 
     it('always shows the security line in the timer', () => {
