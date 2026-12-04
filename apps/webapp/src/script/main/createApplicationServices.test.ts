@@ -17,6 +17,7 @@
  *
  */
 
+import {fn} from '@vitest/spy';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {createFireAndForgetInvoker, type FireAndForgetInvoker} from '@enormora/fire-and-forget';
 
@@ -29,13 +30,13 @@ describe('createApplicationServices', () => {
   it('creates application services through injected dependencies', () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     const applicationObservability: ApplicationObservability = {
-      reportApplicationStartup: jest.fn(asyncNoop),
+      reportApplicationStartup: fn(asyncNoop),
     };
     const fireAndForgetInvoker: FireAndForgetInvoker = {
-      fireAndForget: jest.fn(),
-      waitUntilAllSettled: jest.fn(asyncNoop),
+      fireAndForget: fn(),
+      waitUntilAllSettled: fn(asyncNoop),
     };
-    const createApplicationObservability = jest.fn(() => {
+    const createApplicationObservability = fn(() => {
       return applicationObservability;
     });
     const applicationServices = createApplicationServices({
@@ -52,8 +53,8 @@ describe('createApplicationServices', () => {
 
   it('reuses the bootstrap invoker for cleanup and application consumers', async () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const applicationObservability: ApplicationObservability = {reportApplicationStartup: jest.fn(asyncNoop)};
-    const reportError = jest.fn();
+    const applicationObservability: ApplicationObservability = {reportApplicationStartup: fn(asyncNoop)};
+    const reportError = fn();
     const fireAndForgetInvoker = createFireAndForgetInvoker({reportError});
     const cleanupFailure = new Error('Legacy cleanup failed');
     const consumerFailure = new Error('Application action failed');

@@ -17,6 +17,7 @@
  *
  */
 
+import {fn} from '@vitest/spy';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 
 import {SidebarTabs, useSidebarStore} from '../page/leftSidebar/panels/conversations/useSidebarStore';
@@ -36,7 +37,7 @@ describe('deferred root route evaluation', () => {
     useSidebarStore.getState().setCurrentTab(SidebarTabs.RECENT);
 
     const isDeferred = setHistoryParam('/');
-    const rootRoute = jest.fn();
+    const rootRoute = fn();
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     configureRoutes({routeDefinitions: {'/': rootRoute}, fireAndForgetInvoker});
     rootRoute.mockClear();

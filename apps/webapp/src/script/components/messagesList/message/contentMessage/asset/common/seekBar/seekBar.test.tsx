@@ -17,10 +17,12 @@
  *
  */
 
-import {act, render} from '@testing-library/react';
+import {act, configure, render} from '@testing-library/react';
 
 import {SeekBar} from './seekBar';
 import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../../page/testSupport/rootContextTestSupport';
+
+configure({testIdAttribute: 'data-uie-name'});
 
 const createAudioElement = (currentTime: number, maxTime: number): HTMLAudioElement => {
   const audioElement = document.createElement('audio');

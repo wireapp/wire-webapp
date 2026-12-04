@@ -17,6 +17,7 @@
  *
  */
 
+import {fn, type Mock} from '@vitest/spy';
 import {retireLegacyServiceWorker} from './retireLegacyServiceWorker';
 import {Maybe} from 'true-myth';
 
@@ -24,11 +25,11 @@ const origin = 'https://local.zinfra.io:8081';
 
 type RegistrationFixture = {
   readonly registration: ServiceWorkerRegistration;
-  readonly unregister: jest.Mock<Promise<boolean>, []>;
+  readonly unregister: Mock<(...mockArguments: []) => Promise<boolean>>;
 };
 
 function createRegistration(serviceWorkerScriptUrl: string, scope: string = `${origin}/`): RegistrationFixture {
-  const unregister = jest.fn<Promise<boolean>, []>(async () => {
+  const unregister = fn<(...mockArguments: []) => Promise<boolean>>(async () => {
     return true;
   });
   const registration = {
@@ -89,7 +90,7 @@ describe('retireLegacyServiceWorker', () => {
       'wire-user-data',
       'unrelated-cache',
     ];
-    const deleteCache = jest.fn<Promise<boolean>, [string]>(async () => {
+    const deleteCache = fn<(...mockArguments: [string]) => Promise<boolean>>(async () => {
       return true;
     });
     const cacheStorage = {
@@ -128,7 +129,7 @@ describe('retireLegacyServiceWorker', () => {
         return [registration];
       },
     };
-    const deleteCache = jest.fn<Promise<boolean>, [string]>(async () => {
+    const deleteCache = fn<(...mockArguments: [string]) => Promise<boolean>>(async () => {
       throw cleanupError;
     });
     const cacheStorage = {
@@ -137,7 +138,7 @@ describe('retireLegacyServiceWorker', () => {
       },
       delete: deleteCache,
     };
-    const recordCleanupFailure = jest.fn();
+    const recordCleanupFailure = fn();
 
     await retireLegacyServiceWorker({
       origin,

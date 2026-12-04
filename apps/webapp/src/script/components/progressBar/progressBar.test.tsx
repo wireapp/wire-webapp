@@ -17,9 +17,11 @@
  *
  */
 
-import {render} from '@testing-library/react';
+import {configure, render} from '@testing-library/react';
 
 import {ProgressBar} from './progressBar';
+
+configure({testIdAttribute: 'data-uie-name'});
 
 describe('ProgressBar', () => {
   it('renders correct progress', async () => {

@@ -17,9 +17,11 @@
  *
  */
 
-import {render} from '@testing-library/react';
+import {configure, render} from '@testing-library/react';
 
 import {GroupAvatar} from './groupAvatar';
+
+configure({testIdAttribute: 'data-uie-name'});
 
 describe('GroupAvatar', () => {
   it('renders avatar', async () => {

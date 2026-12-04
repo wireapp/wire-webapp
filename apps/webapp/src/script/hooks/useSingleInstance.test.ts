@@ -17,6 +17,7 @@
  *
  */
 
+import {fn, type Mock} from '@vitest/spy';
 import {renderHook} from '@testing-library/react';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import type {DeterministicClock} from '@enormora/clock/deterministic-clock';
@@ -59,18 +60,18 @@ function createInMemoryStringKeyValueStorage(): StringKeyValueStorage {
 }
 
 type UseSingleInstanceTestEnvironment = {
-  isDesktopApp: jest.Mock<boolean, []>;
+  isDesktopApp: Mock<(...mockArguments: []) => boolean>;
   singleInstanceStorage: StringKeyValueStorage;
   useSingleInstance: ReturnType<typeof createUseSingleInstance>;
   clock: DeterministicClock;
 };
 
 function createUseSingleInstanceTestEnvironment(): UseSingleInstanceTestEnvironment {
-  const createInstanceId = jest.fn(() => {
+  const createInstanceId = fn(() => {
     return 'first-instance-id';
   });
 
-  const isDesktopApp = jest.fn(() => {
+  const isDesktopApp = fn(() => {
     return false;
   });
 

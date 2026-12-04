@@ -17,6 +17,7 @@
  *
  */
 
+import {fn} from '@vitest/spy';
 import {createCleanupStack} from './cleanupStack';
 
 describe('createCleanupStack', function () {
@@ -41,7 +42,7 @@ describe('createCleanupStack', function () {
 
   it('is idempotent when run multiple times', function () {
     const cleanupStack = createCleanupStack();
-    const cleanup = jest.fn();
+    const cleanup = fn();
 
     cleanupStack.addCleanup(cleanup);
     cleanupStack.runAllCleanups();
@@ -51,7 +52,7 @@ describe('createCleanupStack', function () {
   });
 
   it('swallows cleanup errors and still runs all cleanups', function () {
-    const onCleanupError = jest.fn();
+    const onCleanupError = fn();
     const cleanupStack = createCleanupStack({onCleanupError});
     const executionOrder: string[] = [];
 

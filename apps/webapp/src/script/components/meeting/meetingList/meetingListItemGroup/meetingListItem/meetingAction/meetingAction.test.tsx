@@ -17,6 +17,8 @@
  *
  */
 
+import {fn} from '@vitest/spy';
+import {toBeInTheDocument} from '@testing-library/jest-dom/matchers';
 import {render, screen, type RenderResult} from '@testing-library/react';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {ThemeProvider} from '../../../../../../uiKit/identity/theme/theme';
@@ -62,11 +64,11 @@ const createMeetingStoreForTest = (): MeetingStore => {
     clock: createDeterministicClock({initialUnixEpochMicroseconds: 0n}),
     deviceTimeZone: {ianaTimeZoneId: 'Europe/Berlin'},
     serviceTasks: {
-      scheduleMeeting: jest.fn(),
-      meetNowMeeting: jest.fn(),
-      updateMeeting: jest.fn(),
-      deleteMeetingForMe: jest.fn(),
-      deleteMeetingForAll: jest.fn(),
+      scheduleMeeting: fn(),
+      meetNowMeeting: fn(),
+      updateMeeting: fn(),
+      deleteMeetingForMe: fn(),
+      deleteMeetingForAll: fn(),
     } as MeetingStoreServiceTasks,
   });
 };
@@ -99,6 +101,10 @@ const renderAction = (
     },
   );
 };
+
+expect.extend({
+  toBeInTheDocument,
+} as unknown as Parameters<typeof expect.extend>[0]);
 
 describe('MeetingAction', () => {
   it.each([

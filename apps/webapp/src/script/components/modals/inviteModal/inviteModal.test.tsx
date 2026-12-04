@@ -17,12 +17,14 @@
  *
  */
 
-import {render, screen, waitFor} from '@testing-library/react';
+import {configure, render, screen, waitFor} from '@testing-library/react';
 
 import {User} from '../../../repositories/entity/user';
 import {translateForTest} from '../../../util/test/translateForTest';
 
 import {InviteModal} from './inviteModal';
+
+configure({testIdAttribute: 'data-uie-name'});
 
 describe('InviteModal', () => {
   it('proper render invite modal text', async () => {

@@ -17,7 +17,8 @@
  *
  */
 
-import {fireEvent, render} from '@testing-library/react';
+import {fn} from '@vitest/spy';
+import {configure, fireEvent, render} from '@testing-library/react';
 
 import {
   createRootContextValueForTest,
@@ -27,6 +28,8 @@ import {
 import {ShowMoreButton} from './showMoreButton';
 import {translateForTest} from '../../../../../../util/test/translateForTest';
 
+configure({testIdAttribute: 'data-uie-name'});
+
 describe('ShowMoreButton', () => {
   const rootProviderWrapper = createRootProviderWrapperForTest(
     createRootContextValueForTest({translate: translateForTest}),
@@ -34,7 +37,7 @@ describe('ShowMoreButton', () => {
 
   it('toggles button show more/show less for a quoted message', () => {
     let show = true;
-    const setShowFullText = jest.fn(show => {
+    const setShowFullText = fn(show => {
       return !show;
     });
     const {getByTestId, getByText, rerender} = render(

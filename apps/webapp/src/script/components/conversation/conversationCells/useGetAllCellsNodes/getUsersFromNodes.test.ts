@@ -17,13 +17,14 @@
  *
  */
 
+import {fn, type Mocked} from '@vitest/spy';
 import {RestNode} from 'cells-sdk-ts';
 
 import {UserRepository} from '../../../../repositories/user/userRepository';
 
 import {getUsersFromNodes} from './getUsersFromNodes';
 
-type FakeUserRepository = jest.Mocked<Pick<UserRepository, 'getUsersById'>>;
+type FakeUserRepository = Mocked<Pick<UserRepository, 'getUsersById'>>;
 
 const createRestNodeWithOwner = (ownerQualifiedId: string): RestNode => {
   return {
@@ -49,7 +50,7 @@ const createRestNodeWithoutOwner = (): RestNode => {
 
 describe('getUsersFromNodes', () => {
   it('looks up each valid owner id only once', async () => {
-    const userRepository: FakeUserRepository = {getUsersById: jest.fn().mockResolvedValue([])};
+    const userRepository: FakeUserRepository = {getUsersById: fn().mockResolvedValue([])};
 
     await getUsersFromNodes({
       nodes: [

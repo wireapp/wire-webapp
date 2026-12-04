@@ -17,9 +17,12 @@
  *
  */
 
-import {render} from '@testing-library/react';
+import '@testing-library/jest-dom';
+import {configure, render} from '@testing-library/react';
 
 import {createReactTranslationMarker, renderReactTranslation, replaceReactComponents} from './reactLocalizerUtil';
+
+configure({testIdAttribute: 'data-uie-name'});
 
 describe('replaceReactComponents', () => {
   it('return the string untouched if no replacements are given', () => {

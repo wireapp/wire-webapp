@@ -17,6 +17,7 @@
  *
  */
 
+import {fn, type Mock} from '@vitest/spy';
 import {act, renderHook, waitFor} from '@testing-library/react';
 import {JobsTaskStatus} from 'cells-sdk-ts';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
@@ -32,16 +33,16 @@ import {
 
 interface ReconciliationTestSetup {
   readonly cellsRepository: CellsRepository;
-  readonly deleteNodes: jest.Mock;
-  readonly getBackgroundActionInfo: jest.Mock;
+  readonly deleteNodes: Mock;
+  readonly getBackgroundActionInfo: Mock;
   readonly clock: ReturnType<typeof createDeterministicClock>;
-  readonly onRefresh: jest.Mock;
-  readonly onRefreshAndReportSuccess: jest.Mock;
-  readonly onDeleteCompleted: jest.Mock;
-  readonly onReconciliationCompleted: jest.Mock;
-  readonly onReviewResolved: jest.Mock;
-  readonly reportError: jest.Mock;
-  readonly onContinueAfterViewLeave: jest.Mock;
+  readonly onRefresh: Mock;
+  readonly onRefreshAndReportSuccess: Mock;
+  readonly onDeleteCompleted: Mock;
+  readonly onReconciliationCompleted: Mock;
+  readonly onReviewResolved: Mock;
+  readonly reportError: Mock;
+  readonly onContinueAfterViewLeave: Mock;
   readonly options: UsePermanentDeleteReconciliationOptions;
 }
 
@@ -56,22 +57,22 @@ const deleteStatus: SharedDriveMoveStatus = {
 
 const createOptions = (): ReconciliationTestSetup => {
   const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-  const deleteNodes = jest.fn().mockResolvedValue({
+  const deleteNodes = fn().mockResolvedValue({
     Status: 'Background',
     BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
   });
-  const getBackgroundActionInfo = jest.fn().mockResolvedValue({Status: JobsTaskStatus.Error});
+  const getBackgroundActionInfo = fn().mockResolvedValue({Status: JobsTaskStatus.Error});
   const cellsRepository = {
     deleteNodes,
     getBackgroundActionInfo,
   } as unknown as CellsRepository;
-  const onRefresh = jest.fn();
-  const onRefreshAndReportSuccess = jest.fn().mockResolvedValue(true);
-  const onDeleteCompleted = jest.fn();
-  const onReconciliationCompleted = jest.fn();
-  const onReviewResolved = jest.fn();
-  const reportError = jest.fn();
-  const onContinueAfterViewLeave = jest.fn();
+  const onRefresh = fn();
+  const onRefreshAndReportSuccess = fn().mockResolvedValue(true);
+  const onDeleteCompleted = fn();
+  const onReconciliationCompleted = fn();
+  const onReviewResolved = fn();
+  const reportError = fn();
+  const onContinueAfterViewLeave = fn();
   const options = {
     cellsRepository,
     clock,

@@ -17,6 +17,7 @@
  *
  */
 
+import {fn, spyOn} from '@vitest/spy';
 import {render} from '@testing-library/react';
 
 import {PrimaryModal} from '../modals/primaryModal';
@@ -34,11 +35,11 @@ const rootProviderWrapper = createRootProviderWrapperForTest(
 
 describe('ErrorFallback', () => {
   it('Correctly prints the error', () => {
-    const action = jest.fn();
-    jest.spyOn(PrimaryModal, 'show').mockImplementation(() => {
+    const action = fn();
+    spyOn(PrimaryModal, 'show').mockImplementation(() => {
       return action();
     });
-    const resetErrorBoundary = jest.fn();
+    const resetErrorBoundary = fn();
 
     render(<ErrorFallback error={new Error('failed to render')} resetErrorBoundary={resetErrorBoundary} />, {
       wrapper: rootProviderWrapper,

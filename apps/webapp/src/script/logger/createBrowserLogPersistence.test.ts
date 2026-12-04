@@ -17,6 +17,7 @@
  *
  */
 
+import {fn} from '@vitest/spy';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {noop} from 'noop-esm';
@@ -100,7 +101,7 @@ describe('browser log persistence composition', () => {
       if (pendingCommand === 'append') {
         output.write('{"buffered":true}', 'info');
       }
-      const removeEntry = jest.fn(async (name: string): Promise<void> => {
+      const removeEntry = fn(async (name: string): Promise<void> => {
         expect(worker.state.terminated).toBe(true);
         files.delete(name);
       });
@@ -115,7 +116,7 @@ describe('browser log persistence composition', () => {
         },
         removeEntry,
       });
-      const getDirectory = jest.fn(async () => {
+      const getDirectory = fn(async () => {
         return directory;
       });
       const cleanup = createAccountLogCleanup({
@@ -159,7 +160,7 @@ describe('browser log persistence composition', () => {
   it('rejects a delayed authenticated binding after cleanup has terminated the worker', async () => {
     const {output, worker} = createTestPersistence();
     const hashing = Promise.withResolvers<string>();
-    const reportFailure = jest.fn();
+    const reportFailure = fn();
     const notifyAccount = createAuthenticatedAccountBinding({
       persistence: Maybe.just(output),
       fireAndForgetInvoker: createFireAndForgetInvoker({reportError: noop}),
@@ -425,7 +426,7 @@ describe('browser log persistence composition', () => {
   });
 
   it('returns Nothing without starting a queue if worker construction is unavailable', () => {
-    const createWorker = jest.fn((): Maybe<never> => {
+    const createWorker = fn((): Maybe<never> => {
       return Maybe.nothing();
     });
     const output = createBrowserLogPersistence({

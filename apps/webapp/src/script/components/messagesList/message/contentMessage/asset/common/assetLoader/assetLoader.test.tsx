@@ -17,12 +17,15 @@
  *
  */
 
-import {render, fireEvent} from '@testing-library/react';
+import {fn} from '@vitest/spy';
+import {configure, render, fireEvent} from '@testing-library/react';
 
 import {AssetLoader} from './assetLoader';
 
+configure({testIdAttribute: 'data-uie-name'});
+
 describe('AssetLoader', () => {
-  const defaultProps = {large: false, loadProgress: 10, onCancel: jest.fn()};
+  const defaultProps = {large: false, loadProgress: 10, onCancel: fn()};
   it('runs onClick when clicking it', async () => {
     const {getByTestId} = render(<AssetLoader {...defaultProps} />);
 

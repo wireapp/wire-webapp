@@ -17,6 +17,7 @@
  *
  */
 
+import {fn, spyOn} from '@vitest/spy';
 import type {MutableRefObject} from 'react';
 
 import {renderHook, act} from '@testing-library/react';
@@ -99,13 +100,13 @@ describe('useScrollToLastUnreadMessage', () => {
     let animationFrameCallback: FrameRequestCallback = () => {
       return 0;
     };
-    jest.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {
+    spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {
       animationFrameCallback = callback;
       return 1;
     });
 
-    const scrollToIndex = jest.fn();
-    const measure = jest.fn();
+    const scrollToIndex = fn();
+    const measure = fn();
     const virtualizer = {
       measure,
       scrollToIndex,
