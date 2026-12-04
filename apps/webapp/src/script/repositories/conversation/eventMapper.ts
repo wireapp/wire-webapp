@@ -17,7 +17,7 @@
  *
  */
 
-import {isNonEmptyString, isTruthy, isUndefined, isValidDate} from '@sindresorhus/is';
+import {isArray, isNonEmptyString, isTruthy, isUndefined, isValidDate} from '@sindresorhus/is';
 import {container} from 'tsyringe';
 
 import {LinkPreview, Mention} from '@wireapp/protocol-messaging';
@@ -950,7 +950,8 @@ export class EventMapper {
   private _mapEventVerification({data: eventData}: LegacyEventRecord): VerificationMessage {
     const messageEntity = new VerificationMessage(this.translate);
     // Database can contain non-camelCased naming. For backwards compatibility reasons we handle both.
-    messageEntity.userIds(isTruthy(eventData.userIds) ? eventData.userIds : eventData.user_ids);
+    // All-verified events do not include affected users.
+    messageEntity.userIds((isArray(eventData.userIds) ? eventData.userIds : eventData.user_ids) ?? []);
     messageEntity.VerificationMessageType(eventData.type);
 
     return messageEntity;
