@@ -172,6 +172,9 @@ describe('MessageReactionsList', () => {
     await waitFor(() => {
       expect(within(document.body).getByRole('tooltip').textContent).toContain('Former Member');
     });
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
   });
 
   it('loads only the first two missing reactor names in stored reaction order', async () => {
@@ -220,6 +223,9 @@ describe('MessageReactionsList', () => {
         'Second Former Member, First Former Member',
       );
     });
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
   });
 
   it('does not repeat a local lookup after successfully resolving tooltip names', async () => {
@@ -227,11 +233,19 @@ describe('MessageReactionsList', () => {
     const departedUser = new User('departed-user', 'test.wire.link', translateForTest);
     departedUser.name('Former Member');
     const loadUsersByIdsFromDb = fn().mockResolvedValue([departedUser]);
+    const translate: Translate = (identifier, substitutions): string => {
+      if (identifier === 'conversationLikesCaptionSingular') {
+        return String(substitutions?.userName ?? '');
+      }
+
+      return translateForTest(identifier);
+    };
     const reactionsWithDepartedUser: ReactionMap = [['❤️', [departedUser.qualifiedId]]];
     const {getByTitle} = renderMessageReactionsList(
       <div id="wire-app">
         <MessageReactionsList
           {...defaultProps}
+          translate={translate}
           reactions={reactionsWithDepartedUser}
           users={[]}
           loadUsersByIdsFromDb={loadUsersByIdsFromDb}
@@ -240,21 +254,35 @@ describe('MessageReactionsList', () => {
       fireAndForgetInvoker,
     );
 
-    fireEvent.focus(getByTitle('heart'));
-    fireEvent.mouseEnter(getByTitle('heart'));
-
-    await waitFor(() => {
-      return expect(loadUsersByIdsFromDb).toHaveBeenCalledTimes(1);
+    const reactionButton = getByTitle('heart');
+    fireEvent.focus(reactionButton);
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
     });
+    await waitFor(() => {
+      expect(within(document.body).getByRole('tooltip').textContent).toContain('Former Member');
+    });
+
+    fireEvent.blur(reactionButton);
+    fireEvent.focus(reactionButton);
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
+
+    expect(loadUsersByIdsFromDb).toHaveBeenCalledTimes(1);
   });
 
   it('allows a later tooltip interaction to retry a failed local lookup', async () => {
     const {defaultProps, fireAndForgetInvoker} = createMessageReactionsTestFixture();
     const departedUser = new User('departed-user', 'test.wire.link', translateForTest);
     departedUser.name('Former Member');
+    let firstLookupWasRejected = false;
     let rejectFirstLookup: ((error: Error) => void) | undefined;
     const firstLookup = new Promise<User[]>((_, reject): void => {
-      rejectFirstLookup = reject;
+      rejectFirstLookup = error => {
+        firstLookupWasRejected = true;
+        reject(error);
+      };
     });
     const loadUsersByIdsFromDb = fn().mockReturnValueOnce(firstLookup).mockResolvedValueOnce([departedUser]);
     const translate: Translate = (identifier, substitutions): string => {
@@ -278,33 +306,50 @@ describe('MessageReactionsList', () => {
       fireAndForgetInvoker,
     );
 
-    fireEvent.focus(getByTitle('heart'));
-    await waitFor(() => {
-      return expect(loadUsersByIdsFromDb).toHaveBeenCalledTimes(1);
-    });
+    try {
+      fireEvent.focus(getByTitle('heart'));
+      await waitFor(() => {
+        return expect(loadUsersByIdsFromDb).toHaveBeenCalledTimes(1);
+      });
 
-    const rejectLookup = rejectFirstLookup;
-    if (typeof rejectLookup !== 'function') {
-      throw new Error('The first lookup rejector was not initialized');
-    }
-
-    await act(async (): Promise<void> => {
-      rejectLookup(new Error('IndexedDB unavailable'));
-      try {
-        await firstLookup;
-      } catch {
-        // The rejected lookup is expected; the component handles the failure.
+      const rejectLookup = rejectFirstLookup;
+      if (typeof rejectLookup !== 'function') {
+        throw new Error('The first lookup rejector was not initialized');
       }
-    });
 
-    fireEvent.mouseEnter(getByTitle('heart'));
+      await act(async (): Promise<void> => {
+        rejectLookup(new Error('IndexedDB unavailable'));
+        try {
+          await firstLookup;
+        } catch {
+          // The rejected lookup is expected and the component handles the failure.
+        }
+        await fireAndForgetInvoker.waitUntilAllSettled();
+      });
 
-    await waitFor(() => {
-      return expect(loadUsersByIdsFromDb).toHaveBeenCalledTimes(2);
-    });
-    await waitFor(() => {
-      expect(within(document.body).getByRole('tooltip').textContent).toContain('Former Member');
-    });
+      fireEvent.mouseEnter(getByTitle('heart'));
+      await act(async () => {
+        await fireAndForgetInvoker.waitUntilAllSettled();
+      });
+
+      await waitFor(() => {
+        expect(within(document.body).getByRole('tooltip').textContent).toContain('Former Member');
+      });
+      expect(loadUsersByIdsFromDb).toHaveBeenCalledTimes(2);
+    } finally {
+      const rejectLookup = rejectFirstLookup;
+      if (firstLookupWasRejected === false && typeof rejectLookup === 'function') {
+        rejectLookup(new Error('IndexedDB unavailable'));
+      }
+      await act(async (): Promise<void> => {
+        try {
+          await firstLookup;
+        } catch {
+          // The rejected lookup is expected and the component handles the failure.
+        }
+        await fireAndForgetInvoker.waitUntilAllSettled();
+      });
+    }
   });
 
   it('handles click on reaction button', () => {

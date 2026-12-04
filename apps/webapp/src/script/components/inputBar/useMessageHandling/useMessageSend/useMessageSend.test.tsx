@@ -195,20 +195,26 @@ describe('useMessageSend', () => {
       return useMessageSend(props);
     });
 
-    let sendPromise: Promise<void>;
-    await act(async () => {
-      sendPromise = result.current.sendMessage();
-      await publicationStarted.promise;
-    });
-    expect(promoteNodeDraft).toHaveBeenCalledWith({uuid: 'remote-image', versionId: 'version-image'});
-    expect(sendTextWithLinkPreview).not.toHaveBeenCalled();
-    await act(async () => {
-      publication.resolve();
-      return requireValueForTest(sendPromise);
-    });
-    await act(async () => {
-      await fireAndForgetInvoker.waitUntilAllSettled();
-    });
+    let sendPromise: Promise<void> | undefined;
+    try {
+      await act(async () => {
+        sendPromise = result.current.sendMessage();
+        await Promise.race([publicationStarted.promise, sendPromise]);
+      });
+      expect(promoteNodeDraft).toHaveBeenCalledWith({uuid: 'remote-image', versionId: 'version-image'});
+      expect(sendTextWithLinkPreview).not.toHaveBeenCalled();
+    } finally {
+      await act(async () => {
+        publication.resolve();
+        try {
+          if (sendPromise !== undefined) {
+            await requireValueForTest(sendPromise);
+          }
+        } finally {
+          await fireAndForgetInvoker.waitUntilAllSettled();
+        }
+      });
+    }
 
     expect(sendTextWithLinkPreview).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -267,9 +273,9 @@ describe('useMessageSend', () => {
     });
 
     await act(async () => {
-      return result.current.sendMessage();
+      await result.current.sendMessage();
+      await fireAndForgetInvoker.waitUntilAllSettled();
     });
-    await fireAndForgetInvoker.waitUntilAllSettled();
 
     expect(sendTextWithLinkPreview).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -294,9 +300,9 @@ describe('useMessageSend', () => {
     });
 
     await act(async () => {
-      return result.current.sendMessage();
+      await result.current.sendMessage();
+      await fireAndForgetInvoker.waitUntilAllSettled();
     });
-    await fireAndForgetInvoker.waitUntilAllSettled();
 
     expect(sendTextWithLinkPreview).toHaveBeenCalledWith(
       expect.objectContaining({textMessage: 'hello', attachments: []}),
@@ -327,9 +333,15 @@ describe('useMessageSend', () => {
 
   it('keeps message edits fire-and-forget while resetting the composer', async () => {
     const editCompletion = createDeferred<void>();
-    const sendMessageEdit = fn().mockReturnValue(editCompletion.promise);
+    const editStarted = createDeferred<void>();
+    const sendMessageEdit = fn().mockImplementation(() => {
+      editStarted.resolve();
+
+      return editCompletion.promise;
+    });
     const draftReset = fn();
     const cancelMessageReply = fn();
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const {result} = renderHook(() => {
       return useMessageSend(
         createProps({
@@ -337,24 +349,39 @@ describe('useMessageSend', () => {
           messageRepository: {sendMessageEdit} as never,
           draftState: {reset: draftReset},
           cancelMessageReply,
+          fireAndForgetInvoker,
         }),
       );
     });
 
-    await act(async () => {
-      return result.current.sendMessage();
-    });
+    let sendPromise: Promise<void> | undefined;
+    try {
+      await act(async () => {
+        sendPromise = result.current.sendMessage();
+        await Promise.race([editStarted.promise, sendPromise]);
+      });
 
-    expect(sendMessageEdit).toHaveBeenCalledWith(
-      expect.objectContaining({id: conversationId}),
-      'hello',
-      {id: 'edited-message'},
-      [],
-    );
-    expect(cancelMessageReply).toHaveBeenCalledTimes(1);
-    expect(draftReset).toHaveBeenCalledTimes(1);
-    editCompletion.resolve();
-    await editCompletion.promise;
+      expect(sendMessageEdit).toHaveBeenCalledWith(
+        expect.objectContaining({id: conversationId}),
+        'hello',
+        {id: 'edited-message'},
+        [],
+      );
+      expect(cancelMessageReply).toHaveBeenCalledTimes(1);
+      expect(draftReset).toHaveBeenCalledTimes(1);
+      expect(sendMessageEdit).toHaveBeenCalledTimes(1);
+    } finally {
+      await act(async () => {
+        editCompletion.resolve();
+        try {
+          if (sendPromise !== undefined) {
+            await requireValueForTest(sendPromise);
+          }
+        } finally {
+          await fireAndForgetInvoker.waitUntilAllSettled();
+        }
+      });
+    }
   });
 
   it('keeps empty reply identifiers when creating the outgoing quote', async () => {
@@ -376,8 +403,8 @@ describe('useMessageSend', () => {
     try {
       await act(async () => {
         await result.current.sendMessage();
+        await fireAndForgetInvoker.waitUntilAllSettled();
       });
-      await fireAndForgetInvoker.waitUntilAllSettled();
 
       expect(loadEvent).toHaveBeenCalledWith('', '');
       expect(sendTextWithLinkPreview).toHaveBeenCalledWith(
