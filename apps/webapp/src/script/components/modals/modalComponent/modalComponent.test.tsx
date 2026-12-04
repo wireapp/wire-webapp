@@ -17,10 +17,12 @@
  *
  */
 
-import {act, fireEvent, render, type RenderResult} from '@testing-library/react';
+import {fireEvent, render, waitFor, type RenderResult} from '@testing-library/react';
+import {fn} from '@vitest/spy';
 
-import {withTheme} from '../../../auth/util/test/testUtil';
 import {requireValueForTest} from '../../../page/testSupport/rootContextTestSupport';
+import {THEME_ID} from '../../../uiKit/identity/theme/theme';
+import {StyledApp} from '../../../uiKit/layout/styledApp/styledApp';
 
 import {ModalComponent} from './modalComponent';
 
@@ -38,7 +40,7 @@ const renderModal = ({
   onClosed?: () => void;
 } = {}): RenderResult => {
   return render(
-    withTheme(
+    <StyledApp themeId={THEME_ID.DEFAULT}>
       <ModalComponent
         isShown={isShown}
         container={container}
@@ -47,16 +49,12 @@ const renderModal = ({
         onClosed={onClosed}
       >
         <div>Modal content</div>
-      </ModalComponent>,
-    ),
+      </ModalComponent>
+    </StyledApp>,
   );
 };
 
 describe('ModalComponent', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-
   it('does not render when isShown is false', () => {
     const {queryByRole} = renderModal({isShown: false});
 
@@ -80,13 +78,18 @@ describe('ModalComponent', () => {
     const container = document.createElement('div');
     document.body.appendChild(container);
 
-    renderModal({container});
+    const renderResult = renderModal({container});
 
-    expect(container.querySelector('[role="dialog"]')).toBeTruthy();
+    try {
+      expect(container.querySelector('[role="dialog"]')).toBeTruthy();
+    } finally {
+      renderResult.unmount();
+      container.remove();
+    }
   });
 
   it('calls onBgClick when overlay is clicked', () => {
-    const onBgClick = jest.fn();
+    const onBgClick = fn();
     const {getByRole} = renderModal({onBgClick});
 
     fireEvent.click(getByRole('dialog'));
@@ -95,7 +98,7 @@ describe('ModalComponent', () => {
   });
 
   it('does not call onBgClick when modal content is clicked', () => {
-    const onBgClick = jest.fn();
+    const onBgClick = fn();
     const {getByText} = renderModal({onBgClick});
 
     fireEvent.click(getByText('Modal content'));
@@ -104,40 +107,34 @@ describe('ModalComponent', () => {
   });
 
   it('calls onOpened when modal is shown', () => {
-    const onOpened = jest.fn();
+    const onOpened = fn();
 
     renderModal({onOpened});
 
     expect(onOpened).toHaveBeenCalledTimes(1);
   });
 
-  it('calls onClosed after close delay', () => {
-    jest.useFakeTimers();
-
-    const onClosed = jest.fn();
+  it('calls onClosed after close delay', async () => {
+    const onClosed = fn();
     const {rerender} = render(
-      withTheme(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
         <ModalComponent isShown onClosed={onClosed}>
           <div>Modal content</div>
-        </ModalComponent>,
-      ),
+        </ModalComponent>
+      </StyledApp>,
     );
 
     rerender(
-      withTheme(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
         <ModalComponent isShown={false} onClosed={onClosed}>
           <div>Modal content</div>
-        </ModalComponent>,
-      ),
+        </ModalComponent>
+      </StyledApp>,
     );
 
-    act(() => {
-      jest.advanceTimersByTime(350);
+    await waitFor(() => {
+      expect(onClosed).toHaveBeenCalledTimes(1);
     });
-
-    expect(onClosed).toHaveBeenCalledTimes(1);
-
-    jest.useRealTimers();
   });
 
   it('renders into a foreign document container', () => {
@@ -148,10 +145,15 @@ describe('ModalComponent', () => {
     const iframeContainer = iframeDocument.createElement('div');
     iframeDocument.body.appendChild(iframeContainer);
 
-    renderModal({container: iframeContainer});
+    const renderResult = renderModal({container: iframeContainer});
 
-    expect(iframeContainer.querySelector('[role="dialog"]')).toBeTruthy();
-    expect(iframeDocument.body.textContent).toContain('Modal content');
+    try {
+      expect(iframeContainer.querySelector('[role="dialog"]')).toBeTruthy();
+      expect(iframeDocument.body.textContent).toContain('Modal content');
+    } finally {
+      renderResult.unmount();
+      iframe.remove();
+    }
   });
 
   it('adds Emotion modal styles to foreign document head', () => {
@@ -162,9 +164,14 @@ describe('ModalComponent', () => {
     const iframeContainer = iframeDocument.createElement('div');
     iframeDocument.body.appendChild(iframeContainer);
 
-    renderModal({container: iframeContainer});
+    const renderResult = renderModal({container: iframeContainer});
 
-    expect(iframeDocument.head.querySelector('style[data-emotion^="modal"]')).toBeTruthy();
+    try {
+      expect(iframeDocument.head.querySelector('style[data-emotion^="modal"]')).toBeTruthy();
+    } finally {
+      renderResult.unmount();
+      iframe.remove();
+    }
   });
 
   it('does not add modal emotion cache styles to the main document when rendered in a foreign document', () => {
@@ -175,9 +182,14 @@ describe('ModalComponent', () => {
     const iframeContainer = iframeDocument.createElement('div');
     iframeDocument.body.appendChild(iframeContainer);
 
-    renderModal({container: iframeContainer});
+    const renderResult = renderModal({container: iframeContainer});
 
-    expect(iframeDocument.head.querySelector('style[data-emotion^="modal"]')).toBeTruthy();
-    expect(document.head.querySelector('style[data-emotion^="modal"]')).toBeFalsy();
+    try {
+      expect(iframeDocument.head.querySelector('style[data-emotion^="modal"]')).toBeTruthy();
+      expect(document.head.querySelector('style[data-emotion^="modal"]')).toBeFalsy();
+    } finally {
+      renderResult.unmount();
+      iframe.remove();
+    }
   });
 });

@@ -21,13 +21,15 @@ import type {ComponentProps} from 'react';
 
 import {render, screen, type RenderResult} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {fn} from '@vitest/spy';
 
 import {
   CELLS_SELF_USER_DRIVE_ROLE,
   CellsSelfUserDriveRoleProvider,
 } from '../../../../../../../../conversation/conversationCells/common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
 
-import {withThemeAndRootContext} from '../../../../../../../../../auth/util/test/testUtil';
+import {StyledApp} from '../../../../../../../../../uiKit/layout/styledApp/styledApp';
+import {THEME_ID} from '../../../../../../../../../uiKit/identity/theme/theme';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -50,138 +52,140 @@ const renderFileAssetOptions = (
   const role = isViewer ? CELLS_SELF_USER_DRIVE_ROLE.VIEWER : CELLS_SELF_USER_DRIVE_ROLE.EDITOR;
 
   return render(
-    withThemeAndRootContext(
-      <CellsSelfUserDriveRoleProvider selfUserDriveRole={role}>
-        <FileAssetOptions {...properties} />
-      </CellsSelfUserDriveRoleProvider>,
-      wrapper,
-    ),
+    <StyledApp themeId={THEME_ID.DEFAULT}>
+      {wrapper({
+        children: (
+          <CellsSelfUserDriveRoleProvider selfUserDriveRole={role}>
+            <FileAssetOptions {...properties} />
+          </CellsSelfUserDriveRoleProvider>
+        ),
+      })}
+    </StyledApp>,
   );
 };
 
-describe('FileAssetOptions', () => {
-  const mockOnOpen = jest.fn();
-  const defaultProps = {
+function createDefaultProps(): ComponentProps<typeof FileAssetOptions> {
+  return {
     name: 'test-document',
     extension: 'pdf',
-    onOpen: mockOnOpen,
+    onOpen: fn(),
     src: 'https://example.com/file.pdf',
     id: 'file-id-123',
   };
+}
 
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-
+describe('FileAssetOptions', () => {
   it('renders the options button', () => {
-    renderFileAssetOptions(defaultProps);
+    renderFileAssetOptions(createDefaultProps());
     const button = screen.getByLabelText('cells.options.label');
-    expect(button).toBeInTheDocument();
+    expect(button).toBeDefined();
   });
 
   it('hides download for a conversation viewer', async () => {
     const user = userEvent.setup();
-    renderFileAssetOptions(defaultProps, {isViewer: true});
+    renderFileAssetOptions(createDefaultProps(), {isViewer: true});
 
     await user.click(screen.getByLabelText('cells.options.label'));
 
-    expect(screen.queryByText('cells.options.download')).not.toBeInTheDocument();
+    expect(screen.queryByText('cells.options.download')).toBeNull();
   });
 
   describe('isFileEditable integration', () => {
     it('correctly identifies non-editable PDF files', () => {
-      renderFileAssetOptions({...defaultProps, extension: 'pdf'});
+      renderFileAssetOptions({...createDefaultProps(), extension: 'pdf'});
       expect(isFileEditable('pdf')).toBe(false);
     });
 
     it('correctly identifies editable docx files', () => {
-      renderFileAssetOptions({...defaultProps, extension: 'docx'});
+      renderFileAssetOptions({...createDefaultProps(), extension: 'docx'});
       expect(isFileEditable('docx')).toBe(true);
     });
 
     it('correctly identifies editable xlsx files', () => {
-      renderFileAssetOptions({...defaultProps, extension: 'xlsx'});
+      renderFileAssetOptions({...createDefaultProps(), extension: 'xlsx'});
       expect(isFileEditable('xlsx')).toBe(true);
     });
 
     it('correctly identifies editable pptx files', () => {
-      renderFileAssetOptions({...defaultProps, extension: 'pptx'});
+      renderFileAssetOptions({...createDefaultProps(), extension: 'pptx'});
       expect(isFileEditable('pptx')).toBe(true);
     });
 
     it('correctly identifies editable odf files', () => {
-      renderFileAssetOptions({...defaultProps, extension: 'odf'});
+      renderFileAssetOptions({...createDefaultProps(), extension: 'odf'});
       expect(isFileEditable('odf')).toBe(true);
     });
 
     it('handles case-insensitive editable file extensions', () => {
-      renderFileAssetOptions({...defaultProps, extension: 'DOCX'});
+      renderFileAssetOptions({...createDefaultProps(), extension: 'DOCX'});
       expect(isFileEditable('DOCX')).toBe(true);
     });
 
     it('correctly identifies non-editable image files', () => {
-      renderFileAssetOptions({...defaultProps, extension: 'jpg'});
+      renderFileAssetOptions({...createDefaultProps(), extension: 'jpg'});
       expect(isFileEditable('jpg')).toBe(false);
     });
 
     it('correctly identifies older Office formats as editable', () => {
-      renderFileAssetOptions({...defaultProps, extension: 'doc'});
+      renderFileAssetOptions({...createDefaultProps(), extension: 'doc'});
       expect(isFileEditable('doc')).toBe(true);
     });
   });
 
   describe('component behavior with different file types', () => {
     it('renders for non-editable files with src', () => {
-      const {container} = renderFileAssetOptions({...defaultProps, extension: 'pdf'});
-      expect(container).toBeInTheDocument();
+      const {container} = renderFileAssetOptions({...createDefaultProps(), extension: 'pdf'});
+      expect(container).toBeDefined();
       expect(isFileEditable('pdf')).toBe(false);
     });
 
     it('renders for editable files with src', () => {
-      const {container} = renderFileAssetOptions({...defaultProps, extension: 'docx'});
-      expect(container).toBeInTheDocument();
+      const {container} = renderFileAssetOptions({...createDefaultProps(), extension: 'docx'});
+      expect(container).toBeDefined();
       expect(isFileEditable('docx')).toBe(true);
     });
 
     it('renders for editable files without src', () => {
-      const {container} = renderFileAssetOptions({...defaultProps, extension: 'docx', src: undefined});
-      expect(container).toBeInTheDocument();
+      const {container} = renderFileAssetOptions({...createDefaultProps(), extension: 'docx', src: undefined});
+      expect(container).toBeDefined();
       expect(isFileEditable('docx')).toBe(true);
     });
 
     it('renders for non-editable files without src', () => {
-      const {container} = renderFileAssetOptions({...defaultProps, extension: 'pdf', src: undefined});
-      expect(container).toBeInTheDocument();
+      const {container} = renderFileAssetOptions({...createDefaultProps(), extension: 'pdf', src: undefined});
+      expect(container).toBeDefined();
       expect(isFileEditable('pdf')).toBe(false);
     });
   });
 
   describe('onOpen callback prop', () => {
     it('accepts onOpen callback for standard open action', () => {
-      renderFileAssetOptions(defaultProps);
-      expect(mockOnOpen).toBeDefined();
+      const properties = createDefaultProps();
+      renderFileAssetOptions(properties);
+      expect(properties.onOpen).toBeDefined();
     });
 
     it('accepts onOpen callback for edit action on editable files', () => {
-      renderFileAssetOptions({...defaultProps, extension: 'docx'});
-      expect(mockOnOpen).toBeDefined();
+      const properties = {...createDefaultProps(), extension: 'docx'};
+      renderFileAssetOptions(properties);
+      expect(properties.onOpen).toBeDefined();
       expect(isFileEditable('docx')).toBe(true);
     });
   });
 
   describe('file extension handling', () => {
     it('handles lowercase extensions', () => {
-      renderFileAssetOptions({...defaultProps, extension: 'docx'});
+      renderFileAssetOptions({...createDefaultProps(), extension: 'docx'});
       expect(isFileEditable('docx')).toBe(true);
     });
 
     it('handles uppercase extensions', () => {
-      renderFileAssetOptions({...defaultProps, extension: 'DOCX'});
+      renderFileAssetOptions({...createDefaultProps(), extension: 'DOCX'});
       expect(isFileEditable('DOCX')).toBe(true);
     });
 
     it('handles mixed case extensions', () => {
-      renderFileAssetOptions({...defaultProps, extension: 'DocX'});
+      renderFileAssetOptions({...createDefaultProps(), extension: 'DocX'});
       expect(isFileEditable('DocX')).toBe(true);
     });
   });

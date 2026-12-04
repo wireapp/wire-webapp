@@ -19,20 +19,24 @@
 
 import {act} from 'react';
 import {render} from '@testing-library/react';
+import {fn} from '@vitest/spy';
+
+import {THEME_ID} from '../../uiKit/identity/theme/theme';
+import {StyledApp} from '../../uiKit/layout/styledApp/styledApp';
 
 import {translateForTest} from '../../util/test/translateForTest';
 
 import {PasswordGeneratorButton} from './passwordGeneratorButton';
 
-import {withTheme} from '../../auth/util/test/testUtil';
-
 describe('PasswordGeneratorButton', () => {
   it('calls onGeneratePassword prop with a random password when clicked', () => {
-    const onGeneratePasswordMock = jest.fn();
-    const {getByTestId} = render(
-      withTheme(<PasswordGeneratorButton translate={translateForTest} onGeneratePassword={onGeneratePasswordMock} />),
+    const onGeneratePasswordMock = fn();
+    const {getByRole} = render(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <PasswordGeneratorButton translate={translateForTest} onGeneratePassword={onGeneratePasswordMock} />
+      </StyledApp>,
     );
-    const generatePasswordButton = getByTestId('do-generate-password');
+    const generatePasswordButton = getByRole('button', {name: translateForTest('generatePassword')});
 
     act(() => {
       generatePasswordButton.click();
@@ -43,17 +47,17 @@ describe('PasswordGeneratorButton', () => {
   });
 
   it('calls onGeneratePassword prop with a random password with 15 charachters when clicked', () => {
-    const onGeneratePasswordMock = jest.fn();
-    const {getByTestId} = render(
-      withTheme(
+    const onGeneratePasswordMock = fn();
+    const {getByRole} = render(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
         <PasswordGeneratorButton
           translate={translateForTest}
           passwordLength={15}
           onGeneratePassword={onGeneratePasswordMock}
-        />,
-      ),
+        />
+      </StyledApp>,
     );
-    const generatePasswordButton = getByTestId('do-generate-password');
+    const generatePasswordButton = getByRole('button', {name: translateForTest('generatePassword')});
 
     act(() => {
       generatePasswordButton.click();
@@ -64,19 +68,24 @@ describe('PasswordGeneratorButton', () => {
   });
 
   it('displays a shield icon next to the button label', () => {
-    const {getByTestId} = render(
-      withTheme(<PasswordGeneratorButton translate={translateForTest} onGeneratePassword={jest.fn()} />),
+    const {getByRole} = render(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <PasswordGeneratorButton translate={translateForTest} onGeneratePassword={fn()} />
+      </StyledApp>,
     );
-    const shieldIcon = getByTestId('generate-password-icon');
+    const generatePasswordButton = getByRole('button', {name: translateForTest('generatePassword')});
+    const shieldIcon = generatePasswordButton.querySelector('[data-uie-name="generate-password-icon"]');
     expect(shieldIcon).toBeTruthy();
   });
 
   it('uses the onGeneratePassword prop to generate a new password each time the button is clicked', () => {
-    const onGeneratePasswordMock = jest.fn();
-    const {getByTestId} = render(
-      withTheme(<PasswordGeneratorButton translate={translateForTest} onGeneratePassword={onGeneratePasswordMock} />),
+    const onGeneratePasswordMock = fn();
+    const {getByRole} = render(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <PasswordGeneratorButton translate={translateForTest} onGeneratePassword={onGeneratePasswordMock} />
+      </StyledApp>,
     );
-    const generatePasswordButton = getByTestId('do-generate-password');
+    const generatePasswordButton = getByRole('button', {name: translateForTest('generatePassword')});
 
     act(() => {
       generatePasswordButton.click();
