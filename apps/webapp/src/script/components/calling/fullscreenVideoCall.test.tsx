@@ -106,7 +106,9 @@ describe('connection statistics integration', () => {
 
     beforeEach(() => {
       jest.useFakeTimers();
-      useMatchMediaMock.mockImplementation(query => {return query === QUERY.desktop});
+      useMatchMediaMock.mockImplementation(query => {
+        return query === QUERY.desktop;
+      });
     });
 
     afterEach(() => {
@@ -144,7 +146,9 @@ describe('connection statistics integration', () => {
     });
 
     it.each([false, true])('opens the header statistics and their details when Off (mobile=%s)', async mobile => {
-      useMatchMediaMock.mockImplementation(query => {return mobile ? query === QUERY.mobile : query === QUERY.desktop});
+      useMatchMediaMock.mockImplementation(query => {
+        return mobile ? query === QUERY.mobile : query === QUERY.desktop;
+      });
       const user = userEvent.setup({advanceTimers: jest.advanceTimersByTime});
       const props = createProps();
       Object.defineProperty(props.callingRepository, 'networkQualityIntervalSeconds', {value: observable(0)});

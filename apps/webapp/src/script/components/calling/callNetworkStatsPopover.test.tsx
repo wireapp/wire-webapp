@@ -63,7 +63,9 @@ describe('call header connection statistics', () => {
         <ParticipantNetworkStatsProvider intervalSeconds={interval} onIntervalChange={setInterval}>
           <CallNetworkStatsPopover
             downloadReport={jest.fn()}
-            renderParticipant={(participant, expanded, onToggle) => {return <ParticipantStatsRow participant={participant} expanded={expanded} onToggle={onToggle} />}}
+            renderParticipant={(participant, expanded, onToggle) => {
+              return <ParticipantStatsRow participant={participant} expanded={expanded} onToggle={onToggle} />;
+            }}
             detailsVisible={detailsVisible}
             onDetailsOpenChange={setDetailsVisible}
             selfParticipant={self}
