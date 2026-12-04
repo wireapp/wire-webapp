@@ -341,6 +341,7 @@ export default defineConfig({
             `${webappSource}/util/messageRenderer.test.ts`,
             `apps/webapp/test/unitTests/message/*.test.{js,jsx,ts,tsx}`,
             `${webappSource}/util/test/uiKitThemeIntegration.test.tsx`,
+            `${webappSource}/util/test/registerTestIdAttributeForEachTest.test.ts`,
           ],
         },
       },

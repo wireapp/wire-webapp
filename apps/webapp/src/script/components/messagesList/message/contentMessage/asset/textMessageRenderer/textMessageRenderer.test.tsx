@@ -17,8 +17,8 @@
  *
  */
 
-import {fn} from '@vitest/spy';
-import {configure, fireEvent, render} from '@testing-library/react';
+import {fn, spyOn} from '@vitest/spy';
+import {fireEvent, render} from '@testing-library/react';
 
 import {
   createRootContextValueForTest,
@@ -27,8 +27,9 @@ import {
 
 import {TextMessageRenderer} from './textMessageRenderer';
 import {translateForTest} from '../../../../../../util/test/translateForTest';
+import {registerTestIdAttributeForEachTest} from '../../../../../../util/test/registerTestIdAttributeForEachTest';
 
-configure({testIdAttribute: 'data-uie-name'});
+registerTestIdAttributeForEachTest({afterEach, beforeEach, testIdAttribute: 'data-uie-name'});
 
 describe('TextMessageRenderer', () => {
   const rootProviderWrapper = createRootProviderWrapperForTest(
@@ -97,26 +98,23 @@ describe('TextMessageRenderer', () => {
 
     const text = 'this is a link<br>multiline text';
 
-    Object.defineProperty(HTMLParagraphElement.prototype, 'clientHeight', {
-      get: () => {
-        return 100;
-      },
-    });
-    Object.defineProperty(HTMLParagraphElement.prototype, 'scrollHeight', {
-      get: () => {
-        return 200;
-      },
-    });
+    const clientHeightGetter = spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(100);
+    const scrollHeightGetter = spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(200);
 
-    const {getByText} = render(
-      <TextMessageRenderer text={text} onMessageClick={onClickElement} isFocusable={false} collapse />,
-      {wrapper: rootProviderWrapper},
-    );
-    const showMoreButton = getByText('replyQuoteShowMore');
-    expect(showMoreButton).not.toBe(null);
+    try {
+      const {getByText} = render(
+        <TextMessageRenderer text={text} onMessageClick={onClickElement} isFocusable={false} collapse />,
+        {wrapper: rootProviderWrapper},
+      );
+      const showMoreButton = getByText('replyQuoteShowMore');
+      expect(showMoreButton).not.toBe(null);
 
-    fireEvent.click(showMoreButton);
-    const showLessButton = getByText('replyQuoteShowLess');
-    expect(showLessButton).not.toBe(null);
+      fireEvent.click(showMoreButton);
+      const showLessButton = getByText('replyQuoteShowLess');
+      expect(showLessButton).not.toBe(null);
+    } finally {
+      scrollHeightGetter.mockRestore();
+      clientHeightGetter.mockRestore();
+    }
   });
 });

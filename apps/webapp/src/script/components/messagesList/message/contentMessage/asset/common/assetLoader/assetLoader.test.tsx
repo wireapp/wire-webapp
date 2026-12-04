@@ -18,15 +18,16 @@
  */
 
 import {fn} from '@vitest/spy';
-import {configure, render, fireEvent} from '@testing-library/react';
+import {render, fireEvent} from '@testing-library/react';
 
 import {AssetLoader} from './assetLoader';
+import {registerTestIdAttributeForEachTest} from '../../../../../../../util/test/registerTestIdAttributeForEachTest';
 
-configure({testIdAttribute: 'data-uie-name'});
+registerTestIdAttributeForEachTest({afterEach, beforeEach, testIdAttribute: 'data-uie-name'});
 
 describe('AssetLoader', () => {
-  const defaultProps = {large: false, loadProgress: 10, onCancel: fn()};
   it('runs onClick when clicking it', async () => {
+    const defaultProps = {large: false, loadProgress: 10, onCancel: fn()};
     const {getByTestId} = render(<AssetLoader {...defaultProps} />);
 
     const assetLoader = getByTestId('status-loading-media');
@@ -36,6 +37,7 @@ describe('AssetLoader', () => {
   });
 
   it('sets the correct viewBox size', async () => {
+    const defaultProps = {large: false, loadProgress: 10, onCancel: fn()};
     const props = {...defaultProps};
     const {getByTestId, rerender} = render(<AssetLoader {...props} />);
 
@@ -52,6 +54,7 @@ describe('AssetLoader', () => {
   });
 
   it('sets the correct circle style', async () => {
+    const defaultProps = {large: false, loadProgress: 10, onCancel: fn()};
     const props = {...defaultProps};
 
     const {getByTestId, rerender} = render(<AssetLoader {...props} />);

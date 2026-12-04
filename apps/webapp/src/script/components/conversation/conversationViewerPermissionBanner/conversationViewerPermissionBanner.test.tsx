@@ -19,7 +19,7 @@
 
 import {spyOn} from '@vitest/spy';
 import {toBeInTheDocument, toBeVisible, toHaveClass} from '@testing-library/jest-dom/matchers';
-import {configure, render, screen, within} from '@testing-library/react';
+import {render, screen, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
 
@@ -32,7 +32,6 @@ import {translateForTest} from '../../../util/test/translateForTest';
 import {ConversationViewerPermissionBanner} from './conversationViewerPermissionBanner';
 
 expect.extend({toBeInTheDocument, toBeVisible, toHaveClass} as unknown as Parameters<typeof expect.extend>[0]);
-configure({testIdAttribute: 'data-uie-name'});
 
 const renderBanner = (restrictionReason: 'viewer' | 'offboarding'): void => {
   render(
@@ -74,7 +73,7 @@ describe('ConversationViewerPermissionBanner', () => {
     const banner = screen.getByRole('status');
     expect(banner).toHaveClass('conversation-viewer-permission-banner');
     expect(within(banner).getByText('conversationDriveOffboardingHint')).toBeVisible();
-    expect(within(banner).queryByTestId('conversation-viewer-permission-learn-more')).not.toBeInTheDocument();
+    expect(within(banner).queryByText('historyInfo.learnMore', {selector: 'a'})).not.toBeInTheDocument();
     expect(within(banner).queryByText('conversationFileUploadRestrictedOverlayDescription')).not.toBeInTheDocument();
 
     await userEvent.click(within(banner).getByRole('button', {name: 'accessibility.rightPanel.close'}));
@@ -87,6 +86,6 @@ describe('ConversationViewerPermissionBanner', () => {
   it('preserves the viewer message and Learn more link', () => {
     renderBanner('viewer');
     expect(screen.getByText('conversationFileUploadRestrictedOverlayDescription')).toBeVisible();
-    expect(screen.getByTestId('conversation-viewer-permission-learn-more')).toBeVisible();
+    expect(screen.getByText('historyInfo.learnMore', {selector: 'a'})).toBeVisible();
   });
 });

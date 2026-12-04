@@ -18,7 +18,7 @@
  */
 
 import {fn} from '@vitest/spy';
-import {configure, fireEvent, render} from '@testing-library/react';
+import {fireEvent, render} from '@testing-library/react';
 
 import {
   createRootContextValueForTest,
@@ -27,8 +27,6 @@ import {
 
 import {ShowMoreButton} from './showMoreButton';
 import {translateForTest} from '../../../../../../util/test/translateForTest';
-
-configure({testIdAttribute: 'data-uie-name'});
 
 describe('ShowMoreButton', () => {
   const rootProviderWrapper = createRootProviderWrapperForTest(
@@ -40,14 +38,14 @@ describe('ShowMoreButton', () => {
     const setShowFullText = fn(show => {
       return !show;
     });
-    const {getByTestId, getByText, rerender} = render(
+    const {getByRole, getByText, rerender} = render(
       <ShowMoreButton active={show} onClick={setShowFullText} isFocusable />,
       {wrapper: rootProviderWrapper},
     );
 
     expect(getByText('replyQuoteShowLess')).not.toBeNull();
 
-    const toggleShowBtn = getByTestId('do-show-more-quote');
+    const toggleShowBtn = getByRole('button', {name: 'replyQuoteShowLess'});
     fireEvent.click(toggleShowBtn);
     expect(setShowFullText).toHaveBeenCalled();
 
