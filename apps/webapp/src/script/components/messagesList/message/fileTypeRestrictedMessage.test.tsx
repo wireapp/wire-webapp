@@ -17,6 +17,8 @@
  *
  */
 
+import '@testing-library/jest-dom';
+
 import {render} from '@testing-library/react';
 
 import en from '../../../../i18n/en-US.json';

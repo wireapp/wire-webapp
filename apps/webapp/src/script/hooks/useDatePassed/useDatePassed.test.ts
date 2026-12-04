@@ -17,61 +17,76 @@
  *
  */
 
-import {renderHook} from '@testing-library/react';
+import {cleanup, renderHook, act} from '@testing-library/react';
+import {fn} from '@vitest/spy';
 
 import {useDatePassed} from './useDatePassed';
 
-describe('useDatePassed', () => {
-  const baseDate = new Date('2024-01-01T00:00:00.000Z');
+type TestTimerApi = Pick<
+  typeof jest,
+  'useFakeTimers' | 'setSystemTime' | 'advanceTimersByTime' | 'clearAllTimers' | 'useRealTimers'
+>;
 
+const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
+const baseTimeMilliseconds = new Date('2024-01-01T00:00:00.000Z').getTime();
+
+describe('useDatePassed', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
-    jest.setSystemTime(baseDate);
+    testTimerApi.useFakeTimers();
+    testTimerApi.setSystemTime(new Date(baseTimeMilliseconds));
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    cleanup();
+    testTimerApi.clearAllTimers();
+    testTimerApi.useRealTimers();
   });
 
   it('does not call the callback when target date is in the future', () => {
-    const callback = jest.fn();
-    const target = new Date(baseDate.getTime() + 2000);
+    const callback = fn();
+    const target = new Date(baseTimeMilliseconds + 2000);
 
     renderHook(() => {
       return useDatePassed({target, callback});
     });
 
-    jest.advanceTimersByTime(1000);
+    act(() => {
+      testTimerApi.advanceTimersByTime(1000);
+    });
     expect(callback).not.toHaveBeenCalled();
   });
 
   it('calls the callback when target date has passed', () => {
-    const callback = jest.fn();
-    const target = new Date(baseDate.getTime() + 1000);
+    const callback = fn();
+    const target = new Date(baseTimeMilliseconds + 1000);
 
     renderHook(() => {
       return useDatePassed({target, callback});
     });
 
-    jest.advanceTimersByTime(1000);
+    act(() => {
+      testTimerApi.advanceTimersByTime(1000);
+    });
     expect(callback).toHaveBeenCalledTimes(1);
   });
 
   it('calls the callback when dates are equal', () => {
-    const callback = jest.fn();
-    const target = new Date(baseDate);
+    const callback = fn();
+    const target = new Date(baseTimeMilliseconds);
 
     renderHook(() => {
       return useDatePassed({target, callback});
     });
 
-    jest.advanceTimersByTime(1000);
+    act(() => {
+      testTimerApi.advanceTimersByTime(1000);
+    });
     expect(callback).toHaveBeenCalledTimes(1);
   });
 
   it('does not call the callback when hook is disabled', () => {
-    const callback = jest.fn();
-    const target = new Date(baseDate.getTime() + 1000);
+    const callback = fn();
+    const target = new Date(baseTimeMilliseconds + 1000);
 
     const {rerender} = renderHook(
       ({enabled, target}) => {
@@ -82,19 +97,23 @@ describe('useDatePassed', () => {
       },
     );
 
-    jest.advanceTimersByTime(1000);
+    act(() => {
+      testTimerApi.advanceTimersByTime(1000);
+    });
     expect(callback).not.toHaveBeenCalled();
 
-    const newTarget = new Date(baseDate.getTime() + 2000);
+    const newTarget = new Date(baseTimeMilliseconds + 2000);
     rerender({enabled: true, target: newTarget});
 
-    jest.advanceTimersByTime(1000);
+    act(() => {
+      testTimerApi.advanceTimersByTime(1000);
+    });
     expect(callback).toHaveBeenCalledTimes(1);
   });
 
   it('resets and works again when the target changes after the date has passed', () => {
-    const callback = jest.fn();
-    const target = new Date(baseDate.getTime() + 1000);
+    const callback = fn();
+    const target = new Date(baseTimeMilliseconds + 1000);
 
     const {rerender} = renderHook(
       ({target, enabled}) => {
@@ -105,17 +124,21 @@ describe('useDatePassed', () => {
       },
     );
 
-    jest.advanceTimersByTime(1000);
+    act(() => {
+      testTimerApi.advanceTimersByTime(1000);
+    });
     expect(callback).toHaveBeenCalledTimes(1);
 
     callback.mockClear();
 
     rerender({target, enabled: false});
 
-    const newTarget = new Date(baseDate.getTime() + 2000);
+    const newTarget = new Date(baseTimeMilliseconds + 2000);
     rerender({target: newTarget, enabled: true});
 
-    jest.advanceTimersByTime(1000);
+    act(() => {
+      testTimerApi.advanceTimersByTime(1000);
+    });
     expect(callback).toHaveBeenCalledTimes(1);
   });
 });

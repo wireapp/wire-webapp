@@ -17,6 +17,8 @@
  *
  */
 
+import {clearAllMocks, fn, type Mock, type Mocked} from '@vitest/spy';
+
 import {ChangeEvent, FormEvent} from 'react';
 import {act, renderHook} from '@testing-library/react';
 import {Maybe} from 'true-myth';
@@ -33,8 +35,8 @@ describe('useCellsRenameForm', () => {
     invalidCharacters: 'cells.nodeName.invalidCharactersError',
     nameRequired: 'cells.renameNodeModal.nameRequired',
   };
-  let mockCellsRepository: jest.Mocked<CellsRepository>;
-  let onSuccess: jest.Mock;
+  let mockCellsRepository: Mocked<CellsRepository>;
+  let onSuccess: Mock;
 
   const createNode = (overrides: Partial<CellNode> = {}): CellNode => {
     return {
@@ -57,15 +59,15 @@ describe('useCellsRenameForm', () => {
   };
 
   const createEvent = (): FormEvent<HTMLFormElement> => {
-    return {preventDefault: jest.fn()} as unknown as FormEvent<HTMLFormElement>;
+    return {preventDefault: fn()} as unknown as FormEvent<HTMLFormElement>;
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    clearAllMocks();
     mockCellsRepository = {
-      renameNode: jest.fn().mockResolvedValue(undefined),
-    } as unknown as jest.Mocked<CellsRepository>;
-    onSuccess = jest.fn();
+      renameNode: fn().mockResolvedValue(undefined),
+    } as unknown as Mocked<CellsRepository>;
+    onSuccess = fn();
   });
 
   it('trims the base name and avoids trailing dots for folders', async () => {

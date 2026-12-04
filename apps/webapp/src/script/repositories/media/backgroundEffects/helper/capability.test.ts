@@ -17,6 +17,8 @@
  *
  */
 
+import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
+
 import {noop} from 'noop-esm';
 
 import {choosePipeline, detectCapabilities} from './capability';
@@ -28,7 +30,6 @@ describe('capability', () => {
   const originalOffscreenCanvas = global.OffscreenCanvas;
   const originalWorker = global.Worker;
   const originalHTMLVideoElement = global.HTMLVideoElement;
-  const originalDocument = global.document;
 
   beforeEach(() => {
     // Reset globals before each test using Object.defineProperty for safer mocking
@@ -79,13 +80,8 @@ describe('capability', () => {
     } else {
       delete (global as any).HTMLVideoElement;
     }
-    if (originalDocument !== undefined) {
-      (global as any).document = originalDocument;
-    } else {
-      delete (global as any).document;
-    }
     // Restore document methods
-    jest.restoreAllMocks();
+    restoreAllMocks();
   });
 
   describe('detectCapabilities', () => {
@@ -116,9 +112,9 @@ describe('capability', () => {
       });
       // Mock document and canvas with WebGL2
       const mockCanvas = {
-        getContext: jest.fn().mockReturnValue({}),
+        getContext: fn().mockReturnValue({}),
       };
-      jest.spyOn(document, 'createElement').mockReturnValue(mockCanvas as any);
+      spyOn(document, 'createElement').mockReturnValue(mockCanvas as unknown as HTMLCanvasElement);
       const caps = detectCapabilities();
 
       expect(caps.offscreenCanvas).toBe(true);
@@ -169,9 +165,9 @@ describe('capability', () => {
 
     it('detects WebGL2 when available', () => {
       const mockCanvas = {
-        getContext: jest.fn().mockReturnValue({}),
+        getContext: fn().mockReturnValue({}),
       };
-      jest.spyOn(document, 'createElement').mockReturnValue(mockCanvas as any);
+      spyOn(document, 'createElement').mockReturnValue(mockCanvas as unknown as HTMLCanvasElement);
 
       const caps = detectCapabilities();
 
@@ -185,9 +181,9 @@ describe('capability', () => {
       // Test the case where document exists but getContext('webgl2') returns null
       // This simulates the behavior when document is undefined (webgl2 check returns false)
       const mockCanvas = {
-        getContext: jest.fn().mockReturnValue(null),
+        getContext: fn().mockReturnValue(null),
       };
-      jest.spyOn(document, 'createElement').mockReturnValue(mockCanvas as any);
+      spyOn(document, 'createElement').mockReturnValue(mockCanvas as unknown as HTMLCanvasElement);
 
       const caps = detectCapabilities();
 
@@ -196,9 +192,9 @@ describe('capability', () => {
 
     it('detects WebGL2 as false when getContext returns null', () => {
       const mockCanvas = {
-        getContext: jest.fn().mockReturnValue(null),
+        getContext: fn().mockReturnValue(null),
       };
-      jest.spyOn(document, 'createElement').mockReturnValue(mockCanvas as any);
+      spyOn(document, 'createElement').mockReturnValue(mockCanvas as unknown as HTMLCanvasElement);
 
       const caps = detectCapabilities();
 
@@ -260,9 +256,9 @@ describe('capability', () => {
         configurable: true,
       });
       const mockCanvas = {
-        getContext: jest.fn().mockReturnValue(null), // WebGL2 not available
+        getContext: fn().mockReturnValue(null), // WebGL2 not available
       };
-      jest.spyOn(document, 'createElement').mockReturnValue(mockCanvas as any);
+      spyOn(document, 'createElement').mockReturnValue(mockCanvas as unknown as HTMLCanvasElement);
 
       const caps = detectCapabilities();
 
