@@ -17,6 +17,7 @@
  *
  */
 
+import {createClock, type Clock, type TimeoutIdentifier} from '@enormora/clock/clock';
 import {observable} from 'knockout';
 
 import type {ParticipantNetworkSample} from './networkStats.types';
@@ -36,15 +37,18 @@ export type NetworkStatsHistoryEntry = {
 /** Call-local, bounded history. An entry without a sample marks an explicit pause. */
 export class NetworkStatsHistory {
   readonly entries = observable<NetworkStatsHistoryEntry[]>([]);
-  private expiryTimer: ReturnType<typeof setTimeout> | undefined;
+  private expiryTimer: TimeoutIdentifier | undefined;
 
-  constructor(private readonly onExpiry: () => void) {}
+  constructor(
+    private readonly onExpiry: () => void,
+    private readonly clock: Clock = createClock(),
+  ) {}
 
   append(sample: ParticipantNetworkSample, intervalSeconds: number): void {
     this.add({receivedAt: sample.receivedAt, intervalSeconds, sample});
   }
 
-  pause(receivedAt = Date.now()): void {
+  pause(receivedAt = this.clock.currentUnixEpochMilliseconds): void {
     if (this.entries().length === 0) {
       return;
     }
@@ -52,13 +56,12 @@ export class NetworkStatsHistory {
   }
 
   clear(): void {
-    clearTimeout(this.expiryTimer);
-    this.expiryTimer = undefined;
+    this.cancelExpiry();
     this.entries([]);
   }
 
   private add(entry: NetworkStatsHistoryEntry): void {
-    const cutoff = Date.now() - NETWORK_STATS_HISTORY_WINDOW_MS;
+    const cutoff = this.clock.currentUnixEpochMilliseconds - NETWORK_STATS_HISTORY_WINDOW_MS;
     this.entries(
       [
         ...this.entries().filter(point => {
@@ -71,15 +74,15 @@ export class NetworkStatsHistory {
   }
 
   private scheduleExpiry(): void {
-    clearTimeout(this.expiryTimer);
-    this.expiryTimer = undefined;
+    this.cancelExpiry();
     const first = this.entries()[0];
     if (first === undefined) {
       return;
     }
-    this.expiryTimer = setTimeout(
+    this.expiryTimer = this.clock.setTimeout(
       () => {
-        const cutoff = Date.now() - NETWORK_STATS_HISTORY_WINDOW_MS;
+        this.expiryTimer = undefined;
+        const cutoff = this.clock.currentUnixEpochMilliseconds - NETWORK_STATS_HISTORY_WINDOW_MS;
         this.entries(
           this.entries().filter(point => {
             return point.receivedAt > cutoff;
@@ -88,7 +91,14 @@ export class NetworkStatsHistory {
         this.onExpiry();
         this.scheduleExpiry();
       },
-      Math.max(0, first.receivedAt + NETWORK_STATS_HISTORY_WINDOW_MS - Date.now()),
+      Math.max(0, first.receivedAt + NETWORK_STATS_HISTORY_WINDOW_MS - this.clock.currentUnixEpochMilliseconds),
     );
+  }
+
+  private cancelExpiry(): void {
+    if (this.expiryTimer !== undefined) {
+      this.clock.clearTimeout(this.expiryTimer);
+      this.expiryTimer = undefined;
+    }
   }
 }
