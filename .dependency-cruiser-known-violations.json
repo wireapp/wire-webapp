@@ -159250,52 +159250,7 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/localizerUtil/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/localizerUtil/userName.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientEntity.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientMapper.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
+        "name": "apps/webapp/src/script/util/util.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -159305,6 +159260,7 @@
         "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -169306,52 +169262,7 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/localizerUtil/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/localizerUtil/userName.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientEntity.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientMapper.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
+        "name": "apps/webapp/src/script/util/util.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -169361,6 +169272,7 @@
         "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -181138,52 +181050,7 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/localizerUtil/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/localizerUtil/userName.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientEntity.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientMapper.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
+        "name": "apps/webapp/src/script/util/util.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -181193,6 +181060,7 @@
         "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -435961,7 +435829,65 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/warningsContainer.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rootProvider.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/localizerUtil/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/localizerUtil/userName.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/timeUtil.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/util.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -435971,6 +435897,7 @@
         "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -435982,17 +435909,80 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.tsx",
         "dependencyTypes": [
           "local",
           "import"
         ]
       },
       {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
+        "name": "apps/webapp/src/script/hooks/useUserDevicesHistory/index.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useUserDevicesHistory/useUserDevicesHistory.tsx",
         "dependencyTypes": [
           "local",
           "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/userDevices/index.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/userDevices/userDevices.tsx",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useDeviceIdentities.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/e2eIdentity/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/e2eIdentity/e2eIdentityEnrollment.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/primaryModalState.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/notification/preferenceNotificationRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
         ]
       },
       {
@@ -436032,38 +436022,9 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/components/inputBar/typingIndicator/index.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/components/inputBar/typingIndicator/typingIndicator.tsx",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/page/rootProvider.tsx",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/viewModel/mainViewModel.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
         "name": "apps/webapp/src/script/repositories/calling/callingRepository.ts",
         "dependencyTypes": [
           "local",
-          "type-only",
           "import"
         ]
       },
@@ -436089,7 +436050,22 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/page/appMain.tsx",
+        "name": "apps/webapp/src/script/viewModel/actionsViewModel.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/mainViewModel.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/contentViewModel.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -436110,17 +436086,17 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/viewModel/listViewModel.ts",
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/index.ts",
         "dependencyTypes": [
           "local",
           "import"
         ]
       },
       {
-        "name": "apps/webapp/src/script/viewModel/contentViewModel.ts",
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversations.tsx",
         "dependencyTypes": [
           "local",
-          "import"
+          "export"
         ]
       },
       {
@@ -441016,52 +440992,7 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/localizerUtil/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/localizerUtil/userName.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientEntity.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientMapper.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
+        "name": "apps/webapp/src/script/util/util.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -441071,6 +441002,7 @@
         "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -443236,52 +443168,7 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/localizerUtil/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/localizerUtil/userName.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientEntity.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientMapper.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
+        "name": "apps/webapp/src/script/util/util.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -443291,6 +443178,7 @@
         "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -445570,7 +445458,65 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/warningsContainer.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rootProvider.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/localizerUtil/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/localizerUtil/userName.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/timeUtil.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/util.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -445580,6 +445526,7 @@
         "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -445591,17 +445538,80 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.tsx",
         "dependencyTypes": [
           "local",
           "import"
         ]
       },
       {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
+        "name": "apps/webapp/src/script/hooks/useUserDevicesHistory/index.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useUserDevicesHistory/useUserDevicesHistory.tsx",
         "dependencyTypes": [
           "local",
           "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/userDevices/index.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/userDevices/userDevices.tsx",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useDeviceIdentities.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/e2eIdentity/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/e2eIdentity/e2eIdentityEnrollment.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/primaryModalState.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/notification/preferenceNotificationRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
         ]
       },
       {
@@ -445641,38 +445651,9 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/components/inputBar/typingIndicator/index.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/components/inputBar/typingIndicator/typingIndicator.tsx",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/page/rootProvider.tsx",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/viewModel/mainViewModel.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
         "name": "apps/webapp/src/script/repositories/calling/callingRepository.ts",
         "dependencyTypes": [
           "local",
-          "type-only",
           "import"
         ]
       },
@@ -445695,6 +445676,84 @@
         "dependencyTypes": [
           "local",
           "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/actionsViewModel.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/mainViewModel.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/contentViewModel.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/leftSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversations.tsx",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/mainContent/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/mainContent/mainContent.tsx",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/conversation/index.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/conversation/conversation.tsx",
+        "dependencyTypes": [
+          "local",
+          "export"
         ]
       },
       {
@@ -457246,52 +457305,7 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/localizerUtil/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/localizerUtil/userName.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientEntity.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientMapper.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
+        "name": "apps/webapp/src/script/util/util.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -457301,6 +457315,7 @@
         "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -497961,52 +497976,7 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/localizerUtil/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/localizerUtil/userName.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientEntity.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientMapper.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
+        "name": "apps/webapp/src/script/util/util.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -498016,6 +497986,7 @@
         "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -522168,7 +522139,65 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/warningsContainer.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rootProvider.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/localizerUtil/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/localizerUtil/userName.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/timeUtil.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/util.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -522178,6 +522207,7 @@
         "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -522189,17 +522219,80 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.tsx",
         "dependencyTypes": [
           "local",
           "import"
         ]
       },
       {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
+        "name": "apps/webapp/src/script/hooks/useUserDevicesHistory/index.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useUserDevicesHistory/useUserDevicesHistory.tsx",
         "dependencyTypes": [
           "local",
           "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/userDevices/index.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/userDevices/userDevices.tsx",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useDeviceIdentities.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/e2eIdentity/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/e2eIdentity/e2eIdentityEnrollment.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/primaryModalState.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/notification/preferenceNotificationRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
         ]
       },
       {
@@ -522239,38 +522332,9 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/components/inputBar/typingIndicator/index.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/components/inputBar/typingIndicator/typingIndicator.tsx",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/page/rootProvider.tsx",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/viewModel/mainViewModel.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
         "name": "apps/webapp/src/script/repositories/calling/callingRepository.ts",
         "dependencyTypes": [
           "local",
-          "type-only",
           "import"
         ]
       },
@@ -522296,7 +522360,22 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/page/appMain.tsx",
+        "name": "apps/webapp/src/script/viewModel/actionsViewModel.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/mainViewModel.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/contentViewModel.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -522317,17 +522396,17 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/viewModel/listViewModel.ts",
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/index.ts",
         "dependencyTypes": [
           "local",
           "import"
         ]
       },
       {
-        "name": "apps/webapp/src/script/viewModel/contentViewModel.ts",
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversations.tsx",
         "dependencyTypes": [
           "local",
-          "import"
+          "export"
         ]
       },
       {
@@ -524417,7 +524496,65 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/warningsContainer.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rootProvider.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/localizerUtil/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/localizerUtil/userName.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/timeUtil.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/util.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -524427,6 +524564,7 @@
         "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -524438,17 +524576,80 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.tsx",
         "dependencyTypes": [
           "local",
           "import"
         ]
       },
       {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
+        "name": "apps/webapp/src/script/hooks/useUserDevicesHistory/index.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useUserDevicesHistory/useUserDevicesHistory.tsx",
         "dependencyTypes": [
           "local",
           "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/userDevices/index.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/userDevices/userDevices.tsx",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useDeviceIdentities.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/e2eIdentity/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/e2eIdentity/e2eIdentityEnrollment.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/primaryModalState.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/notification/preferenceNotificationRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
         ]
       },
       {
@@ -524488,38 +524689,9 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/components/inputBar/typingIndicator/index.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/components/inputBar/typingIndicator/typingIndicator.tsx",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/page/rootProvider.tsx",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/viewModel/mainViewModel.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
         "name": "apps/webapp/src/script/repositories/calling/callingRepository.ts",
         "dependencyTypes": [
           "local",
-          "type-only",
           "import"
         ]
       },
@@ -524545,7 +524717,22 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/page/appMain.tsx",
+        "name": "apps/webapp/src/script/viewModel/actionsViewModel.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/mainViewModel.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/contentViewModel.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -524566,17 +524753,17 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/viewModel/listViewModel.ts",
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/index.ts",
         "dependencyTypes": [
           "local",
           "import"
         ]
       },
       {
-        "name": "apps/webapp/src/script/viewModel/contentViewModel.ts",
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversations.tsx",
         "dependencyTypes": [
           "local",
-          "import"
+          "export"
         ]
       },
       {
@@ -525854,7 +526041,65 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/warningsContainer.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rootProvider.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/localizerUtil/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/localizerUtil/userName.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/timeUtil.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/util.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -525864,6 +526109,7 @@
         "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -525875,17 +526121,80 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.tsx",
         "dependencyTypes": [
           "local",
           "import"
         ]
       },
       {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
+        "name": "apps/webapp/src/script/hooks/useUserDevicesHistory/index.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useUserDevicesHistory/useUserDevicesHistory.tsx",
         "dependencyTypes": [
           "local",
           "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/userDevices/index.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/userDevices/userDevices.tsx",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useDeviceIdentities.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/e2eIdentity/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/e2eIdentity/e2eIdentityEnrollment.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/primaryModalState.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/notification/preferenceNotificationRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
         ]
       },
       {
@@ -525925,38 +526234,9 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/components/inputBar/typingIndicator/index.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/components/inputBar/typingIndicator/typingIndicator.tsx",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/page/rootProvider.tsx",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/viewModel/mainViewModel.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
         "name": "apps/webapp/src/script/repositories/calling/callingRepository.ts",
         "dependencyTypes": [
           "local",
-          "type-only",
           "import"
         ]
       },
@@ -525982,7 +526262,22 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/page/appMain.tsx",
+        "name": "apps/webapp/src/script/viewModel/actionsViewModel.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/mainViewModel.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/contentViewModel.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -526003,17 +526298,17 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/viewModel/listViewModel.ts",
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/index.ts",
         "dependencyTypes": [
           "local",
           "import"
         ]
       },
       {
-        "name": "apps/webapp/src/script/viewModel/contentViewModel.ts",
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversations.tsx",
         "dependencyTypes": [
           "local",
-          "import"
+          "export"
         ]
       },
       {
@@ -565012,52 +565307,7 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/localizerUtil/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/localizerUtil/userName.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientEntity.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientMapper.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
+        "name": "apps/webapp/src/script/util/util.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -565067,6 +565317,7 @@
         "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -565200,52 +565451,7 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/localizerUtil/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/localizerUtil/userName.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientEntity.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientMapper.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
+        "name": "apps/webapp/src/script/util/util.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -565255,6 +565461,7 @@
         "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -567057,52 +567264,7 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/localizerUtil/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/localizerUtil/userName.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientEntity.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientMapper.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
+        "name": "apps/webapp/src/script/util/util.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -567112,6 +567274,7 @@
         "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -567259,52 +567422,7 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/localizerUtil/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/localizerUtil/userName.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientEntity.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientMapper.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
+        "name": "apps/webapp/src/script/util/util.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -567314,6 +567432,7 @@
         "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -567461,52 +567580,7 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/localizerUtil/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/localizerUtil/userName.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientEntity.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientMapper.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
+        "name": "apps/webapp/src/script/util/util.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -567516,6 +567590,7 @@
         "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -567899,52 +567974,7 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/localizerUtil/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/localizerUtil/userName.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientEntity.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientMapper.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
+        "name": "apps/webapp/src/script/util/util.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -567954,6 +567984,7 @@
         "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -568168,52 +568199,7 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/localizerUtil/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/localizerUtil/userName.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientEntity.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientMapper.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
+        "name": "apps/webapp/src/script/util/util.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -568223,6 +568209,7 @@
         "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -568377,52 +568364,7 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/localizerUtil/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/localizerUtil/userName.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientEntity.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientMapper.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
+        "name": "apps/webapp/src/script/util/util.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -568432,6 +568374,7 @@
         "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -568630,52 +568573,7 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/localizerUtil/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/localizerUtil/userName.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientEntity.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientMapper.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
+        "name": "apps/webapp/src/script/util/util.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -568685,6 +568583,7 @@
         "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -568839,52 +568738,7 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/localizerUtil/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/localizerUtil/userName.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientEntity.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientMapper.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
+        "name": "apps/webapp/src/script/util/util.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -568894,6 +568748,7 @@
         "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -569034,52 +568889,7 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/localizerUtil/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/localizerUtil/userName.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientEntity.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientMapper.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
+        "name": "apps/webapp/src/script/util/util.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -569089,6 +568899,7 @@
         "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -569229,52 +569040,7 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/localizerUtil/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/localizerUtil/userName.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientEntity.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientMapper.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
+        "name": "apps/webapp/src/script/util/util.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -569284,6 +569050,7 @@
         "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -575105,49 +574872,6 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.state.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientEntity.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
         "name": "apps/webapp/src/script/repositories/storage/index.ts",
         "dependencyTypes": [
           "local",
@@ -575183,7 +574907,64 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/components/inputBar/typingIndicator/typingIndicator.tsx",
+        "name": "apps/webapp/src/script/util/timeUtil.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/util.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.state.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useUserDevicesHistory/index.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useUserDevicesHistory/useUserDevicesHistory.tsx",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/userDevices/index.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/userDevices/userDevices.tsx",
         "dependencyTypes": [
           "local",
           "export"
@@ -575322,52 +575103,7 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/localizerUtil/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/localizerUtil/userName.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientEntity.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientMapper.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
+        "name": "apps/webapp/src/script/util/util.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -575377,6 +575113,7 @@
         "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -577536,7 +577273,49 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
+        "name": "apps/webapp/src/script/repositories/storage/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/storage/record/index.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/storage/record/conversationRecord.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/conversation/conversationRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/inputBar/typingIndicator/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/timeUtil.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/util.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -577546,6 +577325,7 @@
         "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -577782,52 +577562,7 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/localizerUtil/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/localizerUtil/userName.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientEntity.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientMapper.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
+        "name": "apps/webapp/src/script/util/util.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -577837,6 +577572,7 @@
         "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -625120,52 +624856,7 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/localizerUtil/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/localizerUtil/userName.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientEntity.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientMapper.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
+        "name": "apps/webapp/src/script/util/util.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -625175,6 +624866,7 @@
         "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -650982,52 +650674,7 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/localizerUtil/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/localizerUtil/userName.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientEntity.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientMapper.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
+        "name": "apps/webapp/src/script/util/util.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -651037,6 +650684,7 @@
         "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -651640,49 +651288,6 @@
         "name": "apps/webapp/src/script/repositories/client/clientMapper.ts",
         "dependencyTypes": [
           "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.state.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "apps/webapp/src/script/repositories/client/clientEntity.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
           "import"
         ]
       },
@@ -668525,7 +668130,65 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/util/typePredicateUtil.ts",
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/warningsContainer.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rootProvider.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/localizerUtil/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/localizerUtil/userName.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/timeUtil.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/util.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -668535,6 +668198,7 @@
         "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -668546,17 +668210,80 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/repositories/entity/user/index.ts",
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.tsx",
         "dependencyTypes": [
           "local",
           "import"
         ]
       },
       {
-        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
+        "name": "apps/webapp/src/script/hooks/useUserDevicesHistory/index.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useUserDevicesHistory/useUserDevicesHistory.tsx",
         "dependencyTypes": [
           "local",
           "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/userDevices/index.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/userDevices/userDevices.tsx",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useDeviceIdentities.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/e2eIdentity/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/e2eIdentity/e2eIdentityEnrollment.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/primaryModalState.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/notification/preferenceNotificationRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
         ]
       },
       {
@@ -668596,21 +668323,35 @@
         ]
       },
       {
-        "name": "apps/webapp/src/script/components/inputBar/typingIndicator/index.ts",
+        "name": "apps/webapp/src/script/repositories/calling/callingRepository.ts",
         "dependencyTypes": [
           "local",
           "import"
         ]
       },
       {
-        "name": "apps/webapp/src/script/components/inputBar/typingIndicator/typingIndicator.tsx",
+        "name": "apps/webapp/src/script/repositories/conversation/messageRepository.ts",
         "dependencyTypes": [
           "local",
-          "export"
+          "import"
         ]
       },
       {
-        "name": "apps/webapp/src/script/page/rootProvider.tsx",
+        "name": "apps/webapp/src/script/legalHold/legalHoldWarning.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rightSidebar/rightSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/actionsViewModel.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -668620,6 +668361,7 @@
         "name": "apps/webapp/src/script/viewModel/mainViewModel.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -678952,6 +678694,57 @@
       },
       {
         "name": "apps/webapp/src/script/viewModel/warningsContainer/warningsState.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/webapp/src/script/viewModel/mainViewModel.ts",
+    "to": "apps/webapp/src/script/repositories/media/mediaStreamHandler.ts",
+    "unresolvedTo": "../repositories/media/mediaStreamHandler",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/webapp/src/script/repositories/media/mediaStreamHandler.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/warningsContainer.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rootProvider.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/mainViewModel.ts",
         "dependencyTypes": [
           "local",
           "import"

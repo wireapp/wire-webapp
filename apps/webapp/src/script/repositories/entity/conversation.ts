@@ -1352,3 +1352,7 @@ export class Conversation {
     };
   }
 }
+
+export function isConversationEntity(conversationCandidate: unknown): conversationCandidate is Conversation {
+  return conversationCandidate instanceof Conversation;
+}

@@ -54,7 +54,7 @@ import {
   ConversationLabelRepository,
 } from '../../../../repositories/conversation/conversationLabelRepository';
 import {ConversationState} from '../../../../repositories/conversation/conversationState';
-import {Conversation} from '../../../../repositories/entity/conversation';
+import {Conversation, isConversationEntity} from '../../../../repositories/entity/conversation';
 import {User} from '../../../../repositories/entity/user';
 import {generateConversationUrl} from '../../../../router/routeGenerator';
 import {createNavigate, createNavigateKeyboard} from '../../../../router/routerBindings';
@@ -62,7 +62,6 @@ import {WIDTH} from '../../../../uiKit/layout/sizes/sizes';
 import {useKoSubscribableChildren} from '../../../../util/componentUtil';
 import {isKeyboardEvent} from '../../../../util/keyboardUtil';
 import {matchQualifiedIds} from '../../../../util/qualifiedId';
-import {isConversationEntity} from '../../../../util/typePredicateUtil';
 import {ListViewModel} from '../../../../viewModel/listViewModel';
 import {useApplicationContext} from '../../../rootProvider';
 import {useAppMainState, ViewType} from '../../../state';
