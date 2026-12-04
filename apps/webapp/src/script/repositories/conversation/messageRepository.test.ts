@@ -145,6 +145,7 @@ async function buildMessageRepository(
     audioRepository: new AudioRepository(),
     translate,
     fireAndForgetInvoker,
+    outbox: undefined,
     userState,
     clientState,
     conversationState,
