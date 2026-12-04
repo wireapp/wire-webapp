@@ -17,6 +17,8 @@
  *
  */
 
+import {fn, restoreAllMocks} from '@vitest/spy';
+
 import {AppPermissionState} from '../notification/appPermissionState';
 import {BrowserPermissionStatus} from './browserPermissionStatus';
 import {getPermissionState, setPermissionState, getPermissionStates, initializePermissions} from './permissionHandlers';
@@ -52,8 +54,13 @@ class MockNotificationRepository {
 
 describe('Permission System Integration', () => {
   let notificationRepository: MockNotificationRepository;
+  let originalPermissionsDescriptor: PropertyDescriptor | undefined;
+  let originalPermissionsState: ReturnType<typeof permissionsStore.getState> | undefined;
 
   beforeEach(() => {
+    originalPermissionsDescriptor = Object.getOwnPropertyDescriptor(navigator, 'permissions');
+    originalPermissionsState = permissionsStore.getState();
+
     // Reset permissions store before each test
     permissionsStore.getState().setPermissionState(PermissionType.CAMERA, BrowserPermissionStatus.PROMPT);
     permissionsStore.getState().setPermissionState(PermissionType.GEO_LOCATION, BrowserPermissionStatus.PROMPT);
@@ -64,10 +71,20 @@ describe('Permission System Integration', () => {
   });
 
   afterEach(() => {
-    // Clean up spies after each test
-    const permissions = navigator.permissions as Permissions & {isSpy?: boolean; and?: {stub: () => void}};
-    if (permissions?.isSpy) {
-      permissions.and?.stub();
+    try {
+      restoreAllMocks();
+    } finally {
+      try {
+        if (originalPermissionsDescriptor === undefined) {
+          Reflect.deleteProperty(navigator, 'permissions');
+        } else {
+          Object.defineProperty(navigator, 'permissions', originalPermissionsDescriptor);
+        }
+      } finally {
+        if (originalPermissionsState !== undefined) {
+          permissionsStore.setState(originalPermissionsState, true);
+        }
+      }
     }
   });
 
@@ -151,16 +168,18 @@ describe('Permission System Integration', () => {
     });
 
     it('should notify of state changes', () => {
-      const subscriber = jest.fn();
+      const subscriber = fn();
       const unsubscribe = permissionsStore.subscribe(subscriber);
 
-      // Change state
-      setPermissionState(PermissionType.MICROPHONE, BrowserPermissionStatus.DENIED);
+      try {
+        // Change state
+        setPermissionState(PermissionType.MICROPHONE, BrowserPermissionStatus.DENIED);
 
-      // Should notify subscriber
-      expect(subscriber).toHaveBeenCalled();
-
-      unsubscribe();
+        // Should notify subscriber
+        expect(subscriber).toHaveBeenCalled();
+      } finally {
+        unsubscribe();
+      }
     });
   });
 
@@ -190,17 +209,15 @@ describe('Permission System Integration', () => {
     });
 
     it('should handle browser permission API failures', async () => {
-      // Reset and setup mock that fails
-      spyOn(navigator.permissions, 'query').and.callFake(() => {
-        return Promise.reject(new Error('Permission API not supported'));
+      const queryPermission = fn().mockRejectedValue(new Error('Permission API not supported'));
+      Object.defineProperty(navigator, 'permissions', {
+        ...(originalPermissionsDescriptor ?? {configurable: true, writable: true}),
+        value: {query: queryPermission},
       });
 
       await initializePermissions();
 
-      // Wait for async permission queries to complete/fail
-      await new Promise(resolve => {
-        return setTimeout(resolve, 10);
-      });
+      expect(queryPermission).toHaveBeenCalledTimes(Object.values(PermissionType).length * 2);
 
       // Should maintain default states when API fails
       Object.values(PermissionType).forEach(permissionType => {

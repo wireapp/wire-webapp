@@ -17,6 +17,8 @@
  *
  */
 
+import '@testing-library/jest-dom';
+
 import {render, screen, type RenderResult} from '@testing-library/react';
 
 import {StyledApp} from '../../../../../uiKit/layout/styledApp/styledApp';

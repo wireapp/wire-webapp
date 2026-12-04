@@ -23,14 +23,23 @@ import {TIME_IN_MILLIS} from '../../util/timeUtil';
 
 import {wasClientActiveWithinLast4Weeks} from './clientUtils';
 
+type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'setSystemTime' | 'clearAllTimers' | 'useRealTimers'>;
+
+const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
+
 const createClientWithLastActive = (date: Date): RegisteredClient => {
   return {last_active: date.toISOString()} as RegisteredClient;
 };
 
 describe('wasClientActiveWithinLast4Weeks', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
-    jest.setSystemTime(new Date('2021-01-01'));
+    testTimerApi.useFakeTimers();
+    testTimerApi.setSystemTime(new Date('2021-01-01'));
+  });
+
+  afterEach(() => {
+    testTimerApi.clearAllTimers();
+    testTimerApi.useRealTimers();
   });
 
   it('should return false if client was last active 29 days ago', () => {

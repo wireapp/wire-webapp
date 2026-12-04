@@ -17,13 +17,15 @@
  *
  */
 
+import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
+
 import {noop} from 'noop-esm';
 
 import {WebGLRenderer} from './renderer';
 
 describe('WebGL failure diagnostics', () => {
   afterEach(() => {
-    jest.restoreAllMocks();
+    restoreAllMocks();
   });
 
   it.each([
@@ -37,23 +39,23 @@ describe('WebGL failure diagnostics', () => {
   ])('keeps $message details in console text and attributes', options => {
     const {shaderCompiled, message, attribute, failure} = options;
     const diagnosticMessage = 'Graphics driver diagnostic';
-    const consoleError = jest.spyOn(console, 'error').mockImplementation(noop);
+    const consoleError = spyOn(console, 'error');
     const graphicsContext = {
-      createShader: jest.fn().mockReturnValue({}),
+      createShader: fn().mockReturnValue({}),
       shaderSource: noop,
       compileShader: noop,
-      getShaderParameter: jest.fn().mockReturnValue(shaderCompiled),
-      getShaderInfoLog: jest.fn().mockReturnValue(diagnosticMessage),
+      getShaderParameter: fn().mockReturnValue(shaderCompiled),
+      getShaderInfoLog: fn().mockReturnValue(diagnosticMessage),
       deleteShader: noop,
-      createProgram: jest.fn().mockReturnValue({}),
+      createProgram: fn().mockReturnValue({}),
       attachShader: noop,
       linkProgram: noop,
-      getProgramParameter: jest.fn().mockReturnValue(false),
-      getProgramInfoLog: jest.fn().mockReturnValue(diagnosticMessage),
+      getProgramParameter: fn().mockReturnValue(false),
+      getProgramInfoLog: fn().mockReturnValue(diagnosticMessage),
       deleteProgram: noop,
     };
     const canvas = {
-      getContext: jest.fn().mockReturnValue(graphicsContext),
+      getContext: fn().mockReturnValue(graphicsContext),
     } as unknown as OffscreenCanvas;
 
     expect(() => {
