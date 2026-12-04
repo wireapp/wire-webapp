@@ -42,6 +42,7 @@ const ENDED_MEETING_TITLE = 'Ended meeting edit e2e';
 const UPDATED_DAILY_TITLE = 'Daily ongoing edit updated';
 const LONG_NAME = 'Alexandria-Marie O’Connor-Sørensen';
 const ORDERING_OCCURRENCE_COUNT = 53;
+const OVER_LIMIT_MEETING_TITLE = 'A'.repeat(65);
 const RECURRENCE_SCENARIOS = [
   {testCaseId: '11699', label: 'Never', intervalDays: 0},
   {testCaseId: '11649', label: 'Daily', intervalDays: 1},
@@ -275,10 +276,10 @@ test.describe('Meetings', () => {
     );
 
     test(
-      'TC-11740 : Host can view an ongoing Meet Now meeting',
+      'TC-11740,TC-11719 : Host can view an ongoing Meet Now meeting and check the attending status and available actions,',
       {tag: ['@regression']},
       async ({createUser, createTeam, createPage}) => {
-        const {owner} = await createMeetingsTeam(createUser, createTeam, 0);
+        const {owner} = await createMeetingsTeam(createUser, createTeam, 0, {conferenceCalling: true});
         const [ownerPage] = await loginMeetingsUsers(createPage, [owner]);
 
         const ownerPages = PageManager.from(ownerPage).webapp.pages;
@@ -300,7 +301,6 @@ test.describe('Meetings', () => {
 
           // View Meetings while keeping the call active.
           await calling.minimizeCall();
-          await meetings.openMeetingsTab();
 
           const meeting = meetings.meetingOccurrence(MEETING_TITLE, details.dayHeading);
 
@@ -336,7 +336,10 @@ test.describe('Meetings', () => {
               throw cleanupError;
             }
 
-            console.warn('Meet Now cleanup also failed:', cleanupError);
+            await test.info().attach('Cleanup error', {
+              body: cleanupError instanceof Error ? (cleanupError.stack ?? cleanupError.message) : String(cleanupError),
+              contentType: 'text/plain',
+            });
           }
         }
       },
@@ -661,15 +664,15 @@ test.describe('Meetings', () => {
 
         // Verify the untouched modal and field defaults.
         await expect(meetings.scheduleMeetingModal).toBeVisible();
-        await expect(meetings.scheduleMeetingHeading()).toBeVisible();
+        await expect(meetings.scheduleMeetingHeading).toBeVisible();
 
-        await expect(meetings.meetingTitleInput()).toBeVisible();
-        await expect(meetings.meetingTitleInput()).toHaveValue('');
-        await expect(meetings.meetingTitleInput()).toHaveAttribute('placeholder', 'Enter a title');
+        await expect(meetings.meetingTitleInput).toBeVisible();
+        await expect(meetings.meetingTitleInput).toHaveValue('');
+        await expect(meetings.meetingTitleInput).toHaveAttribute('placeholder', 'Enter a title');
 
-        await expect(meetings.meetingParticipantsInput()).toBeVisible();
-        await expect(meetings.meetingParticipantsInput()).toHaveValue('');
-        await expect(meetings.meetingParticipantsInput()).toHaveAttribute('placeholder', 'Search by name');
+        await expect(meetings.meetingParticipantsInput).toBeVisible();
+        await expect(meetings.meetingParticipantsInput).toHaveValue('');
+        await expect(meetings.meetingParticipantsInput).toHaveAttribute('placeholder', 'Search by name');
 
         await expect(meetings.meetingDatePart('year')).toHaveAttribute('aria-valuenow', details.year);
         await expect(meetings.meetingDatePart('month')).toHaveAttribute('aria-valuenow', details.month);
@@ -679,21 +682,21 @@ test.describe('Meetings', () => {
 
         await expect(meetings.meetingTimeField('Ends')).toContainText(details.endLabel);
 
-        await expect(meetings.recurrenceSelect()).toBeVisible();
-        await expect(meetings.recurrenceSelect()).toContainText('Never');
+        await expect(meetings.recurrenceSelect).toBeVisible();
+        await expect(meetings.recurrenceSelect).toContainText('Never');
         await expect(meetings.scheduleMeetingSubmitButton).toBeEnabled();
 
         // An empty title prevents creation and keeps the modal open.
         await meetings.clickScheduleMeetingSubmit();
 
-        await expect(meetings.meetingTitleRequiredError()).toHaveText('Title is required');
+        await expect(meetings.meetingTitleRequiredError).toHaveText('Title is required');
         await expect(meetings.scheduleMeetingModal).toBeVisible();
         await expect(meetings.meetingEntries).toHaveCount(0);
 
         // Enter a supported title and preserve all other default values.
         await meetings.fillMeetingTitle(SUPPORTED_MEETING_TITLE);
 
-        await expect(meetings.meetingTitleInput()).toHaveValue(SUPPORTED_MEETING_TITLE);
+        await expect(meetings.meetingTitleInput).toHaveValue(SUPPORTED_MEETING_TITLE);
 
         await meetings.clickScheduleMeetingSubmit();
 
@@ -759,7 +762,7 @@ test.describe('Meetings', () => {
           await expect(meetings.calendarDateButton(details.yesterdayLabel)).toBeDisabled();
         } else {
           // On the first day of a month, the previous month is unavailable.
-          await expect(meetings.calendarPreviousMonthButton()).toBeDisabled();
+          await expect(meetings.calendarPreviousMonthButton).toBeDisabled();
         }
 
         await meetings.closeStartDateCalendar();
@@ -768,7 +771,7 @@ test.describe('Meetings', () => {
         await meetings.openMeetingTimeOptions('Starts');
 
         // Confirm the dropdown is open before checking absent options.
-        await expect(meetings.meetingTimeDropdown()).toBeVisible();
+        await expect(meetings.meetingTimeDropdown).toBeVisible();
 
         for (const label of details.unavailableStartLabels) {
           await expect(meetings.meetingTimeOption(label)).toHaveCount(0);
@@ -890,8 +893,8 @@ test.describe('Meetings', () => {
         await meetings.clickScheduleMeetingSubmit();
 
         // Equal start and end times must prevent creation.
-        await expect(meetings.meetingEndTimeError()).toBeVisible();
-        await expect(meetings.meetingEndTimeError()).toHaveText('End time must be after start time');
+        await expect(meetings.meetingEndTimeError).toBeVisible();
+        await expect(meetings.meetingEndTimeError).toHaveText('End time must be after start time');
         await expect(meetings.scheduleMeetingModal).toBeVisible();
         await expect(meetings.meetingEntries).toHaveCount(0);
       },
@@ -1008,7 +1011,7 @@ test.describe('Meetings', () => {
           await expect(meetings.scheduleMeetingModal).toBeVisible();
 
           // The original details remain available for retry.
-          await expect(meetings.meetingTitleInput()).toHaveValue(MEETING_TITLE);
+          await expect(meetings.meetingTitleInput).toHaveValue(MEETING_TITLE);
 
           // Retry the same form without refreshing or navigating away.
           await meetings.clickScheduleMeetingSubmit();
@@ -1023,6 +1026,429 @@ test.describe('Meetings', () => {
         } finally {
           // Always restore networking before fixture cleanup.
           await context.setOffline(false);
+        }
+      },
+    );
+  });
+
+  test.describe('Meet Now', () => {
+    test(
+      'TC-11713,TC-11725: host can view the Meet now modal and close/escape the existing modal without creating a meeting',
+      {tag: ['@regression']},
+      async ({createUser, createTeam, createPage}) => {
+        const {owner, members} = await createMeetingsTeam(createUser, createTeam, 1);
+        const member = members[0];
+        const [ownerPage] = await loginMeetingsUsers(createPage, [owner, member]);
+        const meetings = PageManager.from(ownerPage).webapp.pages.meetings();
+
+        await meetings.openMeetingsTab();
+        await meetings.openMeetNowModal();
+
+        await expect(meetings.meetNowModal).toBeVisible();
+        await expect(meetings.meetNowHeading).toBeVisible();
+        await expect(meetings.meetNowTitleInput).toBeVisible();
+        await expect(meetings.meetNowTitleInput).toHaveAttribute('placeholder', 'Enter a title');
+        await expect(meetings.meetNowParticipantsInput).toBeVisible();
+        await expect(meetings.meetNowStartButton).toBeVisible();
+        await expect(meetings.meetNowSchedulingFields).toHaveCount(0);
+
+        //Check both ways of closing a populated draft
+        for (const closeMethod of ['Close', 'Escape'] as const) {
+          await meetings.meetNowTitleInput.fill(MEETING_TITLE);
+          await meetings.addMeetNowParticipant(member.fullName);
+
+          await meetings.showMeetNowSelectedParticipants();
+          await expect(meetings.meetNowSelectedParticipants).toContainText(member.fullName);
+
+          // Close the participant dropdown before closing the modal.
+          await meetings.meetNowTitleInput.click();
+          await expect(meetings.meetNowParticipantsDropdown).toBeHidden();
+
+          if (closeMethod === 'Close') {
+            await meetings.closeMeetNowModal();
+          } else {
+            await meetings.closeMeetNowModalWithEscape();
+          }
+
+          await expect(meetings.meetNowModal).toBeHidden();
+          await expect(meetings.meetingEntries).toHaveCount(0);
+          await expect(meetings.emptyMeetingsTitle).toHaveText('No meetings yet.');
+
+          // Reopening must show an empty draft.
+          await meetings.openMeetNowModal();
+          await expect(meetings.meetNowTitleInput).toHaveValue('');
+
+          await meetings.meetNowParticipantsInput.click();
+        }
+      },
+    );
+
+    test(
+      'TC-11714,TC-11715,TC-11716,TC-11728:host validates an empty Meet now title,more than 64 characters error validation and starts a host-only meeting with a supported title',
+      {tag: ['@regression']},
+      async ({createUser, createTeam, createPage}) => {
+        const {owner} = await createMeetingsTeam(createUser, createTeam, 0, {conferenceCalling: true});
+        const [ownerPage] = await loginMeetingsUsers(createPage, [owner]);
+
+        const pages = PageManager.from(ownerPage).webapp.pages;
+        const meetings = pages.meetings();
+        const calling = pages.calling();
+
+        await meetings.openMeetingsTab();
+        await expect(meetings.emptyMeetingsTitle).toBeVisible();
+
+        let testFailed = false;
+
+        try {
+          await meetings.openMeetNowModal();
+
+          // An empty title must prevent meeting creation.
+          await expect(meetings.meetNowTitleInput).toHaveValue('');
+          await meetings.meetNowStartButton.click();
+
+          await expect(meetings.meetNowTitleRequiredError).toBeVisible();
+          await expect(meetings.meetNowModal).toBeVisible();
+          await expect(meetings.meetingEntries).toHaveCount(0);
+
+          // A title exceeding 64 characters must prevent meeting creation.
+          await meetings.meetNowTitleInput.fill(OVER_LIMIT_MEETING_TITLE);
+          await expect(meetings.meetNowTitleInput).toHaveValue(OVER_LIMIT_MEETING_TITLE);
+
+          await expect(meetings.meetNowTitleTooLongError).toBeVisible();
+          await expect(meetings.meetNowModal).toBeVisible();
+
+          // Text, special characters, and the emoji remain unchanged.
+          await meetings.meetNowTitleInput.fill(SUPPORTED_MEETING_TITLE);
+          await expect(meetings.meetNowTitleTooLongError).toBeHidden();
+
+          // Leave Participants untouched and start the meeting.
+          await meetings.meetNowStartButton.click();
+
+          await expect(meetings.meetNowModal).toBeHidden();
+          await expect(meetings.meetingPrepModal).toBeVisible();
+
+          await meetings.joinMeetingFromPrep();
+          await expect(calling.callCell).toBeVisible();
+        } catch (error) {
+          testFailed = true;
+          throw error;
+        } finally {
+          // Attempt to leave even if minimizing or an assertion fails.
+          try {
+            try {
+              await calling.minimizeCall({timeout: 2000});
+            } finally {
+              if (await calling.leaveCallButton.isVisible()) {
+                await calling.clickLeaveCallButton({timeout: 2000});
+              }
+
+              await expect(calling.callCell).toBeHidden({timeout: 2000});
+            }
+          } catch (cleanupError) {
+            if (!testFailed) {
+              throw cleanupError;
+            }
+          }
+        }
+      },
+    );
+
+    test(
+      'TC-11717: host can start a Meet now meeting with two invited participants',
+      {tag: ['@regression']},
+      async ({createUser, createTeam, createPage}) => {
+        const {owner, members} = await createMeetingsTeam(createUser, createTeam, 2, {conferenceCalling: true});
+        const [firstMember, secondMember] = members;
+
+        // Initialize all three MLS clients; only the host performs actions.
+        const [ownerPage] = await loginMeetingsUsers(createPage, [owner, ...members]);
+
+        const pages = PageManager.from(ownerPage).webapp.pages;
+        const meetings = pages.meetings();
+        const calling = pages.calling();
+
+        await meetings.openMeetingsTab();
+
+        let testFailed = false;
+
+        try {
+          await meetings.openMeetNowModal();
+          await meetings.meetNowTitleInput.fill(MEETING_TITLE);
+
+          // Select the first invitee and inspect Selected.
+          await meetings.addMeetNowParticipant(firstMember.fullName);
+          await meetings.showMeetNowSelectedParticipants();
+
+          await expect(meetings.meetNowSelectedParticipants).toContainText(firstMember.fullName);
+          await expect(meetings.meetNowSelectedParticipantItems).toHaveCount(1);
+
+          // Add another invitee and verify both remain selected.
+          await meetings.addMeetNowParticipant(secondMember.fullName);
+          await meetings.showMeetNowSelectedParticipants();
+
+          await expect(meetings.meetNowSelectedParticipants).toContainText(firstMember.fullName);
+          await expect(meetings.meetNowSelectedParticipants).toContainText(secondMember.fullName);
+          await expect(meetings.meetNowSelectedParticipantItems).toHaveCount(2);
+
+          // Close the picker before starting the meeting.
+          await meetings.meetNowTitleInput.click();
+          await expect(meetings.meetNowParticipantsDropdown).toBeHidden();
+
+          await meetings.meetNowStartButton.click();
+
+          await expect(meetings.meetNowModal).toBeHidden();
+          await expect(meetings.meetingPrepModal).toBeVisible();
+
+          await meetings.joinMeetingFromPrep();
+          await expect(calling.callCell).toBeVisible();
+        } catch (error) {
+          testFailed = true;
+          throw error;
+        } finally {
+          // Attempt to leave even if an assertion or minimizing fails.
+          try {
+            try {
+              await calling.minimizeCall({timeout: 2000});
+            } finally {
+              if (await calling.leaveCallButton.isVisible()) {
+                await calling.clickLeaveCallButton({timeout: 2000});
+              }
+
+              await expect(calling.callCell).toBeHidden({timeout: 2000});
+            }
+          } catch (cleanupError) {
+            if (!testFailed) {
+              throw cleanupError;
+            }
+
+            await test.info().attach('Cleanup error', {
+              body: cleanupError instanceof Error ? (cleanupError.stack ?? cleanupError.message) : String(cleanupError),
+              contentType: 'text/plain',
+            });
+          }
+        }
+      },
+    );
+
+    test(
+      'TC-11720:Invited participant can join an active Meet now meeting and see Attending',
+      {tag: ['@regression']},
+      async ({createUser, createTeam, createPage}) => {
+        const {owner, members} = await createMeetingsTeam(createUser, createTeam, 1, {conferenceCalling: true});
+        const member = members[0];
+
+        const [ownerPage, memberPage] = await loginMeetingsUsers(createPage, [owner, member]);
+
+        const ownerPages = PageManager.from(ownerPage).webapp.pages;
+        const memberPages = PageManager.from(memberPage).webapp.pages;
+
+        const ownerMeetings = ownerPages.meetings();
+        const memberMeetings = memberPages.meetings();
+        const ownerCalling = ownerPages.calling();
+        const memberCalling = memberPages.calling();
+
+        const details = createMeetingDetailsData(new Date(), await memberMeetings.getLocalTimeZone(), 0);
+
+        let testFailed = false;
+
+        try {
+          // Host creates the meeting and joins the call.
+          await ownerMeetings.startMeetNow(MEETING_TITLE, [member.fullName]);
+
+          await ownerMeetings.joinMeetingFromPrep();
+          await expect(ownerCalling.callCell).toBeVisible();
+
+          // The invited participant sees Join before attending.
+          await memberMeetings.openMeetingsTab();
+
+          const meeting = memberMeetings.meetingOccurrence(MEETING_TITLE, details.dayHeading);
+          const joinButton = memberMeetings.meetingJoinButton(meeting);
+          const attending = memberMeetings.meetingAttendingStatus(meeting);
+
+          await expect(meeting).toHaveCount(1);
+          await expect(joinButton).toBeVisible();
+          await expect(joinButton).toBeEnabled();
+          await expect(attending).toBeHidden();
+
+          // Participant joins through the preparation dialog.
+          await joinButton.click();
+          await memberMeetings.joinMeetingFromPrep();
+          await expect(memberCalling.callCell).toBeVisible();
+
+          // Keep the call active and verify the updated list status.
+          await memberCalling.minimizeCall();
+
+          await expect(meeting).toHaveCount(1);
+          await expect(attending).toBeVisible();
+          await expect(joinButton).toBeHidden();
+        } catch (error) {
+          testFailed = true;
+          throw error;
+        } finally {
+          // Attempt both cleanups and preserve the original test failure.
+          const cleanupErrors: unknown[] = [];
+
+          for (const calling of [memberCalling, ownerCalling]) {
+            try {
+              try {
+                await calling.minimizeCall({timeout: 2000});
+              } finally {
+                if (await calling.leaveCallButton.isVisible()) {
+                  await calling.clickLeaveCallButton({timeout: 2000});
+                }
+
+                await expect(calling.callCell).toBeHidden({timeout: 2000});
+              }
+            } catch (cleanupError) {
+              cleanupErrors.push(cleanupError);
+            }
+          }
+
+          if (cleanupErrors.length > 0) {
+            if (!testFailed) {
+              throw cleanupErrors[0];
+            }
+
+            await test.info().attach('Cleanup errors', {
+              body: cleanupErrors
+                .map(error => {
+                  return error instanceof Error ? (error.stack ?? error.message) : String(error);
+                })
+                .join('\n\n'),
+              contentType: 'text/plain',
+            });
+          }
+        }
+      },
+    );
+
+    test(
+      'TC-11721:Host sees a connection error when Meet now creation fails',
+      {tag: ['@regression']},
+      async ({createUser, createTeam, createPage}) => {
+        const {owner} = await createMeetingsTeam(createUser, createTeam, 0);
+        const [ownerPage] = await loginMeetingsUsers(createPage, [owner]);
+
+        const {pages, modals} = PageManager.from(ownerPage).webapp;
+        const meetings = pages.meetings();
+        const errorDialog = modals.acknowledge();
+
+        await meetings.openMeetNowModal();
+        await meetings.meetNowTitleInput.fill(MEETING_TITLE);
+
+        const creationRequest = await holdMeetingCreationRequest(ownerPage);
+
+        try {
+          await meetings.meetNowStartButton.click();
+
+          // Hold the request so the loading state can be checked.
+          await expect
+            .poll(() => {
+              return creationRequest.getRequestCount();
+            })
+            .toBe(1);
+
+          await expect(meetings.meetNowStartButton).toBeDisabled();
+          await expect(meetings.meetNowLoadingIndicator).toBeVisible();
+
+          // Simulate a connection failure for this request.
+          await creationRequest.fail();
+
+          await expect(errorDialog.modalTitle).toHaveText('Could not start meeting');
+          await expect(errorDialog.modalText).toHaveText(
+            'Something went wrong while starting the meeting. Please try again.',
+          );
+
+          await errorDialog.clickAction();
+
+          // The failed creation must not open preparation or enter a call.
+          await expect(meetings.meetNowModal).toBeVisible();
+          await expect(meetings.meetNowStartButton).toBeEnabled();
+          await expect(meetings.meetingPrepModal).toBeHidden();
+          await expect(meetings.meetingEntries).toHaveCount(0);
+        } finally {
+          await creationRequest.dispose();
+        }
+      },
+    );
+
+    test(
+      'TC-11722:Host cannot create duplicate Meet now meetings by clicking Start Meeting repeatedly',
+      {tag: ['@regression']},
+      async ({createUser, createTeam, createPage}) => {
+        const {owner} = await createMeetingsTeam(createUser, createTeam, 0, {conferenceCalling: true});
+        const [ownerPage] = await loginMeetingsUsers(createPage, [owner]);
+
+        const pages = PageManager.from(ownerPage).webapp.pages;
+        const meetings = pages.meetings();
+        const calling = pages.calling();
+
+        const details = createMeetingDetailsData(new Date(), await meetings.getLocalTimeZone(), 0);
+
+        await meetings.openMeetNowModal();
+        await meetings.meetNowTitleInput.fill(MEETING_TITLE);
+
+        const creationRequest = await holdMeetingCreationRequest(ownerPage);
+        let testFailed = false;
+
+        try {
+          // Send rapid clicks while the creation request is held.
+          await meetings.meetNowStartButton.click({clickCount: 3});
+
+          await expect
+            .poll(() => {
+              return creationRequest.getRequestCount();
+            })
+            .toBe(1);
+
+          await expect(meetings.meetNowStartButton).toBeDisabled();
+
+          // Allow creation to finish.
+          const response = await creationRequest.release();
+
+          expect(response.ok()).toBe(true);
+          await expect(meetings.meetNowModal).toBeHidden();
+
+          await meetings.joinMeetingFromPrep();
+          await expect(calling.callCell).toHaveCount(1);
+          await expect(calling.callCell).toBeVisible();
+
+          // Verify one meeting while the host remains in the call.
+          await calling.minimizeCall();
+
+          const meeting = meetings.meetingOccurrence(MEETING_TITLE, details.dayHeading);
+
+          await expect(meeting).toHaveCount(1);
+          await expect(meetings.meetingEntries).toHaveCount(1);
+          expect(creationRequest.getRequestCount()).toBe(1);
+        } catch (error) {
+          testFailed = true;
+          throw error;
+        } finally {
+          try {
+            try {
+              await creationRequest.dispose();
+            } finally {
+              try {
+                await calling.minimizeCall({timeout: 2000});
+              } finally {
+                if (await calling.leaveCallButton.isVisible()) {
+                  await calling.clickLeaveCallButton({timeout: 2000});
+                }
+
+                await expect(calling.callCell).toBeHidden({timeout: 2000});
+              }
+            }
+          } catch (cleanupError) {
+            if (!testFailed) {
+              throw cleanupError;
+            }
+
+            await test.info().attach('Cleanup error', {
+              body: cleanupError instanceof Error ? (cleanupError.stack ?? cleanupError.message) : String(cleanupError),
+              contentType: 'text/plain',
+            });
+          }
         }
       },
     );
@@ -1129,7 +1555,7 @@ test.describe('Meetings', () => {
 
       await meetings.openEditMeetingModal(DAILY_ONGOING_TITLE);
       await meetings.configureOngoingMeetingTimes();
-      await expect(meetings.startInPastError()).toBeHidden();
+      await expect(meetings.startInPastError).toBeHidden();
       await meetings.submitScheduleMeetingModal();
       await meetings.waitForMeetingInList(DAILY_ONGOING_TITLE);
     });
@@ -1252,8 +1678,8 @@ test.describe('Meetings', () => {
       await ownerMeetings.scheduleMeeting(MEETING_TITLE, [member.fullName]);
 
       await memberMeetings.waitForNotificationContaining(`Invitation: ${MEETING_TITLE}`);
-      await expect(memberMeetings.notificationCards()).toHaveCount(1);
-      await expect(memberMeetings.notificationCards()).not.toContainText(`Update: ${MEETING_TITLE}`);
+      await expect(memberMeetings.notificationCards).toHaveCount(1);
+      await expect(memberMeetings.notificationCards).not.toContainText(`Update: ${MEETING_TITLE}`);
     });
 
     test('each invitee gets exactly one invitation', async ({createUser, createTeam, createPage}) => {
@@ -1277,8 +1703,8 @@ test.describe('Meetings', () => {
         secondMemberMeetings.waitForNotificationContaining(`Invitation: ${MEETING_TITLE}`),
       ]);
 
-      await expect(firstMemberMeetings.notificationCards()).toHaveCount(1);
-      await expect(secondMemberMeetings.notificationCards()).toHaveCount(1);
+      await expect(firstMemberMeetings.notificationCards).toHaveCount(1);
+      await expect(secondMemberMeetings.notificationCards).toHaveCount(1);
     });
 
     test('invitee sees an update after a title change', async ({createUser, createTeam, createPage}) => {
@@ -1302,7 +1728,7 @@ test.describe('Meetings', () => {
       await memberMeetings.waitForNotificationContaining(`Update: ${UPDATED_MEETING_TITLE}`);
       await expect(memberMeetings.notificationCardContaining(`Update: ${UPDATED_MEETING_TITLE}`)).toHaveCount(1);
       await expect(memberMeetings.notificationCardContaining(`Invitation: ${UPDATED_MEETING_TITLE}`)).toHaveCount(0);
-      await expect(memberMeetings.notificationCards()).toHaveCount(1);
+      await expect(memberMeetings.notificationCards).toHaveCount(1);
     });
 
     test('invitee sees an update after a time change', async ({createUser, createTeam, createPage}) => {
@@ -1326,7 +1752,7 @@ test.describe('Meetings', () => {
       await memberMeetings.waitForNotificationContaining(`Update: ${MEETING_TITLE}`);
       await expect(memberMeetings.notificationCardContaining(`Update: ${MEETING_TITLE}`)).toHaveCount(1);
       await expect(memberMeetings.notificationCardContaining(`Invitation: ${MEETING_TITLE}`)).toHaveCount(0);
-      await expect(memberMeetings.notificationCards()).toHaveCount(1);
+      await expect(memberMeetings.notificationCards).toHaveCount(1);
     });
 
     test('a newly added participant gets an invitation, existing ones do not', async ({
@@ -1381,9 +1807,9 @@ test.describe('Meetings', () => {
 
       await firstMemberMeetings.waitForMeetingAbsentFromList(MEETING_TITLE);
       await firstMemberMeetings.waitForNotificationContaining(`Canceled: ${MEETING_TITLE}`);
-      await expect(firstMemberMeetings.notificationCards()).toHaveCount(1);
-      await expect(firstMemberMeetings.notificationCards()).not.toContainText(`Invitation: ${MEETING_TITLE}`);
-      await expect(firstMemberMeetings.notificationCards()).not.toContainText(`Update: ${MEETING_TITLE}`);
+      await expect(firstMemberMeetings.notificationCards).toHaveCount(1);
+      await expect(firstMemberMeetings.notificationCards).not.toContainText(`Invitation: ${MEETING_TITLE}`);
+      await expect(firstMemberMeetings.notificationCards).not.toContainText(`Update: ${MEETING_TITLE}`);
     });
 
     test('re-adding someone sends a new invitation', async ({createUser, createTeam, createPage}) => {
@@ -1420,7 +1846,7 @@ test.describe('Meetings', () => {
       createTeam,
       createPage,
     }) => {
-      const {owner, members} = await createMeetingsTeam(createUser, createTeam, 5);
+      const {owner, members} = await createMeetingsTeam(createUser, createTeam, 5, {conferenceCalling: true});
       const [ownerPage] = await loginMeetingsUsers(createPage, [owner, ...members]);
       const ownerPages = PageManager.from(ownerPage).webapp.pages;
       const ownerModals = PageManager.from(ownerPage).webapp.modals;
