@@ -50,6 +50,7 @@ interface CallParticipantsListItemProps {
   expanded?: boolean;
   controlsId?: string;
   subtitle?: string;
+  nameAccessory?: React.ReactNode;
 }
 
 export const CallParticipantsListItem: FunctionComponent<CallParticipantsListItemProps> = ({
@@ -63,6 +64,7 @@ export const CallParticipantsListItem: FunctionComponent<CallParticipantsListIte
   expanded,
   controlsId,
   subtitle,
+  nameAccessory,
 }: CallParticipantsListItemProps) => {
   const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {user} = callParticipant;
@@ -131,6 +133,7 @@ export const CallParticipantsListItem: FunctionComponent<CallParticipantsListIte
         <CallParticipantItemContent
           isAudioEstablished={isAudioEstablished}
           subtitle={subtitle}
+          nameAccessory={nameAccessory}
           user={user}
           isSelf={isSelf}
           showContextMenu={showContextMenu}

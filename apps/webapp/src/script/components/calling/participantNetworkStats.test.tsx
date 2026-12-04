@@ -8,7 +8,6 @@ import type {NetworkQualityInterval} from '../../repositories/calling/networkQua
 import {
   ParticipantNetworkStats,
   ParticipantNetworkStatsProvider,
-  NetworkStatsToolbarButton,
 } from './participantNetworkStats';
 import type {ParticipantNetworkSample} from '../../repositories/calling/networkStats.types';
 import {
@@ -69,14 +68,12 @@ describe('connection statistics integration', () => {
       expect(within(screen.getByRole('region', {name: 'Video statistics'})).getByText('No video')).toBeInTheDocument();
       expect(screen.queryByText('-1%')).not.toBeInTheDocument();
     });
-    it('shares interval and Off state between settings and the toolbar and re-enables collection', async () => {
+    it('supports Off and re-enables collection through the settings', async () => {
       const user = userEvent.setup();
-      const press = jest.fn<void, []>();
       const Wrapper = (): ReactNode => {
         const [interval, setInterval] = useState<NetworkQualityInterval>(10);
         return (
           <ParticipantNetworkStatsProvider intervalSeconds={interval} onIntervalChange={setInterval}>
-            <NetworkStatsToolbarButton expanded onPress={press} />
             <ParticipantNetworkStats name="Me" isSelf sections="connection" sample={selfSample} />
           </ParticipantNetworkStatsProvider>
         );
@@ -94,12 +91,9 @@ describe('connection statistics integration', () => {
       expect(off).toHaveTextContent('Statistics are off.');
       expect(off.parentElement?.firstElementChild).toBe(off);
       expect(screen.queryByRole('img', {name: /history over/})).not.toBeInTheDocument();
-      const button = screen.getByRole('button', {name: 'Connection statistics (Off)'});
-      expect(button).toHaveTextContent('Off');
-      await user.click(button);
-      expect(press).toHaveBeenCalledTimes(1);
+      expect(select).toHaveValue('0');
       await user.selectOptions(select, '5');
-      expect(screen.getByRole('button', {name: 'Connection statistics'})).not.toHaveTextContent('Off');
+      expect(select).toHaveValue('5');
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
     });
     it('retains the selected interval when updating it fails', async () => {

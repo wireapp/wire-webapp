@@ -40,6 +40,7 @@ interface CallParticipantItemContentProps {
   isAudioEstablished: boolean;
   isSelf?: boolean;
   subtitle?: string;
+  nameAccessory?: React.ReactNode;
   showContextMenu: boolean;
   onDropdownClick: (event: React.MouseEvent<HTMLButtonElement>) => void;
 }
@@ -49,6 +50,7 @@ export const CallParticipantItemContent: FunctionComponent<CallParticipantItemCo
   isAudioEstablished,
   isSelf = false,
   subtitle,
+  nameAccessory,
   showContextMenu,
   onDropdownClick,
 }: CallParticipantItemContentProps) => {
@@ -61,6 +63,7 @@ export const CallParticipantItemContent: FunctionComponent<CallParticipantItemCo
         <div css={nameWrapper(isAudioEstablished)}>
           <UserInfo user={user} css={[ellipsis]} dataUieName="status-name" />
           {isSelf && <div css={selfIndicator}>{selfString}</div>}
+          {nameAccessory}
           {isAudioEstablished && showContextMenu && (
             <button
               data-hover-class="chevron-icon"

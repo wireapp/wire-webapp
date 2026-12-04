@@ -25,6 +25,7 @@ import cx from 'classnames';
 import {container} from 'tsyringe';
 
 import {CallingParticipantList} from './callingCell/callIngParticipantList';
+import {CallNetworkStatsPopover} from './callNetworkStatsPopover';
 import {CallSecurityLine} from './callSecurityLine/callSecurityLine';
 import {
   classifiedBarStyles,
@@ -203,18 +204,23 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
   };
 
   const [isParticipantsListOpen, toggleParticipantsList] = useToggleState(false);
-  const [isStatsListOpen, setIsStatsListOpen] = useState(false);
-  const toggleStatsList = (): void => {
-    setIsStatsListOpen(open => {
-      return !open;
-    });
+  const [isStatsDetailsOpen, setStatsDetailsOpen] = useState(false);
+  const [statsContainer, setStatsContainer] = useState<HTMLDivElement | null>(null);
+  const [isConnectionStatsOpen, setIsConnectionStatsOpen] = useState(false);
+  const onConnectionStatsOpenChange = (open: boolean): void => {
+    setIsConnectionStatsOpen(open);
+    if (!open) {
+      return;
+    }
+    setStatsDetailsOpen(false);
     if (isParticipantsListOpen) {
       toggleParticipantsList();
     }
     setIsBackgroundSidebarOpen(false);
   };
   const toggleParticipantSidebar = (): void => {
-    setIsStatsListOpen(false);
+    setStatsDetailsOpen(false);
+    setIsConnectionStatsOpen(false);
     setIsBackgroundSidebarOpen(false);
     toggleParticipantsList();
   };
@@ -224,7 +230,8 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
   const backgroundSidebarHandler = (newValue: boolean): void => {
     setIsBackgroundSidebarOpen(newValue);
     if (newValue) {
-      setIsStatsListOpen(false);
+      setStatsDetailsOpen(false);
+      setIsConnectionStatsOpen(false);
       if (isParticipantsListOpen) {
         toggleParticipantsList();
       }
@@ -380,13 +387,41 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
             >
               <h2 className="video-remote-title">{conversationName}</h2>
 
-              <div data-uie-name="video-timer" className="video-timer label-xs">
+              <div
+                data-uie-name="video-timer"
+                className="video-timer label-xs"
+                css={{display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 6}}
+              >
                 <CallSecurityLine
                   callConnectionState={callConnectionState}
                   participants={participants}
                   startedAt={startedAt}
                   brandName={brandName}
                   supportUrl={callEncryptionSupportUrl}
+                />
+                <CallNetworkStatsPopover
+                  detailsContainer={statsContainer}
+                  detailsVisible={isStatsDetailsOpen}
+                  onDetailsOpenChange={open => {
+                    setStatsDetailsOpen(open);
+                    if (open) {
+                      setIsConnectionStatsOpen(false);
+                      setIsBackgroundSidebarOpen(false);
+                      if (isParticipantsListOpen) {
+                        toggleParticipantsList();
+                      }
+                    }
+                  }}
+                  selfParticipant={selfParticipant}
+                  participants={[
+                    selfParticipant,
+                    ...participants.filter(participant => {
+                      return participant !== selfParticipant;
+                    }),
+                  ]}
+                  isSelfVerified={selfUser?.is_verified()}
+                  isOpen={isConnectionStatsOpen}
+                  onOpenChange={onConnectionStatsOpenChange}
                 />
               </div>
             </div>
@@ -471,26 +506,16 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
             />
           )}
 
-          {isMobile && (isParticipantsListOpen || isStatsListOpen) && (
+          {isMobile && isParticipantsListOpen && (
             <CallingParticipantList
               handRaisedParticipants={handRaisedParticipants}
               callingRepository={callingRepository}
               conversation={conversation}
-              participants={
-                isStatsListOpen
-                  ? [
-                      selfParticipant,
-                      ...participants.filter(participant => {
-                        return participant !== selfParticipant && !participant.user.isMe;
-                      }),
-                    ]
-                  : participants
-              }
-              showStats={isStatsListOpen}
+              participants={participants}
               isModerator={isModerator}
               isSelfVerified={selfUser?.is_verified()}
               showParticipants={true}
-              onClose={isStatsListOpen ? toggleStatsList : toggleParticipantSidebar}
+              onClose={toggleParticipantSidebar}
             />
           )}
           {isMobile && isBackgroundSidebarOpen && (
@@ -549,8 +574,6 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
               isMuted={isMuted}
               isParticipantsListOpen={isParticipantsListOpen}
               toggleParticipantsList={toggleParticipantSidebar}
-              isStatsListOpen={isStatsListOpen}
-              toggleStatsList={toggleStatsList}
               canShareScreen={canShareScreen}
               conversation={conversation}
               mediaDevicesHandler={mediaDevicesHandler}
@@ -575,26 +598,25 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
           </>
         )}
       </div>
-      {!isMobile && (isParticipantsListOpen || isStatsListOpen) && (
+      <div
+        ref={setStatsContainer}
+        css={{
+          display: isStatsDetailsOpen ? 'flex' : 'none',
+          minHeight: 0,
+          flexShrink: 0,
+          ...(isMobile && {position: 'absolute', inset: 0, zIndex: 2, '& > aside': {width: '100%'}}),
+        }}
+      />
+      {!isMobile && isParticipantsListOpen && (
         <CallingParticipantList
           handRaisedParticipants={handRaisedParticipants}
           callingRepository={callingRepository}
           conversation={conversation}
-          participants={
-            isStatsListOpen
-              ? [
-                  selfParticipant,
-                  ...participants.filter(participant => {
-                    return participant !== selfParticipant && !participant.user.isMe;
-                  }),
-                ]
-              : participants
-          }
-          showStats={isStatsListOpen}
+          participants={participants}
           isModerator={isModerator}
           isSelfVerified={selfUser?.is_verified()}
           showParticipants={true}
-          onClose={isStatsListOpen ? toggleStatsList : toggleParticipantSidebar}
+          onClose={toggleParticipantSidebar}
         />
       )}
       {!isMobile && isBackgroundSidebarOpen && (

@@ -70,7 +70,6 @@ import {GridIcon} from '../../../uiKit/dataDisplay/icon/gridIcon';
 import {ImageIcon} from '../../../uiKit/dataDisplay/icon/imageIcon';
 import {MoreIcon} from '../../../uiKit/dataDisplay/icon/moreIcon';
 import {RaiseHandIcon} from '../../../uiKit/dataDisplay/icon/raiseHandIcon';
-import {StatisticsIcon} from '../../../uiKit/dataDisplay/icon/statisticsIcon';
 import {TabIndex} from '../../../uiKit/utils/enums';
 import {QUERY} from '../../../uiKit/utils/mediaQueries';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
@@ -78,7 +77,6 @@ import {handleKeyDown, isEscapeKey, KEY} from '../../../util/keyboardUtil';
 import {CallViewTab} from '../../../viewModel/callingViewModel';
 import {WebAppEvents} from '../../../webAppEvents';
 import * as Icon from '../../icon';
-import {NetworkStatsToolbarButton, translateStatsLabel, useNetworkStatsSettings} from '../participantNetworkStats';
 
 type BackgroundOptionValue = 'none' | 'blur-high' | 'blur-low' | 'virtual' | 'settings';
 
@@ -160,8 +158,6 @@ interface VideoControlsProps {
   isMuted: boolean;
   isParticipantsListOpen: boolean;
   toggleParticipantsList: () => void;
-  isStatsListOpen?: boolean;
-  toggleStatsList?: () => void;
   canShareScreen: boolean;
   conversation: Conversation;
   mediaDevicesHandler: MediaDevicesHandler;
@@ -191,8 +187,6 @@ export const VideoControls: FunctionComponent<VideoControlsProps> = ({
   isMuted,
   isParticipantsListOpen,
   toggleParticipantsList,
-  isStatsListOpen = false,
-  toggleStatsList,
   canShareScreen,
   conversation,
   minimize,
@@ -214,7 +208,6 @@ export const VideoControls: FunctionComponent<VideoControlsProps> = ({
   callState = container.resolve(CallState),
 }: VideoControlsProps) => {
   const {translate} = useApplicationContext();
-  const {intervalSeconds: statsInterval} = useNetworkStatsSettings();
   const selfParticipant = call.getSelfParticipant();
   const {
     sharesScreen: selfSharesScreen,
@@ -609,17 +602,6 @@ export const VideoControls: FunctionComponent<VideoControlsProps> = ({
           },
         },
         ...emojiBarEntry,
-        ...(toggleStatsList !== undefined
-          ? [
-              {
-                click: toggleStatsList,
-                label: translateStatsLabel('Connection statistics') + (statsInterval === 0 ? ' (Off)' : ''),
-                icon: () => {
-                  return <StatisticsIcon width={16} height={16} />;
-                },
-              } satisfies ContextMenuEntry,
-            ]
-          : []),
         {
           click: toggleParticipantsList,
           label: isParticipantsListOpen
@@ -638,7 +620,7 @@ export const VideoControls: FunctionComponent<VideoControlsProps> = ({
     }, WebAppEvents.PROPERTIES.UPDATE.CALL.ENABLE_PRESS_SPACE_TO_UNMUTE) === true;
   const isPressSpaceToUnmuteEnabled = isPressSpaceToUnmutePreferenceEnabled && isPressSpaceToUnmuteEnable;
 
-  const isMoreInteractionsMenuActive = isParticipantsListOpen || isStatsListOpen || showEmojisBar || isSelfHandRaised;
+  const isMoreInteractionsMenuActive = isParticipantsListOpen || showEmojisBar || isSelfHandRaised;
 
   const isInCallHandRaiseControlVisible = isInCallHandRaiseEnable && !is1to1Conversation;
 
@@ -1019,11 +1001,6 @@ export const VideoControls: FunctionComponent<VideoControlsProps> = ({
 
         {isDesktop && (
           <>
-            <li className="video-controls__item">
-              {toggleStatsList !== undefined && (
-                <NetworkStatsToolbarButton expanded={isStatsListOpen} onPress={toggleStatsList} />
-              )}
-            </li>
             {isInCallHandRaiseControlVisible && (
               <li className="video-controls__item">
                 <button

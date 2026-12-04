@@ -17,7 +17,7 @@
  *
  */
 
-import React, {useEffect, useId, useState, type FunctionComponent, type ReactNode} from 'react';
+import React, {useId, type FunctionComponent, type ReactNode} from 'react';
 
 import cx from 'classnames';
 import {noop} from 'noop-esm';
@@ -40,7 +40,8 @@ import {sortUsersByPriority} from '../../../../util/stringUtil';
 import {FadingScrollbar} from '../../../fadingScrollbar';
 import * as Icon from '../../../icon';
 import {CallParticipantsListItem} from '../../callParticipantsListItem';
-import {ParticipantNetworkStats, translateStatsLabel} from '../../participantNetworkStats';
+import {NetworkStatsSignal} from '../../networkStatsSignal';
+import {ParticipantNetworkStats} from '../../participantNetworkStats';
 
 interface CallingParticipantListProps {
   callingRepository: Pick<CallingRepository, 'sendModeratorMute'>;
@@ -50,7 +51,6 @@ interface CallingParticipantListProps {
   participants: Participant[];
   handRaisedParticipants: Participant[];
   showParticipants?: boolean;
-  showStats?: boolean;
   onClose: () => void;
 }
 
@@ -62,45 +62,9 @@ export const CallingParticipantList: FunctionComponent<CallingParticipantListPro
   participants,
   handRaisedParticipants,
   showParticipants,
-  showStats = false,
   onClose,
 }: CallingParticipantListProps) => {
   const {translate} = useApplicationContext();
-  const selfParticipant = participants.find(participant => {
-    return participant.user.isMe;
-  });
-  const [, refresh] = useState(0);
-  const [expanded, setExpanded] = useState<Participant | null>(null);
-  useEffect(() => {
-    if (!showStats) {
-      return;
-    }
-    const subscriptions = participants.flatMap(participant => {
-      return [
-        participant.sharesScreen,
-        participant.sharesCamera,
-        participant.isAudioEstablished,
-        participant.isMuted,
-        participant.user.name,
-      ].map(value => {
-        return value.subscribe(
-          () => {
-            return refresh(revision => {
-              return revision + 1;
-            });
-          },
-          undefined,
-          'change',
-        );
-      });
-    });
-    return () => {
-      subscriptions.forEach(subscription => {
-        subscription.dispose();
-      });
-    };
-  }, [participants, showStats]);
-
   const getParticipantContext = (event: React.MouseEvent<HTMLDivElement>, participant: Participant): void => {
     event.preventDefault();
 
@@ -150,13 +114,7 @@ export const CallingParticipantList: FunctionComponent<CallingParticipantListPro
             <Icon.CloseIcon />
           </button>
         </div>
-        {showStats && (
-          <p css={[labelStyles, {borderBottom: '1px solid var(--border-color)', margin: 0}]}>
-            {translateStatsLabel('Connection statistics')}
-          </p>
-        )}
-        {showStats && selfParticipant !== undefined && <SelfConnectionStats participant={selfParticipant} />}
-        {!showStats && handRaisedParticipants.length > 0 && (
+        {handRaisedParticipants.length > 0 && (
           <>
             <p css={labelWithIconStyles}>
               {translate('videoCallOverlayParticipantsRaisedHandListLabel', {count: handRaisedParticipants.length})}
@@ -185,52 +143,26 @@ export const CallingParticipantList: FunctionComponent<CallingParticipantListPro
             </ul>
           </>
         )}
-        <p
-          css={[
-            labelStyles,
-            showStats && {borderTop: '1px solid var(--border-color)', margin: 0, fontSize: 13, fontWeight: 600},
-          ]}
-        >
-          {showStats
-            ? translateStatsLabel('Participant statistics')
-            : translate('videoCallOverlayParticipantsListLabel', {count: participants.length})}
-        </p>
+        <p css={labelStyles}>{translate('videoCallOverlayParticipantsListLabel', {count: participants.length})}</p>
         <ul className="call-ui__participant-list" data-uie-name="list-call-ui-participants">
           {participants
             .slice()
             .toSorted((participantA, participantB) => {
-              return showStats
-                ? compareStatsParticipants(participantA, participantB)
-                : sortUsersByPriority(participantA.user, participantB.user);
+              return sortUsersByPriority(participantA.user, participantB.user);
             })
             .map((participant, index, participantsArray) => {
               return (
                 <li key={participant.clientId} className="call-ui__participant-list__participant">
-                  {showStats ? (
-                    <ParticipantStatsRow
-                      participant={participant}
-                      isSelfVerified={isSelfVerified}
-                      expanded={expanded === participant}
-                      onToggle={() => {
-                        return setExpanded(current => {
-                          return current === participant ? null : participant;
-                        });
-                      }}
-                    />
-                  ) : (
-                    <>
-                      <CallParticipantsListItem
-                        key={participant.clientId}
-                        callParticipant={participant}
-                        isSelfVerified={isSelfVerified}
-                        showContextMenu={isModerator === true}
-                        onContextMenu={event => {
-                          return getParticipantContext(event, participant);
-                        }}
-                        isLast={participantsArray.length === index}
-                      />
-                    </>
-                  )}
+                  <CallParticipantsListItem
+                    key={participant.clientId}
+                    callParticipant={participant}
+                    isSelfVerified={isSelfVerified}
+                    showContextMenu={isModerator === true}
+                    onContextMenu={event => {
+                      return getParticipantContext(event, participant);
+                    }}
+                    isLast={participantsArray.length === index}
+                  />
                 </li>
               );
             })}
@@ -269,7 +201,7 @@ export const compareStatsParticipants = (first: Participant, second: Participant
   return first.user.name().localeCompare(second.user.name(), undefined, {sensitivity: 'base'});
 };
 
-const ParticipantStatsRow = ({
+export const ParticipantStatsRow = ({
   participant,
   expanded,
   onToggle,
@@ -280,25 +212,13 @@ const ParticipantStatsRow = ({
   expanded: boolean;
   onToggle: () => void;
 }): ReactNode => {
-  const {networkStats, networkStatsHistory, sharesScreen, sharesCamera, isAudioEstablished, isMuted} =
-    useKoSubscribableChildren(participant, [
-      'networkStats',
-      'networkStatsHistory',
-      'sharesScreen',
-      'sharesCamera',
-      'isAudioEstablished',
-      'isMuted',
-    ]);
+  const {networkStats, networkStatsHistory, sharesScreen} = useKoSubscribableChildren(participant, [
+    'networkStats',
+    'networkStatsHistory',
+    'sharesScreen',
+  ]);
   const {name} = useKoSubscribableChildren(participant.user, ['name']);
   const id = useId();
-  let mediaLabel = 'No active media';
-  if (sharesScreen) {
-    mediaLabel = 'Screenshare';
-  } else if (sharesCamera) {
-    mediaLabel = 'Video';
-  } else if (isAudioEstablished && !isMuted) {
-    mediaLabel = 'Audio';
-  }
   return (
     <>
       <CallParticipantsListItem
@@ -309,13 +229,13 @@ const ParticipantStatsRow = ({
         onToggle={onToggle}
         expanded={expanded}
         controlsId={id}
-        subtitle={`${translateStatsLabel(mediaLabel)} · ${translateStatsLabel(participant.user.isMe ? 'Sending' : 'Receiving')}`}
+        nameAccessory={<NetworkStatsSignal sample={networkStats} />}
       />
       <div id={id} hidden={!expanded}>
         {expanded && (
           <ParticipantNetworkStats
             name={name}
-            isSelf={participant.user.isMe}
+            isSelf={false}
             sample={networkStats}
             history={networkStatsHistory}
             isScreensharing={sharesScreen}
@@ -324,21 +244,5 @@ const ParticipantStatsRow = ({
         )}
       </div>
     </>
-  );
-};
-
-const SelfConnectionStats = ({participant}: {participant: Participant}): ReactNode => {
-  const {networkStats, networkStatsHistory} = useKoSubscribableChildren(participant, [
-    'networkStats',
-    'networkStatsHistory',
-  ]);
-  return (
-    <ParticipantNetworkStats
-      name={translateStatsLabel('My connection')}
-      isSelf
-      sample={networkStats}
-      history={networkStatsHistory}
-      sections="connection"
-    />
   );
 };

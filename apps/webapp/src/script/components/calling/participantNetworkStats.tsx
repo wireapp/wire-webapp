@@ -22,7 +22,7 @@ import {createContext, useContext, useEffect, useState, type ReactNode} from 're
 import {QUALITY} from '@wireapp/avs';
 
 import {NetworkStatsChart, historyColors, summarizeNetworkMedia} from './networkStatsChart';
-import {networkStatsPanel, networkStatsRows, networkStatsToolbarIcon} from './participantNetworkStats.styles';
+import {networkStatsPanel, networkStatsRows} from './participantNetworkStats.styles';
 
 import {
   DEFAULT_NETWORK_QUALITY_INTERVAL,
@@ -39,14 +39,18 @@ import {
   NETWORK_STATS_HISTORY_WINDOW_MS,
   type NetworkStatsHistoryEntry,
 } from '../../repositories/calling/networkStatsHistory';
+import type {Participant} from '../../repositories/calling/participant';
 import {ChevronDownIcon} from '../../uiKit/dataDisplay/icon/chevronDownIcon';
-import {StatisticsIcon} from '../../uiKit/dataDisplay/icon/statisticsIcon';
 import {translate} from '../../util/localizerUtil/translate';
 import type {TranslationKey} from '../../util/localizerUtil/translationTypes';
 
 type NetworkStatsSettings = {
   intervalSeconds?: NetworkQualityInterval;
   onIntervalChange?: (interval: NetworkQualityInterval) => void;
+  showOnTiles?: boolean;
+  onShowOnTilesChange?: (show: boolean) => void;
+  requestedParticipant?: Participant | null;
+  onParticipantRequest?: (participant: Participant | null) => void;
 };
 const NetworkStatsContext = createContext<NetworkStatsSettings>({intervalSeconds: DEFAULT_NETWORK_QUALITY_INTERVAL});
 
@@ -54,9 +58,22 @@ export const ParticipantNetworkStatsProvider = ({
   children,
   intervalSeconds = DEFAULT_NETWORK_QUALITY_INTERVAL,
   onIntervalChange,
-}: {children: ReactNode} & NetworkStatsSettings): ReactNode => {
+}: {children: ReactNode} & Pick<NetworkStatsSettings, 'intervalSeconds' | 'onIntervalChange'>): ReactNode => {
+  const [showOnTiles, setShowOnTiles] = useState(false);
+  const [requestedParticipant, setRequestedParticipant] = useState<Participant | null>(null);
   return (
-    <NetworkStatsContext.Provider value={{intervalSeconds, onIntervalChange}}>{children}</NetworkStatsContext.Provider>
+    <NetworkStatsContext.Provider
+      value={{
+        intervalSeconds,
+        onIntervalChange,
+        showOnTiles,
+        onShowOnTilesChange: setShowOnTiles,
+        requestedParticipant,
+        onParticipantRequest: setRequestedParticipant,
+      }}
+    >
+      {children}
+    </NetworkStatsContext.Provider>
   );
 };
 
@@ -123,6 +140,13 @@ const qualityColors: Record<number, string> = {
   [QUALITY.POOR]: '#c62828',
   [QUALITY.NETWORK_PROBLEM]: '#c62828',
   [QUALITY.RECONNECTING]: '#c62828',
+};
+
+export const networkQualityStatus = (quality: number | null | undefined): {label: string; color: string} => {
+  return {
+    label: quality == null ? 'Unknown' : (qualityLabels[quality] ?? 'Unknown'),
+    color: quality == null ? 'var(--gray-60)' : (qualityColors[quality] ?? 'var(--gray-60)'),
+  };
 };
 const decimalPlaces = 2;
 const bitsPerKilobit = 1000;
@@ -285,26 +309,6 @@ export const useNetworkStatsSettings = (): NetworkStatsSettings => {
   return useContext(NetworkStatsContext);
 };
 
-export const NetworkStatsToolbarButton = ({expanded, onPress}: {expanded: boolean; onPress: () => void}): ReactNode => {
-  const {intervalSeconds} = useContext(NetworkStatsContext);
-  const isOff = intervalSeconds === 0;
-  const label = translateStatsLabel('Connection statistics');
-  return (
-    <button
-      type="button"
-      className={expanded ? 'video-controls__button_primary active' : 'video-controls__button_primary'}
-      aria-label={isOff ? `${label} (Off)` : label}
-      aria-expanded={expanded}
-      onClick={onPress}
-    >
-      <span css={networkStatsToolbarIcon(isOff)}>
-        <StatisticsIcon width={18} height={18} aria-hidden="true" />
-        {isOff && <span aria-hidden="true">Off</span>}
-      </span>
-    </button>
-  );
-};
-
 export const ParticipantNetworkStats = ({
   name,
   isSelf,
@@ -312,10 +316,14 @@ export const ParticipantNetworkStats = ({
   history = [],
   isScreensharing = false,
   sections = 'all',
+  connectionSummary = false,
+  compactSettings = false,
 }: {
   name: string;
   isSelf: boolean;
-  sections?: 'all' | 'connection' | 'media';
+  sections?: 'all' | 'connection' | 'media' | 'settings';
+  connectionSummary?: boolean;
+  compactSettings?: boolean;
   sample?: ParticipantNetworkSample;
   history?: NetworkStatsHistoryEntry[];
   isScreensharing?: boolean;
@@ -343,8 +351,7 @@ export const ParticipantNetworkStats = ({
     ((sample.quality !== null && qualityLabels[sample.quality] !== undefined) ||
       (sample.rttMs !== null && Number.isFinite(sample.rttMs) && sample.rttMs > 0));
   const quality = sample?.quality;
-  const qualityLabel = quality == null ? 'Unknown' : (qualityLabels[quality] ?? 'Unknown');
-  const qualityColor = quality == null ? 'var(--gray-60)' : (qualityColors[quality] ?? 'var(--gray-60)');
+  const {label: qualityLabel, color: qualityColor} = networkQualityStatus(quality);
   const connection = sample?.connection;
   const connectedTo = sample?.peer === undefined ? '—' : {Server: 'Server', User: 'Peer', Unknown: '—'}[sample.peer];
   let route = '—';
@@ -356,13 +363,16 @@ export const ParticipantNetworkStats = ({
   }
   const content = (
     <>
-      {sections !== 'media' && (isOff || !hasConnectionStats) && (
+      {sections !== 'media' && sections !== 'settings' && !connectionSummary && (isOff || !hasConnectionStats) && (
         <p role="status" css={{margin: '0 0 20px'}}>
           {isOff ? translateStatsLabel('Statistics are off.') : translate('videoCallStatsWaiting')}
         </p>
       )}
-      <div className="network-stats-settings" css={sections !== 'media' ? {marginBottom: 14} : undefined}>
-        {sections !== 'media' && (isSelf || quality != null) && (
+      <div
+        className="network-stats-settings"
+        css={sections !== 'media' ? {marginBottom: compactSettings ? 0 : '14px'} : undefined}
+      >
+        {sections !== 'media' && sections !== 'settings' && !connectionSummary && (isSelf || quality != null) && (
           <div className="quality">
             <span>{translateStatsLabel('Connectivity quality')}</span>
             <strong>
@@ -371,11 +381,28 @@ export const ParticipantNetworkStats = ({
             </strong>
           </div>
         )}
-        {isSelf && sections !== 'media' && (
-          <div css={{marginBottom: 12}}>
-            <label css={{display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 8, minWidth: 0}}>
+        {isSelf && sections !== 'media' && !connectionSummary && (
+          <div css={{marginBottom: compactSettings ? 0 : '12px'}}>
+            <label
+              css={{
+                display: 'flex',
+                flexDirection: compactSettings ? 'row' : 'column',
+                alignItems: compactSettings ? 'center' : 'stretch',
+                justifyContent: 'space-between',
+                gap: 8,
+                minWidth: 0,
+              }}
+            >
               {translateStatsLabel('Update interval')}
-              <span css={{position: 'relative', display: 'flex', width: '100%', minWidth: 0}}>
+              <span
+                css={{
+                  position: 'relative',
+                  display: 'flex',
+                  width: compactSettings ? 'auto' : '100%',
+                  minWidth: 0,
+                  flexShrink: compactSettings ? 0 : undefined,
+                }}
+              >
                 <select
                   value={intervalSeconds}
                   disabled={shared?.onIntervalChange === undefined}
@@ -442,7 +469,7 @@ export const ParticipantNetworkStats = ({
           </div>
         )}
       </div>
-      {isSelf && sections !== 'media' && (
+      {isSelf && sections !== 'media' && sections !== 'settings' && (
         <section aria-label={translateStatsLabel('Connection statistics')}>
           <StatRows
             rows={[
@@ -476,7 +503,7 @@ export const ParticipantNetworkStats = ({
           />
         </section>
       )}
-      {sections !== 'connection' && (
+      {sections !== 'connection' && sections !== 'settings' && (
         <>
           <MediaStats label="Audio" tracks={sample?.audio ?? []} history={history} showCharts={!isOff} now={now} />
           <MediaStats
@@ -492,7 +519,26 @@ export const ParticipantNetworkStats = ({
     </>
   );
   return (
-    <section css={networkStatsPanel} aria-label={translate('videoCallStatsForParticipant', {name})}>
+    <section
+      css={[
+        networkStatsPanel,
+        sections === 'settings' && {
+          padding: '8px 16px 0',
+          '& > .network-stats-settings': {marginBottom: 0},
+          '& > .network-stats-settings > div': {marginBottom: 0},
+        },
+        sections === 'media' && {
+          paddingTop: 8,
+          '& > section:first-of-type': {marginTop: 0},
+        },
+        connectionSummary && {
+          padding: '12px 16px 8px',
+          '& > .network-stats-settings': {display: 'none'},
+          '& > section': {marginTop: 0},
+        },
+      ]}
+      aria-label={translate('videoCallStatsForParticipant', {name})}
+    >
       {content}
     </section>
   );

@@ -32,6 +32,7 @@ import {
   groupVideoPauseOverlayLabel,
   groupVideoTileWrapper,
 } from './groupVideoGridTile.styles';
+import {useNetworkStatsSettings} from './participantNetworkStats';
 import {useShowLoadingOverlay} from './useShowLoadingOverlay';
 import {Video} from './video';
 
@@ -63,6 +64,7 @@ const GroupVideoGridTile: FunctionComponent<GroupVideoGridTileProps> = ({
   onTileDoubleClick,
 }: GroupVideoGridTileProps) => {
   const {fireAndForgetInvoker, translate} = useApplicationContext();
+  const {showOnTiles, onParticipantRequest} = useNetworkStatsSettings();
   const {
     isMuted,
     videoState,
@@ -195,7 +197,10 @@ const GroupVideoGridTile: FunctionComponent<GroupVideoGridTileProps> = ({
       )}
 
       {!minimized && handRaisedAt != null && (
-        <span className="group-video-grid__element__label__hand_icon" css={!isSelfParticipant && {left: 48}}>
+        <span
+          className="group-video-grid__element__label__hand_icon"
+          css={showOnTiles === true && !isSelfParticipant && {left: 48}}
+        >
           ✋
         </span>
       )}
@@ -217,6 +222,45 @@ const GroupVideoGridTile: FunctionComponent<GroupVideoGridTileProps> = ({
       )}
 
       {nameContainer}
+
+      {!minimized && !isSelfParticipant && showOnTiles === true && (
+        <button
+          type="button"
+          aria-label={translate('videoCallStatsForParticipant', {name})}
+          data-uie-name="tile-network-statistics"
+          css={{
+            position: 'absolute',
+            top: 8,
+            left: 8,
+            zIndex: 5,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: 28,
+            height: 28,
+            borderRadius: '50%',
+            border: 0,
+            background: 'rgba(24, 26, 29, 0.6)',
+            color: '#dce0e3',
+            cursor: 'pointer',
+            opacity: 0.75,
+            '&:hover, &:focus-visible': {opacity: 1},
+            '&:focus-visible': {outline: '2px solid var(--accent-color)', outlineOffset: 2},
+          }}
+          onClick={event => {
+            event.stopPropagation();
+            onParticipantRequest?.(participant);
+          }}
+          onDoubleClick={event => {
+            event.stopPropagation();
+          }}
+          onKeyDown={event => {
+            event.stopPropagation();
+          }}
+        >
+          <Icon.NetworkIcon width={16} height={16} css={{'& path': {fill: 'currentColor'}}} />
+        </button>
+      )}
 
       {(hasPausedVideo || isSwitchingVideoResolution || doVideoReconnecting) && (
         <div className="group-video-grid__pause-overlay">
