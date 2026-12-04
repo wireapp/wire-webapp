@@ -20,9 +20,11 @@
 import {ChangeEvent, FormEvent, type MouseEvent} from 'react';
 import {act, renderHook} from '@testing-library/react';
 
+import {fn, type Mock} from '@vitest/spy';
+
 import {useCellsNewNodeFormBase} from './useCellsNewNodeFormBase';
 
-type CreateNodeMock = jest.MockedFunction<(name: string) => Promise<void>>;
+type CreateNodeMock = Mock<(name: string) => Promise<void>>;
 
 interface SetupOptions {
   createNode?: CreateNodeMock;
@@ -39,10 +41,10 @@ describe('useCellsNewNodeFormBase', () => {
     nameRequired: 'cells.newItemMenuModalForm.nameRequired',
   };
   const createEvent = (): FormEvent<HTMLFormElement> => {
-    return {preventDefault: jest.fn()} as unknown as FormEvent<HTMLFormElement>;
+    return {preventDefault: fn()} as unknown as FormEvent<HTMLFormElement>;
   };
   const createNodeMock = (): CreateNodeMock => {
-    return jest.fn().mockResolvedValue(undefined) as CreateNodeMock;
+    return fn<(name: string) => Promise<void>>().mockResolvedValue(undefined);
   };
 
   type SetupResult = {
@@ -110,7 +112,7 @@ describe('useCellsNewNodeFormBase', () => {
   });
 
   it('trims input and applies normalizeNameForCreation before calling createNode', async () => {
-    const normalizeNameForCreation = jest.fn((rawName: string) => {
+    const normalizeNameForCreation = fn((rawName: string) => {
       return `${rawName}.normalized`;
     });
     const {result, createNode} = setup({normalizeNameForCreation});
@@ -128,7 +130,7 @@ describe('useCellsNewNodeFormBase', () => {
   });
 
   it('maps 409 failures to already-exists error', async () => {
-    const {result} = setup({createNode: jest.fn().mockRejectedValueOnce({response: {status: 409}})});
+    const {result} = setup({createNode: fn().mockRejectedValueOnce({response: {status: 409}})});
 
     act(() => {
       result.current.handleChange({currentTarget: {value: 'New item'}} as ChangeEvent<HTMLInputElement>);
@@ -142,7 +144,7 @@ describe('useCellsNewNodeFormBase', () => {
   });
 
   it('maps non-409 failures to generic error', async () => {
-    const {result} = setup({createNode: jest.fn().mockRejectedValueOnce(new Error('network error'))});
+    const {result} = setup({createNode: fn().mockRejectedValueOnce(new Error('network error'))});
 
     act(() => {
       result.current.handleChange({currentTarget: {value: 'New item'}} as ChangeEvent<HTMLInputElement>);

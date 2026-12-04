@@ -17,20 +17,25 @@
  */
 
 import {fireEvent, render, screen} from '@testing-library/react';
+import {fn} from '@vitest/spy';
+import {toBeRequired, toHaveAttribute} from '@testing-library/jest-dom/matchers';
 
-import {withTheme} from '../../auth/util/test/testUtil';
+import {THEME_ID} from '../../uiKit/identity/theme/theme';
+import {StyledApp} from '../../uiKit/layout/styledApp/styledApp';
 import {translateForTest} from '../../util/test/translateForTest';
 
 import {PasswordFields} from './passwordFields';
 
+expect.extend({toBeRequired, toHaveAttribute} as unknown as Parameters<typeof expect.extend>[0]);
+
 describe('PasswordFields', () => {
   it('renders required password inputs and forwards their changes', () => {
-    const onPasswordValueChange = jest.fn();
-    const onPasswordConfirmationChange = jest.fn();
+    const onPasswordValueChange = fn();
+    const onPasswordConfirmationChange = fn();
     const passwordValueRef = {current: null};
 
     render(
-      withTheme(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
         <PasswordFields
           translate={translateForTest}
           passwordValue=""
@@ -40,12 +45,12 @@ describe('PasswordFields', () => {
           passwordConfirmationValue=""
           onPasswordConfirmationChange={onPasswordConfirmationChange}
           isPasswordConfirmationMarkInvalid={false}
-        />,
-      ),
+        />
+      </StyledApp>,
     );
 
-    const passwordInput = screen.getByTestId('guest-link-password');
-    const confirmationInput = screen.getByTestId('guest-link-password-confirm');
+    const passwordInput = screen.getByLabelText(/modalGuestLinkJoinLabel/);
+    const confirmationInput = screen.getByLabelText(/modalGuestLinkJoinConfirmLabel/);
 
     expect(passwordInput).toBeRequired();
     expect(confirmationInput).toBeRequired();
@@ -61,41 +66,41 @@ describe('PasswordFields', () => {
 
   it('can render optional password inputs', () => {
     render(
-      withTheme(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
         <PasswordFields
           translate={translateForTest}
           required={false}
           passwordValue=""
           passwordValueRef={{current: null}}
-          onPasswordValueChange={jest.fn()}
+          onPasswordValueChange={fn()}
           isPasswordInputMarkInvalid={false}
           passwordConfirmationValue=""
-          onPasswordConfirmationChange={jest.fn()}
+          onPasswordConfirmationChange={fn()}
           isPasswordConfirmationMarkInvalid={false}
-        />,
-      ),
+        />
+      </StyledApp>,
     );
 
-    expect(screen.getByTestId('guest-link-password')).not.toBeRequired();
-    expect(screen.getByTestId('guest-link-password-confirm')).not.toBeRequired();
+    expect(screen.getByLabelText(/modalGuestLinkJoinLabel/)).not.toBeRequired();
+    expect(screen.getByLabelText(/modalGuestLinkJoinConfirmLabel/)).not.toBeRequired();
   });
 
   it('shows the password error when the password input is marked invalid', () => {
-    render(
-      withTheme(
+    const {container} = render(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
         <PasswordFields
           translate={translateForTest}
           passwordValue="invalid"
           passwordValueRef={{current: null}}
-          onPasswordValueChange={jest.fn()}
+          onPasswordValueChange={fn()}
           isPasswordInputMarkInvalid
           passwordConfirmationValue="invalid"
-          onPasswordConfirmationChange={jest.fn()}
+          onPasswordConfirmationChange={fn()}
           isPasswordConfirmationMarkInvalid={false}
-        />,
-      ),
+        />
+      </StyledApp>,
     );
 
-    expect(screen.getByTestId('primary-modals-error-message')).toBeInTheDocument();
+    expect(container.querySelector('[data-uie-name="primary-modals-error-message"]')).not.toBeNull();
   });
 });

@@ -18,24 +18,22 @@
  */
 
 import {render} from '@testing-library/react';
+import {toHaveTextContent} from '@testing-library/jest-dom/matchers';
+import {fn} from '@vitest/spy';
 
 import en from '../../../../../../../../i18n/en-US.json';
-import {withThemeAndRootContext} from '../../../../../../../auth/util/test/testUtil';
-import {
-  createRootContextValueForTest,
-  createRootProviderWrapperForTest,
-} from '../../../../../../testSupport/rootContextTestSupport';
+import {RootProvider} from '../../../../../../rootProvider';
+import {createRootContextValueForTest} from '../../../../../../testSupport/rootContextTestSupport';
+import {THEME_ID} from '../../../../../../../uiKit/identity/theme/theme';
+import {StyledApp} from '../../../../../../../uiKit/layout/styledApp/styledApp';
 import {setStrings, translate} from '../../../../../../../util/localizerUtil';
 
 import {Introduction} from './introduction';
 
-const translationRootProviderWrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate}));
+expect.extend({toHaveTextContent} as unknown as Parameters<typeof expect.extend>[0]);
 
 type TranslationTestFunction = () => void | Promise<void>;
 type IsolatedTranslationTestFunction = () => Promise<void>;
-type RenderIntroductionOptions = {
-  readonly rootProviderWrapper: ReturnType<typeof createRootProviderWrapperForTest>;
-};
 
 function withTranslationStrings(
   strings: typeof en,
@@ -52,22 +50,21 @@ function withTranslationStrings(
   };
 }
 
-function renderIntroduction(options: RenderIntroductionOptions): ReturnType<typeof render> {
-  const {rootProviderWrapper} = options;
-
+function renderIntroduction(): ReturnType<typeof render> {
   return render(
-    withThemeAndRootContext(
-      <Introduction
-        onNextStep={jest.fn()}
-        onPreviousStep={jest.fn()}
-        onSuccess={jest.fn()}
-        teamName=""
-        setTeamName={jest.fn()}
-        userName="test-user"
-        goToFirstStep={jest.fn()}
-      />,
-      rootProviderWrapper,
-    ),
+    <StyledApp themeId={THEME_ID.DEFAULT}>
+      <RootProvider value={createRootContextValueForTest({translate})}>
+        <Introduction
+          onNextStep={fn()}
+          onPreviousStep={fn()}
+          onSuccess={fn()}
+          teamName=""
+          setTeamName={fn()}
+          userName="test-user"
+          goToFirstStep={fn()}
+        />
+      </RootProvider>
+    </StyledApp>,
   );
 }
 
@@ -75,7 +72,7 @@ describe('Introduction', () => {
   it(
     'renders translated bold formatting as React elements',
     withTranslationStrings(en, () => {
-      const {container} = renderIntroduction({rootProviderWrapper: translationRootProviderWrapper});
+      const {container} = renderIntroduction();
       const listItems = container.querySelectorAll('[data-uie-name="team-creation-intro-list-item"]');
 
       expect(listItems).toHaveLength(5);
@@ -93,7 +90,7 @@ describe('Introduction', () => {
         teamCreationIntroListItem1: '<img src="example">[bold]Admin Console:[/bold] Invite team members.',
       },
       () => {
-        const {container} = renderIntroduction({rootProviderWrapper: translationRootProviderWrapper});
+        const {container} = renderIntroduction();
         const listItems = container.querySelectorAll('[data-uie-name="team-creation-intro-list-item"]');
 
         expect(listItems[0]).toHaveTextContent('<img src="example">Admin Console: Invite team members.');

@@ -19,13 +19,18 @@
 
 import {render, screen} from '@testing-library/react';
 import {IntlProvider} from 'react-intl';
+import {fn} from '@vitest/spy';
+import {toBeVisible} from '@testing-library/jest-dom/matchers';
 
 import germanMessages from '../../../i18n/de-DE.json';
+import {THEME_ID} from '../../uiKit/identity/theme/theme';
+import {StyledApp} from '../../uiKit/layout/styledApp/styledApp';
 
 import {Exception} from './exception';
 
 import {LabeledError} from '../module/action/labeledError';
-import {withTheme} from '../util/test/testUtil';
+
+expect.extend({toBeVisible} as unknown as Parameters<typeof expect.extend>[0]);
 
 const storageErrorLabel = LabeledError.GENERAL_ERRORS.CORE_CRYPTO_DATABASE_OPEN;
 const storageErrorMessageId = 'LabeledError.GENERAL_ERRORS.CORE_CRYPTO_DATABASE_OPEN';
@@ -36,11 +41,11 @@ delete germanMessagesWithoutStorageError[storageErrorMessageId];
 describe('Exception', () => {
   it('uses the English storage message when the selected locale has no translation', () => {
     render(
-      withTheme(
-        <IntlProvider locale="de-DE" messages={germanMessagesWithoutStorageError} onError={jest.fn()}>
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <IntlProvider locale="de-DE" messages={germanMessagesWithoutStorageError} onError={fn()}>
           <Exception errors={[{label: storageErrorLabel}]} />
-        </IntlProvider>,
-      ),
+        </IntlProvider>
+      </StyledApp>,
     );
 
     expect(screen.getByText(englishStorageErrorMessage)).toBeVisible();
@@ -50,15 +55,15 @@ describe('Exception', () => {
     const localStorageErrorMessage = 'Lokalisierte Nachricht';
 
     render(
-      withTheme(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
         <IntlProvider
           locale="de-DE"
           messages={{...germanMessages, [storageErrorMessageId]: localStorageErrorMessage}}
-          onError={jest.fn()}
+          onError={fn()}
         >
           <Exception errors={[{label: storageErrorLabel}]} />
-        </IntlProvider>,
-      ),
+        </IntlProvider>
+      </StyledApp>,
     );
 
     expect(screen.getByText(localStorageErrorMessage)).toBeVisible();

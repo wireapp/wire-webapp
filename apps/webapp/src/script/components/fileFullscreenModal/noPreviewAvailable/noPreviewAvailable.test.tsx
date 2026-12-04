@@ -18,20 +18,21 @@
  */
 
 import {render, screen, type RenderResult} from '@testing-library/react';
+import type {ReactNode} from 'react';
 
 import {
   CELLS_SELF_USER_DRIVE_ROLE,
   CellsSelfUserDriveRoleProvider,
   type CellsSelfUserDriveRole,
 } from '../../conversation/conversationCells/common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
-import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
+import {StyledApp} from '../../../uiKit/layout/styledApp/styledApp';
+import {THEME_ID} from '../../../uiKit/identity/theme/theme';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
 
 import {NoPreviewAvailable} from './noPreviewAvailable';
-import type {ReactNode} from 'react';
 
 const translate = (key: string): string => {
   return (
@@ -63,19 +64,22 @@ const createWrapper = (): CreateWrapperResult => {
 describe('NoPreviewAvailable', () => {
   const renderPlaceholder = (selfUserDriveRole: CellsSelfUserDriveRole): RenderResult => {
     return render(
-      withThemeAndRootContext(
-        <CellsSelfUserDriveRoleProvider selfUserDriveRole={selfUserDriveRole}>
-          <NoPreviewAvailable {...defaultProps} />
-        </CellsSelfUserDriveRoleProvider>,
-        createWrapper(),
-      ),
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        {createWrapper()({
+          children: (
+            <CellsSelfUserDriveRoleProvider selfUserDriveRole={selfUserDriveRole}>
+              <NoPreviewAvailable {...defaultProps} />
+            </CellsSelfUserDriveRoleProvider>
+          ),
+        })}
+      </StyledApp>,
     );
   };
 
   it('hides download action when download is restricted', () => {
     renderPlaceholder(CELLS_SELF_USER_DRIVE_ROLE.VIEWER);
 
-    expect(screen.queryByRole('button', {name: 'Download'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', {name: 'Download'})).toBeNull();
   });
 
   it('shows viewer-specific message when download is restricted', () => {
@@ -83,13 +87,13 @@ describe('NoPreviewAvailable', () => {
 
     expect(
       screen.getByText("Previews aren't available for this file type, and viewers can't download files."),
-    ).toBeInTheDocument();
+    ).toBeDefined();
   });
 
   it('shows download action when download is allowed', () => {
     renderPlaceholder(CELLS_SELF_USER_DRIVE_ROLE.EDITOR);
 
-    expect(screen.getByRole('button', {name: 'Download'})).toBeInTheDocument();
-    expect(screen.getByText('Download this file to view it.')).toBeInTheDocument();
+    expect(screen.getByRole('button', {name: 'Download'})).toBeDefined();
+    expect(screen.getByText('Download this file to view it.')).toBeDefined();
   });
 });

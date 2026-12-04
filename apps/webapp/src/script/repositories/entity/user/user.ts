@@ -17,6 +17,7 @@
  *
  */
 
+import {createClock, type Clock, type IntervalIdentifier} from '@enormora/clock/clock';
 import {isEmptyString, isNan, isNonEmptyString, isNullOrUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 import ko from 'knockout';
@@ -56,9 +57,13 @@ type TemporaryGuestConfiguration = {
 };
 type UserConfiguration = {MANAGED_BY: UserManagedBy; TEMPORARY_GUEST: TemporaryGuestConfiguration};
 type SerializedUser = {availability: Availability.Type; domain: string; id: string};
+type GuestExpirationInterval = {
+  readonly clock: Clock;
+  readonly intervalIdentifier: IntervalIdentifier;
+};
 
 export class User {
-  private expirationIntervalId?: number;
+  private guestExpirationInterval?: GuestExpirationInterval;
   private expirationTimeoutId?: number;
   public readonly expirationIsUrgent: ko.Observable<boolean>;
   public id: string;
@@ -295,7 +300,7 @@ export class User {
     this.expirationText = ko.observable('');
     this.expirationIsUrgent = ko.observable(false);
     this.expirationRemainingText = ko.observable('');
-    this.expirationIntervalId = undefined;
+    this.guestExpirationInterval = undefined;
     this.expirationTimeoutId = undefined;
     this.isExpired = ko.observable(false);
   }
@@ -361,23 +366,27 @@ export class User {
     };
   }
 
-  setGuestExpiration(timestamp: number): void {
-    const expirationIntervalId = this.expirationIntervalId;
-    if (!isNullOrUndefined(expirationIntervalId) && expirationIntervalId !== 0 && !isNan(expirationIntervalId)) {
-      window.clearInterval(this.expirationIntervalId);
-      this.expirationIntervalId = undefined;
+  setGuestExpiration(timestamp: number, clock: Clock = createClock()): void {
+    const previousExpirationInterval = this.guestExpirationInterval;
+    if (previousExpirationInterval !== undefined) {
+      previousExpirationInterval.clock.clearInterval(previousExpirationInterval.intervalIdentifier);
+      this.guestExpirationInterval = undefined;
     }
 
-    this._setRemainingExpirationTime(timestamp);
+    this._setRemainingExpirationTime(timestamp, clock.currentUnixEpochMilliseconds);
 
     const expirationInterval = User.CONFIG.TEMPORARY_GUEST.EXPIRATION_INTERVAL;
-    this.expirationIntervalId = window.setInterval(() => {
-      return this._setRemainingExpirationTime(timestamp);
+    const intervalIdentifier = clock.setInterval(() => {
+      return this._setRemainingExpirationTime(timestamp, clock.currentUnixEpochMilliseconds);
     }, expirationInterval);
-
-    window.setTimeout(() => {
+    this.guestExpirationInterval = {clock, intervalIdentifier};
+    clock.setTimeout(() => {
       this.isExpired(true);
-      window.clearInterval(this.expirationIntervalId);
+      const currentExpirationInterval = this.guestExpirationInterval;
+      if (currentExpirationInterval !== undefined) {
+        currentExpirationInterval.clock.clearInterval(currentExpirationInterval.intervalIdentifier);
+        this.guestExpirationInterval = undefined;
+      }
     }, this.expirationRemaining());
   }
 
@@ -407,8 +416,8 @@ export class User {
     }
   }
 
-  private _setRemainingExpirationTime(expirationTime: number): void {
-    const remainingTime = clamp(expirationTime - Date.now(), 0, User.CONFIG.TEMPORARY_GUEST.LIFETIME);
+  private _setRemainingExpirationTime(expirationTime: number, currentUnixEpochMilliseconds: number): void {
+    const remainingTime = clamp(expirationTime - currentUnixEpochMilliseconds, 0, User.CONFIG.TEMPORARY_GUEST.LIFETIME);
     const remainingMinutes = Math.ceil(remainingTime / TIME_IN_MILLIS.MINUTE);
 
     if (remainingMinutes <= quarterHourDisplayThresholdInMinutes) {

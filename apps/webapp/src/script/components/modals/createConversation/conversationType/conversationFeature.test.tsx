@@ -17,25 +17,24 @@
  */
 
 import {render} from '@testing-library/react';
+import {toHaveAttribute, toHaveTextContent} from '@testing-library/jest-dom/matchers';
 import {isNull, isUndefined} from '@sindresorhus/is';
 
 import en from '../../../../../i18n/en-US.json';
-import {withThemeAndRootContext} from '../../../../auth/util/test/testUtil';
-import {
-  createRootContextValueForTest,
-  createRootProviderWrapperForTest,
-} from '../../../../page/testSupport/rootContextTestSupport';
+import {RootProvider} from '../../../../page/rootProvider';
+import {createRootContextValueForTest} from '../../../../page/testSupport/rootContextTestSupport';
+import {THEME_ID} from '../../../../uiKit/identity/theme/theme';
+import {StyledApp} from '../../../../uiKit/layout/styledApp/styledApp';
 import {setStrings, translate} from '../../../../util/localizerUtil';
 
 import {ConversationFeature} from './conversationFeature';
 
 import {ConversationType} from '../types';
 
-const translationRootProviderWrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate}));
+expect.extend({toHaveAttribute, toHaveTextContent} as unknown as Parameters<typeof expect.extend>[0]);
 
 type TranslationTestFunction = () => void | Promise<void>;
 type IsolatedTranslationTestFunction = () => Promise<void>;
-type RootProviderWrapper = ReturnType<typeof createRootProviderWrapperForTest>;
 type ExpectFeatureIconCountsOptions = {
   readonly checkIconCount: number;
   readonly container: HTMLElement;
@@ -57,12 +56,13 @@ function withTranslationStrings(
   };
 }
 
-function renderConversationFeature(
-  conversationType: ConversationType,
-  rootProviderWrapper: RootProviderWrapper,
-): ReturnType<typeof render> {
+function renderConversationFeature(conversationType: ConversationType): ReturnType<typeof render> {
   return render(
-    withThemeAndRootContext(<ConversationFeature conversationType={conversationType} />, rootProviderWrapper),
+    <StyledApp themeId={THEME_ID.DEFAULT}>
+      <RootProvider value={createRootContextValueForTest({translate})}>
+        <ConversationFeature conversationType={conversationType} />
+      </RootProvider>
+    </StyledApp>,
   );
 }
 
@@ -108,7 +108,7 @@ describe('ConversationFeature', () => {
   it(
     'renders the group features with React elements',
     withTranslationStrings({}, () => {
-      const {container} = renderConversationFeature(ConversationType.Group, translationRootProviderWrapper);
+      const {container} = renderConversationFeature(ConversationType.Group);
       const featureItems = getFeatureItems(container);
 
       expect(featureItems).toHaveLength(3);
@@ -126,7 +126,7 @@ describe('ConversationFeature', () => {
   it(
     'renders the channel features with React elements',
     withTranslationStrings({}, () => {
-      const {container} = renderConversationFeature(ConversationType.Channel, translationRootProviderWrapper);
+      const {container} = renderConversationFeature(ConversationType.Channel);
       const featureItems = getFeatureItems(container);
 
       expect(featureItems).toHaveLength(5);
@@ -155,7 +155,7 @@ describe('ConversationFeature', () => {
         conversationCommonFeature3: 'Messages and calls are always end-to-end encrypted',
       },
       () => {
-        const {container} = renderConversationFeature(ConversationType.Group, translationRootProviderWrapper);
+        const {container} = renderConversationFeature(ConversationType.Group);
         const featureItems = getFeatureItems(container);
         const firstFeatureItem = getFeatureItem(featureItems, 0);
 
@@ -191,7 +191,7 @@ describe('ConversationFeature', () => {
         conversationCommonFeature3: 'Messages and calls are always end-to-end encrypted',
       },
       () => {
-        const {container} = renderConversationFeature(ConversationType.Channel, translationRootProviderWrapper);
+        const {container} = renderConversationFeature(ConversationType.Channel);
         const featureItems = getFeatureItems(container);
 
         expect(featureItems).toHaveLength(5);
