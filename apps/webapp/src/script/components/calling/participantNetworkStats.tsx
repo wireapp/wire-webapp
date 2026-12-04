@@ -39,7 +39,7 @@ import {
   NETWORK_STATS_HISTORY_WINDOW_MS,
   type NetworkStatsHistoryEntry,
 } from '../../repositories/calling/networkStatsHistory';
-import type {Participant} from '../../repositories/calling/participant';
+import type {NetworkStatsViewParticipant} from '../../repositories/calling/networkStatsSource';
 import {ChevronDownIcon} from '../../uiKit/dataDisplay/icon/chevronDownIcon';
 import {translate} from '../../util/localizerUtil/translate';
 import type {TranslationKey} from '../../util/localizerUtil/translationTypes';
@@ -49,8 +49,8 @@ type NetworkStatsSettings = {
   onIntervalChange?: (interval: NetworkQualityInterval) => void;
   showOnTiles?: boolean;
   onShowOnTilesChange?: (show: boolean) => void;
-  requestedParticipant?: Participant | null;
-  onParticipantRequest?: (participant: Participant | null) => void;
+  requestedParticipant?: NetworkStatsViewParticipant | null;
+  onParticipantRequest?: (participant: NetworkStatsViewParticipant | null) => void;
 };
 const NetworkStatsContext = createContext<NetworkStatsSettings>({intervalSeconds: DEFAULT_NETWORK_QUALITY_INTERVAL});
 
@@ -60,7 +60,7 @@ export const ParticipantNetworkStatsProvider = ({
   onIntervalChange,
 }: {children: ReactNode} & Pick<NetworkStatsSettings, 'intervalSeconds' | 'onIntervalChange'>): ReactNode => {
   const [showOnTiles, setShowOnTiles] = useState(false);
-  const [requestedParticipant, setRequestedParticipant] = useState<Participant | null>(null);
+  const [requestedParticipant, setRequestedParticipant] = useState<NetworkStatsViewParticipant | null>(null);
   return (
     <NetworkStatsContext.Provider
       value={{

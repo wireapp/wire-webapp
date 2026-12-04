@@ -172,35 +172,6 @@ export const CallingParticipantList: FunctionComponent<CallingParticipantListPro
   );
 };
 
-/** Keep self first, then active screen, video and audio, alphabetically within each group. */
-export const compareStatsParticipants = (first: Participant, second: Participant): number => {
-  const selfRank = -1;
-  const screenRank = 0;
-  const videoRank = 1;
-  const audioRank = 2;
-  const otherRank = 3;
-  const rank = (participant: Participant): number => {
-    if (participant.user.isMe) {
-      return selfRank;
-    }
-    if (participant.sharesScreen()) {
-      return screenRank;
-    }
-    if (participant.sharesCamera()) {
-      return videoRank;
-    }
-    if (participant.isAudioEstablished() && !participant.isMuted()) {
-      return audioRank;
-    }
-    return otherRank;
-  };
-  const difference = rank(first) - rank(second);
-  if (difference !== 0) {
-    return difference;
-  }
-  return first.user.name().localeCompare(second.user.name(), undefined, {sensitivity: 'base'});
-};
-
 export const ParticipantStatsRow = ({
   participant,
   expanded,

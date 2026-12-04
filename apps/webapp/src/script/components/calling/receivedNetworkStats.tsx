@@ -24,14 +24,14 @@ import {formatNetworkBitrate, translateStatsLabel, useNetworkStatsSettings} from
 
 import {DEFAULT_NETWORK_QUALITY_INTERVAL} from '../../repositories/calling/networkQualityInterval';
 import {getQualityTone, stabilizedReceivedMetricTone} from '../../repositories/calling/networkQualityRating';
-import type {Participant} from '../../repositories/calling/participant';
+import type {NetworkStatsViewParticipant} from '../../repositories/calling/networkStatsSource';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
 
 const decimalPlaces = 2;
 const warningColors = {warning: '#ffd152', bad: '#ff6b6b'};
 
 /** Compact receive-only summary. RTT is a local connection metric and is deliberately excluded. */
-export const ReceivedNetworkStats = ({participant}: {participant: Participant}): ReactNode => {
+export const ReceivedNetworkStats = ({participant}: {participant: NetworkStatsViewParticipant}): ReactNode => {
   const {networkStats, networkStatsHistory} = useKoSubscribableChildren(participant, [
     'networkStats',
     'networkStatsHistory',

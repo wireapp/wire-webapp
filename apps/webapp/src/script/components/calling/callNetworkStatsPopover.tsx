@@ -25,10 +25,6 @@ import {createPortal} from 'react-dom';
 import {QUALITY} from '@wireapp/avs';
 
 import {
-  compareStatsParticipants,
-  ParticipantStatsRow,
-} from './callingCell/callIngParticipantList/callingParticipantList';
-import {
   connectionStatsTrigger,
   connectionStatsPopover,
   connectionStatsDetailsButton,
@@ -45,7 +41,10 @@ import {
 } from './participantNetworkStats';
 
 import {DEFAULT_NETWORK_QUALITY_INTERVAL} from '../../repositories/calling/networkQualityInterval';
-import type {Participant} from '../../repositories/calling/participant';
+import {
+  compareStatsParticipants,
+  type NetworkStatsViewParticipant,
+} from '../../repositories/calling/networkStatsSource';
 import {ChevronDownIcon} from '../../uiKit/dataDisplay/icon/chevronDownIcon';
 import {CloseIcon} from '../../uiKit/dataDisplay/icon/closeIcon';
 import {
@@ -71,19 +70,21 @@ const descriptions: Record<number, {title: TranslationKey; body: TranslationKey}
   },
 };
 
-export const CallNetworkStatsPopover = ({
+export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
   selfParticipant,
+  renderParticipant,
+  downloadReport,
   participants,
-  isSelfVerified,
   isOpen,
   onOpenChange,
   onDetailsOpenChange: setDetailsVisible,
   detailsContainer,
   detailsVisible: detailsOpen,
 }: {
-  selfParticipant: Participant;
-  participants: Participant[];
-  isSelfVerified?: boolean;
+  selfParticipant: T;
+  renderParticipant: (participant: T, expanded: boolean, onToggle: () => void) => ReactNode;
+  downloadReport: (blob: Blob, filename: string, mimeType?: string) => unknown;
+  participants: T[];
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   onDetailsOpenChange: (open: boolean) => void;
@@ -97,7 +98,7 @@ export const CallNetworkStatsPopover = ({
   ]);
   const {intervalSeconds, showOnTiles, onShowOnTilesChange, requestedParticipant, onParticipantRequest} =
     useNetworkStatsSettings();
-  const [expanded, setExpanded] = useState<Participant | null>(null);
+  const [expanded, setExpanded] = useState<T | null>(null);
   const selfDetailsId = useId();
   const [reportFailed, setReportFailed] = useState(false);
   const [, refreshOrder] = useState(0);
@@ -127,8 +128,11 @@ export const CallNetworkStatsPopover = ({
     if (requestedParticipant == null) {
       return;
     }
-    if (participants.includes(requestedParticipant) && requestedParticipant !== selfParticipant) {
-      setExpanded(requestedParticipant);
+    const participant = participants.find(candidate => {
+      return candidate === requestedParticipant;
+    });
+    if (participant !== undefined && participant !== selfParticipant) {
+      setExpanded(participant);
       setDetailsVisible(true);
       onOpenChange(false);
     }
@@ -239,6 +243,7 @@ export const CallNetworkStatsPopover = ({
                         selfParticipant,
                         intervalSeconds: intervalSeconds ?? DEFAULT_NETWORK_QUALITY_INTERVAL,
                       }),
+                      downloadReport,
                     );
                     setReportFailed(false);
                   } catch {
@@ -378,16 +383,11 @@ export const CallNetworkStatsPopover = ({
                 {peers.toSorted(compareStatsParticipants).map(participant => {
                   return (
                     <li key={`${participant.user.qualifiedId.domain}:${participant.user.id}:${participant.clientId}`}>
-                      <ParticipantStatsRow
-                        participant={participant}
-                        isSelfVerified={isSelfVerified}
-                        expanded={expanded === participant}
-                        onToggle={() => {
-                          setExpanded(current => {
-                            return current === participant ? null : participant;
-                          });
-                        }}
-                      />
+                      {renderParticipant(participant, expanded === participant, () => {
+                        setExpanded(current => {
+                          return current === participant ? null : participant;
+                        });
+                      })}
                     </li>
                   );
                 })}

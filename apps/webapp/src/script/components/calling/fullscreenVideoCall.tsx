@@ -24,7 +24,7 @@ import {isNullOrUndefined} from '@sindresorhus/is';
 import cx from 'classnames';
 import {container} from 'tsyringe';
 
-import {CallingParticipantList} from './callingCell/callIngParticipantList';
+import {CallingParticipantList, ParticipantStatsRow} from './callingCell/callIngParticipantList';
 import {CallNetworkStatsPopover} from './callNetworkStatsPopover';
 import {CallSecurityLine} from './callSecurityLine/callSecurityLine';
 import {
@@ -71,7 +71,7 @@ import {QUERY} from '../../uiKit/utils/mediaQueries';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {isDetachedCallingFeatureEnabled} from '../../util/isDetachedCallingFeatureEnabled';
 import {handleKeyDown, isTabKey, KEY} from '../../util/keyboardUtil';
-import {preventFocusOutside} from '../../util/util';
+import {preventFocusOutside, downloadBlob} from '../../util/util';
 import {CallViewTab} from '../../viewModel/callingViewModel';
 import {useWarningsState} from '../../viewModel/warningsContainer/warningsState';
 import {CONFIG, TYPE} from '../../viewModel/warningsContainer/warningsTypes';
@@ -400,6 +400,17 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
                   supportUrl={callEncryptionSupportUrl}
                 />
                 <CallNetworkStatsPopover
+                  downloadReport={downloadBlob}
+                  renderParticipant={(participant, expanded, onToggle) => {
+                    return (
+                      <ParticipantStatsRow
+                        participant={participant}
+                        isSelfVerified={selfUser?.is_verified()}
+                        expanded={expanded}
+                        onToggle={onToggle}
+                      />
+                    );
+                  }}
                   detailsContainer={statsContainer}
                   detailsVisible={isStatsDetailsOpen}
                   onDetailsOpenChange={open => {
@@ -419,7 +430,6 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
                       return participant !== selfParticipant;
                     }),
                   ]}
-                  isSelfVerified={selfUser?.is_verified()}
                   isOpen={isConnectionStatsOpen}
                   onOpenChange={onConnectionStatsOpenChange}
                 />

@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import {VIDEO_STATE} from '@wireapp/avs';
 
 import {CallNetworkStatsPopover} from './callNetworkStatsPopover';
+import {ParticipantStatsRow} from './callingCell/callIngParticipantList/callingParticipantList';
 import {GroupVideoGridTile} from './groupVideoGridTile';
 import {ParticipantNetworkStatsProvider} from './participantNetworkStats';
 
@@ -61,6 +62,8 @@ describe('call header connection statistics', () => {
       return (
         <ParticipantNetworkStatsProvider intervalSeconds={interval} onIntervalChange={setInterval}>
           <CallNetworkStatsPopover
+            downloadReport={jest.fn()}
+            renderParticipant={(participant, expanded, onToggle) => {return <ParticipantStatsRow participant={participant} expanded={expanded} onToggle={onToggle} />}}
             detailsVisible={detailsVisible}
             onDetailsOpenChange={setDetailsVisible}
             selfParticipant={self}

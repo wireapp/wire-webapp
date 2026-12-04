@@ -1,7 +1,8 @@
 import {noop} from 'noop-esm';
 import {render, screen} from '@testing-library/react';
 import {VIDEO_STATE} from '@wireapp/avs';
-import {CallingParticipantList, compareStatsParticipants} from './callingParticipantList';
+import {CallingParticipantList} from './callingParticipantList';
+import {compareStatsParticipants} from '../../../../repositories/calling/networkStatsSource';
 import {Participant} from '../../../../repositories/calling/participant';
 import {User} from '../../../../repositories/entity/user';
 import {

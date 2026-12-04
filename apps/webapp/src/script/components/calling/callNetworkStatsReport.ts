@@ -25,8 +25,7 @@ import type {
   NetworkVideoMetrics,
 } from '../../repositories/calling/networkStats.types';
 import {NETWORK_STATS_HISTORY_WINDOW_MS} from '../../repositories/calling/networkStatsHistory';
-import type {Participant} from '../../repositories/calling/participant';
-import {downloadBlob} from '../../util/util';
+import type {NetworkStatsViewParticipant} from '../../repositories/calling/networkStatsSource';
 
 type ReportSample = Omit<ParticipantNetworkSample, 'audio' | 'video'> & {
   audio: Pick<NetworkAudioMetrics, 'trackId' | 'bitrate' | 'jitter' | 'loss'>[];
@@ -81,8 +80,8 @@ export const createCallNetworkStatsReport = ({
   intervalSeconds,
   now = Date.now(),
 }: {
-  participants: Participant[];
-  selfParticipant: Participant;
+  participants: NetworkStatsViewParticipant[];
+  selfParticipant: NetworkStatsViewParticipant;
   intervalSeconds: NetworkQualityInterval;
   now?: number;
 }): CallNetworkStatsReport => {
@@ -118,7 +117,7 @@ export const createCallNetworkStatsReport = ({
 
 export const downloadCallNetworkStatsReport = (
   report: ReturnType<typeof createCallNetworkStatsReport>,
-  download = downloadBlob,
+  download: (blob: Blob, filename: string, mimeType?: string) => unknown,
 ): void => {
   const contents = JSON.stringify(report, null, jsonIndent);
   const filename = `wire-network-statistics-${report.generatedAt.replace(/[:.]/g, '-')}.json`;
