@@ -266,19 +266,18 @@ describe('usePermanentDeleteReconciliation', () => {
 
     await act(async () => {
       await result.current.deletePermanently(['selected-node'], 'bin-scope', '/recycle_bin', deleteStatus);
+      await options.fireAndForgetInvoker.waitUntilAllSettled();
     });
-    await waitFor(() => {
-      expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(1);
-    });
+    expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(1);
     expect(result.current.reviewReason).toBe('job-failed');
 
     for (let second = 1; second < 20; second += 1) {
       await act(async () => {
         clock.advanceByMilliseconds(1000);
-        await waitFor(() => {
-          expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(second + 1);
-        });
+        await options.fireAndForgetInvoker.waitUntilAllSettled();
       });
+
+      expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(second + 1);
     }
 
     expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(20);
@@ -287,13 +286,13 @@ describe('usePermanentDeleteReconciliation', () => {
 
     await act(async () => {
       clock.advanceByMilliseconds(999);
-      await Promise.resolve();
+      await options.fireAndForgetInvoker.waitUntilAllSettled();
     });
     expect(result.current.isReconciling).toBe(true);
 
     await act(async () => {
       clock.advanceByMilliseconds(1);
-      await Promise.resolve();
+      await options.fireAndForgetInvoker.waitUntilAllSettled();
     });
 
     expect(result.current.isReconciling).toBe(false);
@@ -301,7 +300,7 @@ describe('usePermanentDeleteReconciliation', () => {
     const refreshCountAtDeadline = onRefreshAndReportSuccess.mock.calls.length;
     await act(async () => {
       clock.advanceByMilliseconds(10_000);
-      await Promise.resolve();
+      await options.fireAndForgetInvoker.waitUntilAllSettled();
     });
     expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(refreshCountAtDeadline);
   });
@@ -315,29 +314,28 @@ describe('usePermanentDeleteReconciliation', () => {
 
     await act(async () => {
       await result.current.deletePermanently(['selected-node'], 'bin-scope', '/recycle_bin', deleteStatus);
-      await waitFor(() => {
-        expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(1);
-      });
+      await options.fireAndForgetInvoker.waitUntilAllSettled();
     });
+    expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(1);
 
     for (let second = 1; second < 20; second += 1) {
       await act(async () => {
         clock.advanceByMilliseconds(1000);
-        await waitFor(() => {
-          expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(second + 1);
-        });
+        await options.fireAndForgetInvoker.waitUntilAllSettled();
       });
+
+      expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(second + 1);
     }
     expect(result.current.reviewReason).toBe('refresh-failed');
 
     await act(async () => {
       clock.advanceByMilliseconds(999);
-      await Promise.resolve();
+      await options.fireAndForgetInvoker.waitUntilAllSettled();
     });
     expect(result.current.isReconciling).toBe(true);
     await act(async () => {
       clock.advanceByMilliseconds(1);
-      await Promise.resolve();
+      await options.fireAndForgetInvoker.waitUntilAllSettled();
     });
 
     expect(result.current.isReconciling).toBe(false);
