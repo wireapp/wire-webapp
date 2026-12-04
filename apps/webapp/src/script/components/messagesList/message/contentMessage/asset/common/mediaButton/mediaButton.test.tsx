@@ -17,8 +17,8 @@
  *
  */
 
-import {spyOn} from '@vitest/spy';
-import {configure, fireEvent, render} from '@testing-library/react';
+import {fn} from '@vitest/spy';
+import {fireEvent, render} from '@testing-library/react';
 import ko from 'knockout';
 import {noop} from 'noop-esm';
 
@@ -31,8 +31,9 @@ import {
 
 import {MediaButton, MediaButtonProps} from './mediaButton';
 import {translateForTest} from '../../../../../../../util/test/translateForTest';
+import {registerTestIdAttributeForEachTest} from '../../../../../../../util/test/registerTestIdAttributeForEachTest';
 
-configure({testIdAttribute: 'data-uie-name'});
+registerTestIdAttributeForEachTest({afterEach, beforeEach, testIdAttribute: 'data-uie-name'});
 
 describe('MediaButton', () => {
   const rootProviderWrapper = createRootProviderWrapperForTest(
@@ -65,16 +66,16 @@ describe('MediaButton', () => {
   it('displays the media buttons if the media is uploaded', () => {
     const props: MediaButtonProps = {...getDefaultProps(), transferState: AssetTransferState.UPLOADED};
 
-    spyOn(props, 'play');
-    spyOn(props, 'pause');
+    props.play = fn(props.play);
+    props.pause = fn(props.pause ?? noop);
 
-    const {getByTestId} = render(<MediaButton {...props} />, {wrapper: rootProviderWrapper});
+    const {getByRole} = render(<MediaButton {...props} />, {wrapper: rootProviderWrapper});
 
-    const playButton = getByTestId('do-play-media');
+    const playButton = getByRole('button', {name: 'mediaBtnPlay'});
     fireEvent.click(playButton);
     expect(props.play).toHaveBeenCalledTimes(1);
 
-    const pauseButton = getByTestId('do-pause-media');
+    const pauseButton = getByRole('button', {name: 'mediaBtnPause'});
     fireEvent.click(pauseButton);
     expect(props.pause).toHaveBeenCalledTimes(1);
   });

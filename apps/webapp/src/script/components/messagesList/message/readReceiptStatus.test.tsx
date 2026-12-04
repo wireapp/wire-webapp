@@ -18,7 +18,7 @@
  */
 
 import {fn} from '@vitest/spy';
-import {configure, render, fireEvent} from '@testing-library/react';
+import {fireEvent, render} from '@testing-library/react';
 import ko from 'knockout';
 
 import {Message as MessageEntity} from '../../../repositories/entity/message/message';
@@ -31,6 +31,7 @@ import {
 import {formatTimeShort} from '../../../util/timeUtil';
 
 import {ReadReceiptStatus} from './readReceiptStatus';
+import {registerTestIdAttributeForEachTest} from '../../../util/test/registerTestIdAttributeForEachTest';
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
@@ -45,7 +46,7 @@ const createReadReceiptMessage = (partialReadReceiptStatus: Partial<MessageEntit
   return readReceiptMessage as MessageEntity;
 };
 
-configure({testIdAttribute: 'data-uie-name'});
+registerTestIdAttributeForEachTest({afterEach, beforeEach, testIdAttribute: 'data-uie-name'});
 
 describe('ReadReceiptStatus', () => {
   it('shows the read icon', () => {

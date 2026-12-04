@@ -17,14 +17,12 @@
  *
  */
 
-import {configure, render, screen, waitFor} from '@testing-library/react';
+import {render, screen, waitFor} from '@testing-library/react';
 
 import {User} from '../../../repositories/entity/user';
 import {translateForTest} from '../../../util/test/translateForTest';
 
 import {InviteModal} from './inviteModal';
-
-configure({testIdAttribute: 'data-uie-name'});
 
 describe('InviteModal', () => {
   it('proper render invite modal text', async () => {
@@ -35,7 +33,7 @@ describe('InviteModal', () => {
 
     render(<InviteModal translate={translateForTest} selfUser={user} />);
 
-    const textarea = await screen.getByTestId('invite-modal-message');
+    const textarea = screen.getByRole('textbox');
     await waitFor(() => {
       return expect((textarea as HTMLTextAreaElement).value).toBe('inviteMessage');
     });

@@ -18,9 +18,10 @@
  */
 
 import {fn, type Mock} from '@vitest/spy';
-import {configure, fireEvent, render} from '@testing-library/react';
+import {fireEvent, render} from '@testing-library/react';
 
 import {DropFileArea} from './dropFileArea';
+import {registerTestIdAttributeForEachTest} from '../../util/test/registerTestIdAttributeForEachTest';
 
 type GetDefaultPropsResult = {onFileDropped: Mock};
 const getDefaultProps = (): GetDefaultPropsResult => {
@@ -35,7 +36,7 @@ const pngFile = new File(['(⌐□_□)'], pngFileName, {type: 'image/png'});
 const jpegFileName = 'eminem.jpg';
 const jpegFile = new File(['(⌐□_□)'], jpegFileName, {type: 'image/jpeg'});
 
-configure({testIdAttribute: 'data-uie-name'});
+registerTestIdAttributeForEachTest({afterEach, beforeEach, testIdAttribute: 'data-uie-name'});
 
 describe('DropFileArea', () => {
   it('triggers passed upload function after dropping a file', async () => {

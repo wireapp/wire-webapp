@@ -18,11 +18,12 @@
  */
 
 import '@testing-library/jest-dom';
-import {configure, render} from '@testing-library/react';
+import {render} from '@testing-library/react';
 
 import {LoadingBar} from './loadingBar';
+import {registerTestIdAttributeForEachTest} from '../../util/test/registerTestIdAttributeForEachTest';
 
-configure({testIdAttribute: 'data-uie-name'});
+registerTestIdAttributeForEachTest({afterEach, beforeEach, testIdAttribute: 'data-uie-name'});
 
 describe('LoadingBar', () => {
   it('renders the message and spinner', () => {

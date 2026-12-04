@@ -18,7 +18,7 @@
  */
 
 import {fn} from '@vitest/spy';
-import {configure, render} from '@testing-library/react';
+import {render} from '@testing-library/react';
 import ko from 'knockout';
 
 import {PingMessage as PingMessageEntity} from '../../../repositories/entity/message/pingMessage';
@@ -30,6 +30,7 @@ import {
 } from '../../../page/testSupport/rootContextTestSupport';
 
 import {PingMessage} from './pingMessage';
+import {registerTestIdAttributeForEachTest} from '../../../util/test/registerTestIdAttributeForEachTest';
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
@@ -50,7 +51,7 @@ const createPingMessage = (partialPingMessage: Partial<PingMessageEntity>): Ping
   return callMessage as PingMessageEntity;
 };
 
-configure({testIdAttribute: 'data-uie-name'});
+registerTestIdAttributeForEachTest({afterEach, beforeEach, testIdAttribute: 'data-uie-name'});
 
 describe('PingMessage', () => {
   it('shows sender name and caption', async () => {

@@ -17,11 +17,12 @@
  *
  */
 
-import {configure, render} from '@testing-library/react';
+import {render} from '@testing-library/react';
 
 import {GroupAvatar} from './groupAvatar';
+import {registerTestIdAttributeForEachTest} from '../../util/test/registerTestIdAttributeForEachTest';
 
-configure({testIdAttribute: 'data-uie-name'});
+registerTestIdAttributeForEachTest({afterEach, beforeEach, testIdAttribute: 'data-uie-name'});
 
 describe('GroupAvatar', () => {
   it('renders avatar', async () => {
