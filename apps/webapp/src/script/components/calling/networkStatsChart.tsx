@@ -311,10 +311,8 @@ export const NetworkStatsChart = ({
             setHover(null);
           }}
         >
-          <title>{label}: last five minutes. Gaps indicate unavailable measurements.</title>
-          <desc>
-            Y-axis: {format(0)} to {format(scale)}. Hover to inspect the nearest recorded sample.
-          </desc>
+          <title>{translate('videoCallStatsHistoryTitle', {label})}</title>
+          <desc>{translate('videoCallStatsHistoryDescription', {minimum: format(0), maximum: format(scale)})}</desc>
           <defs>
             <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2={height - padding} gradientUnits="userSpaceOnUse">
               <stop offset="0%" stopColor={color} stopOpacity="0.24" />

@@ -2697,6 +2697,8 @@
   "videoCallStatsMediaRegion": "{media}-Statistik",
   "videoCallStatsPeak": "Maximum {value}",
   "videoCallStatsHistoryLabel": "Verlauf von {label} über die letzten fünf Minuten",
+  "videoCallStatsHistoryTitle": "{label}: Verlauf der letzten fünf Minuten. Lücken kennzeichnen fehlende Messwerte.",
+  "videoCallStatsHistoryDescription": "Y-Achse: {minimum} bis {maximum}. Bewege den Mauszeiger über den Graphen, um den nächstgelegenen Messwert anzuzeigen.",
   "videoCallStatsParticipants": "Teilnehmerstatistiken",
   "videoCallStatsServer": "Server",
   "videoCallStatsYourConnectionStats": "Deine Verbindungsstatistiken",

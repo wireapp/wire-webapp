@@ -30,7 +30,7 @@ describe('connection statistics integration', () => {
           }}
         />,
       );
-      const chart = screen.getByRole('img', {name: /Connection RTT history/});
+      const chart = screen.getByRole('img');
       if (!(chart instanceof SVGElement)) throw new Error('Expected an SVG chart');
       jest.spyOn(chart, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 240, 46));
       return chart;
@@ -66,6 +66,20 @@ describe('connection statistics integration', () => {
       expect(screen.getByText('0 ms')).toBeInTheDocument();
       expect(screen.getByText('330 ms')).toBeInTheDocument();
       expect(screen.getByText('Peak 300 ms')).toBeInTheDocument();
+    });
+
+    it.each([
+      ['en', 'Connection RTT: last five minutes. Gaps indicate unavailable measurements.', 'Y-axis: 0 ms to 330 ms. Hover to inspect the nearest recorded sample.'],
+      ['de', 'Connection RTT: Verlauf der letzten fünf Minuten. Lücken kennzeichnen fehlende Messwerte.', 'Y-Achse: 0 ms bis 330 ms. Bewege den Mauszeiger über den Graphen, um den nächstgelegenen Messwert anzuzeigen.'],
+    ])('localizes the SVG title and description in %s', (locale, title, description) => {
+      setLocale(locale);
+      try {
+        const chart = renderChart();
+        expect(chart.querySelector('title')).toHaveTextContent(title);
+        expect(chart.querySelector('desc')).toHaveTextContent(description);
+      } finally {
+        setLocale('en');
+      }
     });
   });
 

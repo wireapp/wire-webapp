@@ -20,6 +20,7 @@
 import {createContext, useContext, useEffect, useState, type ReactNode} from 'react';
 
 import {QUALITY} from '@wireapp/avs';
+import {isUndefined} from '@sindresorhus/is';
 
 import {NetworkStatsChart, historyColors, summarizeNetworkMedia} from './networkStatsChart';
 import {networkStatsPanel, networkStatsRows} from './participantNetworkStats.styles';
@@ -124,7 +125,7 @@ const statsLabels = new Map<string, TranslationKey>(
 );
 export const translateStatsLabel = (label: string): string => {
   const key = statsLabels.get(label);
-  return key === undefined ? label : translate(key);
+  return isUndefined(key) ? label : translate(key);
 };
 
 const qualityLabels: Record<number, string> = {
@@ -152,12 +153,12 @@ const decimalPlaces = 2;
 const bitsPerKilobit = 1000;
 const bitsPerMegabit = 1000000;
 const metric = (value: number | undefined, suffix: string): string => {
-  return value === undefined || !Number.isFinite(value) || value < 0
+  return isUndefined(value) || !Number.isFinite(value) || value < 0
     ? '—'
     : `${Number(value.toFixed(decimalPlaces))}${suffix}`;
 };
 export const formatNetworkBitrate = (value: number | undefined): string => {
-  if (value === undefined || value < 0) {
+  if (isUndefined(value) || value < 0) {
     return '—';
   }
   return value >= bitsPerMegabit
@@ -181,7 +182,7 @@ const StatRows = ({rows, charts = {}}: {rows: [string, string][]; charts?: Recor
               {translateStatsLabel(label)}
             </dt>
             <dd>{value}</dd>
-            {charts[label] !== undefined && <div css={{width: '100%'}}>{charts[label]}</div>}
+            {!isUndefined(charts[label]) && <div css={{width: '100%'}}>{charts[label]}</div>}
           </div>
         );
       })}
@@ -212,11 +213,11 @@ const MediaStats = ({
     history.some(entry => {
       return (
         entry.receivedAt > now - NETWORK_STATS_HISTORY_WINDOW_MS &&
-        entry.sample !== undefined &&
-        summarizeNetworkMedia(entry.sample[kind], kind) !== undefined
+        !isUndefined(entry.sample) &&
+        !isUndefined(summarizeNetworkMedia(entry.sample[kind], kind))
       );
     });
-  if (current === undefined && !hasHistory) {
+  if (isUndefined(current) && !hasHistory) {
     return (
       <section aria-label={translate('videoCallStatsMediaRegion', {media: mediaTitle})}>
         <h3>{mediaTitle}</h3>
@@ -227,17 +228,17 @@ const MediaStats = ({
     );
   }
   const track = current?.metrics;
-  const video = track !== undefined && 'width' in track ? track : undefined;
+  const video = !isUndefined(track) && 'width' in track ? track : undefined;
   const rows: [string, string][] = [
-    ['Bandwidth', track === undefined ? '' : formatNetworkBitrate(track.bitrate)],
-    ['Jitter', track === undefined ? '' : metric(track.jitter, ' ms')],
-    ['Packet loss', track === undefined ? '' : metric(track.loss, '%')],
+    ['Bandwidth', isUndefined(track) ? '' : formatNetworkBitrate(track.bitrate)],
+    ['Jitter', isUndefined(track) ? '' : metric(track.jitter, ' ms')],
+    ['Packet loss', isUndefined(track) ? '' : metric(track.loss, '%')],
   ];
-  if (label === 'Video' && track !== undefined) {
+  if (label === 'Video' && !isUndefined(track)) {
     rows.push(
       [
         'Resolution',
-        video !== undefined && video.width > 0 && video.height > 0 ? `${video.width} × ${video.height}` : '—',
+        !isUndefined(video) && video.width > 0 && video.height > 0 ? `${video.width} × ${video.height}` : '—',
       ],
       ['Frame rate', metric(video?.fps, ' fps')],
     );
@@ -289,7 +290,7 @@ const MediaStats = ({
   return (
     <section aria-label={translate('videoCallStatsMediaRegion', {media: mediaTitle})}>
       <h3>{mediaTitle}</h3>
-      {track === undefined && (
+      {isUndefined(track) && (
         <p css={{color: 'var(--gray-60)', margin: '5px 0'}}>
           {translateStatsLabel(label === 'Video' ? 'No video' : 'No audio')}
         </p>
@@ -347,18 +348,18 @@ export const ParticipantNetworkStats = ({
     };
   }, [isOff]);
   const hasConnectionStats =
-    sample !== undefined &&
-    ((sample.quality !== null && qualityLabels[sample.quality] !== undefined) ||
+    !isUndefined(sample) &&
+    ((sample.quality !== null && !isUndefined(qualityLabels[sample.quality])) ||
       (sample.rttMs !== null && Number.isFinite(sample.rttMs) && sample.rttMs > 0));
   const quality = sample?.quality;
   const {label: qualityLabel, color: qualityColor} = networkQualityStatus(quality);
   const connection = sample?.connection;
-  const connectedTo = sample?.peer === undefined ? '—' : {Server: 'Server', User: 'Peer', Unknown: '—'}[sample.peer];
+  const connectedTo = isUndefined(sample?.peer) ? '—' : {Server: 'Server', User: 'Peer', Unknown: '—'}[sample.peer];
   let route = '—';
   const localCandidate = connection?.local_cand ?? connection?.candidate;
   if (localCandidate === 'Relay' || connection?.remote_cand === 'Relay') {
     route = translateStatsLabel('TURN relay');
-  } else if (localCandidate !== undefined && localCandidate !== 'Unknown' && localCandidate !== '???') {
+  } else if (!isUndefined(localCandidate) && localCandidate !== 'Unknown' && localCandidate !== '???') {
     route = translateStatsLabel('Direct');
   }
   const content = (
@@ -405,7 +406,7 @@ export const ParticipantNetworkStats = ({
               >
                 <select
                   value={intervalSeconds}
-                  disabled={shared?.onIntervalChange === undefined}
+                  disabled={isUndefined(shared?.onIntervalChange)}
                   css={{
                     appearance: 'none',
                     width: '100%',
