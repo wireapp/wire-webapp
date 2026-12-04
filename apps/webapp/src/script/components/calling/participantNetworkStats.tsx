@@ -19,8 +19,9 @@
 
 import {createContext, useContext, useEffect, useState, type ReactNode} from 'react';
 
-import {QUALITY} from '@wireapp/avs';
 import {isUndefined} from '@sindresorhus/is';
+
+import {QUALITY} from '@wireapp/avs';
 
 import {NetworkStatsChart, historyColors, summarizeNetworkMedia} from './networkStatsChart';
 import {networkStatsPanel, networkStatsRows} from './participantNetworkStats.styles';
