@@ -17,6 +17,8 @@
  *
  */
 
+import {spyOn} from '@vitest/spy';
+
 import {ClientEntity} from '../../client/clientEntity';
 import {ACCENT_ID} from '../../../config';
 import {TIME_IN_MILLIS} from '../../../util/timeUtil';
@@ -122,14 +124,35 @@ describe('User', () => {
 
   describe('translation injection', () => {
     it('uses the injected translate function for temporary guest expiration text', () => {
-      const translate = jest.fn((translationKey: string, replacements?: {time: number}) => {
+      function translate(translationKey: string, replacements?: {time: number}): string {
         return `translated:${translationKey}:${replacements?.time}`;
-      });
+      }
+
       const user = new User('', '', translate);
+      const currentTimeMilliseconds = Date.UTC(2026, 0, 1);
+      const currentTime = spyOn(Date, 'now').mockReturnValue(currentTimeMilliseconds);
+      const expirationUpdates = spyOn(window, 'setInterval');
+      const expirationTimeout = spyOn(window, 'setTimeout');
 
-      user.setGuestExpiration(Date.now() + 30 * TIME_IN_MILLIS.MINUTE);
+      try {
+        user.setGuestExpiration(currentTimeMilliseconds + 30 * TIME_IN_MILLIS.MINUTE);
 
-      expect(user.expirationText()).toBe('translated:userRemainingTimeMinutes:30');
+        expect(user.expirationText()).toBe('translated:userRemainingTimeMinutes:30');
+      } finally {
+        for (const result of expirationTimeout.mock.results) {
+          if (result.type === 'return') {
+            window.clearTimeout(result.value);
+          }
+        }
+        for (const result of expirationUpdates.mock.results) {
+          if (result.type === 'return') {
+            window.clearInterval(result.value);
+          }
+        }
+        expirationTimeout.mockRestore();
+        expirationUpdates.mockRestore();
+        currentTime.mockRestore();
+      }
     });
   });
 });
