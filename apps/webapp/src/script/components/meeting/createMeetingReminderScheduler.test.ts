@@ -93,9 +93,54 @@ describe('createMeetingReminderScheduler', () => {
     const scheduler = createMeetingReminderScheduler({clock, onReminder});
 
     scheduler.sync([createMeetingSeries()]);
+    scheduler.reconcile([createMeetingSeries()]);
     clock.advanceByMilliseconds(TIME_IN_MILLIS.MINUTE * 9);
 
     expect(onReminder).not.toHaveBeenCalled();
+    scheduler.stop();
+  });
+
+  it('reconciles a reminder missed before the app recovered', () => {
+    const clock = createDeterministicClock({
+      initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-01T09:49:00.000Z')) * 1_000n,
+    });
+    const reminders: string[] = [];
+    const scheduler = createMeetingReminderScheduler({
+      clock,
+      onReminder: reminder => {
+        reminders.push(reminder.meetingStartTime);
+      },
+    });
+    const meeting = createMeetingSeries();
+
+    scheduler.sync([meeting]);
+    clock.setCurrentUnixEpochMicroseconds(BigInt(Date.parse('2026-06-01T09:55:00.000Z')) * 1_000n);
+    scheduler.reconcile([meeting]);
+    scheduler.reconcile([meeting]);
+
+    expect(reminders).toEqual(['2026-06-01T10:00:00.000Z']);
+    scheduler.stop();
+  });
+
+  it('keeps the current pending occurrence when syncing after its reminder time', () => {
+    const clock = createDeterministicClock({
+      initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-01T09:49:00.000Z')) * 1_000n,
+    });
+    const reminders: string[] = [];
+    const scheduler = createMeetingReminderScheduler({
+      clock,
+      onReminder: reminder => {
+        reminders.push(reminder.meetingStartTime);
+      },
+    });
+    const meeting = createMeetingSeries({recurrence: 'daily'});
+
+    scheduler.sync([meeting]);
+    clock.setCurrentUnixEpochMicroseconds(BigInt(Date.parse('2026-06-01T09:55:00.000Z')) * 1_000n);
+    scheduler.sync([meeting]);
+    scheduler.reconcile([meeting]);
+
+    expect(reminders).toEqual(['2026-06-01T10:00:00.000Z']);
     scheduler.stop();
   });
 

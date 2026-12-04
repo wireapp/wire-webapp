@@ -21,13 +21,15 @@ import type {Clock} from '@enormora/clock/clock';
 import {isUndefined} from '@sindresorhus/is';
 import {maybe} from 'true-myth';
 
-import {getNextSchedulableMeetingReminder} from './selectors/getNextSchedulableMeetingReminder';
+import {getDueMeetingReminder, getNextSchedulableMeetingReminder} from './selectors/getNextSchedulableMeetingReminder';
 import type {MeetingSeries} from './types/meetingSeries';
 import {toMeetingIdKey} from './utils/toMeetingIdKey';
 
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';
+import {getLogger} from '../../util/logger';
 
 export const MEETING_REMINDER_MAX_TIMEOUT_DELAY_MS = 2_147_483_647;
+const logger = getLogger('MeetingReminderScheduler');
 
 export type MeetingReminderFirePayload = {
   qualifiedId: QualifiedId;
@@ -44,6 +46,8 @@ export type CreateMeetingReminderSchedulerDependencies = {
 
 export type MeetingReminderScheduler = {
   sync: (meetingSeries: readonly MeetingSeries[]) => void;
+  reconcile: (meetingSeries: readonly MeetingSeries[]) => void;
+  invalidate: (meetingId: QualifiedId) => void;
   stop: () => void;
 };
 
@@ -74,6 +78,7 @@ export const createMeetingReminderScheduler = ({
 }: CreateMeetingReminderSchedulerDependencies): MeetingReminderScheduler => {
   const scheduled = new Map<string, ScheduledMeetingReminder>();
   const firedOccurrenceKeys = new Set<string>();
+  const invalidatedMeetingKeys = new Set<string>();
 
   const hasFiredOccurrence = (meetingKey: string, occurrenceStartMs: number): boolean => {
     return firedOccurrenceKeys.has(toFiredOccurrenceKey(meetingKey, occurrenceStartMs));
@@ -89,14 +94,13 @@ export const createMeetingReminderScheduler = ({
     const scheduledReminder = scheduled.get(meetingKey);
 
     if (!isUndefined(scheduledReminder)) {
+      logger.info('meeting reminder timer cleared', {
+        meetingId: meetingKey,
+        occurrenceStart: new Date(scheduledReminder.occurrenceStartMs).toISOString(),
+        fireAt: new Date(scheduledReminder.fireAt).toISOString(),
+      });
       clearTimeoutIfScheduled(scheduledReminder);
       scheduled.delete(meetingKey);
-    }
-
-    for (const firedOccurrenceKey of firedOccurrenceKeys) {
-      if (firedOccurrenceKey.startsWith(`${meetingKey}:`)) {
-        firedOccurrenceKeys.delete(firedOccurrenceKey);
-      }
     }
   };
 
@@ -116,21 +120,37 @@ export const createMeetingReminderScheduler = ({
       },
       Math.min(delayInMilliseconds, MEETING_REMINDER_MAX_TIMEOUT_DELAY_MS),
     );
+    logger.info('meeting reminder timer armed', {
+      meetingId: meetingKey,
+      occurrenceStart: new Date(scheduledReminder.occurrenceStartMs).toISOString(),
+      fireAt: new Date(scheduledReminder.fireAt).toISOString(),
+      delayInMilliseconds,
+    });
   };
 
   const scheduleMeeting = (meeting: MeetingSeries): void => {
     const meetingKey = toMeetingIdKey(meeting.qualified_id);
-    const reminder = getNextSchedulableMeetingReminder(
-      meeting,
-      clock.currentUnixEpochMilliseconds,
-      occurrenceStartMs => {
-        return hasFiredOccurrence(meetingKey, occurrenceStartMs);
-      },
-    );
+    const nowMs = clock.currentUnixEpochMilliseconds;
+    const scheduledReminder = scheduled.get(meetingKey);
+    const dueReminder = getDueMeetingReminder(meeting, nowMs, occurrenceStartMs => {
+      return hasFiredOccurrence(meetingKey, occurrenceStartMs);
+    });
+
+    if (
+      !isUndefined(scheduledReminder) &&
+      maybe.isJust(dueReminder) &&
+      scheduledReminder.occurrenceStartMs === dueReminder.value.occurrenceStart.getTime()
+    ) {
+      scheduledReminder.meeting = meeting;
+      armTimeout(meetingKey);
+      return;
+    }
+
+    const reminder = getNextSchedulableMeetingReminder(meeting, nowMs, occurrenceStartMs => {
+      return hasFiredOccurrence(meetingKey, occurrenceStartMs);
+    });
 
     if (maybe.isNothing(reminder)) {
-      const scheduledReminder = scheduled.get(meetingKey);
-
       if (!isUndefined(scheduledReminder)) {
         clearTimeoutIfScheduled(scheduledReminder);
         scheduled.delete(meetingKey);
@@ -138,6 +158,13 @@ export const createMeetingReminderScheduler = ({
 
       return;
     }
+
+    logger.info('meeting reminder candidate selected', {
+      meetingId: meetingKey,
+      now: new Date(nowMs).toISOString(),
+      occurrenceStart: reminder.value.occurrenceStart.toISOString(),
+      fireAt: new Date(reminder.value.fireAt).toISOString(),
+    });
 
     const existing = scheduled.get(meetingKey);
 
@@ -147,6 +174,7 @@ export const createMeetingReminderScheduler = ({
       existing.occurrenceStartMs === reminder.value.occurrenceStart.getTime()
     ) {
       existing.meeting = meeting;
+      armTimeout(meetingKey);
       return;
     }
 
@@ -170,6 +198,12 @@ export const createMeetingReminderScheduler = ({
       return;
     }
 
+    logger.info('meeting reminder timer fired', {
+      meetingId: meetingKey,
+      scheduledFireAt: new Date(scheduledReminder.fireAt).toISOString(),
+      actualTime: new Date(clock.currentUnixEpochMilliseconds).toISOString(),
+    });
+
     if (clock.currentUnixEpochMilliseconds < scheduledReminder.fireAt) {
       armTimeout(meetingKey);
       return;
@@ -185,6 +219,42 @@ export const createMeetingReminderScheduler = ({
     scheduleMeeting(scheduledReminder.meeting);
   };
 
+  const reconcile = (meetingSeries: readonly MeetingSeries[]): void => {
+    const nowMs = clock.currentUnixEpochMilliseconds;
+
+    for (const meeting of meetingSeries) {
+      const meetingKey = toMeetingIdKey(meeting.qualified_id);
+      if (invalidatedMeetingKeys.has(meetingKey)) {
+        continue;
+      }
+
+      const reminder = getDueMeetingReminder(meeting, nowMs, occurrenceStartMs => {
+        return hasFiredOccurrence(meetingKey, occurrenceStartMs);
+      });
+
+      if (maybe.isNothing(reminder)) {
+        continue;
+      }
+
+      const occurrenceStartMs = reminder.value.occurrenceStart.getTime();
+      const scheduledReminder = scheduled.get(meetingKey);
+      if (isUndefined(scheduledReminder) || scheduledReminder.occurrenceStartMs !== occurrenceStartMs) {
+        continue;
+      }
+
+      logger.info('meeting reminder recovered after deadline', {
+        meetingId: meetingKey,
+        occurrenceStart: reminder.value.occurrenceStart.toISOString(),
+        fireAt: new Date(reminder.value.fireAt).toISOString(),
+        recoveredAt: new Date(nowMs).toISOString(),
+      });
+      unschedule(meetingKey);
+      firedOccurrenceKeys.add(toFiredOccurrenceKey(meetingKey, occurrenceStartMs));
+      onReminder(toReminderPayload(meeting, occurrenceStartMs));
+      scheduleMeeting(meeting);
+    }
+  };
+
   return {
     sync: meetingSeries => {
       const nextMeetingKeys = new Set(
@@ -193,6 +263,12 @@ export const createMeetingReminderScheduler = ({
         }),
       );
 
+      for (const meetingKey of invalidatedMeetingKeys) {
+        if (!nextMeetingKeys.has(meetingKey)) {
+          invalidatedMeetingKeys.delete(meetingKey);
+        }
+      }
+
       for (const meetingKey of scheduled.keys()) {
         if (!nextMeetingKeys.has(meetingKey)) {
           unschedule(meetingKey);
@@ -200,8 +276,18 @@ export const createMeetingReminderScheduler = ({
       }
 
       for (const meeting of meetingSeries) {
+        if (invalidatedMeetingKeys.has(toMeetingIdKey(meeting.qualified_id))) {
+          continue;
+        }
+
         scheduleMeeting(meeting);
       }
+    },
+    reconcile,
+    invalidate: meetingId => {
+      const meetingKey = toMeetingIdKey(meetingId);
+      invalidatedMeetingKeys.add(meetingKey);
+      unschedule(meetingKey);
     },
     stop: () => {
       for (const scheduledReminder of scheduled.values()) {
@@ -210,6 +296,7 @@ export const createMeetingReminderScheduler = ({
 
       scheduled.clear();
       firedOccurrenceKeys.clear();
+      invalidatedMeetingKeys.clear();
     },
   };
 };
