@@ -162,6 +162,8 @@ export default defineConfig({
           clearMocks: true,
           include: [
             `${webappSource}/repositories/troubleshooter/troubleshooterRepository.test.ts`,
+            `${webappSource}/repositories/storage/storageSchemata.test.ts`,
+            `${webappSource}/service/dexieEncryptedCursor.test.ts`,
             `${webappSource}/components/conversation/conversationCells/sharedDriveDrop.test.ts`,
             `${webappSource}/repositories/client/clientUtils.test.ts`,
             `${webappSource}/repositories/media/backgroundEffects/pipe/renderer.test.ts`,
