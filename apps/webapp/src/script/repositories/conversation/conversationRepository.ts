@@ -420,8 +420,8 @@ export class ConversationRepository {
       const mismatchTimestamp = mismatch.time !== undefined ? new Date(mismatch.time).getTime() : Date.now();
 
       if (!isUndefined(conversation) && isNonEmptyArray(missingUserIds)) {
-        // add/remove users from the conversation (if any)
-        await this.addMissingMember(conversation, missingUserIds, mismatchTimestamp - 1);
+        // The backend knows members we don't: our local member list is out of date
+        await this.refreshParticipantsFromBackend(conversation);
       }
 
       // Remove clients that are not needed anymore
@@ -3145,12 +3145,6 @@ export class ConversationRepository {
     );
   }
 
-  addMissingMember(conversationEntity: Conversation, users: QualifiedId[], timestamp: number): Promise<void> {
-    const [sender] = users;
-    const event = EventBuilder.buildMemberJoin(conversationEntity, sender, users, timestamp);
-    return this.eventRepository.injectEvent(event, EventRepository.SOURCE.INJECTED);
-  }
-
   /**
    * Add service to conversation.
    *
@@ -4114,25 +4108,49 @@ export class ConversationRepository {
   }
 
   /**
+   * Replaces the local member list of a conversation with the one from the backend.
+   * Used when we notice our local member list is out of date. Errors are logged and swallowed, the local state is kept.
+   *
+   * @param conversationEntity Conversation to refresh
+   */
+  private async refreshParticipantsFromBackend(conversationEntity: Conversation): Promise<void> {
+    try {
+      const {members} = await this.conversationService.getConversationById(conversationEntity.qualifiedId);
+      const participatingUserIds = members.others.map(({id, qualified_id}) => {
+        return qualified_id ?? {domain: conversationEntity.domain, id};
+      });
+
+      conversationEntity.participating_user_ids(participatingUserIds);
+      await this.updateParticipatingUserEntities(conversationEntity);
+      await this.saveConversation(conversationEntity);
+    } catch (error: unknown) {
+      this.logger.warn(`Failed to refresh participants of conversation '${conversationEntity.id}'`, {error});
+    }
+  }
+
+  /**
    * Check that sender of received event is a known conversation participant.
+   * If not, our local member list may be out of date and is refreshed from the backend.
+   * The sender is never added as a participant just because they sent an event: team admins can
+   * manage a team conversation (e.g. a channel in Team Management) without being a member of it.
    *
    * @param conversationEntity Conversation targeted by the event
    * @param eventJson JSON data of the event
    * @param eventSource Source of event
    * @returns Resolves when the participant list has been checked
    */
-  private checkConversationParticipants(
+  private async checkConversationParticipants(
     conversationEntity: Conversation | null,
     eventJson: IncomingEvent,
     eventSource: EventSource,
-  ): Conversation | Promise<Conversation> | null {
+  ): Promise<Conversation | null> {
     // We ignore injected events
     const isInjectedEvent = eventSource === EventRepository.SOURCE.INJECTED;
     if (isInjectedEvent || conversationEntity === null) {
       return conversationEntity;
     }
 
-    const {from: senderId, type, time} = eventJson;
+    const {from: senderId, type} = eventJson;
 
     if (senderId !== undefined) {
       const selfUser = this.userState.self();
@@ -4147,37 +4165,22 @@ export class ConversationRepository {
 
       if (isFromUnknownUser) {
         switch (eventJson.type) {
+          // Membership events carry the membership change themselves. Their sender is whoever triggered
+          // the change: the user joining or leaving, a team admin who isn't a member, or the system
+          // (e.g. auto-promotion to group admin by the "adminless group prevention" feature).
+          // Refreshing is also not possible when the self user was just removed.
           case CONVERSATION_EVENT.MEMBER_LEAVE:
           case CONVERSATION_EVENT.MEMBER_JOIN:
           case ClientEvent.CONVERSATION.TEAM_MEMBER_LEAVE:
-            const isFromUpdatedMember = eventJson.data.user_ids?.includes(senderId);
-            if (isFromUpdatedMember) {
-              // we ignore leave/join events that are sent by the user actually leaving or joining
-              return conversationEntity;
-            }
-            break;
-
-          // member-update events can be sent by the team owner or system
-          // without being part of the conversation. This happens e.g. for the
-          // "adminless group prevention" feature when a user gets
-          // auto-promoted to group admin.
           case CONVERSATION_EVENT.MEMBER_UPDATE:
           case CONVERSATION_EVENT.SYSTEM_MEMBER_UPDATE:
-            this.logger.info(
-              `Skipping auto-join for unknown sender '${senderId}' of '${eventJson.type}' event in '${conversationEntity.id}'`,
-            );
             return conversationEntity;
         }
 
-        const message = `Received '${type}' event from user '${senderId}' unknown in '${conversationEntity.id}'`;
-        this.logger.warn(message);
-
-        const qualifiedSender: QualifiedId = {domain: '', id: senderId};
-
-        const timestamp = new Date(time).getTime() - 1;
-        return this.addMissingMember(conversationEntity, [qualifiedSender], timestamp).then(() => {
-          return conversationEntity;
-        });
+        this.logger.warn(
+          `Received '${type}' event from user '${senderId}' unknown in '${conversationEntity.id}', refreshing participants`,
+        );
+        await this.refreshParticipantsFromBackend(conversationEntity);
       }
     }
 

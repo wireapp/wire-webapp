@@ -109,6 +109,68 @@ export class ConversationRepositoryE2E extends BackendClientE2E {
     }
   }
 
+  /**
+   * Creates an MLS channel the same way Team Management does (wire-team-settings `useCreateChannel`):
+   * the channel is created empty with `skip_creator`, then the members are added with a separate request.
+   * The creator is therefore never a member of the channel.
+   */
+  async createChannelWithoutCreator(
+    token: string,
+    data: {name: string; teamId: string; qualifiedUsers: {domain: string; id: string}[]},
+  ): Promise<{qualified_id: {id: string; domain: string}}> {
+    const {data: conversation} = await this.axiosInstance.post(
+      'conversations',
+      {
+        name: data.name,
+        receipt_mode: null,
+        protocol: 'mls',
+        group_conv_type: 'channel',
+        add_permission: 'everyone',
+        conversation_role: 'wire_member',
+        team: {managed: true, teamid: data.teamId},
+        skip_creator: true,
+      },
+      this.getAuthHeaders(token),
+    );
+
+    await this.setChannelMembers(token, conversation.qualified_id, data.qualifiedUsers);
+
+    return conversation;
+  }
+
+  /**
+   * Sets the full member list of a channel the way Team Management does (create and edit dialogs).
+   * Users not in `qualifiedUsers` are removed. Works for team admins who aren't members of the channel.
+   */
+  async setChannelMembers(
+    token: string,
+    conversationId: {id: string; domain: string},
+    qualifiedUsers: {domain: string; id: string}[],
+  ): Promise<void> {
+    await this.axiosInstance.put(
+      `conversations/${conversationId.domain}/${conversationId.id}/members`,
+      {conversation_role: 'wire_member', qualified_users: qualifiedUsers},
+      this.getAuthHeaders(token),
+    );
+  }
+
+  /** Renames a conversation. Team admins can rename a channel without being a member of it. */
+  async renameConversation(token: string, qualifiedId: {id: string; domain: string}, name: string): Promise<void> {
+    await this.axiosInstance.put(
+      `conversations/${qualifiedId.domain}/${qualifiedId.id}/name`,
+      {name},
+      this.getAuthHeaders(token),
+    );
+  }
+
+  async getConversation(token: string, qualifiedId: {id: string; domain: string}): Promise<any> {
+    const response = await this.axiosInstance.get(
+      `conversations/${qualifiedId.domain}/${qualifiedId.id}`,
+      this.getAuthHeaders(token),
+    );
+    return response.data;
+  }
+
   async getConversationWithUser(
     token: string,
     conversationPartnerId: string,

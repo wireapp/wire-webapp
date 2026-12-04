@@ -666,37 +666,26 @@ export class EventMapper {
     event: MemberJoinEvent & {data?: {has_service?: boolean}},
     conversationEntity: Conversation,
   ): MemberMessage {
-    const {data: eventData, from: sender} = event;
+    const {data: eventData} = event;
     const {has_service: hasService} = eventData;
     const userIds = isTruthy(eventData.qualified_user_ids)
       ? eventData.qualified_user_ids
       : eventData.user_ids.map(id => {
           return {domain: '', id};
         });
-    let messageUserIds = userIds;
-
     const messageEntity = new MemberMessage(this.translate);
 
     const isSingleModeConversation = conversationEntity.is1to1() || conversationEntity.isRequest();
     messageEntity.visible(!isSingleModeConversation);
 
+    // The conversation creation message comes from the conversation.group-creation event, a member-join is always
+    // a join. The creator can join after the creation, e.g. a team admin who created a channel without joining it.
     if (conversationEntity.isGroupOrChannel()) {
-      const messageFromCreator = sender === conversationEntity.creator;
-      const creatorIndex = messageUserIds.findIndex(user => {
-        return user.id === sender;
-      });
-      const creatorIsJoiningMember = messageFromCreator && creatorIndex !== -1;
-
-      if (creatorIsJoiningMember) {
-        messageUserIds = messageUserIds.toSpliced(creatorIndex, 1);
-        messageEntity.memberMessageType = SystemMessageType.CONVERSATION_CREATE;
-      }
-
       if (hasService === true) {
         messageEntity.showServicesWarning = true;
       }
 
-      messageEntity.userIds(messageUserIds);
+      messageEntity.userIds(userIds);
     }
 
     return messageEntity;
