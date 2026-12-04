@@ -56,6 +56,8 @@ describe('EventBuilder', () => {
     expect(messageEntity).toBeDefined();
     expect(messageEntity.super_type).toBe(SuperType.VERIFICATION);
     expect(messageEntity.VerificationMessageType()).toBe(VerificationMessageType.VERIFIED);
+    expect(messageEntity.userIds()).toEqual([]);
+    expect(messageEntity.isSelfClient()).toBe(false);
     const selfUser = conversation_et.selfUser();
     assertNotNullOrUndefined(selfUser);
     expect(messageEntity.from).toBe(selfUser.id);
