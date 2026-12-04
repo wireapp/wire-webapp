@@ -19,6 +19,8 @@
 
 import {ReadableStream} from 'node:stream/web';
 
+import {noop} from 'noop-esm';
+
 import {
   type BulkDownloadSelection,
   createBulkDownloadOperation,
@@ -127,24 +129,39 @@ describe('createBulkDownloadOperation', () => {
     expect(operation.getState()).toMatchObject({kind: 'stream-consumed', bytesReceived: 2});
   });
 
-  it('exposes stream failures without retrying automatically', async () => {
+  it('exposes a failure after chunks arrive and releases the lock for explicit retry', async () => {
     const failure = new Error('connection lost while reading');
-    const download = jest.fn().mockResolvedValue(
-      createStream({
-        start(controller) {
-          controller.error(failure);
-        },
-      }),
-    );
+    let failStream: () => void = noop;
+    const download = jest
+      .fn()
+      .mockResolvedValueOnce(
+        createStream({
+          start(controller) {
+            controller.enqueue(new Uint8Array([1, 2]));
+            failStream = () => {
+              return controller.error(failure);
+            };
+          },
+        }),
+      )
+      .mockResolvedValueOnce(createStream());
     const operation = createBulkDownloadOperation(download);
-    const {stream} = await operation.start({
+    const request = {
       selection: eligibleSelection(['workspace/file.txt']),
       archiveParentPath: 'workspace',
-    });
-
-    await expect(stream.getReader().read()).rejects.toBe(failure);
+    };
+    const {stream} = await operation.start(request);
+    const reader = stream.getReader();
+    expect(await reader.read()).toEqual({done: false, value: new Uint8Array([1, 2])});
+    expect(operation.getState()).toEqual({kind: 'downloading', bytesReceived: 2});
+    failStream();
+    await expect(reader.read()).rejects.toBe(failure);
     expect(operation.getState()).toEqual({kind: 'failed', error: failure});
     expect(download).toHaveBeenCalledTimes(1);
+
+    const retry = await operation.start(request);
+    expect(await retry.stream.getReader().read()).toEqual({done: true, value: undefined});
+    expect(download).toHaveBeenCalledTimes(2);
   });
 
   it('exposes failures and allows a deliberate later attempt without retrying automatically', async () => {

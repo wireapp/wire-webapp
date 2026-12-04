@@ -515,6 +515,82 @@ describe('CellsTable selection', () => {
     }
   });
 
+  it('clears a failed download when the selection changes and downloads the new selection', async () => {
+    const user = userEvent.setup();
+    const downloadSelectionArchive = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(createArchiveStream());
+    const downloadBlob = jest.spyOn(utilities, 'downloadBlob').mockReturnValue(0);
+    try {
+      renderCellsTable({cellsRepository: {downloadSelectionArchive} as unknown as CellsRepository});
+      await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+      await user.click(screen.getByRole('button', {name: 'Download'}));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Could not download');
+      await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+      await user.click(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'}));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', {name: 'Download'})).toBeEnabled();
+      await user.click(screen.getByRole('button', {name: 'Download'}));
+      await waitFor(() => {
+        return expect(downloadBlob).toHaveBeenCalledTimes(1);
+      });
+      expect(downloadSelectionArchive.mock.calls[1][0].paths).toEqual(['Wire logs.pdf']);
+    } finally {
+      downloadBlob.mockRestore();
+    }
+  });
+
+  it('discards an archive that fails after chunks arrive and allows explicit retry', async () => {
+    const user = userEvent.setup();
+    let failStream: () => void = noop;
+    const source = new NodeReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array([1, 2]));
+        failStream = () => {
+          return controller.error(new Error('connection lost'));
+        };
+      },
+    }) as unknown as ReadableStream<Uint8Array>;
+    const downloadSelectionArchive = jest
+      .fn()
+      .mockResolvedValueOnce(source)
+      .mockResolvedValueOnce(createArchiveStream());
+    const downloadBlob = jest.spyOn(utilities, 'downloadBlob').mockReturnValue(0);
+    try {
+      renderCellsTable({cellsRepository: {downloadSelectionArchive} as unknown as CellsRepository});
+      await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+      await user.click(screen.getByRole('button', {name: 'Download'}));
+      expect(await screen.findByText('Downloading archive · 2 B received')).toBeInTheDocument();
+      act(() => {
+        return failStream();
+      });
+      expect(await screen.findByRole('alert')).toHaveTextContent('Could not download');
+      expect(downloadBlob).not.toHaveBeenCalled();
+      expect(downloadSelectionArchive).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole('button', {name: 'Move'})).toBeEnabled();
+      expect(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'})).toBeEnabled();
+      await user.click(screen.getByRole('button', {name: 'Download'}));
+      await waitFor(() => {
+        return expect(downloadBlob).toHaveBeenCalledTimes(1);
+      });
+      expect(downloadSelectionArchive).toHaveBeenCalledTimes(2);
+    } finally {
+      downloadBlob.mockRestore();
+    }
+  });
+
+  it.each(['Move', 'Move to bin'])('blocks Download while the %s confirmation is open', async action => {
+    const user = userEvent.setup();
+    const downloadSelectionArchive = jest.fn();
+    renderCellsTable({cellsRepository: {downloadSelectionArchive} as unknown as CellsRepository});
+    await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+    await user.click(screen.getByRole('button', {name: action}));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByRole('button', {name: 'Download'})).toBeDisabled();
+    expect(downloadSelectionArchive).not.toHaveBeenCalled();
+  });
+
   it('downloads selected files and folders without keeping a completion message', async () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/team/Shared%20Drive/Reports';
@@ -555,9 +631,9 @@ describe('CellsTable selection', () => {
       await waitFor(() => {
         expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'bulk-download.zip', 'application/zip');
       });
-      expect(screen.getByRole('button', {name: 'Download'})).toBeEnabled();
-      expect(screen.getAllByRole('status')).toHaveLength(1);
-      expect(screen.getByRole('status')).toHaveTextContent('2 selected');
+      expect(screen.queryByRole('button', {name: 'Download'})).not.toBeInTheDocument();
+      expect(screen.getByRole('checkbox', {name: 'Select Folder'})).not.toBeChecked();
+      expect(screen.getByRole('checkbox', {name: 'Select Report.pdf'})).not.toBeChecked();
     } finally {
       downloadBlob.mockRestore();
       window.location.hash = originalHash;
@@ -611,16 +687,31 @@ describe('CellsTable selection', () => {
     try {
       renderCellsTable({cellsRepository: {downloadSelectionArchive} as unknown as CellsRepository});
       await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
-      await user.click(screen.getByRole('button', {name: 'Download'}));
+      const downloadButton = screen.getByRole('button', {name: 'Download'});
+      downloadButton.focus();
+      expect(downloadButton).toHaveFocus();
+      await user.keyboard('{Enter}');
 
       expect(await screen.findByText('Downloading archive · 2 B received')).toBeInTheDocument();
       expect(screen.getByRole('button', {name: 'Download'})).toBeDisabled();
+      expect(screen.getByRole('button', {name: 'Move'})).toBeDisabled();
+      expect(screen.getByRole('button', {name: 'Move to bin'})).toBeDisabled();
+      expect(screen.getByRole('button', {name: 'Clear selection'})).toBeDisabled();
+      expect(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'})).toBeDisabled();
+      const progress = screen.getByText('Downloading archive · 2 B received');
+      expect(progress).toHaveAttribute('aria-hidden', 'true');
+      expect(progress.closest('[role="status"]')).toHaveTextContent('Preparing');
+      fireEvent.click(screen.getByRole('button', {name: 'Move'}));
+      fireEvent.click(screen.getByRole('button', {name: 'Move to bin'}));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.getByRole('row', {name: /Marketing images/})).toHaveAttribute('draggable', 'false');
       closeSource?.();
       await waitFor(() => {
         expect(downloadBlob).toHaveBeenCalledTimes(1);
       });
       expect(screen.queryByText('Downloading archive · 2 B received')).not.toBeInTheDocument();
-      expect(screen.getByRole('button', {name: 'Download'})).toBeEnabled();
+      expect(screen.queryByRole('button', {name: 'Download'})).not.toBeInTheDocument();
+      expect(screen.getByRole('checkbox', {name: 'Select Marketing images'})).not.toBeChecked();
       expect(downloadSelectionArchive).toHaveBeenCalledTimes(1);
     } finally {
       downloadBlob.mockRestore();
@@ -674,7 +765,11 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/team/Shared%20Drive';
     const user = userEvent.setup();
-    const downloadSelectionArchive = jest.fn().mockRejectedValue(new Error('connection failed'));
+    const downloadSelectionArchive = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('connection failed'))
+      .mockResolvedValueOnce(createArchiveStream());
+    const downloadBlob = jest.spyOn(utilities, 'downloadBlob').mockReturnValue(0);
     renderCellsTable({cellsRepository: {downloadSelectionArchive} as unknown as CellsRepository});
 
     await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
@@ -684,9 +779,18 @@ describe('CellsTable selection', () => {
       expect(
         await screen.findByText('Could not download the selected items. Select Download to try again.'),
       ).toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent('Could not download');
       expect(screen.getByRole('button', {name: 'Download'})).toBeEnabled();
       expect(downloadSelectionArchive).toHaveBeenCalledTimes(1);
+      expect(downloadBlob).not.toHaveBeenCalled();
+      await user.click(screen.getByRole('button', {name: 'Download'}));
+      await waitFor(() => {
+        return expect(downloadBlob).toHaveBeenCalledTimes(1);
+      });
+      expect(downloadSelectionArchive).toHaveBeenCalledTimes(2);
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     } finally {
+      downloadBlob.mockRestore();
       window.location.hash = originalHash;
     }
   });
@@ -958,7 +1062,9 @@ describe('CellsTable selection', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
     expect(screen.getByText('Moving 1 selected items to Bin')).toHaveAttribute('role', 'status');
-    expect(screen.queryByRole('button', {name: 'Move to bin'})).not.toBeInTheDocument();
+    expect(screen.getByRole('button', {name: 'Download'})).toBeDisabled();
+    expect(screen.getByRole('button', {name: 'Move to bin'})).toBeDisabled();
+    expect(screen.getByRole('button', {name: 'Move'})).toBeDisabled();
     expect(deleteNodes).toHaveBeenCalledTimes(1);
 
     resolveDelete({Status: 'Performed'});
@@ -4005,7 +4111,9 @@ describe('CellsTable selection', () => {
     expect(within(dialog).getByRole('button', {name: 'cells.modal.closeButton'})).toBeDisabled();
     expect(within(dialog).queryByRole('button', {name: 'cells.moveNodeModal.cancelButton'})).not.toBeInTheDocument();
     expect(screen.getByRole('progressbar', {name: 'Processing'})).toBeInTheDocument();
-    expect(screen.queryByRole('button', {name: 'Move'})).not.toBeInTheDocument();
+    expect(screen.getByRole('button', {name: 'Move'})).toBeDisabled();
+    expect(screen.getByRole('button', {name: 'Move to bin'})).toBeDisabled();
+    expect(screen.getByRole('button', {name: 'Download'})).toBeDisabled();
     expect(repository.moveNodes).toHaveBeenCalledTimes(1);
     await act(async () => {
       resolveMove({
@@ -4402,6 +4510,39 @@ describe('CellsTable row modifier selection', () => {
   });
 });
 describe('CellsTable internal drag and drop', () => {
+  it('keeps bulk actions visible and disabled during a drag-and-drop move', async () => {
+    let resolveMove: (response: object) => void = noop;
+    const moveNodes = jest.fn().mockImplementation(() => {
+      return new Promise(resolve => {
+        resolveMove = resolve;
+      });
+    });
+    const downloadSelectionArchive = jest.fn();
+    renderCellsTable({cellsRepository: {moveNodes, downloadSelectionArchive} as unknown as CellsRepository});
+    fireEvent.click(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'}));
+    const source = screen.getByRole('row', {name: /Wire logs\.pdf/});
+    const target = screen.getByRole('row', {name: /Marketing images/});
+    const transfer = createInternalDragTransfer();
+    fireEvent.dragStart(source, {dataTransfer: transfer});
+    fireEvent.drop(target, {dataTransfer: transfer});
+    await waitFor(() => {
+      expect(moveNodes).toHaveBeenCalledTimes(1);
+    });
+    for (const name of ['Download', 'Move', 'Move to bin']) {
+      const button = screen.getByRole('button', {name});
+      expect(button).toBeDisabled();
+      fireEvent.click(button);
+    }
+    expect(source).toHaveAttribute('draggable', 'false');
+    expect(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'})).toBeDisabled();
+    expect(downloadSelectionArchive).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(moveNodes).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      resolveMove({Status: 'Performed', AffectedNodes: [{Uuid: 'file-id'}]});
+    });
+  });
+
   it('offers refresh after a background drop fails in an unmounted Files table', async () => {
     let resolveStatus: (status: object) => void = noop;
     const pendingStatus = new Promise<object>(resolve => {

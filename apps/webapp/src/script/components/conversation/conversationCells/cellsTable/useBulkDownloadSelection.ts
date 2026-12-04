@@ -17,7 +17,9 @@
  *
  */
 
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
+
+import {Maybe} from 'true-myth';
 
 import {
   createBulkDownloadOperation,
@@ -93,6 +95,8 @@ const getStatusMessage = (
 
 interface UseBulkDownloadSelectionOptions {
   readonly cellsRepository: CellsRepository;
+  readonly conversationKey: string;
+  readonly onDownloaded: () => void;
   readonly selectedNodes: readonly BulkDownloadNode[];
   readonly selectedCount: number;
   readonly canDownload: boolean;
@@ -110,11 +114,15 @@ interface BulkDownloadSelectionControls {
   readonly isDisabled: boolean;
   readonly statusMessage: string | null;
   readonly isFailure: boolean;
+  readonly isActive: boolean;
+  readonly announcement: string | null;
   readonly start: () => Promise<void>;
 }
 
 export const useBulkDownloadSelection = ({
   cellsRepository,
+  conversationKey,
+  onDownloaded,
   selectedNodes,
   selectedCount,
   canDownload,
@@ -125,41 +133,54 @@ export const useBulkDownloadSelection = ({
   formatBytes,
   downloadBlob,
 }: UseBulkDownloadSelectionOptions): BulkDownloadSelectionControls => {
-  const operation = useMemo(() => {
-    return createBulkDownloadOperation(request => {
-      return cellsRepository.downloadSelectionArchive(request);
-    });
-  }, [cellsRepository]);
+  const activeDownload = useRef<Maybe<AbortController>>(Maybe.nothing());
   const [state, setState] = useState<BulkDownloadViewState>({kind: 'idle'});
-  const isStartingRef = useRef(false);
-  const abortControllerRef = useRef<AbortController | null>(null);
-  const isMountedRef = useRef(true);
 
   useEffect(() => {
-    isMountedRef.current = true;
-    const unsubscribe = operation.subscribe(setState);
+    setState({kind: 'idle'});
     return () => {
-      isMountedRef.current = false;
-      unsubscribe();
-      abortControllerRef.current?.abort();
+      if (activeDownload.current.isJust) {
+        activeDownload.current.value.abort();
+        activeDownload.current = Maybe.nothing();
+      }
     };
-  }, [operation]);
+  }, [cellsRepository, conversationKey]);
 
   const selection = resolveBulkDownloadSelection({nodes: selectedNodes, canDownload, selectedCount});
   const unavailableReason = getUnavailableReason(selection, selectedCount);
   const isActive = state.kind === 'starting' || state.kind === 'downloading' || state.kind === 'stream-consumed';
   const isDisabled = !isSelectionEnabled || isSelectionDisabled || isActive || selection.kind !== 'eligible';
+  const selectionKey = JSON.stringify([
+    selectedCount,
+    selectedNodes
+      .map(node => {
+        return node.path;
+      })
+      .toSorted(),
+  ]);
+  useEffect(() => {
+    setState(current => {
+      return current.kind === 'failed' ? {kind: 'idle'} : current;
+    });
+  }, [selectionKey]);
   const isFailure = state.kind === 'failed';
   const statusMessage = getStatusMessage(state, translate, formatBytes);
 
   const start = async (): Promise<void> => {
-    if (isStartingRef.current || isDisabled || selection.kind !== 'eligible') {
+    if (activeDownload.current.isJust || !isSupportedLocation || isDisabled || selection.kind !== 'eligible') {
       return;
     }
 
-    isStartingRef.current = true;
     const abortController = new AbortController();
-    abortControllerRef.current = abortController;
+    activeDownload.current = Maybe.just(abortController);
+    const operation = createBulkDownloadOperation(request => {
+      return cellsRepository.downloadSelectionArchive(request);
+    });
+    const unsubscribe = operation.subscribe(nextState => {
+      if (!abortController.signal.aborted) {
+        setState(nextState);
+      }
+    });
     try {
       const {stream} = await operation.start({
         selection,
@@ -176,18 +197,17 @@ export const useBulkDownloadSelection = ({
         return;
       }
       downloadBlob(archive, 'bulk-download.zip', 'application/zip');
-      if (isMountedRef.current) {
-        setState({kind: 'ready'});
-      }
+      setState({kind: 'ready'});
+      onDownloaded();
     } catch (error) {
-      if (isMountedRef.current) {
+      if (!abortController.signal.aborted) {
         setState({kind: 'failed', error});
       }
     } finally {
-      if (abortControllerRef.current === abortController) {
-        abortControllerRef.current = null;
+      unsubscribe();
+      if (activeDownload.current.isJust && activeDownload.current.value === abortController) {
+        activeDownload.current = Maybe.nothing();
       }
-      isStartingRef.current = false;
     }
   };
 
@@ -197,6 +217,10 @@ export const useBulkDownloadSelection = ({
     isDisabled,
     statusMessage,
     isFailure,
+    get isActive() {
+      return activeDownload.current.isJust;
+    },
+    announcement: state.kind === 'downloading' ? translate('cells.bulkDownload.starting') : statusMessage,
     start,
   };
 };
