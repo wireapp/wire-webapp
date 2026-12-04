@@ -69,8 +69,16 @@ describe('connection statistics integration', () => {
     });
 
     it.each([
-      ['en', 'Connection RTT: last five minutes. Gaps indicate unavailable measurements.', 'Y-axis: 0 ms to 330 ms. Hover to inspect the nearest recorded sample.'],
-      ['de', 'Connection RTT: Verlauf der letzten fünf Minuten. Lücken kennzeichnen fehlende Messwerte.', 'Y-Achse: 0 ms bis 330 ms. Bewege den Mauszeiger über den Graphen, um den nächstgelegenen Messwert anzuzeigen.'],
+      [
+        'en',
+        'Connection RTT: last five minutes. Gaps indicate unavailable measurements.',
+        'Y-axis: 0 ms to 330 ms. Hover to inspect the nearest recorded sample.',
+      ],
+      [
+        'de',
+        'Connection RTT: Verlauf der letzten fünf Minuten. Lücken kennzeichnen fehlende Messwerte.',
+        'Y-Achse: 0 ms bis 330 ms. Bewege den Mauszeiger über den Graphen, um den nächstgelegenen Messwert anzuzeigen.',
+      ],
     ])('localizes the SVG title and description in %s', (locale, title, description) => {
       setLocale(locale);
       try {
