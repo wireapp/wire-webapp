@@ -32,7 +32,10 @@ import {
 
 import {CellsRepository} from '../../../../repositories/cells/cellsRepository';
 import type {Translate} from '../../../../util/localizerUtil/translationTypes';
+import {sanitizeFilename} from '../../../../util/util';
 import {getCellsFilesPath} from '../common/getCellsFilesPath/getCellsFilesPath';
+import type {SharedDriveDownloadStatus} from '../sharedDriveDownloadStatus';
+import {useSharedDriveUploadStatus} from '../sharedDriveUploadStatusContext';
 
 const getArchiveParentPath = (): string => {
   const currentPath = getCellsFilesPath();
@@ -96,6 +99,7 @@ const getStatusMessage = (
 interface UseBulkDownloadSelectionOptions {
   readonly cellsRepository: CellsRepository;
   readonly conversationKey: string;
+  readonly conversationName: string;
   readonly onDownloaded: () => void;
   readonly selectedNodes: readonly BulkDownloadNode[];
   readonly selectedCount: number;
@@ -122,6 +126,7 @@ interface BulkDownloadSelectionControls {
 export const useBulkDownloadSelection = ({
   cellsRepository,
   conversationKey,
+  conversationName,
   onDownloaded,
   selectedNodes,
   selectedCount,
@@ -133,6 +138,7 @@ export const useBulkDownloadSelection = ({
   formatBytes,
   downloadBlob,
 }: UseBulkDownloadSelectionOptions): BulkDownloadSelectionControls => {
+  const {updateDownloadStatus, clearActiveDownloadStatus} = useSharedDriveUploadStatus();
   const activeDownload = useRef<Maybe<AbortController>>(Maybe.nothing());
   const [state, setState] = useState<BulkDownloadViewState>({kind: 'idle'});
 
@@ -143,8 +149,9 @@ export const useBulkDownloadSelection = ({
         activeDownload.current.value.abort();
         activeDownload.current = Maybe.nothing();
       }
+      clearActiveDownloadStatus(conversationKey);
     };
-  }, [cellsRepository, conversationKey]);
+  }, [cellsRepository, clearActiveDownloadStatus, conversationKey]);
 
   const selection = resolveBulkDownloadSelection({nodes: selectedNodes, canDownload, selectedCount});
   const unavailableReason = getUnavailableReason(selection, selectedCount);
@@ -176,9 +183,26 @@ export const useBulkDownloadSelection = ({
     const operation = createBulkDownloadOperation(request => {
       return cellsRepository.downloadSelectionArchive(request);
     });
+    const archiveName = sanitizeFilename(conversationName).replaceAll(/[<>"/\\|?*]/g, '-');
+    const fileName = `${archiveName.length > 0 ? archiveName : translate('cells.bulkDownload.button')}.zip`;
+    let bytesReceived = 0;
+    const publishStatus = (kind: SharedDriveDownloadStatus['kind']): void => {
+      updateDownloadStatus({conversationQualifiedId: conversationKey, fileName, kind, bytesReceived});
+    };
     const unsubscribe = operation.subscribe(nextState => {
       if (!abortController.signal.aborted) {
         setState(nextState);
+        switch (nextState.kind) {
+          case 'starting':
+          case 'failed':
+            publishStatus(nextState.kind);
+            break;
+          case 'downloading':
+          case 'stream-consumed':
+            bytesReceived = nextState.bytesReceived;
+            publishStatus(nextState.kind === 'downloading' ? 'downloading' : 'preparing');
+            break;
+        }
       }
     });
     try {
@@ -196,12 +220,14 @@ export const useBulkDownloadSelection = ({
       if (abortController.signal.aborted) {
         return;
       }
-      downloadBlob(archive, 'bulk-download.zip', 'application/zip');
+      downloadBlob(archive, fileName, 'application/zip');
+      publishStatus('completed');
       setState({kind: 'ready'});
       onDownloaded();
     } catch (error) {
       if (!abortController.signal.aborted) {
         setState({kind: 'failed', error});
+        publishStatus('failed');
       }
     } finally {
       unsubscribe();

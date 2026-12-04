@@ -85,6 +85,8 @@ export const SharedDriveUploadStatusPopupHost: FunctionComponent<SharedDriveUplo
   const {
     dismissedUpload: contextDismissedUpload,
     dismissUpload: onDismissUpload,
+    getDownloadStatus,
+    dismissDownloadStatus,
     getMoveStatus,
     dismissMoveStatus,
     isProvided,
@@ -97,6 +99,7 @@ export const SharedDriveUploadStatusPopupHost: FunctionComponent<SharedDriveUplo
   });
   const [isExpanded, setIsExpanded] = useState(false);
   const [isMoveExpanded, setIsMoveExpanded] = useState(true);
+  const [isDownloadExpanded, setIsDownloadExpanded] = useState(true);
   const [cancellingUploadIds, setCancellingUploadIds] = useState<ReadonlySet<string>>(() => {
     return new Set();
   });
@@ -283,6 +286,38 @@ export const SharedDriveUploadStatusPopupHost: FunctionComponent<SharedDriveUplo
     updateStatus();
     return controller.subscribe(updateStatus);
   }, [controller, conversationQualifiedId, readStatuses]);
+
+  const downloadStatus = getDownloadStatus(conversationQualifiedId);
+  if (isFileTabActive && maybe.isJust(downloadStatus)) {
+    const download = downloadStatus.value;
+    const statusKeys = {
+      starting: 'cells.bulkDownload.starting',
+      downloading: 'cells.bulkDownload.progress',
+      preparing: 'cells.bulkDownload.preparingBrowserDownload',
+      completed: 'cells.bulkDownload.completed',
+      failed: 'cells.bulkDownload.failed',
+    } as const;
+    const statusLabel = translate(statusKeys[download.kind], {bytes: formatBytes(download.bytesReceived)});
+    return (
+      <SharedDriveUploadStatusPopup
+        download={download}
+        statusLabel={statusLabel}
+        title={translate('cells.bulkDownload.button')}
+        destination={translate('cells.sharedDrive.title')}
+        isExpanded={isDownloadExpanded}
+        toggleLabel={translate(isDownloadExpanded ? 'cells.uploadStatus.collapse' : 'cells.uploadStatus.expand')}
+        onToggle={() => {
+          setIsDownloadExpanded(expanded => {
+            return !expanded;
+          });
+        }}
+        dismissLabel={translate('fileCardDefaultCloseButtonLabel')}
+        onDismiss={() => {
+          return dismissDownloadStatus(conversationQualifiedId);
+        }}
+      />
+    );
+  }
 
   const moveStatus = getMoveStatus(conversationQualifiedId);
   if (isFileTabActive && maybe.isJust(moveStatus)) {

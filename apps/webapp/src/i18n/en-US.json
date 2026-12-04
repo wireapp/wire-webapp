@@ -417,6 +417,7 @@
   "cells.bulkDelete.stillVisible": "Selected items still appear in the Bin. The action remains blocked until they disappear.",
   "cells.bulkDelete.timedOut": "Deletion is taking longer than expected. Refresh the Bin to check before taking further action.",
   "cells.bulkDownload.button": "Download",
+  "cells.bulkDownload.completed": "Download ready",
   "cells.bulkDownload.failed": "Could not download the selected items. Select Download to try again.",
   "cells.bulkDownload.preparingBrowserDownload": "Preparing the archive for your browser download…",
   "cells.bulkDownload.progress": "Downloading archive · {bytes} received",

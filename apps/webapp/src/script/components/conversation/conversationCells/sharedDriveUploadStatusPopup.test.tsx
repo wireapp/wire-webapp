@@ -79,6 +79,39 @@ const renderPopup = (
 };
 
 describe('SharedDriveUploadStatusPopup', () => {
+  it.each(['completed', 'failed'] as const)('announces %s downloads while collapsed', kind => {
+    const props = {
+      download: {
+        conversationQualifiedId: 'conversation@example.com',
+        fileName: 'team.zip',
+        kind: 'downloading' as const,
+        bytesReceived: 1024,
+      },
+      title: 'Download',
+      destination: 'Shared Drive',
+      statusLabel: 'Downloading archive · 1 KB received',
+      isExpanded: false,
+      toggleLabel: 'Expand',
+      dismissLabel: 'Close',
+      onToggle: jest.fn(),
+      onDismiss: jest.fn(),
+    };
+    const {rerender} = render(
+      <ThemeProvider>
+        <SharedDriveUploadStatusPopup {...props} />
+      </ThemeProvider>,
+    );
+    const statusLabel = kind === 'failed' ? 'Download failed. Try again.' : 'Download ready';
+    rerender(
+      <ThemeProvider>
+        <SharedDriveUploadStatusPopup {...props} download={{...props.download, kind}} statusLabel={statusLabel} />
+      </ThemeProvider>,
+    );
+    expect(screen.getByRole(kind === 'failed' ? 'alert' : 'status')).toHaveTextContent(statusLabel);
+    expect(screen.getByRole('group', {name: 'Download'})).toHaveTextContent(statusLabel);
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
+  });
+
   it('renders ordered rows with distinct queued and active states', async () => {
     const user = userEvent.setup();
     const onCancelUpload = jest.fn();

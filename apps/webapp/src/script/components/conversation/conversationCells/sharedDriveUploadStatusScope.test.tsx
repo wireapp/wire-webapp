@@ -88,6 +88,39 @@ const StatusTree = ({
 };
 
 describe('SharedDriveUploadStatusScope', () => {
+  it('replaces the previous bulk action popup when a new kind of action starts', () => {
+    const wrapper = ({children}: {children: ReactNode}): ReactElement => {
+      return <SharedDriveUploadStatusProvider>{children}</SharedDriveUploadStatusProvider>;
+    };
+    const {result} = renderHook(useSharedDriveUploadStatus, {wrapper});
+    const download = {
+      conversationQualifiedId: 'conversation-A',
+      fileName: 'bulk-download.zip',
+      kind: 'completed' as const,
+      bytesReceived: 1024,
+    };
+    act(() => {
+      result.current.updateDownloadStatus(download);
+    });
+    act(() => {
+      result.current.startMoveStatus({
+        id: 'move-A',
+        conversationQualifiedId: 'conversation-A',
+        action: 'move',
+        kind: 'completed',
+        items: [],
+        destinationPath: 'Reports',
+      });
+    });
+    expect(result.current.getDownloadStatus('conversation-A').isNothing).toBe(true);
+    expect(result.current.getMoveStatus('conversation-A').isJust).toBe(true);
+    act(() => {
+      result.current.updateDownloadStatus({...download, kind: 'starting', bytesReceived: 0});
+    });
+    expect(result.current.getMoveStatus('conversation-A').isNothing).toBe(true);
+    expect(result.current.getDownloadStatus('conversation-A').isJust).toBe(true);
+  });
+
   it('rejects a pending move result after its Files scope is gone', () => {
     let scope = 'folder-a';
     const wrapper = ({children}: {children: ReactNode}): ReactElement => {
