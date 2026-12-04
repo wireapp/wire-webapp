@@ -89,6 +89,15 @@ describe('GroupVideoGridTile', () => {
     });
   });
 
+  it('keeps statistics triggers off all video tiles', () => {
+    const selfParticipant = createParticipant('self');
+    const selfTile = renderComponent({participant: selfParticipant});
+    expect(selfTile.queryByRole('button', {name: /Network statistics/})).not.toBeInTheDocument();
+    selfTile.unmount();
+    const remoteTile = renderComponent({participant: createParticipant('Alice'), selfParticipant});
+    expect(remoteTile.queryByRole('button', {name: /Network statistics/})).not.toBeInTheDocument();
+  });
+
   it('should show loading overlay when background effect is initializing', () => {
     backgroundEffectsStore.setState({
       isInitializing: true,

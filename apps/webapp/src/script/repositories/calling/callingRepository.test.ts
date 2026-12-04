@@ -66,6 +66,7 @@ import {Call} from './call';
 import {CallingRepository, MediaStreamQuery, setupDetachedWindowExternalLinksClick} from './callingRepository';
 import {CallingViewMode, CallState, MuteState} from './callState';
 import {type NetworkQuality, UNKNOWN_NETWORK_QUALITY} from './calling.schema';
+import {NETWORK_QUALITY_INTERVAL_STORAGE_KEY, type NetworkQualityInterval} from './networkQualityInterval';
 import assert from 'node:assert';
 
 import {parseSerializedCallingMessage} from './callingMessage.schema';
@@ -322,6 +323,86 @@ describe('incoming backend call subscription', () => {
 
     expect(onCallEventSpy).toHaveBeenCalledTimes(1);
     await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker, [taskError]);
+  });
+});
+
+describe('AVS network quality registration', () => {
+  beforeEach(() => {
+    localStorage.removeItem(NETWORK_QUALITY_INTERVAL_STORAGE_KEY);
+  });
+  afterEach(() => {
+    localStorage.removeItem(NETWORK_QUALITY_INTERVAL_STORAGE_KEY);
+  });
+  it('defaults to ten seconds and re-registers the same callback for every interval including Off', () => {
+    const repository = createCallingRepositoryWithoutEventSubscriptions({post: jest.fn()});
+    const setNetworkQualityHandler = jest
+      .fn<ReturnType<Wcall['setNetworkQualityHandler']>, Parameters<Wcall['setNetworkQualityHandler']>>()
+      .mockReturnValue(0);
+    const api = {
+      create: jest.fn<ReturnType<Wcall['create']>, Parameters<Wcall['create']>>().mockReturnValue(7),
+      setNetworkQualityHandler,
+      setMuteHandler: jest.fn<ReturnType<Wcall['setMuteHandler']>, Parameters<Wcall['setMuteHandler']>>(),
+      setStateHandler: jest.fn<ReturnType<Wcall['setStateHandler']>, Parameters<Wcall['setStateHandler']>>(),
+      setParticipantChangedHandler: jest.fn<
+        ReturnType<Wcall['setParticipantChangedHandler']>,
+        Parameters<Wcall['setParticipantChangedHandler']>
+      >(),
+      setReqClientsHandler: jest.fn<
+        ReturnType<Wcall['setReqClientsHandler']>,
+        Parameters<Wcall['setReqClientsHandler']>
+      >(),
+      setReqNewEpochHandler: jest.fn<
+        ReturnType<Wcall['setReqNewEpochHandler']>,
+        Parameters<Wcall['setReqNewEpochHandler']>
+      >(),
+      setActiveSpeakerHandler: jest.fn<
+        ReturnType<Wcall['setActiveSpeakerHandler']>,
+        Parameters<Wcall['setActiveSpeakerHandler']>
+      >(),
+      processNotifications: jest.fn<
+        ReturnType<Wcall['processNotifications']>,
+        Parameters<Wcall['processNotifications']>
+      >(),
+    };
+    const handler = jest.fn<
+      ReturnType<(typeof repository)['updateCallQuality']>,
+      Parameters<(typeof repository)['updateCallQuality']>
+    >();
+    Object.defineProperty(repository, 'updateCallQuality', {value: handler});
+    // Only the AVS registration methods are exercised here; the full WASM API is intentionally not instantiated.
+    const registrationApi = api as unknown as Wcall;
+    repository['wUser'] = repository['createWUser'](registrationApi, 'self', 'client');
+    repository['wCall'] = registrationApi;
+    expect(setNetworkQualityHandler).toHaveBeenCalledTimes(1);
+    expect(setNetworkQualityHandler).toHaveBeenCalledWith(7, expect.any(Function), 10, 0);
+    const callback = setNetworkQualityHandler.mock.calls[0][1];
+    callback('conversation', 'user', 'client', '{invalid}', 0);
+    expect(handler).toHaveBeenCalledWith('conversation', 'user', 'client', '{invalid}');
+    const changedIntervals: NetworkQualityInterval[] = [1, 5, 20, 0, 10];
+    for (const interval of changedIntervals) {
+      repository.setNetworkQualityIntervalSeconds(interval);
+      expect(setNetworkQualityHandler).toHaveBeenLastCalledWith(7, callback, interval, 0);
+      expect(repository.networkQualityIntervalSeconds()).toBe(interval);
+      expect(localStorage.getItem(NETWORK_QUALITY_INTERVAL_STORAGE_KEY)).toBe(String(interval));
+      handler.mockClear();
+      callback('conversation', 'user', 'client', '{invalid}', 0);
+      expect(handler).toHaveBeenCalledTimes(interval === 0 ? 0 : 1);
+    }
+    expect(setNetworkQualityHandler).toHaveBeenCalledTimes(6);
+    repository.setNetworkQualityIntervalSeconds(10);
+    expect(setNetworkQualityHandler).toHaveBeenCalledTimes(6);
+    setNetworkQualityHandler.mockReturnValue(22);
+    expect(() => {
+      repository.setNetworkQualityIntervalSeconds(1);
+    }).toThrow('Could not change');
+    expect(repository.networkQualityIntervalSeconds()).toBe(10);
+    expect(localStorage.getItem(NETWORK_QUALITY_INTERVAL_STORAGE_KEY)).toBe('10');
+    setNetworkQualityHandler.mockReturnValue(0);
+    repository.setNetworkQualityIntervalSeconds(0);
+    const restartedRepository = createCallingRepositoryWithoutEventSubscriptions({post: jest.fn()});
+    expect(restartedRepository.networkQualityIntervalSeconds()).toBe(0);
+    restartedRepository['createWUser'](registrationApi, 'self', 'client');
+    expect(setNetworkQualityHandler).toHaveBeenLastCalledWith(7, expect.any(Function), 0, 0);
   });
 });
 
@@ -2002,6 +2083,30 @@ describe('CallingRepository', () => {
       expect(callingRepository['logger'].warn).toHaveBeenCalledWith('Invalid network quality info JSON', {
         error: expect.any(Error),
       });
+    });
+
+    it('updates the call participants from the new AVS metrics without losing existing quality handling', () => {
+      const call = requireValueForTest(callingRepository['callState'].calls()[0]);
+      const audio = {bitrate: 32000, jitter: 5, loss: 0.5};
+      const video = {...audio, bitrate: 1080000, width: 1280, height: 720, fps: 30};
+      callingRepository['updateCallQuality'](
+        conversationId,
+        userId,
+        remoteClientId,
+        JSON.stringify({
+          ...JSON.parse(qualityInfo(QUALITY.NORMAL)),
+          tx: {audio, video},
+          rx: {audio: [{...audio, trackId: 'remote-audio', userId, clientId: remoteClientId}], video: []},
+        }),
+      );
+      expect(call.getSelfParticipant().networkStats()?.video[0].bitrate).toBe(1080000);
+      const peer = requireValueForTest(
+        call.participants().find(participant => {
+          return participant.clientId === remoteClientId;
+        }),
+      );
+      expect(peer.networkStats()?.audio[0].loss).toBe(0.5);
+      expect(Warnings.hideWarning).toHaveBeenCalledWith(Warnings.TYPE.CALL_QUALITY_POOR);
     });
 
     it('logs warning when network quality info schema validation fails', () => {

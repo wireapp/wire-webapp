@@ -31,6 +31,7 @@ import {CallParticipantStatusIcons} from './callParticipantStatusIcons';
 
 import {useApplicationContext} from '../../../page/rootProvider';
 import {Participant} from '../../../repositories/calling/participant';
+import {ChevronDownIcon} from '../../../uiKit/dataDisplay/icon/chevronDownIcon';
 import {TabIndex} from '../../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
 import {handleKeyDown, KEY} from '../../../util/keyboardUtil';
@@ -45,6 +46,11 @@ interface CallParticipantsListItemProps {
   isSelfVerified?: boolean;
   isLast?: boolean;
   handRaisedAt?: number | null;
+  onToggle?: () => void;
+  expanded?: boolean;
+  controlsId?: string;
+  subtitle?: string;
+  nameAccessory?: React.ReactNode;
 }
 
 export const CallParticipantsListItem: FunctionComponent<CallParticipantsListItemProps> = ({
@@ -54,6 +60,11 @@ export const CallParticipantsListItem: FunctionComponent<CallParticipantsListIte
   onContextMenu,
   isLast = false,
   handRaisedAt = null,
+  onToggle,
+  expanded,
+  controlsId,
+  subtitle,
+  nameAccessory,
 }: CallParticipantsListItemProps) => {
   const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {user} = callParticipant;
@@ -91,7 +102,21 @@ export const CallParticipantsListItem: FunctionComponent<CallParticipantsListIte
 
   return (
     <div
-      {...reactiveProps}
+      {...(onToggle !== undefined
+        ? {
+            role: 'button',
+            tabIndex: TabIndex.FOCUSABLE,
+            onClick: onToggle,
+            'aria-expanded': expanded,
+            'aria-controls': controlsId,
+            onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                onToggle();
+              }
+            },
+          }
+        : reactiveProps)}
       data-uie-name="item-user"
       data-uie-value={userName}
       css={callParticipantListItemWrapper(isLast)}
@@ -107,6 +132,8 @@ export const CallParticipantsListItem: FunctionComponent<CallParticipantsListIte
 
         <CallParticipantItemContent
           isAudioEstablished={isAudioEstablished}
+          subtitle={subtitle}
+          nameAccessory={nameAccessory}
           user={user}
           isSelf={isSelf}
           showContextMenu={showContextMenu}
@@ -119,20 +146,30 @@ export const CallParticipantsListItem: FunctionComponent<CallParticipantsListIte
           <CallParticipantsListItemHandRaiseIcon handRaisedAt={handRaisedAt} />
         )}
 
-        {isAudioEstablished ? (
-          <>
-            <UserStatusBadges
-              config={{
-                guest: isDirectGuest && !isFederated,
-                federated: isFederated,
-                external: isExternal,
-                verified: isSelfVerified && isVerified,
-              }}
-            />
-            <CallParticipantStatusIcons callParticipant={callParticipant} />
-          </>
-        ) : (
-          <span css={callParticipantConnecting}>{translate('videoCallParticipantConnecting')}</span>
+        {onToggle === undefined &&
+          (isAudioEstablished ? (
+            <>
+              <UserStatusBadges
+                config={{
+                  guest: isDirectGuest && !isFederated,
+                  federated: isFederated,
+                  external: isExternal,
+                  verified: isSelfVerified && isVerified,
+                }}
+              />
+              <CallParticipantStatusIcons callParticipant={callParticipant} />
+            </>
+          ) : (
+            <span css={callParticipantConnecting}>{translate('videoCallParticipantConnecting')}</span>
+          ))}
+        {onToggle !== undefined && (
+          <ChevronDownIcon
+            width={12}
+            height={12}
+            color="currentColor"
+            aria-hidden="true"
+            css={{flexShrink: 0, marginLeft: 8, transform: expanded === true ? 'rotate(180deg)' : undefined}}
+          />
         )}
       </div>
     </div>
