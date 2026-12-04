@@ -42,19 +42,19 @@ import {useAppMainState, ViewType} from './state';
 import {ContentState, useAppState} from './useAppState';
 
 import {isUUID} from '../auth/util/stringUtil';
-import {CallingContainer} from '../components/calling/CallingOverlayContainer';
-import {ChooseScreen} from '../components/calling/ChooseScreen';
-import {DetachedCallingCell} from '../components/calling/DetachedCallingCell';
+import {CallingContainer} from '../components/calling/callingOverlayContainer';
+import {ChooseScreen} from '../components/calling/chooseScreen';
+import {DetachedCallingCell} from '../components/calling/detachedCallingCell';
 import {ConfigToolbar} from '../components/configToolbar/configToolbar';
 import {SharedDriveUploadStatusScope} from '../components/conversation/conversationCells/sharedDriveUploadStatusContext';
 import {ErrorFallback} from '../components/errorFallback';
-import {CreateConversationModal} from '../components/Modals/CreateConversation/CreateConversaionModal';
-import {FileHistoryModal} from '../components/Modals/FileHistoryModal/FileHistoryModal';
-import {GroupCreationModal} from '../components/Modals/GroupCreation/GroupCreationModal';
-import {LegalHoldModal} from '../components/Modals/LegalHoldModal/LegalHoldModal';
-import {PrimaryModal} from '../components/Modals/PrimaryModal';
-import {showUserModal, UserModal} from '../components/Modals/UserModal';
-import {Config} from '../Config';
+import {CreateConversationModal} from '../components/modals/createConversation/createConversaionModal';
+import {FileHistoryModal} from '../components/modals/fileHistoryModal/fileHistoryModal';
+import {GroupCreationModal} from '../components/modals/groupCreation/groupCreationModal';
+import {LegalHoldModal} from '../components/modals/legalHoldModal/legalHoldModal';
+import {PrimaryModal} from '../components/modals/primaryModal';
+import {showUserModal, UserModal} from '../components/modals/userModal';
+import {Config} from '../config';
 import {
   driveBulkActionProgressFeatureToggleName,
   type StartupFeatureToggleName,
@@ -62,22 +62,22 @@ import {
 import {useActiveWindow} from '../hooks/useActiveWindow';
 import {useInitializeRootFontSize} from '../hooks/useRootFontSize';
 import {App} from '../main/app';
-import {isMLSSupportedByEnvironment} from '../mls/isMLSSupportedByEnvironment';
-import {initialiseMLSMigrationFlow} from '../mls/MLSMigration';
-import {finaliseMigrationOfMixedConversations} from '../mls/MLSMigration/migrationFinaliser';
+import {isMLSSupportedByEnvironment} from '../mls/isMlsSupportedByEnvironment';
+import {initialiseMLSMigrationFlow} from '../mls/mlsMigration';
+import {finaliseMigrationOfMixedConversations} from '../mls/mlsMigration/migrationFinaliser';
 import {
   initialiseMigrationOfProteusConversations,
   joinUnestablishedMixedConversations,
-} from '../mls/MLSMigration/migrationInitialiser';
-import {CallingViewMode, CallState, DesktopScreenShareMenu} from '../repositories/calling/CallState';
-import {ConversationState} from '../repositories/conversation/ConversationState';
-import {User} from '../repositories/entity/User';
-import {TeamState} from '../repositories/team/TeamState';
+} from '../mls/mlsMigration/migrationInitialiser';
+import {CallingViewMode, CallState, DesktopScreenShareMenu} from '../repositories/calling/callState';
+import {ConversationState} from '../repositories/conversation/conversationState';
+import {User} from '../repositories/entity/user';
+import {TeamState} from '../repositories/team/teamState';
 import {AppLockRepository} from '../repositories/user/appLockRepository';
 import {showInitialModal} from '../repositories/user/availabilityModal';
 import {UserState} from '../repositories/user/userState';
 import {generateConversationUrl} from '../router/routeGenerator';
-import {configureRouterClock, configureRoutes, navigate} from '../router/Router';
+import {configureRouterClock, configureRoutes, navigate} from '../router/router';
 import {Core} from '../service/coreSingleton';
 import {THEME_ID} from '../uiKit/identity/theme/theme';
 import {useMatchMedia} from '../uiKit/layout/matchMedia/matchMedia';
@@ -87,9 +87,9 @@ import {canUseMeetings} from '../util/canUseMeetings';
 import {canUseTroubleshooter} from '../util/canUseTroubleshooter';
 import {useKoSubscribableChildren} from '../util/componentUtil';
 import {isDetachedCallingFeatureEnabled} from '../util/isDetachedCallingFeatureEnabled';
-import {MainViewModel} from '../view_model/MainViewModel';
-import {useWarningOffset} from '../view_model/WarningsContainer/useWarningOffset';
-import {WarningsContainer} from '../view_model/WarningsContainer/WarningsContainer';
+import {MainViewModel} from '../viewModel/mainViewModel';
+import {useWarningOffset} from '../viewModel/warningsContainer/useWarningOffset';
+import {WarningsContainer} from '../viewModel/warningsContainer/warningsContainer';
 import {WebAppEvents} from '../webAppEvents';
 
 export type RightSidebarParams = {
@@ -226,7 +226,9 @@ export const AppMain: FunctionComponent<AppMainProps> = (properties: AppMainProp
     }
 
     const showConversationMessages = (conversationId: string, domain = apiContext.domain ?? ''): void => {
-      void mainView.content.showConversation({id: conversationId, domain});
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await mainView.content.showConversation({id: conversationId, domain});
+      });
     };
 
     const showConversationFiles = async (
@@ -282,7 +284,7 @@ export const AppMain: FunctionComponent<AppMainProps> = (properties: AppMainProp
     };
 
     configureRouterClock(clock);
-    configureRoutes({
+    const routeDefinitions = {
       '/': showMostRecentConversation,
       '/conversation/:conversationId/:domain': showConversationMessages,
       '/conversation/:conversationId': showConversationMessages,
@@ -321,7 +323,8 @@ export const AppMain: FunctionComponent<AppMainProps> = (properties: AppMainProp
       '/user/:userId/:domain': showUserProfile,
       '/user/:domain/:userId': showUserProfile,
       '/user/:userId': showUserProfile,
-    });
+    };
+    configureRoutes({routeDefinitions, fireAndForgetInvoker});
 
     const redirect = localStorage.getItem(App.LOCAL_STORAGE_LOGIN_REDIRECT_KEY);
 
@@ -378,13 +381,15 @@ export const AppMain: FunctionComponent<AppMainProps> = (properties: AppMainProp
 
   useLayoutEffect(() => {
     if (!locked) {
-      void initializeApp();
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await initializeApp();
+      });
     }
     // `initializeApp` is intentionally invoked only when the lock state changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locked]);
 
-  useE2EIFeatureConfigUpdate(repositories.team, clock);
+  useE2EIFeatureConfigUpdate({teamRepository: repositories.team, clock, fireAndForgetInvoker});
 
   const showLeftSidebar = (isMobileView && isMobileLeftSidebarView) || (!isMobileView && !isLeftSidebarHidden);
   const showMainContent =

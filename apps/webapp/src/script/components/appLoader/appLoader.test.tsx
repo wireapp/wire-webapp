@@ -20,7 +20,8 @@
 import {act, render, waitFor} from '@testing-library/react';
 import {noop} from 'noop-esm';
 
-import {User} from '../../repositories/entity/User';
+import {User} from '../../repositories/entity/user';
+import {createExecutingFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
 
 import {AppLoader} from '.';
 import {translateForTest} from '../../util/test/translateForTest';
@@ -42,7 +43,7 @@ describe('AppLoader', () => {
     });
 
     const {queryByText, getByText} = render(
-      <AppLoader init={init}>
+      <AppLoader fireAndForgetInvoker={createExecutingFireAndForgetInvokerForTest()} init={init}>
         {() => {
           return <div>LoadedApp</div>;
         }}

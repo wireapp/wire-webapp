@@ -18,6 +18,7 @@
  */
 
 import type {Clock} from '@enormora/clock/clock';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNullOrUndefined, isUndefined} from '@sindresorhus/is';
 
 import {generateSubconversationStoreKey} from './subconversationUtil';
@@ -27,8 +28,8 @@ import {Subconversation, SUBCONVERSATION_ID} from '../../../apiClient/conversati
 import {BackendError} from '../../../apiClient/http/backendError';
 import {BackendErrorLabel} from '../../../apiClient/http/backendErrorLabel';
 import {QualifiedId} from '../../../apiClient/user/qualifiedId';
-import {TypedEventEmitter} from '../../../commons/TypedEventEmitter/TypedEventEmitter';
-import {TimeInMillis} from '../../../commons/util/TimeUtil';
+import {TypedEventEmitter} from '../../../commons/typedEventEmitter/typedEventEmitter';
+import {TimeInMillis} from '../../../commons/util/timeUtil';
 import {getLogger} from '../../../logger/getLogger';
 import {MLSService, MLSServiceEvents} from '../../messagingProtocols/mls';
 import {isMLSStaleMessageError} from '../../messagingProtocols/mls/mlsService/coreCryptoMlsError';
@@ -57,6 +58,7 @@ const CONFERENCE_JOIN_JITTER_RANGE = 0.4;
 
 export class SubconversationService extends TypedEventEmitter<Events> {
   private readonly logger = getLogger('@wireapp/core/SubconversationService');
+  private readonly fireAndForgetInvoker: FireAndForgetInvoker;
   private readonly pendingConferenceJoins = new Map<string, PendingConferenceJoin>();
   private readonly pendingConferenceLeaves = new Map<string, Promise<void>>();
 
@@ -64,10 +66,12 @@ export class SubconversationService extends TypedEventEmitter<Events> {
     private readonly apiClient: APIClient,
     private readonly coreDatabase: CoreDatabase,
     private readonly clock: Clock,
-    private readonly _mlsService?: MLSService,
+    private readonly _mlsService: MLSService | undefined,
+    fireAndForgetInvoker: FireAndForgetInvoker,
     private readonly random: () => number = Math.random,
   ) {
     super();
+    this.fireAndForgetInvoker = fireAndForgetInvoker;
   }
 
   get mlsService(): MLSService {
@@ -103,7 +107,9 @@ export class SubconversationService extends TypedEventEmitter<Events> {
         this.pendingConferenceJoins.delete(key);
       }
     };
-    void promise.then(clearPending, clearPending);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await promise.then(clearPending, clearPending);
+    });
     return promise;
   }
 
@@ -140,7 +146,7 @@ export class SubconversationService extends TypedEventEmitter<Events> {
         await this.mlsService.registerConversation(subconversationGroupId, [], {parentGroupId: groupId});
       } else {
         const epochUpdateTime = new Date(subconversationEpochTimestamp).getTime();
-        const epochAge = new Date().getTime() - epochUpdateTime;
+        const epochAge = this.clock.currentUnixEpochMilliseconds - epochUpdateTime;
 
         if (epochAge > TimeInMillis.DAY) {
           // If subconversation does exist, but it's older than 24h, delete and re-join
@@ -234,7 +240,9 @@ export class SubconversationService extends TypedEventEmitter<Events> {
         this.pendingConferenceLeaves.delete(key);
       }
     };
-    void leave.then(clear, clear);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await leave.then(clear, clear);
+    });
     return leave;
   }
 

@@ -39,8 +39,8 @@ import {useConversationCall} from '../../hooks/useConversationCall';
 import type {RegisterConversationElement} from '../../hooks/useConversationFocus';
 import {useNoInternetCallGuard} from '../../hooks/useNoInternetCallGuard/useNoInternetCallGuard';
 import {useApplicationContext} from '../../page/rootProvider';
-import type {Conversation} from '../../repositories/entity/Conversation';
-import {MediaType} from '../../repositories/media/MediaType';
+import type {Conversation} from '../../repositories/entity/conversation';
+import {MediaType} from '../../repositories/media/mediaType';
 import {TabIndex} from '../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {isKey, isOneOfKeys, KEY} from '../../util/keyboardUtil';
@@ -48,7 +48,7 @@ import {useChannelsFeatureFlag} from '../../util/useChannelsFeatureFlag';
 import {noop, setContextMenuPosition} from '../../util/util';
 import {Avatar, AVATAR_SIZE, GroupAvatar, ChannelAvatar} from '../avatar';
 import {UserBlockedBadge} from '../badge';
-import {UserInfo} from '../UserInfo';
+import {UserInfo} from '../userInfo';
 
 interface ConversationListCellProps {
   conversation: Conversation;
@@ -84,7 +84,7 @@ export const ConversationListCell: FunctionComponent<ConversationListCellProps> 
   resetConversationFocus,
   registerConversationElement,
 }: ConversationListCellProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {
     isGroup,
     is1to1,
@@ -290,7 +290,9 @@ export const ConversationListCell: FunctionComponent<ConversationListCellProps> 
 
           {isGroup && <GroupAvatar conversationID={conversation.id} className="conversation-list-cell-avatar-arrow" />}
 
-          {!isGroupOrChannel && users.length > 0 && <Avatar participant={users[0]} avatarSize={AVATAR_SIZE.SMALL} />}
+          {!isGroupOrChannel && users.length > 0 && (
+            <Avatar participant={users[0]} avatarSize={AVATAR_SIZE.SMALL} fireAndForgetInvoker={fireAndForgetInvoker} />
+          )}
         </div>
 
         <div className="conversation-list-cell-center">

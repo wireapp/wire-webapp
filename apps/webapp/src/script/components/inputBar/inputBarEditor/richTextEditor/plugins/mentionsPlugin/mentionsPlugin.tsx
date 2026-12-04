@@ -20,6 +20,7 @@
 import {type ReactElement, MutableRefObject, useCallback, useState} from 'react';
 
 import type {JSX} from '@emotion/react/jsx-runtime';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
 import {MenuOption as _MenuOption, MenuRenderFn, MenuTextMatch} from '@lexical/react/LexicalTypeaheadMenuPlugin';
 import {isEmptyArray, isNullOrUndefined} from '@sindresorhus/is';
@@ -28,7 +29,7 @@ import * as ReactDOM from 'react-dom';
 
 import {MentionSuggestionsItem} from './mentionSuggestionsItem';
 
-import {User} from '../../../../../../repositories/entity/User';
+import {User} from '../../../../../../repositories/entity/user';
 import {FadingScrollbar} from '../../../../../fadingScrollbar';
 import {IgnoreOutsideClickWrapper} from '../../../../util/clickHandlers';
 import {$createMentionNode} from '../../nodes/mentionNode';
@@ -74,6 +75,7 @@ export class MenuOption extends _MenuOption {
 interface MentionsPluginProps {
   onSearch: (queryString?: string | null) => User[];
   openStateRef: MutableRefObject<boolean>;
+  fireAndForgetInvoker: FireAndForgetInvoker;
 }
 
 function MentionMenu({
@@ -82,12 +84,14 @@ function MentionMenu({
   selectedIndex,
   selectOptionAndCleanUp,
   setHighlightedIndex,
+  fireAndForgetInvoker,
 }: {
   getPosition: () => {bottom: number; left: number};
   options: MenuOption[];
   selectedIndex: number | null;
   selectOptionAndCleanUp: (option: MenuOption) => void;
   setHighlightedIndex: (index: number) => void;
+  fireAndForgetInvoker: FireAndForgetInvoker;
 }): JSX.Element {
   const {bottom, left} = getPosition();
 
@@ -105,6 +109,7 @@ function MentionMenu({
                 ref={menuOption.setRefElement}
                 key={menuOption.user.id}
                 suggestion={menuOption.user}
+                fireAndForgetInvoker={fireAndForgetInvoker}
                 isSelected={selectedIndex === index}
                 onSuggestionClick={() => {
                   setHighlightedIndex(index);
@@ -122,7 +127,7 @@ function MentionMenu({
   );
 }
 
-export function MentionsPlugin({onSearch, openStateRef}: MentionsPluginProps): ReactElement {
+export function MentionsPlugin({onSearch, openStateRef, fireAndForgetInvoker}: MentionsPluginProps): ReactElement {
   const [editor] = useLexicalComposerContext();
   const [queryString, setQueryString] = useState<string | null>();
 
@@ -178,7 +183,10 @@ export function MentionsPlugin({onSearch, openStateRef}: MentionsPluginProps): R
       return null;
     }
 
-    return ReactDOM.createPortal(<MentionMenu getPosition={getPosition} {...params} />, anchorElementRef.current);
+    return ReactDOM.createPortal(
+      <MentionMenu fireAndForgetInvoker={fireAndForgetInvoker} getPosition={getPosition} {...params} />,
+      anchorElementRef.current,
+    );
   };
 
   openStateRef.current = options.length > 0;

@@ -39,6 +39,7 @@ Prerequisites:
 1. Use Node.js 26.12.1, as pinned by `.nvmrc`.
 1. Use npm 11.20.0, bundled with Node.js 26.12.1 and declared by the root `package.json` `packageManager` field.
 1. The `devEngines` checks require Node.js `>=26.12.1 <27` and npm `>=11.20.0 <12` for `npm install` and `npm clean-install`.
+1. Install Git 2.40 or newer, Git LFS 3.2 or newer, and `jq`. Run `git lfs install` to configure Git LFS for your account.
 
 ## 1. Install Dependencies & Fetch Configuration
 
@@ -139,11 +140,11 @@ npx just test
 
 Run `npx just test-ci` to execute each Jest project with coverage and its existing project-specific thresholds. CI uses this command inside the network-isolation wrapper and uploads HTML and LCOV reports for the webapp, server, core, and API client. Use `npx just test-watch` for watch mode.
 
-Core tests retain a separate Node Jest project in `apps/webapp/test/core/jest.config.js`, with minimum coverage of 49% branches, 53% functions, and 62% lines/statements. Run it directly with `npx jest --config apps/webapp/test/core/jest.config.js --coverage`. Its original discovery patterns still exclude `encryptedStore.test.node.ts`. Webapp tests and coverage exclude the core tree; explicit service fixtures remain in `src/script/util/test/createCoreTestFixture.ts`.
+Core tests run in the `core-lib` Node project with shared IndexedDB and localStorage setup. Run them with `npx just test-vitest --project core-lib` or `npx jest --config apps/webapp/test/core/jest.config.js --coverage`. Both projects discover the encrypted-store tests. Core coverage thresholds are 49% branches, 53% functions, and 62% lines and statements. Webapp tests and coverage exclude the Core tree. Explicit service fixtures live in `src/script/util/test/createCoreTestFixture.ts`.
 
 API-client source lives in `apps/webapp/src/script/apiClient/` and is compiled and watched directly by Rspack. Import individual source modules using relative paths. Browser adapters are passed at the webapp construction boundaries; Node tests pass the Node adapters explicitly. Its separate Node Jest project is `apps/webapp/test/apiClient/jest.config.js`: run `npx jest --config apps/webapp/test/apiClient/jest.config.js --coverage`. Webapp test discovery and coverage exclude this tree, and core coverage excludes it too. Coverage thresholds remain 50% branches, 40% functions, and 53% lines/statements. `tsconfig.api-client.json` preserves the source's stricter checks without emitting a separate library build. `APIClient.VERSION` retains the final standalone SDK version, `27.96.0`, independently of the webapp release version.
 
-UI-kit components live in `apps/webapp/src/script/uiKit/` and are compiled and watched directly by Rspack. Import individual source modules using relative paths. Their behavior tests retain a separate jsdom/SWC Jest project in `apps/webapp/test/uiKit/jest.config.js`. Run it with `npx jest --config apps/webapp/test/uiKit/jest.config.js --coverage`; `just test-ci` also runs it. Webapp test discovery and coverage exclude this tree to avoid counting it twice. The Emotion theme augmentation lives beside the components in `emotion.d.ts` and is included by the webapp TypeScript configurations.
+UI-kit components live in `apps/webapp/src/script/uiKit/` and are compiled and watched directly by Rspack. Import individual source modules using relative paths. Their Vitest tests share the `browser` jsdom project with Commons. Run them with `npx just test-vitest --project browser apps/webapp/src/script/uiKit`. The existing Jest project remains active during migration and is run by `npx just test-ci`. Webapp Jest discovery and coverage exclude this tree to avoid counting it twice. The Emotion theme augmentation lives beside the components in `emotion.d.ts` and is included by the webapp TypeScript configurations.
 
 Asset encryption uses the browser crypto implementation explicitly. Node asset tests pass the Node implementation through the existing asset functions and `AssetService` constructor. Core source changes are compiled and watched directly by Rspack, without a separate library build or watcher.
 

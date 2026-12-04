@@ -16,6 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+import {fn, type Mock} from '@vitest/spy';
 import {$convertToMarkdownString} from '@lexical/markdown';
 import {LexicalComposer} from '@lexical/react/LexicalComposer';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
@@ -34,6 +35,7 @@ import {$createMentionNode, MentionNode} from '../../nodes/mentionNode';
 import {markdownTransformers} from '../../utils/markdownTransformers';
 import {createWireLexicalEditorTestHarness} from '../../testSupport/createWireLexicalEditorTestHarness';
 import {DraftStatePlugin} from './draftStatePlugin';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../page/testSupport/rootContextTestSupport';
 
 type EditorCapturePluginProps = {
   readonly onReady: (editor: LexicalEditor) => void;
@@ -48,7 +50,7 @@ type DraftStateCharacterizationTestCase = {
 
 type DraftStatePluginTestFixture = {
   readonly editor: LexicalEditor;
-  readonly loadDraftState: jest.Mock<Promise<DraftState>, []>;
+  readonly loadDraftState: Mock<(...mockArguments: []) => Promise<DraftState>>;
 };
 
 const draftStateCharacterizationTestCases: readonly DraftStateCharacterizationTestCase[] = [
@@ -125,7 +127,7 @@ function createSerializedEmojiEditorState(): string {
 }
 
 function renderDraftStatePlugin(draftState: DraftState): Result<DraftStatePluginTestFixture, Error> {
-  const loadDraftState = jest.fn<Promise<DraftState>, []>().mockResolvedValue(draftState);
+  const loadDraftState = fn<(...mockArguments: []) => Promise<DraftState>>().mockResolvedValue(draftState);
   let capturedEditor: Maybe<LexicalEditor> = Maybe.nothing();
 
   function captureEditor(editor: LexicalEditor): void {
@@ -135,7 +137,10 @@ function renderDraftStatePlugin(draftState: DraftState): Result<DraftStatePlugin
   render(
     <LexicalComposer initialConfig={{...editorConfig, onError: throwEditorError}}>
       <EditorCapturePlugin onReady={captureEditor} />
-      <DraftStatePlugin loadDraftState={loadDraftState} />
+      <DraftStatePlugin
+        loadDraftState={loadDraftState}
+        fireAndForgetInvoker={createExecutingFireAndForgetInvokerForTest()}
+      />
     </LexicalComposer>,
   );
 

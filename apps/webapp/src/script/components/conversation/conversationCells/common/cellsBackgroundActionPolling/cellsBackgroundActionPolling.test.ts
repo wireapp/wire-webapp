@@ -17,11 +17,13 @@
  *
  */
 
+import {fn} from '@vitest/spy';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {JobsTaskStatus} from 'cells-sdk-ts';
 import {waitFor} from '@testing-library/react';
 import {noop} from 'noop-esm';
 import {Maybe, Task, task} from 'true-myth';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../page/testSupport/rootContextTestSupport';
 
 import {pollCellsBackgroundActionJobs, type CellsBackgroundActionPollingOptions} from './cellsBackgroundActionPolling';
 
@@ -30,8 +32,9 @@ const createPollingOptions = (
   overrides: Partial<CellsBackgroundActionPollingOptions> = {},
 ): CellsBackgroundActionPollingOptions => {
   return {
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
     jobUuids: ['job-1'],
-    readStatus: jest.fn(() => {
+    readStatus: fn(() => {
       return Task.resolve(Maybe.just(JobsTaskStatus.Finished));
     }),
     clock,
@@ -47,7 +50,7 @@ const createPollingOptions = (
       return true;
     },
     onStatusSnapshot: noop,
-    onOutcome: jest.fn(),
+    onOutcome: fn(),
     ...overrides,
   };
 };
@@ -55,8 +58,8 @@ const createPollingOptions = (
 describe('pollCellsBackgroundActionJobs', () => {
   it('does not read or report when no job IDs are provided', () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const readStatus = jest.fn();
-    const onOutcome = jest.fn();
+    const readStatus = fn();
+    const onOutcome = fn();
 
     pollCellsBackgroundActionJobs(createPollingOptions(clock, {jobUuids: [], readStatus, onOutcome}));
 
@@ -68,8 +71,7 @@ describe('pollCellsBackgroundActionJobs', () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     let resolveFirst: (status: Maybe<JobsTaskStatus>) => void = noop;
     let resolveSecond: (status: Maybe<JobsTaskStatus>) => void = noop;
-    const readStatus = jest
-      .fn()
+    const readStatus = fn()
       .mockImplementationOnce(() => {
         return task.fromPromise(
           new Promise<Maybe<JobsTaskStatus>>(resolve => {
@@ -84,8 +86,8 @@ describe('pollCellsBackgroundActionJobs', () => {
           }),
         );
       });
-    const onStatusSnapshot = jest.fn();
-    const onOutcome = jest.fn();
+    const onStatusSnapshot = fn();
+    const onOutcome = fn();
 
     pollCellsBackgroundActionJobs(
       createPollingOptions(clock, {
@@ -111,16 +113,15 @@ describe('pollCellsBackgroundActionJobs', () => {
 
   it('uses the normal polling interval for running jobs and completes when all finish', async () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const readStatus = jest
-      .fn()
+    const readStatus = fn()
       .mockImplementationOnce(() => {
         return Task.resolve(Maybe.just(JobsTaskStatus.Running));
       })
       .mockImplementationOnce(() => {
         return Task.resolve(Maybe.just(JobsTaskStatus.Finished));
       });
-    const onStatusSnapshot = jest.fn();
-    const onOutcome = jest.fn();
+    const onStatusSnapshot = fn();
+    const onOutcome = fn();
 
     pollCellsBackgroundActionJobs(createPollingOptions(clock, {readStatus, onStatusSnapshot, onOutcome}));
 
@@ -140,8 +141,7 @@ describe('pollCellsBackgroundActionJobs', () => {
 
   it('bounds unknown/error retries using the caller-provided delay policy', async () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const readStatus = jest
-      .fn()
+    const readStatus = fn()
       .mockImplementationOnce(() => {
         return Task.resolve(Maybe.nothing<JobsTaskStatus>());
       })
@@ -151,10 +151,10 @@ describe('pollCellsBackgroundActionJobs', () => {
       .mockImplementationOnce(() => {
         return Task.resolve(Maybe.just(JobsTaskStatus.Unknown));
       });
-    const getUnknownRetryDelay = jest.fn(retryIndex => {
+    const getUnknownRetryDelay = fn(retryIndex => {
       return 300 + retryIndex * 100;
     });
-    const onOutcome = jest.fn();
+    const onOutcome = fn();
 
     pollCellsBackgroundActionJobs(
       createPollingOptions(clock, {
@@ -193,8 +193,7 @@ describe('pollCellsBackgroundActionJobs', () => {
 
   it('resets unknown retry backoff after a known status', async () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const readStatus = jest
-      .fn()
+    const readStatus = fn()
       .mockImplementationOnce(() => {
         return Task.resolve(Maybe.just(JobsTaskStatus.Unknown));
       })
@@ -207,10 +206,10 @@ describe('pollCellsBackgroundActionJobs', () => {
       .mockImplementationOnce(() => {
         return Task.resolve(Maybe.just(JobsTaskStatus.Finished));
       });
-    const getUnknownRetryDelay = jest.fn(retryIndex => {
+    const getUnknownRetryDelay = fn(retryIndex => {
       return 500 + retryIndex * 500;
     });
-    const onOutcome = jest.fn();
+    const onOutcome = fn();
 
     pollCellsBackgroundActionJobs(
       createPollingOptions(clock, {
@@ -249,15 +248,14 @@ describe('pollCellsBackgroundActionJobs', () => {
     {statuses: [JobsTaskStatus.Interrupted, JobsTaskStatus.Error], expected: 'all-failed'},
   ] as const)('classifies terminal statuses as $expected', async ({statuses, expected}) => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const readStatus = jest
-      .fn()
+    const readStatus = fn()
       .mockImplementationOnce(() => {
         return Task.resolve(Maybe.just(statuses[0]));
       })
       .mockImplementationOnce(() => {
         return Task.resolve(Maybe.just(statuses[1]));
       });
-    const onOutcome = jest.fn();
+    const onOutcome = fn();
 
     pollCellsBackgroundActionJobs(createPollingOptions(clock, {jobUuids: ['job-1', 'job-2'], readStatus, onOutcome}));
 
@@ -268,10 +266,10 @@ describe('pollCellsBackgroundActionJobs', () => {
 
   it('returns check-limit when the optional total check bound is reached', async () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const readStatus = jest.fn(() => {
+    const readStatus = fn(() => {
       return Task.resolve(Maybe.just(JobsTaskStatus.Running));
     });
-    const onOutcome = jest.fn();
+    const onOutcome = fn();
 
     pollCellsBackgroundActionJobs(
       createPollingOptions(clock, {
@@ -298,18 +296,18 @@ describe('pollCellsBackgroundActionJobs', () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     let resolveStatus: (status: Maybe<JobsTaskStatus>) => void = noop;
     let isCurrent = true;
-    const isCurrentGuard = jest.fn(() => {
+    const isCurrentGuard = fn(() => {
       return isCurrent;
     });
-    const readStatus = jest.fn(() => {
+    const readStatus = fn(() => {
       return task.fromPromise(
         new Promise<Maybe<JobsTaskStatus>>(resolve => {
           resolveStatus = resolve;
         }),
       );
     });
-    const onStatusSnapshot = jest.fn();
-    const onOutcome = jest.fn();
+    const onStatusSnapshot = fn();
+    const onOutcome = fn();
 
     pollCellsBackgroundActionJobs(
       createPollingOptions(clock, {
@@ -332,11 +330,11 @@ describe('pollCellsBackgroundActionJobs', () => {
 
   it('cancels scheduled polls and ignores results from in-flight reads', async () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const readStatus = jest.fn().mockImplementationOnce(() => {
+    const readStatus = fn().mockImplementationOnce(() => {
       return Task.resolve(Maybe.just(JobsTaskStatus.Running));
     });
-    const onStatusSnapshot = jest.fn();
-    const onOutcome = jest.fn();
+    const onStatusSnapshot = fn();
+    const onOutcome = fn();
 
     const cancel = pollCellsBackgroundActionJobs(
       createPollingOptions(clock, {readStatus, onStatusSnapshot, onOutcome}),
@@ -352,15 +350,15 @@ describe('pollCellsBackgroundActionJobs', () => {
     expect(onOutcome).not.toHaveBeenCalled();
 
     let resolveLateRead: (status: Maybe<JobsTaskStatus>) => void = noop;
-    const lateReadStatus = jest.fn(() => {
+    const lateReadStatus = fn(() => {
       return task.fromPromise(
         new Promise<Maybe<JobsTaskStatus>>(resolve => {
           resolveLateRead = resolve;
         }),
       );
     });
-    const onLateSnapshot = jest.fn();
-    const onLateOutcome = jest.fn();
+    const onLateSnapshot = fn();
+    const onLateOutcome = fn();
 
     const cancelDuringRead = pollCellsBackgroundActionJobs(
       createPollingOptions(clock, {

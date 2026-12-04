@@ -29,9 +29,9 @@ import type {MeetingStoreState} from '../meetingStore/createMeetingStore';
 import {MeetingStoreProvider} from '../meetingStore/meetingStoreProvider';
 import {meetingSubmitErrors} from '../meetingSubmitErrors';
 import {MEETING_TITLE_MAX_LENGTH, meetingTitleErrorKeys} from '../shared/validation/meetingTitleValidation';
-import {ConversationState} from '../../../repositories/conversation/ConversationState';
-import {User} from '../../../repositories/entity/User';
-import {TeamState} from '../../../repositories/team/TeamState';
+import {ConversationState} from '../../../repositories/conversation/conversationState';
+import {User} from '../../../repositories/entity/user';
+import {TeamState} from '../../../repositories/team/teamState';
 import {UserState} from '../../../repositories/user/userState';
 import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
 import {
@@ -39,8 +39,8 @@ import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
-import {MainViewModel} from '../../../view_model/MainViewModel';
-import {useWarningsState} from '../../../view_model/WarningsContainer/WarningsState';
+import {MainViewModel} from '../../../viewModel/mainViewModel';
+import {useWarningsState} from '../../../viewModel/warningsContainer/warningsState';
 import {KEY} from '../../../util/keyboardUtil';
 import {translateForTest} from '../../../util/test/translateForTest';
 

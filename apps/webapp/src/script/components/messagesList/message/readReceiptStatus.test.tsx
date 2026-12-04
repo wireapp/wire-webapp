@@ -17,7 +17,8 @@
  *
  */
 
-import {render, fireEvent} from '@testing-library/react';
+import {fn} from '@vitest/spy';
+import {fireEvent, render} from '@testing-library/react';
 import ko from 'knockout';
 
 import {Message as MessageEntity} from '../../../repositories/entity/message/message';
@@ -30,6 +31,7 @@ import {
 import {formatTimeShort} from '../../../util/timeUtil';
 
 import {ReadReceiptStatus} from './readReceiptStatus';
+import {registerTestIdAttributeForEachTest} from '../../../util/test/registerTestIdAttributeForEachTest';
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
@@ -43,6 +45,8 @@ const createReadReceiptMessage = (partialReadReceiptStatus: Partial<MessageEntit
   };
   return readReceiptMessage as MessageEntity;
 };
+
+registerTestIdAttributeForEachTest({afterEach, beforeEach, testIdAttribute: 'data-uie-name'});
 
 describe('ReadReceiptStatus', () => {
   it('shows the read icon', () => {
@@ -62,7 +66,7 @@ describe('ReadReceiptStatus', () => {
 
   describe('1to1 conversation', () => {
     it('has no click handler', () => {
-      const onClickDetailsSpy = jest.fn();
+      const onClickDetailsSpy = fn();
       const readReceiptTime = new Date().toISOString();
       const props = {
         isMessageFocused: true,

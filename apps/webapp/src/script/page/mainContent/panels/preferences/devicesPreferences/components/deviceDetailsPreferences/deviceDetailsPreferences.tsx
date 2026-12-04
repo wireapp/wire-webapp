@@ -21,10 +21,10 @@ import {useEffect, useState, type FunctionComponent} from 'react';
 
 import {isNonEmptyString} from '@sindresorhus/is';
 
-import {Config} from '../../../../../../../Config';
+import {Config} from '../../../../../../../config';
 import {WireIdentity} from '../../../../../../../e2eIdentity';
-import {MotionDuration} from '../../../../../../../motion/MotionDuration';
-import {ClientEntity} from '../../../../../../../repositories/client/ClientEntity';
+import {MotionDuration} from '../../../../../../../motion/motionDuration';
+import {ClientEntity} from '../../../../../../../repositories/client/clientEntity';
 import {Button, ButtonVariant} from '../../../../../../../uiKit/inputs/button/button';
 import {useKoSubscribableChildren} from '../../../../../../../util/componentUtil';
 import {useApplicationContext} from '../../../../../../rootProvider';
@@ -58,7 +58,7 @@ export const DeviceDetailsPreferences: FunctionComponent<DevicesPreferencesProps
   onClose,
   onResetSession,
 }: DevicesPreferencesProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {isVerified} = useKoSubscribableChildren(device.meta, ['isVerified']);
   const [resetState, setResetState] = useState<SessionResetState>(SessionResetState.RESET);
   const [fingerprint, setFingerprint] = useState<string | undefined>();
@@ -76,8 +76,10 @@ export const DeviceDetailsPreferences: FunctionComponent<DevicesPreferencesProps
   };
 
   useEffect(() => {
-    void getFingerprint(device).then(setFingerprint);
-  }, [device, getFingerprint]);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await getFingerprint(device).then(setFingerprint);
+    });
+  }, [device, getFingerprint, fireAndForgetInvoker]);
 
   return (
     <div

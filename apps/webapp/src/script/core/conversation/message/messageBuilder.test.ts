@@ -19,9 +19,20 @@
 
 import {Asset, GenericMessage} from '@wireapp/protocol-messaging';
 
-import {buildFileDataMessage} from './messageBuilder';
+import {buildClearedMessage, buildFileDataMessage} from './messageBuilder';
 
 import {FileAssetContent} from '../content';
+
+describe('buildClearedMessage', () => {
+  it('includes the qualified target in the encoded sync message', () => {
+    const conversationId = {id: 'target-conversation', domain: 'remote.wire.test'};
+    const message = buildClearedMessage(conversationId, 1234);
+    const decoded = GenericMessage.decode(GenericMessage.encode(message).finish());
+
+    expect(decoded.cleared?.qualifiedConversationId).toEqual(conversationId);
+    expect(decoded.cleared?.clearedTimestamp.toString()).toBe('1234');
+  });
+});
 
 describe('buildFileDataMessage', () => {
   const content: FileAssetContent = {
@@ -57,8 +68,8 @@ describe('buildFileDataMessage', () => {
     expect(decoded.asset?.preview?.remote?.assetId).toBe('thumbnail');
     expect(decoded.asset?.preview?.remote?.assetDomain).toBe('preview.wire.test');
     expect(decoded.asset?.preview?.remote?.assetToken).toBe('preview-token');
-    expect(decoded.asset?.preview?.remote?.otrKey).toEqual(preview.remote?.otrKey);
-    expect(decoded.asset?.preview?.remote?.sha256).toEqual(preview.remote?.sha256);
+    expect(Uint8Array.from(decoded.asset?.preview?.remote?.otrKey ?? [])).toEqual(preview.remote?.otrKey);
+    expect(Uint8Array.from(decoded.asset?.preview?.remote?.sha256 ?? [])).toEqual(preview.remote?.sha256);
     expect(decoded.asset?.preview?.mimeType).toBe('image/png');
     expect(decoded.asset?.preview?.image?.width).toBe(320);
   });

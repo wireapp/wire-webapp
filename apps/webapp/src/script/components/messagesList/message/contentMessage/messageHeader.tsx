@@ -27,14 +27,14 @@ import {headerIconBadge, headerLabelBadge, headerIconSizeM, headerIconSizeS} fro
 import {useApplicationContext} from '../../../../page/rootProvider';
 import {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
 import {DeleteMessage} from '../../../../repositories/entity/message/deleteMessage';
-import {User} from '../../../../repositories/entity/User';
-import {ServiceEntity} from '../../../../repositories/integration/ServiceEntity';
+import {User} from '../../../../repositories/entity/user';
+import {ServiceEntity} from '../../../../repositories/integration/serviceEntity';
 import {Tooltip} from '../../../../uiKit/dataDisplay/tooltip/tooltip';
 import {useKoSubscribableChildren} from '../../../../util/componentUtil';
 import {AVATAR_SIZE, Avatar} from '../../../avatar';
 import {UserBlockedBadge} from '../../../badge';
 import * as Icon from '../../../icon';
-import {UserName} from '../../../UserName';
+import {UserName} from '../../../userName';
 
 type MessageHeaderParams = {
   message: ContentMessage | DeleteMessage;
@@ -110,6 +110,7 @@ export function MessageHeader({
   uieName = '',
   children,
 }: MessageHeaderParams): ReactElement {
+  const {fireAndForgetInvoker} = useApplicationContext();
   const {user: sender} = useKoSubscribableChildren(message, ['user']);
   const {isAvailable, isBlocked} = useKoSubscribableChildren(sender, ['isAvailable', 'isBlocked']);
 
@@ -119,6 +120,7 @@ export function MessageHeader({
         <Avatar
           tabIndex={focusTabIndex}
           participant={sender}
+          fireAndForgetInvoker={fireAndForgetInvoker}
           onAvatarClick={onClickAvatar}
           avatarSize={AVATAR_SIZE.X_SMALL}
         />

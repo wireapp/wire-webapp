@@ -18,6 +18,7 @@
  */
 
 import type {Clock} from '@enormora/clock/clock';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isArray, isNonEmptyString, isTruthy, isUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 import {SigninResponse} from 'oidc-client-ts';
@@ -35,8 +36,8 @@ import {getModalOptions, ModalType} from './modals';
 import {OIDCService} from './oidcService';
 import {OIDCServiceStore} from './oidcService/oidcServiceStorage';
 
-import {TypedEventEmitter} from '../commons/TypedEventEmitter/TypedEventEmitter';
-import {PrimaryModal, removeCurrentModal} from '../components/Modals/PrimaryModal';
+import {TypedEventEmitter} from '../commons/typedEventEmitter/typedEventEmitter';
+import {PrimaryModal, removeCurrentModal} from '../components/modals/primaryModal';
 import {CredentialType, type E2EIServiceExternal} from '../core/messagingProtocols/mls';
 import {LowPrecisionTaskScheduler} from '../core/util/lowPrecisionTaskScheduler';
 import {UserState} from '../repositories/user/userState';
@@ -51,12 +52,13 @@ const enrollmentProgressPollingIntervalInSeconds = 10;
 type EnrollmentStore = ReturnType<typeof getEnrollmentStore>;
 type EnrollmentTimerDelays = {nextReminderDelay: number; remainingGracePeriodDelay: number};
 
-interface E2EIHandlerParams {
-  discoveryUrl: string;
-  gracePeriodInSeconds: number;
-  crlProxy?: string;
-  clock: Clock;
-}
+type E2EIHandlerParams = {
+  readonly discoveryUrl: string;
+  readonly gracePeriodInSeconds: number;
+  readonly crlProxy?: string;
+  readonly clock: Clock;
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
+};
 
 export type E2EIDeviceStatus = 'valid' | 'locked';
 type Events = {
@@ -75,6 +77,7 @@ export class E2EIHandler extends TypedEventEmitter<Events> {
   private readonly userState = container.resolve(UserState);
   #config?: EnrollmentConfig;
   private applicationClock?: Clock;
+  private configuredFireAndForgetInvoker?: FireAndForgetInvoker;
   private oidcService?: OIDCService;
   public certificateTtl?: number;
 
@@ -135,6 +138,14 @@ export class E2EIHandler extends TypedEventEmitter<Events> {
     return this.applicationClock;
   }
 
+  private get fireAndForgetInvoker(): FireAndForgetInvoker {
+    if (isUndefined(this.configuredFireAndForgetInvoker)) {
+      throw new Error('Trying to invoke detached work before initializing the E2EIHandler');
+    }
+
+    return this.configuredFireAndForgetInvoker;
+  }
+
   /**
    * Reset the instance
    */
@@ -151,8 +162,15 @@ export class E2EIHandler extends TypedEventEmitter<Events> {
   }
 
   /** will initialize the e2ei enrollment handler eventually triggering an enrollment flow if the device is a fresh new one */
-  public async initialize({discoveryUrl, gracePeriodInSeconds, crlProxy, clock}: E2EIHandlerParams): Promise<this> {
+  public async initialize({
+    discoveryUrl,
+    gracePeriodInSeconds,
+    crlProxy,
+    clock,
+    fireAndForgetInvoker,
+  }: E2EIHandlerParams): Promise<this> {
     this.applicationClock = clock;
+    this.configuredFireAndForgetInvoker = fireAndForgetInvoker;
     const gracePeriodInMs = gracePeriodInSeconds * TIME_IN_MILLIS.SECOND;
     this.#config = {
       discoveryUrl,
@@ -252,9 +270,12 @@ export class E2EIHandler extends TypedEventEmitter<Events> {
     if (firingDate <= clock.currentUnixEpochMilliseconds) {
       // We want to automatically trigger the enrollment modal if it's a devices in team that just activated e2eidentity
       // Or if the timer is supposed to fire now
-      void task(isSnoozable);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await task(isSnoozable);
+      });
     } else {
       LowPrecisionTaskScheduler.addTask({
+        fireAndForgetInvoker: this.fireAndForgetInvoker,
         key: timerKey,
         task: () => {
           const {isSnoozable} = getEnrollmentTimer(identity, e2eActivatedAt, this.config.gracePeriodInMs, clock);

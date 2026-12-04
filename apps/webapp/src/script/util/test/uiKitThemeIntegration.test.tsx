@@ -19,6 +19,7 @@
 
 import type {JSX} from 'react';
 
+import '@testing-library/jest-dom';
 import {useTheme} from '@emotion/react';
 import {render, screen} from '@testing-library/react';
 
@@ -30,7 +31,8 @@ function ThemeProbe(): JSX.Element {
 
   return (
     <div
-      data-uie-name="theme-probe"
+      role="group"
+      aria-label="Theme probe"
       css={emotionTheme => {
         return {color: emotionTheme.general.color};
       }}
@@ -48,7 +50,7 @@ describe('UI kit source theme integration', () => {
       </StyledApp>,
     );
 
-    const themeProbe = screen.getByTestId('theme-probe');
+    const themeProbe = screen.getByRole('group', {name: 'Theme probe'});
 
     expect(themeProbe).toHaveTextContent(themeId);
     expect(themeProbe).toHaveStyle({color: themes[themeId].general.color});

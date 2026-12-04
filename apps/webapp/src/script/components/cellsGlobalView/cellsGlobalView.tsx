@@ -34,7 +34,7 @@ import {useSearchCellsNodes} from './useSearchCellsNodes/useSearchCellsNodes';
 
 import {useApplicationContext} from '../../page/rootProvider';
 import {CellsRepository} from '../../repositories/cells/cellsRepository';
-import {ConversationRepository} from '../../repositories/conversation/ConversationRepository';
+import {ConversationRepository} from '../../repositories/conversation/conversationRepository';
 import {UserRepository} from '../../repositories/user/userRepository';
 import {UserState} from '../../repositories/user/userState';
 import {Button, ButtonVariant} from '../../uiKit/inputs/button/button';
@@ -59,7 +59,12 @@ export const CellsGlobalView = (properties: CellsGlobalViewProps): ReactElement 
   const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {nodes, status: nodesStatus, pagination} = useCellsStore();
 
-  const {filters, filterState} = useGlobalDriveFilters({cellsRepository, conversationRepository, translate});
+  const {filters, filterState} = useGlobalDriveFilters({
+    cellsRepository,
+    conversationRepository,
+    fireAndForgetInvoker,
+    translate,
+  });
   const {sort, getDirectionFor, toggleSort} = useCellsSorting('default', defaultGlobalFilesSort);
 
   const {searchValue, handleSearch, handleClearSearch, handleReload, increasePageSize} = useSearchCellsNodes({

@@ -32,6 +32,7 @@ import {subscribeToMeetingLifecycleEvents} from './subscribeToMeetingLifecycleEv
 import {createBrowserSystemNotificationApi} from '../../../browser/notification/createSystemNotificationApiFromBrowserNotification';
 import {useApplicationContext} from '../../../page/rootProvider';
 import {UserState} from '../../../repositories/user/userState';
+import {ThemeProvider} from '../../../uiKit';
 import {getLogger} from '../../../util/logger';
 import {formatTimeShort} from '../../../util/timeUtil';
 import {useMeetingsFeatureFlag} from '../../../util/useMeetingsFeatureFlag';
@@ -44,6 +45,7 @@ import {
   MeetingNotificationKind,
   useMeetingNotificationStore,
 } from '../meetingNotificationStore/meetingNotificationStore';
+import {MeetingPrepModalHost} from '../meetingPrep/meetingPrepModalHost';
 import {useMeetingPrepModal} from '../meetingPrep/useMeetingPrepModal';
 import {resolveCurrentMeetingReminderPayload} from '../resolveCurrentMeetingReminderPayload';
 import {deleteMeetingForAll, deleteMeetingForMe} from '../shared/service/deleteMeeting';
@@ -62,6 +64,9 @@ type MeetingStoreRootProps = {
 export const MeetingStoreRoot: FunctionComponent<MeetingStoreRootProps> = ({children}: MeetingStoreRootProps) => {
   const {mainViewModel, clock, translate} = useApplicationContext();
   const {isMeetingsEnabled} = useMeetingsFeatureFlag();
+  const meetingPrepSession = useMeetingPrepModal(state => {
+    return state.session;
+  });
   const {
     meetings: meetingsRepository,
     conversation: conversationRepository,
@@ -104,6 +109,7 @@ export const MeetingStoreRoot: FunctionComponent<MeetingStoreRootProps> = ({chil
 
   useEffect(() => {
     if (!isMeetingsEnabled) {
+      logger.info('meeting reminder scheduler not started because meetings are disabled');
       return undefined;
     }
 
@@ -132,14 +138,6 @@ export const MeetingStoreRoot: FunctionComponent<MeetingStoreRootProps> = ({chil
         notificationStore.addNotification(notification);
       }
     };
-    const availabilitySubscription = selfUser.availability.subscribe(availability => {
-      if (availability === Availability.Type.AWAY) {
-        notificationStore.clearNotifications();
-      }
-    });
-    if (getAvailability() === Availability.Type.AWAY) {
-      notificationStore.clearNotifications();
-    }
     const notificationHandlers = createMeetingNotificationEventHandlers({
       getMeetingSeries: () => {
         return store.getState().meetingSeries;
@@ -174,12 +172,38 @@ export const MeetingStoreRoot: FunctionComponent<MeetingStoreRootProps> = ({chil
     const reminderScheduler = createMeetingReminderScheduler({
       clock,
       onReminder: payload => {
+        logger.info('meeting reminder callback started', {
+          meetingId: payload.qualifiedId.id,
+          meetingStartTime: payload.meetingStartTime,
+          availability: getAvailability(),
+        });
+        const notificationCountBefore = useMeetingNotificationStore.getState().notifications.length;
         addNotificationUnlessAway({
           ...payload,
           kind: MeetingNotificationKind.REMINDER,
         });
+        logger.info('meeting reminder reached notification store', {
+          meetingId: payload.qualifiedId.id,
+          meetingStartTime: payload.meetingStartTime,
+          availability: getAvailability(),
+          notificationCountBefore,
+          notificationCountAfter: useMeetingNotificationStore.getState().notifications.length,
+        });
         reminderOsNotifier.notify(payload);
       },
+    });
+    logger.info('meeting reminder scheduler created');
+
+    const unsubscribeFromNotificationStore = useMeetingNotificationStore.subscribe((state, previousState) => {
+      if (state.notifications !== previousState.notifications) {
+        logger.info('meeting notification store changed', {
+          notificationCountBefore: previousState.notifications.length,
+          notificationCountAfter: state.notifications.length,
+          reminderCount: state.notifications.filter(notification => {
+            return notification.kind === MeetingNotificationKind.REMINDER;
+          }).length,
+        });
+      }
     });
 
     type GetSelfUserQualifiedIdResult = {domain: string; id: string};
@@ -203,23 +227,35 @@ export const MeetingStoreRoot: FunctionComponent<MeetingStoreRootProps> = ({chil
     });
     const unsubscribeFromMeetingStore = store.subscribe((state, previousState) => {
       if (state.meetingSeries !== previousState.meetingSeries) {
+        logger.info('meeting reminder scheduler syncing', {meetingCount: state.meetingSeries.length});
         notificationHandlers.retryPendingNotifications();
         reminderScheduler.sync(state.meetingSeries);
       }
     });
 
     reminderScheduler.sync(store.getState().meetingSeries);
+    logger.info('meeting reminder scheduler initial sync', {meetingCount: store.getState().meetingSeries.length});
     dispatcher.enqueueInitialLoad();
 
     return () => {
-      availabilitySubscription.dispose();
       unsubscribeFromMeetingLifecycleEvents();
       unsubscribeFromMeetingConversationEvents();
       unsubscribeFromMeetingStore();
+      unsubscribeFromNotificationStore();
       reminderScheduler.stop();
+      logger.info('meeting reminder scheduler stopped');
       reminderOsNotifier.stop();
     };
   }, [isMeetingsEnabled, store, clock, mainViewModel, translate]);
 
-  return <MeetingStoreProvider store={store}>{children}</MeetingStoreProvider>;
+  return (
+    <MeetingStoreProvider store={store}>
+      {children}
+      {meetingPrepSession.isJust && (
+        <ThemeProvider>
+          <MeetingPrepModalHost />
+        </ThemeProvider>
+      )}
+    </MeetingStoreProvider>
+  );
 };

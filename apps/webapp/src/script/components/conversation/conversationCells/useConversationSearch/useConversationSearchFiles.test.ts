@@ -17,6 +17,7 @@
  *
  */
 
+import {fn, type Mocked} from '@vitest/spy';
 import {act, renderHook, waitFor} from '@testing-library/react';
 import {RestNode, RestNodeCollection} from 'cells-sdk-ts';
 import {Maybe} from 'true-myth';
@@ -66,15 +67,15 @@ function createRestNode(name: string, uuid = name): RestNode {
   return {Path: `${CONV_ID}@${DOMAIN}/${name}`, Type: 'LEAF', Uuid: uuid};
 }
 
-type FakeCellsRepository = jest.Mocked<Pick<CellsRepository, 'searchNodes'>>;
-type FakeUserRepository = jest.Mocked<Pick<UserRepository, 'getUsersById'>>;
+type FakeCellsRepository = Mocked<Pick<CellsRepository, 'searchNodes'>>;
+type FakeUserRepository = Mocked<Pick<UserRepository, 'getUsersById'>>;
 
 function createFakeCellsRepository(searchResult: Partial<RestNodeCollection> = {}): FakeCellsRepository {
-  return {searchNodes: jest.fn().mockResolvedValue({Nodes: [], ...searchResult})};
+  return {searchNodes: fn().mockResolvedValue({Nodes: [], ...searchResult})};
 }
 
 function createFakeUserRepository(): FakeUserRepository {
-  return {getUsersById: jest.fn().mockResolvedValue([])};
+  return {getUsersById: fn().mockResolvedValue([])};
 }
 
 function createDeferred<T>(): PromiseWithResolvers<T> {
@@ -106,7 +107,7 @@ function renderSearchHook({
   cellsRepository = createFakeCellsRepository(),
   userRepository = createFakeUserRepository(),
   enabled = true,
-  onClear = jest.fn(),
+  onClear = fn(),
   fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest(),
   filters = emptyFilters,
   sort = null,
@@ -193,7 +194,7 @@ describe('useConversationSearchFiles', () => {
           enabled: true,
           fireAndForgetInvoker,
           filters: emptyFilters,
-          onClear: jest.fn(),
+          onClear: fn(),
           sort,
         });
       },
@@ -254,7 +255,7 @@ describe('useConversationSearchFiles', () => {
 
   it('clears the previous browse rows as soon as search opens', async () => {
     const search = createDeferred<RestNodeCollection>();
-    const cellsRepository = {searchNodes: jest.fn().mockReturnValue(search.promise)} as FakeCellsRepository;
+    const cellsRepository = {searchNodes: fn().mockReturnValue(search.promise)} as FakeCellsRepository;
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
     act(() => {
@@ -294,8 +295,9 @@ describe('useConversationSearchFiles', () => {
       useCellsStore.getState().setStatus('success');
     });
 
+    let reloadPromise: Promise<void> = Promise.resolve();
     act(() => {
-      void result.current.handleReload();
+      reloadPromise = result.current.handleReload();
     });
 
     expect(useCellsStore.getState().status).toBe('loading');
@@ -306,11 +308,12 @@ describe('useConversationSearchFiles', () => {
     await act(() => {
       return fireAndForgetInvoker.waitUntilAllSettled();
     });
+    await reloadPromise;
   });
 
   it('does not write to the store when disabled mid-flight', async () => {
     const search = createDeferred<RestNodeCollection>();
-    const cellsRepository = {searchNodes: jest.fn().mockReturnValue(search.promise)} as FakeCellsRepository;
+    const cellsRepository = {searchNodes: fn().mockReturnValue(search.promise)} as FakeCellsRepository;
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
     const {rerender} = renderHook(
@@ -322,7 +325,7 @@ describe('useConversationSearchFiles', () => {
           enabled,
           fireAndForgetInvoker,
           filters: emptyFilters,
-          onClear: jest.fn(),
+          onClear: fn(),
           sort: null,
         });
       },
@@ -426,7 +429,7 @@ describe('useConversationSearchFiles', () => {
   });
 
   it('reloads the unfiltered search list when all filters are cleared with no query', async () => {
-    const onClear = jest.fn();
+    const onClear = fn();
     const cellsRepository = createFakeCellsRepository({
       Nodes: [createRestNode('all-files.pdf')],
     });
@@ -477,7 +480,7 @@ describe('useConversationSearchFiles', () => {
   });
 
   it('reloads the unfiltered search list when the search input is emptied while search is open', async () => {
-    const onClear = jest.fn();
+    const onClear = fn();
     const cellsRepository = createFakeCellsRepository({
       Nodes: [createRestNode('all-files.pdf')],
     });
@@ -512,7 +515,7 @@ describe('useConversationSearchFiles', () => {
   });
 
   it('clears search-owned rows before handing control back to browse mode', async () => {
-    const onClear = jest.fn();
+    const onClear = fn();
     const {result, fireAndForgetInvoker} = renderSearchHook({onClear});
     await act(() => {
       return fireAndForgetInvoker.waitUntilAllSettled();

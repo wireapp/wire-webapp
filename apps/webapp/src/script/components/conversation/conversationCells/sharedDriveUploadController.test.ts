@@ -17,6 +17,7 @@
  *
  */
 
+import {fn, type Mock, type Mocked} from '@vitest/spy';
 import type {UploadSource, UploadState} from '../../../repositories/cells/upload';
 import {createCellsUploadManager, type CellsUploadManager} from '../../../repositories/cells/upload/manager';
 import type {
@@ -25,6 +26,7 @@ import type {
   UploadDraftRequest,
 } from '../../../repositories/cells/upload/gateway';
 import type {DraftIdentity} from '../../../repositories/cells/upload/identity';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../page/testSupport/rootContextTestSupport';
 import {Result, Task} from 'true-myth';
 
 import {
@@ -37,15 +39,15 @@ import {
 const uploadPath = 'conversation-id@example.com/files';
 const conversationQualifiedId = 'conversation-id@example.com';
 
-type CreateCellsRepositoryMockResult = {uploadNode: jest.Mock<any, any, any>};
+type CreateCellsRepositoryMockResult = {uploadNode: Mock};
 function createCellsRepositoryMock(): CreateCellsRepositoryMockResult {
   return {
-    uploadNode: jest.fn().mockResolvedValue({uuid: 'remote-id', versionId: 'version-id'}),
+    uploadNode: fn().mockResolvedValue({uuid: 'remote-id', versionId: 'version-id'}),
   };
 }
 
 type CreateDirectUploadControllerHelperResult = {
-  cellsRepository: {uploadNode: jest.Mock<any, any, any>};
+  cellsRepository: {uploadNode: Mock};
   controller: {
     upload: (
       files: readonly File[],
@@ -67,9 +69,9 @@ type CreateDirectUploadControllerHelperResult = {
 };
 function createDirectUploadControllerHelper(
   cellsRepository = createCellsRepositoryMock(),
-  createUploadId = jest.fn().mockReturnValueOnce('upload-1').mockReturnValueOnce('upload-2'),
+  createUploadId = fn().mockReturnValueOnce('upload-1').mockReturnValueOnce('upload-2'),
 ): CreateDirectUploadControllerHelperResult {
-  const createSource = jest.fn((file: File): UploadSource => {
+  const createSource = fn((file: File): UploadSource => {
     return {
       blob: file,
       name: file.name,
@@ -80,6 +82,7 @@ function createDirectUploadControllerHelper(
   const controller = createSharedDriveUploadController({
     createUploadId,
     createSource,
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
     uploadStrategy: createDirectSharedDriveUploadStrategy({
       cellsRepository,
       createAbortController: () => {
@@ -91,7 +94,7 @@ function createDirectUploadControllerHelper(
   return {cellsRepository, controller};
 }
 
-function createDraftUploadManagerMock(): jest.Mocked<CellsUploadManager> {
+function createDraftUploadManagerMock(): Mocked<CellsUploadManager> {
   const source: UploadSource = {blob: new Blob(['data']), name: 'one.txt', contentType: 'text/plain', size: 3};
   const state = {
     kind: 'published',
@@ -100,27 +103,28 @@ function createDraftUploadManagerMock(): jest.Mocked<CellsUploadManager> {
   };
 
   return {
-    register: jest.fn().mockReturnValue(Result.ok(undefined)),
-    snapshot: jest.fn().mockReturnValue(Result.ok(state)),
-    subscribe: jest.fn().mockReturnValue(Result.ok(jest.fn())),
-    start: jest.fn().mockResolvedValue(Result.ok(undefined)),
-    cancel: jest.fn().mockResolvedValue(Result.ok(undefined)),
-    retryUpload: jest.fn().mockResolvedValue(Result.ok(undefined)),
-    publish: jest.fn().mockResolvedValue(Result.ok(undefined)),
-    retryPublish: jest.fn().mockResolvedValue(Result.ok(undefined)),
-    discard: jest.fn().mockResolvedValue(Result.ok(undefined)),
-    retryDiscard: jest.fn().mockResolvedValue(Result.ok(undefined)),
-    release: jest.fn().mockReturnValue(Result.ok(undefined)),
+    register: fn().mockReturnValue(Result.ok(undefined)),
+    snapshot: fn().mockReturnValue(Result.ok(state)),
+    subscribe: fn().mockReturnValue(Result.ok(fn())),
+    start: fn().mockResolvedValue(Result.ok(undefined)),
+    cancel: fn().mockResolvedValue(Result.ok(undefined)),
+    retryUpload: fn().mockResolvedValue(Result.ok(undefined)),
+    publish: fn().mockResolvedValue(Result.ok(undefined)),
+    retryPublish: fn().mockResolvedValue(Result.ok(undefined)),
+    discard: fn().mockResolvedValue(Result.ok(undefined)),
+    retryDiscard: fn().mockResolvedValue(Result.ok(undefined)),
+    release: fn().mockReturnValue(Result.ok(undefined)),
   };
 }
 
-function createDraftUploadControllerHelper<T extends CellsUploadManager = jest.Mocked<CellsUploadManager>>(
+function createDraftUploadControllerHelper<T extends CellsUploadManager = Mocked<CellsUploadManager>>(
   manager: T = createDraftUploadManagerMock() as T,
-  createUploadId: jest.Mock = jest.fn().mockReturnValue('upload-1'),
+  createUploadId: Mock = fn().mockReturnValue('upload-1'),
 ): {controller: ReturnType<typeof createSharedDriveUploadController>; manager: T} {
   const controller = createSharedDriveUploadController({
     createUploadId,
-    createSource: jest.fn((sourceFile: File): UploadSource => {
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+    createSource: fn((sourceFile: File): UploadSource => {
       return {
         blob: sourceFile,
         name: sourceFile.name,
@@ -153,15 +157,10 @@ function createDeferredTaskHelper<Value, Failure>(defaultValue: Value): CreateDe
 describe('createSharedDriveUploadController', () => {
   it('notifies listeners as soon as a file is registered', async () => {
     const {controller} = createDirectUploadControllerHelper();
-    const listener = jest.fn();
+    const listener = fn();
     controller.subscribe(listener);
 
-    const uploadPromise = controller.upload(
-      [new File(['one'], 'one.txt')],
-      uploadPath,
-      jest.fn(),
-      conversationQualifiedId,
-    );
+    const uploadPromise = controller.upload([new File(['one'], 'one.txt')], uploadPath, fn(), conversationQualifiedId);
 
     expect(listener).toHaveBeenCalled();
     expect(controller.snapshots(conversationQualifiedId)).toEqual([
@@ -173,8 +172,8 @@ describe('createSharedDriveUploadController', () => {
 
   it('directly uploads files and refreshes after successful files', async () => {
     const {cellsRepository, controller} = createDirectUploadControllerHelper();
-    const onRefresh = jest.fn();
-    const listener = jest.fn();
+    const onRefresh = fn();
+    const listener = fn();
     const files = [new File(['one'], 'one.txt'), new File(['two'], 'two.txt')];
     controller.subscribe(listener);
 
@@ -197,11 +196,11 @@ describe('createSharedDriveUploadController', () => {
   });
 
   it('starts a new batch after the previous batch reaches a terminal state', async () => {
-    const createUploadId = jest.fn().mockReturnValueOnce('upload-1').mockReturnValueOnce('upload-2');
+    const createUploadId = fn().mockReturnValueOnce('upload-1').mockReturnValueOnce('upload-2');
     const {controller} = createDirectUploadControllerHelper(undefined, createUploadId);
 
-    await controller.upload([new File(['one'], 'one.txt')], uploadPath, jest.fn(), conversationQualifiedId);
-    await controller.upload([new File(['two'], 'two.txt')], uploadPath, jest.fn(), conversationQualifiedId);
+    await controller.upload([new File(['one'], 'one.txt')], uploadPath, fn(), conversationQualifiedId);
+    await controller.upload([new File(['two'], 'two.txt')], uploadPath, fn(), conversationQualifiedId);
 
     expect(controller.snapshots(conversationQualifiedId)).toEqual([
       expect.objectContaining({identity: expect.objectContaining({uploadId: 'upload-2'}), kind: 'published'}),
@@ -210,13 +209,13 @@ describe('createSharedDriveUploadController', () => {
 
   it('keeps the completed batch when every new upload registration fails', async () => {
     const manager = createDraftUploadManagerMock();
-    const createUploadId = jest.fn().mockReturnValueOnce('upload-1').mockReturnValueOnce('upload-2');
+    const createUploadId = fn().mockReturnValueOnce('upload-1').mockReturnValueOnce('upload-2');
     const {controller} = createDraftUploadControllerHelper(manager, createUploadId);
 
-    await controller.upload([new File(['one'], 'one.txt')], uploadPath, jest.fn(), conversationQualifiedId);
+    await controller.upload([new File(['one'], 'one.txt')], uploadPath, fn(), conversationQualifiedId);
     manager.register.mockReturnValueOnce(Result.err({kind: 'duplicateUpload', uploadId: 'upload-2'}));
 
-    await controller.upload([new File(['two'], 'two.txt')], uploadPath, jest.fn(), conversationQualifiedId);
+    await controller.upload([new File(['two'], 'two.txt')], uploadPath, fn(), conversationQualifiedId);
 
     expect(controller.snapshots(conversationQualifiedId)).toEqual([
       expect.objectContaining({identity: expect.objectContaining({uploadId: 'upload-1'}), kind: 'published'}),
@@ -233,10 +232,10 @@ describe('createSharedDriveUploadController', () => {
     });
     const {controller} = createDirectUploadControllerHelper(cellsRepository);
     const refreshedSorts: string[] = [];
-    const initialRefresh = jest.fn(() => {
+    const initialRefresh = fn(() => {
       return refreshedSorts.push('name');
     });
-    const latestRefresh = jest.fn(() => {
+    const latestRefresh = fn(() => {
       return refreshedSorts.push('mtime');
     });
 
@@ -265,8 +264,8 @@ describe('createSharedDriveUploadController', () => {
       });
     });
     const {controller} = createDirectUploadControllerHelper(cellsRepository);
-    const initialRefresh = jest.fn();
-    const latestRefresh = jest.fn();
+    const initialRefresh = fn();
+    const latestRefresh = fn();
     const file = new File(['one'], 'one.txt');
 
     await controller.upload([file], uploadPath, initialRefresh, conversationQualifiedId);
@@ -298,8 +297,7 @@ describe('createSharedDriveUploadController', () => {
         });
       });
     });
-    const createUploadId = jest
-      .fn()
+    const createUploadId = fn()
       .mockReturnValueOnce('upload-1')
       .mockReturnValueOnce('upload-2')
       .mockReturnValueOnce('upload-3')
@@ -309,8 +307,8 @@ describe('createSharedDriveUploadController', () => {
       return new File([`${index}`], `file-${index}.txt`);
     });
 
-    const firstBatch = controller.upload(files.slice(0, 2), uploadPath, jest.fn(), conversationQualifiedId);
-    const secondBatch = controller.upload(files.slice(2), uploadPath, jest.fn(), conversationQualifiedId);
+    const firstBatch = controller.upload(files.slice(0, 2), uploadPath, fn(), conversationQualifiedId);
+    const secondBatch = controller.upload(files.slice(2), uploadPath, fn(), conversationQualifiedId);
 
     expect(cellsRepository.uploadNode).toHaveBeenCalledTimes(3);
     expect(controller.snapshots(conversationQualifiedId).slice(0, 3)).toEqual(
@@ -353,7 +351,7 @@ describe('createSharedDriveUploadController', () => {
       });
     });
     let nextUploadId = 0;
-    const createUploadId = jest.fn(() => {
+    const createUploadId = fn(() => {
       return `upload-${++nextUploadId}`;
     });
     const {controller} = createDirectUploadControllerHelper(cellsRepository, createUploadId);
@@ -361,7 +359,7 @@ describe('createSharedDriveUploadController', () => {
       return new File([`${index}`], `file-${index}.txt`);
     });
 
-    const uploadPromise = controller.upload(files, uploadPath, jest.fn(), conversationQualifiedId);
+    const uploadPromise = controller.upload(files, uploadPath, fn(), conversationQualifiedId);
 
     expect(cellsRepository.uploadNode).toHaveBeenCalledTimes(3);
     expect(controller.snapshots(conversationQualifiedId)).toHaveLength(5);
@@ -406,11 +404,11 @@ describe('createSharedDriveUploadController', () => {
       });
     });
     let nextUploadId = 0;
-    const createUploadId = jest.fn(() => {
+    const createUploadId = fn(() => {
       return `upload-${++nextUploadId}`;
     });
     const {controller} = createDirectUploadControllerHelper(cellsRepository, createUploadId);
-    const onRefresh = jest.fn();
+    const onRefresh = fn();
     const files = Array.from({length: 4}, (_, index) => {
       return new File([`${index}`], `file-${index}.txt`);
     });
@@ -459,7 +457,7 @@ describe('createSharedDriveUploadController', () => {
       });
     });
     let nextUploadId = 0;
-    const createUploadId = jest.fn(() => {
+    const createUploadId = fn(() => {
       return `upload-${++nextUploadId}`;
     });
     const {controller} = createDirectUploadControllerHelper(cellsRepository, createUploadId);
@@ -467,7 +465,7 @@ describe('createSharedDriveUploadController', () => {
       return new File([`${index}`], `file-${index}.txt`);
     });
 
-    const uploadPromise = controller.upload(files, uploadPath, jest.fn(), conversationQualifiedId);
+    const uploadPromise = controller.upload(files, uploadPath, fn(), conversationQualifiedId);
     expect(cellsRepository.uploadNode).toHaveBeenCalledTimes(3);
 
     await controller.cancel('upload-1');
@@ -502,7 +500,7 @@ describe('createSharedDriveUploadController', () => {
       });
     });
     let nextUploadId = 0;
-    const createUploadId = jest.fn(() => {
+    const createUploadId = fn(() => {
       return `upload-${++nextUploadId}`;
     });
     const {controller} = createDirectUploadControllerHelper(cellsRepository, createUploadId);
@@ -510,7 +508,7 @@ describe('createSharedDriveUploadController', () => {
       return new File([`${index}`], `file-${index}.txt`);
     });
 
-    const uploadPromise = controller.upload(files, uploadPath, jest.fn(), conversationQualifiedId);
+    const uploadPromise = controller.upload(files, uploadPath, fn(), conversationQualifiedId);
     await controller.cancel('upload-4');
 
     expect(cellsRepository.uploadNode).toHaveBeenCalledTimes(3);
@@ -539,7 +537,7 @@ describe('createSharedDriveUploadController', () => {
     const cellsRepository = createCellsRepositoryMock();
     cellsRepository.uploadNode.mockRejectedValueOnce(new Error('upload failed'));
     const {controller} = createDirectUploadControllerHelper(cellsRepository);
-    const onRefresh = jest.fn();
+    const onRefresh = fn();
 
     await controller.upload([new File(['one'], 'one.txt')], uploadPath, onRefresh, conversationQualifiedId);
 
@@ -564,12 +562,7 @@ describe('createSharedDriveUploadController', () => {
     });
     const {controller} = createDirectUploadControllerHelper(cellsRepository);
 
-    const uploadPromise = controller.upload(
-      [new File(['one'], 'one.txt')],
-      uploadPath,
-      jest.fn(),
-      conversationQualifiedId,
-    );
+    const uploadPromise = controller.upload([new File(['one'], 'one.txt')], uploadPath, fn(), conversationQualifiedId);
 
     await controller.cancel('upload-1');
     rejectUpload(new Error('cancelled'));
@@ -601,12 +594,7 @@ describe('createSharedDriveUploadController', () => {
     );
     const {controller} = createDirectUploadControllerHelper(cellsRepository);
 
-    const firstUpload = controller.upload(
-      [new File(['one'], 'one.txt')],
-      uploadPath,
-      jest.fn(),
-      conversationQualifiedId,
-    );
+    const firstUpload = controller.upload([new File(['one'], 'one.txt')], uploadPath, fn(), conversationQualifiedId);
 
     await controller.cancel('upload-1');
     await firstUpload;
@@ -625,7 +613,7 @@ describe('createSharedDriveUploadController', () => {
     const {controller} = createDirectUploadControllerHelper(cellsRepository);
     const file = new File(['one'], 'one.txt');
 
-    await controller.upload([file], uploadPath, jest.fn(), conversationQualifiedId);
+    await controller.upload([file], uploadPath, fn(), conversationQualifiedId);
     await controller.retryUpload('upload-1');
 
     expect(cellsRepository.uploadNode).toHaveBeenCalledTimes(2);
@@ -656,11 +644,11 @@ describe('createSharedDriveUploadController', () => {
       });
       return pending;
     });
-    const createUploadId = jest.fn().mockReturnValueOnce('upload-1').mockReturnValueOnce('upload-2');
+    const createUploadId = fn().mockReturnValueOnce('upload-1').mockReturnValueOnce('upload-2');
     const {controller} = createDirectUploadControllerHelper(cellsRepository, createUploadId);
     const files = [new File(['one'], 'one.txt'), new File(['two'], 'two.txt')];
 
-    const batchPromise = controller.upload(files, uploadPath, jest.fn(), conversationQualifiedId);
+    const batchPromise = controller.upload(files, uploadPath, fn(), conversationQualifiedId);
     expect(cellsRepository.uploadNode).toHaveBeenCalledTimes(2);
 
     pendingUploads.get('upload-1')?.[0].reject();
@@ -696,7 +684,7 @@ describe('createSharedDriveUploadController', () => {
   it('does not retry an already published direct upload', async () => {
     const {cellsRepository, controller} = createDirectUploadControllerHelper();
 
-    await controller.upload([new File(['one'], 'one.txt')], uploadPath, jest.fn(), conversationQualifiedId);
+    await controller.upload([new File(['one'], 'one.txt')], uploadPath, fn(), conversationQualifiedId);
     await controller.retryUpload('upload-1');
 
     expect(cellsRepository.uploadNode).toHaveBeenCalledTimes(1);
@@ -704,7 +692,7 @@ describe('createSharedDriveUploadController', () => {
 
   it('returns only uploads belonging to the requested conversation', async () => {
     const {controller} = createDirectUploadControllerHelper();
-    const onRefresh = jest.fn();
+    const onRefresh = fn();
 
     await controller.upload([new File(['one'], 'one.txt')], uploadPath, onRefresh, conversationQualifiedId);
     await controller.upload([new File(['two'], 'two.txt')], uploadPath, onRefresh, 'other-conversation@example.com');
@@ -718,7 +706,7 @@ describe('createSharedDriveUploadController', () => {
   });
 
   it('can run with the draft manager strategy for staged uploads', async () => {
-    const onRefresh = jest.fn();
+    const onRefresh = fn();
     const file = new File(['one'], 'one.txt', {type: 'text/plain'});
     const {controller, manager} = createDraftUploadControllerHelper();
 
@@ -735,9 +723,9 @@ describe('createSharedDriveUploadController', () => {
 
   it('uploads and promotes multiple draft files as one batch', async () => {
     const manager = createDraftUploadManagerMock();
-    const createUploadId = jest.fn().mockReturnValueOnce('upload-1').mockReturnValueOnce('upload-2');
+    const createUploadId = fn().mockReturnValueOnce('upload-1').mockReturnValueOnce('upload-2');
     const {controller} = createDraftUploadControllerHelper(manager, createUploadId);
-    const onRefresh = jest.fn();
+    const onRefresh = fn();
     const files = [
       new File(['one'], 'one.txt', {type: 'text/plain'}),
       new File(['two'], 'two.txt', {type: 'text/plain'}),
@@ -767,23 +755,22 @@ describe('createSharedDriveUploadController', () => {
   it('registers every file and starts up to three files at a time', async () => {
     const resolveUploadById = new Map<string, (succeeded: boolean) => void>();
     const uploadStrategy: SharedDriveUploadStrategy = {
-      register: jest.fn().mockReturnValue(Result.ok(undefined)),
-      attach: jest.fn(),
-      run: jest.fn(uploadId => {
+      register: fn().mockReturnValue(Result.ok(undefined)),
+      attach: fn(),
+      run: fn(uploadId => {
         return new Promise<boolean>(resolve => {
           resolveUploadById.set(uploadId, resolve);
         });
       }),
-      snapshot: jest.fn(),
-      cancel: jest.fn().mockResolvedValue(undefined),
-      retryUpload: jest.fn().mockResolvedValue(false),
-      retryPublish: jest.fn().mockResolvedValue(undefined),
-      discard: jest.fn().mockResolvedValue(undefined),
-      retryDiscard: jest.fn().mockResolvedValue(undefined),
+      snapshot: fn(),
+      cancel: fn().mockResolvedValue(undefined),
+      retryUpload: fn().mockResolvedValue(false),
+      retryPublish: fn().mockResolvedValue(undefined),
+      discard: fn().mockResolvedValue(undefined),
+      retryDiscard: fn().mockResolvedValue(undefined),
     };
     const batchController = createSharedDriveUploadController({
-      createUploadId: jest
-        .fn()
+      createUploadId: fn()
         .mockReturnValueOnce('upload-1')
         .mockReturnValueOnce('upload-2')
         .mockReturnValueOnce('upload-3')
@@ -791,6 +778,7 @@ describe('createSharedDriveUploadController', () => {
       createSource: file => {
         return {blob: file, name: file.name, contentType: file.type, size: file.size};
       },
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
       uploadStrategy,
     });
     const uploadPromise = batchController.upload(
@@ -801,7 +789,7 @@ describe('createSharedDriveUploadController', () => {
         new File(['four'], 'four.txt'),
       ],
       uploadPath,
-      jest.fn(),
+      fn(),
       conversationQualifiedId,
     );
 
@@ -856,25 +844,15 @@ describe('createSharedDriveUploadController', () => {
         return new AbortController();
       },
     });
-    const createUploadId = jest.fn().mockReturnValueOnce('upload-1').mockReturnValueOnce('upload-2');
+    const createUploadId = fn().mockReturnValueOnce('upload-1').mockReturnValueOnce('upload-2');
     const {controller} = createDraftUploadControllerHelper(manager, createUploadId);
-    const firstUpload = controller.upload(
-      [new File(['one'], 'one.txt')],
-      uploadPath,
-      jest.fn(),
-      conversationQualifiedId,
-    );
+    const firstUpload = controller.upload([new File(['one'], 'one.txt')], uploadPath, fn(), conversationQualifiedId);
 
     expect(uploadRequests).toHaveLength(1);
     await controller.cancel('upload-1');
     uploadRequests[0].onProgress(0.9);
 
-    const secondUpload = controller.upload(
-      [new File(['two'], 'two.txt')],
-      uploadPath,
-      jest.fn(),
-      conversationQualifiedId,
-    );
+    const secondUpload = controller.upload([new File(['two'], 'two.txt')], uploadPath, fn(), conversationQualifiedId);
     expect(uploadRequests).toHaveLength(2);
     uploadRequests[1].onProgress(0.1);
     uploadRequests[1].onProgress(0.45);
@@ -893,7 +871,7 @@ describe('createSharedDriveUploadController', () => {
     const manager = createDraftUploadManagerMock();
     manager.start.mockResolvedValueOnce(Result.err({kind: 'unknownUpload', uploadId: 'upload-1'}));
     const {controller} = createDraftUploadControllerHelper(manager);
-    const onRefresh = jest.fn();
+    const onRefresh = fn();
 
     await controller.upload([new File(['one'], 'one.txt')], uploadPath, onRefresh, conversationQualifiedId);
 
@@ -905,7 +883,7 @@ describe('createSharedDriveUploadController', () => {
     const manager = createDraftUploadManagerMock();
     manager.register.mockReturnValueOnce(Result.err({kind: 'duplicateUpload', uploadId: 'upload-1'}));
     const {controller} = createDraftUploadControllerHelper(manager);
-    const onRefresh = jest.fn();
+    const onRefresh = fn();
 
     await controller.upload([new File(['one'], 'one.txt')], uploadPath, onRefresh, conversationQualifiedId);
 
@@ -918,7 +896,7 @@ describe('createSharedDriveUploadController', () => {
     const manager = createDraftUploadManagerMock();
     manager.publish.mockResolvedValueOnce(Result.err({kind: 'unknownUpload', uploadId: 'upload-1'}));
     const {controller} = createDraftUploadControllerHelper(manager);
-    const onRefresh = jest.fn();
+    const onRefresh = fn();
 
     await controller.upload([new File(['one'], 'one.txt')], uploadPath, onRefresh, conversationQualifiedId);
 
@@ -930,7 +908,7 @@ describe('createSharedDriveUploadController', () => {
   it('publishes and refreshes after retrying a failed draft upload', async () => {
     const manager = createDraftUploadManagerMock();
     const {controller} = createDraftUploadControllerHelper(manager);
-    const onRefresh = jest.fn();
+    const onRefresh = fn();
 
     await controller.upload([new File(['one'], 'one.txt')], uploadPath, onRefresh, conversationQualifiedId);
     await controller.retryUpload('upload-1');
@@ -944,7 +922,7 @@ describe('createSharedDriveUploadController', () => {
     const manager = createDraftUploadManagerMock();
     manager.retryUpload.mockResolvedValueOnce(Result.err({kind: 'unknownUpload', uploadId: 'upload-1'}));
     const {controller} = createDraftUploadControllerHelper(manager);
-    const onRefresh = jest.fn();
+    const onRefresh = fn();
 
     await controller.upload([new File(['one'], 'one.txt')], uploadPath, onRefresh, conversationQualifiedId);
     await controller.retryUpload('upload-1');
@@ -956,12 +934,12 @@ describe('createSharedDriveUploadController', () => {
   it('persists dismissal for a batch and clears it when a new batch starts', async () => {
     const {controller} = createDirectUploadControllerHelper();
 
-    await controller.upload([new File(['one'], 'one.txt')], uploadPath, jest.fn(), conversationQualifiedId);
+    await controller.upload([new File(['one'], 'one.txt')], uploadPath, fn(), conversationQualifiedId);
     controller.dismiss?.(conversationQualifiedId, 'upload-1');
 
     expect(controller.isDismissed?.(conversationQualifiedId, 'upload-1')).toBe(true);
 
-    await controller.upload([new File(['two'], 'two.txt')], uploadPath, jest.fn(), conversationQualifiedId);
+    await controller.upload([new File(['two'], 'two.txt')], uploadPath, fn(), conversationQualifiedId);
 
     expect(controller.isDismissed?.(conversationQualifiedId, 'upload-1')).toBe(false);
   });

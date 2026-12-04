@@ -25,9 +25,9 @@ import {UserType} from '../../apiClient/user/user';
 import type {ServerTimeHandler} from '../../time/serverTimeHandler';
 import {type Translate} from '../../util/localizerUtil';
 import {getLogger, Logger} from '../../util/logger';
-import '../../view_model/bindings/CommonBindings';
+import '../../viewModel/bindings/commonBindings';
 import {MappedAsset, mapProfileAssets, updateUserEntityAssets} from '../assets/assetMapper';
-import {User} from '../entity/User';
+import {User} from '../entity/user';
 import {UserRecord} from '../storage';
 
 export class UserMapper {
@@ -114,6 +114,7 @@ export class UserMapper {
       availability,
       app,
       assets,
+      contact_status: contactStatus,
       deleted,
       email,
       expires_at: expirationDate,
@@ -150,6 +151,10 @@ export class UserMapper {
 
     if (!isNullOrUndefined(supportedProtocols)) {
       userEntity.supportedProtocols(supportedProtocols);
+    }
+
+    if (!isNullOrUndefined(contactStatus)) {
+      userEntity.isPendingOnboarding(contactStatus.state === 'non-contactable');
     }
 
     if (isNonEmptyString(expirationDate)) {

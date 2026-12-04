@@ -22,13 +22,13 @@ import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import {container} from 'tsyringe';
 import {omit} from 'underscore';
 
-import {generateConversation} from '../../../../test/helper/ConversationGenerator';
-import {TestFactory} from '../../../../test/helper/TestFactory';
-import {generateAPIUser} from '../../../../test/helper/UserGenerator';
+import {generateConversation} from '../../../../test/helper/conversationGenerator';
+import {TestFactory} from '../../../../test/helper/testFactory';
+import {generateAPIUser} from '../../../../test/helper/userGenerator';
 
-import {User} from '../entity/User';
-import type {ConversationRepository} from '../conversation/ConversationRepository';
-import {ClientEvent} from '../event/Client';
+import {User} from '../entity/user';
+import type {ConversationRepository} from '../conversation/conversationRepository';
+import {ClientEvent} from '../event/client';
 import {StorageService} from '../storage';
 import {StorageSchemata} from '../storage/storageSchemata';
 import {noop} from '../../util/util';
@@ -44,9 +44,10 @@ import {createMetaData} from './legacyBackup.helper';
 import {preprocessEvents} from './recordPreprocessors';
 import {handleZipEvent} from './zipWorker';
 
-import {Config} from '../../Config';
+import {Config} from '../../config';
 import {DatabaseTypes, createStorageEngine} from '../../service/storeEngineProvider';
 import {translateForTest} from '../../util/test/translateForTest';
+import {createExecutingFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
 
 const conversationId = '35a9a89d-70dc-4d9e-88a2-4d8758458a6a';
 
@@ -86,6 +87,7 @@ type BackupRepositoryTestFixture = readonly [BackupRepository, BackupRepositoryT
 
 async function buildBackupRepository(testFactory: TestFactory): Promise<BackupRepositoryTestFixture> {
   const storageService = container.resolve(StorageService);
+  const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
   const engine = await createStorageEngine('test', DatabaseTypes.PERMANENT);
   storageService.init(engine);
 
@@ -102,7 +104,7 @@ async function buildBackupRepository(testFactory: TestFactory): Promise<BackupRe
   jest.spyOn(conversationRepository, 'updateConversations');
   jest.spyOn(conversationRepository, 'syncDeletedConversations').mockResolvedValue(undefined);
   return [
-    new BackupRepository(backupService, conversationRepository),
+    new BackupRepository(backupService, conversationRepository, fireAndForgetInvoker),
     {backupService, conversationRepository, storageService},
   ] as const;
 }

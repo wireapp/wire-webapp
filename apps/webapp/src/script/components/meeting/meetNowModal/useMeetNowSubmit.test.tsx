@@ -27,13 +27,13 @@ import {useMeetingPrepModal} from '../meetingPrep/useMeetingPrepModal';
 import type {MeetingStoreState} from '../meetingStore/createMeetingStore';
 import {MeetingStoreProvider} from '../meetingStore/meetingStoreProvider';
 import {meetingSubmitErrors} from '../meetingSubmitErrors';
-import type {ConversationState} from '../../../repositories/conversation/ConversationState';
+import type {ConversationState} from '../../../repositories/conversation/conversationState';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
-import {MainViewModel} from '../../../view_model/MainViewModel';
-import {useWarningsState} from '../../../view_model/WarningsContainer/WarningsState';
+import {MainViewModel} from '../../../viewModel/mainViewModel';
+import {useWarningsState} from '../../../viewModel/warningsContainer/warningsState';
 import {translateForTest} from '../../../util/test/translateForTest';
 
 import {type MeetNowSubmitResult, meetNowSubmitResults, wasMeetNowMeetingCreated} from './meetNowTypes';

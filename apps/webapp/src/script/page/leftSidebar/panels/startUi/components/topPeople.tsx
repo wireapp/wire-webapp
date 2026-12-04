@@ -19,23 +19,33 @@
 
 import React, {type FunctionComponent} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+
 import {TopContact} from './topPeople/topContact';
 
-import {User} from '../../../../../repositories/entity/User';
+import {User} from '../../../../../repositories/entity/user';
 
 const defaultTopPeopleLimit = 9;
 
 interface TopPeopleProps {
   clickOnUser: (user: User, event: React.UIEvent) => void;
+  fireAndForgetInvoker: FireAndForgetInvoker;
   max?: number;
   users: User[];
 }
 
-const TopPeople: FunctionComponent<TopPeopleProps> = ({clickOnUser, max, users}: TopPeopleProps) => {
+const TopPeople: FunctionComponent<TopPeopleProps> = ({
+  clickOnUser,
+  fireAndForgetInvoker,
+  max,
+  users,
+}: TopPeopleProps) => {
   max ??= defaultTopPeopleLimit;
   const displayedUsers = users.slice(0, max);
   const searchListItems = displayedUsers.map(user => {
-    return <TopContact clickOnUser={clickOnUser} key={user.id} user={user} />;
+    return (
+      <TopContact clickOnUser={clickOnUser} fireAndForgetInvoker={fireAndForgetInvoker} key={user.id} user={user} />
+    );
   });
   return <div className="search-list search-list-sm">{searchListItems}</div>;
 };

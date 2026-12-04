@@ -17,12 +17,14 @@
  *
  */
 
+import '@testing-library/jest-dom';
 import userEvent from '@testing-library/user-event';
 import {renderHook} from '@testing-library/react';
+import {fn} from '@vitest/spy';
 import {act} from 'react';
 import {noop} from 'noop-esm';
 
-import {Conversation} from '../repositories/entity/Conversation';
+import {Conversation} from '../repositories/entity/conversation';
 
 import {useConversationFocus} from './useConversationFocus';
 
@@ -156,8 +158,8 @@ describe('useConversationFocus', () => {
 
   it('does not intercept Tab while resetting the roving focus candidate', () => {
     const conversations = [createConversation('first'), createConversation('second')];
-    const focusConversation = jest.fn();
-    const preventDefault = jest.fn();
+    const focusConversation = fn();
+    const preventDefault = fn();
     const {result} = renderHook(() => {
       return useConversationFocus(conversations, '', focusConversation);
     });
@@ -176,10 +178,10 @@ describe('useConversationFocus', () => {
 
   it('does not trap focus when the next conversation is not mounted', () => {
     const conversations = [createConversation('first'), createConversation('second')];
-    const focusConversation = jest.fn(() => {
+    const focusConversation = fn(() => {
       return false;
     });
-    const preventDefault = jest.fn();
+    const preventDefault = fn();
     const {result} = renderHook(() => {
       return useConversationFocus(conversations, '', focusConversation);
     });
@@ -195,10 +197,10 @@ describe('useConversationFocus', () => {
 
   it('keeps the current tab stop while focus is queued for a virtualized conversation', () => {
     const conversations = [createConversation('first'), createConversation('second')];
-    const focusConversation = jest.fn(() => {
+    const focusConversation = fn(() => {
       return 'pending' as const;
     });
-    const preventDefault = jest.fn();
+    const preventDefault = fn();
     const {result} = renderHook(() => {
       return useConversationFocus(conversations, '', focusConversation);
     });

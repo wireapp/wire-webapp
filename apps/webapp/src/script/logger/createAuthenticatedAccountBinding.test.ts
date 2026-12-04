@@ -17,6 +17,7 @@
  *
  */
 
+import {fn} from '@vitest/spy';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {createFireAndForgetInvoker, type FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {asyncNoop, noop} from 'noop-esm';
@@ -98,7 +99,7 @@ describe('authenticated account log binding', () => {
         worker.emitMessage({requestIdentifier: request.requestIdentifier, outcome: 'complete'});
       }
     };
-    const onAccountBound = jest.fn(() => {
+    const onAccountBound = fn(() => {
       logRuntimeIdentity(runtimeIdentity);
     });
     const onAuthenticatedAccount = createAuthenticatedAccountBinding({
@@ -135,9 +136,9 @@ describe('authenticated account log binding', () => {
 
   it('does nothing when persistence is disabled or unsupported, including no crypto access', async () => {
     const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: noop});
-    const hashQualifiedId = jest.fn();
-    const reportFailure = jest.fn();
-    const onAccountBound = jest.fn();
+    const hashQualifiedId = fn();
+    const reportFailure = fn();
+    const onAccountBound = fn();
     const notify = createAuthenticatedAccountBinding({
       fireAndForgetInvoker,
       onAccountBound,
@@ -165,10 +166,10 @@ describe('authenticated account log binding', () => {
         worker.emitMessage({requestIdentifier: request.requestIdentifier, outcome: 'complete'});
       }
     };
-    const hashQualifiedId = jest.fn(() => {
+    const hashQualifiedId = fn(() => {
       return hashing.promise;
     });
-    const reportFailure = jest.fn();
+    const reportFailure = fn();
     const onAuthenticatedAccount = createAuthenticatedAccountBinding({
       fireAndForgetInvoker,
       onAccountBound: noop,
@@ -214,8 +215,8 @@ describe('authenticated account log binding', () => {
     const hashingStarted = Promise.withResolvers<void>();
     const bindingPosted = Promise.withResolvers<void>();
     const accountStorageReady = Promise.withResolvers<void>();
-    const unattributedAppend = jest.fn<Promise<void>, [readonly string[]]>(asyncNoop);
-    const accountAppend = jest.fn(async (): Promise<void> => {
+    const unattributedAppend = fn<(...mockArguments: [readonly string[]]) => Promise<void>>(asyncNoop);
+    const accountAppend = fn(async (): Promise<void> => {
       await accountStorageReady.promise;
     });
     const initializedAccounts: Maybe<string>[] = [];
@@ -317,7 +318,7 @@ describe('authenticated account log binding', () => {
       const {persistence, worker, fireAndForgetInvoker} = createPersistenceFixture();
       await using cleanup = persistence;
       await persistence.bindAccount('b'.repeat(64));
-      const reportFailure = jest.fn();
+      const reportFailure = fn();
       const onAuthenticatedAccount = createAuthenticatedAccountBinding({
         fireAndForgetInvoker,
         onAccountBound: noop,
@@ -354,8 +355,8 @@ describe('authenticated account log binding', () => {
 
   it('handles a rejected binding Task, keeps writes closed, and preserves successful login', async () => {
     const {persistence, worker, fireAndForgetInvoker} = createPersistenceFixture();
-    const reportFailure = jest.fn();
-    const onAccountBound = jest.fn();
+    const reportFailure = fn();
+    const onAccountBound = fn();
     worker.state.onPost = request => {
       worker.emitMessage({
         requestIdentifier: request.requestIdentifier,
@@ -400,13 +401,13 @@ describe('authenticated account log binding', () => {
   });
 
   it('consumes hash and cleanup rejections even when diagnostics throws', async () => {
-    const reportDetachedFailure = jest.fn();
+    const reportDetachedFailure = fn();
     const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: reportDetachedFailure});
     const cleanupFailure = new Error('Cleanup rejected');
-    const dispose = jest.fn(async (): Promise<void> => {
+    const dispose = fn(async (): Promise<void> => {
       throw cleanupFailure;
     });
-    const bindAccount = jest.fn(() => {
+    const bindAccount = fn(() => {
       return task.reject('unavailable' as const);
     });
     const notify = createAuthenticatedAccountBinding({
@@ -431,7 +432,7 @@ describe('authenticated account log binding', () => {
 
   it('contains synchronous binding failures and disables persistence', async () => {
     const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: noop});
-    const dispose = jest.fn(asyncNoop);
+    const dispose = fn(asyncNoop);
     const notify = createAuthenticatedAccountBinding({
       fireAndForgetInvoker,
       onAccountBound: noop,

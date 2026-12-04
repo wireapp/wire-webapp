@@ -17,7 +17,8 @@
  *
  */
 
-import {User} from '../repositories/entity/User';
+import {fn, spyOn} from '@vitest/spy';
+import {User} from '../repositories/entity/user';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
 import {Declension, translate, getSelfName, getUserName} from './localizerUtil';
 
@@ -80,10 +81,10 @@ describe('sanitizationUtil', () => {
   describe('safeWindowOpen', () => {
     it('does not contain a reference to the opening tab', () => {
       const mockedWindow = {
-        focus: jest.fn(),
+        focus: fn(),
         opener: 'remove me',
       };
-      jest.spyOn(window, 'open').mockImplementation(() => {
+      spyOn(window, 'open').mockImplementation(() => {
         return mockedWindow as any;
       });
       const newWindow = safeWindowOpen('https://wire.com/');

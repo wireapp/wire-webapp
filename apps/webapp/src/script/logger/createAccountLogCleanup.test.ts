@@ -17,6 +17,7 @@
  *
  */
 
+import {fn} from '@vitest/spy';
 import {Maybe} from 'true-myth';
 
 import type {QualifiedId} from '../apiClient/user/qualifiedId';
@@ -29,13 +30,13 @@ function createDependencies(): Parameters<typeof createAccountLogCleanup>[0] {
   return {
     isElectron: false,
     persistence: Maybe.nothing(),
-    hashQualifiedId: jest.fn(async () => {
+    hashQualifiedId: fn(async () => {
       return 'a'.repeat(64);
     }),
-    getDirectory: jest.fn(async (): Promise<LogDirectory> => {
+    getDirectory: fn(async (): Promise<LogDirectory> => {
       throw {name: 'NotFoundError'};
     }),
-    reportFailure: jest.fn(),
+    reportFailure: fn(),
   };
 }
 
@@ -57,7 +58,7 @@ describe('account log cleanup', () => {
         files.delete(name);
       },
     });
-    const getDirectory = jest.fn(async () => {
+    const getDirectory = fn(async () => {
       return directory;
     });
     await createAccountLogCleanup({...dependencies, getDirectory})(Maybe.just(qualifiedAccountIdentityFactory.build()));
@@ -69,7 +70,7 @@ describe('account log cleanup', () => {
 
   it('never touches browser storage or persistence in Electron', async () => {
     const dependencies = createDependencies();
-    const dispose = jest.fn();
+    const dispose = fn();
     await createAccountLogCleanup({...dependencies, isElectron: true, persistence: Maybe.just({dispose})})(
       Maybe.just(qualifiedAccountIdentityFactory.build()),
     );
@@ -91,7 +92,7 @@ describe('account log cleanup', () => {
 
   it('reports storage failures without rejecting logout', async () => {
     const dependencies = createDependencies();
-    const getDirectory = jest.fn(async (): Promise<never> => {
+    const getDirectory = fn(async (): Promise<never> => {
       throw new Error('Sensitive storage error');
     });
     await expect(

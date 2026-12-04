@@ -2,7 +2,6 @@
 name: E2E Tests
 
 on:
-  # Options for the workflow when it's manually triggered
   workflow_dispatch:
     inputs:
       webappUrl:
@@ -14,7 +13,7 @@ on:
           - https://wire-webapp-qa.zinfra.io/
       grep:
         type: string
-        description: Define which tests to run, the given value will be passed to the `--grep` flag of playwright
+        description: Define which tests to run, the given value will be passed to Playwright
         default: '@regression|@crit-flow-web'
       testinyRunName:
         type: string
@@ -23,7 +22,6 @@ on:
         description: 'Attach traces to HTML report'
         type: boolean
         default: false
-  # Options for calling the workflow within an other workflow
   workflow_call:
     inputs:
       webappUrl:
@@ -33,9 +31,17 @@ on:
         type: string
         required: false
         description: Exact team management URL expected from the deployed WebApp artifact
+      testCommit:
+        type: string
+        required: false
+        description: Immutable commit used to build the application artifact under test
+      sourceCompatibilityIdentity:
+        type: string
+        required: false
+        description: Validated Production tag or normal release branch that identifies a supported historical E2E source profile
       grep:
         type: string
-        description: Define which tests to run, the given value will be passed to the `--grep` flag of playwright
+        description: Define which tests to run, the given value will be passed to Playwright
       testinyRunName:
         type: string
         required: false
@@ -53,11 +59,18 @@ on:
         required: false
     outputs:
       reportArtifactId:
-        description: ID of the playwright report artifact
+        description: ID of the Playwright report artifact
         value: ${{ jobs.e2e-report.outputs.reportArtifactId }}
       reportUrl:
-        description: URL to the playwright report artifact
+        description: URL to the Playwright report artifact
         value: ${{ jobs.e2e-report.outputs.reportUrl }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
 
 env:
   BACKEND_URL: https://staging-nginz-https.zinfra.io/
@@ -69,24 +82,37 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
       options: --ipc=host
-
     services:
       testservice:
         image: quay.io/wire/testservice:80a5c186821531c55ea3da3bdc67cac3c51f5f2c
         ports:
           - 8080:8080
-
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+      - name: Check out E2E test source
+        id: checkout_e2e_source
+        uses: $/.github/actions/checkout-e2e-test-source
         with:
-          persist-credentials: false
+          testCommit: ${{ inputs.testCommit }}
+          sourceCompatibilityIdentity: ${{ inputs.sourceCompatibilityIdentity }}
 
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
         with:
           node-version-file: '.nvmrc'
-          cache: 'npm'
 
-      - run: npm clean-install && npx just setup
+      - name: Install source E2E dependencies and prepare its workspace
+        env:
+          E2E_SOURCE_SCRIPT: ${{ steps.checkout_e2e_source.outputs.script }}
+          E2E_COMPATIBILITY_PROFILE: ${{ steps.checkout_e2e_source.outputs.profile }}
+        run: bash "${E2E_SOURCE_SCRIPT}" setup
+
+      - name: Install Chromium dependencies and headless shell for the checked-out Playwright version
+        env:
+          E2E_SOURCE_SCRIPT: ${{ steps.checkout_e2e_source.outputs.script }}
+          E2E_COMPATIBILITY_PROFILE: ${{ steps.checkout_e2e_source.outputs.profile }}
+        run: |
+          bash "${E2E_SOURCE_SCRIPT}" playwright install-deps --dry-run chromium || \
+            bash "${E2E_SOURCE_SCRIPT}" playwright install-deps chromium
+          bash "${E2E_SOURCE_SCRIPT}" playwright install --only-shell chromium
 
       - name: Install unzip for 1Password CLI setup
         run: |
@@ -96,55 +122,101 @@ jobs:
 
       - uses: 1password/install-cli-action@8d006a0d0a4fd505af7f7ce589e7f768385ff5e4
 
-      - name: Generate env file
-        run: op inject -i apps/webapp/test/e2e_tests/.env.tpl -o apps/webapp/test/e2e_tests/.env
+      - name: Generate E2E environment file
         env:
+          E2E_ENVIRONMENT_TEMPLATE: ${{ steps.checkout_e2e_source.outputs.environmentTemplate }}
+          E2E_ENVIRONMENT_FILE: ${{ steps.checkout_e2e_source.outputs.environmentFile }}
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+        run: op inject -i "${E2E_ENVIRONMENT_TEMPLATE}" -o "${E2E_ENVIRONMENT_FILE}"
 
       - name: Run bootstrap smoke test
         env:
+          E2E_SOURCE_SCRIPT: ${{ steps.checkout_e2e_source.outputs.script }}
+          E2E_COMPATIBILITY_PROFILE: ${{ steps.checkout_e2e_source.outputs.profile }}
+          PLAYWRIGHT_CONFIG: ${{ steps.checkout_e2e_source.outputs.playwrightConfig }}
+          STARTUP_TEST: ${{ steps.checkout_e2e_source.outputs.startupTest }}
           WEBAPP_URL: ${{ inputs.webappUrl }}
+          TEAM_MANAGEMENT_URL_OVERRIDE: ${{ inputs.teamManagementUrl }}
           TEST_SERVICE_URL: http://testservice:8080
-        run: npx playwright test -c apps/webapp/playwright.config.ts apps/webapp/test/e2e_tests/specs/CriticalFlow/startupHasNoConsoleErrors.spec.ts
+        run: |
+          set -euo pipefail
 
-  # Since not always all e2e tests are run the number of shards to start up is computed dynamically from the amount of tests which will run
+          if [[ -n "${TEAM_MANAGEMENT_URL_OVERRIDE}" ]]; then
+            export TEAM_MANAGEMENT_URL="${TEAM_MANAGEMENT_URL_OVERRIDE}"
+          else
+            unset TEAM_MANAGEMENT_URL || true
+          fi
+
+          bash "${E2E_SOURCE_SCRIPT}" test \
+            --config "${PLAYWRIGHT_CONFIG}" \
+            "${STARTUP_TEST}"
+
   compute_shards:
     name: Compute number of shards to use
     runs-on: ubuntu-26.04
-
     outputs:
-      matrixShards: ${{ steps.computeShards.outputs.matrixShards }}
-
+      matrixShards: ${{ steps.compute_shards.outputs.matrixShards }}
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+      - name: Check out E2E test source
+        id: checkout_e2e_source
+        uses: $/.github/actions/checkout-e2e-test-source
         with:
-          persist-credentials: false
+          testCommit: ${{ inputs.testCommit }}
+          sourceCompatibilityIdentity: ${{ inputs.sourceCompatibilityIdentity }}
+
+      - name: Verify Git LFS binary pointers
+        uses: $/.github/actions/verify-git-lfs-files
 
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
         with:
           node-version-file: '.nvmrc'
-          cache: 'npm'
-      - run: npm clean-install && npx just setup
 
-      - name: Compute shards
-        id: computeShards
+      - name: Install source E2E dependencies and prepare its workspace
         env:
+          E2E_SOURCE_SCRIPT: ${{ steps.checkout_e2e_source.outputs.script }}
+          E2E_COMPATIBILITY_PROFILE: ${{ steps.checkout_e2e_source.outputs.profile }}
+        run: bash "${E2E_SOURCE_SCRIPT}" setup
+
+      - name: Discover selected Playwright tests
+        id: discover_tests
+        env:
+          E2E_SOURCE_SCRIPT: ${{ steps.checkout_e2e_source.outputs.script }}
+          E2E_COMPATIBILITY_PROFILE: ${{ steps.checkout_e2e_source.outputs.profile }}
+          PLAYWRIGHT_CONFIG: ${{ steps.checkout_e2e_source.outputs.playwrightConfig }}
           GREP: ${{ inputs.grep }}
         run: |
           set -euo pipefail
-          TEST_LISTING="$(npx playwright test --config apps/webapp/playwright.config.ts --list --grep "$GREP")"
-          printf '%s\n' "$TEST_LISTING"
-          NUMBER_OF_TESTS="$(printf '%s\n' "$TEST_LISTING" | sed -nE 's/^Total: ([0-9]+) tests?.*/\1/p')"
 
-          if ! [[ "$NUMBER_OF_TESTS" =~ ^[0-9]+$ ]] || (( NUMBER_OF_TESTS == 0 )); then
-            echo "Playwright discovered no tests for grep pattern '$GREP'; refusing to create an empty shard matrix." >&2
+          listing="$(bash "${E2E_SOURCE_SCRIPT}" test \
+            --config "${PLAYWRIGHT_CONFIG}" \
+            --list \
+            --grep "${GREP}")"
+          printf '%s\n' "${listing}"
+          number_of_tests="$(printf '%s\n' "${listing}" | sed -nE 's/^Total: ([0-9]+) tests?.*/\1/p')"
+
+          if ! [[ "${number_of_tests}" =~ ^[0-9]+$ ]] || (( number_of_tests == 0 )); then
+            echo "Playwright discovered no tests for grep pattern '${GREP}'." >&2
             exit 1
           fi
 
-          NUMBER_OF_SHARDS=$(( NUMBER_OF_TESTS > 64 ? 64 : NUMBER_OF_TESTS )) # Limit the number of shards to 64
-          MATRIX_SHARDS=$(jq -nc --argjson len "$NUMBER_OF_SHARDS" '[range(1; $len + 1)]')
-          echo "matrixShards=$MATRIX_SHARDS" >> $GITHUB_OUTPUT
-          echo "$NUMBER_OF_TESTS tests will be run across $NUMBER_OF_SHARDS shards"
+          echo "numberOfTests=${number_of_tests}" >> "${GITHUB_OUTPUT}"
+
+      - name: Compute shard matrix
+        id: compute_shards
+        env:
+          NUMBER_OF_TESTS: ${{ steps.discover_tests.outputs.numberOfTests }}
+        run: |
+          set -euo pipefail
+
+          if ! [[ "${NUMBER_OF_TESTS}" =~ ^[0-9]+$ ]] || (( NUMBER_OF_TESTS == 0 )); then
+            echo 'Playwright discovery returned no valid selected test count.' >&2
+            exit 1
+          fi
+
+          number_of_shards=$(( NUMBER_OF_TESTS > 64 ? 64 : NUMBER_OF_TESTS ))
+          matrix_shards="$(jq -nc --argjson length "${number_of_shards}" '[range(1; $length + 1)]')"
+          echo "matrixShards=${matrix_shards}" >> "${GITHUB_OUTPUT}"
+          echo "${NUMBER_OF_TESTS} tests will run across ${number_of_shards} shards."
 
   test:
     name: Run E2E Tests
@@ -154,32 +226,41 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
       options: --ipc=host
-
     strategy:
       fail-fast: false
       matrix:
         shard: ${{ fromJSON(needs.compute_shards.outputs.matrixShards) }}
-
     services:
-      # Run the kalium testservice as service container of the current job
-      # (The tag specifies the commit in kalium to use for tests, see https://quay.io/repository/wire/testservice?tab=history for the latest version)
       testservice:
         image: quay.io/wire/testservice:80a5c186821531c55ea3da3bdc67cac3c51f5f2c
         ports:
           - 8080:8080
-
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+      - name: Check out E2E test source
+        id: checkout_e2e_source
+        uses: $/.github/actions/checkout-e2e-test-source
         with:
-          persist-credentials: false
+          testCommit: ${{ inputs.testCommit }}
+          sourceCompatibilityIdentity: ${{ inputs.sourceCompatibilityIdentity }}
 
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
         with:
           node-version-file: '.nvmrc'
-          cache: 'npm'
 
-      - name: Install dependencies
-        run: npm clean-install && npx just setup
+      - name: Install source E2E dependencies and prepare its workspace
+        env:
+          E2E_SOURCE_SCRIPT: ${{ steps.checkout_e2e_source.outputs.script }}
+          E2E_COMPATIBILITY_PROFILE: ${{ steps.checkout_e2e_source.outputs.profile }}
+        run: bash "${E2E_SOURCE_SCRIPT}" setup
+
+      - name: Install Chromium dependencies and headless shell for the checked-out Playwright version
+        env:
+          E2E_SOURCE_SCRIPT: ${{ steps.checkout_e2e_source.outputs.script }}
+          E2E_COMPATIBILITY_PROFILE: ${{ steps.checkout_e2e_source.outputs.profile }}
+        run: |
+          bash "${E2E_SOURCE_SCRIPT}" playwright install-deps --dry-run chromium || \
+            bash "${E2E_SOURCE_SCRIPT}" playwright install-deps chromium
+          bash "${E2E_SOURCE_SCRIPT}" playwright install --only-shell chromium
 
       - name: Install 1Password CLI
         run: |
@@ -189,127 +270,176 @@ jobs:
           dpkg -i /tmp/1password-cli.deb
           op --version
 
-      - name: Generate env file
-        run: op inject -i apps/webapp/test/e2e_tests/.env.tpl -o apps/webapp/test/e2e_tests/.env
+      - name: Generate E2E environment file
         env:
+          E2E_ENVIRONMENT_TEMPLATE: ${{ steps.checkout_e2e_source.outputs.environmentTemplate }}
+          E2E_ENVIRONMENT_FILE: ${{ steps.checkout_e2e_source.outputs.environmentFile }}
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+        run: op inject -i "${E2E_ENVIRONMENT_TEMPLATE}" -o "${E2E_ENVIRONMENT_FILE}"
 
-      - name: Run tests (with team management URL override)
-        if: ${{ inputs.teamManagementUrl != '' }}
+      - name: Run E2E test shard
+        id: run_tests
         env:
-          WEBAPP_URL: ${{ inputs.webappUrl }}
-          TEAM_MANAGEMENT_URL: ${{ inputs.teamManagementUrl }}
-          TEST_SERVICE_URL: http://testservice:8080
-          PLAYWRIGHT_BLOB_OUTPUT_DIR: apps/webapp/playwright-report/blob-reports
-          GREP: ${{ inputs.grep }}
-        run: npx playwright test --config apps/webapp/playwright.config.ts --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=blob --grep "$GREP"
-
-      - name: Run tests
-        if: ${{ inputs.teamManagementUrl == '' }}
-        env:
+          E2E_SOURCE_SCRIPT: ${{ steps.checkout_e2e_source.outputs.script }}
+          E2E_COMPATIBILITY_PROFILE: ${{ steps.checkout_e2e_source.outputs.profile }}
+          PLAYWRIGHT_CONFIG: ${{ steps.checkout_e2e_source.outputs.playwrightConfig }}
+          TEAM_MANAGEMENT_URL_OVERRIDE: ${{ inputs.teamManagementUrl }}
           WEBAPP_URL: ${{ inputs.webappUrl }}
           TEST_SERVICE_URL: http://testservice:8080
-          PLAYWRIGHT_BLOB_OUTPUT_DIR: apps/webapp/playwright-report/blob-reports
           GREP: ${{ inputs.grep }}
-        run: npx playwright test --config apps/webapp/playwright.config.ts --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=blob --grep "$GREP"
+          SHARD_NUMBER: ${{ matrix.shard }}
+          SHARD_COUNT: ${{ strategy.job-total }}
+          BLOB_REPORT_DIRECTORY: ${{ steps.checkout_e2e_source.outputs.blobReportRoot }}
+        run: |
+          set -euo pipefail
 
-      - name: Upload blob report
-        if: ${{ !cancelled() }}
+          if [[ -n "${TEAM_MANAGEMENT_URL_OVERRIDE}" ]]; then
+            export TEAM_MANAGEMENT_URL="${TEAM_MANAGEMENT_URL_OVERRIDE}"
+          else
+            unset TEAM_MANAGEMENT_URL || true
+          fi
+
+          PLAYWRIGHT_BLOB_OUTPUT_DIR="${BLOB_REPORT_DIRECTORY}" \
+            bash "${E2E_SOURCE_SCRIPT}" test \
+              --config "${PLAYWRIGHT_CONFIG}" \
+              --shard="${SHARD_NUMBER}/${SHARD_COUNT}" \
+              --reporter=blob \
+              --grep "${GREP}"
+
+      - name: Require a blob report from a successful shard
+        if: ${{ always() && !cancelled() && steps.run_tests.outcome == 'success' }}
+        env:
+          BLOB_REPORT_DIRECTORY: ${{ steps.checkout_e2e_source.outputs.blobReportRoot }}
+        run: |
+          set -euo pipefail
+
+          blob_report_count="$(find "${BLOB_REPORT_DIRECTORY}" -type f -name '*.zip' -print | wc -l | tr -d '[:space:]')"
+          if (( blob_report_count != 1 )); then
+            echo "The successful Playwright shard must produce exactly one blob report; found ${blob_report_count}." >&2
+            exit 1
+          fi
+
+      - name: Upload Playwright blob report
+        if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: blob-report-${{ matrix.shard }}
-          path: apps/webapp/playwright-report/blob-reports
+          path: ${{ steps.checkout_e2e_source.outputs.blobReportRoot }}
+          if-no-files-found: ${{ steps.run_tests.outcome == 'success' && 'error' || 'ignore' }}
           retention-days: 1
 
   e2e-report:
+    name: Merge Playwright reports and publish results
     runs-on: ubuntu-26.04
     if: ${{ always() && needs.test.result != 'skipped' && needs.test.result != 'cancelled' }}
-    needs: [test]
+    needs: [compute_shards, test]
     timeout-minutes: 20
-
-    env:
-      PLAYWRIGHT_REPORT_PATH: apps/webapp/playwright-report
-
-    # It's necessary to define the outputs of the job so the calling workflow can access them
     outputs:
-      reportArtifactId: ${{ steps.generate-outputs.outputs.reportArtifactId }}
-      reportUrl: ${{ steps.generate-outputs.outputs.reportUrl }}
-
+      reportArtifactId: ${{ steps.upload_playwright_report.outputs.artifact-id }}
+      reportUrl: ${{ steps.upload_playwright_report.outputs.artifact-url }}
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+      - name: Check out E2E test source
+        id: checkout_e2e_source
+        uses: $/.github/actions/checkout-e2e-test-source
         with:
-          persist-credentials: false
+          testCommit: ${{ inputs.testCommit }}
+          sourceCompatibilityIdentity: ${{ inputs.sourceCompatibilityIdentity }}
 
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
         with:
           node-version-file: '.nvmrc'
-          cache: 'npm'
 
-      - run: npm clean-install && npx just setup
+      - name: Install source E2E dependencies and prepare its workspace
+        env:
+          E2E_SOURCE_SCRIPT: ${{ steps.checkout_e2e_source.outputs.script }}
+          E2E_COMPATIBILITY_PROFILE: ${{ steps.checkout_e2e_source.outputs.profile }}
+        run: bash "${E2E_SOURCE_SCRIPT}" setup
 
-      - name: Download blob reports
+      - name: Prepare shard report directories
+        env:
+          BLOB_REPORT_DIRECTORY: ${{ steps.checkout_e2e_source.outputs.blobReportRoot }}
+        run: mkdir -p "${BLOB_REPORT_DIRECTORY}"
+
+      - name: Download available shard reports
+        id: download_shard_reports
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:
-          path: ./apps/webapp/playwright-report/blob-reports
+          path: ${{ steps.checkout_e2e_source.outputs.blobReportRoot }}
           pattern: blob-report-*
           merge-multiple: true
 
-      - name: Check for blob reports
+      - name: Check available shard reports
         id: check_blob_reports
+        env:
+          BLOB_REPORT_DIRECTORY: ${{ steps.checkout_e2e_source.outputs.blobReportRoot }}
+          EXPECTED_SHARDS: ${{ needs.compute_shards.outputs.matrixShards }}
+          TEST_JOB_RESULT: ${{ needs.test.result }}
         run: |
-          blobReportDirectory="${PLAYWRIGHT_REPORT_PATH}/blob-reports"
-          if [ -d "$blobReportDirectory" ] && [ -n "$(find "$blobReportDirectory" -type f -print -quit)" ]; then
-            echo "hasReports=true" >> "$GITHUB_OUTPUT"
-            echo "At least one Playwright blob report was downloaded."
-          else
-            echo "hasReports=false" >> "$GITHUB_OUTPUT"
-            echo "No Playwright blob reports were downloaded."
+          set -euo pipefail
+
+          expected_shard_count="$(jq 'length' <<< "${EXPECTED_SHARDS}")"
+          actual_report_count="$(find "${BLOB_REPORT_DIRECTORY}" -type f -name '*.zip' -print | wc -l | tr -d '[:space:]')"
+          has_reports='false'
+          reports_complete='false'
+
+          if (( actual_report_count > 0 )); then
+            has_reports='true'
           fi
 
-      - name: Summarize missing Playwright report
-        if: ${{ steps.check_blob_reports.outputs.hasReports != 'true' }}
-        run: |
+          if (( expected_shard_count > 0 && actual_report_count == expected_shard_count )); then
+            reports_complete='true'
+          fi
+
           {
-            echo "## Playwright report"
-            echo
-            echo "No Playwright blob reports were produced or downloaded."
-            echo "Report merging, upload, and Testiny publication were skipped."
-            echo "The upstream E2E job result was \`${{ needs.test.result }}\`."
-          } >> "$GITHUB_STEP_SUMMARY"
+            echo "hasReports=${has_reports}"
+            echo "reportsComplete=${reports_complete}"
+          } >> "${GITHUB_OUTPUT}"
 
-      - name: Merge playwright reports
+          if [[ "${reports_complete}" == 'true' ]]; then
+            echo "Collected ${actual_report_count} Playwright blob reports for ${expected_shard_count} shards."
+          else
+            echo "Expected ${expected_shard_count} Playwright blob reports but found ${actual_report_count}. Test job result: ${TEST_JOB_RESULT}." >> "${GITHUB_STEP_SUMMARY}"
+            echo 'Available reports will still be merged for diagnosis.' >> "${GITHUB_STEP_SUMMARY}"
+          fi
+
+      - name: Merge available Playwright reports
+        id: merge_reports
         if: ${{ steps.check_blob_reports.outputs.hasReports == 'true' }}
-        working-directory: apps/webapp
+        env:
+          E2E_SOURCE_SCRIPT: ${{ steps.checkout_e2e_source.outputs.script }}
+          E2E_COMPATIBILITY_PROFILE: ${{ steps.checkout_e2e_source.outputs.profile }}
         run: |
-          npx playwright merge-reports --config ./playwright.config.ts playwright-report/blob-reports
-          rm -rf playwright-report/blob-reports
+          set -euo pipefail
+          bash "${E2E_SOURCE_SCRIPT}" merge
 
-      - name: Upload test report
+      - name: Upload merged or diagnostic Playwright report
         id: upload_playwright_report
-        if: ${{ steps.check_blob_reports.outputs.hasReports == 'true' }}
+        if: ${{ always() && steps.check_blob_reports.outputs.hasReports == 'true' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: playwright-report
-          path: ${{ env.PLAYWRIGHT_REPORT_PATH }}/
-
-      - name: Generate outputs
-        id: generate-outputs
-        if: ${{ steps.check_blob_reports.outputs.hasReports == 'true' }}
-        run: |
-          echo "reportUrl=${{ steps.upload_playwright_report.outputs.artifact-url }}" >> $GITHUB_OUTPUT
-          echo "reportArtifactId=${{ steps.upload_playwright_report.outputs.artifact-id }}" >> $GITHUB_OUTPUT
+          path: ${{ steps.checkout_e2e_source.outputs.reportRoot }}/
+          if-no-files-found: error
 
       - name: Update Testiny Run with results
-        if: ${{ steps.check_blob_reports.outputs.hasReports == 'true' && success() && inputs.testinyRunName }}
+        if: ${{ always() && steps.check_blob_reports.outputs.hasReports == 'true' && steps.merge_reports.outcome == 'success' && inputs.testinyRunName != '' }}
         env:
+          E2E_SOURCE_SCRIPT: ${{ steps.checkout_e2e_source.outputs.script }}
+          E2E_COMPATIBILITY_PROFILE: ${{ steps.checkout_e2e_source.outputs.profile }}
           TESTINY_API_KEY: ${{ secrets.TESTINY_API_KEY }}
           TESTINY_RUN_NAME: ${{ inputs.testinyRunName }}
         run: |
-          if [ -z "$TESTINY_API_KEY" ]; then
-            echo "::error::TESTINY_API_KEY secret is required when testinyRunName is provided."
+          set -euo pipefail
+
+          if [[ -z "${TESTINY_API_KEY}" ]]; then
+            echo 'TESTINY_API_KEY secret is required when testinyRunName is provided.' >&2
             exit 1
           fi
 
-          node apps/webapp/test/e2e_tests/scripts/send-playwright-results-to-testiny.ts \
-            --report apps/webapp/playwright-report/report.json \
-            --run-name "$TESTINY_RUN_NAME"
+          bash "${E2E_SOURCE_SCRIPT}" publish-test-results "${TESTINY_RUN_NAME}"
+
+      - name: Require every expected shard report
+        if: ${{ always() && steps.check_blob_reports.outputs.reportsComplete != 'true' }}
+        run: |
+          echo 'Playwright shard report validation is incomplete.' >&2
+          exit 1

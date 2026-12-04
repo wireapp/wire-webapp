@@ -17,20 +17,27 @@
  *
  */
 
-import {MouseEvent as ReactMouseEvent, KeyboardEvent as ReactKeyBoardEvent, type FunctionComponent} from 'react';
+import {
+  MouseEvent as ReactMouseEvent,
+  KeyboardEvent as ReactKeyBoardEvent,
+  type FunctionComponent,
+  useContext,
+} from 'react';
 
-import {isNonEmptyString} from '@sindresorhus/is';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {isNonEmptyString, isNullOrUndefined, isUndefined} from '@sindresorhus/is';
 import {container} from 'tsyringe';
 
 import {Availability as AvailabilityType} from '@wireapp/protocol-messaging';
 
-import {useApplicationContext} from '../../../page/rootProvider';
-import {User} from '../../../repositories/entity/User';
-import {TeamState} from '../../../repositories/team/TeamState';
+import {RootContext} from '../../../page/rootProvider';
+import {User} from '../../../repositories/entity/user';
+import {TeamState} from '../../../repositories/team/teamState';
 import {COLOR} from '../../../uiKit/identity/colors/colors';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {AvailabilityIcon} from '../../availabilityIcon';
-import {useUserName} from '../../UserName';
+import {useUserName} from '../../userName';
 import {AVATAR_SIZE, STATE} from '../avatar';
 import {AvatarBackground} from '../avatarBackground';
 import {AvatarBadge} from '../avatarBadge';
@@ -53,6 +60,8 @@ interface UserAvatarProps {
   hideAvailabilityStatus?: boolean;
   hideProfilePicture?: boolean;
   teamState?: TeamState;
+  fireAndForgetInvoker: FireAndForgetInvoker;
+  translateFunction?: Translate;
 }
 
 export const shouldShowBadge = (size: AVATAR_SIZE, state: STATE): boolean => {
@@ -78,17 +87,25 @@ export const UserAvatar: FunctionComponent<UserAvatarProps> = ({
   isResponsive = false,
   state,
   onAvatarInteraction,
+  fireAndForgetInvoker,
   hideAvailabilityStatus = false,
   hideProfilePicture = false,
-  teamState: _teamState = container.resolve(TeamState),
+  translateFunction: suppliedTranslateFunction,
+  teamState,
   ...props
 }: UserAvatarProps) => {
-  const {translate} = useApplicationContext();
-  void _teamState;
+  if (isUndefined(teamState)) {
+    container.resolve(TeamState);
+  }
+  const applicationContext = useContext(RootContext);
+  const translate = suppliedTranslateFunction ?? applicationContext?.translate;
+  if (isNullOrUndefined(translate)) {
+    throw new Error('RootContext has not been set');
+  }
   const isImageGrey = noFilter !== true && [STATE.BLOCKED, STATE.IGNORED, STATE.PENDING, STATE.UNKNOWN].includes(state);
   const isBlocked = state === STATE.BLOCKED;
   const backgroundColor = state === STATE.UNKNOWN ? COLOR.GRAY : undefined;
-  const name = useUserName(participant);
+  const displayName = useUserName(participant, translate);
   const {
     availability,
     mediumPictureResource,
@@ -102,8 +119,7 @@ export const UserAvatar: FunctionComponent<UserAvatarProps> = ({
     'accent_color',
     'initials',
   ]);
-
-  const avatarImgAlt = isNonEmptyString(avatarAlt) ? avatarAlt : `${translate('userProfileImageAlt')} ${name}`;
+  const avatarImgAlt = isNonEmptyString(avatarAlt) ? avatarAlt : `${translate('userProfileImageAlt')} ${displayName}`;
 
   const hasAvailabilityState = typeof availability === 'number' && availability !== AvailabilityType.Type.NONE;
 
@@ -116,7 +132,7 @@ export const UserAvatar: FunctionComponent<UserAvatarProps> = ({
       data-uie-status={state}
       onClick={onAvatarInteraction}
       onKeyDown={onAvatarInteraction}
-      title={name}
+      title={displayName}
       isResponsive={isResponsive}
       {...props}
     >
@@ -127,6 +143,7 @@ export const UserAvatar: FunctionComponent<UserAvatarProps> = ({
         <AvatarImage
           avatarSize={avatarSize}
           avatarAlt={avatarImgAlt}
+          fireAndForgetInvoker={fireAndForgetInvoker}
           backgroundColor={backgroundColor}
           isGrey={isImageGrey}
           mediumPicture={mediumPictureResource}

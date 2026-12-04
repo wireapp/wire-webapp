@@ -17,6 +17,7 @@
  *
  */
 
+import {fn} from '@vitest/spy';
 import {
   createDataDogApplicationStartupLogContext,
   createDataDogLogsApplicationObservability,
@@ -25,7 +26,7 @@ import {
 
 describe('createDataDogLogsApplicationObservability', () => {
   it('sends one startup log with a flattened allow-listed payload', async () => {
-    const info = jest.fn();
+    const info = fn();
     const applicationObservability = createDataDogLogsApplicationObservability({
       isDataDogLogsAvailable() {
         return true;
@@ -103,7 +104,7 @@ describe('createDataDogLogsApplicationObservability', () => {
   });
 
   it('does nothing when Datadog Logs are disabled', async () => {
-    const importBrowserLogs = jest.fn();
+    const importBrowserLogs = fn();
     const applicationObservability = createDataDogLogsApplicationObservability({
       isDataDogLogsAvailable() {
         return false;

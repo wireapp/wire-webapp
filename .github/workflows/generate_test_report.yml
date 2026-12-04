@@ -19,6 +19,9 @@ jobs:
           persist-credentials: false
           ref: ${{ github.ref }}
 
+      - name: Verify Git LFS binary pointers
+        uses: $/.github/actions/verify-git-lfs-files
+
       - name: Capture checked out commit SHA
         run: echo "TESTED_COMMIT_SHA=$(git rev-parse HEAD)" >> $GITHUB_ENV
 
@@ -52,7 +55,7 @@ jobs:
         env:
           BRANCH: ${{ github.ref_name }}
           CI: 'true'
-        run: npx ts-node --project ./tsconfig.tools.json ./tools/testReporting/generateUnitTestReports.ts
+        run: node ./tools/testReporting/runUnitTestReports.mts
 
       - name: Upload complete unit test reports
         if: always()

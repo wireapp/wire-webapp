@@ -76,21 +76,25 @@ import {getPermanentDeleteStatusKind} from './getPermanentDeleteStatusKind';
 import {resolveRestoreTargets} from './restoreBinSelection/resolveRestoreTargets';
 import {showBulkRestoreModal} from './restoreBinSelection/showBulkRestoreModal';
 import {useBulkRestore, type BulkRestoreReviewReason} from './restoreBinSelection/useBulkRestore';
+import {useBulkDownloadSelection} from './useBulkDownloadSelection';
 import {usePermanentDeleteReconciliation} from './usePermanentDeleteReconciliation';
 
 import {QualifiedId} from '../../../../apiClient/user/qualifiedId';
-import {driveBulkRestoreFeatureToggleName} from '../../../../featureToggles/startupFeatureToggleNames';
+import {
+  driveBulkDownloadFeatureToggleName,
+  driveBulkRestoreFeatureToggleName,
+} from '../../../../featureToggles/startupFeatureToggleNames';
 import {useApplicationContext} from '../../../../page/rootProvider';
 import {CellsRepository} from '../../../../repositories/cells/cellsRepository';
-import type {Conversation} from '../../../../repositories/entity/Conversation';
+import type {Conversation} from '../../../../repositories/entity/conversation';
 import {CellNode, CellNodeType} from '../../../../types/cellNode';
 import {ArrowIcon} from '../../../../uiKit/dataDisplay/icon/arrowIcon';
 import {CloseIcon} from '../../../../uiKit/dataDisplay/icon/closeIcon';
 import {TrashIcon} from '../../../../uiKit/dataDisplay/icon/trashIcon';
 import {UploadIcon} from '../../../../uiKit/dataDisplay/icon/uploadIcon';
 import {Button, ButtonVariant} from '../../../../uiKit/inputs/button/button';
-import {formatBytes} from '../../../../util/util';
-import {PrimaryModal, removeCurrentModal, usePrimaryModalState} from '../../../Modals/PrimaryModal';
+import {downloadBlob, formatBytes} from '../../../../util/util';
+import {PrimaryModal, removeCurrentModal, usePrimaryModalState} from '../../../modals/primaryModal';
 import {getCellsBackgroundActionEvidence} from '../common/cellsBackgroundActionPolling/cellsBackgroundActionJobs';
 import type {CellsBackgroundActionOutcome} from '../common/cellsBackgroundActionPolling/cellsBackgroundActionPolling';
 import {createBulkJobPollingPolicy} from '../common/cellsBackgroundActionPolling/createBulkJobPollingPolicy';
@@ -204,7 +208,7 @@ const preventDefaultFileDrop = (event: DragEvent<HTMLElement>): void => {
 };
 
 // Selecting rows only makes sense when at least one of these is available, e.g. never for viewers.
-const BULK_ACTIONS = [CELLS_ACTION.MOVE, CELLS_ACTION.DELETE, CELLS_ACTION.RESTORE];
+const BULK_ACTIONS = [CELLS_ACTION.MOVE, CELLS_ACTION.DELETE, CELLS_ACTION.RESTORE, CELLS_ACTION.DOWNLOAD];
 
 interface CapturedBulkMoveToBinSelection {
   nodeIds: string[];
@@ -255,7 +259,7 @@ export const CellsTable = ({
   selectionBarAnchor,
   random = Math.random,
 }: CellsTableProps): ReactElement => {
-  const {clock, translate, isFeatureToggleEnabled} = useApplicationContext();
+  const {clock, fireAndForgetInvoker, translate, isFeatureToggleEnabled} = useApplicationContext();
   const {
     updateMoveStatus: publishMoveStatus,
     getMoveStatus,
@@ -318,6 +322,7 @@ export const CellsTable = ({
       setMoveJobUuids(statusId, jobUuids);
       observeBackgroundAction({
         actionName,
+        fireAndForgetInvoker,
         status: {
           id: statusId,
           conversationQualifiedId: currentConversationQualifiedId,
@@ -331,7 +336,15 @@ export const CellsTable = ({
         onOutcome,
       });
     },
-    [cellsRepository, clock, currentConversationQualifiedId, observeBackgroundAction, random, setMoveJobUuids],
+    [
+      cellsRepository,
+      clock,
+      currentConversationQualifiedId,
+      fireAndForgetInvoker,
+      observeBackgroundAction,
+      random,
+      setMoveJobUuids,
+    ],
   );
   const activeMoveStatusId = useRef<Maybe<string>>(Maybe.nothing());
   const isTableMounted = useRef(true);
@@ -395,11 +408,14 @@ export const CellsTable = ({
   const canPerformCurrentDriveActionRef = useRef(canPerformCurrentDriveAction);
   canPerformCurrentDriveActionRef.current = canPerformCurrentDriveAction;
   const permanentDeleteModalId = useId();
+  const bulkDownloadDescriptionId = useId();
   const permanentDeleteStatusReporter = useBulkActionStatusReporter(
     'permanentDelete',
     currentConversationQualifiedId,
     () => {
-      void handleRefreshAfterPermanentDeleteReview();
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await handleRefreshAfterPermanentDeleteReview();
+      });
     },
   );
   const handlePermanentDeleteCompleted = (): void => {
@@ -409,6 +425,7 @@ export const CellsTable = ({
   const permanentDelete = usePermanentDeleteReconciliation({
     cellsRepository,
     clock,
+    fireAndForgetInvoker,
     isCurrentScope: (scopeKey, path) => {
       return isInRecycleBin() && getCellsFilesPath() === path && selectionScopeKeyRef.current === scopeKey;
     },
@@ -433,6 +450,7 @@ export const CellsTable = ({
       setMoveJobUuids(continuation.status.id, continuation.jobUuids);
       observeBackgroundAction({
         actionName: 'delete',
+        fireAndForgetInvoker,
         cellsRepository,
         status: continuation.status,
         jobUuids: continuation.jobUuids,
@@ -463,7 +481,9 @@ export const CellsTable = ({
   } = permanentDelete;
   const bulkRestoreModalId = useId();
   const restoreStatusReporter = useBulkActionStatusReporter('restore', currentConversationQualifiedId, () => {
-    void bulkRestore.refreshReview();
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await bulkRestore.refreshReview();
+    });
   });
   const bulkRestore = useBulkRestore({
     cellsRepository,
@@ -480,6 +500,7 @@ export const CellsTable = ({
     onStatusChange: restoreStatusReporter.report,
     onStatusCleared: restoreStatusReporter.clear,
     observeBackgroundAction,
+    fireAndForgetInvoker,
     setBackgroundActionJobUuids: setMoveJobUuids,
     publishStatus: publishMoveStatus,
     reportError: error => {
@@ -903,7 +924,9 @@ export const CellsTable = ({
         return {id: node.id, name: node.name, isFolder: node.type === CellNodeType.FOLDER};
       }),
     );
-    void bulkRestore.restore(currentResolution.targets, scopeKey, status);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await bulkRestore.restore(currentResolution.targets, scopeKey, status);
+    });
   };
 
   const handlePermanentDelete = async (nodeIds: string[], scopeKey: string, path: string): Promise<void> => {
@@ -963,6 +986,7 @@ export const CellsTable = ({
     data: nodes,
     columns: getCellsTableColumns({
       cellsRepository,
+      fireAndForgetInvoker,
       conversationQualifiedId,
       conversationName,
       labels,
@@ -988,6 +1012,26 @@ export const CellsTable = ({
   const rows = table.getRowModel().rows;
   const selectedNodes = nodes.filter(node => {
     return selectedNodeIds.has(node.id);
+  });
+  const bulkDownload = useBulkDownloadSelection({
+    cellsRepository,
+    selectedNodes: selectedNodes.map(node => {
+      return {
+        path: node.path,
+        isDownloadable: canPerformCellsAction({
+          action: CELLS_ACTION.DOWNLOAD,
+          selfUserDriveRole: node.selfUserDriveRole,
+        }),
+      };
+    }),
+    selectedCount: selectedNodeIds.size,
+    canDownload: canPerformCurrentDriveAction(CELLS_ACTION.DOWNLOAD),
+    isSupportedLocation: !isInRecycleBin(),
+    isSelectionEnabled: isSelectionEnabled && isFeatureToggleEnabled(driveBulkDownloadFeatureToggleName),
+    isSelectionDisabled,
+    translate,
+    formatBytes,
+    downloadBlob,
   });
   const selectedFilesTotalSize =
     selectedNodes.length === selectedNodeIds.size ? getSelectedFilesTotalSize(selectedNodes) : Maybe.nothing();
@@ -1161,7 +1205,9 @@ export const CellsTable = ({
               resetBulkMoveToBinAfterScopeChange();
             }
           } else {
-            void finishBulkMoveToBinOutcome(captured, statusId, getBackgroundActionStatusKind(outcome));
+            fireAndForgetInvoker.fireAndForget(async () => {
+              await finishBulkMoveToBinOutcome(captured, statusId, getBackgroundActionStatusKind(outcome));
+            });
           }
         },
       });
@@ -1177,6 +1223,7 @@ export const CellsTable = ({
       observeBackgroundJobs,
       requestEmptyBinRefresh,
       resetBulkMoveToBinAfterScopeChange,
+      fireAndForgetInvoker,
     ],
   );
 
@@ -1424,7 +1471,9 @@ export const CellsTable = ({
         if (!dragEventContainsFiles(event)) {
           if (activeDriveDrag.current !== null) {
             preventDefaultFileDrop(event);
-            void handleDriveDrop(node, event);
+            fireAndForgetInvoker.fireAndForget(async () => {
+              await handleDriveDrop(node, event);
+            });
           }
           return;
         }
@@ -1434,13 +1483,15 @@ export const CellsTable = ({
 
         preventDefaultFileDrop(event);
         setActiveFolderDropTarget(null);
-        void getSharedDriveDroppedFiles(event.dataTransfer).then(result => {
-          if (result.isErr) {
-            onDropReadError();
-            return;
-          }
+        fireAndForgetInvoker.fireAndForget(async () => {
+          await getSharedDriveDroppedFiles(event.dataTransfer).then(result => {
+            if (result.isErr) {
+              onDropReadError();
+              return;
+            }
 
-          onDropFilesToFolder(result.value, node.path);
+            onDropFilesToFolder(result.value, node.path);
+          });
         });
       },
     };
@@ -1489,6 +1540,23 @@ export const CellsTable = ({
                     <span css={selectionSizeStyles}>{formatBytes(selectedFilesTotalSize.value)}</span>
                   )}
                   <div css={selectionActionsStyles}>
+                    {bulkDownload.isVisible && (
+                      <button
+                        css={bulkActionButtonStyles}
+                        type="button"
+                        disabled={bulkDownload.isDisabled}
+                        aria-describedby={
+                          bulkDownload.unavailableReason === null ? undefined : bulkDownloadDescriptionId
+                        }
+                        onClick={() => {
+                          fireAndForgetInvoker.fireAndForget(async () => {
+                            await bulkDownload.start();
+                          });
+                        }}
+                      >
+                        {translate('cells.bulkDownload.button')}
+                      </button>
+                    )}
                     {canPermanentlyDeleteSelection && (
                       <button
                         css={bulkActionButtonStyles}
@@ -1509,7 +1577,9 @@ export const CellsTable = ({
                             {
                               primaryAction: {
                                 action: () => {
-                                  void handlePermanentDelete(nodeIds, selectionScopeKey, path);
+                                  fireAndForgetInvoker.fireAndForget(async () => {
+                                    await handlePermanentDelete(nodeIds, selectionScopeKey, path);
+                                  });
                                 },
                                 isDestructive: true,
                                 text: translate('cells.deletePermanentlyModal.button'),
@@ -1596,6 +1666,18 @@ export const CellsTable = ({
             </div>,
             selectionBarAnchor,
           )}
+        {bulkDownload.isVisible && bulkDownload.statusMessage !== null && selectedNodeIds.size > 0 && (
+          <div css={moveOutcomeMessageStyles} role={bulkDownload.isFailure ? 'alert' : 'status'}>
+            {bulkDownload.statusMessage}
+          </div>
+        )}
+        {bulkDownload.isVisible && bulkDownload.unavailableReason !== null && (
+          <div css={moveOutcomeMessageStyles} role="status">
+            <span id={bulkDownloadDescriptionId}>
+              {translate(`cells.bulkDownload.unavailable.${bulkDownload.unavailableReason}`)}
+            </span>
+          </div>
+        )}
         {(isBulkMovePreviewOpen || isBulkMoveRequestPending || isBackgroundMovePending) &&
           (canMoveSelection ||
             isBulkMoveOutcomeUnresolved ||
@@ -1634,7 +1716,9 @@ export const CellsTable = ({
             }
           }}
           onConfirm={() => {
-            void handleConfirmBulkMoveToBin();
+            fireAndForgetInvoker.fireAndForget(async () => {
+              await handleConfirmBulkMoveToBin();
+            });
           }}
         />
         {isBulkMoveToBinPending && !isBulkMoveToBinConfirmationOpen && capturedBulkMoveToBin !== null && (
@@ -1649,7 +1733,9 @@ export const CellsTable = ({
               variant={ButtonVariant.SECONDARY}
               type="button"
               onClick={() => {
-                void handleRefreshBulkMoveToBinOutcome();
+                fireAndForgetInvoker.fireAndForget(async () => {
+                  await handleRefreshBulkMoveToBinOutcome();
+                });
               }}
               disabled={isRefreshingBulkMoveToBin}
             >
@@ -1681,7 +1767,9 @@ export const CellsTable = ({
               variant={ButtonVariant.SECONDARY}
               type="button"
               onClick={() => {
-                void handleRefreshAfterBulkMoveOutcome();
+                fireAndForgetInvoker.fireAndForget(async () => {
+                  await handleRefreshAfterBulkMoveOutcome();
+                });
               }}
               disabled={isRefreshingBulkMoveOutcome}
             >

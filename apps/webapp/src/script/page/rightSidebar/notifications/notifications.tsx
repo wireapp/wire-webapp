@@ -20,12 +20,12 @@
 import {useMemo, FC} from 'react';
 
 import {FadingScrollbar} from '../../../components/fadingScrollbar';
-import {RadioGroup} from '../../../components/Radio';
-import {NOTIFICATION_STATE, getNotificationText} from '../../../repositories/conversation/NotificationSetting';
-import {Conversation} from '../../../repositories/entity/Conversation';
+import {RadioGroup} from '../../../components/radio';
+import {NOTIFICATION_STATE, getNotificationText} from '../../../repositories/conversation/notificationSetting';
+import {Conversation} from '../../../repositories/entity/conversation';
 import {TabIndex} from '../../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
-import {ViewModelRepositories} from '../../../view_model/MainViewModel';
+import {ViewModelRepositories} from '../../../viewModel/mainViewModel';
 import {useApplicationContext} from '../../rootProvider';
 import {PanelHeader} from '../panelHeader';
 
@@ -37,10 +37,12 @@ interface NotificationsProps {
 }
 
 const Notifications: FC<NotificationsProps> = ({activeConversation, onGoBack, onClose, repositories}) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {notificationState} = useKoSubscribableChildren(activeConversation, ['notificationState']);
   const saveOptionNotificationPreference = (value: number): void => {
-    void repositories.conversation.setNotificationState(activeConversation, value);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await repositories.conversation.setNotificationState(activeConversation, value);
+    });
   };
 
   const settings = useMemo(() => {

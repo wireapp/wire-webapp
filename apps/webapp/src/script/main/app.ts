@@ -31,6 +31,7 @@ import {task, type Maybe} from 'true-myth';
 import {container} from 'tsyringe';
 
 import {refreshApplication} from './applicationRefresh';
+import {startGuestCleanup} from './guestCleanup';
 import {loadAuthenticatedSelfUser} from './loadAuthenticatedSelfUser';
 import {loadLocalClient} from './loadLocalClient';
 import {reportStartupFailure} from './reportStartupFailure';
@@ -43,9 +44,9 @@ import {FEATURE_KEY, FEATURE_STATUS, FeatureList} from '../apiClient/team/featur
 import {QualifiedId} from '../apiClient/user/qualifiedId';
 import {SIGN_OUT_REASON} from '../auth/signOutReason';
 import {createBrowserSystemNotificationApi} from '../browser/notification/createSystemNotificationApiFromBrowserNotification';
-import {Runtime} from '../commons/util/Runtime';
-import {PrimaryModal} from '../components/Modals/PrimaryModal';
-import {Config, Configuration} from '../Config';
+import {Runtime} from '../commons/util/runtime';
+import {PrimaryModal} from '../components/modals/primaryModal';
+import {Config, Configuration} from '../config';
 import {EVENTS as CoreEvents} from '../core/account';
 import {MLSServiceEvents} from '../core/messagingProtocols/mls';
 import {E2EIHandler} from '../e2eIdentity';
@@ -63,7 +64,7 @@ import {
 } from '../lifecycle/newVersionHandler';
 import {scheduleApiVersionUpdate, updateApiVersion} from '../lifecycle/updateRemoteConfigs';
 import {initialiseSelfAndTeamConversations, initMLSGroupConversations, recoverMLSConversationsInBatches} from '../mls';
-import {joinConversationsAfterMigrationFinalisation} from '../mls/MLSMigration/migrationFinaliser';
+import {joinConversationsAfterMigrationFinalisation} from '../mls/mlsMigration/migrationFinaliser';
 import type {ApplicationObservability} from '../observability/applicationObservability';
 import type {ApplicationStartupReport} from '../observability/applicationStartupReport';
 import {reportApplicationStartup} from '../observability/reportApplicationStartup';
@@ -73,66 +74,66 @@ import {AssetRepository} from '../repositories/assets/assetRepository';
 import {AudioRepository} from '../repositories/audio/audioRepository';
 import {BackupRepository} from '../repositories/backup/backupRepository';
 import {BackupService} from '../repositories/backup/backupService';
-import {CallingRepository} from '../repositories/calling/CallingRepository';
+import {CallingRepository} from '../repositories/calling/callingRepository';
 import {CellsRepository} from '../repositories/cells/cellsRepository';
 import {ClientRepository, ClientService, type ClientEntity} from '../repositories/client';
-import {getClientMLSConfig} from '../repositories/client/clientMLSConfig';
-import {subscribeToMLSKeyPackageUpdates} from '../repositories/client/subscribeToMLSKeyPackageUpdates';
+import {getClientMLSConfig} from '../repositories/client/clientMlsConfig';
+import {subscribeToMLSKeyPackageUpdates} from '../repositories/client/subscribeToMlsKeyPackageUpdates';
 import {ConnectionRepository} from '../repositories/connection/connectionRepository';
 import {ConnectionService} from '../repositories/connection/connectionService';
 import {
   ConversationRepository,
   type ConversationRepositoryOptions,
-} from '../repositories/conversation/ConversationRepository';
-import {ConversationService} from '../repositories/conversation/ConversationService';
-import {ConversationVerificationState} from '../repositories/conversation/ConversationVerificationState';
-import {OnConversationE2EIVerificationStateChange} from '../repositories/conversation/ConversationVerificationStateHandler/shared';
-import {EventBuilder} from '../repositories/conversation/EventBuilder';
-import {MessageRepository} from '../repositories/conversation/MessageRepository';
-import {CryptographyRepository} from '../repositories/cryptography/CryptographyRepository';
-import {User} from '../repositories/entity/User';
-import {EventRepository} from '../repositories/event/EventRepository';
-import {EventService} from '../repositories/event/EventService';
-import {NOTIFICATION_HANDLING_STATE} from '../repositories/event/NotificationHandlingState';
-import {NotificationService} from '../repositories/event/NotificationService';
-import {EventStorageMiddleware} from '../repositories/event/preprocessor/EventStorageMiddleware';
-import {QuotedMessageMiddleware} from '../repositories/event/preprocessor/QuoteDecoderMiddleware';
-import {ReceiptsMiddleware} from '../repositories/event/preprocessor/ReceiptsMiddleware';
-import {RepliesUpdaterMiddleware} from '../repositories/event/preprocessor/RepliesUpdaterMiddleware';
-import {ServiceMiddleware} from '../repositories/event/preprocessor/ServiceMiddleware';
-import {FederationEventProcessor} from '../repositories/event/processor/FederationEventProcessor';
-import {GiphyRepository} from '../repositories/extension/GiphyRepository';
-import {GiphyService} from '../repositories/extension/GiphyService';
-import {IntegrationRepository} from '../repositories/integration/IntegrationRepository';
-import {IntegrationService} from '../repositories/integration/IntegrationService';
-import {LifeCycleRepository} from '../repositories/LifeCycleRepository/LifeCycleRepository';
+} from '../repositories/conversation/conversationRepository';
+import {ConversationService} from '../repositories/conversation/conversationService';
+import {ConversationVerificationState} from '../repositories/conversation/conversationVerificationState';
+import {OnConversationE2EIVerificationStateChange} from '../repositories/conversation/conversationVerificationStateHandler/shared';
+import {EventBuilder} from '../repositories/conversation/eventBuilder';
+import {MessageRepository} from '../repositories/conversation/messageRepository';
+import {CryptographyRepository} from '../repositories/cryptography/cryptographyRepository';
+import {User} from '../repositories/entity/user';
+import {EventRepository} from '../repositories/event/eventRepository';
+import {EventService} from '../repositories/event/eventService';
+import {NOTIFICATION_HANDLING_STATE} from '../repositories/event/notificationHandlingState';
+import {NotificationService} from '../repositories/event/notificationService';
+import {EventStorageMiddleware} from '../repositories/event/preprocessor/eventStorageMiddleware';
+import {QuotedMessageMiddleware} from '../repositories/event/preprocessor/quoteDecoderMiddleware';
+import {ReceiptsMiddleware} from '../repositories/event/preprocessor/receiptsMiddleware';
+import {RepliesUpdaterMiddleware} from '../repositories/event/preprocessor/repliesUpdaterMiddleware';
+import {ServiceMiddleware} from '../repositories/event/preprocessor/serviceMiddleware';
+import {FederationEventProcessor} from '../repositories/event/processor/federationEventProcessor';
+import {GiphyRepository} from '../repositories/extension/giphyRepository';
+import {GiphyService} from '../repositories/extension/giphyService';
+import {IntegrationRepository} from '../repositories/integration/integrationRepository';
+import {IntegrationService} from '../repositories/integration/integrationService';
+import {LifeCycleRepository} from '../repositories/lifeCycleRepository/lifeCycleRepository';
 import {BackgroundEffectsController} from '../repositories/media/backgroundEffects/backgroundEffectsController';
 import {BackgroundEffectsHandler} from '../repositories/media/backgroundEffectsHandler';
-import {MediaConstraintsHandler} from '../repositories/media/MediaConstraintsHandler';
-import {MediaDevicesHandler} from '../repositories/media/MediaDevicesHandler';
-import {MediaStreamHandler} from '../repositories/media/MediaStreamHandler';
+import {MediaConstraintsHandler} from '../repositories/media/mediaConstraintsHandler';
+import {MediaDevicesHandler} from '../repositories/media/mediaDevicesHandler';
+import {MediaStreamHandler} from '../repositories/media/mediaStreamHandler';
 import {MeetingsApiDataSource} from '../repositories/meetings/meetingsApiDataSource';
 import {MeetingsRepository} from '../repositories/meetings/meetingsRepository';
-import {NotificationRepository} from '../repositories/notification/NotificationRepository';
-import {PreferenceNotificationRepository} from '../repositories/notification/PreferenceNotificationRepository';
+import {NotificationRepository} from '../repositories/notification/notificationRepository';
+import {PreferenceNotificationRepository} from '../repositories/notification/preferenceNotificationRepository';
 import {initializePermissions} from '../repositories/permission/permissionHandlers';
 import {PropertiesRepository} from '../repositories/properties/propertiesRepository';
 import {PropertiesService} from '../repositories/properties/propertiesService';
 import {SearchRepository} from '../repositories/search/searchRepository';
-import {SelfRepository} from '../repositories/self/SelfRepository';
-import {SelfService} from '../repositories/self/SelfService';
+import {SelfRepository} from '../repositories/self/selfRepository';
+import {SelfService} from '../repositories/self/selfService';
 import {StorageRepository, StorageService} from '../repositories/storage';
-import {TeamRepository} from '../repositories/team/TeamRepository';
-import {TeamService} from '../repositories/team/TeamService';
+import {TeamRepository} from '../repositories/team/teamRepository';
+import {TeamService} from '../repositories/team/teamService';
 import {EventTrackingRepository} from '../repositories/tracking/eventTrackingRepository';
 import {UserRepository} from '../repositories/user/userRepository';
 import {UserService} from '../repositories/user/userService';
 import {UserState} from '../repositories/user/userState';
 import {APIClient} from '../service/apiClientSingleton';
 import {Core} from '../service/coreSingleton';
-import {AppInitStatisticsValue} from '../telemetry/app_init/AppInitStatisticsValue';
-import {AppInitTelemetry} from '../telemetry/app_init/AppInitTelemetry';
-import {AppInitTimingsStep} from '../telemetry/app_init/AppInitTimingsStep';
+import {AppInitStatisticsValue} from '../telemetry/appInit/appInitStatisticsValue';
+import {AppInitTelemetry} from '../telemetry/appInit/appInitTelemetry';
+import {AppInitTimingsStep} from '../telemetry/appInit/appInitTimingsStep';
 import {serverTimeHandler} from '../time/serverTimeHandler';
 import {WindowHandler} from '../ui/windowHandler';
 import {initializeDataDog} from '../util/dataDog';
@@ -143,8 +144,8 @@ import {getLogger, Logger} from '../util/logger';
 import {matchQualifiedIds} from '../util/qualifiedId';
 import {durationFrom, formatCoarseDuration, TIME_IN_MILLIS} from '../util/timeUtil';
 import {AppInitializationStep, checkIndexedDb, InitializationEventLogger} from '../util/util';
-import {ViewModelRepositories} from '../view_model/MainViewModel';
-import {Warnings} from '../view_model/WarningsContainer';
+import {ViewModelRepositories} from '../viewModel/mainViewModel';
+import {Warnings} from '../viewModel/warningsContainer';
 import {WebAppEvents} from '../webAppEvents';
 
 type AppConfig = {
@@ -259,9 +260,11 @@ export class App {
     this.repository = this._setupRepositories();
 
     if (config.FEATURE.ENABLE_DEBUG) {
-      import('../util/debugUtil').then(({DebugUtil}) => {
-        this.debug = new DebugUtil(this.repository);
-        this.util = {debug: this.debug}; // Alias for QA
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await import('../util/debugUtil').then(({DebugUtil}) => {
+          this.debug = new DebugUtil(this.repository);
+          this.util = {debug: this.debug}; // Alias for QA
+        });
       });
     }
 
@@ -281,13 +284,18 @@ export class App {
     const selfService = new SelfService();
     const teamService = new TeamService();
     // Initialize permissions
-    void initializePermissions();
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await initializePermissions();
+    });
 
     const mediaConstraintsHandler = new MediaConstraintsHandler(container.resolve(UserState));
 
     const mediaStreamHandler = new MediaStreamHandler(mediaConstraintsHandler);
-    const mediaDevicesHandler = new MediaDevicesHandler();
-    const backgroundEffectsHandler = new BackgroundEffectsHandler(new BackgroundEffectsController());
+    const mediaDevicesHandler = new MediaDevicesHandler(this.fireAndForgetInvoker);
+    const backgroundEffectsHandler = new BackgroundEffectsHandler(
+      new BackgroundEffectsController(this.fireAndForgetInvoker),
+      this.fireAndForgetInvoker,
+    );
 
     container.registerInstance(MediaDevicesHandler, mediaDevicesHandler);
     container.registerInstance(MediaConstraintsHandler, mediaConstraintsHandler);
@@ -296,7 +304,12 @@ export class App {
     repositories.asset = container.resolve(AssetRepository);
 
     repositories.giphy = new GiphyRepository(new GiphyService());
-    repositories.properties = new PropertiesRepository(new PropertiesService(), selfService, this.translate);
+    repositories.properties = new PropertiesRepository(
+      new PropertiesService(),
+      selfService,
+      this.translate,
+      this.fireAndForgetInvoker,
+    );
     repositories.serverTime = serverTimeHandler;
     repositories.storage = new StorageRepository();
 
@@ -312,6 +325,7 @@ export class App {
       serverTimeHandler,
       repositories.properties,
       this.translate,
+      this.fireAndForgetInvoker,
     );
     repositories.connection = new ConnectionRepository(
       new ConnectionService(),
@@ -320,7 +334,12 @@ export class App {
       teamService,
       this.translate,
     );
-    repositories.event = new EventRepository(this.service.event, this.service.notification, serverTimeHandler);
+    repositories.event = new EventRepository(
+      this.service.event,
+      this.service.notification,
+      serverTimeHandler,
+      this.fireAndForgetInvoker,
+    );
 
     repositories.team = new TeamRepository(
       repositories.user,
@@ -330,6 +349,7 @@ export class App {
       },
       teamService,
       this.translate,
+      this.fireAndForgetInvoker,
     );
 
     repositories.search = new SearchRepository(repositories.user, repositories.team);
@@ -351,6 +371,7 @@ export class App {
       repositories.asset,
       repositories.audio,
       this.translate,
+      this.fireAndForgetInvoker,
     );
 
     repositories.calling = new CallingRepository(
@@ -362,9 +383,16 @@ export class App {
       serverTimeHandler,
       backgroundEffectsHandler,
       this.translate,
+      this.fireAndForgetInvoker,
     );
 
-    repositories.self = new SelfRepository(selfService, repositories.user, repositories.team, repositories.client);
+    repositories.self = new SelfRepository(
+      selfService,
+      repositories.user,
+      repositories.team,
+      repositories.client,
+      this.fireAndForgetInvoker,
+    );
 
     repositories.conversation = new ConversationRepository(
       this.service.conversation,
@@ -379,11 +407,20 @@ export class App {
       serverTimeHandler,
       this.translate,
       this.conversationRepositoryOptions,
+      this.fireAndForgetInvoker,
     );
 
-    repositories.eventTracker = new EventTrackingRepository(repositories.message, this.apiClient);
+    repositories.eventTracker = new EventTrackingRepository(
+      repositories.message,
+      this.apiClient,
+      this.fireAndForgetInvoker,
+    );
 
-    repositories.backup = new BackupRepository(new BackupService(), repositories.conversation);
+    repositories.backup = new BackupRepository(
+      new BackupService(),
+      repositories.conversation,
+      this.fireAndForgetInvoker,
+    );
 
     repositories.integration = new IntegrationRepository(
       this.service.integration,
@@ -581,7 +618,9 @@ export class App {
       }
       this.core.on(CoreEvents.NEW_SESSION, ({userId, clientId}) => {
         const newClient = {class: ClientClassification.UNKNOWN, id: clientId};
-        void userRepository.addClientToUser(userId, newClient, true);
+        this.fireAndForgetInvoker.fireAndForget(async () => {
+          await userRepository.addClientToUser(userId, newClient, true);
+        });
       });
 
       this.core.service?.mls?.on(MLSServiceEvents.MLS_CLIENT_MISMATCH, async () => {
@@ -640,7 +679,11 @@ export class App {
         },
       });
 
-      const e2eiHandler = await configureE2EI(teamFeatures, clock);
+      const e2eiHandler = await configureE2EI({
+        teamFeatures,
+        clock,
+        fireAndForgetInvoker: this.fireAndForgetInvoker,
+      });
       configureDownloadPath(teamFeatures, this.translate);
 
       this.core.configureCoreCallbacks({
@@ -654,7 +697,12 @@ export class App {
       const eventStorageMiddleware = new EventStorageMiddleware(this.service.event, selfUser);
       const serviceMiddleware = new ServiceMiddleware(conversationRepository, userRepository, selfUser);
       const quotedMessageMiddleware = new QuotedMessageMiddleware(this.service.event);
-      const readReceiptMiddleware = new ReceiptsMiddleware(this.service.event, conversationRepository, selfUser);
+      const readReceiptMiddleware = new ReceiptsMiddleware(
+        this.service.event,
+        conversationRepository,
+        selfUser,
+        this.fireAndForgetInvoker,
+      );
       const repliesUpdaterMiddleware = new RepliesUpdaterMiddleware(this.service.event);
 
       eventRepository.setEventProcessMiddlewares([
@@ -665,12 +713,19 @@ export class App {
         repliesUpdaterMiddleware,
       ]);
       // Setup all the event processors
-      const federationEventProcessor = new FederationEventProcessor(eventRepository, serverTimeHandler, selfUser);
+      const federationEventProcessor = new FederationEventProcessor(
+        eventRepository,
+        serverTimeHandler,
+        selfUser,
+        this.fireAndForgetInvoker,
+      );
       eventRepository.setEventProcessors([federationEventProcessor]);
       eventLogger.log(AppInitializationStep.SetupEventProcessors);
       telemetry.timeStep(AppInitTimingsStep.RECEIVED_SELF_USER);
       const clientEntity = await this._initiateSelfUserClients(selfUser, clientRepository);
-      callingRepository.initAvs(selfUser, clientEntity.id);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await callingRepository.initAvs(selfUser, clientEntity.id);
+      });
 
       onProgress(this.translate('initValidatedClient'));
 
@@ -810,7 +865,9 @@ export class App {
       const clientEntities = await clientRepository.updateClientsForSelf();
 
       // We unblock the lock screen by loading this code asynchronously, to make it appear to the user that the app is done loading earlier.
-      void eventTrackerRepository.init(propertiesRepository.getUserConsentStatus().isTelemetryConsentGiven);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await eventTrackerRepository.init(propertiesRepository.getUserConsentStatus().isTelemetryConsentGiven);
+      });
 
       eventLogger.log(AppInitializationStep.ClientsUpdated, {count: clientEntities.length});
       telemetry.addStatistic(AppInitStatisticsValue.CLIENTS, clientEntities.length, clientStatisticsRoundingFactor);
@@ -1114,8 +1171,15 @@ export class App {
       if (selfUser.isActivatedAccount()) {
         this.repository.storage.terminate('window.onunload');
       } else {
-        this.repository.conversation.leaveGuestRoom();
-        this.repository.storage.deleteDatabase();
+        startGuestCleanup({
+          fireAndForgetInvoker: this.fireAndForgetInvoker,
+          leaveGuestRoom: () => {
+            return this.repository.conversation.leaveGuestRoom();
+          },
+          deleteDatabase: () => {
+            return this.repository.storage.deleteDatabase();
+          },
+        });
       }
 
       this.repository.notification.clearNotifications();
@@ -1197,7 +1261,9 @@ export class App {
       {
         type: ModalType.SELF_CERTIFICATE_REVOKED,
         primaryActionFn: () => {
-          return void this.repository.lifeCycle.logout(SIGN_OUT_REASON.APP_INIT, false);
+          this.fireAndForgetInvoker.fireAndForget(async () => {
+            await this.repository.lifeCycle.logout(SIGN_OUT_REASON.APP_INIT, false);
+          });
         },
       },
       this.translate,

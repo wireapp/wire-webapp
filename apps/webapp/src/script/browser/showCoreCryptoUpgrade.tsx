@@ -23,8 +23,8 @@ import type {CoreCryptoSupport} from './coreCryptoSupport';
 import {CoreCryptoUpgradeModal} from './coreCryptoUpgradeModal';
 import {renderWithCoreCryptoSupport} from './renderWithCoreCryptoSupport';
 
-import {Config} from '../Config';
-import {setAppLocale} from '../localization/Localizer';
+import {Config} from '../config';
+import {setAppLocale} from '../localization/localizer';
 import {translate} from '../util/localizerUtil';
 
 type ShowCoreCryptoUpgradeOptions = {
