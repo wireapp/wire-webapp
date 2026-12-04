@@ -5,10 +5,7 @@ import {act, render, screen, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {useState, type ReactNode} from 'react';
 import type {NetworkQualityInterval} from '../../repositories/calling/networkQualityInterval';
-import {
-  ParticipantNetworkStats,
-  ParticipantNetworkStatsProvider,
-} from './participantNetworkStats';
+import {ParticipantNetworkStats, ParticipantNetworkStatsProvider} from './participantNetworkStats';
 import type {ParticipantNetworkSample} from '../../repositories/calling/networkStats.types';
 import {
   NETWORK_STATS_HISTORY_WINDOW_MS,

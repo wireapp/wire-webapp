@@ -9,19 +9,32 @@ import type {NetworkStatsHistoryEntry} from '../../repositories/calling/networkS
 import type {ParticipantNetworkSample} from '../../repositories/calling/networkStats.types';
 import {setLocale, setStrings} from '../../util/localizerUtil';
 
-const sample = (loss = 0, jitter = 5): ParticipantNetworkSample => {return {
-  receivedAt: Date.now(), quality: null, rttMs: null,
-  audio: [{bitrate: 32000, loss, jitter}], video: [],
-}};
+const sample = (loss = 0, jitter = 5): ParticipantNetworkSample => {
+  return {
+    receivedAt: Date.now(),
+    quality: null,
+    rttMs: null,
+    audio: [{bitrate: 32000, loss, jitter}],
+    video: [],
+  };
+};
 
 describe('network statistics signal', () => {
-  beforeAll(() => {setStrings({en: english}); setLocale('en');});
+  beforeAll(() => {
+    setStrings({en: english});
+    setLocale('en');
+  });
 
   it('assesses received media independently from local connection quality', () => {
     expect(receivedMediaQuality({...sample(), quality: 3})).toBe('good');
     expect(receivedMediaQuality(sample(3))).toBe('good');
     expect(receivedMediaQuality(sample(0, 30))).toBe('fair');
-    expect(receivedMediaQuality({...sample(), video: [{bitrate: 1000000, jitter: 5, loss: 6, width: 1280, height: 720, fps: 30}]})).toBe('fair');
+    expect(
+      receivedMediaQuality({
+        ...sample(),
+        video: [{bitrate: 1000000, jitter: 5, loss: 6, width: 1280, height: 720, fps: 30}],
+      }),
+    ).toBe('fair');
     expect(receivedMediaQuality(sample(11))).toBe('poor');
     expect(receivedMediaQuality(sample(0, 51))).toBe('poor');
     expect(receivedMediaQuality()).toBe('unknown');
@@ -31,7 +44,16 @@ describe('network statistics signal', () => {
     expect(receivedMediaQuality(sample(6, NaN))).toBe('fair');
   });
 
-  const confirmed = (sample: ParticipantNetworkSample): NetworkStatsHistoryEntry[] => {return [{receivedAt: sample.receivedAt - 10000, intervalSeconds: 10, sample: {...sample, receivedAt: sample.receivedAt - 10000}}, {receivedAt: sample.receivedAt, intervalSeconds: 10, sample}]};
+  const confirmed = (sample: ParticipantNetworkSample): NetworkStatsHistoryEntry[] => {
+    return [
+      {
+        receivedAt: sample.receivedAt - 10000,
+        intervalSeconds: 10,
+        sample: {...sample, receivedAt: sample.receivedAt - 10000},
+      },
+      {receivedAt: sample.receivedAt, intervalSeconds: 10, sample},
+    ];
+  };
 
   it('updates the accessible indicator and shows Off rather than retained good values', () => {
     const {rerender} = render(<NetworkStatsSignal sample={sample()} />);
@@ -42,8 +64,11 @@ describe('network statistics signal', () => {
     expect(screen.getByRole('img', {name: 'Poor'})).toBeInTheDocument();
     rerender(<NetworkStatsSignal />);
     expect(screen.getByRole('img', {name: 'Unknown'})).toBeInTheDocument();
-    rerender(<ParticipantNetworkStatsProvider intervalSeconds={0}><NetworkStatsSignal sample={sample()} /></ParticipantNetworkStatsProvider>);
+    rerender(
+      <ParticipantNetworkStatsProvider intervalSeconds={0}>
+        <NetworkStatsSignal sample={sample()} />
+      </ParticipantNetworkStatsProvider>,
+    );
     expect(screen.getByRole('img', {name: 'Off'})).toBeInTheDocument();
   });
-
 });

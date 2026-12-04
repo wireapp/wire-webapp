@@ -18,19 +18,34 @@ describe('shared network quality thresholds', () => {
     expect(getQualityTone('jitter', value)).toBe('muted');
   });
 
-  it.each([1, 10, 20])('confirms changes twice at a %s-second interval, suppressing isolated spikes', intervalSeconds => {
-    const history: NetworkStatsHistoryEntry[] = [];
-    const jitter = [5, 60, 5, 35, 35, 60, 60, 5, 5];
-    const expected = ['good', 'good', 'good', 'good', 'fair', 'fair', 'poor', 'poor', 'good'];
-    jitter.forEach((value, index) => {
-      const sample: ParticipantNetworkSample = {receivedAt: index * intervalSeconds * 1000, quality: null, rttMs: null, audio: [{bitrate: 32000, jitter: value, loss: 0}], video: []};
-      history.push({receivedAt: sample.receivedAt, intervalSeconds, sample});
-      expect(stabilizedReceivedMediaQuality(sample, history, intervalSeconds)).toBe(expected[index]);
-    });
-  });
+  it.each([1, 10, 20])(
+    'confirms changes twice at a %s-second interval, suppressing isolated spikes',
+    intervalSeconds => {
+      const history: NetworkStatsHistoryEntry[] = [];
+      const jitter = [5, 60, 5, 35, 35, 60, 60, 5, 5];
+      const expected = ['good', 'good', 'good', 'good', 'fair', 'fair', 'poor', 'poor', 'good'];
+      jitter.forEach((value, index) => {
+        const sample: ParticipantNetworkSample = {
+          receivedAt: index * intervalSeconds * 1000,
+          quality: null,
+          rttMs: null,
+          audio: [{bitrate: 32000, jitter: value, loss: 0}],
+          video: [],
+        };
+        history.push({receivedAt: sample.receivedAt, intervalSeconds, sample});
+        expect(stabilizedReceivedMediaQuality(sample, history, intervalSeconds)).toBe(expected[index]);
+      });
+    },
+  );
 
   it('resets after pauses, missing metrics and long gaps without counting duplicate samples twice', () => {
-    const sample: ParticipantNetworkSample = {receivedAt: 1000, quality: null, rttMs: null, audio: [{bitrate: 32000, jitter: 60, loss: 0}], video: []};
+    const sample: ParticipantNetworkSample = {
+      receivedAt: 1000,
+      quality: null,
+      rttMs: null,
+      audio: [{bitrate: 32000, jitter: 60, loss: 0}],
+      video: [],
+    };
     const entry = {receivedAt: 1000, intervalSeconds: 1, sample};
     expect(stabilizedReceivedMediaQuality(sample, [entry, entry], 1)).toBe('unknown');
     const next = {...sample, receivedAt: 3000};
@@ -43,7 +58,13 @@ describe('shared network quality thresholds', () => {
 
   it('does not confirm a packet loss spike just because jitter is already impaired', () => {
     const history = [0, 0, 12].map((loss, index) => {
-      const sample: ParticipantNetworkSample = {receivedAt: index * 1000, quality: null, rttMs: null, audio: [{bitrate: 32000, jitter: 35, loss}], video: []};
+      const sample: ParticipantNetworkSample = {
+        receivedAt: index * 1000,
+        quality: null,
+        rttMs: null,
+        audio: [{bitrate: 32000, jitter: 35, loss}],
+        video: [],
+      };
       return {receivedAt: sample.receivedAt, intervalSeconds: 1, sample};
     });
     const latest = history[2].sample;

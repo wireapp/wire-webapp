@@ -9,7 +9,10 @@ import {GroupVideoGridTile} from './groupVideoGridTile';
 import {ParticipantNetworkStatsProvider} from './participantNetworkStats';
 
 import english from '../../../i18n/en-US.json';
-import {createRootContextValueForTest, createRootProviderWrapperForTest} from '../../page/testSupport/rootContextTestSupport';
+import {
+  createRootContextValueForTest,
+  createRootProviderWrapperForTest,
+} from '../../page/testSupport/rootContextTestSupport';
 import {Participant} from '../../repositories/calling/participant';
 import type {NetworkQualityInterval} from '../../repositories/calling/networkQualityInterval';
 import type {ParticipantNetworkSample} from '../../repositories/calling/networkStats.types';
@@ -25,13 +28,22 @@ const person = (name: string, self = false): Participant => {
   return new Participant(user, name);
 };
 const sample = (bitrate: number): ParticipantNetworkSample => {
-  return {receivedAt: Date.now(), quality: 1, rttMs: 24, peer: 'Server',
-    connection: {candidate: 'Host', protocol: 'UDP'}, audio: [{bitrate: 32000, jitter: 3, loss: 0}],
-    video: [{bitrate, jitter: 5, loss: 0.1, width: 1280, height: 720, fps: 30}]};
+  return {
+    receivedAt: Date.now(),
+    quality: 1,
+    rttMs: 24,
+    peer: 'Server',
+    connection: {candidate: 'Host', protocol: 'UDP'},
+    audio: [{bitrate: 32000, jitter: 3, loss: 0}],
+    video: [{bitrate, jitter: 5, loss: 0.1, width: 1280, height: 720, fps: 30}],
+  };
 };
 
 describe('call header connection statistics', () => {
-  beforeAll(() => { setStrings({en: english}); setLocale('en'); });
+  beforeAll(() => {
+    setStrings({en: english});
+    setLocale('en');
+  });
 
   const setup = (): {self: Participant; alice: Participant; bob: Participant} => {
     const self = person('Me', true);
@@ -46,11 +58,34 @@ describe('call header connection statistics', () => {
       const [isOpen, setOpen] = useState(false);
       const [detailsVisible, setDetailsVisible] = useState(false);
       const [interval, setInterval] = useState<NetworkQualityInterval>(10);
-      return <ParticipantNetworkStatsProvider intervalSeconds={interval} onIntervalChange={setInterval}>
-        <CallNetworkStatsPopover detailsVisible={detailsVisible} onDetailsOpenChange={setDetailsVisible} selfParticipant={self} participants={[noStats, bob, self, alice]} isOpen={isOpen} onOpenChange={setOpen} />
-        <GroupVideoGridTile participant={alice} selfParticipant={self} participantCount={3} minimized={false} isMaximized={false} onTileDoubleClick={jest.fn()} />
-        <GroupVideoGridTile participant={self} selfParticipant={self} participantCount={3} minimized={false} isMaximized={false} onTileDoubleClick={jest.fn()} />
-      </ParticipantNetworkStatsProvider>;
+      return (
+        <ParticipantNetworkStatsProvider intervalSeconds={interval} onIntervalChange={setInterval}>
+          <CallNetworkStatsPopover
+            detailsVisible={detailsVisible}
+            onDetailsOpenChange={setDetailsVisible}
+            selfParticipant={self}
+            participants={[noStats, bob, self, alice]}
+            isOpen={isOpen}
+            onOpenChange={setOpen}
+          />
+          <GroupVideoGridTile
+            participant={alice}
+            selfParticipant={self}
+            participantCount={3}
+            minimized={false}
+            isMaximized={false}
+            onTileDoubleClick={jest.fn()}
+          />
+          <GroupVideoGridTile
+            participant={self}
+            selfParticipant={self}
+            participantCount={3}
+            minimized={false}
+            isMaximized={false}
+            onTileDoubleClick={jest.fn()}
+          />
+        </ParticipantNetworkStatsProvider>
+      );
     };
     render(<Content />, {wrapper});
     return {self, alice, bob};
@@ -125,7 +160,9 @@ describe('call header connection statistics', () => {
   it('reflects live quality, Off and the screenshare label in the existing media cards', async () => {
     const user = userEvent.setup();
     const {self, alice} = setup();
-    act(() => { self.networkStats({...sample(1240000), quality: 3}); });
+    act(() => {
+      self.networkStats({...sample(1240000), quality: 3});
+    });
     await user.click(screen.getByRole('button', {name: 'Connection statistics: Poor'}));
     expect(screen.getByRole('heading', {name: 'Your connection is poor'})).toBeInTheDocument();
     await user.click(screen.getByRole('button', {name: 'Show details'}));
@@ -134,7 +171,9 @@ describe('call header connection statistics', () => {
     expect(screen.getByRole('button', {name: 'Connection statistics: Off'})).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await user.selectOptions(screen.getByRole('combobox', {name: 'Update interval'}), '5');
-    act(() => { alice.videoState(VIDEO_STATE.SCREENSHARE); });
+    act(() => {
+      alice.videoState(VIDEO_STATE.SCREENSHARE);
+    });
     await user.click(within(screen.getByRole('complementary')).getByRole('button', {name: /^Alice /}));
     expect(screen.getByRole('heading', {name: 'Video (Screenshare)'})).toBeInTheDocument();
     await user.click(screen.getByRole('button', {name: 'Close'}));
@@ -146,13 +185,19 @@ describe('call header connection statistics', () => {
     const {self} = setup();
     await user.click(screen.getByRole('button', {name: 'Connection statistics: Good'}));
     for (const [quality, title] of [
-      [2, 'Your connection is limited'], [3, 'Your connection is poor'],
-      [4, 'There is a problem with your connection'], [5, 'Your connection is reconnecting'],
+      [2, 'Your connection is limited'],
+      [3, 'Your connection is poor'],
+      [4, 'There is a problem with your connection'],
+      [5, 'Your connection is reconnecting'],
     ] as const) {
-      act(() => { self.networkStats({...sample(1240000), quality}); });
+      act(() => {
+        self.networkStats({...sample(1240000), quality});
+      });
       expect(screen.getByRole('heading', {name: title})).toBeInTheDocument();
     }
-    act(() => { self.networkStats(undefined); });
+    act(() => {
+      self.networkStats(undefined);
+    });
     expect(screen.getByRole('heading', {name: 'Checking your connection'})).toBeInTheDocument();
   });
 
@@ -168,7 +213,10 @@ describe('call header connection statistics', () => {
     await user.click(screen.getByRole('button', {name: 'Close'}));
     await user.click(screen.getByRole('button', {name: 'videoCallStatsForParticipant'}));
     expect(screen.getByRole('complementary')).toBeInTheDocument();
-    expect(within(screen.getByRole('complementary')).getByRole('button', {name: /^Alice /})).toHaveAttribute('aria-expanded', 'true');
+    expect(within(screen.getByRole('complementary')).getByRole('button', {name: /^Alice /})).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
     expect(screen.getByText('1.08 Mbit/s', {selector: 'dd'})).toBeInTheDocument();
     await user.click(screen.getByRole('button', {name: 'Close'}));
     await user.click(screen.getByRole('button', {name: 'Connection statistics: Good'}));
@@ -183,15 +231,34 @@ describe('call header connection statistics', () => {
     await user.click(screen.getByRole('button', {name: 'Show details'}));
     const list = screen.getByRole('list', {name: 'Your receiving statistics'});
     expect(within(list).queryByText('No stats')).not.toBeInTheDocument();
-    expect(within(list).getAllByRole('button').map(row => {return row.getAttribute('data-uie-value')})).toEqual(['Alice', 'Bob']);
-    act(() => {bob.videoState(VIDEO_STATE.SCREENSHARE);});
-    expect(within(list).getAllByRole('button').map(row => {return row.getAttribute('data-uie-value')})).toEqual(['Bob', 'Alice']);
-    act(() => {alice.networkStats(undefined);});
+    expect(
+      within(list)
+        .getAllByRole('button')
+        .map(row => {
+          return row.getAttribute('data-uie-value');
+        }),
+    ).toEqual(['Alice', 'Bob']);
+    act(() => {
+      bob.videoState(VIDEO_STATE.SCREENSHARE);
+    });
+    expect(
+      within(list)
+        .getAllByRole('button')
+        .map(row => {
+          return row.getAttribute('data-uie-value');
+        }),
+    ).toEqual(['Bob', 'Alice']);
+    act(() => {
+      alice.networkStats(undefined);
+    });
     expect(within(list).queryByText('Alice')).not.toBeInTheDocument();
-    act(() => {alice.networkStats({...sample(1080000), audio: [], video: []});});
+    act(() => {
+      alice.networkStats({...sample(1080000), audio: [], video: []});
+    });
     expect(within(list).queryByText('Alice')).not.toBeInTheDocument();
-    act(() => {alice.networkStats(sample(1080000));});
+    act(() => {
+      alice.networkStats(sample(1080000));
+    });
     expect(within(list).getByText('Alice')).toBeInTheDocument();
   });
-
 });

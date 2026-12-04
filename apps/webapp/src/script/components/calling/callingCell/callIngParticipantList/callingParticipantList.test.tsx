@@ -43,13 +43,22 @@ describe('connection statistics integration', () => {
       ).toEqual(['Self', 'Aaron', 'Zack', 'Alice', 'bob', 'Amy', 'Zoe', 'Anna']);
       expect(people[0].user.name()).toBe('Zoe');
     });
-
   });
 
   it('keeps the normal participant list free of statistics controls', () => {
     const alice = participant('Alice', 'audio');
     const bob = participant('Bob', 'video');
-    render(<CallingParticipantList participants={[alice, bob]} handRaisedParticipants={[]} callingRepository={{sendModeratorMute: noop}} conversation={{qualifiedId: {id: 'conversation', domain: 'example.com'}}} showParticipants onClose={noop} />, {wrapper});
+    render(
+      <CallingParticipantList
+        participants={[alice, bob]}
+        handRaisedParticipants={[]}
+        callingRepository={{sendModeratorMute: noop}}
+        conversation={{qualifiedId: {id: 'conversation', domain: 'example.com'}}}
+        showParticipants
+        onClose={noop}
+      />,
+      {wrapper},
+    );
     expect(screen.getByText('Alice')).toBeInTheDocument();
     expect(screen.getByText('Bob')).toBeInTheDocument();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
