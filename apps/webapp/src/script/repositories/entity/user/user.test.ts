@@ -17,7 +17,7 @@
  *
  */
 
-import {spyOn} from '@vitest/spy';
+import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 
 import {ClientEntity} from '../../client/clientEntity';
 import {ACCENT_ID} from '../../../config';
@@ -130,29 +130,23 @@ describe('User', () => {
 
       const user = new User('', '', translate);
       const currentTimeMilliseconds = Date.UTC(2026, 0, 1);
-      const currentTime = spyOn(Date, 'now').mockReturnValue(currentTimeMilliseconds);
-      const expirationUpdates = spyOn(window, 'setInterval');
-      const expirationTimeout = spyOn(window, 'setTimeout');
+      const clock = createDeterministicClock({
+        initialUnixEpochMicroseconds: BigInt(currentTimeMilliseconds) * 1000n,
+      });
 
-      try {
-        user.setGuestExpiration(currentTimeMilliseconds + 30 * TIME_IN_MILLIS.MINUTE);
+      user.setGuestExpiration(currentTimeMilliseconds + 30 * TIME_IN_MILLIS.MINUTE, clock);
 
-        expect(user.expirationText()).toBe('translated:userRemainingTimeMinutes:30');
-      } finally {
-        for (const result of expirationTimeout.mock.results) {
-          if (result.type === 'return') {
-            window.clearTimeout(result.value);
-          }
-        }
-        for (const result of expirationUpdates.mock.results) {
-          if (result.type === 'return') {
-            window.clearInterval(result.value);
-          }
-        }
-        expirationTimeout.mockRestore();
-        expirationUpdates.mockRestore();
-        currentTime.mockRestore();
-      }
+      expect(user.expirationText()).toBe('translated:userRemainingTimeMinutes:30');
+      expect(user.isExpired()).toBe(false);
+
+      clock.advanceByMilliseconds(15 * TIME_IN_MILLIS.MINUTE);
+
+      expect(user.expirationText()).toBe('translated:userRemainingTimeMinutes:15');
+      expect(user.isExpired()).toBe(false);
+
+      clock.advanceByMilliseconds(15 * TIME_IN_MILLIS.MINUTE);
+
+      expect(user.isExpired()).toBe(true);
     });
   });
 });
