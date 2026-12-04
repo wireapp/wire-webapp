@@ -293,12 +293,12 @@ describe('CellsShareExpirationFields', () => {
 
       render(
         <StyledApp themeId={THEME_ID.DEFAULT}>
-        <CellsShareExpirationFields
-          labels={defaultLabels}
-          errorText={defaultErrorText}
-          dateTime={pastDateTime}
-          clock={createClockAt(fixedTime)}
-        />
+          <CellsShareExpirationFields
+            labels={defaultLabels}
+            errorText={defaultErrorText}
+            dateTime={pastDateTime}
+            clock={createClockAt(fixedTime)}
+          />
         </StyledApp>,
       );
 

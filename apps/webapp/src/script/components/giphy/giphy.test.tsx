@@ -65,9 +65,7 @@ function renderGiphy(component: ReactNode): RenderGiphyResult {
   };
 }
 
-async function completeGiphyEffects(
-  fireAndForgetInvoker: RenderGiphyResult['fireAndForgetInvoker'],
-): Promise<void> {
+async function completeGiphyEffects(fireAndForgetInvoker: RenderGiphyResult['fireAndForgetInvoker']): Promise<void> {
   await act(async () => {
     await new Promise<void>(resolve => {
       requestAnimationFrame(() => {

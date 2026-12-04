@@ -63,7 +63,10 @@ const renderFileAssetOptions = (
   );
 };
 
-function openFileAssetOptions(properties: ComponentProps<typeof FileAssetOptions>, options?: {isViewer?: boolean}): void {
+function openFileAssetOptions(
+  properties: ComponentProps<typeof FileAssetOptions>,
+  options?: {isViewer?: boolean},
+): void {
   renderFileAssetOptions(properties, options);
   fireEvent.keyDown(screen.getByRole('button', {name: 'cells.options.label'}), {key: 'Enter'});
 }
