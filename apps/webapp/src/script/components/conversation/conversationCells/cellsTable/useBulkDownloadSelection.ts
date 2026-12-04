@@ -19,7 +19,7 @@
 
 import {useEffect, useRef, useState} from 'react';
 
-import {Maybe} from 'true-myth';
+import {Maybe, task} from 'true-myth';
 
 import {
   createBulkDownloadOperation,
@@ -42,9 +42,24 @@ const getArchiveParentPath = (): string => {
   return currentPath.trim().length > 0 ? currentPath : 'wire-cells-web';
 };
 
-const readArchiveBlob = async (stream: ReadableStream<Uint8Array>): Promise<Blob> => {
+const readArchiveBlob = async (stream: ReadableStream<Uint8Array>, signal: AbortSignal): Promise<Blob> => {
   const reader = stream.getReader();
   const chunks: ArrayBuffer[] = [];
+  const cancel = async (): Promise<void> => {
+    // Aborting HTTP alone does not guarantee that a pending stream read settles.
+    await task.tryOrElse(
+      error => {
+        return error;
+      },
+      () => {
+        return reader.cancel();
+      },
+    );
+  };
+  signal.addEventListener('abort', cancel, {once: true});
+  if (signal.aborted) {
+    await cancel();
+  }
 
   try {
     while (true) {
@@ -57,6 +72,7 @@ const readArchiveBlob = async (stream: ReadableStream<Uint8Array>): Promise<Blob
       chunks.push(chunk);
     }
   } finally {
+    signal.removeEventListener('abort', cancel);
     reader.releaseLock();
   }
 
@@ -121,6 +137,7 @@ interface BulkDownloadSelectionControls {
   readonly isActive: boolean;
   readonly announcement: string | null;
   readonly start: () => Promise<void>;
+  readonly cancel: () => void;
 }
 
 export const useBulkDownloadSelection = ({
@@ -173,6 +190,17 @@ export const useBulkDownloadSelection = ({
   const isFailure = state.kind === 'failed';
   const statusMessage = getStatusMessage(state, translate, formatBytes);
 
+  const cancel = (): void => {
+    if (activeDownload.current.isNothing) {
+      return;
+    }
+    const abortController = activeDownload.current.value;
+    activeDownload.current = Maybe.nothing();
+    abortController.abort();
+    setState({kind: 'cancelled'});
+    clearActiveDownloadStatus(conversationKey);
+  };
+
   const start = async (): Promise<void> => {
     if (activeDownload.current.isJust || !isSupportedLocation || isDisabled || selection.kind !== 'eligible') {
       return;
@@ -186,8 +214,19 @@ export const useBulkDownloadSelection = ({
     const archiveName = sanitizeFilename(conversationName).replaceAll(/[<>"/\\|?*]/g, '-');
     const fileName = `${archiveName.length > 0 ? archiveName : translate('cells.bulkDownload.button')}.zip`;
     let bytesReceived = 0;
+    const cancelOperation = (): void => {
+      if (activeDownload.current.isJust && activeDownload.current.value === abortController) {
+        cancel();
+      }
+    };
     const publishStatus = (kind: SharedDriveDownloadStatus['kind']): void => {
-      updateDownloadStatus({conversationQualifiedId: conversationKey, fileName, kind, bytesReceived});
+      updateDownloadStatus({
+        conversationQualifiedId: conversationKey,
+        fileName,
+        kind,
+        bytesReceived,
+        onCancel: cancelOperation,
+      });
     };
     const unsubscribe = operation.subscribe(nextState => {
       if (!abortController.signal.aborted) {
@@ -216,7 +255,7 @@ export const useBulkDownloadSelection = ({
         return;
       }
 
-      const archive = await readArchiveBlob(stream);
+      const archive = await readArchiveBlob(stream, abortController.signal);
       if (abortController.signal.aborted) {
         return;
       }
@@ -248,5 +287,6 @@ export const useBulkDownloadSelection = ({
     },
     announcement: state.kind === 'downloading' ? translate('cells.bulkDownload.starting') : statusMessage,
     start,
+    cancel,
   };
 };

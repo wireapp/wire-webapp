@@ -98,6 +98,7 @@ describe('SharedDriveUploadStatusScope', () => {
       fileName: 'bulk-download.zip',
       kind: 'completed' as const,
       bytesReceived: 1024,
+      onCancel: jest.fn(),
     };
     act(() => {
       result.current.updateDownloadStatus(download);

@@ -17,7 +17,7 @@
  *
  */
 
-import {render, screen, within, type RenderResult} from '@testing-library/react';
+import {fireEvent, render, screen, within, type RenderResult} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
 
@@ -86,6 +86,7 @@ describe('SharedDriveUploadStatusPopup', () => {
         fileName: 'team.zip',
         kind: 'downloading' as const,
         bytesReceived: 1024,
+        onCancel: jest.fn(),
       },
       title: 'Download',
       destination: 'Shared Drive',
@@ -93,6 +94,7 @@ describe('SharedDriveUploadStatusPopup', () => {
       isExpanded: false,
       toggleLabel: 'Expand',
       dismissLabel: 'Close',
+      cancelLabel: 'Cancel',
       onToggle: jest.fn(),
       onDismiss: jest.fn(),
     };
@@ -101,6 +103,9 @@ describe('SharedDriveUploadStatusPopup', () => {
         <SharedDriveUploadStatusPopup {...props} />
       </ThemeProvider>,
     );
+    expect(screen.getByRole('button', {name: 'Cancel'})).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', {name: 'Cancel'}));
+    expect(props.download.onCancel).toHaveBeenCalledTimes(1);
     const statusLabel = kind === 'failed' ? 'Download failed. Try again.' : 'Download ready';
     rerender(
       <ThemeProvider>
@@ -110,6 +115,10 @@ describe('SharedDriveUploadStatusPopup', () => {
     expect(screen.getByRole(kind === 'failed' ? 'alert' : 'status')).toHaveTextContent(statusLabel);
     expect(screen.getByRole('group', {name: 'Download'})).toHaveTextContent(statusLabel);
     expect(screen.queryByRole('list')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', {name: 'Cancel'})).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', {name: 'Close'}));
+    expect(props.onDismiss).toHaveBeenCalledTimes(1);
+    expect(props.download.onCancel).toHaveBeenCalledTimes(1);
   });
 
   it('renders ordered rows with distinct queued and active states', async () => {

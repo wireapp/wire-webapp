@@ -80,6 +80,7 @@ interface SharedDriveDownloadActivityProps {
   readonly isExpanded: boolean;
   readonly toggleLabel: string;
   readonly dismissLabel: string;
+  readonly cancelLabel: string;
   readonly onToggle: () => void;
   readonly onDismiss: () => void;
 }
@@ -92,6 +93,7 @@ const SharedDriveDownloadStatusPopup: FunctionComponent<SharedDriveDownloadActiv
   isExpanded,
   toggleLabel,
   dismissLabel,
+  cancelLabel,
   onToggle,
   onDismiss,
 }) => {
@@ -124,15 +126,13 @@ const SharedDriveDownloadStatusPopup: FunctionComponent<SharedDriveDownloadActiv
           </span>
         </div>
         <div css={sharedDriveUploadStatusPopupHeaderActionsStyles}>
-          {!isActive && (
-            <Button
-              variant={ButtonVariant.SECONDARY}
-              css={[sharedDriveUploadStatusPopupHeaderCancelStyles, {marginBottom: 0}]}
-              onClick={onDismiss}
-            >
-              {dismissLabel}
-            </Button>
-          )}
+          <Button
+            variant={ButtonVariant.SECONDARY}
+            css={[sharedDriveUploadStatusPopupHeaderCancelStyles, {marginBottom: 0}]}
+            onClick={isActive ? download.onCancel : onDismiss}
+          >
+            {isActive ? cancelLabel : dismissLabel}
+          </Button>
           <IconButton
             variant={IconButtonVariant.SECONDARY}
             css={[sharedDriveUploadStatusPopupToggleStyles, {marginBottom: 0}]}

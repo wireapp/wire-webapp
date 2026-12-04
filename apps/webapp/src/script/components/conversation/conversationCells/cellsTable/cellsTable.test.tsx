@@ -580,6 +580,81 @@ describe('CellsTable selection', () => {
     }
   });
 
+  it.each(['finish', 'fail'] as const)(
+    'cancels a partial ZIP from the collapsed popup and restarts before stream cleanup settles: %s',
+    async outcome => {
+      const user = userEvent.setup();
+      let finishCancellation: () => void = noop;
+      const cancelStream = jest.fn(() => {
+        return new Promise<void>((resolve, reject) => {
+          finishCancellation = () => {
+            if (outcome === 'fail') {
+              reject(new Error('late cancellation failure'));
+            } else {
+              resolve();
+            }
+          };
+        });
+      });
+      const source = new NodeReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array([1, 2]));
+        },
+        cancel: cancelStream,
+      });
+      const downloadSelectionArchive = jest
+        .fn()
+        .mockResolvedValueOnce(source)
+        .mockResolvedValueOnce(createArchiveStream());
+      const downloadBlob = jest.spyOn(utilities, 'downloadBlob').mockReturnValue(0);
+      try {
+        renderCellsTable({cellsRepository: {downloadSelectionArchive} as unknown as CellsRepository});
+        await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+        await user.click(screen.getByRole('button', {name: 'Download'}));
+        expect(await screen.findByText('Downloading archive · 2 B received')).toBeInTheDocument();
+        const {abortController} = downloadSelectionArchive.mock.calls[0][0];
+        await user.click(screen.getByRole('button', {name: 'cells.uploadStatus.collapse'}));
+        const cancel = screen.getByRole('button', {name: 'conversationAssetUploadCancel'});
+        cancel.focus();
+        await user.keyboard('{Enter}');
+
+        expect(abortController.signal.aborted).toBe(true);
+        expect(cancelStream).toHaveBeenCalledTimes(1);
+        expect(downloadBlob).not.toHaveBeenCalled();
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+        expect(screen.queryByText('Conversation.zip')).not.toBeInTheDocument();
+        expect(screen.getByRole('checkbox', {name: 'Select Marketing images'})).toBeChecked();
+        expect(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'})).toBeEnabled();
+        expect(screen.getByRole('button', {name: 'Move'})).toBeEnabled();
+        expect(screen.getByRole('button', {name: 'Move to bin'})).toBeEnabled();
+        expect(screen.getByRole('button', {name: 'Clear selection'})).toBeEnabled();
+        expect(screen.getByRole('button', {name: 'Download'})).toBeEnabled();
+
+        await user.click(screen.getByRole('button', {name: 'Download'}));
+        await waitFor(() => {
+          expect(downloadBlob).toHaveBeenCalledTimes(1);
+        });
+        expect(downloadSelectionArchive.mock.calls[1][0].paths).toEqual(
+          downloadSelectionArchive.mock.calls[0][0].paths,
+        );
+        expect(downloadSelectionArchive.mock.calls[1][0].abortController.signal.aborted).toBe(false);
+        expect(screen.getByRole('button', {name: 'fileCardDefaultCloseButtonLabel'})).toBeEnabled();
+        expect(screen.queryByRole('button', {name: 'conversationAssetUploadCancel'})).not.toBeInTheDocument();
+
+        await act(async () => {
+          finishCancellation();
+        });
+        expect(downloadBlob).toHaveBeenCalledTimes(1);
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        expect(screen.getByRole('status')).toHaveTextContent('cells.bulkDownload.completed');
+      } finally {
+        finishCancellation();
+        downloadBlob.mockRestore();
+      }
+    },
+  );
+
   it.each(['Move', 'Move to bin'])('blocks Download while the %s confirmation is open', async action => {
     const user = userEvent.setup();
     const downloadSelectionArchive = jest.fn();

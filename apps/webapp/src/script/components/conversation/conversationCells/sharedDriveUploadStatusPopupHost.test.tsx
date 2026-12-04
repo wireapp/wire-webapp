@@ -206,6 +206,7 @@ describe('SharedDriveUploadStatusPopupHost', () => {
         fileName: 'bulk-download.zip',
         kind,
         bytesReceived: 1024,
+        onCancel: jest.fn(),
       });
     });
     expect(screen.getByText('bulk-download.zip')).toBeInTheDocument();
@@ -225,6 +226,7 @@ describe('SharedDriveUploadStatusPopupHost', () => {
         fileName: 'other.zip',
         kind: 'completed',
         bytesReceived: 2048,
+        onCancel: jest.fn(),
       });
     });
     fireEvent.click(screen.getByRole('button', {name: 'fileCardDefaultCloseButtonLabel'}));
