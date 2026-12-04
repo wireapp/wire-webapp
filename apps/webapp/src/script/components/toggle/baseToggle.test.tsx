@@ -17,7 +17,7 @@
  *
  */
 
-import {render, fireEvent} from '@testing-library/react';
+import {fireEvent, render} from '@testing-library/react';
 
 import {BaseToggle} from './baseToggle';
 
@@ -32,9 +32,9 @@ describe('BaseToggle', () => {
       },
     };
 
-    const {getByTestId} = render(<BaseToggle {...props} />);
+    const {getByRole} = render(<BaseToggle {...props} />);
 
-    const input = getByTestId('allow-base-toggle-input');
+    const input = getByRole('checkbox', {name: 'base-toggle'});
     fireEvent.click(input);
 
     expect(isChecked).toBe(true);

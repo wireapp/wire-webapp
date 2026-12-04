@@ -43,6 +43,7 @@ const esmPackagesToTransform = [
   '@sindresorhus/is',
   '@stablelib/utf8',
   '@faker-js/faker',
+  '@vitest/spy',
   'keyboardjs',
 ];
 

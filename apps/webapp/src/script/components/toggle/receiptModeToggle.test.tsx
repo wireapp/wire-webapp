@@ -28,10 +28,13 @@ import {
 } from '../../page/testSupport/rootContextTestSupport';
 
 import {ReceiptModeToggle} from './receiptModeToggle';
+import {registerTestIdAttributeForEachTest} from '../../util/test/registerTestIdAttributeForEachTest';
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
 );
+
+registerTestIdAttributeForEachTest({afterEach, beforeEach, testIdAttribute: 'data-uie-name'});
 
 describe('ReceiptModeToggle', () => {
   it('checks the checkbox when receipts are turned on', () => {

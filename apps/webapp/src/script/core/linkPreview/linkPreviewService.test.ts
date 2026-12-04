@@ -17,6 +17,9 @@
  *
  */
 
+import {fn} from '@vitest/spy';
+import {noop} from 'noop-esm';
+
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
 
 import {AssetService} from '../conversation';
@@ -53,8 +56,8 @@ describe('LinkPreviewService', () => {
       token: 'asset-token',
     };
 
-    const uploadAsset = jest.fn().mockResolvedValue({
-      cancel: jest.fn(),
+    const uploadAsset = fn<AssetService['uploadAsset']>().mockResolvedValue({
+      cancel: noop,
       response: Promise.resolve(uploadedAsset),
     });
 

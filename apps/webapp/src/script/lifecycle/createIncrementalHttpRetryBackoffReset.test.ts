@@ -17,6 +17,7 @@
  *
  */
 
+import {fn, type Mock} from '@vitest/spy';
 import assert from 'assert';
 
 import {APIClient} from '../service/apiClientSingleton';
@@ -27,31 +28,31 @@ type ListenerMap = Map<string, () => void>;
 type ConfigureIncrementalHttpRetryBackoffResetDependenciesForTest = {
   readonly applicationSignalListeners: ListenerMap;
   readonly apiClient: APIClient;
-  readonly resetIncrementalRetryBackoff: jest.Mock<void, []>;
+  readonly resetIncrementalRetryBackoff: Mock<(...mockArguments: []) => void>;
   readonly runtimeSignalListeners: ListenerMap;
-  readonly subscribeToApplicationSignal: jest.Mock<void, ['visibilitychange', () => void]>;
-  readonly subscribeToRuntimeSignal: jest.Mock<void, ['focus' | 'online' | 'unload', () => void]>;
-  readonly unsubscribeFromApplicationSignal: jest.Mock<void, ['visibilitychange', () => void]>;
-  readonly unsubscribeFromRuntimeSignal: jest.Mock<void, ['focus' | 'online', () => void]>;
+  readonly subscribeToApplicationSignal: Mock<(...mockArguments: ['visibilitychange', () => void]) => void>;
+  readonly subscribeToRuntimeSignal: Mock<(...mockArguments: ['focus' | 'online' | 'unload', () => void]) => void>;
+  readonly unsubscribeFromApplicationSignal: Mock<(...mockArguments: ['visibilitychange', () => void]) => void>;
+  readonly unsubscribeFromRuntimeSignal: Mock<(...mockArguments: ['focus' | 'online', () => void]) => void>;
 };
 
 function createConfigureIncrementalHttpRetryBackoffResetDependenciesForTest(): ConfigureIncrementalHttpRetryBackoffResetDependenciesForTest {
   const applicationSignalListeners: ListenerMap = new Map();
   const runtimeSignalListeners: ListenerMap = new Map();
-  const resetIncrementalRetryBackoff = jest.fn();
+  const resetIncrementalRetryBackoff = fn();
   const apiClient = {
     resetIncrementalRetryBackoff,
   } as unknown as APIClient;
-  const subscribeToApplicationSignal = jest.fn((signalName: 'visibilitychange', listener: () => void) => {
+  const subscribeToApplicationSignal = fn((signalName: 'visibilitychange', listener: () => void) => {
     applicationSignalListeners.set(signalName, listener);
   });
-  const unsubscribeFromApplicationSignal = jest.fn((signalName: 'visibilitychange', _: () => void) => {
+  const unsubscribeFromApplicationSignal = fn((signalName: 'visibilitychange', _: () => void) => {
     applicationSignalListeners.delete(signalName);
   });
-  const subscribeToRuntimeSignal = jest.fn((signalName: 'focus' | 'online' | 'unload', listener: () => void) => {
+  const subscribeToRuntimeSignal = fn((signalName: 'focus' | 'online' | 'unload', listener: () => void) => {
     runtimeSignalListeners.set(signalName, listener);
   });
-  const unsubscribeFromRuntimeSignal = jest.fn((signalName: 'focus' | 'online', _: () => void) => {
+  const unsubscribeFromRuntimeSignal = fn((signalName: 'focus' | 'online', _: () => void) => {
     runtimeSignalListeners.delete(signalName);
   });
 

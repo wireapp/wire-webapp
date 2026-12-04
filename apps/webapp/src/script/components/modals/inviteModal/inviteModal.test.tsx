@@ -33,7 +33,7 @@ describe('InviteModal', () => {
 
     render(<InviteModal translate={translateForTest} selfUser={user} />);
 
-    const textarea = await screen.getByTestId('invite-modal-message');
+    const textarea = screen.getByRole('textbox');
     await waitFor(() => {
       return expect((textarea as HTMLTextAreaElement).value).toBe('inviteMessage');
     });

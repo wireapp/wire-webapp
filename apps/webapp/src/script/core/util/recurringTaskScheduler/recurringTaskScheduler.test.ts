@@ -17,105 +17,122 @@
  *
  */
 
+import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {fn} from '@vitest/spy';
+import type {Mock} from '@vitest/spy';
+
 import {
-  advanceJestTimersWithPromise,
   createExecutingFireAndForgetInvokerForTest,
   expectFireAndForgetInvokerErrorsForTest,
 } from '../../../commons/util/testUtils';
-import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
-
 import {TimeUtil} from '../../../commons/util';
+import {createLowPrecisionTaskScheduler} from '../lowPrecisionTaskScheduler/lowPrecisionTaskScheduler';
+import {createTaskScheduler} from '../taskScheduler/taskScheduler';
 
 import {RecurringTaskScheduler} from './recurringTaskScheduler';
 
-const mockedStore = {
-  storage: new Map<string, number>(),
-  set: async (key: string, timestamp: number) => {
-    mockedStore.storage.set(key, timestamp);
-  },
-  get: async (key: string) => {
-    return mockedStore.storage.get(key);
-  },
-  delete: async (key: string) => {
-    mockedStore.storage.delete(key);
-  },
-  clearAll: async () => {
-    mockedStore.storage.clear();
-  },
+type TestRecurringTaskScheduler = {
+  readonly clock: ReturnType<typeof createDeterministicClock>;
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
+  readonly recurringTaskScheduler: RecurringTaskScheduler;
+  readonly storage: Map<string, number>;
 };
 
-const createRecurringTaskSchedulerForTest = (): {
-  fireAndForgetInvoker: FireAndForgetInvoker;
-  recurringTaskScheduler: RecurringTaskScheduler;
-} => {
+type FocusListener = (eventName: string, listener: EventListenerOrEventListenerObject) => void;
+type FocusListenerMock = Mock<FocusListener>;
+
+function createRecurringTaskSchedulerForTest(): TestRecurringTaskScheduler {
+  const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
+  const storage = new Map<string, number>();
+  const scheduledTaskDates = new Map<string, number>();
   const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
-
-  return {
+  const taskScheduler = createTaskScheduler({
+    clock,
+    persistence: {
+      get(key: string) {
+        return scheduledTaskDates.get(key);
+      },
+      has(key: string) {
+        return scheduledTaskDates.has(key);
+      },
+      add(key: string, firingDate: number) {
+        scheduledTaskDates.set(key, firingDate);
+      },
+      remove(key: string) {
+        scheduledTaskDates.delete(key);
+      },
+    },
+  });
+  const lowPrecisionTaskScheduler = createLowPrecisionTaskScheduler({clock});
+  const recurringTaskScheduler = new RecurringTaskScheduler(
+    {
+      async set(key: string, timestamp: number) {
+        storage.set(key, timestamp);
+      },
+      async get(key: string) {
+        return storage.get(key);
+      },
+      async delete(key: string) {
+        storage.delete(key);
+      },
+    },
     fireAndForgetInvoker,
-    recurringTaskScheduler: new RecurringTaskScheduler(mockedStore, fireAndForgetInvoker),
-  };
-};
+    {clock, taskScheduler, lowPrecisionTaskScheduler},
+  );
 
-const {recurringTaskScheduler} = createRecurringTaskSchedulerForTest();
+  return {clock, fireAndForgetInvoker, recurringTaskScheduler, storage};
+}
 
 describe('RecurringTaskScheduler', () => {
-  beforeEach(() => {
-    jest.useFakeTimers();
-    jest.setSystemTime(new Date(0));
-  });
-  afterEach(() => {
-    jest.useRealTimers();
-  });
-
   it('executes a task periodically', async () => {
-    const task = jest.fn();
+    const {clock, fireAndForgetInvoker, recurringTaskScheduler} = createRecurringTaskSchedulerForTest();
+    const task = fn<() => void>();
     await recurringTaskScheduler.registerTask({every: TimeUtil.TimeInMillis.MINUTE, task, key: 'test-task'});
 
-    await advanceJestTimersWithPromise(TimeUtil.TimeInMillis.MINUTE + 1);
+    clock.advanceByMilliseconds(TimeUtil.TimeInMillis.MINUTE);
+    await fireAndForgetInvoker.waitUntilAllSettled();
     expect(task).toHaveBeenCalledTimes(1);
 
-    await advanceJestTimersWithPromise(TimeUtil.TimeInMillis.MINUTE + 1);
+    clock.advanceByMilliseconds(TimeUtil.TimeInMillis.MINUTE);
+    await fireAndForgetInvoker.waitUntilAllSettled();
     expect(task).toHaveBeenCalledTimes(2);
   });
 
   it('reports scheduled task failures and reschedules recurring work', async () => {
-    await mockedStore.clearAll();
-    const {fireAndForgetInvoker, recurringTaskScheduler: scheduler} = createRecurringTaskSchedulerForTest();
+    const {clock, fireAndForgetInvoker, recurringTaskScheduler} = createRecurringTaskSchedulerForTest();
     const taskError = new Error('Recurring task failed');
-    const task = jest.fn().mockRejectedValue(taskError);
+    const task = fn<() => Promise<void>>().mockRejectedValue(taskError);
     const taskKey = 'failing-recurring-task';
 
-    await scheduler.registerTask({every: TimeUtil.TimeInMillis.MINUTE, task, key: taskKey});
-    await advanceJestTimersWithPromise(TimeUtil.TimeInMillis.MINUTE + 1);
+    await recurringTaskScheduler.registerTask({every: TimeUtil.TimeInMillis.MINUTE, task, key: taskKey});
+    clock.advanceByMilliseconds(TimeUtil.TimeInMillis.MINUTE);
     await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker, [taskError]);
 
-    expect(await scheduler.hasTask(taskKey)).toBe(true);
+    expect(await recurringTaskScheduler.hasTask(taskKey)).toBe(true);
 
-    await scheduler.cancelTask(taskKey);
+    await recurringTaskScheduler.cancelTask(taskKey);
   });
 
   it('resumes a task after re-registering a recurring task', async () => {
-    const task = jest.fn();
+    const {clock, fireAndForgetInvoker, recurringTaskScheduler} = createRecurringTaskSchedulerForTest();
+    const task = fn<() => void>();
 
-    // it should fire in a minute
     await recurringTaskScheduler.registerTask({every: TimeUtil.TimeInMillis.MINUTE, task, key: 'test-task2'});
-    await advanceJestTimersWithPromise(TimeUtil.TimeInMillis.MINUTE / 2);
+    clock.advanceByMilliseconds(TimeUtil.TimeInMillis.MINUTE / 2);
 
-    // re-register the task
     await recurringTaskScheduler.registerTask({every: TimeUtil.TimeInMillis.MINUTE, task, key: 'test-task2'});
-
-    // only 30s have passed, so the task should not have fired yet
     expect(task).toHaveBeenCalledTimes(0);
 
-    // advance the timer by another 30s (so we have 1 minute in total)
-    await advanceJestTimersWithPromise(TimeUtil.TimeInMillis.MINUTE / 2);
+    clock.advanceByMilliseconds(TimeUtil.TimeInMillis.MINUTE / 2);
+    await fireAndForgetInvoker.waitUntilAllSettled();
 
-    // the task should have fired once after a minute from the beginning even if we re-registered it
     expect(task).toHaveBeenCalledTimes(1);
   });
 
-  it('cancel a task before it is run', async () => {
-    const task = jest.fn();
+  it('cancels a task before it is run', async () => {
+    const {clock, fireAndForgetInvoker, recurringTaskScheduler} = createRecurringTaskSchedulerForTest();
+    const task = fn<() => void>();
     const testKey = 'test-task-1';
 
     await recurringTaskScheduler.registerTask({
@@ -124,68 +141,74 @@ describe('RecurringTaskScheduler', () => {
       task,
     });
 
-    await advanceJestTimersWithPromise(TimeUtil.TimeInMillis.MINUTE - 1);
+    clock.advanceByMilliseconds(TimeUtil.TimeInMillis.MINUTE - 1);
     expect(task).not.toHaveBeenCalled();
 
     await recurringTaskScheduler.cancelTask(testKey);
-    await advanceJestTimersWithPromise(TimeUtil.TimeInMillis.MINUTE);
+    clock.advanceByMilliseconds(TimeUtil.TimeInMillis.MINUTE);
+    await fireAndForgetInvoker.waitUntilAllSettled();
 
     expect(task).not.toHaveBeenCalled();
   });
 
-  it('adds multiple tasks to schedule and runs it after given delay', async () => {
-    const mockedTask1 = jest.fn();
-    const mockedTask2 = jest.fn();
+  it('adds multiple tasks to schedule and runs them after their given delay', async () => {
+    const {clock, fireAndForgetInvoker, recurringTaskScheduler} = createRecurringTaskSchedulerForTest();
+    const firstTask = fn<() => void>();
+    const secondTask = fn<() => void>();
 
     await recurringTaskScheduler.registerTask({
       key: 'test1-key',
       every: TimeUtil.TimeInMillis.MINUTE,
-      task: mockedTask1,
+      task: firstTask,
     });
 
-    await advanceJestTimersWithPromise(TimeUtil.TimeInMillis.MINUTE + 1);
-
-    expect(mockedTask1).toHaveBeenCalledTimes(1);
+    clock.advanceByMilliseconds(TimeUtil.TimeInMillis.MINUTE);
+    await fireAndForgetInvoker.waitUntilAllSettled();
+    expect(firstTask).toHaveBeenCalledTimes(1);
 
     await recurringTaskScheduler.registerTask({
       key: 'test2-key',
       every: TimeUtil.TimeInMillis.MINUTE,
-      task: mockedTask2,
+      task: secondTask,
     });
 
-    await advanceJestTimersWithPromise(TimeUtil.TimeInMillis.MINUTE + 1);
+    clock.advanceByMilliseconds(TimeUtil.TimeInMillis.MINUTE);
+    await fireAndForgetInvoker.waitUntilAllSettled();
 
-    expect(mockedTask1).toHaveBeenCalledTimes(2);
-    expect(mockedTask2).toHaveBeenCalledTimes(1);
+    expect(firstTask).toHaveBeenCalledTimes(2);
+    expect(secondTask).toHaveBeenCalledTimes(1);
   });
 
   describe('window focus tasks', () => {
     let focusTaskScheduler: RecurringTaskScheduler;
     let fireAndForgetInvoker: FireAndForgetInvoker;
-    let addEventListenerSpy: jest.Mock;
-    let removeEventListenerSpy: jest.Mock;
+    let clock: ReturnType<typeof createDeterministicClock>;
+    let addEventListenerSpy: FocusListenerMock;
+    let removeEventListenerSpy: FocusListenerMock;
     let originalWindow: typeof globalThis.window | undefined;
 
-    const getFocusHandler = (): (() => void) => {
+    function getFocusHandler(): () => void {
       const focusCalls = addEventListenerSpy.mock.calls.filter(([eventName]) => {
         return eventName === 'focus';
       });
       expect(focusCalls.length).toBeGreaterThan(0);
       return focusCalls[focusCalls.length - 1]?.[1] as () => void;
-    };
+    }
 
-    const runFocusHandler = async (handler: () => void): Promise<void> => {
+    async function runFocusHandler(handler: () => void): Promise<void> {
       handler();
       await fireAndForgetInvoker.waitUntilAllSettled();
       await Promise.resolve();
       await Promise.resolve();
-    };
+    }
 
-    beforeEach(async () => {
-      await mockedStore.clearAll();
-      ({fireAndForgetInvoker, recurringTaskScheduler: focusTaskScheduler} = createRecurringTaskSchedulerForTest());
-      addEventListenerSpy = jest.fn();
-      removeEventListenerSpy = jest.fn();
+    beforeEach(() => {
+      const testScheduler = createRecurringTaskSchedulerForTest();
+      clock = testScheduler.clock;
+      fireAndForgetInvoker = testScheduler.fireAndForgetInvoker;
+      focusTaskScheduler = testScheduler.recurringTaskScheduler;
+      addEventListenerSpy = fn<FocusListener>();
+      removeEventListenerSpy = fn<FocusListener>();
       originalWindow = globalThis.window;
       globalThis.window = {
         addEventListener: addEventListenerSpy,
@@ -203,7 +226,7 @@ describe('RecurringTaskScheduler', () => {
     });
 
     it('replaces the focus listener when a focus task is re-registered', async () => {
-      const task = jest.fn();
+      const task = fn<() => void>();
       await focusTaskScheduler.registerTask({
         every: TimeUtil.TimeInMillis.DAY,
         task,
@@ -224,7 +247,7 @@ describe('RecurringTaskScheduler', () => {
     });
 
     it('does not run a focus task again within the minimum interval', async () => {
-      const task = jest.fn();
+      const task = fn<() => void>();
       await focusTaskScheduler.registerTask({
         every: TimeUtil.TimeInMillis.DAY,
         task,
@@ -235,11 +258,11 @@ describe('RecurringTaskScheduler', () => {
       await runFocusHandler(getFocusHandler());
       expect(task).toHaveBeenCalledTimes(1);
 
-      jest.advanceTimersByTime(5 * TimeUtil.TimeInMillis.MINUTE);
+      clock.advanceByMilliseconds(5 * TimeUtil.TimeInMillis.MINUTE);
       await runFocusHandler(getFocusHandler());
       expect(task).toHaveBeenCalledTimes(1);
 
-      jest.advanceTimersByTime(11 * TimeUtil.TimeInMillis.MINUTE);
+      clock.advanceByMilliseconds(11 * TimeUtil.TimeInMillis.MINUTE);
       await runFocusHandler(getFocusHandler());
       expect(task).toHaveBeenCalledTimes(2);
     });
@@ -248,7 +271,7 @@ describe('RecurringTaskScheduler', () => {
       let resolveTask: () => void = () => {
         return undefined;
       };
-      const task = jest.fn().mockImplementation(() => {
+      const task = fn<() => Promise<void>>().mockImplementation(() => {
         return new Promise<void>(resolve => {
           resolveTask = resolve;
         });
@@ -273,7 +296,7 @@ describe('RecurringTaskScheduler', () => {
     });
 
     it('removes the focus listener when a focus task is cancelled', async () => {
-      const task = jest.fn();
+      const task = fn<() => void>();
       const taskKey = 'cancel-focus-task';
 
       await focusTaskScheduler.registerTask({

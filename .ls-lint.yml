@@ -76,3 +76,5 @@ ls:
     .mts: camelCase
     .*.mts: camelCase
     .sh: camelCase
+  tools/endToEnd/continuous-integration.sh:
+    .sh: regex:continuous-integration

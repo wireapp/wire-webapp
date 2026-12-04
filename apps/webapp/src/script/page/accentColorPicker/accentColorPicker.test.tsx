@@ -17,6 +17,8 @@
  *
  */
 
+import {fn} from '@vitest/spy';
+
 import {act, render} from '@testing-library/react';
 import ko from 'knockout';
 import {noop} from 'noop-esm';
@@ -70,7 +72,7 @@ describe('AccentColorPicker', () => {
 
   it('updates users accent color on click', async () => {
     const props = {
-      doSetAccentColor: jasmine.createSpy(),
+      doSetAccentColor: fn(),
       user: {
         accent_id: ko.observable(0),
       } as User,
@@ -91,7 +93,7 @@ describe('AccentColorPicker', () => {
 
   it('selects color on remote user accent color update', async () => {
     const props = {
-      doSetAccentColor: jasmine.createSpy(),
+      doSetAccentColor: fn(),
       user: {
         accent_id: ko.observable(0),
       } as User,

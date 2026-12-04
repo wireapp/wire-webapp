@@ -16,6 +16,8 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+import {fn, type Mock} from '@vitest/spy';
+import {toHaveAttribute, toHaveFocus} from '@testing-library/jest-dom/matchers';
 import {fireEvent, render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -24,9 +26,9 @@ import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../page
 
 import {PdfAssetOptions} from './pdfAssetOptions';
 
-const renderPdfAssetOptions = (canDownload = true): {onOpen: jest.Mock; onDownload: jest.Mock} => {
-  const onOpen = jest.fn();
-  const onDownload = jest.fn();
+const renderPdfAssetOptions = (canDownload = true): {onOpen: Mock; onDownload: Mock} => {
+  const onOpen = fn();
+  const onDownload = fn();
 
   render(
     <ThemeProvider>
@@ -42,6 +44,8 @@ const renderPdfAssetOptions = (canDownload = true): {onOpen: jest.Mock; onDownlo
 
   return {onOpen, onDownload};
 };
+
+expect.extend({toHaveAttribute, toHaveFocus} as unknown as Parameters<typeof expect.extend>[0]);
 
 describe('PdfAssetOptions', () => {
   it('opens without choosing an action, then calls Open once without downloading', async () => {

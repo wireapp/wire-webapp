@@ -16,6 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+import {fn, type Mock} from '@vitest/spy';
 import {$convertToMarkdownString} from '@lexical/markdown';
 import {LexicalComposer} from '@lexical/react/LexicalComposer';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
@@ -49,7 +50,7 @@ type DraftStateCharacterizationTestCase = {
 
 type DraftStatePluginTestFixture = {
   readonly editor: LexicalEditor;
-  readonly loadDraftState: jest.Mock<Promise<DraftState>, []>;
+  readonly loadDraftState: Mock<(...mockArguments: []) => Promise<DraftState>>;
 };
 
 const draftStateCharacterizationTestCases: readonly DraftStateCharacterizationTestCase[] = [
@@ -126,7 +127,7 @@ function createSerializedEmojiEditorState(): string {
 }
 
 function renderDraftStatePlugin(draftState: DraftState): Result<DraftStatePluginTestFixture, Error> {
-  const loadDraftState = jest.fn<Promise<DraftState>, []>().mockResolvedValue(draftState);
+  const loadDraftState = fn<(...mockArguments: []) => Promise<DraftState>>().mockResolvedValue(draftState);
   let capturedEditor: Maybe<LexicalEditor> = Maybe.nothing();
 
   function captureEditor(editor: LexicalEditor): void {

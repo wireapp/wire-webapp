@@ -16,6 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+import {fn, type Mock} from '@vitest/spy';
 import {$convertToMarkdownString} from '@lexical/markdown';
 import {LexicalComposer} from '@lexical/react/LexicalComposer';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
@@ -54,7 +55,7 @@ type PasteEventOptions = {
 
 type PasteEventFixture = {
   readonly event: ClipboardEvent;
-  readonly preventDefault: jest.Mock<void, []>;
+  readonly preventDefault: Mock<(...mockArguments: []) => void>;
 };
 
 const EditorCapturePlugin: FunctionComponent<EditorCapturePluginProps> = props => {
@@ -73,9 +74,9 @@ function throwEditorError(error: unknown): never {
 }
 
 function renderPastePlugin(renderPastePluginOptions: RenderPastePluginOptions): Result<PastePluginTestFixture, Error> {
-  const getMentionCandidates = jest
-    .fn<User[], []>()
-    .mockReturnValue(renderPastePluginOptions.mentionCandidates.slice());
+  const getMentionCandidates = fn<(...mockArguments: []) => User[]>().mockReturnValue(
+    renderPastePluginOptions.mentionCandidates.slice(),
+  );
   let capturedEditor: Maybe<LexicalEditor> = Maybe.nothing();
 
   function captureEditor(editor: LexicalEditor): void {
@@ -97,7 +98,7 @@ function renderPastePlugin(renderPastePluginOptions: RenderPastePluginOptions): 
 }
 
 function createPasteEvent(pasteEventOptions: PasteEventOptions): PasteEventFixture {
-  const preventDefault = jest.fn<void, []>();
+  const preventDefault = fn<(...mockArguments: []) => void>();
   const clipboardData = {
     getData(format: string): string {
       return format === 'text/html' ? pasteEventOptions.htmlContent : pasteEventOptions.plainText;

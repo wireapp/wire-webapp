@@ -17,6 +17,7 @@
  *
  */
 
+import {fn} from '@vitest/spy';
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {noop} from 'noop-esm';
 
@@ -57,7 +58,7 @@ describe('AssetMetaDataBuilder', () => {
       },
     });
     const calls: string[] = [];
-    const close = jest.fn(() => {
+    const close = fn(() => {
       calls.push('close');
 
       return closing.promise;
@@ -74,7 +75,7 @@ describe('AssetMetaDataBuilder', () => {
       copyFromChannel: noop,
       copyToChannel: noop,
     };
-    const decodeAudioData = jest.fn(() => {
+    const decodeAudioData = fn(() => {
       calls.push('decode');
       decodingStarted.resolve();
 

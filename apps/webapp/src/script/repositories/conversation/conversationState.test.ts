@@ -23,6 +23,7 @@ import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.ty
 import {randomUUID} from 'crypto';
 
 import {Conversation} from '../entity/conversation';
+import {ConnectionEntity} from '../connection/connectionEntity';
 import {TeamState} from '../team/teamState';
 import {UserState} from '../user/userState';
 
@@ -52,6 +53,86 @@ describe('ConversationState', () => {
   const selfProteusConversation = createConversation(CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_TYPE.SELF);
   const selfMLSConversation = createConversation(CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.SELF);
   const regularConversation = createConversation();
+
+  describe('findMLS1to1Conversation with a migrated legacy team conversation', () => {
+    const otherUserId = {id: 'other-user', domain: 'test-domain'};
+
+    function createCandidates(): {legacy: Conversation; canonical: Conversation} {
+      const legacy = createConversation(CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.REGULAR);
+      legacy.teamId = 'team-id';
+      legacy.name('');
+      legacy.participating_user_ids([otherUserId]);
+
+      const canonical = createConversation(CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.ONE_TO_ONE);
+      canonical.participating_user_ids([otherUserId]);
+
+      return {legacy, canonical};
+    }
+
+    it('selects the canonical MLS 1:1 when the migrated team conversation comes first', () => {
+      const state = createConversationState();
+      const {legacy, canonical} = createCandidates();
+      state.conversations([legacy, canonical]);
+
+      expect(state.findMLS1to1Conversation(otherUserId)).toBe(canonical);
+    });
+
+    it('selects the canonical MLS 1:1 when it comes first', () => {
+      const state = createConversationState();
+      const {legacy, canonical} = createCandidates();
+      state.conversations([canonical, legacy]);
+
+      expect(state.findMLS1to1Conversation(otherUserId)).toBe(canonical);
+    });
+
+    it('returns null when only the migrated team conversation is locally known', () => {
+      const state = createConversationState();
+      const {legacy} = createCandidates();
+      state.conversations([legacy]);
+
+      expect(state.findMLS1to1Conversation(otherUserId)).toBeNull();
+    });
+
+    it('rejects a migrated team conversation even if a connection was previously attached', () => {
+      const state = createConversationState();
+      const {legacy, canonical} = createCandidates();
+      const connection = new ConnectionEntity();
+      connection.userId = otherUserId;
+      legacy.connection(connection);
+      state.conversations([legacy, canonical]);
+
+      expect(state.findMLS1to1Conversation(otherUserId)).toBe(canonical);
+    });
+
+    it('classifies the migrated team conversation as a group', () => {
+      const {legacy} = createCandidates();
+
+      expect(legacy.is1to1()).toBe(false);
+      expect(legacy.isGroup()).toBe(true);
+    });
+
+    it('rejects a team-owned MLS candidate even if its type and connection identify it as a 1:1', () => {
+      const state = createConversationState();
+      const {legacy, canonical} = createCandidates();
+      const connection = new ConnectionEntity();
+      connection.userId = otherUserId;
+      legacy.type(CONVERSATION_TYPE.ONE_TO_ONE);
+      legacy.connection(connection);
+      state.conversations([legacy, canonical]);
+
+      expect(state.findMLS1to1Conversation(otherUserId)).toBe(canonical);
+    });
+
+    it('still finds an unnamed Proteus team 1:1', () => {
+      const state = createConversationState();
+      const legacy = createConversation(CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_TYPE.REGULAR);
+      legacy.teamId = 'team-id';
+      legacy.participating_user_ids([otherUserId]);
+      state.conversations([legacy]);
+
+      expect(state.findProteus1to1Conversations(otherUserId)).toEqual([legacy]);
+    });
+  });
 
   describe('getSelfProteusConversation', () => {
     it('throws if no self conversation are set', () => {

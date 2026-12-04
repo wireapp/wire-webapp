@@ -292,6 +292,7 @@ export class Conversation {
     this.isProteusTeam1to1 = ko.pureComputed(() => {
       return isProteusTeam1to1Conversation({
         name: this.name(),
+        protocol: this.protocol,
         type: this.type(),
         inTeam: isNonEmptyString(this.teamId),
         otherMembersLength: this.participating_user_ids().length,

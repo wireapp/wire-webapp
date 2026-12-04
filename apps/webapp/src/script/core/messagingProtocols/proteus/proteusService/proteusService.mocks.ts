@@ -21,10 +21,10 @@ import {CryptoClient} from './cryptoClient';
 import {CoreCryptoWrapper} from './cryptoClient/coreCryptoWrapper/coreCryptoWrapper';
 import {ProteusService} from './proteusService';
 
-import {createExecutingFireAndForgetInvokerForCoreTest} from '../../../../../../test/core/jest.setup';
 import {APIClient} from '../../../../apiClient/apiClient';
 import {ClientType} from '../../../../apiClient/client/clientType';
 import {nodePlatform} from '../../../../apiClient/shims/node/platform';
+import {createExecutingFireAndForgetInvokerForTest as createExecutingFireAndForgetInvokerForCoreTest} from '../../../../commons/util/testUtils';
 import {getUUID} from '../../../test/payloadHelper';
 import {createMemoryEngine} from '../../../test/storeHelper';
 

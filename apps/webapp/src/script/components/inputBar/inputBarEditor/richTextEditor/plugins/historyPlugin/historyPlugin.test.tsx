@@ -30,7 +30,7 @@ import {
 import {Maybe, toolbelt, type Result} from 'true-myth';
 import {useEffect, type FunctionComponent} from 'react';
 
-import {act, render} from '@testing-library/react';
+import {act, cleanup, render} from '@testing-library/react';
 
 import {unwrap} from '../../../../../../util/test/resultTestSupport';
 
@@ -38,6 +38,10 @@ import {editorConfig} from '../../editorConfig';
 import {EmojiNode} from '../../nodes/emojiNode';
 import {$createMentionNode, MentionNode} from '../../nodes/mentionNode';
 import {HistoryPlugin} from './historyPlugin';
+
+type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'advanceTimersByTime' | 'clearAllTimers' | 'useRealTimers'>;
+
+const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
 
 type EditorCapturePluginProps = {
   readonly onReady: (editor: LexicalEditor) => void;
@@ -66,13 +70,14 @@ function throwEditorError(error: unknown): never {
 
 function withFakeTimers(testFunction: HistoryTestFunction): HistoryTestFunction {
   return function (): void {
-    jest.useFakeTimers();
+    testTimerApi.useFakeTimers();
 
     try {
       testFunction();
     } finally {
-      jest.runOnlyPendingTimers();
-      jest.useRealTimers();
+      cleanup();
+      testTimerApi.clearAllTimers();
+      testTimerApi.useRealTimers();
     }
   };
 }
@@ -151,7 +156,7 @@ function getEmojiNodeCount(editor: LexicalEditor): number {
 
 function advancePastHistoryMergeWindow(): void {
   act(() => {
-    jest.advanceTimersByTime(301);
+    testTimerApi.advanceTimersByTime(301);
   });
 }
 
@@ -191,9 +196,13 @@ describe('HistoryPlugin', () => {
     withFakeTimers(() => {
       const fixture = unwrap(renderHistoryPlugin());
       setEditorText(fixture.editor, 'first');
-      jest.advanceTimersByTime(100);
+      act(() => {
+        testTimerApi.advanceTimersByTime(100);
+      });
       setEditorText(fixture.editor, 'second');
-      jest.advanceTimersByTime(100);
+      act(() => {
+        testTimerApi.advanceTimersByTime(100);
+      });
       setEditorText(fixture.editor, 'third');
       advancePastHistoryMergeWindow();
 

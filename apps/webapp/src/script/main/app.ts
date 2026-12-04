@@ -340,7 +340,6 @@ export class App {
       serverTimeHandler,
       this.fireAndForgetInvoker,
     );
-    repositories.search = new SearchRepository(repositories.user);
 
     repositories.team = new TeamRepository(
       repositories.user,
@@ -352,6 +351,8 @@ export class App {
       this.translate,
       this.fireAndForgetInvoker,
     );
+
+    repositories.search = new SearchRepository(repositories.user, repositories.team);
 
     repositories.message = new MessageRepository(
       /*

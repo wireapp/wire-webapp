@@ -17,6 +17,7 @@
  *
  */
 
+import {fn} from '@vitest/spy';
 import type {MeetingInstance} from '../../../../types/meetingInstance';
 import type {MeetingSeries} from '../../../../types/meetingSeries';
 import {getMeetingActionEntries} from './getMeetingActionEntries';
@@ -112,7 +113,7 @@ describe('getMeetingActionEntries', () => {
       translate,
       onJoin: noop,
       isJoinDisabled: false,
-      onEdit: jest.fn(),
+      onEdit: fn(),
       onDeleteForAll: noop,
       onDeleteForMe: noop,
     });
@@ -128,7 +129,7 @@ describe('getMeetingActionEntries', () => {
   it.each([futureNowMilliseconds, ongoingNowMilliseconds, pastNowMilliseconds])(
     'includes Join now for upcoming, ongoing, and completed meetings',
     nowMilliseconds => {
-      const onJoin = jest.fn();
+      const onJoin = fn();
       const entries = getMeetingActionEntries({
         meetingInstance: createMeetingInstance(),
         selfUser: createSelfUser(),
@@ -156,7 +157,7 @@ describe('getMeetingActionEntries', () => {
       nowMilliseconds: futureNowMilliseconds,
       translate,
       onJoin: noop,
-      onEdit: jest.fn(),
+      onEdit: fn(),
       onDeleteForAll: noop,
       onDeleteForMe: noop,
     });
@@ -171,7 +172,7 @@ describe('getMeetingActionEntries', () => {
       nowMilliseconds: futureNowMilliseconds,
       translate,
       onJoin: noop,
-      onEdit: jest.fn(),
+      onEdit: fn(),
       onDeleteForAll: noop,
       onDeleteForMe: noop,
     });
@@ -186,7 +187,7 @@ describe('getMeetingActionEntries', () => {
       nowMilliseconds: ongoingNowMilliseconds,
       translate,
       onJoin: noop,
-      onEdit: jest.fn(),
+      onEdit: fn(),
       onDeleteForAll: noop,
       onDeleteForMe: noop,
     });
@@ -201,7 +202,7 @@ describe('getMeetingActionEntries', () => {
       nowMilliseconds: pastNowMilliseconds,
       translate,
       onJoin: noop,
-      onEdit: jest.fn(),
+      onEdit: fn(),
       onDeleteForAll: noop,
       onDeleteForMe: noop,
     });
@@ -224,7 +225,7 @@ describe('getMeetingActionEntries', () => {
       nowMilliseconds: futureNowMilliseconds,
       translate,
       onJoin: noop,
-      onEdit: jest.fn(),
+      onEdit: fn(),
       onDeleteForAll: noop,
       onDeleteForMe: noop,
     });
@@ -239,7 +240,7 @@ describe('getMeetingActionEntries', () => {
       nowMilliseconds: futureNowMilliseconds,
       translate,
       onJoin: noop,
-      onEdit: jest.fn(),
+      onEdit: fn(),
       onDeleteForAll: noop,
       onDeleteForMe: noop,
     });
@@ -255,7 +256,7 @@ describe('getMeetingActionEntries', () => {
       nowMilliseconds: ongoingNowMilliseconds,
       translate,
       onJoin: noop,
-      onEdit: jest.fn(),
+      onEdit: fn(),
       onDeleteForAll: noop,
       onDeleteForMe: noop,
     });
@@ -271,7 +272,7 @@ describe('getMeetingActionEntries', () => {
       nowMilliseconds: futureNowMilliseconds,
       translate,
       onJoin: noop,
-      onEdit: jest.fn(),
+      onEdit: fn(),
       onDeleteForAll: noop,
       onDeleteForMe: noop,
     });
@@ -287,7 +288,7 @@ describe('getMeetingActionEntries', () => {
       nowMilliseconds: ongoingNowMilliseconds,
       translate,
       onJoin: noop,
-      onEdit: jest.fn(),
+      onEdit: fn(),
       onDeleteForAll: noop,
       onDeleteForMe: noop,
     });
@@ -303,7 +304,7 @@ describe('getMeetingActionEntries', () => {
       nowMilliseconds: pastNowMilliseconds,
       translate,
       onJoin: noop,
-      onEdit: jest.fn(),
+      onEdit: fn(),
       onDeleteForAll: noop,
       onDeleteForMe: noop,
     });
@@ -320,7 +321,7 @@ describe('getMeetingActionEntries', () => {
       nowMilliseconds: pastNowMilliseconds,
       translate,
       onJoin: noop,
-      onEdit: jest.fn(),
+      onEdit: fn(),
       onDeleteForAll: noop,
       onDeleteForMe: noop,
     });

@@ -17,6 +17,7 @@
  *
  */
 
+import {fn, type Mock} from '@vitest/spy';
 import {act, fireEvent, renderHook} from '@testing-library/react';
 
 import {User} from '../../../repositories/entity/user';
@@ -63,8 +64,8 @@ type CreateOptionsResult = {
   disabled: boolean;
   filter: string;
   selectedUsers: User[];
-  onSelectedUsersChange: jest.Mock<any, any, any> | ((users: User[]) => void);
-  onFilterChange: jest.Mock<any, any, any> | ((filter: string) => void);
+  onSelectedUsersChange: Mock | ((users: User[]) => void);
+  onFilterChange: Mock | ((filter: string) => void);
   conversationRepository?: Pick<ConversationRepository, 'getAllGroupConversations'> | undefined;
 };
 const createOptions = (
@@ -74,8 +75,8 @@ const createOptions = (
     disabled: false,
     filter: '',
     selectedUsers: [],
-    onSelectedUsersChange: jest.fn(),
-    onFilterChange: jest.fn(),
+    onSelectedUsersChange: fn(),
+    onFilterChange: fn(),
     ...overrides,
   };
 };
@@ -86,7 +87,7 @@ describe('useMeetingParticipantsPicker', () => {
     const active = createConversation('active', 'Engineering', members);
     const other = createConversation('other', 'Announcements', members);
     const removed = createConversation('removed', 'Engineering old', members, {removed: true});
-    const getAllGroupConversations = jest.fn(() => {
+    const getAllGroupConversations = fn(() => {
       return [active, other, removed];
     });
 
@@ -104,7 +105,7 @@ describe('useMeetingParticipantsPicker', () => {
   });
 
   it('opens and closes the picker while clearing the filter on close', () => {
-    const onFilterChange = jest.fn();
+    const onFilterChange = fn();
     const {result} = renderHook(() => {
       return useMeetingParticipantsPicker(createOptions({onFilterChange}));
     });
@@ -143,7 +144,7 @@ describe('useMeetingParticipantsPicker', () => {
     const service = createUser('service', 'Service');
     service.isService = true;
     const conversation = createConversation('conversation', 'Project', [imported, guest, temporaryGuest, service]);
-    const onSelectedUsersChange = jest.fn();
+    const onSelectedUsersChange = fn();
     const options = createOptions({selectedUsers: [manual], onSelectedUsersChange});
     const {result, rerender} = renderHook(
       currentOptions => {
@@ -169,7 +170,7 @@ describe('useMeetingParticipantsPicker', () => {
   });
 
   it('closes and clears the filter when clicking outside', () => {
-    const onFilterChange = jest.fn();
+    const onFilterChange = fn();
     const {result} = renderHook(() => {
       return useMeetingParticipantsPicker(createOptions({onFilterChange}));
     });
@@ -186,7 +187,7 @@ describe('useMeetingParticipantsPicker', () => {
   });
 
   it('stops Escape from propagating to the meeting dialog', () => {
-    const dialogKeyDown = jest.fn();
+    const dialogKeyDown = fn();
     window.addEventListener('keydown', dialogKeyDown);
     const {result} = renderHook(() => {
       return useMeetingParticipantsPicker(createOptions());

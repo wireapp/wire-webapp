@@ -17,6 +17,7 @@
  *
  */
 
+import {spyOn} from '@vitest/spy';
 import {renderHook} from '@testing-library/react';
 
 import type {SharedDriveUploadController} from './sharedDriveUploadController';
@@ -41,7 +42,7 @@ describe('useSharedDriveUploadController', () => {
   });
 
   it('fails when used outside a provider', () => {
-    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {
+    const consoleError = spyOn(console, 'error').mockImplementation(() => {
       return undefined;
     });
 

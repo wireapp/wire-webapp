@@ -17,6 +17,8 @@
  *
  */
 
+import {fn, restoreAllMocks, spyOn, type Mock} from '@vitest/spy';
+
 import {task} from 'true-myth';
 
 import {meetingSubmitErrors} from '../../meetingSubmitErrors';
@@ -27,11 +29,11 @@ import {showMeetingConversationRenameFailedModal} from './showMeetingConversatio
 
 describe('showMeetingConversationRenameFailedModal', () => {
   beforeEach(() => {
-    jest.spyOn(PrimaryModal, 'show').mockImplementation(jest.fn());
+    spyOn(PrimaryModal, 'show').mockImplementation(fn());
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    restoreAllMocks();
   });
 
   it('shows a confirm modal with retry copy', () => {
@@ -59,8 +61,7 @@ describe('showMeetingConversationRenameFailedModal', () => {
   });
 
   it('re-shows the modal when retry rename fails', async () => {
-    const retryRename = jest
-      .fn()
+    const retryRename = fn()
       .mockReturnValueOnce(task.reject(meetingSubmitErrors.conversationRenameFailed))
       .mockReturnValueOnce(task.resolve(undefined));
 
@@ -69,7 +70,7 @@ describe('showMeetingConversationRenameFailedModal', () => {
       retryRename,
     });
 
-    const firstOptions = (PrimaryModal.show as jest.Mock).mock.calls[0][1];
+    const firstOptions = (PrimaryModal.show as Mock).mock.calls[0][1];
     await firstOptions.primaryAction.action();
 
     expect(retryRename).toHaveBeenCalledTimes(1);

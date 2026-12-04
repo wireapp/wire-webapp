@@ -17,13 +17,14 @@
  *
  */
 
+import {fn} from '@vitest/spy';
 import {createFileDropHandler} from './createFileDropHandler';
 
 const file = new File(['content'], 'document.txt', {type: 'text/plain'});
 
 describe('createFileDropHandler', () => {
   it('processes dropped files when uploads are allowed', () => {
-    const onFileDrop = jest.fn();
+    const onFileDrop = fn();
     const handleFileDrop = createFileDropHandler({isFileDropAllowed: true, onFileDrop});
 
     handleFileDrop([file], []);
@@ -32,7 +33,7 @@ describe('createFileDropHandler', () => {
   });
 
   it('ignores dropped files when uploads are restricted', () => {
-    const onFileDrop = jest.fn();
+    const onFileDrop = fn();
     const handleFileDrop = createFileDropHandler({isFileDropAllowed: false, onFileDrop});
 
     handleFileDrop([file], []);

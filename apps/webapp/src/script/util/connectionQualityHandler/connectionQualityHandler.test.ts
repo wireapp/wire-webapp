@@ -19,31 +19,62 @@
 
 import {getConnectionQualityHander} from './';
 import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
+import {fn, type Mock} from '@vitest/spy';
+
+type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'advanceTimersByTime' | 'clearAllTimers' | 'useRealTimers'>;
+
+const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
 
 function getAvailableConnectionQualityHandlerForTest(): NonNullable<ReturnType<typeof getConnectionQualityHander>> {
   return requireValueForTest(getConnectionQualityHander());
 }
 
 describe('connectionQualityListener', () => {
-  let originalNavigator: any;
-  let mockConnection: any;
+  type NetworkConnection = NonNullable<Navigator['connection']>;
+  type MockedNetworkConnection = Omit<NetworkConnection, 'addEventListener' | 'removeEventListener'> & {
+    addEventListener: Mock<NetworkConnection['addEventListener']>;
+    removeEventListener: Mock<NetworkConnection['removeEventListener']>;
+  };
+
+  let mockConnection: MockedNetworkConnection;
+  let originalConnectionDescriptor: PropertyDescriptor | undefined;
+  let unsubscribe: (() => void) | undefined;
 
   beforeEach(() => {
-    originalNavigator = {...navigator};
+    testTimerApi.useFakeTimers();
+    originalConnectionDescriptor = Object.getOwnPropertyDescriptor(navigator, 'connection');
     mockConnection = {
       effectiveType: '4g',
-      addEventListener: jest.fn(),
-      removeEventListener: jest.fn(),
-    };
-    (navigator as any).connection = mockConnection;
+      addEventListener: fn<NetworkConnection['addEventListener']>(),
+      removeEventListener: fn<NetworkConnection['removeEventListener']>(),
+    } as MockedNetworkConnection;
+    Object.defineProperty(navigator, 'connection', {
+      configurable: true,
+      enumerable: true,
+      value: mockConnection,
+      writable: true,
+    });
+    unsubscribe = undefined;
   });
 
   afterEach(() => {
-    (navigator as any).connection = originalNavigator.connection;
+    unsubscribe?.();
+    if (originalConnectionDescriptor !== undefined) {
+      Object.defineProperty(navigator, 'connection', originalConnectionDescriptor);
+    } else {
+      Reflect.deleteProperty(navigator, 'connection');
+    }
+    testTimerApi.clearAllTimers();
+    testTimerApi.useRealTimers();
   });
 
   it('should return null if navigator.connection is not supported', () => {
-    (navigator as any).connection = undefined;
+    Object.defineProperty(navigator, 'connection', {
+      configurable: true,
+      enumerable: true,
+      value: undefined,
+      writable: true,
+    });
     const handler = getConnectionQualityHander();
     expect(handler).toBeNull();
   });
@@ -55,10 +86,10 @@ describe('connectionQualityListener', () => {
     expect(typeof handler.subscribe).toBe('function');
   });
 
-  it.each(['slow-2g', '2g', '3g'])('should detect slow connections correctly', (quality: string) => {
+  it.each(['slow-2g', '2g', '3g'] as const)('should detect slow connections correctly', quality => {
     mockConnection.effectiveType = quality;
     const handler = getAvailableConnectionQualityHandlerForTest();
-    const callback = jest.fn();
+    const callback = fn();
     handler.refresh(callback);
     expect(callback).toHaveBeenCalledWith(true);
   });
@@ -66,31 +97,36 @@ describe('connectionQualityListener', () => {
   it('should detect stable correctly', () => {
     mockConnection.effectiveType = '4g';
     const handler = getAvailableConnectionQualityHandlerForTest();
-    const callback = jest.fn();
+    const callback = fn();
     handler.refresh(callback);
     expect(callback).toHaveBeenCalledWith(false);
   });
 
   it('should call the callback on connection change', () => {
     const handler = getAvailableConnectionQualityHandlerForTest();
-    const callback = jest.fn();
+    const callback = fn();
 
-    handler.subscribe(callback);
+    unsubscribe = handler.subscribe(callback);
     expect(callback).toHaveBeenCalled();
 
-    const changeEvent = new Event('change');
     mockConnection.effectiveType = '2g';
-    mockConnection.addEventListener.mock.calls[0][1](changeEvent);
+    const changeListener = mockConnection.addEventListener.mock.calls[0]?.[1];
+
+    if (changeListener === undefined) {
+      throw new Error('Expected the connection change listener to be registered');
+    }
+
+    changeListener();
     expect(callback).toHaveBeenCalledWith(true);
 
     mockConnection.effectiveType = '4g';
-    mockConnection.addEventListener.mock.calls[0][1](changeEvent);
+    changeListener();
     expect(callback).toHaveBeenCalledWith(false);
   });
 
   it('should unsubscribe properly', () => {
     const handler = getAvailableConnectionQualityHandlerForTest();
-    const callback = jest.fn();
+    const callback = fn();
     const unsubscribe = handler.subscribe(callback);
 
     unsubscribe();
@@ -99,18 +135,15 @@ describe('connectionQualityListener', () => {
   });
 
   it('should refresh the connection quality periodically', () => {
-    jest.useFakeTimers();
     const handler = getAvailableConnectionQualityHandlerForTest();
-    const callback = jest.fn();
+    const callback = fn();
 
-    handler.subscribe(callback);
+    unsubscribe = handler.subscribe(callback);
 
-    jest.advanceTimersByTime(60000);
+    testTimerApi.advanceTimersByTime(60000);
     expect(callback).toHaveBeenCalledTimes(2); // Initial call + 1 refresh
 
-    jest.advanceTimersByTime(60000);
+    testTimerApi.advanceTimersByTime(60000);
     expect(callback).toHaveBeenCalledTimes(3); // 2nd refresh
-
-    jest.useRealTimers();
   });
 });

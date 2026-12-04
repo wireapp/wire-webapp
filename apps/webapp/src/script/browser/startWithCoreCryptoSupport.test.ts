@@ -17,6 +17,7 @@
  *
  */
 
+import {fn} from '@vitest/spy';
 import type {CoreCryptoSupport} from './coreCryptoSupport';
 import {startWithCoreCryptoSupport} from './startWithCoreCryptoSupport';
 
@@ -24,10 +25,10 @@ describe('startWithCoreCryptoSupport', () => {
   it('waits for detection and starts with the detected capabilities without loading the upgrade UI', async () => {
     const probe = Promise.withResolvers<CoreCryptoSupport>();
     const support: CoreCryptoSupport = {missingFeatures: []};
-    const start = jest.fn(async () => {
+    const start = fn(async () => {
       return undefined;
     });
-    const showUnsupported = jest.fn(async () => {
+    const showUnsupported = fn(async () => {
       throw new Error('Upgrade UI must not be loaded');
     });
     const starting = startWithCoreCryptoSupport({
@@ -49,10 +50,10 @@ describe('startWithCoreCryptoSupport', () => {
   it('shows unsupported capabilities without importing the application and waits for the upgrade UI', async () => {
     const support: CoreCryptoSupport = {missingFeatures: ['JS Promise Integration']};
     const shown = Promise.withResolvers<void>();
-    const start = jest.fn(async () => {
+    const start = fn(async () => {
       throw new Error('CoreCrypto must not be imported');
     });
-    const showUnsupported = jest.fn(() => {
+    const showUnsupported = fn(() => {
       return shown.promise;
     });
     let completed = false;
@@ -77,8 +78,8 @@ describe('startWithCoreCryptoSupport', () => {
 
   it('does not start the application when detection fails', async () => {
     const error = new Error('Detection failed');
-    const start = jest.fn();
-    const showUnsupported = jest.fn();
+    const start = fn();
+    const showUnsupported = fn();
     await expect(
       startWithCoreCryptoSupport({
         detectSupport: async () => {

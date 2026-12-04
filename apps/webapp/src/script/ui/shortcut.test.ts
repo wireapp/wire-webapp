@@ -17,6 +17,8 @@
  *
  */
 
+import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
+
 import {amplify} from 'amplify';
 import keyboardJS, {pressKey, releaseAllKeys} from 'keyboardjs';
 
@@ -28,13 +30,13 @@ function withShortcutBindings(testFunction: () => void): () => void {
   function runShortcutBindingTest(): void {
     try {
       releaseAllKeys();
-      jest.spyOn(amplify, 'publish').mockReturnValue(true);
+      spyOn(amplify, 'publish').mockReturnValue(true);
       testFunction();
     } finally {
       try {
         releaseAllKeys();
       } finally {
-        jest.restoreAllMocks();
+        restoreAllMocks();
       }
     }
   }
@@ -46,7 +48,7 @@ describe('Shortcut bindings', () => {
   it(
     'prevents the browser default and publishes a shortcut for a browser event',
     withShortcutBindings(() => {
-      const preventDefault = jest.fn();
+      const preventDefault = fn();
 
       pressKey('ctrl', {keyCode: 17});
       pressKey('shift', {keyCode: 16});
@@ -71,8 +73,8 @@ describe('Shortcut bindings', () => {
   it(
     'does not release an undefined key code from a partial event',
     withShortcutBindings(() => {
-      const releaseKeySpy = jest.spyOn(keyboardJS, 'releaseKey');
-      const preventDefault = jest.fn();
+      const releaseKeySpy = spyOn(keyboardJS, 'releaseKey');
+      const preventDefault = fn();
 
       pressKey('ctrl', {});
       pressKey('shift', {});

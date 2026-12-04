@@ -17,6 +17,8 @@
  *
  */
 
+import {clearAllMocks, fn, spyOn} from '@vitest/spy';
+
 import {nodePlatform} from '../shims/node/platform';
 
 import {WebSocketClient} from './webSocketClient';
@@ -79,7 +81,7 @@ const invalidTokenHttpClient: any = {
 };
 
 const fakeSocket = {
-  close: jest.fn(),
+  close: fn(),
   onclose: noop,
   onerror: noop,
   onmessage: noop,
@@ -200,6 +202,7 @@ const webSocketClients: WebSocketClient[] = [];
 
 describe('WebSocketClient', () => {
   beforeEach(() => {
+    clearAllMocks();
     currentTimestampInMilliseconds = 1_000_000;
   });
 
@@ -213,9 +216,9 @@ describe('WebSocketClient', () => {
     it('calls "onOpen" when WebSocket opens', async () => {
       const websocketClient = createWebSocketClientWithTestWallClock(testWebSocketBaseUrl, fakeHttpClient);
       webSocketClients.push(websocketClient);
-      const onOpenSpy = jest.spyOn(websocketClient as any, 'onOpen');
+      const onOpenSpy = spyOn(websocketClient as any, 'onOpen');
       const socket = websocketClient['socket'];
-      jest.spyOn(socket as any, 'getReconnectingWebsocket').mockReturnValue(fakeSocket);
+      spyOn(socket as any, 'getReconnectingWebsocket').mockReturnValue(fakeSocket);
 
       await websocketClient.connect();
       fakeSocket.onopen();
@@ -226,9 +229,9 @@ describe('WebSocketClient', () => {
     it('calls "onClose" when WebSocket closes', async () => {
       const websocketClient = createWebSocketClientWithTestWallClock(testWebSocketBaseUrl, fakeHttpClient);
       webSocketClients.push(websocketClient);
-      const onCloseSpy = jest.spyOn(websocketClient as any, 'onClose');
+      const onCloseSpy = spyOn(websocketClient as any, 'onClose');
       const socket = websocketClient['socket'];
-      jest.spyOn(socket as any, 'getReconnectingWebsocket').mockReturnValue(fakeSocket);
+      spyOn(socket as any, 'getReconnectingWebsocket').mockReturnValue(fakeSocket);
 
       await websocketClient.connect();
       fakeSocket.onclose();
@@ -239,10 +242,10 @@ describe('WebSocketClient', () => {
     it('calls "onError" when WebSocket received error', async () => {
       const websocketClient = createWebSocketClientWithTestWallClock(testWebSocketBaseUrl, fakeHttpClient);
       webSocketClients.push(websocketClient);
-      const onErrorSpy = jest.spyOn(websocketClient as any, 'onError');
-      const refreshTokenSpy = jest.spyOn(websocketClient as any, 'refreshAccessToken');
+      const onErrorSpy = spyOn(websocketClient as any, 'onError');
+      const refreshTokenSpy = spyOn(websocketClient as any, 'refreshAccessToken');
       const socket = websocketClient['socket'];
-      jest.spyOn(socket as any, 'getReconnectingWebsocket').mockReturnValue(fakeSocket);
+      spyOn(socket as any, 'getReconnectingWebsocket').mockReturnValue(fakeSocket);
 
       await websocketClient.connect();
       fakeSocket.onerror(new Error('error'));
@@ -254,18 +257,18 @@ describe('WebSocketClient', () => {
     it('emits an invalid-token event when refreshing after a socket error fails with an invalid session', async () => {
       const invalidTokenError = new InvalidTokenError('Session invalid');
       const httpClient = createWebSocketReconnectHttpClient({
-        refreshAccessToken: jest.fn().mockRejectedValue(invalidTokenError),
+        refreshAccessToken: fn().mockRejectedValue(invalidTokenError),
         hasValidAccessToken: () => {
           return true;
         },
-        sendRequest: jest.fn().mockResolvedValue({data: {}}),
+        sendRequest: fn().mockResolvedValue({data: {}}),
       });
       const websocketClient = createWebSocketClientWithTestWallClock(testWebSocketBaseUrl, httpClient);
       webSocketClients.push(websocketClient);
       const socket = websocketClient['socket'];
-      const socketErrorListener = jest.fn();
-      const invalidTokenListener = jest.fn();
-      jest.spyOn(socket as any, 'getReconnectingWebsocket').mockReturnValue(fakeSocket);
+      const socketErrorListener = fn();
+      const invalidTokenListener = fn();
+      spyOn(socket as any, 'getReconnectingWebsocket').mockReturnValue(fakeSocket);
       websocketClient.on(WebSocketClient.TOPIC.ON_ERROR, socketErrorListener);
       websocketClient.on(WebSocketClient.TOPIC.ON_INVALID_TOKEN, invalidTokenListener);
 
@@ -281,17 +284,17 @@ describe('WebSocketClient', () => {
     it('does not emit a second socket error after a transient token refresh failure', async () => {
       const networkError = new NetworkError('Failed to fetch');
       const httpClient = createWebSocketReconnectHttpClient({
-        refreshAccessToken: jest.fn().mockRejectedValue(networkError),
+        refreshAccessToken: fn().mockRejectedValue(networkError),
         hasValidAccessToken: () => {
           return true;
         },
-        sendRequest: jest.fn().mockResolvedValue({data: {}}),
+        sendRequest: fn().mockResolvedValue({data: {}}),
       });
       const websocketClient = createWebSocketClientWithTestWallClock(testWebSocketBaseUrl, httpClient);
       webSocketClients.push(websocketClient);
       const socket = websocketClient['socket'];
-      const socketErrorListener = jest.fn();
-      jest.spyOn(socket as any, 'getReconnectingWebsocket').mockReturnValue(fakeSocket);
+      const socketErrorListener = fn();
+      spyOn(socket as any, 'getReconnectingWebsocket').mockReturnValue(fakeSocket);
       websocketClient.on(WebSocketClient.TOPIC.ON_ERROR, socketErrorListener);
 
       websocketClient.connect();
@@ -307,9 +310,9 @@ describe('WebSocketClient', () => {
       const message = {type: ConsumableEvent.MISSED};
       const websocketClient = createWebSocketClientWithTestWallClock(testWebSocketBaseUrl, fakeHttpClient);
       webSocketClients.push(websocketClient);
-      const onMessageSpy = jest.spyOn(websocketClient as any, 'onMessage');
+      const onMessageSpy = spyOn(websocketClient as any, 'onMessage');
       const socket = websocketClient['socket'];
-      jest.spyOn(socket as any, 'getReconnectingWebsocket').mockReturnValue(fakeSocket);
+      spyOn(socket as any, 'getReconnectingWebsocket').mockReturnValue(fakeSocket);
 
       await websocketClient.connect();
       fakeSocket.onmessage({data: Buffer.from(JSON.stringify(message), 'utf-8')});
@@ -318,7 +321,7 @@ describe('WebSocketClient', () => {
     });
 
     it('passes the socket-open reconnect context to "onConnect"', async () => {
-      const onConnectResult = jest.fn().mockReturnValue(Promise.resolve());
+      const onConnectResult = fn().mockReturnValue(Promise.resolve());
       const onConnect = (
         _abortHandler: AbortController,
         reconnectContext: WebSocketReconnectContext,
@@ -328,7 +331,7 @@ describe('WebSocketClient', () => {
       const websocketClient = createWebSocketClientWithTestWallClock(testWebSocketBaseUrl, fakeHttpClient);
       webSocketClients.push(websocketClient);
       const socket = websocketClient['socket'];
-      jest.spyOn(socket as any, 'getReconnectingWebsocket').mockReturnValue(fakeSocket);
+      spyOn(socket as any, 'getReconnectingWebsocket').mockReturnValue(fakeSocket);
 
       websocketClient.useVersion(MINIMUM_API_VERSION);
       websocketClient.connect(undefined, onConnect);
@@ -349,7 +352,7 @@ describe('WebSocketClient', () => {
       const websocketClient = createWebSocketClientWithTestWallClock(testWebSocketBaseUrl, invalidTokenHttpClient);
       webSocketClients.push(websocketClient);
       const socket = websocketClient['socket'];
-      jest.spyOn(socket as any, 'getReconnectingWebsocket').mockReturnValue(fakeSocket);
+      spyOn(socket as any, 'getReconnectingWebsocket').mockReturnValue(fakeSocket);
 
       await websocketClient.connect();
 
@@ -370,7 +373,7 @@ describe('WebSocketClient', () => {
         resolveRefreshAccessToken = resolve;
       });
       let accessTokenIsValid = false;
-      const refreshAccessToken = jest.fn(async () => {
+      const refreshAccessToken = fn(async () => {
         await refreshAccessTokenPromise;
         accessTokenIsValid = true;
         return accessTokenPayload;
@@ -380,11 +383,11 @@ describe('WebSocketClient', () => {
         hasValidAccessToken: () => {
           return accessTokenIsValid;
         },
-        sendRequest: jest.fn().mockResolvedValue({data: {}}),
+        sendRequest: fn().mockResolvedValue({data: {}}),
       });
       const websocketClient = createWebSocketClientWithTestWallClock(testWebSocketBaseUrl, httpClient);
       webSocketClients.push(websocketClient);
-      const buildWebSocketUrl = jest.spyOn(websocketClient, 'buildWebSocketUrl').mockReturnValue(testWebSocketAwaitUrl);
+      const buildWebSocketUrl = spyOn(websocketClient, 'buildWebSocketUrl').mockReturnValue(testWebSocketAwaitUrl);
 
       const firstReconnect = websocketClient['onReconnect'](reconnectContext);
       const secondReconnect = websocketClient['onReconnect'](reconnectContext);
@@ -407,8 +410,7 @@ describe('WebSocketClient', () => {
       const refreshError = new Error('Network changed');
       const manualRetryWallClock = createManualRetryWallClock();
       let accessTokenIsValid = false;
-      const refreshAccessToken = jest
-        .fn()
+      const refreshAccessToken = fn()
         .mockRejectedValueOnce(refreshError)
         .mockImplementationOnce(async () => {
           accessTokenIsValid = true;
@@ -419,11 +421,11 @@ describe('WebSocketClient', () => {
         hasValidAccessToken: () => {
           return accessTokenIsValid;
         },
-        sendRequest: jest.fn().mockResolvedValue({data: {}}),
+        sendRequest: fn().mockResolvedValue({data: {}}),
       });
       const websocketClient = createWebSocketClient(testWebSocketBaseUrl, httpClient, manualRetryWallClock.wallClock);
       webSocketClients.push(websocketClient);
-      const buildWebSocketUrl = jest.spyOn(websocketClient, 'buildWebSocketUrl').mockReturnValue(testWebSocketAwaitUrl);
+      const buildWebSocketUrl = spyOn(websocketClient, 'buildWebSocketUrl').mockReturnValue(testWebSocketAwaitUrl);
 
       const reconnectPromise = websocketClient['onReconnect'](reconnectContext);
 
@@ -445,9 +447,9 @@ describe('WebSocketClient', () => {
 
     it('does not run authenticated HTTP preflight when token refresh fails with invalid token', async () => {
       const invalidTokenError = new InvalidTokenError('Invalid token');
-      const sendRequest = jest.fn();
+      const sendRequest = fn();
       const httpClient = createWebSocketReconnectHttpClient({
-        refreshAccessToken: jest.fn().mockRejectedValue(invalidTokenError),
+        refreshAccessToken: fn().mockRejectedValue(invalidTokenError),
         hasValidAccessToken: () => {
           return false;
         },
@@ -455,8 +457,8 @@ describe('WebSocketClient', () => {
       });
       const websocketClient = createWebSocketClientWithTestWallClock(testWebSocketBaseUrl, httpClient);
       webSocketClients.push(websocketClient);
-      const buildWebSocketUrl = jest.spyOn(websocketClient, 'buildWebSocketUrl').mockReturnValue(testWebSocketAwaitUrl);
-      const invalidTokenListener = jest.fn();
+      const buildWebSocketUrl = spyOn(websocketClient, 'buildWebSocketUrl').mockReturnValue(testWebSocketAwaitUrl);
+      const invalidTokenListener = fn();
 
       websocketClient.on(WebSocketClient.TOPIC.ON_INVALID_TOKEN, invalidTokenListener);
 
@@ -469,8 +471,8 @@ describe('WebSocketClient', () => {
     });
 
     it('runs authenticated HTTP preflight before building WebSocket URL', async () => {
-      const refreshAccessToken = jest.fn().mockResolvedValue(accessTokenPayload);
-      const sendRequest = jest.fn().mockResolvedValue({data: {}});
+      const refreshAccessToken = fn().mockResolvedValue(accessTokenPayload);
+      const sendRequest = fn().mockResolvedValue({data: {}});
       const httpClient = createWebSocketReconnectHttpClient({
         refreshAccessToken,
         hasValidAccessToken: () => {
@@ -480,7 +482,7 @@ describe('WebSocketClient', () => {
       });
       const websocketClient = createWebSocketClientWithTestWallClock(testWebSocketBaseUrl, httpClient);
       webSocketClients.push(websocketClient);
-      const buildWebSocketUrl = jest.spyOn(websocketClient, 'buildWebSocketUrl').mockReturnValue(testWebSocketAwaitUrl);
+      const buildWebSocketUrl = spyOn(websocketClient, 'buildWebSocketUrl').mockReturnValue(testWebSocketAwaitUrl);
 
       await expect(websocketClient['onReconnect'](reconnectContext)).resolves.toBe(testWebSocketAwaitUrl);
 
@@ -495,9 +497,9 @@ describe('WebSocketClient', () => {
     });
 
     it('refreshes invalid local token before running authenticated HTTP preflight', async () => {
-      const refreshAccessToken = jest.fn().mockResolvedValue(accessTokenPayload);
-      const hasValidAccessToken = jest.fn().mockReturnValueOnce(false).mockReturnValue(true);
-      const sendRequest = jest.fn().mockResolvedValue({data: {}});
+      const refreshAccessToken = fn().mockResolvedValue(accessTokenPayload);
+      const hasValidAccessToken = fn().mockReturnValueOnce(false).mockReturnValue(true);
+      const sendRequest = fn().mockResolvedValue({data: {}});
       const httpClient = createWebSocketReconnectHttpClient({
         refreshAccessToken,
         hasValidAccessToken,
@@ -505,7 +507,7 @@ describe('WebSocketClient', () => {
       });
       const websocketClient = createWebSocketClientWithTestWallClock(testWebSocketBaseUrl, httpClient);
       webSocketClients.push(websocketClient);
-      const buildWebSocketUrl = jest.spyOn(websocketClient, 'buildWebSocketUrl').mockReturnValue(testWebSocketAwaitUrl);
+      const buildWebSocketUrl = spyOn(websocketClient, 'buildWebSocketUrl').mockReturnValue(testWebSocketAwaitUrl);
 
       await expect(websocketClient['onReconnect'](reconnectContext)).resolves.toBe(testWebSocketAwaitUrl);
 
@@ -518,9 +520,9 @@ describe('WebSocketClient', () => {
 
     it('does not build WebSocket URL when authenticated HTTP preflight fails', async () => {
       const preflightError = new Error('access_token=sensitive-token');
-      const sendRequest = jest.fn().mockRejectedValue(preflightError);
+      const sendRequest = fn().mockRejectedValue(preflightError);
       const httpClient = createWebSocketReconnectHttpClient({
-        refreshAccessToken: jest.fn().mockResolvedValue(accessTokenPayload),
+        refreshAccessToken: fn().mockResolvedValue(accessTokenPayload),
         hasValidAccessToken: () => {
           return true;
         },
@@ -528,7 +530,7 @@ describe('WebSocketClient', () => {
       });
       const websocketClient = createWebSocketClientWithTestWallClock(testWebSocketBaseUrl, httpClient);
       webSocketClients.push(websocketClient);
-      const buildWebSocketUrl = jest.spyOn(websocketClient, 'buildWebSocketUrl').mockReturnValue(testWebSocketAwaitUrl);
+      const buildWebSocketUrl = spyOn(websocketClient, 'buildWebSocketUrl').mockReturnValue(testWebSocketAwaitUrl);
 
       await expect(websocketClient['onReconnect'](reconnectContext)).rejects.toBe(preflightError);
 
@@ -540,12 +542,11 @@ describe('WebSocketClient', () => {
       const pendingPreflight = Promise.withResolvers<void>();
       const preflightStarted = Promise.withResolvers<void>();
       const httpClient = createWebSocketReconnectHttpClient({
-        refreshAccessToken: jest.fn().mockResolvedValue(accessTokenPayload),
+        refreshAccessToken: fn().mockResolvedValue(accessTokenPayload),
         hasValidAccessToken: () => {
           return true;
         },
-        sendRequest: jest
-          .fn()
+        sendRequest: fn()
           .mockImplementationOnce(() => {
             preflightStarted.resolve();
 
@@ -555,7 +556,7 @@ describe('WebSocketClient', () => {
       });
       const websocketClient = createWebSocketClientWithTestWallClock(testWebSocketBaseUrl, httpClient);
       webSocketClients.push(websocketClient);
-      const getNextMarkerToken = jest.fn().mockReturnValue('current-marker');
+      const getNextMarkerToken = fn().mockReturnValue('current-marker');
       Object.assign(httpClient, {accessTokenStore: {...httpClient.accessTokenStore, getNextMarkerToken}});
       websocketClient.useAsyncNotificationsSocket();
       websocketClient.useVersion(MINIMUM_API_VERSION);
@@ -574,8 +575,8 @@ describe('WebSocketClient', () => {
     });
 
     it('builds a WebSocket URL without refreshing when the access token is already valid', async () => {
-      const refreshAccessToken = jest.fn().mockResolvedValue(accessTokenPayload);
-      const sendRequest = jest.fn().mockResolvedValue({data: {}});
+      const refreshAccessToken = fn().mockResolvedValue(accessTokenPayload);
+      const sendRequest = fn().mockResolvedValue({data: {}});
       const httpClient = createWebSocketReconnectHttpClient({
         refreshAccessToken,
         hasValidAccessToken: () => {
@@ -585,7 +586,7 @@ describe('WebSocketClient', () => {
       });
       const websocketClient = createWebSocketClientWithTestWallClock(testWebSocketBaseUrl, httpClient);
       webSocketClients.push(websocketClient);
-      const buildWebSocketUrl = jest.spyOn(websocketClient, 'buildWebSocketUrl').mockReturnValue(testWebSocketAwaitUrl);
+      const buildWebSocketUrl = spyOn(websocketClient, 'buildWebSocketUrl').mockReturnValue(testWebSocketAwaitUrl);
 
       await expect(websocketClient['onReconnect'](reconnectContext)).resolves.toBe(testWebSocketAwaitUrl);
 
@@ -678,9 +679,9 @@ describe('WebSocketClient', () => {
     it('does not lock websocket by default', async () => {
       const websocketClient = createWebSocketClientWithTestWallClock(testWebSocketBaseUrl, fakeHttpClient);
       webSocketClients.push(websocketClient);
-      const onMessageSpy = jest.spyOn(websocketClient as any, 'onMessage');
+      const onMessageSpy = spyOn(websocketClient as any, 'onMessage');
       const socket = websocketClient['socket'];
-      jest.spyOn(socket as any, 'getReconnectingWebsocket').mockReturnValue(fakeSocket);
+      spyOn(socket as any, 'getReconnectingWebsocket').mockReturnValue(fakeSocket);
 
       await websocketClient.connect();
       expect(websocketClient.isLocked()).toBe(false);
@@ -699,9 +700,9 @@ describe('WebSocketClient', () => {
     it('emits buffered messages when unlocked', async () => {
       const websocketClient = createWebSocketClientWithTestWallClock(testWebSocketBaseUrl, fakeHttpClient);
       webSocketClients.push(websocketClient);
-      const onMessageSpy = jest.spyOn(websocketClient as any, 'onMessage');
+      const onMessageSpy = spyOn(websocketClient as any, 'onMessage');
       const socket = websocketClient['socket'];
-      jest.spyOn(socket as any, 'getReconnectingWebsocket').mockReturnValue(fakeSocket);
+      spyOn(socket as any, 'getReconnectingWebsocket').mockReturnValue(fakeSocket);
 
       websocketClient.lock();
       await websocketClient.connect();
@@ -727,7 +728,7 @@ describe('WebSocketClient', () => {
         wallClock: testWallClock,
       });
       webSocketClients.push(websocketClient);
-      const listener = jest.fn();
+      const listener = fn();
       websocketClient.on(WebSocketClient.TOPIC.ON_MESSAGE, listener);
 
       expect(() => {
@@ -741,8 +742,8 @@ describe('WebSocketClient', () => {
       webSocketClients.push(websocketClient);
       const socket = websocketClient['socket'] as unknown as {getReconnectingWebsocket: () => typeof fakeSocket};
       const openSocket = {...fakeSocket, readyState: WEBSOCKET_STATE.OPEN};
-      jest.spyOn(socket, 'getReconnectingWebsocket').mockReturnValue(openSocket);
-      const onStateChange = jest.fn((state: WEBSOCKET_STATE) => {
+      spyOn(socket, 'getReconnectingWebsocket').mockReturnValue(openSocket);
+      const onStateChange = fn((state: WEBSOCKET_STATE) => {
         if (state === WEBSOCKET_STATE.CONNECTING) {
           websocketClient.disconnect();
         }
@@ -758,12 +759,12 @@ describe('WebSocketClient', () => {
     it('emits a long-running retry event once reconnect retries reach one minute', async () => {
       const websocketClient = createWebSocketClientWithTestWallClock(testWebSocketBaseUrl, fakeHttpClient);
       webSocketClients.push(websocketClient);
-      const retryDetailsListener = jest.fn();
+      const retryDetailsListener = fn();
       const socket = websocketClient['socket'];
 
       websocketClient.useVersion(MINIMUM_API_VERSION);
       websocketClient.on(WebSocketClient.TOPIC.ON_LONG_RUNNING_RETRY, retryDetailsListener);
-      jest.spyOn(socket as any, 'getReconnectingWebsocket').mockReturnValue(fakeSocket);
+      spyOn(socket as any, 'getReconnectingWebsocket').mockReturnValue(fakeSocket);
 
       currentTimestampInMilliseconds = 0;
       websocketClient.connect();
@@ -783,12 +784,12 @@ describe('WebSocketClient', () => {
     it('does not emit a long-running retry event before reconnect retries reach one minute', async () => {
       const websocketClient = createWebSocketClientWithTestWallClock(testWebSocketBaseUrl, fakeHttpClient);
       webSocketClients.push(websocketClient);
-      const retryDetailsListener = jest.fn();
+      const retryDetailsListener = fn();
       const socket = websocketClient['socket'];
 
       websocketClient.useVersion(MINIMUM_API_VERSION);
       websocketClient.on(WebSocketClient.TOPIC.ON_LONG_RUNNING_RETRY, retryDetailsListener);
-      jest.spyOn(socket as any, 'getReconnectingWebsocket').mockReturnValue(fakeSocket);
+      spyOn(socket as any, 'getReconnectingWebsocket').mockReturnValue(fakeSocket);
 
       currentTimestampInMilliseconds = 0;
       websocketClient.connect();

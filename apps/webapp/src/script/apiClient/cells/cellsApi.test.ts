@@ -17,6 +17,9 @@
  *
  */
 
+import {clearAllMocks, fn} from '@vitest/spy';
+import type {Mock, Mocked} from '@vitest/spy';
+
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {AxiosResponse} from 'axios';
@@ -32,7 +35,6 @@ import {
   RestBackgroundAction,
   JobsTaskStatus,
 } from 'cells-sdk-ts';
-import {v4 as uuidv4} from 'uuid';
 
 import {CellsAPI} from './cellsApi';
 import {CellsStorage} from './cellsStorage/cellsStorage';
@@ -50,15 +52,15 @@ const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
   },
 });
 
-jest.mock('cells-sdk-ts');
-jest.mock('uuid');
-jest.mock('./cellsStorage/s3Service');
-
 describe('CellsAPI', () => {
   let cellsAPI: CellsAPI;
-  let mockHttpClient: jest.Mocked<HttpClient>;
-  let mockStorage: jest.Mocked<CellsStorage>;
-  let mockNodeServiceApi: jest.Mocked<NodeServiceApi>;
+  let mockHttpClient: Mocked<HttpClient>;
+  let mockStorage: Mocked<CellsStorage>;
+  let mockNodeServiceApi: Mocked<NodeServiceApi>;
+  let createCellsSdkClientForTest: Mock<(options: {readonly axiosInstance: HttpClient['client']}) => NodeServiceApi>;
+  let createCellsStorageServiceForTest: Mock<
+    (options: {readonly accessTokenStore: AccessTokenStore; readonly config: typeof cellsConfigMock.s3}) => CellsStorage
+  >;
   let testFile: File;
 
   afterEach(async () => {
@@ -67,47 +69,53 @@ describe('CellsAPI', () => {
   });
 
   beforeEach(() => {
-    jest.clearAllMocks();
-
-    (uuidv4 as jest.Mock).mockReturnValue(MOCKED_UUID);
+    clearAllMocks();
 
     mockHttpClient = {
       config: {
         cells: cellsConfigMock,
       },
       client: {},
-    } as unknown as jest.Mocked<HttpClient>;
+    } as unknown as Mocked<HttpClient>;
 
     mockStorage = {
-      putObject: jest.fn().mockResolvedValue(undefined),
-      getObject: jest.fn().mockResolvedValue({
+      putObject: fn().mockResolvedValue(undefined),
+      getObject: fn().mockResolvedValue({
         body: new ReadableStream<Uint8Array>(),
         contentType: 'application/zip',
       }),
-    } as unknown as jest.Mocked<CellsStorage>;
+    } as unknown as Mocked<CellsStorage>;
 
     mockNodeServiceApi = {
-      createCheck: jest.fn(),
-      getByUuid: jest.fn(),
-      lookup: jest.fn(),
-      performAction: jest.fn(),
-      backgroundActionInfo: jest.fn(),
-      create: jest.fn(),
-      createSelection: jest.fn(),
-      promoteVersion: jest.fn(),
-      deleteVersion: jest.fn(),
-      deletePublicLink: jest.fn(),
-      createPublicLink: jest.fn(),
-      nodeVersions: jest.fn(),
-      getPublicLink: jest.fn(),
-      updatePublicLink: jest.fn(),
-      listNamespaceValues: jest.fn(),
-      patchNode: jest.fn(),
-    } as unknown as jest.Mocked<NodeServiceApi>;
+      createCheck: fn(),
+      getByUuid: fn(),
+      lookup: fn(),
+      performAction: fn(),
+      backgroundActionInfo: fn(),
+      create: fn(),
+      createSelection: fn(),
+      promoteVersion: fn(),
+      deleteVersion: fn(),
+      deletePublicLink: fn(),
+      createPublicLink: fn(),
+      nodeVersions: fn(),
+      getPublicLink: fn(),
+      updatePublicLink: fn(),
+      listNamespaceValues: fn(),
+      patchNode: fn(),
+    } as unknown as Mocked<NodeServiceApi>;
 
-    (NodeServiceApi as jest.Mock).mockImplementation(() => {
+    createCellsSdkClientForTest = fn(() => {
       return mockNodeServiceApi;
-    });
+    }) as Mock<(options: {readonly axiosInstance: HttpClient['client']}) => NodeServiceApi>;
+    createCellsStorageServiceForTest = fn(() => {
+      return mockStorage;
+    }) as Mock<
+      (options: {
+        readonly accessTokenStore: AccessTokenStore;
+        readonly config: typeof cellsConfigMock.s3;
+      }) => CellsStorage
+    >;
 
     testFile = new File([TEST_FILE_CONTENT], TEST_FILE_NAME, {type: TEST_FILE_TYPE}) as File;
 
@@ -123,21 +131,26 @@ describe('CellsAPI', () => {
         },
         headers: {Authorization: `Bearer ${cellsConfigMock.pydio.apiKey}`},
       },
+      dependencies: {
+        createCellsSdkClient: createCellsSdkClientForTest,
+        createCellsStorageService: createCellsStorageServiceForTest,
+      },
     });
     cellsAPI.initialize({cellsConfig: cellsConfigMock, httpClient: mockHttpClient, storageService: mockStorage});
   });
 
   it('initializes with provided config and creates NodeServiceApi', () => {
-    expect(NodeServiceApi).toHaveBeenCalledWith(undefined, undefined, expect.any(Object));
+    expect(createCellsSdkClientForTest).toHaveBeenCalledWith({axiosInstance: mockHttpClient.client});
   });
 
   it('creates a default S3Service if none is provided', () => {
-    (S3Service as jest.Mock).mockClear();
-
+    const accessTokenStore = {
+      getAccessToken: fn().mockReturnValue('test-access-token'),
+    } as unknown as AccessTokenStore;
     const api = new CellsAPI({
       cookie: nodePlatform.cookie,
       fireAndForgetInvoker: fireAndForgetInvokerForTest,
-      accessTokenStore: {} as AccessTokenStore,
+      accessTokenStore,
       httpClientConfig: {
         urls: {
           rest: cellsConfigMock.pydio.url + cellsConfigMock.pydio.segment,
@@ -149,8 +162,41 @@ describe('CellsAPI', () => {
     });
     api.initialize({cellsConfig: cellsConfigMock, httpClient: mockHttpClient});
 
-    expect(S3Service).toHaveBeenCalledTimes(1);
-    expect(S3Service).toHaveBeenCalledWith({config: cellsConfigMock.s3, accessTokenStore: {} as AccessTokenStore});
+    expect(api['storageService']).toBeInstanceOf(S3Service);
+  });
+
+  it('creates the configured storage service when storage is omitted', () => {
+    const accessTokenStore = {
+      getAccessToken: fn().mockReturnValue('test-access-token'),
+    } as unknown as AccessTokenStore;
+    const api = new CellsAPI({
+      cookie: nodePlatform.cookie,
+      fireAndForgetInvoker: fireAndForgetInvokerForTest,
+      accessTokenStore,
+      httpClientConfig: {
+        urls: {
+          rest: cellsConfigMock.pydio.url + cellsConfigMock.pydio.segment,
+          name: 'cells',
+          ws: 'wss://cells.wire.com',
+        },
+        headers: {Authorization: `Bearer ${cellsConfigMock.pydio.apiKey}`},
+      },
+      dependencies: {
+        createCellsSdkClient: createCellsSdkClientForTest,
+        createCellsStorageService: createCellsStorageServiceForTest,
+      },
+    });
+
+    api.initialize({cellsConfig: cellsConfigMock, httpClient: mockHttpClient});
+
+    expect(createCellsStorageServiceForTest).toHaveBeenCalledTimes(1);
+    expect(createCellsStorageServiceForTest).toHaveBeenCalledWith({
+      accessTokenStore,
+      config: cellsConfigMock.s3,
+    });
+    const storageServiceOptions = createCellsStorageServiceForTest.mock.calls.at(0)?.[0];
+    expect(storageServiceOptions?.accessTokenStore).toBe(accessTokenStore);
+    expect(storageServiceOptions?.config).toBe(cellsConfigMock.s3);
   });
 
   describe('uploadNodeDraft', () => {
@@ -378,7 +424,7 @@ describe('CellsAPI', () => {
 
     it('uploads the file to storage with progress and abort options', async () => {
       const abortController = new AbortController();
-      const progressCallback = jest.fn();
+      const progressCallback = fn();
       mockNodeServiceApi.createCheck.mockResolvedValueOnce(
         createMockResponse({
           Results: [
@@ -1084,7 +1130,7 @@ describe('CellsAPI', () => {
     it.each([undefined, '', '   '])(
       'rejects and cancels an archive with missing content type %p',
       async contentType => {
-        const cancel = jest.fn();
+        const cancel = fn();
         mockNodeServiceApi.createSelection.mockResolvedValueOnce(createMockResponse({Uuid: 'selection-id', Nodes: []}));
         mockStorage.getObject.mockResolvedValueOnce({body: new ReadableStream<Uint8Array>({cancel}), contentType});
 
@@ -1134,7 +1180,7 @@ describe('CellsAPI', () => {
 
     it('rejects non-ZIP error payloads and propagates transfer failures', async () => {
       mockNodeServiceApi.createSelection.mockResolvedValue(createMockResponse({Uuid: 'selection-id', Nodes: []}));
-      const cancel = jest.fn();
+      const cancel = fn();
       mockStorage.getObject.mockResolvedValueOnce({
         body: new ReadableStream<Uint8Array>({cancel}),
         contentType: 'application/xml',
@@ -1520,7 +1566,7 @@ describe('CellsAPI', () => {
         Versions: mockVersions,
       };
 
-      mockNodeServiceApi.nodeVersions = jest.fn().mockResolvedValueOnce(createMockResponse(mockResponse));
+      mockNodeServiceApi.nodeVersions = fn().mockResolvedValueOnce(createMockResponse(mockResponse));
 
       const result = await cellsAPI.getNodeVersions({uuid: fileUuid});
 
@@ -1534,7 +1580,7 @@ describe('CellsAPI', () => {
         Versions: undefined,
       };
 
-      mockNodeServiceApi.nodeVersions = jest.fn().mockResolvedValueOnce(createMockResponse(mockResponse));
+      mockNodeServiceApi.nodeVersions = fn().mockResolvedValueOnce(createMockResponse(mockResponse));
 
       const result = await cellsAPI.getNodeVersions({uuid: fileUuid});
 
@@ -1546,7 +1592,7 @@ describe('CellsAPI', () => {
       const fileUuid = 'file-uuid';
       const errorMessage = 'Failed to retrieve versions';
 
-      mockNodeServiceApi.nodeVersions = jest.fn().mockRejectedValueOnce(new Error(errorMessage));
+      mockNodeServiceApi.nodeVersions = fn().mockRejectedValueOnce(new Error(errorMessage));
 
       await expect(cellsAPI.getNodeVersions({uuid: fileUuid})).rejects.toThrow(errorMessage);
     });
@@ -2917,7 +2963,7 @@ describe('CellsAPI', () => {
         Values: ['tag1', 'tag2', 'tag3'],
       };
 
-      mockNodeServiceApi.listNamespaceValues = jest.fn().mockResolvedValueOnce(createMockResponse(mockResponse));
+      mockNodeServiceApi.listNamespaceValues = fn().mockResolvedValueOnce(createMockResponse(mockResponse));
 
       const result = await cellsAPI.getAllTags();
 
@@ -2930,7 +2976,7 @@ describe('CellsAPI', () => {
         Values: [],
       };
 
-      mockNodeServiceApi.listNamespaceValues = jest.fn().mockResolvedValueOnce(createMockResponse(mockResponse));
+      mockNodeServiceApi.listNamespaceValues = fn().mockResolvedValueOnce(createMockResponse(mockResponse));
 
       const result = await cellsAPI.getAllTags();
 
@@ -2941,7 +2987,7 @@ describe('CellsAPI', () => {
     it('propagates errors when tag retrieval fails', async () => {
       const errorMessage = 'Failed to retrieve tags';
 
-      mockNodeServiceApi.listNamespaceValues = jest.fn().mockRejectedValueOnce(new Error(errorMessage));
+      mockNodeServiceApi.listNamespaceValues = fn().mockRejectedValueOnce(new Error(errorMessage));
 
       await expect(cellsAPI.getAllTags()).rejects.toThrow(errorMessage);
     });
@@ -2958,7 +3004,7 @@ describe('CellsAPI', () => {
         },
       };
 
-      mockNodeServiceApi.patchNode = jest.fn().mockResolvedValueOnce(createMockResponse(mockResponse));
+      mockNodeServiceApi.patchNode = fn().mockResolvedValueOnce(createMockResponse(mockResponse));
 
       const result = await cellsAPI.setNodeTags({uuid, tags});
 
@@ -2983,7 +3029,7 @@ describe('CellsAPI', () => {
         },
       };
 
-      mockNodeServiceApi.patchNode = jest.fn().mockResolvedValueOnce(createMockResponse(mockResponse));
+      mockNodeServiceApi.patchNode = fn().mockResolvedValueOnce(createMockResponse(mockResponse));
 
       const result = await cellsAPI.setNodeTags({uuid, tags});
 
@@ -3003,7 +3049,7 @@ describe('CellsAPI', () => {
       const tags = ['tag1', 'tag2'];
       const errorMessage = 'Failed to set tags';
 
-      mockNodeServiceApi.patchNode = jest.fn().mockRejectedValueOnce(new Error(errorMessage));
+      mockNodeServiceApi.patchNode = fn().mockRejectedValueOnce(new Error(errorMessage));
 
       await expect(cellsAPI.setNodeTags({uuid, tags})).rejects.toThrow(errorMessage);
     });
@@ -3013,7 +3059,7 @@ describe('CellsAPI', () => {
       const tags = ['tag1', 'tag2'];
       const errorMessage = 'Invalid UUID';
 
-      mockNodeServiceApi.patchNode = jest.fn().mockRejectedValueOnce(new Error(errorMessage));
+      mockNodeServiceApi.patchNode = fn().mockRejectedValueOnce(new Error(errorMessage));
 
       await expect(cellsAPI.setNodeTags({uuid, tags})).rejects.toThrow(errorMessage);
     });
