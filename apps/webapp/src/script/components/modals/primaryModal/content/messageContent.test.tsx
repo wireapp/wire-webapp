@@ -18,6 +18,7 @@
  */
 
 import assert from 'node:assert';
+import '@testing-library/jest-dom';
 
 import {render} from '@testing-library/react';
 import {isUndefined} from '@sindresorhus/is';

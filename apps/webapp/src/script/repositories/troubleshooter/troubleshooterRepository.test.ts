@@ -17,6 +17,7 @@
  *
  */
 
+import {spyOn} from '@vitest/spy';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {result, task} from 'true-myth';
 
@@ -92,7 +93,7 @@ describe('troubleshooterRepository', () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     const error = new Error('Test failed');
     const service = createMockTroubleshooterService(clock);
-    const execute = jest.spyOn(service, 'testConnection').mockReturnValueOnce(task.reject(error));
+    const execute = spyOn(service, 'testConnection').mockReturnValueOnce(task.reject(error));
     const repository = createTroubleshooterRepository(service, clock);
     expect(await repository.testConnection()).toEqual(result.err(error));
     expect(repository.store.getState().running).toBe('idle');

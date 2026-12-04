@@ -17,6 +17,7 @@
  *
  */
 
+import {fn} from '@vitest/spy';
 import {Maybe} from 'true-myth';
 
 import type {ApplicationStartupReport} from './applicationStartupReport';
@@ -33,7 +34,7 @@ describe('reportApplicationStartup', () => {
       },
     };
     const logger = {
-      warn: jest.fn(),
+      warn: fn(),
     };
 
     await reportApplicationStartup(
@@ -72,7 +73,7 @@ describe('reportApplicationStartup', () => {
       },
     };
     const logger = {
-      warn: jest.fn(),
+      warn: fn(),
     };
 
     await expect(

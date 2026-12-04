@@ -17,6 +17,7 @@
  *
  */
 
+import {fn} from '@vitest/spy';
 import {renderHook, waitFor} from '@testing-library/react';
 
 import {MediaDevicesHandler} from '../repositories/media/mediaDevicesHandler';
@@ -25,13 +26,13 @@ import {createExecutingFireAndForgetInvokerForTest} from '../page/testSupport/ro
 
 import {useInitializeMediaDevices} from './useInitializeMediaDevices';
 
-const createDevicesHandler = (initializeMediaDevices = jest.fn().mockResolvedValue(undefined)): MediaDevicesHandler => {
+const createDevicesHandler = (initializeMediaDevices = fn().mockResolvedValue(undefined)): MediaDevicesHandler => {
   return {
     initializeMediaDevices,
   } as unknown as MediaDevicesHandler;
 };
 
-const createStreamHandler = (requestMediaStreamAccess = jest.fn().mockResolvedValue(undefined)): MediaStreamHandler => {
+const createStreamHandler = (requestMediaStreamAccess = fn().mockResolvedValue(undefined)): MediaStreamHandler => {
   return {
     requestMediaStreamAccess,
   } as unknown as MediaStreamHandler;
@@ -39,13 +40,13 @@ const createStreamHandler = (requestMediaStreamAccess = jest.fn().mockResolvedVa
 
 describe('useInitializeMediaDevices', () => {
   it('requests media access, stops received tracks and initializes media devices', async () => {
-    const stop = jest.fn();
+    const stop = fn();
     const stream = {
-      getTracks: jest.fn().mockReturnValue([{stop}]),
+      getTracks: fn().mockReturnValue([{stop}]),
     } as unknown as MediaStream;
 
     const devicesHandler = createDevicesHandler();
-    const streamHandler = createStreamHandler(jest.fn().mockResolvedValue(stream));
+    const streamHandler = createStreamHandler(fn().mockResolvedValue(stream));
 
     const {result} = renderHook(() => {
       return useInitializeMediaDevices({
@@ -69,7 +70,7 @@ describe('useInitializeMediaDevices', () => {
 
   it('sets areMediaDevicesInitialized to true when media stream access fails', async () => {
     const devicesHandler = createDevicesHandler();
-    const streamHandler = createStreamHandler(jest.fn().mockRejectedValue(new Error('Permission denied')));
+    const streamHandler = createStreamHandler(fn().mockRejectedValue(new Error('Permission denied')));
 
     const {result} = renderHook(() => {
       return useInitializeMediaDevices({
@@ -89,7 +90,7 @@ describe('useInitializeMediaDevices', () => {
   });
 
   it('sets areMediaDevicesInitialized to true when media devices initialization fails', async () => {
-    const devicesHandler = createDevicesHandler(jest.fn().mockRejectedValue(new Error('Initialization failed')));
+    const devicesHandler = createDevicesHandler(fn().mockRejectedValue(new Error('Initialization failed')));
     const streamHandler = createStreamHandler();
 
     const {result} = renderHook(() => {

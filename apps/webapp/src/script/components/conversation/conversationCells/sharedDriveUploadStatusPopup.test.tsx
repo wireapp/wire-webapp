@@ -17,6 +17,16 @@
  *
  */
 
+import {fn} from '@vitest/spy';
+import {
+  toBeDisabled,
+  toBeInTheDocument,
+  toBeVisible,
+  toHaveAttribute,
+  toHaveClass,
+  toHaveStyle,
+  toHaveTextContent,
+} from '@testing-library/jest-dom/matchers';
 import {render, screen, within, type RenderResult} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
@@ -67,21 +77,31 @@ const renderPopup = (
         retryLabel="Retry"
         isCancelling={false}
         isRetrying={isRetrying}
-        onToggle={jest.fn()}
-        onCancelAll={jest.fn()}
-        onCancelUpload={jest.fn()}
-        onRetry={jest.fn()}
-        onDismissAll={jest.fn()}
-        onDismissRow={jest.fn()}
+        onToggle={fn()}
+        onCancelAll={fn()}
+        onCancelUpload={fn()}
+        onRetry={fn()}
+        onDismissAll={fn()}
+        onDismissRow={fn()}
       />
     </ThemeProvider>,
   );
 };
 
+expect.extend({
+  toBeDisabled,
+  toBeInTheDocument,
+  toBeVisible,
+  toHaveAttribute,
+  toHaveClass,
+  toHaveStyle,
+  toHaveTextContent,
+} as unknown as Parameters<typeof expect.extend>[0]);
+
 describe('SharedDriveUploadStatusPopup', () => {
   it('renders ordered rows with distinct queued and active states', async () => {
     const user = userEvent.setup();
-    const onCancelUpload = jest.fn();
+    const onCancelUpload = fn();
     const secondUpload: SharedDriveUploadStatus = {
       ...upload,
       uploadId: 'upload-2',
@@ -112,10 +132,10 @@ describe('SharedDriveUploadStatusPopup', () => {
           retryLabel="Retry"
           isCancelling={false}
           isRetrying={false}
-          onToggle={jest.fn()}
-          onCancelAll={jest.fn()}
+          onToggle={fn()}
+          onCancelAll={fn()}
           onCancelUpload={onCancelUpload}
-          onRetry={jest.fn()}
+          onRetry={fn()}
         />
       </ThemeProvider>,
     );
@@ -160,10 +180,10 @@ describe('SharedDriveUploadStatusPopup', () => {
           retryLabel="Retry"
           isCancelling={false}
           isRetrying={false}
-          onToggle={jest.fn()}
-          onCancelAll={jest.fn()}
-          onCancelUpload={jest.fn()}
-          onRetry={jest.fn()}
+          onToggle={fn()}
+          onCancelAll={fn()}
+          onCancelUpload={fn()}
+          onRetry={fn()}
         />
       </ThemeProvider>,
     );
@@ -189,10 +209,10 @@ describe('SharedDriveUploadStatusPopup', () => {
           retryLabel="Retry"
           isCancelling={false}
           isRetrying={false}
-          onToggle={jest.fn()}
-          onCancelAll={jest.fn()}
-          onCancelUpload={jest.fn()}
-          onRetry={jest.fn()}
+          onToggle={fn()}
+          onCancelAll={fn()}
+          onCancelUpload={fn()}
+          onRetry={fn()}
         />
       </ThemeProvider>,
     );
@@ -217,10 +237,10 @@ describe('SharedDriveUploadStatusPopup', () => {
           retryLabel="Retry"
           isCancelling={false}
           isRetrying={false}
-          onToggle={jest.fn()}
-          onCancelAll={jest.fn()}
-          onCancelUpload={jest.fn()}
-          onRetry={jest.fn()}
+          onToggle={fn()}
+          onCancelAll={fn()}
+          onCancelUpload={fn()}
+          onRetry={fn()}
         />
       </ThemeProvider>,
     );
@@ -304,7 +324,7 @@ describe('SharedDriveUploadStatusPopup', () => {
 
   it('calls the toggle handler when activated by keyboard', async () => {
     const user = userEvent.setup();
-    const onToggle = jest.fn();
+    const onToggle = fn();
     render(
       <SharedDriveUploadStatusPopup
         upload={upload}
@@ -318,9 +338,9 @@ describe('SharedDriveUploadStatusPopup', () => {
         isCancelling={false}
         isRetrying={false}
         onToggle={onToggle}
-        onCancelAll={jest.fn()}
-        onCancelUpload={jest.fn()}
-        onRetry={jest.fn()}
+        onCancelAll={fn()}
+        onCancelUpload={fn()}
+        onRetry={fn()}
       />,
     );
 
@@ -333,7 +353,7 @@ describe('SharedDriveUploadStatusPopup', () => {
 
   it('invokes cancellation from the header', async () => {
     const user = userEvent.setup();
-    const onCancelAll = jest.fn();
+    const onCancelAll = fn();
     render(
       <ThemeProvider>
         <SharedDriveUploadStatusPopup
@@ -347,10 +367,10 @@ describe('SharedDriveUploadStatusPopup', () => {
           retryLabel="Retry"
           isCancelling={false}
           isRetrying={false}
-          onToggle={jest.fn()}
+          onToggle={fn()}
           onCancelAll={onCancelAll}
-          onCancelUpload={jest.fn()}
-          onRetry={jest.fn()}
+          onCancelUpload={fn()}
+          onRetry={fn()}
         />
       </ThemeProvider>,
     );
@@ -362,7 +382,7 @@ describe('SharedDriveUploadStatusPopup', () => {
 
   it('invokes cancellation from the expanded row icon action', async () => {
     const user = userEvent.setup();
-    const onCancelUpload = jest.fn();
+    const onCancelUpload = fn();
     render(
       <ThemeProvider>
         <SharedDriveUploadStatusPopup
@@ -376,10 +396,10 @@ describe('SharedDriveUploadStatusPopup', () => {
           retryLabel="Retry"
           isCancelling={false}
           isRetrying={false}
-          onToggle={jest.fn()}
-          onCancelAll={jest.fn()}
+          onToggle={fn()}
+          onCancelAll={fn()}
           onCancelUpload={onCancelUpload}
-          onRetry={jest.fn()}
+          onRetry={fn()}
         />
       </ThemeProvider>,
     );
@@ -407,10 +427,10 @@ describe('SharedDriveUploadStatusPopup', () => {
           retryLabel="Retry"
           isCancelling
           isRetrying={false}
-          onToggle={jest.fn()}
-          onCancelAll={jest.fn()}
-          onCancelUpload={jest.fn()}
-          onRetry={jest.fn()}
+          onToggle={fn()}
+          onCancelAll={fn()}
+          onCancelUpload={fn()}
+          onRetry={fn()}
         />
       </ThemeProvider>,
     );
@@ -423,7 +443,7 @@ describe('SharedDriveUploadStatusPopup', () => {
 
   it('invokes retry from the failed file row', async () => {
     const user = userEvent.setup();
-    const onRetry = jest.fn();
+    const onRetry = fn();
     render(
       <ThemeProvider>
         <SharedDriveUploadStatusPopup
@@ -442,9 +462,9 @@ describe('SharedDriveUploadStatusPopup', () => {
           retryLabel="Retry"
           isCancelling={false}
           isRetrying={false}
-          onToggle={jest.fn()}
-          onCancelAll={jest.fn()}
-          onCancelUpload={jest.fn()}
+          onToggle={fn()}
+          onCancelAll={fn()}
+          onCancelUpload={fn()}
           onRetry={onRetry}
         />
       </ThemeProvider>,
@@ -457,7 +477,7 @@ describe('SharedDriveUploadStatusPopup', () => {
 
   it('invokes dismiss from the uploaded header action', async () => {
     const user = userEvent.setup();
-    const onDismissAll = jest.fn();
+    const onDismissAll = fn();
     render(
       <ThemeProvider>
         <SharedDriveUploadStatusPopup
@@ -479,12 +499,12 @@ describe('SharedDriveUploadStatusPopup', () => {
           retryLabel="Retry"
           isCancelling={false}
           isRetrying={false}
-          onToggle={jest.fn()}
-          onCancelAll={jest.fn()}
-          onCancelUpload={jest.fn()}
-          onRetry={jest.fn()}
+          onToggle={fn()}
+          onCancelAll={fn()}
+          onCancelUpload={fn()}
+          onRetry={fn()}
           onDismissAll={onDismissAll}
-          onDismissRow={jest.fn()}
+          onDismissRow={fn()}
         />
       </ThemeProvider>,
     );
@@ -512,7 +532,7 @@ describe('SharedDriveUploadStatusPopup', () => {
 
   it('invokes dismiss for an expanded failed row', async () => {
     const user = userEvent.setup();
-    const onDismissRow = jest.fn();
+    const onDismissRow = fn();
     render(
       <ThemeProvider>
         <SharedDriveUploadStatusPopup
@@ -532,10 +552,10 @@ describe('SharedDriveUploadStatusPopup', () => {
           retryLabel="Retry"
           isCancelling={false}
           isRetrying={false}
-          onToggle={jest.fn()}
-          onCancelAll={jest.fn()}
-          onCancelUpload={jest.fn()}
-          onRetry={jest.fn()}
+          onToggle={fn()}
+          onCancelAll={fn()}
+          onCancelUpload={fn()}
+          onRetry={fn()}
           onDismissRow={onDismissRow}
         />
       </ThemeProvider>,

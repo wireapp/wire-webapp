@@ -17,13 +17,14 @@
  *
  */
 
+import {fn} from '@vitest/spy';
 import {MeetingsAPI} from '../../apiClient/meetings/meetingsApi';
 import {MeetingsApiDataSource} from './meetingsApiDataSource';
 
 describe('MeetingsApiDataSource', () => {
   it('delegates createMeeting and getMeetingsList to the injected MeetingsAPI', async () => {
-    const createMeeting = jest.fn().mockResolvedValue({});
-    const getMeetingsList = jest.fn().mockResolvedValue([]);
+    const createMeeting = fn().mockResolvedValue({});
+    const getMeetingsList = fn().mockResolvedValue([]);
     const meetingsApi = {
       createMeeting,
       getMeetingsList,
@@ -57,7 +58,7 @@ describe('MeetingsApiDataSource', () => {
       qualified_id: meetingId,
       tzid: 'Europe/Berlin',
     };
-    const getMeeting = jest.fn().mockResolvedValue(meeting);
+    const getMeeting = fn().mockResolvedValue(meeting);
     const meetingsApi = {
       getMeeting,
     } as unknown as MeetingsAPI;

@@ -17,7 +17,8 @@
  *
  */
 
-import {render} from '@testing-library/react';
+import {fn} from '@vitest/spy';
+import {configure, render} from '@testing-library/react';
 import ko from 'knockout';
 
 import {PingMessage as PingMessageEntity} from '../../../repositories/entity/message/pingMessage';
@@ -49,6 +50,8 @@ const createPingMessage = (partialPingMessage: Partial<PingMessageEntity>): Ping
   return callMessage as PingMessageEntity;
 };
 
+configure({testIdAttribute: 'data-uie-name'});
+
 describe('PingMessage', () => {
   it('shows sender name and caption', async () => {
     const caption = 'caption';
@@ -58,7 +61,7 @@ describe('PingMessage', () => {
       isMessageFocused: true,
       is1to1Conversation: false,
       isLastDeliveredMessage: false,
-      onClickDetails: jest.fn(),
+      onClickDetails: fn(),
       message: createPingMessage({
         caption: ko.pureComputed(() => {
           return 'caption';

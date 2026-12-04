@@ -17,7 +17,8 @@
  *
  */
 
-import {fireEvent, render} from '@testing-library/react';
+import {fn} from '@vitest/spy';
+import {configure, fireEvent, render} from '@testing-library/react';
 
 import {
   createRootContextValueForTest,
@@ -32,11 +33,13 @@ const closeUie = 'do-close';
 const rootContextValue = createRootContextValueForTest({translate: translateForTest});
 const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
 
+configure({testIdAttribute: 'data-uie-name'});
+
 describe('PanelHeader', () => {
   it('calls the correct callbacks for back and close', () => {
     const props = {
-      onClose: jest.fn(),
-      onGoBack: jest.fn(),
+      onClose: fn(),
+      onGoBack: fn(),
     };
 
     const {getByTestId} = render(<PanelHeader {...props} />, {wrapper: rootProviderWrapper});

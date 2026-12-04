@@ -17,17 +17,20 @@
  *
  */
 
-import {render, fireEvent} from '@testing-library/react';
+import {spyOn} from '@vitest/spy';
+import {configure, render, fireEvent} from '@testing-library/react';
 import {noop} from 'noop-esm';
 
 import {CopyIcon, EditIcon, PickupIcon} from '../../icon';
 
 import {PanelActions, MenuItem} from './panelActions';
 
+configure({testIdAttribute: 'data-uie-name'});
+
 describe('PanelActions', () => {
   it('displays a single action', () => {
     const items: MenuItem[] = [{click: noop, Icon: EditIcon, identifier: 'testIdentifier', label: 'testLabel'}];
-    const itemSpy = jest.spyOn(items[0], 'click');
+    const itemSpy = spyOn(items[0], 'click');
 
     const {getByTestId, queryByText} = render(<PanelActions items={items} />);
 

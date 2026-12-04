@@ -17,6 +17,7 @@
  */
 
 import {assertNotNull} from '@sindresorhus/is';
+import '@testing-library/jest-dom';
 import {ContentEditable} from '@lexical/react/LexicalContentEditable';
 import {LexicalComposer} from '@lexical/react/LexicalComposer';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
@@ -38,13 +39,15 @@ import {
 import {Maybe, toolbelt, type Result} from 'true-myth';
 import {useEffect, type FunctionComponent} from 'react';
 
-import {act, render, type RenderResult} from '@testing-library/react';
+import {act, configure, render, type RenderResult} from '@testing-library/react';
 
 import {unwrap} from '../../../../../util/test/resultTestSupport';
 
 import {editorConfig} from '../editorConfig';
 
 import {$createMentionNode} from './mentionNode';
+
+configure({testIdAttribute: 'data-uie-name'});
 
 type EditorCapturePluginProps = {
   readonly onReady: (editor: LexicalEditor) => void;

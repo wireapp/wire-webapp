@@ -17,7 +17,9 @@
  *
  */
 
-import {render, screen, within} from '@testing-library/react';
+import {spyOn} from '@vitest/spy';
+import {toBeInTheDocument, toBeVisible, toHaveClass} from '@testing-library/jest-dom/matchers';
+import {configure, render, screen, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
 
@@ -28,6 +30,9 @@ import {
 import {translateForTest} from '../../../util/test/translateForTest';
 
 import {ConversationViewerPermissionBanner} from './conversationViewerPermissionBanner';
+
+expect.extend({toBeInTheDocument, toBeVisible, toHaveClass} as unknown as Parameters<typeof expect.extend>[0]);
+configure({testIdAttribute: 'data-uie-name'});
 
 const renderBanner = (restrictionReason: 'viewer' | 'offboarding'): void => {
   render(
@@ -46,7 +51,7 @@ describe('ConversationViewerPermissionBanner', () => {
     sessionStorage.removeItem('conversation-viewer-permission-banner-dismissed:conversation-1:offboarding');
   });
   it('stays visible and can be dismissed when session storage is unavailable', async () => {
-    const sessionStorageGetter = jest.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
+    const sessionStorageGetter = spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
       throw new Error('storage blocked');
     });
 

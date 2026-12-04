@@ -17,6 +17,8 @@
  *
  */
 
+import {fn, type Mock} from '@vitest/spy';
+import {toBeInTheDocument, toHaveAttribute} from '@testing-library/jest-dom/matchers';
 import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 
 import {StyledApp} from '../../../uiKit/layout/styledApp/styledApp';
@@ -49,21 +51,21 @@ const createDataTransfer = (files: File[]): CreateDataTransferResult => {
 
 type RenderDropzoneResult = {
   dropzone: Element;
-  onDropFiles: jest.Mock<any, any, any>;
-  onDropReadError: jest.Mock<any, any, any>;
+  onDropFiles: Mock;
+  onDropReadError: Mock;
 };
 const renderDropzone = ({
   isEnabled = true,
   isFileDropAllowed = true,
   onDragStateReset,
-  onDropFiles = jest.fn(),
-  onDropReadError = jest.fn(),
+  onDropFiles = fn(),
+  onDropReadError = fn(),
 }: {
   isEnabled?: boolean;
   isFileDropAllowed?: boolean;
   onDragStateReset?: () => void;
-  onDropFiles?: jest.Mock;
-  onDropReadError?: jest.Mock;
+  onDropFiles?: Mock;
+  onDropReadError?: Mock;
 } = {}): RenderDropzoneResult => {
   const result = render(
     <StyledApp themeId={THEME_ID.DEFAULT}>
@@ -89,6 +91,11 @@ const renderDropzone = ({
   return {dropzone, onDropFiles, onDropReadError};
 };
 
+expect.extend({
+  toBeInTheDocument,
+  toHaveAttribute,
+} as unknown as Parameters<typeof expect.extend>[0]);
+
 describe('SharedDriveDropzone', () => {
   it('shows the Shared Drive upload overlay while files are dragged over the tab', () => {
     const {dropzone} = renderDropzone();
@@ -102,7 +109,7 @@ describe('SharedDriveDropzone', () => {
 
   it('dispatches dropped files without using the conversation attachment composer', async () => {
     const file = new File(['content'], 'document.txt', {type: 'text/plain'});
-    const onDropFiles = jest.fn();
+    const onDropFiles = fn();
     const {dropzone} = renderDropzone({onDropFiles});
 
     fireEvent.drop(dropzone, {dataTransfer: createDataTransfer([file])});
@@ -118,7 +125,7 @@ describe('SharedDriveDropzone', () => {
       new File(['second'], 'second.png', {type: 'image/png'}),
       new File(['third'], 'third.pdf', {type: 'application/pdf'}),
     ];
-    const onDropFiles = jest.fn();
+    const onDropFiles = fn();
     const {dropzone} = renderDropzone({onDropFiles});
 
     fireEvent.drop(dropzone, {dataTransfer: createDataTransfer(files)});
@@ -130,8 +137,8 @@ describe('SharedDriveDropzone', () => {
   });
 
   it('reports folder discovery failure without dispatching a partial upload', async () => {
-    const onDropFiles = jest.fn();
-    const onDropReadError = jest.fn();
+    const onDropFiles = fn();
+    const onDropReadError = fn();
     const {dropzone} = renderDropzone({onDropFiles, onDropReadError});
     const failedDirectory = {
       isDirectory: true,
@@ -177,7 +184,7 @@ describe('SharedDriveDropzone', () => {
   });
 
   it('clears the overlay when the file is released outside the dropzone', () => {
-    const onDragStateReset = jest.fn();
+    const onDragStateReset = fn();
     const {dropzone} = renderDropzone({onDragStateReset});
 
     fireEvent.dragEnter(dropzone, {dataTransfer: createDataTransfer([])});
@@ -201,7 +208,7 @@ describe('SharedDriveDropzone', () => {
 
   it('does not dispatch dropped files while direct upload is disabled', () => {
     const file = new File(['content'], 'document.txt', {type: 'text/plain'});
-    const onDropFiles = jest.fn();
+    const onDropFiles = fn();
     const {dropzone} = renderDropzone({isEnabled: false, onDropFiles});
 
     fireEvent.drop(dropzone, {dataTransfer: createDataTransfer([file])});
@@ -223,7 +230,7 @@ describe('SharedDriveDropzone', () => {
 
   it('does not dispatch dropped files for viewers', () => {
     const file = new File(['content'], 'document.txt', {type: 'text/plain'});
-    const onDropFiles = jest.fn();
+    const onDropFiles = fn();
     const {dropzone} = renderDropzone({isFileDropAllowed: false, onDropFiles});
 
     fireEvent.drop(dropzone, {dataTransfer: createDataTransfer([file])});

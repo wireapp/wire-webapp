@@ -17,9 +17,11 @@
  *
  */
 
-import {render, fireEvent} from '@testing-library/react';
+import {configure, fireEvent, render} from '@testing-library/react';
 
 import {BaseToggle} from './baseToggle';
+
+configure({testIdAttribute: 'data-uie-name'});
 
 describe('BaseToggle', () => {
   it('toggles check property', async () => {

@@ -17,6 +17,7 @@
  *
  */
 
+import {fn} from '@vitest/spy';
 import type {ReactElement, ReactNode} from 'react';
 
 import {act, renderHook} from '@testing-library/react';
@@ -221,7 +222,7 @@ describe('useBulkActionStatusReporter', () => {
   });
 
   it('attaches the review callback to the started and the reported status', () => {
-    const onReview = jest.fn();
+    const onReview = fn();
     const {result} = renderReporter(onReview);
 
     act(() => {
@@ -239,8 +240,8 @@ describe('useBulkActionStatusReporter', () => {
   });
 
   it('runs the latest review callback from a status published earlier', () => {
-    const first = jest.fn();
-    const second = jest.fn();
+    const first = fn();
+    const second = fn();
     let current = first;
     const {result, rerender} = renderReporter(() => {
       current();
@@ -259,7 +260,7 @@ describe('useBulkActionStatusReporter', () => {
   });
 
   it('marks the shown status as reviewing while a review runs, and keeps the mark across later reports', () => {
-    const {result} = renderReporter(jest.fn());
+    const {result} = renderReporter(fn());
     act(() => {
       result.current.reporter.start(items);
       result.current.reporter.report('status-unknown');
@@ -291,7 +292,7 @@ describe('useBulkActionStatusReporter', () => {
   });
 
   it('shows nothing when a review starts before any action did', () => {
-    const {result} = renderReporter(jest.fn());
+    const {result} = renderReporter(fn());
 
     act(() => {
       result.current.reporter.setReviewing(true);

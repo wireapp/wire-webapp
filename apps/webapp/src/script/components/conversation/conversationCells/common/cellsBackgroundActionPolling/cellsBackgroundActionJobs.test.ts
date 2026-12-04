@@ -17,6 +17,7 @@
  *
  */
 
+import {fn, type Mock} from '@vitest/spy';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {waitFor} from '@testing-library/react';
 import {JobsTaskStatus, RestActionStatus, type RestPerformActionResponse} from 'cells-sdk-ts';
@@ -31,13 +32,13 @@ import {
 } from './cellsBackgroundActionJobs';
 
 const createCheckOptions = (): Parameters<typeof checkCellsBackgroundActionJobs>[0] & {
-  cellsRepository: {getBackgroundActionInfo: jest.Mock; getBackgroundMoveInfo: jest.Mock};
+  cellsRepository: {getBackgroundActionInfo: Mock; getBackgroundMoveInfo: Mock};
   clock: ReturnType<typeof createDeterministicClock>;
 } => {
   return {
     cellsRepository: {
-      getBackgroundActionInfo: jest.fn().mockResolvedValue({Status: JobsTaskStatus.Finished}),
-      getBackgroundMoveInfo: jest.fn().mockResolvedValue({Status: JobsTaskStatus.Finished}),
+      getBackgroundActionInfo: fn().mockResolvedValue({Status: JobsTaskStatus.Finished}),
+      getBackgroundMoveInfo: fn().mockResolvedValue({Status: JobsTaskStatus.Finished}),
     },
     actionName: 'delete' as const,
     jobUuids: ['job-1'],
@@ -142,8 +143,8 @@ describe('observeCellsBackgroundActionJobs', () => {
   it('reads the requested action and retries a rejected read under the caller policy', async () => {
     const options = createCheckOptions();
     options.cellsRepository.getBackgroundMoveInfo.mockRejectedValueOnce(new Error('offline'));
-    const onOutcome = jest.fn();
-    const getUnknownRetryDelay = jest.fn(() => {
+    const onOutcome = fn();
+    const getUnknownRetryDelay = fn(() => {
       return 500;
     });
 

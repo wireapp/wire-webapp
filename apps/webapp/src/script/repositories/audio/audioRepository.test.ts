@@ -17,6 +17,7 @@
  *
  */
 
+import {fn, spyOn} from '@vitest/spy';
 import {AudioPreference} from '../../apiClient/user/data/userPropertiesSetData';
 import {difference} from 'underscore';
 
@@ -31,9 +32,9 @@ describe('AudioRepository', () => {
 
   describe('init', () => {
     it('inits all the sounds with preload', () => {
-      jest.spyOn(window, 'Audio').mockImplementation(() => {
+      spyOn(window, 'Audio').mockImplementation(function (): HTMLAudioElement {
         return {
-          load: jest.fn(),
+          load: fn(),
         } as unknown as HTMLAudioElement;
       });
 
@@ -49,10 +50,10 @@ describe('AudioRepository', () => {
 
   describe('play', () => {
     beforeEach(() => {
-      jest.spyOn(window, 'Audio').mockImplementation(() => {
+      spyOn(window, 'Audio').mockImplementation(function (): HTMLAudioElement {
         return {
-          load: jest.fn(),
-          play: jest.fn(),
+          load: fn(),
+          play: fn(),
           paused: true,
         } as unknown as HTMLAudioElement;
       });

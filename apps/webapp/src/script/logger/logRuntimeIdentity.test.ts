@@ -17,6 +17,7 @@
  *
  */
 
+import {fn, type Mock} from '@vitest/spy';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {noop} from 'noop-esm';
 import {Maybe} from 'true-myth';
@@ -30,23 +31,23 @@ import {logRuntimeIdentity, logStartupRuntimeIdentity} from './logRuntimeIdentit
 
 const desktopAccountIdentifier = '11111111-1111-4111-8111-111111111111';
 
-type ConsoleOutputForTest = Readonly<Record<keyof Logger, jest.Mock<void, [string]>>>;
+type ConsoleOutputForTest = Readonly<Record<keyof Logger, Mock<(...mockArguments: [string]) => void>>>;
 type StartupLoggingFixture = {
   readonly logging: ReturnType<typeof createPinoLogging>;
-  readonly createPersistenceOutput: jest.Mock<Maybe<BrowserLogPersistence>, []>;
+  readonly createPersistenceOutput: Mock<(...mockArguments: []) => Maybe<BrowserLogPersistence>>;
   readonly options: Parameters<typeof logStartupRuntimeIdentity>[0] & {readonly consoleOutput: ConsoleOutputForTest};
 };
 
 function createStartupLoggingFixture(debugEnabled: boolean): StartupLoggingFixture {
   const clock = createDeterministicClock({initialUnixEpochMicroseconds: 1_000_000n});
   const consoleOutput = {
-    debug: jest.fn<void, [string]>(),
-    info: jest.fn<void, [string]>(),
-    warn: jest.fn<void, [string]>(),
-    error: jest.fn<void, [string]>(),
+    debug: fn<(...mockArguments: [string]) => void>(),
+    info: fn<(...mockArguments: [string]) => void>(),
+    warn: fn<(...mockArguments: [string]) => void>(),
+    error: fn<(...mockArguments: [string]) => void>(),
   };
   const logging = createPinoLogging(Maybe.nothing());
-  const createPersistenceOutput = jest.fn<Maybe<BrowserLogPersistence>, []>(() => {
+  const createPersistenceOutput = fn<(...mockArguments: []) => Maybe<BrowserLogPersistence>>(() => {
     return Maybe.nothing();
   });
   initializeLogging({
@@ -137,7 +138,7 @@ describe('runtime identity', () => {
 
   it('keeps browser startup identity on the configured Pino destination', () => {
     const {options} = createStartupLoggingFixture(false);
-    const info = jest.fn();
+    const info = fn();
 
     logStartupRuntimeIdentity({
       clock: options.clock,
@@ -161,7 +162,7 @@ describe('runtime identity', () => {
 
   it.each([false, true])('contains logging failures during startup in Desktop=%s', isDesktopApp => {
     const {options} = createStartupLoggingFixture(false);
-    const failingOutput = jest.fn(() => {
+    const failingOutput = fn(() => {
       throw new Error('Logging unavailable');
     });
 
@@ -183,7 +184,7 @@ describe('runtime identity', () => {
 
   it('emits the origin and unchanged build values through Pino', () => {
     const origin = 'https://custom.example.com';
-    const persistenceOutput = jest.fn<ReturnType<LogOutput>, Parameters<LogOutput>>();
+    const persistenceOutput = fn<(...mockArguments: Parameters<LogOutput>) => ReturnType<LogOutput>>();
     const logging = createPinoLogging(Maybe.nothing());
     const logger = logging.getLogger('RuntimeIdentity');
     logging.configure(

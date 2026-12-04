@@ -17,7 +17,8 @@
  *
  */
 
-import {fireEvent, render} from '@testing-library/react';
+import {spyOn} from '@vitest/spy';
+import {configure, fireEvent, render} from '@testing-library/react';
 import ko from 'knockout';
 import {noop} from 'noop-esm';
 
@@ -30,6 +31,8 @@ import {
 
 import {MediaButton, MediaButtonProps} from './mediaButton';
 import {translateForTest} from '../../../../../../../util/test/translateForTest';
+
+configure({testIdAttribute: 'data-uie-name'});
 
 describe('MediaButton', () => {
   const rootProviderWrapper = createRootProviderWrapperForTest(
@@ -62,8 +65,8 @@ describe('MediaButton', () => {
   it('displays the media buttons if the media is uploaded', () => {
     const props: MediaButtonProps = {...getDefaultProps(), transferState: AssetTransferState.UPLOADED};
 
-    jest.spyOn(props, 'play');
-    jest.spyOn(props, 'pause');
+    spyOn(props, 'play');
+    spyOn(props, 'pause');
 
     const {getByTestId} = render(<MediaButton {...props} />, {wrapper: rootProviderWrapper});
 

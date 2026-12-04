@@ -17,14 +17,17 @@
  *
  */
 
-import {act, render} from '@testing-library/react';
+import {fn} from '@vitest/spy';
+import {act, configure, render} from '@testing-library/react';
 
 import {SelectText} from './selectText';
 
+configure({testIdAttribute: 'data-uie-name'});
+
 const selectionMock = window.getSelection() || ({} as Selection);
-selectionMock.removeAllRanges = jest.fn();
-selectionMock.addRange = jest.fn();
-window.getSelection = jest.fn(() => {
+selectionMock.removeAllRanges = fn();
+selectionMock.addRange = fn();
+window.getSelection = fn(() => {
   return selectionMock;
 });
 
