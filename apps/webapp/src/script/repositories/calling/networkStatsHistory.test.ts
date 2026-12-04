@@ -19,7 +19,9 @@ describe('call-local network statistics history', () => {
     history = new NetworkStatsHistory(onExpiry, clock);
     onExpiry.mockClear();
   });
-  afterEach(() => {history.clear();});
+  afterEach(() => {
+    history.clear();
+  });
 
   it('retains a bounded five-minute window while samples arrive', () => {
     for (let index = 0; index < 400; index++) {
@@ -27,7 +29,11 @@ describe('call-local network statistics history', () => {
       clock.advanceByMilliseconds(1000);
     }
     expect(history.entries().length).toBeLessThanOrEqual(300);
-    expect(history.entries().every(entry => {return entry.receivedAt > clock.currentUnixEpochMilliseconds - NETWORK_STATS_HISTORY_WINDOW_MS})).toBe(true);
+    expect(
+      history.entries().every(entry => {
+        return entry.receivedAt > clock.currentUnixEpochMilliseconds - NETWORK_STATS_HISTORY_WINDOW_MS;
+      }),
+    ).toBe(true);
     clock.advanceByMilliseconds(NETWORK_STATS_HISTORY_WINDOW_MS);
     expect(history.entries()).toEqual([]);
   });
@@ -57,7 +63,9 @@ describe('participant network statistics cleanup', () => {
     jest.useFakeTimers();
     jest.setSystemTime(1000000);
   });
-  afterEach(() => {jest.useRealTimers();});
+  afterEach(() => {
+    jest.useRealTimers();
+  });
 
   it('clears samples and the expiry timer at call cleanup', () => {
     const participant = new Participant(new User('self', 'example.com', translateForTest), 'client');
