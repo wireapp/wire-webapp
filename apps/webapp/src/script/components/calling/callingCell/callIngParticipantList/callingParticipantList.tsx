@@ -229,7 +229,7 @@ export const ParticipantStatsRow = ({
         onToggle={onToggle}
         expanded={expanded}
         controlsId={id}
-        nameAccessory={<NetworkStatsSignal sample={networkStats} />}
+        nameAccessory={<NetworkStatsSignal sample={networkStats} history={networkStatsHistory} />}
       />
       <div id={id} hidden={!expanded}>
         {expanded && (

@@ -21,50 +21,27 @@ import type {ReactNode} from 'react';
 
 import {translateStatsLabel, useNetworkStatsSettings} from './participantNetworkStats';
 
+import {stabilizedReceivedMediaQuality} from '../../repositories/calling/networkQualityRating';
 import type {ParticipantNetworkSample} from '../../repositories/calling/networkStats.types';
+import type {NetworkStatsHistoryEntry} from '../../repositories/calling/networkStatsHistory';
 import {SignalStrengthIcon, SIGNAL_STRENGTH_LEVELS} from '../../uiKit/dataDisplay/icon/signalStrengthIcon';
-import {translate} from '../../util/localizerUtil/translate';
 
-// UI assessment of received media, not the remote participant's overall connection.
-const weakLossPercent = 3;
-const weakJitterMs = 30;
-
-export const receivedMediaQuality = (sample?: ParticipantNetworkSample): 'good' | 'weak' | 'unknown' => {
-  const tracks = [...(sample?.audio ?? []), ...(sample?.video ?? [])].filter(track => {
-    return typeof track.bitrate === 'number' && Number.isFinite(track.bitrate) && track.bitrate > 0;
-  });
-  const measured = tracks.filter(track => {
-    return (
-      typeof track.loss === 'number' &&
-      Number.isFinite(track.loss) &&
-      track.loss >= 0 &&
-      typeof track.jitter === 'number' &&
-      Number.isFinite(track.jitter) &&
-      track.jitter >= 0
-    );
-  });
-  if (
-    tracks.some(track => {
-      return (
-        (Number.isFinite(track.loss) && track.loss >= weakLossPercent) ||
-        (Number.isFinite(track.jitter) && track.jitter >= weakJitterMs)
-      );
-    })
-  ) {
-    return 'weak';
-  }
-  return tracks.length > 0 && measured.length === tracks.length ? 'good' : 'unknown';
-};
-
-export const NetworkStatsSignal = ({sample}: {sample?: ParticipantNetworkSample}): ReactNode => {
+export const NetworkStatsSignal = ({
+  sample,
+  history = [],
+}: {
+  sample?: ParticipantNetworkSample;
+  history?: NetworkStatsHistoryEntry[];
+}): ReactNode => {
   const {intervalSeconds} = useNetworkStatsSettings();
-  let quality = receivedMediaQuality(sample);
+  let quality = stabilizedReceivedMediaQuality(sample, history, intervalSeconds);
   if (intervalSeconds === 0) {
     quality = 'unknown';
   }
   const states = {
     good: {label: translateStatsLabel('Good'), level: SIGNAL_STRENGTH_LEVELS.high, color: '#27883e'},
-    weak: {label: translate('videoCallStatsWeakConnection'), level: SIGNAL_STRENGTH_LEVELS.low, color: '#b56a12'},
+    fair: {label: translateStatsLabel('Fair'), level: SIGNAL_STRENGTH_LEVELS.medium, color: '#b56a12'},
+    poor: {label: translateStatsLabel('Poor'), level: SIGNAL_STRENGTH_LEVELS.low, color: '#c62828'},
     unknown: {label: translateStatsLabel('Unknown'), level: SIGNAL_STRENGTH_LEVELS.none, color: 'var(--gray-60)'},
   };
   const {level, color} = states[quality];

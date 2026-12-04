@@ -49,6 +49,7 @@ describe('call header connection statistics', () => {
       return <ParticipantNetworkStatsProvider intervalSeconds={interval} onIntervalChange={setInterval}>
         <CallNetworkStatsPopover detailsVisible={detailsVisible} onDetailsOpenChange={setDetailsVisible} selfParticipant={self} participants={[noStats, bob, self, alice]} isOpen={isOpen} onOpenChange={setOpen} />
         <GroupVideoGridTile participant={alice} selfParticipant={self} participantCount={3} minimized={false} isMaximized={false} onTileDoubleClick={jest.fn()} />
+        <GroupVideoGridTile participant={self} selfParticipant={self} participantCount={3} minimized={false} isMaximized={false} onTileDoubleClick={jest.fn()} />
       </ParticipantNetworkStatsProvider>;
     };
     render(<Content />, {wrapper});
@@ -76,6 +77,25 @@ describe('call header connection statistics', () => {
     expect(sidebar.getByText('Server', {selector: 'dd'})).toBeInTheDocument();
     expect(sidebar.getByText('Direct', {selector: 'dd'})).toBeInTheDocument();
     expect(sidebar.getByText('UDP', {selector: 'dd'})).toBeInTheDocument();
+    const thresholds = sidebar.getByText('Rating thresholds');
+    expect(thresholds.closest('details')).not.toHaveAttribute('open');
+    await user.click(thresholds);
+    expect(thresholds.closest('details')).toHaveAttribute('open');
+    const table = within(sidebar.getByRole('table', {name: 'Rating thresholds'}));
+    expect(table.getByRole('columnheader', {name: 'Good'})).toBeInTheDocument();
+    expect(table.getByRole('columnheader', {name: 'Fair'})).toBeInTheDocument();
+    expect(table.getByRole('columnheader', {name: 'Poor'})).toBeInTheDocument();
+    for (const [label, values] of [
+      ['RTT · ms', ['< 150', '150–300', '> 300']],
+      ['Jitter · ms', ['< 30', '30–50', '> 50']],
+      ['Packet loss · %', ['< 5', '5–10', '> 10']],
+    ] as const) {
+      const row = table.getByRole('rowheader', {name: label}).closest('tr');
+      expect(row?.textContent).toContain(label);
+      for (const value of values) {
+        expect(row?.textContent).toContain(value);
+      }
+    }
     expect(screen.getByRole('combobox', {name: 'Update interval'})).toHaveValue('10');
     expect(screen.queryByRole('region', {name: 'Audio statistics'})).not.toBeInTheDocument();
     const selfRow = screen.getByRole('button', {name: 'Your sending statistics'});
@@ -143,6 +163,8 @@ describe('call header connection statistics', () => {
     await user.click(screen.getByRole('button', {name: 'Connection statistics: Good'}));
     await user.click(screen.getByRole('button', {name: 'Show on tiles'}));
     expect(screen.getByRole('button', {name: 'Hide on tiles'})).toHaveAttribute('aria-pressed', 'true');
+    expect(document.querySelectorAll('[data-uie-name=tile-network-statistics]')).toHaveLength(1);
+    expect(screen.getByText('1.11 Mbit/s')).toBeInTheDocument();
     await user.click(screen.getByRole('button', {name: 'Close'}));
     await user.click(screen.getByRole('button', {name: 'videoCallStatsForParticipant'}));
     expect(screen.getByRole('complementary')).toBeInTheDocument();
@@ -159,7 +181,7 @@ describe('call header connection statistics', () => {
     const {alice, bob} = setup();
     await user.click(screen.getByRole('button', {name: 'Connection statistics: Good'}));
     await user.click(screen.getByRole('button', {name: 'Show details'}));
-    const list = screen.getByRole('list');
+    const list = screen.getByRole('list', {name: 'Your receiving statistics'});
     expect(within(list).queryByText('No stats')).not.toBeInTheDocument();
     expect(within(list).getAllByRole('button').map(row => {return row.getAttribute('data-uie-value')})).toEqual(['Alice', 'Bob']);
     act(() => {bob.videoState(VIDEO_STATE.SCREENSHARE);});

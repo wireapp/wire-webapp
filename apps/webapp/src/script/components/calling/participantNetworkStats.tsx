@@ -156,7 +156,7 @@ const metric = (value: number | undefined, suffix: string): string => {
     ? '—'
     : `${Number(value.toFixed(decimalPlaces))}${suffix}`;
 };
-const bitrate = (value: number | undefined): string => {
+export const formatNetworkBitrate = (value: number | undefined): string => {
   if (value === undefined || value < 0) {
     return '—';
   }
@@ -229,7 +229,7 @@ const MediaStats = ({
   const track = current?.metrics;
   const video = track !== undefined && 'width' in track ? track : undefined;
   const rows: [string, string][] = [
-    ['Bandwidth', track === undefined ? '' : bitrate(track.bitrate)],
+    ['Bandwidth', track === undefined ? '' : formatNetworkBitrate(track.bitrate)],
     ['Jitter', track === undefined ? '' : metric(track.jitter, ' ms')],
     ['Packet loss', track === undefined ? '' : metric(track.loss, '%')],
   ];
@@ -250,7 +250,7 @@ const MediaStats = ({
       string,
       (value: number) => string,
     ])[] = [
-      ['Bandwidth', 'bitrate', historyColors.bitrate, bitrate],
+      ['Bandwidth', 'bitrate', historyColors.bitrate, formatNetworkBitrate],
       [
         'Jitter',
         'jitter',

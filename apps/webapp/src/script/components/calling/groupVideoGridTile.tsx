@@ -33,6 +33,7 @@ import {
   groupVideoTileWrapper,
 } from './groupVideoGridTile.styles';
 import {useNetworkStatsSettings} from './participantNetworkStats';
+import {ReceivedNetworkStats} from './receivedNetworkStats';
 import {useShowLoadingOverlay} from './useShowLoadingOverlay';
 import {Video} from './video';
 
@@ -199,7 +200,7 @@ const GroupVideoGridTile: FunctionComponent<GroupVideoGridTileProps> = ({
       {!minimized && handRaisedAt != null && (
         <span
           className="group-video-grid__element__label__hand_icon"
-          css={showOnTiles === true && !isSelfParticipant && {left: 48}}
+          css={showOnTiles === true && !isSelfParticipant && {top: 42}}
         >
           ✋
         </span>
@@ -235,10 +236,14 @@ const GroupVideoGridTile: FunctionComponent<GroupVideoGridTileProps> = ({
             zIndex: 5,
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'center',
-            width: 28,
-            height: 28,
-            borderRadius: '50%',
+            gap: 5,
+            maxWidth: 'calc(100% - 16px)',
+            minWidth: 0,
+            minHeight: 24,
+            padding: '3px 7px',
+            borderRadius: 4,
+            fontSize: 11,
+            lineHeight: '16px',
             border: 0,
             background: 'rgba(24, 26, 29, 0.6)',
             color: '#dce0e3',
@@ -258,7 +263,7 @@ const GroupVideoGridTile: FunctionComponent<GroupVideoGridTileProps> = ({
             event.stopPropagation();
           }}
         >
-          <Icon.NetworkIcon width={16} height={16} css={{'& path': {fill: 'currentColor'}}} />
+          <ReceivedNetworkStats participant={participant} />
         </button>
       )}
 

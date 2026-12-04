@@ -36,6 +36,7 @@ import {
 } from './callNetworkStatsPopover.styles';
 import {createCallNetworkStatsReport, downloadCallNetworkStatsReport} from './callNetworkStatsReport';
 import {callSecurityExplainerCloseStyles} from './callSecurityLine/callSecurityLine.styles';
+import {NetworkQualityThresholds} from './networkQualityThresholds';
 import {
   ParticipantNetworkStats,
   networkQualityStatus,
@@ -307,6 +308,9 @@ export const CallNetworkStatsPopover = ({
               sections="settings"
               compactSettings
             />
+            <div css={{padding: '0 16px 4px'}}>
+              <NetworkQualityThresholds />
+            </div>
             <ParticipantNetworkStats
               name={translateStatsLabel('My connection')}
               isSelf
@@ -367,7 +371,10 @@ export const CallNetworkStatsPopover = ({
               {translate('videoCallStatsYourReceiving')}
             </h3>
             <div>
-              <ul css={{listStyle: 'none', margin: 0, padding: 0}}>
+              <ul
+                aria-label={translate('videoCallStatsYourReceiving')}
+                css={{listStyle: 'none', margin: 0, padding: 0}}
+              >
                 {peers.toSorted(compareStatsParticipants).map(participant => {
                   return (
                     <li key={`${participant.user.qualifiedId.domain}:${participant.user.id}:${participant.clientId}`}>
