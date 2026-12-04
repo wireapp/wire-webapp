@@ -30,5 +30,6 @@ export class ProtocolUpdateMessage extends SystemMessage {
   ) {
     super(translate);
     this.system_message_type = SystemMessageType.CONVERSATION_PROTOCOL_UPDATE;
+    this.affect_order(false);
   }
 }

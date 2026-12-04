@@ -22,7 +22,15 @@ import logdown from 'logdown';
 
 import path from 'node:path';
 
-import {copyAsync, downloadFileAsync, execAsync, isFile, rimrafAsync} from './configurationFileOperations.mts';
+import {
+  copyAsync,
+  downloadArchiveFromHttp,
+  downloadFileAsync,
+  execAsync,
+  isFile,
+  rimrafAsync,
+  type DownloadArchive,
+} from './configurationFileOperations.mts';
 import type {CopyConfigOptions} from './copyConfigOptions.mts';
 
 const defaultOptions: Required<CopyConfigOptions> = {
@@ -173,7 +181,7 @@ export class CopyConfig {
     return [destination];
   }
 
-  private async clone(): Promise<void> {
+  private async clone(downloadArchive: DownloadArchive): Promise<void> {
     const repositoryData = this.options.repositoryUrl.split('#');
     let bareUrl = repositoryData[0] ?? '';
     const branch = repositoryData[1] ?? 'master';
@@ -194,7 +202,11 @@ export class CopyConfig {
       }
       const url = `${bareUrl}/archive/${branch}.zip`;
       this.logger?.info(`Downloading "${url}" ...`);
-      await downloadFileAsync(url, this.options.baseDir);
+      await downloadFileAsync({
+        baseDir: this.options.baseDir,
+        downloadArchive,
+        url,
+      });
     } else {
       this.logger?.info(`Cloning "${bareUrl}" (branch "${branch}") ...`);
       const command = `git clone --depth 1 -b ${branch} ${bareUrl} ${this.options.baseDir}`;
@@ -212,11 +224,11 @@ export class CopyConfig {
     await rimrafAsync(this.options.baseDir);
   }
 
-  public async copy(): Promise<string[]> {
+  public async copy(downloadArchive: DownloadArchive = downloadArchiveFromHttp): Promise<string[]> {
     let copiedFiles: string[] = [];
 
     if (!this.noClone) {
-      await this.clone();
+      await this.clone(downloadArchive);
     }
 
     this.resolveFiles();

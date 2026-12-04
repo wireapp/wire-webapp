@@ -83,7 +83,7 @@ export const CallingHeader: FunctionComponent<CallingHeaderProps> = ({
   isDetachedWindow,
   conversationID,
 }: CallingHeaderProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
 
   let ariaLabel: string;
   if (showAlert) {
@@ -99,7 +99,13 @@ export const CallingHeader: FunctionComponent<CallingHeaderProps> = ({
   } else if (isGroupCall) {
     avatarContent = <GroupAvatar conversationID={conversationID} />;
   } else if (conversationParticipants.length > 0) {
-    avatarContent = <Avatar participant={conversationParticipants[0]} avatarSize={AVATAR_SIZE.SMALL} />;
+    avatarContent = (
+      <Avatar
+        participant={conversationParticipants[0]}
+        avatarSize={AVATAR_SIZE.SMALL}
+        fireAndForgetInvoker={fireAndForgetInvoker}
+      />
+    );
   }
 
   return (

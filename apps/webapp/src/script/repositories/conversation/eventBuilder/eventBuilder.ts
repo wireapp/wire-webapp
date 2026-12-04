@@ -199,7 +199,7 @@ export type TeamMemberLeaveEvent = Omit<MemberLeaveEvent, 'type'> & {
 export type ReactionEvent = ConversationEvent<CONVERSATION.REACTION, {message_id: string; reaction: ReactionType}>;
 export type MessageHiddenEvent = ConversationEvent<
   CONVERSATION.MESSAGE_HIDDEN,
-  {conversation_id: string; message_id: string}
+  {qualifiedConversationId: QualifiedId; message_id: string}
 >;
 export type ConfirmationEvent = ConversationEvent<
   CONVERSATION.CONFIRMATION,

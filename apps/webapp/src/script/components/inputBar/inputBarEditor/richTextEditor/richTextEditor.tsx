@@ -19,6 +19,7 @@
 
 import {ReactNode, useRef, type FunctionComponent} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {$convertToMarkdownString} from '@lexical/markdown';
 import {ClearEditorPlugin} from '@lexical/react/LexicalClearEditorPlugin';
 import {LexicalComposer} from '@lexical/react/LexicalComposer';
@@ -76,6 +77,7 @@ interface RichTextEditorProps {
   getMentionCandidates: (search?: string | null) => User[];
   saveDraftState: (editor: string, plainMessage: string, replyId?: string) => void;
   loadDraftState: () => Promise<DraftState>;
+  fireAndForgetInvoker: FireAndForgetInvoker;
   onUpdate: (content: MessageContent) => void;
   onArrowUp: () => void;
   onEscape: () => void;
@@ -97,6 +99,7 @@ export const RichTextEditor: FunctionComponent<RichTextEditorProps> = ({
   onUpdate,
   saveDraftState,
   loadDraftState,
+  fireAndForgetInvoker,
   onEscape,
   onArrowUp,
   getMentionCandidates,
@@ -153,7 +156,7 @@ export const RichTextEditor: FunctionComponent<RichTextEditorProps> = ({
               onSetup(editor);
             }}
           />
-          <DraftStatePlugin loadDraftState={loadDraftState} />
+          <DraftStatePlugin loadDraftState={loadDraftState} fireAndForgetInvoker={fireAndForgetInvoker} />
           <EditedMessagePlugin message={editedMessage} showMarkdownPreview={showMarkdownPreview} />
           {!disableMessagePreprocessing && <EmojiPickerPlugin openStateRef={emojiPickerOpen} />}
           <HistoryPlugin />
@@ -181,6 +184,7 @@ export const RichTextEditor: FunctionComponent<RichTextEditorProps> = ({
           />
           <ClearEditorPlugin />
           <MentionsPlugin
+            fireAndForgetInvoker={fireAndForgetInvoker}
             onSearch={search => {
               return typeof search === 'string' ? getMentionCandidates(search) : [];
             }}

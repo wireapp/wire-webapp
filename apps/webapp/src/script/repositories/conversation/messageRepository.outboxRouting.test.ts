@@ -21,6 +21,8 @@ import {amplify} from 'amplify';
 import ko from 'knockout';
 import {container} from 'tsyringe';
 
+import {createExecutingFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
+
 import {Confirmation} from '@wireapp/protocol-messaging';
 
 import {CONVERSATION_PROTOCOL, FEATURE_STATUS, type FeatureList} from '../../apiClient/team/feature/featureList.types';
@@ -1063,19 +1065,20 @@ describe('MessageRepository without an outbox keeps sending directly', () => {
     const audioRepository = new AudioRepository();
     jest.spyOn(audioRepository, 'play').mockResolvedValue(undefined as never);
     const send = jest.fn().mockResolvedValue(sentResult());
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const repository = new MessageRepository(
       () => {
         return {checkMessageTimer: jest.fn()} as unknown as ConversationRepository;
       },
       new CryptographyRepository({} as any),
-      new EventRepository(eventService, {} as any, {} as any, {} as any),
-      new PropertiesRepository({} as any, {} as any, translateForTest),
+      new EventRepository(eventService, {} as any, {} as any, fireAndForgetInvoker),
+      new PropertiesRepository({} as any, {} as any, translateForTest, fireAndForgetInvoker),
       serverTimeHandler,
       {} as UserRepository,
       assetRepository,
       audioRepository,
       translateForTest,
-      undefined,
+      fireAndForgetInvoker,
       undefined,
       userState,
       new ClientState(),

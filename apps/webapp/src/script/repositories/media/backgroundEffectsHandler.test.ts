@@ -22,6 +22,13 @@ import {backgroundEffectsStore} from './useBackgroundEffectsStore';
 import {DEFAULT_BUILTIN_BACKGROUND_ID} from './videoBackgroundEffects';
 import {SELFIE_MULTICLASS_MODEL_PATH, SELFIE_SEGMENTER_MODEL_PATH} from './backgroundEffects/pipe/options';
 import {detectCapabilities} from './backgroundEffects';
+import {createFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
+
+function createBackgroundEffectsHandlerForTest(
+  controller: ConstructorParameters<typeof BackgroundEffectsHandler>[0],
+): BackgroundEffectsHandler {
+  return new BackgroundEffectsHandler(controller, createFireAndForgetInvokerForTest());
+}
 
 // Mocks
 jest.mock('../../util/localStorage', () => {
@@ -94,7 +101,7 @@ describe('BackgroundEffectsHandler', () => {
   }
 
   it('returns original stream if effect is none', async () => {
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
 
     const stream = createMockStream();
 
@@ -105,7 +112,7 @@ describe('BackgroundEffectsHandler', () => {
   });
 
   it('returns original stream if no video track exists', async () => {
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
 
     const stream = createMockStream(false);
 
@@ -115,7 +122,7 @@ describe('BackgroundEffectsHandler', () => {
   });
 
   it('applies blur effect successfully', async () => {
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
 
     handler.setPreferredBackgroundEffect({type: 'blur', level: 'high'});
 
@@ -146,7 +153,7 @@ describe('BackgroundEffectsHandler', () => {
 
     loadBackgroundSource.mockResolvedValue('mock-bg');
 
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
 
     handler.setPreferredBackgroundEffect({
       type: 'virtual',
@@ -177,7 +184,7 @@ describe('BackgroundEffectsHandler', () => {
   });
 
   it('handles controller error gracefully', async () => {
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
 
     handler.setPreferredBackgroundEffect({type: 'blur', level: 'high'});
 
@@ -191,7 +198,7 @@ describe('BackgroundEffectsHandler', () => {
   });
 
   it('falls back to default virtual when custom has no source', () => {
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
 
     handler.setPreferredBackgroundEffect({type: 'custom'});
 
@@ -199,7 +206,7 @@ describe('BackgroundEffectsHandler', () => {
   });
 
   it('saves the performance panel preference to the existing storage key', () => {
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
 
     handler.savePerformancePanelEnabledStateInStore(true);
 
@@ -210,7 +217,7 @@ describe('BackgroundEffectsHandler', () => {
   it('reads the performance panel preference from storage', () => {
     mockStorage.getItem.mockReturnValue('true');
 
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
     handler.setPreferredBackgroundEffect({type: 'blur', level: 'high'});
 
     expect(handler.isBackgroundEffectEnabled()).toBe(true);
@@ -218,7 +225,7 @@ describe('BackgroundEffectsHandler', () => {
   });
 
   it('releases processed stream correctly', async () => {
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
     handler.setPreferredBackgroundEffect({type: 'blur', level: 'high'});
 
     const outputTrack = {stop: jest.fn()};
@@ -235,7 +242,7 @@ describe('BackgroundEffectsHandler', () => {
   });
 
   it('applies the requested quality tier when processing is restarted', async () => {
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
     handler.setPreferredBackgroundEffect({type: 'blur', level: 'high'});
     handler.setQualityTier('performance');
 
@@ -269,7 +276,7 @@ describe('BackgroundEffectsHandler', () => {
   });
 
   it('restores requested privacy configuration when restarted during degradation', async () => {
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
     handler.setPreferredBackgroundEffect({type: 'blur', level: 'high'});
     handler.setQualityTier('privacy');
     backgroundEffectsStore.getState().setEffectiveQualityTier('balanced');
@@ -295,7 +302,7 @@ describe('BackgroundEffectsHandler', () => {
       return null;
     });
 
-    new BackgroundEffectsHandler(mockController);
+    createBackgroundEffectsHandlerForTest(mockController);
 
     expect(backgroundEffectsStore.getState().preferredEffect).toEqual({
       type: 'virtual',
@@ -311,7 +318,7 @@ describe('BackgroundEffectsHandler', () => {
       return null;
     });
 
-    new BackgroundEffectsHandler(mockController);
+    createBackgroundEffectsHandlerForTest(mockController);
 
     expect(backgroundEffectsStore.getState().preferredEffect).toEqual({type: 'none'});
   });
@@ -321,7 +328,7 @@ describe('BackgroundEffectsHandler', () => {
       throw new Error('storage failed');
     });
 
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
     const result = handler.savePerformancePanelEnabledStateInStore(true);
 
     expect(result).toBe(false);
@@ -335,13 +342,13 @@ describe('BackgroundEffectsHandler', () => {
       return null;
     });
 
-    new BackgroundEffectsHandler(mockController);
+    createBackgroundEffectsHandlerForTest(mockController);
 
     expect(backgroundEffectsStore.getState().lastVirtualBackgroundId).toBe('office-1');
   });
 
   it('saves last virtual background ID when a virtual effect is selected', () => {
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
 
     handler.setPreferredBackgroundEffect({type: 'virtual', backgroundId: 'office-2'});
 
@@ -350,7 +357,7 @@ describe('BackgroundEffectsHandler', () => {
   });
 
   it('does not overwrite last virtual background ID when a non-virtual effect is selected', () => {
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
 
     handler.setPreferredBackgroundEffect({type: 'virtual', backgroundId: 'office-2'});
     handler.setPreferredBackgroundEffect({type: 'blur', level: 'high'});
@@ -367,7 +374,7 @@ describe('BackgroundEffectsHandler', () => {
   });
 
   it('writes the requested quality tier to the store even if the controller throws', () => {
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
     mockController.setModelPath.mockImplementation(() => {
       throw new Error('controller failed');
     });
@@ -379,7 +386,7 @@ describe('BackgroundEffectsHandler', () => {
   });
 
   it('sets privacy quality by switching to multiclass model and updating store', () => {
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
 
     handler.setQualityTier('privacy');
 
@@ -389,7 +396,7 @@ describe('BackgroundEffectsHandler', () => {
   });
 
   it('sets balanced quality by switching to segmenter model and updating store', () => {
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
 
     handler.setQualityTier('balanced');
 
@@ -399,7 +406,7 @@ describe('BackgroundEffectsHandler', () => {
   });
 
   it('sets performance quality by switching to segmenter model, enabling performance enhancement and updating store', () => {
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
 
     handler.setQualityTier('performance');
 
@@ -416,7 +423,7 @@ describe('BackgroundEffectsHandler', () => {
       return null;
     });
 
-    new BackgroundEffectsHandler(mockController);
+    createBackgroundEffectsHandlerForTest(mockController);
 
     expect(detectCapabilities).toHaveBeenCalled();
     expect(backgroundEffectsStore.getState().preferredEffect).toEqual({
@@ -435,7 +442,7 @@ describe('BackgroundEffectsHandler', () => {
       return null;
     });
 
-    new BackgroundEffectsHandler(mockController);
+    createBackgroundEffectsHandlerForTest(mockController);
 
     expect(backgroundEffectsStore.getState().preferredEffect).toEqual({type: 'none'});
     expect(mockStorage.setItem).toHaveBeenCalledWith('video-background-effects', JSON.stringify({type: 'none'}));
@@ -451,7 +458,7 @@ describe('BackgroundEffectsHandler', () => {
       return null;
     });
 
-    new BackgroundEffectsHandler(mockController);
+    createBackgroundEffectsHandlerForTest(mockController);
 
     expect(backgroundEffectsStore.getState().preferredEffect).toEqual({type: 'none'});
 
@@ -470,7 +477,7 @@ describe('BackgroundEffectsHandler', () => {
       return null;
     });
 
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
     handler.setPreferredBackgroundEffect({type: 'blur', level: 'high'});
 
     expect(handler.isBackgroundEffectEnabled()).toBe(true);
@@ -485,7 +492,7 @@ describe('BackgroundEffectsHandler', () => {
       return null;
     });
 
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
     handler.setPreferredBackgroundEffect({type: 'blur', level: 'high'});
 
     expect(handler.isBackgroundEffectEnabled()).toBe(true);

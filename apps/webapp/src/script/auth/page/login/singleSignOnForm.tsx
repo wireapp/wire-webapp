@@ -270,7 +270,9 @@ const SingleSignOnFormComponent: FunctionComponent<SingleSignOnFormProps & Conne
       if (!isUndefined(event)) {
         event.preventDefault();
       }
-      void resetAuthError();
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await resetAuthError();
+      });
 
       if (isFetching || codeOrMailInput.current === null) {
         return;
@@ -317,7 +319,7 @@ const SingleSignOnFormComponent: FunctionComponent<SingleSignOnFormProps & Conne
             // Ideal would be to abandon the HashRouter (in the near future) and use something that
             // allows us to pass search query parameters.
             // https://reacttraining.com/react-router/web/api/HashRouter
-            void doNavigate(
+            doNavigate(
               `/auth?${getSearchParams({[QUERY_KEY.DESTINATION_URL]: encodeURIComponent(redirectUrl)})}#${ROUTE.CUSTOM_ENV_REDIRECT}`,
             );
           }
@@ -340,6 +342,7 @@ const SingleSignOnFormComponent: FunctionComponent<SingleSignOnFormProps & Conne
       dispatch,
       doGetDomainInfo,
       doNavigate,
+      fireAndForgetInvoker,
       isEnterpriseLoginV2Enabled,
       isFetching,
       isLinkPasswordModalOpen,
@@ -360,9 +363,11 @@ const SingleSignOnFormComponent: FunctionComponent<SingleSignOnFormProps & Conne
       codeOrMail,
     });
     if (isReadyToSubmit) {
-      void handleSubmit();
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await handleSubmit();
+      });
     }
-  }, [codeOrMail, handleSubmit, initialCode, isFetching, shouldAutoLogin]);
+  }, [codeOrMail, fireAndForgetInvoker, handleSubmit, initialCode, isFetching, shouldAutoLogin]);
 
   const stripPrefix = (prefixedCode: string): string => {
     return prefixedCode.trim().toLowerCase().replace(SSO_CODE_PREFIX, '');

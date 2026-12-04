@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNan, isNonEmptyString, isNullOrUndefined} from '@sindresorhus/is';
 
 import {detectCapabilities, Metrics, QualityMode} from './backgroundEffects';
@@ -103,7 +104,10 @@ export class BackgroundEffectsHandler {
   private saveDebounceTimer: ReturnType<typeof setTimeout> | null = null;
   private currentReleasableStream: ReleasableMediaStream | undefined = undefined;
 
-  constructor(private readonly controller: BackgroundEffectsController) {
+  constructor(
+    private readonly controller: BackgroundEffectsController,
+    private readonly fireAndForgetInvoker: FireAndForgetInvoker,
+  ) {
     this.storage = getStorage();
     backgroundEffectsStore.getState().setIsPerformancePanelEnabled(this.readPerformancePanelEnabledFromStore());
 
@@ -245,7 +249,9 @@ export class BackgroundEffectsHandler {
   }
 
   public applyQuality(quality: QualityMode): void {
-    this.controller.setQuality(quality);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.controller.setQuality(quality);
+    });
   }
 
   public getQuality(): QualityMode {

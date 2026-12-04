@@ -19,6 +19,7 @@
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 
+import {createExecutingFireAndForgetInvokerForTest} from '../../../page/testSupport/rootContextTestSupport';
 import {createBulkJobPollingPolicy} from './common/cellsBackgroundActionPolling/createBulkJobPollingPolicy';
 import {createSharedDriveBackgroundActionController} from './sharedDriveBackgroundActionController';
 import type {observeCellsBackgroundActionJobs} from './common/cellsBackgroundActionPolling/cellsBackgroundActionJobs';
@@ -51,6 +52,7 @@ describe('createSharedDriveBackgroundActionController', () => {
       actionName: 'move' as const,
       status,
       jobUuids: ['job-1'],
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
       cellsRepository: {getBackgroundMoveInfo: jest.fn()},
       clock: createDeterministicClock({initialUnixEpochMicroseconds: 0n}),
       pollingPolicy: createBulkJobPollingPolicy(() => {
@@ -86,6 +88,7 @@ describe('createSharedDriveBackgroundActionController', () => {
       actionName: 'restore',
       status: {...status, action: 'restore', onReview: jest.fn(), isReviewing: true},
       jobUuids: ['job-1'],
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
       cellsRepository: {getBackgroundActionInfo: jest.fn()},
       clock: createDeterministicClock({initialUnixEpochMicroseconds: 0n}),
       pollingPolicy: createBulkJobPollingPolicy(() => {
@@ -113,6 +116,7 @@ describe('createSharedDriveBackgroundActionController', () => {
       actionName: 'move',
       status,
       jobUuids: ['job-1'],
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
       cellsRepository: {getBackgroundMoveInfo: jest.fn()},
       clock: createDeterministicClock({initialUnixEpochMicroseconds: 0n}),
       pollingPolicy: createBulkJobPollingPolicy(() => {
@@ -140,6 +144,7 @@ describe('createSharedDriveBackgroundActionController', () => {
       actionName: 'delete',
       status: moveToBinStatus,
       jobUuids: ['delete-job'],
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
       cellsRepository: {getBackgroundActionInfo: jest.fn()},
       clock: createDeterministicClock({initialUnixEpochMicroseconds: 0n}),
       pollingPolicy: createBulkJobPollingPolicy(() => {

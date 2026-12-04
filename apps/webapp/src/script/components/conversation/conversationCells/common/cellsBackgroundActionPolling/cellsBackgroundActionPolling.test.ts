@@ -22,6 +22,7 @@ import {JobsTaskStatus} from 'cells-sdk-ts';
 import {waitFor} from '@testing-library/react';
 import {noop} from 'noop-esm';
 import {Maybe, Task, task} from 'true-myth';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../page/testSupport/rootContextTestSupport';
 
 import {pollCellsBackgroundActionJobs, type CellsBackgroundActionPollingOptions} from './cellsBackgroundActionPolling';
 
@@ -30,6 +31,7 @@ const createPollingOptions = (
   overrides: Partial<CellsBackgroundActionPollingOptions> = {},
 ): CellsBackgroundActionPollingOptions => {
   return {
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
     jobUuids: ['job-1'],
     readStatus: jest.fn(() => {
       return Task.resolve(Maybe.just(JobsTaskStatus.Finished));

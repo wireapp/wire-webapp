@@ -114,13 +114,15 @@ export const DetailViewModal: FunctionComponent<DetailViewModalProps> = ({
   };
 
   const onDownloadClick = (message: ContentMessage): void => {
-    return message.download(assetRepository);
+    return message.download(assetRepository, fireAndForgetInvoker);
   };
 
   const loadImage = (contentMessage: ContentMessage): void => {
     setIsImageVisible(false);
 
-    assetRepository.load((contentMessage.getFirstAsset() as MediumImage).resource()).then(blob => {
+    fireAndForgetInvoker.fireAndForget(async () => {
+      const blob = await assetRepository.load((contentMessage.getFirstAsset() as MediumImage).resource());
+
       if (!isNullOrUndefined(blob)) {
         setImageSrc(window.URL.createObjectURL(blob));
         setIsImageVisible(true);
@@ -257,12 +259,13 @@ export const DetailViewModal: FunctionComponent<DetailViewModalProps> = ({
     const isExpectedId = !isNullOrUndefined(conversationEntity) ? conversationId === conversationEntity.id : false;
 
     if (!isExpectedId) {
-      conversationRepository.getConversationById({domain: '', id: conversationId}).then(conversation => {
+      fireAndForgetInvoker.fireAndForget(async () => {
+        const conversation = await conversationRepository.getConversationById({domain: '', id: conversationId});
         setConversationEntity(conversation);
-        getAllImages(conversation);
+        await getAllImages(conversation);
       });
     }
-  }, []);
+  }, [fireAndForgetInvoker]);
 
   const modalId = 'detail-view';
 

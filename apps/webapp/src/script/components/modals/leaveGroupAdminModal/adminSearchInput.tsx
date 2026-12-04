@@ -20,6 +20,7 @@
 import type {FunctionComponent} from 'react';
 
 import type {JSX} from '@emotion/react/jsx-runtime';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNullOrUndefined} from '@sindresorhus/is';
 import {FormatOptionLabelMeta} from 'react-select';
 
@@ -45,6 +46,7 @@ import {Avatar, AVATAR_SIZE} from '../../avatar';
 
 interface AdminSearchInputProps {
   readonly translate: Translate;
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
   clearContent: boolean;
   eligibleUsers: User[];
   selectedUser: User | null;
@@ -54,6 +56,7 @@ interface AdminSearchInputProps {
 
 export const AdminSearchInput: FunctionComponent<AdminSearchInputProps> = ({
   translate,
+  fireAndForgetInvoker,
   clearContent,
   eligibleUsers,
   selectedUser,
@@ -92,7 +95,14 @@ export const AdminSearchInput: FunctionComponent<AdminSearchInputProps> = ({
 
     return (
       <div style={optionRowStyles}>
-        <Avatar avatarSize={AVATAR_SIZE.SMALL} participant={user} aria-hidden="true" css={optionAvatarStyles} />
+        <Avatar
+          avatarSize={AVATAR_SIZE.SMALL}
+          participant={user}
+          fireAndForgetInvoker={fireAndForgetInvoker}
+          translateFunction={translate}
+          aria-hidden="true"
+          css={optionAvatarStyles}
+        />
         <span style={optionTextColumnStyles}>
           <span style={userNameStyles}>{user.name()}</span>
           <span style={userHandleStyles}>{user.handle}</span>

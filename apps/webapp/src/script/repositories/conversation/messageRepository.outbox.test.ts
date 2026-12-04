@@ -82,9 +82,9 @@ function buildMessageRepositoryParts(outbox?: Outbox): MessageRepositoryParts {
   );
   conversationState.conversations([selfConversation, conversation]);
   const eventService = new EventService(createSimpleStorage(new Map()));
-  const eventRepository = new EventRepository(eventService, {} as any, {} as any, {} as any);
-  const send = jest.fn();
   const invoker = createFireAndForgetInvoker({reportError: jest.fn()});
+  const eventRepository = new EventRepository(eventService, {} as any, {} as any, invoker);
+  const send = jest.fn();
 
   const repository = new MessageRepository(
     () => {
@@ -92,14 +92,14 @@ function buildMessageRepositoryParts(outbox?: Outbox): MessageRepositoryParts {
     },
     new CryptographyRepository({} as any),
     eventRepository,
-    new PropertiesRepository({} as any, {} as any, translateForTest),
+    new PropertiesRepository({} as any, {} as any, translateForTest, invoker),
     serverTimeHandler,
     {} as UserRepository,
     {} as AssetRepository,
     new AudioRepository(),
     translateForTest,
-    outbox,
     invoker,
+    outbox,
     userState,
     clientState,
     conversationState,

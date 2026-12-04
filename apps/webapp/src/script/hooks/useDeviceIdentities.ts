@@ -19,6 +19,7 @@
 
 import {useCallback, useEffect, useState} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNonEmptyString, isTruthy, isUndefined} from '@sindresorhus/is';
 import {noop} from 'noop-esm';
 import {container} from 'tsyringe';
@@ -34,11 +35,15 @@ type UserIdentityState = {
   getDeviceIdentity: (deviceId: string) => WireIdentity | undefined;
 };
 
-export const useUserIdentity = (
-  userId: QualifiedId,
-  groupId?: string,
-  updateAfterEnrollment?: boolean,
-): UserIdentityState => {
+type UseUserIdentityOptions = {
+  readonly userId: QualifiedId;
+  readonly groupId?: string;
+  readonly updateAfterEnrollment?: boolean;
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
+};
+
+export function useUserIdentity(options: UseUserIdentityOptions): UserIdentityState {
+  const {userId, groupId, updateAfterEnrollment, fireAndForgetInvoker} = options;
   const core = container.resolve(Core);
   const [deviceIdentities, setDeviceIdentities] = useState<WireIdentity[] | undefined>();
   const getDeviceIdentity = (deviceId: string): WireIdentity | undefined => {
@@ -58,21 +63,28 @@ export const useUserIdentity = (
     /**
      * Dont check the userId directly, as it is a object that changes on every render, will cause infinite loop
      */
-  }, [groupId, userId.id, userId.domain]);
+  }, [core, groupId, userId.id, userId.domain]);
 
   useEffect(() => {
-    void refreshDeviceIdentities();
-  }, [refreshDeviceIdentities]);
+    fireAndForgetInvoker.fireAndForget(refreshDeviceIdentities);
+  }, [fireAndForgetInvoker, refreshDeviceIdentities]);
 
   useEffect(() => {
     if (updateAfterEnrollment !== true) {
       return noop;
     }
-    E2EIHandler.getInstance().on('deviceStatusUpdated', refreshDeviceIdentities);
+
+    function refreshAfterEnrollment(): void {
+      fireAndForgetInvoker.fireAndForget(refreshDeviceIdentities);
+    }
+
+    const enrollmentHandler = E2EIHandler.getInstance();
+    enrollmentHandler.on('deviceStatusUpdated', refreshAfterEnrollment);
+
     return () => {
-      E2EIHandler.getInstance().off('deviceStatusUpdated', refreshDeviceIdentities);
+      enrollmentHandler.off('deviceStatusUpdated', refreshAfterEnrollment);
     };
-  }, [refreshDeviceIdentities, updateAfterEnrollment]);
+  }, [fireAndForgetInvoker, refreshDeviceIdentities, updateAfterEnrollment]);
 
   let status: MLSStatuses | undefined;
   if (isUndefined(deviceIdentities)) {
@@ -93,4 +105,4 @@ export const useUserIdentity = (
     status,
     getDeviceIdentity,
   };
-};
+}

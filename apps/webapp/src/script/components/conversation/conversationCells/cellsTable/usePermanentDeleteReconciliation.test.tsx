@@ -20,8 +20,10 @@
 import {act, renderHook, waitFor} from '@testing-library/react';
 import {JobsTaskStatus} from 'cells-sdk-ts';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
+import {isUndefined} from '@sindresorhus/is';
 import type {CellsRepository} from '../../../../repositories/cells/cellsRepository';
 import type {SharedDriveMoveStatus} from '../sharedDriveUploadStatusContext';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../page/testSupport/rootContextTestSupport';
 
 import {
   usePermanentDeleteReconciliation,
@@ -73,6 +75,7 @@ const createOptions = (): ReconciliationTestSetup => {
   const options = {
     cellsRepository,
     clock,
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
     isCurrentScope: () => {
       return true;
     },
@@ -342,11 +345,16 @@ describe('usePermanentDeleteReconciliation', () => {
 
   it('does not let a stale manual refresh rejection clear the next review deadline', async () => {
     const {clock, onRefreshAndReportSuccess, reportError, options} = createOptions();
+    let shouldDeferManualRefreshes = false;
     const pendingRefreshes: Array<{
       resolve: (wasSuccessful: boolean) => void;
       reject: (error: Error) => void;
     }> = [];
     onRefreshAndReportSuccess.mockImplementation(() => {
+      if (!shouldDeferManualRefreshes) {
+        return Promise.resolve(true);
+      }
+
       return new Promise((resolve, reject) => {
         pendingRefreshes.push({resolve, reject});
       });
@@ -364,18 +372,20 @@ describe('usePermanentDeleteReconciliation', () => {
 
     await act(async () => {
       clock.advanceByMilliseconds(19_999);
-      await Promise.resolve();
+      await options.fireAndForgetInvoker.waitUntilAllSettled();
     });
     expect(result.current.isReconciling).toBe(true);
 
     await act(async () => {
       clock.advanceByMilliseconds(1);
-      await Promise.resolve();
+      await options.fireAndForgetInvoker.waitUntilAllSettled();
     });
     expect(result.current.isReconciling).toBe(false);
 
+    shouldDeferManualRefreshes = true;
+    let firstManualRefresh: Promise<void> = Promise.resolve();
     await act(async () => {
-      void result.current.refreshReview();
+      firstManualRefresh = result.current.refreshReview();
       await Promise.resolve();
     });
     expect(result.current.isRefreshingReview).toBe(true);
@@ -387,15 +397,20 @@ describe('usePermanentDeleteReconciliation', () => {
       expect(result.current.isRefreshingReview).toBe(false);
     });
 
+    let secondManualRefresh: Promise<void> = Promise.resolve();
     await act(async () => {
-      void result.current.refreshReview();
+      secondManualRefresh = result.current.refreshReview();
       await Promise.resolve();
     });
     expect(result.current.isRefreshingReview).toBe(true);
     const staleRefreshError = new Error('expired manual refresh failed');
+    const firstRefreshSettlement = pendingRefreshes.at(0);
+    if (isUndefined(firstRefreshSettlement)) {
+      throw new Error('Expected the first manual refresh to be pending');
+    }
     await act(async () => {
-      pendingRefreshes[1].reject(staleRefreshError);
-      await Promise.resolve();
+      firstRefreshSettlement.reject(staleRefreshError);
+      await firstManualRefresh;
     });
 
     expect(reportError).toHaveBeenCalledWith(staleRefreshError);
@@ -409,7 +424,12 @@ describe('usePermanentDeleteReconciliation', () => {
 
     await act(async () => {
       clock.advanceByMilliseconds(1);
-      await Promise.resolve();
+      const secondRefreshSettlement = pendingRefreshes.at(1);
+      if (isUndefined(secondRefreshSettlement)) {
+        throw new Error('Expected the second manual refresh to be pending');
+      }
+      secondRefreshSettlement.resolve(true);
+      await secondManualRefresh;
     });
     expect(result.current.isRefreshingReview).toBe(false);
   });

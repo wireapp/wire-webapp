@@ -34,6 +34,7 @@ import {$createMentionNode, MentionNode} from '../../nodes/mentionNode';
 import {markdownTransformers} from '../../utils/markdownTransformers';
 import {createWireLexicalEditorTestHarness} from '../../testSupport/createWireLexicalEditorTestHarness';
 import {DraftStatePlugin} from './draftStatePlugin';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../page/testSupport/rootContextTestSupport';
 
 type EditorCapturePluginProps = {
   readonly onReady: (editor: LexicalEditor) => void;
@@ -135,7 +136,10 @@ function renderDraftStatePlugin(draftState: DraftState): Result<DraftStatePlugin
   render(
     <LexicalComposer initialConfig={{...editorConfig, onError: throwEditorError}}>
       <EditorCapturePlugin onReady={captureEditor} />
-      <DraftStatePlugin loadDraftState={loadDraftState} />
+      <DraftStatePlugin
+        loadDraftState={loadDraftState}
+        fireAndForgetInvoker={createExecutingFireAndForgetInvokerForTest()}
+      />
     </LexicalComposer>,
   );
 

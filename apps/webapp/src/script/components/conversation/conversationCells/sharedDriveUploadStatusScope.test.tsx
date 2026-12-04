@@ -21,6 +21,7 @@ import type {ReactElement, ReactNode} from 'react';
 
 import {act, render, renderHook, screen} from '@testing-library/react';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../page/testSupport/rootContextTestSupport';
 import userEvent from '@testing-library/user-event';
 import {Maybe, maybe} from 'true-myth';
 
@@ -120,6 +121,7 @@ describe('SharedDriveUploadStatusScope', () => {
         actionName: 'move',
         status,
         jobUuids: ['job-1'],
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
         cellsRepository: {getBackgroundMoveInfo},
         clock: createDeterministicClock({initialUnixEpochMicroseconds: 0n}),
         pollingPolicy: createBulkJobPollingPolicy(() => {

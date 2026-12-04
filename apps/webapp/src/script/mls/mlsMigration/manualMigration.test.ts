@@ -66,12 +66,10 @@ const arrange = (protocol = CONVERSATION_PROTOCOL.PROTEUS): ManualMigrationTestF
         return ConversationMapper.updateProperties(current, {protocol: next, groupId: 'group'});
       },
     ),
-    tryEstablishingMLSGroup: jest.fn(async (options: EstablishManualMLSGroupOptions) => {
-      void options;
+    tryEstablishingMLSGroup: jest.fn(async (_: EstablishManualMLSGroupOptions) => {
       return asyncNoop();
     }),
-    safeEnsureConversationExists: jest.fn((options: EnsureManualConversationOptions) => {
-      void options;
+    safeEnsureConversationExists: jest.fn((_: EnsureManualConversationOptions) => {
       return task.resolve().map(noop);
     }),
   };

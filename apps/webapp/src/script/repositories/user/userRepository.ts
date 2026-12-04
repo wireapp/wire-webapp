@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNonEmptyString, isNullOrUndefined, isUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
@@ -145,6 +146,7 @@ export class UserRepository extends TypedEventEmitter<Events> {
     serverTimeHandler: ServerTimeHandler,
     private readonly propertyRepository: PropertiesRepository,
     private readonly translate: Translate,
+    private readonly fireAndForgetInvoker: FireAndForgetInvoker,
     private readonly userState = container.resolve(UserState),
     private readonly teamState = container.resolve(TeamState),
   ) {
@@ -190,7 +192,9 @@ export class UserRepository extends TypedEventEmitter<Events> {
         await this.updateUser({id: from, domain: fromDomain ?? ''}, updates);
         break;
       case USER_EVENT.LEGAL_HOLD_REQUEST: {
-        this.onLegalHoldRequest(eventJson);
+        this.fireAndForgetInvoker.fireAndForget(async () => {
+          await this.onLegalHoldRequest(eventJson);
+        });
         break;
       }
       case USER_EVENT.LEGAL_HOLD_DISABLE: {
@@ -537,9 +541,11 @@ export class UserRepository extends TypedEventEmitter<Events> {
    * Update clients for given user.
    */
   private readonly updateClientsFromUser = (userId: QualifiedId, clientEntities: ClientEntity[]): void => {
-    this.getUserById(userId).then(userEntity => {
-      userEntity.devices(clientEntities);
-      amplify.publish(WebAppEvents.USER.CLIENTS_UPDATED, userId);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.getUserById(userId).then(userEntity => {
+        userEntity.devices(clientEntities);
+        amplify.publish(WebAppEvents.USER.CLIENTS_UPDATED, userId);
+      });
     });
   };
 
@@ -857,7 +863,9 @@ export class UserRepository extends TypedEventEmitter<Events> {
 
     if (shouldRefreshUser && !isNullOrUndefined(localUser)) {
       // Trigger a refresh of the supported protocols in the background. No need to await for this one.
-      void this.refreshUserSupportedProtocols(localUser);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.refreshUserSupportedProtocols(localUser);
+      });
     }
 
     if (!isNullOrUndefined(localSupportedProtocols)) {
@@ -978,7 +986,14 @@ export class UserRepository extends TypedEventEmitter<Events> {
     const userIds = this.userState.users().map(user => {
       return user.qualifiedId;
     });
-    void this.refreshUsers(userIds);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      const userUpdates = await this.refreshUsers(userIds);
+      for (const userUpdate of userUpdates) {
+        this.fireAndForgetInvoker.fireAndForget(() => {
+          return userUpdate;
+        });
+      }
+    });
   };
 
   /**

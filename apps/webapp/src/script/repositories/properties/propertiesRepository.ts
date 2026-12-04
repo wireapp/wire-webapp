@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import createDeepmerge from '@fastify/deepmerge';
 import {isNan, isPlainObject} from '@sindresorhus/is';
 import {amplify} from 'amplify';
@@ -96,6 +97,7 @@ export class PropertiesRepository {
     propertiesService: PropertiesService,
     selfService: SelfService,
     private readonly translate: Translate,
+    private readonly fireAndForgetInvoker: FireAndForgetInvoker,
   ) {
     this.propertiesService = propertiesService;
     this.selfService = selfService;
@@ -317,8 +319,10 @@ export class PropertiesRepository {
           ? this.savePreferenceTemporaryGuestAccount(propertiesType, updatedPreference)
           : this.savePreferenceActivatedAccount(propertiesType, updatedPreference);
 
-      void savePromise.then(() => {
-        return this.publishPropertyUpdate(propertiesType, updatedPreference);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await savePromise.then(() => {
+          return this.publishPropertyUpdate(propertiesType, updatedPreference);
+        });
       });
     }
   }

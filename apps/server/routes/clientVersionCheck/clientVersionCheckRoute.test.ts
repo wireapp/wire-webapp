@@ -1,4 +1,6 @@
-import {Router, type Request, type Response} from 'express';
+import {isFunction} from '@sindresorhus/is';
+import {Router, type Request, type RequestHandler, type Response} from 'express';
+import {arrayFirst, assertDefined} from 'ts-extras';
 
 import {createBuildMetadata, type BuildMetadata} from '../../configuration/buildMetadata';
 import {generateConfig as generateClientConfig} from '../../configuration/client.config';
@@ -15,71 +17,101 @@ type ClientVersionCheckRouteOverrides = {
 
 type FakeResponse = {
   readonly response: Response;
-  readonly sendStatus: jest.Mock;
-  readonly set: jest.Mock;
-  readonly status: jest.Mock;
-  readonly json: jest.Mock;
+  readonly sentStatusCodes: number[];
+  readonly statusCodes: number[];
+  readonly jsonBodies: unknown[];
 };
 
 type InvokedRoute = FakeResponse & {
-  readonly requestHeader: jest.Mock;
+  readonly requestHeaderNames: string[];
 };
 
 type InvokeRouteOptions = ClientVersionCheckRouteOverrides & {
   readonly clientAssetVersion: string | undefined;
 };
 
+type RouteRegistration = {
+  readonly routePath: string;
+  readonly routeHandler: RequestHandler;
+};
+
 type ClientVersionCheckRouteTestDependencies = Parameters<typeof createClientVersionCheckRoute>[0] & {
-  readonly get: jest.Mock;
+  readonly routeRegistrations: RouteRegistration[];
 };
 
 function createClientVersionCheckRouteDependencies(
   overrides: ClientVersionCheckRouteOverrides = {},
 ): ClientVersionCheckRouteTestDependencies {
-  const get = jest.fn();
-  const router = {get} as unknown as Router;
+  const routeRegistrations: RouteRegistration[] = [];
+  const router = {
+    get(routePath: string, routeHandler: RequestHandler): Router {
+      routeRegistrations.push({routePath, routeHandler});
+
+      return router as unknown as Router;
+    },
+  } as unknown as Router;
 
   return {
-    get,
     router,
+    routeRegistrations,
     deployedAssetVersion: overrides.deployedAssetVersion ?? 'main-deployed',
     isClientVersionEnforcementEnabled: overrides.isClientVersionEnforcementEnabled ?? false,
   };
 }
 
 function createFakeResponse(): FakeResponse {
-  const sendStatus = jest.fn();
-  const json = jest.fn();
-  const status = jest.fn().mockReturnValue({json});
-  const set = jest.fn().mockImplementation(() => {
-    return responseShape;
-  });
-  const responseShape = {sendStatus, set, status};
+  const sentStatusCodes: number[] = [];
+  const statusCodes: number[] = [];
+  const jsonBodies: unknown[] = [];
+  const responseShape = {
+    sendStatus(statusCode: number): Response {
+      sentStatusCodes.push(statusCode);
+
+      return responseShape as unknown as Response;
+    },
+    set(): Response {
+      return responseShape as unknown as Response;
+    },
+    status(statusCode: number): Response {
+      statusCodes.push(statusCode);
+
+      return responseShape as unknown as Response;
+    },
+    json(body: unknown): Response {
+      jsonBodies.push(body);
+
+      return responseShape as unknown as Response;
+    },
+  };
 
   return {
     response: responseShape as unknown as Response,
-    sendStatus,
-    set,
-    status,
-    json,
+    sentStatusCodes,
+    statusCodes,
+    jsonBodies,
   };
 }
 
 function invokeClientVersionCheckRoute(options: InvokeRouteOptions): InvokedRoute {
   const fakeResponse = createFakeResponse();
-  const requestHeader = jest.fn().mockReturnValue(options.clientAssetVersion);
+  const requestHeaderNames: string[] = [];
   const fakeRequest = {
-    header: requestHeader,
+    header(headerName: string): string | undefined {
+      requestHeaderNames.push(headerName);
+
+      return options.clientAssetVersion;
+    },
   } as unknown as Request;
   const dependencies = createClientVersionCheckRouteDependencies(options);
 
-  dependencies.get.mockImplementation((_routePath, routeHandler) => {
-    routeHandler(fakeRequest, fakeResponse.response);
+  createClientVersionCheckRoute(dependencies);
+  const routeRegistration = arrayFirst(dependencies.routeRegistrations);
+  assertDefined(routeRegistration, 'Expected the client version check route to be registered');
+  routeRegistration.routeHandler(fakeRequest, fakeResponse.response, () => {
+    return undefined;
   });
 
-  createClientVersionCheckRoute(dependencies);
-
-  return {...fakeResponse, requestHeader};
+  return {...fakeResponse, requestHeaderNames};
 }
 
 describe('/client-version-check', () => {
@@ -88,7 +120,12 @@ describe('/client-version-check', () => {
 
     createClientVersionCheckRoute(dependencies);
 
-    expect(dependencies.get).toHaveBeenNthCalledWith(1, '/client-version-check', expect.any(Function));
+    const registeredRoutePaths = dependencies.routeRegistrations.map(routeRegistration => {
+      return routeRegistration.routePath;
+    });
+
+    expect(registeredRoutePaths).toStrictEqual(['/client-version-check']);
+    expect(isFunction(arrayFirst(dependencies.routeRegistrations)?.routeHandler)).toBe(true);
   });
 
   it.each([undefined, '', '   '])(
@@ -96,7 +133,7 @@ describe('/client-version-check', () => {
     clientAssetVersion => {
       const fakeResponse = invokeClientVersionCheckRoute({clientAssetVersion});
 
-      expect(fakeResponse.sendStatus).toHaveBeenNthCalledWith(1, 400);
+      expect(fakeResponse.sentStatusCodes).toStrictEqual([400]);
     },
   );
 
@@ -109,8 +146,8 @@ describe('/client-version-check', () => {
         isClientVersionEnforcementEnabled: false,
       });
 
-      expect(fakeResponse.sendStatus).toHaveBeenNthCalledWith(1, 200);
-      expect(fakeResponse.status).not.toHaveBeenCalled();
+      expect(fakeResponse.sentStatusCodes).toStrictEqual([200]);
+      expect(fakeResponse.statusCodes).toStrictEqual([]);
     },
   );
 
@@ -122,7 +159,7 @@ describe('/client-version-check', () => {
       isClientVersionEnforcementEnabled: true,
     });
 
-    expect(fakeResponse.sendStatus).toHaveBeenNthCalledWith(1, 200);
+    expect(fakeResponse.sentStatusCodes).toStrictEqual([200]);
   });
 
   it.each([
@@ -152,9 +189,9 @@ describe('/client-version-check', () => {
       isClientVersionEnforcementEnabled: true,
     });
 
-    expect(fakeResponse.status).toHaveBeenNthCalledWith(1, 426);
-    expect(fakeResponse.json).toHaveBeenNthCalledWith(1, {action: 'reload'});
-    expect(fakeResponse.sendStatus).not.toHaveBeenCalled();
+    expect(fakeResponse.statusCodes).toStrictEqual([426]);
+    expect(fakeResponse.jsonBodies).toStrictEqual([{action: 'reload'}]);
+    expect(fakeResponse.sentStatusCodes).toStrictEqual([]);
   });
 
   it('accepts the asset identity produced by the shared build metadata and client configuration contract', () => {
@@ -181,7 +218,7 @@ describe('/client-version-check', () => {
     });
 
     expect(clientConfiguration.ASSET_VERSION).toBe(buildMetadata.assetVersion);
-    expect(fakeResponse.requestHeader).toHaveBeenCalledWith(clientAssetVersionHeaderName);
-    expect(fakeResponse.sendStatus).toHaveBeenNthCalledWith(1, 200);
+    expect(fakeResponse.requestHeaderNames).toStrictEqual([clientAssetVersionHeaderName]);
+    expect(fakeResponse.sentStatusCodes).toStrictEqual([200]);
   });
 });

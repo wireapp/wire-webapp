@@ -38,6 +38,7 @@ import {translateForTest} from '../../../util/test/translateForTest';
 import {setStrings, translate} from '../../../util/localizerUtil';
 import {splitFingerprint} from '../../../util/stringUtil';
 import {
+  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
@@ -50,9 +51,17 @@ import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList
 const userRepository = {} as UserRepository;
 const testFactory = new TestFactory();
 const rootProviderWrapper = createRootProviderWrapperForTest(
-  createRootContextValueForTest({translate: translateForTest}),
+  createRootContextValueForTest({
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+    translate: translateForTest,
+  }),
 );
-const translationRootProviderWrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate}));
+const translationRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+    translate,
+  }),
+);
 
 type TranslationTestFunction = () => void | Promise<void>;
 type IsolatedTranslationTestFunction = () => Promise<void>;

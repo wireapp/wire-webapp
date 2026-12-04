@@ -242,12 +242,10 @@ describe('MessageRepository routes changes through the outbox', () => {
       seedMessage(parts, {messageId: 'message-2', queuedSeq: 2});
       await startOutbox(parts);
 
-      void parts.repository.startEditing(createMessage(parts, 'message-1'));
-      await parts.clock.settle();
+      await Promise.all([parts.repository.startEditing(createMessage(parts, 'message-1')), parts.clock.settle()]);
       expect(snapshotOf(parts.store, 'message-1')?.state).toBe('on-hold');
 
-      void parts.repository.startEditing(createMessage(parts, 'message-2'));
-      await parts.clock.settle();
+      await Promise.all([parts.repository.startEditing(createMessage(parts, 'message-2')), parts.clock.settle()]);
       expect(snapshotOf(parts.store, 'message-1')?.state).toBe('queued');
       expect(snapshotOf(parts.store, 'message-2')?.state).toBe('on-hold');
     });
@@ -256,8 +254,7 @@ describe('MessageRepository routes changes through the outbox', () => {
       seedMessage(parts, {messageId: 'message-1'});
       await startOutbox(parts);
       const message = createMessage(parts, 'message-1');
-      void parts.repository.startEditing(message);
-      await parts.clock.settle();
+      await Promise.all([parts.repository.startEditing(message), parts.clock.settle()]);
 
       await parts.repository.sendMessageEdit(parts.conversation, 'new', message, []);
 
@@ -301,8 +298,7 @@ describe('MessageRepository routes changes through the outbox', () => {
       await parts.clock.settle();
       expect(snapshotOf(parts.store, 'message-1')?.state).toBe('on-hold');
 
-      void parts.repository.startEditing(createMessage(parts, 'message-2'));
-      await parts.clock.settle();
+      await Promise.all([parts.repository.startEditing(createMessage(parts, 'message-2')), parts.clock.settle()]);
 
       expect(snapshotOf(parts.store, 'message-1')?.state).toBe('queued');
       expect(snapshotOf(parts.store, 'message-2')?.state).toBe('on-hold');
@@ -369,12 +365,13 @@ describe('MessageRepository routes changes through the outbox', () => {
         const failSending = await startSending();
         const message = createMessage(parts, 'message-1');
         // The outbox answers holding a message being sent once the attempt ends.
-        void parts.repository.startEditing(message);
+        const editingStarted = parts.repository.startEditing(message);
         await parts.clock.settle();
 
         await parts.repository.sendMessageEdit(parts.conversation, 'new', message, []);
         failSending();
         await parts.clock.settle();
+        await editingStarted;
 
         await expectSentAfterRetry();
       });
@@ -382,12 +379,13 @@ describe('MessageRepository routes changes through the outbox', () => {
       it('is released when its attempt ends, though showing the edit gave the message the id of the edit', async () => {
         const failSending = await startSending();
         const message = createMessage(parts, 'message-1');
-        void parts.repository.startEditing(message);
+        const editingStarted = parts.repository.startEditing(message);
         await parts.clock.settle();
         await parts.repository.sendMessageEdit(parts.conversation, 'new', message, []);
         message.id = 'edit-of-message-1'; // as the event mapper does when the edit is shown
         failSending();
         await parts.clock.settle();
+        await editingStarted;
 
         await expectSentAfterRetry();
       });

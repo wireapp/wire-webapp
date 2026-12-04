@@ -182,11 +182,12 @@ export class GenericMessageMapper {
         };
       }
       case GenericMessageType.HIDDEN: {
-        const {conversationId, messageId} = genericMessage[GenericMessageType.HIDDEN];
+        const {conversationId, messageId, qualifiedConversationId} = genericMessage[GenericMessageType.HIDDEN];
 
         const content: HiddenContent = {
           conversationId,
           messageId,
+          qualifiedConversationId,
         };
 
         return {

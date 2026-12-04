@@ -139,7 +139,7 @@ const LegalHoldModal: FC<LegalHoldModalProps> = ({
   cryptographyRepository,
   messageRepository,
 }) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const skipShowUsersRef = useRef(false);
 
   const {
@@ -318,15 +318,19 @@ const LegalHoldModal: FC<LegalHoldModalProps> = ({
 
   useEffect(() => {
     if (type !== null) {
-      void checkLegalHoldState();
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await checkLegalHoldState();
+      });
     }
-  }, [type, checkLegalHoldState]);
+  }, [type, checkLegalHoldState, fireAndForgetInvoker]);
 
   useEffect(() => {
     if (isPending && isOpen && isRequest) {
-      void showRequestModal();
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await showRequestModal();
+      });
     }
-  }, [isPending, showRequestModal, isOpen, isRequest]);
+  }, [isPending, showRequestModal, isOpen, isRequest, fireAndForgetInvoker]);
 
   // Show users
   const getLegalHoldUsers = useCallback(async () => {
@@ -371,9 +375,11 @@ const LegalHoldModal: FC<LegalHoldModalProps> = ({
 
   useEffect(() => {
     if (isOpen && isUsers) {
-      void getLegalHoldUsers();
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await getLegalHoldUsers();
+      });
     }
-  }, [getLegalHoldUsers, isOpen, isUsers]);
+  }, [getLegalHoldUsers, isOpen, isUsers, fireAndForgetInvoker]);
 
   return (
     <ModalComponent

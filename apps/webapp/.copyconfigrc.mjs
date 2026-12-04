@@ -17,17 +17,20 @@
  *
  */
 
-const {execSync} = require('child_process');
-const path = require('path');
+import {execSync} from 'node:child_process';
+import path from 'node:path';
 
-const rootDir = path.join(__dirname, '..', '..');
-const pkg = require(path.join(rootDir, 'package.json'));
-const appConfigPkg = require('./app-config/package.json');
+import dotenv from 'dotenv';
 
-const {selectConfiguration} = require('./bin/configurationSelection');
+import appPackage from './app-config/package.json' with {type: 'json'};
+import rootPackage from '../../package.json' with {type: 'json'};
+import {selectConfiguration} from './bin/configurationSelection.mjs';
+
+const rootDirectory = path.resolve(import.meta.dirname, '../..');
+
 // Load repository environment files for direct setup calls too.
-require('dotenv').config({
-  path: [path.join(__dirname, '.env'), path.join(rootDir, '.env')],
+dotenv.config({
+  path: [path.join(import.meta.dirname, '.env'), path.join(rootDirectory, '.env')],
   quiet: true,
 });
 
@@ -38,7 +41,7 @@ require('dotenv').config({
 function readCurrentTag() {
   try {
     return execSync('git tag -l --points-at HEAD').toString().trim();
-  } catch (error) {
+  } catch {
     return '';
   }
 }
@@ -60,17 +63,17 @@ console.info(configurationSelectionLog);
 
 const repositoryUrl =
   configurationSelection.repositoryUrl === undefined
-    ? appConfigPkg.dependencies[configurationSelection.configurationDependencyKey]
+    ? appPackage.dependencies[configurationSelection.configurationDependencyKey]
     : configurationSelection.repositoryUrl;
 const repositoryUrlForLog =
   configurationSelection.repositoryUrl === undefined ? repositoryUrl : 'provided by FORCED_CONFIG_URL (redacted)';
 
 console.info(`Resolved repository URL: ${repositoryUrlForLog}`);
 
-module.exports = {
+export default {
   files: {
-    [`${pkg.name}/content/**`]: 'resource/',
-    [`${pkg.name}/.env.defaults`]: path.join(rootDir, '.env.defaults'),
+    [`${rootPackage.name}/content/**`]: 'resource/',
+    [`${rootPackage.name}/.env.defaults`]: path.join(rootDirectory, '.env.defaults'),
   },
   repositoryUrl,
 };

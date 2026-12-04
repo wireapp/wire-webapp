@@ -17,6 +17,8 @@
  *
  */
 
+import {spyOn} from '@vitest/spy';
+
 import {AvailableMessageContent, MessageHashService} from './messageHashService';
 
 describe('MessageHashService', () => {
@@ -28,13 +30,17 @@ describe('MessageHashService', () => {
 
       const messageHashService = new MessageHashService(content);
 
-      jest.spyOn(messageHashService as any, 'getTextBytes');
-      jest.spyOn(messageHashService as any, 'getLocationBytes');
+      const byteReaders = messageHashService as unknown as {
+        getTextBytes: MessageHashService['getTextBytes'];
+        getLocationBytes: MessageHashService['getLocationBytes'];
+      };
+      const getTextBytes = spyOn(byteReaders, 'getTextBytes');
+      const getLocationBytes = spyOn(byteReaders, 'getLocationBytes');
 
       messageHashService.getHash();
 
-      expect(messageHashService['getTextBytes']).toHaveBeenCalled();
-      expect(messageHashService['getLocationBytes']).not.toHaveBeenCalled();
+      expect(getTextBytes).toHaveBeenCalled();
+      expect(getLocationBytes).not.toHaveBeenCalled();
     });
 
     it('correctly creates a timestamp bytes buffer.', () => {

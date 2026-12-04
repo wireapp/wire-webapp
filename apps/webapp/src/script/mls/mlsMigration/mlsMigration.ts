@@ -17,7 +17,7 @@
  *
  */
 
-import {isNonEmptyString} from '@sindresorhus/is';
+import {isNonEmptyString, isUndefined} from '@sindresorhus/is';
 
 import {MLSMigrationStatus} from './migrationStatus';
 import {mlsMigrationLogger} from './mlsMigrationLogger';
@@ -127,17 +127,21 @@ async function migrateConversationsToMLS(options: MigrateConversationsToMLSOptio
   await refreshAllKnownUsers();
 
   const selfTeamGroupConversations = isNonEmptyString(selfUser.teamId)
-    ? conversationRepository.getAllTeamGroupConversations()
+    ? conversationRepository.getAllTeamGroupConversations().filter(conversation => {
+        return !conversation.isSelfUserRemoved();
+      })
     : undefined;
 
-  if (selfTeamGroupConversations !== undefined) {
+  if (!isUndefined(selfTeamGroupConversations)) {
     await dependencies.initialiseMigrationOfProteusConversations(selfTeamGroupConversations, selfUser.qualifiedId);
   }
 
-  const allGroupConversations = conversationRepository.getAllGroupConversations();
+  const allGroupConversations = conversationRepository.getAllGroupConversations().filter(conversation => {
+    return !conversation.isSelfUserRemoved();
+  });
   await dependencies.joinUnestablishedMixedConversations(allGroupConversations, selfUser.qualifiedId);
 
-  if (selfTeamGroupConversations !== undefined) {
+  if (!isUndefined(selfTeamGroupConversations)) {
     await dependencies.finaliseMigrationOfMixedConversations(selfTeamGroupConversations);
   }
 }

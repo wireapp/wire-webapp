@@ -114,6 +114,7 @@ function splitAtTopLevel(value: string, delimiter: string): string[] {
   }
 
   segments.push(currentSegment);
+
   return segments;
 }
 

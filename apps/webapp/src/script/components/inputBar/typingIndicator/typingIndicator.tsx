@@ -43,7 +43,7 @@ export interface TypingIndicatorProps {
 }
 
 export const TypingIndicator: FunctionComponent<TypingIndicatorProps> = ({conversationId}: TypingIndicatorProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const users = useTypingIndicatorState(state => {
     return state.getTypingUsersInConversation(conversationId);
   });
@@ -64,6 +64,7 @@ export const TypingIndicator: FunctionComponent<TypingIndicatorProps> = ({conver
               style={index > 0 ? {marginLeft: -8} : {}}
               participant={user}
               avatarSize={AVATAR_SIZE.XXX_SMALL}
+              fireAndForgetInvoker={fireAndForgetInvoker}
               isResponsive
               hideAvailabilityStatus
             />

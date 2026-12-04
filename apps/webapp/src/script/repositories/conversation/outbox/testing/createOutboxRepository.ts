@@ -286,12 +286,13 @@ export function createOutboxRepository({maxOperations}: {maxOperations?: number}
   const simpleStorage = new Map<string, unknown>();
   const eventService = new EventService(createSimpleStorage(simpleStorage));
   const {loadEvent, updateEvent, deleteEvent} = fakeEventStorage(eventService, records);
-  const eventRepository = new EventRepository(eventService, {} as any, {} as any, {} as any);
+  const invoker = createFireAndForgetInvoker({reportError: jest.fn()});
+  const eventRepository = new EventRepository(eventService, {} as any, {} as any, invoker);
   const injectEvent = jest.spyOn(eventRepository, 'injectEvent').mockImplementation(async event => {
     keepInjectedEvent(records, event as StoredRecord & {id: string});
   });
 
-  const propertiesRepository = new PropertiesRepository({} as any, {} as any, translateForTest);
+  const propertiesRepository = new PropertiesRepository({} as any, {} as any, translateForTest, invoker);
   jest.spyOn(propertiesRepository, 'getPreference').mockReturnValue(true);
   const config = Config.getConfig();
   jest.spyOn(Config, 'getConfig').mockReturnValue({...config, FEATURE: {...config.FEATURE, ALLOW_LINK_PREVIEWS: true}});
@@ -310,7 +311,6 @@ export function createOutboxRepository({maxOperations}: {maxOperations?: number}
   const send = jest.fn().mockImplementation(async () => {
     return sentResult();
   });
-  const invoker = createFireAndForgetInvoker({reportError: jest.fn()});
 
   const repository = new MessageRepository(
     () => {
@@ -324,8 +324,8 @@ export function createOutboxRepository({maxOperations}: {maxOperations?: number}
     assetRepository,
     audioRepository,
     translateForTest,
-    kit.outbox,
     invoker,
+    kit.outbox,
     userState,
     clientState,
     conversationState,

@@ -19,6 +19,7 @@
 
 import {nodePlatform} from '../../shims/node/platform';
 
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {AxiosResponse, CanceledError, InternalAxiosRequestConfig} from 'axios';
 
 import {ConversationAPI} from './conversationApi';
@@ -74,7 +75,10 @@ describe('ConversationAPI message posts with an abort signal', () => {
   let conversationApi: ConversationAPI;
 
   beforeEach(() => {
-    const client = new HttpClient(testConfig, accessTokenStore, {cookie: nodePlatform.cookie});
+    const client = new HttpClient(testConfig, accessTokenStore, {
+      cookie: nodePlatform.cookie,
+      fireAndForgetInvoker: createFireAndForgetInvoker({reportError: jest.fn()}),
+    });
     held = holdRequests(client);
     conversationApi = new ConversationAPI(client, {
       domain,
