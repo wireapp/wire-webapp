@@ -19,8 +19,7 @@
 
 import type {ComponentProps} from 'react';
 
-import {render, screen, type RenderResult} from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import {fireEvent, render, screen, type RenderResult} from '@testing-library/react';
 import {fn} from '@vitest/spy';
 
 import {
@@ -64,6 +63,11 @@ const renderFileAssetOptions = (
   );
 };
 
+function openFileAssetOptions(properties: ComponentProps<typeof FileAssetOptions>, options?: {isViewer?: boolean}): void {
+  renderFileAssetOptions(properties, options);
+  fireEvent.keyDown(screen.getByRole('button', {name: 'cells.options.label'}), {key: 'Enter'});
+}
+
 function createDefaultProps(): ComponentProps<typeof FileAssetOptions> {
   return {
     name: 'test-document',
@@ -77,116 +81,117 @@ function createDefaultProps(): ComponentProps<typeof FileAssetOptions> {
 describe('FileAssetOptions', () => {
   it('renders the options button', () => {
     renderFileAssetOptions(createDefaultProps());
-    const button = screen.getByLabelText('cells.options.label');
-    expect(button).toBeDefined();
+    screen.getByRole('button', {name: 'cells.options.label'});
   });
 
-  it('hides download for a conversation viewer', async () => {
-    const user = userEvent.setup();
-    renderFileAssetOptions(createDefaultProps(), {isViewer: true});
+  it('hides download for a conversation viewer', () => {
+    openFileAssetOptions(createDefaultProps(), {isViewer: true});
 
-    await user.click(screen.getByLabelText('cells.options.label'));
-
-    expect(screen.queryByText('cells.options.download')).toBeNull();
+    screen.getByRole('menuitem', {name: 'cells.options.open'});
+    expect(screen.queryByRole('menuitem', {name: 'cells.options.download'})).toBeNull();
   });
 
   describe('isFileEditable integration', () => {
     it('correctly identifies non-editable PDF files', () => {
-      renderFileAssetOptions({...createDefaultProps(), extension: 'pdf'});
       expect(isFileEditable('pdf')).toBe(false);
     });
 
     it('correctly identifies editable docx files', () => {
-      renderFileAssetOptions({...createDefaultProps(), extension: 'docx'});
       expect(isFileEditable('docx')).toBe(true);
     });
 
     it('correctly identifies editable xlsx files', () => {
-      renderFileAssetOptions({...createDefaultProps(), extension: 'xlsx'});
       expect(isFileEditable('xlsx')).toBe(true);
     });
 
     it('correctly identifies editable pptx files', () => {
-      renderFileAssetOptions({...createDefaultProps(), extension: 'pptx'});
       expect(isFileEditable('pptx')).toBe(true);
     });
 
     it('correctly identifies editable odf files', () => {
-      renderFileAssetOptions({...createDefaultProps(), extension: 'odf'});
       expect(isFileEditable('odf')).toBe(true);
     });
 
     it('handles case-insensitive editable file extensions', () => {
-      renderFileAssetOptions({...createDefaultProps(), extension: 'DOCX'});
       expect(isFileEditable('DOCX')).toBe(true);
     });
 
     it('correctly identifies non-editable image files', () => {
-      renderFileAssetOptions({...createDefaultProps(), extension: 'jpg'});
       expect(isFileEditable('jpg')).toBe(false);
     });
 
     it('correctly identifies older Office formats as editable', () => {
-      renderFileAssetOptions({...createDefaultProps(), extension: 'doc'});
       expect(isFileEditable('doc')).toBe(true);
     });
   });
 
   describe('component behavior with different file types', () => {
-    it('renders for non-editable files with src', () => {
-      const {container} = renderFileAssetOptions({...createDefaultProps(), extension: 'pdf'});
-      expect(container).toBeDefined();
-      expect(isFileEditable('pdf')).toBe(false);
+    it('offers open and download for non-editable files with src', () => {
+      openFileAssetOptions({...createDefaultProps(), extension: 'pdf'});
+
+      screen.getByRole('menuitem', {name: 'cells.options.open'});
+      screen.getByRole('menuitem', {name: 'cells.options.download'});
+      expect(screen.queryByRole('menuitem', {name: 'cells.options.edit'})).toBeNull();
     });
 
-    it('renders for editable files with src', () => {
-      const {container} = renderFileAssetOptions({...createDefaultProps(), extension: 'docx'});
-      expect(container).toBeDefined();
-      expect(isFileEditable('docx')).toBe(true);
+    it('offers open, edit and download for editable files with src', () => {
+      openFileAssetOptions({...createDefaultProps(), extension: 'docx'});
+
+      screen.getByRole('menuitem', {name: 'cells.options.open'});
+      screen.getByRole('menuitem', {name: 'cells.options.edit'});
+      screen.getByRole('menuitem', {name: 'cells.options.download'});
     });
 
-    it('renders for editable files without src', () => {
-      const {container} = renderFileAssetOptions({...createDefaultProps(), extension: 'docx', src: undefined});
-      expect(container).toBeDefined();
-      expect(isFileEditable('docx')).toBe(true);
+    it('offers open and edit but no download for editable files without src', () => {
+      openFileAssetOptions({...createDefaultProps(), extension: 'docx', src: undefined});
+
+      screen.getByRole('menuitem', {name: 'cells.options.open'});
+      screen.getByRole('menuitem', {name: 'cells.options.edit'});
+      expect(screen.queryByRole('menuitem', {name: 'cells.options.download'})).toBeNull();
     });
 
-    it('renders for non-editable files without src', () => {
-      const {container} = renderFileAssetOptions({...createDefaultProps(), extension: 'pdf', src: undefined});
-      expect(container).toBeDefined();
-      expect(isFileEditable('pdf')).toBe(false);
+    it('offers only open for non-editable files without src', () => {
+      openFileAssetOptions({...createDefaultProps(), extension: 'pdf', src: undefined});
+
+      screen.getByRole('menuitem', {name: 'cells.options.open'});
+      expect(screen.queryByRole('menuitem', {name: 'cells.options.edit'})).toBeNull();
+      expect(screen.queryByRole('menuitem', {name: 'cells.options.download'})).toBeNull();
     });
   });
 
   describe('onOpen callback prop', () => {
-    it('accepts onOpen callback for standard open action', () => {
+    it('calls onOpen for the standard open action', () => {
       const properties = createDefaultProps();
-      renderFileAssetOptions(properties);
-      expect(properties.onOpen).toBeDefined();
+      openFileAssetOptions(properties);
+      fireEvent.click(screen.getByRole('menuitem', {name: 'cells.options.open'}));
+
+      expect(properties.onOpen).toHaveBeenCalledTimes(1);
+      expect(properties.onOpen).not.toHaveBeenCalledWith(true);
     });
 
-    it('accepts onOpen callback for edit action on editable files', () => {
+    it('calls onOpen in edit mode for editable files', () => {
       const properties = {...createDefaultProps(), extension: 'docx'};
-      renderFileAssetOptions(properties);
-      expect(properties.onOpen).toBeDefined();
-      expect(isFileEditable('docx')).toBe(true);
+      openFileAssetOptions(properties);
+      fireEvent.click(screen.getByRole('menuitem', {name: 'cells.options.edit'}));
+
+      expect(properties.onOpen).toHaveBeenCalledWith(true);
     });
   });
 
   describe('file extension handling', () => {
-    it('handles lowercase extensions', () => {
-      renderFileAssetOptions({...createDefaultProps(), extension: 'docx'});
-      expect(isFileEditable('docx')).toBe(true);
+    it('offers edit for lowercase editable extensions', () => {
+      openFileAssetOptions({...createDefaultProps(), extension: 'docx'});
+      screen.getByRole('menuitem', {name: 'cells.options.edit'});
     });
 
-    it('handles uppercase extensions', () => {
-      renderFileAssetOptions({...createDefaultProps(), extension: 'DOCX'});
-      expect(isFileEditable('DOCX')).toBe(true);
+    it('offers edit for uppercase editable extensions', () => {
+      openFileAssetOptions({...createDefaultProps(), extension: 'DOCX'});
+      screen.getByRole('menuitem', {name: 'cells.options.edit'});
     });
 
-    it('handles mixed case extensions', () => {
-      renderFileAssetOptions({...createDefaultProps(), extension: 'DocX'});
-      expect(isFileEditable('DocX')).toBe(true);
+    it('offers edit for mixed-case editable extensions', () => {
+      openFileAssetOptions({...createDefaultProps(), extension: 'DocX'});
+      screen.getByRole('menuitem', {name: 'cells.options.edit'});
     });
   });
 });
