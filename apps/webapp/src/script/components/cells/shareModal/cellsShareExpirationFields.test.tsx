@@ -19,6 +19,7 @@
 
 import {render, screen} from '@testing-library/react';
 import {fn} from '@vitest/spy';
+import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 
 import {StyledApp} from '../../../uiKit/layout/styledApp/styledApp';
 import {THEME_ID} from '../../../uiKit/identity/theme/theme';
@@ -28,13 +29,6 @@ import {
   CellsShareExpirationSelection,
   getNextHourDateTime,
 } from './cellsShareExpirationFields';
-
-type TestTimerApi = Pick<typeof jest, 'setSystemTime' | 'useRealTimers'>;
-type VitestTimerApi = TestTimerApi & {
-  useFakeTimers(options: {readonly toFake: readonly ['Date']}): void;
-};
-const vitestTimerApi = (globalThis as typeof globalThis & {readonly vi?: VitestTimerApi}).vi;
-const testTimerApi = vitestTimerApi ?? jest;
 
 const defaultLabels = {
   expiresLabel: 'Expires',
@@ -47,25 +41,16 @@ const defaultLabels = {
 
 const defaultErrorText = 'The expiration date must be in the future';
 
+function createClockAt(currentDate: Date): ReturnType<typeof createDeterministicClock> {
+  return createDeterministicClock({initialUnixEpochMicroseconds: BigInt(currentDate.getTime()) * 1000n});
+}
+
 describe('CellsShareExpirationFields', () => {
-  beforeEach(() => {
-    if (vitestTimerApi !== undefined) {
-      vitestTimerApi.useFakeTimers({toFake: ['Date']});
-    } else {
-      jest.useFakeTimers({doNotFake: ['setImmediate']});
-    }
-  });
-
-  afterEach(() => {
-    testTimerApi.useRealTimers();
-  });
-
   describe('getNextHourDateTime', () => {
     it('returns a date +1 hour from now', () => {
       const fixedTime = new Date('2025-01-21T10:30:00');
-      testTimerApi.setSystemTime(fixedTime);
 
-      const result = getNextHourDateTime();
+      const result = getNextHourDateTime(fixedTime);
 
       expect(result.getHours()).toBe(11);
       expect(result.getMinutes()).toBe(30);
@@ -76,9 +61,8 @@ describe('CellsShareExpirationFields', () => {
 
     it('handles day boundary correctly (23:30 → 00:30 next day)', () => {
       const fixedTime = new Date('2025-01-21T23:30:00');
-      testTimerApi.setSystemTime(fixedTime);
 
-      const result = getNextHourDateTime();
+      const result = getNextHourDateTime(fixedTime);
 
       expect(result.getHours()).toBe(0);
       expect(result.getMinutes()).toBe(30);
@@ -87,9 +71,8 @@ describe('CellsShareExpirationFields', () => {
 
     it('handles month boundary correctly', () => {
       const fixedTime = new Date('2025-01-31T23:30:00');
-      testTimerApi.setSystemTime(fixedTime);
 
-      const result = getNextHourDateTime();
+      const result = getNextHourDateTime(fixedTime);
 
       expect(result.getHours()).toBe(0);
       expect(result.getMinutes()).toBe(30);
@@ -101,12 +84,16 @@ describe('CellsShareExpirationFields', () => {
   describe('rendering', () => {
     it('renders with default +1 hour from now when no dateTime prop is provided', () => {
       const fixedTime = new Date('2025-01-21T10:30:00');
-      testTimerApi.setSystemTime(fixedTime);
 
       const onChangeMock = fn();
       render(
         <StyledApp themeId={THEME_ID.DEFAULT}>
-          <CellsShareExpirationFields labels={defaultLabels} errorText={defaultErrorText} onChange={onChangeMock} />
+          <CellsShareExpirationFields
+            labels={defaultLabels}
+            errorText={defaultErrorText}
+            clock={createClockAt(fixedTime)}
+            onChange={onChangeMock}
+          />
         </StyledApp>,
       );
 
@@ -117,7 +104,6 @@ describe('CellsShareExpirationFields', () => {
 
     it('renders with provided dateTime prop when given', () => {
       const fixedTime = new Date('2025-01-21T10:00:00');
-      testTimerApi.setSystemTime(fixedTime);
 
       const providedDateTime = new Date('2025-01-25T15:30:00');
       const onChangeMock = fn();
@@ -128,6 +114,7 @@ describe('CellsShareExpirationFields', () => {
             labels={defaultLabels}
             errorText={defaultErrorText}
             dateTime={providedDateTime}
+            clock={createClockAt(fixedTime)}
             onChange={onChangeMock}
           />
         </StyledApp>,
@@ -138,11 +125,14 @@ describe('CellsShareExpirationFields', () => {
 
     it('renders calendar button with correct aria-label', () => {
       const fixedTime = new Date('2025-01-21T10:00:00');
-      testTimerApi.setSystemTime(fixedTime);
 
       render(
         <StyledApp themeId={THEME_ID.DEFAULT}>
-          <CellsShareExpirationFields labels={defaultLabels} errorText={defaultErrorText} />
+          <CellsShareExpirationFields
+            labels={defaultLabels}
+            errorText={defaultErrorText}
+            clock={createClockAt(fixedTime)}
+          />
         </StyledApp>,
       );
 
@@ -153,12 +143,16 @@ describe('CellsShareExpirationFields', () => {
   describe('onChange callback', () => {
     it('calls onChange with correct values when component mounts with no dateTime prop', () => {
       const fixedTime = new Date('2025-01-21T10:30:00');
-      testTimerApi.setSystemTime(fixedTime);
 
       const onChangeMock = fn();
       render(
         <StyledApp themeId={THEME_ID.DEFAULT}>
-          <CellsShareExpirationFields labels={defaultLabels} errorText={defaultErrorText} onChange={onChangeMock} />
+          <CellsShareExpirationFields
+            labels={defaultLabels}
+            errorText={defaultErrorText}
+            clock={createClockAt(fixedTime)}
+            onChange={onChangeMock}
+          />
         </StyledApp>,
       );
 
@@ -172,12 +166,16 @@ describe('CellsShareExpirationFields', () => {
 
     it('calls onChange with dateTime +1 hour from now when no dateTime prop', () => {
       const fixedTime = new Date('2025-01-21T10:30:00');
-      testTimerApi.setSystemTime(fixedTime);
 
       const onChangeMock = fn();
       render(
         <StyledApp themeId={THEME_ID.DEFAULT}>
-          <CellsShareExpirationFields labels={defaultLabels} errorText={defaultErrorText} onChange={onChangeMock} />
+          <CellsShareExpirationFields
+            labels={defaultLabels}
+            errorText={defaultErrorText}
+            clock={createClockAt(fixedTime)}
+            onChange={onChangeMock}
+          />
         </StyledApp>,
       );
 
@@ -191,7 +189,6 @@ describe('CellsShareExpirationFields', () => {
 
     it('calls onChange with provided dateTime when given', () => {
       const fixedTime = new Date('2025-01-21T10:00:00');
-      testTimerApi.setSystemTime(fixedTime);
 
       const providedDateTime = new Date('2025-01-25T15:30:00');
       const onChangeMock = fn();
@@ -202,6 +199,7 @@ describe('CellsShareExpirationFields', () => {
             labels={defaultLabels}
             errorText={defaultErrorText}
             dateTime={providedDateTime}
+            clock={createClockAt(fixedTime)}
             onChange={onChangeMock}
           />
         </StyledApp>,
@@ -219,13 +217,16 @@ describe('CellsShareExpirationFields', () => {
 
     it('does not throw when onChange prop is not provided', () => {
       const fixedTime = new Date('2025-01-21T10:00:00');
-      testTimerApi.setSystemTime(fixedTime);
 
       // Should not throw when onChange is not provided
       expect(() => {
         render(
           <StyledApp themeId={THEME_ID.DEFAULT}>
-            <CellsShareExpirationFields labels={defaultLabels} errorText={defaultErrorText} />
+            <CellsShareExpirationFields
+              labels={defaultLabels}
+              errorText={defaultErrorText}
+              clock={createClockAt(fixedTime)}
+            />
           </StyledApp>,
         );
       }).not.toThrow();
@@ -235,12 +236,16 @@ describe('CellsShareExpirationFields', () => {
   describe('day boundary handling', () => {
     it('correctly handles +1 hour across day boundary (23:30 → 00:30 next day)', () => {
       const fixedTime = new Date('2025-01-21T23:30:00');
-      testTimerApi.setSystemTime(fixedTime);
 
       const onChangeMock = fn();
       render(
         <StyledApp themeId={THEME_ID.DEFAULT}>
-          <CellsShareExpirationFields labels={defaultLabels} errorText={defaultErrorText} onChange={onChangeMock} />
+          <CellsShareExpirationFields
+            labels={defaultLabels}
+            errorText={defaultErrorText}
+            clock={createClockAt(fixedTime)}
+            onChange={onChangeMock}
+          />
         </StyledApp>,
       );
 
@@ -257,7 +262,6 @@ describe('CellsShareExpirationFields', () => {
   describe('validation', () => {
     it('marks as invalid when expiration is in the past', () => {
       const fixedTime = new Date('2025-01-21T10:00:00');
-      testTimerApi.setSystemTime(fixedTime);
 
       // Provide a dateTime in the past
       const pastDateTime = new Date('2025-01-20T15:30:00');
@@ -269,6 +273,7 @@ describe('CellsShareExpirationFields', () => {
             labels={defaultLabels}
             errorText={defaultErrorText}
             dateTime={pastDateTime}
+            clock={createClockAt(fixedTime)}
             onChange={onChangeMock}
           />
         </StyledApp>,
@@ -282,14 +287,18 @@ describe('CellsShareExpirationFields', () => {
 
     it('shows error text when expiration is invalid', () => {
       const fixedTime = new Date('2025-01-21T10:00:00');
-      testTimerApi.setSystemTime(fixedTime);
 
       // Provide a dateTime in the past
       const pastDateTime = new Date('2025-01-20T15:30:00');
 
       render(
         <StyledApp themeId={THEME_ID.DEFAULT}>
-          <CellsShareExpirationFields labels={defaultLabels} errorText={defaultErrorText} dateTime={pastDateTime} />
+        <CellsShareExpirationFields
+          labels={defaultLabels}
+          errorText={defaultErrorText}
+          dateTime={pastDateTime}
+          clock={createClockAt(fixedTime)}
+        />
         </StyledApp>,
       );
 
@@ -298,11 +307,14 @@ describe('CellsShareExpirationFields', () => {
 
     it('does not show error text when expiration is valid', () => {
       const fixedTime = new Date('2025-01-21T10:00:00');
-      testTimerApi.setSystemTime(fixedTime);
 
       render(
         <StyledApp themeId={THEME_ID.DEFAULT}>
-          <CellsShareExpirationFields labels={defaultLabels} errorText={defaultErrorText} />
+          <CellsShareExpirationFields
+            labels={defaultLabels}
+            errorText={defaultErrorText}
+            clock={createClockAt(fixedTime)}
+          />
         </StyledApp>,
       );
 
