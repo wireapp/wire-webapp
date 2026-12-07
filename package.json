@@ -280,7 +280,6 @@
     "ts-node": "10.9.2",
     "type-fest": "5.10.0",
     "typescript": "npm:@typescript/typescript6@6.0.2",
-    "vite": "8.4.0",
     "vitest": "5.1.2",
     "worker-timers": "8.0.36",
     "ws": "8.23.1"
