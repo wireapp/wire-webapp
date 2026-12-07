@@ -1,8 +1,6 @@
 import {observableArray} from 'knockout';
-import type {NetworkQualityStats} from '@wireapp/avs';
-
 import type {Call} from './call';
-import {NetworkQualityInfoSchema} from './calling.schema';
+import {NetworkQualityInfoSchema, type NetworkQualityStats} from './calling.schema';
 import {Participant} from './participant';
 import {updateParticipantNetworkStats} from './participantNetworkStats';
 

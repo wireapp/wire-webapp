@@ -18,20 +18,21 @@
  */
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {FEATURE_STATUS, type FeatureList} from '../../../apiClient/team/feature/featureList.types';
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {WebAppEvents} from '../../../webAppEvents';
 import {
   act,
-  render,
-  screen,
-  waitFor,
-  type Matcher,
-  type SelectorMatcherOptions,
-  type waitForOptions,
-  type MatcherOptions,
   type ByRoleMatcher,
   type ByRoleOptions,
+  type Matcher,
+  type MatcherOptions,
+  render,
+  screen,
+  type SelectorMatcherOptions,
+  waitFor,
+  type waitForOptions,
 } from '@testing-library/react';
 import {amplify} from 'amplify';
 import {result, task} from 'true-myth';
@@ -58,6 +59,7 @@ import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {Core} from '../../../service/coreSingleton';
 import type {MainViewModel} from '../../../viewModel/mainViewModel';
 import {translateForTest} from '../../../util/test/translateForTest';
@@ -65,6 +67,7 @@ import {TIME_IN_MILLIS} from '../../../util/timeUtil';
 
 import {MeetingStoreRoot} from './meetingStoreRoot';
 import type {FunctionComponent} from 'react';
+import {isUndefined} from '@sindresorhus/is';
 
 const meetingId: QualifiedId = {id: 'meeting-id', domain: 'example.com'};
 const selfUserId: QualifiedId = {id: 'self-user-id', domain: 'example.com'};
@@ -130,6 +133,7 @@ type RenderParameters = {
   readonly isMeetingsFeatureEnabled?: boolean;
   readonly apiVersion?: number;
   readonly clock?: ReturnType<typeof createDeterministicClock>;
+  readonly fireAndForgetInvoker?: FireAndForgetInvoker;
   readonly initialAvailability?: Availability.Type;
   readonly showMeetingNotificationHost?: boolean;
 };
@@ -266,6 +270,7 @@ const renderMeetingStoreRoot = ({
   isMeetingsFeatureEnabled = true,
   apiVersion = Config.getConfig().MIN_MEETINGS_SUPPORTED_API_VERSION,
   clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n}),
+  fireAndForgetInvoker,
   initialAvailability = Availability.Type.AVAILABLE,
   showMeetingNotificationHost = false,
 }: RenderParameters = {}): RenderMeetingStoreRootResult => {
@@ -291,6 +296,7 @@ const renderMeetingStoreRoot = ({
       translate: translateForTest,
       clock,
       mainViewModel,
+      ...(!isUndefined(fireAndForgetInvoker) && {fireAndForgetInvoker}),
     }),
   );
 
@@ -789,6 +795,87 @@ describe('MeetingStoreRoot', () => {
       expect(getRenderedMeetingTitles()).toBe('Weekly sync (refreshed)');
     });
     expect(getMeetingsList).toHaveBeenCalledTimes(2);
+  });
+
+  it('reconciles a missed reminder when the connection recovers', async () => {
+    const clock = createDeterministicClock({
+      initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-16T09:49:00.000Z')) * 1_000n,
+    });
+    const getMeetingsList = jest.fn().mockReturnValue(task.resolve([createApiMeeting('Recovered meeting')]));
+    renderMeetingStoreRoot({
+      clock,
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+      getMeetingsList,
+    });
+
+    await waitFor(() => {
+      expect(getRenderedMeetingTitles()).toBe('Recovered meeting');
+    });
+
+    act(() => {
+      clock.setCurrentUnixEpochMicroseconds(BigInt(Date.parse('2026-06-16T09:55:00.000Z')) * 1_000n);
+    });
+
+    act(() => {
+      amplify.publish(WebAppEvents.CONNECTION.ONLINE);
+      amplify.publish(WebAppEvents.CONNECTION.ONLINE);
+    });
+
+    await waitFor(() => {
+      expect(useMeetingNotificationStore.getState().notifications).toEqual([
+        expect.objectContaining({
+          kind: MeetingNotificationKind.REMINDER,
+          meetingTitle: 'Recovered meeting',
+          meetingStartTime: '2026-06-16T10:00:00.000Z',
+        }),
+      ]);
+    });
+
+    expect(getMeetingsList).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not recover reminders after unmounting while recovery is waiting', async () => {
+    const clock = createDeterministicClock({
+      initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-16T09:49:00.000Z')) * 1_000n,
+    });
+    const pendingMeeting = Promise.withResolvers<CreateApiMeetingResult>();
+    const getMeeting = jest.fn(() => {
+      return task.fromPromise(pendingMeeting.promise);
+    });
+    const getMeetingsList = jest.fn().mockReturnValue(task.resolve([createApiMeeting('Recovered meeting')]));
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+    const {unmount} = renderMeetingStoreRoot({
+      clock,
+      fireAndForgetInvoker,
+      getMeeting,
+      getMeetingsList,
+    });
+
+    await waitFor(() => {
+      expect(getRenderedMeetingTitles()).toBe('Recovered meeting');
+    });
+
+    act(() => {
+      amplify.publish(WebAppEvents.MEETING.UPDATED, meetingId, selfUserId);
+    });
+    await waitFor(() => {
+      expect(getMeeting).toHaveBeenCalledWith(meetingId);
+    });
+
+    act(() => {
+      amplify.publish(WebAppEvents.CONNECTION.ONLINE);
+      unmount();
+    });
+
+    await act(async () => {
+      pendingMeeting.resolve(createApiMeeting('Recovered meeting'));
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
+
+    act(() => {
+      clock.advanceByMilliseconds(TIME_IN_MILLIS.MINUTE);
+    });
+    expect(useMeetingNotificationStore.getState().notifications).toEqual([]);
   });
 
   it('stops handling meeting lifecycle events after unmounting', async () => {
