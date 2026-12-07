@@ -19,7 +19,7 @@
 
 import {ReactElement} from 'react';
 
-import {render, screen, fireEvent, type RenderResult} from '@testing-library/react';
+import {cleanup, render, screen, fireEvent, type RenderResult} from '@testing-library/react';
 
 import {RootProvider} from '../../../page/rootProvider';
 import {translateForTest} from '../../../util/test/translateForTest';
@@ -28,10 +28,6 @@ import {createRootContextValueForTest} from '../../../page/testSupport/rootConte
 import {FileHistoryHeader} from './fileHistoryHeader';
 import {useFileHistoryModal} from './hooks/useFileHistoryModal';
 
-jest.mock('./hooks/useFileHistoryModal');
-
-const mockedUseFileHistoryModal = jest.mocked(useFileHistoryModal);
-
 function renderWithRootProvider(element: ReactElement): RenderResult {
   return render(
     <RootProvider value={createRootContextValueForTest({translate: translateForTest})}>{element}</RootProvider>,
@@ -39,22 +35,19 @@ function renderWithRootProvider(element: ReactElement): RenderResult {
 }
 
 describe('FileHistoryHeader', () => {
-  const mockHideModal = jest.fn();
-
   beforeEach(() => {
-    jest.clearAllMocks();
-    mockedUseFileHistoryModal.mockReturnValue({
-      hideModal: mockHideModal,
-      isOpen: true,
-      nodeUuid: 'test-uuid',
-      showModal: jest.fn(),
-    });
+    useFileHistoryModal.getState().showModal('test-uuid');
+  });
+
+  afterEach(() => {
+    cleanup();
+    useFileHistoryModal.getState().hideModal();
   });
 
   it('should render the header with title', () => {
     renderWithRootProvider(<FileHistoryHeader />);
 
-    expect(screen.getByText('cells.versionHistory.title')).toBeInTheDocument();
+    expect(screen.getByText('cells.versionHistory.title').textContent).toBe('cells.versionHistory.title');
   });
 
   it('should render file information when provided', () => {
@@ -65,14 +58,14 @@ describe('FileHistoryHeader', () => {
 
     renderWithRootProvider(<FileHistoryHeader file={fileInfo} />);
 
-    expect(screen.getByText(fileInfo.name)).toBeInTheDocument();
+    expect(screen.getByText(fileInfo.name).textContent).toBe(fileInfo.name);
   });
 
   it('should render loader when file info is not provided', () => {
     renderWithRootProvider(<FileHistoryHeader />);
 
     // FileLoader renders a loading state
-    expect(screen.queryByText('test-document.pdf')).not.toBeInTheDocument();
+    expect(screen.queryByText('test-document.pdf')).toBeNull();
   });
 
   it('should call hideModal when close button is clicked', () => {
@@ -81,13 +74,14 @@ describe('FileHistoryHeader', () => {
     const closeButton = screen.getByRole('button', {name: 'cells.versionHistory.closeAriaLabel'});
     fireEvent.click(closeButton);
 
-    expect(mockHideModal).toHaveBeenCalledTimes(1);
+    expect(useFileHistoryModal.getState().isOpen).toBe(false);
+    expect(useFileHistoryModal.getState().nodeUuid).toBeUndefined();
   });
 
   it('should have proper data attribute on close button', () => {
     renderWithRootProvider(<FileHistoryHeader />);
 
     const closeButton = screen.getByRole('button', {name: 'cells.versionHistory.closeAriaLabel'});
-    expect(closeButton).toHaveAttribute('data-uie-name', 'do-close-file-history');
+    expect(closeButton.getAttribute('data-uie-name')).toBe('do-close-file-history');
   });
 });
