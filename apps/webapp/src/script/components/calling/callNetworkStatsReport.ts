@@ -17,6 +17,8 @@
  *
  */
 
+import {isUndefined} from '@sindresorhus/is';
+
 import {stringifyQualifiedId} from '../../core/util/qualifiedIdUtil';
 import type {NetworkQualityInterval} from '../../repositories/calling/networkQualityInterval';
 import type {
@@ -54,17 +56,16 @@ const reportSample = (sample: ParticipantNetworkSample): ReportSample => {
     quality: sample.quality,
     rttMs: sample.rttMs,
     peer: sample.peer,
-    connection:
-      connection === undefined
-        ? undefined
-        : {
-            candidate: connection.candidate,
-            protocol: connection.protocol,
-            local_proto: connection.local_proto,
-            local_cand: connection.local_cand,
-            remote_proto: connection.remote_proto,
-            remote_cand: connection.remote_cand,
-          },
+    connection: isUndefined(connection)
+      ? undefined
+      : {
+          candidate: connection.candidate,
+          protocol: connection.protocol,
+          local_proto: connection.local_proto,
+          local_cand: connection.local_cand,
+          remote_proto: connection.remote_proto,
+          remote_cand: connection.remote_cand,
+        },
     audio: sample.audio.map(({trackId, bitrate, jitter, loss}) => {
       return {trackId, bitrate, jitter, loss};
     }),
@@ -97,7 +98,7 @@ export const createCallNetworkStatsReport = ({
         participantId: stringifyQualifiedId(participant.user.qualifiedId),
         direction: participant === selfParticipant ? 'outbound' : 'inbound',
         sample:
-          sample !== undefined && sample.receivedAt > cutoff && sample.receivedAt <= now ? reportSample(sample) : null,
+          !isUndefined(sample) && sample.receivedAt > cutoff && sample.receivedAt <= now ? reportSample(sample) : null,
         history: participant
           .networkStatsHistory()
           .filter(entry => {
@@ -107,7 +108,7 @@ export const createCallNetworkStatsReport = ({
             return {
               receivedAt: entry.receivedAt,
               intervalSeconds: entry.intervalSeconds,
-              ...(entry.sample === undefined ? {} : {sample: reportSample(entry.sample)}),
+              ...(isUndefined(entry.sample) ? {} : {sample: reportSample(entry.sample)}),
             };
           }),
       };

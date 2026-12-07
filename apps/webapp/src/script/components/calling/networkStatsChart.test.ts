@@ -1,3 +1,4 @@
+import {isUndefined} from '@sindresorhus/is';
 import {networkHistorySegments, videoIsAvailable, summarizeNetworkMedia} from './networkStatsChart';
 import type {NetworkStatsHistoryEntry} from '../../repositories/calling/networkStatsHistory';
 import type {ParticipantNetworkSample} from '../../repositories/calling/networkStats.types';
@@ -63,7 +64,7 @@ describe('network history graph segments', () => {
   it('starts a new segment on a slot change without needing a missing sample', () => {
     const first = point(1000);
     const replacement = point(2000);
-    if (replacement.sample === undefined) {
+    if (isUndefined(replacement.sample)) {
       throw new Error('Missing sample');
     }
     replacement.sample.video[0].trackId = 'replacement';

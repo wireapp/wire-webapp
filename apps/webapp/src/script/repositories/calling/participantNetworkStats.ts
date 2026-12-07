@@ -17,6 +17,8 @@
  *
  */
 
+import {isUndefined} from '@sindresorhus/is';
+
 import type {TrackSource} from '@wireapp/avs';
 
 import type {NetworkQualityInfo} from './calling.schema';
@@ -60,7 +62,7 @@ const findTrackParticipant = (
   if (source.userId !== null && source.userId !== '' && candidates.length === 1) {
     return candidates[0];
   }
-  return fallback !== undefined && candidates.includes(fallback) ? fallback : undefined;
+  return !isUndefined(fallback) && candidates.includes(fallback) ? fallback : undefined;
 };
 
 export const updateParticipantNetworkStats = (
@@ -71,12 +73,12 @@ export const updateParticipantNetworkStats = (
   receivedAt: number,
   intervalSeconds = DEFAULT_NETWORK_QUALITY_INTERVAL,
 ): void => {
-  if (info.tx === undefined || info.rx === undefined) {
+  if (isUndefined(info.tx) || isUndefined(info.rx)) {
     return;
   }
   const self = call.getSelfParticipant();
   const quality = info.quality === 0 ? null : info.quality;
-  const rttMs = info.rtt !== undefined && info.rtt > 0 ? info.rtt : null;
+  const rttMs = !isUndefined(info.rtt) && info.rtt > 0 ? info.rtt : null;
   self.recordNetworkStats(
     {
       receivedAt,
@@ -104,7 +106,7 @@ export const updateParticipantNetworkStats = (
   let snapshotParticipants: NetworkStatsParticipant[] = [];
   if (info.peer === 'Server') {
     snapshotParticipants = peers;
-  } else if (endpoint !== undefined) {
+  } else if (!isUndefined(endpoint)) {
     snapshotParticipants = [endpoint];
   }
   for (const participant of snapshotParticipants) {
@@ -118,7 +120,7 @@ export const updateParticipantNetworkStats = (
   }
   const getSample = (participant: NetworkStatsParticipant): ParticipantNetworkSample => {
     let sample = samples.get(participant);
-    if (sample === undefined) {
+    if (isUndefined(sample)) {
       sample = {receivedAt, quality: null, rttMs: null, audio: [], video: []};
       samples.set(participant, sample);
     }
@@ -126,13 +128,13 @@ export const updateParticipantNetworkStats = (
   };
   for (const audio of info.rx.audio) {
     const participant = findTrackParticipant(peers, audio, endpoint);
-    if (participant !== undefined) {
+    if (!isUndefined(participant)) {
       getSample(participant).audio.push(audio);
     }
   }
   for (const video of info.rx.video) {
     const participant = findTrackParticipant(peers, video, endpoint);
-    if (participant !== undefined) {
+    if (!isUndefined(participant)) {
       getSample(participant).video.push(video);
     }
   }

@@ -18,6 +18,7 @@
  */
 
 import {createClock, type Clock, type TimeoutIdentifier} from '@enormora/clock/clock';
+import {isUndefined} from '@sindresorhus/is';
 import {observable} from 'knockout';
 
 import type {ParticipantNetworkSample} from './networkStats.types';
@@ -76,7 +77,7 @@ export class NetworkStatsHistory {
   private scheduleExpiry(): void {
     this.cancelExpiry();
     const first = this.entries()[0];
-    if (first === undefined) {
+    if (isUndefined(first)) {
       return;
     }
     this.expiryTimer = this.clock.setTimeout(
@@ -96,7 +97,7 @@ export class NetworkStatsHistory {
   }
 
   private cancelExpiry(): void {
-    if (this.expiryTimer !== undefined) {
+    if (!isUndefined(this.expiryTimer)) {
       this.clock.clearTimeout(this.expiryTimer);
       this.expiryTimer = undefined;
     }

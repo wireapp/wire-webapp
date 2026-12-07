@@ -18,6 +18,7 @@
  */
 
 import {createClock, type Clock} from '@enormora/clock/clock';
+import {isUndefined} from '@sindresorhus/is';
 import ko, {computed, observable, pureComputed} from 'knockout';
 
 import {VIDEO_STATE} from '@wireapp/avs';
@@ -86,7 +87,7 @@ export class Participant {
     this.statsHistory = new NetworkStatsHistory(() => {
       const latest = this.networkStats();
       const now = this.statsClock.currentUnixEpochMilliseconds;
-      if (latest !== undefined && latest.receivedAt <= now - NETWORK_STATS_HISTORY_WINDOW_MS) {
+      if (!isUndefined(latest) && latest.receivedAt <= now - NETWORK_STATS_HISTORY_WINDOW_MS) {
         this.networkStats(undefined);
       }
     }, this.statsClock);

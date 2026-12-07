@@ -19,6 +19,7 @@
 
 import {useEffect, useId, useState, type ReactNode} from 'react';
 
+import {isUndefined} from '@sindresorhus/is';
 import {Button, Dialog, DialogTrigger, Popover} from 'react-aria-components';
 import {createPortal} from 'react-dom';
 
@@ -121,7 +122,7 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
   const peers = participants.filter(participant => {
     const sample = participant.networkStats();
     return (
-      participant !== selfParticipant && sample !== undefined && (sample.audio.length > 0 || sample.video.length > 0)
+      participant !== selfParticipant && !isUndefined(sample) && (sample.audio.length > 0 || sample.video.length > 0)
     );
   });
   useEffect(() => {
@@ -131,7 +132,7 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
     const participant = participants.find(candidate => {
       return candidate === requestedParticipant;
     });
-    if (participant !== undefined && participant !== selfParticipant) {
+    if (!isUndefined(participant) && participant !== selfParticipant) {
       setExpanded(participant);
       setDetailsVisible(true);
       onOpenChange(false);

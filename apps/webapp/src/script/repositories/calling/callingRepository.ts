@@ -275,7 +275,7 @@ export class CallingRepository {
     if (interval === this.networkQualityIntervalSeconds()) {
       return;
     }
-    if (this.wCall !== undefined && this.wUser !== 0) {
+    if (!isUndefined(this.wCall) && this.wUser !== 0) {
       const result = this.wCall.setNetworkQualityHandler(this.wUser, this.networkQualityHandler, interval, 0);
       if (result !== 0) {
         this.logger.warn('Cannot update AVS network quality interval', {result});
@@ -917,7 +917,7 @@ export class CallingRepository {
     }
 
     const {quality} = qualityInfo;
-    if (quality === UNKNOWN_NETWORK_QUALITY && qualityInfo.tx === undefined) {
+    if (quality === UNKNOWN_NETWORK_QUALITY && isUndefined(qualityInfo.tx)) {
       return;
     }
 

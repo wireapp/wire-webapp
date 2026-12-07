@@ -17,6 +17,8 @@
  *
  */
 
+import {isUndefined} from '@sindresorhus/is';
+
 import {DEFAULT_NETWORK_QUALITY_INTERVAL} from './networkQualityInterval';
 import type {ParticipantNetworkSample} from './networkStats.types';
 import type {NetworkStatsHistoryEntry} from './networkStatsHistory';
@@ -73,13 +75,13 @@ export const stabilizedReceivedMediaQuality = (
   intervalSeconds: number = DEFAULT_NETWORK_QUALITY_INTERVAL,
   rateSample = receivedMediaQuality,
 ): ReturnType<typeof receivedMediaQuality> => {
-  if (sample === undefined || intervalSeconds === 0) {
+  if (isUndefined(sample) || intervalSeconds === 0) {
     return 'unknown';
   }
   const entries = history.filter(entry => {
     return entry.receivedAt <= sample.receivedAt;
   });
-  if (history.at(-1)?.sample === undefined && (history.at(-1)?.receivedAt ?? 0) > sample.receivedAt) {
+  if (isUndefined(history.at(-1)?.sample) && (history.at(-1)?.receivedAt ?? 0) > sample.receivedAt) {
     return 'unknown';
   }
   if (entries.at(-1)?.receivedAt !== sample.receivedAt) {
@@ -94,7 +96,7 @@ export const stabilizedReceivedMediaQuality = (
       continue;
     }
     if (
-      previous !== undefined &&
+      !isUndefined(previous) &&
       entry.receivedAt - previous.receivedAt >
         Math.max(entry.intervalSeconds, previous.intervalSeconds) * millisecondsPerSecond * maximumIntervalGap
     ) {

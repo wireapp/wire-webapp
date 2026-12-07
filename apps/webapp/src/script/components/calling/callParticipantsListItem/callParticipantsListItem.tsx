@@ -19,6 +19,8 @@
 
 import React, {type FunctionComponent} from 'react';
 
+import {isUndefined} from '@sindresorhus/is';
+
 import {CallParticipantItemContent} from './callParticipantItemContent';
 import {
   callParticipantListItemWrapper,
@@ -102,7 +104,7 @@ export const CallParticipantsListItem: FunctionComponent<CallParticipantsListIte
 
   return (
     <div
-      {...(onToggle !== undefined
+      {...(!isUndefined(onToggle)
         ? {
             role: 'button',
             tabIndex: TabIndex.FOCUSABLE,
@@ -146,7 +148,7 @@ export const CallParticipantsListItem: FunctionComponent<CallParticipantsListIte
           <CallParticipantsListItemHandRaiseIcon handRaisedAt={handRaisedAt} />
         )}
 
-        {onToggle === undefined &&
+        {isUndefined(onToggle) &&
           (isAudioEstablished ? (
             <>
               <UserStatusBadges
@@ -162,7 +164,7 @@ export const CallParticipantsListItem: FunctionComponent<CallParticipantsListIte
           ) : (
             <span css={callParticipantConnecting}>{translate('videoCallParticipantConnecting')}</span>
           ))}
-        {onToggle !== undefined && (
+        {!isUndefined(onToggle) && (
           <ChevronDownIcon
             width={12}
             height={12}

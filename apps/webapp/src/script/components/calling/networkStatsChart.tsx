@@ -19,6 +19,8 @@
 
 import {useId, useState, type ReactNode} from 'react';
 
+import {isUndefined} from '@sindresorhus/is';
+
 import type {
   ParticipantNetworkSample,
   NetworkAudioMetrics,
@@ -125,22 +127,22 @@ export const networkHistorySegments = (
     if (entry.receivedAt <= now - NETWORK_STATS_HISTORY_WINDOW_MS || entry.receivedAt > now) {
       continue;
     }
-    const value = entry.sample === undefined ? undefined : select(entry.sample);
-    const source = entry.sample === undefined ? undefined : sourceKey?.(entry.sample);
-    if (value === undefined || !Number.isFinite(value) || value < 0) {
+    const value = isUndefined(entry.sample) ? undefined : select(entry.sample);
+    const source = isUndefined(entry.sample) ? undefined : sourceKey?.(entry.sample);
+    if (isUndefined(value) || !Number.isFinite(value) || value < 0) {
       segment = undefined;
       previous = undefined;
       continue;
     }
     if (
-      previous !== undefined &&
+      !isUndefined(previous) &&
       (source !== previousSource ||
         entry.receivedAt - previous.receivedAt >
           Math.max(previous.intervalSeconds, entry.intervalSeconds) * millisecondsPerSecond * gapTolerance)
     ) {
       segment = undefined;
     }
-    if (segment === undefined) {
+    if (isUndefined(segment)) {
       segment = [];
       segments.push(segment);
     }
@@ -158,7 +160,7 @@ export const nearestNetworkHistoryPoint = (
   for (const segment of segments) {
     const first = segment[0];
     const last = segment[segment.length - 1];
-    if (first === undefined || last === undefined || receivedAt < first.receivedAt || receivedAt > last.receivedAt) {
+    if (isUndefined(first) || isUndefined(last) || receivedAt < first.receivedAt || receivedAt > last.receivedAt) {
       continue;
     }
     return segment.reduce((nearest, point) => {
@@ -227,14 +229,14 @@ export const NetworkStatsChart = ({
           textAlign: 'right',
           whiteSpace: 'nowrap',
           fontVariantNumeric: 'tabular-nums',
-          visibility: hoveredPoint === undefined ? 'visible' : 'hidden',
+          visibility: isUndefined(hoveredPoint) ? 'visible' : 'hidden',
         }}
       >
         {segments.length === 0
           ? translate('videoCallStatsNoMeasurements')
           : translate('videoCallStatsPeak', {value: format(peak)})}
       </div>
-      {hoveredPoint !== undefined && (
+      {!isUndefined(hoveredPoint) && (
         <div
           id={tooltipId}
           role="tooltip"
@@ -287,7 +289,7 @@ export const NetworkStatsChart = ({
           aria-label={translate('videoCallStatsHistoryLabel', {label})}
           viewBox={`0 0 ${width} ${height}`}
           preserveAspectRatio="none"
-          aria-describedby={hoveredPoint === undefined ? undefined : tooltipId}
+          aria-describedby={isUndefined(hoveredPoint) ? undefined : tooltipId}
           css={{width: '100%', minWidth: 0, height: 46, display: 'block'}}
           onMouseMove={event => {
             const bounds = event.currentTarget.getBoundingClientRect();
@@ -325,7 +327,7 @@ export const NetworkStatsChart = ({
             const last = segment[segment.length - 1];
             return (
               <g key={index}>
-                {first !== undefined && last !== undefined && segment.length > 1 && (
+                {!isUndefined(first) && !isUndefined(last) && segment.length > 1 && (
                   <path
                     d={`M${positionX(first)},${height - padding} ${segment
                       .map(point => {
@@ -363,7 +365,7 @@ export const NetworkStatsChart = ({
               </g>
             );
           })}
-          {hoveredPoint !== undefined && (
+          {!isUndefined(hoveredPoint) && (
             <g pointerEvents="none">
               <line
                 x1={positionX(hoveredPoint)}

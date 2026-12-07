@@ -19,6 +19,8 @@
 
 import React, {type FunctionComponent} from 'react';
 
+import {isUndefined} from '@sindresorhus/is';
+
 import {
   selfIndicator,
   ellipsis,
@@ -77,7 +79,7 @@ export const CallParticipantItemContent: FunctionComponent<CallParticipantItemCo
             </button>
           )}
         </div>
-        {subtitle !== undefined && subtitle.length > 0 && (
+        {!isUndefined(subtitle) && subtitle.length > 0 && (
           <small css={{color: 'var(--gray-60)', fontSize: 11, fontWeight: 'normal', marginTop: 2}}>{subtitle}</small>
         )}
       </div>
