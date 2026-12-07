@@ -19,6 +19,8 @@
 
 import {CONVERSATION_TYPE, GROUP_CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import type {Clock} from '@enormora/clock/clock';
+import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {isUndefined} from '@sindresorhus/is';
 import {DefaultConversationRoleName} from '../../apiClient/conversation/conversationRole';
 import {CONVERSATION_EVENT} from '../../apiClient/event/conversationEvent';
@@ -67,6 +69,7 @@ import {CallingRepository, MediaStreamQuery, setupDetachedWindowExternalLinksCli
 import {CallingViewMode, CallState, MuteState} from './callState';
 import {type NetworkQuality, UNKNOWN_NETWORK_QUALITY} from './calling.schema';
 import {NETWORK_QUALITY_INTERVAL_STORAGE_KEY, type NetworkQualityInterval} from './networkQualityInterval';
+import {NETWORK_STATS_HISTORY_WINDOW_MS} from './networkStatsHistory';
 import assert from 'node:assert';
 
 import {parseSerializedCallingMessage} from './callingMessage.schema';
@@ -147,6 +150,7 @@ function createCallingRepositoryForTest({
   apiClient = {} as APIClient,
   fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest(),
   sftHttpClient,
+  clock,
 }: {
   backgroundEffectsHandler?: BackgroundEffectsHandler;
   callState?: CallState;
@@ -161,6 +165,7 @@ function createCallingRepositoryForTest({
   apiClient?: APIClient;
   fireAndForgetInvoker?: FireAndForgetInvoker;
   sftHttpClient?: Pick<typeof axios, 'post'>;
+  clock?: Clock;
 } = {}): CallingRepositoryTestSetup {
   return {
     callState,
@@ -181,6 +186,7 @@ function createCallingRepositoryForTest({
       undefined,
       undefined,
       sftHttpClient,
+      clock,
     ),
   };
 }
@@ -332,6 +338,31 @@ describe('AVS network quality registration', () => {
   });
   afterEach(() => {
     localStorage.removeItem(NETWORK_QUALITY_INTERVAL_STORAGE_KEY);
+  });
+  it('timestamps received statistics with the injected clock and expires them on that same clock', () => {
+    const clock = createDeterministicClock({initialUnixEpochMicroseconds: 1_000_000_000n});
+    const {repository} = createCallingRepositoryForTest({clock});
+    const self = new Participant(new User('self', 'example.com', translateForTest), 'self-client', clock);
+    const peer = new Participant(new User('peer', 'example.com', translateForTest), 'peer-client', clock);
+    const conversation = new Conversation('conversation', 'example.com', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
+    const call = new Call(self.user.qualifiedId, conversation, CONV_TYPE.CONFERENCE, self, CALL_TYPE.NORMAL, buildMediaDevicesHandler());
+    call.participants.push(peer);
+    jest.spyOn(repository, 'findCall').mockReturnValue(call);
+    const audio = {bitrate: 32000, jitter: 5, loss: 0};
+    repository['updateCallQuality']('conversation@example.com', 'peer@example.com', 'peer-client', JSON.stringify({
+      quality: QUALITY.NORMAL, rtt: 80, peer: 'Server',
+      tx: {audio, video: {...audio, bitrate: 0, width: 0, height: 0, fps: 0}},
+      rx: {audio: [{...audio, trackId: 'audio-track', userId: 'peer@example.com', clientId: 'peer-client'}], video: []},
+    }));
+    expect(self.networkStats()?.receivedAt).toBe(clock.currentUnixEpochMilliseconds);
+    expect(peer.networkStats()?.receivedAt).toBe(clock.currentUnixEpochMilliseconds);
+    expect(peer.networkStatsHistory()[0].receivedAt).toBe(clock.currentUnixEpochMilliseconds);
+    clock.advanceByMilliseconds(NETWORK_STATS_HISTORY_WINDOW_MS);
+    expect(self.networkStats()).toBeUndefined();
+    expect(peer.networkStats()).toBeUndefined();
+    expect(peer.networkStatsHistory()).toEqual([]);
+    self.clearNetworkStats();
+    peer.clearNetworkStats();
   });
   it('defaults to ten seconds and re-registers the same callback for every interval including Off', () => {
     const repository = createCallingRepositoryWithoutEventSubscriptions({post: jest.fn()});

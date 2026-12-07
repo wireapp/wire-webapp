@@ -17,6 +17,7 @@
  *
  */
 
+import {createClock, type Clock} from '@enormora/clock/clock';
 import ko, {computed, observable, pureComputed} from 'knockout';
 
 import {VIDEO_STATE} from '@wireapp/avs';
@@ -37,13 +38,8 @@ export type ClientId = string;
 
 export class Participant {
   public readonly networkStats = observable<ParticipantNetworkSample | undefined>();
-  private readonly statsHistory = new NetworkStatsHistory(() => {
-    const latest = this.networkStats();
-    if (latest !== undefined && latest.receivedAt <= Date.now() - NETWORK_STATS_HISTORY_WINDOW_MS) {
-      this.networkStats(undefined);
-    }
-  });
-  public readonly networkStatsHistory = this.statsHistory.entries;
+  private readonly statsHistory: NetworkStatsHistory;
+  public readonly networkStatsHistory: NetworkStatsHistory['entries'];
 
   recordNetworkStats(sample: ParticipantNetworkSample, intervalSeconds: number): void {
     this.statsHistory.append(sample, intervalSeconds);
@@ -85,7 +81,16 @@ export class Participant {
   constructor(
     public readonly user: User,
     public readonly clientId: ClientId,
+    private readonly statsClock: Clock = createClock(),
   ) {
+    this.statsHistory = new NetworkStatsHistory(() => {
+      const latest = this.networkStats();
+      const now = this.statsClock.currentUnixEpochMilliseconds;
+      if (latest !== undefined && latest.receivedAt <= now - NETWORK_STATS_HISTORY_WINDOW_MS) {
+        this.networkStats(undefined);
+      }
+    }, this.statsClock);
+    this.networkStatsHistory = this.statsHistory.entries;
     this.logger = getLogger('Participant');
     this.hasActiveVideo = pureComputed(() => {
       return (this.sharesCamera() || this.sharesScreen()) && this.videoStream() !== undefined;

@@ -17,6 +17,7 @@
  *
  */
 
+import {createClock, type Clock} from '@enormora/clock/clock';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isFunction, isNan, isNonEmptyString, isNullOrUndefined, isTruthy, isUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
@@ -391,6 +392,7 @@ export class CallingRepository {
     private readonly teamState = container.resolve(TeamState),
     private readonly core = container.resolve(Core),
     private readonly sftHttpClient: Pick<typeof axios, 'post'> = axios,
+    private readonly clock: Clock = apiClient.clock ?? createClock(),
   ) {
     this.logger = getLogger('CallingRepository');
     this.incomingCallCallback = noop;
@@ -929,7 +931,7 @@ export class CallingRepository {
       qualityInfo,
       userId,
       clientId,
-      Date.now(),
+      this.clock.currentUnixEpochMilliseconds,
       this.networkQualityIntervalSeconds(),
     );
     if (quality === UNKNOWN_NETWORK_QUALITY) {
@@ -1587,7 +1589,7 @@ export class CallingRepository {
           this.removeCall(rejectedCallInConversation);
         }
       }
-      const selfParticipant = new Participant(this.selfUser, this.selfClientId);
+      const selfParticipant = new Participant(this.selfUser, this.selfClientId, this.clock);
       const conversationType = this.getConversationType(conversation);
       call = new Call(
         this.selfUser.qualifiedId,
@@ -3126,7 +3128,7 @@ export class CallingRepository {
       }
     }
     const canRing = !conversation.showNotificationsNothing() && shouldRing !== 0 && !isNan(shouldRing) && this.isReady;
-    const selfParticipant = new Participant(this.selfUser, this.selfClientId);
+    const selfParticipant = new Participant(this.selfUser, this.selfClientId, this.clock);
     const isVideoCall = hasVideo !== 0 && !isNan(hasVideo);
     const isMuted =
       Config.getConfig().FEATURE.CONFERENCE_AUTO_MUTE &&
@@ -3221,7 +3223,7 @@ export class CallingRepository {
         if (isUndefined(user)) {
           return null;
         }
-        return new Participant(user, clientid);
+        return new Participant(user, clientid, this.clock);
       })
       .filter((participant): participant is Participant => {
         return !isNullOrUndefined(participant);
@@ -3460,7 +3462,7 @@ export class CallingRepository {
       }
       const user = this.userRepository.findUserById(userId);
       if (!isUndefined(user)) {
-        participant = new Participant(user, remoteClientId);
+        participant = new Participant(user, remoteClientId, this.clock);
         call?.addParticipant(participant);
       }
     }

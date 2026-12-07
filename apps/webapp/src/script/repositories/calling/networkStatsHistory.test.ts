@@ -86,4 +86,19 @@ describe('participant network statistics cleanup', () => {
     expect(participant.networkStatsHistory()).toEqual([]);
     participant.clearNetworkStats();
   });
+
+  it('uses the injected clock for both history expiry and the latest snapshot', () => {
+    const clock = createDeterministicClock({initialUnixEpochMicroseconds: 1_000_000_000n});
+    const participant = new Participant(new User('self', 'example.com', translateForTest), 'client', clock);
+    const latest = sample(clock.currentUnixEpochMilliseconds);
+    participant.recordNetworkStats(latest, 10);
+    clock.advanceByMilliseconds(NETWORK_STATS_HISTORY_WINDOW_MS - 1);
+    expect(participant.networkStats()).toEqual(latest);
+    expect(participant.networkStatsHistory()).toHaveLength(1);
+    clock.advanceByMilliseconds(1);
+    expect(Date.now()).toBe(1000000);
+    expect(participant.networkStats()).toBeUndefined();
+    expect(participant.networkStatsHistory()).toEqual([]);
+    participant.clearNetworkStats();
+  });
 });
