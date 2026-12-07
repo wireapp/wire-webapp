@@ -29,11 +29,9 @@ import {nodePlatform} from '../../apiClient/shims/node/platform';
 import {RequestCancellationError} from '../../apiClient/user/userError';
 import {createCoreTestFixture} from '../../util/test/createCoreTestFixture';
 import {AssetService} from '../../core/conversation/assetService/assetService';
-import {createStartupFeatureTogglesFromLocationSearch} from '../../featureToggles/startupFeatureToggles';
 import {createFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
 
 describe('encrypted PDF uploads', () => {
-  const enabledToggles = createStartupFeatureTogglesFromLocationSearch('?enabled-features=e2e-pdf-preview');
   const createPreview = jest.fn<ReturnType<typeof createPdfPreview>, Parameters<typeof createPdfPreview>>();
   const file = new Blob(['%PDF'], {type: 'application/pdf'});
   const thumbnail = {blob: new Blob(['thumbnail'], {type: 'image/png'}), width: 320, height: 180};
@@ -64,7 +62,6 @@ describe('encrypted PDF uploads', () => {
       createCoreTestFixture({service: {asset: {uploadAsset}}}),
       undefined,
       createPreview,
-      enabledToggles,
     );
   });
 
@@ -107,12 +104,7 @@ describe('encrypted PDF uploads', () => {
         response: Promise.resolve({key: 'asset', domain: 'wire.test'}),
       };
     });
-    repository = new AssetRepository(
-      createCoreTestFixture({service: {asset: service}}),
-      undefined,
-      createPreview,
-      enabledToggles,
-    );
+    repository = new AssetRepository(createCoreTestFixture({service: {asset: service}}), undefined, createPreview);
 
     const result = await repository.uploadFile(file, 'message', options, false);
 
@@ -214,21 +206,6 @@ describe('encrypted PDF uploads', () => {
     expect(repository.getNumberOfOngoingUploads()).toBe(0);
     expect(repository.uploadCancelTokens.message).toBeUndefined();
     expect(createPreview).not.toHaveBeenCalled();
-  });
-
-  it('uploads only the original PDF when its feature flag is disabled', async () => {
-    repository = new AssetRepository(
-      createCoreTestFixture({service: {asset: {uploadAsset}}}),
-      undefined,
-      createPreview,
-    );
-
-    const result = await repository.uploadFile(file, 'message', options, false);
-
-    expect(result.key).toBe('original');
-    expect(result.preview).toBeUndefined();
-    expect(createPreview).not.toHaveBeenCalled();
-    expect(uploadAsset).toHaveBeenCalledTimes(1);
   });
 
   it.each(['application/octet-stream', ''])('allows the preview generator to inspect MIME type %p', async type => {
