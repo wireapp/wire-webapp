@@ -476,6 +476,7 @@ export default defineConfig({
             `${webappSource}/repositories/media/mediaEmbeds.test.ts`,
             `${webappSource}/repositories/user/userMapper.test.ts`,
             `${webappSource}/viewModel/warningsContainer/warningsContainer.test.tsx`,
+            `${webappSource}/auth/util/oauthUtil.test.ts`,
           ],
         },
       },
