@@ -24,6 +24,9 @@ import {assertNotNullOrUndefined} from '@sindresorhus/is';
 import {ConversationMapper, type ConversationDatabaseData} from './ConversationMapper';
 import {CONVERSATION_EVENT} from '@wireapp/api-client/lib/event';
 
+import {VerificationMessage} from 'Repositories/entity/message/verificationMessage';
+import {VerificationMessageType} from 'src/script/message/verificationMessageType';
+
 import {Article, LinkPreview, Mention} from '@wireapp/protocol-messaging';
 
 import {createMessageAddEvent} from 'test/helper/EventGenerator';
@@ -54,6 +57,38 @@ describe('Event Mapper', () => {
   });
 
   describe('mapJsonEvent', () => {
+    describe('verification messages', () => {
+      const selfId = {id: 'self-user', domain: 'example.com'};
+      const otherId = {id: 'other-user', domain: 'example.com'};
+
+      it.each([
+        {name: 'modern user IDs', data: {userIds: [selfId]}, expectedIds: [selfId], isSelf: true},
+        {name: 'legacy user IDs', data: {user_ids: [otherId]}, expectedIds: [otherId], isSelf: false},
+        {
+          name: 'empty modern IDs take precedence over legacy IDs',
+          data: {userIds: [], user_ids: [selfId]},
+          expectedIds: [],
+          isSelf: false,
+        },
+        {name: 'absent user IDs', data: {}, expectedIds: [], isSelf: false},
+      ])('preserves self-client detection with $name', ({data, expectedIds, isSelf}) => {
+        const event = {
+          id: createUuid(),
+          conversation: conversation.id,
+          qualified_conversation: conversation.qualifiedId,
+          from: selfId.id,
+          time: new Date().toISOString(),
+          type: ClientEvent.CONVERSATION.VERIFICATION,
+          data: {type: VerificationMessageType.VERIFIED, ...data},
+        } as const;
+        const message = eventMapper.mapJsonEvent(event, conversation) as VerificationMessage;
+        message.user(new User(selfId.id, selfId.domain, translateForTest));
+
+        expect(message.userIds()).toEqual(expectedIds);
+        expect(message.isSelfClient()).toBe(isSelf);
+      });
+    });
+
     describe.each([false, true])('migration notices with archived=%s', archived => {
       it.each([
         {
@@ -142,7 +177,6 @@ describe('Event Mapper', () => {
         ]);
       });
     });
-
 
     it('maps a stored Proteus session reset event to a system message with its sender', () => {
       const wallClock = createDeterministicWallClock({initialCurrentTimestampInMilliseconds: 1_700_000_000_000});
