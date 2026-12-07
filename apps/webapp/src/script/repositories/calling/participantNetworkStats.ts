@@ -19,9 +19,7 @@
 
 import {isUndefined} from '@sindresorhus/is';
 
-import type {TrackSource} from '@wireapp/avs';
-
-import type {NetworkQualityInfo} from './calling.schema';
+import type {NetworkQualityInfo, TrackSource} from './calling.schema';
 import {DEFAULT_NETWORK_QUALITY_INTERVAL} from './networkQualityInterval';
 import type {NetworkStatsCall, NetworkStatsParticipant, ParticipantNetworkSample} from './networkStats.types';
 

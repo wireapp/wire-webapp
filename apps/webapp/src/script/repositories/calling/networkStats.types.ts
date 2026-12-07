@@ -17,9 +17,7 @@
  *
  */
 
-import type {AudioMetrics, VideoMetrics} from '@wireapp/avs';
-
-import type {NetworkQualityInfo} from './calling.schema';
+import type {AudioMetrics, VideoMetrics, NetworkQualityInfo} from './calling.schema';
 
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';
 
