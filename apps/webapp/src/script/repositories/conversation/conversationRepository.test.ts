@@ -3771,16 +3771,20 @@ describe('ConversationRepository', () => {
   });
 
   describe('shouldSendReadReceipt', () => {
-    it.each([CONVERSATION_PROTOCOL.MIXED, CONVERSATION_PROTOCOL.MLS])(
-      'does not expect group read receipts for %s even with a stale enabled setting',
-      protocol => {
-        const conversation = _generateConversation({type: CONVERSATION_TYPE.REGULAR, protocol});
-        conversation.teamId = 'team';
-        conversation.receiptMode(RECEIPT_MODE.ON);
+    it.each([
+      [CONVERSATION_PROTOCOL.MIXED, CONVERSATION_TYPE.REGULAR],
+      [CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.REGULAR],
+      [CONVERSATION_PROTOCOL.MIXED, CONVERSATION_TYPE.ONE_TO_ONE],
+      [CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.ONE_TO_ONE],
+    ])('does not expect read receipts for %s and type %s even with enabled settings', (protocol, type) => {
+      const propertyRepository = requireValueForTest(testFactory.propertyRepository);
+      propertyRepository.receiptMode(RECEIPT_MODE.ON);
+      const conversation = _generateConversation({type, protocol});
+      conversation.teamId = 'team';
+      conversation.receiptMode(RECEIPT_MODE.ON);
 
-        expect(testFactory.conversation_repository.expectReadReceipt(conversation)).toBe(false);
-      },
-    );
+      expect(testFactory.conversation_repository.expectReadReceipt(conversation)).toBe(false);
+    });
 
     it('uses the account preference for 1:1 conversations', () => {
       // Set a receipt mode on account-level
