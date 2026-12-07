@@ -17,54 +17,54 @@
  *
  */
 
-import {StorageKey} from '../../../../../repositories/storage';
-import {generateConversation} from '../../../../../../../test/helper/conversationGenerator';
+import type {Conversation} from '../../../../../repositories/entity/conversation';
+import {StorageKey} from '../../../../../repositories/storage/storageKey';
 
 import {conversationHasDraft} from './draftUtils';
 
+const conversation = {id: 'draft-conversation'} as Conversation;
+const storageKey = `__amplify__${StorageKey.CONVERSATION.INPUT}|${conversation.id}`;
+
 describe('conversationHasDraft', () => {
+  let originalDraftData: string | null;
+
   beforeEach(() => {
-    Storage.prototype.getItem = jest.fn();
+    originalDraftData = localStorage.getItem(storageKey);
+    localStorage.removeItem(storageKey);
+  });
+
+  afterEach(() => {
+    if (originalDraftData === null) {
+      localStorage.removeItem(storageKey);
+
+      return;
+    }
+
+    localStorage.setItem(storageKey, originalDraftData);
   });
 
   it('returns false when no draft data exists', () => {
-    const conversation = generateConversation();
-    (localStorage.getItem as jest.Mock).mockReturnValue(null);
-
     expect(conversationHasDraft(conversation)).toBe(false);
   });
 
   it('returns false when draft data has no content', () => {
-    const conversation = generateConversation();
-    const storageKey = `__amplify__${StorageKey.CONVERSATION.INPUT}|${conversation.id}`;
     const draftData = JSON.stringify({data: {plainMessage: '   '}});
 
-    (localStorage.getItem as jest.Mock).mockImplementation(key => {
-      return key === storageKey ? draftData : null;
-    });
+    localStorage.setItem(storageKey, draftData);
 
     expect(conversationHasDraft(conversation)).toBe(false);
   });
 
   it('returns true when draft data has content', () => {
-    const conversation = generateConversation();
-    const storageKey = `__amplify__${StorageKey.CONVERSATION.INPUT}|${conversation.id}`;
     const draftData = JSON.stringify({data: {plainMessage: 'Hello'}});
 
-    (localStorage.getItem as jest.Mock).mockImplementation(key => {
-      return key === storageKey ? draftData : null;
-    });
+    localStorage.setItem(storageKey, draftData);
 
     expect(conversationHasDraft(conversation)).toBe(true);
   });
 
   it('returns false when draft data is malformed', () => {
-    const conversation = generateConversation();
-    const storageKey = `__amplify__${StorageKey.CONVERSATION.INPUT}|${conversation.id}`;
-
-    (localStorage.getItem as jest.Mock).mockImplementation(key => {
-      return key === storageKey ? 'not-json' : null;
-    });
+    localStorage.setItem(storageKey, 'not-json');
 
     expect(conversationHasDraft(conversation)).toBe(false);
   });
