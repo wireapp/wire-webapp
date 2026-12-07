@@ -17,9 +17,10 @@
  *
  */
 
-import is from '@sindresorhus/is';
+import is, {isNonEmptyString, isUndefined} from '@sindresorhus/is';
 import {
   Conversation,
+  CONVERSATION_TYPE,
   DefaultConversationRoleName,
   MutedStatus,
   NewConversation,
@@ -78,6 +79,7 @@ import {HandledEventPayload, HandledEventResult} from '../../notification';
 import {CoreDatabase} from '../../storage/coreDb';
 import {isMLSConversation} from '../../util';
 import {mapQualifiedUserClientIdsToFullyQualifiedClientIds} from '../../util/fullyQualifiedClientIdUtils';
+import {stringifyQualifiedId} from '../../util/qualifiedIdUtil';
 import {isSendingMessage, sendMessage} from '../message/messageSender';
 import {SubconversationService} from '../subconversationService/subconversationService';
 
@@ -210,10 +212,64 @@ export class ConversationService extends TypedEventEmitter<Events> {
 
   public async getConversations(conversationIds?: QualifiedId[]): Promise<RemoteConversations> {
     if (conversationIds === undefined) {
+      await this.recoverBlacklistedMLSTeamGroups();
       const conversationIdsToSkip = await this.coreDatabase.getAll('conversationBlacklist');
       return this.apiClient.api.conversation.getConversationList(conversationIdsToSkip);
     }
     return this.apiClient.api.conversation.getConversationsByQualifiedIds(conversationIds);
+  }
+
+  private async recoverBlacklistedMLSTeamGroups(): Promise<void> {
+    try {
+      const pending = await this.coreDatabase.getAll('mlsTeamGroupBlacklistRecovery');
+      if (pending.length === 0) {
+        return;
+      }
+
+      // Fetch explicitly because the normal conversation list excludes these IDs.
+      const {found = [], not_found = []} =
+        await this.apiClient.api.conversation.getConversationsByQualifiedIds(pending);
+      const conversations = new Map(
+        found.map(conversation => {
+          return [stringifyQualifiedId(conversation.qualified_id), conversation];
+        }),
+      );
+      const notFound = new Set(not_found.map(stringifyQualifiedId));
+      const checked = pending.filter(id => {
+        const key = stringifyQualifiedId(id);
+        return conversations.has(key) || notFound.has(key);
+      });
+      const transaction = this.coreDatabase.transaction(
+        ['conversationBlacklist', 'mlsTeamGroupBlacklistRecovery'],
+        'readwrite',
+      );
+
+      await Promise.all([
+        transaction.done,
+        ...checked.map(async id => {
+          const conversation = conversations.get(stringifyQualifiedId(id));
+          // An accessible MLS team group must not remain on the pre-upgrade blacklist.
+          // Its name and membership may have changed since the old Proteus filter hid it.
+          const isAffectedGroup =
+            !isUndefined(conversation) &&
+            conversation.protocol === CONVERSATION_PROTOCOL.MLS &&
+            conversation.type === CONVERSATION_TYPE.REGULAR &&
+            isNonEmptyString(conversation.team);
+
+          if (isAffectedGroup) {
+            const blacklisted = await transaction.objectStore('conversationBlacklist').get(id.id);
+            if (!isUndefined(blacklisted) && stringifyQualifiedId(blacklisted) === stringifyQualifiedId(id)) {
+              await transaction.objectStore('conversationBlacklist').delete(id.id);
+            }
+          }
+
+          await transaction.objectStore('mlsTeamGroupBlacklistRecovery').delete(id.id);
+        }),
+      ]);
+      // Failed or omitted backend results stay queued for the next synchronization.
+    } catch (error: unknown) {
+      this.logger.warn('Failed to recover blacklisted MLS team groups; will retry on next synchronization', {error});
+    }
   }
 
   public async addUsersToProteusConversation(params: AddUsersToProteusConversationParams) {

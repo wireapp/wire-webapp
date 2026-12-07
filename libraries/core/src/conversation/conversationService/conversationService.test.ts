@@ -20,6 +20,8 @@
 import {ClientClassification, ClientType} from '@wireapp/api-client/lib/client';
 import {
   Conversation,
+  CONVERSATION_CELLS_STATE,
+  CONVERSATION_TYPE,
   MLSConversation,
   MLSStaleMessageError,
   MLSGroupOutOfSyncError,
@@ -36,6 +38,7 @@ import {CONVERSATION_PROTOCOL} from '@wireapp/api-client/lib/team';
 import {QualifiedId} from '@wireapp/api-client/lib/user';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import {Result, task} from 'true-myth';
+import {deleteDB as deleteIndexedDb, openDB as openIndexedDb} from 'idb';
 
 import {APIClient} from '@wireapp/api-client';
 import {ErrorType, MlsErrorType} from '@wireapp/core-crypto';
@@ -961,6 +964,165 @@ describe('ConversationService', () => {
   });
 
   describe('getConversations', () => {
+    function recoveryConversation(id: string, updates: Partial<Conversation> = {}): Conversation {
+      return {
+        qualified_id: {id, domain: 'test-domain'},
+        type: CONVERSATION_TYPE.REGULAR,
+        protocol: CONVERSATION_PROTOCOL.MLS,
+        group_id: `group-${id}`,
+        epoch: 1,
+        team: 'team-id',
+        creator: 'self-user',
+        cells_state: CONVERSATION_CELLS_STATE.DISABLED,
+        access: [],
+        access_role: [],
+        members: {others: [{id: 'other-user', status: 0}]},
+        ...updates,
+      };
+    }
+
+    async function upgradeBlacklistedConversations(conversations: QualifiedId[]): Promise<CoreDatabase> {
+      const name = `blacklist-upgrade-${PayloadHelper.getUUID()}`;
+      const oldDatabase = await openIndexedDb(name, 7, {
+        upgrade(db) {
+          db.createObjectStore('conversationBlacklist');
+        },
+      });
+      for (const id of conversations) {
+        await oldDatabase.put('conversationBlacklist', id, id.id);
+      }
+      oldDatabase.close();
+      return openDB(name);
+    }
+
+    it('recovers persisted MLS team groups after metadata changes while preserving legitimate blacklist entries', async () => {
+      const affected = recoveryConversation('affected');
+      const renamed = recoveryConversation('renamed', {name: 'Renamed after being blacklisted'});
+      const expanded = recoveryConversation('expanded', {
+        members: {
+          others: [
+            {id: 'other-user', status: 0},
+            {id: 'new-member', status: 0},
+          ],
+        },
+      });
+      const selfOnly = recoveryConversation('self-only', {members: {others: []}});
+      const proteus = recoveryConversation('proteus', {protocol: CONVERSATION_PROTOCOL.PROTEUS});
+      const canonical = recoveryConversation('canonical', {type: CONVERSATION_TYPE.ONE_TO_ONE, team: undefined});
+      const teamless = recoveryConversation('teamless', {team: undefined});
+      const recovered = [affected, renamed, expanded, selfOnly];
+      const preserved = [proteus, canonical, teamless];
+      const candidates = [...recovered, ...preserved];
+      const recoveredIds = recovered.map(conversation => {
+        return conversation.qualified_id;
+      });
+      const ids = candidates.map(conversation => {
+        return conversation.qualified_id;
+      });
+      const db = await upgradeBlacklistedConversations(ids);
+      try {
+        const [service, {apiClient}] = await buildConversationService(db);
+        const getByIds = jest
+          .spyOn(apiClient.api.conversation, 'getConversationsByQualifiedIds')
+          .mockImplementation(async requested => {
+            return {
+              found: candidates.filter(conversation => {
+                return requested.some(id => {
+                  return id.id === conversation.qualified_id.id && id.domain === conversation.qualified_id.domain;
+                });
+              }),
+            };
+          });
+        jest.spyOn(apiClient.api.conversation, 'getQualifiedConversationIds').mockResolvedValue(ids);
+
+        const result = await service.getConversations();
+
+        expect(result.found).toEqual(recovered);
+        expect(await db.getAll('conversationBlacklist')).toEqual(
+          expect.arrayContaining(
+            preserved.map(conversation => {
+              return conversation.qualified_id;
+            }),
+          ),
+        );
+        expect(await db.getAll('conversationBlacklist')).toHaveLength(3);
+        expect(await db.getAll('mlsTeamGroupBlacklistRecovery')).toEqual([]);
+        expect(getByIds).toHaveBeenNthCalledWith(1, expect.arrayContaining(ids));
+        expect(getByIds).toHaveBeenNthCalledWith(2, recoveredIds);
+
+        const [restarted, {apiClient: restartedClient}] = await buildConversationService(db);
+        const restartedFetch = jest
+          .spyOn(restartedClient.api.conversation, 'getConversationsByQualifiedIds')
+          .mockResolvedValue({found: recovered});
+        jest.spyOn(restartedClient.api.conversation, 'getQualifiedConversationIds').mockResolvedValue(ids);
+
+        expect((await restarted.getConversations()).found).toEqual(recovered);
+        expect(restartedFetch).toHaveBeenCalledTimes(1);
+        expect(restartedFetch).toHaveBeenCalledWith(recoveredIds);
+      } finally {
+        db.close();
+        await deleteIndexedDb(db.name);
+      }
+    });
+
+    it('keeps recovery queued after a request failure and retries on the next synchronization', async () => {
+      const affected = recoveryConversation('retry-affected');
+      const db = await upgradeBlacklistedConversations([affected.qualified_id]);
+      try {
+        const [service, {apiClient}] = await buildConversationService(db);
+        const recoveryFetch = jest
+          .spyOn(apiClient.api.conversation, 'getConversationsByQualifiedIds')
+          .mockRejectedValueOnce(new Error('offline'))
+          .mockResolvedValueOnce({found: [affected]});
+        const normalList = jest.spyOn(apiClient.api.conversation, 'getConversationList').mockResolvedValue({found: []});
+
+        await expect(service.getConversations()).resolves.toEqual({found: []});
+        expect(await db.getAll('mlsTeamGroupBlacklistRecovery')).toEqual([affected.qualified_id]);
+        expect(await db.getAll('conversationBlacklist')).toEqual([affected.qualified_id]);
+        expect(normalList).toHaveBeenLastCalledWith([affected.qualified_id]);
+
+        await service.getConversations();
+
+        expect(recoveryFetch).toHaveBeenCalledTimes(2);
+        expect(await db.getAll('mlsTeamGroupBlacklistRecovery')).toEqual([]);
+        expect(await db.getAll('conversationBlacklist')).toEqual([]);
+        expect(normalList).toHaveBeenLastCalledWith([]);
+      } finally {
+        db.close();
+        await deleteIndexedDb(db.name);
+      }
+    });
+
+    it('preserves inaccessible entries and retries failed, omitted, and mismatched-domain results', async () => {
+      const missing = recoveryConversation('missing').qualified_id;
+      const failed = recoveryConversation('failed').qualified_id;
+      const omitted = recoveryConversation('omitted').qualified_id;
+      const mismatched = recoveryConversation('mismatched').qualified_id;
+      const pending = [missing, failed, omitted, mismatched];
+      const db = await upgradeBlacklistedConversations(pending);
+      try {
+        const [service, {apiClient}] = await buildConversationService(db);
+        jest.spyOn(apiClient.api.conversation, 'getConversationsByQualifiedIds').mockResolvedValue({
+          found: [recoveryConversation(mismatched.id, {qualified_id: {...mismatched, domain: 'another-domain'}})],
+          failed: [failed],
+          not_found: [missing],
+        });
+        jest.spyOn(apiClient.api.conversation, 'getConversationList').mockResolvedValue({found: []});
+
+        await service.getConversations();
+
+        expect(await db.getAll('conversationBlacklist')).toEqual(expect.arrayContaining(pending));
+        expect(await db.getAll('conversationBlacklist')).toHaveLength(4);
+        expect(await db.getAll('mlsTeamGroupBlacklistRecovery')).toEqual(
+          expect.arrayContaining([failed, omitted, mismatched]),
+        );
+        expect(await db.getAll('mlsTeamGroupBlacklistRecovery')).toHaveLength(3);
+      } finally {
+        db.close();
+        await deleteIndexedDb(db.name);
+      }
+    });
+
     it('returns a list of conversations by conversation ids', async () => {
       const [conversationService, {apiClient}] = await buildConversationService();
       const conversationIds = Array.from({length: 10}, () => ({id: PayloadHelper.getUUID(), domain: 'test.zinfra.io'}));

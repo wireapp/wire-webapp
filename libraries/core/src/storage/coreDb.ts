@@ -22,7 +22,8 @@ import {QualifiedId} from '@wireapp/api-client/lib/user';
 import {DBSchema, deleteDB as idbDeleteDB, IDBPDatabase, openDB as idbOpenDb} from 'idb';
 
 import {EnrollmentFlowData} from '../messagingProtocols/mls/e2eIdentityService/storage/e2eiStorage.schema';
-const VERSION = 7;
+const mlsTeamGroupBlacklistRecoveryMigrationVersion = 7;
+const VERSION = 9;
 
 interface CoreDBSchema extends DBSchema {
   prekeys: {
@@ -40,6 +41,10 @@ interface CoreDBSchema extends DBSchema {
   conversationBlacklist: {
     key: string;
     value: {id: string; domain: string};
+  };
+  mlsTeamGroupBlacklistRecovery: {
+    key: string;
+    value: QualifiedId;
   };
   subconversations: {
     key: string;
@@ -63,7 +68,7 @@ export type CoreDatabase = IDBPDatabase<CoreDBSchema>;
 
 export async function openDB(dbName: string): Promise<CoreDatabase> {
   const db = await idbOpenDb<CoreDBSchema>(dbName, VERSION, {
-    upgrade: (db, oldVersion) => {
+    upgrade: (db, oldVersion, _newVersion, transaction) => {
       switch (oldVersion) {
         case 0:
           db.createObjectStore('prekeys');
@@ -81,6 +86,23 @@ export async function openDB(dbName: string): Promise<CoreDatabase> {
           db.createObjectStore('pendingEnrollmentData');
         case 6:
           db.createObjectStore('mlsConversationRecovery');
+        case mlsTeamGroupBlacklistRecoveryMigrationVersion: {
+          const recoveryStore = db.createObjectStore('mlsTeamGroupBlacklistRecovery');
+          // Snapshot existing entries only. Recovery needs backend metadata and runs after upgrade.
+          transaction
+            .objectStore('conversationBlacklist')
+            .getAll()
+            .then(entries => {
+              return Promise.all(
+                entries.map(entry => {
+                  return recoveryStore.put(entry, entry.id);
+                }),
+              );
+            })
+            .catch(() => {
+              transaction.abort();
+            });
+        }
       }
     },
   });
