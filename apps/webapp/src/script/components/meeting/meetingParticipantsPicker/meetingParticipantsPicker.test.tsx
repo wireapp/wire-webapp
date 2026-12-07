@@ -206,6 +206,12 @@ describe('MeetingParticipantsPicker', () => {
     container.resolve(TeamStateClass).teamFeatures({meetingsPremium: {status: FEATURE_STATUS.ENABLED}});
   });
 
+  it('disables browser autocomplete for participant search', () => {
+    render(withThemeAndRootContext(<ControlledPicker />, rootProviderWrapper));
+
+    expect(getSearchInput()).toHaveAttribute('autocomplete', 'off');
+  });
+
   it('opens with a search repository whose methods are on its prototype', async () => {
     class PrototypeSearchRepository {
       normalizeQuery(query: string): ReturnType<SearchRepository['normalizeQuery']> {
