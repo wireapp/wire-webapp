@@ -47,7 +47,6 @@ import {
   submitButtonStyles,
   wrapperStyles,
 } from '../shared/styles/meetingModalShell.styles';
-import {translateMeetingPasswordError} from '../shared/validation/meetingPasswordValidation';
 
 export const MeetNowModal: FunctionComponent = () => {
   const {fireAndForgetInvoker, translate} = useApplicationContext();
