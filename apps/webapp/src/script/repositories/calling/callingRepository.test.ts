@@ -344,16 +344,38 @@ describe('AVS network quality registration', () => {
     const {repository} = createCallingRepositoryForTest({clock});
     const self = new Participant(new User('self', 'example.com', translateForTest), 'self-client', clock);
     const peer = new Participant(new User('peer', 'example.com', translateForTest), 'peer-client', clock);
-    const conversation = new Conversation('conversation', 'example.com', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
-    const call = new Call(self.user.qualifiedId, conversation, CONV_TYPE.CONFERENCE, self, CALL_TYPE.NORMAL, buildMediaDevicesHandler());
+    const conversation = new Conversation(
+      'conversation',
+      'example.com',
+      CONVERSATION_PROTOCOL.PROTEUS,
+      translateForTest,
+    );
+    const call = new Call(
+      self.user.qualifiedId,
+      conversation,
+      CONV_TYPE.CONFERENCE,
+      self,
+      CALL_TYPE.NORMAL,
+      buildMediaDevicesHandler(),
+    );
     call.participants.push(peer);
     jest.spyOn(repository, 'findCall').mockReturnValue(call);
     const audio = {bitrate: 32000, jitter: 5, loss: 0};
-    repository['updateCallQuality']('conversation@example.com', 'peer@example.com', 'peer-client', JSON.stringify({
-      quality: QUALITY.NORMAL, rtt: 80, peer: 'Server',
-      tx: {audio, video: {...audio, bitrate: 0, width: 0, height: 0, fps: 0}},
-      rx: {audio: [{...audio, trackId: 'audio-track', userId: 'peer@example.com', clientId: 'peer-client'}], video: []},
-    }));
+    repository['updateCallQuality'](
+      'conversation@example.com',
+      'peer@example.com',
+      'peer-client',
+      JSON.stringify({
+        quality: QUALITY.NORMAL,
+        rtt: 80,
+        peer: 'Server',
+        tx: {audio, video: {...audio, bitrate: 0, width: 0, height: 0, fps: 0}},
+        rx: {
+          audio: [{...audio, trackId: 'audio-track', userId: 'peer@example.com', clientId: 'peer-client'}],
+          video: [],
+        },
+      }),
+    );
     expect(self.networkStats()?.receivedAt).toBe(clock.currentUnixEpochMilliseconds);
     expect(peer.networkStats()?.receivedAt).toBe(clock.currentUnixEpochMilliseconds);
     expect(peer.networkStatsHistory()[0].receivedAt).toBe(clock.currentUnixEpochMilliseconds);
