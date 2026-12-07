@@ -346,6 +346,6 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0"
   },
-  "version": "1.4.0",
+  "version": "1.5.0",
   "packageManager": "npm@11.21.3"
 }
