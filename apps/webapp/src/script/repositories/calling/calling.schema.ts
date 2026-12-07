@@ -51,17 +51,17 @@ const NetworkMetricSchema = z.object({
   rx: z.number(),
 });
 
-const AudioMetricsSchema = z.object({
+export const AudioMetricsSchema = z.object({
   bitrate: z.number().finite(),
   jitter: z.number().finite(),
   loss: z.number().finite(),
 });
-const VideoMetricsSchema = AudioMetricsSchema.extend({
+export const VideoMetricsSchema = AudioMetricsSchema.extend({
   width: z.number().finite(),
   height: z.number().finite(),
   fps: z.number().finite(),
 });
-const TrackSourceSchema = z.object({
+export const TrackSourceSchema = z.object({
   trackId: z.string(),
   userId: z.string().nullable(),
   clientId: z.string().nullable(),
@@ -98,3 +98,7 @@ export const NetworkQualityInfoSchema = z.object({
 });
 
 export type NetworkQualityInfo = z.infer<typeof NetworkQualityInfoSchema>;
+export type AudioMetrics = z.infer<typeof AudioMetricsSchema>;
+export type VideoMetrics = z.infer<typeof VideoMetricsSchema>;
+export type TrackSource = z.infer<typeof TrackSourceSchema>;
+export type NetworkQualityStats = NetworkQualityInfo;

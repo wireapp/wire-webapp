@@ -56,10 +56,10 @@ import {Config} from '../../../config';
 import * as browserNotificationApi from '../../../browser/notification/createSystemNotificationApiFromBrowserNotification';
 import type {SystemNotificationRequest} from '../../../notification/systemNotificationTypes';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {Core} from '../../../service/coreSingleton';
 import type {MainViewModel} from '../../../viewModel/mainViewModel';
 import {translateForTest} from '../../../util/test/translateForTest';
