@@ -20,6 +20,10 @@
 import {createDeterministicWallClock} from '@enormora/wall-clock/deterministic-wall-clock';
 import {ClientEvent, CONVERSATION} from 'Repositories/event/Client';
 
+import {assertNotNullOrUndefined} from '@sindresorhus/is';
+import {ConversationMapper, type ConversationDatabaseData} from './ConversationMapper';
+import {CONVERSATION_EVENT} from '@wireapp/api-client/lib/event';
+
 import {Article, LinkPreview, Mention} from '@wireapp/protocol-messaging';
 
 import {createMessageAddEvent} from 'test/helper/EventGenerator';
@@ -30,7 +34,7 @@ import {Conversation} from 'Repositories/entity/Conversation';
 import {User} from 'Repositories/entity/User';
 import {MentionEntity} from 'src/script/message/mentionEntity';
 import {translate} from 'Util/localizerUtil';
-import {arrayToBase64} from 'Util/util';
+import {arrayToBase64, sortGroupsByLastEvent} from 'Util/util';
 import {createUuid} from 'Util/uuid';
 
 import {SystemMessage} from 'Repositories/entity/message/systemMessage';
@@ -50,6 +54,96 @@ describe('Event Mapper', () => {
   });
 
   describe('mapJsonEvent', () => {
+    describe.each([false, true])('migration notices with archived=%s', archived => {
+      it.each([
+        {
+          name: 'migration start',
+          type: CONVERSATION_EVENT.PROTOCOL_UPDATE,
+          data: {protocol: CONVERSATION_PROTOCOL.MIXED},
+        },
+        {
+          name: 'migration completion',
+          type: CONVERSATION_EVENT.PROTOCOL_UPDATE,
+          data: {protocol: CONVERSATION_PROTOCOL.MLS},
+        },
+        {name: 'joining after migration', type: CONVERSATION.JOINED_AFTER_MLS_MIGRATION},
+        {name: 'migration during a call', type: CONVERSATION.MLS_MIGRATION_ONGOING_CALL},
+        {name: '1:1 migration', type: CONVERSATION.ONE2ONE_MIGRATED_TO_MLS, data: undefined},
+      ] as const)('preserves chat order for $name, including after reload', migrationEvent => {
+        const previousActivity = Date.parse('2026-11-01T10:00:00.000Z');
+        const migrationTime = previousActivity + 2000;
+        const otherConversation = new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.MLS, translateForTest);
+        otherConversation.last_event_timestamp(previousActivity + 1000);
+        conversation.last_event_timestamp(previousActivity);
+        conversation.last_read_timestamp(previousActivity);
+        conversation.last_server_timestamp(migrationTime);
+        conversation.archivedState(archived);
+
+        const event = {
+          ...migrationEvent,
+          id: createUuid(),
+          conversation: conversation.id,
+          qualified_conversation: conversation.qualifiedId,
+          from: createUuid(),
+          time: new Date(migrationTime).toISOString(),
+        };
+        const message = eventMapper.mapJsonEvent(event, conversation);
+        assertNotNullOrUndefined(message);
+
+        conversation.addMessage(message);
+
+        expect(message.visible()).toBe(true);
+        expect(conversation.messages()).toContain(message);
+        expect(conversation.last_event_timestamp()).toBe(previousActivity);
+        expect([conversation, otherConversation].sort(sortGroupsByLastEvent)).toEqual([
+          otherConversation,
+          conversation,
+        ]);
+
+        const [reloadedConversation] = ConversationMapper.mapConversations(
+          [conversation.serialize() as ConversationDatabaseData],
+          1,
+          translateForTest,
+        );
+        const reloadedMessage = eventMapper.mapJsonEvent(event, reloadedConversation);
+        assertNotNullOrUndefined(reloadedMessage);
+        reloadedConversation.addMessage(reloadedMessage);
+
+        expect(reloadedConversation.messages()).toContain(reloadedMessage);
+        expect(reloadedMessage.visible()).toBe(true);
+        expect(reloadedConversation.last_event_timestamp()).toBe(previousActivity);
+        expect(reloadedConversation.last_read_timestamp()).toBe(previousActivity);
+        expect(reloadedConversation.archivedState()).toBe(archived);
+        expect([reloadedConversation, otherConversation].sort(sortGroupsByLastEvent)).toEqual([
+          otherConversation,
+          reloadedConversation,
+        ]);
+
+        const userMessageTime = migrationTime + 1000;
+        const userMessage = eventMapper.mapJsonEvent(
+          createMessageAddEvent({
+            text: 'A new message after migration',
+            overrides: {
+              conversation: conversation.id,
+              qualified_conversation: conversation.qualifiedId,
+              time: new Date(userMessageTime).toISOString(),
+            },
+          }),
+          reloadedConversation,
+        );
+        assertNotNullOrUndefined(userMessage);
+        reloadedConversation.last_server_timestamp(userMessageTime);
+        reloadedConversation.addMessage(userMessage);
+
+        expect(reloadedConversation.last_event_timestamp()).toBe(userMessageTime);
+        expect([reloadedConversation, otherConversation].sort(sortGroupsByLastEvent)).toEqual([
+          reloadedConversation,
+          otherConversation,
+        ]);
+      });
+    });
+
+
     it('maps a stored Proteus session reset event to a system message with its sender', () => {
       const wallClock = createDeterministicWallClock({initialCurrentTimestampInMilliseconds: 1_700_000_000_000});
       const event = {

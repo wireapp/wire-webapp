@@ -27,6 +27,7 @@ export class JoinedAfterMLSMigrationFinalisationMessage extends SystemMessage {
   constructor(translate: Translate) {
     super(translate);
     this.system_message_type = SystemMessageType.JOINED_AFTER_MLS_MIGRATION;
+    this.affect_order(false);
     this.caption = this.translate(
       'conversationJoinedAfterMLSMigrationFinalisation',
       undefined,
