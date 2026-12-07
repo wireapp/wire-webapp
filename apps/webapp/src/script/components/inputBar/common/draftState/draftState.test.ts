@@ -17,22 +17,31 @@
  *
  */
 
+import type {MessageRepository} from '../../../../repositories/conversation/messageRepository';
+import type {Conversation} from '../../../../repositories/entity/conversation';
+import type {StorageRepository} from '../../../../repositories/storage/storageRepository';
+
 import {loadDraftState} from './draftState';
 
 describe('loadDraftState', () => {
   it('returns undefined when a stored draft has no edited message', async () => {
-    const conversation = {id: 'conversation-id'};
+    const conversation = {id: 'conversation-id'} as Conversation;
     const storageRepository = {
       storageService: {
-        loadFromSimpleStorage: jest.fn().mockResolvedValue({
-          editorState: '{}',
-          plainMessage: 'draft message',
-        }),
-      },
-    };
+        loadFromSimpleStorage: async (storageKey: string) => {
+          if (storageKey === 'z.storage.StorageKey.CONVERSATION.INPUT|conversation-id') {
+            return {editorState: '{}', plainMessage: 'draft message'};
+          }
 
-    const draftState = await loadDraftState(conversation as never, storageRepository as never, {} as never);
+          return undefined;
+        },
+      },
+    } as unknown as StorageRepository;
+    const messageRepository = {} as MessageRepository;
+
+    const draftState = await loadDraftState(conversation, storageRepository, messageRepository);
 
     expect(draftState.editedMessage).toBeUndefined();
+    expect(draftState.plainMessage).toBe('draft message');
   });
 });
