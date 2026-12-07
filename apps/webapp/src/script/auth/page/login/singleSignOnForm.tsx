@@ -33,10 +33,10 @@ import type {ConversationJoinData} from '../../../apiClient/conversation/data/co
 import type {ConversationEvent} from '../../../apiClient/event/conversationEvent';
 import {BackendError} from '../../../apiClient/http/backendError';
 import {BackendErrorLabel} from '../../../apiClient/http/backendErrorLabel';
-import {UrlUtil} from '../../../commons/util';
-import {Runtime} from '../../../commons/util/Runtime';
-import {isValidEmail, PATTERN} from '../../../commons/util/ValidationUtil';
-import {Config} from '../../../Config';
+import {Runtime} from '../../../commons/util/runtime';
+import {getURLParameter, hasURLParameter} from '../../../commons/util/urlUtil';
+import {isValidEmail, PATTERN} from '../../../commons/util/validationUtil';
+import {Config} from '../../../config';
 import {useApplicationContext} from '../../../page/rootProvider';
 import {APIClient} from '../../../service/apiClientSingleton';
 import {Loading} from '../../../uiKit/dataDisplay/loading/loading';
@@ -102,7 +102,7 @@ type AutomaticLoginRequestControls = {
 
 function consumeAutomaticLoginRequest(automaticLoginRequestControls: AutomaticLoginRequestControls): void {
   const hasAutomaticLoginRequest =
-    automaticLoginRequestControls.shouldAutoLogin || UrlUtil.hasURLParameter(QUERY_KEY.SSO_AUTO_LOGIN);
+    automaticLoginRequestControls.shouldAutoLogin || hasURLParameter(QUERY_KEY.SSO_AUTO_LOGIN);
   if (!hasAutomaticLoginRequest) {
     return;
   }
@@ -199,14 +199,14 @@ const SingleSignOnFormComponent: FunctionComponent<SingleSignOnFormProps & Conne
   }, [conversationError, conversationInfo?.has_password]);
 
   useEffect(() => {
-    const queryAutoLogin = UrlUtil.hasURLParameter(QUERY_KEY.SSO_AUTO_LOGIN);
+    const queryAutoLogin = hasURLParameter(QUERY_KEY.SSO_AUTO_LOGIN);
     if (queryAutoLogin && isNonEmptyString(initialCode)) {
       setShouldAutoLogin(true);
     }
   }, [initialCode]);
 
   useEffect(() => {
-    const queryClientType = UrlUtil.getURLParameter(QUERY_KEY.CLIENT_TYPE);
+    const queryClientType = getURLParameter(QUERY_KEY.CLIENT_TYPE);
     if (queryClientType === ClientType.TEMPORARY) {
       fireAndForgetInvoker.fireAndForget(async () => {
         await pushLoginData({clientType: ClientType.TEMPORARY});
@@ -215,15 +215,15 @@ const SingleSignOnFormComponent: FunctionComponent<SingleSignOnFormProps & Conne
   }, [fireAndForgetInvoker, pushLoginData]);
 
   useEffect(() => {
-    const queryLogoutReason = UrlUtil.getURLParameter(QUERY_KEY.LOGOUT_REASON);
+    const queryLogoutReason = getURLParameter(QUERY_KEY.LOGOUT_REASON);
     if (isNonEmptyString(queryLogoutReason)) {
       setLogoutReason(queryLogoutReason);
     }
   }, [doCheckConversationCode, doGetConversationInfoByCode]);
 
   useEffect(() => {
-    const queryConversationCode = UrlUtil.getURLParameter(QUERY_KEY.CONVERSATION_CODE);
-    const queryConversationKey = UrlUtil.getURLParameter(QUERY_KEY.CONVERSATION_KEY);
+    const queryConversationCode = getURLParameter(QUERY_KEY.CONVERSATION_CODE);
+    const queryConversationKey = getURLParameter(QUERY_KEY.CONVERSATION_KEY);
 
     const keyAndCodeExistent = isNonEmptyString(queryConversationKey) && isNonEmptyString(queryConversationCode);
     if (keyAndCodeExistent) {
@@ -270,7 +270,9 @@ const SingleSignOnFormComponent: FunctionComponent<SingleSignOnFormProps & Conne
       if (!isUndefined(event)) {
         event.preventDefault();
       }
-      void resetAuthError();
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await resetAuthError();
+      });
 
       if (isFetching || codeOrMailInput.current === null) {
         return;
@@ -317,7 +319,7 @@ const SingleSignOnFormComponent: FunctionComponent<SingleSignOnFormProps & Conne
             // Ideal would be to abandon the HashRouter (in the near future) and use something that
             // allows us to pass search query parameters.
             // https://reacttraining.com/react-router/web/api/HashRouter
-            void doNavigate(
+            doNavigate(
               `/auth?${getSearchParams({[QUERY_KEY.DESTINATION_URL]: encodeURIComponent(redirectUrl)})}#${ROUTE.CUSTOM_ENV_REDIRECT}`,
             );
           }
@@ -340,6 +342,7 @@ const SingleSignOnFormComponent: FunctionComponent<SingleSignOnFormProps & Conne
       dispatch,
       doGetDomainInfo,
       doNavigate,
+      fireAndForgetInvoker,
       isEnterpriseLoginV2Enabled,
       isFetching,
       isLinkPasswordModalOpen,
@@ -360,9 +363,11 @@ const SingleSignOnFormComponent: FunctionComponent<SingleSignOnFormProps & Conne
       codeOrMail,
     });
     if (isReadyToSubmit) {
-      void handleSubmit();
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await handleSubmit();
+      });
     }
-  }, [codeOrMail, handleSubmit, initialCode, isFetching, shouldAutoLogin]);
+  }, [codeOrMail, fireAndForgetInvoker, handleSubmit, initialCode, isFetching, shouldAutoLogin]);
 
   const stripPrefix = (prefixedCode: string): string => {
     return prefixedCode.trim().toLowerCase().replace(SSO_CODE_PREFIX, '');

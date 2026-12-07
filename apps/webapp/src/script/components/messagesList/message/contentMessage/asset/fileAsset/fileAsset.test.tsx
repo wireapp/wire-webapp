@@ -30,11 +30,13 @@ import {Asset as ProtobufAsset} from '@wireapp/protocol-messaging';
 
 import {ContentMessage} from '../../../../../../repositories/entity/message/contentMessage';
 import {FileAsset} from '../../../../../../repositories/entity/message/fileAsset';
-import {TeamState} from '../../../../../../repositories/team/TeamState';
+import {TeamState} from '../../../../../../repositories/team/teamState';
 import {StatusType} from '../../../../../../message/statusType';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
+  requireValueForTest,
 } from '../../../../../../page/testSupport/rootContextTestSupport';
 import {translateForTest} from '../../../../../../util/test/translateForTest';
 
@@ -44,7 +46,6 @@ import {AssetRemoteData} from '../../../../../../repositories/assets/assetRemote
 import {AssetRepository} from '../../../../../../repositories/assets/assetRepository';
 import {AssetTransferState} from '../../../../../../repositories/assets/assetTransferState';
 import {FEATURE_STATUS} from '../../../../../../apiClient/team/feature/featureList.types';
-import {requireValueForTest} from '../../../../../../page/testSupport/rootContextTestSupport';
 import type {MainViewModel} from '../../../../../../viewModel/mainViewModel';
 
 const FileAssetComponent = (props: ComponentProps<typeof RealFileAssetComponent>): ReactElement => {
@@ -54,6 +55,7 @@ describe('FileAssetComponent', () => {
   const rootProviderWrapper = createRootProviderWrapperForTest(
     createRootContextValueForTest({
       translate: translateForTest,
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
     }),
   );
 
@@ -152,6 +154,7 @@ describe('FileAssetComponent', () => {
     const previewWrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
         translate: translateForTest,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
         mainViewModel: {content: {repositories: {asset: repository}}} as MainViewModel,
       }),
     );
@@ -194,6 +197,7 @@ describe('FileAssetComponent', () => {
     const previewWrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
         translate: translateForTest,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
         mainViewModel: {content: {repositories: {asset: repository}}} as MainViewModel,
       }),
     );
@@ -250,6 +254,7 @@ describe('FileAssetComponent', () => {
     const previewWrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
         translate: translateForTest,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
         mainViewModel: {content: {repositories: {asset: repository}}} as MainViewModel,
       }),
     );
@@ -368,6 +373,7 @@ describe('FileAssetComponent', () => {
     const previewWrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
         translate: translateForTest,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
         mainViewModel: {content: {repositories: {asset: repository}}} as MainViewModel,
       }),
     );
@@ -431,6 +437,7 @@ describe('FileAssetComponent', () => {
     const previewWrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
         translate: translateForTest,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
         mainViewModel: {content: {repositories: {asset: repository}}} as MainViewModel,
       }),
     );

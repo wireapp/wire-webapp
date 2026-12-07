@@ -17,14 +17,10 @@
  *
  */
 
+import type {SharedDriveBulkAction, SharedDriveMoveStatus, SharedDriveMoveStatusKind} from './sharedDriveMoveStatus';
 import {moveStatusMessageKey} from './sharedDriveMoveStatusMessages';
-import type {
-  SharedDriveBulkAction,
-  SharedDriveMoveStatus,
-  SharedDriveMoveStatusKind,
-} from './sharedDriveUploadStatusContext';
 
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 
 type TranslationKey = Parameters<Translate>[0];
 type ReviewKind = Exclude<SharedDriveMoveStatusKind, 'processing' | 'completed'>;

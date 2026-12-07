@@ -27,7 +27,8 @@ import {ClientItem} from './clientItem';
 
 import {ClientType} from '../../apiClient/client/clientType';
 import type {RegisteredClient} from '../../apiClient/client/registeredClient';
-import {UrlUtil} from '../../commons/util';
+import {hasURLParameter} from '../../commons/util/urlUtil';
+import {useApplicationContext} from '../../page/rootProvider';
 import {Loading} from '../../uiKit/dataDisplay/loading/loading';
 import {ContainerXS} from '../../uiKit/layout/container/container';
 import {getLogger} from '../../util/logger';
@@ -56,9 +57,10 @@ const ClientListComponent: FunctionComponent<Props & ConnectedProps & DispatchPr
   resetClientError,
   removeLocalStorage,
 }: Props & ConnectedProps & DispatchProps) => {
+  const {fireAndForgetInvoker} = useApplicationContext();
   const navigate = useNavigate();
   const [showLoading, setShowLoading] = useState(false);
-  const isOauth = UrlUtil.hasURLParameter(QUERY_KEY.SCOPE, getOAuthQueryString(window.location));
+  const isOauth = hasURLParameter(QUERY_KEY.SCOPE, getOAuthQueryString(window.location));
   const [currentlySelectedClient, setCurrentlySelectedClient] = useState<string | null>(null);
   const [sortedClients, setSortedClients] = useState(permanentClients);
 
@@ -75,8 +77,12 @@ const ClientListComponent: FunctionComponent<Props & ConnectedProps & DispatchPr
 
     const selectedClientId = isSelectedClient ? null : clientId;
     setCurrentlySelectedClient(selectedClientId);
-    resetAuthError();
-    resetClientError();
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await resetAuthError();
+    });
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await resetClientError();
+    });
   };
 
   const removeClient = async (clientId: string, password?: string): Promise<void> => {
@@ -87,8 +93,12 @@ const ClientListComponent: FunctionComponent<Props & ConnectedProps & DispatchPr
       const persist = await getLocalStorage(LocalStorageAction.LocalStorageKey.AUTH.PERSIST);
       const shouldPersist = isBoolean(persist) ? persist : isString(persist) && persist.length > 0;
       await doInitializeClient(shouldPersist ? ClientType.PERMANENT : ClientType.TEMPORARY, password, SFAcode, entropy);
-      removeLocalStorage(QUERY_KEY.CONVERSATION_CODE);
-      removeLocalStorage(QUERY_KEY.JOIN_EXPIRES);
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await removeLocalStorage(QUERY_KEY.CONVERSATION_CODE);
+      });
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await removeLocalStorage(QUERY_KEY.JOIN_EXPIRES);
+      });
 
       if (isOauth) {
         return navigate(withOAuthQuery(ROUTE.AUTHORIZE));

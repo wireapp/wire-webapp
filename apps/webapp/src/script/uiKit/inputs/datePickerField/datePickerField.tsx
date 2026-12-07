@@ -51,7 +51,6 @@ import {
   calendarIconStyles,
   calendarNavButtonStyles,
   calendarPopoverStyles,
-  calendarPopoverZIndex,
   dateInputStyles,
   datePickerGroupDisabledStyles,
   datePickerGroupFocusStyles,
@@ -61,10 +60,10 @@ import {
   dateSegmentStyles,
 } from './datePickerField.styles';
 
-import {CalendarIcon} from '../../dataDisplay/icon';
-import {Theme} from '../../identity/theme';
-import {getOverlayPortalContainer} from '../../utils/overlayPortal';
-import {InputLabel} from '../inputLabel';
+import {CalendarIcon} from '../../dataDisplay/icon/calendarIcon';
+import type {Theme} from '../../identity/theme/theme';
+import {getOverlayPortalContainer, overlayPortalZIndex as calendarPopoverZIndex} from '../../utils/overlayPortal';
+import {InputLabel} from '../inputLabel/inputLabel';
 
 export interface DatePickerFieldLabels {
   openCalendarLabel: string;

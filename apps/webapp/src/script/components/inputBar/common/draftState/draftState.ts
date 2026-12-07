@@ -19,10 +19,11 @@
 
 import {amplify} from 'amplify';
 
-import {MessageRepository} from '../../../../repositories/conversation/MessageRepository';
-import {Conversation} from '../../../../repositories/entity/Conversation';
-import {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
-import {StorageKey, StorageRepository} from '../../../../repositories/storage';
+import type {MessageRepository} from '../../../../repositories/conversation/messageRepository';
+import type {Conversation} from '../../../../repositories/entity/conversation';
+import type {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
+import {StorageKey} from '../../../../repositories/storage/storageKey';
+import type {StorageRepository} from '../../../../repositories/storage/storageRepository';
 
 export const DRAFT_STATE_CHANGED_EVENT = 'conversation.draft-changed';
 

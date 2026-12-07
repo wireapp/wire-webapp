@@ -19,7 +19,8 @@
 
 import type {ConversationJoinData} from '../../../apiClient/conversation/data/conversationJoinData';
 import type {BackendError} from '../../../apiClient/http/backendError';
-import {AppActions, CONVERSATION_ACTION} from '../action/creator/';
+import {AppActions} from '../action/creator/';
+import {CONVERSATION_ACTION} from '../action/creator/conversationActionCreator';
 
 export interface ConversationState {
   error: (Error & {label?: string; code?: number; message?: string}) | null;

@@ -18,9 +18,10 @@
  */
 
 import {objectHasOwn} from 'ts-extras';
+import {createFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
 
-import {User} from '../entity/User';
-import type {SelfService} from '../self/SelfService';
+import {User} from '../entity/user/user';
+import type {SelfService} from '../self/selfService';
 import type {APIClient} from '../../service/apiClientSingleton';
 import {translateForTest} from '../../util/test/translateForTest';
 
@@ -38,7 +39,12 @@ function createPropertiesRepository(webappProperty: unknown): PropertiesReposito
     },
   } as APIClient;
 
-  return new PropertiesRepository(new PropertiesService(apiClient), {} as SelfService, translateForTest);
+  return new PropertiesRepository(
+    new PropertiesService(apiClient),
+    {} as SelfService,
+    translateForTest,
+    createFireAndForgetInvokerForTest(),
+  );
 }
 
 function withPrototypePollutionCleanup<TestCase>(

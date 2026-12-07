@@ -17,6 +17,8 @@
  *
  */
 
+import '@testing-library/jest-dom';
+
 import {render} from '@testing-library/react';
 
 import en from '../../../../i18n/en-US.json';
@@ -25,7 +27,7 @@ import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
-import {setStrings, translate} from '../../../util/localizerUtil';
+import {setStrings, translate} from '../../../util/localizerUtil/translate';
 
 import {FileTypeRestrictedMessage} from './fileTypeRestrictedMessage';
 

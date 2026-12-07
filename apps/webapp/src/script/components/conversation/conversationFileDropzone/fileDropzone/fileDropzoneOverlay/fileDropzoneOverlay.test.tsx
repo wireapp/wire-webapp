@@ -17,6 +17,8 @@
  *
  */
 
+import '@testing-library/jest-dom';
+
 import {render, screen, type RenderResult} from '@testing-library/react';
 
 import {StyledApp} from '../../../../../uiKit/layout/styledApp/styledApp';
@@ -29,6 +31,8 @@ import {
 import {translateForTest} from '../../../../../util/test/translateForTest';
 
 import {FileDropzoneOverlay} from './fileDropzoneOverlay';
+
+import {CellsDriveOffboardingProvider} from '../../../conversationCells/common/cellsSelfUserDriveRole/cellsDriveOffboardingContext';
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
@@ -61,5 +65,17 @@ describe('FileDropzoneOverlay', () => {
     expect(screen.getByText('conversationFileUploadRestrictedOverlayDescription')).toBeInTheDocument();
     expect(screen.queryByText('conversationFileUploadOverlayTitle')).not.toBeInTheDocument();
     expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+  });
+  it('shows the offboarding message instead of viewer access wording', () => {
+    render(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <CellsDriveOffboardingProvider value={true}>
+          <FileDropzoneOverlay isActive mode="restricted" />
+        </CellsDriveOffboardingProvider>
+      </StyledApp>,
+      {wrapper: rootProviderWrapper},
+    );
+    expect(screen.getByText('conversationDriveOffboardingHint')).toBeVisible();
+    expect(screen.queryByText('conversationFileUploadRestrictedOverlayDescription')).not.toBeInTheDocument();
   });
 });

@@ -21,10 +21,10 @@ import type {FunctionComponent} from 'react';
 
 import {CSSObject} from '@emotion/react';
 
-import {Theme} from '../../identity';
 import {defaultTransition} from '../../identity/motions/motions';
-import {TextProps, textStyle} from '../../typography';
-import {QueryKeys, media} from '../../utils';
+import type {Theme} from '../../identity/theme/theme';
+import {type TextProps, textStyle} from '../../typography/text/text';
+import {QueryKeys, media} from '../../utils/mediaQueries';
 
 type MenuSubLinkProps<T = HTMLDivElement> = TextProps<T>;
 

@@ -18,22 +18,18 @@
  */
 
 import {fireEvent, render, screen} from '@testing-library/react';
+import {fn} from '@vitest/spy';
+import {StyledApp} from '../../../uiKit/layout/styledApp/styledApp';
+import {THEME_ID} from '../../../uiKit/identity/theme/theme';
 
-import type {Conversation} from '../../../repositories/entity/Conversation';
+import type {Conversation} from '../../../repositories/entity/conversation';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
-import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
 
 import {MeetingConversationsSearchableList} from './meetingConversationsSearchableList';
 import {translateForTest} from '../../../util/test/translateForTest';
-
-const rootProviderWrapper = createRootProviderWrapperForTest(
-  createRootContextValueForTest({
-    translate: translateForTest,
-  }),
-);
 
 const createConversation = (id: string, name: string, channel = false): Conversation => {
   return {
@@ -53,53 +49,68 @@ const createConversation = (id: string, name: string, channel = false): Conversa
 
 describe('MeetingConversationsSearchableList', () => {
   it('renders groups and channels with their selection state', () => {
-    const conversations = [
-      createConversation('group', 'Project group'),
-      createConversation('channel', 'Project channel', true),
-    ];
-    const onSelectConversation = jest.fn();
+    const rootProviderWrapper = createRootProviderWrapperForTest(
+      createRootContextValueForTest({
+        translate: translateForTest,
+      }),
+    );
+    const projectGroup = createConversation('group', 'Project group');
+    const projectChannel = createConversation('channel', 'Project channel', true);
+    const conversations = [projectGroup, projectChannel];
+    const onSelectConversation = fn();
 
     render(
-      withThemeAndRootContext(
-        <MeetingConversationsSearchableList
-          id="participants"
-          conversations={conversations}
-          selectedConversationIds={new Set(['example.com-group'])}
-          onSelectConversation={onSelectConversation}
-          isOpen
-          onOpenChange={jest.fn()}
-          noUnderline={false}
-        />,
-        rootProviderWrapper,
-      ),
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        {rootProviderWrapper({
+          children: (
+            <MeetingConversationsSearchableList
+              id="participants"
+              conversations={conversations}
+              selectedConversationIds={new Set(['example.com-group'])}
+              onSelectConversation={onSelectConversation}
+              isOpen
+              onOpenChange={fn()}
+              noUnderline={false}
+            />
+          ),
+        })}
+      </StyledApp>,
     );
 
-    expect(screen.getByText('Project group')).toBeInTheDocument();
-    expect(screen.getByText('Project channel')).toBeInTheDocument();
-    expect(screen.getByRole('button', {name: 'meetings.scheduleModal.groupsAndChannelsWithCount'})).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', {name: 'Project group'})).toBeChecked();
-    expect(screen.getByRole('checkbox', {name: 'Project channel'})).not.toBeChecked();
+    expect(screen.getByText('Project group')).toBeDefined();
+    expect(screen.getByText('Project channel')).toBeDefined();
+    expect(screen.getByRole('button', {name: 'meetings.scheduleModal.groupsAndChannelsWithCount'})).toBeDefined();
+    expect((screen.getByRole('checkbox', {name: 'Project group'}) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole('checkbox', {name: 'Project channel'}) as HTMLInputElement).checked).toBe(false);
 
     fireEvent.click(screen.getByRole('checkbox', {name: 'Project channel'}));
-    expect(onSelectConversation).toHaveBeenCalledWith(conversations[1]);
+    expect(onSelectConversation).toHaveBeenCalledWith(projectChannel);
   });
 
   it('collapses and expands the list without changing the selection handler', () => {
-    const onOpenChange = jest.fn();
+    const rootProviderWrapper = createRootProviderWrapperForTest(
+      createRootContextValueForTest({
+        translate: translateForTest,
+      }),
+    );
+    const onOpenChange = fn();
 
     render(
-      withThemeAndRootContext(
-        <MeetingConversationsSearchableList
-          id="participants"
-          conversations={[createConversation('group', 'Project group')]}
-          selectedConversationIds={new Set()}
-          onSelectConversation={jest.fn()}
-          isOpen
-          onOpenChange={onOpenChange}
-          noUnderline={false}
-        />,
-        rootProviderWrapper,
-      ),
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        {rootProviderWrapper({
+          children: (
+            <MeetingConversationsSearchableList
+              id="participants"
+              conversations={[createConversation('group', 'Project group')]}
+              selectedConversationIds={new Set()}
+              onSelectConversation={fn()}
+              isOpen
+              onOpenChange={onOpenChange}
+              noUnderline={false}
+            />
+          ),
+        })}
+      </StyledApp>,
     );
 
     fireEvent.click(screen.getByRole('button'));
@@ -107,22 +118,30 @@ describe('MeetingConversationsSearchableList', () => {
   });
 
   it('renders nothing when there are no matching conversations', () => {
+    const rootProviderWrapper = createRootProviderWrapperForTest(
+      createRootContextValueForTest({
+        translate: translateForTest,
+      }),
+    );
     render(
-      withThemeAndRootContext(
-        <MeetingConversationsSearchableList
-          id="participants"
-          conversations={[]}
-          selectedConversationIds={new Set()}
-          onSelectConversation={jest.fn()}
-          isOpen
-          onOpenChange={jest.fn()}
-          noUnderline={false}
-        />,
-        rootProviderWrapper,
-      ),
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        {rootProviderWrapper({
+          children: (
+            <MeetingConversationsSearchableList
+              id="participants"
+              conversations={[]}
+              selectedConversationIds={new Set()}
+              onSelectConversation={fn()}
+              isOpen
+              onOpenChange={fn()}
+              noUnderline={false}
+            />
+          ),
+        })}
+      </StyledApp>,
     );
 
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
-    expect(screen.queryByText('Project group')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByText('Project group')).toBeNull();
   });
 });

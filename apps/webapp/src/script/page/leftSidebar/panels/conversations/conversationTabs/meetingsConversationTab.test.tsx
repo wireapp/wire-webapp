@@ -18,61 +18,60 @@
  */
 
 import {act, render, screen} from '@testing-library/react';
+import {fn} from '@vitest/spy';
 import {task} from 'true-myth';
 import {createStore, type StoreApi} from 'zustand/vanilla';
 
 import type {MeetingStoreState} from '../../../../../components/meeting/meetingStore/createMeetingStore';
 import {MeetingStoreProvider} from '../../../../../components/meeting/meetingStore/meetingStoreProvider';
-import {withThemeAndRootContext} from '../../../../../auth/util/test/testUtil';
-import {
-  createExecutingFireAndForgetInvokerForTest,
-  createRootContextValueForTest,
-  createRootProviderWrapperForTest,
-} from '../../../../testSupport/rootContextTestSupport';
+import {RootProvider} from '../../../../rootProvider';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../commons/util/testUtils';
+import {createRootContextValueForTest} from '../../../../testSupport/rootContextTestSupport';
+import {THEME_ID} from '../../../../../uiKit/identity/theme/theme';
+import {StyledApp} from '../../../../../uiKit/layout/styledApp/styledApp';
 import {translateForTest} from '../../../../../util/test/translateForTest';
 
 import {MeetingsConversationTab} from './meetingsConversationTab';
 import {SidebarTabs} from '../useSidebarStore';
 
 describe('MeetingsConversationTab', () => {
-  const createMeetingStoreForTest = (loadMeetings: jest.Mock): StoreApi<MeetingStoreState> => {
+  function createMeetingStoreForTest(loadMeetings: MeetingStoreState['loadMeetings']): StoreApi<MeetingStoreState> {
     return createStore<MeetingStoreState>(() => {
       return {
         meetingSeries: [],
         isLoading: false,
         hasLoadError: false,
         loadMeetings,
-        scheduleMeeting: jest.fn().mockReturnValue(task.resolve({failedToAdd: []})),
-        meetNowMeeting: jest.fn().mockReturnValue(task.resolve({failedToAdd: []})),
-        updateMeeting: jest.fn().mockReturnValue(task.resolve({failedToAdd: []})),
-        deleteMeetingForMe: jest.fn().mockReturnValue(task.resolve(undefined)),
-        deleteMeetingForAll: jest.fn().mockReturnValue(task.resolve(undefined)),
-        removeMeetingByQualifiedId: jest.fn(),
-        syncMeetingByQualifiedId: jest.fn(),
-        loadMeetingForEdit: jest.fn(),
+        scheduleMeeting: fn().mockReturnValue(task.resolve({failedToAdd: []})),
+        meetNowMeeting: fn().mockReturnValue(task.resolve({failedToAdd: []})),
+        updateMeeting: fn().mockReturnValue(task.resolve({failedToAdd: []})),
+        deleteMeetingForMe: fn().mockReturnValue(task.resolve(undefined)),
+        deleteMeetingForAll: fn().mockReturnValue(task.resolve(undefined)),
+        removeMeetingByQualifiedId: fn(),
+        syncMeetingByQualifiedId: fn(),
+        loadMeetingForEdit: fn(),
       };
     });
-  };
+  }
 
   it('refreshes meetings when switching to the tab from another tab', async () => {
-    const loadMeetings = jest.fn().mockResolvedValue(undefined);
+    const loadMeetings = fn().mockResolvedValue(undefined);
     const meetingStore = createMeetingStoreForTest(loadMeetings);
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
-    const rootProviderWrapper = createRootProviderWrapperForTest(
-      createRootContextValueForTest({
-        fireAndForgetInvoker,
-        translate: translateForTest,
-      }),
-    );
-    const onChangeTab = jest.fn();
+    const rootContextValue = createRootContextValueForTest({
+      fireAndForgetInvoker,
+      translate: translateForTest,
+    });
+    const onChangeTab = fn();
 
     render(
-      withThemeAndRootContext(
-        <MeetingStoreProvider store={meetingStore}>
-          <MeetingsConversationTab conversationTabIndex={0} isActive={false} onChangeTab={onChangeTab} />
-        </MeetingStoreProvider>,
-        rootProviderWrapper,
-      ),
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <RootProvider value={rootContextValue}>
+          <MeetingStoreProvider store={meetingStore}>
+            <MeetingsConversationTab conversationTabIndex={0} isActive={false} onChangeTab={onChangeTab} />
+          </MeetingStoreProvider>
+        </RootProvider>
+      </StyledApp>,
     );
 
     act(() => {
@@ -87,24 +86,23 @@ describe('MeetingsConversationTab', () => {
   });
 
   it('does not refresh meetings when the tab is already active', async () => {
-    const loadMeetings = jest.fn().mockResolvedValue(undefined);
+    const loadMeetings = fn().mockResolvedValue(undefined);
     const meetingStore = createMeetingStoreForTest(loadMeetings);
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
-    const rootProviderWrapper = createRootProviderWrapperForTest(
-      createRootContextValueForTest({
-        fireAndForgetInvoker,
-        translate: translateForTest,
-      }),
-    );
-    const onChangeTab = jest.fn();
+    const rootContextValue = createRootContextValueForTest({
+      fireAndForgetInvoker,
+      translate: translateForTest,
+    });
+    const onChangeTab = fn();
 
     render(
-      withThemeAndRootContext(
-        <MeetingStoreProvider store={meetingStore}>
-          <MeetingsConversationTab conversationTabIndex={0} isActive onChangeTab={onChangeTab} />
-        </MeetingStoreProvider>,
-        rootProviderWrapper,
-      ),
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <RootProvider value={rootContextValue}>
+          <MeetingStoreProvider store={meetingStore}>
+            <MeetingsConversationTab conversationTabIndex={0} isActive onChangeTab={onChangeTab} />
+          </MeetingStoreProvider>
+        </RootProvider>
+      </StyledApp>,
     );
 
     act(() => {

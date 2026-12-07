@@ -20,8 +20,8 @@
 import {SystemMessage} from './systemMessage';
 
 import {SystemMessageType} from '../../../message/systemMessageType';
-import {Translate} from '../../../util/localizerUtil';
-import {ClientEvent} from '../../event/Client';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
+import {ClientEvent} from '../../event/client';
 
 export class MemberRoleUpdateMessage extends SystemMessage {
   constructor(translate: Translate) {

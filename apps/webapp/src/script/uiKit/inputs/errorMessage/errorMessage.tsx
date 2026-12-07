@@ -21,10 +21,11 @@ import type {FunctionComponent} from 'react';
 
 import {CSSObject} from '@emotion/react';
 
-import {COLOR_V2} from '../../identity';
-import {Theme} from '../../identity/theme';
-import {FlexBox, FlexBoxProps, flexBoxStyle, filterFlexBoxProps} from '../../layout';
-import {Text, linkStyle} from '../../typography';
+import {COLOR_V2} from '../../identity/colorsV2/colorsV2';
+import type {Theme} from '../../identity/theme/theme';
+import {FlexBox, type FlexBoxProps, flexBoxStyle, filterFlexBoxProps} from '../../layout/flexBox/flexBox';
+import {linkStyle} from '../../typography/link/link';
+import {Text} from '../../typography/text/text';
 import {filterProps} from '../../utils/util';
 
 type ErrorMessageProps<T = HTMLDivElement> = FlexBoxProps<T>;

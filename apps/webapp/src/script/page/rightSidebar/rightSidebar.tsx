@@ -25,28 +25,28 @@ import {CSSTransition, TransitionGroup} from 'react-transition-group';
 import {container} from 'tsyringe';
 
 import {Access} from './access/access';
-import {AddParticipants} from './addParticipants';
-import {ConversationDetails} from './conversationDetails';
+import {AddParticipants} from './addParticipants/addParticipants';
+import {ConversationDetails} from './conversationDetails/conversationDetails';
 import {ConversationHistory} from './conversationHistory/conversationHistory';
-import {ConversationParticipants} from './conversationParticipants';
-import {GroupParticipantService} from './groupParticipantService';
-import {GroupParticipantUser} from './groupParticipantUser';
-import {GuestServicesOptions} from './guestServicesOptions';
-import {MessageDetails} from './messageDetails';
-import {Notifications} from './notifications';
-import {ParticipantDevices} from './participantDevices';
-import {SharedDrive} from './sharedDrive';
-import {TimedMessages} from './timedMessages';
+import {ConversationParticipants} from './conversationParticipants/conversationParticipants';
+import {GroupParticipantService} from './groupParticipantService/groupParticipantService';
+import {GroupParticipantUser} from './groupParticipantUser/groupParticipantUser';
+import {GuestServicesOptions} from './guestServicesOptions/guestServicesOptions';
+import {MessageDetails} from './messageDetails/messageDetails';
+import {Notifications} from './notifications/notifications';
+import {ParticipantDevices} from './participantDevices/participantDevices';
+import {SharedDrive} from './sharedDrive/sharedDrive';
+import {TimedMessages} from './timedMessages/timedMessages';
 
 import {isReadableMessage} from '../../guards/message';
 import {isUserAppOrServiceEntity, isUserEntity} from '../../guards/panel';
 import {isAppOrServiceEntity} from '../../guards/service';
-import {ConversationState} from '../../repositories/conversation/ConversationState';
-import {Conversation} from '../../repositories/entity/Conversation';
+import {ConversationState} from '../../repositories/conversation/conversationState';
+import {Conversation} from '../../repositories/entity/conversation';
 import {Message} from '../../repositories/entity/message/message';
-import {User} from '../../repositories/entity/User';
-import {ServiceEntity} from '../../repositories/integration/ServiceEntity';
-import {TeamState} from '../../repositories/team/TeamState';
+import {User} from '../../repositories/entity/user/user';
+import {ServiceEntity} from '../../repositories/integration/serviceEntity';
+import {TeamState} from '../../repositories/team/teamState';
 import {UserState} from '../../repositories/user/userState';
 import {Core} from '../../service/coreSingleton';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
@@ -318,12 +318,7 @@ const RightSidebar: FC<RightSidebarProps> = ({
           )}
 
           {currentState === PanelState.SHARED_DRIVE && (
-            <SharedDrive
-              activeConversation={activeConversation}
-              teamState={teamState}
-              onClose={closePanel}
-              onBack={onBackClick}
-            />
+            <SharedDrive activeConversation={activeConversation} onClose={closePanel} onBack={onBackClick} />
           )}
 
           {(currentState === PanelState.GUEST_OPTIONS || currentState === PanelState.SERVICES_OPTIONS) && (

@@ -24,7 +24,10 @@ import {UserGroupCreateRequest} from './userGroupCreateRequest';
 import {UserGroupSearchOptions} from './userGroupSearchOptions';
 import {UserGroupSearchResult} from './userGroupSearchResult';
 
-import {BackendError, HttpClient, RequestCancelable, SyntheticErrorLabel} from '../http';
+import {BackendError} from '../http/backendError';
+import {SyntheticErrorLabel} from '../http/backendErrorLabel';
+import {HttpClient} from '../http/httpClient';
+import type {RequestCancelable} from '../http/requestCancelable';
 import {RequestCancellationError} from '../user/userError';
 
 export class UserGroupAPI {

@@ -21,13 +21,13 @@ import {act, fireEvent, render, waitFor} from '@testing-library/react';
 import {ClientType} from '../../../apiClient/client/clientType';
 import {IntlProvider} from 'react-intl';
 
-import {TypeUtil} from '../../../commons/util';
+import type {RecursivePartial} from '../../../commons/util/typeUtil';
 import {noop} from 'noop-esm';
 import {Provider} from 'react-redux';
 import {HashRouter as Router} from 'react-router';
 
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
   requireValueForTest,
@@ -36,17 +36,22 @@ import {translateForTest} from '../../../util/test/translateForTest';
 
 import {SingleSignOnForm} from './singleSignOnForm';
 
-import {Config, Configuration} from '../../../Config';
+import {Config, Configuration} from '../../../config';
 import germanMessages from '../../../../i18n/de-DE.json';
 import {configureStore} from '../../configureStore';
 import {actionRoot} from '../../module/action';
-import {AuthActionCreator} from '../../module/action/creator';
+import {AuthActionCreator} from '../../module/action/creator/authActionCreator';
 import {LabeledError} from '../../module/action/labeledError';
 import {ValidationError} from '../../module/action/validationError';
 import {initialRootState, ThunkDispatch} from '../../module/reducer';
 import {ROUTE, QUERY_KEY} from '../../route';
 import {mockStoreFactory} from '../../util/test/mockStoreFactory';
-import {mountComponent, withIntl, withThemeAndRootContext} from '../../util/test/testUtil';
+import {
+  mountComponent,
+  mountComponentWithRootProvider,
+  withIntl,
+  withThemeAndRootContext,
+} from '../../util/test/testUtil';
 
 const codeOrEmailInputId = 'enter-code';
 const submitButtonId = 'do-sso-sign-in';
@@ -64,7 +69,7 @@ describe('SingleSignOnForm', () => {
   });
 
   it('prefills code and disables input with initial SSO code', async () => {
-    spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
+    spyOn<{getConfig: () => RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
       FEATURE: {
         ENABLE_DOMAIN_DISCOVERY: false,
       },
@@ -98,7 +103,7 @@ describe('SingleSignOnForm', () => {
   });
 
   it('successfully logs into account with SSO code', async () => {
-    spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
+    spyOn<{getConfig: () => RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
       FEATURE: {
         ENABLE_DOMAIN_DISCOVERY: false,
       },
@@ -237,23 +242,31 @@ describe('SingleSignOnForm', () => {
   });
 
   it('shows invalid code or email error', async () => {
-    spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
+    spyOn<{getConfig: () => RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
       FEATURE: {
         ENABLE_DOMAIN_DISCOVERY: true,
       },
     });
     const code = 'invalid-code';
 
-    const {getByTestId, container} = mountComponent(
-      <SingleSignOnForm
-        {...{
-          doLogin: () => {
-            return Promise.reject();
-          },
-        }}
-      />,
-      mockStoreFactory()(initialRootState),
-    );
+    const {getByTestId, container} = mountComponentWithRootProvider({
+      component: (
+        <SingleSignOnForm
+          {...{
+            doLogin: () => {
+              return Promise.reject();
+            },
+          }}
+        />
+      ),
+      rootProviderWrapperForTest: createRootProviderWrapperForTest(
+        createRootContextValueForTest({
+          fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+          translate: translateForTest,
+        }),
+      ),
+      store: mockStoreFactory()(initialRootState),
+    });
 
     const codeOrEmailInput = getByTestId(codeOrEmailInputId) as HTMLInputElement;
     const submitButton = getByTestId(submitButtonId) as HTMLInputElement;
@@ -271,23 +284,31 @@ describe('SingleSignOnForm', () => {
   });
 
   it('disallows email when domain discovery is disabled', async () => {
-    spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
+    spyOn<{getConfig: () => RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
       FEATURE: {
         ENABLE_DOMAIN_DISCOVERY: false,
       },
     });
     const email = 'email@mail.com';
 
-    const {getByTestId, container} = mountComponent(
-      <SingleSignOnForm
-        {...{
-          doLogin: () => {
-            return Promise.reject();
-          },
-        }}
-      />,
-      mockStoreFactory()(initialRootState),
-    );
+    const {getByTestId, container} = mountComponentWithRootProvider({
+      component: (
+        <SingleSignOnForm
+          {...{
+            doLogin: () => {
+              return Promise.reject();
+            },
+          }}
+        />
+      ),
+      rootProviderWrapperForTest: createRootProviderWrapperForTest(
+        createRootContextValueForTest({
+          fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+          translate: translateForTest,
+        }),
+      ),
+      store: mockStoreFactory()(initialRootState),
+    });
 
     const codeOrEmailInput = getByTestId(codeOrEmailInputId) as HTMLInputElement;
     const submitButton = getByTestId(submitButtonId) as HTMLInputElement;
@@ -305,7 +326,7 @@ describe('SingleSignOnForm', () => {
   });
 
   it('successfully redirects with registered domain and permanent client', async () => {
-    spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
+    spyOn<{getConfig: () => RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
       FEATURE: {
         ENABLE_DOMAIN_DISCOVERY: true,
       },
@@ -320,17 +341,23 @@ describe('SingleSignOnForm', () => {
       return Promise.resolve({config_json_url: '', webapp_welcome_url: inputHost});
     });
     spyOn(actionRoot.navigationAction, 'doNavigate').and.returnValue(noop);
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
-    const {getByTestId, container} = mountComponent(
-      <SingleSignOnForm
-        {...{
-          doLogin: () => {
-            return Promise.reject();
-          },
-        }}
-      />,
-      mockStoreFactory()(initialRootState),
-    );
+    const {getByTestId, container} = mountComponentWithRootProvider({
+      component: (
+        <SingleSignOnForm
+          {...{
+            doLogin: () => {
+              return Promise.reject();
+            },
+          }}
+        />
+      ),
+      rootProviderWrapperForTest: createRootProviderWrapperForTest(
+        createRootContextValueForTest({fireAndForgetInvoker, translate: translateForTest}),
+      ),
+      store: mockStoreFactory()(initialRootState),
+    });
 
     const codeOrEmailInput = getByTestId(codeOrEmailInputId) as HTMLInputElement;
     const submitButton = getByTestId(submitButtonId) as HTMLInputElement;
@@ -345,12 +372,17 @@ describe('SingleSignOnForm', () => {
 
     await waitFor(() => {
       expect(actionRoot.authAction.doGetDomainInfo).toHaveBeenCalledTimes(1);
+    });
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
+    await waitFor(() => {
       expect(actionRoot.navigationAction.doNavigate).toHaveBeenCalledWith(expectedHost);
     });
   });
 
   it('successfully redirects with registered domain and temporary client', async () => {
-    spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
+    spyOn<{getConfig: () => RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
       FEATURE: {
         ENABLE_DOMAIN_DISCOVERY: true,
       },
@@ -365,20 +397,26 @@ describe('SingleSignOnForm', () => {
       return Promise.resolve({config_json_url: '', webapp_welcome_url: inputHost});
     });
     spyOn(actionRoot.navigationAction, 'doNavigate').and.returnValue(noop);
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
-    const {getByTestId, container} = mountComponent(
-      <SingleSignOnForm
-        {...{
-          doLogin: () => {
-            return Promise.reject();
-          },
-        }}
-      />,
-      mockStoreFactory()({
+    const {getByTestId, container} = mountComponentWithRootProvider({
+      component: (
+        <SingleSignOnForm
+          {...{
+            doLogin: () => {
+              return Promise.reject();
+            },
+          }}
+        />
+      ),
+      rootProviderWrapperForTest: createRootProviderWrapperForTest(
+        createRootContextValueForTest({fireAndForgetInvoker, translate: translateForTest}),
+      ),
+      store: mockStoreFactory()({
         ...initialRootState,
         authState: {...initialRootState.authState, loginData: {clientType: ClientType.TEMPORARY}},
       }),
-    );
+    });
 
     const codeOrEmailInput = getByTestId(codeOrEmailInputId) as HTMLInputElement;
     const submitButton = getByTestId(submitButtonId) as HTMLInputElement;
@@ -395,12 +433,17 @@ describe('SingleSignOnForm', () => {
 
     await waitFor(() => {
       expect(actionRoot.authAction.doGetDomainInfo).toHaveBeenCalledTimes(1);
+    });
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
+    await waitFor(() => {
       expect(actionRoot.navigationAction.doNavigate).toHaveBeenCalledWith(expectedHost);
     });
   });
 
   it('stores the public computer choice in the shared login data', async () => {
-    spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
+    spyOn<{getConfig: () => RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
       FEATURE: {
         ENABLE_DOMAIN_DISCOVERY: true,
       },

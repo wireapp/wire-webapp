@@ -16,6 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+import {fn, type Mock} from '@vitest/spy';
 import {RichTextPlugin} from '@lexical/react/LexicalRichTextPlugin';
 import {ContentEditable} from '@lexical/react/LexicalContentEditable';
 import {LexicalComposer} from '@lexical/react/LexicalComposer';
@@ -26,7 +27,7 @@ import {useEffect, type FunctionComponent} from 'react';
 
 import {act, render} from '@testing-library/react';
 
-import {Config} from '../../../../../../Config';
+import {Config} from '../../../../../../config';
 import {unwrap} from '../../../../../../util/test/resultTestSupport';
 
 import {editorConfig} from '../../editorConfig';
@@ -38,7 +39,7 @@ type EditorCapturePluginProps = {
 
 type SendPluginTestFixture = {
   readonly editor: LexicalEditor;
-  readonly onSend: jest.Mock<void, []>;
+  readonly onSend: Mock<(...mockArguments: []) => void>;
 };
 
 type SendPluginTestFunction = () => void;
@@ -96,7 +97,7 @@ function withDefaultFeatureConfiguration(testFunction: SendPluginTestFunction): 
 }
 
 function renderSendPlugin(): Result<SendPluginTestFixture, Error> {
-  const onSend = jest.fn<void, []>();
+  const onSend = fn<(...mockArguments: []) => void>();
   let capturedEditor: Maybe<LexicalEditor> = Maybe.nothing();
 
   function captureEditor(editor: LexicalEditor): void {

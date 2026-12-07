@@ -22,7 +22,7 @@ import {type FunctionComponent} from 'react';
 
 import {CSSObject} from '@emotion/react';
 
-import {QueryKeys, media} from '../../utils';
+import {QueryKeys, media} from '../../utils/mediaQueries';
 
 export interface MenuScrollableItemsProps<T = HTMLDivElement> extends React.HTMLProps<T> {
   open?: boolean;

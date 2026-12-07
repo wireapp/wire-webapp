@@ -17,41 +17,39 @@
  *
  */
 
-import {isEmptyArray, isNonEmptyArray, isNull, isUndefined} from '@sindresorhus/is';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {isEmptyArray, isError, isNonEmptyArray, isNull, isUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 import ko from 'knockout';
 import {container} from 'tsyringe';
-import {isError} from 'underscore';
 
 import type {MainViewModel, ViewModelRepositories} from './mainViewModel';
 
 import {ConnectionStatus} from '../apiClient/connection/connectionStatus';
 import {QualifiedId} from '../apiClient/user/qualifiedId';
-import {PrimaryModal} from '../components/Modals/PrimaryModal';
-import {Config} from '../Config';
+import {PrimaryModal} from '../components/modals/primaryModal';
+import {Config} from '../config';
 import {ConversationError} from '../error/conversationError';
-import '../page/leftSidebar';
+import type {Logger} from '../logger/logger';
 import {
   getConversationListTab,
   isConversationListTab,
   useSidebarStore,
 } from '../page/leftSidebar/panels/conversations/useSidebarStore';
-import '../page/mainContent';
-import {PanelState} from '../page/rightSidebar';
+import {PanelState} from '../page/rightSidebar/rightSidebar';
 import {useAppMainState} from '../page/state';
 import {ContentState, useAppState} from '../page/useAppState';
-import type {ConversationRepository} from '../repositories/conversation/ConversationRepository';
-import {ConversationState} from '../repositories/conversation/ConversationState';
-import {MessageRepository} from '../repositories/conversation/MessageRepository';
-import {Conversation} from '../repositories/entity/Conversation';
+import type {ConversationRepository} from '../repositories/conversation/conversationRepository';
+import {ConversationState} from '../repositories/conversation/conversationState';
+import {MessageRepository} from '../repositories/conversation/messageRepository';
+import {Conversation, isConversationEntity} from '../repositories/entity/conversation';
 import type {Message} from '../repositories/entity/message/message';
 import type {UserRepository} from '../repositories/user/userRepository';
 import {UserState} from '../repositories/user/userState';
 import {generateConversationUrl} from '../router/routeGenerator';
 import {navigate, setHistoryParam} from '../router/router';
-import {type Translate} from '../util/localizerUtil';
-import {getLogger, Logger} from '../util/logger';
-import {isConversationEntity} from '../util/typePredicateUtil';
+import type {Translate} from '../util/localizerUtil/translationTypes';
+import {getLogger} from '../util/logger';
 import {WebAppEvents} from '../webAppEvents';
 
 interface ShowConversationOptions {
@@ -86,6 +84,7 @@ export class ContentViewModel {
     mainViewModel: MainViewModel,
     public repositories: ViewModelRepositories,
     private readonly translate: Translate,
+    private readonly fireAndForgetInvoker: FireAndForgetInvoker,
   ) {
     this.userState = container.resolve(UserState);
     this.conversationState = container.resolve(ConversationState);
@@ -99,7 +98,9 @@ export class ContentViewModel {
 
     const showMostRecentConversation = (): void => {
       const mostRecentConversation = this.conversationState.getMostRecentConversation();
-      this.showConversation(mostRecentConversation);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.showConversation(mostRecentConversation);
+      });
     };
 
     this.userState.connectRequests.subscribe(requests => {
@@ -295,7 +296,9 @@ export class ContentViewModel {
         this.conversationState.activeConversation(conversationEntity);
       }
 
-      void this.conversationRepository.refreshMLSConversationVerificationState(conversationEntity);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.conversationRepository.refreshMLSConversationVerificationState(conversationEntity);
+      });
       const messageEntity = openFirstSelfMention ? conversationEntity.getFirstUnreadSelfMention() : exposeMessageEntity;
       this.changeConversation(conversationEntity, messageEntity);
       this.showAndNavigate(conversationEntity, openNotificationSettings, filePath);

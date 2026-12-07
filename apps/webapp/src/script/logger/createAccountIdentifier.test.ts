@@ -17,6 +17,7 @@
  *
  */
 
+import {fn} from '@vitest/spy';
 import {webcrypto} from 'node:crypto';
 import {TextEncoder} from 'node:util';
 
@@ -70,7 +71,7 @@ describe('persistent log account identifiers', () => {
   });
 
   it('uses SHA-256 and UTF-8 through explicit browser adapter dependencies', async () => {
-    const digest = jest.fn(async (): Promise<ArrayBuffer> => {
+    const digest = fn(async (): Promise<ArrayBuffer> => {
       return new Uint8Array(32).fill(15).buffer;
     });
 

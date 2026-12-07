@@ -17,18 +17,23 @@
  *
  */
 
-import {act, renderHook, waitFor} from '@testing-library/react';
+import {act, cleanup, renderHook} from '@testing-library/react';
+import {fn, type Mocked} from '@vitest/spy';
 import {RestNode} from 'cells-sdk-ts';
 
 import {CellsRepository} from '../../../../../../../repositories/cells/cellsRepository';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../../../../page/testSupport/rootContextTestSupport';
 
 import {useGetMultipartAsset} from './useGetMultipartAsset';
 import {translateForTest} from '../../../../../../../util/test/translateForTest';
+
+type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'advanceTimersByTime' | 'clearAllTimers' | 'useRealTimers'>;
+
+const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
 
 const mockNode: RestNode = {
   Path: '/path/to/test.pdf',
@@ -55,22 +60,24 @@ const mockRecycledNode: RestNode = {
 };
 
 describe('useGetMultipartAsset', () => {
-  let mockCellsRepository: jest.Mocked<CellsRepository>;
-  const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
-  const rootContextValue = createRootContextValueForTest({fireAndForgetInvoker, translate: translateForTest});
-  const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
+  let mockCellsRepository: Mocked<CellsRepository>;
+  let fireAndForgetInvoker: ReturnType<typeof createExecutingFireAndForgetInvokerForTest>;
+  let rootProviderWrapper: ReturnType<typeof createRootProviderWrapperForTest>;
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    jest.useFakeTimers();
+    fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+    const rootContextValue = createRootContextValueForTest({fireAndForgetInvoker, translate: translateForTest});
+    rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
     mockCellsRepository = {
-      getNode: jest.fn(),
-    } as unknown as jest.Mocked<CellsRepository>;
+      getNode: fn(),
+    } as unknown as Mocked<CellsRepository>;
   });
 
-  afterEach(() => {
-    jest.runOnlyPendingTimers();
-    jest.useRealTimers();
+  afterEach(async () => {
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
+    cleanup();
   });
 
   describe('isRecycled state handling', () => {
@@ -89,10 +96,11 @@ describe('useGetMultipartAsset', () => {
         {wrapper: rootProviderWrapper},
       );
 
-      await waitFor(() => {
-        expect(result.current.isRecycled).toBe(false);
+      await act(async () => {
+        await fireAndForgetInvoker.waitUntilAllSettled();
       });
 
+      expect(result.current.isRecycled).toBe(false);
       expect(result.current.isLoading).toBe(false);
       expect(result.current.isError).toBe(false);
     });
@@ -112,10 +120,11 @@ describe('useGetMultipartAsset', () => {
         {wrapper: rootProviderWrapper},
       );
 
-      await waitFor(() => {
-        expect(result.current.isRecycled).toBe(true);
+      await act(async () => {
+        await fireAndForgetInvoker.waitUntilAllSettled();
       });
 
+      expect(result.current.isRecycled).toBe(true);
       expect(result.current.src).toBe('https://example.com/file.pdf');
       expect(result.current.path).toBe('/path/to/test.pdf');
     });
@@ -136,10 +145,11 @@ describe('useGetMultipartAsset', () => {
         {wrapper: rootProviderWrapper},
       );
 
-      await waitFor(() => {
-        expect(result.current.isRecycled).toBe(false);
+      await act(async () => {
+        await fireAndForgetInvoker.waitUntilAllSettled();
       });
 
+      expect(result.current.isRecycled).toBe(false);
       // Change to recycled node on refetch
       mockCellsRepository.getNode.mockResolvedValueOnce(mockRecycledNode);
 
@@ -147,9 +157,7 @@ describe('useGetMultipartAsset', () => {
         await result.current.fetchData(true);
       });
 
-      await waitFor(() => {
-        expect(result.current.isRecycled).toBe(true);
-      });
+      expect(result.current.isRecycled).toBe(true);
     });
   });
 
@@ -169,10 +177,11 @@ describe('useGetMultipartAsset', () => {
         {wrapper: rootProviderWrapper},
       );
 
-      await waitFor(() => {
-        expect(result.current.isLoading).toBe(false);
+      await act(async () => {
+        await fireAndForgetInvoker.waitUntilAllSettled();
       });
 
+      expect(result.current.isLoading).toBe(false);
       expect(mockCellsRepository.getNode).toHaveBeenCalledTimes(1);
 
       // Force refetch
@@ -198,10 +207,11 @@ describe('useGetMultipartAsset', () => {
         {wrapper: rootProviderWrapper},
       );
 
-      await waitFor(() => {
-        expect(result.current.isLoading).toBe(false);
+      await act(async () => {
+        await fireAndForgetInvoker.waitUntilAllSettled();
       });
 
+      expect(result.current.isLoading).toBe(false);
       expect(mockCellsRepository.getNode).toHaveBeenCalledTimes(1);
 
       // Try to fetch without force
@@ -246,10 +256,11 @@ describe('useGetMultipartAsset', () => {
         {wrapper: rootProviderWrapper},
       );
 
-      await waitFor(() => {
-        expect(result.current.src).toBe('https://example.com/file.pdf');
+      await act(async () => {
+        await fireAndForgetInvoker.waitUntilAllSettled();
       });
 
+      expect(result.current.src).toBe('https://example.com/file.pdf');
       // Update mock and force refetch
       mockCellsRepository.getNode.mockResolvedValueOnce(updatedNode);
 
@@ -257,16 +268,14 @@ describe('useGetMultipartAsset', () => {
         await result.current.fetchData(true);
       });
 
-      await waitFor(() => {
-        expect(result.current.src).toBe('https://example.com/new-file.pdf');
-        expect(result.current.imagePreviewUrl).toBe('https://example.com/new-preview.png');
-        expect(result.current.path).toBe('/new/path/to/file.pdf');
-      });
+      expect(result.current.src).toBe('https://example.com/new-file.pdf');
+      expect(result.current.imagePreviewUrl).toBe('https://example.com/new-preview.png');
+      expect(result.current.path).toBe('/new/path/to/file.pdf');
     });
   });
 
   describe('disabled state', () => {
-    it('should not fetch data when isEnabled is false', async () => {
+    it('should not fetch data when isEnabled is false', () => {
       mockCellsRepository.getNode.mockResolvedValue(mockNode);
 
       renderHook(
@@ -280,10 +289,6 @@ describe('useGetMultipartAsset', () => {
         },
         {wrapper: rootProviderWrapper},
       );
-
-      await act(async () => {
-        jest.advanceTimersByTime(1000);
-      });
 
       expect(mockCellsRepository.getNode).not.toHaveBeenCalled();
     });
@@ -305,10 +310,11 @@ describe('useGetMultipartAsset', () => {
         {wrapper: rootProviderWrapper},
       );
 
-      await waitFor(() => {
-        expect(result.current.isError).toBe(true);
+      await act(async () => {
+        await fireAndForgetInvoker.waitUntilAllSettled();
       });
 
+      expect(result.current.isError).toBe(true);
       expect(result.current.isLoading).toBe(false);
     });
 
@@ -327,10 +333,11 @@ describe('useGetMultipartAsset', () => {
         {wrapper: rootProviderWrapper},
       );
 
-      await waitFor(() => {
-        expect(result.current.isError).toBe(true);
+      await act(async () => {
+        await fireAndForgetInvoker.waitUntilAllSettled();
       });
 
+      expect(result.current.isError).toBe(true);
       // Retry with successful response
       mockCellsRepository.getNode.mockResolvedValueOnce(mockNode);
 
@@ -338,10 +345,8 @@ describe('useGetMultipartAsset', () => {
         await result.current.fetchData(true);
       });
 
-      await waitFor(() => {
-        expect(result.current.isError).toBe(false);
-        expect(result.current.src).toBe('https://example.com/file.pdf');
-      });
+      expect(result.current.isError).toBe(false);
+      expect(result.current.src).toBe('https://example.com/file.pdf');
     });
   });
 
@@ -361,10 +366,11 @@ describe('useGetMultipartAsset', () => {
         {wrapper: rootProviderWrapper},
       );
 
-      await waitFor(() => {
-        expect(result.current.isLoading).toBe(false);
+      await act(async () => {
+        await fireAndForgetInvoker.waitUntilAllSettled();
       });
 
+      expect(result.current.isLoading).toBe(false);
       expect(result.current.hasPreview).toBe(true);
     });
 
@@ -388,10 +394,11 @@ describe('useGetMultipartAsset', () => {
         {wrapper: rootProviderWrapper},
       );
 
-      await waitFor(() => {
-        expect(result.current.isLoading).toBe(false);
+      await act(async () => {
+        await fireAndForgetInvoker.waitUntilAllSettled();
       });
 
+      expect(result.current.isLoading).toBe(false);
       expect(result.current.hasPreview).toBe(false);
     });
 
@@ -424,82 +431,83 @@ describe('useGetMultipartAsset', () => {
         {wrapper: rootProviderWrapper},
       );
 
-      await waitFor(() => {
-        expect(result.current.isLoading).toBe(false);
+      await act(async () => {
+        await fireAndForgetInvoker.waitUntilAllSettled();
       });
 
+      expect(result.current.isLoading).toBe(false);
       // Should only call once, no retries
       expect(mockCellsRepository.getNode).toHaveBeenCalledTimes(1);
       expect(result.current.imagePreviewUrl).toBe('https://example.com/preview.png');
     });
 
     it('should retry when preview is processing and retryPreviewUntilSuccess is true', async () => {
-      const processingNode: RestNode = {
-        ...mockNode,
-        Previews: [
-          {
-            ContentType: 'image/png',
-            PreSignedGET: {
-              Url: 'https://example.com/preview.png',
+      testTimerApi.useFakeTimers();
+
+      try {
+        const processingNode: RestNode = {
+          ...mockNode,
+          Previews: [
+            {
+              ContentType: 'image/png',
+              PreSignedGET: {
+                Url: 'https://example.com/preview.png',
+              },
+              Processing: true,
+              Error: undefined,
             },
-            Processing: true,
-            Error: undefined,
-          },
-        ],
-      };
+          ],
+        };
 
-      const readyNode: RestNode = {
-        ...mockNode,
-        Previews: [
-          {
-            ContentType: 'image/png',
-            PreSignedGET: {
-              Url: 'https://example.com/preview.png',
+        const readyNode: RestNode = {
+          ...mockNode,
+          Previews: [
+            {
+              ContentType: 'image/png',
+              PreSignedGET: {
+                Url: 'https://example.com/preview.png',
+              },
+              Processing: false,
+              Error: undefined,
             },
-            Processing: false,
-            Error: undefined,
+          ],
+        };
+
+        mockCellsRepository.getNode.mockResolvedValueOnce(processingNode).mockResolvedValueOnce(readyNode);
+
+        const {result} = renderHook(
+          () => {
+            return useGetMultipartAsset({
+              uuid: 'test-uuid',
+              cellsRepository: mockCellsRepository,
+              isEnabled: true,
+              retryPreviewUntilSuccess: true,
+              retryDelay: 100,
+            });
           },
-        ],
-      };
+          {wrapper: rootProviderWrapper},
+        );
 
-      mockCellsRepository.getNode.mockResolvedValueOnce(processingNode).mockResolvedValueOnce(readyNode);
+        await act(async () => {
+          await fireAndForgetInvoker.waitUntilAllSettled();
+        });
 
-      const {result} = renderHook(
-        () => {
-          return useGetMultipartAsset({
-            uuid: 'test-uuid',
-            cellsRepository: mockCellsRepository,
-            isEnabled: true,
-            retryPreviewUntilSuccess: true,
-            retryDelay: 100,
-          });
-        },
-        {wrapper: rootProviderWrapper},
-      );
-
-      await waitFor(() => {
         expect(mockCellsRepository.getNode).toHaveBeenCalledTimes(1);
-      });
-
-      await act(async () => {
-        await fireAndForgetInvoker.waitUntilAllSettled();
-      });
-
-      await waitFor(() => {
         expect(result.current.hasPreview).toBe(true);
-      });
 
-      // Wait for retry
-      await act(async () => {
-        jest.advanceTimersByTime(100);
-        await fireAndForgetInvoker.waitUntilAllSettled();
-      });
+        // Wait for retry
+        await act(async () => {
+          testTimerApi.advanceTimersByTime(100);
+          await fireAndForgetInvoker.waitUntilAllSettled();
+        });
 
-      await waitFor(() => {
         expect(mockCellsRepository.getNode).toHaveBeenCalledTimes(2);
         expect(result.current.isLoading).toBe(false);
         expect(result.current.imagePreviewUrl).toBe('https://example.com/preview.png');
-      });
+      } finally {
+        testTimerApi.clearAllTimers();
+        testTimerApi.useRealTimers();
+      }
     });
   });
 });

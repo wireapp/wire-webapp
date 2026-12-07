@@ -23,7 +23,7 @@ import {useApplicationContext} from '../../page/rootProvider';
 import {Button, ButtonVariant} from '../../uiKit/inputs/button/button';
 import {TabIndex} from '../../uiKit/utils/enums';
 import {handleKeyDown, KEY} from '../../util/keyboardUtil';
-import {CONFIG as HistoryExportConfig} from '../historyExport';
+import {CONFIG as HistoryExportConfig} from '../historyExport/historyExport';
 
 interface BackupFileUploadProps {
   onFileChange: (event: React.ChangeEvent<HTMLInputElement>) => void;

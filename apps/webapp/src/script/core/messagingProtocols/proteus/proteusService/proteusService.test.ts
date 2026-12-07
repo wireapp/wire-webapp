@@ -17,11 +17,12 @@
  *
  */
 
+import {spyOn} from '@vitest/spy';
+
 import type {APIClient} from '../../../../apiClient/apiClient';
 import type {PreKey} from '../../../../apiClient/auth/preKey';
 import type {QualifiedId} from '../../../../apiClient/user/qualifiedId';
-import type {CryptoClient} from './cryptoClient';
-import * as Recipients from '../utility/recipients';
+import type {CryptoClient} from './cryptoClient/cryptoClient.types';
 
 import {
   CONVERSATION_CELLS_STATE,
@@ -35,15 +36,19 @@ import {
 } from '../../../../apiClient/conversation/federatedBackendsError';
 import {QualifiedUserClients} from '../../../../apiClient/conversation/qualifiedUserClients';
 
-import {AddUsersFailureReasons, MessageSendingState, MessageTargetMode} from '../../../conversation';
+import {
+  AddUsersFailureReasons,
+  MessageTargetMode,
+} from '../../../conversation/conversationService/conversationService.types';
+import {MessageSendingState} from '../../../conversation/message/message.types';
 import {buildTextMessage} from '../../../conversation/message/messageBuilder';
 import {SendProteusMessageParams} from './proteusService.types';
 import {buildProteusService, cleanupProteusServiceMocks} from './proteusService.mocks';
-import {constructSessionId} from '../utility/sessionHandler';
+import {constructSessionId} from '../utility/sessionHandler/sessionHandler';
 import {CONVERSATION_EVENT, ConversationOtrMessageAddEvent} from '../../../../apiClient/event/conversationEvent';
 import {GenericMessage} from '@wireapp/protocol-messaging';
 import {ProteusService} from './proteusService';
-import {NonFederatingBackendsError} from '../../../errors';
+import {NonFederatingBackendsError} from '../../../errors/federatedBackendsError';
 import {generateQualifiedId, generateQualifiedIds} from '../../../testUtils';
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
 
@@ -63,27 +68,6 @@ type EncryptionTestSetup = {
     domain: string;
   };
 };
-
-jest.mock('./cryptoClient/coreCryptoWrapper/prekeysTracker', () => {
-  return {
-    PrekeyTracker: jest.fn().mockImplementation(() => {
-      return {
-        consumePrekey: jest.fn(),
-        getNumberOfPrekeys: jest.fn().mockResolvedValue(0),
-        generateInitialPrekeys: jest.fn().mockResolvedValue({prekeys: [1, 2, 3], lastPrekey: [65000]}),
-      };
-    }),
-  };
-});
-
-jest.mock('../utility/recipients', () => {
-  return {
-    ...jest.requireActual('../utility/recipients'),
-    getRecipientsForConversation: jest.fn(),
-    getQualifiedRecipientsForConversation: jest.fn(),
-  };
-});
-const MockedRecipients = Recipients as jest.Mocked<typeof Recipients>;
 
 const prepareDataForEncryption = async (): Promise<EncryptionTestSetup> => {
   const [proteusService, {cryptoClient, apiClient}] = await buildProteusService();
@@ -169,7 +153,7 @@ describe('ProteusService', () => {
       const userId = generateQualifiedId('domain');
       const clientId = 'client1';
 
-      jest.spyOn(apiClient.api.user, 'postMultiPreKeyBundles').mockResolvedValue({
+      spyOn(apiClient.api.user, 'postMultiPreKeyBundles').mockResolvedValue({
         qualified_user_client_prekeys: {
           [userId.domain]: {
             [userId.id]: {
@@ -181,10 +165,10 @@ describe('ProteusService', () => {
           },
         },
       });
-      jest.spyOn(cryptoClient, 'getRemoteFingerprint').mockResolvedValue(expectedFingerprint);
-      jest.spyOn(cryptoClient, 'sessionFromPrekey').mockResolvedValue(undefined);
-      jest.spyOn(cryptoClient, 'saveSession').mockResolvedValue(undefined);
-      jest.spyOn(cryptoClient, 'sessionExists').mockResolvedValue(false);
+      spyOn(cryptoClient, 'getRemoteFingerprint').mockResolvedValue(expectedFingerprint);
+      spyOn(cryptoClient, 'sessionFromPrekey').mockResolvedValue(undefined);
+      spyOn(cryptoClient, 'saveSession').mockResolvedValue(undefined);
+      spyOn(cryptoClient, 'sessionExists').mockResolvedValue(false);
 
       const result = await proteusService.getRemoteFingerprint(userId, clientId);
 
@@ -195,11 +179,11 @@ describe('ProteusService', () => {
       const [proteusService, {apiClient, cryptoClient}] = await buildProteusService();
       const expectedFingerprint = 'fingerprint-client1';
 
-      const getPrekeysSpy = jest.spyOn(apiClient.api.user, 'postMultiPreKeyBundles');
-      jest.spyOn(cryptoClient, 'getRemoteFingerprint').mockResolvedValue(expectedFingerprint);
-      const saveSessionSpy = jest.spyOn(cryptoClient, 'sessionFromPrekey').mockResolvedValue(undefined);
-      jest.spyOn(cryptoClient, 'saveSession').mockResolvedValue(undefined);
-      jest.spyOn(cryptoClient, 'sessionExists').mockResolvedValue(false);
+      const getPrekeysSpy = spyOn(apiClient.api.user, 'postMultiPreKeyBundles');
+      spyOn(cryptoClient, 'getRemoteFingerprint').mockResolvedValue(expectedFingerprint);
+      const saveSessionSpy = spyOn(cryptoClient, 'sessionFromPrekey').mockResolvedValue(undefined);
+      spyOn(cryptoClient, 'saveSession').mockResolvedValue(undefined);
+      spyOn(cryptoClient, 'sessionExists').mockResolvedValue(false);
 
       const userId = generateQualifiedId('domain');
       const clientId = 'client1';
@@ -218,10 +202,10 @@ describe('ProteusService', () => {
       const [proteusService, {apiClient, cryptoClient}] = await buildProteusService();
       const expectedFingerprint = 'fingerprint-client1';
 
-      const getPrekeyMock = jest.spyOn(apiClient.api.user, 'getClientPreKey');
-      const sessionFromPrekeyMock = jest.spyOn(cryptoClient, 'sessionFromPrekey');
-      jest.spyOn(cryptoClient, 'getRemoteFingerprint').mockResolvedValue(expectedFingerprint);
-      jest.spyOn(cryptoClient, 'sessionExists').mockResolvedValue(true);
+      const getPrekeyMock = spyOn(apiClient.api.user, 'getClientPreKey');
+      const sessionFromPrekeyMock = spyOn(cryptoClient, 'sessionFromPrekey');
+      spyOn(cryptoClient, 'getRemoteFingerprint').mockResolvedValue(expectedFingerprint);
+      spyOn(cryptoClient, 'sessionExists').mockResolvedValue(true);
 
       const userId = generateQualifiedId('domain');
       const clientId = 'client1';
@@ -247,10 +231,10 @@ describe('ProteusService', () => {
 
     it('decrypts incoming proteus encrypted events when session already exists', async () => {
       const [proteusService, {cryptoClient}] = await buildProteusService();
-      jest.spyOn(cryptoClient, 'sessionExists').mockResolvedValue(true);
-      const createSessionSpy = jest.spyOn(cryptoClient, 'sessionFromMessage');
-      jest.spyOn(cryptoClient, 'decrypt').mockResolvedValue(new Uint8Array());
-      jest.spyOn(GenericMessage, 'decode').mockReturnValue(decryptedMessage);
+      spyOn(cryptoClient, 'sessionExists').mockResolvedValue(true);
+      const createSessionSpy = spyOn(cryptoClient, 'sessionFromMessage');
+      spyOn(cryptoClient, 'decrypt').mockResolvedValue(new Uint8Array());
+      spyOn(GenericMessage, 'decode').mockReturnValue(decryptedMessage);
 
       const result = await proteusService.handleOtrMessageAddEvent(eventPayload);
 
@@ -261,11 +245,11 @@ describe('ProteusService', () => {
 
     it('decrypts incoming proteus encrypted and creates session if not already existing', async () => {
       const [proteusService, {cryptoClient}] = await buildProteusService();
-      jest.spyOn(cryptoClient, 'sessionExists').mockResolvedValue(false);
-      jest.spyOn(cryptoClient, 'saveSession').mockResolvedValue(undefined);
-      const createSessionSpy = jest.spyOn(cryptoClient, 'sessionFromMessage').mockResolvedValue(new Uint8Array());
-      const decryptSpy = jest.spyOn(cryptoClient, 'decrypt');
-      jest.spyOn(GenericMessage, 'decode').mockReturnValue(decryptedMessage);
+      spyOn(cryptoClient, 'sessionExists').mockResolvedValue(false);
+      spyOn(cryptoClient, 'saveSession').mockResolvedValue(undefined);
+      const createSessionSpy = spyOn(cryptoClient, 'sessionFromMessage').mockResolvedValue(new Uint8Array());
+      const decryptSpy = spyOn(cryptoClient, 'decrypt');
+      spyOn(GenericMessage, 'decode').mockReturnValue(decryptedMessage);
 
       const result = await proteusService.handleOtrMessageAddEvent(eventPayload);
 
@@ -294,8 +278,8 @@ describe('ProteusService', () => {
         [firstUser.sessions.second, encryptedMessageBuffer],
       ]);
 
-      jest.spyOn(services.cryptoClient, 'sessionExists').mockResolvedValue(true);
-      jest.spyOn(services.cryptoClient, 'encrypt').mockResolvedValueOnce(encryptedPayload);
+      spyOn(services.cryptoClient, 'sessionExists').mockResolvedValue(true);
+      spyOn(services.cryptoClient, 'encrypt').mockResolvedValueOnce(encryptedPayload);
 
       const {payloads} = await services.proteusService.encrypt(messageBuffer, userClients);
 
@@ -333,8 +317,8 @@ describe('ProteusService', () => {
         [secondUser.sessions.first, encryptedMessageBuffer],
       ]);
 
-      jest.spyOn(services.cryptoClient, 'sessionExists').mockResolvedValue(true);
-      jest.spyOn(services.cryptoClient, 'encrypt').mockResolvedValueOnce(encryptedPayload);
+      spyOn(services.cryptoClient, 'sessionExists').mockResolvedValue(true);
+      spyOn(services.cryptoClient, 'encrypt').mockResolvedValueOnce(encryptedPayload);
 
       const {payloads} = await services.proteusService.encrypt(messageBuffer, userClients);
 
@@ -375,7 +359,7 @@ describe('ProteusService', () => {
         [secondUser.sessions.first, encryptedMessageBuffer],
       ]);
 
-      jest.spyOn(services.apiClient.api.user, 'postMultiPreKeyBundles').mockResolvedValue({
+      spyOn(services.apiClient.api.user, 'postMultiPreKeyBundles').mockResolvedValue({
         qualified_user_client_prekeys: {
           [domain]: {
             [firstUser.id.id]: {
@@ -394,10 +378,10 @@ describe('ProteusService', () => {
           },
         },
       });
-      jest.spyOn(services.cryptoClient, 'sessionExists').mockResolvedValue(false);
-      jest.spyOn(services.cryptoClient, 'encrypt').mockResolvedValueOnce(encryptedPayload);
-      jest.spyOn(services.cryptoClient, 'sessionFromPrekey').mockResolvedValue();
-      jest.spyOn(services.cryptoClient, 'saveSession').mockResolvedValue();
+      spyOn(services.cryptoClient, 'sessionExists').mockResolvedValue(false);
+      spyOn(services.cryptoClient, 'encrypt').mockResolvedValueOnce(encryptedPayload);
+      spyOn(services.cryptoClient, 'sessionFromPrekey').mockResolvedValue();
+      spyOn(services.cryptoClient, 'saveSession').mockResolvedValue();
 
       const {payloads, unknowns} = await services.proteusService.encrypt(messageBuffer, userClients);
 
@@ -457,11 +441,11 @@ describe('ProteusService', () => {
         ],
       ].forEach(recipients => {
         it(`forwards the list of users to report (${JSON.stringify(recipients)})`, async () => {
-          const [proteusService] = await buildProteusService();
+          const [proteusService, {apiClient}] = await buildProteusService();
 
-          MockedRecipients.getRecipientsForConversation.mockResolvedValue({} as any);
+          spyOn(apiClient.api.user, 'postListClients').mockResolvedValue({qualified_user_map: {}});
 
-          jest.spyOn(proteusService['messageService'], 'sendMessage').mockReturnValue(Promise.resolve({} as any));
+          spyOn(proteusService['messageService'], 'sendMessage').mockReturnValue(Promise.resolve({} as any));
           await proteusService.sendMessage({
             protocol: CONVERSATION_PROTOCOL.PROTEUS,
             payload: message,
@@ -493,9 +477,9 @@ describe('ProteusService', () => {
         ],
       ].forEach(recipients => {
         it(`forwards the list of users to report for federated message (${JSON.stringify(recipients)})`, async () => {
-          const [proteusService] = await buildProteusService();
-          MockedRecipients.getRecipientsForConversation.mockResolvedValue({} as any);
-          jest.spyOn(proteusService['messageService'], 'sendMessage').mockResolvedValue({} as any);
+          const [proteusService, {apiClient}] = await buildProteusService();
+          spyOn(apiClient.api.user, 'postListClients').mockResolvedValue({qualified_user_map: {}});
+          spyOn(proteusService['messageService'], 'sendMessage').mockResolvedValue({} as any);
           await proteusService.sendMessage({
             protocol: CONVERSATION_PROTOCOL.PROTEUS,
             conversationId: {id: 'conv1', domain: 'domain1'},
@@ -527,9 +511,9 @@ describe('ProteusService', () => {
         ],
       ].forEach(recipients => {
         it(`ignores all missing user/client pair if targetMode is USER_CLIENTS`, async () => {
-          const [proteusService] = await buildProteusService();
-          MockedRecipients.getRecipientsForConversation.mockReturnValue(Promise.resolve({} as any));
-          jest.spyOn(proteusService['messageService'], 'sendMessage').mockReturnValue(Promise.resolve({} as any));
+          const [proteusService, {apiClient}] = await buildProteusService();
+          spyOn(apiClient.api.user, 'postListClients').mockResolvedValue({qualified_user_map: {}});
+          spyOn(proteusService['messageService'], 'sendMessage').mockReturnValue(Promise.resolve({} as any));
           await proteusService.sendMessage({
             conversationId: {id: 'conv1', domain: ''},
             protocol: CONVERSATION_PROTOCOL.PROTEUS,
@@ -556,10 +540,10 @@ describe('ProteusService', () => {
         ],
       ].forEach(recipients => {
         it(`ignores all missing user/client pair if targetMode is USER_CLIENTS on federated env`, async () => {
-          const [proteusService] = await buildProteusService();
+          const [proteusService, {apiClient}] = await buildProteusService();
 
-          MockedRecipients.getRecipientsForConversation.mockResolvedValue({} as any);
-          jest.spyOn(proteusService['messageService'], 'sendMessage').mockReturnValue(Promise.resolve({} as any));
+          spyOn(apiClient.api.user, 'postListClients').mockResolvedValue({qualified_user_map: {}});
+          spyOn(proteusService['messageService'], 'sendMessage').mockReturnValue(Promise.resolve({} as any));
           await proteusService.sendMessage({
             protocol: CONVERSATION_PROTOCOL.PROTEUS,
             conversationId: {id: 'conv1', domain: 'domain1'},
@@ -585,8 +569,7 @@ describe('ProteusService', () => {
           domain1: {user1: ['client1'], user2: ['client11', 'client12']},
           domain2: {user3: ['client3']},
         };
-        MockedRecipients.getRecipientsForConversation.mockResolvedValue({} as any);
-        jest.spyOn(proteusService['messageService'], 'sendMessage').mockResolvedValue({
+        spyOn(proteusService['messageService'], 'sendMessage').mockResolvedValue({
           missing: {},
           redundant: {},
           failed_to_confirm_clients: {domain2: recipients.domain2},
@@ -624,7 +607,7 @@ describe('ProteusService', () => {
     it('adds all requested users to an existing conversation', async () => {
       const [proteusService, {apiClient}] = await buildProteusService();
 
-      jest.spyOn(apiClient.api.conversation, 'postMembers').mockResolvedValueOnce(baseResponse.event);
+      spyOn(apiClient.api.conversation, 'postMembers').mockResolvedValueOnce(baseResponse.event);
 
       const event = await proteusService.addUsersToConversation({
         conversationId,
@@ -637,8 +620,7 @@ describe('ProteusService', () => {
     it('partially add users if some backends are unreachable', async () => {
       const [proteusService, {apiClient}] = await buildProteusService();
 
-      const postMembersSpy = jest
-        .spyOn(apiClient.api.conversation, 'postMembers')
+      const postMembersSpy = spyOn(apiClient.api.conversation, 'postMembers')
         .mockRejectedValueOnce(new FederatedBackendsError(FederatedBackendsErrorLabel.UNREACHABLE_BACKENDS, [domain1]))
         .mockResolvedValueOnce(baseResponse.event);
 
@@ -662,9 +644,9 @@ describe('ProteusService', () => {
       const [proteusService, {apiClient}] = await buildProteusService();
 
       const allUsers = [...usersDomain1, ...usersDomain2];
-      const postMembersSpy = jest
-        .spyOn(apiClient.api.conversation, 'postMembers')
-        .mockRejectedValue(new FederatedBackendsError(FederatedBackendsErrorLabel.UNREACHABLE_BACKENDS, [domain1]));
+      const postMembersSpy = spyOn(apiClient.api.conversation, 'postMembers').mockRejectedValue(
+        new FederatedBackendsError(FederatedBackendsErrorLabel.UNREACHABLE_BACKENDS, [domain1]),
+      );
 
       const result = await proteusService.addUsersToConversation({
         conversationId,
@@ -682,8 +664,7 @@ describe('ProteusService', () => {
     it('partially add users if some users are part of not-connected backends', async () => {
       const [proteusService, {apiClient}] = await buildProteusService();
 
-      const postMembersSpy = jest
-        .spyOn(apiClient.api.conversation, 'postMembers')
+      const postMembersSpy = spyOn(apiClient.api.conversation, 'postMembers')
         .mockRejectedValueOnce(
           new FederatedBackendsError(FederatedBackendsErrorLabel.NON_FEDERATING_BACKENDS, [domain2, domain3]),
         )
@@ -734,7 +715,7 @@ describe('ProteusService', () => {
     it('adds all requested users to a new conversation', async () => {
       const [proteusService, {apiClient}] = await buildProteusService();
 
-      jest.spyOn(apiClient.api.conversation, 'postConversation').mockResolvedValueOnce({...newConversation});
+      spyOn(apiClient.api.conversation, 'postConversation').mockResolvedValueOnce({...newConversation});
 
       const result = await proteusService.createConversation({
         receipt_mode: null,
@@ -748,8 +729,7 @@ describe('ProteusService', () => {
     it('partially add users if some backends are unreachable', async () => {
       const [proteusService, {apiClient}] = await buildProteusService();
 
-      const postConversationSpy = jest
-        .spyOn(apiClient.api.conversation, 'postConversation')
+      const postConversationSpy = spyOn(apiClient.api.conversation, 'postConversation')
         .mockRejectedValueOnce(new FederatedBackendsError(FederatedBackendsErrorLabel.UNREACHABLE_BACKENDS, [domain1]))
         .mockResolvedValueOnce(newConversation);
 
@@ -776,8 +756,7 @@ describe('ProteusService', () => {
     it('creates an empty conversation if no backend is reachable', async () => {
       const [proteusService, {apiClient}] = await buildProteusService();
 
-      const postConversationSpy = jest
-        .spyOn(apiClient.api.conversation, 'postConversation')
+      const postConversationSpy = spyOn(apiClient.api.conversation, 'postConversation')
         .mockRejectedValueOnce(
           new FederatedBackendsError(FederatedBackendsErrorLabel.UNREACHABLE_BACKENDS, [domain1, domain2]),
         )
@@ -806,11 +785,9 @@ describe('ProteusService', () => {
     it('fails to create a conversation if there are users from non-connected backends', async () => {
       const [proteusService, {apiClient}] = await buildProteusService();
 
-      jest
-        .spyOn(apiClient.api.conversation, 'postConversation')
-        .mockRejectedValueOnce(
-          new FederatedBackendsError(FederatedBackendsErrorLabel.NON_FEDERATING_BACKENDS, [domain1, domain2]),
-        );
+      spyOn(apiClient.api.conversation, 'postConversation').mockRejectedValueOnce(
+        new FederatedBackendsError(FederatedBackendsErrorLabel.NON_FEDERATING_BACKENDS, [domain1, domain2]),
+      );
 
       await expect(() => {
         return proteusService.createConversation({

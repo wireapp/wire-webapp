@@ -22,15 +22,15 @@ import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
 import {container} from 'tsyringe';
 
 import en from '../../../../i18n/en-US.json';
-import {User} from '../../../repositories/entity/User';
+import {User} from '../../../repositories/entity/user/user';
 import {UserState} from '../../../repositories/user/userState';
 import {useMeetingPrepModal} from '../meetingPrep/useMeetingPrepModal';
 import {useJoinMeetingCall} from '../useJoinMeetingCall';
 import {MeetingNotificationCard} from './meetingNotificationCard';
 import {type MeetingNotification, MeetingNotificationKind} from '../meetingNotificationStore/meetingNotificationStore';
 import {formatLocale} from '../../../util/timeUtil';
-import {setStrings, translate, type Translate} from '../../../util/localizerUtil';
-import type {Substitutions, TranslationKey} from '../../../util/localizerUtil/translationTypes';
+import {setStrings, translate} from '../../../util/localizerUtil/translate';
+import type {Substitutions, TranslationKey, Translate} from '../../../util/localizerUtil/translationTypes';
 import type {ReactElement} from 'react';
 import {
   createRootContextValueForTest,

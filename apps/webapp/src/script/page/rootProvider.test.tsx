@@ -17,13 +17,16 @@
  *
  */
 
+import {fn, type Mock} from '@vitest/spy';
 import {ReactNode, useContext} from 'react';
 
 import {renderHook} from '@testing-library/react';
 
-import {StartupFeatureToggleName} from '../featureToggles/startupFeatureToggles';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
-import {applockRefactoredFeatureToggleName} from '../featureToggles/startupFeatureToggleNames';
+import {
+  applockRefactoredFeatureToggleName,
+  type StartupFeatureToggleName,
+} from '../featureToggles/startupFeatureToggleNames';
 import {MainViewModel} from '../viewModel/mainViewModel';
 import {createRootContextValueForTest, createRootProviderWrapperForTest} from './testSupport/rootContextTestSupport';
 import {RootContext, RootContextValue, useApplicationContext, useMainViewModel} from './rootProvider';
@@ -35,7 +38,7 @@ interface WrapperProperties {
 
 interface RootProviderWrapper {
   wrapper: (properties: WrapperProperties) => ReactNode;
-  isFeatureToggleEnabled: jest.Mock<boolean, [StartupFeatureToggleName]>;
+  isFeatureToggleEnabled: Mock<(...mockArguments: [StartupFeatureToggleName]) => boolean>;
   clock: ReturnType<typeof createDeterministicClock>;
   rootContextValue: RootContextValue;
 }
@@ -52,7 +55,7 @@ function createRootProviderWrapper(
     return featureName === applockRefactoredFeatureToggleName;
   }
 
-  const isFeatureToggleEnabled = jest.fn(isFeatureToggleEnabledForTest);
+  const isFeatureToggleEnabled = fn(isFeatureToggleEnabledForTest);
   const rootContextValue = createRootContextValueForTest({
     translate: translateForTest,
     doesApplicationNeedForceReload,
@@ -121,7 +124,7 @@ describe('RootProvider', () => {
   });
 
   it('provides the injected translate function through useApplicationContext()', () => {
-    const translate = jest.fn((identifier: Parameters<RootContextValue['translate']>[0]) => {
+    const translate = fn((identifier: Parameters<RootContextValue['translate']>[0]) => {
       return identifier;
     }) as RootContextValue['translate'];
     const rootContextValue = createRootContextValueForTest({mainViewModel, translate});

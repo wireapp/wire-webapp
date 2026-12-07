@@ -20,7 +20,6 @@
 import {useMemo, type FunctionComponent} from 'react';
 
 import {isNullOrUndefined} from '@sindresorhus/is';
-import ko from 'knockout';
 import {noop} from 'noop-esm';
 
 import {
@@ -37,56 +36,37 @@ import {
   sharedDriveViewerRoleCss,
 } from './sharedDrive.styles';
 
-import {CONVERSATION_CELLS_STATE} from '../../../apiClient/conversation/conversation';
 import {UserType} from '../../../apiClient/user/user';
-import {Avatar, AVATAR_SIZE} from '../../../components/avatar';
+import {Avatar, AVATAR_SIZE} from '../../../components/avatar/avatar';
 import {
   CELLS_SELF_USER_DRIVE_ROLE,
   getSelfUserDriveRole,
 } from '../../../components/conversation/conversationCells/common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
-import {FadingScrollbar} from '../../../components/fadingScrollbar';
+import {FadingScrollbar} from '../../../components/fadingScrollbar/fadingScrollbar';
 import * as Icon from '../../../components/icon';
-import {ParticipantItemContent} from '../../../components/participantItemContent';
-import {BaseToggle} from '../../../components/toggle/BaseToggle';
-import {driveOffboardingFeatureToggleName} from '../../../featureToggles/startupFeatureToggleNames';
-import type {Conversation} from '../../../repositories/entity/Conversation';
-import type {User} from '../../../repositories/entity/User';
+import {ParticipantItemContent} from '../../../components/participantItemContent/participantItemContent';
+import {BaseToggle} from '../../../components/toggle/baseToggle';
+import type {Conversation} from '../../../repositories/entity/conversation';
+import type {User} from '../../../repositories/entity/user/user';
 import {TabIndex} from '../../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
 import {capitalizeFirstChar, sortUsersByPriority} from '../../../util/stringUtil';
 import {useApplicationContext} from '../../rootProvider';
-import {PanelHeader} from '../panelHeader';
+import {PanelHeader} from '../panelHeader/panelHeader';
 
 interface SharedDriveProps {
   activeConversation: Conversation;
-  teamState: {isCellsEnabled: ko.Subscribable<boolean>};
   onBack: () => void;
   onClose: () => void;
 }
 
-const SharedDrive: FunctionComponent<SharedDriveProps> = ({
-  activeConversation,
-  teamState,
-  onBack,
-  onClose,
-}: SharedDriveProps) => {
-  const {isFeatureToggleEnabled, translate} = useApplicationContext();
-  const {isCellsEnabled: isCellsEnabledForTeam} = useKoSubscribableChildren(teamState, ['isCellsEnabled']);
+const SharedDrive: FunctionComponent<SharedDriveProps> = ({activeConversation, onBack, onClose}: SharedDriveProps) => {
+  const {translate, fireAndForgetInvoker} = useApplicationContext();
   const {
-    cellsState,
     isSelfUserRemoved,
     participating_user_ets: participatingUsers,
     selfUser,
-  } = useKoSubscribableChildren(activeConversation, [
-    'cellsState',
-    'isSelfUserRemoved',
-    'participating_user_ets',
-    'selfUser',
-  ]);
-  const isDriveOffboardingEnabled =
-    isFeatureToggleEnabled(driveOffboardingFeatureToggleName) &&
-    !Boolean(isCellsEnabledForTeam) &&
-    cellsState === CONVERSATION_CELLS_STATE.READY;
+  } = useKoSubscribableChildren(activeConversation, ['isSelfUserRemoved', 'participating_user_ets', 'selfUser']);
 
   const participants = useMemo(() => {
     const users = participatingUsers.filter((participant): participant is User => {
@@ -134,7 +114,6 @@ const SharedDrive: FunctionComponent<SharedDriveProps> = ({
             const role = getSelfUserDriveRole({
               conversationTeamId: activeConversation.teamId,
               selfUserTeamId: participant.teamId,
-              isCellsEnabledForTeam: !isDriveOffboardingEnabled,
             });
             const roleTranslationKey =
               role === CELLS_SELF_USER_DRIVE_ROLE.EDITOR
@@ -157,6 +136,7 @@ const SharedDrive: FunctionComponent<SharedDriveProps> = ({
                 <Avatar
                   avatarSize={AVATAR_SIZE.SMALL}
                   participant={participant}
+                  fireAndForgetInvoker={fireAndForgetInvoker}
                   aria-hidden="true"
                   css={sharedDriveAvatarCss}
                 />

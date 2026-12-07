@@ -32,9 +32,9 @@ import {
   labelCSS,
 } from './comboboxSelect.styles';
 
-import {CloseIcon} from '../../dataDisplay/icon';
-import {Theme} from '../../identity/theme';
-import {InputLabel} from '../inputLabel';
+import {CloseIcon} from '../../dataDisplay/icon/closeIcon';
+import type {Theme} from '../../identity/theme/theme';
+import {InputLabel} from '../inputLabel/inputLabel';
 import {BaseSelectDropdownIndicator} from '../select/baseSelect/baseSelectDropdownIndicator';
 
 export type ComboboxSelectOption = {

@@ -17,6 +17,7 @@
  *
  */
 
+import {fn, spyOn} from '@vitest/spy';
 import {isNullOrUndefined} from '@sindresorhus/is';
 import {ConversationMLSWelcomeEvent, CONVERSATION_EVENT} from '../../../../../../apiClient/event/conversationEvent';
 
@@ -24,53 +25,28 @@ import {ConversationId} from '@wireapp/core-crypto';
 
 import {handleMLSWelcomeMessage} from './welcomeMessage';
 
-import {NotificationSource} from '../../../../../notification';
-import {MLSService, MLSServiceEvents} from '../../../mlsService';
-
-jest.mock('../../../../../../commons/base64/decoder', () => {
-  return {
-    ...jest.requireActual('../../../../../../commons/base64/decoder'),
-    Decoder: {
-      fromBase64: jest.fn().mockImplementation((value: string) => {
-        return {
-          asBytes: jest.fn().mockReturnValue(value),
-        };
-      }),
-    },
-  };
-});
-
-jest.mock('../../../../../../commons/base64/encoder', () => {
-  return {
-    ...jest.requireActual('../../../../../../commons/base64/encoder'),
-    Encoder: {
-      toBase64: jest.fn().mockImplementation((value: string) => {
-        return {
-          asString: value,
-        };
-      }),
-    },
-  };
-});
+import {NotificationSource} from '../../../../../notification/notificationSource.types';
+import {MLSService, MLSServiceEvents} from '../../../mlsService/mlsService';
 
 const mockParams = {
   event: {
     type: CONVERSATION_EVENT.MLS_WELCOME_MESSAGE,
+    data: 'AQID',
   } as ConversationMLSWelcomeEvent,
   source: {} as NotificationSource,
   mlsService: {
-    processWelcomeMessage: jest.fn().mockResolvedValue({
-      copyBytes: jest.fn(() => {
+    processWelcomeMessage: fn().mockResolvedValue({
+      copyBytes: fn(() => {
         return Uint8Array.from([1, 2, 3]);
       }),
     } as unknown as ConversationId),
-    scheduleKeyMaterialRenewal: jest.fn(),
-    getEpoch: jest.fn(),
-    emit: jest.fn(),
+    scheduleKeyMaterialRenewal: fn(),
+    getEpoch: fn(),
+    emit: fn(),
     logger: {
-      info: jest.fn(),
-      warn: jest.fn(),
-      error: jest.fn(),
+      info: fn(),
+      warn: fn(),
+      error: fn(),
     },
   } as unknown as MLSService,
   dryRun: false,
@@ -80,7 +56,7 @@ describe('MLS welcomeMessage eventHandler', () => {
   describe('handleWelcomeMessage', () => {
     it('calls processWelcomeMessage and schedules periodic key material updates', async () => {
       await handleMLSWelcomeMessage(mockParams);
-      expect(mockParams.mlsService.processWelcomeMessage).toHaveBeenCalled();
+      expect(mockParams.mlsService.processWelcomeMessage).toHaveBeenCalledWith(Uint8Array.from([1, 2, 3]));
       expect(mockParams.mlsService.scheduleKeyMaterialRenewal).toHaveBeenCalled();
     });
 
@@ -90,16 +66,16 @@ describe('MLS welcomeMessage eventHandler', () => {
       if (isNullOrUndefined(eventHandlerResult)) {
         throw new Error('Expected an event handler result');
       }
-      expect(eventHandlerResult.event).toEqual({data: Uint8Array.from([1, 2, 3]), type: 'conversation.mls-welcome'});
+      expect(eventHandlerResult.event).toEqual({data: 'AQID', type: 'conversation.mls-welcome'});
     });
 
     it('emits new epoch event after processing a welcome message', async () => {
-      jest.spyOn(mockParams.mlsService, 'getEpoch').mockResolvedValue(1n);
+      spyOn(mockParams.mlsService, 'getEpoch').mockResolvedValue(1n);
 
       await handleMLSWelcomeMessage(mockParams);
 
       expect(mockParams.mlsService.emit).toHaveBeenCalledWith(MLSServiceEvents.NEW_EPOCH, {
-        groupId: Uint8Array.from([1, 2, 3]),
+        groupId: 'AQID',
         epoch: 1n,
       });
     });

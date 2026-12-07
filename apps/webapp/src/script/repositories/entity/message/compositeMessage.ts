@@ -21,7 +21,7 @@ import ko from 'knockout';
 
 import {ContentMessage} from './contentMessage';
 
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 
 export class CompositeMessage extends ContentMessage {
   errorButtonId: ko.Observable<string | undefined>;

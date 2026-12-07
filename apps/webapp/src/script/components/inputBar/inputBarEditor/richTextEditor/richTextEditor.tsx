@@ -19,6 +19,7 @@
 
 import {ReactNode, useRef, type FunctionComponent} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {$convertToMarkdownString} from '@lexical/markdown';
 import {ClearEditorPlugin} from '@lexical/react/LexicalClearEditorPlugin';
 import {LexicalComposer} from '@lexical/react/LexicalComposer';
@@ -42,14 +43,14 @@ import {BlockquotePlugin} from './plugins/blockquotePlugin/blockquotePlugin';
 import {CodeHighlightPlugin} from './plugins/codeHighlightPlugin/codeHighlightPlugin';
 import {DraftStatePlugin} from './plugins/draftStatePlugin/draftStatePlugin';
 import {EditedMessagePlugin} from './plugins/editedMessagePlugin/editedMessagePlugin';
-import {EmojiPickerPlugin} from './plugins/emojiPickerPlugin';
+import {EmojiPickerPlugin} from './plugins/emojiPickerPlugin/emojiPickerPlugin';
 import {GlobalEventsPlugin} from './plugins/globalEventsPlugin/globalEventsPlugin';
 import {HistoryPlugin} from './plugins/historyPlugin/historyPlugin';
-import {ReplaceEmojiPlugin} from './plugins/inlineEmojiReplacementPlugin';
+import {ReplaceEmojiPlugin} from './plugins/inlineEmojiReplacementPlugin/inlineEmojiReplacementPlugin';
 import {LinkPlugin} from './plugins/linkPlugin/linkPlugin';
 import {ListItemTabIndentationPlugin} from './plugins/listIndentationPlugin/listIndentationPlugin';
 import {ListMaxIndentLevelPlugin} from './plugins/listMaxIndentLevelPlugin/listMaxIndentLevelPlugin';
-import {MentionsPlugin} from './plugins/mentionsPlugin';
+import {MentionsPlugin} from './plugins/mentionsPlugin/mentionsPlugin';
 import {PastePlugin} from './plugins/pastePlugin/pastePlugin';
 import {PlainTextPastePlugin} from './plugins/plainTextPastePlugin/plainTextPastePlugin';
 import {ReplaceCarriageReturnPlugin} from './plugins/replaceCarriageReturnPlugin/replaceCarriageReturnPlugin';
@@ -60,7 +61,7 @@ import {getRawMessageText, transformMessage} from './utils/transformMessage';
 import {useEditorDraftState} from './utils/useEditorDraftState';
 
 import {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
-import {User} from '../../../../repositories/entity/User';
+import {User} from '../../../../repositories/entity/user/user';
 import {DraftState} from '../../common/draftState/draftState';
 import {MessageContent} from '../../common/messageContent/messageContent';
 
@@ -76,6 +77,7 @@ interface RichTextEditorProps {
   getMentionCandidates: (search?: string | null) => User[];
   saveDraftState: (editor: string, plainMessage: string, replyId?: string) => void;
   loadDraftState: () => Promise<DraftState>;
+  fireAndForgetInvoker: FireAndForgetInvoker;
   onUpdate: (content: MessageContent) => void;
   onArrowUp: () => void;
   onEscape: () => void;
@@ -97,6 +99,7 @@ export const RichTextEditor: FunctionComponent<RichTextEditorProps> = ({
   onUpdate,
   saveDraftState,
   loadDraftState,
+  fireAndForgetInvoker,
   onEscape,
   onArrowUp,
   getMentionCandidates,
@@ -153,7 +156,7 @@ export const RichTextEditor: FunctionComponent<RichTextEditorProps> = ({
               onSetup(editor);
             }}
           />
-          <DraftStatePlugin loadDraftState={loadDraftState} />
+          <DraftStatePlugin loadDraftState={loadDraftState} fireAndForgetInvoker={fireAndForgetInvoker} />
           <EditedMessagePlugin message={editedMessage} showMarkdownPreview={showMarkdownPreview} />
           {!disableMessagePreprocessing && <EmojiPickerPlugin openStateRef={emojiPickerOpen} />}
           <HistoryPlugin />
@@ -181,6 +184,7 @@ export const RichTextEditor: FunctionComponent<RichTextEditorProps> = ({
           />
           <ClearEditorPlugin />
           <MentionsPlugin
+            fireAndForgetInvoker={fireAndForgetInvoker}
             onSearch={search => {
               return typeof search === 'string' ? getMentionCandidates(search) : [];
             }}

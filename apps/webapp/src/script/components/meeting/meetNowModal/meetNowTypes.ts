@@ -17,8 +17,8 @@
  *
  */
 
-import type {User} from '../../../repositories/entity/User';
-import type {TranslationKey} from '../../../util/localizerUtil';
+import type {User} from '../../../repositories/entity/user/user';
+import type {TranslationKey} from '../../../util/localizerUtil/translationTypes';
 import type {MeetingPasswordErrorKey} from '../shared/validation/meetingPasswordValidation';
 
 export type MeetNowFormState = {

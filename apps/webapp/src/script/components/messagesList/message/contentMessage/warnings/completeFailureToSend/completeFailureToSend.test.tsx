@@ -18,19 +18,21 @@
  */
 
 import {render} from '@testing-library/react';
+import {toHaveTextContent} from '@testing-library/jest-dom/matchers';
 import {isNull} from '@sindresorhus/is';
+import {fn} from '@vitest/spy';
 
 import en from '../../../../../../../i18n/en-US.json';
-import {withThemeAndRootContext} from '../../../../../../auth/util/test/testUtil';
-import {
-  createRootContextValueForTest,
-  createRootProviderWrapperForTest,
-} from '../../../../../../page/testSupport/rootContextTestSupport';
-import {setStrings, translate} from '../../../../../../util/localizerUtil';
+import {RootProvider} from '../../../../../../page/rootProvider';
+import {createRootContextValueForTest} from '../../../../../../page/testSupport/rootContextTestSupport';
+import {THEME_ID} from '../../../../../../uiKit/identity/theme/theme';
+import {StyledApp} from '../../../../../../uiKit/layout/styledApp/styledApp';
+import {setStrings, translate} from '../../../../../../util/localizerUtil/translate';
+import {registerTestIdAttributeForEachTest} from '../../../../../../util/test/registerTestIdAttributeForEachTest';
 
 import {CompleteFailureToSendWarning} from './completeFailureToSend';
 
-const translationRootProviderWrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate}));
+expect.extend({toHaveTextContent} as unknown as Parameters<typeof expect.extend>[0]);
 
 type TranslationTestFunction = () => void | Promise<void>;
 type IsolatedTranslationTestFunction = () => Promise<void>;
@@ -61,18 +63,17 @@ function getWarningTextContainer(container: HTMLElement): HTMLElement {
 }
 
 describe('CompleteFailureToSendWarning', () => {
+  registerTestIdAttributeForEachTest({beforeEach, afterEach, testIdAttribute: 'data-uie-name'});
+
   it(
     'renders the translated warning with React formatting',
     withTranslationStrings(en, () => {
       const {container, getByTestId} = render(
-        withThemeAndRootContext(
-          <CompleteFailureToSendWarning
-            isMessageFocused={false}
-            onRetry={jest.fn()}
-            unreachableDomain="example.test"
-          />,
-          translationRootProviderWrapper,
-        ),
+        <StyledApp themeId={THEME_ID.DEFAULT}>
+          <RootProvider value={createRootContextValueForTest({translate})}>
+            <CompleteFailureToSendWarning isMessageFocused={false} onRetry={fn()} unreachableDomain="example.test" />
+          </RootProvider>
+        </StyledApp>,
       );
       const warningTextContainer = getWarningTextContainer(container);
 
@@ -88,10 +89,11 @@ describe('CompleteFailureToSendWarning', () => {
     'renders an HTML-looking runtime domain as text',
     withTranslationStrings(en, () => {
       const {container} = render(
-        withThemeAndRootContext(
-          <CompleteFailureToSendWarning isMessageFocused={false} onRetry={jest.fn()} unreachableDomain="R&D <Test>" />,
-          translationRootProviderWrapper,
-        ),
+        <StyledApp themeId={THEME_ID.DEFAULT}>
+          <RootProvider value={createRootContextValueForTest({translate})}>
+            <CompleteFailureToSendWarning isMessageFocused={false} onRetry={fn()} unreachableDomain="R&D <Test>" />
+          </RootProvider>
+        </StyledApp>,
       );
       const warningTextContainer = getWarningTextContainer(container);
 
@@ -107,14 +109,15 @@ describe('CompleteFailureToSendWarning', () => {
     'keeps a translation-looking runtime domain literal',
     withTranslationStrings(en, () => {
       const {container} = render(
-        withThemeAndRootContext(
-          <CompleteFailureToSendWarning
-            isMessageFocused={false}
-            onRetry={jest.fn()}
-            unreachableDomain="[bold]example[/bold]"
-          />,
-          translationRootProviderWrapper,
-        ),
+        <StyledApp themeId={THEME_ID.DEFAULT}>
+          <RootProvider value={createRootContextValueForTest({translate})}>
+            <CompleteFailureToSendWarning
+              isMessageFocused={false}
+              onRetry={fn()}
+              unreachableDomain="[bold]example[/bold]"
+            />
+          </RootProvider>
+        </StyledApp>,
       );
       const warningTextContainer = getWarningTextContainer(container);
 
@@ -134,14 +137,11 @@ describe('CompleteFailureToSendWarning', () => {
       },
       () => {
         const {container} = render(
-          withThemeAndRootContext(
-            <CompleteFailureToSendWarning
-              isMessageFocused={false}
-              onRetry={jest.fn()}
-              unreachableDomain="example.test"
-            />,
-            translationRootProviderWrapper,
-          ),
+          <StyledApp themeId={THEME_ID.DEFAULT}>
+            <RootProvider value={createRootContextValueForTest({translate})}>
+              <CompleteFailureToSendWarning isMessageFocused={false} onRetry={fn()} unreachableDomain="example.test" />
+            </RootProvider>
+          </StyledApp>,
         );
         const warningTextContainer = getWarningTextContainer(container);
 
@@ -161,14 +161,11 @@ describe('CompleteFailureToSendWarning', () => {
       },
       () => {
         const {container} = render(
-          withThemeAndRootContext(
-            <CompleteFailureToSendWarning
-              isMessageFocused={false}
-              onRetry={jest.fn()}
-              unreachableDomain="example.test"
-            />,
-            translationRootProviderWrapper,
-          ),
+          <StyledApp themeId={THEME_ID.DEFAULT}>
+            <RootProvider value={createRootContextValueForTest({translate})}>
+              <CompleteFailureToSendWarning isMessageFocused={false} onRetry={fn()} unreachableDomain="example.test" />
+            </RootProvider>
+          </StyledApp>,
         );
         const warningTextContainer = getWarningTextContainer(container);
 
@@ -185,10 +182,11 @@ describe('CompleteFailureToSendWarning', () => {
     'renders the connectivity warning without an offline backend link',
     withTranslationStrings(en, () => {
       const {container, queryByTestId} = render(
-        withThemeAndRootContext(
-          <CompleteFailureToSendWarning isMessageFocused={false} onRetry={jest.fn()} />,
-          translationRootProviderWrapper,
-        ),
+        <StyledApp themeId={THEME_ID.DEFAULT}>
+          <RootProvider value={createRootContextValueForTest({translate})}>
+            <CompleteFailureToSendWarning isMessageFocused={false} onRetry={fn()} />
+          </RootProvider>
+        </StyledApp>,
       );
 
       expect(container).toHaveTextContent('Message could not be sent due to connectivity issues.');

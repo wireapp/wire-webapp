@@ -22,13 +22,14 @@ import {FunctionComponent} from 'react';
 import {createClock} from '@enormora/clock/clock';
 import type {Clock} from '@enormora/clock/clock';
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isFunction, isNull} from '@sindresorhus/is';
 // Polyfill "Object.entries" & "Object.values"
 import 'core-js/full/object';
 import 'core-js/full/reflect';
 import {Provider} from 'react-redux';
 import {Maybe} from 'true-myth';
-import {container} from 'tsyringe';
+import {container, instanceCachingFactory} from 'tsyringe';
 
 import './configureEnvironment';
 import {configureStore} from './configureStore';
@@ -40,8 +41,8 @@ import {initializeDesktopLogOutput} from '../browser/initializeDesktopLogOutput'
 import {initializeRuntimeErrorDiagnostics} from '../browser/initializeRuntimeErrorDiagnostics';
 import {renderWithCoreCryptoSupport} from '../browser/renderWithCoreCryptoSupport';
 import {selectBrowserLogSaveFilePicker} from '../browser/selectBrowserLogSaveFilePicker';
-import {Runtime} from '../commons/util/Runtime';
-import {Config} from '../Config';
+import {Runtime} from '../commons/util/runtime';
+import {Config} from '../config';
 import {retireLegacyServiceWorker} from '../lifecycle/retireLegacyServiceWorker';
 import {updateApiVersion} from '../lifecycle/updateRemoteConfigs';
 import {setAppLocale} from '../localization/localizer';
@@ -52,13 +53,13 @@ import {logStartupRuntimeIdentity} from '../logger/logRuntimeIdentity';
 import {APIClient} from '../service/apiClientSingleton';
 import {Core} from '../service/coreSingleton';
 import {initializeDataDog} from '../util/dataDog';
-import {translate} from '../util/localizerUtil';
-import type {Translate} from '../util/localizerUtil';
+import {translate} from '../util/localizerUtil/translate';
+import type {Translate} from '../util/localizerUtil/translationTypes';
 import {getStorage} from '../util/localStorage';
 import {getLogger} from '../util/logger';
 import {exposeWrapperGlobals} from '../util/wrapper';
 
-type AuthAppProps = {clock: Clock; translate: Translate};
+type AuthAppProps = {clock: Clock; fireAndForgetInvoker: FireAndForgetInvoker; translate: Translate};
 
 retireLegacyServiceWorker({
   serviceWorkerContainer: Maybe.of(navigator.serviceWorker),
@@ -150,7 +151,7 @@ export function startAuthApp(support: CoreCryptoSupport, logging: StartupLogging
     return;
   }
 
-  const apiClient = new APIClient({clock});
+  const apiClient = new APIClient({clock, fireAndForgetInvoker});
   function disposeAuthenticationClient(): void {
     apiClient.dispose();
     if (persistentLogging.isJust) {
@@ -160,6 +161,11 @@ export function startAuthApp(support: CoreCryptoSupport, logging: StartupLogging
 
   globalThis.addEventListener('unload', disposeAuthenticationClient);
   container.registerInstance(APIClient, apiClient);
+  container.register(Core, {
+    useFactory: instanceCachingFactory(() => {
+      return new Core(apiClient, fireAndForgetInvoker);
+    }),
+  });
   const core = container.resolve(Core);
 
   let localStorage;
@@ -191,7 +197,7 @@ export function startAuthApp(support: CoreCryptoSupport, logging: StartupLogging
       container,
       support,
       <Provider store={store}>
-        <Component translate={translate} clock={clock} />
+        <Component translate={translate} clock={clock} fireAndForgetInvoker={fireAndForgetInvoker} />
       </Provider>,
     );
   };

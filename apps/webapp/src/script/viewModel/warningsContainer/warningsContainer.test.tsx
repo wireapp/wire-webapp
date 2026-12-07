@@ -17,10 +17,13 @@
  *
  */
 
+import '@testing-library/jest-dom';
+import {fn, restoreAllMocks} from '@vitest/spy';
+
 import {act, cleanup, fireEvent, render} from '@testing-library/react';
 
 import en from '../../../i18n/en-US.json';
-import {setStrings, translate} from '../../util/localizerUtil';
+import {setStrings, translate} from '../../util/localizerUtil/translate';
 import {translateForTest} from '../../util/test/translateForTest';
 import {
   createRootContextValueForTest,
@@ -31,11 +34,16 @@ import {WarningsContainer} from './warningsContainer';
 import {useWarningsState} from './warningsState';
 
 import {Warnings} from '.';
+import {registerTestIdAttributeForEachTest} from '../../util/test/registerTestIdAttributeForEachTest';
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
 );
 const translationRootProviderWrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate}));
+
+type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'runOnlyPendingTimers' | 'clearAllTimers' | 'useRealTimers'>;
+
+const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
 
 type TranslationTestFunction = () => void | Promise<void>;
 type IsolatedTranslationTestFunction = () => Promise<void>;
@@ -55,27 +63,45 @@ function withTranslationStrings(
   };
 }
 
+registerTestIdAttributeForEachTest({afterEach, beforeEach, testIdAttribute: 'data-uie-name'});
+
 describe('WarningsContainer', () => {
   beforeEach(() => {
+    testTimerApi.useFakeTimers();
     useWarningsState.setState({name: '', warnings: []});
   });
 
   afterEach(() => {
-    cleanup();
-    act(() => {
-      useWarningsState.setState({name: '', warnings: []});
-    });
-    jest.restoreAllMocks();
+    try {
+      act(() => {
+        testTimerApi.runOnlyPendingTimers();
+        testTimerApi.runOnlyPendingTimers();
+      });
+    } finally {
+      try {
+        cleanup();
+        act(() => {
+          useWarningsState.setState({name: '', warnings: []});
+        });
+        restoreAllMocks();
+      } finally {
+        try {
+          testTimerApi.clearAllTimers();
+        } finally {
+          testTimerApi.useRealTimers();
+        }
+      }
+    }
   });
 
   it('does not render when no warning is in the queue', async () => {
-    const {container} = render(<WarningsContainer onRefresh={jest.fn()} />, {wrapper: rootProviderWrapper});
+    const {container} = render(<WarningsContainer onRefresh={fn()} />, {wrapper: rootProviderWrapper});
 
     expect(container.firstChild).toBeFalsy();
   });
 
   it('correctly renders warning of type request_camera', async () => {
-    const {getByTestId} = render(<WarningsContainer onRefresh={jest.fn()} />, {wrapper: rootProviderWrapper});
+    const {getByTestId} = render(<WarningsContainer onRefresh={fn()} />, {wrapper: rootProviderWrapper});
     act(() => {
       Warnings.showWarning(Warnings.TYPE.REQUEST_CAMERA);
     });
@@ -84,7 +110,7 @@ describe('WarningsContainer', () => {
   });
 
   it('correctly renders warning of type denied_camera', () => {
-    const {getByTestId} = render(<WarningsContainer onRefresh={jest.fn()} />, {wrapper: rootProviderWrapper});
+    const {getByTestId} = render(<WarningsContainer onRefresh={fn()} />, {wrapper: rootProviderWrapper});
     act(() => {
       Warnings.showWarning(Warnings.TYPE.DENIED_CAMERA);
     });
@@ -93,7 +119,7 @@ describe('WarningsContainer', () => {
   });
 
   it('correctly renders warning of type request_microphone', () => {
-    const {getByTestId} = render(<WarningsContainer onRefresh={jest.fn()} />, {wrapper: rootProviderWrapper});
+    const {getByTestId} = render(<WarningsContainer onRefresh={fn()} />, {wrapper: rootProviderWrapper});
     act(() => {
       Warnings.showWarning(Warnings.TYPE.REQUEST_MICROPHONE);
     });
@@ -102,7 +128,7 @@ describe('WarningsContainer', () => {
   });
 
   it('correctly renders warning of type denied_microphone', () => {
-    const {getByTestId} = render(<WarningsContainer onRefresh={jest.fn()} />, {wrapper: rootProviderWrapper});
+    const {getByTestId} = render(<WarningsContainer onRefresh={fn()} />, {wrapper: rootProviderWrapper});
     act(() => {
       Warnings.showWarning(Warnings.TYPE.DENIED_MICROPHONE);
     });
@@ -111,7 +137,7 @@ describe('WarningsContainer', () => {
   });
 
   it('correctly renders warning of type request_screen', () => {
-    const {getByTestId} = render(<WarningsContainer onRefresh={jest.fn()} />, {wrapper: rootProviderWrapper});
+    const {getByTestId} = render(<WarningsContainer onRefresh={fn()} />, {wrapper: rootProviderWrapper});
     act(() => {
       Warnings.showWarning(Warnings.TYPE.REQUEST_SCREEN);
     });
@@ -120,7 +146,7 @@ describe('WarningsContainer', () => {
   });
 
   it('correctly renders warning of type denied_screen', () => {
-    const {getByTestId} = render(<WarningsContainer onRefresh={jest.fn()} />, {wrapper: rootProviderWrapper});
+    const {getByTestId} = render(<WarningsContainer onRefresh={fn()} />, {wrapper: rootProviderWrapper});
     act(() => {
       Warnings.showWarning(Warnings.TYPE.DENIED_SCREEN);
     });
@@ -129,7 +155,7 @@ describe('WarningsContainer', () => {
   });
 
   it('correctly renders warning of type not_found_camera', () => {
-    const {getByTestId} = render(<WarningsContainer onRefresh={jest.fn()} />, {wrapper: rootProviderWrapper});
+    const {getByTestId} = render(<WarningsContainer onRefresh={fn()} />, {wrapper: rootProviderWrapper});
     act(() => {
       Warnings.showWarning(Warnings.TYPE.NOT_FOUND_CAMERA);
     });
@@ -138,7 +164,7 @@ describe('WarningsContainer', () => {
   });
 
   it('correctly renders warning of type not_found_microphone', () => {
-    const {getByTestId} = render(<WarningsContainer onRefresh={jest.fn()} />, {wrapper: rootProviderWrapper});
+    const {getByTestId} = render(<WarningsContainer onRefresh={fn()} />, {wrapper: rootProviderWrapper});
     act(() => {
       Warnings.showWarning(Warnings.TYPE.NOT_FOUND_MICROPHONE);
     });
@@ -147,7 +173,7 @@ describe('WarningsContainer', () => {
   });
 
   it('correctly renders warning of type request_notification', () => {
-    const {getByTestId} = render(<WarningsContainer onRefresh={jest.fn()} />, {wrapper: rootProviderWrapper});
+    const {getByTestId} = render(<WarningsContainer onRefresh={fn()} />, {wrapper: rootProviderWrapper});
     act(() => {
       Warnings.showWarning(Warnings.TYPE.REQUEST_NOTIFICATION);
     });
@@ -158,7 +184,7 @@ describe('WarningsContainer', () => {
   it(
     'renders the camera permission request icon',
     withTranslationStrings(en, () => {
-      const {container} = render(<WarningsContainer onRefresh={jest.fn()} />, {
+      const {container} = render(<WarningsContainer onRefresh={fn()} />, {
         wrapper: translationRootProviderWrapper,
       });
       act(() => {
@@ -173,7 +199,7 @@ describe('WarningsContainer', () => {
   it(
     'renders exactly one microphone permission request icon as a React node',
     withTranslationStrings(en, () => {
-      const {container} = render(<WarningsContainer onRefresh={jest.fn()} />, {
+      const {container} = render(<WarningsContainer onRefresh={fn()} />, {
         wrapper: translationRootProviderWrapper,
       });
       act(() => {
@@ -188,7 +214,7 @@ describe('WarningsContainer', () => {
   it(
     'renders the screen and notification permission request icons as React nodes',
     withTranslationStrings(en, () => {
-      const {container: screenContainer} = render(<WarningsContainer onRefresh={jest.fn()} />, {
+      const {container: screenContainer} = render(<WarningsContainer onRefresh={fn()} />, {
         wrapper: translationRootProviderWrapper,
       });
       act(() => {
@@ -203,7 +229,7 @@ describe('WarningsContainer', () => {
         Warnings.hideWarning();
       });
 
-      const {container: notificationContainer} = render(<WarningsContainer onRefresh={jest.fn()} />, {
+      const {container: notificationContainer} = render(<WarningsContainer onRefresh={fn()} />, {
         wrapper: translationRootProviderWrapper,
       });
       act(() => {
@@ -223,7 +249,7 @@ describe('WarningsContainer', () => {
         warningPermissionRequestCamera: 'Allow access to camera [icon]',
       },
       () => {
-        const {container} = render(<WarningsContainer onRefresh={jest.fn()} />, {
+        const {container} = render(<WarningsContainer onRefresh={fn()} />, {
           wrapper: translationRootProviderWrapper,
         });
         act(() => {
@@ -245,7 +271,7 @@ describe('WarningsContainer', () => {
         warningPermissionRequestCamera: '<img src="example">[icon] Allow access to camera',
       },
       () => {
-        const {container} = render(<WarningsContainer onRefresh={jest.fn()} />, {
+        const {container} = render(<WarningsContainer onRefresh={fn()} />, {
           wrapper: translationRootProviderWrapper,
         });
         act(() => {
@@ -261,7 +287,7 @@ describe('WarningsContainer', () => {
   );
 
   it('correctly renders warning of type unsupported_incoming_call', () => {
-    const {getByTestId} = render(<WarningsContainer onRefresh={jest.fn()} />, {wrapper: rootProviderWrapper});
+    const {getByTestId} = render(<WarningsContainer onRefresh={fn()} />, {wrapper: rootProviderWrapper});
     act(() => {
       Warnings.showWarning(Warnings.TYPE.UNSUPPORTED_INCOMING_CALL);
     });
@@ -270,7 +296,7 @@ describe('WarningsContainer', () => {
   });
 
   it('correctly renders warning of type unsupported_outgoing_call', () => {
-    const {getByTestId} = render(<WarningsContainer onRefresh={jest.fn()} />, {wrapper: rootProviderWrapper});
+    const {getByTestId} = render(<WarningsContainer onRefresh={fn()} />, {wrapper: rootProviderWrapper});
     act(() => {
       Warnings.showWarning(Warnings.TYPE.UNSUPPORTED_OUTGOING_CALL);
     });
@@ -279,7 +305,7 @@ describe('WarningsContainer', () => {
   });
 
   it('correctly renders warning of type connectivity_reconnect', () => {
-    const {getByTestId} = render(<WarningsContainer onRefresh={jest.fn()} />, {wrapper: rootProviderWrapper});
+    const {getByTestId} = render(<WarningsContainer onRefresh={fn()} />, {wrapper: rootProviderWrapper});
     act(() => {
       Warnings.showWarning(Warnings.TYPE.CONNECTIVITY_RECONNECT);
     });
@@ -288,7 +314,7 @@ describe('WarningsContainer', () => {
   });
 
   it('correctly renders warning of type call_quality_poor', () => {
-    const {getByTestId} = render(<WarningsContainer onRefresh={jest.fn()} />, {wrapper: rootProviderWrapper});
+    const {getByTestId} = render(<WarningsContainer onRefresh={fn()} />, {wrapper: rootProviderWrapper});
     act(() => {
       Warnings.showWarning(Warnings.TYPE.CALL_QUALITY_POOR);
     });
@@ -297,7 +323,7 @@ describe('WarningsContainer', () => {
   });
 
   it('correctly renders warning of type connectivity_recovery', () => {
-    const {getByTestId} = render(<WarningsContainer onRefresh={jest.fn()} />, {wrapper: rootProviderWrapper});
+    const {getByTestId} = render(<WarningsContainer onRefresh={fn()} />, {wrapper: rootProviderWrapper});
     act(() => {
       Warnings.showWarning(Warnings.TYPE.CONNECTIVITY_RECOVERY);
     });
@@ -306,7 +332,7 @@ describe('WarningsContainer', () => {
   });
 
   it('correctly renders warning of type no_internet', () => {
-    const {getByTestId} = render(<WarningsContainer onRefresh={jest.fn()} />, {wrapper: rootProviderWrapper});
+    const {getByTestId} = render(<WarningsContainer onRefresh={fn()} />, {wrapper: rootProviderWrapper});
     act(() => {
       Warnings.showWarning(Warnings.TYPE.NO_INTERNET);
     });
@@ -315,7 +341,7 @@ describe('WarningsContainer', () => {
   });
 
   it('correctly renders warning of type lifecycle_update', () => {
-    const refresh = jest.fn();
+    const refresh = fn();
     const {getByTestId} = render(<WarningsContainer onRefresh={refresh} />, {wrapper: rootProviderWrapper});
     act(() => {
       Warnings.showWarning(Warnings.TYPE.LIFECYCLE_UPDATE);

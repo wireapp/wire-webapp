@@ -17,14 +17,15 @@
  *
  */
 
+import {fn} from '@vitest/spy';
 import {renderHook, waitFor} from '@testing-library/react';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {QualifiedId} from '../../../../../apiClient/user/qualifiedId';
 import {RestNode} from 'cells-sdk-ts';
 
 import {CellsRepository} from '../../../../../repositories/cells/cellsRepository';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../../page/testSupport/rootContextTestSupport';
@@ -61,7 +62,7 @@ const createHookWrapper = (): CreateHookWrapperResult => {
 describe('useBulkMoveDestinationSelection', () => {
   it('keeps normalized folder and disabled destination references stable for an equivalent qualified ID', async () => {
     const cellsRepository = {
-      getAllNodes: jest.fn().mockResolvedValue({Nodes: [destinationFolder]}),
+      getAllNodes: fn().mockResolvedValue({Nodes: [destinationFolder]}),
     } as unknown as CellsRepository;
     const {result, rerender} = renderHook(
       ({conversationQualifiedId}: {conversationQualifiedId: QualifiedId}) => {
@@ -96,7 +97,7 @@ describe('useBulkMoveDestinationSelection', () => {
 
   it('recomputes normalized paths when the qualified ID or domain changes', async () => {
     const cellsRepository = {
-      getAllNodes: jest.fn().mockResolvedValue({Nodes: [destinationFolder]}),
+      getAllNodes: fn().mockResolvedValue({Nodes: [destinationFolder]}),
     } as unknown as CellsRepository;
     const {result, rerender} = renderHook(
       ({conversationQualifiedId}: {conversationQualifiedId: QualifiedId}) => {

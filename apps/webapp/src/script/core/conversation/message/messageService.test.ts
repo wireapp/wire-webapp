@@ -22,6 +22,7 @@ import {nodePlatform} from '../../../apiClient/shims/node/platform';
 import {MessageSendingStatus} from '../../../apiClient/conversation/messageSendingStatus';
 import {OTRRecipients, QualifiedOTRRecipients} from '../../../apiClient/conversation/otrRecipients';
 import {QualifiedUserClients} from '../../../apiClient/conversation/qualifiedUserClients';
+import {fn, spyOn} from '@vitest/spy';
 import {StatusCodes} from 'http-status-codes';
 import {v4 as uuidv4} from 'uuid';
 
@@ -29,8 +30,9 @@ import {APIClient} from '../../../apiClient/apiClient';
 import {GenericMessage, Text} from '@wireapp/protocol-messaging';
 
 import {MessageService} from './messageService';
+import {createExecutingFireAndForgetInvokerForTest as createExecutingFireAndForgetInvokerForCoreTest} from '../../../commons/util/testUtils';
 
-import type {ProteusService} from '../../messagingProtocols/proteus';
+import type {ProteusService} from '../../messagingProtocols/proteus/proteusService/proteusService';
 import {
   buildProteusService,
   cleanupProteusServiceMocks,
@@ -94,11 +96,14 @@ const apiClients: APIClient[] = [];
 const buildMessageService = async (): Promise<
   readonly [MessageService, {readonly apiClient: APIClient; readonly proteusService: ProteusService}]
 > => {
-  const apiClient = new APIClient({platform: nodePlatform});
+  const apiClient = new APIClient({
+    platform: nodePlatform,
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+  });
   apiClients.push(apiClient);
   const [proteusService] = await buildProteusService();
   const messageService = new MessageService(apiClient, proteusService);
-  jest.spyOn(proteusService, 'encrypt').mockImplementation(fakeEncrypt as any);
+  spyOn(proteusService, 'encrypt').mockImplementation(fakeEncrypt as any);
 
   return [messageService, {apiClient, proteusService}] as const;
 };
@@ -138,7 +143,7 @@ describe('MessageService', () => {
     it('sends a message and forwards backend response', async () => {
       const [messageService, {apiClient}] = await buildMessageService();
 
-      jest.spyOn(apiClient.api.conversation, 'postOTRMessage').mockResolvedValue(baseMessageSendingStatus);
+      spyOn(apiClient.api.conversation, 'postOTRMessage').mockResolvedValue(baseMessageSendingStatus);
       const recipients = generateQualifiedRecipients([user1, user2]);
 
       const result = await messageService.sendMessage('senderclientid', recipients, new Uint8Array(), {
@@ -152,9 +157,7 @@ describe('MessageService', () => {
       const [messageService, {apiClient}] = await buildMessageService();
 
       const message = 'Lorem ipsum dolor sit amet';
-      jest
-        .spyOn(apiClient.api.conversation, 'postOTRMessage')
-        .mockReturnValue(Promise.resolve({} as MessageSendingStatus));
+      spyOn(apiClient.api.conversation, 'postOTRMessage').mockReturnValue(Promise.resolve({} as MessageSendingStatus));
 
       await messageService.sendMessage(clientId, generateRecipients(generateUsers(3, 3)), createMessage(message), {
         conversationId,
@@ -170,9 +173,9 @@ describe('MessageService', () => {
       const [messageService, {apiClient}] = await buildMessageService();
 
       const message = 'Lorem ipsum dolor sit amet';
-      jest
-        .spyOn(apiClient.api.broadcast, 'postBroadcastMessage')
-        .mockReturnValue(Promise.resolve({} as MessageSendingStatus));
+      spyOn(apiClient.api.broadcast, 'postBroadcastMessage').mockReturnValue(
+        Promise.resolve({} as MessageSendingStatus),
+      );
 
       await messageService.sendMessage(clientId, generateRecipients(generateUsers(3, 3)), createMessage(message));
       expect(apiClient.api.broadcast.postBroadcastMessage).toHaveBeenCalledWith(clientId, expect.any(Object));
@@ -195,7 +198,7 @@ describe('MessageService', () => {
           ...baseClientMismatch,
           missing: {[user1.domain]: {[user1.id]: ['client']}},
         };
-        jest.spyOn(apiClient.api.conversation, 'postOTRMessage').mockImplementation(() => {
+        spyOn(apiClient.api.conversation, 'postOTRMessage').mockImplementation(() => {
           spyCounter++;
           if (spyCounter === 1) {
             const error = new Error();
@@ -207,9 +210,9 @@ describe('MessageService', () => {
           }
           return Promise.resolve(baseClientMismatch);
         });
-        jest
-          .spyOn(apiClient.api.user, 'postMultiPreKeyBundles')
-          .mockReturnValue(Promise.resolve({qualified_user_client_prekeys: {}}));
+        spyOn(apiClient.api.user, 'postMultiPreKeyBundles').mockReturnValue(
+          Promise.resolve({qualified_user_client_prekeys: {}}),
+        );
 
         const recipients = generateRecipients([]);
 
@@ -229,7 +232,7 @@ describe('MessageService', () => {
           deleted: {[user1.domain]: {[user1.id]: [user1.clients[0]]}},
           missing: {[user2.domain]: {[user2.id]: ['client22']}},
         };
-        jest.spyOn(apiClient.api.conversation, 'postOTRMessage').mockImplementation(() => {
+        spyOn(apiClient.api.conversation, 'postOTRMessage').mockImplementation(() => {
           spyCounter++;
           if (spyCounter === 1) {
             const error = new Error();
@@ -241,9 +244,9 @@ describe('MessageService', () => {
           }
           return Promise.resolve(baseClientMismatch);
         });
-        jest
-          .spyOn(apiClient.api.user, 'postMultiPreKeyBundles')
-          .mockReturnValue(Promise.resolve({qualified_user_client_prekeys: {}}));
+        spyOn(apiClient.api.user, 'postMultiPreKeyBundles').mockReturnValue(
+          Promise.resolve({qualified_user_client_prekeys: {}}),
+        );
 
         const recipients = generateRecipients([user1, user2]);
 
@@ -257,10 +260,10 @@ describe('MessageService', () => {
       it('continues message sending if onClientMismatch returns true', async () => {
         const [messageService, {apiClient}] = await buildMessageService();
 
-        const onClientMismatch = jest.fn().mockReturnValue(Promise.resolve(true));
+        const onClientMismatch = fn().mockReturnValue(Promise.resolve(true));
         const clientMismatch = {...baseClientMismatch, missing: {[user2.domain]: {[user2.id]: ['client22']}}};
         let spyCounter = 0;
-        jest.spyOn(apiClient.api.conversation, 'postOTRMessage').mockImplementation(() => {
+        spyOn(apiClient.api.conversation, 'postOTRMessage').mockImplementation(() => {
           spyCounter++;
           if (spyCounter === 1) {
             const error = new Error();
@@ -272,9 +275,9 @@ describe('MessageService', () => {
           }
           return Promise.resolve(baseClientMismatch);
         });
-        jest
-          .spyOn(apiClient.api.user, 'postMultiPreKeyBundles')
-          .mockReturnValue(Promise.resolve({qualified_user_client_prekeys: {}}));
+        spyOn(apiClient.api.user, 'postMultiPreKeyBundles').mockReturnValue(
+          Promise.resolve({qualified_user_client_prekeys: {}}),
+        );
 
         const recipients = generateRecipients([user1, user2]);
 
@@ -290,9 +293,9 @@ describe('MessageService', () => {
       it('stops message sending if onClientMismatch returns false', async () => {
         const [messageService, {apiClient}] = await buildMessageService();
 
-        const onClientMismatch = jest.fn().mockReturnValue(Promise.resolve(false));
+        const onClientMismatch = fn().mockReturnValue(Promise.resolve(false));
         const clientMismatch = {...baseMessageSendingStatus, missing: {[user2.id]: ['client22']}};
-        jest.spyOn(apiClient.api.conversation, 'postOTRMessage').mockImplementation(() => {
+        spyOn(apiClient.api.conversation, 'postOTRMessage').mockImplementation(() => {
           const error = new Error();
           (error as any).response = {
             status: StatusCodes.PRECONDITION_FAILED,
@@ -300,9 +303,9 @@ describe('MessageService', () => {
           };
           return Promise.reject(error);
         });
-        jest
-          .spyOn(apiClient.api.user, 'postMultiPreKeyBundles')
-          .mockReturnValue(Promise.resolve({qualified_user_client_prekeys: {}}));
+        spyOn(apiClient.api.user, 'postMultiPreKeyBundles').mockReturnValue(
+          Promise.resolve({qualified_user_client_prekeys: {}}),
+        );
 
         const recipients = generateRecipients([user1, user2]);
 
@@ -326,7 +329,7 @@ describe('MessageService', () => {
           deleted: {[user1.domain]: {[user1.id]: [user1.clients[0]]}},
           missing: {'2.wire.test': {[user2.id]: ['client22']}},
         };
-        jest.spyOn(apiClient.api.conversation, 'postOTRMessage').mockImplementation(() => {
+        spyOn(apiClient.api.conversation, 'postOTRMessage').mockImplementation(() => {
           spyCounter++;
           if (spyCounter === 1) {
             const error = new Error();
@@ -338,9 +341,9 @@ describe('MessageService', () => {
           }
           return Promise.resolve(baseMessageSendingStatus);
         });
-        jest
-          .spyOn(apiClient.api.user, 'postMultiPreKeyBundles')
-          .mockReturnValue(Promise.resolve({qualified_user_client_prekeys: {}}));
+        spyOn(apiClient.api.user, 'postMultiPreKeyBundles').mockReturnValue(
+          Promise.resolve({qualified_user_client_prekeys: {}}),
+        );
 
         const recipients = generateQualifiedRecipients([user1, user2]);
 
@@ -354,10 +357,10 @@ describe('MessageService', () => {
       it('continues message sending if onClientMismatch returns true', async () => {
         const [messageService, {apiClient}] = await buildMessageService();
 
-        const onClientMismatch = jest.fn().mockReturnValue(true);
+        const onClientMismatch = fn().mockReturnValue(true);
         const clientMismatch = {...baseMessageSendingStatus, missing: {'2.wire.test': {[user2.id]: ['client22']}}};
         let spyCounter = 0;
-        jest.spyOn(apiClient.api.conversation, 'postOTRMessage').mockImplementation(() => {
+        spyOn(apiClient.api.conversation, 'postOTRMessage').mockImplementation(() => {
           spyCounter++;
           if (spyCounter === 1) {
             const error = new Error();
@@ -369,9 +372,9 @@ describe('MessageService', () => {
           }
           return Promise.resolve(baseMessageSendingStatus);
         });
-        jest
-          .spyOn(apiClient.api.user, 'postMultiPreKeyBundles')
-          .mockReturnValue(Promise.resolve({qualified_user_client_prekeys: {}}));
+        spyOn(apiClient.api.user, 'postMultiPreKeyBundles').mockReturnValue(
+          Promise.resolve({qualified_user_client_prekeys: {}}),
+        );
 
         const recipients = generateQualifiedRecipients([user1, user2]);
 
@@ -387,18 +390,18 @@ describe('MessageService', () => {
       it('warns the consumer if they try to send a message to a deleted client', async () => {
         const [messageService, {apiClient, proteusService}] = await buildMessageService();
 
-        const onClientMismatch = jest.fn().mockReturnValue(true);
+        const onClientMismatch = fn().mockReturnValue(true);
         const recipients = generateQualifiedRecipients([user1, user2]);
         const unknowns = {
           [user1.domain]: {
             [user1.id]: [user1.clients[0]],
           },
         };
-        jest.spyOn(proteusService, 'encrypt').mockResolvedValue({
+        spyOn(proteusService, 'encrypt').mockResolvedValue({
           payloads: {},
           unknowns,
         });
-        jest.spyOn(apiClient.api.conversation, 'postOTRMessage').mockResolvedValue(baseMessageSendingStatus);
+        spyOn(apiClient.api.conversation, 'postOTRMessage').mockResolvedValue(baseMessageSendingStatus);
 
         const result = await messageService.sendMessage('senderclientid', recipients, new Uint8Array(), {
           reportMissing: true,
@@ -412,9 +415,9 @@ describe('MessageService', () => {
       it('stops message sending if onClientMismatch returns false', async () => {
         const [messageService, {apiClient}] = await buildMessageService();
 
-        const onClientMismatch = jest.fn().mockReturnValue(false);
+        const onClientMismatch = fn().mockReturnValue(false);
         const clientMismatch = {...baseMessageSendingStatus, missing: {'2.wire.test': {[user2.id]: ['client22']}}};
-        jest.spyOn(apiClient.api.conversation, 'postOTRMessage').mockImplementation(() => {
+        spyOn(apiClient.api.conversation, 'postOTRMessage').mockImplementation(() => {
           const error = new Error();
           (error as any).response = {
             status: StatusCodes.PRECONDITION_FAILED,
@@ -422,9 +425,9 @@ describe('MessageService', () => {
           };
           return Promise.reject(error);
         });
-        jest
-          .spyOn(apiClient.api.user, 'postMultiPreKeyBundles')
-          .mockReturnValue(Promise.resolve({qualified_user_client_prekeys: {}}));
+        spyOn(apiClient.api.user, 'postMultiPreKeyBundles').mockReturnValue(
+          Promise.resolve({qualified_user_client_prekeys: {}}),
+        );
 
         const recipients = generateQualifiedRecipients([user1, user2]);
 

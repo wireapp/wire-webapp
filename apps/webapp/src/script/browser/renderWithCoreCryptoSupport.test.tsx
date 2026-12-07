@@ -17,6 +17,8 @@
  *
  */
 
+import {fn} from '@vitest/spy';
+import {toBeInTheDocument, toHaveFocus} from '@testing-library/jest-dom/matchers';
 import type {ReactElement} from 'react';
 
 import {act, screen} from '@testing-library/react';
@@ -28,7 +30,7 @@ import {CoreCryptoUpgradeModal} from './coreCryptoUpgradeModal';
 import {renderWithCoreCryptoSupport} from './renderWithCoreCryptoSupport';
 import {startWithCoreCryptoSupport} from './startWithCoreCryptoSupport';
 
-import type {Translate} from '../util/localizerUtil';
+import type {Translate} from '../util/localizerUtil/translationTypes';
 
 const translate = ((key: string) => {
   return key;
@@ -43,6 +45,11 @@ function createContainer(id: string): HTMLElement {
   return container;
 }
 
+expect.extend({
+  toBeInTheDocument,
+  toHaveFocus,
+} as unknown as Parameters<typeof expect.extend>[0]);
+
 describe('renderWithCoreCryptoSupport', () => {
   afterEach(() => {
     act(() => {
@@ -55,7 +62,7 @@ describe('renderWithCoreCryptoSupport', () => {
 
   it('provides detected capabilities to the application on successful startup', async () => {
     const support: CoreCryptoSupport = {missingFeatures: []};
-    const observeSupport = jest.fn();
+    const observeSupport = fn();
     function Application(): ReactElement {
       observeSupport(useCoreCryptoSupport());
       return <div>Application started</div>;
@@ -79,7 +86,7 @@ describe('renderWithCoreCryptoSupport', () => {
 
   it.each(['wire-app', 'main'])('provides capabilities to the upgrade UI and replaces the %s loader', async id => {
     const support: CoreCryptoSupport = {missingFeatures: ['JS Promise Integration']};
-    const start = jest.fn(async () => {
+    const start = fn(async () => {
       throw new Error('CoreCrypto must not be imported');
     });
     const container = createContainer(id);

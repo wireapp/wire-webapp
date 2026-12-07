@@ -18,8 +18,8 @@
  */
 
 import {CONVERSATION_EVENT, ConversationEvent} from '../../../apiClient/event/conversationEvent';
-import {NotificationSource} from '../../notification';
-import {MessageSendingState} from '../message';
+import {NotificationSource} from '../../notification/notificationSource.types';
+import {MessageSendingState} from '../message/message.types';
 import {createId} from '../message/messageBuilder';
 import {PayloadBundle, PayloadBundleType} from '../message/payloadBundle';
 

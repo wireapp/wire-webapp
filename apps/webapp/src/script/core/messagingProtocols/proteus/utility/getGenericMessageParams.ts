@@ -26,8 +26,11 @@ import {APIClient} from '../../../../apiClient/apiClient';
 import {QualifiedUserClients} from '../../../../apiClient/conversation/qualifiedUserClients';
 import {QualifiedId} from '../../../../apiClient/user/qualifiedId';
 import {QualifiedUserPreKeyBundleMap} from '../../../../apiClient/user/userPreKeyBundleMap';
-import {MessageTargetMode, MessageSendingOptions} from '../../../conversation';
-import {isQualifiedUserClients} from '../../../util';
+import {
+  MessageTargetMode,
+  type MessageSendingOptions,
+} from '../../../conversation/conversationService/conversationService.types';
+import {isQualifiedUserClients} from '../../../util/typePredicateUtil';
 
 export type MessageParams = {
   sendingClientId: string;

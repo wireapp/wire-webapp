@@ -17,8 +17,8 @@
  *
  */
 
+import {startupFeatureToggleNames as allowedStartupFeatureToggleNames} from './startupFeatureToggleNames';
 import {
-  allowedStartupFeatureToggleNames,
   createStartupFeatureTogglesFromLocationSearch,
   startupFeatureToggleQueryParameterName,
 } from './startupFeatureToggles';
@@ -26,6 +26,7 @@ import {
   applockRefactoredFeatureToggleName,
   conversationListCollapseFeatureToggleName,
   disableMessagePreprocessingFeatureToggleName,
+  driveBulkDownloadFeatureToggleName,
   driveBulkRestoreFeatureToggleName,
   driveBulkActionProgressFeatureToggleName,
   driveOffboardingFeatureToggleName,
@@ -43,6 +44,7 @@ const featureToggleNamesWithDedicatedExistenceTests = [
   conversationListCollapseFeatureToggleName,
   forTestsOnlyFeatureToggleName,
   disableMessagePreprocessingFeatureToggleName,
+  driveBulkDownloadFeatureToggleName,
   driveBulkRestoreFeatureToggleName,
   driveBulkActionProgressFeatureToggleName,
   driveOffboardingFeatureToggleName,
@@ -53,6 +55,19 @@ const featureToggleNamesWithDedicatedExistenceTests = [
 ] as const;
 
 describe('startupFeatureToggles', function () {
+  it('registers bulk download and respects explicit ON and OFF selections', () => {
+    expect(allowedStartupFeatureToggleNames).toContain(driveBulkDownloadFeatureToggleName);
+    expect(
+      createStartupFeatureTogglesFromLocationSearch('?enabled-features=drive-bulk-download').isFeatureToggleEnabled(
+        driveBulkDownloadFeatureToggleName,
+      ),
+    ).toBe(true);
+    expect(
+      createStartupFeatureTogglesFromLocationSearch('?enabled-features=').isFeatureToggleEnabled(
+        driveBulkDownloadFeatureToggleName,
+      ),
+    ).toBe(false);
+  });
   it('ignores stale persistent browser log selections and preserves other feature toggles', () => {
     const startupFeatureToggles = createStartupFeatureTogglesFromLocationSearch(
       '?enabled-features=mark-as-unread,persistent-browser-logs',
@@ -279,6 +294,7 @@ describe('startupFeatureToggles', function () {
       conversationListCollapseFeatureToggleName,
       forTestsOnlyFeatureToggleName,
       disableMessagePreprocessingFeatureToggleName,
+      driveBulkDownloadFeatureToggleName,
       driveBulkRestoreFeatureToggleName,
       driveBulkActionProgressFeatureToggleName,
       driveOffboardingFeatureToggleName,

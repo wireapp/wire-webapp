@@ -17,6 +17,7 @@
  *
  */
 
+import {fn, type Mock} from '@vitest/spy';
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';
 
 import assert from 'node:assert';
@@ -28,7 +29,7 @@ import {Maybe, result} from 'true-myth';
 import {Availability} from '@wireapp/protocol-messaging';
 
 import type {MeetingReminderFirePayload} from './createMeetingReminderScheduler';
-import type {Translate} from '../../util/localizerUtil';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 
 import {
   systemNotificationErrorKinds,
@@ -77,9 +78,9 @@ const formatMeetingTime = (meetingStartTime: string): string => {
 type CreateNotifierWithFakeNotificationApiResult = {
   requests: SystemNotificationRequest[];
   closedTags: string[];
-  logger: {info: jest.Mock<any, any, any>; warn: jest.Mock<any, any, any>};
-  openMeetingsList: jest.Mock<any, any, any>;
-  openMeetingPrep: jest.Mock<any, any, any>;
+  logger: {info: Mock; warn: Mock};
+  openMeetingsList: Mock;
+  openMeetingPrep: Mock;
   notifier: MeetingReminderOsNotifier;
 };
 const createNotifierWithFakeNotificationApi = (
@@ -93,9 +94,9 @@ const createNotifierWithFakeNotificationApi = (
 ): CreateNotifierWithFakeNotificationApiResult => {
   const requests: SystemNotificationRequest[] = [];
   const closedTags: string[] = [];
-  const logger = {info: jest.fn(), warn: jest.fn()};
-  const openMeetingsList = jest.fn();
-  const openMeetingPrep = jest.fn();
+  const logger = {info: fn(), warn: fn()};
+  const openMeetingsList = fn();
+  const openMeetingPrep = fn();
 
   const notifier = createMeetingReminderOsNotifier({
     notificationApi: {

@@ -23,11 +23,11 @@ import {isEmptyArray} from '@sindresorhus/is';
 
 import {useCoreCryptoSupport} from './coreCryptoSupportContext';
 
-import {ModalComponent} from '../components/Modals/ModalComponent';
+import {ModalComponent} from '../components/modals/modalComponent/modalComponent';
 import {THEME_ID} from '../uiKit/identity/theme/theme';
 import {StyledApp} from '../uiKit/layout/styledApp/styledApp';
 import {H2} from '../uiKit/typography/heading/heading';
-import type {Translate} from '../util/localizerUtil';
+import type {Translate} from '../util/localizerUtil/translationTypes';
 
 type CoreCryptoUpgradeModalProps = {
   readonly brandName: string;

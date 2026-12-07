@@ -18,9 +18,7 @@
  */
 
 import type {ActiveFilterType} from '../driveFilters/driveFilters';
-import {FilterItem} from '../filterPopover/filterPopover';
-
-export type {FilterItem};
+import type {FilterItem} from '../filterPopover/filterPopover';
 
 export type PopoverFilterConfig = {
   type: 'popover';

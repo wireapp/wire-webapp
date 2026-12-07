@@ -33,7 +33,7 @@ import type {AssetRemoteData} from '../../../../../../repositories/assets/assetR
 import {AssetTransferState} from '../../../../../../repositories/assets/assetTransferState';
 import type {ContentMessage} from '../../../../../../repositories/entity/message/contentMessage';
 import type {FileAsset as FileAssetType} from '../../../../../../repositories/entity/message/fileAsset';
-import {TeamState} from '../../../../../../repositories/team/TeamState';
+import {TeamState} from '../../../../../../repositories/team/teamState';
 import {useKoSubscribableChildren} from '../../../../../../util/componentUtil';
 import {handleKeyDown, KEY} from '../../../../../../util/keyboardUtil';
 import {formatBytes, getFileExtension, trimFileExtension} from '../../../../../../util/util';
@@ -102,7 +102,7 @@ const FileAsset: FunctionComponent<FileAssetProps> = ({
   isQuote = false,
 }: FileAssetProps) => {
   const asset = message.getFirstAsset() as FileAssetType;
-  const {translate, mainViewModel} = useApplicationContext();
+  const {fireAndForgetInvoker, translate, mainViewModel} = useApplicationContext();
   const loadAsset = useCallback(
     (resource: AssetRemoteData) => {
       return mainViewModel.content.repositories.asset.load(resource);
@@ -215,7 +215,9 @@ const FileAsset: FunctionComponent<FileAssetProps> = ({
                 openPdfPreview(event.currentTarget);
                 return;
               }
-              void onDownloadAsset();
+              fireAndForgetInvoker.fireAndForget(async () => {
+                await onDownloadAsset();
+              });
             }}
             onKeyDown={event => {
               const trigger = event.currentTarget;
@@ -226,7 +228,9 @@ const FileAsset: FunctionComponent<FileAssetProps> = ({
                     openPdfPreview(trigger);
                     return;
                   }
-                  void onDownloadAsset();
+                  fireAndForgetInvoker.fireAndForget(async () => {
+                    await onDownloadAsset();
+                  });
                 },
                 keys: [KEY.ENTER, KEY.SPACE],
               });
@@ -311,6 +315,7 @@ const FileAsset: FunctionComponent<FileAssetProps> = ({
               canDownload={isUploadedOrCancelled}
               onOpen={openPdfPreview}
               onDownload={onDownloadAsset}
+              fireAndForgetInvoker={fireAndForgetInvoker}
             />
           )}
         </div>
@@ -323,6 +328,7 @@ const FileAsset: FunctionComponent<FileAssetProps> = ({
         (isUploadedOrCancelled || isPdfPreviewOpen) && (
           <PdfAssetPreview
             FullscreenModalComponent={FullscreenModalComponent}
+            fireAndForgetInvoker={fireAndForgetInvoker}
             id={pdfPreviewModalId}
             key={previewResource.identifier}
             thumbnailResource={previewResource}

@@ -19,9 +19,10 @@
 
 import {render, waitFor} from '@testing-library/react';
 
-import {PrimaryModal, removeCurrentModal} from '../Modals/PrimaryModal';
-import {ClientState} from '../../repositories/client/ClientState';
-import {User} from '../../repositories/entity/User';
+import {PrimaryModal} from '../modals/primaryModal';
+import {removeCurrentModal} from '../modals/primaryModal/primaryModalState';
+import {ClientState} from '../../repositories/client/clientState';
+import {User} from '../../repositories/entity/user/user';
 import * as RootProvider from '../../page/rootProvider';
 import {RootContextValue} from '../../page/rootProvider';
 import {MainViewModel} from '../../viewModel/mainViewModel';

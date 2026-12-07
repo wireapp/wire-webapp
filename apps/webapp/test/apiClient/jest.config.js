@@ -31,10 +31,12 @@ module.exports = {
     '^.+\\.(js|jsx|mjs)$': '@swc/jest',
   },
   moduleNameMapper: {
+    '^@enormora/clock/clock$': '<rootDir>/../../node_modules/@enormora/clock/clock.entry-point.js',
     '^@enormora/clock/deterministic-clock$': '<rootDir>/../../node_modules/@enormora/clock/deterministic-clock.js',
+    '^@enormora/fire-and-forget$': '<rootDir>/../../node_modules/@enormora/fire-and-forget/index.js',
   },
   transformIgnorePatterns: [
-    '/node_modules/(?!(nock|@mswjs/interceptors|@open-draft/until|rettime|true-myth|ts-extras|@enormora/clock|p-timeout|p-cancelable|uuid|noop-esm|@sindresorhus/is)/)',
+    '/node_modules/(?!(nock|@mswjs/interceptors|@open-draft/until|rettime|true-myth|ts-extras|@enormora/clock|@enormora/fire-and-forget|p-timeout|p-cancelable|uuid|noop-esm|@sindresorhus/is|@vitest/spy)/)',
   ],
   coverageDirectory: '../../target/coverage/apps/webapp/apiClient',
   coverageReporters: rootJestConfiguration.coverageReporters,

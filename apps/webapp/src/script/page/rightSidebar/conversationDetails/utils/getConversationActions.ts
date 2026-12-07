@@ -21,10 +21,10 @@ import {isNullOrUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 
 import * as Icon from '../../../../components/icon';
-import {MenuItem} from '../../../../components/panel/panelActions';
-import {Config} from '../../../../Config';
-import {ConversationRepository} from '../../../../repositories/conversation/ConversationRepository';
-import {Conversation} from '../../../../repositories/entity/Conversation';
+import type {MenuItem} from '../../../../components/panel/panelActions/panelActions';
+import {Config} from '../../../../config';
+import {ConversationRepository} from '../../../../repositories/conversation/conversationRepository';
+import {Conversation} from '../../../../repositories/entity/conversation';
 import * as UserPermission from '../../../../repositories/user/userPermission';
 import {ActionsViewModel} from '../../../../viewModel/actionsViewModel';
 import {WebAppEvents} from '../../../../webAppEvents';
@@ -39,6 +39,7 @@ interface GetConversationActionsParams {
   isTeam?: boolean;
   isParticipantBlocked?: boolean;
   translate: RootContextValue['translate'];
+  fireAndForgetInvoker: RootContextValue['fireAndForgetInvoker'];
 }
 
 const getConversationActions = ({
@@ -50,6 +51,7 @@ const getConversationActions = ({
   isTeam = false,
   isParticipantBlocked = false,
   translate,
+  fireAndForgetInvoker,
 }: GetConversationActionsParams): MenuItem[] => {
   if (isNullOrUndefined(conversationEntity)) {
     return [];
@@ -107,7 +109,9 @@ const getConversationActions = ({
           if (isNullOrUndefined(userEntity)) {
             return;
           }
-          void actionsViewModel.cancelConnectionRequest(userEntity, true, getNextConversation());
+          fireAndForgetInvoker.fireAndForget(async () => {
+            await actionsViewModel.cancelConnectionRequest(userEntity, true, getNextConversation());
+          });
         },
         Icon: Icon.CloseIcon,
         identifier: 'do-cancel-request',
@@ -132,7 +136,9 @@ const getConversationActions = ({
           if (isNullOrUndefined(userEntity)) {
             return;
           }
-          void actionsViewModel.blockUser(userEntity);
+          fireAndForgetInvoker.fireAndForget(async () => {
+            await actionsViewModel.blockUser(userEntity);
+          });
         },
         Icon: Icon.BlockIcon,
         identifier: 'do-block',
@@ -146,7 +152,9 @@ const getConversationActions = ({
           if (isNullOrUndefined(userEntity)) {
             return;
           }
-          void actionsViewModel.unblockUser(userEntity);
+          fireAndForgetInvoker.fireAndForget(async () => {
+            await actionsViewModel.unblockUser(userEntity);
+          });
         },
         Icon: Icon.BlockIcon,
         identifier: 'do-unblock',

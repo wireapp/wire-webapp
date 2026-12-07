@@ -25,6 +25,7 @@ import {StatusCodes} from 'http-status-codes';
 import {Dispatch} from 'redux';
 
 import {APIClient} from '../../../service/apiClientSingleton';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 
 import {actionRoot as ROOT_ACTIONS} from '../../module/action';
@@ -167,6 +168,7 @@ describe('Login util', () => {
       loginWithSSO = jest.fn().mockResolvedValue(undefined);
       apiClient = new APIClient({
         clock: createDeterministicClock({initialUnixEpochMicroseconds: 0n}),
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
       });
       jest.spyOn(ROOT_ACTIONS.authAction, 'pushAccountRegistrationData').mockImplementation(() => {
         return () => {

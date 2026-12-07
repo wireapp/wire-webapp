@@ -20,9 +20,10 @@
 import {render, waitFor} from '@testing-library/react';
 import type {RichInfo} from '../../apiClient/user/richInfo';
 
-import {User} from '../../repositories/entity/User';
+import {User} from '../../repositories/entity/user/user';
 import {RichProfileRepository} from '../../repositories/user/richProfileRepository';
 import {translateForTest} from '../../util/test/translateForTest';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -33,7 +34,10 @@ import {createUuid} from '../../util/uuid';
 import {EnrichedFields} from './enrichedFields';
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
-  createRootContextValueForTest({translate: translateForTest}),
+  createRootContextValueForTest({
+    translate: translateForTest,
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+  }),
 );
 
 const richInfo: Partial<RichInfo> = {

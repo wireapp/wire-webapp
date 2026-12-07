@@ -19,8 +19,8 @@
 
 import assert from 'node:assert';
 
-import {PrimaryModal} from '../../components/Modals/PrimaryModal';
-import {translate} from '../../util/localizerUtil';
+import {PrimaryModal} from '../../components/modals/primaryModal';
+import {translate} from '../../util/localizerUtil/translate';
 
 import {getModalOptions, ModalType} from './modals';
 

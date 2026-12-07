@@ -466,10 +466,8 @@ describe('createCellsUploadProcess', () => {
     await fixture.process.publish();
     expect(fixture.process.release().isOk).toBe(true);
     expect(fixture.process.snapshot().isErr).toBe(true);
-    expect(
-      fixture.process.start().then(result => {
-        return result.isErr;
-      }),
-    ).resolves.toBe(true);
+    const restartedProcessResult = await fixture.process.start();
+
+    expect(restartedProcessResult.isErr).toBe(true);
   });
 });

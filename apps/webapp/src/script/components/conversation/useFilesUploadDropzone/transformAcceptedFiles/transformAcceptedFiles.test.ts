@@ -1,10 +1,11 @@
+import {fn} from '@vitest/spy';
 import {transformAcceptedFiles} from './transformAcceptedFiles';
 
 const createObjectURL = URL.createObjectURL;
 
 describe('transformAcceptedFiles', () => {
   beforeEach(() => {
-    URL.createObjectURL = jest.fn((file: File) => {
+    URL.createObjectURL = fn((file: File) => {
       return `blob:${file.name}`;
     });
   });

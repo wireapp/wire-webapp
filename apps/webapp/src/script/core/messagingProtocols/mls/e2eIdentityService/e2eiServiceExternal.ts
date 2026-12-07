@@ -35,7 +35,7 @@ import {
   type PkiEnvironmentHooks,
 } from '@wireapp/core-crypto';
 
-import {AcmeService} from './connection';
+import {AcmeService} from './connection/acmeServer/acmeService';
 import {E2EIAuthenticateCallback} from './e2eiService.types';
 import {createE2EIEnrollmentStorage} from './storage/e2eiStorage';
 
@@ -43,15 +43,15 @@ import {APIClient} from '../../../../apiClient/apiClient';
 import type {RegisteredClient} from '../../../../apiClient/client/registeredClient';
 import {QualifiedId} from '../../../../apiClient/user/qualifiedId';
 import {Decoder} from '../../../../commons/base64/decoder';
-import {TypedEventEmitter} from '../../../../commons/TypedEventEmitter/TypedEventEmitter';
-import {TimeInMillis} from '../../../../commons/util/TimeUtil';
+import {TypedEventEmitter} from '../../../../commons/typedEventEmitter/typedEventEmitter';
+import {TimeInMillis} from '../../../../commons/util/timeUtil';
 import {getLogger} from '../../../../logger/getLogger';
 import {CoreDatabase} from '../../../storage/coreDb';
 import {parseFullQualifiedClientId} from '../../../util/fullyQualifiedClientIdUtils';
 import {StringifiedQualifiedId, stringifyQualifiedId} from '../../../util/qualifiedIdUtil';
-import {RecurringTaskScheduler} from '../../../util/recurringTaskScheduler';
-import {MLSService} from '../mlsService';
+import {RecurringTaskScheduler} from '../../../util/recurringTaskScheduler/recurringTaskScheduler';
 import {isCoreCryptoMLSInvalidCredentialsError} from '../mlsService/coreCryptoMlsError';
+import {MLSService} from '../mlsService/mlsService';
 import {createMLSClientId} from '../utils/mlsId';
 
 /**

@@ -19,14 +19,15 @@
 
 import {AxiosRequestConfig, AxiosResponse} from 'axios';
 
+import type {AccessTokenData} from './accessTokenData';
 import {CookieList} from './cookieList';
+import type {LoginData} from './loginData';
 import {RegisterData} from './registerData';
 
-import {AccessTokenData, LoginData} from '../auth/';
-import {ClientType} from '../client/';
-import {HttpClient} from '../http/';
+import {ClientType} from '../client/clientType';
+import {HttpClient} from '../http/httpClient';
 import type {CookiePlatform} from '../platform';
-import {User} from '../user/';
+import type {User} from '../user/user';
 
 export class AuthAPI {
   constructor(

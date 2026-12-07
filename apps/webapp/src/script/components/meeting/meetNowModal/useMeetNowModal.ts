@@ -23,11 +23,9 @@ import {create} from 'zustand';
 
 import {emptyMeetNowFormErrors, type MeetNowFormErrors, type MeetNowFormState} from './meetNowTypes';
 
-import type {User} from '../../../repositories/entity/User';
+import type {User} from '../../../repositories/entity/user/user';
 import {getMeetingPasswordErrors} from '../shared/validation/meetingPasswordValidation';
 import {getMeetingTitleError, getMeetingTitleInputError} from '../shared/validation/meetingTitleValidation';
-
-export type {MeetNowFormErrors, MeetNowFormState} from './meetNowTypes';
 
 export const getDefaultMeetNowFormState = (): MeetNowFormState => {
   return {

@@ -17,6 +17,7 @@
  *
  */
 
+import {fn} from '@vitest/spy';
 import {initializeStartupFeatureToggleUrl} from './initializeStartupFeatureToggleUrl';
 import {
   forTestsOnlyFeatureToggleName,
@@ -61,7 +62,7 @@ describe('initializeStartupFeatureToggleUrl', () => {
   });
   it('initializes injected defaults while preserving the original URL, unrelated parameters, and fragment', () => {
     const url = new URL('https://example.com/app?return=a%20b&filter=one&filter=two#preferences');
-    const replaceUrl = jest.fn();
+    const replaceUrl = fn();
 
     initializeStartupFeatureToggleUrl({
       url,
@@ -84,7 +85,7 @@ describe('initializeStartupFeatureToggleUrl', () => {
     '?enabled-features=%20%2C%20',
     '?enabled-features=&enabled-features=for-tests-only',
   ])('preserves an existing selection verbatim: %s', locationSearch => {
-    const replaceUrl = jest.fn();
+    const replaceUrl = fn();
 
     initializeStartupFeatureToggleUrl({
       url: new URL(`https://example.com/${locationSearch}#preferences`),
@@ -96,7 +97,7 @@ describe('initializeStartupFeatureToggleUrl', () => {
   });
 
   it('leaves a missing selection untouched when no defaults are injected', () => {
-    const replaceUrl = jest.fn();
+    const replaceUrl = fn();
 
     initializeStartupFeatureToggleUrl({
       url: new URL('https://example.com/?return=a%20b#preferences'),
@@ -140,7 +141,7 @@ describe('initializeStartupFeatureToggleUrl', () => {
       featureToggleName: forTestsOnlyFeatureToggleName,
       shouldEnableFeatureToggle: false,
     });
-    const replaceUrl = jest.fn();
+    const replaceUrl = fn();
 
     initializeStartupFeatureToggleUrl({
       url: new URL(`https://example.com/${locationSearch}`),

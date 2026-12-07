@@ -22,7 +22,7 @@ import {type FunctionComponent} from 'react';
 
 import {CSSObject} from '@emotion/react';
 
-import {COLOR} from '../../identity';
+import {COLOR} from '../../identity/colors/colors';
 import {GUTTER} from '../../layout/sizes/sizes';
 
 export interface LineProps<T = HTMLHRElement> extends React.HTMLProps<T> {

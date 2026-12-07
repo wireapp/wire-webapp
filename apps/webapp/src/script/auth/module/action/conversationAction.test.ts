@@ -19,7 +19,7 @@
 
 import type {ConversationEvent} from '../../../apiClient/event/conversationEvent';
 
-import {ConversationActionCreator} from './creator';
+import {ConversationActionCreator} from './creator/conversationActionCreator';
 
 import {mockStoreFactory} from '../../util/test/mockStoreFactory';
 

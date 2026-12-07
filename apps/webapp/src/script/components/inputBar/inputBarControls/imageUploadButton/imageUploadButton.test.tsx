@@ -17,6 +17,7 @@
  *
  */
 
+import {fn, spyOn} from '@vitest/spy';
 import {render, fireEvent} from '@testing-library/react';
 
 import {translateForTest} from '../../../../util/test/translateForTest';
@@ -36,7 +37,7 @@ const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
 
 describe('ImageUploadButton', () => {
   it('Does call onSelectImages with uploaded image file', () => {
-    const onSelectImages = jest.fn();
+    const onSelectImages = fn();
 
     const {container} = render(
       <ImageUploadButton onSelectImages={onSelectImages} acceptedImageTypes={ALLOWED_IMAGE_TYPES} />,
@@ -52,7 +53,7 @@ describe('ImageUploadButton', () => {
   });
 
   it('Does reset a form with input after upload', () => {
-    const onSelectImages = jest.fn();
+    const onSelectImages = fn();
 
     const {container} = render(
       <ImageUploadButton onSelectImages={onSelectImages} acceptedImageTypes={ALLOWED_IMAGE_TYPES} />,
@@ -60,7 +61,7 @@ describe('ImageUploadButton', () => {
     );
 
     const form = container.querySelector('form');
-    jest.spyOn(requireValueForTest(form), 'reset');
+    spyOn(requireValueForTest(form), 'reset');
 
     const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
 

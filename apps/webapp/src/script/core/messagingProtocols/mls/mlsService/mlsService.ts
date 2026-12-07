@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNonEmptyArray} from '@sindresorhus/is';
 import {Task, result, task} from 'true-myth';
 
@@ -76,20 +77,25 @@ import {QualifiedId} from '../../../../apiClient/user/qualifiedId';
 import {Converter} from '../../../../commons/base64/converter';
 import {Decoder} from '../../../../commons/base64/decoder';
 import {Encoder} from '../../../../commons/base64/encoder';
-import {TypedEventEmitter} from '../../../../commons/TypedEventEmitter/TypedEventEmitter';
-import {TimeUtil} from '../../../../commons/util';
+import {TypedEventEmitter} from '../../../../commons/typedEventEmitter/typedEventEmitter';
+import {TimeInMillis} from '../../../../commons/util/timeUtil';
 import {getLogger} from '../../../../logger/getLogger';
-import {AddUsersFailure, AddUsersFailureReasons, KeyPackageClaimUser} from '../../../conversation';
-import type {HandledEventPayload} from '../../../notification';
+import {
+  type AddUsersFailure,
+  AddUsersFailureReasons,
+  type KeyPackageClaimUser,
+} from '../../../conversation/conversationService/conversationService.types';
+import type {HandledEventPayload} from '../../../notification/notificationService';
 import {CoreDatabase} from '../../../storage/coreDb';
 import {parseFullQualifiedClientId} from '../../../util/fullyQualifiedClientIdUtils';
 import {numberToHex} from '../../../util/numberToHex';
-import {RecurringTaskScheduler} from '../../../util/recurringTaskScheduler';
-import {TaskScheduler} from '../../../util/taskScheduler';
-import {User} from '../e2eIdentityService';
+import {RecurringTaskScheduler} from '../../../util/recurringTaskScheduler/recurringTaskScheduler';
+import {TaskScheduler} from '../../../util/taskScheduler/taskScheduler';
+import type {User} from '../e2eIdentityService/e2eiService.types';
 import {E2EIServiceInternal, getAllConversationsCallback} from '../e2eIdentityService/e2eiServiceInternal';
 import {getSignatureAlgorithmForCiphersuite} from '../e2eIdentityService/helper';
-import {handleMLSMessageAdd, handleMLSWelcomeMessage} from '../eventHandler/events';
+import {handleMLSMessageAdd} from '../eventHandler/events/messageAdd/messageAdd';
+import {handleMLSWelcomeMessage} from '../eventHandler/events/welcomeMessage/welcomeMessage';
 import {BufferedMlsMessageRecoveryTracker} from '../recovery/bufferedMlsMessageRecoveryTracker';
 import {MlsBufferedMessageRecoveryRequiredError} from '../recovery/mlsBufferedMessageRecoveryRequiredError';
 import {ClientId, HandlePendingProposalsParams} from '../types';
@@ -122,7 +128,7 @@ export type InitClientOptions = Optional<MLSConfig, 'keyingMaterialUpdateThresho
 };
 
 const defaultConfig = {
-  keyingMaterialUpdateThreshold: TimeUtil.TimeInMillis.DAY * keyingMaterialLifetimeInDays,
+  keyingMaterialUpdateThreshold: TimeInMillis.DAY * keyingMaterialLifetimeInDays,
   nbKeyPackages: 100,
 };
 
@@ -162,6 +168,7 @@ export class MLSService extends TypedEventEmitter<Events> {
     private readonly coreCryptoClient: CoreCrypto,
     private readonly coreDatabase: CoreDatabase,
     private readonly recurringTaskScheduler: RecurringTaskScheduler,
+    private readonly fireAndForgetInvoker: FireAndForgetInvoker,
   ) {
     super();
 
@@ -1148,7 +1155,7 @@ export class MLSService extends TypedEventEmitter<Events> {
 
     // Schedule the task to run every day
     return this.recurringTaskScheduler.registerTask({
-      every: TimeUtil.TimeInMillis.DAY,
+      every: TimeInMillis.DAY,
       key: 'try-key-packages-backend-sync',
       task,
       addTaskOnWindowFocusEvent: true,
@@ -1331,6 +1338,7 @@ export class MLSService extends TypedEventEmitter<Events> {
 
   private registerPendingProposalsTask(groupId: string, firingDate: number): void {
     TaskScheduler.addTask({
+      fireAndForgetInvoker: this.fireAndForgetInvoker,
       task: () => {
         this.logger.info('Trying to commit pending proposals from scheduled task', {groupId});
         return this.runPendingProposalsTask(groupId);

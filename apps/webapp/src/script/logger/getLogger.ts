@@ -22,8 +22,6 @@ import {Maybe} from 'true-myth';
 import {createPinoLogging, type LoggingDependencies} from './createPinoLogging';
 import type {Logger} from './logger';
 
-export type {LogAttributes, Logger} from './logger';
-
 // Startup supplies effects explicitly; previously created component loggers share this configuration.
 const logging = createPinoLogging(Maybe.nothing());
 

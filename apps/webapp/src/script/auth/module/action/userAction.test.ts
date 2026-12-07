@@ -17,7 +17,7 @@
  *
  */
 
-import {UserActionCreator} from './creator';
+import {UserActionCreator} from './creator/userActionCreator';
 
 import {mockStoreFactory} from '../../util/test/mockStoreFactory';
 

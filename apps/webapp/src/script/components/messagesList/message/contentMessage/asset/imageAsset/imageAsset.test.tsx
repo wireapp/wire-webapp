@@ -26,13 +26,13 @@ import type {FunctionComponent} from 'react';
 import {ThemeProvider} from '../../../../../../uiKit/identity/theme/theme';
 
 import type {AssetUrl} from '../common/useAssetTransfer/useAssetTransfer';
-import type {GetAssetUrl, ImageLogger} from '../../../../../image';
+import type {GetAssetUrl, ImageLogger} from '../../../../../image/image';
 import {AssetRemoteData} from '../../../../../../repositories/assets/assetRemoteData';
 import {ContentMessage} from '../../../../../../repositories/entity/message/contentMessage';
 import {MediumImage} from '../../../../../../repositories/entity/message/mediumImage';
-import {User} from '../../../../../../repositories/entity/User';
+import {User} from '../../../../../../repositories/entity/user/user';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
   requireValueForTest,
@@ -48,7 +48,7 @@ function buildImageLoggerMock(): ImageLoggerMock {
   return {error: jest.fn()};
 }
 
-jest.mock('../../../../../inViewport', () => {
+jest.mock('../../../../../inViewport/inViewport', () => {
   interface MockInViewportProps {
     'aria-label'?: string;
     children: ReactNode;

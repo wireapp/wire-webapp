@@ -26,6 +26,9 @@ on:
       expectedCommit:
         type: string
         required: false
+      sourceCompatibilityIdentity:
+        type: string
+        required: false
       grep:
         type: string
         required: false
@@ -195,6 +198,7 @@ jobs:
       grep: ${{ inputs.grep }}
       testinyRunName: ${{ inputs.testinyRunName }}
       testCommit: ${{ inputs.expectedCommit }}
+      sourceCompatibilityIdentity: ${{ inputs.sourceCompatibilityIdentity }}
     secrets:
       OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
       TESTINY_API_KEY: ${{ secrets.TESTINY_API_KEY }}

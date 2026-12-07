@@ -18,16 +18,18 @@
  */
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../commons/util/testUtils';
 import {act, renderHook, waitFor} from '@testing-library/react';
 import {JobsTaskStatus, RestActionStatus} from 'cells-sdk-ts';
 import {Maybe} from 'true-myth';
 
 import {CellNode, CellNodeType} from '../../../../../types/cellNode';
 import {createSharedDriveBackgroundActionController} from '../../sharedDriveBackgroundActionController';
-import type {SharedDriveMoveStatus} from '../../sharedDriveUploadStatusContext';
+import type {SharedDriveMoveStatus} from '../../sharedDriveMoveStatus';
 
 import type {RestoreTarget} from './resolveRestoreTargets';
-import {useBulkRestore, type BulkRestoreState, type UseBulkRestoreOptions} from './useBulkRestore';
+import {useBulkRestore, type BulkRestoreState} from './useBulkRestore';
+import type {BulkRestoreOptions as UseBulkRestoreOptions} from './bulkRestoreController';
 
 const conversationQualifiedId = {id: 'conversation-id', domain: 'wire.test'};
 const restoreStatus: SharedDriveMoveStatus = {
@@ -95,6 +97,7 @@ const createSetup = (): BulkRestoreTestSetup => {
   backgroundActionController.register(restoreStatus);
   const options: UseBulkRestoreOptions = {
     cellsRepository: {restoreNodes, lookupNodeByPath, getBackgroundActionInfo},
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
     clock,
     random: () => {
       return 0.5;
@@ -591,18 +594,19 @@ describe('useBulkRestore', () => {
       await result.current.restore([selected('a.txt')], 'bin-scope', restoreStatus);
     });
     onRefreshAndReportSuccess.mockClear();
-    onRefreshAndReportSuccess.mockReturnValue(
-      new Promise<boolean>(() => {
-        return undefined;
-      }),
-    );
+    const refreshRequest = Promise.withResolvers<boolean>();
+    onRefreshAndReportSuccess.mockReturnValue(refreshRequest.promise);
+    const refreshPromises: Promise<void>[] = [];
 
     act(() => {
-      void result.current.refreshReview();
-      void result.current.refreshReview();
+      refreshPromises.push(result.current.refreshReview(), result.current.refreshReview());
     });
 
     expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      refreshRequest.resolve(true);
+      await Promise.all(refreshPromises);
+    });
   });
   describe('when the view changes while the Bin refreshes after the restore', () => {
     it('still reports a completed restore whose refresh succeeded', async () => {

@@ -29,6 +29,7 @@ import {nodePlatform} from '../../apiClient/shims/node/platform';
 import {RequestCancellationError} from '../../apiClient/user/userError';
 import {createCoreTestFixture} from '../../util/test/createCoreTestFixture';
 import {AssetService} from '../../core/conversation/assetService/assetService';
+import {createFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
 
 describe('encrypted PDF uploads', () => {
   const createPreview = jest.fn<ReturnType<typeof createPdfPreview>, Parameters<typeof createPdfPreview>>();
@@ -92,7 +93,10 @@ describe('encrypted PDF uploads', () => {
   });
 
   it('uploads only ciphertext and decrypts the preview with its independent key', async () => {
-    using apiClient = new APIClient({platform: nodePlatform});
+    using apiClient = new APIClient({
+      platform: nodePlatform,
+      fireAndForgetInvoker: createFireAndForgetInvokerForTest(),
+    });
     const service = new AssetService(apiClient);
     const post = jest.spyOn(apiClient.api.asset, 'postAsset').mockImplementation(() => {
       return {

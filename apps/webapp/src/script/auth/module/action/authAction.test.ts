@@ -24,14 +24,14 @@ import type {MetaClient} from '../../../core/client/clientService';
 import {ClientType} from '../../../apiClient/client/clientType';
 import {BackendError} from '../../../apiClient/http/backendError';
 import {BackendErrorLabel, SyntheticErrorLabel} from '../../../apiClient/http/backendErrorLabel';
-import {RecursivePartial} from '../../../commons/util/TypeUtil';
+import type {RecursivePartial} from '../../../commons/util/typeUtil';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import {arrayLast} from 'ts-extras';
+import {fn} from '@vitest/spy';
 
 import type {APIClient} from '../../../apiClient/apiClient';
-import type {TypeUtil} from '../../../commons/util';
 
-import {AuthActionCreator} from './creator/';
+import {AuthActionCreator} from './creator/authActionCreator';
 
 import {mockStoreFactory} from '../../util/test/mockStoreFactory';
 
@@ -48,8 +48,8 @@ describe('AuthAction', () => {
     'requests entropy only when the client is confirmed missing: %s',
     async localClient => {
       const entropy = new Uint8Array([1, 2, 3]);
-      const getEntropy = jest.fn().mockResolvedValue(entropy);
-      const doInitializeClient = jest.fn(() => {
+      const getEntropy = fn().mockResolvedValue(entropy);
+      const doInitializeClient = fn(() => {
         return asyncNoop;
       });
       const store = mockStoreFactory({
@@ -67,7 +67,7 @@ describe('AuthAction', () => {
           },
         },
         core: {
-          login: jest.fn().mockResolvedValue(undefined),
+          login: fn().mockResolvedValue(undefined),
           getLocalClient(): Task<Maybe<MetaClient>, Error> {
             return task.resolve(localClient);
           },
@@ -96,8 +96,8 @@ describe('AuthAction', () => {
 
   it('stops authentication before entropy collection or initialization when the client Task fails', async () => {
     const lookupError = new Error('Database unavailable');
-    const getEntropy = jest.fn();
-    const doInitializeClient = jest.fn();
+    const getEntropy = fn();
+    const doInitializeClient = fn();
     const store = mockStoreFactory({
       actions: {
         clientAction: {doInitializeClient},
@@ -113,7 +113,7 @@ describe('AuthAction', () => {
         },
       },
       core: {
-        login: jest.fn().mockResolvedValue(undefined),
+        login: fn().mockResolvedValue(undefined),
         getLocalClient(): Task<Maybe<MetaClient>, Error> {
           return task.reject(lookupError);
         },
@@ -142,15 +142,23 @@ describe('AuthAction', () => {
       'Ntc8CsuNMeGFaRCqhah1dSyDFmNq6m8zL1R2h5TEtLQy_4Up8jLI8CA==.v=1.k=1.d=1494355813.tda7f3557-b40c-4b00-9a4c-4710fdc07709.c=16347884158313001066';
     const response = JSON.parse(`{"expires_in":900,"access_token":"${accessToken}","token_type":"Bearer"}`);
     const spies = {
-      doInitializeClient: jasmine.createSpy().and.returnValue(() => {
-        return Promise.resolve();
+      doInitializeClient: fn(() => {
+        return () => {
+          return Promise.resolve();
+        };
       }),
-      fetchSelf: jasmine.createSpy().and.returnValue(() => {
-        return Promise.resolve();
+      fetchSelf: fn(() => {
+        return () => {
+          return Promise.resolve();
+        };
       }),
-      generateClientPayload: jasmine.createSpy().and.returnValue({}),
-      setLocalStorage: jasmine.createSpy().and.returnValue(() => {
-        return Promise.resolve();
+      generateClientPayload: fn(() => {
+        return {};
+      }),
+      setLocalStorage: fn(() => {
+        return () => {
+          return Promise.resolve();
+        };
       }),
     };
     const mockedActions = {
@@ -176,15 +184,15 @@ describe('AuthAction', () => {
 
     const store = mockStoreFactory({
       actions: mockedActions,
-      apiClient: mockedApiClient as TypeUtil.RecursivePartial<APIClient>,
+      apiClient: mockedApiClient as RecursivePartial<APIClient>,
       core: mockedCore,
     })({});
     await store.dispatch(actionRoot.authAction.doLoginPlain({clientType: ClientType.PERMANENT, email, password}));
 
     expect(store.getActions()).toEqual([AuthActionCreator.startLogin(), AuthActionCreator.successfulLogin()]);
-    expect(spies.setLocalStorage.calls.count()).toEqual(1);
-    expect(spies.fetchSelf.calls.count()).toEqual(1);
-    expect(spies.doInitializeClient.calls.count()).toEqual(1);
+    expect(spies.setLocalStorage).toHaveBeenCalledTimes(1);
+    expect(spies.fetchSelf).toHaveBeenCalledTimes(1);
+    expect(spies.doInitializeClient).toHaveBeenCalledTimes(1);
   });
 
   it('successful authenticates with too many clients error', async () => {
@@ -194,15 +202,23 @@ describe('AuthAction', () => {
       'Ntc8CsuNMeGFaRCqhah1dSyDFmNq6m8zL1R2h5TEtLQy_4Up8jLI8CA==.v=1.k=1.d=1494355813.tda7f3557-b40c-4b00-9a4c-4710fdc07709.c=16347884158313001066';
     const response = JSON.parse(`{"expires_in":900,"access_token":"${accessToken}","token_type":"Bearer"}`);
     const spies = {
-      doInitializeClient: jasmine.createSpy().and.returnValue(() => {
-        return Promise.reject({label: BackendErrorLabel.TOO_MANY_CLIENTS});
+      doInitializeClient: fn(() => {
+        return () => {
+          return Promise.reject({label: BackendErrorLabel.TOO_MANY_CLIENTS});
+        };
       }),
-      fetchSelf: jasmine.createSpy().and.returnValue(() => {
-        return Promise.resolve();
+      fetchSelf: fn(() => {
+        return () => {
+          return Promise.resolve();
+        };
       }),
-      generateClientPayload: jasmine.createSpy().and.returnValue({}),
-      setLocalStorage: jasmine.createSpy().and.returnValue(() => {
-        return Promise.resolve();
+      generateClientPayload: fn(() => {
+        return {};
+      }),
+      setLocalStorage: fn(() => {
+        return () => {
+          return Promise.resolve();
+        };
       }),
     };
     const mockedActions = {
@@ -228,7 +244,7 @@ describe('AuthAction', () => {
 
     const store = mockStoreFactory({
       actions: mockedActions,
-      apiClient: mockedApiClient as TypeUtil.RecursivePartial<APIClient>,
+      apiClient: mockedApiClient as RecursivePartial<APIClient>,
       core: mockedCore,
     })({});
 
@@ -238,7 +254,7 @@ describe('AuthAction', () => {
       label: BackendErrorLabel.TOO_MANY_CLIENTS,
     });
     expect(store.getActions()).toEqual([AuthActionCreator.startLogin(), AuthActionCreator.successfulLogin()]);
-    expect(spies.doInitializeClient.calls.count()).toEqual(1);
+    expect(spies.doInitializeClient).toHaveBeenCalledTimes(1);
   });
 
   it('treats a rate-limited two-factor login code as successfully sent', async () => {
@@ -261,7 +277,7 @@ describe('AuthAction', () => {
           },
         },
       },
-    } as TypeUtil.RecursivePartial<APIClient>;
+    } as RecursivePartial<APIClient>;
     const store = mockStoreFactory({apiClient: mockedApiClient})();
 
     await store.dispatch(actionRoot.authAction.doSendTwoFactorLoginCode(emailAddress));
@@ -291,7 +307,7 @@ describe('AuthAction', () => {
 
     const mockedActions = {
       clientAction: {
-        generateClientPayload: jest.fn().mockReturnValue({}),
+        generateClientPayload: fn().mockReturnValue({}),
       },
     } as RecursivePartial<ActionRoot>;
     const mockedCore = {
@@ -322,13 +338,13 @@ describe('AuthAction', () => {
     const databaseOpenError = createCoreCryptoDatabaseOpenError(databaseOpenCause);
     let hasServerAccessToken = false;
     let clientInitializationAttempts = 0;
-    const logout = jest.fn(async () => {
+    const logout = fn(async () => {
       hasServerAccessToken = false;
     });
-    const login = jest.fn(async () => {
+    const login = fn(async () => {
       hasServerAccessToken = true;
     });
-    const doInitializeClient = jest.fn(() => {
+    const doInitializeClient = fn(() => {
       return async () => {
         expect(hasServerAccessToken).toBe(true);
         clientInitializationAttempts += 1;
@@ -341,8 +357,8 @@ describe('AuthAction', () => {
       actions: {
         authAction: {doSilentLogout: actionRoot.authAction.doSilentLogout},
         clientAction: {doInitializeClient},
-        localStorageAction: {setLocalStorage: jest.fn().mockReturnValue(asyncNoop)},
-        selfAction: {fetchSelf: jest.fn().mockReturnValue(asyncNoop)},
+        localStorageAction: {setLocalStorage: fn().mockReturnValue(asyncNoop)},
+        selfAction: {fetchSelf: fn().mockReturnValue(asyncNoop)},
       },
       core: {login, logout},
     })({});
@@ -381,16 +397,16 @@ describe('AuthAction', () => {
 
   it('labels a CoreCrypto database open error after SSO and stops the login loading state', async () => {
     const databaseOpenError = createCoreCryptoDatabaseOpenError(new Error('Opaque database open failure'));
-    const doInitializeClient = jest.fn().mockReturnValue(async () => {
+    const doInitializeClient = fn().mockReturnValue(async () => {
       throw databaseOpenError;
     });
     const store = mockStoreFactory({
       actions: {
         clientAction: {doInitializeClient},
-        localStorageAction: {setLocalStorage: jest.fn().mockReturnValue(asyncNoop)},
-        selfAction: {fetchSelf: jest.fn().mockReturnValue(asyncNoop)},
+        localStorageAction: {setLocalStorage: fn().mockReturnValue(asyncNoop)},
+        selfAction: {fetchSelf: fn().mockReturnValue(asyncNoop)},
       },
-      core: {init: jest.fn().mockResolvedValue(undefined)},
+      core: {init: fn().mockResolvedValue(undefined)},
     })({});
 
     const loginError = await store

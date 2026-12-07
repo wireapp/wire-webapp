@@ -17,6 +17,7 @@
  *
  */
 
+import {fn} from '@vitest/spy';
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 
@@ -398,7 +399,7 @@ describe('createMeetingNotificationEventHandlers', () => {
         dismissedMeetings.push({meetingId: dismissedMeetingId, kinds});
         dismissNotificationsFromList(notifications, dismissedMeetingId, kinds);
       },
-      logger: {warn: jest.fn()},
+      logger: {warn: fn()},
     });
 
     onMeetingCancelled(meetingId);

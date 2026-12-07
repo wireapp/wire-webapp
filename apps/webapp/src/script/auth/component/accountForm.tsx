@@ -22,15 +22,15 @@ import React, {useRef, useState, type FunctionComponent} from 'react';
 import {isNonEmptyArray, isNonEmptyString, isNull, isUndefined} from '@sindresorhus/is';
 import {FormattedMessage} from 'react-intl';
 import {connect} from 'react-redux';
-import {AnyAction, Dispatch} from 'redux';
+import {bindActionCreators, type AnyAction, type Dispatch} from 'redux';
 
 import {styles} from './accountForm.styles';
 import {Exception} from './exception';
 
 import {BackendError} from '../../apiClient/http/backendError';
 import {BackendErrorLabel} from '../../apiClient/http/backendErrorLabel';
-import {ValidationUtil} from '../../commons/util';
-import {Config} from '../../Config';
+import {getNewPasswordPattern} from '../../commons/util/validationUtil';
+import {Config} from '../../config';
 import {useApplicationContext} from '../../page/rootProvider';
 import {Button} from '../../uiKit/inputs/button/button';
 import {Checkbox, CheckboxLabel} from '../../uiKit/inputs/checkbox/checkbox';
@@ -41,7 +41,7 @@ import {handleEnterDown} from '../../util/keyboardUtil';
 import {getLogger} from '../../util/logger';
 import {actionRoot as ROOT_ACTIONS} from '../module/action/';
 import {ValidationError} from '../module/action/validationError';
-import {RootState, bindActionCreators, type ThunkAction} from '../module/reducer';
+import {RootState, type ThunkAction} from '../module/reducer';
 import type {RegistrationDataState} from '../module/reducer/authReducer';
 import * as AuthSelector from '../module/selector/authSelector';
 import * as AccentColor from '../util/accentColor';
@@ -268,7 +268,7 @@ const AccountFormComponent: FunctionComponent<Props & ConnectedProps & DispatchP
           autoComplete="section-create-team new-password"
           type="password"
           placeholder={translate('accountForm.passwordPlaceholder')}
-          pattern={ValidationUtil.getNewPasswordPattern(Config.getConfig().NEW_PASSWORD_MINIMUM_LENGTH)}
+          pattern={getNewPasswordPattern(Config.getConfig().NEW_PASSWORD_MINIMUM_LENGTH)}
           data-uie-name="enter-password"
           showTogglePasswordLabel={translate('showTogglePasswordLabel')}
           hideTogglePasswordLabel={translate('hideTogglePasswordLabel')}

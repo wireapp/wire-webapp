@@ -20,6 +20,7 @@
 import {useEffect, useState, useRef, FormEvent, type FunctionComponent} from 'react';
 
 import {isNan, isNonEmptyString, isNullOrUndefined} from '@sindresorhus/is';
+import {noop} from 'noop-esm';
 import {connect} from 'react-redux';
 import {Navigate} from 'react-router';
 
@@ -34,14 +35,13 @@ import type {RegisteredClient} from '../../apiClient/client/registeredClient';
 import type {ConversationJoinData} from '../../apiClient/conversation/data/conversationJoinData';
 import type {ConversationEvent} from '../../apiClient/event/conversationEvent';
 import {BackendErrorLabel} from '../../apiClient/http/backendErrorLabel';
-import {UrlUtil} from '../../commons/util';
-import {Config} from '../../Config';
+import {getURLParameter, pathWithParams} from '../../commons/util/urlUtil';
+import {Config} from '../../config';
 import {useApplicationContext} from '../../page/rootProvider';
 import {Column, Columns} from '../../uiKit/layout/column/column';
 import {H1} from '../../uiKit/typography/heading/heading';
 import {Muted} from '../../uiKit/typography/text/text';
 import {isBackendError} from '../../util/typePredicateUtil';
-import {noop} from '../../util/util';
 import {AppAlreadyOpen} from '../component/appAlreadyOpen';
 import {JoinGuestLinkPasswordModal} from '../component/joinGuestLinkPasswordModal';
 import {WirelessContainer} from '../component/wirelessContainer';
@@ -76,7 +76,7 @@ const ConversationJoinComponent: FunctionComponent<Props & ConnectedProps & Disp
   generalError,
   doGetAllClients,
 }: Props & ConnectedProps & DispatchProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const nameInput = useRef<HTMLInputElement>(null);
 
   const conversationHasPassword = conversationInfo?.has_password;
@@ -100,16 +100,16 @@ const ConversationJoinComponent: FunctionComponent<Props & ConnectedProps & Disp
   const isWirePublicInstance = Config.getConfig().BRAND_NAME === 'Wire';
 
   useEffect(() => {
-    const localConversationCode = UrlUtil.getURLParameter(QUERY_KEY.CONVERSATION_CODE);
-    const localConversationKey = UrlUtil.getURLParameter(QUERY_KEY.CONVERSATION_KEY);
-    const parsedExpiresIn = parseInt(UrlUtil.getURLParameter(QUERY_KEY.JOIN_EXPIRES), 10);
+    const localConversationCode = getURLParameter(QUERY_KEY.CONVERSATION_CODE);
+    const localConversationKey = getURLParameter(QUERY_KEY.CONVERSATION_KEY);
+    const parsedExpiresIn = parseInt(getURLParameter(QUERY_KEY.JOIN_EXPIRES), 10);
     const localExpiresIn = parsedExpiresIn !== 0 && !isNan(parsedExpiresIn) ? parsedExpiresIn : undefined;
 
     setConversationCode(localConversationCode);
     setConversationKey(localConversationKey);
     setExpiresIn(localExpiresIn);
     setIsValidLink(true);
-    void doInit({isImmediateLogin: false, shouldValidateLocalClient: true})
+    const guestLinkInitialization = doInit({isImmediateLogin: false, shouldValidateLocalClient: true})
       .catch(noop)
       .then(async () => {
         if (isNonEmptyString(localConversationCode) && isNonEmptyString(localConversationKey)) {
@@ -124,13 +124,17 @@ const ConversationJoinComponent: FunctionComponent<Props & ConnectedProps & Disp
         }
         setIsValidLink(false);
       });
-  }, [doCheckConversationCode, doGetAllClients, doGetConversationInfoByCode, doInit]);
+
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await guestLinkInitialization;
+    });
+  }, [doCheckConversationCode, doGetAllClients, doGetConversationInfoByCode, doInit, fireAndForgetInvoker]);
 
   const routeToApp = (conversation: string = '', domain: string = ''): void => {
     const conversationPath = isNonEmptyString(conversation)
       ? `#/conversation/${conversation}${isNonEmptyString(domain) ? `/${domain}` : ''}`
       : '';
-    const redirectLocation = `${UrlUtil.pathWithParams(EXTERNAL_ROUTE.WEBAPP)}${conversationPath}`;
+    const redirectLocation = `${pathWithParams(EXTERNAL_ROUTE.WEBAPP)}${conversationPath}`;
     window.location.replace(redirectLocation);
   };
 
@@ -195,7 +199,9 @@ const ConversationJoinComponent: FunctionComponent<Props & ConnectedProps & Disp
               return error.label.endsWith(errorType);
             });
             if (!isValidationError) {
-              void doLogout();
+              fireAndForgetInvoker.fireAndForget(async () => {
+                await doLogout();
+              });
               console.warn('Unable to create wireless account', error);
               setShowEntropyForm(false);
             }
