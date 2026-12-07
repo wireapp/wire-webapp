@@ -22,9 +22,9 @@ import {isUndefined} from '@sindresorhus/is';
 
 import {getMLSKeyPackageUploadAmount} from './mlsKeyPackagePolicy';
 
-import {FeatureList} from '../../apiClient/team/feature/featureList.types';
+import type {FeatureList} from '../../apiClient/team/feature/featureList.types';
 import {Config} from '../../config';
-import {getE2EIConfig} from '../../page/components/featureConfigChange/featureConfigChangeHandler/features/e2eIdentity';
+import {getE2EIConfig} from '../../e2eIdentity/e2eIdentityConfig';
 import {getMLSConfig} from '../../page/components/featureConfigChange/featureConfigChangeHandler/features/mls';
 
 export function getClientMLSConfig(

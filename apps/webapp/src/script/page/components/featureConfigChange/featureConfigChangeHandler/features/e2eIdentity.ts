@@ -19,40 +19,11 @@
 
 import type {Clock} from '@enormora/clock/clock';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
-import {isNonEmptyString, isTruthy, isUndefined} from '@sindresorhus/is';
+import {isNonEmptyString, isUndefined} from '@sindresorhus/is';
 
-import {FEATURE_STATUS, FEATURE_KEY, type FeatureList} from '../../../../../apiClient/team/feature/featureList.types';
+import type {FeatureList} from '../../../../../apiClient/team/feature/featureList.types';
 import {E2EIHandler} from '../../../../../e2eIdentity';
-import {hasE2EIVerificationExpiration, hasMLSDefaultProtocol} from '../../../../../guards/protocol';
-import {supportsMLS} from '../../../../../util/util';
-
-export const getE2EIConfig = (config: FeatureList): FeatureList[FEATURE_KEY.MLSE2EID] | undefined => {
-  if (!supportsMLS()) {
-    return undefined;
-  }
-
-  const e2eiConfig = config[FEATURE_KEY.MLSE2EID];
-  const mlsConfig = config[FEATURE_KEY.MLS];
-  // Check if MLS or MLS E2EIdentity feature is existent
-  if (!hasE2EIVerificationExpiration(e2eiConfig) || !hasMLSDefaultProtocol(mlsConfig)) {
-    return undefined;
-  }
-
-  // Check if E2EIdentity feature is enabled
-  if (e2eiConfig?.status !== FEATURE_STATUS.ENABLED) {
-    return undefined;
-  }
-
-  // Check if MLS feature is enabled
-  if (mlsConfig?.status !== FEATURE_STATUS.ENABLED) {
-    return undefined;
-  }
-  // Check if E2EIdentity feature has a server discoveryUrl
-  if (!isTruthy(e2eiConfig.config) || !isNonEmptyString(e2eiConfig.config.acmeDiscoveryUrl)) {
-    return undefined;
-  }
-  return e2eiConfig;
-};
+import {getE2EIConfig} from '../../../../../e2eIdentity/e2eIdentityConfig';
 
 type ConfigureE2EIOptions = {
   readonly teamFeatures: FeatureList;
