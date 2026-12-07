@@ -18,8 +18,11 @@
  */
 
 import {render, screen} from '@testing-library/react';
+import {fn} from '@vitest/spy';
+import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 
-import {withTheme} from '../../../auth/util/test/testUtil';
+import {StyledApp} from '../../../uiKit/layout/styledApp/styledApp';
+import {THEME_ID} from '../../../uiKit/identity/theme/theme';
 
 import {
   CellsShareExpirationFields,
@@ -38,21 +41,16 @@ const defaultLabels = {
 
 const defaultErrorText = 'The expiration date must be in the future';
 
+function createClockAt(currentDate: Date): ReturnType<typeof createDeterministicClock> {
+  return createDeterministicClock({initialUnixEpochMicroseconds: BigInt(currentDate.getTime()) * 1000n});
+}
+
 describe('CellsShareExpirationFields', () => {
-  beforeEach(() => {
-    jest.useFakeTimers();
-  });
-
-  afterEach(() => {
-    jest.useRealTimers();
-  });
-
   describe('getNextHourDateTime', () => {
     it('returns a date +1 hour from now', () => {
       const fixedTime = new Date('2025-01-21T10:30:00');
-      jest.setSystemTime(fixedTime);
 
-      const result = getNextHourDateTime();
+      const result = getNextHourDateTime(fixedTime);
 
       expect(result.getHours()).toBe(11);
       expect(result.getMinutes()).toBe(30);
@@ -63,9 +61,8 @@ describe('CellsShareExpirationFields', () => {
 
     it('handles day boundary correctly (23:30 → 00:30 next day)', () => {
       const fixedTime = new Date('2025-01-21T23:30:00');
-      jest.setSystemTime(fixedTime);
 
-      const result = getNextHourDateTime();
+      const result = getNextHourDateTime(fixedTime);
 
       expect(result.getHours()).toBe(0);
       expect(result.getMinutes()).toBe(30);
@@ -74,9 +71,8 @@ describe('CellsShareExpirationFields', () => {
 
     it('handles month boundary correctly', () => {
       const fixedTime = new Date('2025-01-31T23:30:00');
-      jest.setSystemTime(fixedTime);
 
-      const result = getNextHourDateTime();
+      const result = getNextHourDateTime(fixedTime);
 
       expect(result.getHours()).toBe(0);
       expect(result.getMinutes()).toBe(30);
@@ -88,61 +84,76 @@ describe('CellsShareExpirationFields', () => {
   describe('rendering', () => {
     it('renders with default +1 hour from now when no dateTime prop is provided', () => {
       const fixedTime = new Date('2025-01-21T10:30:00');
-      jest.setSystemTime(fixedTime);
 
-      const onChangeMock = jest.fn();
+      const onChangeMock = fn();
       render(
-        withTheme(
-          <CellsShareExpirationFields labels={defaultLabels} errorText={defaultErrorText} onChange={onChangeMock} />,
-        ),
+        <StyledApp themeId={THEME_ID.DEFAULT}>
+          <CellsShareExpirationFields
+            labels={defaultLabels}
+            errorText={defaultErrorText}
+            clock={createClockAt(fixedTime)}
+            onChange={onChangeMock}
+          />
+        </StyledApp>,
       );
 
-      expect(screen.getByText('Expires')).toBeInTheDocument();
-      expect(screen.getByLabelText('Select date')).toBeInTheDocument();
-      expect(screen.getByLabelText('Select time')).toBeInTheDocument();
+      expect(screen.getByText('Expires')).toBeDefined();
+      expect(screen.getByLabelText('Select date')).toBeDefined();
+      expect(screen.getByLabelText('Select time')).toBeDefined();
     });
 
     it('renders with provided dateTime prop when given', () => {
       const fixedTime = new Date('2025-01-21T10:00:00');
-      jest.setSystemTime(fixedTime);
 
       const providedDateTime = new Date('2025-01-25T15:30:00');
-      const onChangeMock = jest.fn();
+      const onChangeMock = fn();
 
       render(
-        withTheme(
+        <StyledApp themeId={THEME_ID.DEFAULT}>
           <CellsShareExpirationFields
             labels={defaultLabels}
             errorText={defaultErrorText}
             dateTime={providedDateTime}
+            clock={createClockAt(fixedTime)}
             onChange={onChangeMock}
-          />,
-        ),
+          />
+        </StyledApp>,
       );
 
-      expect(screen.getByText('Expires')).toBeInTheDocument();
+      expect(screen.getByText('Expires')).toBeDefined();
     });
 
     it('renders calendar button with correct aria-label', () => {
       const fixedTime = new Date('2025-01-21T10:00:00');
-      jest.setSystemTime(fixedTime);
 
-      render(withTheme(<CellsShareExpirationFields labels={defaultLabels} errorText={defaultErrorText} />));
+      render(
+        <StyledApp themeId={THEME_ID.DEFAULT}>
+          <CellsShareExpirationFields
+            labels={defaultLabels}
+            errorText={defaultErrorText}
+            clock={createClockAt(fixedTime)}
+          />
+        </StyledApp>,
+      );
 
-      expect(screen.getByLabelText('Open calendar')).toBeInTheDocument();
+      expect(screen.getByLabelText('Open calendar')).toBeDefined();
     });
   });
 
   describe('onChange callback', () => {
     it('calls onChange with correct values when component mounts with no dateTime prop', () => {
       const fixedTime = new Date('2025-01-21T10:30:00');
-      jest.setSystemTime(fixedTime);
 
-      const onChangeMock = jest.fn();
+      const onChangeMock = fn();
       render(
-        withTheme(
-          <CellsShareExpirationFields labels={defaultLabels} errorText={defaultErrorText} onChange={onChangeMock} />,
-        ),
+        <StyledApp themeId={THEME_ID.DEFAULT}>
+          <CellsShareExpirationFields
+            labels={defaultLabels}
+            errorText={defaultErrorText}
+            clock={createClockAt(fixedTime)}
+            onChange={onChangeMock}
+          />
+        </StyledApp>,
       );
 
       expect(onChangeMock).toHaveBeenCalled();
@@ -155,13 +166,17 @@ describe('CellsShareExpirationFields', () => {
 
     it('calls onChange with dateTime +1 hour from now when no dateTime prop', () => {
       const fixedTime = new Date('2025-01-21T10:30:00');
-      jest.setSystemTime(fixedTime);
 
-      const onChangeMock = jest.fn();
+      const onChangeMock = fn();
       render(
-        withTheme(
-          <CellsShareExpirationFields labels={defaultLabels} errorText={defaultErrorText} onChange={onChangeMock} />,
-        ),
+        <StyledApp themeId={THEME_ID.DEFAULT}>
+          <CellsShareExpirationFields
+            labels={defaultLabels}
+            errorText={defaultErrorText}
+            clock={createClockAt(fixedTime)}
+            onChange={onChangeMock}
+          />
+        </StyledApp>,
       );
 
       expect(onChangeMock).toHaveBeenCalled();
@@ -174,20 +189,20 @@ describe('CellsShareExpirationFields', () => {
 
     it('calls onChange with provided dateTime when given', () => {
       const fixedTime = new Date('2025-01-21T10:00:00');
-      jest.setSystemTime(fixedTime);
 
       const providedDateTime = new Date('2025-01-25T15:30:00');
-      const onChangeMock = jest.fn();
+      const onChangeMock = fn();
 
       render(
-        withTheme(
+        <StyledApp themeId={THEME_ID.DEFAULT}>
           <CellsShareExpirationFields
             labels={defaultLabels}
             errorText={defaultErrorText}
             dateTime={providedDateTime}
+            clock={createClockAt(fixedTime)}
             onChange={onChangeMock}
-          />,
-        ),
+          />
+        </StyledApp>,
       );
 
       expect(onChangeMock).toHaveBeenCalled();
@@ -202,11 +217,18 @@ describe('CellsShareExpirationFields', () => {
 
     it('does not throw when onChange prop is not provided', () => {
       const fixedTime = new Date('2025-01-21T10:00:00');
-      jest.setSystemTime(fixedTime);
 
       // Should not throw when onChange is not provided
       expect(() => {
-        render(withTheme(<CellsShareExpirationFields labels={defaultLabels} errorText={defaultErrorText} />));
+        render(
+          <StyledApp themeId={THEME_ID.DEFAULT}>
+            <CellsShareExpirationFields
+              labels={defaultLabels}
+              errorText={defaultErrorText}
+              clock={createClockAt(fixedTime)}
+            />
+          </StyledApp>,
+        );
       }).not.toThrow();
     });
   });
@@ -214,13 +236,17 @@ describe('CellsShareExpirationFields', () => {
   describe('day boundary handling', () => {
     it('correctly handles +1 hour across day boundary (23:30 → 00:30 next day)', () => {
       const fixedTime = new Date('2025-01-21T23:30:00');
-      jest.setSystemTime(fixedTime);
 
-      const onChangeMock = jest.fn();
+      const onChangeMock = fn();
       render(
-        withTheme(
-          <CellsShareExpirationFields labels={defaultLabels} errorText={defaultErrorText} onChange={onChangeMock} />,
-        ),
+        <StyledApp themeId={THEME_ID.DEFAULT}>
+          <CellsShareExpirationFields
+            labels={defaultLabels}
+            errorText={defaultErrorText}
+            clock={createClockAt(fixedTime)}
+            onChange={onChangeMock}
+          />
+        </StyledApp>,
       );
 
       expect(onChangeMock).toHaveBeenCalled();
@@ -236,21 +262,21 @@ describe('CellsShareExpirationFields', () => {
   describe('validation', () => {
     it('marks as invalid when expiration is in the past', () => {
       const fixedTime = new Date('2025-01-21T10:00:00');
-      jest.setSystemTime(fixedTime);
 
       // Provide a dateTime in the past
       const pastDateTime = new Date('2025-01-20T15:30:00');
-      const onChangeMock = jest.fn();
+      const onChangeMock = fn();
 
       render(
-        withTheme(
+        <StyledApp themeId={THEME_ID.DEFAULT}>
           <CellsShareExpirationFields
             labels={defaultLabels}
             errorText={defaultErrorText}
             dateTime={pastDateTime}
+            clock={createClockAt(fixedTime)}
             onChange={onChangeMock}
-          />,
-        ),
+          />
+        </StyledApp>,
       );
 
       expect(onChangeMock).toHaveBeenCalled();
@@ -261,27 +287,38 @@ describe('CellsShareExpirationFields', () => {
 
     it('shows error text when expiration is invalid', () => {
       const fixedTime = new Date('2025-01-21T10:00:00');
-      jest.setSystemTime(fixedTime);
 
       // Provide a dateTime in the past
       const pastDateTime = new Date('2025-01-20T15:30:00');
 
       render(
-        withTheme(
-          <CellsShareExpirationFields labels={defaultLabels} errorText={defaultErrorText} dateTime={pastDateTime} />,
-        ),
+        <StyledApp themeId={THEME_ID.DEFAULT}>
+          <CellsShareExpirationFields
+            labels={defaultLabels}
+            errorText={defaultErrorText}
+            dateTime={pastDateTime}
+            clock={createClockAt(fixedTime)}
+          />
+        </StyledApp>,
       );
 
-      expect(screen.getByText(defaultErrorText)).toBeInTheDocument();
+      expect(screen.getByText(defaultErrorText)).toBeDefined();
     });
 
     it('does not show error text when expiration is valid', () => {
       const fixedTime = new Date('2025-01-21T10:00:00');
-      jest.setSystemTime(fixedTime);
 
-      render(withTheme(<CellsShareExpirationFields labels={defaultLabels} errorText={defaultErrorText} />));
+      render(
+        <StyledApp themeId={THEME_ID.DEFAULT}>
+          <CellsShareExpirationFields
+            labels={defaultLabels}
+            errorText={defaultErrorText}
+            clock={createClockAt(fixedTime)}
+          />
+        </StyledApp>,
+      );
 
-      expect(screen.queryByText(defaultErrorText)).not.toBeInTheDocument();
+      expect(screen.queryByText(defaultErrorText)).toBeNull();
     });
   });
 });

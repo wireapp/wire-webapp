@@ -8,18 +8,22 @@
  * (at your option) any later version.
  */
 
-import {act, renderHook} from '@testing-library/react';
+import {act, cleanup, renderHook} from '@testing-library/react';
+import {fn, spyOn, type Mock, type MockInstance} from '@vitest/spy';
 
 import {FileWithPreview, useFileUploadState} from '../../../conversation/useFilesUploadState/useFilesUploadState';
 import {Config} from '../../../../config';
 import {MessageHasher} from '../../../../message/messageHasher';
 import type {RootContextValue} from '../../../../page/rootProvider';
-import {createExecutingFireAndForgetInvokerForTest} from '../../../../page/testSupport/rootContextTestSupport';
+import {
+  createExecutingFireAndForgetInvokerForTest,
+  requireValueForTest,
+} from '../../../../page/testSupport/rootContextTestSupport';
 
 import {useMessageSend} from './useMessageSend';
-import {requireValueForTest} from '../../../../page/testSupport/rootContextTestSupport';
 
 const conversationId = 'conversation';
+const appNotificationDelayMilliseconds = 100;
 
 function createDeferred<T>(): PromiseWithResolvers<T> {
   return Promise.withResolvers<T>();
@@ -49,14 +53,14 @@ type CreatePropsResult = {
   conversation: never;
   conversationRepository: never;
   cellsRepository: never;
-  draftState: {reset: jest.Mock<any, any, any>};
-  cancelMessageEditing: jest.Mock<any, any, any>;
-  cancelMessageReply: jest.Mock<any, any, any>;
+  draftState: {reset: Mock};
+  cancelMessageEditing: Mock;
+  cancelMessageReply: Mock;
   editedMessage: undefined;
-  replyMessageCallback: jest.Mock<any, any, any>;
+  replyMessageCallback: Mock;
   editorRef: {current: null};
   pastedFile: null;
-  sendPastedFile: jest.Mock<any, any, any>;
+  sendPastedFile: Mock;
   messageContent: {text: string; mentions: never[]};
   translate: never;
   fireAndForgetInvoker: RootContextValue['fireAndForgetInvoker'];
@@ -64,24 +68,24 @@ type CreatePropsResult = {
 const createProps = (overrides: Record<string, unknown> = {}): CreatePropsResult => {
   return {
     replyMessageEntity: null,
-    eventRepository: {eventService: {loadEvent: jest.fn()}} as never,
-    messageRepository: {sendTextWithLinkPreview: jest.fn()} as never,
+    eventRepository: {eventService: {loadEvent: fn()}} as never,
+    messageRepository: {sendTextWithLinkPreview: fn()} as never,
     conversation: {
       id: conversationId,
       mlsVerificationState: () => {
         return 'unverified';
       },
     } as never,
-    conversationRepository: {refreshMLSConversationVerificationState: jest.fn()} as never,
-    cellsRepository: {promoteNodeDraft: jest.fn().mockResolvedValue(undefined)} as never,
-    draftState: {reset: jest.fn()},
-    cancelMessageEditing: jest.fn(),
-    cancelMessageReply: jest.fn(),
+    conversationRepository: {refreshMLSConversationVerificationState: fn()} as never,
+    cellsRepository: {promoteNodeDraft: fn().mockResolvedValue(undefined)} as never,
+    draftState: {reset: fn()},
+    cancelMessageEditing: fn(),
+    cancelMessageReply: fn(),
     editedMessage: undefined,
-    replyMessageCallback: jest.fn(),
+    replyMessageCallback: fn(),
     editorRef: {current: null},
     pastedFile: null,
-    sendPastedFile: jest.fn(),
+    sendPastedFile: fn(),
     messageContent: {text: 'hello', mentions: []},
     translate: ((key: string) => {
       return key;
@@ -92,23 +96,70 @@ const createProps = (overrides: Record<string, unknown> = {}): CreatePropsResult
 };
 
 describe('useMessageSend', () => {
-  let configSpy: jest.SpyInstance;
-  let notificationContainer: HTMLDivElement;
+  let configSpy: MockInstance | undefined;
+  let appNotificationTimeoutSpy: MockInstance | undefined;
+  let appNotificationTimeoutCompletions = new Set<Promise<void>>();
+  let notificationContainer: HTMLDivElement | undefined;
 
   beforeEach(() => {
+    appNotificationTimeoutCompletions = new Set();
+    const notificationWindow: Window = window;
+    const originalWindowSetTimeout = notificationWindow.setTimeout.bind(notificationWindow);
+    appNotificationTimeoutSpy = spyOn(notificationWindow, 'setTimeout').mockImplementation(
+      (handler, timeout, ...argumentsList) => {
+        if (timeout !== appNotificationDelayMilliseconds) {
+          return originalWindowSetTimeout(handler, timeout, ...argumentsList);
+        }
+
+        if (typeof handler !== 'function') {
+          return originalWindowSetTimeout(handler, timeout, ...argumentsList);
+        }
+
+        if (argumentsList.length > 0) {
+          return originalWindowSetTimeout(handler, timeout, ...argumentsList);
+        }
+
+        const completion = createDeferred<void>();
+        appNotificationTimeoutCompletions.add(completion.promise);
+
+        return originalWindowSetTimeout(() => {
+          try {
+            handler.call(notificationWindow);
+          } finally {
+            appNotificationTimeoutCompletions.delete(completion.promise);
+            completion.resolve();
+          }
+        }, timeout);
+      },
+    );
     notificationContainer = document.createElement('div');
     notificationContainer.id = 'app-notification';
     document.body.appendChild(notificationContainer);
     useFileUploadState.getState().clearAll({conversationId});
-    configSpy = jest.spyOn(Config, 'getConfig').mockReturnValue({
+    configSpy = spyOn(Config, 'getConfig').mockReturnValue({
       FEATURE: {ENABLE_CELLS: true},
       MAXIMUM_MESSAGE_LENGTH: 1000,
     } as never);
   });
 
-  afterEach(() => {
-    configSpy.mockRestore();
-    notificationContainer.remove();
+  afterEach(async () => {
+    try {
+      cleanup();
+      await act(async () => {
+        await Promise.all([...appNotificationTimeoutCompletions]);
+      });
+    } finally {
+      appNotificationTimeoutSpy?.mockRestore();
+      appNotificationTimeoutSpy = undefined;
+      appNotificationTimeoutCompletions.clear();
+      configSpy?.mockRestore();
+      configSpy = undefined;
+      notificationContainer?.remove();
+      notificationContainer = undefined;
+      act(() => {
+        useFileUploadState.getState().clearAll({conversationId});
+      });
+    }
   });
 
   it('keeps sending disabled until every selected file is ready', () => {
@@ -124,36 +175,46 @@ describe('useMessageSend', () => {
   });
 
   it('publishes every ready draft before sending text with preserved attachment metadata', async () => {
-    const sendTextWithLinkPreview = jest.fn();
+    const sendTextWithLinkPreview = fn();
     const publication = createDeferred<void>();
-    const promoteNodeDraft = jest.fn().mockReturnValue(publication.promise);
+    const publicationStarted = createDeferred<void>();
+    const promoteNodeDraft = fn().mockImplementation(() => {
+      publicationStarted.resolve();
+
+      return publication.promise;
+    });
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const files = [createFile('image')];
     useFileUploadState.getState().addFiles({conversationId, files});
     const props = createProps({
       cellsRepository: {promoteNodeDraft} as never,
       messageRepository: {sendTextWithLinkPreview} as never,
+      fireAndForgetInvoker,
     });
     const {result} = renderHook(() => {
       return useMessageSend(props);
     });
 
-    let sendPromise: Promise<void>;
-    act(() => {
-      sendPromise = result.current.sendMessage();
-    });
-    await act(async () => {
-      return Promise.resolve();
-    });
-
-    expect(promoteNodeDraft).toHaveBeenCalledWith({uuid: 'remote-image', versionId: 'version-image'});
-    expect(sendTextWithLinkPreview).not.toHaveBeenCalled();
-    publication.resolve();
-    await act(async () => {
-      return requireValueForTest(sendPromise);
-    });
-    await act(async () => {
-      return Promise.resolve();
-    });
+    let sendPromise: Promise<void> | undefined;
+    try {
+      await act(async () => {
+        sendPromise = result.current.sendMessage();
+        await Promise.race([publicationStarted.promise, sendPromise]);
+      });
+      expect(promoteNodeDraft).toHaveBeenCalledWith({uuid: 'remote-image', versionId: 'version-image'});
+      expect(sendTextWithLinkPreview).not.toHaveBeenCalled();
+    } finally {
+      await act(async () => {
+        publication.resolve();
+        try {
+          if (sendPromise !== undefined) {
+            await requireValueForTest(sendPromise);
+          }
+        } finally {
+          await fireAndForgetInvoker.waitUntilAllSettled();
+        }
+      });
+    }
 
     expect(sendTextWithLinkPreview).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -177,8 +238,8 @@ describe('useMessageSend', () => {
   });
 
   it('returns publication failures without sending or clearing retryable files', async () => {
-    const sendTextWithLinkPreview = jest.fn();
-    const promoteNodeDraft = jest.fn().mockRejectedValue(new Error('publication failed'));
+    const sendTextWithLinkPreview = fn();
+    const promoteNodeDraft = fn().mockRejectedValue(new Error('publication failed'));
     const file = createFile('failed');
     useFileUploadState.getState().addFiles({conversationId, files: [file]});
     const {result} = renderHook(() => {
@@ -200,21 +261,20 @@ describe('useMessageSend', () => {
   });
 
   it('preserves image, audio, and video attachment metadata', async () => {
-    const sendTextWithLinkPreview = jest.fn();
+    const sendTextWithLinkPreview = fn();
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const file = createFile('media', 'success', {
       audio: {durationInMillis: 3},
       video: {width: 1920, height: 1080},
     });
     useFileUploadState.getState().addFiles({conversationId, files: [file]});
     const {result} = renderHook(() => {
-      return useMessageSend(createProps({messageRepository: {sendTextWithLinkPreview} as never}));
+      return useMessageSend(createProps({messageRepository: {sendTextWithLinkPreview} as never, fireAndForgetInvoker}));
     });
 
     await act(async () => {
-      return result.current.sendMessage();
-    });
-    await act(async () => {
-      return Promise.resolve();
+      await result.current.sendMessage();
+      await fireAndForgetInvoker.waitUntilAllSettled();
     });
 
     expect(sendTextWithLinkPreview).toHaveBeenCalledWith(
@@ -233,16 +293,15 @@ describe('useMessageSend', () => {
   });
 
   it('sends text without attachments when no files are selected', async () => {
-    const sendTextWithLinkPreview = jest.fn();
+    const sendTextWithLinkPreview = fn();
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const {result} = renderHook(() => {
-      return useMessageSend(createProps({messageRepository: {sendTextWithLinkPreview} as never}));
+      return useMessageSend(createProps({messageRepository: {sendTextWithLinkPreview} as never, fireAndForgetInvoker}));
     });
 
     await act(async () => {
-      return result.current.sendMessage();
-    });
-    await act(async () => {
-      return Promise.resolve();
+      await result.current.sendMessage();
+      await fireAndForgetInvoker.waitUntilAllSettled();
     });
 
     expect(sendTextWithLinkPreview).toHaveBeenCalledWith(
@@ -252,8 +311,8 @@ describe('useMessageSend', () => {
 
   it('deletes an edited message when existing whitespace normalization produces empty text', async () => {
     const editedMessage = {id: 'edited-message'};
-    const deleteMessageForEveryone = jest.fn().mockResolvedValue(undefined);
-    const sendMessageEdit = jest.fn().mockResolvedValue(undefined);
+    const deleteMessageForEveryone = fn().mockResolvedValue(undefined);
+    const sendMessageEdit = fn().mockResolvedValue(undefined);
     const {result} = renderHook(() => {
       return useMessageSend(
         createProps({
@@ -274,9 +333,15 @@ describe('useMessageSend', () => {
 
   it('keeps message edits fire-and-forget while resetting the composer', async () => {
     const editCompletion = createDeferred<void>();
-    const sendMessageEdit = jest.fn().mockReturnValue(editCompletion.promise);
-    const draftReset = jest.fn();
-    const cancelMessageReply = jest.fn();
+    const editStarted = createDeferred<void>();
+    const sendMessageEdit = fn().mockImplementation(() => {
+      editStarted.resolve();
+
+      return editCompletion.promise;
+    });
+    const draftReset = fn();
+    const cancelMessageReply = fn();
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const {result} = renderHook(() => {
       return useMessageSend(
         createProps({
@@ -284,36 +349,53 @@ describe('useMessageSend', () => {
           messageRepository: {sendMessageEdit} as never,
           draftState: {reset: draftReset},
           cancelMessageReply,
+          fireAndForgetInvoker,
         }),
       );
     });
 
-    await act(async () => {
-      return result.current.sendMessage();
-    });
+    let sendPromise: Promise<void> | undefined;
+    try {
+      await act(async () => {
+        sendPromise = result.current.sendMessage();
+        await Promise.race([editStarted.promise, sendPromise]);
+      });
 
-    expect(sendMessageEdit).toHaveBeenCalledWith(
-      expect.objectContaining({id: conversationId}),
-      'hello',
-      {id: 'edited-message'},
-      [],
-    );
-    expect(cancelMessageReply).toHaveBeenCalledTimes(1);
-    expect(draftReset).toHaveBeenCalledTimes(1);
-    editCompletion.resolve();
-    await editCompletion.promise;
+      expect(sendMessageEdit).toHaveBeenCalledWith(
+        expect.objectContaining({id: conversationId}),
+        'hello',
+        {id: 'edited-message'},
+        [],
+      );
+      expect(cancelMessageReply).toHaveBeenCalledTimes(1);
+      expect(draftReset).toHaveBeenCalledTimes(1);
+      expect(sendMessageEdit).toHaveBeenCalledTimes(1);
+    } finally {
+      await act(async () => {
+        editCompletion.resolve();
+        try {
+          if (sendPromise !== undefined) {
+            await requireValueForTest(sendPromise);
+          }
+        } finally {
+          await fireAndForgetInvoker.waitUntilAllSettled();
+        }
+      });
+    }
   });
 
   it('keeps empty reply identifiers when creating the outgoing quote', async () => {
-    const loadEvent = jest.fn().mockResolvedValue({id: ''});
-    const sendTextWithLinkPreview = jest.fn();
-    const hashEvent = jest.spyOn(MessageHasher, 'hashEvent').mockResolvedValue(new ArrayBuffer(0));
+    const loadEvent = fn().mockResolvedValue({id: ''});
+    const sendTextWithLinkPreview = fn();
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+    const hashEvent = spyOn(MessageHasher, 'hashEvent').mockResolvedValue(new ArrayBuffer(0));
     const {result} = renderHook(() => {
       return useMessageSend(
         createProps({
           replyMessageEntity: {id: '', conversation_id: '', from: ''},
           eventRepository: {eventService: {loadEvent}} as never,
           messageRepository: {sendTextWithLinkPreview} as never,
+          fireAndForgetInvoker,
         }),
       );
     });
@@ -321,6 +403,7 @@ describe('useMessageSend', () => {
     try {
       await act(async () => {
         await result.current.sendMessage();
+        await fireAndForgetInvoker.waitUntilAllSettled();
       });
 
       expect(loadEvent).toHaveBeenCalledWith('', '');

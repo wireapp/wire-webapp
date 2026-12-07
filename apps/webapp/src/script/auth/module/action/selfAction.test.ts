@@ -18,6 +18,7 @@
  */
 
 import type {Self} from '../../../apiClient/self/self';
+import {fn} from '@vitest/spy';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 
 import {SelfActionCreator} from './creator/';
@@ -33,8 +34,10 @@ describe('SelfAction', () => {
     const team = {teams: [{id: 'team'}]};
     const expectedSelfUser = {assets: [], id: 'selfUserId'} as unknown as Self;
     const spies = {
-      doCheckPasswordState: jasmine.createSpy().and.returnValue(() => {
-        return Promise.resolve();
+      doCheckPasswordState: fn(() => {
+        return () => {
+          return Promise.resolve();
+        };
       }),
     };
     const mockedActions = {
@@ -72,7 +75,7 @@ describe('SelfAction', () => {
       SelfActionCreator.successfulFetchSelf(expectedSelfUser),
     ]);
 
-    expect(spies.doCheckPasswordState.calls.count()).toEqual(1);
+    expect(spies.doCheckPasswordState).toHaveBeenCalledTimes(1);
   });
 
   it('handles failed self user fetch', async () => {
