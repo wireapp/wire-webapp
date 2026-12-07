@@ -261,7 +261,7 @@
     "postcss-loader": "8.2.2",
     "postcss-preset-env": "11.6.3",
     "postcss-scss": "4.0.9",
-    "prettier": "3.10.1",
+    "prettier": "3.10.2",
     "qrcode-reader": "1.0.4",
     "raw-loader": "4.0.2",
     "react-refresh": "0.19.0",
