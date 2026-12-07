@@ -149,11 +149,15 @@ const migrateConversationsToMLS = async ({
   //refetch all known users so we have the latest lists of the protocols they support
   await refreshAllKnownUsers();
 
-  const selfTeamGroupConversations = conversationRepository.getAllGroupConversations();
+  const selfTeamGroupConversations = conversationRepository.getAllGroupConversations().filter(conversation => {
+    return !conversation.isSelfUserRemoved();
+  });
 
   await initialiseMigrationOfProteusConversations(selfTeamGroupConversations, selfUserId, conversationRepository);
 
-  const allGroupConversations = conversationRepository.getAllGroupConversations();
+  const allGroupConversations = conversationRepository.getAllGroupConversations().filter(conversation => {
+    return !conversation.isSelfUserRemoved();
+  });
   await joinUnestablishedMixedConversations(allGroupConversations, conversationRepository, selfUserId, {
     core,
   });
