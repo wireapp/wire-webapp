@@ -25,14 +25,15 @@ import {container} from 'tsyringe';
 
 import {randomUUID} from 'crypto';
 
-import {Account, MLSService} from '../core';
+import {Account} from '../core/account';
+import {MLSService} from '../core/messagingProtocols/mls/mlsService/mlsService';
 
 import {ConversationService} from '../repositories/conversation/conversationService';
 import {MLSConversation} from '../repositories/conversation/conversationSelectors';
 import {ConversationState} from '../repositories/conversation/conversationState';
 import {ConversationStatus} from '../repositories/conversation/conversationStatus';
 import {Conversation} from '../repositories/entity/conversation';
-import {User} from '../repositories/entity/user';
+import {User} from '../repositories/entity/user/user';
 import {UserState} from '../repositories/user/userState';
 import {Core} from '../service/coreSingleton';
 import {requireValueForTest} from '../page/testSupport/rootContextTestSupport';

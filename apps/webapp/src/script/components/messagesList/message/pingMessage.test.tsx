@@ -22,7 +22,7 @@ import {render} from '@testing-library/react';
 import ko from 'knockout';
 
 import {PingMessage as PingMessageEntity} from '../../../repositories/entity/message/pingMessage';
-import {ReadReceipt} from '../../../repositories/storage';
+import type {ReadReceipt} from '../../../repositories/storage/record/eventRecord';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {
   createRootContextValueForTest,

@@ -22,7 +22,7 @@ import {container} from 'tsyringe';
 
 import {LinkPreview, Mention} from '@wireapp/protocol-messaging';
 
-import {
+import type {
   ClientConversationEvent,
   CompositeMessageAddEvent,
   E2EIVerificationEvent,
@@ -34,7 +34,7 @@ import {
   MessageAddEvent,
   MultipartMessageAddEvent,
   TeamMemberLeaveEvent,
-} from './eventBuilder';
+} from './eventBuilder/eventBuilder';
 
 import {
   CONVERSATION_EVENT,
@@ -44,6 +44,7 @@ import {
 } from '../../apiClient/event/conversationEvent';
 import {ConversationError} from '../../error/conversationError';
 import {isContentMessage} from '../../guards/message';
+import type {Logger} from '../../logger/logger';
 import {CALL_MESSAGE_TYPE} from '../../message/callMessageType';
 import {MentionEntity} from '../../message/mentionEntity';
 import {MessageCategory} from '../../message/messageCategory';
@@ -51,8 +52,8 @@ import {QuoteEntity} from '../../message/quoteEntity';
 import {StatusType} from '../../message/statusType';
 import {SystemMessageType} from '../../message/systemMessageType';
 import {APIClient} from '../../service/apiClientSingleton';
-import {type Translate} from '../../util/localizerUtil';
-import {getLogger, Logger} from '../../util/logger';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
+import {getLogger} from '../../util/logger';
 import {userReactionMapToReactionMap} from '../../util/reactionUtil';
 import {toError} from '../../util/toError';
 import {isErrorWithType} from '../../util/typePredicateUtil';
@@ -99,7 +100,7 @@ import type {Text as TextAsset} from '../entity/message/text';
 import {Text} from '../entity/message/text';
 import {VerificationMessage} from '../entity/message/verificationMessage';
 import {ClientEvent} from '../event/client';
-import type {EventRecord, LegacyEventRecord, WithSender} from '../storage';
+import type {EventRecord, LegacyEventRecord, WithSender} from '../storage/record/eventRecord';
 
 type MappedMessage =
   | ContentMessage

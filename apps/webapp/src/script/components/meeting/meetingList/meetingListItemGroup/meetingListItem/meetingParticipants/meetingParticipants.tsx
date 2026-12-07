@@ -28,9 +28,9 @@ import {useMeetingParticipants} from './useMeetingParticipants';
 import type {QualifiedId} from '../../../../../../apiClient/user/qualifiedId';
 import {useApplicationContext} from '../../../../../../page/rootProvider';
 import type {Conversation} from '../../../../../../repositories/entity/conversation';
-import type {User} from '../../../../../../repositories/entity/user';
+import type {User} from '../../../../../../repositories/entity/user/user';
 import {matchQualifiedIds} from '../../../../../../util/qualifiedId';
-import {StackedAvatars} from '../../../../../avatar';
+import {StackedAvatars} from '../../../../../avatar/stackedAvatars/stackedAvatars';
 
 interface MeetingParticipantsProps {
   qualifiedConversation: QualifiedId;

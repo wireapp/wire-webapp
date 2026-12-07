@@ -7,7 +7,7 @@ import english from '../../../i18n/en-US.json';
 import {receivedMediaQuality} from '../../repositories/calling/networkQualityRating';
 import type {NetworkStatsHistoryEntry} from '../../repositories/calling/networkStatsHistory';
 import type {ParticipantNetworkSample} from '../../repositories/calling/networkStats.types';
-import {setLocale, setStrings} from '../../util/localizerUtil';
+import {setLocale, setStrings} from '../../util/localizerUtil/translate';
 
 const sample = (loss = 0, jitter = 5): ParticipantNetworkSample => {
   return {

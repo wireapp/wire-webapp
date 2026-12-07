@@ -24,15 +24,15 @@ import {act, renderHook} from '@testing-library/react';
 import {useCreateConversation} from './useCreateConversation';
 import {useCreateConversationModal} from './useCreateConversationModal';
 
-import {NonFederatingBackendsError} from '../../../../core/errors';
-import {User} from '../../../../repositories/entity/user';
+import {NonFederatingBackendsError} from '../../../../core/errors/federatedBackendsError';
+import {User} from '../../../../repositories/entity/user/user';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../page/testSupport/rootContextTestSupport';
 import {translateForTest} from '../../../../util/test/translateForTest';
 import type {MainViewModel} from '../../../../viewModel/mainViewModel';
-import {usePrimaryModalState} from '../../primaryModal';
+import {usePrimaryModalState} from '../../primaryModal/primaryModalState';
 import {withIsolatedCreateConversationTest} from './createConversationTestSupport';
 import {ConversationCreationStep} from '../types';
 import {getNonFederatingParticipantsModalCopy} from '../utils';

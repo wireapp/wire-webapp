@@ -17,10 +17,9 @@
  *
  */
 
-import {removeCurrentModal} from '../../components/modals/primaryModal';
-import {usePrimaryModalState} from '../../components/modals/primaryModal/primaryModalState';
+import {usePrimaryModalState, removeCurrentModal} from '../../components/modals/primaryModal/primaryModalState';
 import {User} from '../entity/user/user';
-import type {Translate} from '../../util/localizerUtil';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 import {translateForTest} from '../../util/test/translateForTest';
 import {createUuid} from '../../util/uuid';
 

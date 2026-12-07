@@ -17,7 +17,7 @@
  *
  */
 
-import {AddedClient} from '../../client';
+import type {AddedClient} from '../../client/registeredClient';
 
 export interface UserClientAddData {
   client: AddedClient;

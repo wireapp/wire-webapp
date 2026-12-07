@@ -24,8 +24,10 @@ import {isNonEmptyString} from '@sindresorhus/is';
 import {styles} from './e2eiCertificateDetails.styles';
 import {useCertificateDetailsModal} from './useCertificateDetailsModal';
 
-import {VerificationBadges} from '../../../../../../../components/badge';
-import {E2EIHandler, MLSStatuses, WireIdentity} from '../../../../../../../e2eIdentity';
+import {VerificationBadges} from '../../../../../../../components/badge/components/verificationBadges/verificationBadges';
+import {E2EIHandler} from '../../../../../../../e2eIdentity/e2eIdentityEnrollment';
+import type {WireIdentity} from '../../../../../../../e2eIdentity/e2eIdentityVerification';
+import {MLSStatuses} from '../../../../../../../e2eIdentity/mlsStatus';
 import {useCertificateStatus} from '../../../../../../../hooks/useCertificateStatus';
 import {Button, ButtonVariant} from '../../../../../../../uiKit/inputs/button/button';
 import {TabIndex} from '../../../../../../../uiKit/utils/enums';

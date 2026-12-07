@@ -28,12 +28,12 @@ import type {MeetingStoreState} from '../meetingStore/createMeetingStore';
 import {MeetingStoreProvider} from '../meetingStore/meetingStoreProvider';
 import {meetingSubmitErrors} from '../meetingSubmitErrors';
 import {ConversationState} from '../../../repositories/conversation/conversationState';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {TeamState} from '../../../repositories/team/teamState';
 import {UserState} from '../../../repositories/user/userState';
 import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';

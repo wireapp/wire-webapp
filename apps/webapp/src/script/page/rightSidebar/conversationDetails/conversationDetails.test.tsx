@@ -38,7 +38,7 @@ import {ConversationMapper} from '../../../repositories/conversation/conversatio
 import {ConversationRoleRepository} from '../../../repositories/conversation/conversationRoleRepository';
 import {MessageRepository} from '../../../repositories/conversation/messageRepository';
 import {Conversation} from '../../../repositories/entity/conversation';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {IntegrationRepository} from '../../../repositories/integration/integrationRepository';
 import {ServiceEntity} from '../../../repositories/integration/serviceEntity';
 import {SearchRepository} from '../../../repositories/search/searchRepository';
@@ -52,7 +52,7 @@ import {
   createRootProviderWrapperForTest,
 } from '../../testSupport/rootContextTestSupport';
 import '../../../util/test/mock/localStorageMock';
-import {translate} from '../../../util/localizerUtil';
+import {translate} from '../../../util/localizerUtil/translate';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {createUuid} from '../../../util/uuid';
 

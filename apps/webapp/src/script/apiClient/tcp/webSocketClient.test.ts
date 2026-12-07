@@ -26,10 +26,10 @@ import {ReconnectingWebsocketWallClock, WEBSOCKET_STATE, WebSocketReconnectConte
 import {noop} from 'noop-esm';
 
 import {InvalidTokenError} from '../auth/authenticationError';
-import type {AccessTokenData} from '../auth';
+import type {AccessTokenData} from '../auth/accessTokenData';
 import {MINIMUM_API_VERSION} from '../config';
-import {TEAM_EVENT} from '../event/';
-import {NetworkError} from '../http';
+import {TEAM_EVENT} from '../event/teamEvent';
+import {NetworkError} from '../http/networkError';
 import {ConsumableEvent, ConsumableNotification} from '../notification/consumableNotification';
 
 const accessTokenPayload: AccessTokenData = {

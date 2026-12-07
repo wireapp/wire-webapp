@@ -25,8 +25,8 @@ import {ConversationId} from '@wireapp/core-crypto';
 
 import {handleMLSWelcomeMessage} from './welcomeMessage';
 
-import {NotificationSource} from '../../../../../notification';
-import {MLSService, MLSServiceEvents} from '../../../mlsService';
+import {NotificationSource} from '../../../../../notification/notificationSource.types';
+import {MLSService, MLSServiceEvents} from '../../../mlsService/mlsService';
 
 const mockParams = {
   event: {

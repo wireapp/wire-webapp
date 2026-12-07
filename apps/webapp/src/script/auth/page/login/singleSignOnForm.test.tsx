@@ -21,13 +21,13 @@ import {act, fireEvent, render, waitFor} from '@testing-library/react';
 import {ClientType} from '../../../apiClient/client/clientType';
 import {IntlProvider} from 'react-intl';
 
-import {TypeUtil} from '../../../commons/util';
+import type {RecursivePartial} from '../../../commons/util/typeUtil';
 import {noop} from 'noop-esm';
 import {Provider} from 'react-redux';
 import {HashRouter as Router} from 'react-router';
 
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
   requireValueForTest,
@@ -40,7 +40,7 @@ import {Config, Configuration} from '../../../config';
 import germanMessages from '../../../../i18n/de-DE.json';
 import {configureStore} from '../../configureStore';
 import {actionRoot} from '../../module/action';
-import {AuthActionCreator} from '../../module/action/creator';
+import {AuthActionCreator} from '../../module/action/creator/authActionCreator';
 import {LabeledError} from '../../module/action/labeledError';
 import {ValidationError} from '../../module/action/validationError';
 import {initialRootState, ThunkDispatch} from '../../module/reducer';
@@ -69,7 +69,7 @@ describe('SingleSignOnForm', () => {
   });
 
   it('prefills code and disables input with initial SSO code', async () => {
-    spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
+    spyOn<{getConfig: () => RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
       FEATURE: {
         ENABLE_DOMAIN_DISCOVERY: false,
       },
@@ -103,7 +103,7 @@ describe('SingleSignOnForm', () => {
   });
 
   it('successfully logs into account with SSO code', async () => {
-    spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
+    spyOn<{getConfig: () => RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
       FEATURE: {
         ENABLE_DOMAIN_DISCOVERY: false,
       },
@@ -242,7 +242,7 @@ describe('SingleSignOnForm', () => {
   });
 
   it('shows invalid code or email error', async () => {
-    spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
+    spyOn<{getConfig: () => RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
       FEATURE: {
         ENABLE_DOMAIN_DISCOVERY: true,
       },
@@ -284,7 +284,7 @@ describe('SingleSignOnForm', () => {
   });
 
   it('disallows email when domain discovery is disabled', async () => {
-    spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
+    spyOn<{getConfig: () => RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
       FEATURE: {
         ENABLE_DOMAIN_DISCOVERY: false,
       },
@@ -326,7 +326,7 @@ describe('SingleSignOnForm', () => {
   });
 
   it('successfully redirects with registered domain and permanent client', async () => {
-    spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
+    spyOn<{getConfig: () => RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
       FEATURE: {
         ENABLE_DOMAIN_DISCOVERY: true,
       },
@@ -382,7 +382,7 @@ describe('SingleSignOnForm', () => {
   });
 
   it('successfully redirects with registered domain and temporary client', async () => {
-    spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
+    spyOn<{getConfig: () => RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
       FEATURE: {
         ENABLE_DOMAIN_DISCOVERY: true,
       },
@@ -443,7 +443,7 @@ describe('SingleSignOnForm', () => {
   });
 
   it('stores the public computer choice in the shared login data', async () => {
-    spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
+    spyOn<{getConfig: () => RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
       FEATURE: {
         ENABLE_DOMAIN_DISCOVERY: true,
       },

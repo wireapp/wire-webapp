@@ -17,7 +17,7 @@
  *
  */
 
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
 import {defaultAudioOutputId, mediaDevicesStore} from './useMediaDevicesStore';
 import {UserState} from '../user/userState';

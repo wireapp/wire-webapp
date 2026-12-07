@@ -23,7 +23,8 @@ import {readRequiredEnvironmentVariable} from '../../environment/readRequiredEnv
 import {PageManager} from '../../pageManager';
 import {connectWithUser, loginUser, logOutUser} from '../../utils/userActions';
 
-import {test, expect, LOGIN_TIMEOUT, withLogin} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test, LOGIN_TIMEOUT, withLogin} from '../../test.fixtures';
 import {
   installBrowserLogDownloadDestination,
   readBrowserLogArchive,

@@ -17,7 +17,7 @@
  *
  */
 
-import {InvitationActionCreator} from './creator';
+import {InvitationActionCreator} from './creator/invitationActionCreator';
 
 import {mockStoreFactory} from '../../util/test/mockStoreFactory';
 import {initialInvitationState} from '../reducer/inviteReducer';

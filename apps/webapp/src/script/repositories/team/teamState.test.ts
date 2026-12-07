@@ -21,7 +21,7 @@ import {UserType} from '../../apiClient/user/user';
 
 import {randomUUID} from 'crypto';
 
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {UserState} from '../user/userState';
 import {translateForTest} from '../../util/test/translateForTest';
 

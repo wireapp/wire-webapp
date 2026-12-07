@@ -19,7 +19,7 @@
 import {ListViewModel} from './listViewModel';
 
 import {SidebarTabs, useSidebarStore} from '../page/leftSidebar/panels/conversations/useSidebarStore';
-import {createExecutingFireAndForgetInvokerForTest} from '../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../commons/util/testUtils';
 import {ContentState, ListState, useAppState} from '../page/useAppState';
 import * as Router from '../router/router';
 import {translateForTest} from '../util/test/translateForTest';

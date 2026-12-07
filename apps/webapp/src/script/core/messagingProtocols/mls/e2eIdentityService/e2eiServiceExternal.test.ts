@@ -48,9 +48,9 @@ import {CoreDatabase, deleteDB, openDB} from '../../../storage/coreDb';
 import {getUUID} from '../../../test/payloadHelper';
 import {parseFullQualifiedClientId} from '../../../util/fullyQualifiedClientIdUtils';
 import {stringifyQualifiedId} from '../../../util/qualifiedIdUtil';
-import {RecurringTaskScheduler} from '../../../util/recurringTaskScheduler';
-import {TaskScheduler} from '../../../util/taskScheduler';
-import {MLSService} from '../mlsService';
+import {RecurringTaskScheduler} from '../../../util/recurringTaskScheduler/recurringTaskScheduler';
+import {TaskScheduler} from '../../../util/taskScheduler/taskScheduler';
+import {MLSService} from '../mlsService/mlsService';
 import {createMLSClientId} from '../utils/mlsId';
 import {createExecutingFireAndForgetInvokerForTest as createExecutingFireAndForgetInvokerForCoreTest} from '../../../../commons/util/testUtils';
 

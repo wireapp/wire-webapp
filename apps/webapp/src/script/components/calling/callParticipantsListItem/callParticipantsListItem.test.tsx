@@ -22,13 +22,13 @@ import {render} from '@testing-library/react';
 import {Availability} from '@wireapp/protocol-messaging';
 
 import {Participant} from '../../../repositories/calling/participant';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {ROLE} from '../../../repositories/user/userPermission';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
-import {translate} from '../../../util/localizerUtil';
+import {translate} from '../../../util/localizerUtil/translate';
 import {createUuid} from '../../../util/uuid';
 
 import {CallParticipantsListItem} from './callParticipantsListItem';

@@ -29,15 +29,17 @@ import {FileAsset} from '../../../../repositories/entity/message/fileAsset';
 import {LinkPreview} from '../../../../repositories/entity/message/linkPreview';
 import {MediumImage} from '../../../../repositories/entity/message/mediumImage';
 import {Text} from '../../../../repositories/entity/message/text';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {withThemeAndRootContext} from '../../../../auth/util/test/testUtil';
 import {MessageCategory} from '../../../../message/messageCategory';
 import {
   createRootContextValueForTest,
-  createExecutingFireAndForgetInvokerForTest,
-  expectFireAndForgetInvokerErrorsForTest,
   createRootProviderWrapperForTest,
 } from '../../../testSupport/rootContextTestSupport';
+import {
+  createExecutingFireAndForgetInvokerForTest,
+  expectFireAndForgetInvokerErrorsForTest,
+} from '../../../../commons/util/testUtils';
 import {translateForTest} from '../../../../util/test/translateForTest';
 import {createUuid} from '../../../../util/uuid';
 

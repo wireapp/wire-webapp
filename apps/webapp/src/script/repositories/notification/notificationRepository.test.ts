@@ -55,7 +55,7 @@ import {MessageTimerUpdateMessage} from '../entity/message/messageTimerUpdateMes
 import {PingMessage} from '../entity/message/pingMessage';
 import {RenameMessage} from '../entity/message/renameMessage';
 import {Text} from '../entity/message/text';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {NOTIFICATION_HANDLING_STATE} from '../event/notificationHandlingState';
 import {BrowserPermissionStatus} from '../permission/browserPermissionStatus';
 import {UserMapper} from '../user/userMapper';
@@ -67,11 +67,11 @@ import {QuoteEntity} from '../../message/quoteEntity';
 import {SystemMessageType} from '../../message/systemMessageType';
 import {ContentState, useAppState} from '../../page/useAppState';
 import {entities, payload} from '../../../../test/api/payloads';
-import type {Translate} from '../../util/localizerUtil';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 import {translateForTest} from '../../util/test/translateForTest';
 import {truncate} from '../../util/stringUtil';
 import {createUuid} from '../../util/uuid';
-import {createExecutingFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 
 import {NotificationRepository} from './notificationRepository';
 import {systemNotificationErrorKinds, type SystemNotificationApi} from '../../notification/systemNotificationTypes';

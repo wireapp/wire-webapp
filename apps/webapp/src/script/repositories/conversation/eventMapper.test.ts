@@ -26,13 +26,13 @@ import {Article, LinkPreview, Mention} from '@wireapp/protocol-messaging';
 import {createMessageAddEvent} from '../../../../test/helper/eventGenerator';
 
 import {AssetType} from '../assets/assetType';
-import {EventBuilder} from './eventBuilder';
+import {EventBuilder} from './eventBuilder/eventBuilder';
 import {Conversation} from '../entity/conversation';
 import {ContentMessage} from '../entity/message/contentMessage';
 import {VerificationMessage} from '../entity/message/verificationMessage';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {MentionEntity} from '../../message/mentionEntity';
-import {translate} from '../../util/localizerUtil';
+import {translate} from '../../util/localizerUtil/translate';
 import {arrayToBase64, sortGroupsByLastEvent} from '../../util/util';
 import {createUuid} from '../../util/uuid';
 

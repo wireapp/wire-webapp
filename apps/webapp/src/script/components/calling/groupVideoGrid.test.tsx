@@ -24,14 +24,14 @@ import {CALL_TYPE, VIDEO_STATE} from '@wireapp/avs';
 import {Call} from '../../repositories/calling/call';
 import {Participant} from '../../repositories/calling/participant';
 import {Conversation} from '../../repositories/entity/conversation';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {backgroundEffectsStore} from '../../repositories/media/useBackgroundEffectsStore';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
   requireValueForTest,
 } from '../../page/testSupport/rootContextTestSupport';
-import {translate} from '../../util/localizerUtil';
+import {translate} from '../../util/localizerUtil/translate';
 
 import {GroupVideoGrid, GroupVideoGripProps} from './groupVideoGrid';
 
@@ -39,7 +39,7 @@ import {buildMediaDevicesHandler} from '../../auth/util/test/testUtil';
 import {translateForTest} from '../../util/test/translateForTest';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 
-jest.mock('../avatar', () => {
+jest.mock('../avatar/avatar', () => {
   return {
     AVATAR_SIZE: {MEDIUM: 'medium', LARGE: 'large'},
     Avatar: () => {

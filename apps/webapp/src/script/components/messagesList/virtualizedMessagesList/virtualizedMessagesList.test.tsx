@@ -32,7 +32,7 @@ import {ConversationRepository} from '../../../repositories/conversation/convers
 import {MessageRepository} from '../../../repositories/conversation/messageRepository';
 import {Conversation} from '../../../repositories/entity/conversation';
 import {ContentMessage} from '../../../repositories/entity/message/contentMessage';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,

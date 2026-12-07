@@ -18,7 +18,8 @@
  */
 import {PageManager} from '../../pageManager';
 import {sendTextMessageToConversation} from '../../utils/userActions';
-import {test, expect, withLogin} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test, withLogin} from '../../test.fixtures';
 
 test('Channels Management', {tag: ['@TC-8752', '@crit-flow-web']}, async ({createUser, createTeam, createPage}) => {
   const conversation1 = 'Test Channel 1';

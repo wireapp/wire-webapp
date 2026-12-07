@@ -19,7 +19,7 @@
 
 import type {MeetingSubmitErrorTranslationKeys} from './meetingSubmitErrorKeys';
 
-import type {Translate} from '../../../../util/localizerUtil';
+import type {Translate} from '../../../../util/localizerUtil/translationTypes';
 import {PrimaryModal} from '../../../modals/primaryModal';
 import type {MeetingSubmitErrors} from '../../meetingSubmitErrors';
 

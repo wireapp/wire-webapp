@@ -17,7 +17,7 @@
  *
  */
 
-import {ClientType} from '../client/';
+import {ClientType} from '../client/clientType';
 
 export interface Context {
   clientId?: string;

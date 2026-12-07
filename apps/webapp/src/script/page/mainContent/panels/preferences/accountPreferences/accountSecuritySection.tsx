@@ -26,7 +26,7 @@ import {container} from 'tsyringe';
 import {Runtime} from '../../../../../commons/util/runtime';
 import {PrimaryModal} from '../../../../../components/modals/primaryModal';
 import {externalUrl, getManageTeamUrl} from '../../../../../externalRoute';
-import {User} from '../../../../../repositories/entity/user';
+import {User} from '../../../../../repositories/entity/user/user';
 import {TeamState} from '../../../../../repositories/team/teamState';
 import {AppLockState} from '../../../../../repositories/user/appLockState';
 import {FEATURES, hasAccessToFeature} from '../../../../../repositories/user/userPermission';

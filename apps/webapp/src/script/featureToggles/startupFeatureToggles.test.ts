@@ -17,8 +17,8 @@
  *
  */
 
+import {startupFeatureToggleNames as allowedStartupFeatureToggleNames} from './startupFeatureToggleNames';
 import {
-  allowedStartupFeatureToggleNames,
   createStartupFeatureTogglesFromLocationSearch,
   startupFeatureToggleQueryParameterName,
 } from './startupFeatureToggles';

@@ -23,7 +23,7 @@ import {fn, restoreAllMocks} from '@vitest/spy';
 import {act, cleanup, fireEvent, render} from '@testing-library/react';
 
 import en from '../../../i18n/en-US.json';
-import {setStrings, translate} from '../../util/localizerUtil';
+import {setStrings, translate} from '../../util/localizerUtil/translate';
 import {translateForTest} from '../../util/test/translateForTest';
 import {
   createRootContextValueForTest,

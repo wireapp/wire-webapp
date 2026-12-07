@@ -31,7 +31,8 @@ import {
   reportedDetachedErrors,
 } from './notificationsApi.mocks';
 
-import {BackendError, BackendErrorLabel} from '../../http';
+import {BackendError} from '../../http/backendError';
+import {BackendErrorLabel} from '../../http/backendErrorLabel';
 
 describe('NotificationAPI', () => {
   beforeEach(() => {

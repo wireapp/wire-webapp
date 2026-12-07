@@ -36,7 +36,7 @@ import {createUuid} from '../../../../util/uuid';
 import {CollectionDetails} from './collectionDetails';
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
 
-jest.mock('../../../../components/image', () => {
+jest.mock('../../../../components/image/image', () => {
   return {
     AssetImage: () => {
       return <div>Image</div>;

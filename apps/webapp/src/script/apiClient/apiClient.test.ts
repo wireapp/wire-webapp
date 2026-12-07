@@ -25,7 +25,7 @@ import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {Maybe} from 'true-myth';
 
-import {AccentColor} from '../commons/util';
+import {AccentColorID} from '../commons/util/accentColor';
 import {configureLogging} from '../logger/getLogger';
 import type {LogOutput} from '../logger/logOutput';
 import nock from 'nock';
@@ -35,11 +35,14 @@ import {AccessTokenData} from './auth/accessTokenData';
 import {AuthAPI} from './auth/authApi';
 import {Cookie} from './auth/cookie';
 import {CookieStore} from './auth/cookieStore';
-import {ClientType} from './client';
+import {ClientType} from './client/clientType';
 import {MINIMUM_API_VERSION} from './config';
-import {BackendErrorLabel, StatusCode} from './http';
-import {Self, SelfAPI} from './self';
-import {UserAPI, UserType} from './user';
+import {BackendErrorLabel} from './http/backendErrorLabel';
+import {StatusCodes as StatusCode} from 'http-status-codes';
+import type {Self} from './self/self';
+import {SelfAPI} from './self/selfApi';
+import {UserAPI} from './user/userApi';
+import {UserType} from './user/user';
 
 const reportedDetachedErrors: unknown[] = [];
 const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
@@ -103,7 +106,7 @@ describe('APIClient', () => {
       domain: 'example.com',
       id: '024174ec-c098-4104-9424-3849804acb78',
     },
-    accent_id: AccentColor.AccentColorID.BRIGHT_ORANGE,
+    accent_id: AccentColorID.BRIGHT_ORANGE,
     picture: [],
     name: 'Example User',
     id: '024174ec-c098-4104-9424-3849804acb78',

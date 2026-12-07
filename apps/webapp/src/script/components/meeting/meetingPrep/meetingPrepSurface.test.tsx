@@ -23,13 +23,13 @@ import {task} from 'true-myth';
 
 import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
 import {mediaDevicesStore} from '../../../repositories/media/useMediaDevicesStore';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 
 import {MeetingPrepSurface} from './meetingPrepSurface';
 import {

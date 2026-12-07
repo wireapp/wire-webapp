@@ -23,7 +23,7 @@ import '@testing-library/jest-dom';
 import {render} from '@testing-library/react';
 import {isUndefined} from '@sindresorhus/is';
 
-import type {Translate} from '../../../../util/localizerUtil';
+import type {Translate} from '../../../../util/localizerUtil/translationTypes';
 
 import {MessageContent} from './messageContent';
 import type {PrimaryModalTranslatedMessage} from '../primaryModalTranslatedMessage';

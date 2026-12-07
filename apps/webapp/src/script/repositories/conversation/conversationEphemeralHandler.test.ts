@@ -19,7 +19,7 @@
 
 import {ContentMessage} from '../entity/message/contentMessage';
 import {Text} from '../entity/message/text';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import type {EventService} from '../event/eventService';
 import {translateForTest} from '../../util/test/translateForTest';
 

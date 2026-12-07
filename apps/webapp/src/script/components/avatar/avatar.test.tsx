@@ -19,7 +19,7 @@
 
 import {fireEvent, render, waitFor} from '@testing-library/react';
 
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {ServiceEntity} from '../../repositories/integration/serviceEntity';
 import {container} from 'tsyringe';
 import {AssetRemoteData} from '../../repositories/assets/assetRemoteData';
@@ -27,10 +27,10 @@ import {AssetRepository} from '../../repositories/assets/assetRepository';
 import {viewportObserver} from '../../util/dom/viewportObserver';
 import {
   createRootContextValueForTest,
-  createExecutingFireAndForgetInvokerForTest,
   createFireAndForgetInvokerForTest,
   createRootProviderWrapperForTest,
 } from '../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 
 import {Avatar} from './avatar';
 import {translateForTest} from '../../util/test/translateForTest';

@@ -20,9 +20,9 @@
 import type {QualifiedUserClients} from '../../../apiClient/conversation/qualifiedUserClients';
 import type {ConversationEvent} from '../../../apiClient/event/conversationEvent';
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
-import type {ReactionType} from '../../../core/conversation';
+import type {ReactionType} from '../../../core/conversation/reactionType';
 import {StatusType} from '../../../message/statusType';
-import {ClientConversationEvent} from '../../conversation/eventBuilder';
+import type {ClientConversationEvent} from '../../conversation/eventBuilder/eventBuilder';
 
 export interface ReadReceipt {
   domain?: string;

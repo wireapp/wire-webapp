@@ -17,7 +17,7 @@
  *
  */
 
-import {ReactionMap} from '../repositories/storage';
+import type {ReactionMap} from '../repositories/storage/record/eventRecord';
 import {generateQualifiedId} from '../../../test/helper/userGenerator';
 
 import {addReaction, userReactionMapToReactionMap} from './reactionUtil';

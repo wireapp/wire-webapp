@@ -27,7 +27,7 @@ import {ClientItem} from './clientItem';
 
 import {ClientType} from '../../apiClient/client/clientType';
 import type {RegisteredClient} from '../../apiClient/client/registeredClient';
-import {UrlUtil} from '../../commons/util';
+import {hasURLParameter} from '../../commons/util/urlUtil';
 import {useApplicationContext} from '../../page/rootProvider';
 import {Loading} from '../../uiKit/dataDisplay/loading/loading';
 import {ContainerXS} from '../../uiKit/layout/container/container';
@@ -60,7 +60,7 @@ const ClientListComponent: FunctionComponent<Props & ConnectedProps & DispatchPr
   const {fireAndForgetInvoker} = useApplicationContext();
   const navigate = useNavigate();
   const [showLoading, setShowLoading] = useState(false);
-  const isOauth = UrlUtil.hasURLParameter(QUERY_KEY.SCOPE, getOAuthQueryString(window.location));
+  const isOauth = hasURLParameter(QUERY_KEY.SCOPE, getOAuthQueryString(window.location));
   const [currentlySelectedClient, setCurrentlySelectedClient] = useState<string | null>(null);
   const [sortedClients, setSortedClients] = useState(permanentClients);
 

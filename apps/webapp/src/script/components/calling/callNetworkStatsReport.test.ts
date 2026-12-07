@@ -3,7 +3,7 @@ import {createCallNetworkStatsReport, downloadCallNetworkStatsReport} from './ca
 import {Participant} from '../../repositories/calling/participant';
 import type {ParticipantNetworkSample} from '../../repositories/calling/networkStats.types';
 import {NETWORK_STATS_HISTORY_WINDOW_MS} from '../../repositories/calling/networkStatsHistory';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {translateForTest} from '../../util/test/translateForTest';
 
 describe('network statistics report', () => {

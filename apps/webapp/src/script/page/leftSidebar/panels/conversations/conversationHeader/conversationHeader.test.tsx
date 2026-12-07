@@ -24,7 +24,7 @@ import {act, render, screen} from '@testing-library/react';
 
 import {createDeterministicClock, type DeterministicClock} from '@enormora/clock/deterministic-clock';
 
-import {User} from '../../../../../repositories/entity/user';
+import {User} from '../../../../../repositories/entity/user/user';
 import {withThemeAndRootContext} from '../../../../../auth/util/test/testUtil';
 import {translateForTest} from '../../../../../util/test/translateForTest';
 import {

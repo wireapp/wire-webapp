@@ -20,7 +20,8 @@
 import {PageManager} from '../../pageManager';
 import {createGroup, sendTextMessageToConversation} from '../../utils/userActions';
 
-import {test, expect, withLogin} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test, withLogin} from '../../test.fixtures';
 
 // Generating test data
 const conversationName = 'Test Conversation';

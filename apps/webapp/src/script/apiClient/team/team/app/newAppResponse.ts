@@ -17,7 +17,7 @@
  *
  */
 
-import {User} from '../../../user';
+import type {User} from '../../../user/user';
 
 export interface NewAppResponse {
   cookie: string;

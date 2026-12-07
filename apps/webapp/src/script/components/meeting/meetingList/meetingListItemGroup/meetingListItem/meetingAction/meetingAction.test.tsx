@@ -31,7 +31,7 @@ import type {MeetingInstance} from '../../../../types/meetingInstance';
 import type {MeetingSeries} from '../../../../types/meetingSeries';
 import type {CallingRepository} from '../../../../../../repositories/calling/callingRepository';
 import type {ConversationRepository} from '../../../../../../repositories/conversation/conversationRepository';
-import {User} from '../../../../../../repositories/entity/user';
+import {User} from '../../../../../../repositories/entity/user/user';
 import type {MeetingsRepository} from '../../../../../../repositories/meetings/meetingsRepository';
 import {translateForTest} from '../../../../../../util/test/translateForTest';
 import {

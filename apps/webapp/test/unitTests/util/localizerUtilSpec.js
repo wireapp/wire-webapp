@@ -17,7 +17,8 @@
  *
  */
 
-import {getSelfName, translate, setStrings, joinNames} from '../../../src/script/util/localizerUtil';
+import {getSelfName, joinNames} from '../../../src/script/util/localizerUtil/userName';
+import {translate, setStrings} from '../../../src/script/util/localizerUtil/translate';
 
 describe('LocalizerUtil', () => {
   describe('translate', () => {

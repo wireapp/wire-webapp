@@ -27,7 +27,7 @@ import {CellsRepository} from '../repositories/cells/cellsRepository';
 import {ConnectionRepository} from '../repositories/connection/connectionRepository';
 import {ConversationRepository} from '../repositories/conversation/conversationRepository';
 import {MessageRepository} from '../repositories/conversation/messageRepository';
-import {User} from '../repositories/entity/user';
+import {User} from '../repositories/entity/user/user';
 import {IntegrationRepository} from '../repositories/integration/integrationRepository';
 import {SelfRepository} from '../repositories/self/selfRepository';
 import {TeamState} from '../repositories/team/teamState';
@@ -37,7 +37,7 @@ import {
   createExecutingFireAndForgetInvokerForTest,
   expectFireAndForgetInvokerErrorsForTest,
 } from '../commons/util/testUtils';
-import type {Translate} from '../util/localizerUtil';
+import type {Translate} from '../util/localizerUtil/translationTypes';
 import {translateForTest} from '../util/test/translateForTest';
 import {createUuid} from '../util/uuid';
 

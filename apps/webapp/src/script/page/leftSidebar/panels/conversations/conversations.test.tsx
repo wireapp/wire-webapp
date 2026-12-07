@@ -33,7 +33,7 @@ import {WebAppEvents} from '../../../../webAppEvents';
 import {CallState} from '../../../../repositories/calling/callState';
 import {ConversationRepository} from '../../../../repositories/conversation/conversationRepository';
 import {Conversation} from '../../../../repositories/entity/conversation';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {ConversationState} from '../../../../repositories/conversation/conversationState';
 import {SearchRepository} from '../../../../repositories/search/searchRepository';
 import {UserRepository} from '../../../../repositories/user/userRepository';
@@ -46,7 +46,7 @@ import {ContentState, ListState, useAppState} from '../../../useAppState';
 import * as Router from '../../../../router/router';
 import {TestFactory} from '../../../../../../test/helper/testFactory';
 
-import {Conversations, shouldClearDeepLinkForTab} from './';
+import {Conversations, shouldClearDeepLinkForTab} from './conversations';
 import {SidebarTabs, useSidebarStore} from './useSidebarStore';
 import {translateForTest} from '../../../../util/test/translateForTest';
 

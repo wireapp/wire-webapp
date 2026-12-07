@@ -26,7 +26,7 @@ import {NOTIFICATION_STATE} from '../../../../repositories/conversation/notifica
 import {Conversation} from '../../../../repositories/entity/conversation';
 import {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
 import {Text} from '../../../../repositories/entity/message/text';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,

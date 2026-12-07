@@ -20,7 +20,7 @@
 import {act, render} from '@testing-library/react';
 
 import {SeekBar} from './seekBar';
-import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../../commons/util/testUtils';
 
 const createAudioElement = (currentTime: number, maxTime: number): HTMLAudioElement => {
   const audioElement = document.createElement('audio');

@@ -31,9 +31,11 @@ import {AxiosHeaders, AxiosResponse} from 'axios';
 import {BackendErrorLabel} from './backendErrorLabel';
 import {HttpClient} from './httpClient';
 
-import {AccessTokenStore, AuthAPI} from '../auth';
+import {AccessTokenStore} from '../auth/accessTokenStore';
+import {AuthAPI} from '../auth/authApi';
 
-import {BackendError, StatusCode} from '.';
+import {BackendError} from './backendError';
+import {StatusCodes as StatusCode} from 'http-status-codes';
 
 type ClearTimeoutMock = Mock<(timeoutIdentifier: ReturnType<typeof globalThis.setTimeout>) => void>;
 type SetTimeoutMock = Mock<

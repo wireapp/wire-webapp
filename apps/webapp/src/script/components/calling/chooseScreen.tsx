@@ -24,7 +24,7 @@ import {container} from 'tsyringe';
 
 import {useApplicationContext} from '../../page/rootProvider';
 import {CallingViewMode, CallState} from '../../repositories/calling/callState';
-import {ElectronDesktopCapturerSource} from '../../repositories/media/mediaDevicesHandler';
+import type {ElectronDesktopCapturerSource} from '../../repositories/media/desktopCapturerSource';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {KEY} from '../../util/keyboardUtil';
 import {captureModalFocusContext} from '../../util/modalFocusUtil';

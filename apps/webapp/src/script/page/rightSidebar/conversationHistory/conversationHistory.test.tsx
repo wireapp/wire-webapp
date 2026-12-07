@@ -20,7 +20,7 @@
 import {render, screen} from '@testing-library/react';
 import {container} from 'tsyringe';
 
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {TeamState} from '../../../repositories/team/teamState';
 import {withTheme} from '../../../auth/util/test/testUtil';
 import {

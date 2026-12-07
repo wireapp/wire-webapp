@@ -21,8 +21,8 @@ import {renderHook} from '@testing-library/react';
 
 import type {CellsRepository} from '../../../../../repositories/cells/cellsRepository';
 import type {ConversationRepository} from '../../../../../repositories/conversation/conversationRepository';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../../page/testSupport/rootContextTestSupport';

@@ -27,7 +27,7 @@ import type {MeetingServiceDeps} from '../../meetingStore/meetingStoreDeps';
 import {meetingSubmitErrors} from '../../meetingSubmitErrors';
 import type {ConversationRepository} from '../../../../repositories/conversation/conversationRepository';
 import {Conversation} from '../../../../repositories/entity/conversation';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import type {MeetingsRepository} from '../../../../repositories/meetings/meetingsRepository';
 import {translateForTest} from '../../../../util/test/translateForTest';
 import {unwrapErr} from '../../../../util/test/resultTestSupport';

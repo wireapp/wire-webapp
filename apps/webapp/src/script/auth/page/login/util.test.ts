@@ -25,7 +25,7 @@ import {StatusCodes} from 'http-status-codes';
 import {Dispatch} from 'redux';
 
 import {APIClient} from '../../../service/apiClientSingleton';
-import {createExecutingFireAndForgetInvokerForTest} from '../../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 
 import {actionRoot as ROOT_ACTIONS} from '../../module/action';

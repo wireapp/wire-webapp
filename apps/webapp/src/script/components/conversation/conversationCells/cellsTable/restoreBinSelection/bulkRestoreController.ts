@@ -34,7 +34,7 @@ import {createBulkJobPollingPolicy} from '../../common/cellsBackgroundActionPoll
 import {getCellsApiPath} from '../../common/getCellsApiPath/getCellsApiPath';
 import {RECYCLE_BIN_PATH} from '../../common/recycleBin/recycleBin';
 import type {BackgroundActionObservation} from '../../sharedDriveBackgroundActionController';
-import type {SharedDriveMoveStatus, SharedDriveMoveStatusKind} from '../../sharedDriveUploadStatusContext';
+import type {SharedDriveMoveStatus, SharedDriveMoveStatusKind} from '../../sharedDriveMoveStatus';
 
 const REVIEW_REFRESH_DEADLINE_MS = 20_000;
 

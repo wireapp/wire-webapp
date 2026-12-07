@@ -25,8 +25,8 @@ import {RestNode, RestNodeCollection} from 'cells-sdk-ts';
 import {CellsRepository} from '../../../repositories/cells/cellsRepository';
 import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
 import {UserRepository} from '../../../repositories/user/userRepository';
-import {createExecutingFireAndForgetInvokerForTest} from '../../../page/testSupport/rootContextTestSupport';
-import type {Logger} from '../../../util/logger';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
+import type {Logger} from '../../../logger/logger';
 
 import {useSearchCellsNodes} from './useSearchCellsNodes';
 

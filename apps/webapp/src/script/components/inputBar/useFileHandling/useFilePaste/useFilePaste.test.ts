@@ -20,7 +20,7 @@
 import {act, renderHook} from '@testing-library/react';
 
 import * as checkFileSharingPermissionModule from '../../../conversation/utils/checkFileSharingPermission';
-import type {Translate} from '../../../../util/localizerUtil';
+import type {Translate} from '../../../../util/localizerUtil/translationTypes';
 import * as TimeUtil from '../../../../util/timeUtil';
 
 import {useFilePaste} from './useFilePaste';

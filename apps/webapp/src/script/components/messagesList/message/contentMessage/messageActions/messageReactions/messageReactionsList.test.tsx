@@ -21,15 +21,15 @@ import {act, fireEvent, render, waitFor, within, type RenderResult} from '@testi
 import type {ReactNode} from 'react';
 import {fn} from '@vitest/spy';
 
-import {User} from '../../../../../../repositories/entity/user';
-import type {ReactionMap} from '../../../../../../repositories/storage';
+import {User} from '../../../../../../repositories/entity/user/user';
+import type {ReactionMap} from '../../../../../../repositories/storage/record/eventRecord';
 import {StyledApp} from '../../../../../../uiKit/layout/styledApp/styledApp';
 import {THEME_ID} from '../../../../../../uiKit/identity/theme/theme';
 import {generateQualifiedId} from '../../../../../../../../test/helper/userGenerator';
-import type {Translate} from '../../../../../../util/localizerUtil';
+import type {Translate} from '../../../../../../util/localizerUtil/translationTypes';
 import {translateForTest} from '../../../../../../util/test/translateForTest';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../../../page/testSupport/rootContextTestSupport';

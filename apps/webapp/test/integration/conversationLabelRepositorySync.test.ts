@@ -27,7 +27,7 @@ import {
 } from '../../src/script/repositories/conversation/conversationLabelRepository';
 import {Conversation} from '../../src/script/repositories/entity/conversation';
 import {PropertiesService} from '../../src/script/repositories/properties/propertiesService';
-import {translate} from '../../src/script/util/localizerUtil';
+import {translate} from '../../src/script/util/localizerUtil/translate';
 import {createUuid} from '../../src/script/util/uuid';
 import {createExecutingFireAndForgetInvokerForTest} from '../../src/script/commons/util/testUtils';
 

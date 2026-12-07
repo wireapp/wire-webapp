@@ -18,7 +18,8 @@
  */
 
 import {StorageError} from '../../../src/script/error/storageError';
-import {StorageSchemata, StorageService} from '../../../src/script/repositories/storage/';
+import {StorageSchemata} from '../../../src/script/repositories/storage/storageSchemata';
+import {StorageService} from '../../../src/script/repositories/storage/storageService';
 
 describe('StorageRepository', () => {
   describe('save', () => {

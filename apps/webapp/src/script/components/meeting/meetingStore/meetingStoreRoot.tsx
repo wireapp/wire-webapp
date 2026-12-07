@@ -32,7 +32,7 @@ import {subscribeToMeetingLifecycleEvents} from './subscribeToMeetingLifecycleEv
 import {createBrowserSystemNotificationApi} from '../../../browser/notification/createSystemNotificationApiFromBrowserNotification';
 import {useApplicationContext} from '../../../page/rootProvider';
 import {UserState} from '../../../repositories/user/userState';
-import {ThemeProvider} from '../../../uiKit';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
 import {getLogger} from '../../../util/logger';
 import {formatTimeShort} from '../../../util/timeUtil';
 import {useMeetingsFeatureFlag} from '../../../util/useMeetingsFeatureFlag';

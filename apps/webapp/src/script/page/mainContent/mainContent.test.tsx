@@ -19,9 +19,10 @@
 
 import {act, render, screen, waitFor} from '@testing-library/react';
 
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import type {AppLockRepository} from '../../repositories/user/appLockRepository';
-import {ElectronDesktopCapturerSource, MediaDevicesHandler} from '../../repositories/media/mediaDevicesHandler';
+import type {ElectronDesktopCapturerSource} from '../../repositories/media/desktopCapturerSource';
+import {MediaDevicesHandler} from '../../repositories/media/mediaDevicesHandler';
 import {ContentViewModel} from '../../viewModel/contentViewModel';
 import {translateForTest} from '../../util/test/translateForTest';
 

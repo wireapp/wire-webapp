@@ -25,8 +25,8 @@ import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList
 import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
 import {Conversation} from '../../../repositories/entity/conversation';
 import {Message} from '../../../repositories/entity/message/message';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';

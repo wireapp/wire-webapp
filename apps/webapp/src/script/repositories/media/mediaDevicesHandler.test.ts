@@ -22,10 +22,8 @@ import {fn, restoreAllMocks, spyOn, type Mock} from '@vitest/spy';
 import {MediaDeviceType} from './mediaDeviceType';
 import {MediaDevicesHandler} from './mediaDevicesHandler';
 import {isUndefined} from '@sindresorhus/is';
-import {
-  createExecutingFireAndForgetInvokerForTest,
-  requireValueForTest,
-} from '../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
+import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
 import {mediaDevicesStore} from './useMediaDevicesStore';
 import {loadValue, storeValue} from '../../util/storageUtil';
 

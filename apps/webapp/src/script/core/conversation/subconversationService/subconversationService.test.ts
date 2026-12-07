@@ -25,14 +25,14 @@ import {nodePlatform} from '../../../apiClient/shims/node/platform';
 import {Subconversation, SUBCONVERSATION_ID} from '../../../apiClient/conversation/subconversation';
 import {BackendError} from '../../../apiClient/http/backendError';
 import {BackendErrorLabel} from '../../../apiClient/http/backendErrorLabel';
-import {StatusCode} from '../../../apiClient/http';
+import {StatusCodes as StatusCode} from 'http-status-codes';
 import {QualifiedId} from '../../../apiClient/user/qualifiedId';
 
 import {APIClient} from '../../../apiClient/apiClient';
 
 import {SubconversationService} from './subconversationService';
 
-import {MLSService, MLSServiceEvents} from '../../messagingProtocols/mls';
+import {MLSService, MLSServiceEvents} from '../../messagingProtocols/mls/mlsService/mlsService';
 import {CoreDatabase, deleteDB, openDB} from '../../storage/coreDb';
 import {constructFullyQualifiedClientId} from '../../util/fullyQualifiedClientIdUtils';
 import {createExecutingFireAndForgetInvokerForTest as createExecutingFireAndForgetInvokerForCoreTest} from '../../../commons/util/testUtils';

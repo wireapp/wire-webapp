@@ -22,13 +22,9 @@ import {setHas} from 'ts-extras';
 
 import {StartupFeatureToggleName, startupFeatureToggleNames} from './startupFeatureToggleNames';
 
-export type {StartupFeatureToggleName} from './startupFeatureToggleNames';
-
 export const startupFeatureToggleQueryParameterName = 'enabled-features';
 
-export const allowedStartupFeatureToggleNames = startupFeatureToggleNames;
-
-const allowedStartupFeatureToggleNameSet = new Set<StartupFeatureToggleName>(allowedStartupFeatureToggleNames);
+const allowedStartupFeatureToggleNameSet = new Set<StartupFeatureToggleName>(startupFeatureToggleNames);
 
 export type StartupFeatureToggles = {
   readonly isFeatureToggleEnabled: (featureToggleName: StartupFeatureToggleName) => boolean;

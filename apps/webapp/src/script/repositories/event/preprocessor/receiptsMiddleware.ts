@@ -21,12 +21,13 @@ import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isTruthy} from '@sindresorhus/is';
 
 import {RECEIPT_MODE} from '../../../apiClient/conversation/data/conversationReceiptModeUpdateData';
+import type {Logger} from '../../../logger/logger';
 import {StatusType} from '../../../message/statusType';
-import {getLogger, Logger} from '../../../util/logger';
+import {getLogger} from '../../../util/logger';
 import type {ConversationRepository} from '../../conversation/conversationRepository';
 import {supportsReadReceipts} from '../../conversation/conversationSelectors';
-import {ConfirmationEvent} from '../../conversation/eventBuilder';
-import {User} from '../../entity/user';
+import type {ConfirmationEvent} from '../../conversation/eventBuilder/eventBuilder';
+import {User} from '../../entity/user/user';
 import type {EventRecord} from '../../storage/record/eventRecord';
 import {ClientEvent} from '../client';
 import {EventMiddleware, IncomingEvent} from '../eventProcessor';

@@ -18,9 +18,11 @@
  */
 
 import {fn, spyOn} from '@vitest/spy';
-import {User} from '../repositories/entity/user';
+import {User} from '../repositories/entity/user/user';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
-import {Declension, translate, getSelfName, getUserName} from './localizerUtil';
+import {Declension} from './localizerUtil/localizerUtil.types';
+import {translate} from './localizerUtil/translate';
+import {getSelfName, getUserName} from './localizerUtil/userName';
 
 import {escapeRegex, safeWindowOpen} from './sanitizationUtil';
 import {translateForTest} from './test/translateForTest';

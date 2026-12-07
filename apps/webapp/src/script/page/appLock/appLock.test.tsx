@@ -25,7 +25,7 @@ import ko from 'knockout';
 import {WebAppEvents} from '../../webAppEvents';
 
 import en from '../../../i18n/en-US.json';
-import type {ClientRepository} from '../../repositories/client';
+import type {ClientRepository} from '../../repositories/client/clientRepository';
 import {User} from '../../repositories/entity/user/user';
 import {TeamState} from '../../repositories/team/teamState';
 import {AppLockCrypto, AppLockRepository} from '../../repositories/user/appLockRepository';
@@ -33,7 +33,7 @@ import {AppLockState} from '../../repositories/user/appLockState';
 import {UserState} from '../../repositories/user/userState';
 import {withTheme, withThemeAndRootContext} from '../../auth/util/test/testUtil';
 import {createRootContextValueForTest, createRootProviderWrapperForTest} from '../testSupport/rootContextTestSupport';
-import {setStrings, translate} from '../../util/localizerUtil';
+import {setStrings, translate} from '../../util/localizerUtil/translate';
 import {translateForTest} from '../../util/test/translateForTest';
 import {createUuid} from '../../util/uuid';
 

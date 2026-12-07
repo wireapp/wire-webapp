@@ -23,7 +23,7 @@ import {JobsTaskStatus} from 'cells-sdk-ts';
 import {waitFor} from '@testing-library/react';
 import {noop} from 'noop-esm';
 import {Maybe, Task, task} from 'true-myth';
-import {createExecutingFireAndForgetInvokerForTest} from '../../../../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../commons/util/testUtils';
 
 import {pollCellsBackgroundActionJobs, type CellsBackgroundActionPollingOptions} from './cellsBackgroundActionPolling';
 

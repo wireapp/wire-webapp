@@ -21,16 +21,16 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 
 import type {Clock} from '@enormora/clock/clock';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {StatusCodes as StatusCode} from 'http-status-codes';
 import {maybe} from 'true-myth';
 
-import {StatusCode} from '../../../../apiClient/http';
 import {BackendError} from '../../../../apiClient/http/backendError';
 import type {CellsRepository} from '../../../../repositories/cells/cellsRepository';
 import {
   checkCellsBackgroundActionJobs,
   getCellsBackgroundActionEvidence,
 } from '../common/cellsBackgroundActionPolling/cellsBackgroundActionJobs';
-import type {SharedDriveMoveStatus, SharedDriveMoveStatusKind} from '../sharedDriveUploadStatusContext';
+import type {SharedDriveMoveStatus, SharedDriveMoveStatusKind} from '../sharedDriveMoveStatus';
 
 const PERMANENT_DELETE_RECONCILIATION_INTERVAL_MS = 1000;
 const PERMANENT_DELETE_RECONCILIATION_TIMEOUT_MS = 20_000;

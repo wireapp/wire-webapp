@@ -37,9 +37,9 @@ import {ContextMenuEntry, showContextMenu} from '../../../../ui/contextMenu';
 import {Tooltip} from '../../../../uiKit/dataDisplay/tooltip/tooltip';
 import {useKoSubscribableChildren} from '../../../../util/componentUtil';
 import {sortUsersByPriority} from '../../../../util/stringUtil';
-import {FadingScrollbar} from '../../../fadingScrollbar';
+import {FadingScrollbar} from '../../../fadingScrollbar/fadingScrollbar';
 import * as Icon from '../../../icon';
-import {CallParticipantsListItem} from '../../callParticipantsListItem';
+import {CallParticipantsListItem} from '../../callParticipantsListItem/callParticipantsListItem';
 import {NetworkStatsSignal} from '../../networkStatsSignal';
 import {ParticipantNetworkStats} from '../../participantNetworkStats';
 

@@ -21,7 +21,7 @@ import type {Self} from '../../../apiClient/self/self';
 import {fn} from '@vitest/spy';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 
-import {SelfActionCreator} from './creator/';
+import {SelfActionCreator} from './creator/selfActionCreator';
 import {toError} from '../../../util/toError';
 
 import {mockStoreFactory} from '../../util/test/mockStoreFactory';

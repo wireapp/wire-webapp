@@ -17,10 +17,10 @@
  *
  */
 
-import {Locator} from '@playwright/test';
+import {expect, Locator} from '@playwright/test';
 import {User} from '../../data/user';
 import {PageManager} from '../../pageManager';
-import {test, expect, withLogin} from '../../test.fixtures';
+import {test, withLogin} from '../../test.fixtures';
 import {connectWithUser, createGroup} from '../../utils/userActions';
 
 test.describe('Self Deleting Messages', () => {

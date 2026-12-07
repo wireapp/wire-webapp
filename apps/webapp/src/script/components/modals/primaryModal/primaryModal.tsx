@@ -39,14 +39,14 @@ import {usePrimaryModalState, showNextModalInQueue, defaultContent, removeCurren
 import {ButtonAction, PrimaryModalType} from './primaryModalTypes';
 import {SecondaryButton} from './secondaryButton/secondaryButton';
 
-import {ValidationUtil} from '../../../commons/util';
+import {getNewPasswordPattern} from '../../../commons/util/validationUtil';
 import {Config} from '../../../config';
 import {ErrorMessage} from '../../../uiKit/inputs/errorMessage/errorMessage';
 import {isEnterKey, isEscapeKey} from '../../../util/keyboardUtil';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {isValidPassword} from '../../../util/stringUtil';
-import {CopyToClipboardButton} from '../../copyToClipboardButton';
-import {FadingScrollbar} from '../../fadingScrollbar';
+import {CopyToClipboardButton} from '../../copyToClipboardButton/copyToClipboardButton';
+import {FadingScrollbar} from '../../fadingScrollbar/fadingScrollbar';
 
 interface PrimaryModalComponentProps {
   readonly translate: Translate;
@@ -151,9 +151,7 @@ export const PrimaryModalComponent: FC<PrimaryModalComponentProps> = (properties
     return isValidPassword(password);
   };
 
-  const passwordRegex = new RegExp(
-    ValidationUtil.getNewPasswordPattern(Config.getConfig().NEW_PASSWORD_MINIMUM_LENGTH),
-  );
+  const passwordRegex = new RegExp(getNewPasswordPattern(Config.getConfig().NEW_PASSWORD_MINIMUM_LENGTH));
   const actionEnabled = isPasswordRequired ? isPasswordOptional() : true;
   const inputActionEnabled = !isInput || inputValue.trim().length > 0;
 

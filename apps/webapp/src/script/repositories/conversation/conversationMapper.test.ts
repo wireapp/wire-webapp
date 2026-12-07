@@ -40,7 +40,7 @@ import ko from 'knockout';
 import {Conversation} from '../entity/conversation';
 import {ContentMessage} from '../entity/message/contentMessage';
 import {BaseError} from '../../error/baseError';
-import {translate} from '../../util/localizerUtil';
+import {translate} from '../../util/localizerUtil/translate';
 import {createUuid} from '../../util/uuid';
 
 import {ACCESS_STATE} from './accessState';

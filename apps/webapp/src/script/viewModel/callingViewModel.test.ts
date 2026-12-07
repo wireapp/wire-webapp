@@ -32,8 +32,8 @@ import {LEAVE_CALL_REASON} from '../repositories/calling/enum/leaveCallReason';
 import {DesktopScreenShareMenu} from '../repositories/calling/callState';
 import type {Participant} from '../repositories/calling/participant';
 import {Conversation} from '../repositories/entity/conversation';
-import type {ElectronDesktopCapturerSource} from '../repositories/media/mediaDevicesHandler';
-import {type Translate} from '../util/localizerUtil';
+import type {ElectronDesktopCapturerSource} from '../repositories/media/desktopCapturerSource';
+import type {Translate} from '../util/localizerUtil/translationTypes';
 import {createUuid} from '../util/uuid';
 
 import {

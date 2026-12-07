@@ -25,7 +25,7 @@ import {QualifiedUserClients} from '../../apiClient/conversation/qualifiedUserCl
 import {sendMessage} from '../conversation/message/messageSender';
 import {MessageService} from '../conversation/message/messageService';
 import {flattenUserMap} from '../conversation/message/userClientsUtil';
-import {ProteusService} from '../messagingProtocols/proteus';
+import {ProteusService} from '../messagingProtocols/proteus/proteusService/proteusService';
 
 export class BroadcastService {
   private readonly messageService: MessageService;

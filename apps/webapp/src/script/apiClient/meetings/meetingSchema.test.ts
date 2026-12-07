@@ -28,7 +28,7 @@ import {
   Conversation as BackendConversation,
 } from '../conversation/conversation';
 import type {ValidatedMeetingConversation} from '../conversation/conversationSchema';
-import {CONVERSATION_PROTOCOL} from '../team';
+import {CONVERSATION_PROTOCOL} from '../team/feature/featureList.types';
 import {MeetingRecurrenceFrequency} from './meetingRecurrence';
 import {meetingSchema, meetingWithConversationSchema, meetingsListResponseSchema} from './meetingSchema';
 

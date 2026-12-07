@@ -19,8 +19,8 @@
 
 import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 
-import {User} from '../../../repositories/entity/user';
-import {createExecutingFireAndForgetInvokerForTest} from '../../../page/testSupport/rootContextTestSupport';
+import {User} from '../../../repositories/entity/user/user';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
 import {translateForTest} from '../../../util/test/translateForTest';
 

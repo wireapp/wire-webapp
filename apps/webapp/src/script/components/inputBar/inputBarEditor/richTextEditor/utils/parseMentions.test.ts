@@ -18,7 +18,7 @@
 
 import {$createParagraphNode, $createTextNode, $getRoot} from 'lexical';
 
-import {User} from '../../../../../repositories/entity/user';
+import {User} from '../../../../../repositories/entity/user/user';
 import {translateForTest} from '../../../../../util/test/translateForTest';
 
 import {

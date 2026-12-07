@@ -25,7 +25,7 @@ import {SidebarTabs, useSidebarStore} from '../page/leftSidebar/panels/conversat
 import {
   createExecutingFireAndForgetInvokerForTest,
   expectFireAndForgetInvokerErrorsForTest,
-} from '../page/testSupport/rootContextTestSupport';
+} from '../commons/util/testUtils';
 
 import {configureRouterClock, configureRoutes, navigate, setHistoryParam} from './router';
 

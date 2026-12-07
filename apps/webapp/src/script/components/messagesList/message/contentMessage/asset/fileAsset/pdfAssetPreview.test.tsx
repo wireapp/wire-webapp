@@ -34,10 +34,10 @@ import {AssetRemoteData} from '../../../../../../repositories/assets/assetRemote
 import {translateForTest} from '../../../../../../util/test/translateForTest';
 import {
   createRootContextValueForTest,
-  createExecutingFireAndForgetInvokerForTest,
   createRootProviderWrapperForTest,
   requireValueForTest,
 } from '../../../../../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../commons/util/testUtils';
 
 const png = new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], {type: 'application/octet-stream'});
 const pdf = new Blob(['%PDF-1.7\nvalid test PDF'], {type: 'application/octet-stream'});

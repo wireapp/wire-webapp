@@ -22,9 +22,9 @@ import {type FunctionComponent} from 'react';
 
 import {ThemeProvider as EmotionThemeProvider} from '@emotion/react';
 
-import {COLOR} from '../colors';
-import {COLOR_V2, BASE_DARK_COLOR, BASE_LIGHT_COLOR} from '../colorsV2';
-import {fontSizes} from '../sizes';
+import {COLOR} from '../colors/colors';
+import {COLOR_V2, BASE_DARK_COLOR, BASE_LIGHT_COLOR} from '../colorsV2/colorsV2';
+import {fontSizes} from '../sizes/sizes';
 
 export enum THEME_ID {
   DARK = 'THEME_DARK',

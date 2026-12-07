@@ -30,7 +30,7 @@ import type {AudioRepository} from '../repositories/audio/audioRepository';
 import type {BackupRepository} from '../repositories/backup/backupRepository';
 import type {CallingRepository} from '../repositories/calling/callingRepository';
 import {CellsRepository} from '../repositories/cells/cellsRepository';
-import type {ClientRepository} from '../repositories/client';
+import type {ClientRepository} from '../repositories/client/clientRepository';
 import type {ConnectionRepository} from '../repositories/connection/connectionRepository';
 import type {ConversationRepository} from '../repositories/conversation/conversationRepository';
 import type {MessageRepository} from '../repositories/conversation/messageRepository';
@@ -47,7 +47,7 @@ import type {PreferenceNotificationRepository} from '../repositories/notificatio
 import type {PropertiesRepository} from '../repositories/properties/propertiesRepository';
 import type {SearchRepository} from '../repositories/search/searchRepository';
 import type {SelfRepository} from '../repositories/self/selfRepository';
-import type {StorageRepository} from '../repositories/storage';
+import type {StorageRepository} from '../repositories/storage/storageRepository';
 import type {TeamRepository} from '../repositories/team/teamRepository';
 import {TeamState} from '../repositories/team/teamState';
 import type {EventTrackingRepository} from '../repositories/tracking/eventTrackingRepository';
@@ -55,7 +55,7 @@ import type {UserRepository} from '../repositories/user/userRepository';
 import {UserState} from '../repositories/user/userState';
 import {Core} from '../service/coreSingleton';
 import type {ServerTimeHandler} from '../time/serverTimeHandler';
-import {type Translate} from '../util/localizerUtil';
+import type {Translate} from '../util/localizerUtil/translationTypes';
 
 type MainViewModelPanelConfig = {BREAKPOINT: number; WIDTH: number};
 type MainViewModelConfig = {PANEL: MainViewModelPanelConfig};

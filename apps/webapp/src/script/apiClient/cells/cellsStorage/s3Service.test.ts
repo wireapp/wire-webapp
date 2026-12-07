@@ -35,7 +35,7 @@ import {CellsStorageError} from './cellsStorage';
 import {createAbortableXhrHttpHandler, MAX_QUEUE_SIZE, PART_SIZE, S3Service} from './s3Service';
 
 import {AccessTokenStore} from '../../auth/accessTokenStore';
-import {HttpClient} from '../../http';
+import {HttpClient} from '../../http/httpClient';
 import {cellsConfigMock} from '../../mocks/cells';
 import {nodePlatform} from '../../shims/node/platform';
 import {CellsAPI} from '../cellsApi';

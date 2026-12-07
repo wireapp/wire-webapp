@@ -23,7 +23,7 @@ import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {TopContact} from './topPeople/topContact';
 
-import {User} from '../../../../../repositories/entity/user';
+import {User} from '../../../../../repositories/entity/user/user';
 
 const defaultTopPeopleLimit = 9;
 

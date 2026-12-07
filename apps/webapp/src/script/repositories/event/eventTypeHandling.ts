@@ -20,7 +20,7 @@
 import {ClientEvent} from './client';
 
 import {CONVERSATION_EVENT, ConversationEvent} from '../../apiClient/event/conversationEvent';
-import {ClientConversationEvent} from '../conversation/eventBuilder';
+import type {ClientConversationEvent} from '../conversation/eventBuilder/eventBuilder';
 
 export function eventShouldBeStored(event: {type: any}): event is ClientConversationEvent | ConversationEvent {
   return EventTypeHandling.STORE.includes(event.type);

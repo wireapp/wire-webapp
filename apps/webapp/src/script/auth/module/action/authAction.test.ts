@@ -24,15 +24,14 @@ import type {MetaClient} from '../../../core/client/clientService';
 import {ClientType} from '../../../apiClient/client/clientType';
 import {BackendError} from '../../../apiClient/http/backendError';
 import {BackendErrorLabel, SyntheticErrorLabel} from '../../../apiClient/http/backendErrorLabel';
-import {RecursivePartial} from '../../../commons/util/typeUtil';
+import type {RecursivePartial} from '../../../commons/util/typeUtil';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import {arrayLast} from 'ts-extras';
 import {fn} from '@vitest/spy';
 
 import type {APIClient} from '../../../apiClient/apiClient';
-import type {TypeUtil} from '../../../commons/util';
 
-import {AuthActionCreator} from './creator/';
+import {AuthActionCreator} from './creator/authActionCreator';
 
 import {mockStoreFactory} from '../../util/test/mockStoreFactory';
 
@@ -185,7 +184,7 @@ describe('AuthAction', () => {
 
     const store = mockStoreFactory({
       actions: mockedActions,
-      apiClient: mockedApiClient as TypeUtil.RecursivePartial<APIClient>,
+      apiClient: mockedApiClient as RecursivePartial<APIClient>,
       core: mockedCore,
     })({});
     await store.dispatch(actionRoot.authAction.doLoginPlain({clientType: ClientType.PERMANENT, email, password}));
@@ -245,7 +244,7 @@ describe('AuthAction', () => {
 
     const store = mockStoreFactory({
       actions: mockedActions,
-      apiClient: mockedApiClient as TypeUtil.RecursivePartial<APIClient>,
+      apiClient: mockedApiClient as RecursivePartial<APIClient>,
       core: mockedCore,
     })({});
 
@@ -278,7 +277,7 @@ describe('AuthAction', () => {
           },
         },
       },
-    } as TypeUtil.RecursivePartial<APIClient>;
+    } as RecursivePartial<APIClient>;
     const store = mockStoreFactory({apiClient: mockedApiClient})();
 
     await store.dispatch(actionRoot.authAction.doSendTwoFactorLoginCode(emailAddress));

@@ -25,10 +25,8 @@ import {IntlProvider} from 'react-intl';
 import {Provider} from 'react-redux';
 import {HashRouter} from 'react-router';
 
-import {
-  createExecutingFireAndForgetInvokerForTest,
-  createRootContextValueForTest,
-} from '../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
+import {createRootContextValueForTest} from '../../page/testSupport/rootContextTestSupport';
 import {RootProvider} from '../../page/rootProvider';
 import {THEME_ID} from '../../uiKit/identity/theme/theme';
 import {StyledApp} from '../../uiKit/layout/styledApp/styledApp';

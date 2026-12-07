@@ -21,7 +21,7 @@ import {fn} from '@vitest/spy';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 
 import {SidebarTabs, useSidebarStore} from '../page/leftSidebar/panels/conversations/useSidebarStore';
-import {createExecutingFireAndForgetInvokerForTest} from '../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../commons/util/testUtils';
 
 import {configureRouterClock, configureRoutes, setHistoryParam} from './router';
 

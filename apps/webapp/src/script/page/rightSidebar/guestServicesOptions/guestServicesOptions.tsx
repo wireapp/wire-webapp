@@ -19,10 +19,10 @@
 
 import {FC, useState} from 'react';
 
-import {GuestOptions} from './components/guestOptions';
-import {ServicesOptions} from './components/servicesOptions';
+import {GuestOptions} from './components/guestOptions/guestOptions';
+import {ServicesOptions} from './components/servicesOptions/servicesOptions';
 
-import {FadingScrollbar} from '../../../components/fadingScrollbar';
+import {FadingScrollbar} from '../../../components/fadingScrollbar/fadingScrollbar';
 import {PrimaryModal} from '../../../components/modals/primaryModal';
 import {toggleFeature} from '../../../repositories/conversation/conversationAccessPermission';
 import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
@@ -31,7 +31,7 @@ import {TeamRepository} from '../../../repositories/team/teamRepository';
 import {TeamState} from '../../../repositories/team/teamState';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
 import {useApplicationContext} from '../../rootProvider';
-import {PanelHeader} from '../panelHeader';
+import {PanelHeader} from '../panelHeader/panelHeader';
 
 interface GuestServicesOptionsProps {
   activeConversation: Conversation;

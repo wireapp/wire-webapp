@@ -23,8 +23,9 @@ import ky from 'ky-release';
 import type {KyInstance} from 'ky-release';
 import {Maybe} from 'true-myth';
 
-import {createKyHttpClient, formatHttpRequestFailure, isHttpRequestFailure} from './githubHttpClient.ts';
-import type {HttpClient, HttpMethod, HttpRequest, HttpRequestFailure} from './githubHttpClient.ts';
+import {createKyHttpClient} from './githubHttpClient.ts';
+import {formatHttpRequestFailure, isHttpRequestFailure} from './githubApi.ts';
+import type {HttpClient, HttpMethod, HttpRequest, HttpRequestFailure} from './githubApi.ts';
 
 function createCommentRequest(): HttpRequest {
   return {

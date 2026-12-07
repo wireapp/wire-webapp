@@ -25,17 +25,17 @@ import {container} from 'tsyringe';
 import {SidebarTabs, useSidebarStore} from '../../page/leftSidebar/panels/conversations/useSidebarStore';
 import {useApplicationContext} from '../../page/rootProvider';
 import {useAppMainState, ViewType} from '../../page/state';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {TeamState} from '../../repositories/team/teamState';
 import {UserState} from '../../repositories/user/userState';
 import {Button, ButtonVariant} from '../../uiKit/inputs/button/button';
 import {IconButton, IconButtonVariant} from '../../uiKit/inputs/iconButton/iconButton';
 import {useMatchMedia} from '../../uiKit/layout/matchMedia/matchMedia';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
-import {Avatar, AVATAR_SIZE} from '../avatar';
+import {Avatar, AVATAR_SIZE} from '../avatar/avatar';
 import {UserClassifiedBar} from '../classifiedBar/classifiedBar';
-import {UnverifiedUserWarning} from '../modals/userModal';
-import {UserName} from '../userName';
+import {UnverifiedUserWarning} from '../modals/userModal/userModal';
+import {UserName} from '../userName/userName';
 
 interface ConnectRequestsProps {
   readonly userState: UserState;

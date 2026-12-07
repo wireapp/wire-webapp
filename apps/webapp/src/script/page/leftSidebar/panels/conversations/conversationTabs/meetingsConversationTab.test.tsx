@@ -25,10 +25,8 @@ import {createStore, type StoreApi} from 'zustand/vanilla';
 import type {MeetingStoreState} from '../../../../../components/meeting/meetingStore/createMeetingStore';
 import {MeetingStoreProvider} from '../../../../../components/meeting/meetingStore/meetingStoreProvider';
 import {RootProvider} from '../../../../rootProvider';
-import {
-  createExecutingFireAndForgetInvokerForTest,
-  createRootContextValueForTest,
-} from '../../../../testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../commons/util/testUtils';
+import {createRootContextValueForTest} from '../../../../testSupport/rootContextTestSupport';
 import {THEME_ID} from '../../../../../uiKit/identity/theme/theme';
 import {StyledApp} from '../../../../../uiKit/layout/styledApp/styledApp';
 import {translateForTest} from '../../../../../util/test/translateForTest';

@@ -26,7 +26,7 @@ import {
   createExecutingFireAndForgetInvokerForTest,
   expectFireAndForgetInvokerErrorsForTest,
 } from '../../../commons/util/testUtils';
-import {TimeUtil} from '../../../commons/util';
+import {TimeInMillis} from '../../../commons/util/timeUtil';
 import {createLowPrecisionTaskScheduler} from '../lowPrecisionTaskScheduler/lowPrecisionTaskScheduler';
 import {createTaskScheduler} from '../taskScheduler/taskScheduler';
 
@@ -88,13 +88,13 @@ describe('RecurringTaskScheduler', () => {
   it('executes a task periodically', async () => {
     const {clock, fireAndForgetInvoker, recurringTaskScheduler} = createRecurringTaskSchedulerForTest();
     const task = fn<() => void>();
-    await recurringTaskScheduler.registerTask({every: TimeUtil.TimeInMillis.MINUTE, task, key: 'test-task'});
+    await recurringTaskScheduler.registerTask({every: TimeInMillis.MINUTE, task, key: 'test-task'});
 
-    clock.advanceByMilliseconds(TimeUtil.TimeInMillis.MINUTE);
+    clock.advanceByMilliseconds(TimeInMillis.MINUTE);
     await fireAndForgetInvoker.waitUntilAllSettled();
     expect(task).toHaveBeenCalledTimes(1);
 
-    clock.advanceByMilliseconds(TimeUtil.TimeInMillis.MINUTE);
+    clock.advanceByMilliseconds(TimeInMillis.MINUTE);
     await fireAndForgetInvoker.waitUntilAllSettled();
     expect(task).toHaveBeenCalledTimes(2);
   });
@@ -105,8 +105,8 @@ describe('RecurringTaskScheduler', () => {
     const task = fn<() => Promise<void>>().mockRejectedValue(taskError);
     const taskKey = 'failing-recurring-task';
 
-    await recurringTaskScheduler.registerTask({every: TimeUtil.TimeInMillis.MINUTE, task, key: taskKey});
-    clock.advanceByMilliseconds(TimeUtil.TimeInMillis.MINUTE);
+    await recurringTaskScheduler.registerTask({every: TimeInMillis.MINUTE, task, key: taskKey});
+    clock.advanceByMilliseconds(TimeInMillis.MINUTE);
     await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker, [taskError]);
 
     expect(await recurringTaskScheduler.hasTask(taskKey)).toBe(true);
@@ -118,13 +118,13 @@ describe('RecurringTaskScheduler', () => {
     const {clock, fireAndForgetInvoker, recurringTaskScheduler} = createRecurringTaskSchedulerForTest();
     const task = fn<() => void>();
 
-    await recurringTaskScheduler.registerTask({every: TimeUtil.TimeInMillis.MINUTE, task, key: 'test-task2'});
-    clock.advanceByMilliseconds(TimeUtil.TimeInMillis.MINUTE / 2);
+    await recurringTaskScheduler.registerTask({every: TimeInMillis.MINUTE, task, key: 'test-task2'});
+    clock.advanceByMilliseconds(TimeInMillis.MINUTE / 2);
 
-    await recurringTaskScheduler.registerTask({every: TimeUtil.TimeInMillis.MINUTE, task, key: 'test-task2'});
+    await recurringTaskScheduler.registerTask({every: TimeInMillis.MINUTE, task, key: 'test-task2'});
     expect(task).toHaveBeenCalledTimes(0);
 
-    clock.advanceByMilliseconds(TimeUtil.TimeInMillis.MINUTE / 2);
+    clock.advanceByMilliseconds(TimeInMillis.MINUTE / 2);
     await fireAndForgetInvoker.waitUntilAllSettled();
 
     expect(task).toHaveBeenCalledTimes(1);
@@ -137,15 +137,15 @@ describe('RecurringTaskScheduler', () => {
 
     await recurringTaskScheduler.registerTask({
       key: testKey,
-      every: TimeUtil.TimeInMillis.MINUTE,
+      every: TimeInMillis.MINUTE,
       task,
     });
 
-    clock.advanceByMilliseconds(TimeUtil.TimeInMillis.MINUTE - 1);
+    clock.advanceByMilliseconds(TimeInMillis.MINUTE - 1);
     expect(task).not.toHaveBeenCalled();
 
     await recurringTaskScheduler.cancelTask(testKey);
-    clock.advanceByMilliseconds(TimeUtil.TimeInMillis.MINUTE);
+    clock.advanceByMilliseconds(TimeInMillis.MINUTE);
     await fireAndForgetInvoker.waitUntilAllSettled();
 
     expect(task).not.toHaveBeenCalled();
@@ -158,21 +158,21 @@ describe('RecurringTaskScheduler', () => {
 
     await recurringTaskScheduler.registerTask({
       key: 'test1-key',
-      every: TimeUtil.TimeInMillis.MINUTE,
+      every: TimeInMillis.MINUTE,
       task: firstTask,
     });
 
-    clock.advanceByMilliseconds(TimeUtil.TimeInMillis.MINUTE);
+    clock.advanceByMilliseconds(TimeInMillis.MINUTE);
     await fireAndForgetInvoker.waitUntilAllSettled();
     expect(firstTask).toHaveBeenCalledTimes(1);
 
     await recurringTaskScheduler.registerTask({
       key: 'test2-key',
-      every: TimeUtil.TimeInMillis.MINUTE,
+      every: TimeInMillis.MINUTE,
       task: secondTask,
     });
 
-    clock.advanceByMilliseconds(TimeUtil.TimeInMillis.MINUTE);
+    clock.advanceByMilliseconds(TimeInMillis.MINUTE);
     await fireAndForgetInvoker.waitUntilAllSettled();
 
     expect(firstTask).toHaveBeenCalledTimes(2);
@@ -228,7 +228,7 @@ describe('RecurringTaskScheduler', () => {
     it('replaces the focus listener when a focus task is re-registered', async () => {
       const task = fn<() => void>();
       await focusTaskScheduler.registerTask({
-        every: TimeUtil.TimeInMillis.DAY,
+        every: TimeInMillis.DAY,
         task,
         key: 'focus-task',
         addTaskOnWindowFocusEvent: true,
@@ -249,7 +249,7 @@ describe('RecurringTaskScheduler', () => {
     it('does not run a focus task again within the minimum interval', async () => {
       const task = fn<() => void>();
       await focusTaskScheduler.registerTask({
-        every: TimeUtil.TimeInMillis.DAY,
+        every: TimeInMillis.DAY,
         task,
         key: 'throttle-task',
         addTaskOnWindowFocusEvent: true,
@@ -258,11 +258,11 @@ describe('RecurringTaskScheduler', () => {
       await runFocusHandler(getFocusHandler());
       expect(task).toHaveBeenCalledTimes(1);
 
-      clock.advanceByMilliseconds(5 * TimeUtil.TimeInMillis.MINUTE);
+      clock.advanceByMilliseconds(5 * TimeInMillis.MINUTE);
       await runFocusHandler(getFocusHandler());
       expect(task).toHaveBeenCalledTimes(1);
 
-      clock.advanceByMilliseconds(11 * TimeUtil.TimeInMillis.MINUTE);
+      clock.advanceByMilliseconds(11 * TimeInMillis.MINUTE);
       await runFocusHandler(getFocusHandler());
       expect(task).toHaveBeenCalledTimes(2);
     });
@@ -278,7 +278,7 @@ describe('RecurringTaskScheduler', () => {
       });
 
       await focusTaskScheduler.registerTask({
-        every: TimeUtil.TimeInMillis.DAY,
+        every: TimeInMillis.DAY,
         task,
         key: 'concurrent-focus-task',
         addTaskOnWindowFocusEvent: true,
@@ -300,7 +300,7 @@ describe('RecurringTaskScheduler', () => {
       const taskKey = 'cancel-focus-task';
 
       await focusTaskScheduler.registerTask({
-        every: TimeUtil.TimeInMillis.DAY,
+        every: TimeInMillis.DAY,
         task,
         key: taskKey,
         addTaskOnWindowFocusEvent: true,

@@ -27,7 +27,7 @@ import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../../page/testSupport/rootContextTestSupport';
-import {translate} from '../../../../../util/localizerUtil';
+import {translate} from '../../../../../util/localizerUtil/translate';
 import {translateForTest} from '../../../../../util/test/translateForTest';
 import {createUuid} from '../../../../../util/uuid';
 

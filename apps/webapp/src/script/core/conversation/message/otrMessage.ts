@@ -17,32 +17,35 @@
  *
  */
 
+import {
+  IButtonAction as ButtonActionContent,
+  IButtonActionConfirmation as ButtonActionConfirmationContent,
+  ICleared as ClearedContent,
+  IComposite as CompositeContent,
+  IConfirmation as ConfirmationContent,
+  IMessageDelete as DeletedContent,
+  IMessageHide as HiddenContent,
+  IKnock as KnockContent,
+  IMultipart as MultiPartContent,
+} from '@wireapp/protocol-messaging';
+
 import {BasePayloadBundle, PayloadBundleType} from './payloadBundle';
 
-import {
+import type {
   AssetContent,
-  ButtonActionContent,
-  ButtonActionConfirmationContent,
-  CallingContent,
-  ClearedContent,
-  ClientActionContent,
-  CompositeContent,
-  ConfirmationContent,
-  DeletedContent,
-  EditedTextContent,
   FileAssetAbortContent,
   FileAssetContent,
   FileAssetMetaDataContent,
-  HiddenContent,
   ImageAssetContent,
-  KnockContent,
-  LocationContent,
-  ReactionContent,
-  TextContent,
-  InCallEmojiContent,
-  InCallHandRaiseContent,
-  MultiPartContent,
-} from '../content';
+} from '../content/assetContent';
+import type {CallingContent} from '../content/callingContent';
+import type {ClientActionContent} from '../content/clientActionContent';
+import type {EditedTextContent} from '../content/editedTextContent';
+import type {InCallEmojiContent} from '../content/inCallEmojiContent';
+import type {InCallHandRaiseContent} from '../content/inCallHandRaiseContent';
+import type {LocationContent} from '../content/locationContent';
+import type {ReactionContent} from '../content/reactionContent';
+import type {TextContent} from '../content/textContent';
 
 export interface MultiPartMessage extends BasePayloadBundle {
   content: MultiPartContent;

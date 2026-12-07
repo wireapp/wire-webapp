@@ -22,9 +22,11 @@ import {Dexie} from 'dexie';
 import DexieBatch from 'dexie-batch';
 import {container} from 'tsyringe';
 
-import {Logger, getLogger} from '../../util/logger';
+import type {Logger} from '../../logger/logger';
+import {getLogger} from '../../util/logger';
 import {CONVERSATION} from '../event/client';
-import {StorageService, type EventRecord} from '../storage';
+import type {EventRecord} from '../storage/record/eventRecord';
+import {StorageService} from '../storage/storageService';
 
 type BackupTables = readonly [
   NonNullable<StorageService['db']>['conversations'],

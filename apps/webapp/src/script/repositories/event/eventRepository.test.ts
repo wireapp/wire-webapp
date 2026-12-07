@@ -27,14 +27,15 @@ import {MEETING_EVENT} from '../../apiClient/event/meetingEvent';
 import {USER_EVENT} from '../../apiClient/event/userEvent';
 import {browserPlatform} from '../../apiClient/shims/browser/platform';
 import {type OnConnect, WebSocketClient} from '../../apiClient/tcp/webSocketClient';
-import {Account, ConnectionState} from '../../core';
-import {NotificationSource} from '../../core/notification';
+import {Account} from '../../core/account';
+import {ConnectionState} from '../../core/connectionState/connectionState';
+import {NotificationSource} from '../../core/notification/notificationSource.types';
 import {WebAppEvents} from '../../webAppEvents';
 import {amplify} from 'amplify';
 import {asyncNoop} from 'noop-esm';
 import {Runtime} from '../../commons/util/runtime';
 
-import {ClientConversationEvent} from '../conversation/eventBuilder';
+import type {ClientConversationEvent} from '../conversation/eventBuilder/eventBuilder';
 import {Warnings} from '../../viewModel/warningsContainer';
 
 import {ClientEvent} from './client';
@@ -44,7 +45,7 @@ import {NOTIFICATION_HANDLING_STATE} from './notificationHandlingState';
 
 import {TestFactory} from '../../../../test/helper/testFactory';
 import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
-import {createExecutingFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 
 const testFactory = new TestFactory();
 

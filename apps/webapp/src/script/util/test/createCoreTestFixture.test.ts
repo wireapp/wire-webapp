@@ -17,8 +17,7 @@
  *
  */
 
-import {Account} from '../../core';
-import {Account as AccountImplementation} from '../../core/account';
+import {Account as AccountImplementation, Account} from '../../core/account';
 import {fn, isMockFunction, spyOn} from '@vitest/spy';
 
 import {createCoreTestFixture} from './createCoreTestFixture';

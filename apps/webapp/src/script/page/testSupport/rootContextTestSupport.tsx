@@ -27,16 +27,10 @@ import {fn} from '@vitest/spy';
 import {noop} from 'noop-esm';
 import {Maybe} from 'true-myth';
 
-import {StartupFeatureToggleName} from '../../featureToggles/startupFeatureToggles';
-import type {Translate} from '../../util/localizerUtil';
+import type {StartupFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 import {MainViewModel} from '../../viewModel/mainViewModel';
 import {RootContextValue, RootProvider} from '../rootProvider';
-
-export {
-  assertNoUnexpectedDetachedErrorsForTest,
-  createExecutingFireAndForgetInvokerForTest,
-  expectFireAndForgetInvokerErrorsForTest,
-} from '../../commons/util/testUtils';
 
 type CreateRootContextValueForTestParameters = {
   readonly doesApplicationNeedForceReload?: boolean;

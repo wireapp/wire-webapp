@@ -63,16 +63,16 @@ import uk from '../../../../i18n/uk-UA.json';
 import {CallingRepository} from '../../../repositories/calling/callingRepository';
 import {Participant} from '../../../repositories/calling/participant';
 import {Conversation} from '../../../repositories/entity/conversation';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {BackgroundEffectsController} from '../../../repositories/media/backgroundEffects/backgroundEffectsController';
 import {BackgroundEffectsHandler} from '../../../repositories/media/backgroundEffectsHandler';
 import {MediaDevicesHandler} from '../../../repositories/media/mediaDevicesHandler';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
-import {setStrings, translate} from '../../../util/localizerUtil';
+import {setStrings, translate} from '../../../util/localizerUtil/translate';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {createUuid} from '../../../util/uuid';
 

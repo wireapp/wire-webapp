@@ -28,8 +28,10 @@ import {AssetAPI} from './assetApi';
 import {AssetUploadData} from './assetApi.schema';
 import {AssetRetentionPolicy} from './assetRetentionPolicy';
 
-import {HttpClient, StatusCode, SyntheticErrorLabel} from '../http';
-import {RequestCancellationError} from '../user';
+import {HttpClient} from '../http/httpClient';
+import {StatusCodes as StatusCode} from 'http-status-codes';
+import {SyntheticErrorLabel} from '../http/backendErrorLabel';
+import {RequestCancellationError} from '../user/userError';
 
 describe('AssetAPI', () => {
   beforeEach(() => {

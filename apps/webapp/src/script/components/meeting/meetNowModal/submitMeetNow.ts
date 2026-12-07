@@ -21,7 +21,7 @@ import {task, type Task} from 'true-myth';
 
 import {meetNowSubmitResults, type MeetNowFormState, type MeetNowSubmitResult} from './meetNowTypes';
 
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {mapMeetNowFormToMeetingCommand} from '../mapMeetNowFormToMeetingCommand';
 import type {MeetingPrepSession} from '../meetingPrep/useMeetingPrepModal';
 import {meetingSubmitErrors, type MeetingSubmitErrors} from '../meetingSubmitErrors';

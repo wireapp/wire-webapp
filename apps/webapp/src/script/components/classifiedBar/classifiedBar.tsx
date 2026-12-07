@@ -24,7 +24,7 @@ import cx from 'classnames';
 
 import {useApplicationContext} from '../../page/rootProvider';
 import {Conversation} from '../../repositories/entity/conversation';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
 import * as Icon from '../icon';
 

@@ -22,11 +22,11 @@ import {assertNotNullOrUndefined} from '@sindresorhus/is';
 
 import {Conversation} from '../../entity/conversation';
 import {VerificationMessage} from '../../entity/message/verificationMessage';
-import {User} from '../../entity/user';
+import {User} from '../../entity/user/user';
 import {ClientEvent} from '../../event/client';
 import {SuperType} from '../../../message/superType';
 import {VerificationMessageType} from '../../../message/verificationMessageType';
-import {translate} from '../../../util/localizerUtil';
+import {translate} from '../../../util/localizerUtil/translate';
 import {createUuid} from '../../../util/uuid';
 
 import {EventBuilder} from './eventBuilder';

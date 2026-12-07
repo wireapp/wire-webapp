@@ -23,14 +23,14 @@ import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList
 import ko from 'knockout';
 
 import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../testSupport/rootContextTestSupport';
 import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
 import {Conversation} from '../../../repositories/entity/conversation';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {IntegrationRepository} from '../../../repositories/integration/integrationRepository';
 import {ServiceEntity} from '../../../repositories/integration/serviceEntity';
 import {SearchRepository} from '../../../repositories/search/searchRepository';

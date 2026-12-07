@@ -51,15 +51,16 @@ import {APIClient} from '../../../apiClient/apiClient';
 import {CoreCryptoError, MlsError, MlsError_Tags} from '@wireapp/core-crypto';
 import {GenericMessage} from '@wireapp/protocol-messaging';
 
-import {AddUsersFailure, AddUsersFailureReasons, ConversationService, MessageSendingState} from '..';
-import {MLSService} from '../../messagingProtocols/mls';
+import {type AddUsersFailure, AddUsersFailureReasons} from './conversationService.types';
+import {ConversationService} from './conversationService';
+import {MessageSendingState} from '../message/message.types';
 import {
   serializeAbortReason,
   UPLOAD_COMMIT_BUNDLE_ABORT_REASONS,
 } from '../../messagingProtocols/mls/mlsService/coreCryptoMlsError';
-import {MLSServiceEvents} from '../../messagingProtocols/mls/mlsService/mlsService';
-import {MlsBufferedMessageRecoveryRequiredError} from '../../messagingProtocols/mls/recovery';
-import {ProteusService} from '../../messagingProtocols/proteus';
+import {MLSServiceEvents, MLSService} from '../../messagingProtocols/mls/mlsService/mlsService';
+import {MlsBufferedMessageRecoveryRequiredError} from '../../messagingProtocols/mls/recovery/mlsBufferedMessageRecoveryRequiredError';
+import {ProteusService} from '../../messagingProtocols/proteus/proteusService/proteusService';
 import {CoreDatabase, deleteDB, openDB} from '../../storage/coreDb';
 import * as PayloadHelper from '../../test/payloadHelper';
 import * as MessageBuilder from '../message/messageBuilder';

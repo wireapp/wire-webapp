@@ -44,9 +44,11 @@ import type {
   DiagnosticResult,
 } from '../../../../repositories/troubleshooter/troubleshooterRepository';
 import type {CheckStatus} from '../../../../repositories/troubleshooter/troubleshooterService';
-import {ChevronDownIcon, ErrorStatusIcon, SuccessStatusIcon} from '../../../../uiKit';
+import {ChevronDownIcon} from '../../../../uiKit/dataDisplay/icon/chevronDownIcon';
 import {ComputerIcon} from '../../../../uiKit/dataDisplay/icon/computerIcon';
+import {ErrorStatusIcon} from '../../../../uiKit/dataDisplay/icon/errorStatusIcon';
 import {NetworkBuildingIcon} from '../../../../uiKit/dataDisplay/icon/networkBuildingIcon';
+import {SuccessStatusIcon} from '../../../../uiKit/dataDisplay/icon/successStatusIcon';
 import {WireLogoIcon} from '../../../../uiKit/dataDisplay/icon/wireLogoIcon';
 import {Loading} from '../../../../uiKit/dataDisplay/loading/loading';
 import {Button, ButtonVariant} from '../../../../uiKit/inputs/button/button';

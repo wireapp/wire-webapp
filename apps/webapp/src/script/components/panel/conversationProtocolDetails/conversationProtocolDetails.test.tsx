@@ -20,7 +20,7 @@
 import {render} from '@testing-library/react';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 
-import {Ciphersuite} from '../../../core';
+import {CipherSuite as Ciphersuite} from '@wireapp/core-crypto';
 
 import {translateForTest} from '../../../util/test/translateForTest';
 import {

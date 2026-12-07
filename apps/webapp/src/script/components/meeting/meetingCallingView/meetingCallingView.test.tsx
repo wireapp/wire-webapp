@@ -27,7 +27,7 @@ import {Call} from '../../../repositories/calling/call';
 import {CallState} from '../../../repositories/calling/callState';
 import {Participant} from '../../../repositories/calling/participant';
 import {Conversation} from '../../../repositories/entity/conversation';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,

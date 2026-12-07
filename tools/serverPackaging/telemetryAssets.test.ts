@@ -113,11 +113,13 @@ describe('standalone telemetry SDK', () => {
   it('preserves event and consent types for source consumers', () => {
     const consumerDirectory = mkdtempSync(path.join(tmpdir(), 'telemetry-type-consumer-'));
     const telemetrySourcePath = path.join(workspaceDirectory, 'apps/webapp/src/script/telemetry/telemetry.ts');
+    const countlySourcePath = path.join(workspaceDirectory, 'apps/webapp/src/script/telemetry/countly.ts');
     try {
       writeFileSync(
         path.join(consumerDirectory, 'consumer.ts'),
         `
-        import {initialize, trackEvent, type TelemetryEvent, type TelemetryConsentFeatures} from ${JSON.stringify(telemetrySourcePath)};
+        import {initialize, trackEvent, type TelemetryEvent} from ${JSON.stringify(telemetrySourcePath)};
+        import type {CountlyConsentFeatures as TelemetryConsentFeatures} from ${JSON.stringify(countlySourcePath)};
         const event: TelemetryEvent<number> = {name: 'example', segmentation: {duration: 1}};
         const consent: TelemetryConsentFeatures = 'sessions';
         initialize({appVersion: 'test', provider: {apiKey: 'test', serverUrl: 'https://example.test'}});

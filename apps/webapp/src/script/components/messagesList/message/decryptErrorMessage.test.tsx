@@ -21,13 +21,13 @@ import {act} from 'react';
 import {cleanup, render, fireEvent} from '@testing-library/react';
 import {isNull} from '@sindresorhus/is';
 import {fn} from '@vitest/spy';
-import {ProteusErrors} from '../../../core/messagingProtocols/proteus';
+import {ProteusErrors} from '../../../core/messagingProtocols/proteus/proteusService/decryptionErrorGenerator/decryptionErrorGenerator';
 
 import en from '../../../../i18n/en-US.json';
 import {DecryptErrorMessage as DecryptErrorMessageEntity} from '../../../repositories/entity/message/decryptErrorMessage';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {translateForTest} from '../../../util/test/translateForTest';
-import {setStrings, translate} from '../../../util/localizerUtil';
+import {setStrings, translate} from '../../../util/localizerUtil/translate';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,

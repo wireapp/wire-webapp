@@ -22,8 +22,8 @@ import {isTruthy} from '@sindresorhus/is';
 import {EventValidationError} from './eventValidationError';
 
 import {addReaction, userReactionMapToReactionMap} from '../../../../../util/reactionUtil';
-import {MessageAddEvent, ReactionEvent} from '../../../../conversation/eventBuilder';
-import {StoredEvent} from '../../../../storage';
+import type {MessageAddEvent, ReactionEvent} from '../../../../conversation/eventBuilder/eventBuilder';
+import type {StoredEvent} from '../../../../storage/record/eventRecord';
 import {CONVERSATION} from '../../../client';
 import {EventHandler} from '../types';
 

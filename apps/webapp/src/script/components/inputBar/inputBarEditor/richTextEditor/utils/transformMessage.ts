@@ -19,7 +19,7 @@
 
 import {$getRoot} from 'lexical';
 
-import {findAndTransformEmoji} from '../plugins/inlineEmojiReplacementPlugin';
+import {findAndTransformEmoji} from '../plugins/inlineEmojiReplacementPlugin/inlineEmojiReplacementPlugin';
 
 export const transformMessage = ({replaceEmojis, markdown}: {replaceEmojis: boolean; markdown: string}): string => {
   return replaceEmojis ? findAndTransformEmoji(markdown) : markdown;

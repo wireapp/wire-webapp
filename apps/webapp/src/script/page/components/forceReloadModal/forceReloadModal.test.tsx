@@ -23,11 +23,11 @@ import {ReactElement} from 'react';
 
 import {render} from '@testing-library/react';
 
-import {usePrimaryModalState} from '../../../components/modals/primaryModal';
+import {usePrimaryModalState} from '../../../components/modals/primaryModal/primaryModalState';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import type {DeterministicClock} from '@enormora/clock/deterministic-clock';
 import {MainViewModel} from '../../../viewModel/mainViewModel';
-import {translate} from '../../../util/localizerUtil';
+import {translate} from '../../../util/localizerUtil/translate';
 import {TIME_IN_MILLIS} from '../../../util/timeUtil';
 
 import {RootProvider} from '../../rootProvider';

@@ -19,14 +19,14 @@
 
 import {maybe as Maybe} from 'true-myth';
 
-import {User} from '../../entity/user';
+import {User} from '../../entity/user/user';
 import {ClientEvent} from '../../event/client';
 import {DatabaseTypes, createStorageEngine} from '../../../service/storeEngineProvider';
 import {StorageService} from '../../storage/storageService';
 import {StorageSchemata} from '../../storage/storageSchemata';
 import {createUuid} from '../../../util/uuid';
 import {translateForTest} from '../../../util/test/translateForTest';
-import {noop} from '../../../util/util';
+import {noop} from 'noop-esm';
 
 import {BackupService} from '../backupService';
 import {Filename} from '../backup.types';

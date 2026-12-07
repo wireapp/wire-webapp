@@ -32,7 +32,7 @@ import {
 import {getScheduleMeetingFormErrors} from './scheduleMeetingValidation';
 
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
-import type {User} from '../../../repositories/entity/user';
+import type {User} from '../../../repositories/entity/user/user';
 import {
   getDefaultMeetingEndDateTime,
   getDefaultScheduleMeetingStartDateTime,
@@ -42,19 +42,6 @@ import {
 import {getMeetingPasswordErrors} from '../shared/validation/meetingPasswordValidation';
 import {getMeetingTitleInputError} from '../shared/validation/meetingTitleValidation';
 import type {MeetingSeries} from '../types/meetingSeries';
-
-export type {
-  ScheduleMeetingFormErrors,
-  ScheduleMeetingFormState,
-  ScheduleMeetingRecurrenceOption,
-} from './scheduleMeetingTypes';
-export type {ScheduleMeetingMode as ScheduleMeetingModalMode} from './scheduleMeetingTypes';
-
-export {
-  getScheduleMeetingFormErrors,
-  hasScheduleMeetingFormErrors,
-  validateScheduleMeetingForm,
-} from './scheduleMeetingValidation';
 
 export const getDefaultScheduleMeetingFormState = (clock: Clock): ScheduleMeetingFormState => {
   const start = getDefaultScheduleMeetingStartDateTime(clock);

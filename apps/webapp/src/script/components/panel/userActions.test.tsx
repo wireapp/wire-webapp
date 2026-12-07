@@ -21,7 +21,7 @@ import {act, fireEvent, render, type RenderResult} from '@testing-library/react'
 import {ConnectionStatus} from '../../apiClient/connection/connectionStatus';
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
-import {ClientMLSError, ClientMLSErrorLabel} from '../../core/messagingProtocols/mls';
+import {ClientMLSError, ClientMLSErrorLabel} from '../../core/messagingProtocols/mls/mlsService/clientMlsError';
 import {pendingOnboardingStatusFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
 import ko from 'knockout';
 import {container} from 'tsyringe';
@@ -31,19 +31,19 @@ import {ConnectionEntity} from '../../repositories/connection/connectionEntity';
 import {ConversationRoleRepository} from '../../repositories/conversation/conversationRoleRepository';
 import {ConversationState} from '../../repositories/conversation/conversationState';
 import {Conversation} from '../../repositories/entity/conversation';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {TeamEntity} from '../../repositories/team/teamEntity';
 import {TeamState} from '../../repositories/team/teamState';
 import {UserState} from '../../repositories/user/userState';
 import {withTheme, withThemeAndRootContext} from '../../auth/util/test/testUtil';
 import {translateForTest} from '../../util/test/translateForTest';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../page/testSupport/rootContextTestSupport';
 import {ActionsViewModel} from '../../viewModel/actionsViewModel';
-import {noop} from '../../util/util';
+import {noop} from 'noop-esm';
 
 import {ActionIdentifier, Actions, UserActions} from './userActions';
 import {SidebarTabs, useSidebarStore} from '../../page/leftSidebar/panels/conversations/useSidebarStore';

@@ -32,7 +32,7 @@ import {Button, ButtonVariant} from '../../../../uiKit/inputs/button/button';
 import {FlexBox} from '../../../../uiKit/layout/flexBox/flexBox';
 import {Text} from '../../../../uiKit/typography/text/text';
 import {handleEscDown, handleKeyDown, KEY} from '../../../../util/keyboardUtil';
-import {ModalComponent} from '../../modalComponent';
+import {ModalComponent} from '../../modalComponent/modalComponent';
 import {useCreateConversationModal} from '../hooks/useCreateConversationModal';
 
 interface ConfirmDiscardModalProps {

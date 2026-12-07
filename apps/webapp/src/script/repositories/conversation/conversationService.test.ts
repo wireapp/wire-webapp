@@ -22,7 +22,8 @@ import type {QualifiedId} from '../../apiClient/user/qualifiedId';
 
 import {ClientEvent} from '../event/client';
 import type {EventService} from '../event/eventService';
-import type {EventRecord, StorageService} from '../storage';
+import type {EventRecord} from '../storage/record/eventRecord';
+import type {StorageService} from '../storage/storageService';
 import {StatusType} from '../../message/statusType';
 
 import {MessageCategory} from '../../message/messageCategory';

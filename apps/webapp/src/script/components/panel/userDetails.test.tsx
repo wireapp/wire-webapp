@@ -21,16 +21,16 @@ import {ReactElement} from 'react';
 
 import {render, type RenderResult} from '@testing-library/react';
 
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {RootProvider} from '../../page/rootProvider';
 import {translateForTest} from '../../util/test/translateForTest';
 import {createRootContextValueForTest} from '../../page/testSupport/rootContextTestSupport';
-import {translate} from '../../util/localizerUtil';
+import {translate} from '../../util/localizerUtil/translate';
 import {createUuid} from '../../util/uuid';
 
 import {UserDetails} from './userDetails';
 
-jest.mock('../avatar', () => {
+jest.mock('../avatar/avatar', () => {
   return {
     Avatar: () => {
       return <div data-testid="mock-avatar" />;

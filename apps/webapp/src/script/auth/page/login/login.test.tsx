@@ -22,7 +22,7 @@ import {ClientType} from '../../../apiClient/client/clientType';
 import {BackendError} from '../../../apiClient/http/backendError';
 import {BackendErrorLabel} from '../../../apiClient/http/backendErrorLabel';
 import {Runtime} from '../../../commons/util/runtime';
-import {TypeUtil} from '../../../commons/util';
+import type {RecursivePartial} from '../../../commons/util/typeUtil';
 import {StatusCodes} from 'http-status-codes';
 import {Provider} from 'react-redux';
 import {HashRouter as Router, Route, Routes} from 'react-router';
@@ -33,14 +33,14 @@ import * as authHelpers from '../../util/helpers';
 import {Config, Configuration} from '../../../config';
 import {configureStore} from '../../configureStore';
 import {actionRoot} from '../../module/action';
-import {AuthActionCreator} from '../../module/action/creator';
+import {AuthActionCreator} from '../../module/action/creator/authActionCreator';
 import {LabeledError} from '../../module/action/labeledError';
 import {initialRootState, ThunkDispatch} from '../../module/reducer';
 import {ROUTE} from '../../route';
 import {mockStoreFactory} from '../../util/test/mockStoreFactory';
 import {mountComponent, mountComponentWithRootProvider, withIntl, withTheme} from '../../util/test/testUtil';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
@@ -261,7 +261,7 @@ describe('Login', () => {
 
   describe('with account registration and SSO disabled', () => {
     it('hides the back button', () => {
-      spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
+      spyOn<{getConfig: () => RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
         FEATURE: {
           ENABLE_ACCOUNT_REGISTRATION: false,
           ENABLE_DOMAIN_DISCOVERY: false,
@@ -277,7 +277,7 @@ describe('Login', () => {
 
   describe('with account registration enabled', () => {
     it('shows the back button', () => {
-      spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
+      spyOn<{getConfig: () => RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
         FEATURE: {
           ENABLE_ACCOUNT_REGISTRATION: true,
         },

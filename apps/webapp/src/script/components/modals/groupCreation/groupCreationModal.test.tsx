@@ -4,13 +4,13 @@ import ko from 'knockout';
 import {GroupCreationModal} from './groupCreationModal';
 import {act, getByRole} from '@testing-library/react';
 import {UserState} from '../../../repositories/user/userState';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {amplify} from 'amplify';
 import {WebAppEvents} from '../../../webAppEvents';
 import {mountComponent} from '../../../auth/util/test/testUtil';
 import {mockStoreFactory} from '../../../auth/util/test/mockStoreFactory';
 import {initialRootState} from '../../../auth/module/reducer';
-import {TypeUtil} from '../../../commons/util';
+import type {RecursivePartial} from '../../../commons/util/typeUtil';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {createRootContextValueForTest} from '../../../page/testSupport/rootContextTestSupport';
@@ -70,7 +70,7 @@ describe('GroupCreationModal', () => {
         }),
       };
 
-      const mockTeamState: TypeUtil.RecursivePartial<TeamState> = {
+      const mockTeamState: RecursivePartial<TeamState> = {
         isMLSEnabled: ko.pureComputed(() => {
           return isMLSEnabled;
         }),

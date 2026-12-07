@@ -22,9 +22,9 @@ import {noop} from 'noop-esm';
 
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
 
-import {AssetService} from '../conversation';
-import {LinkPreviewContent} from '../conversation/content';
-import {EncryptedAssetUploaded} from '../cryptography';
+import {AssetService} from '../conversation/assetService/assetService';
+import type {LinkPreviewContent} from '../conversation/content/linkPreviewContent';
+import type {EncryptedAssetUploaded} from '../cryptography/assetCryptography/encryptedAsset';
 
 import {LinkPreviewService} from './linkPreviewService';
 

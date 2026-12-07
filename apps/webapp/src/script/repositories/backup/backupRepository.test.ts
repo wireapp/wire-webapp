@@ -26,12 +26,12 @@ import {generateConversation} from '../../../../test/helper/conversationGenerato
 import {TestFactory} from '../../../../test/helper/testFactory';
 import {generateAPIUser} from '../../../../test/helper/userGenerator';
 
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import type {ConversationRepository} from '../conversation/conversationRepository';
 import {ClientEvent} from '../event/client';
-import {StorageService} from '../storage';
+import {StorageService} from '../storage/storageService';
 import {StorageSchemata} from '../storage/storageSchemata';
-import {noop} from '../../util/util';
+import {noop} from 'noop-esm';
 import {createUuid} from '../../util/uuid';
 import {WebWorker} from '../../util/worker';
 
@@ -47,7 +47,7 @@ import {handleZipEvent} from './zipWorker';
 import {Config} from '../../config';
 import {DatabaseTypes, createStorageEngine} from '../../service/storeEngineProvider';
 import {translateForTest} from '../../util/test/translateForTest';
-import {createExecutingFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 
 const conversationId = '35a9a89d-70dc-4d9e-88a2-4d8758458a6a';
 

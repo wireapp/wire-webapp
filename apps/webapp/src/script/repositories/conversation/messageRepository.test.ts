@@ -21,11 +21,11 @@ import {ConnectionStatus} from '../../apiClient/connection/connectionStatus';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
-import {MessageSendingState} from '../../core/conversation';
+import {MessageSendingState} from '../../core/conversation/message/message.types';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 
-import {Account} from '../../core';
+import {Account} from '../../core/account';
 import {Confirmation, GenericMessage, LegalHoldStatus} from '@wireapp/protocol-messaging';
 import {WebAppEvents} from '../../webAppEvents';
 
@@ -42,13 +42,13 @@ import {CompositeMessage} from '../entity/message/compositeMessage';
 import {ContentMessage} from '../entity/message/contentMessage';
 import {Message} from '../entity/message/message';
 import {Text} from '../entity/message/text';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {EventRepository} from '../event/eventRepository';
 import {ClientEvent} from '../event/client';
 import {RECEIPT_MODE} from '../../apiClient/conversation/data/conversationReceiptModeUpdateData';
 import {EventService} from '../event/eventService';
 import {PropertiesRepository} from '../properties/propertiesRepository';
-import {ReactionMap} from '../storage';
+import type {ReactionMap} from '../storage/record/eventRecord';
 import {TeamState} from '../team/teamState';
 import {UserRepository} from '../user/userRepository';
 import {UserState} from '../user/userState';
@@ -57,12 +57,12 @@ import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport
 import {createCoreTestFixture} from '../../util/test/createCoreTestFixture';
 import {MessageTimer} from '../../core/conversation/messageTimer/messageTimer';
 import {generateQualifiedId} from '../../../../test/helper/userGenerator';
-import type {Translate} from '../../util/localizerUtil';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 import {translateForTest} from '../../util/test/translateForTest';
 import {
   createExecutingFireAndForgetInvokerForTest,
   expectFireAndForgetInvokerErrorsForTest,
-} from '../../page/testSupport/rootContextTestSupport';
+} from '../../commons/util/testUtils';
 import {createUuid} from '../../util/uuid';
 
 import {ConversationRepository} from './conversationRepository';

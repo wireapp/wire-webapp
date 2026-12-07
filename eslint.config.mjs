@@ -12,6 +12,7 @@ import betterStyledComponentsPlugin from 'eslint-plugin-better-styled-components
 import importPlugin, {createNodeResolver} from 'eslint-plugin-import-x';
 import jestPlugin from 'eslint-plugin-jest';
 import jsxA11yPlugin from 'eslint-plugin-jsx-a11y';
+import noBarrelFilesPlugin from 'eslint-plugin-no-barrel-files';
 import noUnsanitizedPlugin from 'eslint-plugin-no-unsanitized';
 import prettierPlugin from 'eslint-plugin-prettier';
 import reactPlugin from 'eslint-plugin-react';
@@ -46,8 +47,6 @@ const ignores = [
   'target/',
   'config/',
   'temp/',
-  'docs/',
-  'bin/',
   '**/node_modules/',
   '**/.yalc/',
   'apps/webapp/assets/',
@@ -60,6 +59,16 @@ const ignores = [
   '**/blob-report/',
   '**/playwright/.cache/',
   'apps/webapp/resource/',
+  'apps/server/dist/',
+  'apps/server/build/',
+  'apps/server/node_modules/',
+  'apps/webapp/src/ext/',
+  'libraries/*/lib/',
+];
+
+const existingRuleFileIgnores = [
+  'docs/**',
+  'bin/**',
   '**/*.config.*',
   'apps/webapp/*.config.*',
   '!apps/webapp/jest.config.ts',
@@ -73,16 +82,19 @@ const ignores = [
   '!apps/server/configuration/server.config.ts',
   '!**/*.config.test.*',
   '!**/*.config.spec.*',
-  'apps/server/dist/',
-  'apps/server/build/',
-  '**/lib/',
-  'apps/server/node_modules/',
-  'apps/webapp/src/ext/',
+  '**/lib/**',
   'apps/webapp/src/script/localization/**/webapp*.js',
-  'apps/webapp/src/worker/',
+  'apps/webapp/src/worker/**',
   'apps/webapp/src/script/components/icon.tsx',
   'apps/webapp/src/script/uiKit/emotion.d.ts',
 ];
+
+function addExistingRuleFileIgnores(configuration) {
+  return {
+    ...configuration,
+    ignores: [...existingRuleFileIgnores, ...(configuration.ignores ?? [])],
+  };
+}
 
 const productionFileIgnorePatterns = [
   'apps/webapp/test/**',
@@ -839,7 +851,6 @@ const testLinterOptions = {
 };
 
 const config = [
-  {ignores},
   {linterOptions: repositoryLinterOptions},
   {
     files: ['**/*.{js,jsx,cjs,mjs,ts,tsx,mts,cts}'],
@@ -1135,4 +1146,19 @@ const config = [
   },
 ];
 
-export default config;
+export default [
+  {ignores},
+  {
+    files: ['**/*.{ts,tsx,mts,cts}'],
+    languageOptions: {parser: tsParser},
+  },
+  ...config.map(addExistingRuleFileIgnores),
+  {
+    files: ['**/*.{js,jsx,cjs,mjs,ts,tsx,mts,cts}'],
+    plugins: {'no-barrel-files': noBarrelFilesPlugin},
+    rules: {
+      'no-barrel-files/no-barrel-files': 'error',
+      'no-barrel-files/prefer-source-imports': 'error',
+    },
+  },
+];

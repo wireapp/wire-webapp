@@ -26,19 +26,19 @@ import {generateUser} from '../../../../../test/helper/userGenerator';
 
 import en from '../../../../i18n/en-US.json';
 import {MemberMessage as MemberMessageEntity} from '../../../repositories/entity/message/memberMessage';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {withTheme, withThemeAndRootContext} from '../../../auth/util/test/testUtil';
 import {SystemMessageType} from '../../../message/systemMessageType';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
-import {setStrings, translate} from '../../../util/localizerUtil';
+import {setStrings, translate} from '../../../util/localizerUtil/translate';
 
 import {MemberMessage} from './memberMessage';
 import {CONFIG} from './memberMessage/messageContent';
 
-jest.mock('../../avatar', () => {
+jest.mock('../../avatar/avatar', () => {
   return {
     AVATAR_SIZE: {
       X_LARGE: 'avatar-xl',

@@ -24,7 +24,8 @@ import {container} from 'tsyringe';
 
 import {ScheduleMeetingForm} from './scheduleMeetingForm';
 import {scheduleMeetingModes, wasScheduleMeetingPersisted} from './scheduleMeetingTypes';
-import {hasScheduleMeetingFormErrors, useScheduleMeetingModal} from './useScheduleMeetingModal';
+import {hasScheduleMeetingFormErrors} from './scheduleMeetingValidation';
+import {useScheduleMeetingModal} from './useScheduleMeetingModal';
 import {useScheduleMeetingSubmit} from './useScheduleMeetingSubmit';
 
 import {useApplicationContext} from '../../../page/rootProvider';
@@ -33,7 +34,7 @@ import {CalendarIcon} from '../../../uiKit/dataDisplay/icon/calendarIcon';
 import {CloseIcon} from '../../../uiKit/dataDisplay/icon/closeIcon';
 import {Button, ButtonVariant} from '../../../uiKit/inputs/button/button';
 import {handleEscDown} from '../../../util/keyboardUtil';
-import {ModalComponent} from '../../modals/modalComponent';
+import {ModalComponent} from '../../modals/modalComponent/modalComponent';
 import {
   bodyStyles,
   closeButtonStyles,

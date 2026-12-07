@@ -25,7 +25,7 @@ import {meetingSubmitErrors} from '../../meetingSubmitErrors';
 import type {MeetingInstance} from '../../types/meetingInstance';
 import type {MeetingSeries} from '../../types/meetingSeries';
 import {PrimaryModal} from '../../../modals/primaryModal';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {translateForTest} from '../../../../util/test/translateForTest';
 
 import {
@@ -33,7 +33,7 @@ import {
   resetInFlightDeleteMeetingsForTest,
   submitDeleteMeeting,
 } from './submitDeleteMeeting';
-import type {Translate} from '../../../../util/localizerUtil';
+import type {Translate} from '../../../../util/localizerUtil/translationTypes';
 
 const meetingId = {id: 'meeting-id', domain: 'example.com'};
 

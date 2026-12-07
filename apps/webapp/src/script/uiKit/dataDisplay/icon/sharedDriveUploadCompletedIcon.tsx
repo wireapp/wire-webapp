@@ -23,7 +23,8 @@ import {useTheme} from '@emotion/react';
 
 import {SVGIcon, SVGIconProps} from './svgIcon';
 
-import {COLOR_V2, THEME_ID, Theme} from '../../identity';
+import {COLOR_V2} from '../../identity/colorsV2/colorsV2';
+import {THEME_ID, type Theme} from '../../identity/theme/theme';
 
 export const SharedDriveUploadCompletedIcon: FunctionComponent<SVGIconProps> = ({color, ...props}) => {
   const theme = useTheme() as Theme;

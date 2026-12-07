@@ -20,7 +20,7 @@
 import {render} from '@testing-library/react';
 import {act} from 'react';
 
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,

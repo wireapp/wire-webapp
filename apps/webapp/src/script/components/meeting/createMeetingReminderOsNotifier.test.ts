@@ -29,7 +29,7 @@ import {Maybe, result} from 'true-myth';
 import {Availability} from '@wireapp/protocol-messaging';
 
 import type {MeetingReminderFirePayload} from './createMeetingReminderScheduler';
-import type {Translate} from '../../util/localizerUtil';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 
 import {
   systemNotificationErrorKinds,

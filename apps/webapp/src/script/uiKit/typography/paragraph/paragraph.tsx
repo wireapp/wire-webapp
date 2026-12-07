@@ -21,9 +21,9 @@ import type {FunctionComponent} from 'react';
 
 import {CSSObject} from '@emotion/react';
 
-import {Theme} from '../../identity/theme';
-import {media, QueryKeys} from '../../utils';
-import {filterTextProps, TextProps, textStyle} from '../text';
+import type {Theme} from '../../identity/theme/theme';
+import {media, QueryKeys} from '../../utils/mediaQueries';
+import {filterTextProps, type TextProps, textStyle} from '../text/text';
 
 export type ParagraphProps<T = HTMLParagraphElement> = TextProps<T>;
 

@@ -26,7 +26,7 @@ import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList
 import {ConnectionEntity} from '../../../repositories/connection/connectionEntity';
 import {CONVERSATION_READONLY_STATE} from '../../../repositories/conversation/conversationRepository';
 import {Conversation} from '../../../repositories/entity/conversation';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {withTheme} from '../../../auth/util/test/testUtil';
 
 import {ReadOnlyConversationMessage} from './readOnlyConversationMessage';

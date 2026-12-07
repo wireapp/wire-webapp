@@ -15,10 +15,8 @@ import {FileWithPreview, useFileUploadState} from '../../../conversation/useFile
 import {Config} from '../../../../config';
 import {MessageHasher} from '../../../../message/messageHasher';
 import type {RootContextValue} from '../../../../page/rootProvider';
-import {
-  createExecutingFireAndForgetInvokerForTest,
-  requireValueForTest,
-} from '../../../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../commons/util/testUtils';
+import {requireValueForTest} from '../../../../page/testSupport/rootContextTestSupport';
 
 import {useMessageSend} from './useMessageSend';
 

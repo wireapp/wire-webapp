@@ -22,14 +22,15 @@ import {render, fireEvent, act} from '@testing-library/react';
 import {fn} from '@vitest/spy';
 import {toBeChecked, toHaveTextContent} from '@testing-library/jest-dom/matchers';
 
-import {createExecutingFireAndForgetInvokerForTest} from '../../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {THEME_ID} from '../../../uiKit/identity/theme/theme';
 import {StyledApp} from '../../../uiKit/layout/styledApp/styledApp';
 
 import {PrimaryModalComponent} from './primaryModal';
 import {PrimaryModalType} from './primaryModalTypes';
 
-import {PrimaryModal, removeCurrentModal, usePrimaryModalState} from '.';
+import {PrimaryModal} from '.';
+import {removeCurrentModal, usePrimaryModalState} from './primaryModalState';
 import {translateForTest} from '../../../util/test/translateForTest';
 
 expect.extend({toBeChecked, toHaveTextContent} as unknown as Parameters<typeof expect.extend>[0]);

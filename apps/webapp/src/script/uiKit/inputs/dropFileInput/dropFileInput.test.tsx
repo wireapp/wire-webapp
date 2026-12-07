@@ -24,8 +24,8 @@ import {fn} from '@vitest/spy';
 
 import {DropFileInput, DropFileInputProps} from './dropFileInput';
 
-import {THEME_ID} from '../../identity';
-import {StyledApp} from '../../layout';
+import {THEME_ID} from '../../identity/theme/theme';
+import {StyledApp} from '../../layout/styledApp/styledApp';
 
 //note: we don't have to test file type validation using native file upload,
 // it won't allow to pick different type thant expected

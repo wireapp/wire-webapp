@@ -21,7 +21,8 @@ import {User} from '../../data/user';
 import {PageManager} from '../../pageManager';
 import {handleAppLockState, loginUser} from '../../utils/userActions';
 
-import {test, expect, withLogin, LOGIN_TIMEOUT} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test, withLogin, LOGIN_TIMEOUT} from '../../test.fixtures';
 
 test.describe('AppLock', () => {
   let owner: User;

@@ -36,9 +36,9 @@ import {useLeaveGroupAdminModalStore} from './useLeaveGroupAdminModalStore';
 
 import {Button, ButtonVariant} from '../../../uiKit/inputs/button/button';
 import {handleEscDown} from '../../../util/keyboardUtil';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import * as Icon from '../../icon';
-import {ModalComponent} from '../modalComponent';
+import {ModalComponent} from '../modalComponent/modalComponent';
 
 interface LeaveGroupAdminModalProps {
   readonly translate: Translate;

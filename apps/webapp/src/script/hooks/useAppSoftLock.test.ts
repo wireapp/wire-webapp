@@ -24,7 +24,7 @@ import {NotificationRepository} from '../repositories/notification/notificationR
 
 import {useAppSoftLock} from './useAppSoftLock';
 
-import {E2EIHandler} from '../e2eIdentity';
+import {E2EIHandler} from '../e2eIdentity/e2eIdentityEnrollment';
 import {isFreshMLSSelfClient} from '../e2eIdentity/e2eIdentityVerification';
 
 const isFreshMLSSelfClientMock = isFreshMLSSelfClient as jest.MockedFn<typeof isFreshMLSSelfClient>;
@@ -36,7 +36,7 @@ jest.mock('../e2eIdentity/e2eIdentityVerification', () => {
   };
 });
 
-jest.mock('../e2eIdentity', () => {
+jest.mock('../e2eIdentity/e2eIdentityEnrollment', () => {
   return {
     E2EIHandler: {
       getInstance: jest.fn(),

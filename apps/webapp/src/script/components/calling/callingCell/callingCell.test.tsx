@@ -27,7 +27,7 @@ import {Call} from '../../../repositories/calling/call';
 import {CallingRepository} from '../../../repositories/calling/callingRepository';
 import {Participant} from '../../../repositories/calling/participant';
 import {Conversation} from '../../../repositories/entity/conversation';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {PropertiesRepository} from '../../../repositories/properties/propertiesRepository';
 import {TeamState} from '../../../repositories/team/teamState';
 import {
@@ -57,7 +57,7 @@ jest.mock('../useCallAlertState', () => {
   };
 });
 
-jest.mock('../../inViewport', () => {
+jest.mock('../../inViewport/inViewport', () => {
   return {
     InViewport: ({onVisible, children}: {onVisible: () => void; children: ReactNode}) => {
       require('react').useEffect(() => {

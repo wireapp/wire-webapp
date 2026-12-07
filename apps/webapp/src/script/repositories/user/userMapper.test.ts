@@ -23,15 +23,15 @@ import {UserAsset, UserAssetType} from '../../apiClient/user/userAsset';
 
 import {Availability} from '@wireapp/protocol-messaging';
 
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {ACCENT_ID} from '../../config';
 import {serverTimeHandler} from '../../time/serverTimeHandler';
 import {entities, payload} from '../../../../test/api/payloads';
-import {translate} from '../../util/localizerUtil';
+import {translate} from '../../util/localizerUtil/translate';
 import {createUuid} from '../../util/uuid';
 
 import {UserMapper} from './userMapper';
-import type {UserRecord} from '../storage';
+import type {UserRecord} from '../storage/record/userRecord';
 import {translateForTest} from '../../util/test/translateForTest';
 
 describe('User Mapper', () => {

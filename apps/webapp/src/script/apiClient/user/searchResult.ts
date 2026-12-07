@@ -17,7 +17,7 @@
  *
  */
 
-import {Contact} from '../user/';
+import type {Contact} from './contact';
 
 export interface SearchResult {
   documents: Contact[];

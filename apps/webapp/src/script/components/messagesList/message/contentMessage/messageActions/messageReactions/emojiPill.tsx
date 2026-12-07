@@ -37,12 +37,12 @@ import {
 } from './messageReactions.styles';
 
 import type {QualifiedId} from '../../../../../../apiClient/user/qualifiedId';
-import type {User} from '../../../../../../repositories/entity/user';
+import type {User} from '../../../../../../repositories/entity/user/user';
 import {Tooltip} from '../../../../../../uiKit/dataDisplay/tooltip/tooltip';
 import {getEmojiTitleFromEmojiUnicode} from '../../../../../../util/emojiUtil';
 import {isTabKey} from '../../../../../../util/keyboardUtil';
-import type {Translate} from '../../../../../../util/localizerUtil';
 import {replaceReactComponents} from '../../../../../../util/localizerUtil/reactLocalizerUtil';
+import type {Translate} from '../../../../../../util/localizerUtil/translationTypes';
 import {matchQualifiedIds} from '../../../../../../util/qualifiedId';
 import {useMessageFocusedTabIndex} from '../../../util';
 

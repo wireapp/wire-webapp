@@ -22,7 +22,7 @@ import {spyOn} from '@vitest/spy';
 import type {APIClient} from '../../../../apiClient/apiClient';
 import type {PreKey} from '../../../../apiClient/auth/preKey';
 import type {QualifiedId} from '../../../../apiClient/user/qualifiedId';
-import type {CryptoClient} from './cryptoClient';
+import type {CryptoClient} from './cryptoClient/cryptoClient.types';
 
 import {
   CONVERSATION_CELLS_STATE,
@@ -36,15 +36,19 @@ import {
 } from '../../../../apiClient/conversation/federatedBackendsError';
 import {QualifiedUserClients} from '../../../../apiClient/conversation/qualifiedUserClients';
 
-import {AddUsersFailureReasons, MessageSendingState, MessageTargetMode} from '../../../conversation';
+import {
+  AddUsersFailureReasons,
+  MessageTargetMode,
+} from '../../../conversation/conversationService/conversationService.types';
+import {MessageSendingState} from '../../../conversation/message/message.types';
 import {buildTextMessage} from '../../../conversation/message/messageBuilder';
 import {SendProteusMessageParams} from './proteusService.types';
 import {buildProteusService, cleanupProteusServiceMocks} from './proteusService.mocks';
-import {constructSessionId} from '../utility/sessionHandler';
+import {constructSessionId} from '../utility/sessionHandler/sessionHandler';
 import {CONVERSATION_EVENT, ConversationOtrMessageAddEvent} from '../../../../apiClient/event/conversationEvent';
 import {GenericMessage} from '@wireapp/protocol-messaging';
 import {ProteusService} from './proteusService';
-import {NonFederatingBackendsError} from '../../../errors';
+import {NonFederatingBackendsError} from '../../../errors/federatedBackendsError';
 import {generateQualifiedId, generateQualifiedIds} from '../../../testUtils';
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
 

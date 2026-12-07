@@ -23,10 +23,10 @@ import cx from 'classnames';
 
 import * as styles from './userDetails.styles';
 
-import {Avatar, AVATAR_SIZE} from '../../../components/avatar';
-import {UserVerificationBadges} from '../../../components/badge';
-import {LegalHoldDot} from '../../../components/legalHoldDot';
-import {User} from '../../../repositories/entity/user';
+import {Avatar, AVATAR_SIZE} from '../../../components/avatar/avatar';
+import {UserVerificationBadges} from '../../../components/badge/components/verificationBadges/verificationBadges';
+import {LegalHoldDot} from '../../../components/legalHoldDot/legalHoldDot';
+import {User} from '../../../repositories/entity/user/user';
 import {AvailabilityContextMenu} from '../../../ui/availabilityContextMenu';
 import {TabIndex} from '../../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';

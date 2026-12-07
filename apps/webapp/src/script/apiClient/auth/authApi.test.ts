@@ -26,7 +26,7 @@ import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {APIClient} from '../apiClient';
 import {ClientType} from '../client/clientType';
-import {StatusCode} from '../http';
+import {StatusCodes as StatusCode} from 'http-status-codes';
 
 const reportedDetachedErrors: unknown[] = [];
 const fireAndForgetInvokerForTest = createFireAndForgetInvoker({

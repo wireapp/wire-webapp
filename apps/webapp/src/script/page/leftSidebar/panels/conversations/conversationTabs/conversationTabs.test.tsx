@@ -24,7 +24,7 @@ import {container} from 'tsyringe';
 
 import {ConversationRepository} from '../../../../../repositories/conversation/conversationRepository';
 import {ConversationLabelRepository} from '../../../../../repositories/conversation/conversationLabelRepository';
-import {User} from '../../../../../repositories/entity/user';
+import {User} from '../../../../../repositories/entity/user/user';
 import {TeamState} from '../../../../../repositories/team/teamState';
 import {Config} from '../../../../../config';
 import {Core} from '../../../../../service/coreSingleton';
@@ -35,7 +35,7 @@ import {
 } from '../../../../testSupport/rootContextTestSupport';
 import * as DataDog from '../../../../../util/dataDog';
 import * as Environment from '../../../../../util/environment';
-import {setStrings, translate} from '../../../../../util/localizerUtil';
+import {setStrings, translate} from '../../../../../util/localizerUtil/translate';
 
 import en from '../../../../../../i18n/en-US.json';
 

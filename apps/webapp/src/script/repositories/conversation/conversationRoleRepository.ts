@@ -27,9 +27,10 @@ import {
   ConversationRole,
 } from '../../apiClient/conversation/conversationRole';
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
-import {Logger, getLogger} from '../../util/logger';
+import type {Logger} from '../../logger/logger';
+import {getLogger} from '../../util/logger';
 import type {Conversation} from '../entity/conversation';
-import type {User} from '../entity/user';
+import type {User} from '../entity/user/user';
 import type {TeamRepository} from '../team/teamRepository';
 import {TeamState} from '../team/teamState';
 import {UserState} from '../user/userState';

@@ -33,7 +33,7 @@ import {
 import {GenericMessage} from '@wireapp/protocol-messaging';
 
 import {handleMLSMessageAdd} from './messageAdd';
-import {pauseProposalProcessing, resumeProposalProcessing} from './incomingProposalsQueue';
+import {pauseProposalProcessing, resumeProposalProcessing} from './incomingProposalsQueue/incomingProposalsQueue';
 
 import {MLSService} from '../../../mlsService/mlsService';
 import {createMLSClientId} from '../../../utils/mlsId';

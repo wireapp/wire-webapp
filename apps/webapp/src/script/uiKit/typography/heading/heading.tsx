@@ -21,9 +21,9 @@ import type {FunctionComponent} from 'react';
 
 import {CSSObject} from '@emotion/react';
 
-import {Theme} from '../../identity/theme';
-import {QueryKeys, media} from '../../utils';
-import {TextProps, filterTextProps, textStyle} from '../text';
+import type {Theme} from '../../identity/theme/theme';
+import {QueryKeys, media} from '../../utils/mediaQueries';
+import {type TextProps, filterTextProps, textStyle} from '../text/text';
 
 export interface HeadingProps<T = HTMLHeadingElement> extends TextProps<T> {
   level?: string;

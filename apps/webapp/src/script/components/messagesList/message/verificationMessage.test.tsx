@@ -23,13 +23,13 @@ import ko from 'knockout';
 import type {QualifiedUserId} from '@wireapp/protocol-messaging';
 
 import type {VerificationMessage as VerificationMessageEntity} from '../../../repositories/entity/message/verificationMessage';
-import type {User} from '../../../repositories/entity/user';
+import type {User} from '../../../repositories/entity/user/user';
 import {VerificationMessageType} from '../../../message/verificationMessageType';
 import {RootProvider} from '../../../page/rootProvider';
 import {createRootContextValueForTest} from '../../../page/testSupport/rootContextTestSupport';
 import {THEME_ID} from '../../../uiKit/identity/theme/theme';
 import {StyledApp} from '../../../uiKit/layout/styledApp/styledApp';
-import {translate} from '../../../util/localizerUtil';
+import {translate} from '../../../util/localizerUtil/translate';
 import {registerTestIdAttributeForEachTest} from '../../../util/test/registerTestIdAttributeForEachTest';
 
 import {VerificationMessage} from './verificationMessage';

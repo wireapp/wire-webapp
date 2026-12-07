@@ -17,7 +17,7 @@
  *
  */
 
-import type {User} from '../../../repositories/entity/user';
+import type {User} from '../../../repositories/entity/user/user';
 import {matchQualifiedIds} from '../../../util/qualifiedId';
 import type {MeetingInstance} from '../types/meetingInstance';
 import type {MeetingSeries} from '../types/meetingSeries';

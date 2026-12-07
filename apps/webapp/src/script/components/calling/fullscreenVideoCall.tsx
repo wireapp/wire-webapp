@@ -24,7 +24,7 @@ import {isNullOrUndefined} from '@sindresorhus/is';
 import cx from 'classnames';
 import {container} from 'tsyringe';
 
-import {CallingParticipantList, ParticipantStatsRow} from './callingCell/callIngParticipantList';
+import {CallingParticipantList, ParticipantStatsRow} from './callingCell/callIngParticipantList/callingParticipantList';
 import {CallNetworkStatsPopover} from './callNetworkStatsPopover';
 import {CallSecurityLine} from './callSecurityLine/callSecurityLine';
 import {
@@ -55,7 +55,7 @@ import {CallingViewMode, CallState, MuteState} from '../../repositories/calling/
 import {Participant} from '../../repositories/calling/participant';
 import type {Grid} from '../../repositories/calling/videoGridHandler';
 import type {Conversation} from '../../repositories/entity/conversation';
-import {detectCapabilities} from '../../repositories/media/backgroundEffects';
+import {detectCapabilities} from '../../repositories/media/backgroundEffects/helper/capability';
 import {MediaDevicesHandler} from '../../repositories/media/mediaDevicesHandler';
 import {BackgroundEffectsQuality, useBackgroundEffectsStore} from '../../repositories/media/useBackgroundEffectsStore';
 import type {BackgroundEffectSelection} from '../../repositories/media/videoBackgroundEffects';
@@ -79,7 +79,7 @@ import {WebAppEvents} from '../../webAppEvents';
 import {useAppNotification} from '../appNotification/appNotification';
 import {ConversationClassifiedBar} from '../classifiedBar/classifiedBar';
 import * as Icon from '../icon';
-import {ModalComponent} from '../modals/modalComponent';
+import {ModalComponent} from '../modals/modalComponent/modalComponent';
 
 export interface FullscreenVideoCallProps {
   activeCallViewTab: string;

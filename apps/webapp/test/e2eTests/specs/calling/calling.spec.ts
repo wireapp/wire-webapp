@@ -21,7 +21,8 @@ import {Page} from 'playwright/test';
 import {AudioType} from '../../../../src/script/repositories/audio/audioType';
 import {User} from '../../data/user';
 import {PageManager} from '../../pageManager';
-import {test, withLogin, expect, Team, LOGIN_TIMEOUT} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test, withLogin, Team, LOGIN_TIMEOUT} from '../../test.fixtures';
 import {isPlayingAudio} from '../../utils/audio.util';
 import {connectWithUser, createGroup, sendConnectionRequest} from '../../utils/userActions';
 

@@ -23,7 +23,7 @@ import type {ReactElement, ReactNode} from 'react';
 
 import {act, render, renderHook, screen} from '@testing-library/react';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
-import {createExecutingFireAndForgetInvokerForTest} from '../../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import userEvent from '@testing-library/user-event';
 import {Maybe, maybe} from 'true-myth';
 

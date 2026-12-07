@@ -22,7 +22,7 @@ import ko from 'knockout';
 import {CALL_TYPE, CONV_TYPE, Wcall} from '@wireapp/avs';
 
 import {Conversation} from '../entity/conversation';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {MediaDevicesHandler} from '../media/mediaDevicesHandler';
 import {generateConversation} from '../../../../test/helper/conversationGenerator';
 

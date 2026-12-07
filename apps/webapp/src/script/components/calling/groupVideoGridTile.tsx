@@ -44,7 +44,7 @@ import {Loading} from '../../uiKit/dataDisplay/loading/loading';
 import {TabIndex} from '../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {isEnterKey} from '../../util/keyboardUtil';
-import {Avatar, AVATAR_SIZE} from '../avatar';
+import {Avatar, AVATAR_SIZE} from '../avatar/avatar';
 import * as Icon from '../icon';
 
 interface GroupVideoGridTileProps {

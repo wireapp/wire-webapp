@@ -23,7 +23,7 @@ import {css} from '@emotion/react';
 import {isNan, isNonEmptyString, isNullOrUndefined} from '@sindresorhus/is';
 import {throttle} from 'underscore';
 
-import {FadingScrollbar} from '../../../components/fadingScrollbar';
+import {FadingScrollbar} from '../../../components/fadingScrollbar/fadingScrollbar';
 import * as Icon from '../../../components/icon';
 import {useConnectionQuality} from '../../../hooks/useConnectionQuality';
 import {isScrollable, isScrolledBottom, isScrolledTop} from '../../../util/scrollHelpers';

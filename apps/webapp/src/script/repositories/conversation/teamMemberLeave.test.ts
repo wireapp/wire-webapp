@@ -33,7 +33,7 @@ import type {UserRepository} from '../user/userRepository';
 import {UserState} from '../user/userState';
 import {generateConversation} from '../../../../test/helper/conversationGenerator';
 import {generateUser} from '../../../../test/helper/userGenerator';
-import {translate} from '../../util/localizerUtil';
+import {translate} from '../../util/localizerUtil/translate';
 
 jest.mock('./eventMapper', () => {
   return {EventMapper: jest.fn().mockReturnValue({})};
@@ -46,7 +46,7 @@ import type {MessageRepository} from './messageRepository';
 
 import {Core} from '../../service/coreSingleton';
 import {serverTimeHandler} from '../../time/serverTimeHandler';
-import {createExecutingFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 
 type TeamMemberLeaveTestDependencies = {
   readonly conversationState: ConversationState;

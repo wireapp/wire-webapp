@@ -56,7 +56,7 @@ import {LockClosedIcon} from '../../../uiKit/dataDisplay/icon/lockClosedIcon';
 import {ShieldIcon} from '../../../uiKit/dataDisplay/icon/shieldIcon';
 import {UpdateIcon} from '../../../uiKit/dataDisplay/icon/updateIcon';
 import {isEscapeKey} from '../../../util/keyboardUtil';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {Duration} from '../duration';
 
 /** How long the "Only people in this call…" sentence stays before the line settles. */

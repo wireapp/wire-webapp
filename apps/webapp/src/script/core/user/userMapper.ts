@@ -25,9 +25,10 @@ import {
   UserEvent,
   UserUpdateEvent,
 } from '../../apiClient/event/userEvent';
-import {MessageSendingState, PayloadBundle, PayloadBundleType} from '../conversation';
+import {MessageSendingState} from '../conversation/message/message.types';
 import {createId} from '../conversation/message/messageBuilder';
-import {NotificationSource} from '../notification';
+import {type PayloadBundle, PayloadBundleType} from '../conversation/message/payloadBundle';
+import {NotificationSource} from '../notification/notificationSource.types';
 
 export class UserMapper {
   public static mapUserEvent(

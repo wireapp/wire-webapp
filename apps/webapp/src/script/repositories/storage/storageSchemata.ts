@@ -20,7 +20,7 @@
 import {isTruthy} from '@sindresorhus/is';
 import type {Dexie, Transaction} from 'dexie';
 
-import {ConversationRecord} from './record';
+import type {ConversationRecord} from './record/conversationRecord';
 
 import {categoryFromEvent} from '../../message/messageCategorization';
 import {base64ToArray} from '../../util/util';

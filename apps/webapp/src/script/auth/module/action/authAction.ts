@@ -21,7 +21,7 @@ import {isString} from '@sindresorhus/is';
 import {StatusCodes as HTTP_STATUS, StatusCodes} from 'http-status-codes';
 import {asyncNoop} from 'noop-esm';
 
-import {AuthActionCreator} from './creator/';
+import {AuthActionCreator} from './creator/authActionCreator';
 import {LabeledError} from './labeledError';
 import {LocalStorageAction, LocalStorageKey} from './localStorageAction';
 
@@ -36,7 +36,7 @@ import {OAuthBody} from '../../../apiClient/oauth/oAuthBody';
 import {OAuthClient} from '../../../apiClient/oauth/oAuthClient';
 import type {TeamData} from '../../../apiClient/team/team/teamData';
 import {isCoreCryptoDatabaseOpenError} from '../../../core/messagingProtocols/proteus/proteusService/cryptoClient/coreCryptoWrapper/coreCryptoDatabaseOpenError';
-import {LowDiskSpaceError} from '../../../core/storage/engine/error';
+import {LowDiskSpaceError} from '../../../core/storage/engine/error/lowDiskSpaceError';
 import {toError} from '../../../util/toError';
 import {isAxiosError, isBackendError} from '../../../util/typePredicateUtil';
 import {currentLanguage} from '../../localeConfig';

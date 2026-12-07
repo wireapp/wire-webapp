@@ -19,7 +19,8 @@
 
 import {FrameLocator} from 'playwright/test';
 import {PageManager} from '../../pageManager';
-import {test, withLogin, expect} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test, withLogin} from '../../test.fixtures';
 import {connectWithUser} from '../../utils/userActions';
 
 test.describe('Link Preview', () => {

@@ -26,7 +26,8 @@ import {Conversation} from '../../../../apiClient/conversation/conversation';
 import {NewConversation} from '../../../../apiClient/conversation/newConversation';
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
 
-import {MessageSendingState, MessageTargetMode} from '../../../conversation';
+import {MessageSendingState} from '../../../conversation/message/message.types';
+import {MessageTargetMode} from '../../../conversation/conversationService/conversationService.types';
 import {buildTextMessage} from '../../../conversation/message/messageBuilder';
 import {buildProteusService, cleanupProteusServiceMocks} from './proteusService.mocks';
 

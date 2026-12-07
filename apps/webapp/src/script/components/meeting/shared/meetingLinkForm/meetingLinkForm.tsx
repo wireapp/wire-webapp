@@ -26,9 +26,9 @@ import {
 } from './meetingLinkForm.styles';
 
 import {Config} from '../../../../config';
-import {CopyToClipboardButton} from '../../../copyToClipboardButton';
+import {CopyToClipboardButton} from '../../../copyToClipboardButton/copyToClipboardButton';
 import {PasswordFields, type PasswordFieldsProps} from '../../../passwordFields/passwordFields';
-import {PasswordGeneratorButton} from '../../../passwordGeneratorButton';
+import {PasswordGeneratorButton} from '../../../passwordGeneratorButton/passwordGeneratorButton';
 
 interface MeetingLinkFormProps extends Omit<PasswordFieldsProps, 'translate'> {
   translate: PasswordFieldsProps['translate'];

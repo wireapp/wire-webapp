@@ -21,7 +21,7 @@ import {SystemMessage} from './systemMessage';
 
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 import {SystemMessageType} from '../../../message/systemMessageType';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 
 export class ProtocolUpdateMessage extends SystemMessage {
   constructor(

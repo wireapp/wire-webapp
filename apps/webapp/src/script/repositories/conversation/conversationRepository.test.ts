@@ -53,8 +53,8 @@ import {BackendError} from '../../apiClient/http/backendError';
 import {BackendErrorLabel} from '../../apiClient/http/backendErrorLabel';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
-import {ClientMLSError, ClientMLSErrorLabel} from '../../core/messagingProtocols/mls';
-import {GenericMessageType} from '../../core/conversation';
+import {ClientMLSError, ClientMLSErrorLabel} from '../../core/messagingProtocols/mls/mlsService/clientMlsError';
+import {GenericMessageType} from '../../core/conversation/genericMessageType';
 import {amplify} from 'amplify';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import ko from 'knockout';
@@ -79,14 +79,16 @@ import {Conversation} from '../entity/conversation';
 import {CompositeMessage} from '../entity/message/compositeMessage';
 import {ContentMessage} from '../entity/message/contentMessage';
 import {Message} from '../entity/message/message';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {ClientEvent, CONVERSATION} from '../event/client';
 import {EventSource} from '../event/eventSource';
 import {EventRepository} from '../event/eventRepository';
 import {EventService} from '../event/eventService';
 import {NOTIFICATION_HANDLING_STATE} from '../event/notificationHandlingState';
 import {SelfRepository} from '../self/selfRepository';
-import {ConversationRecord, LegacyEventRecord, StorageService} from '../storage';
+import type {ConversationRecord} from '../storage/record/conversationRecord';
+import type {LegacyEventRecord} from '../storage/record/eventRecord';
+import {StorageService} from '../storage/storageService';
 import {StorageSchemata} from '../storage/storageSchemata';
 import {TeamRepository} from '../team/teamRepository';
 import {TeamState} from '../team/teamState';
@@ -99,14 +101,14 @@ import {
   generateAPIConversation,
 } from '../../../../test/helper/conversationGenerator';
 import {createDeleteEvent, createMessageAddEvent} from '../../../../test/helper/eventGenerator';
-import type {Translate} from '../../util/localizerUtil';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 import {translateForTest} from '../../util/test/translateForTest';
 import {escapeRegex} from '../../util/sanitizationUtil';
 import {
   createExecutingFireAndForgetInvokerForTest,
   expectFireAndForgetInvokerErrorsForTest,
-  requireValueForTest,
-} from '../../page/testSupport/rootContextTestSupport';
+} from '../../commons/util/testUtils';
+import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
 import {createUuid} from '../../util/uuid';
 
 import {ConversationDatabaseData, ConversationMapper} from './conversationMapper';
@@ -116,12 +118,12 @@ import {ConversationState} from './conversationState';
 import {ConversationStatus} from './conversationStatus';
 import {ConversationVerificationState} from './conversationVerificationState';
 import {
-  ButtonActionConfirmationEvent,
-  ButtonActionEvent,
-  DeleteEvent,
+  type ButtonActionConfirmationEvent,
+  type ButtonActionEvent,
+  type DeleteEvent,
   EventBuilder,
-  MessageHiddenEvent,
-} from './eventBuilder';
+  type MessageHiddenEvent,
+} from './eventBuilder/eventBuilder';
 import {MessageRepository} from './messageRepository';
 import {NOTIFICATION_STATE} from './notificationSetting';
 

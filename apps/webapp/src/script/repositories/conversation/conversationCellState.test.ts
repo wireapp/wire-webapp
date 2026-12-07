@@ -25,8 +25,8 @@ import {CallMessage} from '../entity/message/callMessage';
 import {ContentMessage} from '../entity/message/contentMessage';
 import {PingMessage} from '../entity/message/pingMessage';
 import {Text} from '../entity/message/text';
-import {User} from '../entity/user';
-import {translate} from '../../util/localizerUtil';
+import {User} from '../entity/user/user';
+import {translate} from '../../util/localizerUtil/translate';
 import {translateForTest} from '../../util/test/translateForTest';
 import {createUuid} from '../../util/uuid';
 
