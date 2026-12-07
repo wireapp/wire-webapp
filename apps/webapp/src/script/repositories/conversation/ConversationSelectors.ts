@@ -17,6 +17,7 @@
  *
  */
 
+import is from '@sindresorhus/is';
 import {ConnectionStatus} from '@wireapp/api-client/lib/connection/';
 import {
   CONVERSATION_TYPE,
@@ -72,18 +73,20 @@ export function isTeamConversation(conversation: Conversation): boolean {
 
 export function isProteusTeam1to1Conversation({
   name,
+  protocol,
   type,
   inTeam,
   otherMembersLength,
 }: {
   name: string | undefined;
+  protocol: CONVERSATION_PROTOCOL;
   type: CONVERSATION_TYPE;
   inTeam: boolean;
   otherMembersLength: number;
 }): boolean {
   const isGroupConversation = type === CONVERSATION_TYPE.REGULAR;
   const hasOneParticipant = otherMembersLength === 1;
-  return isGroupConversation && hasOneParticipant && inTeam && !name;
+  return protocol === CONVERSATION_PROTOCOL.PROTEUS && isGroupConversation && hasOneParticipant && inTeam && !name;
 }
 
 export function isBackendProteus1to1Conversation(conversation: BackendConversation): boolean {
@@ -95,6 +98,7 @@ export function isBackendProteus1to1Conversation(conversation: BackendConversati
   return (
     isProteusTeam1to1Conversation({
       name,
+      protocol: conversation.protocol,
       type,
       inTeam: !!team,
       otherMembersLength: members.others.length,
@@ -123,6 +127,13 @@ const is1to1ConversationWithUser =
         : isMLSConversation(conversation);
 
     if (!doesProtocolMatch) {
+      return false;
+    }
+
+    if (
+      protocol === CONVERSATION_PROTOCOL.MLS &&
+      (conversation.type() !== CONVERSATION_TYPE.ONE_TO_ONE || is.nonEmptyString(conversation.teamId))
+    ) {
       return false;
     }
 

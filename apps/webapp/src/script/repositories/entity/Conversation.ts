@@ -260,6 +260,7 @@ export class Conversation {
 
     this.isProteusTeam1to1 = ko.pureComputed(() =>
       isProteusTeam1to1Conversation({
+        protocol: this.protocol,
         name: this.name(),
         type: this.type(),
         inTeam: !!this.teamId,

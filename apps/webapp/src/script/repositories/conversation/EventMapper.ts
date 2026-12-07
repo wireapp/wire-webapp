@@ -17,6 +17,7 @@
  *
  */
 
+import is from '@sindresorhus/is';
 import {CONVERSATION_EVENT, ConversationEvent, ConversationProtocolUpdateEvent} from '@wireapp/api-client/lib/event/';
 import {container} from 'tsyringe';
 
@@ -882,7 +883,8 @@ export class EventMapper {
   private _mapEventVerification({data: eventData}: LegacyEventRecord) {
     const messageEntity = new VerificationMessage(this.translate);
     // Database can contain non-camelCased naming. For backwards compatibility reasons we handle both.
-    messageEntity.userIds(eventData.userIds || eventData.user_ids);
+    // All-verified events do not include affected users.
+    messageEntity.userIds((is.array(eventData.userIds) ? eventData.userIds : eventData.user_ids) ?? []);
     messageEntity.VerificationMessageType(eventData.type);
 
     return messageEntity;

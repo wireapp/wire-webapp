@@ -722,6 +722,49 @@ describe('ConversationRepository', () => {
       expect(conversationEntity?.serialize()).toEqual(mls1to1Conversation.serialize());
     });
 
+    it('fetches the canonical MLS 1:1 when only a migrated team group with an attached connection is known locally', async () => {
+      const conversationRepository = testFactory.conversation_repository!;
+      const userRepository = testFactory.user_repository!;
+      const otherUserId = {id: 'other-user', domain: 'test-domain'};
+      const otherUser = new User(otherUserId.id, otherUserId.domain, translateForTest);
+      otherUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
+      userRepository['userState'].users.push(otherUser);
+
+      const selfUser = new User('self-user', 'test-domain', translateForTest);
+      selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
+      jest.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+
+      const legacy = new Conversation('legacy-team-group', 'test-domain', CONVERSATION_PROTOCOL.MLS, translateForTest);
+      legacy.teamId = 'team-id';
+      legacy.groupId = 'legacy-group-id';
+      legacy.participating_user_ids([otherUserId]);
+      const connection = new ConnectionEntity();
+      connection.userId = otherUserId;
+      legacy.connection(connection);
+      conversationRepository['conversationState'].conversations([legacy]);
+
+      const canonical = generateAPIConversation({
+        id: {id: 'canonical-one-to-one', domain: 'test-domain'},
+        type: CONVERSATION_TYPE.ONE_TO_ONE,
+        protocol: CONVERSATION_PROTOCOL.MLS,
+        overwites: {group_id: 'canonical-group-id', qualified_others: [otherUserId]},
+      }) as BackendMLSConversation;
+      const fetchCanonical = jest
+        .spyOn(conversationRepository['conversationService'], 'getMLS1to1Conversation')
+        .mockResolvedValueOnce({conversation: canonical});
+      jest.spyOn(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValue(true);
+      const moveEvents = jest.spyOn(conversationRepository['eventService'], 'moveEventsToConversation');
+      const blacklist = jest.spyOn(conversationRepository['conversationService'], 'blacklistConversation');
+
+      const resolved = await conversationRepository.resolve1To1Conversation(otherUserId);
+
+      expect(resolved?.qualifiedId).toEqual(canonical.qualified_id);
+      expect(fetchCanonical).toHaveBeenCalledWith(otherUserId);
+      expect(conversationRepository['conversationState'].findConversation(legacy.qualifiedId)).toBe(legacy);
+      expect(moveEvents).not.toHaveBeenCalled();
+      expect(blacklist).not.toHaveBeenCalled();
+    });
+
     it('replaces proteus 1:1 with mls 1:1 and preserves unread messages', async () => {
       const conversationRepository = testFactory.conversation_repository!;
       const userRepository = testFactory.user_repository!;
@@ -2777,6 +2820,53 @@ describe('ConversationRepository', () => {
       const conversations = await conversationRepository.loadConversations([], []);
 
       expect(conversations).toHaveLength(remoteConversations.found.length);
+    });
+
+    it('keeps a migrated unnamed team group when a canonical MLS 1:1 is also returned by the backend', async () => {
+      const conversationRepository = testFactory.conversation_repository!;
+      const otherUserId = {id: 'other-user', domain: 'test-domain'};
+      const legacy = generateAPIConversation({
+        id: {id: 'legacy-team-group', domain: 'test-domain'},
+        type: CONVERSATION_TYPE.REGULAR,
+        protocol: CONVERSATION_PROTOCOL.MLS,
+        overwites: {
+          name: '',
+          team: 'team-id',
+          group_id: 'legacy-group-id',
+          others: [otherUserId.id],
+          qualified_others: [otherUserId],
+        },
+      }) as BackendMLSConversation;
+      const canonical = generateAPIConversation({
+        id: {id: 'canonical-one-to-one', domain: 'test-domain'},
+        type: CONVERSATION_TYPE.ONE_TO_ONE,
+        protocol: CONVERSATION_PROTOCOL.MLS,
+        overwites: {
+          group_id: 'canonical-group-id',
+          others: [otherUserId.id],
+          qualified_others: [otherUserId],
+        },
+      }) as BackendMLSConversation;
+      for (const conversation of [legacy, canonical]) {
+        conversation.members.others = [
+          {id: otherUserId.id, qualified_id: otherUserId, conversation_role: 'wire_member', status: 0},
+        ];
+      }
+      const blacklist = jest
+        .spyOn(conversationRepository['conversationService'], 'blacklistConversation')
+        .mockResolvedValue(undefined);
+
+      const result = await conversationRepository['filterAbandonedProteus1to1Conversations'](
+        {found: [legacy, canonical], failed: [], not_found: []},
+        [],
+      );
+
+      expect(
+        result.found?.map(conversation => {
+          return conversation.qualified_id;
+        }),
+      ).toEqual([legacy.qualified_id, canonical.qualified_id]);
+      expect(blacklist).not.toHaveBeenCalled();
     });
 
     it("does not load proteus 1:1 conversation if there's mls 1:1 conversation with the same user", async () => {

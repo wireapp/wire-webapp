@@ -27,5 +27,6 @@ export class MLSMigrationFinalisationOngoingCallMessage extends SystemMessage {
     super(translate);
     this.system_message_type = SystemMessageType.MLS_MIGRATION_ONGOING_CALL;
     this.caption = this.translate('conversationMLSMigrationFinalisationOngoingCall');
+    this.affect_order(false);
   }
 }
