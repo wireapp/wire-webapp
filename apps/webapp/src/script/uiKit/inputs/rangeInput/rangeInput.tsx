@@ -29,9 +29,9 @@ import {
   ValueLabelPosition,
 } from './rangeInput.styles';
 
-import {Theme} from '../../identity/theme';
-import {TextProps} from '../../typography';
-import {InputLabel} from '../inputLabel';
+import type {Theme} from '../../identity/theme/theme';
+import type {TextProps} from '../../typography/text/text';
+import {InputLabel} from '../inputLabel/inputLabel';
 
 const percentageScale = 100;
 

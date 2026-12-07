@@ -17,9 +17,9 @@
  *
  */
 
-import type {SharedDriveMoveStatusKind} from './sharedDriveUploadStatusContext';
+import type {SharedDriveMoveStatusKind} from './sharedDriveMoveStatus';
 
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 
 export const moveStatusMessageKey: Record<
   Exclude<SharedDriveMoveStatusKind, 'processing' | 'completed'>,

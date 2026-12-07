@@ -21,8 +21,8 @@ import {ReactNode, type FunctionComponent, type JSX} from 'react';
 
 import {wrapperStyles} from './buttonsGroup.styles';
 
-import {Button as ButtonComponent, ButtonProps, ButtonVariant} from '../button';
-import {IconButton as IconButtonComponent, IconButtonProps, IconButtonVariant} from '../iconButton';
+import {Button as ButtonComponent, type ButtonProps, ButtonVariant} from '../button/button';
+import {IconButton as IconButtonComponent, type IconButtonProps, IconButtonVariant} from '../iconButton/iconButton';
 
 interface ButtonsGroupProps {
   children: ReactNode;

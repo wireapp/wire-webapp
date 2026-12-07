@@ -17,7 +17,9 @@
  */
 
 import {isNull} from '@sindresorhus/is';
+import '@testing-library/jest-dom';
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {fn} from '@vitest/spy';
 import {Maybe, task} from 'true-myth';
 
 import {DownloadApplicationLogs} from './downloadApplicationLogs';
@@ -61,7 +63,7 @@ describe('DownloadApplicationLogs', () => {
     'restores the button after %s and only reports failures',
     async outcome => {
       const completion = Promise.withResolvers<void>();
-      const download = jest.fn(() => {
+      const download = fn(() => {
         return task
           .tryOr('failed' as const, () => {
             return completion.promise;
@@ -95,8 +97,7 @@ describe('DownloadApplicationLogs', () => {
 
   it('recovers from an unexpected throw and clears the error on retry', async () => {
     const retry = Promise.withResolvers<'saved'>();
-    const download = jest
-      .fn<ReturnType<ApplicationLogDownload>, []>()
+    const download = fn<ApplicationLogDownload>()
       .mockImplementationOnce(() => {
         throw new Error('Unexpected failure');
       })

@@ -1,13 +1,15 @@
+import {spyOn} from '@vitest/spy';
 import {BackgroundEffectsController} from './backgroundEffectsController';
 import {backgroundEffectsStore} from '../useBackgroundEffectsStore';
 import {SELFIE_MULTICLASS_MODEL_PATH, SELFIE_SEGMENTER_MODEL_PATH} from './pipe/options';
+import {createFireAndForgetInvokerForTest} from '../../../page/testSupport/rootContextTestSupport';
 
 describe('BackgroundEffectsController effective quality', () => {
   let controller: BackgroundEffectsController;
 
   beforeEach(() => {
     backgroundEffectsStore.setState(backgroundEffectsStore.getInitialState(), true);
-    controller = new BackgroundEffectsController();
+    controller = new BackgroundEffectsController(createFireAndForgetInvokerForTest());
     // Simulate an active processing session
     // Starting media pipeline isn't available in this test environment.
     Reflect.set(controller, 'refcount', 1);
@@ -46,7 +48,7 @@ describe('BackgroundEffectsController effective quality', () => {
   });
 
   it('never writes the requested qualityTier field', async () => {
-    const setQualityTierSpy = jest.spyOn(backgroundEffectsStore.getState(), 'setQualityTier');
+    const setQualityTierSpy = spyOn(backgroundEffectsStore.getState(), 'setQualityTier');
 
     controller.setModelPath(SELFIE_MULTICLASS_MODEL_PATH);
     controller.setModelPath(SELFIE_SEGMENTER_MODEL_PATH);

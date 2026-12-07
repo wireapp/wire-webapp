@@ -17,7 +17,8 @@
  *
  */
 
-import {getOAuthQueryString, withOAuthQuery} from './oauthUtil';
+import type {OAuthBody} from '../../apiClient/oauth/oAuthBody';
+import {getOAuthQueryString, oAuthScope, oAuthScopesToString, Scope, withOAuthQuery} from './oauthUtil';
 
 const queries = [
   '?scope=read%3Aself&client_id=test&state=a%2Bb%26c&code_challenge=challenge&code_challenge_method=S256',
@@ -38,5 +39,35 @@ describe('OAuth query preservation', () => {
 
   it('does not forward unrelated query parameters as an OAuth request', () => {
     expect(withOAuthQuery('/sso', {hash: '#/login?unrelated=value'})).toBe('/sso');
+  });
+});
+
+describe('OAuth scope parsing', () => {
+  it('accepts supported scopes and filters unsupported scopes', () => {
+    const oauthBody: OAuthBody = {
+      client_id: 'client',
+      code_challenge: 'challenge',
+      code_challenge_method: 'S256',
+      redirect_uri: 'https://example.com/callback',
+      response_type: 'code',
+      scope:
+        'write:conversations+write:conversations_code%20admin:meetings write:meetings+read:self%20read:feature_configs+unsupported',
+      state: 'state',
+    };
+
+    expect(oAuthScope(oauthBody)).toEqual([
+      'write:conversations',
+      'write:conversations_code',
+      'admin:meetings',
+      'write:meetings',
+      'read:self',
+      'read:feature_configs',
+    ]);
+  });
+
+  it('serializes accepted scopes with spaces', () => {
+    const actualScopes = oAuthScopesToString([Scope.READ_SELF, Scope.ADMIN_MEETINGS]);
+
+    expect(actualScopes).toBe('read:self admin:meetings');
   });
 });

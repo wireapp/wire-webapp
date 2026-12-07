@@ -17,6 +17,8 @@
  *
  */
 
+import {fn, type Mock} from '@vitest/spy';
+import {toBeEmptyDOMElement, toHaveTextContent, toHaveValue} from '@testing-library/jest-dom/matchers';
 import {KeyboardEvent as ReactKeyboardEvent, useCallback, useState, type FunctionComponent} from 'react';
 
 import userEvent from '@testing-library/user-event';
@@ -90,34 +92,36 @@ const SearchHarness: FunctionComponent<SearchHarnessProps> = ({
 
 type RenderSearchResult = {
   clock: DeterministicClock;
-  onSearch: ((value: string) => void) | jest.Mock<any, any, any>;
+  onSearch: ((value: string) => void) | Mock;
   onEnter: (event: ReactKeyboardEvent<HTMLInputElement>) => boolean;
-  onTab: jest.Mock<any, any, any> | ((event: ReactKeyboardEvent<HTMLInputElement>) => void);
+  onTab: Mock | ((event: ReactKeyboardEvent<HTMLInputElement>) => void);
   hasTabResult: (query: string) => boolean;
-  onBeforeTab: jest.Mock<any, any, any> | (() => void);
-  onTabHandled: jest.Mock<any, any, any> | ((wasDefaultPrevented: boolean) => void);
+  onBeforeTab: Mock | (() => void);
+  onTabHandled: Mock | ((wasDefaultPrevented: boolean) => void);
 };
 const renderSearch = (callbacks: Partial<Omit<SearchHarnessProps, 'clock'>> = {}): RenderSearchResult => {
   const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-  const onSearch = callbacks.onSearch ?? jest.fn();
+  const onSearch = callbacks.onSearch ?? fn();
   const onEnter =
     callbacks.onEnter ??
-    jest.fn(() => {
+    fn(() => {
       return false;
     });
-  const onTab = callbacks.onTab ?? jest.fn();
+  const onTab = callbacks.onTab ?? fn();
   const hasTabResult =
     callbacks.hasTabResult ??
-    jest.fn(() => {
+    fn(() => {
       return true;
     });
-  const onBeforeTab = callbacks.onBeforeTab ?? jest.fn();
-  const onTabHandled = callbacks.onTabHandled ?? jest.fn();
+  const onBeforeTab = callbacks.onBeforeTab ?? fn();
+  const onTabHandled = callbacks.onTabHandled ?? fn();
 
   render(<SearchHarness {...{clock, onSearch, onEnter, onTab, hasTabResult, onBeforeTab, onTabHandled}} />);
 
   return {clock, onSearch, onEnter, onTab, hasTabResult, onBeforeTab, onTabHandled};
 };
+
+expect.extend({toBeEmptyDOMElement, toHaveTextContent, toHaveValue} as unknown as Parameters<typeof expect.extend>[0]);
 
 describe('useConversationSearch', () => {
   it('commits the latest query only after the debounce delay', async () => {
@@ -155,7 +159,7 @@ describe('useConversationSearch', () => {
   });
 
   it('preserves native Tab when a pending query has no result', async () => {
-    const hasTabResult = jest.fn(() => {
+    const hasTabResult = fn(() => {
       return false;
     });
     const {onTabHandled} = renderSearch({hasTabResult});

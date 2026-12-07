@@ -34,12 +34,12 @@ import {container} from 'tsyringe';
 import {useShallow} from 'zustand/react/shallow';
 
 import {ConversationCallingView} from './conversationCallingView/conversationCallingView';
-import {ConversationHeader, conversationsPanelHeadingId} from './conversationHeader';
-import {ConversationListCollapseHandle} from './conversationListCollapseHandle';
+import {ConversationHeader, conversationsPanelHeadingId} from './conversationHeader/conversationHeader';
+import {ConversationListCollapseHandle} from './conversationListCollapseHandle/conversationListCollapseHandle';
 import {conversationsSpacerStyles} from './conversations.styles';
 import {ConversationSidebar} from './conversationSidebar/conversationSidebar';
 import {ConversationsList} from './conversationsList';
-import {EmptyConversationList} from './emptyConversationList';
+import {EmptyConversationList} from './emptyConversationList/emptyConversationList';
 import {getGroupParticipantsConversations} from './getGroupParticipantsConversation';
 import {getConversationFocusCandidates, getTabConversations, scrollToConversation} from './helpers';
 import {useDraftConversations} from './hooks/useDraftConversations';
@@ -55,39 +55,39 @@ import {
 } from './useSidebarStore';
 
 import {MeetingNotificationHost} from '../../../../components/meeting/meetingNotificationHost/meetingNotificationHost';
-import {Config} from '../../../../Config';
+import {Config} from '../../../../config';
 import {useConversationFocus} from '../../../../hooks/useConversationFocus';
-import {CallState} from '../../../../repositories/calling/CallState';
-import {createLabel} from '../../../../repositories/conversation/ConversationLabelRepository';
-import {ConversationRepository} from '../../../../repositories/conversation/ConversationRepository';
-import {ConversationState} from '../../../../repositories/conversation/ConversationState';
-import type {Conversation} from '../../../../repositories/entity/Conversation';
-import {User} from '../../../../repositories/entity/User';
-import {IntegrationRepository} from '../../../../repositories/integration/IntegrationRepository';
-import {PreferenceNotificationRepository} from '../../../../repositories/notification/PreferenceNotificationRepository';
+import {CallState} from '../../../../repositories/calling/callState';
+import {createLabel} from '../../../../repositories/conversation/conversationLabelRepository';
+import {ConversationRepository} from '../../../../repositories/conversation/conversationRepository';
+import {ConversationState} from '../../../../repositories/conversation/conversationState';
+import type {Conversation} from '../../../../repositories/entity/conversation';
+import {User} from '../../../../repositories/entity/user/user';
+import {IntegrationRepository} from '../../../../repositories/integration/integrationRepository';
+import {PreferenceNotificationRepository} from '../../../../repositories/notification/preferenceNotificationRepository';
 import {PropertiesRepository} from '../../../../repositories/properties/propertiesRepository';
 import {SearchRepository} from '../../../../repositories/search/searchRepository';
-import {TeamRepository} from '../../../../repositories/team/TeamRepository';
-import {TeamState} from '../../../../repositories/team/TeamState';
+import {TeamRepository} from '../../../../repositories/team/teamRepository';
+import {TeamState} from '../../../../repositories/team/teamState';
 import {EventName} from '../../../../repositories/tracking/eventName';
 import {UserRepository} from '../../../../repositories/user/userRepository';
 import {UserState} from '../../../../repositories/user/userState';
 import {generateConversationUrl} from '../../../../router/routeGenerator';
-import {setHistoryParam} from '../../../../router/Router';
+import {setHistoryParam} from '../../../../router/router';
 import {createNavigateKeyboard} from '../../../../router/routerBindings';
 import {useMatchMedia} from '../../../../uiKit/layout/matchMedia/matchMedia';
 import {useKoSubscribableChildren} from '../../../../util/componentUtil';
 import {useChannelsFeatureFlag} from '../../../../util/useChannelsFeatureFlag';
 import {useMeetingsFeatureFlag} from '../../../../util/useMeetingsFeatureFlag';
-import {ListViewModel} from '../../../../view_model/ListViewModel';
+import {ListViewModel} from '../../../../viewModel/listViewModel';
 import {WebAppEvents} from '../../../../webAppEvents';
-import {ANIMATED_PAGE_TRANSITION_DURATION} from '../../../mainContent';
+import {ANIMATED_PAGE_TRANSITION_DURATION} from '../../../mainContent/mainContent';
 import {useApplicationContext} from '../../../rootProvider';
 import {useAppMainState, ViewType} from '../../../state';
 import {ContentState, ListState, useAppState} from '../../../useAppState';
 import {ListWrapper} from '../listWrapper';
 import {Preferences} from '../preferences';
-import {StartUI} from '../startUi';
+import {StartUI} from '../startUi/startUi';
 
 export const shouldClearDeepLinkForTab = (tab: SidebarTabs): boolean => {
   return ![SidebarTabs.PREFERENCES, SidebarTabs.MEETINGS].includes(tab);
@@ -128,7 +128,7 @@ export const Conversations: FunctionComponent<ConversationsProps> = ({
   selfUser,
   isConversationListCollapseEnabled,
 }: ConversationsProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const [conversationListRef, setConversationListRef] = useState<HTMLElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const focusConversationRef = useRef<FocusConversation>(() => {
@@ -509,7 +509,9 @@ export const Conversations: FunctionComponent<ConversationsProps> = ({
 
       if (nextTab === SidebarTabs.ARCHIVES) {
         // will eventually load missing events from the db
-        void conversationRepository.updateArchivedConversations();
+        fireAndForgetInvoker.fireAndForget(async () => {
+          await conversationRepository.updateArchivedConversations();
+        });
       }
 
       if (nextTab === SidebarTabs.MEETINGS && !isMeetingsEnabled) {
@@ -549,6 +551,7 @@ export const Conversations: FunctionComponent<ConversationsProps> = ({
       clearConversationFilter,
       setCurrentTab,
       listViewModel,
+      fireAndForgetInvoker,
     ],
   );
 

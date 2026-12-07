@@ -17,7 +17,11 @@
  *
  */
 
-import * as AssetMetaDataBuilder from './assetMetaDataBuilder';
+import {fn} from '@vitest/spy';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {noop} from 'noop-esm';
+
+import {buildMetadataAudio, isAudio, isImage, isVideo} from './assetMetaDataBuilder';
 
 describe('AssetMetaDataBuilder', () => {
   describe('isVideo', () => {
@@ -25,21 +29,83 @@ describe('AssetMetaDataBuilder', () => {
     const audio = new Blob([], {type: 'audio'});
     const image = new Blob([], {type: 'image'});
     it('detects video files', () => {
-      expect(AssetMetaDataBuilder.isVideo(video)).toBeTruthy();
-      expect(AssetMetaDataBuilder.isVideo(audio)).toBeFalsy();
-      expect(AssetMetaDataBuilder.isVideo(image)).toBeFalsy();
+      expect(isVideo(video)).toBeTruthy();
+      expect(isVideo(audio)).toBeFalsy();
+      expect(isVideo(image)).toBeFalsy();
     });
 
     it('detects audio files', () => {
-      expect(AssetMetaDataBuilder.isAudio(audio)).toBeTruthy();
-      expect(AssetMetaDataBuilder.isAudio(video)).toBeFalsy();
-      expect(AssetMetaDataBuilder.isAudio(image)).toBeFalsy();
+      expect(isAudio(audio)).toBeTruthy();
+      expect(isAudio(video)).toBeFalsy();
+      expect(isAudio(image)).toBeFalsy();
     });
 
     it('detects image files', () => {
-      expect(AssetMetaDataBuilder.isImage(image)).toBeTruthy();
-      expect(AssetMetaDataBuilder.isImage(audio)).toBeFalsy();
-      expect(AssetMetaDataBuilder.isImage(video)).toBeFalsy();
+      expect(isImage(image)).toBeTruthy();
+      expect(isImage(audio)).toBeFalsy();
+      expect(isImage(video)).toBeFalsy();
     });
+  });
+
+  it('requests close before decoding and finishes metadata independently of close', async () => {
+    const decodingStarted = Promise.withResolvers<void>();
+    const closing = Promise.withResolvers<void>();
+    const closeError = new Error('AudioContext close failed');
+    const reportedErrors: unknown[] = [];
+    const fireAndForgetInvoker = createFireAndForgetInvoker({
+      reportError(error) {
+        reportedErrors.push(error);
+      },
+    });
+    const calls: string[] = [];
+    const close = fn(() => {
+      calls.push('close');
+
+      return closing.promise;
+    });
+    const samples = new Float32Array(200);
+    const decodedAudio: AudioBuffer = {
+      duration: 1,
+      length: samples.length,
+      sampleRate: samples.length,
+      numberOfChannels: 1,
+      getChannelData() {
+        return samples;
+      },
+      copyFromChannel: noop,
+      copyToChannel: noop,
+    };
+    const decodeAudioData = fn(() => {
+      calls.push('decode');
+      decodingStarted.resolve();
+
+      return Promise.resolve(decodedAudio);
+    });
+    const originalAudioContext = Object.getOwnPropertyDescriptor(globalThis, 'AudioContext');
+    Object.defineProperty(globalThis, 'AudioContext', {
+      configurable: true,
+      value: function audioContextForTest(): Pick<AudioContext, 'close' | 'decodeAudioData'> {
+        return {close, decodeAudioData};
+      },
+    });
+
+    const metadata = buildMetadataAudio(new Blob([], {type: 'audio/wav'}), fireAndForgetInvoker);
+    try {
+      await decodingStarted.promise;
+      expect(calls).toEqual(['close', 'decode']);
+      await expect(metadata).resolves.toMatchObject({durationInMillis: 1000});
+
+      closing.reject(closeError);
+      await fireAndForgetInvoker.waitUntilAllSettled();
+      expect(reportedErrors).toEqual([closeError]);
+    } finally {
+      closing.resolve();
+      await fireAndForgetInvoker.waitUntilAllSettled();
+      if (originalAudioContext === undefined) {
+        Reflect.deleteProperty(globalThis, 'AudioContext');
+      } else {
+        Object.defineProperty(globalThis, 'AudioContext', originalAudioContext);
+      }
+    }
   });
 });

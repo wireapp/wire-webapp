@@ -27,7 +27,7 @@ import type {MetaClient} from '../core/client/clientService';
 import {LowDiskSpaceError} from '../core/storage/engine/error/lowDiskSpaceError';
 import {BASE_ERROR_TYPE} from '../error/baseError';
 import {CLIENT_ERROR_TYPE, ClientError} from '../error/clientError';
-import type {Logger} from '../util/logger';
+import type {Logger} from '../logger/logger';
 
 import {loadLocalClient} from './loadLocalClient';
 

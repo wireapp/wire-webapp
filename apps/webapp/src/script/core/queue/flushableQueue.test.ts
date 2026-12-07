@@ -18,6 +18,7 @@
  */
 
 import {isUndefined} from '@sindresorhus/is';
+import {fn} from '@vitest/spy';
 
 import {createFlushableQueue, isQueueFlushedError} from './flushableQueue';
 import {sequentialQueueOptions} from './sequentialQueueOptions';
@@ -53,10 +54,10 @@ async function getRejectedError<T>(promise: Promise<T>): Promise<unknown> {
 describe('createFlushableQueue', () => {
   it('rejects all waiting tasks without executing them and empties the queue', async () => {
     const flushableQueue = createFlushableQueue({autoStart: false, ...sequentialQueueOptions});
-    const firstWaitingTask = jest.fn(() => {
+    const firstWaitingTask = fn(() => {
       return Promise.resolve('first');
     });
-    const secondWaitingTask = jest.fn(() => {
+    const secondWaitingTask = fn(() => {
       return Promise.resolve('second');
     });
     const firstWaitingTaskResult = flushableQueue.add(firstWaitingTask);
@@ -96,7 +97,7 @@ describe('createFlushableQueue', () => {
     });
     await taskStarted.promise;
 
-    const waitingTask = jest.fn(() => {
+    const waitingTask = fn(() => {
       return Promise.resolve('waiting');
     });
     const waitingTaskResult = flushableQueue.add(waitingTask);

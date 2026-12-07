@@ -21,11 +21,11 @@ import {render} from '@testing-library/react';
 import ko from 'knockout';
 
 import {CompositeMessage} from '../../../../../../repositories/entity/message/compositeMessage';
+import {StyledApp} from '../../../../../../uiKit/layout/styledApp/styledApp';
+import {THEME_ID} from '../../../../../../uiKit/identity/theme/theme';
 
 import {MessageButton} from './messageButton';
 import {requireValueForTest} from '../../../../../../page/testSupport/rootContextTestSupport';
-
-import {withTheme} from '../../../../../../auth/util/test/testUtil';
 
 describe('MessageButton', () => {
   it('shows error message', async () => {
@@ -44,7 +44,11 @@ describe('MessageButton', () => {
       message: message as CompositeMessage,
     };
 
-    const {queryByText} = render(withTheme(<MessageButton {...props} />));
+    const {queryByText} = render(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <MessageButton {...props} />
+      </StyledApp>,
+    );
     expect(queryByText(messageError)).not.toBeNull();
   });
 
@@ -63,9 +67,13 @@ describe('MessageButton', () => {
       message: message as CompositeMessage,
     };
 
-    const {queryByTestId, container} = render(withTheme(<MessageButton {...props} />));
+    const {container} = render(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <MessageButton {...props} />
+      </StyledApp>,
+    );
 
-    expect(queryByTestId('message-button-error')).toBeNull();
+    expect(container.querySelector('[data-uie-name="message-button-error"]')).toBeNull();
 
     const selectedButton = container.querySelector(`button[data-uie-uid="${messageId}"]`);
     expect(selectedButton).not.toBeNull();

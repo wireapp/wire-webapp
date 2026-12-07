@@ -19,12 +19,12 @@
 
 import {renderHook, waitFor} from '@testing-library/react';
 
-import {CallingRepository} from '../repositories/calling/CallingRepository';
-import {NotificationRepository} from '../repositories/notification/NotificationRepository';
+import {CallingRepository} from '../repositories/calling/callingRepository';
+import {NotificationRepository} from '../repositories/notification/notificationRepository';
 
 import {useAppSoftLock} from './useAppSoftLock';
 
-import {E2EIHandler} from '../e2eIdentity';
+import {E2EIHandler} from '../e2eIdentity/e2eIdentityEnrollment';
 import {isFreshMLSSelfClient} from '../e2eIdentity/e2eIdentityVerification';
 
 const isFreshMLSSelfClientMock = isFreshMLSSelfClient as jest.MockedFn<typeof isFreshMLSSelfClient>;
@@ -36,7 +36,7 @@ jest.mock('../e2eIdentity/e2eIdentityVerification', () => {
   };
 });
 
-jest.mock('../e2eIdentity', () => {
+jest.mock('../e2eIdentity/e2eIdentityEnrollment', () => {
   return {
     E2EIHandler: {
       getInstance: jest.fn(),

@@ -25,7 +25,6 @@ import {container} from 'tsyringe';
 import {loadMoreWrapperStyles, wrapperStyles} from './cellsGlobalView.styles';
 import {CellsHeader} from './cellsHeader/cellsHeader';
 import {CellsLoader} from './cellsLoader/cellsLoader';
-import {CellsStateInfo} from './cellsStateInfo/cellsStateInfo';
 import {CellsTable} from './cellsTable/cellsTable';
 import {useCellsStore} from './common/useCellsStore/useCellsStore';
 import {useGlobalDriveFilters} from './common/useGlobalDriveFilters/useGlobalDriveFilters';
@@ -34,10 +33,11 @@ import {useSearchCellsNodes} from './useSearchCellsNodes/useSearchCellsNodes';
 
 import {useApplicationContext} from '../../page/rootProvider';
 import {CellsRepository} from '../../repositories/cells/cellsRepository';
-import {ConversationRepository} from '../../repositories/conversation/ConversationRepository';
+import {ConversationRepository} from '../../repositories/conversation/conversationRepository';
 import {UserRepository} from '../../repositories/user/userRepository';
 import {UserState} from '../../repositories/user/userState';
 import {Button, ButtonVariant} from '../../uiKit/inputs/button/button';
+import {CellsStateInfo} from '../cells/common/cellsStateInfo/cellsStateInfo';
 import {hasActiveGlobalDriveFilters} from '../conversation/conversationCells/common/driveFilters/driveFilters';
 import {useCellsSorting} from '../conversation/conversationCells/common/useCellsSorting/useCellsSorting';
 
@@ -59,7 +59,12 @@ export const CellsGlobalView = (properties: CellsGlobalViewProps): ReactElement 
   const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {nodes, status: nodesStatus, pagination} = useCellsStore();
 
-  const {filters, filterState} = useGlobalDriveFilters({cellsRepository, conversationRepository, translate});
+  const {filters, filterState} = useGlobalDriveFilters({
+    cellsRepository,
+    conversationRepository,
+    fireAndForgetInvoker,
+    translate,
+  });
   const {sort, getDirectionFor, toggleSort} = useCellsSorting('default', defaultGlobalFilesSort);
 
   const {searchValue, handleSearch, handleClearSearch, handleReload, increasePageSize} = useSearchCellsNodes({

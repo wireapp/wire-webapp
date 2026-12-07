@@ -53,21 +53,21 @@ import type {
 } from './meetingPrepTypes';
 import {meetingPrepDeviceKinds, meetingPrepMediaKinds, meetingPrepPreviewErrors} from './meetingPrepTypes';
 
-import {Config} from '../../../Config';
-import {renderNoCameraMessage} from '../../../page/mainContent/panels/preferences/avPreferences/cameraPreferences';
+import {Config} from '../../../config';
 import {InputLevel} from '../../../page/mainContent/panels/preferences/avPreferences/inputLevel';
 import {useApplicationContext} from '../../../page/rootProvider';
-import type {User} from '../../../repositories/entity/User';
+import type {User} from '../../../repositories/entity/user/user';
 import {useMediaDevicesStore} from '../../../repositories/media/useMediaDevicesStore';
 import {CloseIcon} from '../../../uiKit/dataDisplay/icon/closeIcon';
 import {Loading} from '../../../uiKit/dataDisplay/loading/loading';
 import {Button, ButtonVariant} from '../../../uiKit/inputs/button/button';
 import {formatLocale} from '../../../util/timeUtil';
-import {Avatar, AVATAR_SIZE} from '../../avatar';
-import {groupVideoBackgroundInitializingOverlay} from '../../calling/GroupVideoGridTile.styles';
+import {Avatar, AVATAR_SIZE} from '../../avatar/avatar';
+import {groupVideoBackgroundInitializingOverlay} from '../../calling/groupVideoGridTile.styles';
 import {useShowLoadingOverlay} from '../../calling/useShowLoadingOverlay';
-import {VideoControlsSelect} from '../../calling/VideoControls/VideoControlsSelect/VideoControlsSelect';
+import {VideoControlsSelect} from '../../calling/videoControls/videoControlsSelect/videoControlsSelect';
 import {CameraIcon, CameraOffIcon, ChevronIcon, MicOffIcon, MicOnIcon} from '../../icon';
+import {NoCameraMessage} from '../../noCameraMessage';
 
 export type MeetingPrepSurfaceProps = {
   meetingTitle: string;
@@ -112,6 +112,7 @@ const usePreviewStream = (
   requestPreviewStream: RequestMeetingPrepPreview,
   releasePreviewStream: (stream: MediaStream) => void,
 ): MeetingPrepPreviewState => {
+  const {fireAndForgetInvoker} = useApplicationContext();
   const [stream, setStream] = useState<Maybe<MediaStream>>(Maybe.nothing());
   const [error, setError] = useState<Maybe<MeetingPrepPreviewError>>(Maybe.nothing());
 
@@ -131,19 +132,21 @@ const usePreviewStream = (
       mediaKind: channel,
     });
 
-    void pendingPreview.then(result => {
-      if (result.isErr || disposed) {
-        if (result.isErr && !disposed) {
-          setError(Maybe.just(result.error));
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await pendingPreview.then(result => {
+        if (result.isErr || disposed) {
+          if (result.isErr && !disposed) {
+            setError(Maybe.just(result.error));
+          }
+          if (result.isOk) {
+            releasePreviewStream(result.value);
+          }
+          return;
         }
-        if (result.isOk) {
-          releasePreviewStream(result.value);
-        }
-        return;
-      }
 
-      streamToRelease = result.value;
-      setStream(Maybe.just(result.value));
+        streamToRelease = result.value;
+        setStream(Maybe.just(result.value));
+      });
     });
 
     return () => {
@@ -153,7 +156,7 @@ const usePreviewStream = (
       }
       setStream(Maybe.nothing());
     };
-  }, [channel, deviceId, enabled, releasePreviewStream, requestPreviewStream]);
+  }, [channel, deviceId, enabled, fireAndForgetInvoker, releasePreviewStream, requestPreviewStream]);
 
   return {stream, error};
 };
@@ -168,7 +171,7 @@ export const MeetingPrepSurface: FunctionComponent<MeetingPrepSurfaceProps> = ({
   requestPreviewStream,
   releasePreviewStream,
 }: MeetingPrepSurfaceProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const [cameraEnabled, setCameraEnabled] = useState(false);
   const [microphoneEnabled, setMicrophoneEnabled] = useState(false);
   const [microphoneMenuOpen, setMicrophoneMenuOpen] = useState(false);
@@ -299,9 +302,12 @@ export const MeetingPrepSurface: FunctionComponent<MeetingPrepSurfaceProps> = ({
 
     isJoiningRef.current = true;
     setIsJoining(true);
-    void Promise.resolve(onJoin({cameraEnabled, microphoneEnabled})).finally(() => {
+    const joining = Promise.resolve(onJoin({cameraEnabled, microphoneEnabled})).finally(() => {
       isJoiningRef.current = false;
       setIsJoining(false);
+    });
+    fireAndForgetInvoker.fireAndForget(() => {
+      return joining;
     });
   };
 
@@ -402,7 +408,7 @@ export const MeetingPrepSurface: FunctionComponent<MeetingPrepSurfaceProps> = ({
     if (showCameraPermissionError) {
       return (
         <div css={meetingPrepNoCameraStyles}>
-          {renderNoCameraMessage({brandName: Config.getConfig().BRAND_NAME, translate})}
+          <NoCameraMessage brandName={Config.getConfig().BRAND_NAME} translate={translate} />
         </div>
       );
     }
@@ -451,7 +457,12 @@ export const MeetingPrepSurface: FunctionComponent<MeetingPrepSurfaceProps> = ({
         <div css={meetingPrepSelfViewStyles}>
           {!cameraEnabled ? (
             <div css={meetingPrepAvatarStyles}>
-              <Avatar participant={participant} avatarSize={AVATAR_SIZE.X_LARGE} hideAvailabilityStatus />
+              <Avatar
+                participant={participant}
+                avatarSize={AVATAR_SIZE.X_LARGE}
+                fireAndForgetInvoker={fireAndForgetInvoker}
+                hideAvailabilityStatus
+              />
             </div>
           ) : (
             showVideo && renderCameraPreview()

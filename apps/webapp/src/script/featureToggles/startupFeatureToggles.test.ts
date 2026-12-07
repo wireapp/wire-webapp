@@ -17,8 +17,8 @@
  *
  */
 
+import {startupFeatureToggleNames as allowedStartupFeatureToggleNames} from './startupFeatureToggleNames';
 import {
-  allowedStartupFeatureToggleNames,
   createStartupFeatureTogglesFromLocationSearch,
   startupFeatureToggleQueryParameterName,
 } from './startupFeatureToggles';
@@ -26,9 +26,12 @@ import {
   applockRefactoredFeatureToggleName,
   conversationListCollapseFeatureToggleName,
   disableMessagePreprocessingFeatureToggleName,
+  driveBulkDownloadFeatureToggleName,
   driveBulkRestoreFeatureToggleName,
   driveBulkActionProgressFeatureToggleName,
+  driveOffboardingFeatureToggleName,
   markAsUnreadFeatureToggleName,
+  pendingOnboardingStatusFeatureToggleName,
   troubleshooterFeatureToggleName,
   sendCallLogsFeatureToggleName,
   e2ePdfPreviewFeatureToggleName,
@@ -42,21 +45,59 @@ const featureToggleNamesWithDedicatedExistenceTests = [
   conversationListCollapseFeatureToggleName,
   forTestsOnlyFeatureToggleName,
   disableMessagePreprocessingFeatureToggleName,
+  driveBulkDownloadFeatureToggleName,
   driveBulkRestoreFeatureToggleName,
   driveBulkActionProgressFeatureToggleName,
+  driveOffboardingFeatureToggleName,
   markAsUnreadFeatureToggleName,
+  pendingOnboardingStatusFeatureToggleName,
   troubleshooterFeatureToggleName,
   sendCallLogsFeatureToggleName,
   e2ePdfPreviewFeatureToggleName,
 ] as const;
 
 describe('startupFeatureToggles', function () {
+  it('registers bulk download and respects explicit ON and OFF selections', () => {
+    expect(allowedStartupFeatureToggleNames).toContain(driveBulkDownloadFeatureToggleName);
+    expect(
+      createStartupFeatureTogglesFromLocationSearch('?enabled-features=drive-bulk-download').isFeatureToggleEnabled(
+        driveBulkDownloadFeatureToggleName,
+      ),
+    ).toBe(true);
+    expect(
+      createStartupFeatureTogglesFromLocationSearch('?enabled-features=').isFeatureToggleEnabled(
+        driveBulkDownloadFeatureToggleName,
+      ),
+    ).toBe(false);
+  });
   it('ignores stale persistent browser log selections and preserves other feature toggles', () => {
     const startupFeatureToggles = createStartupFeatureTogglesFromLocationSearch(
       '?enabled-features=mark-as-unread,persistent-browser-logs',
     );
 
     expect(startupFeatureToggles.enabledFeatureToggleNames).toEqual([markAsUnreadFeatureToggleName]);
+    expect(previewDefaultEnabledStartupFeatureToggleNames).not.toContain('persistent-browser-logs');
+  });
+
+  it('keeps existing Shared Drives behind explicit opt-in when team Cells is disabled', () => {
+    const disabled = createStartupFeatureTogglesFromLocationSearch('');
+    const enabled = createStartupFeatureTogglesFromLocationSearch(
+      `?enabled-features=${driveOffboardingFeatureToggleName}`,
+    );
+
+    expect(disabled.isFeatureToggleEnabled(driveOffboardingFeatureToggleName)).toBe(false);
+    expect(previewDefaultEnabledStartupFeatureToggleNames).toContain(driveOffboardingFeatureToggleName);
+    expect(enabled.isFeatureToggleEnabled(driveOffboardingFeatureToggleName)).toBe(true);
+  });
+
+  it('keeps persistent browser logs disabled for release and preview builds and preserves explicit opt-in alongside other toggles', () => {
+    const disabled = createStartupFeatureTogglesFromLocationSearch('');
+    const enabled = createStartupFeatureTogglesFromLocationSearch(
+      '?enabled-features=mark-as-unread,persistent-browser-logs',
+    );
+
+    expect(disabled.enabledFeatureToggleNames).toEqual([]);
+    expect(enabled.enabledFeatureToggleNames).toEqual([markAsUnreadFeatureToggleName]);
     expect(previewDefaultEnabledStartupFeatureToggleNames).not.toContain('persistent-browser-logs');
   });
   it('keeps encrypted PDF previews disabled for release builds and allows explicit opt-in', () => {
@@ -75,6 +116,16 @@ describe('startupFeatureToggles', function () {
     expect(disabled.isFeatureToggleEnabled(markAsUnreadFeatureToggleName)).toBe(false);
     expect(enabled.isFeatureToggleEnabled(markAsUnreadFeatureToggleName)).toBe(true);
     expect(enabled.enabledFeatureToggleNames).toEqual([markAsUnreadFeatureToggleName]);
+  });
+
+  it('keeps pending onboarding status disabled by default for release builds and allows explicit opt-in', () => {
+    const disabled = createStartupFeatureTogglesFromLocationSearch('');
+    const enabled = createStartupFeatureTogglesFromLocationSearch('?enabled-features=pending-onboarding-status');
+
+    expect(disabled.isFeatureToggleEnabled(pendingOnboardingStatusFeatureToggleName)).toBe(false);
+    expect(previewDefaultEnabledStartupFeatureToggleNames).toContain(pendingOnboardingStatusFeatureToggleName);
+    expect(enabled.isFeatureToggleEnabled(pendingOnboardingStatusFeatureToggleName)).toBe(true);
+    expect(enabled.enabledFeatureToggleNames).toEqual([pendingOnboardingStatusFeatureToggleName]);
   });
   it.each(['?enabled-features', '?enabled-features=', '?enabled-features=%20%2C%20'])(
     'resolves an explicit empty selection to no enabled features: %s',
@@ -253,9 +304,12 @@ describe('startupFeatureToggles', function () {
       conversationListCollapseFeatureToggleName,
       forTestsOnlyFeatureToggleName,
       disableMessagePreprocessingFeatureToggleName,
+      driveBulkDownloadFeatureToggleName,
       driveBulkRestoreFeatureToggleName,
       driveBulkActionProgressFeatureToggleName,
+      driveOffboardingFeatureToggleName,
       markAsUnreadFeatureToggleName,
+      pendingOnboardingStatusFeatureToggleName,
       troubleshooterFeatureToggleName,
       sendCallLogsFeatureToggleName,
       e2ePdfPreviewFeatureToggleName,

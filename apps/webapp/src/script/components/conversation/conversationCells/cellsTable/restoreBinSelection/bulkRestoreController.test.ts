@@ -21,13 +21,14 @@ import {createElement, type ReactElement, type ReactNode} from 'react';
 
 import {act, renderHook} from '@testing-library/react';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../commons/util/testUtils';
 import {RestActionStatus} from 'cells-sdk-ts';
 import {Maybe} from 'true-myth';
 
 import {createBulkRestoreController, type BulkRestoreOptions} from './bulkRestoreController';
 import type {RestoreTarget} from './resolveRestoreTargets';
 
-import type {SharedDriveMoveStatus} from '../../sharedDriveUploadStatusContext';
+import type {SharedDriveMoveStatus} from '../../sharedDriveMoveStatus';
 import {SharedDriveUploadStatusProvider, useSharedDriveUploadStatus} from '../../sharedDriveUploadStatusContext';
 import {CellNodeType} from '../../../../../types/cellNode';
 
@@ -77,6 +78,7 @@ const createOptions = (
       lookupNodeByPath: jest.fn(),
       getBackgroundActionInfo: jest.fn(),
     },
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
     clock: createDeterministicClock({initialUnixEpochMicroseconds: 0n}),
     random: () => {
       return 0.5;

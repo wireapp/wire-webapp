@@ -21,9 +21,12 @@ export const applockRefactoredFeatureToggleName = 'applock-refactored';
 export const conversationListCollapseFeatureToggleName = 'conversation-list-collapse';
 export const forTestsOnlyFeatureToggleName = 'for-tests-only';
 export const disableMessagePreprocessingFeatureToggleName = 'disable-message-preprocessing';
+export const driveBulkDownloadFeatureToggleName = 'drive-bulk-download';
 export const driveBulkRestoreFeatureToggleName = 'drive-bulk-restore';
 export const driveBulkActionProgressFeatureToggleName = 'drive-bulk-action-progress';
+export const driveOffboardingFeatureToggleName = 'drive-offboarding';
 export const markAsUnreadFeatureToggleName = 'mark-as-unread';
+export const pendingOnboardingStatusFeatureToggleName = 'pending-onboarding-status';
 export const troubleshooterFeatureToggleName = 'troubleshooter';
 
 export const sendCallLogsFeatureToggleName = 'send-call-logs';
@@ -34,9 +37,12 @@ export const startupFeatureToggleRegistry = [
   {name: conversationListCollapseFeatureToggleName, previewDefaultEnabled: false},
   {name: forTestsOnlyFeatureToggleName, previewDefaultEnabled: false},
   {name: disableMessagePreprocessingFeatureToggleName, previewDefaultEnabled: false},
+  {name: driveBulkDownloadFeatureToggleName, previewDefaultEnabled: true},
   {name: driveBulkRestoreFeatureToggleName, previewDefaultEnabled: false},
   {name: driveBulkActionProgressFeatureToggleName, previewDefaultEnabled: true},
+  {name: driveOffboardingFeatureToggleName, previewDefaultEnabled: true},
   {name: markAsUnreadFeatureToggleName, previewDefaultEnabled: true},
+  {name: pendingOnboardingStatusFeatureToggleName, previewDefaultEnabled: true},
   {name: troubleshooterFeatureToggleName, previewDefaultEnabled: false},
   {name: sendCallLogsFeatureToggleName, previewDefaultEnabled: false},
   {name: e2ePdfPreviewFeatureToggleName, previewDefaultEnabled: true},

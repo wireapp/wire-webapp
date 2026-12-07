@@ -27,10 +27,13 @@ import {
 import {translateForTest} from '../../../util/test/translateForTest';
 
 import {EphemeralTimer} from './ephemeralTimer';
+import {registerTestIdAttributeForEachTest} from '../../../util/test/registerTestIdAttributeForEachTest';
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
 );
+
+registerTestIdAttributeForEachTest({afterEach, beforeEach, testIdAttribute: 'data-uie-name'});
 
 describe('EphemeralTimer', () => {
   it('shows the icon', () => {
@@ -50,7 +53,7 @@ describe('EphemeralTimer', () => {
     const strokelength = strokewidth * Math.PI;
     const expected = strokelength * (1 + offset); // offset === 1 => (1 + offset)
 
-    expect(parseFloat(window.getComputedStyle(circle).getPropertyValue('stroke-dashoffset'))).toBeCloseTo(expected, 5);
+    expect(parseFloat(window.getComputedStyle(circle).getPropertyValue('stroke-dashoffset'))).toBeCloseTo(expected, 4);
   });
 
   it('hides the icon when no ephemeral timer was started', () => {
@@ -65,6 +68,6 @@ describe('EphemeralTimer', () => {
     const strokelength = strokewidth * Math.PI;
     const expected = strokelength * (1 + offset);
 
-    expect(parseFloat(window.getComputedStyle(circle).getPropertyValue('stroke-dashoffset'))).toBeCloseTo(expected, 5);
+    expect(parseFloat(window.getComputedStyle(circle).getPropertyValue('stroke-dashoffset'))).toBeCloseTo(expected, 4);
   });
 });

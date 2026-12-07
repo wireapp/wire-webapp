@@ -17,19 +17,30 @@
  *
  */
 
+import {clearAllMocks, fn, spyOn} from '@vitest/spy';
+import type {Mock, Mocked} from '@vitest/spy';
+
+import {noop} from 'noop-esm';
+
 import {nodePlatform} from '../shims/node/platform';
 
 import {AssetAPI} from './assetApi';
 import {AssetUploadData} from './assetApi.schema';
 import {AssetRetentionPolicy} from './assetRetentionPolicy';
 
-import {HttpClient, StatusCode, SyntheticErrorLabel} from '../http';
-import {RequestCancellationError} from '../user';
+import {HttpClient} from '../http/httpClient';
+import {StatusCodes as StatusCode} from 'http-status-codes';
+import {SyntheticErrorLabel} from '../http/backendErrorLabel';
+import {RequestCancellationError} from '../user/userError';
 
 describe('AssetAPI', () => {
+  beforeEach(() => {
+    clearAllMocks();
+  });
+
   let assetAPI: AssetAPI;
-  let mockHttpClient: jest.Mocked<HttpClient>;
-  let mockSendRequest: jest.Mock;
+  let mockHttpClient: Mocked<HttpClient>;
+  let mockSendRequest: Mock;
 
   const validAssetId = '3fa85f64-5717-4562-b3fc-2c963f66afa6';
   const validDomain = 'example.wire.com';
@@ -37,16 +48,16 @@ describe('AssetAPI', () => {
   const mockArrayBuffer = new ArrayBuffer(8);
 
   beforeEach(() => {
-    mockSendRequest = jest.fn();
+    mockSendRequest = fn();
     mockHttpClient = {
       sendRequest: mockSendRequest,
-    } as unknown as jest.Mocked<HttpClient>;
+    } as unknown as Mocked<HttpClient>;
 
     assetAPI = new AssetAPI(mockHttpClient, nodePlatform.buffer);
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    clearAllMocks();
   });
 
   describe('getAsset', () => {
@@ -118,7 +129,7 @@ describe('AssetAPI', () => {
     });
 
     it('passes the progress callback as the final argument', async () => {
-      const progressCallback = jest.fn();
+      const progressCallback = fn();
       mockSendRequest.mockImplementation(async requestConfig => {
         requestConfig.onDownloadProgress({loaded: 1, total: 2});
 
@@ -302,7 +313,7 @@ describe('AssetAPI', () => {
     );
 
     it('should handle progress callback', async () => {
-      const progressCallback = jest.fn();
+      const progressCallback = fn();
       mockSendRequest.mockResolvedValue({
         data: mockUploadResponse,
         headers: {},
@@ -451,7 +462,7 @@ describe('AssetAPI', () => {
         expires: 'invalid-date',
       };
 
-      const consoleWarnSpy = jest.spyOn(console, 'log').mockImplementation();
+      const consoleWarnSpy = spyOn(console, 'log').mockImplementation(noop);
 
       mockSendRequest.mockResolvedValue({
         data: invalidResponse,

@@ -25,12 +25,12 @@ import {meetNowFormLayoutStyles} from './meetNowModal.styles';
 import type {MeetNowFormState} from './meetNowTypes';
 
 import {useApplicationContext} from '../../../page/rootProvider';
-import type {User} from '../../../repositories/entity/User';
+import type {User} from '../../../repositories/entity/user/user';
 import {CircleCloseIcon} from '../../../uiKit/dataDisplay/icon/circleCloseIcon';
 import {ErrorMessage} from '../../../uiKit/inputs/errorMessage/errorMessage';
 import {Input} from '../../../uiKit/inputs/input/input';
 import {getOverlayPortalContainer} from '../../../uiKit/utils/overlayPortal';
-import {MeetingParticipantsPicker} from '../meetingParticipantsPicker';
+import {MeetingParticipantsPicker} from '../meetingParticipantsPicker/meetingParticipantsPicker';
 import {MeetingLinkForm} from '../shared/meetingLinkForm/meetingLinkForm';
 import {useMeetingParticipants} from '../shared/participants/useMeetingParticipants';
 import {

@@ -23,8 +23,8 @@ import {isNonEmptyString} from '@sindresorhus/is';
 
 import {BackupFileUpload} from './backupFileUpload';
 
-import {Config} from '../../Config';
-import {MotionDuration} from '../../motion/MotionDuration';
+import {Config} from '../../config';
+import {MotionDuration} from '../../motion/motionDuration';
 import {useApplicationContext} from '../../page/rootProvider';
 import {ContentState} from '../../page/useAppState';
 import {BackupRepository} from '../../repositories/backup/backupRepository';
@@ -35,14 +35,14 @@ import {
   IncompatibleBackupFormatError,
   InvalidPassword,
 } from '../../repositories/backup/error';
-import {User} from '../../repositories/entity/User';
+import {User} from '../../repositories/entity/user/user';
 import {Button, ButtonVariant} from '../../uiKit/inputs/button/button';
 import {checkBackupEncryption} from '../../util/backupUtil';
 import {getLogger} from '../../util/logger';
 import {loadFileBuffer} from '../../util/util';
 import * as Icon from '../icon';
-import {PrimaryModal} from '../Modals/PrimaryModal';
-import {ProgressBar} from '../ProgressBar/ProgressBar';
+import {PrimaryModal} from '../modals/primaryModal';
+import {ProgressBar} from '../progressBar/progressBar';
 
 export enum HistoryImportState {
   DONE = 'HistoryImportState.STATE.DONE',
@@ -68,7 +68,7 @@ const HistoryImport: FunctionComponent<HistoryImportProps> = ({
   file,
   switchContent,
 }: HistoryImportProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
 
   const [historyImportState, setHistoryImportState] = useState(HistoryImportState.PREPARING);
   const [error, setError] = useState<Error | null>(null);
@@ -228,8 +228,10 @@ const HistoryImport: FunctionComponent<HistoryImportProps> = ({
   );
 
   useEffect(() => {
-    void importHistory(file);
-  }, [file, importHistory]);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await importHistory(file);
+    });
+  }, [file, importHistory, fireAndForgetInvoker]);
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
     const file = event.target.files?.[0];

@@ -17,20 +17,27 @@
  *
  */
 
-import {act, render, screen, waitFor, within, type RenderResult} from '@testing-library/react';
+import {fn, type MockedFunction} from '@vitest/spy';
+import {
+  toBeDisabled,
+  toBeInTheDocument,
+  toBeVisible,
+  toHaveAttribute,
+  toHaveClass,
+  toHaveStyle,
+  toHaveTextContent,
+} from '@testing-library/jest-dom/matchers';
+import {act, fireEvent, render, screen, waitFor, within, type RenderResult} from '@testing-library/react';
 import type {FunctionComponent, ReactElement} from 'react';
 import {Maybe} from 'true-myth';
 import userEvent from '@testing-library/user-event';
-import {noop} from 'noop-esm';
-import type {UploadState} from '../../../repositories/cells/upload';
-import type {Translate} from '../../../util/localizerUtil';
+import type {UploadState} from '../../../repositories/cells/upload/lifecycle';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import type {SharedDriveUploadController} from './sharedDriveUploadController';
-import {
-  SharedDriveUploadStatusProvider,
-  useSharedDriveUploadStatus,
-  type SharedDriveMoveStatus,
-} from './sharedDriveUploadStatusContext';
+import {SharedDriveUploadStatusProvider, useSharedDriveUploadStatus} from './sharedDriveUploadStatusContext';
+import type {SharedDriveMoveStatus} from './sharedDriveMoveStatus';
 import {SharedDriveUploadStatusPopupHost} from './sharedDriveUploadStatusPopupHost';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -100,40 +107,40 @@ const publishFailedState: UploadState = {
   error: {kind: 'publishFailed', cause: new Error('publish failed')},
 };
 type TestController = SharedDriveUploadController & {
-  snapshots: jest.MockedFunction<SharedDriveUploadController['snapshots']>;
-  subscribe: jest.MockedFunction<SharedDriveUploadController['subscribe']>;
-  cancel: jest.MockedFunction<SharedDriveUploadController['cancel']>;
-  retryUpload: jest.MockedFunction<SharedDriveUploadController['retryUpload']>;
-  retryPublish: jest.MockedFunction<SharedDriveUploadController['retryPublish']>;
-  dismiss: jest.MockedFunction<NonNullable<SharedDriveUploadController['dismiss']>>;
-  isDismissed: jest.MockedFunction<NonNullable<SharedDriveUploadController['isDismissed']>>;
+  snapshots: MockedFunction<SharedDriveUploadController['snapshots']>;
+  subscribe: MockedFunction<SharedDriveUploadController['subscribe']>;
+  cancel: MockedFunction<SharedDriveUploadController['cancel']>;
+  retryUpload: MockedFunction<SharedDriveUploadController['retryUpload']>;
+  retryPublish: MockedFunction<SharedDriveUploadController['retryPublish']>;
+  dismiss: MockedFunction<NonNullable<SharedDriveUploadController['dismiss']>>;
+  isDismissed: MockedFunction<NonNullable<SharedDriveUploadController['isDismissed']>>;
 };
 
 const createController = (state: UploadState | readonly UploadState[] = uploadState): TestController => {
   const dismissedUploadIdsByConversation = new Map<string, Set<string>>();
 
   return {
-    snapshots: jest.fn(scope => {
+    snapshots: fn(scope => {
       return scope === conversationQualifiedId ? (Array.isArray(state) ? state : [state]) : [];
     }),
-    subscribe: jest.fn((_: () => void) => {
-      return jest.fn();
+    subscribe: fn((_: () => void) => {
+      return fn();
     }),
-    upload: jest.fn(),
-    updateRefresh: jest.fn(),
-    cancel: jest.fn(async (_: string): Promise<void> => {
+    upload: fn(),
+    updateRefresh: fn(),
+    cancel: fn(async (_: string): Promise<void> => {
       return undefined;
     }),
-    retryUpload: jest.fn(),
-    retryPublish: jest.fn(),
-    discard: jest.fn(),
-    retryDiscard: jest.fn(),
-    dismiss: jest.fn((scope, uploadId) => {
+    retryUpload: fn(),
+    retryPublish: fn(),
+    discard: fn(),
+    retryDiscard: fn(),
+    dismiss: fn((scope, uploadId) => {
       const dismissedUploadIds = dismissedUploadIdsByConversation.get(scope) ?? new Set<string>();
       dismissedUploadIds.add(uploadId);
       dismissedUploadIdsByConversation.set(scope, dismissedUploadIds);
     }),
-    isDismissed: jest.fn((scope, uploadId) => {
+    isDismissed: fn((scope, uploadId) => {
       return dismissedUploadIdsByConversation.get(scope)?.has(uploadId) ?? false;
     }),
   };
@@ -167,9 +174,23 @@ const renderHost = (
         isFileTabActive={isFileTabActive}
       />
     ),
-    {wrapper: createRootProviderWrapperForTest(createRootContextValueForTest({translate}))},
+    {
+      wrapper: createRootProviderWrapperForTest(
+        createRootContextValueForTest({fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(), translate}),
+      ),
+    },
   );
 };
+
+expect.extend({
+  toBeDisabled,
+  toBeInTheDocument,
+  toBeVisible,
+  toHaveAttribute,
+  toHaveClass,
+  toHaveStyle,
+  toHaveTextContent,
+} as unknown as Parameters<typeof expect.extend>[0]);
 
 describe('SharedDriveUploadStatusPopupHost', () => {
   it('uses the existing popup for indeterminate move status and prioritizes it over concurrent upload status', () => {
@@ -340,7 +361,7 @@ describe('SharedDriveUploadStatusPopupHost', () => {
 
   it('offers a review button for a restore that needs review and runs its callback', async () => {
     const user = userEvent.setup();
-    const onReview = jest.fn();
+    const onReview = fn();
     renderHost(createController(), conversationQualifiedId, true, true, translateMoveSummaryForTest, {
       id: 'restore-job',
       action: 'restore',
@@ -357,7 +378,7 @@ describe('SharedDriveUploadStatusPopupHost', () => {
 
   it('disables the review button and shows it is refreshing while the review runs', async () => {
     const user = userEvent.setup();
-    const onReview = jest.fn();
+    const onReview = fn();
     renderHost(createController(), conversationQualifiedId, true, true, translateMoveSummaryForTest, {
       id: 'restore-job',
       action: 'restore',
@@ -382,7 +403,7 @@ describe('SharedDriveUploadStatusPopupHost', () => {
       kind,
       items: [{id: 'file-1', name: 'mockup.pdf', isFolder: false}],
       destinationPath: '',
-      onReview: jest.fn(),
+      onReview: fn(),
     });
 
     expect(screen.queryByRole('button', {name: 'cells.bulkAction.refresh'})).not.toBeInTheDocument();
@@ -456,13 +477,13 @@ describe('SharedDriveUploadStatusPopupHost', () => {
   it('opens when the upload controller reports a newly registered file', () => {
     const controller = createController();
     let state: UploadState | null = null;
-    let notify: () => void = jest.fn();
+    let notify: () => void = fn();
     controller.snapshots.mockImplementation(scope => {
       return scope === conversationQualifiedId && state ? [state] : [];
     });
     controller.subscribe.mockImplementation(listener => {
       notify = listener;
-      return jest.fn();
+      return fn();
     });
 
     renderHost(controller, conversationQualifiedId);
@@ -675,7 +696,8 @@ describe('SharedDriveUploadStatusPopupHost', () => {
   it('keeps other status rows visible while row cancellation is pending', async () => {
     const user = userEvent.setup();
     const controller = createController();
-    controller.cancel.mockReturnValue(new Promise<void>(noop));
+    const cancellationCompletion = Promise.withResolvers<void>();
+    controller.cancel.mockReturnValue(cancellationCompletion.promise);
 
     const view = renderHost(controller, conversationQualifiedId);
     const cancel = within(view.getByRole('group')).getByRole('button', {
@@ -686,6 +708,35 @@ describe('SharedDriveUploadStatusPopupHost', () => {
     expect(controller.cancel).toHaveBeenCalledWith('upload-1');
     expect(view.queryByRole('status')).toBeInTheDocument();
     expect(view.queryByRole('status')).toBeInTheDocument();
+
+    await act(async () => {
+      cancellationCompletion.resolve();
+    });
+  });
+
+  it('marks a row pending before invoking its deferred cancellation', async () => {
+    const controller = createController();
+    const cancellationCompletion = Promise.withResolvers<void>();
+    controller.cancel.mockReturnValue(cancellationCompletion.promise);
+
+    const view = renderHost(controller, conversationQualifiedId);
+    const cancel = within(view.getByRole('group')).getByRole('button', {
+      name: 'conversationAssetUploadCancel',
+    });
+    fireEvent.click(cancel);
+
+    expect(cancel).toBeDisabled();
+    expect(controller.cancel).not.toHaveBeenCalled();
+
+    await waitFor(() => {
+      return expect(controller.cancel).toHaveBeenCalledWith('upload-1');
+    });
+    await act(async () => {
+      cancellationCompletion.resolve();
+    });
+    await waitFor(() => {
+      return expect(cancel).not.toBeDisabled();
+    });
   });
 
   it('keeps each row cancel disabled until its own batch cancellation settles', async () => {
@@ -794,7 +845,7 @@ describe('SharedDriveUploadStatusPopupHost', () => {
         source: {...uploadSource, relativePath: 'Marketing/report.pdf'},
       },
     ];
-    let notify: () => void = jest.fn();
+    let notify: () => void = fn();
     const dismissedUploadIds = new Set<string>();
     const queriedUploadIds: string[] = [];
     const controller = createController(states);
@@ -812,7 +863,7 @@ describe('SharedDriveUploadStatusPopupHost', () => {
     });
     controller.subscribe.mockImplementation(listener => {
       notify = listener;
-      return jest.fn();
+      return fn();
     });
     const view = renderHost(controller, conversationQualifiedId);
 
@@ -866,7 +917,8 @@ describe('SharedDriveUploadStatusPopupHost', () => {
   it('calls retry for a failed upload and prevents duplicate retries for the same row', async () => {
     const user = userEvent.setup();
     const controller = createController(failedState);
-    controller.retryUpload.mockReturnValue(new Promise<void>(noop));
+    const retryCompletion = Promise.withResolvers<void>();
+    controller.retryUpload.mockReturnValue(retryCompletion.promise);
     const view = renderHost(controller, conversationQualifiedId);
     await user.click(view.getByRole('button', {name: 'cells.uploadStatus.expand'}));
 
@@ -877,6 +929,10 @@ describe('SharedDriveUploadStatusPopupHost', () => {
     expect(controller.retryUpload).toHaveBeenCalledTimes(1);
     expect(controller.retryUpload).toHaveBeenCalledWith('upload-1');
     expect(retry).toBeDisabled();
+
+    await act(async () => {
+      retryCompletion.resolve();
+    });
   });
 
   it('tracks retry state independently for failed rows', async () => {
@@ -981,13 +1037,13 @@ describe('SharedDriveUploadStatusPopupHost', () => {
   it('renders every incremental progress update before completion', () => {
     const controller = createController(uploadState);
     let state: UploadState = uploadState;
-    let notify: () => void = jest.fn();
+    let notify: () => void = fn();
     controller.snapshots.mockImplementation(scope => {
       return scope === conversationQualifiedId ? [state] : [];
     });
     controller.subscribe.mockImplementation(listener => {
       notify = listener;
-      return jest.fn();
+      return fn();
     });
 
     renderHost(controller, conversationQualifiedId);
@@ -1022,13 +1078,13 @@ describe('SharedDriveUploadStatusPopupHost', () => {
     const user = userEvent.setup();
     const controller = createController(failedState);
     let state: UploadState = failedState;
-    let notify: () => void = jest.fn();
+    let notify: () => void = fn();
     controller.snapshots.mockImplementation(scope => {
       return scope === conversationQualifiedId ? [state] : [];
     });
     controller.subscribe.mockImplementation(listener => {
       notify = listener;
-      return jest.fn();
+      return fn();
     });
     controller.retryUpload.mockImplementation(async () => {
       state = uploadState;
@@ -1083,13 +1139,13 @@ describe('SharedDriveUploadStatusPopupHost', () => {
   it('keeps the collapsed state when the upload lifecycle changes', () => {
     const controller = createController();
     let state: UploadState = uploadState;
-    let notify: () => void = jest.fn();
+    let notify: () => void = fn();
     controller.snapshots.mockImplementation(scope => {
       return scope === conversationQualifiedId ? [state] : [];
     });
     controller.subscribe.mockImplementation(listener => {
       notify = listener;
-      return jest.fn();
+      return fn();
     });
 
     renderHost(controller, conversationQualifiedId);

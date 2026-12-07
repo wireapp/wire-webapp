@@ -18,7 +18,7 @@
  */
 
 import {ValidationError} from '../../../../auth/module/action/validationError';
-import type {TranslationKey} from '../../../../util/localizerUtil';
+import type {TranslationKey} from '../../../../util/localizerUtil/translationTypes';
 import {isValidPassword} from '../../../../util/stringUtil';
 
 export const meetingPasswordErrorKey = ValidationError.FIELD.PASSWORD.PATTERN_MISMATCH as TranslationKey;

@@ -17,6 +17,8 @@
  *
  */
 
+import {fn, type Mock} from '@vitest/spy';
+
 import {refreshWithMissingBinFolderRecovery} from './refreshWithMissingBinFolderRecovery';
 
 const createHttpError = (status: number): Error => {
@@ -30,11 +32,11 @@ interface SetupOptions {
 
 interface Setup {
   readonly run: () => Promise<boolean>;
-  readonly navigateToBinRoot: jest.Mock;
+  readonly navigateToBinRoot: Mock<() => void>;
 }
 
 const setup = ({refresh, isInBinSubfolder = true}: SetupOptions): Setup => {
-  const navigateToBinRoot = jest.fn();
+  const navigateToBinRoot = fn();
   const run = (): Promise<boolean> => {
     return refreshWithMissingBinFolderRecovery({
       refresh,
@@ -50,7 +52,7 @@ const setup = ({refresh, isInBinSubfolder = true}: SetupOptions): Setup => {
 describe('refreshWithMissingBinFolderRecovery', () => {
   it.each([true, false])('returns %s from a refresh that did not throw, without navigating', async refreshed => {
     const {run, navigateToBinRoot} = setup({
-      refresh: jest.fn().mockResolvedValue(refreshed),
+      refresh: fn().mockResolvedValue(refreshed),
     });
 
     await expect(run()).resolves.toBe(refreshed);
@@ -60,7 +62,7 @@ describe('refreshWithMissingBinFolderRecovery', () => {
 
   it('goes to the Bin root and counts the refresh as successful when the viewed Bin folder is gone', async () => {
     const {run, navigateToBinRoot} = setup({
-      refresh: jest.fn().mockRejectedValue(createHttpError(404)),
+      refresh: fn().mockRejectedValue(createHttpError(404)),
     });
 
     await expect(run()).resolves.toBe(true);
@@ -70,7 +72,7 @@ describe('refreshWithMissingBinFolderRecovery', () => {
 
   it('still fails a 404 when the viewed path is not a Bin subfolder', async () => {
     const error = createHttpError(404);
-    const {run, navigateToBinRoot} = setup({refresh: jest.fn().mockRejectedValue(error), isInBinSubfolder: false});
+    const {run, navigateToBinRoot} = setup({refresh: fn().mockRejectedValue(error), isInBinSubfolder: false});
 
     await expect(run()).rejects.toBe(error);
 
@@ -79,7 +81,7 @@ describe('refreshWithMissingBinFolderRecovery', () => {
 
   it.each([500, 503, 403, 401])('still fails a %s from a Bin subfolder', async status => {
     const error = createHttpError(status);
-    const {run, navigateToBinRoot} = setup({refresh: jest.fn().mockRejectedValue(error)});
+    const {run, navigateToBinRoot} = setup({refresh: fn().mockRejectedValue(error)});
 
     await expect(run()).rejects.toBe(error);
 
@@ -88,7 +90,7 @@ describe('refreshWithMissingBinFolderRecovery', () => {
 
   it('still fails an error that is not an HTTP error', async () => {
     const error = new Error('network down');
-    const {run, navigateToBinRoot} = setup({refresh: jest.fn().mockRejectedValue(error)});
+    const {run, navigateToBinRoot} = setup({refresh: fn().mockRejectedValue(error)});
 
     await expect(run()).rejects.toBe(error);
 

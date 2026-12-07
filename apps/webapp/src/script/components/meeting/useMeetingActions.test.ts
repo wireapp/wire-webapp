@@ -28,26 +28,31 @@ import {
 } from '../../page/testSupport/rootContextTestSupport';
 import {translateForTest} from '../../util/test/translateForTest';
 
-const clock = createDeterministicClock({
-  initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-16T10:00:00.000Z')) * 1_000n,
-});
-
-const RootProviderWrapper = createRootProviderWrapperForTest(
-  createRootContextValueForTest({translate: translateForTest, clock}),
-);
-
 describe('useMeetingActions', () => {
+  let originalMeetNowModalState = useMeetNowModal.getState();
+
   beforeEach(() => {
+    originalMeetNowModalState = useMeetNowModal.getState();
     useMeetNowModal.getState().close();
     useMeetNowModal.getState().reset();
   });
 
+  afterEach(() => {
+    useMeetNowModal.setState(originalMeetNowModalState, true);
+  });
+
   it('opens the meet-now modal', () => {
+    const clock = createDeterministicClock({
+      initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-16T10:00:00.000Z')) * 1_000n,
+    });
+    const rootProviderWrapper = createRootProviderWrapperForTest(
+      createRootContextValueForTest({translate: translateForTest, clock}),
+    );
     const {result} = renderHook(
       () => {
         return useMeetingActions();
       },
-      {wrapper: RootProviderWrapper},
+      {wrapper: rootProviderWrapper},
     );
 
     expect(useMeetNowModal.getState().isOpen).toBe(false);

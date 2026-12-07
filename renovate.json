@@ -30,6 +30,11 @@
       "dependencyDashboardApproval": true
     },
     {
+      "description": "Allow Wire package updates without a release age delay",
+      "matchPackageNames": ["@wire/*", "@wireapp/*"],
+      "minimumReleaseAge": null
+    },
+    {
       "description": "Update the pinned Node.js runtime promptly",
       "matchManagers": ["nvm"],
       "matchFileNames": [".nvmrc"],

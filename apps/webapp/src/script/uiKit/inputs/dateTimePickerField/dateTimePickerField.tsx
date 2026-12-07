@@ -31,11 +31,11 @@ import {
 } from './dateTimePickerField.styles';
 import {combineDateAndTime, dateValueFromDate, isSameLocalCalendarDay} from './dateTimeUtils';
 
-import {Theme} from '../../identity/theme';
-import {DatePickerField, DatePickerFieldLabels} from '../datePickerField';
-import {InputLabel} from '../inputLabel';
-import {Option} from '../select';
-import {TimePickerField} from '../timePickerField';
+import type {Theme} from '../../identity/theme/theme';
+import {DatePickerField, type DatePickerFieldLabels} from '../datePickerField/datePickerField';
+import {InputLabel} from '../inputLabel/inputLabel';
+import type {Option} from '../select/select';
+import {TimePickerField} from '../timePickerField/timePickerField';
 import {nearestTimeOptionFromDate} from '../timePickerField/timePickerUtils';
 
 export interface DateTimePickerFieldLabels extends DatePickerFieldLabels {

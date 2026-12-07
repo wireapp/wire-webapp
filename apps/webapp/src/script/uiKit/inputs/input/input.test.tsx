@@ -19,9 +19,9 @@
 
 import {render} from '@testing-library/react';
 
-import {THEME_ID} from '../../identity';
-import {StyledApp} from '../../layout';
-import {INPUT_CLASSNAME, Input} from '../input';
+import {THEME_ID} from '../../identity/theme/theme';
+import {StyledApp} from '../../layout/styledApp/styledApp';
+import {INPUT_CLASSNAME, Input} from './input';
 
 describe('"Input"', () => {
   it('does not forward className to the native input', () => {

@@ -17,14 +17,17 @@
  *
  */
 
-import {act, renderHook} from '@testing-library/react';
+import {fn, type Mock} from '@vitest/spy';
+
+import {act, cleanup, renderHook} from '@testing-library/react';
 
 import {AssetError} from '../../../../../../../repositories/assets/assetError';
 import {AssetRemoteData} from '../../../../../../../repositories/assets/assetRemoteData';
 import {AssetTransferState} from '../../../../../../../repositories/assets/assetTransferState';
 import type {FileAsset} from '../../../../../../../repositories/entity/message/fileAsset';
+import type {AssetUrl} from '../useAssetTransfer/useAssetTransfer';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../../../../page/testSupport/rootContextTestSupport';
@@ -32,34 +35,66 @@ import {
 import {useGetAssetUrl} from './useGetAssetUrl';
 import {translateForTest} from '../../../../../../../util/test/translateForTest';
 
+type GetAssetUrl = (resource: AssetRemoteData) => Promise<AssetUrl>;
 type Result = {current: {url: string | undefined; isLoading: boolean; isError: boolean}} | undefined;
 type UseGetAssetUrlEnabledState = {
   isEnabled: boolean;
 };
 
-describe('useGetAssetUrl', () => {
-  const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
-  const rootContextValue = createRootContextValueForTest({fireAndForgetInvoker, translate: translateForTest});
-  const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
-  const mockAssetUrl = {url: 'mock-asset-url', dispose: jest.fn()};
-  const mockGetAssetUrl = jest.fn().mockResolvedValue(mockAssetUrl);
-  const mockOnSuccess = jest.fn();
-  const mockOnError = jest.fn();
+type UseGetAssetUrlTestFixture = Readonly<{
+  asset: FileAsset;
+  assetStatus: Mock<(transferState: AssetTransferState) => void>;
+  assetUrl: AssetUrl;
+  fireAndForgetInvoker: ReturnType<typeof createExecutingFireAndForgetInvokerForTest>;
+  getAssetUrl: Mock<GetAssetUrl>;
+  onError: Mock<(error: Error) => void>;
+  onSuccess: Mock<(url: string) => void>;
+  rootProviderWrapper: ReturnType<typeof createRootProviderWrapperForTest>;
+}>;
 
-  const mockAsset: FileAsset = {
+function createUseGetAssetUrlTestFixture(): UseGetAssetUrlTestFixture {
+  const assetUrl: AssetUrl = {url: 'mock-asset-url', dispose: fn()};
+  const getAssetUrl = fn<GetAssetUrl>().mockResolvedValue(assetUrl);
+  const assetStatus = fn<(transferState: AssetTransferState) => void>();
+  const originalResource = new AssetRemoteData({
+    assetKey: 'mock-asset-key',
+    assetDomain: 'mock-asset-domain',
+    assetToken: 'mock-asset-token',
+  });
+  const asset: FileAsset = {
     id: 'mock-asset-id',
-    status: jest.fn(),
-    original_resource: jest.fn().mockReturnValue(
-      new AssetRemoteData({
-        assetKey: 'mock-asset-key',
-        assetDomain: 'mock-asset-domain',
-        assetToken: 'mock-asset-token',
-      }),
-    ),
+    status: assetStatus,
+    original_resource: fn<() => AssetRemoteData>().mockReturnValue(originalResource),
   } as unknown as FileAsset;
+  const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+  const rootProviderWrapper = createRootProviderWrapperForTest(
+    createRootContextValueForTest({fireAndForgetInvoker, translate: translateForTest}),
+  );
+
+  return {
+    asset,
+    assetStatus,
+    assetUrl,
+    fireAndForgetInvoker,
+    getAssetUrl,
+    onError: fn<(error: Error) => void>(),
+    onSuccess: fn<(url: string) => void>(),
+    rootProviderWrapper,
+  };
+}
+
+describe('useGetAssetUrl', () => {
+  let fixture: UseGetAssetUrlTestFixture;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    fixture = createUseGetAssetUrlTestFixture();
+  });
+
+  afterEach(async () => {
+    await act(async () => {
+      await fixture.fireAndForgetInvoker.waitUntilAllSettled();
+    });
+    cleanup();
   });
 
   it('fetches asset URL when enabled', async () => {
@@ -69,24 +104,24 @@ describe('useGetAssetUrl', () => {
       const rendered = renderHook(
         () => {
           return useGetAssetUrl({
-            asset: mockAsset,
+            asset: fixture.asset,
             isEnabled: true,
-            getAssetUrl: mockGetAssetUrl,
-            onSuccess: mockOnSuccess,
+            getAssetUrl: fixture.getAssetUrl,
+            onSuccess: fixture.onSuccess,
           });
         },
-        {wrapper: rootProviderWrapper},
+        {wrapper: fixture.rootProviderWrapper},
       );
       result = rendered.result;
-      await Promise.resolve();
+      await fixture.fireAndForgetInvoker.waitUntilAllSettled();
     });
 
-    expect(mockAsset.status).toHaveBeenCalledWith(AssetTransferState.DOWNLOADING);
-    expect(mockGetAssetUrl).toHaveBeenCalled();
-    expect(result?.current.url).toBe(mockAssetUrl.url);
+    expect(fixture.assetStatus).toHaveBeenCalledWith(AssetTransferState.DOWNLOADING);
+    expect(fixture.getAssetUrl).toHaveBeenCalled();
+    expect(result?.current.url).toBe(fixture.assetUrl.url);
     expect(result?.current.isLoading).toBe(false);
-    expect(mockOnSuccess).toHaveBeenCalledWith(mockAssetUrl.url);
-    expect(mockAsset.status).toHaveBeenCalledWith(AssetTransferState.UPLOADED);
+    expect(fixture.onSuccess).toHaveBeenCalledWith(fixture.assetUrl.url);
+    expect(fixture.assetStatus).toHaveBeenCalledWith(AssetTransferState.UPLOADED);
   });
 
   it('does not fetch when disabled', async () => {
@@ -94,22 +129,22 @@ describe('useGetAssetUrl', () => {
       renderHook(
         () => {
           return useGetAssetUrl({
-            asset: mockAsset,
+            asset: fixture.asset,
             isEnabled: false,
-            getAssetUrl: mockGetAssetUrl,
+            getAssetUrl: fixture.getAssetUrl,
           });
         },
-        {wrapper: rootProviderWrapper},
+        {wrapper: fixture.rootProviderWrapper},
       );
-      await Promise.resolve();
+      await fixture.fireAndForgetInvoker.waitUntilAllSettled();
     });
 
-    expect(mockGetAssetUrl).not.toHaveBeenCalled();
+    expect(fixture.getAssetUrl).not.toHaveBeenCalled();
   });
 
   it('handles errors correctly', async () => {
     const mockError = new Error('Failed to fetch asset');
-    const mockGetAssetUrlWithError = jest.fn().mockRejectedValue(mockError);
+    const getAssetUrlWithError = fn<GetAssetUrl>().mockRejectedValue(mockError);
 
     let result: Result;
 
@@ -117,27 +152,27 @@ describe('useGetAssetUrl', () => {
       const rendered = renderHook(
         () => {
           return useGetAssetUrl({
-            asset: mockAsset,
+            asset: fixture.asset,
             isEnabled: true,
-            getAssetUrl: mockGetAssetUrlWithError,
-            onError: mockOnError,
+            getAssetUrl: getAssetUrlWithError,
+            onError: fixture.onError,
           });
         },
-        {wrapper: rootProviderWrapper},
+        {wrapper: fixture.rootProviderWrapper},
       );
       result = rendered.result;
-      await Promise.resolve();
+      await fixture.fireAndForgetInvoker.waitUntilAllSettled();
     });
 
     expect(result?.current.isError).toBe(true);
     expect(result?.current.isLoading).toBe(false);
-    expect(mockOnError).toHaveBeenCalledWith(mockError);
+    expect(fixture.onError).toHaveBeenCalledWith(mockError);
   });
 
   it('ignores cancel errors', async () => {
     const cancelError = new Error('Operation cancelled');
     cancelError.name = AssetError.CANCEL_ERROR;
-    const mockGetAssetUrlWithCancel = jest.fn().mockRejectedValue(cancelError);
+    const getAssetUrlWithCancel = fn<GetAssetUrl>().mockRejectedValue(cancelError);
 
     let result: Result;
 
@@ -145,20 +180,20 @@ describe('useGetAssetUrl', () => {
       const rendered = renderHook(
         () => {
           return useGetAssetUrl({
-            asset: mockAsset,
+            asset: fixture.asset,
             isEnabled: true,
-            getAssetUrl: mockGetAssetUrlWithCancel,
-            onError: mockOnError,
+            getAssetUrl: getAssetUrlWithCancel,
+            onError: fixture.onError,
           });
         },
-        {wrapper: rootProviderWrapper},
+        {wrapper: fixture.rootProviderWrapper},
       );
       result = rendered.result;
-      await Promise.resolve();
+      await fixture.fireAndForgetInvoker.waitUntilAllSettled();
     });
 
     expect(result?.current.isError).toBe(false);
-    expect(mockOnError).not.toHaveBeenCalled();
+    expect(fixture.onError).not.toHaveBeenCalled();
   });
 
   it('does not fetch again if URL is already set', async () => {
@@ -168,26 +203,26 @@ describe('useGetAssetUrl', () => {
       const rendered = renderHook(
         () => {
           return useGetAssetUrl({
-            asset: mockAsset,
+            asset: fixture.asset,
             isEnabled: true,
-            getAssetUrl: mockGetAssetUrl,
+            getAssetUrl: fixture.getAssetUrl,
           });
         },
-        {wrapper: rootProviderWrapper},
+        {wrapper: fixture.rootProviderWrapper},
       );
 
       rerender = rendered.rerender;
-      await Promise.resolve();
+      await fixture.fireAndForgetInvoker.waitUntilAllSettled();
     });
 
-    expect(mockGetAssetUrl).toHaveBeenCalledTimes(1);
+    expect(fixture.getAssetUrl).toHaveBeenCalledTimes(1);
 
     await act(async () => {
       rerender();
-      await Promise.resolve();
+      await fixture.fireAndForgetInvoker.waitUntilAllSettled();
     });
 
-    expect(mockGetAssetUrl).toHaveBeenCalledTimes(1);
+    expect(fixture.getAssetUrl).toHaveBeenCalledTimes(1);
   });
 
   it('updates asset status correctly through the lifecycle', async () => {
@@ -195,20 +230,20 @@ describe('useGetAssetUrl', () => {
       renderHook(
         () => {
           return useGetAssetUrl({
-            asset: mockAsset,
+            asset: fixture.asset,
             isEnabled: true,
-            getAssetUrl: mockGetAssetUrl,
+            getAssetUrl: fixture.getAssetUrl,
           });
         },
-        {wrapper: rootProviderWrapper},
+        {wrapper: fixture.rootProviderWrapper},
       );
 
-      await Promise.resolve();
+      await fixture.fireAndForgetInvoker.waitUntilAllSettled();
     });
 
-    expect(mockAsset.status).toHaveBeenNthCalledWith(1, AssetTransferState.DOWNLOADING);
-    expect(mockAsset.status).toHaveBeenNthCalledWith(2, AssetTransferState.UPLOADED);
-    expect(mockAsset.status).toHaveBeenCalledTimes(2);
+    expect(fixture.assetStatus).toHaveBeenNthCalledWith(1, AssetTransferState.DOWNLOADING);
+    expect(fixture.assetStatus).toHaveBeenNthCalledWith(2, AssetTransferState.UPLOADED);
+    expect(fixture.assetStatus).toHaveBeenCalledTimes(2);
   });
 
   it('handles disabled state change correctly', async () => {
@@ -218,156 +253,145 @@ describe('useGetAssetUrl', () => {
       const rendered = renderHook(
         (properties: UseGetAssetUrlEnabledState) => {
           return useGetAssetUrl({
-            asset: mockAsset,
+            asset: fixture.asset,
             isEnabled: properties.isEnabled,
-            getAssetUrl: mockGetAssetUrl,
+            getAssetUrl: fixture.getAssetUrl,
           });
         },
-        {initialProps: {isEnabled: false}, wrapper: rootProviderWrapper},
+        {initialProps: {isEnabled: false}, wrapper: fixture.rootProviderWrapper},
       );
       rerender = rendered.rerender;
-      await Promise.resolve();
+      await fixture.fireAndForgetInvoker.waitUntilAllSettled();
     });
 
-    expect(mockGetAssetUrl).not.toHaveBeenCalled();
+    expect(fixture.getAssetUrl).not.toHaveBeenCalled();
 
     await act(async () => {
       rerender({isEnabled: true});
-      await Promise.resolve();
+      await fixture.fireAndForgetInvoker.waitUntilAllSettled();
     });
 
-    expect(mockGetAssetUrl).toHaveBeenCalledTimes(1);
+    expect(fixture.getAssetUrl).toHaveBeenCalledTimes(1);
   });
 
   it('calls onSuccess with the asset URL when fetch succeeds', async () => {
-    const mockOnSuccess = jest.fn();
-
     await act(async () => {
       renderHook(
         () => {
           return useGetAssetUrl({
-            asset: mockAsset,
+            asset: fixture.asset,
             isEnabled: true,
-            getAssetUrl: mockGetAssetUrl,
-            onSuccess: mockOnSuccess,
+            getAssetUrl: fixture.getAssetUrl,
+            onSuccess: fixture.onSuccess,
           });
         },
-        {wrapper: rootProviderWrapper},
+        {wrapper: fixture.rootProviderWrapper},
       );
-      await Promise.resolve();
+      await fixture.fireAndForgetInvoker.waitUntilAllSettled();
     });
 
-    expect(mockOnSuccess).toHaveBeenCalledTimes(1);
-    expect(mockOnSuccess).toHaveBeenCalledWith(mockAssetUrl.url);
+    expect(fixture.onSuccess).toHaveBeenCalledTimes(1);
+    expect(fixture.onSuccess).toHaveBeenCalledWith(fixture.assetUrl.url);
   });
 
   it('calls onError with the error when fetch fails', async () => {
     const mockError = new Error('Failed to fetch asset');
-    const mockGetAssetUrlWithError = jest.fn().mockRejectedValue(mockError);
-    const mockOnError = jest.fn();
+    const getAssetUrlWithError = fn<GetAssetUrl>().mockRejectedValue(mockError);
 
     await act(async () => {
       renderHook(
         () => {
           return useGetAssetUrl({
-            asset: mockAsset,
+            asset: fixture.asset,
             isEnabled: true,
-            getAssetUrl: mockGetAssetUrlWithError,
-            onError: mockOnError,
+            getAssetUrl: getAssetUrlWithError,
+            onError: fixture.onError,
           });
         },
-        {wrapper: rootProviderWrapper},
+        {wrapper: fixture.rootProviderWrapper},
       );
-      await Promise.resolve();
+      await fixture.fireAndForgetInvoker.waitUntilAllSettled();
     });
 
-    expect(mockOnError).toHaveBeenCalledTimes(1);
-    expect(mockOnError).toHaveBeenCalledWith(mockError);
+    expect(fixture.onError).toHaveBeenCalledTimes(1);
+    expect(fixture.onError).toHaveBeenCalledWith(mockError);
   });
 
   it('does not call onError for cancel errors', async () => {
     const cancelError = new Error('Operation cancelled');
     cancelError.name = AssetError.CANCEL_ERROR;
-    const mockGetAssetUrlWithCancel = jest.fn().mockRejectedValue(cancelError);
-    const mockOnError = jest.fn();
+    const getAssetUrlWithCancel = fn<GetAssetUrl>().mockRejectedValue(cancelError);
 
     await act(async () => {
       renderHook(
         () => {
           return useGetAssetUrl({
-            asset: mockAsset,
+            asset: fixture.asset,
             isEnabled: true,
-            getAssetUrl: mockGetAssetUrlWithCancel,
-            onError: mockOnError,
+            getAssetUrl: getAssetUrlWithCancel,
+            onError: fixture.onError,
           });
         },
-        {wrapper: rootProviderWrapper},
+        {wrapper: fixture.rootProviderWrapper},
       );
-      await Promise.resolve();
+      await fixture.fireAndForgetInvoker.waitUntilAllSettled();
     });
 
-    expect(mockOnError).not.toHaveBeenCalled();
+    expect(fixture.onError).not.toHaveBeenCalled();
   });
 
   it('sets isLoading to true during fetch and false after completion', async () => {
-    let loadingStateBeforeCompletion = false;
-    const mockGetAssetUrlSlow = jest.fn(async () => {
-      // Delay to allow checking the loading state
-      await new Promise(resolve => {
-        return setTimeout(resolve, 10);
+    const assetUrlRequest = Promise.withResolvers<AssetUrl>();
+    const getAssetUrlSlow = fn<GetAssetUrl>(() => {
+      return assetUrlRequest.promise;
+    });
+    let result: Result;
+
+    try {
+      const rendered = renderHook(
+        () => {
+          return useGetAssetUrl({
+            asset: fixture.asset,
+            isEnabled: true,
+            getAssetUrl: getAssetUrlSlow,
+          });
+        },
+        {wrapper: fixture.rootProviderWrapper},
+      );
+      result = rendered.result;
+
+      expect(result.current.isLoading).toBe(true);
+    } finally {
+      await act(async () => {
+        assetUrlRequest.resolve(fixture.assetUrl);
+        await fixture.fireAndForgetInvoker.waitUntilAllSettled();
       });
-      return mockAssetUrl;
-    });
+    }
 
-    const {result} = renderHook(
-      () => {
-        return useGetAssetUrl({
-          asset: mockAsset,
-          isEnabled: true,
-          getAssetUrl: mockGetAssetUrlSlow,
-        });
-      },
-      {wrapper: rootProviderWrapper},
-    );
-
-    // Immediately check loading state after render
-    await act(async () => {
-      await Promise.resolve();
-      loadingStateBeforeCompletion = result.current.isLoading;
-    });
-
-    // Wait for the fetch to complete
-    await act(async () => {
-      await new Promise(resolve => {
-        return setTimeout(resolve, 20);
-      });
-    });
-
-    expect(loadingStateBeforeCompletion).toBe(true);
-    expect(result.current.isLoading).toBe(false);
+    expect(result?.current.isLoading).toBe(false);
   });
 
   it('sets asset status to UPLOADED even when an error occurs', async () => {
     const mockError = new Error('Failed to fetch asset');
-    const mockGetAssetUrlWithError = jest.fn().mockRejectedValue(mockError);
+    const getAssetUrlWithError = fn<GetAssetUrl>().mockRejectedValue(mockError);
 
     await act(async () => {
       renderHook(
         () => {
           return useGetAssetUrl({
-            asset: mockAsset,
+            asset: fixture.asset,
             isEnabled: true,
-            getAssetUrl: mockGetAssetUrlWithError,
+            getAssetUrl: getAssetUrlWithError,
           });
         },
-        {wrapper: rootProviderWrapper},
+        {wrapper: fixture.rootProviderWrapper},
       );
-      await Promise.resolve();
+      await fixture.fireAndForgetInvoker.waitUntilAllSettled();
     });
 
     // Verify status was set to DOWNLOADING first, then UPLOADED in finally block
-    expect(mockAsset.status).toHaveBeenCalledWith(AssetTransferState.DOWNLOADING);
-    expect(mockAsset.status).toHaveBeenCalledWith(AssetTransferState.UPLOADED);
-    expect(mockAsset.status).toHaveBeenCalledTimes(2);
+    expect(fixture.assetStatus).toHaveBeenCalledWith(AssetTransferState.DOWNLOADING);
+    expect(fixture.assetStatus).toHaveBeenCalledWith(AssetTransferState.UPLOADED);
+    expect(fixture.assetStatus).toHaveBeenCalledTimes(2);
   });
 });

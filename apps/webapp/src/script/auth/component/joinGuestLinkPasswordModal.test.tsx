@@ -18,42 +18,73 @@
  */
 
 import {fireEvent, render} from '@testing-library/react';
+import {fn} from '@vitest/spy';
+import {toBeDisabled, toBeVisible, toHaveAttribute, toHaveValue} from '@testing-library/jest-dom/matchers';
 
-import {translate} from '../../util/localizerUtil';
+import {setStrings, translate} from '../../util/localizerUtil/translate';
+import {
+  createRootContextValueForTest,
+  createRootProviderWrapperForTest,
+  requireValueForTest,
+} from '../../page/testSupport/rootContextTestSupport';
+import {THEME_ID} from '../../uiKit/identity/theme/theme';
+import {StyledApp} from '../../uiKit/layout/styledApp/styledApp';
 
-import {JoinGuestLinkPasswordModal, JoinGuestLinkPasswordModalProps} from './joinGuestLinkPasswordModal';
+import en from '../../../i18n/en-US.json';
 
-import {withIntl, withTheme} from '../util/test/testUtil';
+import {JoinGuestLinkPasswordModal} from './joinGuestLinkPasswordModal';
+import type {JoinGuestLinkPasswordModalProps} from './joinGuestLinkPasswordModal';
+
+expect.extend({toBeDisabled, toBeVisible, toHaveAttribute, toHaveValue} as unknown as Parameters<
+  typeof expect.extend
+>[0]);
 
 describe('JoinGuestLinkPasswordModal', () => {
-  const onSubmitPasswordMock = jest.fn();
-  const props: JoinGuestLinkPasswordModalProps = {
-    onSubmitPassword: onSubmitPasswordMock,
-    onClose: jest.fn(),
-    conversationName: 'test group',
-    error: null,
-  };
+  let onSubmitPasswordMock: (password: string) => void;
+  let props: JoinGuestLinkPasswordModalProps;
+  let rootProviderWrapper: ReturnType<typeof createRootProviderWrapperForTest>;
 
   beforeEach(() => {
-    onSubmitPasswordMock.mockClear();
+    setStrings({en});
+    onSubmitPasswordMock = fn<(password: string) => void>();
+    props = {
+      onSubmitPassword: onSubmitPasswordMock,
+      onClose: fn(),
+      conversationName: 'test group',
+      error: null,
+    };
+    rootProviderWrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate}));
+  });
+
+  afterEach(() => {
+    setStrings({});
   });
 
   it('renders a dialog and closes when its background is clicked', () => {
-    const onClose = jest.fn();
-    const {getByRole, getByTestId} = render(
-      withTheme(withIntl(<JoinGuestLinkPasswordModal {...props} onClose={onClose} />)),
+    const onClose = fn();
+    const {container, getByRole} = render(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <JoinGuestLinkPasswordModal {...props} onClose={onClose} />
+      </StyledApp>,
+      {wrapper: rootProviderWrapper},
     );
 
     expect(getByRole('dialog')).toBeVisible();
 
-    fireEvent.click(getByTestId('modal-background'));
+    const modalBackground = requireValueForTest(container.querySelector('[data-uie-name="modal-background"]'));
+    fireEvent.click(modalBackground);
 
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('shows and hides the password using the labelled toggle', () => {
-    const {getByRole, getByTestId} = render(withTheme(withIntl(<JoinGuestLinkPasswordModal {...props} />)));
-    const passwordInput = getByTestId('guest-link-join-password-input');
+    const {getByRole, getByLabelText} = render(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <JoinGuestLinkPasswordModal {...props} />
+      </StyledApp>,
+      {wrapper: rootProviderWrapper},
+    );
+    const passwordInput = getByLabelText(/Conversation password/);
 
     fireEvent.change(passwordInput, {target: {value: 'example-password'}});
     expect(passwordInput).toHaveAttribute('type', 'password');
@@ -70,31 +101,51 @@ describe('JoinGuestLinkPasswordModal', () => {
   });
 
   it('should call onSubmitPassword with the password value when the form is submitted', () => {
-    const {getByTestId} = render(withTheme(withIntl(<JoinGuestLinkPasswordModal {...props} />)));
-    const input = getByTestId('guest-link-join-password-input') as HTMLInputElement;
-    const joinConversationButton = getByTestId('guest-link-join-submit-button') as HTMLButtonElement;
+    const {getByRole, getByLabelText} = render(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <JoinGuestLinkPasswordModal {...props} />
+      </StyledApp>,
+      {wrapper: rootProviderWrapper},
+    );
+    const input = getByLabelText(/Conversation password/) as HTMLInputElement;
+    const joinConversationButton = getByRole('button', {name: translate('guestLinkPasswordModal.joinConversation')});
     fireEvent.change(input, {target: {value: 'password'}});
     joinConversationButton.click();
     expect(onSubmitPasswordMock).toHaveBeenCalledWith('password');
   });
 
   it('should disable the join conversation button when the password input is empty', () => {
-    const {getByTestId} = render(withTheme(withIntl(<JoinGuestLinkPasswordModal {...props} />)));
-    const joinConversationButton = getByTestId('guest-link-join-submit-button') as HTMLButtonElement;
-    expect(joinConversationButton.disabled).toBe(true);
+    const {getByRole} = render(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <JoinGuestLinkPasswordModal {...props} />
+      </StyledApp>,
+      {wrapper: rootProviderWrapper},
+    );
+    const joinConversationButton = getByRole('button', {name: translate('guestLinkPasswordModal.joinConversation')});
+    expect(joinConversationButton).toBeDisabled();
   });
 
   it('should enable the join conversation button when the password input is not empty', () => {
-    const {getByTestId} = render(withTheme(withIntl(<JoinGuestLinkPasswordModal {...props} />)));
-    const input = getByTestId('guest-link-join-password-input');
-    const joinConversationButton = getByTestId('guest-link-join-submit-button') as HTMLButtonElement;
+    const {getByRole, getByLabelText} = render(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <JoinGuestLinkPasswordModal {...props} />
+      </StyledApp>,
+      {wrapper: rootProviderWrapper},
+    );
+    const input = getByLabelText(/Conversation password/);
+    const joinConversationButton = getByRole('button', {name: translate('guestLinkPasswordModal.joinConversation')});
     fireEvent.change(input, {target: {value: 'password'}});
-    expect(joinConversationButton.disabled).toBe(false);
+    expect(joinConversationButton).not.toBeDisabled();
   });
 
   it('should not call onSubmitPassword with an empty string when the form is submitted with an empty password input', () => {
-    const {getByTestId} = render(withTheme(withIntl(<JoinGuestLinkPasswordModal {...props} />)));
-    const joinConversationButton = getByTestId('guest-link-join-submit-button') as HTMLButtonElement;
+    const {getByRole} = render(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <JoinGuestLinkPasswordModal {...props} />
+      </StyledApp>,
+      {wrapper: rootProviderWrapper},
+    );
+    const joinConversationButton = getByRole('button', {name: translate('guestLinkPasswordModal.joinConversation')});
     joinConversationButton.click();
     expect(onSubmitPasswordMock).toHaveBeenCalledTimes(0);
   });

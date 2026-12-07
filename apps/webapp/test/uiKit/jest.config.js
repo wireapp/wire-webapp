@@ -53,6 +53,6 @@ module.exports = {
       },
     ],
   },
-  transformIgnorePatterns: ['/node_modules/(?!(@sindresorhus/is|noop-esm|ts-extras)/)'],
+  transformIgnorePatterns: ['/node_modules/(?!(@sindresorhus/is|noop-esm|ts-extras|@vitest/spy)/)'],
   reporters: rootJestConfiguration.reporters,
 };

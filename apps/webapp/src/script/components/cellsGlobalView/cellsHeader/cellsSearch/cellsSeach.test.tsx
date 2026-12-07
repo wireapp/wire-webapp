@@ -17,6 +17,8 @@
  *
  */
 
+import {fn} from '@vitest/spy';
+import {toHaveAttribute} from '@testing-library/jest-dom/matchers';
 import type {ReactNode} from 'react';
 
 import {render, screen} from '@testing-library/react';
@@ -28,7 +30,7 @@ import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../page/testSupport/rootContextTestSupport';
-import type {Translate} from '../../../../util/localizerUtil';
+import type {Translate} from '../../../../util/localizerUtil/translationTypes';
 
 import {CellsSearch} from './cellsSeach';
 import type {JSX} from '@emotion/react/jsx-runtime';
@@ -47,9 +49,11 @@ const wrapper = ({children}: {children: ReactNode}): JSX.Element => {
   return <StyledApp themeId={THEME_ID.DEFAULT}>{rootProviderWrapper({children})}</StyledApp>;
 };
 
+expect.extend({toHaveAttribute} as unknown as Parameters<typeof expect.extend>[0]);
+
 describe('CellsSearch', () => {
   it('displays the files-only search placeholder in the all-files Drive view', () => {
-    render(<CellsSearch searchValue="" onSearch={jest.fn()} onClearSearch={jest.fn()} />, {wrapper});
+    render(<CellsSearch searchValue="" onSearch={fn()} onClearSearch={fn()} />, {wrapper});
 
     expect(screen.getByRole('textbox', {name: 'Search files'})).toHaveAttribute('placeholder', 'Search files');
   });

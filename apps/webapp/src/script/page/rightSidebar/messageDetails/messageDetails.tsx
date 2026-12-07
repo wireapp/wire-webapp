@@ -24,19 +24,19 @@ import cx from 'classnames';
 
 import {UsersReactions} from './userReactions';
 
-import {FadingScrollbar} from '../../../components/fadingScrollbar';
+import {FadingScrollbar} from '../../../components/fadingScrollbar/fadingScrollbar';
 import * as Icon from '../../../components/icon';
-import {UserList} from '../../../components/userList';
+import {UserList} from '../../../components/userList/userList';
 import {SuperType} from '../../../message/superType';
-import {ConversationRepository} from '../../../repositories/conversation/ConversationRepository';
-import {Conversation} from '../../../repositories/entity/Conversation';
+import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
+import {Conversation} from '../../../repositories/entity/conversation';
 import {ContentMessage} from '../../../repositories/entity/message/contentMessage';
-import {User} from '../../../repositories/entity/User';
+import {User} from '../../../repositories/entity/user/user';
 import {UserRepository} from '../../../repositories/user/userRepository';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
 import {formatLocale} from '../../../util/timeUtil';
 import {useApplicationContext} from '../../rootProvider';
-import {PanelHeader} from '../panelHeader';
+import {PanelHeader} from '../panelHeader/panelHeader';
 import {PanelEntity, PanelState} from '../rightSidebar';
 
 const MESSAGE_STATES = {
@@ -240,7 +240,7 @@ const MessageDetails: FC<MessageDetailsProps> = ({
         )}
 
         {messageState === MESSAGE_STATES.RECEIPTS_OFF && (
-          <div className="message-details__empty" data-uie-name="message-details-receipts-off-placeholder">
+          <div className="panel__message-details__empty" data-uie-name="message-details-receipts-off-placeholder">
             <Icon.ReadIcon className="panel__message-details__empty__icon" />
             <p className="panel__message-details__empty__text">{translate('messageDetailsReceiptsOff')}</p>
           </div>

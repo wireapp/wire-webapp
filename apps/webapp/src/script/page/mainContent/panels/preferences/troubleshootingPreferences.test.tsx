@@ -35,7 +35,8 @@ import {
   MOCK_SCAN_DELAY_MILLISECONDS,
   type TroubleshooterService,
 } from '../../../../repositories/troubleshooter/troubleshooterService';
-import {Config} from '../../../../Config';
+import {Config} from '../../../../config';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -54,7 +55,13 @@ const setup = (
 } => {
   const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
   const repository = createTroubleshooterRepository(service ?? createMockTroubleshooterService(clock), clock);
-  const wrapper = createRootProviderWrapperForTest(createRootContextValueForTest({clock, translate: translateForTest}));
+  const wrapper = createRootProviderWrapperForTest(
+    createRootContextValueForTest({
+      clock,
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+      translate: translateForTest,
+    }),
+  );
   const view = render(
     <ThemeProvider>
       <TroubleshootingPreferences repository={repository} />
@@ -105,7 +112,10 @@ describe('TroubleshootingPreferences', () => {
 
   it.each([
     {rtt: 42, jitter: null, loss: 0, expected: 'status.good'},
-    {rtt: 50, jitter: 9, loss: 0, expected: 'qualityFair'},
+    {rtt: 50, jitter: 9, loss: 0, expected: 'status.good'},
+    {rtt: 150, jitter: 9, loss: 0, expected: 'qualityFair'},
+    {rtt: 300, jitter: 9, loss: 0, expected: 'qualityFair'},
+    {rtt: 301, jitter: 9, loss: 0, expected: 'qualityPoor'},
     {rtt: 150, jitter: 50, loss: 10, expected: 'qualityFair'},
     {rtt: 42, jitter: 51, loss: 0, expected: 'qualityPoor'},
     {rtt: 42, jitter: 0, loss: 11, expected: 'qualityPoor'},
@@ -191,7 +201,11 @@ describe('TroubleshootingPreferences', () => {
     expect(screen.getByText('troubleshooter.group.network.title').closest('details')).not.toHaveAttribute('open');
     unmount();
     const wrapper = createRootProviderWrapperForTest(
-      createRootContextValueForTest({clock, translate: translateForTest}),
+      createRootContextValueForTest({
+        clock,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+        translate: translateForTest,
+      }),
     );
     render(
       <ThemeProvider>

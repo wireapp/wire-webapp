@@ -17,20 +17,26 @@
  *
  */
 
-import {Account} from '../../core';
-import {Account as AccountImplementation} from '../../core/account';
+import {Account as AccountImplementation, Account} from '../../core/account';
+import {fn, isMockFunction, spyOn} from '@vitest/spy';
 
 import {createCoreTestFixture} from './createCoreTestFixture';
+import type {CoreTestDependencies} from './createCoreTestFixture';
+
+type ConversationSendOperation = NonNullable<
+  NonNullable<NonNullable<CoreTestDependencies['service']>['conversation']>['send']
+>;
+type ConversationSend = (...conversationSendArguments: unknown[]) => ReturnType<ConversationSendOperation>;
 
 describe('explicit core test fixtures', () => {
   it('loads the real Account through the core entry', () => {
     expect(Account).toBe(AccountImplementation);
-    expect(jest.isMockFunction(Account)).toBe(false);
+    expect(isMockFunction(Account)).toBe(false);
     expect(Object.getOwnPropertyDescriptor(Account.prototype, 'clientId')?.get).toBeDefined();
   });
 
   it('supplies only the requested dependencies without initializing services', () => {
-    const send = jest.fn();
+    const send = fn<ConversationSend>();
     const fixture = createCoreTestFixture({service: {conversation: {send}}});
 
     expect(fixture.service.conversation.send).toBe(send);
@@ -40,8 +46,8 @@ describe('explicit core test fixtures', () => {
   });
 
   it('keeps independently constructed service stubs isolated', () => {
-    const first = createCoreTestFixture({service: {conversation: {send: jest.fn()}}});
-    const second = createCoreTestFixture({service: {conversation: {send: jest.fn()}}});
+    const first = createCoreTestFixture({service: {conversation: {send: fn<ConversationSend>()}}});
+    const second = createCoreTestFixture({service: {conversation: {send: fn<ConversationSend>()}}});
 
     first.service.conversation.send();
 
@@ -55,7 +61,7 @@ describe('explicit core test fixtures', () => {
         return true;
       },
     });
-    const hasDevice = jest.spyOn(fixture, 'hasMLSDevice', 'get').mockReturnValue(false);
+    const hasDevice = spyOn(fixture, 'hasMLSDevice', 'get').mockReturnValue(false);
 
     expect(fixture.hasMLSDevice).toBe(false);
 

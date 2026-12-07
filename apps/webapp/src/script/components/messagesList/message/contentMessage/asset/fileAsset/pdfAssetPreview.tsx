@@ -19,6 +19,7 @@
 
 import {useEffect, useRef, useState, type ReactElement} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {container} from 'tsyringe';
 
 import {ChatPdfModalToken, type ChatPdfModalComponent} from './chatPdfModal';
@@ -30,6 +31,7 @@ import {readPreviewBlob} from '../../../../../../repositories/assets/readPreview
 import {FileCardPreview} from '../../../../../fileCard/fileCardPreview/fileCardPreview';
 
 interface PdfAssetPreviewProps {
+  fireAndForgetInvoker: FireAndForgetInvoker;
   FullscreenModalComponent?: ChatPdfModalComponent;
   id: string;
   thumbnailResource: AssetRemoteDataType;
@@ -82,6 +84,7 @@ const hasPdfSignature = async (blob: Blob): Promise<boolean> => {
 
 export const PdfAssetPreview = ({
   FullscreenModalComponent,
+  fireAndForgetInvoker,
   id,
   thumbnailResource,
   originalResource,
@@ -162,7 +165,9 @@ export const PdfAssetPreview = ({
         }
       }
     };
-    void load();
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await load();
+    });
 
     return () => {
       disposed = true;
@@ -171,7 +176,7 @@ export const PdfAssetPreview = ({
         URL.revokeObjectURL(objectUrl);
       }
     };
-  }, [shouldLoadThumbnail, thumbnailResource, loadAsset]);
+  }, [fireAndForgetInvoker, shouldLoadThumbnail, thumbnailResource, loadAsset]);
 
   useEffect(() => {
     return () => {
@@ -229,7 +234,9 @@ export const PdfAssetPreview = ({
         isLoading = false;
       }
     };
-    void loadPdf();
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await loadPdf();
+    });
 
     return () => {
       disposed = true;
@@ -237,7 +244,7 @@ export const PdfAssetPreview = ({
         pdfResource.cancelDownload();
       }
     };
-  }, [isOpen, originalResource, loadAsset]);
+  }, [fireAndForgetInvoker, isOpen, originalResource, loadAsset]);
 
   const thumbnailUrl = thumbnail?.resource === thumbnailResource ? thumbnail.url : undefined;
   const isThumbnailUnavailable =

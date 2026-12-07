@@ -21,17 +21,17 @@ import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 import ko from 'knockout';
 
 import {withThemeAndRootContext} from '../../../../auth/util/test/testUtil';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../testSupport/rootContextTestSupport';
-import {ConversationState} from '../../../../repositories/conversation/ConversationState';
-import {User} from '../../../../repositories/entity/User';
+import {ConversationState} from '../../../../repositories/conversation/conversationState';
+import {User} from '../../../../repositories/entity/user/user';
 import {SearchRepository} from '../../../../repositories/search/searchRepository';
-import {TeamEntity} from '../../../../repositories/team/TeamEntity';
-import {TeamRepository} from '../../../../repositories/team/TeamRepository';
-import {TeamState} from '../../../../repositories/team/TeamState';
+import {TeamEntity} from '../../../../repositories/team/teamEntity';
+import {TeamRepository} from '../../../../repositories/team/teamRepository';
+import {TeamState} from '../../../../repositories/team/teamState';
 import {UserState} from '../../../../repositories/user/userState';
 import {translateForTest} from '../../../../util/test/translateForTest';
 

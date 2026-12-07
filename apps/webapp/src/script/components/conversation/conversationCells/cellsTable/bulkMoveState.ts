@@ -17,7 +17,7 @@
  *
  */
 
-import type {SharedDriveMoveStatusKind} from '../sharedDriveUploadStatusContext';
+import type {SharedDriveMoveStatusKind} from '../sharedDriveMoveStatus';
 
 export type BulkMoveReviewReason = Exclude<SharedDriveMoveStatusKind, 'processing' | 'completed'>;
 

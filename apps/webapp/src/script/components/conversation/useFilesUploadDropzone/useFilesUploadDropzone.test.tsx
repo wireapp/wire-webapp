@@ -1,6 +1,7 @@
 import {isUndefined} from '@sindresorhus/is';
 import {act, renderHook, waitFor} from '@testing-library/react';
 
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {useFileUploadState} from '../useFilesUploadState/useFilesUploadState';
 import {
   createRootContextValueForTest,
@@ -14,7 +15,10 @@ const conversation = {
   id: 'local-conversation-id',
   qualifiedId: {id: 'qualified-conversation-id', domain: 'example.com'},
 };
-const wrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateForTest}));
+const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+const wrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForTest, fireAndForgetInvoker}),
+);
 
 type CreateRepositoryResult = {
   uploadNodeDraft: jest.Mock<any, any, any>;
@@ -60,6 +64,7 @@ describe('useFilesUploadDropzone', () => {
           isDisabled: false,
           isFileDropAllowed: true,
           cellsRepository: cellsRepository as never,
+          fireAndForgetInvoker,
           translate: translateForTest,
           conversation,
           buildFileMetadata,
@@ -117,6 +122,7 @@ describe('useFilesUploadDropzone', () => {
           isDisabled: false,
           isFileDropAllowed: true,
           cellsRepository: cellsRepository as never,
+          fireAndForgetInvoker,
           translate: translateForTest,
           conversation,
         });
@@ -171,6 +177,7 @@ describe('useFilesUploadDropzone', () => {
           isDisabled: false,
           isFileDropAllowed: true,
           cellsRepository: cellsRepository as never,
+          fireAndForgetInvoker,
           translate: translateForTest,
           conversation,
         });
@@ -196,6 +203,7 @@ describe('useFilesUploadDropzone', () => {
           isDisabled: false,
           isFileDropAllowed: true,
           cellsRepository: createRepository() as never,
+          fireAndForgetInvoker,
           translate: translateForTest,
           conversation,
         });
@@ -235,6 +243,7 @@ describe('useFilesUploadDropzone', () => {
           isDisabled: false,
           isFileDropAllowed: true,
           cellsRepository: cellsRepository as never,
+          fireAndForgetInvoker,
           translate: translateForTest,
           conversation,
         });
@@ -266,6 +275,7 @@ describe('useFilesUploadDropzone', () => {
           isDisabled: false,
           isFileDropAllowed: true,
           cellsRepository: cellsRepository as never,
+          fireAndForgetInvoker,
           translate: translateForTest,
           conversation,
         });

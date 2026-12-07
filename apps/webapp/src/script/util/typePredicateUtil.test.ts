@@ -21,7 +21,14 @@ import {BackendError} from '../apiClient/http/backendError';
 import {BackendErrorLabel} from '../apiClient/http/backendErrorLabel';
 import type {AxiosError} from 'axios';
 
-import {isAxiosError, isBackendError, isErrorWithCode, isErrorWithType} from './typePredicateUtil';
+import {
+  isAxiosError,
+  isBackendError,
+  isClientRecord,
+  isClientWithMLSPublicKeys,
+  isErrorWithCode,
+  isErrorWithType,
+} from './typePredicateUtil';
 
 describe('typePredicateUtil', () => {
   describe('isAxiosError', () => {
@@ -30,7 +37,9 @@ describe('typePredicateUtil', () => {
         isAxiosError: true,
         message: 'Server Error',
         name: 'AxiosError',
-        toJSON: jest.fn(),
+        toJSON() {
+          return {};
+        },
       };
 
       const actual = isAxiosError(error);
@@ -84,5 +93,15 @@ describe('typePredicateUtil', () => {
 
       expect(actual).toBeTruthy();
     });
+  });
+
+  it('distinguishes stored client records and registered clients with MLS keys', () => {
+    const storedClient = {id: 'stored-client', meta: {is_verified: true}};
+    const registeredClient = {id: 'registered-client', mls_public_keys: {}};
+
+    expect(isClientRecord(storedClient)).toBe(true);
+    expect(isClientWithMLSPublicKeys(storedClient)).toBe(false);
+    expect(isClientRecord(registeredClient)).toBe(false);
+    expect(isClientWithMLSPublicKeys(registeredClient)).toBe(true);
   });
 });

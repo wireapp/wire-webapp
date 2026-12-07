@@ -19,18 +19,26 @@
 
 import {useCallback, useEffect, useState} from 'react';
 
-import {MediaDevicesHandler} from '../repositories/media/MediaDevicesHandler';
-import {MediaStreamHandler} from '../repositories/media/MediaStreamHandler';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+
+import {MediaDevicesHandler} from '../repositories/media/mediaDevicesHandler';
+import {MediaStreamHandler} from '../repositories/media/mediaStreamHandler';
 import {getLogger} from '../util/logger';
 
 const logger = getLogger('useInitializeMediaDevices');
 
 type MediaDeviceInitializationState = {areMediaDevicesInitialized: boolean};
 
+type UseInitializeMediaDevicesOptions = {
+  readonly devicesHandler: MediaDevicesHandler;
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
+  readonly streamHandler: MediaStreamHandler;
+};
+
 export const useInitializeMediaDevices = (
-  devicesHandler: MediaDevicesHandler,
-  streamHandler: MediaStreamHandler,
+  options: UseInitializeMediaDevicesOptions,
 ): MediaDeviceInitializationState => {
+  const {devicesHandler, fireAndForgetInvoker, streamHandler} = options;
   const [areMediaDevicesInitialized, setAreMediaDevicesInitialized] = useState(false);
 
   const initializeMediaDevices = useCallback(async () => {
@@ -51,8 +59,8 @@ export const useInitializeMediaDevices = (
   }, [devicesHandler, streamHandler]);
 
   useEffect(() => {
-    initializeMediaDevices();
-  }, [initializeMediaDevices]);
+    fireAndForgetInvoker.fireAndForget(initializeMediaDevices);
+  }, [fireAndForgetInvoker, initializeMediaDevices]);
 
   return {areMediaDevicesInitialized};
 };

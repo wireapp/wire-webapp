@@ -25,9 +25,6 @@ import {meetingConversationSchema, qualifiedIdSchema} from '../conversation/conv
 
 const maximumMeetingTitleLength = 256;
 
-export {meetingConversationSchema};
-export type {ValidatedMeetingConversation} from '../conversation/conversationSchema';
-
 /**
  * Runtime validation schemas for the Wire meetings API according to
  * https://staging-nginz-https.zinfra.io/v17/api/swagger-ui/#/default/get_meetings_list

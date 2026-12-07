@@ -23,8 +23,8 @@ import {isNullOrUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 import {container} from 'tsyringe';
 
-import type {MenuItem} from './panelActions';
-import {PanelActions} from './panelActions';
+import type {MenuItem} from './panelActions/panelActions';
+import {PanelActions} from './panelActions/panelActions';
 import {listCSS} from './panelActions/panelActions.styles';
 import {SingleAction} from './singleAction/singleAction';
 import {
@@ -36,21 +36,22 @@ import {
 import {ConnectionStatus} from '../../apiClient/connection/connectionStatus';
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
-import {ClientMLSError, ClientMLSErrorLabel} from '../../core/messagingProtocols/mls';
+import {ClientMLSError, ClientMLSErrorLabel} from '../../core/messagingProtocols/mls/mlsService/clientMlsError';
+import {pendingOnboardingStatusFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
 import {SidebarTabs, useSidebarStore} from '../../page/leftSidebar/panels/conversations/useSidebarStore';
 import {useApplicationContext} from '../../page/rootProvider';
-import {ACCESS_STATE} from '../../repositories/conversation/AccessState';
-import type {ConversationRoleRepository} from '../../repositories/conversation/ConversationRoleRepository';
-import {ConversationState} from '../../repositories/conversation/ConversationState';
-import {Conversation} from '../../repositories/entity/Conversation';
-import type {User} from '../../repositories/entity/User';
-import {TeamState} from '../../repositories/team/TeamState';
+import {ACCESS_STATE} from '../../repositories/conversation/accessState';
+import type {ConversationRoleRepository} from '../../repositories/conversation/conversationRoleRepository';
+import {ConversationState} from '../../repositories/conversation/conversationState';
+import {Conversation} from '../../repositories/entity/conversation';
+import type {User} from '../../repositories/entity/user/user';
+import {TeamState} from '../../repositories/team/teamState';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {matchQualifiedIds} from '../../util/qualifiedId';
-import type {ActionsViewModel} from '../../view_model/ActionsViewModel';
+import type {ActionsViewModel} from '../../viewModel/actionsViewModel';
 import {WebAppEvents} from '../../webAppEvents';
 import * as Icon from '../icon';
-import {PrimaryModal} from '../Modals/PrimaryModal';
+import {PrimaryModal} from '../modals/primaryModal';
 
 export enum Actions {
   ACCEPT_REQUEST = 'UserActions.ACCEPT_REQUEST',
@@ -129,7 +130,7 @@ const UserActions: FunctionComponent<UserActionsProps> = ({
   teamState = container.resolve(TeamState),
   conversationState = container.resolve(ConversationState),
 }: UserActionsProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate, isFeatureToggleEnabled} = useApplicationContext();
   const {
     isAvailable,
     isBlocked,
@@ -154,6 +155,8 @@ const UserActions: FunctionComponent<UserActionsProps> = ({
     'isPendingOnboarding',
   ]);
   const pendingOnboardingInfoId = useId();
+  const isPendingOnboardingShown =
+    isPendingOnboarding && isFeatureToggleEnabled(pendingOnboardingStatusFeatureToggleName);
   const isTeamMember = teamState.isInTeam(user);
 
   const {setCurrentTab: setCurrentSidebarTab} = useSidebarStore();
@@ -166,7 +169,9 @@ const UserActions: FunctionComponent<UserActionsProps> = ({
     const conversationEntity = await actionsViewModel.getOrCreate1to1Conversation(userEntity);
     if (showConversation) {
       setCurrentSidebarTab(SidebarTabs.RECENT);
-      void actionsViewModel.open1to1Conversation(conversationEntity);
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await actionsViewModel.open1to1Conversation(conversationEntity);
+      });
     }
   };
 
@@ -254,7 +259,7 @@ const UserActions: FunctionComponent<UserActionsProps> = ({
           Icon: Icon.MessageIcon,
           identifier: ActionIdentifier[Actions.START_CONVERSATION],
           label: translate('groupParticipantActionStartConversation'),
-          ...(isPendingOnboarding && {
+          ...(isPendingOnboardingShown && {
             disabled: true,
             descriptionId: pendingOnboardingInfoId,
           }),

@@ -17,72 +17,132 @@
  *
  */
 
-import {act} from 'react';
+import {act, cleanup, fireEvent, render, screen} from '@testing-library/react';
+import {IntlProvider} from 'react-intl';
+import {Provider} from 'react-redux';
+import {MemoryRouter} from 'react-router';
 
-import {fireEvent, waitFor} from '@testing-library/react';
+import {restoreAllMocks, spyOn} from '@vitest/spy';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
+import {RootProvider} from '../../page/rootProvider';
+import {createRootContextValueForTest} from '../../page/testSupport/rootContextTestSupport';
+import {THEME_ID} from '../../uiKit/identity/theme/theme';
+import {StyledApp} from '../../uiKit/layout/styledApp/styledApp';
+import {translateForTest} from '../../util/test/translateForTest';
 
-import {SetHandle} from './setHandle';
+import englishMessages from '../../../i18n/en-US.json';
 
 import {actionRoot} from '../module/action';
 import {initialRootState} from '../module/reducer';
 import {mockStoreFactory} from '../util/test/mockStoreFactory';
-import {mountComponent} from '../util/test/testUtil';
 
-const handleInputId = 'enter-handle';
-const setHandleButtonId = 'do-send-handle';
+import {SetHandle} from './setHandle';
+
+type RenderSetHandleOptions = Readonly<{
+  fireAndForgetInvoker: FireAndForgetInvoker;
+  store: ReturnType<ReturnType<typeof mockStoreFactory>>;
+}>;
+
+function renderSetHandle(options: RenderSetHandleOptions): void {
+  const {fireAndForgetInvoker: activeFireAndForgetInvoker, store} = options;
+
+  render(
+    <MemoryRouter initialEntries={[{pathname: '/', state: {isNewAccount: true}}]}>
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <RootProvider
+          value={createRootContextValueForTest({
+            fireAndForgetInvoker: activeFireAndForgetInvoker,
+            translate: translateForTest,
+          })}
+        >
+          <Provider store={store}>
+            <IntlProvider locale="en" messages={englishMessages}>
+              <SetHandle />
+            </IntlProvider>
+          </Provider>
+        </RootProvider>
+      </StyledApp>
+    </MemoryRouter>,
+  );
+}
 
 describe('SetHandle', () => {
+  let fireAndForgetInvoker: FireAndForgetInvoker | undefined;
+
+  beforeEach(() => {
+    fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+  });
+
+  afterEach(async () => {
+    try {
+      if (fireAndForgetInvoker !== undefined) {
+        await fireAndForgetInvoker.waitUntilAllSettled();
+      }
+    } finally {
+      restoreAllMocks();
+      cleanup();
+      fireAndForgetInvoker = undefined;
+    }
+  });
+
   it('has disabled submit button as long as there is no input', async () => {
-    spyOn(actionRoot.selfAction, 'doGetConsents').and.returnValue(() => {
+    const activeFireAndForgetInvoker = fireAndForgetInvoker;
+    if (activeFireAndForgetInvoker === undefined) {
+      throw new Error('Expected the SetHandle test invoker to be available');
+    }
+
+    spyOn(actionRoot.selfAction, 'doGetConsents').mockReturnValue(() => {
       return Promise.resolve();
     });
-    spyOn(actionRoot.userAction, 'checkHandles').and.returnValue(() => {
+    spyOn(actionRoot.userAction, 'checkHandles').mockReturnValue(() => {
       return Promise.resolve('');
     });
-    const {getByTestId} = mountComponent(<SetHandle />, mockStoreFactory()(initialRootState));
+    const store = mockStoreFactory()(initialRootState);
+    renderSetHandle({fireAndForgetInvoker: activeFireAndForgetInvoker, store});
 
-    await waitFor(() => {
-      return getByTestId(handleInputId);
-    });
-    const handleInput = getByTestId(handleInputId);
-    const setHandleButton = getByTestId(setHandleButtonId) as HTMLButtonElement;
-
-    expect(setHandleButton.disabled).toBe(true);
     await act(async () => {
-      fireEvent.change(handleInput, {target: {value: 'e'}});
+      await activeFireAndForgetInvoker.waitUntilAllSettled();
     });
 
-    expect(setHandleButton.disabled).toBe(false);
+    const handleInput = screen.getByRole('textbox');
+    const submitButton = screen.getByRole('button') as HTMLButtonElement;
+
+    expect(submitButton.disabled).toBe(true);
+    fireEvent.change(handleInput, {target: {value: 'e'}});
+
+    expect(submitButton.disabled).toBe(false);
   });
 
   it('trims the handle', async () => {
-    spyOn(actionRoot.userAction, 'checkHandles').and.returnValue(() => {
+    const activeFireAndForgetInvoker = fireAndForgetInvoker;
+    if (activeFireAndForgetInvoker === undefined) {
+      throw new Error('Expected the SetHandle test invoker to be available');
+    }
+
+    spyOn(actionRoot.userAction, 'checkHandles').mockReturnValue(() => {
       return Promise.resolve('');
     });
-    spyOn(actionRoot.selfAction, 'doGetConsents').and.returnValue(() => {
+    spyOn(actionRoot.selfAction, 'doGetConsents').mockReturnValue(() => {
       return Promise.resolve();
     });
-    spyOn(actionRoot.selfAction, 'setHandle').and.returnValue(() => {
-      return Promise.resolve();
+    const setHandleAction = spyOn(actionRoot.selfAction, 'setHandle').mockReturnValue(() => {
+      return Promise.reject(new Error('Stop before navigation'));
     });
 
-    const handle = 'handle';
-
-    const {getByTestId} = mountComponent(<SetHandle />, mockStoreFactory()(initialRootState));
-
-    await waitFor(() => {
-      return getByTestId(handleInputId);
-    });
-    const handleInput = getByTestId(handleInputId);
-    const setHandleButton = getByTestId(setHandleButtonId) as HTMLButtonElement;
-    await act(async () => {
-      fireEvent.change(handleInput, {target: {value: ` ${handle} `}});
-    });
+    const store = mockStoreFactory()(initialRootState);
+    renderSetHandle({fireAndForgetInvoker: activeFireAndForgetInvoker, store});
 
     await act(async () => {
-      fireEvent.click(setHandleButton);
+      await activeFireAndForgetInvoker.waitUntilAllSettled();
     });
 
-    expect(actionRoot.selfAction.setHandle).toHaveBeenCalledWith(handle);
+    const handleInput = screen.getByRole('textbox');
+    fireEvent.change(handleInput, {target: {value: ' handle '}});
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button'));
+    });
+
+    expect(setHandleAction).toHaveBeenCalledWith('handle');
   });
 });

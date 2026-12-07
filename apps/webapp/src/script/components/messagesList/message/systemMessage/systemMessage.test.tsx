@@ -25,12 +25,12 @@ import {ReceiptModeUpdateMessage} from '../../../../repositories/entity/message/
 import {RenameMessage} from '../../../../repositories/entity/message/renameMessage';
 import {SystemMessage as SystemMessageEntity} from '../../../../repositories/entity/message/systemMessage';
 import {JoinedAfterMLSMigrationFinalisationMessage} from '../../../../repositories/entity/message/joinedAfterMlsMigrationFinalisationMessage';
-import type {Translate} from '../../../../util/localizerUtil';
+import type {Translate} from '../../../../util/localizerUtil/translationTypes';
 import {translateForTest} from '../../../../util/test/translateForTest';
 
 import {SystemMessage} from './systemMessage';
 import {SystemMessageBase} from './systemMessageBase';
-import {Config} from '../../../../Config';
+import {Config} from '../../../../config';
 import {withTheme} from '../../../../auth/util/test/testUtil';
 
 jest.mock('../../../icon', () => {

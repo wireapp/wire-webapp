@@ -25,8 +25,8 @@ import {noop} from 'noop-esm';
 
 import {Switch} from './switch';
 
-import {THEME_ID, Theme, themes} from '../../identity';
-import {StyledApp} from '../../layout';
+import {THEME_ID, type Theme, themes} from '../../identity/theme/theme';
+import {StyledApp} from '../../layout/styledApp/styledApp';
 
 expect.extend(matchers);
 

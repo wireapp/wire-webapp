@@ -36,9 +36,10 @@ import {
   type PkiEnvironmentHooks,
 } from '@wireapp/core-crypto';
 
+import {createCoreCryptoDatabaseOpenError} from './coreCryptoDatabaseOpenError';
 import {releaseCoreCryptoHandles} from './coreCryptoHandleLifecycle';
 import {removeCoreCryptoOpfsDatabase} from './coreCryptoOpfsStorage';
-import {PrekeyTracker} from './prekeysTracker';
+import {PrekeyTracker} from './prekeysTracker/prekeysTracker';
 
 import {PreKey} from '../../../../../../apiClient/auth/preKey';
 import {Encoder} from '../../../../../../commons/base64/encoder';
@@ -293,8 +294,8 @@ export async function buildClient(
     async () => {
       // We need to initialize the CoreCrypto package with the path to the WASM file
       // before creating the CoreCrypto instance.
-      const output = await runtime.initializeWasm(wasmFilePath);
-      logger.info('CoreCrypto initialized', {output});
+      await runtime.initializeWasm(wasmFilePath);
+      const version = runtime.getVersion();
       const coreCryptoDbName = getCoreCryptoDbName(storeEngine);
 
       let keyResult = await task
@@ -329,7 +330,11 @@ export async function buildClient(
 
       runtime.configureLogging();
 
-      coreCryptoDatabase = await runtime.openDatabase(coreCryptoDbName, keyResult.value.key);
+      try {
+        coreCryptoDatabase = await runtime.openDatabase(coreCryptoDbName, keyResult.value.key);
+      } catch (cause: unknown) {
+        throw createCoreCryptoDatabaseOpenError(cause);
+      }
       coreCryptoInstance = runtime.createCoreCrypto(coreCryptoDatabase);
 
       return new CoreCryptoWrapper(
@@ -339,13 +344,14 @@ export async function buildClient(
           onNewPrekeys,
           onWipe: keyResult.value.deleteKey,
         },
-        runtime.getVersion(),
+        version,
       );
     },
   );
 
   const initializationResult = await initializationTask;
   if (result.isOk(initializationResult)) {
+    logger.info('CoreCrypto initialized', {version: initializationResult.value.version});
     return initializationResult.value;
   }
 

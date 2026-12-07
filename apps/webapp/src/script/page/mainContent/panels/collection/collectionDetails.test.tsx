@@ -19,7 +19,7 @@
 
 import {render} from '@testing-library/react';
 
-import {Conversation} from '../../../../repositories/entity/Conversation';
+import {Conversation} from '../../../../repositories/entity/conversation';
 import {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
 import {FileAsset} from '../../../../repositories/entity/message/fileAsset';
 import {LinkPreview} from '../../../../repositories/entity/message/linkPreview';
@@ -36,7 +36,7 @@ import {createUuid} from '../../../../util/uuid';
 import {CollectionDetails} from './collectionDetails';
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
 
-jest.mock('../../../../components/image', () => {
+jest.mock('../../../../components/image/image', () => {
   return {
     AssetImage: () => {
       return <div>Image</div>;

@@ -19,11 +19,11 @@
 
 import {isNonEmptyString, isNullOrUndefined} from '@sindresorhus/is';
 
-import {CPBLogger} from '..';
 import {MessageCategory} from '../../../../message/messageCategory';
-import {ClientEvent} from '../../../event/Client';
-import {EventRecord} from '../../../storage';
-import {BackupMessageContent, BackupMessage} from '../CPB.library';
+import {ClientEvent} from '../../../event/client';
+import type {EventRecord} from '../../../storage/record/eventRecord';
+import {CPBLogger} from '../cpb.helper';
+import {BackupMessageContent, BackupMessage} from '../cpb.library';
 
 // Type definition for common message fields
 type CommonMessageFields = Required<

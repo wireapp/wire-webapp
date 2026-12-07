@@ -17,17 +17,18 @@
  *
  */
 
-import {ReactNode} from 'react';
+import type {ReactNode} from 'react';
 
-import {render} from '@testing-library/react';
+import {render, screen} from '@testing-library/react';
+import {fn} from '@vitest/spy';
 import {Maybe} from 'true-myth';
 
 import {StyledApp} from '../../../../../../uiKit/layout/styledApp/styledApp';
 import {THEME_ID} from '../../../../../../uiKit/identity/theme/theme';
 
-import {CellsRepository} from '../../../../../../repositories/cells/cellsRepository';
+import type {CellsRepository} from '../../../../../../repositories/cells/cellsRepository';
 import {createFireAndForgetInvokerForTest} from '../../../../../../page/testSupport/rootContextTestSupport';
-import {CellNode, CellNodeType} from '../../../../../../types/cellNode';
+import {CellNodeType, type CellNode} from '../../../../../../types/cellNode';
 import {CELLS_SELF_USER_DRIVE_ROLE} from '../../../common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
 
 import {CellShareModalContent} from './cellsNodeShareModal';
@@ -52,7 +53,7 @@ describe('CellShareModalContent', () => {
       sizeMb: '1',
       sizeBytes: Maybe.nothing(),
       extension: 'pdf',
-      uploadedAtTimestamp: Date.now(),
+      uploadedAtTimestamp: 0,
       owner: 'owner',
       conversationName: 'Conversation',
       tags: [],
@@ -65,10 +66,10 @@ describe('CellShareModalContent', () => {
 
   const createCellsRepository = (): CellsRepository => {
     return {
-      createPublicLink: jest.fn(),
-      getPublicLink: jest.fn(),
-      deletePublicLink: jest.fn(),
-      updatePublicLink: jest.fn(),
+      createPublicLink: fn(),
+      getPublicLink: fn(),
+      deletePublicLink: fn(),
+      updatePublicLink: fn(),
     } as unknown as CellsRepository;
   };
 
@@ -77,23 +78,23 @@ describe('CellShareModalContent', () => {
     useCellsStore.getState().setNodes({conversationId, nodes: [createNode()]});
   });
 
-  it('renders conversation share modal outside RootProvider when fireAndForgetInvoker is provided', () => {
-    expect(() => {
-      return render(
-        withTheme(
-          <CellShareModalContent
-            type="file"
-            uuid={nodeId}
-            conversationId={conversationId}
-            cellsRepository={createCellsRepository()}
-            fireAndForgetInvoker={createFireAndForgetInvokerForTest()}
-            modalId="modal-id"
-            translate={key => {
-              return key;
-            }}
-          />,
-        ),
-      );
-    }).not.toThrow('RootContext has not been set');
+  it('renders the conversation share modal public-link control outside RootProvider', () => {
+    render(
+      withTheme(
+        <CellShareModalContent
+          type="file"
+          uuid={nodeId}
+          conversationId={conversationId}
+          cellsRepository={createCellsRepository()}
+          fireAndForgetInvoker={createFireAndForgetInvokerForTest()}
+          modalId="modal-id"
+          translate={key => {
+            return key;
+          }}
+        />,
+      ),
+    );
+
+    expect(screen.getByLabelText('cells.shareModal.enablePublicLink')).toBeTruthy();
   });
 });

@@ -17,16 +17,17 @@
  *
  */
 
-import {fireEvent, render, waitFor} from '@testing-library/react';
+import {act, fireEvent, render, waitFor} from '@testing-library/react';
 import {ClientType} from '../../../apiClient/client/clientType';
+import {IntlProvider} from 'react-intl';
 
-import {TypeUtil} from '../../../commons/util';
+import type {RecursivePartial} from '../../../commons/util/typeUtil';
 import {noop} from 'noop-esm';
 import {Provider} from 'react-redux';
 import {HashRouter as Router} from 'react-router';
 
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
   requireValueForTest,
@@ -35,22 +36,40 @@ import {translateForTest} from '../../../util/test/translateForTest';
 
 import {SingleSignOnForm} from './singleSignOnForm';
 
-import {Config, Configuration} from '../../../Config';
+import {Config, Configuration} from '../../../config';
+import germanMessages from '../../../../i18n/de-DE.json';
+import {configureStore} from '../../configureStore';
 import {actionRoot} from '../../module/action';
+import {AuthActionCreator} from '../../module/action/creator/authActionCreator';
+import {LabeledError} from '../../module/action/labeledError';
 import {ValidationError} from '../../module/action/validationError';
-import {initialRootState} from '../../module/reducer';
+import {initialRootState, ThunkDispatch} from '../../module/reducer';
 import {ROUTE, QUERY_KEY} from '../../route';
 import {mockStoreFactory} from '../../util/test/mockStoreFactory';
-import {mountComponent, withIntl, withThemeAndRootContext} from '../../util/test/testUtil';
+import {
+  mountComponent,
+  mountComponentWithRootProvider,
+  withIntl,
+  withThemeAndRootContext,
+} from '../../util/test/testUtil';
 
 const codeOrEmailInputId = 'enter-code';
 const submitButtonId = 'do-sso-sign-in';
 const temporaryCheckboxId = 'enter-public-computer-sso-sign-in';
 const errorId = 'error-message';
+const storageErrorMessageId = 'LabeledError.GENERAL_ERRORS.CORE_CRYPTO_DATABASE_OPEN';
+const germanMessagesWithoutStorageError: Record<string, string> = {...germanMessages};
+delete germanMessagesWithoutStorageError[storageErrorMessageId];
 
 describe('SingleSignOnForm', () => {
+  const originalUrl = window.location.href;
+
+  afterEach(() => {
+    window.history.replaceState({}, '', originalUrl);
+  });
+
   it('prefills code and disables input with initial SSO code', async () => {
-    spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
+    spyOn<{getConfig: () => RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
       FEATURE: {
         ENABLE_DOMAIN_DISCOVERY: false,
       },
@@ -84,7 +103,7 @@ describe('SingleSignOnForm', () => {
   });
 
   it('successfully logs into account with SSO code', async () => {
-    spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
+    spyOn<{getConfig: () => RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
       FEATURE: {
         ENABLE_DOMAIN_DISCOVERY: false,
       },
@@ -122,24 +141,132 @@ describe('SingleSignOnForm', () => {
     expect(historyPushSpy).toHaveBeenCalledWith(expect.any(Object), expect.any(String), `#${ROUTE.HISTORY_INFO}`);
   });
 
+  it('consumes automatic SSO login after a storage failure and allows a manual retry', async () => {
+    const ssoCode = 'wire-cb6e4dfc-a4b0-4c59-a31d-303a7f5eb5ab';
+    const storageError = new LabeledError(
+      LabeledError.GENERAL_ERRORS.CORE_CRYPTO_DATABASE_OPEN,
+      new Error('Failed to open the CoreCrypto database'),
+    );
+    const warning = jest.spyOn(console, 'warn').mockReturnValue(undefined);
+    const originalHistoryState = {entry: 'sso-login'};
+    window.history.replaceState(
+      originalHistoryState,
+      '',
+      `/auth/login?tracking=a%20b&${QUERY_KEY.SSO_AUTO_LOGIN}=true&theme=dark#/sso`,
+    );
+    const historyReplaceSpy = spyOn(window.history, 'replaceState').and.callThrough();
+
+    spyOn(actionRoot.authAction, 'validateSSOCode').and.returnValue(() => {
+      return Promise.resolve();
+    });
+    let finalizationAttempts = 0;
+    const finalizeSSOLogin = spyOn(actionRoot.authAction, 'doFinalizeSSOLogin').and.returnValue(
+      async (dispatch: ThunkDispatch): Promise<void> => {
+        finalizationAttempts += 1;
+        if (finalizationAttempts === 1) {
+          dispatch(AuthActionCreator.startLogin());
+          dispatch(AuthActionCreator.failedLogin(storageError));
+        }
+        throw storageError;
+      },
+    );
+
+    const store = configureStore();
+    const doLogin = jest.fn().mockResolvedValue(undefined);
+    const rootProviderWrapper = createRootProviderWrapperForTest(
+      createRootContextValueForTest({
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+        translate: translateForTest,
+      }),
+    );
+    function renderForm(): ReturnType<typeof render> {
+      return render(
+        <Router>
+          {withThemeAndRootContext(
+            <Provider store={store}>
+              <IntlProvider locale="de-DE" messages={germanMessagesWithoutStorageError} onError={jest.fn()}>
+                <SingleSignOnForm doLogin={doLogin} initialCode={ssoCode} />
+              </IntlProvider>
+            </Provider>,
+            rootProviderWrapper,
+          )}
+        </Router>,
+      );
+    }
+    let form = renderForm();
+
+    await waitFor(() => {
+      expect(form.getByTestId(errorId)).toHaveTextContent(
+        'Wire couldn’t open your local message storage. Please try logging in again.',
+      );
+    });
+    expect(doLogin).toHaveBeenCalledTimes(1);
+    expect(finalizeSSOLogin).toHaveBeenCalledTimes(1);
+    expect(new URLSearchParams(window.location.search).has(QUERY_KEY.SSO_AUTO_LOGIN)).toBe(false);
+    expect(window.location.pathname).toBe('/auth/login');
+    expect(window.location.search).toBe('?tracking=a%20b&theme=dark');
+    expect(window.location.hash).toBe('#/sso');
+    expect(window.history.state).toMatchObject(originalHistoryState);
+    expect(historyReplaceSpy).toHaveBeenCalledWith(
+      expect.objectContaining(originalHistoryState),
+      '',
+      `${window.location.origin}/auth/login?tracking=a%20b&theme=dark#/sso`,
+    );
+
+    form.unmount();
+    form = renderForm();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(form.getByTestId(errorId)).toHaveTextContent(
+      'Wire couldn’t open your local message storage. Please try logging in again.',
+    );
+    expect(doLogin).toHaveBeenCalledTimes(1);
+    expect(finalizeSSOLogin).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(form.getByTestId(submitButtonId));
+
+    await waitFor(() => {
+      expect(doLogin).toHaveBeenCalledTimes(2);
+      expect(finalizeSSOLogin).toHaveBeenCalledTimes(2);
+    });
+    expect(form.getByTestId(errorId)).toHaveTextContent(
+      'Wire couldn’t open your local message storage. Please try logging in again.',
+    );
+    expect(warning).toHaveBeenCalledTimes(2);
+    warning.mock.calls.forEach(warningCall => {
+      expect(warningCall[1]).not.toContain('cause');
+      expect(warningCall[2]).toBe(storageError);
+    });
+    warning.mockRestore();
+  });
+
   it('shows invalid code or email error', async () => {
-    spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
+    spyOn<{getConfig: () => RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
       FEATURE: {
         ENABLE_DOMAIN_DISCOVERY: true,
       },
     });
     const code = 'invalid-code';
 
-    const {getByTestId, container} = mountComponent(
-      <SingleSignOnForm
-        {...{
-          doLogin: () => {
-            return Promise.reject();
-          },
-        }}
-      />,
-      mockStoreFactory()(initialRootState),
-    );
+    const {getByTestId, container} = mountComponentWithRootProvider({
+      component: (
+        <SingleSignOnForm
+          {...{
+            doLogin: () => {
+              return Promise.reject();
+            },
+          }}
+        />
+      ),
+      rootProviderWrapperForTest: createRootProviderWrapperForTest(
+        createRootContextValueForTest({
+          fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+          translate: translateForTest,
+        }),
+      ),
+      store: mockStoreFactory()(initialRootState),
+    });
 
     const codeOrEmailInput = getByTestId(codeOrEmailInputId) as HTMLInputElement;
     const submitButton = getByTestId(submitButtonId) as HTMLInputElement;
@@ -157,23 +284,31 @@ describe('SingleSignOnForm', () => {
   });
 
   it('disallows email when domain discovery is disabled', async () => {
-    spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
+    spyOn<{getConfig: () => RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
       FEATURE: {
         ENABLE_DOMAIN_DISCOVERY: false,
       },
     });
     const email = 'email@mail.com';
 
-    const {getByTestId, container} = mountComponent(
-      <SingleSignOnForm
-        {...{
-          doLogin: () => {
-            return Promise.reject();
-          },
-        }}
-      />,
-      mockStoreFactory()(initialRootState),
-    );
+    const {getByTestId, container} = mountComponentWithRootProvider({
+      component: (
+        <SingleSignOnForm
+          {...{
+            doLogin: () => {
+              return Promise.reject();
+            },
+          }}
+        />
+      ),
+      rootProviderWrapperForTest: createRootProviderWrapperForTest(
+        createRootContextValueForTest({
+          fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+          translate: translateForTest,
+        }),
+      ),
+      store: mockStoreFactory()(initialRootState),
+    });
 
     const codeOrEmailInput = getByTestId(codeOrEmailInputId) as HTMLInputElement;
     const submitButton = getByTestId(submitButtonId) as HTMLInputElement;
@@ -191,7 +326,7 @@ describe('SingleSignOnForm', () => {
   });
 
   it('successfully redirects with registered domain and permanent client', async () => {
-    spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
+    spyOn<{getConfig: () => RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
       FEATURE: {
         ENABLE_DOMAIN_DISCOVERY: true,
       },
@@ -206,17 +341,23 @@ describe('SingleSignOnForm', () => {
       return Promise.resolve({config_json_url: '', webapp_welcome_url: inputHost});
     });
     spyOn(actionRoot.navigationAction, 'doNavigate').and.returnValue(noop);
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
-    const {getByTestId, container} = mountComponent(
-      <SingleSignOnForm
-        {...{
-          doLogin: () => {
-            return Promise.reject();
-          },
-        }}
-      />,
-      mockStoreFactory()(initialRootState),
-    );
+    const {getByTestId, container} = mountComponentWithRootProvider({
+      component: (
+        <SingleSignOnForm
+          {...{
+            doLogin: () => {
+              return Promise.reject();
+            },
+          }}
+        />
+      ),
+      rootProviderWrapperForTest: createRootProviderWrapperForTest(
+        createRootContextValueForTest({fireAndForgetInvoker, translate: translateForTest}),
+      ),
+      store: mockStoreFactory()(initialRootState),
+    });
 
     const codeOrEmailInput = getByTestId(codeOrEmailInputId) as HTMLInputElement;
     const submitButton = getByTestId(submitButtonId) as HTMLInputElement;
@@ -231,12 +372,17 @@ describe('SingleSignOnForm', () => {
 
     await waitFor(() => {
       expect(actionRoot.authAction.doGetDomainInfo).toHaveBeenCalledTimes(1);
+    });
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
+    await waitFor(() => {
       expect(actionRoot.navigationAction.doNavigate).toHaveBeenCalledWith(expectedHost);
     });
   });
 
   it('successfully redirects with registered domain and temporary client', async () => {
-    spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
+    spyOn<{getConfig: () => RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
       FEATURE: {
         ENABLE_DOMAIN_DISCOVERY: true,
       },
@@ -251,20 +397,26 @@ describe('SingleSignOnForm', () => {
       return Promise.resolve({config_json_url: '', webapp_welcome_url: inputHost});
     });
     spyOn(actionRoot.navigationAction, 'doNavigate').and.returnValue(noop);
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
-    const {getByTestId, container} = mountComponent(
-      <SingleSignOnForm
-        {...{
-          doLogin: () => {
-            return Promise.reject();
-          },
-        }}
-      />,
-      mockStoreFactory()({
+    const {getByTestId, container} = mountComponentWithRootProvider({
+      component: (
+        <SingleSignOnForm
+          {...{
+            doLogin: () => {
+              return Promise.reject();
+            },
+          }}
+        />
+      ),
+      rootProviderWrapperForTest: createRootProviderWrapperForTest(
+        createRootContextValueForTest({fireAndForgetInvoker, translate: translateForTest}),
+      ),
+      store: mockStoreFactory()({
         ...initialRootState,
         authState: {...initialRootState.authState, loginData: {clientType: ClientType.TEMPORARY}},
       }),
-    );
+    });
 
     const codeOrEmailInput = getByTestId(codeOrEmailInputId) as HTMLInputElement;
     const submitButton = getByTestId(submitButtonId) as HTMLInputElement;
@@ -281,12 +433,17 @@ describe('SingleSignOnForm', () => {
 
     await waitFor(() => {
       expect(actionRoot.authAction.doGetDomainInfo).toHaveBeenCalledTimes(1);
+    });
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
+    await waitFor(() => {
       expect(actionRoot.navigationAction.doNavigate).toHaveBeenCalledWith(expectedHost);
     });
   });
 
   it('stores the public computer choice in the shared login data', async () => {
-    spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
+    spyOn<{getConfig: () => RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
       FEATURE: {
         ENABLE_DOMAIN_DISCOVERY: true,
       },

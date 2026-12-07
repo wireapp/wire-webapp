@@ -17,6 +17,8 @@
  *
  */
 
+import {fn, type Mock} from '@vitest/spy';
+
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {translateForTest} from '../../../util/test/translateForTest';
@@ -39,8 +41,8 @@ type CreateDependenciesResult = {
   sharedDriveUploadController: SharedDriveUploadController;
   conversationQualifiedId: string;
   uploadPath: string;
-  onRefresh: jest.Mock<any, any, any> | (() => void);
-  onReject: jest.Mock<any, any, any> | ((rejection: SharedDriveDropRejection) => void);
+  onRefresh: Mock | (() => void);
+  onReject: Mock | ((rejection: SharedDriveDropRejection) => void);
   isUploadFilesEnabled: boolean;
   isInRecycleBin: boolean;
   maxFileSize: number;
@@ -50,14 +52,14 @@ function createDependencies(
   options: Partial<Parameters<typeof handleSharedDriveDroppedFiles>[1]> = {},
 ): CreateDependenciesResult {
   const fireAndForgetInvoker: FireAndForgetInvoker = {
-    fireAndForget: jest.fn(),
-    waitUntilAllSettled: jest.fn().mockResolvedValue(undefined),
+    fireAndForget: fn(),
+    waitUntilAllSettled: fn().mockResolvedValue(undefined),
   };
   const sharedDriveUploadController = {
-    upload: jest.fn().mockResolvedValue(undefined),
+    upload: fn().mockResolvedValue(undefined),
   } as unknown as SharedDriveUploadController;
-  const onRefresh = jest.fn();
-  const onReject = jest.fn();
+  const onRefresh = fn();
+  const onReject = fn();
 
   return {
     fireAndForgetInvoker,
@@ -69,7 +71,7 @@ function createDependencies(
     isUploadFilesEnabled: true,
     isInRecycleBin: false,
     maxFileSize,
-    isAcceptedFile: jest.fn(() => {
+    isAcceptedFile: fn(() => {
       return true;
     }),
     ...options,
@@ -85,7 +87,7 @@ describe('handleSharedDriveDroppedFiles', () => {
 
     expect(dependencies.onReject).not.toHaveBeenCalled();
     expect(dependencies.fireAndForgetInvoker.fireAndForget).toHaveBeenCalledTimes(1);
-    const uploadAction = jest.mocked(dependencies.fireAndForgetInvoker.fireAndForget).mock.calls[0][0];
+    const uploadAction = (dependencies.fireAndForgetInvoker.fireAndForget as Mock).mock.calls[0][0];
     await uploadAction();
     expect(dependencies.sharedDriveUploadController.upload).toHaveBeenCalledWith(
       [file],
@@ -101,7 +103,7 @@ describe('handleSharedDriveDroppedFiles', () => {
 
     handleSharedDriveDroppedFiles([file], dependencies);
 
-    const uploadAction = jest.mocked(dependencies.fireAndForgetInvoker.fireAndForget).mock.calls[0][0];
+    const uploadAction = (dependencies.fireAndForgetInvoker.fireAndForget as Mock).mock.calls[0][0];
     await uploadAction();
     expect(dependencies.sharedDriveUploadController.upload).toHaveBeenCalledWith(
       [file],
@@ -114,7 +116,7 @@ describe('handleSharedDriveDroppedFiles', () => {
   it('rejects unsupported input before starting upload', () => {
     const file = new File(['content'], 'blocked.exe', {type: 'application/octet-stream'});
     const dependencies = createDependencies({
-      isAcceptedFile: jest.fn(() => {
+      isAcceptedFile: fn(() => {
         return false;
       }),
     });
@@ -145,7 +147,7 @@ describe('handleSharedDriveDroppedFiles', () => {
 
     expect(dependencies.onReject).not.toHaveBeenCalled();
     expect(dependencies.fireAndForgetInvoker.fireAndForget).toHaveBeenCalledTimes(1);
-    const uploadAction = jest.mocked(dependencies.fireAndForgetInvoker.fireAndForget).mock.calls[0][0];
+    const uploadAction = (dependencies.fireAndForgetInvoker.fireAndForget as Mock).mock.calls[0][0];
     await uploadAction();
     expect(dependencies.sharedDriveUploadController.upload).toHaveBeenCalledWith(
       [firstFile, secondFile],
@@ -166,7 +168,7 @@ describe('handleSharedDriveDroppedFiles', () => {
 
       expect(dependencies.onReject).not.toHaveBeenCalled();
       expect(dependencies.fireAndForgetInvoker.fireAndForget).toHaveBeenCalledTimes(1);
-      const uploadAction = jest.mocked(dependencies.fireAndForgetInvoker.fireAndForget).mock.calls[0][0];
+      const uploadAction = (dependencies.fireAndForgetInvoker.fireAndForget as Mock).mock.calls[0][0];
       await uploadAction();
       expect(dependencies.sharedDriveUploadController.upload).toHaveBeenCalledWith(
         [file],
@@ -291,7 +293,7 @@ describe('getSharedDriveDropRejectionFeedback', () => {
   });
 
   it('maps folder read failures to specific user-facing feedback', () => {
-    const translate = jest.fn((key: string) => {
+    const translate = fn((key: string) => {
       return key;
     });
 

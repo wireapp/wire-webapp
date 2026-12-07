@@ -25,8 +25,8 @@ import {StyledApp} from '../../../../../../uiKit/layout/styledApp/styledApp';
 import {THEME_ID} from '../../../../../../uiKit/identity/theme/theme';
 
 import {CellsRepository} from '../../../../../../repositories/cells/cellsRepository';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../../../page/testSupport/rootContextTestSupport';

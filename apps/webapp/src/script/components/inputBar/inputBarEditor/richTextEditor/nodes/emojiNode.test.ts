@@ -17,6 +17,7 @@
  */
 
 import {assertNotNull} from '@sindresorhus/is';
+import '@testing-library/jest-dom';
 import {$createParagraphNode, $getRoot, $nodesOfType, LexicalEditor} from 'lexical';
 
 import {

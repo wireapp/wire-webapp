@@ -24,10 +24,10 @@ import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNull} from '@sindresorhus/is';
 import type {Maybe} from 'true-myth';
 
-import {StartupFeatureToggleName} from '../featureToggles/startupFeatureToggles';
+import type {StartupFeatureToggleName} from '../featureToggles/startupFeatureToggleNames';
 import type {ApplicationLogDownload} from '../logger/applicationLogDownload';
-import type {Translate} from '../util/localizerUtil';
-import {MainViewModel} from '../view_model/MainViewModel';
+import type {Translate} from '../util/localizerUtil/translationTypes';
+import {MainViewModel} from '../viewModel/mainViewModel';
 
 export type ApplicationNavigation = {
   readonly currentPathname: string;

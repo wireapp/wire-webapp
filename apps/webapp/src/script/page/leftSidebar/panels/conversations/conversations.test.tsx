@@ -30,11 +30,11 @@ import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureL
 import {amplify} from 'amplify';
 import {WebAppEvents} from '../../../../webAppEvents';
 
-import {CallState} from '../../../../repositories/calling/CallState';
-import {ConversationRepository} from '../../../../repositories/conversation/ConversationRepository';
-import {Conversation} from '../../../../repositories/entity/Conversation';
-import {User} from '../../../../repositories/entity/User';
-import {ConversationState} from '../../../../repositories/conversation/ConversationState';
+import {CallState} from '../../../../repositories/calling/callState';
+import {ConversationRepository} from '../../../../repositories/conversation/conversationRepository';
+import {Conversation} from '../../../../repositories/entity/conversation';
+import {User} from '../../../../repositories/entity/user/user';
+import {ConversationState} from '../../../../repositories/conversation/conversationState';
 import {SearchRepository} from '../../../../repositories/search/searchRepository';
 import {UserRepository} from '../../../../repositories/user/userRepository';
 import {withTheme, withThemeAndRootContext} from '../../../../auth/util/test/testUtil';
@@ -43,10 +43,10 @@ import {
   createRootProviderWrapperForTest,
 } from '../../../testSupport/rootContextTestSupport';
 import {ContentState, ListState, useAppState} from '../../../useAppState';
-import * as Router from '../../../../router/Router';
-import {TestFactory} from '../../../../../../test/helper/TestFactory';
+import * as Router from '../../../../router/router';
+import {TestFactory} from '../../../../../../test/helper/testFactory';
 
-import {Conversations, shouldClearDeepLinkForTab} from './';
+import {Conversations, shouldClearDeepLinkForTab} from './conversations';
 import {SidebarTabs, useSidebarStore} from './useSidebarStore';
 import {translateForTest} from '../../../../util/test/translateForTest';
 
@@ -102,7 +102,11 @@ describe('Conversations', () => {
   beforeEach(async () => {
     testFactory = new TestFactory();
     conversationRepository = await testFactory.exposeConversationActors();
-    searchRepository = new SearchRepository({} as UserRepository);
+    searchRepository = new SearchRepository({} as UserRepository, {
+      getTeamSupportedProtocols: () => {
+        return [];
+      },
+    });
     window.Element.prototype.getBoundingClientRect = jest.fn().mockReturnValue({height: 1000, width: 1000});
     Object.defineProperty(window.HTMLElement.prototype, 'clientHeight', {configurable: true, value: 1000});
     Object.defineProperty(window.HTMLElement.prototype, 'clientWidth', {configurable: true, value: 1000});

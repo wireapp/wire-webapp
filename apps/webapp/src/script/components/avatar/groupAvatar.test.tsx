@@ -20,6 +20,9 @@
 import {render} from '@testing-library/react';
 
 import {GroupAvatar} from './groupAvatar';
+import {registerTestIdAttributeForEachTest} from '../../util/test/registerTestIdAttributeForEachTest';
+
+registerTestIdAttributeForEachTest({afterEach, beforeEach, testIdAttribute: 'data-uie-name'});
 
 describe('GroupAvatar', () => {
   it('renders avatar', async () => {

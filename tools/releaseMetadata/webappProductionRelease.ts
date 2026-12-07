@@ -25,7 +25,7 @@ import {createStableWebAppTagName, parseStableWebAppTagName} from './webappRelea
 import type {StableWebAppTagName} from './webappReleaseIdentity.ts';
 import type {WebAppVersion} from './webappVersion.ts';
 
-export type LegacyProductionTagName = ProductionTagName;
+type LegacyProductionTagName = ProductionTagName;
 export type WebAppProductionTagName = LegacyProductionTagName | StableWebAppTagName;
 
 export type WebAppProductionRelease =

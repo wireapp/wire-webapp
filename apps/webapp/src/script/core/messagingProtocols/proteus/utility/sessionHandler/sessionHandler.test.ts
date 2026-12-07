@@ -17,6 +17,8 @@
  *
  */
 
+import {fn, spyOn} from '@vitest/spy';
+
 import {nodePlatform} from '../../../../../apiClient/shims/node/platform';
 
 import type {QualifiedUserClients} from '../../../../../apiClient/conversation/qualifiedUserClients';
@@ -28,7 +30,8 @@ import {APIClient} from '../../../../../apiClient/apiClient';
 
 import {constructSessionId, initSession, initSessions} from './sessionHandler';
 
-import {CryptoClient} from '../../proteusService/cryptoClient';
+import type {CryptoClient} from '../../proteusService/cryptoClient/cryptoClient.types';
+import {createExecutingFireAndForgetInvokerForTest as createExecutingFireAndForgetInvokerForCoreTest} from '../../../../../commons/util/testUtils';
 
 function generatePrekeys(recipients: QualifiedUserClients): Promise<{
   qualified_user_client_prekeys: QualifiedUserPreKeyBundleMap;
@@ -65,21 +68,21 @@ function generatePrekeys(recipients: QualifiedUserClients): Promise<{
 
 describe('SessionHandler', () => {
   const cryptoClient = {
-    sessionFromMessage: jest.fn(),
-    sessionFromPrekey: jest.fn(),
-    sessionExists: jest.fn(),
-    saveSession: jest.fn(),
-    deleteSession: jest.fn(),
+    sessionFromMessage: fn(),
+    sessionFromPrekey: fn(),
+    sessionExists: fn(),
+    saveSession: fn(),
+    deleteSession: fn(),
   } as unknown as CryptoClient;
   let apiClient: APIClient;
 
   beforeEach(() => {
-    apiClient = new APIClient({platform: nodePlatform, urls: APIClient.BACKEND.STAGING});
-    jest.spyOn(apiClient.api.user, 'postMultiPreKeyBundles').mockImplementation(generatePrekeys);
-  });
-
-  afterAll(() => {
-    jest.clearAllTimers();
+    apiClient = new APIClient({
+      platform: nodePlatform,
+      urls: APIClient.BACKEND.STAGING,
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+    });
+    spyOn(apiClient.api.user, 'postMultiPreKeyBundles').mockImplementation(generatePrekeys);
   });
 
   afterEach(() => {
@@ -113,7 +116,7 @@ describe('SessionHandler', () => {
 
   describe('initSession', () => {
     it('only returns sessions that already exists', async () => {
-      jest.spyOn(cryptoClient, 'sessionExists').mockResolvedValue(true);
+      spyOn(cryptoClient, 'sessionExists').mockResolvedValue(true);
 
       await initSession({userId: {id: 'user1', domain: 'domain'}, clientId: 'client1'}, {apiClient, cryptoClient});
 
@@ -123,7 +126,7 @@ describe('SessionHandler', () => {
     it('creates the session if it does not already exist', async () => {
       const userId = {id: 'user1', domain: 'domain'};
       const clientId = 'client1';
-      jest.spyOn(cryptoClient, 'sessionExists').mockResolvedValue(false);
+      spyOn(cryptoClient, 'sessionExists').mockResolvedValue(false);
 
       const sessionId = constructSessionId({
         userId,
@@ -147,11 +150,11 @@ describe('SessionHandler', () => {
         'missing-user2': ['client1', 'client2'],
       };
 
-      jest.spyOn(cryptoClient, 'sessionExists').mockImplementation(sessionId => {
+      spyOn(cryptoClient, 'sessionExists').mockImplementation(sessionId => {
         return Promise.resolve(sessionId.includes('missing') as any);
       });
 
-      const sessionFromPrekeySpy = jest.spyOn(cryptoClient, 'sessionFromPrekey');
+      const sessionFromPrekeySpy = spyOn(cryptoClient, 'sessionFromPrekey');
       const {sessions} = await initSessions({
         recipients: {domain: {...existingUserClients, ...missingUserClients}},
         apiClient,
@@ -183,7 +186,7 @@ describe('SessionHandler', () => {
         domain2: {'existing-user2': ['client21']},
       };
 
-      jest.spyOn(cryptoClient, 'sessionExists').mockResolvedValue(true);
+      spyOn(cryptoClient, 'sessionExists').mockResolvedValue(true);
 
       const {sessions, unknowns} = await initSessions({
         recipients: userClients,
@@ -200,7 +203,7 @@ describe('SessionHandler', () => {
         domain1: {'existing-user1': ['client1']},
         'offline:domain': {user2: ['client12']},
       };
-      jest.spyOn(cryptoClient, 'sessionExists').mockResolvedValue(false);
+      spyOn(cryptoClient, 'sessionExists').mockResolvedValue(false);
 
       const {sessions, failed} = await initSessions({
         recipients,

@@ -22,14 +22,14 @@ import {Maybe} from 'true-myth';
 
 import {CellsRepository} from '../../../../repositories/cells/cellsRepository';
 import {CELLS_SELF_USER_DRIVE_ROLE} from '../../../conversation/conversationCells/common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
-import {createExecutingFireAndForgetInvokerForTest} from '../../../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../commons/util/testUtils';
 import {CellNode, CellNodeType, type CellFile} from '../../../../types/cellNode';
 
 import {useCellPublicLink} from './useCellPublicLink';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import type {RestShareLink} from 'cells-sdk-ts';
 
-jest.mock('../../../../Config', () => {
+jest.mock('../../../../config', () => {
   return {
     Config: {
       getConfig: () => {

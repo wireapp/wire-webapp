@@ -22,7 +22,7 @@ import {type FunctionComponent} from 'react';
 
 import {CSSObject} from '@emotion/react';
 
-import {QueryKeys, media} from '../../utils';
+import {QueryKeys, media} from '../../utils/mediaQueries';
 import {filterProps} from '../../utils/util';
 import {GUTTER} from '../sizes/sizes';
 

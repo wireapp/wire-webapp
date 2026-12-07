@@ -19,21 +19,24 @@
 
 import assert from 'node:assert';
 
-import {AddUsersFailure, AddUsersFailureReasons} from '../../../../core/conversation';
+import {
+  type AddUsersFailure,
+  AddUsersFailureReasons,
+} from '../../../../core/conversation/conversationService/conversationService.types';
 import {createElement} from 'react';
 
 import {render} from '@testing-library/react';
 
-import {PrimaryModal} from '../../../Modals/PrimaryModal';
-import {MessageContent} from '../../../Modals/PrimaryModal/Content/MessageContent';
+import {PrimaryModal} from '../../../modals/primaryModal';
+import {MessageContent} from '../../../modals/primaryModal/content/messageContent';
 import en from '../../../../../i18n/en-US.json';
-import {User} from '../../../../repositories/entity/User';
+import {User} from '../../../../repositories/entity/user/user';
 import {generateQualifiedIds} from '../../../../auth/util/test/testUtil';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../page/testSupport/rootContextTestSupport';
-import {setStrings, translate} from '../../../../util/localizerUtil';
+import {setStrings, translate} from '../../../../util/localizerUtil/translate';
 import {translateForTest} from '../../../../util/test/translateForTest';
 
 import {showMeetingPartialAddFailureModal} from './showMeetingPartialAddFailureModal';

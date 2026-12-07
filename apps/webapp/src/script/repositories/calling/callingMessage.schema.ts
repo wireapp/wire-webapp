@@ -20,7 +20,7 @@
 import {Maybe, Result, result} from 'true-myth';
 import {z} from 'zod/v3';
 
-import {CALL_MESSAGE_TYPE} from './enum/CallMessageType';
+import {CALL_MESSAGE_TYPE} from './enum/callMessageType';
 
 const MAX_IDENTIFIER_LENGTH = 127;
 const MAX_DOMAIN_LENGTH = 253;
@@ -97,6 +97,8 @@ const conferenceShape = {
   timestamp: z.string().max(MAX_TIMESTAMP_LENGTH),
   seqno: z.string().max(MAX_SEQUENCE_NUMBER_LENGTH),
   sfts: boundedSfts.optional(),
+  starter_userid: identifier.optional(),
+  starter_clientid: identifier.optional(),
 };
 
 const avsMessageSchema = z.discriminatedUnion('type', [

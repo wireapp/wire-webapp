@@ -20,7 +20,7 @@
 import {SystemMessage} from './systemMessage';
 
 import {SystemMessageType} from '../../../message/systemMessageType';
-import {type Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 
 export const createSessionResetMessage = (translate: Translate): SystemMessage => {
   const message = new SystemMessage(translate);

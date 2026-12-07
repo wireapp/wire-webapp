@@ -20,7 +20,7 @@
 import {isUndefined} from '@sindresorhus/is';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 
-import {InvitationActionCreator} from './creator/';
+import {InvitationActionCreator} from './creator/invitationActionCreator';
 
 import {BackendError} from '../../../apiClient/http/backendError';
 import {SyntheticErrorLabel} from '../../../apiClient/http/backendErrorLabel';

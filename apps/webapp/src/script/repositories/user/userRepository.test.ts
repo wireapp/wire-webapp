@@ -20,6 +20,7 @@
 import {RECEIPT_MODE} from '../../apiClient/conversation/data/conversationReceiptModeUpdateData';
 import {USER_EVENT, UserUpdateEvent} from '../../apiClient/event/userEvent';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import type {User as APIClientUser} from '../../apiClient/user/user';
 import {amplify} from 'amplify';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
@@ -28,21 +29,25 @@ import {Availability} from '@wireapp/protocol-messaging';
 import {WebAppEvents} from '../../webAppEvents';
 
 import {entities} from '../../../../test/api/payloads';
-import {TestFactory} from '../../../../test/helper/TestFactory';
-import {generateAPIUser} from '../../../../test/helper/UserGenerator';
+import {TestFactory} from '../../../../test/helper/testFactory';
+import {generateAPIUser} from '../../../../test/helper/userGenerator';
 
 import {AssetRepository} from '../assets/assetRepository';
-import {ClientRepository} from '../client';
-import {ClientMapper} from '../client/ClientMapper';
+import {ClientRepository} from '../client/clientRepository';
+import {ClientMapper} from '../client/clientMapper';
 import {ConnectionEntity} from '../connection/connectionEntity';
-import {User} from '../entity/User';
-import {EventRepository} from '../event/EventRepository';
+import {User} from '../entity/user/user';
+import {EventRepository} from '../event/eventRepository';
 import {PropertiesRepository} from '../properties/propertiesRepository';
-import {SelfService} from '../self/SelfService';
-import {TeamState} from '../team/TeamState';
-import type {UserRecord} from '../storage';
-import type {Translate} from '../../util/localizerUtil';
+import {SelfService} from '../self/selfService';
+import {TeamState} from '../team/teamState';
+import type {UserRecord} from '../storage/record/userRecord';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 import {matchQualifiedIds} from '../../util/qualifiedId';
+import {
+  createExecutingFireAndForgetInvokerForTest,
+  expectFireAndForgetInvokerErrorsForTest,
+} from '../../commons/util/testUtils';
 import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
 import {translateForTest} from '../../util/test/translateForTest';
 import {createUuid} from '../../util/uuid';
@@ -62,6 +67,7 @@ type UserRepositoryTestDependencies = {
   readonly clientRepository: ClientRepository;
   readonly serverTimeHandler: typeof serverTimeHandler;
   readonly propertyRepository: PropertiesRepository;
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
   readonly userState: UserState;
   readonly teamState: TeamState;
 };
@@ -74,7 +80,8 @@ async function buildUserRepository(translate: Translate): Promise<UserRepository
   const assetRepository = new AssetRepository();
   const selfService = new SelfService();
   const clientRepository = new ClientRepository({} as any, {} as any, translate);
-  const propertyRepository = new PropertiesRepository({} as any, {} as any, translate);
+  const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+  const propertyRepository = new PropertiesRepository({} as any, {} as any, translate, fireAndForgetInvoker);
   const userState = new UserState();
   const teamState = new TeamState();
 
@@ -86,6 +93,7 @@ async function buildUserRepository(translate: Translate): Promise<UserRepository
     serverTimeHandler,
     propertyRepository,
     translate,
+    fireAndForgetInvoker,
     userState,
     teamState,
   );
@@ -98,6 +106,7 @@ async function buildUserRepository(translate: Translate): Promise<UserRepository
       clientRepository,
       serverTimeHandler,
       propertyRepository,
+      fireAndForgetInvoker,
       userState,
       teamState,
     },
@@ -494,9 +503,69 @@ describe('UserRepository', () => {
       jest.spyOn(userService, 'getUsers').mockResolvedValue({found: [entities.user.jane_roe]});
 
       expect(userRepository.findUserById(user.qualifiedId)?.name()).toBe('initial name');
-      await userRepository.refreshUsers([user.qualifiedId]);
+      await Promise.all(await userRepository.refreshUsers([user.qualifiedId]));
 
       expect(userRepository.findUserById(user.qualifiedId)?.name()).toBe(entities.user.jane_roe.name);
+    });
+
+    it('returns before fetching completes and reports each failed user update independently', async () => {
+      const [userRepository, {userService, userState, fireAndForgetInvoker}] =
+        await buildUserRepository(translateForTest);
+      const selfUser = new User('self', '', translateForTest);
+      const apiUsers = [generateAPIUser(), generateAPIUser()];
+      const localUsers = apiUsers.map(apiUser => {
+        const userId = requireValueForTest(apiUser.qualified_id);
+        return new User(userId.id, userId.domain, translateForTest);
+      });
+      userState.self(selfUser);
+      userState.users(localUsers);
+
+      const fetchCompletion = Promise.withResolvers<Awaited<ReturnType<UserService['getUsers']>>>();
+      const getUsers = jest.spyOn(userService, 'getUsers').mockReturnValue(fetchCompletion.promise);
+      const firstUpdateCompletion = Promise.withResolvers<void>();
+      const secondUpdateCompletion = Promise.withResolvers<void>();
+      const updateCompletions = [firstUpdateCompletion, secondUpdateCompletion];
+      const bothUserUpdatesStarted = Promise.withResolvers<void>();
+      let updateCount = 0;
+      const updateUser = jest.spyOn(userService, 'updateUser').mockImplementation(() => {
+        const updateCompletion = updateCompletions.at(updateCount);
+        updateCount += 1;
+
+        if (updateCompletion === undefined) {
+          throw new Error('Unexpected additional user update');
+        }
+
+        if (updateCount === updateCompletions.length) {
+          bothUserUpdatesStarted.resolve();
+        }
+
+        return updateCompletion.promise;
+      });
+      const firstUpdateError = new Error('First user persistence failed');
+      const secondUpdateError = new Error('Second user persistence failed');
+
+      try {
+        await userRepository.refreshAllKnownUsers();
+
+        expect(getUsers).toHaveBeenCalledTimes(1);
+        expect(updateUser).not.toHaveBeenCalled();
+
+        fetchCompletion.resolve({found: apiUsers});
+        await bothUserUpdatesStarted.promise;
+
+        expect(updateUser).toHaveBeenCalledTimes(2);
+
+        firstUpdateCompletion.reject(firstUpdateError);
+        secondUpdateCompletion.reject(secondUpdateError);
+
+        await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker, [firstUpdateError, secondUpdateError]);
+      } finally {
+        fetchCompletion.resolve({found: []});
+        updateCompletions.forEach(updateCompletion => {
+          updateCompletion.resolve();
+        });
+        await fireAndForgetInvoker.waitUntilAllSettled();
+      }
     });
   });
 

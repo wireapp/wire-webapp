@@ -17,7 +17,7 @@
  *
  */
 
-import {DeviceStatus} from '../core/messagingProtocols/mls';
+import {DeviceStatus} from '@wireapp/core-crypto';
 
 export enum MLSStatuses {
   VALID = 'valid',

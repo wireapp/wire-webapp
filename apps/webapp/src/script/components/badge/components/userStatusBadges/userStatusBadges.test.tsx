@@ -26,9 +26,12 @@ import {
 
 import {UserStatusBadges} from './userStatusBadges';
 import {translateForTest} from '../../../../util/test/translateForTest';
+import {registerTestIdAttributeForEachTest} from '../../../../util/test/registerTestIdAttributeForEachTest';
 
 const rootContextValue = createRootContextValueForTest({translate: translateForTest});
 const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
+
+registerTestIdAttributeForEachTest({afterEach, beforeEach, testIdAttribute: 'data-uie-name'});
 
 describe('UserBadges', () => {
   it('should render all the badges passed in config', () => {

@@ -22,8 +22,8 @@ import React from 'react';
 import {CSSObject} from '@emotion/serialize';
 import {objectKeys} from 'ts-extras';
 
-import {ACCENT_ID} from '../../Config';
-import {User} from '../../repositories/entity/User';
+import {ACCENT_ID} from '../../config';
+import {User} from '../../repositories/entity/user/user';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {CSS_SQUARE} from '../../util/cssMixin';
 import {useApplicationContext} from '../rootProvider';
@@ -70,7 +70,7 @@ const AccentColorPicker: React.FunctionComponent<AccentColorPickerProps> = ({use
             const isChecked = accentId === id;
 
             return (
-              <div data-uie-name="element-accent-color-label" data-uie-value={id} key={id}>
+              <div css={{position: 'relative'}} data-uie-name="element-accent-color-label" data-uie-value={id} key={id}>
                 <input
                   id={String(id)}
                   type="radio"

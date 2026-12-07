@@ -17,14 +17,15 @@
  *
  */
 
-import {ConversationRepository} from '../../../../repositories/conversation/ConversationRepository';
+import {fn} from '@vitest/spy';
+import {ConversationRepository} from '../../../../repositories/conversation/conversationRepository';
 import {SearchRepository} from '../../../../repositories/search/searchRepository';
 
 import {getGroupParticipantsConversations} from './getGroupParticipantsConversation';
 import {SidebarTabs} from './useSidebarStore';
 
-const getGroupsByName = jest.fn().mockReturnValue([]);
-const normalizeQuery = jest.fn((query: string) => {
+const getGroupsByName = fn().mockReturnValue([]);
+const normalizeQuery = fn((query: string) => {
   return {query: query.trim().toLowerCase(), isHandleQuery: false};
 });
 

@@ -19,14 +19,14 @@
 
 import type {FunctionComponent} from 'react';
 
-import {CallingCell} from '../../../components/calling/CallingCell';
+import {CallingCell} from '../../../components/calling/callingCell/callingCell';
 import * as Icon from '../../../components/icon';
-import {PrimaryModal} from '../../../components/Modals/PrimaryModal';
-import {Config} from '../../../Config';
-import {User} from '../../../repositories/entity/User';
+import {PrimaryModal} from '../../../components/modals/primaryModal';
+import {Config} from '../../../config';
+import {User} from '../../../repositories/entity/user/user';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
-import {CallingViewModel} from '../../../view_model/CallingViewModel';
-import {ListViewModel} from '../../../view_model/ListViewModel';
+import {CallingViewModel} from '../../../viewModel/callingViewModel';
+import {ListViewModel} from '../../../viewModel/listViewModel';
 import {useApplicationContext} from '../../rootProvider';
 
 type TemporaryGuestConversations = {
@@ -49,7 +49,7 @@ const TemporaryGuestConversations: FunctionComponent<TemporaryGuestConversations
   const {activeCalls} = useKoSubscribableChildren(callingViewModel, ['activeCalls']);
   const isAccountCreationEnabled = Config.getConfig().FEATURE.ENABLE_ACCOUNT_REGISTRATION;
   const openPreferences = (): void => {
-    void listViewModel.openPreferencesAccount();
+    listViewModel.openPreferencesAccount();
   };
 
   const createAccount = (): void => {

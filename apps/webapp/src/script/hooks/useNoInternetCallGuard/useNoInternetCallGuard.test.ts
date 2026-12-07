@@ -19,16 +19,16 @@
 
 import {act, renderHook} from '@testing-library/react';
 
-import {PrimaryModal} from '../../components/Modals/PrimaryModal';
-import type {TranslationKey} from '../../util/localizerUtil';
+import {PrimaryModal} from '../../components/modals/primaryModal';
+import type {TranslationKey} from '../../util/localizerUtil/translationTypes';
 
 import {useNoInternetCallGuard} from './useNoInternetCallGuard';
 
-import {useWarningsState} from '../../view_model/WarningsContainer/WarningsState';
-import {TYPE} from '../../view_model/WarningsContainer/WarningsTypes';
+import {useWarningsState} from '../../viewModel/warningsContainer/warningsState';
+import {TYPE} from '../../viewModel/warningsContainer/warningsTypes';
 
-jest.mock('../../view_model/WarningsContainer/WarningsState');
-jest.mock('../../components/Modals/PrimaryModal', () => {
+jest.mock('../../viewModel/warningsContainer/warningsState');
+jest.mock('../../components/modals/primaryModal', () => {
   return {
     PrimaryModal: {
       type: {ACKNOWLEDGE: 'ACKNOWLEDGE'},

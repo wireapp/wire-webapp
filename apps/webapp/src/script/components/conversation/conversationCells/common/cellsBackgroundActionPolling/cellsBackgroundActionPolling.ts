@@ -18,6 +18,7 @@
  */
 
 import type {Clock} from '@enormora/clock/clock';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {JobsTaskStatus, type JobsTaskStatus as JobsTaskStatusValue} from 'cells-sdk-ts';
 import {noop} from 'noop-esm';
 import {Maybe, maybe, type Task} from 'true-myth';
@@ -33,6 +34,7 @@ export interface CellsBackgroundActionPollingPolicy {
 }
 
 export interface CellsBackgroundActionPollingOptions {
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
   readonly jobUuids: readonly string[];
   readonly readStatus: (jobUuid: string) => Task<Maybe<JobsTaskStatusValue>, unknown>;
   readonly clock: Clock;
@@ -52,6 +54,7 @@ export const pollCellsBackgroundActionJobs = ({
   isCurrent,
   onStatusSnapshot,
   onOutcome,
+  fireAndForgetInvoker,
 }: CellsBackgroundActionPollingOptions): CancelCellsBackgroundActionPolling => {
   const uniqueJobUuids = [...new Set(jobUuids)];
   if (uniqueJobUuids.length === 0) {
@@ -112,7 +115,9 @@ export const pollCellsBackgroundActionJobs = ({
     timeout = Maybe.just(
       clock.setTimeout(() => {
         timeout = Maybe.nothing();
-        void checkStatuses();
+        fireAndForgetInvoker.fireAndForget(async () => {
+          await checkStatuses();
+        });
       }, delay),
     );
   };
@@ -208,6 +213,8 @@ export const pollCellsBackgroundActionJobs = ({
     finish(hasFinishedJob ? 'mixed-terminal' : 'all-failed');
   };
 
-  void checkStatuses();
+  fireAndForgetInvoker.fireAndForget(async () => {
+    await checkStatuses();
+  });
   return cancel;
 };

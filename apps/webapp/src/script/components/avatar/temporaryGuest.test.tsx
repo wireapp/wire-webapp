@@ -19,11 +19,11 @@
 
 import {render} from '@testing-library/react';
 
-import {User} from '../../repositories/entity/User';
+import {User} from '../../repositories/entity/user/user';
 
 import {TemporaryGuestAvatar} from './temporaryGuestAvatar';
 
-import {AVATAR_SIZE, STATE} from '.';
+import {AVATAR_SIZE, STATE} from './avatar';
 import {translateForTest} from '../../util/test/translateForTest';
 
 describe('TemporaryGuestAvatar', () => {

@@ -17,6 +17,7 @@
  *
  */
 
+import {fn} from '@vitest/spy';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {noop} from 'noop-esm';
 import {Maybe} from 'true-myth';
@@ -73,10 +74,10 @@ describe('logging startup', () => {
     'keeps standalone logging disabled when the save picker is unavailable despite %s',
     locationSearch => {
       const logging = createPinoLogging(Maybe.nothing());
-      const consoleOutput = {debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn()};
-      const configureLogging = jest.fn(logging.configure);
-      const createPersistenceOutput = jest.fn();
-      const storage = {setItem: jest.fn(), removeItem: jest.fn()};
+      const consoleOutput = {debug: fn(), info: fn(), warn: fn(), error: fn()};
+      const configureLogging = fn(logging.configure);
+      const createPersistenceOutput = fn();
+      const storage = {setItem: fn(), removeItem: fn()};
       const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
       initializeLogging({
         loggingEnabled: false,
@@ -116,7 +117,7 @@ describe('logging startup', () => {
   ])('preserves the only Desktop console transport with $locationSearch', options => {
     const {locationSearch, debugRecords} = options;
     const logging = createPinoLogging(Maybe.nothing());
-    const consoleOutput = {debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn()};
+    const consoleOutput = {debug: fn(), info: fn(), warn: fn(), error: fn()};
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     initializeLogging({
       ...disabledPersistenceOptions,
@@ -146,8 +147,8 @@ describe('logging startup', () => {
   it('selects the Desktop capability without a feature toggle and preserves console fallback until acknowledgement', () => {
     const logging = createPinoLogging(Maybe.nothing());
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const consoleOutput = {debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn()};
-    const nativeWrite = jest.fn(async () => {
+    const consoleOutput = {debug: fn(), info: fn(), warn: fn(), error: fn()};
+    const nativeWrite = fn(async () => {
       return 'written';
     });
     const selection = selectDesktopApplicationLogWrite({
@@ -206,7 +207,7 @@ describe('logging startup', () => {
     const {configuredDebug, locationSearch, expectedLevels} = options;
     const logging = createPinoLogging(Maybe.nothing());
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const consoleOutput = {debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn()};
+    const consoleOutput = {debug: fn(), info: fn(), warn: fn(), error: fn()};
     const persistedLines: string[] = [];
     const persistence = initializeLogging({
       loggingEnabled: true,
@@ -251,9 +252,9 @@ describe('logging startup', () => {
 
   it('uses the release Desktop console until acknowledgement and after transport failure', async () => {
     const logging = createPinoLogging(Maybe.nothing());
-    const consoleOutput = {debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn()};
+    const consoleOutput = {debug: fn(), info: fn(), warn: fn(), error: fn()};
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const writeToDesktop = jest.fn().mockResolvedValueOnce('written').mockResolvedValueOnce('failed');
+    const writeToDesktop = fn().mockResolvedValueOnce('written').mockResolvedValueOnce('failed');
     const desktop = createDesktopLogOutput({clock, writeToDesktop, reportFailure: noop});
     initializeLogging({
       ...disabledPersistenceOptions,
@@ -317,7 +318,7 @@ describe('logging startup', () => {
         storedValues.delete(key);
       },
     };
-    const output = {debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn()};
+    const output = {debug: fn(), info: fn(), warn: fn(), error: fn()};
     const logging = createPinoLogging(Maybe.nothing());
     const logger = logging.getLogger('@wireapp/webapp/Startup');
 
@@ -342,7 +343,7 @@ describe('logging startup', () => {
   });
 
   it('applies URL enablement when debug mode is off and storage is unavailable', () => {
-    const output = {debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn()};
+    const output = {debug: fn(), info: fn(), warn: fn(), error: fn()};
     const logging = createPinoLogging(Maybe.nothing());
     initializeLogging({
       ...disabledPersistenceOptions,
@@ -384,7 +385,7 @@ describe('logging startup', () => {
       const isElectron = environment === 'desktop';
       const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
       const logging = createPinoLogging(Maybe.nothing());
-      const consoleOutput = {debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn()};
+      const consoleOutput = {debug: fn(), info: fn(), warn: fn(), error: fn()};
       const persistedLines: string[] = [];
       const nativeOutput = createDesktopLogOutput({
         clock,
@@ -417,7 +418,7 @@ describe('logging startup', () => {
         },
       });
 
-      const toJSON = jest.fn(() => {
+      const toJSON = fn(() => {
         return 'serialized';
       });
       logging.getLogger('Application/Selected').debug('Selected debug', {projection: {toJSON}});
@@ -459,7 +460,7 @@ describe('logging startup', () => {
   });
 
   it('does not let storage failures interrupt startup or disable configured logging', () => {
-    const output = {debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn()};
+    const output = {debug: fn(), info: fn(), warn: fn(), error: fn()};
     const logging = createPinoLogging(Maybe.nothing());
     const storage = {
       setItem(): never {
@@ -499,9 +500,9 @@ describe('logging startup', () => {
     async options => {
       const {consoleEnabled, persistenceEnabled, isElectron} = options;
       const clock = createDeterministicClock({initialUnixEpochMicroseconds: 1000n});
-      const consoleOutput = {debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn()};
-      const append = jest.fn<Promise<void>, [readonly string[]]>();
-      const createPersistenceOutput = jest.fn(() => {
+      const consoleOutput = {debug: fn(), info: fn(), warn: fn(), error: fn()};
+      const append = fn<(...mockArguments: [readonly string[]]) => Promise<void>>();
+      const createPersistenceOutput = fn(() => {
         return createTestPersistence({clock, append});
       });
       const logging = createPinoLogging(Maybe.nothing());
@@ -559,7 +560,7 @@ describe('logging startup', () => {
   it('keeps console output working after Origin Private File System failure and counts persistence failures', async () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     const logging = createPinoLogging(Maybe.nothing());
-    const consoleOutput = {debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn()};
+    const consoleOutput = {debug: fn(), info: fn(), warn: fn(), error: fn()};
     const persistence = initializeLogging({
       loggingEnabled: true,
       clock,
@@ -594,7 +595,7 @@ describe('logging startup', () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     const worker = createLogWorkerConnectionForTest();
     const logging = createPinoLogging(Maybe.nothing());
-    const consoleOutput = {debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn()};
+    const consoleOutput = {debug: fn(), info: fn(), warn: fn(), error: fn()};
     worker.state.onPost = request => {
       worker.emitMessage({
         requestIdentifier: request.requestIdentifier,
@@ -650,7 +651,7 @@ describe('logging startup', () => {
 
   it.each(['unsupported', 'failed'] as const)('preserves console logging when persistence setup is %s', failure => {
     const logging = createPinoLogging(Maybe.nothing());
-    const consoleOutput = {debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn()};
+    const consoleOutput = {debug: fn(), info: fn(), warn: fn(), error: fn()};
     const persistence = initializeLogging({
       loggingEnabled: true,
       clock: createDeterministicClock({initialUnixEpochMicroseconds: 0n}),

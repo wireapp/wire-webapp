@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNullOrUndefined, isTruthy, isUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 import {container} from 'tsyringe';
@@ -34,7 +35,8 @@ import {UserData} from './userData';
 import {HttpClient, LongRunningRetryDetails} from '../../apiClient/http/httpClient';
 import {WebSocketClient} from '../../apiClient/tcp/webSocketClient';
 import {URLParameter} from '../../auth/urlParameter';
-import {Config} from '../../Config';
+import {Config} from '../../config';
+import type {Logger} from '../../logger/logger';
 import {APIClient} from '../../service/apiClientSingleton';
 import {
   addAllConsentFeatures,
@@ -48,15 +50,15 @@ import {
   setUserData,
   trackEvent,
 } from '../../telemetry/telemetry';
-import {getLogger, Logger} from '../../util/logger';
+import {getLogger} from '../../util/logger';
 import {loadValue, storeValue, resetStoreValue} from '../../util/storageUtil';
 import {includesString} from '../../util/stringUtil';
 import {getParameter} from '../../util/urlUtil';
 import {createUuid} from '../../util/uuid';
 import {WebAppEvents} from '../../webAppEvents';
-import type {ContributedSegmentations, MessageRepository} from '../conversation/MessageRepository';
-import {ClientEvent} from '../event/Client';
-import {TeamState} from '../team/TeamState';
+import type {ContributedSegmentations, MessageRepository} from '../conversation/messageRepository';
+import {ClientEvent} from '../event/client';
+import {TeamState} from '../team/teamState';
 import {UserState} from '../user/userState';
 
 const TEAM_SIZE_THRESHOLD_VALUE = 6;
@@ -121,6 +123,7 @@ export class EventTrackingRepository {
   constructor(
     private readonly messageRepository: MessageRepository,
     private readonly apiClient: APIClient,
+    private readonly fireAndForgetInvoker: FireAndForgetInvoker,
     private readonly teamState = container.resolve(TeamState),
     private readonly userState = container.resolve(UserState),
   ) {
@@ -135,7 +138,9 @@ export class EventTrackingRepository {
     if (type === ClientEvent.USER.DATA_TRANSFER && this.teamState.isTeam()) {
       this.telemetryLogger.info('Received data transfer event with new telemetry tracking id', {data: eventJson.data});
       if (isTruthy(eventJson.data.trackingIdentifier) && eventJson.data.trackingIdentifier !== this.telemetryDeviceId) {
-        void this.migrateDeviceId(eventJson.data.trackingIdentifier);
+        this.fireAndForgetInvoker.fireAndForget(async () => {
+          await this.migrateDeviceId(eventJson.data.trackingIdentifier);
+        });
       }
     }
   };

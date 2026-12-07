@@ -20,7 +20,7 @@
 import {render} from '@testing-library/react';
 
 import {withTheme} from '../../../../auth/util/test/testUtil';
-import {MLSStatuses} from '../../../../e2eIdentity';
+import {MLSStatuses} from '../../../../e2eIdentity/mlsStatus';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,

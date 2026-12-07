@@ -18,6 +18,7 @@
       "@enormora/clock/clock": ["../../node_modules/@enormora/clock/clock.entry-point.d.ts"],
       "@enormora/objectory": ["../../node_modules/@enormora/objectory/main.d.ts"],
       "@sindresorhus/is": ["../../node_modules/@sindresorhus/is/distribution/index.d.ts"],
+      "@zip.js/zip.js/index-native.js": ["../../node_modules/@zip.js/zip.js/index.d.ts"],
       "ts-extras": ["../../node_modules/ts-extras/distribution/index.d.ts"],
     },
     // Preserve the existing declaration lookup for package-private type imports.

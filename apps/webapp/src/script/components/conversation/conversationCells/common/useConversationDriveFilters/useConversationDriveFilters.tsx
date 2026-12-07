@@ -19,16 +19,19 @@
 
 import {useCallback, useMemo, useState} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+
 import type {RootContextValue} from '../../../../../page/rootProvider';
 import {CellsRepository} from '../../../../../repositories/cells/cellsRepository';
-import {ConversationRepository} from '../../../../../repositories/conversation/ConversationRepository';
-import type {FilterConfig, FilterItem} from '../cellsFiltersBar/filterConfig';
+import {ConversationRepository} from '../../../../../repositories/conversation/conversationRepository';
+import type {FilterConfig} from '../cellsFiltersBar/filterConfig';
 import {
   type ConversationDriveFiltersState,
   getActiveConversationDriveFilterType,
   isFilterTypeDisabled,
 } from '../driveFilters/driveFilters';
 import {FILE_TYPE_CATALOG} from '../driveFilters/fileTypeCatalog';
+import type {FilterItem} from '../filterPopover/filterPopover';
 import {useDriveEnabledParticipantFilterItems} from '../useDriveEnabledParticipantFilterItems/useDriveEnabledParticipantFilterItems';
 import {useGetAllTags} from '../useGetAllTags/useGetAllTags';
 
@@ -41,14 +44,16 @@ export interface UseConversationDriveFiltersResult {
 export const useConversationDriveFilters = ({
   cellsRepository,
   conversationRepository,
+  fireAndForgetInvoker,
   translate,
 }: {
   cellsRepository: CellsRepository;
   conversationRepository: ConversationRepository;
+  fireAndForgetInvoker: FireAndForgetInvoker;
   translate: RootContextValue['translate'];
 }): UseConversationDriveFiltersResult => {
   const {tags: allTags} = useGetAllTags({cellsRepository});
-  const creatorItems = useDriveEnabledParticipantFilterItems({conversationRepository});
+  const creatorItems = useDriveEnabledParticipantFilterItems({conversationRepository, fireAndForgetInvoker});
 
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [selectedFileTypeIds, setSelectedFileTypeIds] = useState<string[]>([]);

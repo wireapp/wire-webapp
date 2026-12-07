@@ -18,10 +18,11 @@
  */
 
 import {PreKey} from '../auth/preKey';
-import {ClientType} from '../client';
-import {PublicClient} from '../client/publicClient';
-import {OtherMember, NewOTRMessage} from '../conversation';
-import {UserAsset, User} from '../user';
+import {ClientType} from '../client/clientType';
+import type {NewOTRMessage} from '../conversation/newOtrMessage';
+import type {OtherMember} from '../conversation/otherMember';
+import type {User} from '../user/user';
+import type {UserAsset} from '../user/userAsset';
 
 export interface NewService {
   /** The client ID for the service. */
@@ -101,5 +102,4 @@ export interface Client {
 export type UserPreKeyList = Record<string, string[]>;
 export type UserPreKeyDataList = Record<string, Record<string, string>>;
 export type UserSeenByService = Pick<User, 'id' | 'name' | 'accent_id'>;
-export type ClientSeenByService = PublicClient;
 export type ServiceMessage = NewOTRMessage<Uint8Array>;

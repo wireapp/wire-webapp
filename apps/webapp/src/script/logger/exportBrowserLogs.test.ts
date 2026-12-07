@@ -17,19 +17,17 @@
  *
  */
 
+import {fn, type Mock} from '@vitest/spy';
 import {Blob as NodeBlob} from 'node:buffer';
 import {CompressionStream, DecompressionStream, ReadableStream, TransformStream, WritableStream} from 'node:stream/web';
 import {Maybe, Result} from 'true-myth';
 
 import {unwrap, unwrapErr} from '../util/test/resultTestSupport';
 
-import {
-  browserLogExportChunkBytes,
-  exportBrowserLogs,
-  maximumBrowserLogExportFiles,
-  type BrowserLogExportDirectory,
-  type BrowserLogExportFile,
-} from './exportBrowserLogs';
+import {browserLogExportChunkBytes} from './streamBrowserLogFiles';
+import {exportBrowserLogs} from './exportBrowserLogs';
+import {maximumBrowserLogExportFiles} from './browserLogExportPolicy';
+import type {BrowserLogExportDirectory, BrowserLogExportFile} from './browserLogExportTypes';
 import {logDirectoryName} from './logPersistenceConfiguration';
 
 const firstFilename = 'log-1000-00000000-0000-4000-8000-000000000001-1.jsonl';
@@ -103,12 +101,12 @@ function createStorage(): {
 function createDestination(): {
   readonly destination: globalThis.WritableStream<Uint8Array>;
   readonly chunks: Uint8Array[];
-  readonly close: jest.Mock;
-  readonly abort: jest.Mock;
+  readonly close: Mock;
+  readonly abort: Mock;
 } {
   const chunks: Uint8Array[] = [];
-  const close = jest.fn();
-  const abort = jest.fn();
+  const close = fn();
+  const abort = fn();
   const destination = new globalThis.WritableStream<Uint8Array>({
     write(chunk) {
       chunks.push(chunk.slice());
@@ -500,7 +498,7 @@ describe('streaming browser log export', () => {
     const storage = createStorage();
     const output = createDestination();
     const owner = output.destination.getWriter();
-    const getDirectory = jest.fn(storage.getDirectory);
+    const getDirectory = fn(storage.getDirectory);
     const result = await exportBrowserLogs({
       getDirectory,
       createArchive: zipArchiveModule.createBrowserLogZipArchive,
@@ -655,7 +653,7 @@ describe('streaming browser log export', () => {
     const cancellation = new AbortController();
     const outputBlocked = Promise.withResolvers<'output-blocked'>();
     const resumeOutput = Promise.withResolvers<void>();
-    const abort = jest.fn();
+    const abort = fn();
     let readChunks = 0;
     let readsAtBlockedWrite = 0;
     let closed = false;
@@ -726,8 +724,8 @@ describe('streaming browser log export', () => {
     const cancellation = new AbortController();
     const writeStarted = Promise.withResolvers<void>();
     const finishWrite = Promise.withResolvers<void>();
-    const abort = jest.fn();
-    const close = jest.fn();
+    const abort = fn();
+    const close = fn();
     const destination = new globalThis.WritableStream<Uint8Array>({
       async write() {
         writeStarted.resolve();
@@ -755,7 +753,7 @@ describe('streaming browser log export', () => {
   it('finishes successfully when cancellation arrives after destination commit has started', async () => {
     const storage = createStorage();
     const cancellation = new AbortController();
-    const abort = jest.fn();
+    const abort = fn();
     const chunks: Uint8Array[] = [];
     const destination = new globalThis.WritableStream<Uint8Array>({
       write(chunk) {
@@ -818,7 +816,7 @@ describe('streaming browser log export', () => {
     for (let sequence = 0; sequence < fileCount; sequence += 1) {
       storage.files.set(firstFilename.replace('-1.jsonl', `-${sequence}.jsonl`), createFile(''));
     }
-    const getFileHandle = jest.fn(storage.directory.getFileHandle);
+    const getFileHandle = fn(storage.directory.getFileHandle);
     const directory: BrowserLogExportDirectory = {
       ...storage.directory,
       async getDirectoryHandle() {

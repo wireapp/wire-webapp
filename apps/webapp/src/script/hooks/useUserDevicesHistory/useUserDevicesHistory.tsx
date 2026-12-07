@@ -19,7 +19,8 @@
 
 import {useMemo, useState} from 'react';
 
-import {UserDevicesHistoryEntry, UserDevicesState} from '../../components/userDevices';
+import type {UserDevicesHistoryEntry} from '../../components/userDevices/userDevices';
+import {UserDevicesState} from '../../components/userDevices/userDevices.types';
 
 type UserDevicesHistoryState = {
   current: UserDevicesHistoryEntry;

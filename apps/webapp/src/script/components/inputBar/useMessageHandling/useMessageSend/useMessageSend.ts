@@ -27,23 +27,23 @@ import {IAttachment} from '@wireapp/protocol-messaging';
 
 import {useSendFiles} from './useSendFiles/useSendFiles';
 
-import {Config} from '../../../../Config';
+import {Config} from '../../../../config';
 import {ConversationError} from '../../../../error/conversationError';
 import {MentionEntity} from '../../../../message/mentionEntity';
 import {MessageHasher} from '../../../../message/messageHasher';
 import {QuoteEntity} from '../../../../message/quoteEntity';
 import type {RootContextValue} from '../../../../page/rootProvider';
 import {CellsRepository} from '../../../../repositories/cells/cellsRepository';
-import {ConversationRepository} from '../../../../repositories/conversation/ConversationRepository';
-import {ConversationVerificationState} from '../../../../repositories/conversation/ConversationVerificationState';
-import {MessageRepository, OutgoingQuote} from '../../../../repositories/conversation/MessageRepository';
-import {Conversation} from '../../../../repositories/entity/Conversation';
+import {ConversationRepository} from '../../../../repositories/conversation/conversationRepository';
+import {ConversationVerificationState} from '../../../../repositories/conversation/conversationVerificationState';
+import {MessageRepository, OutgoingQuote} from '../../../../repositories/conversation/messageRepository';
+import {Conversation} from '../../../../repositories/entity/conversation';
 import {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
-import {EventRepository} from '../../../../repositories/event/EventRepository';
+import {EventRepository} from '../../../../repositories/event/eventRepository';
 import {isErrorWithType} from '../../../../util/typePredicateUtil';
 import {useFileUploadState} from '../../../conversation/useFilesUploadState/useFilesUploadState';
-import {PrimaryModal} from '../../../Modals/PrimaryModal';
-import {showWarningModal} from '../../../Modals/utils/showWarningModal';
+import {PrimaryModal} from '../../../modals/primaryModal';
+import {showWarningModal} from '../../../modals/utils/showWarningModal';
 import {MessageContent} from '../../common/messageContent/messageContent';
 
 interface UseMessageSendProps {
@@ -65,6 +65,7 @@ interface UseMessageSendProps {
   sendPastedFile: () => void;
   messageContent: MessageContent;
   translate: RootContextValue['translate'];
+  fireAndForgetInvoker: RootContextValue['fireAndForgetInvoker'];
 }
 
 type UseMessageSendResult = {
@@ -91,6 +92,7 @@ export const useMessageSend = ({
   sendPastedFile,
   messageContent,
   translate,
+  fireAndForgetInvoker,
 }: UseMessageSendProps): UseMessageSendResult => {
   const {getFiles, clearAll} = useFileUploadState();
   const files = getFiles({conversationId: conversation.id});
@@ -185,18 +187,29 @@ export const useMessageSend = ({
 
       const mentionEntities = mentions.slice(0);
 
-      void generateQuote().then(QuoteEntity => {
-        void messageRepository.sendTextWithLinkPreview({
-          conversation,
-          textMessage: messageText,
-          mentions: mentionEntities,
-          QuoteEntity,
-          attachments: getCellAssets(),
+      fireAndForgetInvoker.fireAndForget(async () => {
+        const QuoteEntity = await generateQuote();
+        fireAndForgetInvoker.fireAndForget(async () => {
+          await messageRepository.sendTextWithLinkPreview({
+            conversation,
+            textMessage: messageText,
+            mentions: mentionEntities,
+            QuoteEntity,
+            attachments: getCellAssets(),
+          });
         });
         cancelMessageReply();
       });
     },
-    [cancelMessageReply, conversation, generateQuote, messageRepository, getCellAssets, cellsEnabled],
+    [
+      cancelMessageReply,
+      conversation,
+      fireAndForgetInvoker,
+      generateQuote,
+      messageRepository,
+      getCellAssets,
+      cellsEnabled,
+    ],
   );
 
   const isSendingDisabled = useMemo(() => {
@@ -221,7 +234,8 @@ export const useMessageSend = ({
     }
 
     if (!isNull(pastedFile)) {
-      return void sendPastedFile();
+      sendPastedFile();
+      return;
     }
 
     const text = messageContent.text;
@@ -280,7 +294,9 @@ export const useMessageSend = ({
           secondaryAction: {
             action: () => {
               conversation.mlsVerificationState(ConversationVerificationState.UNVERIFIED);
-              void sendMessage();
+              fireAndForgetInvoker.fireAndForget(async () => {
+                await sendMessage();
+              });
             },
             text: translate('conversation.E2EISendAnyway'),
           },
@@ -300,7 +316,7 @@ export const useMessageSend = ({
       // Return the promise so FireAndForgetInvoker can observe publication failures.
       await sendMessage();
     }
-  }, [conversation, conversationRepository, sendMessage, translate]);
+  }, [conversation, conversationRepository, fireAndForgetInvoker, sendMessage, translate]);
 
   return {
     sendMessage: handleSendMessage,

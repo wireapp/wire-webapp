@@ -18,20 +18,20 @@
  */
 
 import {render} from '@testing-library/react';
+import {toHaveTextContent} from '@testing-library/jest-dom/matchers';
 import {isNull} from '@sindresorhus/is';
 
 import en from '../../../../i18n/en-US.json';
 import {FederationStopMessage as FederationStopMessageEntity} from '../../../repositories/entity/message/federationStopMessage';
-import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
-import {
-  createRootContextValueForTest,
-  createRootProviderWrapperForTest,
-} from '../../../page/testSupport/rootContextTestSupport';
-import {setStrings, translate} from '../../../util/localizerUtil';
+import {RootProvider} from '../../../page/rootProvider';
+import {createRootContextValueForTest} from '../../../page/testSupport/rootContextTestSupport';
+import {THEME_ID} from '../../../uiKit/identity/theme/theme';
+import {StyledApp} from '../../../uiKit/layout/styledApp/styledApp';
+import {setStrings, translate} from '../../../util/localizerUtil/translate';
 
 import {FederationStopMessage} from './federationStopMessage';
 
-const translationRootProviderWrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate}));
+expect.extend({toHaveTextContent} as unknown as Parameters<typeof expect.extend>[0]);
 
 type TranslationTestFunction = () => void | Promise<void>;
 type IsolatedTranslationTestFunction = () => Promise<void>;
@@ -68,10 +68,11 @@ describe('FederationStopMessage', () => {
     'renders the one-domain translation with React formatting',
     withTranslationStrings(en, () => {
       const {container} = render(
-        withThemeAndRootContext(
-          <FederationStopMessage message={createFederationStopMessage(['example.test'])} isMessageFocused={false} />,
-          translationRootProviderWrapper,
-        ),
+        <StyledApp themeId={THEME_ID.DEFAULT}>
+          <RootProvider value={createRootContextValueForTest({translate})}>
+            <FederationStopMessage message={createFederationStopMessage(['example.test'])} isMessageFocused={false} />
+          </RootProvider>
+        </StyledApp>,
       );
       const translationTextContainer = getTranslationTextContainer(container);
 
@@ -84,13 +85,14 @@ describe('FederationStopMessage', () => {
     'renders the two-domain translation with React formatting',
     withTranslationStrings(en, () => {
       const {container} = render(
-        withThemeAndRootContext(
-          <FederationStopMessage
-            message={createFederationStopMessage(['example-one.test', 'example-two.test'])}
-            isMessageFocused={false}
-          />,
-          translationRootProviderWrapper,
-        ),
+        <StyledApp themeId={THEME_ID.DEFAULT}>
+          <RootProvider value={createRootContextValueForTest({translate})}>
+            <FederationStopMessage
+              message={createFederationStopMessage(['example-one.test', 'example-two.test'])}
+              isMessageFocused={false}
+            />
+          </RootProvider>
+        </StyledApp>,
       );
       const translationTextContainer = getTranslationTextContainer(container);
 
@@ -105,10 +107,11 @@ describe('FederationStopMessage', () => {
     'renders HTML-looking runtime domains as text',
     withTranslationStrings(en, () => {
       const {container} = render(
-        withThemeAndRootContext(
-          <FederationStopMessage message={createFederationStopMessage(['R&D <Test>'])} isMessageFocused={false} />,
-          translationRootProviderWrapper,
-        ),
+        <StyledApp themeId={THEME_ID.DEFAULT}>
+          <RootProvider value={createRootContextValueForTest({translate})}>
+            <FederationStopMessage message={createFederationStopMessage(['R&D <Test>'])} isMessageFocused={false} />
+          </RootProvider>
+        </StyledApp>,
       );
       const translationTextContainer = getTranslationTextContainer(container);
 
@@ -122,13 +125,14 @@ describe('FederationStopMessage', () => {
     'keeps translation-looking runtime domains literal',
     withTranslationStrings(en, () => {
       const {container} = render(
-        withThemeAndRootContext(
-          <FederationStopMessage
-            message={createFederationStopMessage(['[bold]example[/bold]'])}
-            isMessageFocused={false}
-          />,
-          translationRootProviderWrapper,
-        ),
+        <StyledApp themeId={THEME_ID.DEFAULT}>
+          <RootProvider value={createRootContextValueForTest({translate})}>
+            <FederationStopMessage
+              message={createFederationStopMessage(['[bold]example[/bold]'])}
+              isMessageFocused={false}
+            />
+          </RootProvider>
+        </StyledApp>,
       );
       const translationTextContainer = getTranslationTextContainer(container);
 
@@ -146,10 +150,11 @@ describe('FederationStopMessage', () => {
       },
       () => {
         const {container} = render(
-          withThemeAndRootContext(
-            <FederationStopMessage message={createFederationStopMessage(['example.test'])} isMessageFocused={false} />,
-            translationRootProviderWrapper,
-          ),
+          <StyledApp themeId={THEME_ID.DEFAULT}>
+            <RootProvider value={createRootContextValueForTest({translate})}>
+              <FederationStopMessage message={createFederationStopMessage(['example.test'])} isMessageFocused={false} />
+            </RootProvider>
+          </StyledApp>,
         );
         const translationTextContainer = getTranslationTextContainer(container);
 
@@ -170,10 +175,11 @@ describe('FederationStopMessage', () => {
       },
       () => {
         const {container} = render(
-          withThemeAndRootContext(
-            <FederationStopMessage message={createFederationStopMessage(['example.test'])} isMessageFocused={false} />,
-            translationRootProviderWrapper,
-          ),
+          <StyledApp themeId={THEME_ID.DEFAULT}>
+            <RootProvider value={createRootContextValueForTest({translate})}>
+              <FederationStopMessage message={createFederationStopMessage(['example.test'])} isMessageFocused={false} />
+            </RootProvider>
+          </StyledApp>,
         );
         const translationTextContainer = getTranslationTextContainer(container);
 

@@ -18,10 +18,11 @@
  */
 
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
-import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
 import {task} from 'true-myth';
 
-import {User} from '../../../repositories/entity/User';
+import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
+import {User} from '../../../repositories/entity/user/user';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -42,17 +43,8 @@ const session: MeetingPrepSession = {
 const participant = new User('self-id', 'example.com', translateForTest);
 participant.name('Ada');
 
-const pendingPreview: RequestMeetingPrepPreview = () => {
-  return task.tryOrElse(
-    () => {
-      return meetingPrepPreviewErrors.requestFailed;
-    },
-    () => {
-      return new Promise<MediaStream>(() => {
-        return undefined;
-      });
-    },
-  );
+const failedPreview: RequestMeetingPrepPreview = () => {
+  return task.reject(meetingPrepPreviewErrors.requestFailed);
 };
 
 const expectClosed = async (): Promise<void> => {
@@ -62,21 +54,27 @@ const expectClosed = async (): Promise<void> => {
   });
 };
 
-const renderModal = (joinMeeting: jest.Mock = jest.fn().mockResolvedValue(true)): void => {
+const renderModal = (
+  joinMeeting: jest.Mock = jest.fn().mockResolvedValue(true),
+  requestPreviewStream: RequestMeetingPrepPreview = failedPreview,
+): void => {
   const rootProviderWrapper = createRootProviderWrapperForTest(
-    createRootContextValueForTest({translate: translateForTest}),
+    createRootContextValueForTest({
+      translate: translateForTest,
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+    }),
   );
 
   render(
-    <ThemeProvider>
+    withThemeAndRootContext(
       <MeetingPrepModal
         participant={participant}
-        requestPreviewStream={pendingPreview}
+        requestPreviewStream={requestPreviewStream}
         releasePreviewStream={jest.fn()}
         joinMeeting={joinMeeting}
-      />
-    </ThemeProvider>,
-    {wrapper: rootProviderWrapper},
+      />,
+      rootProviderWrapper,
+    ),
   );
 };
 
@@ -171,21 +169,36 @@ describe('MeetingPrepModal', () => {
 
   it('joins with the chosen camera and microphone, then closes', async () => {
     const joinMeeting = jest.fn().mockResolvedValue(true);
-    renderModal(joinMeeting);
+    const preview = Promise.withResolvers<void>();
+    renderModal(joinMeeting, () => {
+      return task.tryOrElse(
+        () => {
+          return meetingPrepPreviewErrors.requestFailed;
+        },
+        async () => {
+          await preview.promise;
+          throw new Error('Preview request ended after joining');
+        },
+      );
+    });
     act(() => {
       useMeetingPrepModal.getState().open(session);
     });
 
-    fireEvent.click(screen.getByRole('button', {name: 'preferencesAVCamera'}));
-    fireEvent.click(screen.getByRole('button', {name: 'callJoin'}));
+    try {
+      fireEvent.click(screen.getByRole('button', {name: 'preferencesAVCamera'}));
+      fireEvent.click(screen.getByRole('button', {name: 'callJoin'}));
 
-    await waitFor(() => {
-      expect(joinMeeting).toHaveBeenCalledWith(session.qualifiedConversationId, {
-        cameraEnabled: true,
-        microphoneEnabled: false,
+      await waitFor(() => {
+        expect(joinMeeting).toHaveBeenCalledWith(session.qualifiedConversationId, {
+          cameraEnabled: true,
+          microphoneEnabled: false,
+        });
       });
-    });
-    await expectClosed();
+      await expectClosed();
+    } finally {
+      preview.resolve();
+    }
   });
 
   it('ignores Cancel, Escape, and the overlay while the join is still running', async () => {

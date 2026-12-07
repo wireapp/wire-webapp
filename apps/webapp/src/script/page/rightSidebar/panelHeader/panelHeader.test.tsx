@@ -17,6 +17,7 @@
  *
  */
 
+import {fn} from '@vitest/spy';
 import {fireEvent, render} from '@testing-library/react';
 
 import {
@@ -27,25 +28,23 @@ import {
 import {PanelHeader} from './panelHeader';
 import {translateForTest} from '../../../util/test/translateForTest';
 
-const goBackUie = 'back-button';
-const closeUie = 'do-close';
 const rootContextValue = createRootContextValueForTest({translate: translateForTest});
 const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
 
 describe('PanelHeader', () => {
   it('calls the correct callbacks for back and close', () => {
     const props = {
-      onClose: jest.fn(),
-      onGoBack: jest.fn(),
+      onClose: fn(),
+      onGoBack: fn(),
     };
 
-    const {getByTestId} = render(<PanelHeader {...props} />, {wrapper: rootProviderWrapper});
+    const {getByRole} = render(<PanelHeader {...props} />, {wrapper: rootProviderWrapper});
 
-    const backButton = getByTestId(goBackUie);
+    const backButton = getByRole('button', {name: 'accessibility.rightPanel.GoBack'});
     fireEvent.click(backButton);
     expect(props.onGoBack).toHaveBeenCalled();
 
-    const closeButton = getByTestId(closeUie);
+    const closeButton = getByRole('button', {name: 'accessibility.rightPanel.close'});
     fireEvent.click(closeButton);
     expect(props.onClose).toHaveBeenCalled();
   });

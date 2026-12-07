@@ -21,8 +21,8 @@ import {isUndefined} from '@sindresorhus/is';
 import {container} from 'tsyringe';
 
 import type {BackendFeatures} from '../apiClient/apiClient';
-import {Config} from '../Config';
-import {TaskParams} from '../core/util/recurringTaskScheduler';
+import {Config} from '../config';
+import type {TaskParams} from '../core/util/recurringTaskScheduler/recurringTaskScheduler';
 import {Core} from '../service/coreSingleton';
 import {getLogger} from '../util/logger';
 import {TIME_IN_MILLIS} from '../util/timeUtil';
