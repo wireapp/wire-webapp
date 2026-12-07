@@ -40,7 +40,6 @@ import {translateForTest} from '../../../../../../util/test/translateForTest';
 
 import {FileAsset as RealFileAssetComponent} from './fileAsset';
 import {PdfModalTestStub} from './pdfModalTestStub';
-import {createStartupFeatureTogglesFromLocationSearch} from '../../../../../../featureToggles/startupFeatureToggles';
 import {AssetRemoteData} from '../../../../../../repositories/assets/assetRemoteData';
 import {AssetRepository} from '../../../../../../repositories/assets/assetRepository';
 import {AssetTransferState} from '../../../../../../repositories/assets/assetTransferState';
@@ -55,8 +54,6 @@ describe('FileAssetComponent', () => {
   const rootProviderWrapper = createRootProviderWrapperForTest(
     createRootContextValueForTest({
       translate: translateForTest,
-      isFeatureToggleEnabled: createStartupFeatureTogglesFromLocationSearch('?enabled-features=e2e-pdf-preview')
-        .isFeatureToggleEnabled,
     }),
   );
 
@@ -155,8 +152,6 @@ describe('FileAssetComponent', () => {
     const previewWrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
         translate: translateForTest,
-        isFeatureToggleEnabled: createStartupFeatureTogglesFromLocationSearch('?enabled-features=e2e-pdf-preview')
-          .isFeatureToggleEnabled,
         mainViewModel: {content: {repositories: {asset: repository}}} as MainViewModel,
       }),
     );
@@ -199,8 +194,6 @@ describe('FileAssetComponent', () => {
     const previewWrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
         translate: translateForTest,
-        isFeatureToggleEnabled: createStartupFeatureTogglesFromLocationSearch('?enabled-features=e2e-pdf-preview')
-          .isFeatureToggleEnabled,
         mainViewModel: {content: {repositories: {asset: repository}}} as MainViewModel,
       }),
     );
@@ -250,42 +243,6 @@ describe('FileAssetComponent', () => {
     load.mockRestore();
   });
 
-  it('does not fetch or display an available PDF preview when the feature flag is disabled', () => {
-    const load = jest.spyOn(container.resolve(AssetRepository), 'load');
-    const message = mockContentMessage('report.pdf');
-    const asset = message.getFirstAsset() as FileAsset;
-    asset.file_type = 'application/pdf';
-    asset.status(AssetTransferState.UPLOADED);
-    asset.preview_resource(
-      new AssetRemoteData({
-        assetKey: 'preview',
-        assetDomain: 'wire.test',
-        otrKey: new Uint8Array(32),
-        sha256: new Uint8Array(32),
-      }),
-    );
-    asset.original_resource(
-      new AssetRemoteData({
-        assetKey: 'original',
-        assetDomain: 'wire.test',
-        otrKey: new Uint8Array(32),
-        sha256: new Uint8Array(32),
-      }),
-    );
-    const disabledWrapper = createRootProviderWrapperForTest(
-      createRootContextValueForTest({translate: translateForTest}),
-    );
-
-    render(<FileAssetComponent message={message} teamState={teamState} />, {wrapper: disabledWrapper});
-
-    expect(load).not.toHaveBeenCalled();
-    expect(screen.getAllByRole('button')).toHaveLength(1);
-    expect(screen.getByText('report')).toBeInTheDocument();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', {name: 'cells.options.label'})).not.toBeInTheDocument();
-    load.mockRestore();
-  });
-
   it('opens the injected PDF modal and keeps it available during the existing file download', async () => {
     const repository = container.resolve(AssetRepository);
     const png = new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])]);
@@ -293,8 +250,6 @@ describe('FileAssetComponent', () => {
     const previewWrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
         translate: translateForTest,
-        isFeatureToggleEnabled: createStartupFeatureTogglesFromLocationSearch('?enabled-features=e2e-pdf-preview')
-          .isFeatureToggleEnabled,
         mainViewModel: {content: {repositories: {asset: repository}}} as MainViewModel,
       }),
     );
@@ -413,8 +368,6 @@ describe('FileAssetComponent', () => {
     const previewWrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
         translate: translateForTest,
-        isFeatureToggleEnabled: createStartupFeatureTogglesFromLocationSearch('?enabled-features=e2e-pdf-preview')
-          .isFeatureToggleEnabled,
         mainViewModel: {content: {repositories: {asset: repository}}} as MainViewModel,
       }),
     );
@@ -478,8 +431,6 @@ describe('FileAssetComponent', () => {
     const previewWrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
         translate: translateForTest,
-        isFeatureToggleEnabled: createStartupFeatureTogglesFromLocationSearch('?enabled-features=e2e-pdf-preview')
-          .isFeatureToggleEnabled,
         mainViewModel: {content: {repositories: {asset: repository}}} as MainViewModel,
       }),
     );

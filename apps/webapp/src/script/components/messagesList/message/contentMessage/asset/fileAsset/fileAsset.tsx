@@ -28,7 +28,6 @@ import {PdfAssetOptions} from './pdfAssetOptions';
 import {PdfAssetPreview} from './pdfAssetPreview';
 import {RestrictedFile} from './restrictedFile/restrictedFile';
 
-import {e2ePdfPreviewFeatureToggleName} from '../../../../../../featureToggles/startupFeatureToggleNames';
 import {useApplicationContext} from '../../../../../../page/rootProvider';
 import type {AssetRemoteData} from '../../../../../../repositories/assets/assetRemoteData';
 import {AssetTransferState} from '../../../../../../repositories/assets/assetTransferState';
@@ -103,7 +102,7 @@ const FileAsset: FunctionComponent<FileAssetProps> = ({
   isQuote = false,
 }: FileAssetProps) => {
   const asset = message.getFirstAsset() as FileAssetType;
-  const {translate, isFeatureToggleEnabled, mainViewModel} = useApplicationContext();
+  const {translate, mainViewModel} = useApplicationContext();
   const loadAsset = useCallback(
     (resource: AssetRemoteData) => {
       return mainViewModel.content.repositories.asset.load(resource);
@@ -129,8 +128,7 @@ const FileAsset: FunctionComponent<FileAssetProps> = ({
   const fileExtension = getFileExtension(assetFileName);
   const fileSize = normalizeFileSize(asset.file_size);
   const formattedFileSize = fileSize === undefined ? undefined : formatBytes(fileSize);
-  const isPdfPreviewEnabled =
-    !isQuote && isFeatureToggleEnabled(e2ePdfPreviewFeatureToggleName) && asset.file_type === 'application/pdf';
+  const isPdfPreviewEnabled = !isQuote && asset.file_type === 'application/pdf';
   const hasPdfPreview = isPdfPreviewEnabled && previewResource !== undefined;
 
   // This is a hack since we don't have a FileAsset available before it's

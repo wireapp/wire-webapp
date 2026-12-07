@@ -33,7 +33,6 @@ import {
   pendingOnboardingStatusFeatureToggleName,
   troubleshooterFeatureToggleName,
   sendCallLogsFeatureToggleName,
-  e2ePdfPreviewFeatureToggleName,
   startupFeatureToggleNames,
   forTestsOnlyFeatureToggleName,
   previewDefaultEnabledStartupFeatureToggleNames,
@@ -51,7 +50,6 @@ const featureToggleNamesWithDedicatedExistenceTests = [
   pendingOnboardingStatusFeatureToggleName,
   troubleshooterFeatureToggleName,
   sendCallLogsFeatureToggleName,
-  e2ePdfPreviewFeatureToggleName,
 ] as const;
 
 describe('startupFeatureToggles', function () {
@@ -84,14 +82,6 @@ describe('startupFeatureToggles', function () {
     expect(disabled.enabledFeatureToggleNames).toEqual([]);
     expect(enabled.enabledFeatureToggleNames).toEqual([markAsUnreadFeatureToggleName]);
     expect(previewDefaultEnabledStartupFeatureToggleNames).not.toContain('persistent-browser-logs');
-  });
-  it('keeps encrypted PDF previews disabled for release builds and allows explicit opt-in', () => {
-    const disabled = createStartupFeatureTogglesFromLocationSearch('');
-    const enabled = createStartupFeatureTogglesFromLocationSearch('?enabled-features=e2e-pdf-preview');
-
-    expect(disabled.isFeatureToggleEnabled(e2ePdfPreviewFeatureToggleName)).toBe(false);
-    expect(enabled.isFeatureToggleEnabled(e2ePdfPreviewFeatureToggleName)).toBe(true);
-    expect(enabled.enabledFeatureToggleNames).toEqual([e2ePdfPreviewFeatureToggleName]);
   });
 
   it('keeps Mark as unread disabled by default for release builds and allows explicit opt-in', () => {
@@ -296,7 +286,6 @@ describe('startupFeatureToggles', function () {
       pendingOnboardingStatusFeatureToggleName,
       troubleshooterFeatureToggleName,
       sendCallLogsFeatureToggleName,
-      e2ePdfPreviewFeatureToggleName,
     ]);
   });
 
