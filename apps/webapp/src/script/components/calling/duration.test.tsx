@@ -21,25 +21,29 @@ import {act, render} from '@testing-library/react';
 
 import {Duration} from './duration';
 
+type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'useRealTimers' | 'setSystemTime' | 'advanceTimersByTime'>;
+
+const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
+
 describe('Duration', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
+    testTimerApi.useFakeTimers();
   });
 
   afterEach(() => {
-    return jest.useRealTimers();
+    return testTimerApi.useRealTimers();
   });
 
   it('shows correct timer', async () => {
     const now = Date.now();
     const {getByText, queryByText} = render(<Duration startedAt={now} />);
 
-    jest.setSystemTime(now);
+    testTimerApi.setSystemTime(now);
 
     expect(getByText('00:00')).not.toBe(null);
 
     act(() => {
-      jest.advanceTimersByTime(1001);
+      testTimerApi.advanceTimersByTime(1001);
     });
 
     expect(getByText('00:01')).not.toBe(null);

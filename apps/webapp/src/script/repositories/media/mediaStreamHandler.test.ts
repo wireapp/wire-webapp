@@ -17,6 +17,8 @@
  *
  */
 
+import {fn} from '@vitest/spy';
+
 import {UserState} from '../user/userState';
 
 import {MediaConstraintsHandler} from './mediaConstraintsHandler';
@@ -26,6 +28,8 @@ import {MEDIA_STREAM_ERROR} from './mediaStreamError';
 
 describe('MediaStreamHandler', () => {
   let streamHandler: MediaStreamHandler;
+  let originalGetUserMedia = window.navigator.mediaDevices.getUserMedia;
+  let getUserMediaMock = fn<typeof originalGetUserMedia>();
   const enhancedAudioConstraints = {
     autoGainControl: true,
     echoCancellation: true,
@@ -40,8 +44,18 @@ describe('MediaStreamHandler', () => {
 
   const mediaConstraintsHandler = new MediaConstraintsHandler(userState);
 
+  beforeAll(() => {
+    originalGetUserMedia = window.navigator.mediaDevices.getUserMedia;
+  });
+
   beforeEach(() => {
+    getUserMediaMock = fn<typeof originalGetUserMedia>();
+    window.navigator.mediaDevices.getUserMedia = getUserMediaMock;
     streamHandler = new MediaStreamHandler(mediaConstraintsHandler);
+  });
+
+  afterEach(() => {
+    window.navigator.mediaDevices.getUserMedia = originalGetUserMedia;
   });
 
   describe('requestMediaStream', () => {
@@ -52,35 +66,35 @@ describe('MediaStreamHandler', () => {
     } as unknown as MediaStream;
 
     it('requests audio streams', async () => {
-      spyOn(window.navigator.mediaDevices, 'getUserMedia').and.returnValue(Promise.resolve(requestedMediaStream));
+      getUserMediaMock.mockReturnValue(Promise.resolve(requestedMediaStream));
 
       const mediaStream = await streamHandler.requestMediaStream(true, false, false, true);
 
       expect(mediaStream).toBe(requestedMediaStream);
-      expect(window.navigator.mediaDevices.getUserMedia).toHaveBeenCalledWith(
-        jasmine.objectContaining({audio: enhancedAudioConstraints, video: undefined}),
+      expect(getUserMediaMock).toHaveBeenCalledWith(
+        expect.objectContaining({audio: enhancedAudioConstraints, video: undefined}),
       );
     });
 
     it('requests video streams', async () => {
-      spyOn(window.navigator.mediaDevices, 'getUserMedia').and.returnValue(Promise.resolve(requestedMediaStream));
+      getUserMediaMock.mockReturnValue(Promise.resolve(requestedMediaStream));
 
       const mediaStream = await streamHandler.requestMediaStream(false, true, false, true);
 
       expect(mediaStream).toBe(requestedMediaStream);
-      expect(window.navigator.mediaDevices.getUserMedia).toHaveBeenCalledWith(
-        jasmine.objectContaining({audio: undefined, video: jasmine.any(Object)}),
+      expect(getUserMediaMock).toHaveBeenCalledWith(
+        expect.objectContaining({audio: undefined, video: expect.any(Object)}),
       );
     });
 
     it('requests audio and video streams', async () => {
-      spyOn(window.navigator.mediaDevices, 'getUserMedia').and.returnValue(Promise.resolve(requestedMediaStream));
+      getUserMediaMock.mockReturnValue(Promise.resolve(requestedMediaStream));
 
       const mediaStream = await streamHandler.requestMediaStream(true, true, false, true);
 
       expect(mediaStream).toBe(requestedMediaStream);
-      expect(window.navigator.mediaDevices.getUserMedia).toHaveBeenCalledWith(
-        jasmine.objectContaining({audio: enhancedAudioConstraints, video: jasmine.any(Object)}),
+      expect(getUserMediaMock).toHaveBeenCalledWith(
+        expect.objectContaining({audio: enhancedAudioConstraints, video: expect.any(Object)}),
       );
     });
 
@@ -88,7 +102,7 @@ describe('MediaStreamHandler', () => {
       const error = new Error('Permission denied');
       error.name = MEDIA_STREAM_ERROR.NOT_ALLOWED_ERROR;
 
-      spyOn(window.navigator.mediaDevices, 'getUserMedia').and.returnValue(Promise.reject(error));
+      getUserMediaMock.mockReturnValue(Promise.reject(error));
 
       await expect(streamHandler.requestMediaStream(true, false, false, true)).rejects.toBeInstanceOf(
         NoAudioInputError,
@@ -98,7 +112,7 @@ describe('MediaStreamHandler', () => {
     it('throws NoAudioInputError when microphone permission is denied with DOMException', async () => {
       const error = new DOMException('Permission denied', MEDIA_STREAM_ERROR.NOT_ALLOWED_ERROR);
 
-      spyOn(window.navigator.mediaDevices, 'getUserMedia').and.returnValue(Promise.reject(error));
+      getUserMediaMock.mockReturnValue(Promise.reject(error));
 
       await expect(streamHandler.requestMediaStream(true, false, false, true)).rejects.toBeInstanceOf(
         NoAudioInputError,

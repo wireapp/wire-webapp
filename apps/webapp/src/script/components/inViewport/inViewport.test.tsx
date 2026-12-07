@@ -20,7 +20,13 @@
 import {isHtmlElement, isUndefined} from '@sindresorhus/is';
 import {act, cleanup, render} from '@testing-library/react';
 
+import {fn, type Mock, type MockedClass} from '@vitest/spy';
+
 import {InViewport} from './inViewport';
+
+type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'clearAllTimers' | 'useRealTimers' | 'advanceTimersByTime'>;
+
+const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
 
 type IntersectionUpdateOptions = {
   element: HTMLElement;
@@ -29,11 +35,11 @@ type IntersectionUpdateOptions = {
 };
 
 type MockViewportObserver = IntersectionObserver & {
-  unobserve: jest.Mock<void, [target: Element]>;
+  unobserve: Mock<(...invocationArguments: [target: Element]) => void>;
 };
 
 function reportIntersection(options: IntersectionUpdateOptions): void {
-  const intersectionObserverMock = IntersectionObserver as jest.MockedClass<typeof IntersectionObserver>;
+  const intersectionObserverMock = IntersectionObserver as MockedClass<typeof IntersectionObserver>;
   const intersectionObserverCalls = intersectionObserverMock.mock.calls;
   const viewportObserverArguments = intersectionObserverCalls[0];
 
@@ -62,7 +68,7 @@ function reportIntersection(options: IntersectionUpdateOptions): void {
 }
 
 function getMockViewportObserver(): MockViewportObserver {
-  const intersectionObserverMock = IntersectionObserver as jest.MockedClass<typeof IntersectionObserver>;
+  const intersectionObserverMock = IntersectionObserver as MockedClass<typeof IntersectionObserver>;
   const observerResult = intersectionObserverMock.mock.results[0];
 
   if (isUndefined(observerResult)) {
@@ -79,12 +85,12 @@ function getMockViewportObserver(): MockViewportObserver {
 describe('InViewport', () => {
   const originalElementFromPoint = document.elementFromPoint;
   let elementAtPoint: Element | null;
-  let elementFromPointMock: jest.Mock<Element | null>;
+  let elementFromPointMock: Mock<(...invocationArguments: unknown[]) => Element | null>;
 
   beforeEach(() => {
-    jest.useFakeTimers();
+    testTimerApi.useFakeTimers();
     elementAtPoint = null;
-    elementFromPointMock = jest.fn(() => {
+    elementFromPointMock = fn(() => {
       return elementAtPoint;
     });
     document.elementFromPoint = elementFromPointMock;
@@ -93,13 +99,13 @@ describe('InViewport', () => {
   afterEach(() => {
     cleanup();
     document.elementFromPoint = originalElementFromPoint;
-    jest.clearAllTimers();
-    jest.useRealTimers();
+    testTimerApi.clearAllTimers();
+    testTimerApi.useRealTimers();
   });
 
   it('does not check overlays for an off-screen element', () => {
-    const onVisible = jest.fn();
-    const onVisibilityLost = jest.fn();
+    const onVisible = fn();
+    const onVisibilityLost = fn();
     const renderedElement = render(
       <InViewport checkOverlay onVisible={onVisible} onVisibilityLost={onVisibilityLost} />,
     ).container.firstElementChild;
@@ -115,14 +121,14 @@ describe('InViewport', () => {
     expect(elementFromPointMock).not.toHaveBeenCalled();
 
     act(() => {
-      jest.advanceTimersByTime(1200);
+      testTimerApi.advanceTimersByTime(1200);
     });
 
     expect(elementFromPointMock).not.toHaveBeenCalled();
   });
 
   it('starts overlay checks when an element intersects and removes them after becoming visible', () => {
-    const onVisible = jest.fn();
+    const onVisible = fn();
     const renderedElement = render(<InViewport checkOverlay onVisible={onVisible} requireFullyInView />).container
       .firstElementChild;
 
@@ -145,14 +151,14 @@ describe('InViewport', () => {
     const geometryChecksAfterVisibility = elementFromPointMock.mock.calls.length;
 
     act(() => {
-      jest.advanceTimersByTime(1200);
+      testTimerApi.advanceTimersByTime(1200);
     });
 
     expect(elementFromPointMock).toHaveBeenCalledTimes(geometryChecksAfterVisibility);
   });
 
   it('unobserves once when an uncovered element first enters fully into view', () => {
-    const onVisible = jest.fn();
+    const onVisible = fn();
     const viewportObserver = getMockViewportObserver();
     const unobserveCallsBeforeEntry = viewportObserver.unobserve.mock.calls.length;
     const renderedElement = render(<InViewport checkOverlay onVisible={onVisible} />).container.firstElementChild;
@@ -170,8 +176,8 @@ describe('InViewport', () => {
   });
 
   it('keeps a covered element pending until it is uncovered', () => {
-    const onVisible = jest.fn();
-    const onVisibilityLost = jest.fn();
+    const onVisible = fn();
+    const onVisibilityLost = fn();
     const overlay = document.createElement('div');
     elementAtPoint = overlay;
     const renderedElement = render(
@@ -189,7 +195,7 @@ describe('InViewport', () => {
 
     elementAtPoint = renderedElement;
     act(() => {
-      jest.advanceTimersByTime(300);
+      testTimerApi.advanceTimersByTime(300);
     });
 
     expect(onVisible).toHaveBeenCalledTimes(1);
@@ -197,8 +203,8 @@ describe('InViewport', () => {
   });
 
   it('stops overlay checks on exit, restarts them on entry, and cleans up on unmount', () => {
-    const onVisible = jest.fn();
-    const onVisibilityLost = jest.fn();
+    const onVisible = fn();
+    const onVisibilityLost = fn();
     const rendered = render(
       <InViewport callVisibilityLostOnUnmount checkOverlay onVisible={onVisible} onVisibilityLost={onVisibilityLost} />,
     );
@@ -219,7 +225,7 @@ describe('InViewport', () => {
 
     const geometryChecksAfterExit = elementFromPointMock.mock.calls.length;
     act(() => {
-      jest.advanceTimersByTime(900);
+      testTimerApi.advanceTimersByTime(900);
     });
     expect(elementFromPointMock).toHaveBeenCalledTimes(geometryChecksAfterExit);
 
@@ -239,7 +245,7 @@ describe('InViewport', () => {
 
     const geometryChecksAfterUnmount = elementFromPointMock.mock.calls.length;
     act(() => {
-      jest.advanceTimersByTime(900);
+      testTimerApi.advanceTimersByTime(900);
     });
 
     expect(elementFromPointMock).toHaveBeenCalledTimes(geometryChecksAfterUnmount);

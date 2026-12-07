@@ -19,10 +19,13 @@
 
 import {render, type RenderResult} from '@testing-library/react';
 
+import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
+
 import {CONVERSATION_CELLS_STATE} from '../../../apiClient/conversation/conversation';
 
+import type {RecursivePartial} from '../../../commons/util/typeUtil';
 import {Conversation} from '../../../repositories/entity/conversation';
-import {Config} from '../../../config';
+import {Config, type Configuration} from '../../../config';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {
   createRootContextValueForTest,
@@ -32,24 +35,26 @@ import {withTheme} from '../../../auth/util/test/testUtil';
 
 import {ControlButtons} from './controlButtons';
 
+const configurationSource: {readonly getConfig: () => RecursivePartial<Configuration>} = Config;
+
 type PropsType = React.ComponentProps<typeof ControlButtons>;
 const defaultParams: PropsType = {
   conversation: undefined as unknown as Conversation,
   input: '',
-  onCancelEditing: jest.fn(),
-  onClickPing: jest.fn(),
-  onGifClick: jest.fn(),
-  onSelectFiles: jest.fn(),
-  onSelectImages: jest.fn(),
+  onCancelEditing: fn(),
+  onClickPing: fn(),
+  onGifClick: fn(),
+  onSelectFiles: fn(),
+  onSelectImages: fn(),
   showGiphyButton: true,
   showFormatButton: true,
   showEmojiButton: true,
   isFormatActive: true,
   isEmojiActive: true,
-  onFormatClick: jest.fn(),
-  onEmojiClick: jest.fn(),
-  onCellImageUpload: jest.fn(),
-  onCellAssetUpload: jest.fn(),
+  onFormatClick: fn(),
+  onEmojiClick: fn(),
+  onCellImageUpload: fn(),
+  onCellAssetUpload: fn(),
 };
 
 const allButtonTitles = [
@@ -63,6 +68,8 @@ const rootContextValue = createRootContextValueForTest({translate: translateForT
 const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
 
 describe('ControlButtons', () => {
+  afterEach(restoreAllMocks);
+
   it.each<[Partial<PropsType>, string[]]>([
     [{disableFilesharing: true}, ['tooltipConversationPing']],
     [{isEditing: true}, []],
@@ -86,7 +93,7 @@ describe('ControlButtons', () => {
       });
   });
   it.each(['', 'message'])('hides cells upload buttons when cells uploads are disallowed (input: %s)', input => {
-    spyOn(Config, 'getConfig').and.returnValue({
+    spyOn(configurationSource, 'getConfig').mockReturnValue({
       FEATURE: {ALLOWED_FILE_UPLOAD_EXTENSIONS: ['*'], ENABLE_CELLS: true},
     });
     const conversation = {
@@ -116,7 +123,7 @@ describe('ControlButtons', () => {
   });
 
   const renderCellsControls = (cellsState: CONVERSATION_CELLS_STATE): RenderResult => {
-    spyOn(Config, 'getConfig').and.returnValue({
+    spyOn(configurationSource, 'getConfig').mockReturnValue({
       FEATURE: {ALLOWED_FILE_UPLOAD_EXTENSIONS: ['*'], ENABLE_CELLS: true},
     });
     const conversation = {

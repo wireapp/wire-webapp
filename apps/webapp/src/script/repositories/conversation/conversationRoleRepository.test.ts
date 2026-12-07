@@ -17,6 +17,8 @@
  *
  */
 
+import {restoreAllMocks, spyOn} from '@vitest/spy';
+
 import {DefaultConversationRoleName as DefaultRole} from '../../apiClient/conversation/conversationRole';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 
@@ -31,6 +33,8 @@ import {TestFactory} from '../../../../test/helper/testFactory';
 import {translateForTest} from '../../util/test/translateForTest';
 
 describe('ConversationRoleRepository', () => {
+  afterEach(restoreAllMocks);
+
   afterAll(() => {
     testFactory.dispose();
   });
@@ -63,7 +67,7 @@ describe('ConversationRoleRepository', () => {
 
   describe('loadTeamRoles', () => {
     it('initializes all team roles', async () => {
-      spyOn(testFactory.team_repository, 'getTeamConversationRoles').and.returnValue(
+      spyOn(testFactory.team_repository, 'getTeamConversationRoles').mockReturnValue(
         Promise.resolve({
           conversation_roles: [
             {
