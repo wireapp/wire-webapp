@@ -1,3 +1,5 @@
+import {fn} from '@vitest/spy';
+
 import {createCallNetworkStatsReport, downloadCallNetworkStatsReport} from './callNetworkStatsReport';
 
 import {Participant} from '../../repositories/calling/participant';
@@ -40,7 +42,7 @@ describe('network statistics report', () => {
       direction: 'inbound',
       sample: null,
     });
-    const download = jest.fn();
+    const download = fn();
     downloadCallNetworkStatsReport(report, download);
     const [blob, filename, mime] = download.mock.calls[0];
     expect(filename).toMatch(/^wire-network-statistics-.*\.json$/);
