@@ -18,6 +18,8 @@
  */
 
 import {render} from '@testing-library/react';
+import {fn} from '@vitest/spy';
+
 import {ClientClassification} from '../../../../apiClient/client/clientClassification';
 import ko from 'knockout';
 
@@ -49,7 +51,7 @@ describe('DeviceCard', () => {
 
   it('shows disclose icon when component is clickable', async () => {
     const props = {
-      click: jest.fn(),
+      click: fn(),
       device: createClientEntity({
         class: ClientClassification.PHONE,
         meta: {

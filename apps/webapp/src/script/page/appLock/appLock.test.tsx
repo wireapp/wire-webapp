@@ -18,6 +18,8 @@
  */
 
 import {act, render} from '@testing-library/react';
+import {spyOn} from '@vitest/spy';
+
 import {FEATURE_STATUS} from '../../apiClient/team/feature/featureList.types';
 import {amplify} from 'amplify';
 import ko from 'knockout';
@@ -82,7 +84,7 @@ const createTeamState = ({
   status?: string;
 } = {}): TeamState => {
   const teamState = new TeamState();
-  jest.spyOn(teamState, 'isTeam').mockImplementation(
+  spyOn(teamState, 'isTeam').mockImplementation(
     ko.pureComputed(() => {
       return true;
     }),
@@ -96,7 +98,7 @@ const createTeamState = ({
       status,
     },
   };
-  jest.spyOn(teamState, 'teamFeatures').mockImplementation(ko.observable(teamFeatures));
+  spyOn(teamState, 'teamFeatures').mockImplementation(ko.observable(teamFeatures));
   return teamState;
 };
 
@@ -212,7 +214,7 @@ describe('AppLock', () => {
       const appLockRepository = createAppLockRepository(appLockState);
       appLockState.hasPassphrase(true);
       appLockState.isActivatedInPreferences(true);
-      jest.spyOn(document, 'querySelector').mockReturnValue(document.createElement('div'));
+      spyOn(document, 'querySelector').mockReturnValue(document.createElement('div'));
 
       const props = {
         appLockRepository,
@@ -231,7 +233,7 @@ describe('AppLock', () => {
       const appLockRepository = createAppLockRepository(appLockState);
       appLockState.hasPassphrase(false);
       appLockState.isActivatedInPreferences(true);
-      jest.spyOn(document, 'querySelector').mockReturnValue(document.createElement('div'));
+      spyOn(document, 'querySelector').mockReturnValue(document.createElement('div'));
 
       const props = {
         appLockRepository,
@@ -253,7 +255,7 @@ describe('AppLock', () => {
       const appLockState = createAppLockState(createTeamState({enforceAppLock: true, status: 'enabled'}));
       const appLockRepository = createAppLockRepository(appLockState);
       appLockState.hasPassphrase(false);
-      jest.spyOn(document, 'querySelector').mockReturnValue(document.createElement('div'));
+      spyOn(document, 'querySelector').mockReturnValue(document.createElement('div'));
 
       const props = {
         appLockRepository,
@@ -277,7 +279,7 @@ describe('AppLock', () => {
     const appLockRepository = createAppLockRepository(appLockState);
     appLockState.hasPassphrase(true);
     appLockState.isActivatedInPreferences(true);
-    jest.spyOn(document, 'querySelector').mockReturnValue(document.createElement('div'));
+    spyOn(document, 'querySelector').mockReturnValue(document.createElement('div'));
 
     const props = {
       appLockRepository,

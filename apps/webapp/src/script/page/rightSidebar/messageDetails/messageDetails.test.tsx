@@ -18,6 +18,8 @@
  */
 
 import {render, waitFor} from '@testing-library/react';
+import {fn, type Mock} from '@vitest/spy';
+
 import {QualifiedId} from '../../../apiClient/user/qualifiedId';
 
 import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
@@ -47,16 +49,16 @@ const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
 
 type GetDefaultParamsResult = {
   conversationRepository: ConversationRepository;
-  onClose: jest.Mock<any, any, any>;
+  onClose: Mock;
   searchRepository: SearchRepository;
   showReactions: boolean;
   teamRepository: TeamRepository;
-  updateEntity: jest.Mock<any, any, any>;
+  updateEntity: Mock;
 };
 const getDefaultParams = (showReactions: boolean = false): GetDefaultParamsResult => {
   return {
     conversationRepository,
-    onClose: jest.fn(),
+    onClose: fn(),
     searchRepository,
     showReactions,
     teamRepository: {
@@ -67,7 +69,7 @@ const getDefaultParams = (showReactions: boolean = false): GetDefaultParamsResul
         return false;
       },
     } as unknown as TeamRepository,
-    updateEntity: jest.fn(),
+    updateEntity: fn(),
   };
 };
 
@@ -95,7 +97,7 @@ describe('MessageDetails', () => {
     message.timestamp(timestamp);
     message.user(user);
 
-    const findUsersByIds = jest.fn((ids: QualifiedId[]) => {
+    const findUsersByIds = fn((ids: QualifiedId[]) => {
       return ids.map(id => {
         return new User(id.id, 'test-domain.mock', translateForTest);
       });

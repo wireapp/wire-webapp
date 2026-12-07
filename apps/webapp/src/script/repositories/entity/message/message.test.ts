@@ -17,6 +17,8 @@
  *
  */
 
+import {fn} from '@vitest/spy';
+
 import {AssetType} from '../../assets/assetType';
 import {translateForTest} from '../../../util/test/translateForTest';
 
@@ -33,7 +35,7 @@ import {SuperType} from '../../../message/superType';
 describe('Message', () => {
   describe('translation injection', () => {
     it('uses the injected translate function for ephemeral captions', () => {
-      const translate = jest.fn((translationKey: string) => {
+      const translate = fn((translationKey: string) => {
         return `translated:${translationKey}`;
       });
       const message = new Message('message-id', undefined, translate);
@@ -44,7 +46,7 @@ describe('Message', () => {
     });
 
     it('uses the injected translate function for ping captions', () => {
-      const translate = jest.fn((translationKey: string) => {
+      const translate = fn((translationKey: string) => {
         return `translated:${translationKey}`;
       });
       const message = new PingMessage(translate);
@@ -53,7 +55,7 @@ describe('Message', () => {
     });
 
     it('uses the injected translate function for timer update captions', () => {
-      const translate = jest.fn((translationKey: string, substitutions?: Record<string, string | number>) => {
+      const translate = fn((translationKey: string, substitutions?: Record<string, string | number>) => {
         if (translationKey === 'conversationUpdatedTimer') {
           return `translated:${translationKey}:${substitutions?.time}`;
         }

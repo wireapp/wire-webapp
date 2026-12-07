@@ -19,6 +19,8 @@
 
 import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 
+import {fn} from '@vitest/spy';
+
 import {User} from '../../../repositories/entity/user/user';
 import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
@@ -39,8 +41,8 @@ describe('AdminSearchInput', () => {
           clearContent={false}
           eligibleUsers={[eligibleUser]}
           selectedUser={null}
-          onClearContentChange={jest.fn()}
-          onUserSelect={jest.fn()}
+          onClearContentChange={fn()}
+          onUserSelect={fn()}
         />
       </ThemeProvider>,
     );

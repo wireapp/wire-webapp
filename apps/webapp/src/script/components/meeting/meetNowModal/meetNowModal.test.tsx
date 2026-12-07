@@ -19,6 +19,7 @@
 
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {fn, restoreAllMocks, spyOn, type Mock} from '@vitest/spy';
 import ko from 'knockout';
 import {container} from 'tsyringe';
 import {task} from 'true-myth';
@@ -51,52 +52,54 @@ import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 const qualifiedConversation = {id: 'conversation-id', domain: 'example.com'};
 const qualifiedMeetingId = {id: 'meeting-id', domain: 'example.com'};
 
-function createDeferred<T>(): PromiseWithResolvers<T> {
-  return Promise.withResolvers<T>();
-}
-
 type CreateDeferredMeetNowMeetingResult = {
-  meetNowMeeting: jest.Mock<any, any, any>;
+  meetNowMeeting: Mock;
   resolveMeetNowMeeting: (value?: CreateMeetingSuccess) => void;
 };
-const createDeferredMeetNowMeeting = (): CreateDeferredMeetNowMeetingResult => {
-  const deferred = createDeferred<CreateMeetingSuccess>();
+function createDeferredMeetNowMeeting(): CreateDeferredMeetNowMeetingResult {
+  let deferredMeeting: PromiseWithResolvers<CreateMeetingSuccess> | undefined;
 
   return {
-    meetNowMeeting: jest.fn().mockReturnValue(
-      task.tryOrElse(
+    meetNowMeeting: fn(() => {
+      const meeting = (deferredMeeting ??= Promise.withResolvers<CreateMeetingSuccess>());
+
+      return task.tryOrElse(
         () => {
           return meetingSubmitErrors.createFailed;
         },
         () => {
-          return deferred.promise;
+          return meeting.promise;
         },
-      ),
-    ),
+      );
+    }),
     resolveMeetNowMeeting: (
       value: CreateMeetingSuccess = {failedToAdd: [], qualifiedConversation, qualifiedMeetingId},
     ) => {
-      deferred.resolve(value);
+      if (deferredMeeting === undefined) {
+        throw new Error('Expected the meeting submission to have started');
+      }
+
+      deferredMeeting.resolve(value);
     },
   };
-};
+}
 
 const createMainViewModel = (): MainViewModel => {
-  const safeGetConversationById = jest.fn().mockReturnValue(task.resolve({qualifiedId: qualifiedConversation}));
-  const startAudio = jest.fn().mockReturnValue(Promise.resolve(undefined));
+  const safeGetConversationById = fn().mockReturnValue(task.resolve({qualifiedId: qualifiedConversation}));
+  const startAudio = fn().mockReturnValue(Promise.resolve(undefined));
 
   return {
     content: {
       repositories: {
         conversation: {
           safeGetConversationById,
-          hasConversationWith: jest.fn().mockReturnValue(false),
+          hasConversationWith: fn().mockReturnValue(false),
           getAllGroupConversations: () => {
             return [];
           },
         },
         calling: {
-          findCall: jest.fn().mockReturnValue(undefined),
+          findCall: fn().mockReturnValue(undefined),
         },
         search: {
           normalizeQuery: (query: string) => {
@@ -136,15 +139,15 @@ const createMeetingStore = (meetNowMeeting: MeetingStoreState['meetNowMeeting'])
       meetingSeries: [],
       isLoading: false,
       hasLoadError: false,
-      loadMeetings: jest.fn().mockResolvedValue(undefined),
-      scheduleMeeting: jest.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+      loadMeetings: fn().mockResolvedValue(undefined),
+      scheduleMeeting: fn().mockReturnValue(task.resolve({failedToAdd: []})),
       meetNowMeeting,
-      updateMeeting: jest.fn().mockReturnValue(task.resolve({failedToAdd: []})),
-      loadMeetingForEdit: jest.fn().mockReturnValue(task.reject(meetingSubmitErrors.updateFailed)),
-      deleteMeetingForMe: jest.fn().mockReturnValue(task.resolve(undefined)),
-      deleteMeetingForAll: jest.fn().mockReturnValue(task.resolve(undefined)),
-      removeMeetingByQualifiedId: jest.fn(),
-      syncMeetingByQualifiedId: jest.fn().mockReturnValue(task.reject('meetingNotFound')),
+      updateMeeting: fn().mockReturnValue(task.resolve({failedToAdd: []})),
+      loadMeetingForEdit: fn().mockReturnValue(task.reject(meetingSubmitErrors.updateFailed)),
+      deleteMeetingForMe: fn().mockReturnValue(task.resolve(undefined)),
+      deleteMeetingForAll: fn().mockReturnValue(task.resolve(undefined)),
+      removeMeetingByQualifiedId: fn(),
+      syncMeetingByQualifiedId: fn().mockReturnValue(task.reject('meetingNotFound')),
     };
   });
 };
@@ -153,7 +156,7 @@ type SetupContainerMocksResult = {conversationState: ConversationState};
 const setupContainerMocks = (): SetupContainerMocksResult => {
   const selfUser = new User('self-id', 'example.com', translateForTest);
   const conversationState = {
-    findConversation: jest.fn().mockReturnValue(undefined),
+    findConversation: fn().mockReturnValue(undefined),
   } as unknown as ConversationState;
   const userState = {
     self: ko.observable(selfUser),
@@ -170,7 +173,7 @@ const setupContainerMocks = (): SetupContainerMocksResult => {
     }),
   } as unknown as TeamState;
 
-  jest.spyOn(container, 'resolve').mockImplementation(token => {
+  spyOn(container, 'resolve').mockImplementation(token => {
     if (token === ConversationState) {
       return conversationState;
     }
@@ -262,7 +265,7 @@ describe('MeetNowModal', () => {
       useMeetNowModal.getState().close();
       useMeetNowModal.getState().reset();
     });
-    jest.restoreAllMocks();
+    restoreAllMocks();
   });
 
   it('disables browser autocomplete for the meeting title', async () => {
@@ -340,9 +343,8 @@ describe('MeetNowModal', () => {
 
     expect(useMeetNowModal.getState().isOpen).toBe(true);
 
-    resolveMeetNowMeeting();
-
     await act(async () => {
+      resolveMeetNowMeeting();
       await fireAndForgetInvoker.waitUntilAllSettled();
     });
 
@@ -368,9 +370,8 @@ describe('MeetNowModal', () => {
     });
     expect(useMeetNowModal.getState().isOpen).toBe(true);
 
-    resolveMeetNowMeeting();
-
     await act(async () => {
+      resolveMeetNowMeeting();
       await fireAndForgetInvoker.waitUntilAllSettled();
     });
 
@@ -378,7 +379,7 @@ describe('MeetNowModal', () => {
   });
 
   it('shows a title error and does not start the meeting when the title is too long', async () => {
-    const meetNowMeeting = jest.fn().mockReturnValue(task.resolve({failedToAdd: [], qualifiedConversation}));
+    const meetNowMeeting = fn().mockReturnValue(task.resolve({failedToAdd: [], qualifiedConversation}));
     renderMeetNowModal({meetNowMeeting});
 
     act(() => {
@@ -400,9 +401,8 @@ describe('MeetNowModal', () => {
     await openModalWithTitle('Standup');
     await submitForm();
 
-    resolveMeetNowMeeting();
-
     await act(async () => {
+      resolveMeetNowMeeting();
       await fireAndForgetInvoker.waitUntilAllSettled();
     });
 

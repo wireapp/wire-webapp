@@ -18,6 +18,7 @@
  */
 
 import {render, screen, fireEvent} from '@testing-library/react';
+import {fn, type Mock} from '@vitest/spy';
 import ko from 'knockout';
 
 import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
@@ -44,14 +45,14 @@ const rootContextValue = createRootContextValueForTest({
 const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
 
 type GetDefaultParamsResult = {
-  onClose: jest.Mock<any, any, any>;
-  onGoBack: jest.Mock<any, any, any>;
+  onClose: Mock;
+  onGoBack: Mock;
   repositories: ViewModelRepositories;
 };
 const getDefaultParams = (): GetDefaultParamsResult => {
   return {
-    onClose: jest.fn(),
-    onGoBack: jest.fn(),
+    onClose: fn(),
+    onGoBack: fn(),
     repositories: {} as ViewModelRepositories,
   };
 };
@@ -78,7 +79,7 @@ describe('Notifications', () => {
   it('sets the correct new value on the ative conversation', () => {
     const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
     const conversationRepository = {
-      setNotificationState: jest.fn(),
+      setNotificationState: fn(),
     } as Partial<ConversationRepository>;
     const defaultProps = getDefaultParams();
     render(

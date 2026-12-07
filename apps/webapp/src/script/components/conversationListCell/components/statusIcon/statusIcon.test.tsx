@@ -17,6 +17,8 @@
  *
  */
 
+import {spyOn} from '@vitest/spy';
+
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
 import {act, render, screen} from '@testing-library/react';
 
@@ -64,7 +66,7 @@ describe('StatusIcon', () => {
     const mentionMessage = new ContentMessage(createUuid(), translateForTest);
     mentionMessage.user(sender);
     mentionMessage.timestamp(1);
-    jest.spyOn(mentionMessage, 'isUserMentioned').mockReturnValue(true);
+    spyOn(mentionMessage, 'isUserMentioned').mockReturnValue(true);
 
     render(<StatusIcon conversation={conversation} />, {wrapper: rootProviderWrapper});
 

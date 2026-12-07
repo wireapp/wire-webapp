@@ -19,6 +19,7 @@
 
 import {fireEvent, render, type RenderResult} from '@testing-library/react';
 
+import {fn, type Mock} from '@vitest/spy';
 import {VIDEO_STATE} from '@wireapp/avs';
 
 import {Participant} from '../../repositories/calling/participant';
@@ -48,17 +49,17 @@ const createParticipant = (name: string): Participant => {
 
 const createMediaStream = (): MediaStream => {
   return {
-    getVideoTracks: jest.fn(() => {
+    getVideoTracks: fn(() => {
       return [];
     }),
   } as unknown as MediaStream;
 };
 
-type CreateProcessedVideoStreamResult = {stream: MediaStream; release: jest.Mock<any, any, any>};
+type CreateProcessedVideoStreamResult = {stream: MediaStream; release: Mock};
 const createProcessedVideoStream = (stream: MediaStream): CreateProcessedVideoStreamResult => {
   return {
     stream,
-    release: jest.fn(),
+    release: fn(),
   };
 };
 
@@ -76,7 +77,7 @@ const renderComponent = ({
       selfParticipant={selfParticipant}
       participantCount={1}
       isMaximized={false}
-      onTileDoubleClick={jest.fn()}
+      onTileDoubleClick={fn()}
     />,
     {wrapper: rootProviderWrapper},
   );

@@ -17,6 +17,8 @@
  *
  */
 
+import {fn, type Mocked} from '@vitest/spy';
+
 import {ConversationRepository} from '../../conversation/conversationRepository';
 import {EventBuilder} from '../../conversation/eventBuilder/eventBuilder';
 import {Conversation} from '../../entity/conversation';
@@ -32,14 +34,14 @@ import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList
 function buildServiceMiddleware(): readonly [
   ServiceMiddleware,
   {
-    readonly conversationRepository: jest.Mocked<ConversationRepository>;
-    readonly userRepository: jest.Mocked<UserRepository>;
+    readonly conversationRepository: Mocked<ConversationRepository>;
+    readonly userRepository: Mocked<UserRepository>;
     readonly selfUser: User;
   },
 ] {
   const selfUser = new User(createUuid(), '', translateForTest);
-  const conversationRepository = {getConversationById: jest.fn()} as unknown as jest.Mocked<ConversationRepository>;
-  const userRepository = {getUsersById: jest.fn()} as unknown as jest.Mocked<UserRepository>;
+  const conversationRepository = {getConversationById: fn()} as unknown as Mocked<ConversationRepository>;
+  const userRepository = {getUsersById: fn()} as unknown as Mocked<UserRepository>;
 
   return [
     new ServiceMiddleware(conversationRepository, userRepository, selfUser),

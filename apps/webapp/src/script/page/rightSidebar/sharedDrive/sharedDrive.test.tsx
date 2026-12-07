@@ -19,6 +19,8 @@
 
 import {render} from '@testing-library/react';
 
+import {fn} from '@vitest/spy';
+
 import {SharedDrive} from './sharedDrive';
 
 import {CONVERSATION_CELLS_STATE} from '../../../apiClient/conversation/conversation';
@@ -65,7 +67,7 @@ describe('SharedDrive', () => {
     conversation.participating_user_ets([editor, viewer]);
 
     const {getAllByText, getByTestId, getByText} = render(
-      <SharedDrive activeConversation={conversation} onBack={jest.fn()} onClose={jest.fn()} />,
+      <SharedDrive activeConversation={conversation} onBack={fn()} onClose={fn()} />,
       {wrapper: rootProviderWrapper},
     );
 
@@ -85,7 +87,7 @@ describe('SharedDrive', () => {
     conversation.teamId = 'conversation-team';
     conversation.selfUser(createUser({id: 'self-user', name: 'Self user', teamId: 'conversation-team'}));
 
-    const view = render(<SharedDrive activeConversation={conversation} onBack={jest.fn()} onClose={jest.fn()} />, {
+    const view = render(<SharedDrive activeConversation={conversation} onBack={fn()} onClose={fn()} />, {
       wrapper: offboardingRootProviderWrapper,
     });
 
@@ -100,7 +102,7 @@ describe('SharedDrive', () => {
     conversation.teamId = 'conversation-team';
     conversation.selfUser(createUser({id: 'self-user', name: 'Self user', teamId: 'conversation-team'}));
 
-    const view = render(<SharedDrive activeConversation={conversation} onBack={jest.fn()} onClose={jest.fn()} />, {
+    const view = render(<SharedDrive activeConversation={conversation} onBack={fn()} onClose={fn()} />, {
       wrapper: rootProviderWrapper,
     });
 
@@ -114,7 +116,7 @@ describe('SharedDrive', () => {
     conversation.selfUser(createUser({id: 'self-user', name: 'Self user', teamId: 'team-a'}));
     conversation.participating_user_ets([createUser({id: 'editor', name: 'Team B editor', teamId: 'team-b'})]);
 
-    const view = render(<SharedDrive activeConversation={conversation} onBack={jest.fn()} onClose={jest.fn()} />, {
+    const view = render(<SharedDrive activeConversation={conversation} onBack={fn()} onClose={fn()} />, {
       wrapper: offboardingRootProviderWrapper,
     });
 
@@ -128,10 +130,9 @@ describe('SharedDrive', () => {
     participant.username('long-participant-handle');
     conversation.participating_user_ets([participant]);
 
-    const {getByText} = render(
-      <SharedDrive activeConversation={conversation} onBack={jest.fn()} onClose={jest.fn()} />,
-      {wrapper: rootProviderWrapper},
-    );
+    const {getByText} = render(<SharedDrive activeConversation={conversation} onBack={fn()} onClose={fn()} />, {
+      wrapper: rootProviderWrapper,
+    });
 
     expect(getByText('@long-participant-handle')).toHaveAttribute('title', '@long-participant-handle');
   });
@@ -147,10 +148,9 @@ describe('SharedDrive', () => {
     service.type = UserType.BOT;
     conversation.participating_user_ets([app, service]);
 
-    const {queryByText} = render(
-      <SharedDrive activeConversation={conversation} onBack={jest.fn()} onClose={jest.fn()} />,
-      {wrapper: rootProviderWrapper},
-    );
+    const {queryByText} = render(<SharedDrive activeConversation={conversation} onBack={fn()} onClose={fn()} />, {
+      wrapper: rootProviderWrapper,
+    });
 
     expect(queryByText('App')).not.toBeInTheDocument();
     expect(queryByText('Service')).not.toBeInTheDocument();

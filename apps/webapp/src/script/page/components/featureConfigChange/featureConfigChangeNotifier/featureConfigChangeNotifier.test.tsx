@@ -18,6 +18,8 @@
  */
 
 import {act, render, waitFor} from '@testing-library/react';
+import {spyOn} from '@vitest/spy';
+
 import {FEATURE_STATUS, FEATURE_KEY, FeatureList} from '../../../../apiClient/team/feature/featureList.types';
 import {Runtime} from '../../../../commons/util/runtime';
 
@@ -35,14 +37,14 @@ import {FeatureConfigChangeNotifier} from './featureConfigChangeNotifier';
 setStrings({en});
 
 describe('FeatureConfigChangeNotifier', () => {
-  const showModalSpy = jest.spyOn(PrimaryModal, 'show');
+  const showModalSpy = spyOn(PrimaryModal, 'show');
   const rootProviderWrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate: translate}));
 
   beforeEach(() => {
     showModalSpy.mockClear();
     localStorage.clear();
-    jest.spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
-    jest.spyOn(Runtime, 'isWindows').mockReturnValue(true);
+    spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
+    spyOn(Runtime, 'isWindows').mockReturnValue(true);
   });
 
   const baseConfig: FeatureList = {

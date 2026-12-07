@@ -19,6 +19,7 @@
 
 import {render} from '@testing-library/react';
 
+import {fn} from '@vitest/spy';
 import {Availability} from '@wireapp/protocol-messaging';
 
 import {Participant} from '../../../repositories/calling/participant';
@@ -83,7 +84,7 @@ describe('CallParticipantsListItem', () => {
   it('should render participant user avatar', () => {
     const participant = createMockParticipant({});
     const {getByTestId} = render(
-      <CallParticipantsListItem showContextMenu onContextMenu={jest.fn()} callParticipant={participant} />,
+      <CallParticipantsListItem showContextMenu onContextMenu={fn()} callParticipant={participant} />,
       {wrapper: rootProviderWrapper},
     );
 
@@ -98,7 +99,7 @@ describe('CallParticipantsListItem', () => {
     });
 
     const {getByText} = render(
-      <CallParticipantsListItem showContextMenu onContextMenu={jest.fn()} callParticipant={participant} />,
+      <CallParticipantsListItem showContextMenu onContextMenu={fn()} callParticipant={participant} />,
       {wrapper: rootProviderWrapper},
     );
 
@@ -109,7 +110,7 @@ describe('CallParticipantsListItem', () => {
     const selfParticipant = createMockParticipant({isSelfUser: true});
 
     const {getByText} = render(
-      <CallParticipantsListItem showContextMenu onContextMenu={jest.fn()} callParticipant={selfParticipant} />,
+      <CallParticipantsListItem showContextMenu onContextMenu={fn()} callParticipant={selfParticipant} />,
       {wrapper: rootProviderWrapper},
     );
 
@@ -124,7 +125,7 @@ describe('CallParticipantsListItem', () => {
     });
 
     const {getByTestId} = render(
-      <CallParticipantsListItem showContextMenu onContextMenu={jest.fn()} callParticipant={selfParticipant} />,
+      <CallParticipantsListItem showContextMenu onContextMenu={fn()} callParticipant={selfParticipant} />,
       {wrapper: rootProviderWrapper},
     );
 
@@ -134,7 +135,7 @@ describe('CallParticipantsListItem', () => {
 
   it('should open context menu on user item click', () => {
     const participant = createMockParticipant({});
-    const onContextMenu = jest.fn();
+    const onContextMenu = fn();
     const {getByTestId} = render(
       <CallParticipantsListItem showContextMenu onContextMenu={onContextMenu} callParticipant={participant} />,
       {wrapper: rootProviderWrapper},
@@ -148,7 +149,7 @@ describe('CallParticipantsListItem', () => {
 
   it('should not open context menu when user is in unestablished audio state', () => {
     const participant = createMockParticipant({isAudioEstablished: false});
-    const onContextMenu = jest.fn();
+    const onContextMenu = fn();
     const {getByTestId} = render(
       <CallParticipantsListItem showContextMenu onContextMenu={onContextMenu} callParticipant={participant} />,
       {wrapper: rootProviderWrapper},
@@ -162,7 +163,7 @@ describe('CallParticipantsListItem', () => {
 
   it('should show "connecting..." text if user is in unestablishd audio state', () => {
     const participant = createMockParticipant({isAudioEstablished: false});
-    const onContextMenu = jest.fn();
+    const onContextMenu = fn();
     const {getByText} = render(
       <CallParticipantsListItem showContextMenu onContextMenu={onContextMenu} callParticipant={participant} />,
       {wrapper: rootProviderWrapper},

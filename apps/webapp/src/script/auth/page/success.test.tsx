@@ -17,6 +17,7 @@
  *
  */
 
+import {clearAllMocks, fn, spyOn, type MockInstance} from '@vitest/spy';
 import {ReactElement} from 'react';
 
 import {fireEvent, type RenderResult} from '@testing-library/react';
@@ -31,22 +32,22 @@ import * as urlUtil from '../util/urlUtil';
 import * as browserLocationModule from '../../navigation/browserLocation';
 
 describe('Success', () => {
-  let replaceLocationMock: jest.SpiedFunction<typeof browserLocationModule.replaceBrowserLocation>;
+  let replaceLocationMock: MockInstance<typeof browserLocationModule.replaceBrowserLocation>;
 
   beforeEach(() => {
-    jest.spyOn(trackingUtil, 'trackTelemetryPageView').mockImplementation(jest.fn());
-    jest.spyOn(trackingUtil, 'resetTelemetrySession').mockImplementation(jest.fn());
-    jest.spyOn(urlUtil, 'pathWithParams').mockImplementation((url: string) => {
+    spyOn(trackingUtil, 'trackTelemetryPageView').mockImplementation(fn());
+    spyOn(trackingUtil, 'resetTelemetrySession').mockImplementation(fn());
+    spyOn(urlUtil, 'pathWithParams').mockImplementation((url: string) => {
       return url;
     });
-    replaceLocationMock = jest.spyOn(browserLocationModule, 'replaceBrowserLocation').mockImplementation(() => {
+    replaceLocationMock = spyOn(browserLocationModule, 'replaceBrowserLocation').mockImplementation(() => {
       return undefined;
     });
   });
 
   afterEach(() => {
     replaceLocationMock.mockRestore();
-    jest.clearAllMocks();
+    clearAllMocks();
   });
 
   const renderComponent = (component: ReactElement): RenderResult => {

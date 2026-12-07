@@ -17,6 +17,8 @@
  *
  */
 
+import {fn, type Mock, type Mocked} from '@vitest/spy';
+
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 
 import {PrimaryModal} from '../../components/modals/primaryModal';
@@ -30,19 +32,17 @@ import type {ConversationService} from './conversationService';
 import {Conversation} from '../entity/conversation';
 
 type ConversationStateHandlerTestSetup = {
-  conversationService: jest.Mocked<Pick<ConversationService, 'deleteConversationCode' | 'putConversationAccess'>>;
+  conversationService: Mocked<Pick<ConversationService, 'deleteConversationCode' | 'putConversationAccess'>>;
   translate: Translate;
   handler: ConversationStateHandler;
 };
 
 function buildHandler(): ConversationStateHandlerTestSetup {
-  const conversationService: jest.Mocked<
-    Pick<ConversationService, 'deleteConversationCode' | 'putConversationAccess'>
-  > = {
-    deleteConversationCode: jest.fn(),
-    putConversationAccess: jest.fn(),
+  const conversationService: Mocked<Pick<ConversationService, 'deleteConversationCode' | 'putConversationAccess'>> = {
+    deleteConversationCode: fn(),
+    putConversationAccess: fn(),
   };
-  const translate = jest.fn((key: Parameters<Translate>[0]) => {
+  const translate = fn((key: Parameters<Translate>[0]) => {
     return `translated:${key}`;
   }) as Translate;
   const handler = new ConversationStateHandler(conversationService as unknown as ConversationService, translate);
@@ -52,7 +52,7 @@ function buildHandler(): ConversationStateHandlerTestSetup {
 
 function buildConversation(inTeam: boolean): Conversation {
   const conversation = new Conversation('conversation-id', 'wire.com', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
-  (conversation as any).inTeam = jest.fn(() => {
+  (conversation as any).inTeam = fn(() => {
     return inTeam;
   });
   return conversation;
@@ -60,10 +60,10 @@ function buildConversation(inTeam: boolean): Conversation {
 
 describe('ConversationStateHandler', () => {
   const originalPrimaryModalShow = PrimaryModal.show;
-  let primaryModalShow: jest.Mock;
+  let primaryModalShow: Mock;
 
   beforeEach(() => {
-    primaryModalShow = jest.fn();
+    primaryModalShow = fn();
     PrimaryModal.show = primaryModalShow;
   });
 

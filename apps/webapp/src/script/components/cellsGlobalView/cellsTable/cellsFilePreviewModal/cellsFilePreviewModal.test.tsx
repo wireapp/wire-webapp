@@ -17,6 +17,7 @@
  *
  */
 
+import {fn} from '@vitest/spy';
 import {ReactNode, type FunctionComponent} from 'react';
 
 import {act, render, screen} from '@testing-library/react';
@@ -103,8 +104,8 @@ const FakeFilePreviewProvider: FunctionComponent<{
     id: 'preview-context-id',
     selectedFile: {...selectedFile, selfUserDriveRole},
     isEditMode: true,
-    handleOpenFile: jest.fn(),
-    handleCloseFile: jest.fn(),
+    handleOpenFile: fn(),
+    handleCloseFile: fn(),
   };
 
   return <CellsFilePreviewModalContext.Provider value={value}>{children}</CellsFilePreviewModalContext.Provider>;
@@ -113,7 +114,7 @@ const FakeFilePreviewProvider: FunctionComponent<{
 describe('CellsFilePreviewModal', () => {
   beforeEach(() => {
     container.registerInstance(CellsRepository, {
-      getNode: jest.fn().mockResolvedValue({
+      getNode: fn().mockResolvedValue({
         EditorURLs: {
           collabora: {
             ExpiresAt: '1000',

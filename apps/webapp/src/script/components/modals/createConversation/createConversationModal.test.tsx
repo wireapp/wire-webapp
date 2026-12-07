@@ -18,6 +18,7 @@
 
 import {act, fireEvent, render} from '@testing-library/react';
 import {isNull} from '@sindresorhus/is';
+import {fn, spyOn, type MockInstance} from '@vitest/spy';
 import ko from 'knockout';
 import {container as serviceContainer, type InjectionToken} from 'tsyringe';
 
@@ -45,7 +46,7 @@ type RenderCreateConversationModalOptions = {
   readonly conversationCreationStep: ConversationCreationStep;
 };
 
-function stubCreateConversationModalDependencies(): jest.SpyInstance {
+function stubCreateConversationModalDependencies(): MockInstance {
   const selfUser = new User('self-user-id', 'example.com', translateForTest);
   const userState = {
     connectedUsers: ko.pureComputed(() => {
@@ -85,7 +86,7 @@ function stubCreateConversationModalDependencies(): jest.SpyInstance {
   const originalContainerResolve: (token: InjectionToken<unknown>, ...resolutionContext: unknown[]) => unknown =
     serviceContainer.resolve.bind(serviceContainer);
 
-  return jest.spyOn(serviceContainer, 'resolve').mockImplementation((token, ...resolutionContext: unknown[]) => {
+  return spyOn(serviceContainer, 'resolve').mockImplementation((token, ...resolutionContext: unknown[]) => {
     if (token === TeamState) {
       return teamState as unknown as TeamState;
     }
@@ -165,7 +166,7 @@ describe('CreateConversationModal submission lifecycle', () => {
         qualifiedId: {id: 'conversation-id', domain: 'example.com'},
       } as unknown as Conversation;
       const pendingCreation = Promise.withResolvers<typeof createdConversation>();
-      const createGroupConversation = jest.fn(() => {
+      const createGroupConversation = fn(() => {
         return pendingCreation.promise;
       });
       const {getByRole} = renderCreateConversationModal({
@@ -203,7 +204,7 @@ describe('CreateConversationModal submission lifecycle', () => {
   it(
     'blocks close, Escape, backdrop dismissal, and backwards navigation before React rerenders',
     withIsolatedCreateConversationModalTest(() => {
-      const createGroupConversation = jest.fn(async () => {
+      const createGroupConversation = fn(async () => {
         return {qualifiedId: {id: 'conversation-id', domain: 'example.com'}} as unknown as Conversation;
       });
       const {baseElement, getByRole} = renderCreateConversationModal({
@@ -250,7 +251,7 @@ describe('CreateConversationModal submission lifecycle', () => {
   it(
     'keeps discard confirmation actions and Escape from changing the modal during submission',
     withIsolatedCreateConversationModalTest(() => {
-      const createGroupConversation = jest.fn(async () => {
+      const createGroupConversation = fn(async () => {
         return {qualifiedId: {id: 'conversation-id', domain: 'example.com'}} as unknown as Conversation;
       });
       const {getByRole} = renderCreateConversationModal({

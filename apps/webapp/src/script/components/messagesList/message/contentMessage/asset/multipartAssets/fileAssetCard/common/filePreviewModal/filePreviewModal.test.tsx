@@ -9,6 +9,7 @@
  */
 
 import {render, screen, type RenderResult} from '@testing-library/react';
+import {fn} from '@vitest/spy';
 import {container} from 'tsyringe';
 
 import {
@@ -32,7 +33,7 @@ const defaultProps = {
   senderName: 'Sender',
   timestamp: 1700000000000,
   isOpen: true,
-  onClose: jest.fn(),
+  onClose: fn(),
   isLoading: false,
   isError: false,
 };

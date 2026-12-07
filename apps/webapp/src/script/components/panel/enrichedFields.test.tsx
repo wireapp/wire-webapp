@@ -18,6 +18,8 @@
  */
 
 import {render, waitFor} from '@testing-library/react';
+import {fn, spyOn} from '@vitest/spy';
+
 import type {RichInfo} from '../../apiClient/user/richInfo';
 
 import {User} from '../../repositories/entity/user/user';
@@ -49,7 +51,7 @@ const richInfo: Partial<RichInfo> = {
 
 const createRichProfileRepository = (): RichProfileRepository => {
   const richProfileRepository = new RichProfileRepository();
-  jest.spyOn(richProfileRepository, 'getUserRichProfile').mockImplementation(() => {
+  spyOn(richProfileRepository, 'getUserRichProfile').mockImplementation(() => {
     return Promise.resolve(richInfo as RichInfo);
   });
   return richProfileRepository;
@@ -130,7 +132,7 @@ describe('EnrichedFields', () => {
   it('calls the `onFieldsLoaded` function when fields are loaded', async () => {
     const richProfileRepository = createRichProfileRepository();
     const user = new User(createUuid(), '', translateForTest);
-    const onFieldsLoaded = jest.fn();
+    const onFieldsLoaded = fn();
 
     const props = {onFieldsLoaded, richProfileRepository, user};
 

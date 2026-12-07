@@ -19,6 +19,8 @@
 
 import {render} from '@testing-library/react';
 import {isNull} from '@sindresorhus/is';
+import {spyOn} from '@vitest/spy';
+
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
 import {Maybe} from 'true-myth';
 
@@ -73,7 +75,7 @@ function withE2EIConfiguration(testFunction: TranslationTestFunction): IsolatedT
         },
       },
     };
-    const configSpy = jest.spyOn(Config, 'getConfig').mockReturnValue(configWithTestValues);
+    const configSpy = spyOn(Config, 'getConfig').mockReturnValue(configWithTestValues);
 
     try {
       await testFunction();

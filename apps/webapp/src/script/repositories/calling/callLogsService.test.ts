@@ -18,6 +18,7 @@
  */
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
+import {fn} from '@vitest/spy';
 import {result, task} from 'true-myth';
 
 import {
@@ -29,9 +30,11 @@ import {
 
 describe('callLogsService', () => {
   it.each([false, true])('uses multipart field file and force=%s', async force => {
-    const transport = jest.fn<ReturnType<CallLogsTransport>, Parameters<CallLogsTransport>>(() => {
-      return task.reject({status: 502});
-    });
+    const transport = fn<(...invocationArguments: Parameters<CallLogsTransport>) => ReturnType<CallLogsTransport>>(
+      () => {
+        return task.reject({status: 502});
+      },
+    );
     const file = new File(['log data'], 'Wire-c44a.log');
     const result = await createCallLogsService(transport).sendCallLogs(file, {force});
     const request = transport.mock.calls[0][0];
@@ -85,7 +88,7 @@ const report = {
 
 describe('HTTP call log upload', () => {
   it.each([false, true])('uploads the file to the configured server with force=%s', async force => {
-    const fetchRequest = jest.fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>(() => {
+    const fetchRequest = fn<(...invocationArguments: Parameters<typeof fetch>) => ReturnType<typeof fetch>>(() => {
       return Promise.resolve({
         status: 200,
         json: () => {
@@ -107,7 +110,7 @@ describe('HTTP call log upload', () => {
   });
 
   it.each([400, 409, 413, 422, 500, 502])('preserves HTTP %s without retrying', async status => {
-    const fetchRequest = jest.fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>(() => {
+    const fetchRequest = fn<(...invocationArguments: Parameters<typeof fetch>) => ReturnType<typeof fetch>>(() => {
       return Promise.resolve({status} as Response);
     });
     const uploaded = await createHttpCallLogsService('https://localhost:8080', fetchRequest).sendCallLogs(
@@ -119,7 +122,7 @@ describe('HTTP call log upload', () => {
   });
 
   it.each([{status: 'exported'}, {...report, bytes: -1}])('rejects an invalid success report', async body => {
-    const fetchRequest = jest.fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>(() => {
+    const fetchRequest = fn<(...invocationArguments: Parameters<typeof fetch>) => ReturnType<typeof fetch>>(() => {
       return Promise.resolve({
         status: 200,
         json: () => {
@@ -136,7 +139,7 @@ describe('HTTP call log upload', () => {
   });
 
   it('handles a connection failure without retrying', async () => {
-    const fetchRequest = jest.fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>(() => {
+    const fetchRequest = fn<(...invocationArguments: Parameters<typeof fetch>) => ReturnType<typeof fetch>>(() => {
       return Promise.reject(new Error('connection failed'));
     });
     expect(

@@ -17,6 +17,7 @@
  *
  */
 
+import {clearAllMocks, fn, type Mock, type Mocked} from '@vitest/spy';
 import {ReactNode} from 'react';
 
 import {
@@ -63,19 +64,19 @@ describe('CellsMoveNodeModal', () => {
     Uuid: 'destination-folder',
     Path: 'wire-cells-web/destination',
   } as RestNode;
-  let cellsRepository: jest.Mocked<CellsRepository>;
-  let onClose: jest.Mock;
-  let navigateToPath: jest.Mock;
+  let cellsRepository: Mocked<CellsRepository>;
+  let onClose: Mock;
+  let navigateToPath: Mock;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    clearAllMocks();
     cellsRepository = {
-      getAllNodes: jest.fn().mockResolvedValue({Nodes: []}),
-      moveNode: jest.fn().mockResolvedValue(undefined),
-      createFolder: jest.fn().mockResolvedValue(undefined),
-    } as unknown as jest.Mocked<CellsRepository>;
-    onClose = jest.fn();
-    navigateToPath = jest.fn();
+      getAllNodes: fn().mockResolvedValue({Nodes: []}),
+      moveNode: fn().mockResolvedValue(undefined),
+      createFolder: fn().mockResolvedValue(undefined),
+    } as unknown as Mocked<CellsRepository>;
+    onClose = fn();
+    navigateToPath = fn();
   });
 
   type RenderMoveModalResult = {

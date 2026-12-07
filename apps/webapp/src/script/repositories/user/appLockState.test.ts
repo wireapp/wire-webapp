@@ -17,6 +17,8 @@
  *
  */
 
+import {restoreAllMocks, spyOn, type MockInstance} from '@vitest/spy';
+
 import {FEATURE_STATUS} from '../../apiClient/team/feature/featureList.types';
 import {container} from 'tsyringe';
 
@@ -36,20 +38,20 @@ describe('AppLockState', () => {
 
   let appLockState: AppLockState;
   let teamState: TeamState;
-  let configSpy: jest.SpyInstance;
-  let desktopConfigSpy: jest.SpyInstance;
+  let configSpy: MockInstance;
+  let desktopConfigSpy: MockInstance;
 
   beforeEach(() => {
     teamState = container.resolve(TeamState);
     appLockState = new AppLockState(teamState);
-    configSpy = jest.spyOn(Config, 'getConfig').mockReturnValue(createConfigWithMdmEnabled(false));
-    desktopConfigSpy = jest.spyOn(Config, 'getDesktopConfig').mockReturnValue(undefined);
+    configSpy = spyOn(Config, 'getConfig').mockReturnValue(createConfigWithMdmEnabled(false));
+    desktopConfigSpy = spyOn(Config, 'getDesktopConfig').mockReturnValue(undefined);
   });
 
   afterEach(() => {
     configSpy.mockRestore();
     desktopConfigSpy.mockRestore();
-    jest.restoreAllMocks();
+    restoreAllMocks();
   });
 
   describe('isAppLockEnabled', () => {
@@ -123,8 +125,8 @@ describe('AppLockState', () => {
             },
           });
           // Mock teamState for this group
-          jest.spyOn(teamState, 'isTeam').mockReturnValue(true);
-          jest.spyOn(teamState, 'teamFeatures').mockReturnValue({
+          spyOn(teamState, 'isTeam').mockReturnValue(true);
+          spyOn(teamState, 'teamFeatures').mockReturnValue({
             appLock: {
               status: FEATURE_STATUS.ENABLED,
               config: {
@@ -143,7 +145,7 @@ describe('AppLockState', () => {
 
         it('should disable app lock even when enforced by team', () => {
           // Override enforceAppLock for this specific test
-          jest.spyOn(teamState, 'teamFeatures').mockReturnValue({
+          spyOn(teamState, 'teamFeatures').mockReturnValue({
             appLock: {
               status: FEATURE_STATUS.ENABLED,
               config: {
@@ -166,8 +168,8 @@ describe('AppLockState', () => {
             },
           });
           // Ensure teamState is properly mocked
-          jest.spyOn(teamState, 'isTeam').mockReturnValue(false);
-          jest.spyOn(teamState, 'teamFeatures').mockReturnValue({
+          spyOn(teamState, 'isTeam').mockReturnValue(false);
+          spyOn(teamState, 'teamFeatures').mockReturnValue({
             appLock: {
               status: FEATURE_STATUS.DISABLED,
               config: {enforceAppLock: false, inactivityTimeoutSecs: 10},
@@ -193,8 +195,8 @@ describe('AppLockState', () => {
           desktopConfigSpy.mockReturnValue({
             version: '1.0',
           }); // Ensure teamState is properly mocked
-          jest.spyOn(teamState, 'isTeam').mockReturnValue(false);
-          jest.spyOn(teamState, 'teamFeatures').mockReturnValue({
+          spyOn(teamState, 'isTeam').mockReturnValue(false);
+          spyOn(teamState, 'teamFeatures').mockReturnValue({
             appLock: {
               status: FEATURE_STATUS.DISABLED,
               config: {enforceAppLock: false, inactivityTimeoutSecs: 10},
@@ -213,8 +215,8 @@ describe('AppLockState', () => {
         beforeEach(() => {
           desktopConfigSpy.mockReturnValue(undefined);
           // Ensure teamState is properly mocked
-          jest.spyOn(teamState, 'isTeam').mockReturnValue(false);
-          jest.spyOn(teamState, 'teamFeatures').mockReturnValue({
+          spyOn(teamState, 'isTeam').mockReturnValue(false);
+          spyOn(teamState, 'teamFeatures').mockReturnValue({
             appLock: {
               status: FEATURE_STATUS.DISABLED,
               config: {enforceAppLock: false, inactivityTimeoutSecs: 10},
@@ -233,8 +235,8 @@ describe('AppLockState', () => {
     describe('edge cases', () => {
       beforeEach(() => {
         // Ensure teamState is properly mocked for all edge case tests
-        jest.spyOn(teamState, 'isTeam').mockReturnValue(false);
-        jest.spyOn(teamState, 'teamFeatures').mockReturnValue({
+        spyOn(teamState, 'isTeam').mockReturnValue(false);
+        spyOn(teamState, 'teamFeatures').mockReturnValue({
           appLock: {
             status: FEATURE_STATUS.DISABLED,
             config: {enforceAppLock: false, inactivityTimeoutSecs: 10},
@@ -302,8 +304,8 @@ describe('AppLockState', () => {
     describe('isAppLockActivated', () => {
       beforeEach(() => {
         // Ensure teamState is properly mocked
-        jest.spyOn(teamState, 'isTeam').mockReturnValue(false);
-        jest.spyOn(teamState, 'teamFeatures').mockReturnValue({
+        spyOn(teamState, 'isTeam').mockReturnValue(false);
+        spyOn(teamState, 'teamFeatures').mockReturnValue({
           appLock: {
             status: FEATURE_STATUS.DISABLED,
             config: {enforceAppLock: false, inactivityTimeoutSecs: 10},

@@ -19,6 +19,8 @@
 
 import {render} from '@testing-library/react';
 
+import {fn, spyOn} from '@vitest/spy';
+
 import {Runtime} from '../../../commons/util/runtime';
 
 import {troubleshooterFeatureToggleName} from '../../../featureToggles/startupFeatureToggleNames';
@@ -32,17 +34,17 @@ import {Preferences} from './preferences';
 
 describe('Preferences', () => {
   const defaultParams = {
-    teamRepository: {getTeam: jest.fn()},
-    preferenceNotificationRepository: {getNotifications: jest.fn()},
-    onPreferenceItemClick: jest.fn(),
+    teamRepository: {getTeam: fn()},
+    preferenceNotificationRepository: {getNotifications: fn()},
+    onPreferenceItemClick: fn(),
   };
   const rootProviderWrapper = createRootProviderWrapperForTest(
     createRootContextValueForTest({translate: translateForTest}),
   );
 
   it('renders the right preferences items', () => {
-    jest.spyOn(Runtime, 'isDesktopApp').mockReturnValue(false);
-    jest.spyOn(Runtime, 'isSupportingLegacyCalling').mockReturnValue(false);
+    spyOn(Runtime, 'isDesktopApp').mockReturnValue(false);
+    spyOn(Runtime, 'isSupportingLegacyCalling').mockReturnValue(false);
     const {getByText, queryByText} = render(<Preferences {...defaultParams} />, {wrapper: rootProviderWrapper});
     expect(getByText('preferencesAccount')).not.toBeNull();
     expect(getByText('preferencesDevices')).not.toBeNull();
@@ -67,16 +69,16 @@ describe('Preferences', () => {
   });
 
   it('renders the a/v section in a desktop app', () => {
-    jest.spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
-    jest.spyOn(Runtime, 'isSupportingLegacyCalling').mockReturnValue(true);
+    spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
+    spyOn(Runtime, 'isSupportingLegacyCalling').mockReturnValue(true);
     const {queryByText} = render(<Preferences {...defaultParams} />, {wrapper: rootProviderWrapper});
     expect(queryByText('preferencesAV')).not.toBeNull();
     expect(queryByText('preferencesAbout')).not.toBeNull();
   });
 
   it('renders the about section in a web app', () => {
-    jest.spyOn(Runtime, 'isDesktopApp').mockReturnValue(false);
-    jest.spyOn(Runtime, 'isSupportingLegacyCalling').mockReturnValue(false);
+    spyOn(Runtime, 'isDesktopApp').mockReturnValue(false);
+    spyOn(Runtime, 'isSupportingLegacyCalling').mockReturnValue(false);
     const {queryByText} = render(<Preferences {...defaultParams} />, {wrapper: rootProviderWrapper});
     expect(queryByText('preferencesAV')).toBeNull();
     expect(queryByText('preferencesAbout')).not.toBeNull();

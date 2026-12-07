@@ -18,6 +18,7 @@
  */
 
 import {render} from '@testing-library/react';
+import {fn} from '@vitest/spy';
 import {noop} from 'noop-esm';
 import {ConnectionStatus} from '../../../apiClient/connection/connectionStatus';
 import {CONVERSATION_TYPE} from '../../../apiClient/conversation/conversation';
@@ -76,7 +77,7 @@ describe('ReadOnlyConversationMessage', () => {
       false,
     );
 
-    const reloadAppMock = jest.fn();
+    const reloadAppMock = fn();
 
     const {getByText} = render(
       withTheme(<ReadOnlyConversationMessage reloadApp={reloadAppMock} conversation={conversation} />),

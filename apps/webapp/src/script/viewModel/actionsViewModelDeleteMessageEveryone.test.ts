@@ -16,25 +16,27 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
+
 import {PrimaryModal} from '../components/modals/primaryModal';
 import {ActionsViewModel} from './actionsViewModel';
 import {translateForTest} from '../util/test/translateForTest';
 
 describe('ActionsViewModel.deleteMessageEveryone', () => {
   afterEach(() => {
-    jest.restoreAllMocks();
+    restoreAllMocks();
   });
 
   it('rejects the returned promise and leaves the message when attachment deletion fails', async () => {
     const error = new Error('Attachment deletion failed');
     const conversation = {} as never;
     const message = {} as never;
-    const deleteMessageForEveryone = jest.fn();
+    const deleteMessageForEveryone = fn();
     const messageRepository = {
-      getCellsAssetAttachmentIds: jest.fn().mockReturnValue(['attachment-uuid']),
+      getCellsAssetAttachmentIds: fn().mockReturnValue(['attachment-uuid']),
       deleteMessageForEveryone,
     } as never;
-    const deleteNodes = jest.fn().mockRejectedValue(error);
+    const deleteNodes = fn().mockRejectedValue(error);
     const vm = new ActionsViewModel(
       {} as never,
       {deleteNodes} as never,
@@ -47,7 +49,7 @@ describe('ActionsViewModel.deleteMessageEveryone', () => {
       {} as never,
       translateForTest,
     );
-    const showModal = jest.spyOn(PrimaryModal, 'show').mockReturnValue(undefined);
+    const showModal = spyOn(PrimaryModal, 'show').mockReturnValue(undefined);
 
     const deletion = vm.deleteMessageEveryone(conversation, message);
     const modalContent = showModal.mock.calls[0][1];

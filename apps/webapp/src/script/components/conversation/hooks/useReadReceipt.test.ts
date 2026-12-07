@@ -20,6 +20,8 @@
 import {renderHook} from '@testing-library/react';
 import {createDeterministicClock, type DeterministicClock} from '@enormora/clock/deterministic-clock';
 
+import {fn} from '@vitest/spy';
+
 import {Conversation} from '../../../repositories/entity/conversation';
 import {Message} from '../../../repositories/entity/message/message';
 import {translateForTest} from '../../../util/test/translateForTest';
@@ -37,7 +39,7 @@ describe('useReadReceipt', () => {
   }
 
   withDeterministicClock('batches the read receipt sending per conversation', clock => {
-    const sendReadReceipt = jest.fn();
+    const sendReadReceipt = fn();
     const {result} = renderHook(() => {
       return useReadReceiptSender({messageSender: {sendReadReceipt}, clock});
     });
@@ -71,7 +73,7 @@ describe('useReadReceipt', () => {
   });
 
   withDeterministicClock('resets the batching period when another receipt is added', clock => {
-    const sendReadReceipt = jest.fn();
+    const sendReadReceipt = fn();
     const {result} = renderHook(() => {
       return useReadReceiptSender({messageSender: {sendReadReceipt}, clock});
     });
@@ -95,7 +97,7 @@ describe('useReadReceipt', () => {
   });
 
   withDeterministicClock('batches the read receipt sending per sender', clock => {
-    const sendReadReceipt = jest.fn();
+    const sendReadReceipt = fn();
     const {result} = renderHook(() => {
       return useReadReceiptSender({messageSender: {sendReadReceipt}, clock});
     });
@@ -123,7 +125,7 @@ describe('useReadReceipt', () => {
   });
 
   withDeterministicClock('does not add the same message multiple times', clock => {
-    const sendReadReceipt = jest.fn();
+    const sendReadReceipt = fn();
     const {result} = renderHook(() => {
       return useReadReceiptSender({messageSender: {sendReadReceipt}, clock});
     });
@@ -150,7 +152,7 @@ describe('useReadReceipt', () => {
   });
 
   withDeterministicClock('cancels a queued receipt when its conversation is marked unread', clock => {
-    const sendReadReceipt = jest.fn();
+    const sendReadReceipt = fn();
     const {result} = renderHook(() => {
       return useReadReceiptSender({messageSender: {sendReadReceipt}, clock});
     });
@@ -167,7 +169,7 @@ describe('useReadReceipt', () => {
   });
 
   withDeterministicClock('keeps queued receipts for other conversations when one is marked unread', clock => {
-    const sendReadReceipt = jest.fn();
+    const sendReadReceipt = fn();
     const {result} = renderHook(() => {
       return useReadReceiptSender({messageSender: {sendReadReceipt}, clock});
     });
@@ -208,7 +210,7 @@ describe('useReadReceipt', () => {
   withDeterministicClock(
     'does not send a canceled receipt after leaving the conversation resets auto-read suppression',
     clock => {
-      const sendReadReceipt = jest.fn();
+      const sendReadReceipt = fn();
       const {result} = renderHook(() => {
         return useReadReceiptSender({messageSender: {sendReadReceipt}, clock});
       });
@@ -228,7 +230,7 @@ describe('useReadReceipt', () => {
   );
 
   withDeterministicClock('sends newly queued receipts after normal reading resumes', clock => {
-    const sendReadReceipt = jest.fn();
+    const sendReadReceipt = fn();
     const {result} = renderHook(() => {
       return useReadReceiptSender({messageSender: {sendReadReceipt}, clock});
     });
@@ -250,7 +252,7 @@ describe('useReadReceipt', () => {
   });
 
   withDeterministicClock('sends queued receipts normally when unread cancellation is not used', clock => {
-    const sendReadReceipt = jest.fn();
+    const sendReadReceipt = fn();
     const {result} = renderHook(() => {
       return useReadReceiptSender({messageSender: {sendReadReceipt}, clock});
     });
