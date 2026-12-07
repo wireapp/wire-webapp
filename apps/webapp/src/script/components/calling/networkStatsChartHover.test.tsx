@@ -1,3 +1,5 @@
+import {restoreAllMocks, spyOn} from '@vitest/spy';
+import {toBeInTheDocument, toHaveAttribute, toHaveTextContent} from '@testing-library/jest-dom/matchers';
 import {setStrings, setLocale} from '../../util/localizerUtil/translate';
 import statsEnglish from '../../../i18n/en-US.json';
 import statsGerman from '../../../i18n/de-DE.json';
@@ -5,6 +7,10 @@ import {fireEvent, render, screen} from '@testing-library/react';
 
 import {NetworkStatsChart} from './networkStatsChart';
 import type {NetworkStatsHistoryEntry} from '../../repositories/calling/networkStatsHistory';
+
+expect.extend({toBeInTheDocument, toHaveAttribute, toHaveTextContent} as unknown as Parameters<
+  typeof expect.extend
+>[0]);
 
 const history: NetworkStatsHistoryEntry[] = [
   {receivedAt: 20000, intervalSeconds: 20, sample: {receivedAt: 20000, quality: 1, rttMs: 100, audio: [], video: []}},
@@ -32,7 +38,7 @@ describe('connection statistics integration', () => {
       );
       const chart = screen.getByRole('img');
       if (!(chart instanceof SVGElement)) throw new Error('Expected an SVG chart');
-      jest.spyOn(chart, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 240, 46));
+      spyOn(chart, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 240, 46));
       return chart;
     };
 
@@ -81,19 +87,20 @@ describe('connection statistics integration', () => {
       ],
     ])('localizes the SVG title and description in %s', (locale, title, description) => {
       setLocale(locale);
-      try {
-        const chart = renderChart();
-        expect(chart.querySelector('title')).toHaveTextContent(title);
-        expect(chart.querySelector('desc')).toHaveTextContent(description);
-      } finally {
-        setLocale('en');
-      }
+      const chart = renderChart();
+      expect(chart.querySelector('title')).toHaveTextContent(title);
+      expect(chart.querySelector('desc')).toHaveTextContent(description);
     });
   });
 
-  // Use real locale strings for the statistics UI assertions.
-  beforeAll(() => {
+  beforeEach(() => {
     setStrings({en: statsEnglish, de: statsGerman});
     setLocale('en');
+  });
+
+  afterEach(() => {
+    restoreAllMocks();
+    setLocale('en');
+    setStrings({});
   });
 });
