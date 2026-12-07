@@ -17,10 +17,15 @@
  *
  */
 
+import {createClock, type Clock} from '@enormora/clock/clock';
+import {isUndefined} from '@sindresorhus/is';
 import ko, {computed, observable, pureComputed} from 'knockout';
 
 import {VIDEO_STATE} from '@wireapp/avs';
 import {AvsDebugger} from '@wireapp/avs-debugger';
+
+import type {ParticipantNetworkSample} from './networkStats.types';
+import {NetworkStatsHistory, NETWORK_STATS_HISTORY_WINDOW_MS} from './networkStatsHistory';
 
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {getLogger, Logger} from '../../util/logger';
@@ -33,6 +38,24 @@ export type UserId = string;
 export type ClientId = string;
 
 export class Participant {
+  public readonly networkStats = observable<ParticipantNetworkSample | undefined>();
+  private readonly statsHistory: NetworkStatsHistory;
+  public readonly networkStatsHistory: NetworkStatsHistory['entries'];
+
+  recordNetworkStats(sample: ParticipantNetworkSample, intervalSeconds: number): void {
+    this.statsHistory.append(sample, intervalSeconds);
+    this.networkStats(sample);
+  }
+
+  pauseNetworkStats(): void {
+    this.statsHistory.pause();
+    this.networkStats(undefined);
+  }
+
+  clearNetworkStats(): void {
+    this.statsHistory.clear();
+    this.networkStats(undefined);
+  }
   // Video
   public readonly videoState = observable(VIDEO_STATE.STOPPED);
   // The (self-) participant hold everytime the original video and this will never change.
@@ -59,7 +82,16 @@ export class Participant {
   constructor(
     public readonly user: User,
     public readonly clientId: ClientId,
+    private readonly statsClock: Clock = createClock(),
   ) {
+    this.statsHistory = new NetworkStatsHistory(() => {
+      const latest = this.networkStats();
+      const now = this.statsClock.currentUnixEpochMilliseconds;
+      if (!isUndefined(latest) && latest.receivedAt <= now - NETWORK_STATS_HISTORY_WINDOW_MS) {
+        this.networkStats(undefined);
+      }
+    }, this.statsClock);
+    this.networkStatsHistory = this.statsHistory.entries;
     this.logger = getLogger('Participant');
     this.hasActiveVideo = pureComputed(() => {
       return (this.sharesCamera() || this.sharesScreen()) && this.videoStream() !== undefined;
@@ -139,6 +171,7 @@ export class Participant {
   }
 
   releaseMediaStream(stopTracks: boolean): void {
+    this.clearNetworkStats();
     this.releaseVideoStream(stopTracks);
     this.releaseAudioStream();
   }

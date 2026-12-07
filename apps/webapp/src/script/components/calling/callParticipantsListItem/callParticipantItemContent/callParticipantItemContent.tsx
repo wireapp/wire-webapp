@@ -19,6 +19,8 @@
 
 import React, {type FunctionComponent} from 'react';
 
+import {isUndefined} from '@sindresorhus/is';
+
 import {
   selfIndicator,
   ellipsis,
@@ -39,6 +41,8 @@ interface CallParticipantItemContentProps {
   user: User;
   isAudioEstablished: boolean;
   isSelf?: boolean;
+  subtitle?: string;
+  nameAccessory?: React.ReactNode;
   showContextMenu: boolean;
   onDropdownClick: (event: React.MouseEvent<HTMLButtonElement>) => void;
 }
@@ -47,6 +51,8 @@ export const CallParticipantItemContent: FunctionComponent<CallParticipantItemCo
   user,
   isAudioEstablished,
   isSelf = false,
+  subtitle,
+  nameAccessory,
   showContextMenu,
   onDropdownClick,
 }: CallParticipantItemContentProps) => {
@@ -59,6 +65,7 @@ export const CallParticipantItemContent: FunctionComponent<CallParticipantItemCo
         <div css={nameWrapper(isAudioEstablished)}>
           <UserInfo user={user} css={[ellipsis]} dataUieName="status-name" />
           {isSelf && <div css={selfIndicator}>{selfString}</div>}
+          {nameAccessory}
           {isAudioEstablished && showContextMenu && (
             <button
               data-hover-class="chevron-icon"
@@ -72,6 +79,9 @@ export const CallParticipantItemContent: FunctionComponent<CallParticipantItemCo
             </button>
           )}
         </div>
+        {!isUndefined(subtitle) && subtitle.length > 0 && (
+          <small css={{color: 'var(--gray-60)', fontSize: 11, fontWeight: 'normal', marginTop: 2}}>{subtitle}</small>
+        )}
       </div>
     </div>
   );

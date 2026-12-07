@@ -17,6 +17,7 @@
  *
  */
 
+import {createClock, type Clock} from '@enormora/clock/clock';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isFunction, isNan, isNonEmptyString, isNullOrUndefined, isTruthy, isUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
@@ -59,7 +60,14 @@ import {CallingViewMode, CallState, MuteState} from './callState';
 import {CALL_MESSAGE_TYPE} from './enum/callMessageType';
 import {LEAVE_CALL_REASON} from './enum/leaveCallReason';
 import {isIncomingSetupOffer, shouldRejectStaleIncomingRing} from './incomingCallInvite';
+import {
+  readStoredNetworkQualityInterval,
+  saveNetworkQualityInterval,
+  isNetworkQualityInterval,
+  type NetworkQualityInterval,
+} from './networkQualityInterval';
 import {ClientId, Participant, UserId} from './participant';
+import {updateParticipantNetworkStats} from './participantNetworkStats';
 import {getAllowedSftOrigins, isAllowedSftUrl} from './sftUrl';
 
 import type {CallConfigData} from '../../apiClient/account/callConfigData';
@@ -246,6 +254,44 @@ type SFTRequestCallback = (
 ) => number;
 
 export class CallingRepository {
+  public readonly networkQualityIntervalSeconds = ko.observable<NetworkQualityInterval>(
+    readStoredNetworkQualityInterval(),
+  );
+  private readonly networkQualityHandler: Parameters<Wcall['setNetworkQualityHandler']>[1] = (
+    conversationId,
+    userId,
+    clientId,
+    quality,
+  ) => {
+    if (this.networkQualityIntervalSeconds() !== 0) {
+      this.updateCallQuality(conversationId, userId, clientId, quality);
+    }
+  };
+
+  public setNetworkQualityIntervalSeconds(interval: NetworkQualityInterval): void {
+    if (!isNetworkQualityInterval(interval)) {
+      throw new Error('Unsupported network quality interval');
+    }
+    if (interval === this.networkQualityIntervalSeconds()) {
+      return;
+    }
+    if (!isUndefined(this.wCall) && this.wUser !== 0) {
+      const result = this.wCall.setNetworkQualityHandler(this.wUser, this.networkQualityHandler, interval, 0);
+      if (result !== 0) {
+        this.logger.warn('Cannot update AVS network quality interval', {result});
+        throw new Error('Could not change the statistics interval. Please try again.');
+      }
+    }
+    this.networkQualityIntervalSeconds(interval);
+    saveNetworkQualityInterval(interval);
+    if (interval === 0) {
+      this.callState.calls().forEach(call => {
+        call.participants().forEach(participant => {
+          participant.pauseNetworkStats();
+        });
+      });
+    }
+  }
   private readonly pendingCallSetups = new WeakSet<Call>();
   private readonly acceptVersionWarning: (conversationId: QualifiedId) => void;
   private readonly callLog: string[];
@@ -346,6 +392,7 @@ export class CallingRepository {
     private readonly teamState = container.resolve(TeamState),
     private readonly core = container.resolve(Core),
     private readonly sftHttpClient: Pick<typeof axios, 'post'> = axios,
+    private readonly clock: Clock = apiClient.clock ?? createClock(),
   ) {
     this.logger = getLogger('CallingRepository');
     this.incomingCallCallback = noop;
@@ -749,14 +796,15 @@ export class CallingRepository {
       this.audioCbrChanged, // `acbrh`,
       this.videoStateChanged, // `vstateh`,
     );
-    const tenSeconds = 10;
-    wCall.setNetworkQualityHandler(
+    const networkQualityResult = wCall.setNetworkQualityHandler(
       wUser,
-      (conversationId, userId, clientId, quality) => {
-        this.updateCallQuality(conversationId, userId, clientId, quality);
-      },
-      tenSeconds,
+      this.networkQualityHandler,
+      this.networkQualityIntervalSeconds(),
+      0,
     );
+    if (networkQualityResult !== 0) {
+      this.logger.warn('Cannot register AVS network quality handler', {result: networkQualityResult});
+    }
     wCall.setMuteHandler(wUser, this.updateMuteState);
     wCall.setStateHandler(wUser, this.updateCallState);
     wCall.setParticipantChangedHandler(wUser, this.handleCallParticipantChanges);
@@ -869,12 +917,24 @@ export class CallingRepository {
     }
 
     const {quality} = qualityInfo;
-    if (quality === UNKNOWN_NETWORK_QUALITY) {
+    if (quality === UNKNOWN_NETWORK_QUALITY && isUndefined(qualityInfo.tx)) {
       return;
     }
 
     const call = this.findCall(this.parseQualifiedId(conversationId));
     if (isUndefined(call)) {
+      return;
+    }
+
+    updateParticipantNetworkStats(
+      call,
+      qualityInfo,
+      userId,
+      clientId,
+      this.clock.currentUnixEpochMilliseconds,
+      this.networkQualityIntervalSeconds(),
+    );
+    if (quality === UNKNOWN_NETWORK_QUALITY) {
       return;
     }
 
@@ -962,6 +1022,9 @@ export class CallingRepository {
 
   private removeCall(call: Call): void {
     const index = this.callState.calls().indexOf(call);
+    call.participants().forEach(participant => {
+      participant.clearNetworkStats();
+    });
     call.getSelfParticipant().releaseMediaStream(true);
     call.participants.removeAll();
     call.removeAllAudio();
@@ -1526,7 +1589,7 @@ export class CallingRepository {
           this.removeCall(rejectedCallInConversation);
         }
       }
-      const selfParticipant = new Participant(this.selfUser, this.selfClientId);
+      const selfParticipant = new Participant(this.selfUser, this.selfClientId, this.clock);
       const conversationType = this.getConversationType(conversation);
       call = new Call(
         this.selfUser.qualifiedId,
@@ -2960,6 +3023,9 @@ export class CallingRepository {
       return;
     }
     selfParticipant.releaseMediaStream(true);
+    call.participants().forEach(participant => {
+      participant.clearNetworkStats();
+    });
     call.removeAllAudio();
     selfParticipant.videoState(VIDEO_STATE.STOPPED);
     const isGroupCall = call.conversation.isGroupOrChannel() || call.conversation.isMeeting();
@@ -3062,7 +3128,7 @@ export class CallingRepository {
       }
     }
     const canRing = !conversation.showNotificationsNothing() && shouldRing !== 0 && !isNan(shouldRing) && this.isReady;
-    const selfParticipant = new Participant(this.selfUser, this.selfClientId);
+    const selfParticipant = new Participant(this.selfUser, this.selfClientId, this.clock);
     const isVideoCall = hasVideo !== 0 && !isNan(hasVideo);
     const isMuted =
       Config.getConfig().FEATURE.CONFERENCE_AUTO_MUTE &&
@@ -3157,7 +3223,7 @@ export class CallingRepository {
         if (isUndefined(user)) {
           return null;
         }
-        return new Participant(user, clientid);
+        return new Participant(user, clientid, this.clock);
       })
       .filter((participant): participant is Participant => {
         return !isNullOrUndefined(participant);
@@ -3175,6 +3241,7 @@ export class CallingRepository {
       call.participants.unshift(participant);
     });
     removedMembers.forEach(participant => {
+      participant.clearNetworkStats();
       call.participants.remove(participant);
     });
 
@@ -3395,7 +3462,7 @@ export class CallingRepository {
       }
       const user = this.userRepository.findUserById(userId);
       if (!isUndefined(user)) {
-        participant = new Participant(user, remoteClientId);
+        participant = new Participant(user, remoteClientId, this.clock);
         call?.addParticipant(participant);
       }
     }

@@ -112,7 +112,10 @@ describe('TroubleshootingPreferences', () => {
 
   it.each([
     {rtt: 42, jitter: null, loss: 0, expected: 'status.good'},
-    {rtt: 50, jitter: 9, loss: 0, expected: 'qualityFair'},
+    {rtt: 50, jitter: 9, loss: 0, expected: 'status.good'},
+    {rtt: 150, jitter: 9, loss: 0, expected: 'qualityFair'},
+    {rtt: 300, jitter: 9, loss: 0, expected: 'qualityFair'},
+    {rtt: 301, jitter: 9, loss: 0, expected: 'qualityPoor'},
     {rtt: 150, jitter: 50, loss: 10, expected: 'qualityFair'},
     {rtt: 42, jitter: 51, loss: 0, expected: 'qualityPoor'},
     {rtt: 42, jitter: 0, loss: 11, expected: 'qualityPoor'},
