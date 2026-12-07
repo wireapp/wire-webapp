@@ -17,7 +17,7 @@
  *
  */
 
-import {LocalStorageActionCreator} from './creator/';
+import {LocalStorageActionCreator} from './creator/localStorageActionCreator';
 
 import {toError} from '../../../util/toError';
 import type {ThunkAction} from '../reducer';

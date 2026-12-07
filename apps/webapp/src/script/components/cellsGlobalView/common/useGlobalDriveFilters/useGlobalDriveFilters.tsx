@@ -24,16 +24,14 @@ import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import type {RootContextValue} from '../../../../page/rootProvider';
 import {CellsRepository} from '../../../../repositories/cells/cellsRepository';
 import {ConversationRepository} from '../../../../repositories/conversation/conversationRepository';
-import type {
-  FilterConfig,
-  FilterItem,
-} from '../../../conversation/conversationCells/common/cellsFiltersBar/filterConfig';
+import type {FilterConfig} from '../../../conversation/conversationCells/common/cellsFiltersBar/filterConfig';
 import {
   type GlobalDriveFiltersState,
   getActiveGlobalDriveFilterType,
   isFilterTypeDisabled,
 } from '../../../conversation/conversationCells/common/driveFilters/driveFilters';
 import {FILE_TYPE_CATALOG} from '../../../conversation/conversationCells/common/driveFilters/fileTypeCatalog';
+import type {FilterItem} from '../../../conversation/conversationCells/common/filterPopover/filterPopover';
 import {useDriveEnabledConversationFilterItems} from '../../../conversation/conversationCells/common/useDriveEnabledConversationFilterItems/useDriveEnabledConversationFilterItems';
 import {useDriveEnabledParticipantFilterItems} from '../../../conversation/conversationCells/common/useDriveEnabledParticipantFilterItems/useDriveEnabledParticipantFilterItems';
 import {useGetAllTags} from '../../../conversation/conversationCells/common/useGetAllTags/useGetAllTags';

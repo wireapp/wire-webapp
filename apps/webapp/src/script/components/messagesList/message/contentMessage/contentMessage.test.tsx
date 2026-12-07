@@ -27,7 +27,7 @@ import {AssetRemoteData} from '../../../../repositories/assets/assetRemoteData';
 import {AssetTransferState} from '../../../../repositories/assets/assetTransferState';
 import {LinkPreview} from '../../../../repositories/entity/message/linkPreview';
 import {Text} from '../../../../repositories/entity/message/text';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {QuoteEntity} from '../../../../message/quoteEntity';
 import {
   createRootContextValueForTest,

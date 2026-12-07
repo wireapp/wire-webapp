@@ -22,12 +22,12 @@ import {Maybe} from 'true-myth';
 
 import {WebAppEvents} from '../../webAppEvents';
 
-import {useTypingIndicatorState} from '../../components/inputBar/typingIndicator';
+import {useTypingIndicatorState} from '../../components/inputBar/typingIndicator/useTypingIndicatorState/useTypingIndicatorState';
 import {CacheRepository} from '../cache/cacheRepository';
 import {ClientRepository} from '../client/clientRepository';
 import type {ConversationRepository} from '../conversation/conversationRepository';
 import type {Conversation} from '../entity/conversation';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import type {EventRepository} from '../event/eventRepository';
 import {StorageKey} from '../storage/storageKey';
 import type {StorageRepository} from '../storage/storageRepository';

@@ -24,8 +24,9 @@ import {stringifyQualifiedId} from '../../../../../core/util/qualifiedIdUtil';
 import type {ConversationRepository} from '../../../../../repositories/conversation/conversationRepository';
 import type {Conversation} from '../../../../../repositories/entity/conversation';
 import {useChannelsFeatureFlag} from '../../../../../util/useChannelsFeatureFlag';
-import {GroupAvatar, ChannelAvatar} from '../../../../avatar';
-import type {FilterItem} from '../cellsFiltersBar/filterConfig';
+import {ChannelAvatar} from '../../../../avatar/channelAvatar';
+import {GroupAvatar} from '../../../../avatar/groupAvatar';
+import type {FilterItem} from '../filterPopover/filterPopover';
 
 export const getDriveEnabledConversationFilterId = (conversation: Conversation): string => {
   return stringifyQualifiedId(conversation.qualifiedId);

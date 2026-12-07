@@ -17,7 +17,7 @@
  *
  */
 
-import type {TranslationKey} from '../../../util/localizerUtil';
+import type {TranslationKey} from '../../../util/localizerUtil/translationTypes';
 
 export type PrimaryModalTranslatedValue = {
   readonly alternatePlaceholders: readonly string[];

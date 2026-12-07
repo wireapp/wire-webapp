@@ -28,9 +28,9 @@ import {CellsRepository} from '../../../../repositories/cells/cellsRepository';
 import {withThemeAndRootContext} from '../../../../auth/util/test/testUtil';
 import {
   createRootContextValueForTest,
-  createExecutingFireAndForgetInvokerForTest,
   createRootProviderWrapperForTest,
 } from '../../../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../commons/util/testUtils';
 import {CellFile, CellNodeType} from '../../../../types/cellNode';
 
 import {CellsFilePreviewModal} from './cellsFilePreviewModal';

@@ -21,7 +21,7 @@ import {DefaultConversationRoleName as DefaultRole} from '../../apiClient/conver
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 
 import {Conversation} from '../entity/conversation';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {TeamEntity} from '../team/teamEntity';
 import {createUuid} from '../../util/uuid';
 

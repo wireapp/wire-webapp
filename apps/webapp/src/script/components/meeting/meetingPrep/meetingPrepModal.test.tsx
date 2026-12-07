@@ -21,9 +21,9 @@ import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {task} from 'true-myth';
 
 import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';

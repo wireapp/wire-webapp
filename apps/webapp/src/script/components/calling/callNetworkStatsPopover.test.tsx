@@ -17,8 +17,8 @@ import {
 import {Participant} from '../../repositories/calling/participant';
 import type {NetworkQualityInterval} from '../../repositories/calling/networkQualityInterval';
 import type {ParticipantNetworkSample} from '../../repositories/calling/networkStats.types';
-import {User} from '../../repositories/entity/user';
-import {setLocale, setStrings} from '../../util/localizerUtil';
+import {User} from '../../repositories/entity/user/user';
+import {setLocale, setStrings} from '../../util/localizerUtil/translate';
 import {translateForTest} from '../../util/test/translateForTest';
 
 const wrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateForTest}));

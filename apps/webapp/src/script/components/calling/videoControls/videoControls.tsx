@@ -50,7 +50,8 @@ import {Call} from '../../../repositories/calling/call';
 import {CallingViewMode, CallState} from '../../../repositories/calling/callState';
 import {Participant} from '../../../repositories/calling/participant';
 import {Conversation} from '../../../repositories/entity/conversation';
-import {ElectronDesktopCapturerSource, MediaDevicesHandler} from '../../../repositories/media/mediaDevicesHandler';
+import type {ElectronDesktopCapturerSource} from '../../../repositories/media/desktopCapturerSource';
+import {MediaDevicesHandler} from '../../../repositories/media/mediaDevicesHandler';
 import {useBackgroundEffectsStore} from '../../../repositories/media/useBackgroundEffectsStore';
 import {useMediaDevicesStore} from '../../../repositories/media/useMediaDevicesStore';
 import {

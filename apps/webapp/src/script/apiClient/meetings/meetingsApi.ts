@@ -24,7 +24,7 @@ import {Meeting, MeetingWithConversation} from './meeting';
 import {meetingSchema, meetingWithConversationSchema, meetingsListResponseSchema} from './meetingSchema';
 import {UpdateMeeting} from './updateMeeting';
 
-import {HttpClient} from '../http';
+import {HttpClient} from '../http/httpClient';
 import {QualifiedId} from '../user/qualifiedId';
 
 const disableInfiniteNetworkRetries = {

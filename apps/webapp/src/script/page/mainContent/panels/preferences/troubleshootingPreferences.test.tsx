@@ -36,8 +36,8 @@ import {
   type TroubleshooterService,
 } from '../../../../repositories/troubleshooter/troubleshooterService';
 import {Config} from '../../../../config';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../testSupport/rootContextTestSupport';

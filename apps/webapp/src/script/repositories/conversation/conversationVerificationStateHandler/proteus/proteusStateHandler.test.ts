@@ -19,7 +19,7 @@
 
 import {ClientEntity} from '../../../client/clientEntity';
 import {Conversation} from '../../../entity/conversation';
-import {User} from '../../../entity/user';
+import {User} from '../../../entity/user/user';
 import {createUuid} from '../../../../util/uuid';
 
 import {ProteusConversationVerificationStateHandler} from './proteusStateHandler';
@@ -27,7 +27,7 @@ import {ProteusConversationVerificationStateHandler} from './proteusStateHandler
 import {TestFactory} from '../../../../../../test/helper/testFactory';
 import {ConversationRepository} from '../../conversationRepository';
 import {ConversationVerificationState} from '../../conversationVerificationState';
-import {EventBuilder} from '../../eventBuilder';
+import {EventBuilder} from '../../eventBuilder/eventBuilder';
 import {translateForTest} from '../../../../util/test/translateForTest';
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
 

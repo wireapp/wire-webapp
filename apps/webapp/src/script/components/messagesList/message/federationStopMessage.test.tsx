@@ -27,7 +27,7 @@ import {RootProvider} from '../../../page/rootProvider';
 import {createRootContextValueForTest} from '../../../page/testSupport/rootContextTestSupport';
 import {THEME_ID} from '../../../uiKit/identity/theme/theme';
 import {StyledApp} from '../../../uiKit/layout/styledApp/styledApp';
-import {setStrings, translate} from '../../../util/localizerUtil';
+import {setStrings, translate} from '../../../util/localizerUtil/translate';
 
 import {FederationStopMessage} from './federationStopMessage';
 

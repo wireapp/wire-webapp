@@ -20,13 +20,13 @@
 import {render, screen, waitFor} from '@testing-library/react';
 
 import {withThemeAndRootContext} from '../../auth/util/test/testUtil';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../page/testSupport/rootContextTestSupport';
 import type {ConversationState} from '../../repositories/conversation/conversationState';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import type {SearchRepository} from '../../repositories/search/searchRepository';
 import type {TeamRepository} from '../../repositories/team/teamRepository';
 import type {TeamState} from '../../repositories/team/teamState';

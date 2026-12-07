@@ -19,28 +19,32 @@
 
 import {isUndefined} from '@sindresorhus/is';
 
+import {E2eiConversationState} from '@wireapp/core-crypto';
+
 import {CONVERSATION_TYPE} from '../../../../apiClient/conversation/conversation';
 import {QualifiedId} from '../../../../apiClient/user/qualifiedId';
-import {E2eiConversationState, MLSServiceEvents} from '../../../../core/messagingProtocols/mls';
+import {MLSServiceEvents} from '../../../../core/messagingProtocols/mls/mlsService/mlsService';
 import {StringifiedQualifiedId, stringifyQualifiedId} from '../../../../core/util/qualifiedIdUtil';
+import {E2EIHandler} from '../../../../e2eIdentity/e2eIdentityEnrollment';
 import {
-  E2EIHandler,
   getActiveWireIdentity,
   getAllGroupUsersIdentities,
   getConversationVerificationState,
-  MLSStatuses,
-  WireIdentity,
-} from '../../../../e2eIdentity';
+  type WireIdentity,
+} from '../../../../e2eIdentity/e2eIdentityVerification';
+import {MLSStatuses} from '../../../../e2eIdentity/mlsStatus';
+import type {Logger} from '../../../../logger/logger';
 import {E2EIVerificationMessageType} from '../../../../message/e2eiVerificationMessageType';
 import {Core} from '../../../../service/coreSingleton';
-import {Logger, getLogger} from '../../../../util/logger';
+import {getLogger} from '../../../../util/logger';
 import {waitFor} from '../../../../util/waitFor';
 import {Conversation} from '../../../entity/conversation';
-import {User} from '../../../entity/user';
+import {User} from '../../../entity/user/user';
 import {isMLSConversation, MLSCapableConversation, MLSConversation} from '../../conversationSelectors';
 import {ConversationState} from '../../conversationState';
 import {ConversationVerificationState} from '../../conversationVerificationState';
-import {getConversationByGroupId, OnConversationE2EIVerificationStateChange} from '../shared';
+import type {OnConversationE2EIVerificationStateChange} from '../shared/changeHandler';
+import {getConversationByGroupId} from '../shared/conversation';
 
 enum UserVerificationState {
   ALL_VALID = 0,

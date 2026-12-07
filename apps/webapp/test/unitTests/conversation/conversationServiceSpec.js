@@ -19,7 +19,7 @@
 
 import {ConversationMapper} from '../../../src/script/repositories/conversation/conversationMapper';
 import {StorageSchemata} from '../../../src/script/repositories/storage/storageSchemata';
-import {translate} from '../../../src/script/util/localizerUtil';
+import {translate} from '../../../src/script/util/localizerUtil/translate';
 
 import {TestFactory} from '../../helper/testFactory';
 

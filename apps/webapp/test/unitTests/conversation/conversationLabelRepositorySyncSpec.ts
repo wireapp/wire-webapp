@@ -28,7 +28,7 @@ import {
 import {Conversation} from '../../../src/script/repositories/entity/conversation';
 import {PropertiesService} from '../../../src/script/repositories/properties/propertiesService';
 import {SidebarTabs, useSidebarStore} from '../../../src/script/page/leftSidebar/panels/conversations/useSidebarStore';
-import {translate} from '../../../src/script/util/localizerUtil';
+import {translate} from '../../../src/script/util/localizerUtil/translate';
 import {createUuid} from '../../../src/script/util/uuid';
 
 describe('ConversationLabelRepository Synchronization', () => {

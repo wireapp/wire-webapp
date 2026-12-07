@@ -18,9 +18,9 @@
  */
 
 import {ConversationRepository} from '../../conversation/conversationRepository';
-import {EventBuilder} from '../../conversation/eventBuilder';
+import {EventBuilder} from '../../conversation/eventBuilder/eventBuilder';
 import {Conversation} from '../../entity/conversation';
-import {User} from '../../entity/user';
+import {User} from '../../entity/user/user';
 import {UserRepository} from '../../user/userRepository';
 import {createUuid} from '../../../util/uuid';
 

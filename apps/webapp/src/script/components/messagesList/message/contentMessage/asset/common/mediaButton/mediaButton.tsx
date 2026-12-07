@@ -21,12 +21,12 @@ import {useEffect, useState, type FunctionComponent} from 'react';
 
 import {isUndefined} from '@sindresorhus/is';
 import cx from 'classnames';
+import {noop} from 'noop-esm';
 
 import {useApplicationContext} from '../../../../../../../page/rootProvider';
 import {AssetTransferState} from '../../../../../../../repositories/assets/assetTransferState';
 import type {FileAsset} from '../../../../../../../repositories/entity/message/fileAsset';
 import {useKoSubscribableChildren} from '../../../../../../../util/componentUtil';
-import {noop} from '../../../../../../../util/util';
 import {useMessageFocusedTabIndex} from '../../../../util';
 import {AssetLoader} from '../assetLoader/assetLoader';
 

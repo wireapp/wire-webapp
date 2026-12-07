@@ -19,7 +19,7 @@
 
 import {MemoryEngine} from '../../core/storage/engine/memoryEngine';
 
-import {StorageService} from '../storage';
+import {StorageService} from '../storage/storageService';
 import {StorageSchemata} from '../storage/storageSchemata';
 
 import {NotificationService} from './notificationService';

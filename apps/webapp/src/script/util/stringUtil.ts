@@ -22,7 +22,7 @@ import getSlug from 'speakingurl';
 
 import {randomElement} from './arrayUtil';
 
-import type {User} from '../repositories/entity/user';
+import type {User} from '../repositories/entity/user/user';
 
 const obfuscationExtraCharacterRange = 10;
 const wordBoundarySearchLength = 25;

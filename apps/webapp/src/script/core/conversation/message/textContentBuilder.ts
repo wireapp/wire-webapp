@@ -17,14 +17,11 @@
  *
  */
 
-import {
-  EditedTextContent,
-  LegalHoldStatus,
-  LinkPreviewUploadedContent,
-  MentionContent,
-  QuoteContent,
-  TextContent,
-} from '../content';
+import {LegalHoldStatus, IMention as MentionContent, IQuote as QuoteContent} from '@wireapp/protocol-messaging';
+
+import {EditedTextContent} from '../content/editedTextContent';
+import {LinkPreviewUploadedContent} from '../content/linkPreviewContent';
+import {TextContent} from '../content/textContent';
 
 export class TextContentBuilder<T extends TextContent | EditedTextContent> {
   private readonly content: T;

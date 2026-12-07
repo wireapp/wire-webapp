@@ -20,11 +20,11 @@
 import {fn} from '@vitest/spy';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 
-import {createExecutingFireAndForgetInvokerForTest} from '../../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {createBulkJobPollingPolicy} from './common/cellsBackgroundActionPolling/createBulkJobPollingPolicy';
 import {createSharedDriveBackgroundActionController} from './sharedDriveBackgroundActionController';
 import type {observeCellsBackgroundActionJobs} from './common/cellsBackgroundActionPolling/cellsBackgroundActionJobs';
-import type {SharedDriveMoveStatus} from './sharedDriveUploadStatusContext';
+import type {SharedDriveMoveStatus} from './sharedDriveMoveStatus';
 
 const status: SharedDriveMoveStatus = {
   id: 'move-1',

@@ -23,7 +23,7 @@ import {task} from 'true-myth';
 
 import {Conversation} from '../../repositories/entity/conversation';
 import type {ConversationRepository} from '../../repositories/conversation/conversationRepository';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {translateForTest} from '../../util/test/translateForTest';
 import {unwrapErr} from '../../util/test/resultTestSupport';
 

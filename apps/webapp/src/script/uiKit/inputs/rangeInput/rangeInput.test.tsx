@@ -25,8 +25,8 @@ import {fn} from '@vitest/spy';
 
 import {RangeInput, RangeInputProps} from './rangeInput';
 
-import {THEME_ID} from '../../identity';
-import {StyledApp} from '../../layout';
+import {THEME_ID} from '../../identity/theme/theme';
+import {StyledApp} from '../../layout/styledApp/styledApp';
 
 expect.extend(matchers);
 

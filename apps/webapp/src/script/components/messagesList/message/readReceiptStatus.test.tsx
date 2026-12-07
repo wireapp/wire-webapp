@@ -22,7 +22,7 @@ import {fireEvent, render} from '@testing-library/react';
 import ko from 'knockout';
 
 import {Message as MessageEntity} from '../../../repositories/entity/message/message';
-import {ReadReceipt} from '../../../repositories/storage';
+import type {ReadReceipt} from '../../../repositories/storage/record/eventRecord';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {
   createRootContextValueForTest,

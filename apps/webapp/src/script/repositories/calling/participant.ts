@@ -28,9 +28,10 @@ import type {ParticipantNetworkSample} from './networkStats.types';
 import {NetworkStatsHistory, NETWORK_STATS_HISTORY_WINDOW_MS} from './networkStatsHistory';
 
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
-import {getLogger, Logger} from '../../util/logger';
+import type {Logger} from '../../logger/logger';
+import {getLogger} from '../../util/logger';
 import {matchQualifiedIds} from '../../util/qualifiedId';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 
 const screenShareEndedDelayInMilliseconds = 1000;
 

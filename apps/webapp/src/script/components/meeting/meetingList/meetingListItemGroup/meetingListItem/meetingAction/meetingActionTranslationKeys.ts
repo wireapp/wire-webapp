@@ -17,7 +17,7 @@
  *
  */
 
-import type {TranslationKey} from '../../../../../../util/localizerUtil';
+import type {TranslationKey} from '../../../../../../util/localizerUtil/translationTypes';
 
 export const MEETING_ACTION_TRANSLATION_KEYS = {
   joinNow: 'meetings.action.joinNow',

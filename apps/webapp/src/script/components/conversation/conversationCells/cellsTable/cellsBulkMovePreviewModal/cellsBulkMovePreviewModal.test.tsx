@@ -27,8 +27,8 @@ import {Maybe} from 'true-myth';
 
 import {CellsRepository} from '../../../../../repositories/cells/cellsRepository';
 import {ThemeProvider} from '../../../../../uiKit/identity/theme/theme';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../../page/testSupport/rootContextTestSupport';

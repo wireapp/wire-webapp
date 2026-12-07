@@ -20,7 +20,7 @@
 import {fn, type Mock} from '@vitest/spy';
 import {act, fireEvent, renderHook} from '@testing-library/react';
 
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import type {Conversation} from '../../../repositories/entity/conversation';
 
 import {useMeetingParticipantsPicker} from './useMeetingParticipantsPicker';

@@ -21,11 +21,11 @@ import type {FunctionComponent} from 'react';
 
 import {errorMessageStyles} from './passwordFields.styles';
 
-import {ValidationUtil} from '../../commons/util';
+import {getNewPasswordPattern} from '../../commons/util/validationUtil';
 import {Config} from '../../config';
 import {ErrorMessage} from '../../uiKit/inputs/errorMessage/errorMessage';
 import {Input} from '../../uiKit/inputs/input/input';
-import type {Translate} from '../../util/localizerUtil';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 
 export interface PasswordFieldsProps {
   readonly translate: Translate;
@@ -76,7 +76,7 @@ export const PasswordFields: FunctionComponent<PasswordFieldsProps> = ({
         onChange={event => {
           return onPasswordValueChange(event.currentTarget.value);
         }}
-        pattern={ValidationUtil.getNewPasswordPattern(Config.getConfig().NEW_PASSWORD_MINIMUM_LENGTH)}
+        pattern={getNewPasswordPattern(Config.getConfig().NEW_PASSWORD_MINIMUM_LENGTH)}
         markInvalid={isPasswordInputMarkInvalid}
         error={
           isPasswordInputMarkInvalid ? (

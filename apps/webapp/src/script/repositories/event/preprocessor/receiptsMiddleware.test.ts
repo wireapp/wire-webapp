@@ -26,8 +26,8 @@ import {Conversation} from '../../entity/conversation';
 import type {ConversationRepository} from '../../conversation/conversationRepository';
 import type {EventService} from '../eventService';
 import type {IncomingEvent} from '../eventProcessor';
-import {ConfirmationEvent} from '../../conversation/eventBuilder';
-import {User} from '../../entity/user';
+import type {ConfirmationEvent} from '../../conversation/eventBuilder/eventBuilder';
+import {User} from '../../entity/user/user';
 import {StatusType} from '../../../message/statusType';
 import {createUuid} from '../../../util/uuid';
 
@@ -38,7 +38,7 @@ import {translateForTest} from '../../../util/test/translateForTest';
 import {
   createExecutingFireAndForgetInvokerForTest,
   expectFireAndForgetInvokerErrorsForTest,
-} from '../../../page/testSupport/rootContextTestSupport';
+} from '../../../commons/util/testUtils';
 
 type ReadReceiptEventServiceStub = {
   loadEvents: jest.Mock<Promise<unknown[]>, [conversationId: string, eventIds: string[]]>;

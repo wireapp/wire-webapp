@@ -22,7 +22,7 @@ import {CONVERSATION_TYPE} from '../../../../../apiClient/conversation/conversat
 import {CONVERSATION_PROTOCOL} from '../../../../../apiClient/team/feature/featureList.types';
 
 import {Conversation} from '../../../../../repositories/entity/conversation';
-import {User} from '../../../../../repositories/entity/user';
+import {User} from '../../../../../repositories/entity/user/user';
 import {ServiceEntity} from '../../../../../repositories/integration/serviceEntity';
 import {createUuid} from '../../../../../util/uuid';
 import {

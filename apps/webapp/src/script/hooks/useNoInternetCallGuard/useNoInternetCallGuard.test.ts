@@ -20,7 +20,7 @@
 import {act, renderHook} from '@testing-library/react';
 
 import {PrimaryModal} from '../../components/modals/primaryModal';
-import type {TranslationKey} from '../../util/localizerUtil';
+import type {TranslationKey} from '../../util/localizerUtil/translationTypes';
 
 import {useNoInternetCallGuard} from './useNoInternetCallGuard';
 

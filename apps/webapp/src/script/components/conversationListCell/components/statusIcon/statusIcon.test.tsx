@@ -22,7 +22,7 @@ import {act, render, screen} from '@testing-library/react';
 
 import {Conversation} from '../../../../repositories/entity/conversation';
 import {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,

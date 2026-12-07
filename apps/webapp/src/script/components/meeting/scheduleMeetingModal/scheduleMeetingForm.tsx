@@ -37,7 +37,7 @@ import {
 
 import {currentLanguage} from '../../../auth/localeConfig';
 import {useApplicationContext} from '../../../page/rootProvider';
-import type {User} from '../../../repositories/entity/user';
+import type {User} from '../../../repositories/entity/user/user';
 import {CircleCloseIcon} from '../../../uiKit/dataDisplay/icon/circleCloseIcon';
 import {DatePickerField} from '../../../uiKit/inputs/datePickerField/datePickerField';
 import {combineDateAndTime, dateValueFromDate} from '../../../uiKit/inputs/dateTimePickerField/dateTimeUtils';
@@ -48,7 +48,7 @@ import {TimePickerField} from '../../../uiKit/inputs/timePickerField/timePickerF
 import {nearestTimeOptionFromDate, TIME_INTERVAL_MINUTES} from '../../../uiKit/inputs/timePickerField/timePickerUtils';
 import {getOverlayPortalContainer} from '../../../uiKit/utils/overlayPortal';
 import {getRegionalDateLocale} from '../../../util/timeUtil';
-import {MeetingParticipantsPicker} from '../meetingParticipantsPicker';
+import {MeetingParticipantsPicker} from '../meetingParticipantsPicker/meetingParticipantsPicker';
 import {MeetingLinkForm} from '../shared/meetingLinkForm/meetingLinkForm';
 import {useMeetingParticipants} from '../shared/participants/useMeetingParticipants';
 import {

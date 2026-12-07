@@ -19,11 +19,12 @@
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {TimeInMillis} from '../../commons/util/timeUtil';
-import {CredentialType} from '../../core/messagingProtocols/mls';
+import {CredentialType} from '@wireapp/core-crypto';
 
 import {getEnrollmentTimer, getRemainingGracePeriodDelay, messageRetentionTime} from './enrollmentTimer';
 
-import {MLSStatuses, WireIdentity} from '../e2eIdentityVerification';
+import {MLSStatuses} from '../mlsStatus';
+import {WireIdentity} from '../e2eIdentityVerification';
 
 const generateWireIdentity = (
   credentialType: CredentialType = CredentialType.X509,

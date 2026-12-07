@@ -18,7 +18,7 @@
  */
 
 import {CONVERSATION_EVENT} from '../../apiClient/event/conversationEvent';
-import {GenericMessageType} from '../../core/conversation';
+import {GenericMessageType} from '../../core/conversation/genericMessageType';
 import {isObject} from 'underscore';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
 import Long from 'long';

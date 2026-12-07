@@ -24,7 +24,7 @@ import ko from 'knockout';
 import {WebAppEvents} from '../../webAppEvents';
 
 import {ClientEntity} from '../client/clientEntity';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {PropertiesRepository} from '../properties/propertiesRepository';
 import {createUuid} from '../../util/uuid';
 

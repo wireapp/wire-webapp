@@ -19,7 +19,7 @@
 
 import {renderHook} from '@testing-library/react';
 
-import {useAppNotification} from '../../../appNotification';
+import {useAppNotification} from '../../../appNotification/appNotification';
 import {useKeyPressAndHold} from '../../../../hooks/useKeyPressAndHold/useKeyPressAndHold';
 import {CallingViewMode, CallState} from '../../../../repositories/calling/callState';
 
@@ -31,7 +31,7 @@ jest.mock('../../../../hooks/useKeyPressAndHold/useKeyPressAndHold', () => {
   };
 });
 
-jest.mock('../../../appNotification', () => {
+jest.mock('../../../appNotification/appNotification', () => {
   return {
     useAppNotification: jest.fn(),
   };

@@ -29,7 +29,7 @@ import {ClientState} from '../../../../../repositories/client/clientState';
 import {ConversationState} from '../../../../../repositories/conversation/conversationState';
 import {CryptographyRepository} from '../../../../../repositories/cryptography/cryptographyRepository';
 import {Conversation} from '../../../../../repositories/entity/conversation';
-import {User} from '../../../../../repositories/entity/user';
+import {User} from '../../../../../repositories/entity/user/user';
 import {withTheme} from '../../../../../auth/util/test/testUtil';
 import {
   createRootContextValueForTest,

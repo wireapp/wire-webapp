@@ -23,19 +23,19 @@ import {isEmptyArray, isNonEmptyArray, isUndefined} from '@sindresorhus/is';
 import cx from 'classnames';
 import {container} from 'tsyringe';
 
-import {UserListItem} from './components/userListItem';
+import {UserListItem} from './components/userListItem/userListItem';
 import {collapseButton, collapseIcon} from './userList.styles';
 
 import {useApplicationContext} from '../../page/rootProvider';
 import type {ConversationRepository} from '../../repositories/conversation/conversationRepository';
 import {ConversationState} from '../../repositories/conversation/conversationState';
 import type {Conversation} from '../../repositories/entity/conversation';
-import type {User} from '../../repositories/entity/user';
+import type {User} from '../../repositories/entity/user/user';
 import {TeamState} from '../../repositories/team/teamState';
 import {ChevronDownIcon} from '../../uiKit/dataDisplay/icon/chevronDownIcon';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {isEnterKey, isSpaceKey} from '../../util/keyboardUtil';
-import {InViewport} from '../inViewport';
+import {InViewport} from '../inViewport/inViewport';
 
 export enum UserlistMode {
   COMPACT = 'UserlistMode.COMPACT',

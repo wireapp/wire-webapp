@@ -19,17 +19,19 @@
 
 import {render, waitFor} from '@testing-library/react';
 import {CONVERSATION_TYPE, MLSConversation} from '../../../../../../../apiClient/conversation/conversation';
-import {CredentialType} from '../../../../../../../core/messagingProtocols/mls';
+import {CredentialType} from '@wireapp/core-crypto';
 import {container} from 'tsyringe';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {task} from 'true-myth';
 
-import {User} from '../../../../../../../repositories/entity/user';
+import {User} from '../../../../../../../repositories/entity/user/user';
 import {UserState} from '../../../../../../../repositories/user/userState';
 import {withThemeAndRootContext} from '../../../../../../../auth/util/test/testUtil';
-import {E2EIHandler, MLSStatuses, WireIdentity} from '../../../../../../../e2eIdentity';
+import {E2EIHandler} from '../../../../../../../e2eIdentity/e2eIdentityEnrollment';
+import {MLSStatuses} from '../../../../../../../e2eIdentity/mlsStatus';
+import type {WireIdentity} from '../../../../../../../e2eIdentity/e2eIdentityVerification';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
   requireValueForTest,

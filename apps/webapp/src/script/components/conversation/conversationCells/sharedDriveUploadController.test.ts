@@ -18,15 +18,15 @@
  */
 
 import {fn, type Mock, type Mocked} from '@vitest/spy';
-import type {UploadSource, UploadState} from '../../../repositories/cells/upload';
+import type {UploadState} from '../../../repositories/cells/upload/lifecycle';
 import {createCellsUploadManager, type CellsUploadManager} from '../../../repositories/cells/upload/manager';
 import type {
   CellsUploadGateway,
   CellsUploadGatewayError,
   UploadDraftRequest,
 } from '../../../repositories/cells/upload/gateway';
-import type {DraftIdentity} from '../../../repositories/cells/upload/identity';
-import {createExecutingFireAndForgetInvokerForTest} from '../../../page/testSupport/rootContextTestSupport';
+import type {DraftIdentity, UploadSource} from '../../../repositories/cells/upload/identity';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {Result, Task} from 'true-myth';
 
 import {

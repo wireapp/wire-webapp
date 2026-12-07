@@ -17,7 +17,7 @@
  *
  */
 
-import type {TranslationKey} from '../../../../util/localizerUtil';
+import type {TranslationKey} from '../../../../util/localizerUtil/translationTypes';
 import type {MeetingSubmitErrors} from '../../meetingSubmitErrors';
 import {type ScheduleMeetingMode, scheduleMeetingModes} from '../../scheduleMeetingModal/scheduleMeetingTypes';
 

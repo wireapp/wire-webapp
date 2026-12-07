@@ -1,7 +1,7 @@
 import {isUndefined} from '@sindresorhus/is';
 import {act, renderHook, waitFor} from '@testing-library/react';
 
-import {createExecutingFireAndForgetInvokerForTest} from '../../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {useFileUploadState} from '../useFilesUploadState/useFilesUploadState';
 import {
   createRootContextValueForTest,

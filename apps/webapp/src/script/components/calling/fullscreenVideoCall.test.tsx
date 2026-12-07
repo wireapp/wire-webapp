@@ -1,4 +1,4 @@
-import {setStrings, setLocale} from '../../util/localizerUtil';
+import {setStrings, setLocale, translate} from '../../util/localizerUtil/translate';
 import {observable} from 'knockout';
 import statsEnglish from '../../../i18n/en-US.json';
 import statsGerman from '../../../i18n/de-DE.json';
@@ -32,7 +32,7 @@ import {Call} from '../../repositories/calling/call';
 import {Participant} from '../../repositories/calling/participant';
 import {Grid} from '../../repositories/calling/videoGridHandler';
 import {Conversation} from '../../repositories/entity/conversation';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {PropertiesRepository} from '../../repositories/properties/propertiesRepository';
 import {PropertiesService} from '../../repositories/properties/propertiesService';
 import {SelfService} from '../../repositories/self/selfService';
@@ -46,10 +46,8 @@ import {translateForTest} from '../../util/test/translateForTest';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
-  createExecutingFireAndForgetInvokerForTest,
 } from '../../page/testSupport/rootContextTestSupport';
-import {translate} from '../../util/localizerUtil';
-
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 import {FullscreenVideoCall, FullscreenVideoCallProps} from './fullscreenVideoCall';
 import {CallingViewMode, CallState} from '../../repositories/calling/callState';
 import {KEY} from '../../util/keyboardUtil';

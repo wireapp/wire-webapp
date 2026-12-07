@@ -20,7 +20,8 @@
 import {User} from '../../data/user';
 import {loginUser} from '../../utils/userActions';
 
-import {test, expect, LOGIN_TIMEOUT, Team} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test, LOGIN_TIMEOUT, Team} from '../../test.fixtures';
 import {PageManager} from '../../pageManager';
 
 test.describe('2FA for teams', () => {

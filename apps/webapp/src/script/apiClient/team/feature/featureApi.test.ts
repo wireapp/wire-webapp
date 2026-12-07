@@ -24,9 +24,10 @@ import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {Maybe} from 'true-myth';
 
 import {createConsoleOutput, type LogOutput} from '../../../logger/logOutput';
-import {configureLogging, type Logger} from '../../../logger/getLogger';
+import {configureLogging} from '../../../logger/getLogger';
+import type {Logger} from '../../../logger/logger';
 
-import {HttpClient} from '../../http';
+import {HttpClient} from '../../http/httpClient';
 import {FeatureAPI, isBackendError} from './featureApi';
 import {FEATURE_STATUS} from './featureList.types';
 

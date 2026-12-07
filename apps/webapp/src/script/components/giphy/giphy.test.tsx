@@ -26,13 +26,13 @@ import type {GiphyRepository} from '../../repositories/extension/giphyRepository
 import {StyledApp} from '../../uiKit/layout/styledApp/styledApp';
 import {THEME_ID} from '../../uiKit/identity/theme/theme';
 import {translateForTest} from '../../util/test/translateForTest';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../page/testSupport/rootContextTestSupport';
 
-import {Giphy, GiphyState} from '.';
+import {Giphy, GiphyState} from './giphy';
 
 expect.extend({toBeDisabled, toBeEnabled, toBeVisible} as unknown as Parameters<typeof expect.extend>[0]);
 

@@ -29,21 +29,22 @@ import {ContentViewModel} from './contentViewModel';
 import type {MainViewModel, ViewModelRepositories} from './mainViewModel';
 
 import {Runtime} from '../commons/util/runtime';
-import {PrimaryModal, usePrimaryModalState} from '../components/modals/primaryModal';
+import {PrimaryModal} from '../components/modals/primaryModal';
+import {usePrimaryModalState} from '../components/modals/primaryModal/primaryModalState';
 import {Config} from '../config';
 import {
   getConversationListTab,
   SidebarTabs,
   useSidebarStore,
 } from '../page/leftSidebar/panels/conversations/useSidebarStore';
-import {PanelState} from '../page/rightSidebar';
+import {PanelState} from '../page/rightSidebar/rightSidebar';
 import {useAppMainState} from '../page/state';
 import {ContentState, ListState, useAppState} from '../page/useAppState';
 import type {CallingRepository} from '../repositories/calling/callingRepository';
 import type {ConversationRepository} from '../repositories/conversation/conversationRepository';
 import {ConversationState} from '../repositories/conversation/conversationState';
 import type {Conversation} from '../repositories/entity/conversation';
-import type {User} from '../repositories/entity/user';
+import type {User} from '../repositories/entity/user/user';
 import {PropertiesRepository} from '../repositories/properties/propertiesRepository';
 import {SearchRepository} from '../repositories/search/searchRepository';
 import type {TeamRepository} from '../repositories/team/teamRepository';
@@ -56,7 +57,7 @@ import {Shortcut} from '../ui/shortcut';
 import {ShortcutType} from '../ui/shortcutType';
 import {iterateItem} from '../util/arrayUtil';
 import {isEscapeKey} from '../util/keyboardUtil';
-import {type Translate} from '../util/localizerUtil';
+import type {Translate} from '../util/localizerUtil/translationTypes';
 import {WebAppEvents} from '../webAppEvents';
 
 export class ListViewModel {

@@ -23,10 +23,10 @@ import {nodePlatform} from '../../apiClient/shims/node/platform';
 
 import type {Account as AccountType} from '../account';
 
-const {ClientType} = require('../../apiClient/client');
+const {ClientType} = require('../../apiClient/client/clientType');
 
 const {APIClient} = require('../../apiClient/apiClient');
-const {Account} = require('..');
+const {Account} = require('../account');
 
 module.exports = {
   getAccount: async function (email: string, password: string): Promise<AccountType> {

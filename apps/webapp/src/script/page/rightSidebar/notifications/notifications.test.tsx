@@ -23,8 +23,8 @@ import ko from 'knockout';
 import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
 import {NOTIFICATION_STATE} from '../../../repositories/conversation/notificationSetting';
 import {Conversation} from '../../../repositories/entity/conversation';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../testSupport/rootContextTestSupport';

@@ -3,8 +3,8 @@ import {fn} from '@vitest/spy';
 import {act, cleanup, renderHook} from '@testing-library/react';
 
 import {FileWithPreview, useFileUploadState} from '../../../conversation/useFilesUploadState/useFilesUploadState';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../page/testSupport/rootContextTestSupport';

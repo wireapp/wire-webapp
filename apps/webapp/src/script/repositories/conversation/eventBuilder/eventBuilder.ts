@@ -21,6 +21,7 @@ import {isNan, isNullOrUndefined, isTruthy, isUndefined} from '@sindresorhus/is'
 
 import type {REASON as AVS_REASON} from '@wireapp/avs';
 import type {Asset, LegalHoldStatus} from '@wireapp/protocol-messaging';
+import {IMultipart as MultiPartContent} from '@wireapp/protocol-messaging';
 
 import {BuildMessageAddParams} from './eventBuilder.types';
 
@@ -31,8 +32,7 @@ import {
   ConversationOtrMessageAddEvent,
 } from '../../../apiClient/event/conversationEvent';
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
-import {AddUsersFailure} from '../../../core/conversation';
-import {MultiPartContent} from '../../../core/conversation/content';
+import type {AddUsersFailure} from '../../../core/conversation/conversationService/conversationService.types';
 import {ReactionType} from '../../../core/conversation/reactionType';
 import {DecryptionError} from '../../../core/errors/decryptionError';
 import {E2EIVerificationMessageType} from '../../../message/e2eiVerificationMessageType';
@@ -42,9 +42,9 @@ import {createUuid} from '../../../util/uuid';
 import {AssetTransferState} from '../../assets/assetTransferState';
 import type {Conversation} from '../../entity/conversation';
 import type {Message} from '../../entity/message/message';
-import type {User} from '../../entity/user';
+import type {User} from '../../entity/user/user';
 import {ClientEvent, CONVERSATION} from '../../event/client';
-import {ReactionMap, ReadReceipt, UserReactionMap} from '../../storage';
+import type {ReactionMap, ReadReceipt, UserReactionMap} from '../../storage/record/eventRecord';
 
 export interface BaseEvent {
   conversation: string;

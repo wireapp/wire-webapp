@@ -17,7 +17,7 @@
  *
  */
 
-import {GenericMessageType} from '../core/conversation';
+import {GenericMessageType} from '../core/conversation/genericMessageType';
 
 import {GenericMessage, LegalHoldStatus, Text} from '@wireapp/protocol-messaging';
 

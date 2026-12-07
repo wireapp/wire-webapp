@@ -20,7 +20,8 @@
 import {isDefined} from 'ts-extras';
 
 import {PageManager} from '../../pageManager';
-import {expect, test, withLogin} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test, withLogin} from '../../test.fixtures';
 import {logDirectoryName} from '../../../../src/script/logger/logPersistenceConfiguration';
 import {installBrowserLogDownloadDestination, readBrowserLogArchive} from './browserLogTestHelpers';
 

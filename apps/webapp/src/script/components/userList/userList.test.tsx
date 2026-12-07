@@ -26,7 +26,7 @@ import {act, fireEvent, render, waitFor} from '@testing-library/react';
 import {UserList} from './userList';
 import {ConversationRepository} from '../../repositories/conversation/conversationRepository';
 import {Conversation} from '../../repositories/entity/conversation';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import type {Translate} from '../../util/localizerUtil/translationTypes';
 import {translateForTest} from '../../util/test/translateForTest';
 import {

@@ -30,7 +30,7 @@ import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../page/testSupport/rootContextTestSupport';
-import type {Translate} from '../../../../util/localizerUtil';
+import type {Translate} from '../../../../util/localizerUtil/translationTypes';
 
 import {CellsSearch} from './cellsSeach';
 import type {JSX} from '@emotion/react/jsx-runtime';

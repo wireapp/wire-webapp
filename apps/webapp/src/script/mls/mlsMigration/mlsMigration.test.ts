@@ -26,7 +26,7 @@ import {TIME_IN_MILLIS} from '../../util/timeUtil';
 
 import {Conversation} from '../../repositories/entity/conversation';
 import {ConversationStatus} from '../../repositories/conversation/conversationStatus';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 
 import {MLSMigrationStatus} from './migrationStatus';
 import {initialiseMLSMigrationFlow, type MLSMigrationFlowDependencies} from './mlsMigration';

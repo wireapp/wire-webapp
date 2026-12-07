@@ -23,7 +23,7 @@ import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureL
 import {useApplicationContext} from '../../../../page/rootProvider';
 import {ProtocolUpdateMessage as ProtocolUpdateMessageEntity} from '../../../../repositories/entity/message/protocolUpdateMessage';
 import {SystemMessage} from '../../../../repositories/entity/message/systemMessage';
-import {type Translate} from '../../../../util/localizerUtil';
+import type {Translate} from '../../../../util/localizerUtil/translationTypes';
 import * as Icon from '../../../icon';
 import {SystemMessageBase} from '../systemMessage/systemMessageBase';
 import {renderMlsSystemMessageCaption} from '../systemMessage/systemMessageCaption';

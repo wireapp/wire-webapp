@@ -23,13 +23,13 @@ import {result, task} from 'true-myth';
 
 import {MixedConversation} from '../../../../repositories/conversation/conversationSelectors';
 import {Conversation} from '../../../../repositories/entity/conversation';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {Core} from '../../../../service/coreSingleton';
 import {requireValueForTest} from '../../../../page/testSupport/rootContextTestSupport';
 import {TestFactory} from '../../../../../../test/helper/testFactory';
 import {createUuid} from '../../../../util/uuid';
 
-import {joinUnestablishedMixedConversations} from '.';
+import {joinUnestablishedMixedConversations} from './joinUnestablishedMixedConversations';
 import {translateForTest} from '../../../../util/test/translateForTest';
 import {container} from 'tsyringe';
 import {createCoreTestFixture} from '../../../../util/test/createCoreTestFixture';

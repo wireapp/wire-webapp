@@ -17,7 +17,7 @@
  *
  */
 
-import {NotificationSource} from '../../core/notification';
+import {NotificationSource} from '../../core/notification/notificationSource.types';
 
 enum WebAppEventSource {
   BACKEND_RESPONSE = 'backend_response',

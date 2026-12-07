@@ -20,7 +20,7 @@
 import {Quote} from '@wireapp/protocol-messaging';
 
 import {Conversation} from '../../entity/conversation';
-import {User} from '../../entity/user';
+import {User} from '../../entity/user/user';
 import {MessageHasher} from '../../../message/messageHasher';
 import {QuoteEntity} from '../../../message/quoteEntity';
 import {

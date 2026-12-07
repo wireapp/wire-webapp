@@ -1,4 +1,4 @@
-import {setStrings, setLocale} from '../../util/localizerUtil';
+import {setStrings, setLocale} from '../../util/localizerUtil/translate';
 import statsEnglish from '../../../i18n/en-US.json';
 import statsGerman from '../../../i18n/de-DE.json';
 import {act, render, screen, within} from '@testing-library/react';

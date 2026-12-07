@@ -54,7 +54,7 @@ import {Loading} from '../../uiKit/dataDisplay/loading/loading';
 import {THEME_ID} from '../../uiKit/identity/theme/theme';
 import {ContainerXS} from '../../uiKit/layout/container/container';
 import {StyledApp} from '../../uiKit/layout/styledApp/styledApp';
-import type {Translate} from '../../util/localizerUtil';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 import {MainViewModel} from '../../viewModel/mainViewModel';
 import {RouteA11y} from '../component/routeA11Y';
 import {mapLanguage, normalizeLanguage} from '../localeConfig';

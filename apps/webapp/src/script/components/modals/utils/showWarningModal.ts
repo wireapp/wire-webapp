@@ -17,7 +17,7 @@
  *
  */
 
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {PrimaryModal} from '../primaryModal';
 
 export const showWarningModal = (title: string, message: string, translate: Translate): void => {

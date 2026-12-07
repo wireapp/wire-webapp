@@ -61,8 +61,6 @@ export type Team = {
   addTeamMember: (member: User, options?: {role?: keyof typeof Role}) => Promise<void>;
 };
 
-export {expect} from '@playwright/test';
-
 export const test = baseTest.extend<Fixtures>({
   // Create a new instance of ApiManager for each test
   api: async ({}, use) => {

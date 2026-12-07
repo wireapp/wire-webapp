@@ -20,7 +20,7 @@
 import {objectHasOwn} from 'ts-extras';
 import {createFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
 
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import type {SelfService} from '../self/selfService';
 import type {APIClient} from '../../service/apiClientSingleton';
 import {translateForTest} from '../../util/test/translateForTest';

@@ -17,7 +17,7 @@
  *
  */
 
-import {translate} from '../../../src/script/util/localizerUtil';
+import {translate} from '../../../src/script/util/localizerUtil/translate';
 import {
   formatDayMonth,
   formatDayMonthNumeral,
@@ -25,13 +25,10 @@ import {
   formatDurationCaption,
   formatSeconds,
   formatCoarseDuration,
-  isSameDay,
-  isSameMonth,
-  isThisYear,
-  isToday,
   setDateLocale,
   weeksPassedSinceDate,
 } from '../../../src/script/util/timeUtil';
+import {isSameDay, isSameMonth, isThisYear, isToday} from 'date-fns';
 
 describe('TimeUtil', () => {
   const ONE_SECOND_IN_MILLIS = 1000;

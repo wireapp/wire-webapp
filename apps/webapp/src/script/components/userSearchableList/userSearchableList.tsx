@@ -27,14 +27,14 @@ import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {UserType} from '../../apiClient/user/user';
 import {useApplicationContext} from '../../page/rootProvider';
 import {ConversationState} from '../../repositories/conversation/conversationState';
-import type {User} from '../../repositories/entity/user';
+import type {User} from '../../repositories/entity/user/user';
 import type {SearchRepository} from '../../repositories/search/searchRepository';
 import type {TeamRepository} from '../../repositories/team/teamRepository';
 import {TeamState} from '../../repositories/team/teamState';
 import {partition} from '../../util/arrayUtil';
 import {matchQualifiedIds} from '../../util/qualifiedId';
 import {sortByPriority} from '../../util/stringUtil';
-import {UserList} from '../userList';
+import {UserList} from '../userList/userList';
 
 export type UserListProps = Omit<React.ComponentProps<typeof UserList>, 'conversationState' | 'teamState'> & {
   conversationState?: Pick<ConversationState, 'hasConversationWith'>;

@@ -30,12 +30,13 @@ import {
   type ByRoleOptions,
 } from '@testing-library/react';
 
-import {PrimaryModal, removeCurrentModal} from '../modals/primaryModal';
+import {PrimaryModal} from '../modals/primaryModal';
+import {removeCurrentModal} from '../modals/primaryModal/primaryModalState';
 import {BackupRepository} from '../../repositories/backup/backupRepository';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import * as RootProvider from '../../page/rootProvider';
 import {RootContextValue} from '../../page/rootProvider';
-import {createExecutingFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 import * as BackupUtil from '../../util/backupUtil';
 import * as Util from '../../util/util';
 

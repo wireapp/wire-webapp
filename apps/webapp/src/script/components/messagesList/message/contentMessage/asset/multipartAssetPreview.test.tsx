@@ -22,8 +22,8 @@ import userEvent from '@testing-library/user-event';
 import {container} from 'tsyringe';
 
 import {withThemeAndRootContext} from '../../../../../auth/util/test/testUtil';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../../page/testSupport/rootContextTestSupport';

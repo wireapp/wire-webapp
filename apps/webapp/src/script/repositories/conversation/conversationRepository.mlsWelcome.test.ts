@@ -33,23 +33,24 @@ import {BackendEvent} from '../../apiClient/event/backendEvent';
 import {CONVERSATION_EVENT, ConversationCreateEvent} from '../../apiClient/event/conversationEvent';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
-import {ConversationService as CoreConversationService} from '../../core/conversation';
+import {ConversationService as CoreConversationService} from '../../core/conversation/conversationService/conversationService';
 import {SubconversationService} from '../../core/conversation/subconversationService/subconversationService';
-import {MLSService} from '../../core/messagingProtocols/mls';
+import {MLSService} from '../../core/messagingProtocols/mls/mlsService/mlsService';
 import {createMLSClientId} from '../../core/messagingProtocols/mls/utils/mlsId';
-import {ProteusService} from '../../core/messagingProtocols/proteus';
-import {NotificationService, NotificationSource} from '../../core/notification';
+import {ProteusService} from '../../core/messagingProtocols/proteus/proteusService/proteusService';
+import {NotificationService} from '../../core/notification/notificationService';
+import {NotificationSource} from '../../core/notification/notificationSource.types';
 import {CoreDatabase, openDB} from '../../core/storage/coreDb';
 import {MemoryEngine} from '../../core/storage/engine/memoryEngine';
-import {RecurringTaskScheduler} from '../../core/util/recurringTaskScheduler';
-import {initMLSGroupConversations} from '../../mls';
+import {RecurringTaskScheduler} from '../../core/util/recurringTaskScheduler/recurringTaskScheduler';
+import {initMLSGroupConversations} from '../../mls/mlsConversations';
 import {APIClient} from '../../service/apiClientSingleton';
 import {Core} from '../../service/coreSingleton';
 import {createCoreTestFixture} from '../../util/test/createCoreTestFixture';
 import {WebAppEvents} from '../../webAppEvents';
 
 import {ConversationRepository} from './conversationRepository';
-import {EventBuilder} from './eventBuilder';
+import {EventBuilder} from './eventBuilder/eventBuilder';
 
 // The core suite's mock includes MLS value types missing from the default webapp mock.
 // setupTests already loads the default mock, so a jest.mock factory here would be ignored; extend the cached module instead.

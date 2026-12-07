@@ -26,12 +26,14 @@ import {Maybe} from 'true-myth';
 import {Runtime} from '../../commons/util/runtime';
 import {PrimaryModal} from '../../components/modals/primaryModal';
 
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {ClientRecord} from '../storage/record/clientRecord';
 import {ClientError} from '../../error/clientError';
-import {type Translate} from '../../util/localizerUtil';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 
-import {ClientRepository, ClientMapper, ClientEntity} from './.';
+import {ClientRepository} from './clientRepository';
+import {ClientMapper} from './clientMapper';
+import {ClientEntity} from './clientEntity';
 
 import {entities} from '../../../../test/api/payloads';
 import {TestFactory} from '../../../../test/helper/testFactory';

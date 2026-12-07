@@ -21,7 +21,7 @@ import React, {type FunctionComponent} from 'react';
 
 import {isUndefined} from '@sindresorhus/is';
 
-import {CallParticipantItemContent} from './callParticipantItemContent';
+import {CallParticipantItemContent} from './callParticipantItemContent/callParticipantItemContent';
 import {
   callParticipantListItemWrapper,
   callParticipantListItem,
@@ -38,8 +38,8 @@ import {TabIndex} from '../../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
 import {handleKeyDown, KEY} from '../../../util/keyboardUtil';
 import {setContextMenuPosition} from '../../../util/util';
-import {Avatar, AVATAR_SIZE} from '../../avatar';
-import {UserStatusBadges} from '../../badge';
+import {Avatar, AVATAR_SIZE} from '../../avatar/avatar';
+import {UserStatusBadges} from '../../badge/components/userStatusBadges/userStatusBadges';
 
 interface CallParticipantsListItemProps {
   callParticipant: Participant;

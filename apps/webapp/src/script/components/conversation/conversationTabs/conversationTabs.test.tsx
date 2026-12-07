@@ -23,7 +23,7 @@ import {act, render, type RenderResult} from '@testing-library/react';
 import {THEME_ID, ThemeProvider, themes} from '../../../uiKit/identity/theme/theme';
 import {Maybe} from 'true-myth';
 
-import type {UploadState} from '../../../repositories/cells/upload';
+import type {UploadState} from '../../../repositories/cells/upload/lifecycle';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,

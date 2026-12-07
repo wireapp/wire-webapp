@@ -32,7 +32,7 @@ import {GenericMessage, Text} from '@wireapp/protocol-messaging';
 import {MessageService} from './messageService';
 import {createExecutingFireAndForgetInvokerForTest as createExecutingFireAndForgetInvokerForCoreTest} from '../../../commons/util/testUtils';
 
-import type {ProteusService} from '../../messagingProtocols/proteus';
+import type {ProteusService} from '../../messagingProtocols/proteus/proteusService/proteusService';
 import {
   buildProteusService,
   cleanupProteusServiceMocks,

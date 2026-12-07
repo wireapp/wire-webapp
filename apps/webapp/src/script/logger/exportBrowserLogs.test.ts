@@ -24,13 +24,10 @@ import {Maybe, Result} from 'true-myth';
 
 import {unwrap, unwrapErr} from '../util/test/resultTestSupport';
 
-import {
-  browserLogExportChunkBytes,
-  exportBrowserLogs,
-  maximumBrowserLogExportFiles,
-  type BrowserLogExportDirectory,
-  type BrowserLogExportFile,
-} from './exportBrowserLogs';
+import {browserLogExportChunkBytes} from './streamBrowserLogFiles';
+import {exportBrowserLogs} from './exportBrowserLogs';
+import {maximumBrowserLogExportFiles} from './browserLogExportPolicy';
+import type {BrowserLogExportDirectory, BrowserLogExportFile} from './browserLogExportTypes';
 import {logDirectoryName} from './logPersistenceConfiguration';
 
 const firstFilename = 'log-1000-00000000-0000-4000-8000-000000000001-1.jsonl';

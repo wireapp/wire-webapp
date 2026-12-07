@@ -17,7 +17,7 @@
  *
  */
 
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import type {TeamState} from '../../repositories/team/teamState';
 import type {UserState} from '../../repositories/user/userState';
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';

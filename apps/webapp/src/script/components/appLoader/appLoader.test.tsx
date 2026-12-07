@@ -21,10 +21,10 @@ import {act, render} from '@testing-library/react';
 import {noop} from 'noop-esm';
 import {fn} from '@vitest/spy';
 
-import {User} from '../../repositories/entity/user';
-import {createExecutingFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
+import {User} from '../../repositories/entity/user/user';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 
-import {AppLoader} from '.';
+import {AppLoader} from './appLoader';
 import {translateForTest} from '../../util/test/translateForTest';
 
 describe('AppLoader', () => {

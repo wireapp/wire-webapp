@@ -26,7 +26,7 @@ import {ADD_PERMISSION, GROUP_CONVERSATION_TYPE} from '../../../../apiClient/con
 import {RECEIPT_MODE} from '../../../../apiClient/conversation/data/conversationReceiptModeUpdateData';
 import {mapToConversationProtocol} from '../../../../apiClient/team/feature/featureList.helper';
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
-import {isNonFederatingBackendsError} from '../../../../core/errors';
+import {isNonFederatingBackendsError} from '../../../../core/errors/federatedBackendsError';
 import {useSidebarStore, SidebarTabs} from '../../../../page/leftSidebar/panels/conversations/useSidebarStore';
 import {useApplicationContext} from '../../../../page/rootProvider';
 import {ACCESS_STATE, type TEAM as TEAMType2} from '../../../../repositories/conversation/accessState';

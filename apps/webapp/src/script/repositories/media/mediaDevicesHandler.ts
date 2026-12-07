@@ -26,10 +26,9 @@ import {resolveActiveDeviceId} from './resolveActiveDeviceId';
 import {mediaDevicesStore} from './useMediaDevicesStore';
 
 import {Runtime} from '../../commons/util/runtime';
-import {getLogger, Logger} from '../../util/logger';
+import type {Logger} from '../../logger/logger';
+import {getLogger} from '../../util/logger';
 import {loadValue, storeValue} from '../../util/storageUtil';
-
-export type {ElectronDesktopCapturerSource} from './desktopCapturerSource';
 
 type ElectronGetSourcesOptions = {
   readonly fetchWindowIcons?: boolean;

@@ -20,12 +20,17 @@
 import {isUndefined} from '@sindresorhus/is';
 import {Dexie, Table, Transaction} from 'dexie';
 
-import {AmplifyRecord, ConversationRecord, CryptoboxRecord, EventRecord, UserRecord} from './record';
+import type {AmplifyRecord} from './record/amplifyRecord';
 import {ClientRecord} from './record/clientRecord';
+import type {ConversationRecord} from './record/conversationRecord';
+import type {CryptoboxRecord} from './record/cryptoboxRecord';
+import type {EventRecord} from './record/eventRecord';
 import {GroupIdRecord} from './record/groupIdRecord';
+import type {UserRecord} from './record/userRecord';
 import {StorageSchemata} from './storageSchemata';
 
-import {getLogger, Logger} from '../../util/logger';
+import type {Logger} from '../../logger/logger';
+import {getLogger} from '../../util/logger';
 
 /**
  * TypeScript representation of local IndexedDB schema managed with Dexie.

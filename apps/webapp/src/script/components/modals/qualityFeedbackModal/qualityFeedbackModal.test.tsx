@@ -31,7 +31,7 @@ import {CALL_QUALITY_FEEDBACK_KEY} from './constants';
 import {RatingListLabel} from './typings';
 import {Call} from '../../../repositories/calling/call';
 import {CallingRepository} from '../../../repositories/calling/callingRepository';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {EventName} from '../../../repositories/tracking/eventName';
 import {Segmentation} from '../../../repositories/tracking/segmentation';
 import {UserState} from '../../../repositories/user/userState';

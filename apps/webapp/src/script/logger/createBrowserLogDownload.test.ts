@@ -24,7 +24,7 @@ import {match} from 'ts-pattern';
 
 import type {ApplicationLogDownload} from './applicationLogDownload';
 import {createBrowserLogDownload} from './createBrowserLogDownload';
-import type {BrowserLogArchive, BrowserLogArchiveOptions, BrowserLogExportDirectory} from './exportBrowserLogs';
+import type {BrowserLogArchive, BrowserLogArchiveOptions, BrowserLogExportDirectory} from './browserLogExportTypes';
 import type {BrowserLogSaveFilePicker} from '../browser/selectBrowserLogSaveFilePicker';
 
 type BrowserLogDownloadTestOptions = {

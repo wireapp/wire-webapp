@@ -22,9 +22,9 @@ import {useContext} from 'react';
 import {isNullOrUndefined} from '@sindresorhus/is';
 
 import {RootContext} from '../../page/rootProvider';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
-import {type Translate} from '../../util/localizerUtil';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 
 interface UserNameProps {
   user: User;

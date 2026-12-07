@@ -20,10 +20,12 @@
 import type {Clock} from '@enormora/clock/clock';
 import {isUndefined} from '@sindresorhus/is';
 
+import {CredentialType} from '@wireapp/core-crypto';
+
 import {randomInt} from '../../commons/util/randomUtil';
 import {TimeInMillis} from '../../commons/util/timeUtil';
-import {CredentialType} from '../../core/messagingProtocols/mls';
-import {MLSStatuses, WireIdentity} from '../e2eIdentityVerification';
+import {WireIdentity} from '../e2eIdentityVerification';
+import {MLSStatuses} from '../mlsStatus';
 
 const shortEnrollmentReminderInMinutes = 5;
 const longEnrollmentReminderInMinutes = 15;

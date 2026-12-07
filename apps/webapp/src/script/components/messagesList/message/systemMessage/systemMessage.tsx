@@ -39,9 +39,9 @@ import {ConversationSettingsIcon} from '../../../../uiKit/dataDisplay/icon/conve
 import {MLSVerified} from '../../../../uiKit/dataDisplay/icon/mlsVerified';
 import {useKoSubscribableChildren} from '../../../../util/componentUtil';
 import * as Icon from '../../../icon';
-import {AdminlessDeleteReminderMessage as AdminlessDeleteReminderMessageComponent} from '../adminlessDeleteReminderMessage';
+import {AdminlessDeleteReminderMessage as AdminlessDeleteReminderMessageComponent} from '../adminlessDeleteReminderMessage/adminlessDeleteReminderMessage';
 import {messageBodyWrapper} from '../contentMessage/contentMessage.styles';
-import {ProtocolUpdateMessage as ProtocolUpdateMessageComponent} from '../protocolUpdateMessage';
+import {ProtocolUpdateMessage as ProtocolUpdateMessageComponent} from '../protocolUpdateMessage/protocolUpdateMessage';
 
 interface SystemMessageProps {
   message: SystemMessageEntity;

@@ -26,7 +26,7 @@ import {COLOR} from '../../../../uiKit/identity/colors/colors';
 import {Form} from '../../../../uiKit/inputs/form/form';
 import {Link} from '../../../../uiKit/typography/link/link';
 import {Text} from '../../../../uiKit/typography/text/text';
-import type {Translate} from '../../../../util/localizerUtil';
+import type {Translate} from '../../../../util/localizerUtil/translationTypes';
 
 interface JoinGuestLinkPasswordFormProps {
   readonly translate: Translate;

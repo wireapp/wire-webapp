@@ -23,7 +23,7 @@ import {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
 import {Conversation} from '../../../repositories/entity/conversation';
 import {ContentMessage} from '../../../repositories/entity/message/contentMessage';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {SearchRepository} from '../../../repositories/search/searchRepository';
 import {TeamRepository} from '../../../repositories/team/teamRepository';
 import {UserRepository} from '../../../repositories/user/userRepository';

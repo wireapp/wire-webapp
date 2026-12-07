@@ -34,12 +34,12 @@ import {container} from 'tsyringe';
 import {useShallow} from 'zustand/react/shallow';
 
 import {ConversationCallingView} from './conversationCallingView/conversationCallingView';
-import {ConversationHeader, conversationsPanelHeadingId} from './conversationHeader';
-import {ConversationListCollapseHandle} from './conversationListCollapseHandle';
+import {ConversationHeader, conversationsPanelHeadingId} from './conversationHeader/conversationHeader';
+import {ConversationListCollapseHandle} from './conversationListCollapseHandle/conversationListCollapseHandle';
 import {conversationsSpacerStyles} from './conversations.styles';
 import {ConversationSidebar} from './conversationSidebar/conversationSidebar';
 import {ConversationsList} from './conversationsList';
-import {EmptyConversationList} from './emptyConversationList';
+import {EmptyConversationList} from './emptyConversationList/emptyConversationList';
 import {getGroupParticipantsConversations} from './getGroupParticipantsConversation';
 import {getConversationFocusCandidates, getTabConversations, scrollToConversation} from './helpers';
 import {useDraftConversations} from './hooks/useDraftConversations';
@@ -62,7 +62,7 @@ import {createLabel} from '../../../../repositories/conversation/conversationLab
 import {ConversationRepository} from '../../../../repositories/conversation/conversationRepository';
 import {ConversationState} from '../../../../repositories/conversation/conversationState';
 import type {Conversation} from '../../../../repositories/entity/conversation';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {IntegrationRepository} from '../../../../repositories/integration/integrationRepository';
 import {PreferenceNotificationRepository} from '../../../../repositories/notification/preferenceNotificationRepository';
 import {PropertiesRepository} from '../../../../repositories/properties/propertiesRepository';
@@ -81,13 +81,13 @@ import {useChannelsFeatureFlag} from '../../../../util/useChannelsFeatureFlag';
 import {useMeetingsFeatureFlag} from '../../../../util/useMeetingsFeatureFlag';
 import {ListViewModel} from '../../../../viewModel/listViewModel';
 import {WebAppEvents} from '../../../../webAppEvents';
-import {ANIMATED_PAGE_TRANSITION_DURATION} from '../../../mainContent';
+import {ANIMATED_PAGE_TRANSITION_DURATION} from '../../../mainContent/mainContent';
 import {useApplicationContext} from '../../../rootProvider';
 import {useAppMainState, ViewType} from '../../../state';
 import {ContentState, ListState, useAppState} from '../../../useAppState';
 import {ListWrapper} from '../listWrapper';
 import {Preferences} from '../preferences';
-import {StartUI} from '../startUi';
+import {StartUI} from '../startUi/startUi';
 
 export const shouldClearDeepLinkForTab = (tab: SidebarTabs): boolean => {
   return ![SidebarTabs.PREFERENCES, SidebarTabs.MEETINGS].includes(tab);

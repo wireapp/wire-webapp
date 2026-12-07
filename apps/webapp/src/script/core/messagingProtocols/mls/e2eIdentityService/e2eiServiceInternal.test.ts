@@ -33,7 +33,7 @@ import {
 } from '@wireapp/core-crypto';
 
 import {E2EIServiceInternal} from './e2eiServiceInternal';
-import {CoreCrypto, Ciphersuite} from './e2eiService.types';
+import {CoreCrypto, CipherSuite as Ciphersuite} from '@wireapp/core-crypto';
 import {InitialData} from './storage/e2eiStorage.schema';
 
 import {CoreDatabase, deleteDB, openDB} from '../../../storage/coreDb';

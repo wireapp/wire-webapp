@@ -24,7 +24,9 @@ import {OAuthClient} from '../../../apiClient/oauth/oAuthClient';
 import type {TeamData} from '../../../apiClient/team/team/teamData';
 import type {UserAsset} from '../../../apiClient/user/userAsset';
 import {Config} from '../../../config';
-import {AUTH_ACTION, AppActions, USER_ACTION} from '../action/creator/';
+import {AppActions} from '../action/creator/';
+import {AUTH_ACTION} from '../action/creator/authActionCreator';
+import {USER_ACTION} from '../action/creator/userActionCreator';
 
 export interface RegistrationDataState {
   accent_id?: number;

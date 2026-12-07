@@ -33,22 +33,22 @@ import {TestFactory} from '../../../../test/helper/testFactory';
 import {generateAPIUser} from '../../../../test/helper/userGenerator';
 
 import {AssetRepository} from '../assets/assetRepository';
-import {ClientRepository} from '../client';
+import {ClientRepository} from '../client/clientRepository';
 import {ClientMapper} from '../client/clientMapper';
 import {ConnectionEntity} from '../connection/connectionEntity';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {EventRepository} from '../event/eventRepository';
 import {PropertiesRepository} from '../properties/propertiesRepository';
 import {SelfService} from '../self/selfService';
 import {TeamState} from '../team/teamState';
-import type {UserRecord} from '../storage';
-import type {Translate} from '../../util/localizerUtil';
+import type {UserRecord} from '../storage/record/userRecord';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 import {matchQualifiedIds} from '../../util/qualifiedId';
 import {
   createExecutingFireAndForgetInvokerForTest,
   expectFireAndForgetInvokerErrorsForTest,
-  requireValueForTest,
-} from '../../page/testSupport/rootContextTestSupport';
+} from '../../commons/util/testUtils';
+import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
 import {translateForTest} from '../../util/test/translateForTest';
 import {createUuid} from '../../util/uuid';
 

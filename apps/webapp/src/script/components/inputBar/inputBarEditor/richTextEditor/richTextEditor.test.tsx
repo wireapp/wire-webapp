@@ -25,10 +25,10 @@ import {Maybe, toolbelt, type Result} from 'true-myth';
 import {act, render} from '@testing-library/react';
 
 import {MessageContent} from '../../common/messageContent/messageContent';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {unwrap} from '../../../../util/test/resultTestSupport';
 import {translateForTest} from '../../../../util/test/translateForTest';
-import {createExecutingFireAndForgetInvokerForTest} from '../../../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../commons/util/testUtils';
 
 import {RichTextEditor} from './richTextEditor';
 

@@ -53,7 +53,7 @@ import {ConversationTabs} from './conversationTabs/conversationTabs';
 import {ConversationViewerPermissionBanner} from './conversationViewerPermissionBanner/conversationViewerPermissionBanner';
 import {getConversationDriveRestriction} from './getConversationDriveRestriction';
 import {useReadReceiptSender} from './hooks/useReadReceipt';
-import {ReadOnlyConversationMessage} from './readOnlyConversationMessage';
+import {ReadOnlyConversationMessage} from './readOnlyConversationMessage/readOnlyConversationMessage';
 import {useFilesUploadDropzone} from './useFilesUploadDropzone/useFilesUploadDropzone';
 import {withAutoReadGuard} from './utils/autoReadGuard';
 import {checkFileSharingPermission} from './utils/checkFileSharingPermission';
@@ -70,7 +70,7 @@ import {isMouseRightClickEvent, isAuxRightClickEvent} from '../../guards/mouse';
 import {isServiceEntity} from '../../guards/service';
 import {MotionDuration} from '../../motion/motionDuration';
 import {RightSidebarParams} from '../../page/appMain';
-import {PanelState} from '../../page/rightSidebar';
+import {PanelState} from '../../page/rightSidebar/rightSidebar';
 import {useApplicationContext, useMainViewModel} from '../../page/rootProvider';
 import {CallState} from '../../repositories/calling/callState';
 import {createCellsRepositoryGateway} from '../../repositories/cells/cellsRepositoryGateway';
@@ -81,7 +81,7 @@ import {ContentMessage} from '../../repositories/entity/message/contentMessage';
 import {DecryptErrorMessage} from '../../repositories/entity/message/decryptErrorMessage';
 import {MemberMessage} from '../../repositories/entity/message/memberMessage';
 import {Message} from '../../repositories/entity/message/message';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {ServiceEntity} from '../../repositories/integration/serviceEntity';
 import {TeamState} from '../../repositories/team/teamState';
 import {useMatchMedia} from '../../uiKit/layout/matchMedia/matchMedia';
@@ -94,16 +94,19 @@ import {safeMailOpen, safeWindowOpen} from '../../util/sanitizationUtil';
 import {formatBytes} from '../../util/util';
 import {createUuid} from '../../util/uuid';
 import {WebAppEvents} from '../../webAppEvents';
-import {CallingCell} from '../calling/callingCell';
-import {Giphy} from '../giphy';
-import {InputBar} from '../inputBar';
-import {ElementType, MessageDetails} from '../messagesList/message/contentMessage/asset/textMessageRenderer';
+import {CallingCell} from '../calling/callingCell/callingCell';
+import {Giphy} from '../giphy/giphy';
+import {InputBar} from '../inputBar/inputBar';
+import type {
+  ElementType,
+  MessageDetails,
+} from '../messagesList/message/contentMessage/asset/textMessageRenderer/textMessageRenderer';
 import {MessageListWrapper} from '../messagesList/messageListWrapper';
 import {showDetailViewModal} from '../modals/detailViewModal';
 import {PrimaryModal} from '../modals/primaryModal';
-import {showUserModal} from '../modals/userModal';
+import {showUserModal} from '../modals/userModal/userModal.state';
 import {showWarningModal} from '../modals/utils/showWarningModal';
-import {TitleBar} from '../titleBar';
+import {TitleBar} from '../titleBar/titleBar';
 
 interface ConversationProps {
   readonly teamState: TeamState;

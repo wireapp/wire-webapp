@@ -43,7 +43,7 @@ import {ConversationService} from '../../src/script/repositories/conversation/co
 import {ConversationState} from '../../src/script/repositories/conversation/conversationState';
 import {MessageRepository} from '../../src/script/repositories/conversation/messageRepository';
 import {CryptographyRepository} from '../../src/script/repositories/cryptography/cryptographyRepository';
-import {User} from '../../src/script/repositories/entity/user';
+import {User} from '../../src/script/repositories/entity/user/user';
 import {EventRepository} from '../../src/script/repositories/event/eventRepository';
 import {EventService} from '../../src/script/repositories/event/eventService';
 import {NotificationService} from '../../src/script/repositories/event/notificationService';
@@ -55,7 +55,7 @@ import {SelfRepository} from '../../src/script/repositories/self/selfRepository'
 import {Core} from '../../src/script/service/coreSingleton';
 import {APIClient} from '../../src/script/service/apiClientSingleton';
 import {createStorageEngine, DatabaseTypes} from '../../src/script/service/storeEngineProvider';
-import {StorageService} from '../../src/script/repositories/storage';
+import {StorageService} from '../../src/script/repositories/storage/storageService';
 import {StorageRepository} from '../../src/script/repositories/storage/storageRepository';
 import {TeamRepository} from '../../src/script/repositories/team/teamRepository';
 import {TeamService} from '../../src/script/repositories/team/teamService';
@@ -65,7 +65,7 @@ import {UserRepository} from '../../src/script/repositories/user/userRepository'
 import {UserService} from '../../src/script/repositories/user/userService';
 import {UserState} from '../../src/script/repositories/user/userState';
 import {serverTimeHandler} from '../../src/script/time/serverTimeHandler';
-import {translate} from '../../src/script/util/localizerUtil';
+import {translate} from '../../src/script/util/localizerUtil/translate';
 
 import {entities} from '../api/payloads';
 import {MediaStreamHandler} from '../../src/script/repositories/media/mediaStreamHandler';

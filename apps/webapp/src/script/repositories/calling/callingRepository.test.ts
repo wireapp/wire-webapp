@@ -53,7 +53,7 @@ import {WebAppEvents} from '../../webAppEvents';
 import {PrimaryModal} from '../../components/modals/primaryModal';
 import {Conversation} from '../entity/conversation';
 import {CryptographyMapper} from '../cryptography/cryptographyMapper';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {CallingEvent} from '../event/callingEvent';
 import {CALL, CONVERSATION as CLIENT_CONVERSATION} from '../event/client';
 import {EventRepository} from '../event/eventRepository';
@@ -87,14 +87,14 @@ import {translateForTest} from '../../util/test/translateForTest';
 import {
   createExecutingFireAndForgetInvokerForTest,
   expectFireAndForgetInvokerErrorsForTest,
-} from '../../page/testSupport/rootContextTestSupport';
+} from '../../commons/util/testUtils';
 import {MessageRepository} from '../conversation/messageRepository';
 import {MediaStreamHandler} from '../media/mediaStreamHandler';
 import {MediaDevicesHandler} from '../media/mediaDevicesHandler';
 import {BackgroundEffectsHandler, ReleasableMediaStream} from '../media/backgroundEffectsHandler';
 import {APIClient} from '../../service/apiClientSingleton';
 import {ConversationState} from '../conversation/conversationState';
-import {Translate} from '../../util/localizerUtil';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {BackgroundEffectSelection} from '../media/videoBackgroundEffects';
 import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';

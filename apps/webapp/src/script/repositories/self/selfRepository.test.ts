@@ -25,13 +25,13 @@ import {CONVERSATION_PROTOCOL, FEATURE_KEY, FEATURE_STATUS} from '../../apiClien
 import {UserType} from '../../apiClient/user/user';
 import {container} from 'tsyringe';
 
-import {ClientEntity} from '../client';
+import {ClientEntity} from '../client/clientEntity';
 import {TestFactory} from '../../../../test/helper/testFactory';
 import {
   createExecutingFireAndForgetInvokerForTest,
   expectFireAndForgetInvokerErrorsForTest,
-  requireValueForTest,
-} from '../../page/testSupport/rootContextTestSupport';
+} from '../../commons/util/testUtils';
+import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
 import {TIME_IN_MILLIS} from '../../util/timeUtil';
 import {WebAppEvents} from '../../webAppEvents';
 

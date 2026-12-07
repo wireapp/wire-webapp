@@ -25,7 +25,8 @@ import {AudioPlayingType} from './audioPlayingType';
 import {AudioType} from './audioType';
 
 import {AudioPreference, WebappProperties} from '../../apiClient/user/data/userPropertiesSetData';
-import {getLogger, Logger} from '../../util/logger';
+import type {Logger} from '../../logger/logger';
+import {getLogger} from '../../util/logger';
 import {WebAppEvents} from '../../webAppEvents';
 import {NOTIFICATION_HANDLING_STATE} from '../event/notificationHandlingState';
 import {mediaDevicesStore} from '../media/useMediaDevicesStore';

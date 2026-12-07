@@ -28,8 +28,8 @@ import {randomUUID} from 'crypto';
 
 import {ConversationAPI} from './conversationApi';
 
-import {AccessTokenStore} from '../../auth';
-import {HttpClient} from '../../http';
+import {AccessTokenStore} from '../../auth/accessTokenStore';
+import {HttpClient} from '../../http/httpClient';
 
 const reportedDetachedErrors: unknown[] = [];
 const fireAndForgetInvokerForTest = createFireAndForgetInvoker({

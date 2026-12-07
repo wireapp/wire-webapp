@@ -17,7 +17,7 @@
  *
  */
 
-import type {User} from '../../repositories/entity/user';
+import type {User} from '../../repositories/entity/user/user';
 import type {TeamState} from '../../repositories/team/teamState';
 import type {UserState} from '../../repositories/user/userState';
 import {sortUsersByPriority} from '../../util/stringUtil';

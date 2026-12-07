@@ -23,9 +23,9 @@ import {act, render} from '@testing-library/react';
 import ko from 'knockout';
 import {noop} from 'noop-esm';
 
-import {AccentColor} from '../../commons/util';
+import {ACCENT_COLORS, BRIGHT_ORANGE} from '../../commons/util/accentColor';
 
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {translateForTest} from '../../util/test/translateForTest';
 import {createRootContextValueForTest, createRootProviderWrapperForTest} from '../testSupport/rootContextTestSupport';
 
@@ -40,18 +40,16 @@ describe('AccentColorPicker', () => {
     const props: AccentColorPickerProps = {
       doSetAccentColor: noop,
       user: {
-        accent_id: ko.observable(AccentColor.BRIGHT_ORANGE.id),
+        accent_id: ko.observable(BRIGHT_ORANGE.id),
       } as User,
     };
     const {container} = render(<AccentColorPicker {...props} />, {wrapper: rootProviderWrapper});
 
-    expect(container.querySelectorAll('[data-uie-name="do-set-accent-color"]').length).toBe(
-      AccentColor.ACCENT_COLORS.length,
-    );
+    expect(container.querySelectorAll('[data-uie-name="do-set-accent-color"]').length).toBe(ACCENT_COLORS.length);
   });
 
   it('selects users current accent color', async () => {
-    const selectedAccentColorId = AccentColor.BRIGHT_ORANGE.id;
+    const selectedAccentColorId = BRIGHT_ORANGE.id;
     const props = {
       doSetAccentColor: noop,
       user: {
@@ -79,7 +77,7 @@ describe('AccentColorPicker', () => {
     };
     const {container} = render(<AccentColorPicker {...props} />, {wrapper: rootProviderWrapper});
 
-    AccentColor.ACCENT_COLORS.forEach(accentColor => {
+    ACCENT_COLORS.forEach(accentColor => {
       act(() => {
         (
           container.querySelector(
@@ -100,7 +98,7 @@ describe('AccentColorPicker', () => {
     };
     const {container} = render(<AccentColorPicker {...props} />, {wrapper: rootProviderWrapper});
 
-    AccentColor.ACCENT_COLORS.forEach(accentColor => {
+    ACCENT_COLORS.forEach(accentColor => {
       act(() => {
         props.user.accent_id(accentColor.id);
       });

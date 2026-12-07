@@ -20,9 +20,9 @@
 import {render, screen} from '@testing-library/react';
 import {container} from 'tsyringe';
 
-import {ClientRepository} from '../../../../repositories/client';
+import {ClientRepository} from '../../../../repositories/client/clientRepository';
 import {ConversationRepository} from '../../../../repositories/conversation/conversationRepository';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {PropertiesRepository} from '../../../../repositories/properties/propertiesRepository';
 import {TeamState} from '../../../../repositories/team/teamState';
 import {AppLockRepository} from '../../../../repositories/user/appLockRepository';

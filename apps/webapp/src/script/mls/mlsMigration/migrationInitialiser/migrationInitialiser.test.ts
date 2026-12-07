@@ -28,7 +28,7 @@ import {Core} from '../../../service/coreSingleton';
 import {TestFactory} from '../../../../../test/helper/testFactory';
 import {createUuid} from '../../../util/uuid';
 
-import {initialiseMigrationOfProteusConversations} from '.';
+import {initialiseMigrationOfProteusConversations} from './migrationInitialiser';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {createCoreTestFixture} from '../../../util/test/createCoreTestFixture';
 

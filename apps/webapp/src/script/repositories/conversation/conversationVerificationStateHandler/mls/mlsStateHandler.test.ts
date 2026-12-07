@@ -18,12 +18,18 @@
  */
 
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
-import {CredentialType, E2eiConversationState} from '../../../../core/messagingProtocols/mls';
+import {CredentialType, E2eiConversationState} from '@wireapp/core-crypto';
 import {asyncNoop, noop} from 'noop-esm';
 import {container} from 'tsyringe';
 
 import {Conversation} from '../../../entity/conversation';
-import * as e2eIdentity from '../../../../e2eIdentity';
+import {E2EIHandler} from '../../../../e2eIdentity/e2eIdentityEnrollment';
+import {
+  getActiveWireIdentity,
+  getConversationVerificationState,
+  type WireIdentity,
+} from '../../../../e2eIdentity/e2eIdentityVerification';
+import {MLSStatuses} from '../../../../e2eIdentity/mlsStatus';
 import {requireValueForTest} from '../../../../page/testSupport/rootContextTestSupport';
 import {Core} from '../../../../service/coreSingleton';
 import {createUuid} from '../../../../util/uuid';
@@ -36,16 +42,11 @@ import {ConversationVerificationState} from '../../conversationVerificationState
 import {translateForTest} from '../../../../util/test/translateForTest';
 import {createCoreTestFixture} from '../../../../util/test/createCoreTestFixture';
 
-jest.mock('../../../../e2eIdentity', () => {
+jest.mock('../../../../e2eIdentity/e2eIdentityVerification', () => {
   return {
-    ...jest.requireActual('../../../../e2eIdentity'),
+    ...jest.requireActual('../../../../e2eIdentity/e2eIdentityVerification'),
     getConversationVerificationState: jest.fn(),
     getActiveWireIdentity: jest.fn(),
-    E2EIHandler: {
-      getInstance: jest.fn().mockReturnValue({
-        isE2EIEnabled: jest.fn(),
-      }),
-    },
   };
 });
 
@@ -62,14 +63,12 @@ describe('MLSConversationVerificationStateHandler', () => {
     return requireValueForTest(getCoreServiceForTest().e2eIdentity);
   }
 
-  const getActiveWireIdentityMock = e2eIdentity.getActiveWireIdentity as jest.MockedFunction<
-    typeof e2eIdentity.getActiveWireIdentity
-  >;
-  const getConversationVerificationStateMock = e2eIdentity.getConversationVerificationState as jest.MockedFunction<
-    typeof e2eIdentity.getConversationVerificationState
+  const getActiveWireIdentityMock = getActiveWireIdentity as jest.MockedFunction<typeof getActiveWireIdentity>;
+  const getConversationVerificationStateMock = getConversationVerificationState as jest.MockedFunction<
+    typeof getConversationVerificationState
   >;
 
-  const createRevokedWireIdentity = (): e2eIdentity.WireIdentity => {
+  const createRevokedWireIdentity = (): WireIdentity => {
     return {
       x509Identity: {
         certificate: '',
@@ -82,7 +81,7 @@ describe('MLSConversationVerificationStateHandler', () => {
       },
       thumbprint: '',
       credentialType: CredentialType.X509,
-      status: e2eIdentity.MLSStatuses.REVOKED,
+      status: MLSStatuses.REVOKED,
       clientId: 'client-id',
       deviceId: 'device-id',
       qualifiedUserId: {id: 'user-id', domain: 'wire.com'},
@@ -91,7 +90,8 @@ describe('MLSConversationVerificationStateHandler', () => {
 
   const conversationState = new ConversationState();
   let core: Core;
-  const e2eiHandler = e2eIdentity.E2EIHandler.getInstance();
+  let getE2EIHandlerSpy: jest.SpiedFunction<typeof E2EIHandler.getInstance>;
+  const e2eiHandler = {isE2EIEnabled: jest.fn()};
   const groupId = 'AAEAAKA0LuGtiU7NjqqlZIE2dQUAZWxuYS53aXJlLmxpbms=';
   const conversation = new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.MLS, translateForTest);
   conversationState.conversations.push(conversation);
@@ -111,10 +111,12 @@ describe('MLSConversationVerificationStateHandler', () => {
     container.registerInstance(Core, core);
     jest.clearAllMocks();
     core.isMLSActiveForClient = jest.fn().mockReturnValue(true);
-    e2eiHandler.isE2EIEnabled = jest.fn().mockReturnValue(true);
+    e2eiHandler.isE2EIEnabled.mockReturnValue(true);
+    getE2EIHandlerSpy = jest.spyOn(E2EIHandler, 'getInstance').mockReturnValue(e2eiHandler as unknown as E2EIHandler);
   });
 
   afterEach(() => {
+    getE2EIHandlerSpy.mockRestore();
     container.clearInstances();
   });
 
@@ -171,7 +173,7 @@ describe('MLSConversationVerificationStateHandler', () => {
       let triggerCredentialsChecked: () => void = noop;
       getActiveWireIdentityMock.mockResolvedValue({
         ...createRevokedWireIdentity(),
-        status: e2eIdentity.MLSStatuses.VALID,
+        status: MLSStatuses.VALID,
       });
       jest.spyOn(getE2EIServiceForTest(), 'on').mockImplementation((event, listener) => {
         if (event === 'credentialsChecked') {
@@ -211,7 +213,7 @@ describe('MLSConversationVerificationStateHandler', () => {
 
       await triggerCredentialsChecked();
 
-      expect(e2eIdentity.getActiveWireIdentity).toHaveBeenCalledTimes(1);
+      expect(getActiveWireIdentity).toHaveBeenCalledTimes(1);
       expect(onSelfClientCertificateRevoked).toHaveBeenCalledTimes(1);
     });
 
@@ -222,7 +224,7 @@ describe('MLSConversationVerificationStateHandler', () => {
 
       getActiveWireIdentityMock.mockResolvedValue({
         ...createRevokedWireIdentity(),
-        status: e2eIdentity.MLSStatuses.VALID,
+        status: MLSStatuses.VALID,
       });
       jest.spyOn(getE2EIServiceForTest(), 'on').mockImplementation((event, listener) => {
         if (event === 'credentialsChecked') {
@@ -236,7 +238,7 @@ describe('MLSConversationVerificationStateHandler', () => {
 
       await triggerCredentialsChecked();
 
-      expect(e2eIdentity.getActiveWireIdentity).toHaveBeenCalledTimes(1);
+      expect(getActiveWireIdentity).toHaveBeenCalledTimes(1);
       expect(onSelfClientCertificateRevoked).not.toHaveBeenCalled();
     });
   });

@@ -34,8 +34,8 @@ import {CONVERSATION_PROTOCOL, FEATURE_STATUS} from '../../apiClient/team/featur
 import {withThemeAndRootContext} from '../../auth/util/test/testUtil';
 import {Config} from '../../config';
 import {driveOffboardingFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../page/testSupport/rootContextTestSupport';
@@ -44,7 +44,7 @@ import {CellsRepository} from '../../repositories/cells/cellsRepository';
 import {ConversationRepository} from '../../repositories/conversation/conversationRepository';
 import {MessageRepository} from '../../repositories/conversation/messageRepository';
 import {Conversation} from '../../repositories/entity/conversation';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {PropertiesRepository} from '../../repositories/properties/propertiesRepository';
 import {PropertiesService} from '../../repositories/properties/propertiesService';
 import {SelfService} from '../../repositories/self/selfService';
@@ -52,7 +52,7 @@ import {TeamState} from '../../repositories/team/teamState';
 import {translateForTest} from '../../util/test/translateForTest';
 import {MainViewModel, type ViewModelRepositories} from '../../viewModel/mainViewModel';
 import {MessageListWrapper} from '../messagesList/messageListWrapper';
-import {TitleBar} from '../titleBar';
+import {TitleBar} from '../titleBar/titleBar';
 
 import {TestFactory} from '../../../../test/helper/testFactory';
 

@@ -6,7 +6,7 @@ import {NetworkQualityInfoSchema} from './calling.schema';
 import {Participant} from './participant';
 import {updateParticipantNetworkStats} from './participantNetworkStats';
 
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {translateForTest} from '../../util/test/translateForTest';
 
 const audio = {bitrate: 32000, jitter: 5, loss: 0.5};

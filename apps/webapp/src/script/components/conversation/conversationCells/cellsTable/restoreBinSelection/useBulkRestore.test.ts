@@ -18,17 +18,18 @@
  */
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
-import {createExecutingFireAndForgetInvokerForTest} from '../../../../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../commons/util/testUtils';
 import {act, renderHook, waitFor} from '@testing-library/react';
 import {JobsTaskStatus, RestActionStatus} from 'cells-sdk-ts';
 import {Maybe} from 'true-myth';
 
 import {CellNode, CellNodeType} from '../../../../../types/cellNode';
 import {createSharedDriveBackgroundActionController} from '../../sharedDriveBackgroundActionController';
-import type {SharedDriveMoveStatus} from '../../sharedDriveUploadStatusContext';
+import type {SharedDriveMoveStatus} from '../../sharedDriveMoveStatus';
 
 import type {RestoreTarget} from './resolveRestoreTargets';
-import {useBulkRestore, type BulkRestoreState, type UseBulkRestoreOptions} from './useBulkRestore';
+import {useBulkRestore, type BulkRestoreState} from './useBulkRestore';
+import type {BulkRestoreOptions as UseBulkRestoreOptions} from './bulkRestoreController';
 
 const conversationQualifiedId = {id: 'conversation-id', domain: 'wire.test'};
 const restoreStatus: SharedDriveMoveStatus = {

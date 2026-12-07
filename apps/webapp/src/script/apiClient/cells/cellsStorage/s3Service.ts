@@ -26,7 +26,7 @@ import {FetchHttpHandler} from '@smithy/fetch-http-handler';
 
 import {CellsStorage, CellsStorageError} from './cellsStorage';
 
-import {AccessTokenStore} from '../../auth';
+import {AccessTokenStore} from '../../auth/accessTokenStore';
 
 interface S3ServiceConfig {
   apiKey?: string;

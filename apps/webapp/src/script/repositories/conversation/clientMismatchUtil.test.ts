@@ -18,7 +18,7 @@
  */
 
 import {ClientEntity} from '../client/clientEntity';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 
 import {extractClientDiff, findDeletedClients} from './clientMismatchUtil';
 import {translateForTest} from '../../util/test/translateForTest';

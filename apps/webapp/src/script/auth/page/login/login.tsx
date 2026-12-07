@@ -32,8 +32,8 @@ import {ClientType} from '../../../apiClient/client/clientType';
 import type {ConversationJoinData} from '../../../apiClient/conversation/data/conversationJoinData';
 import {BackendError} from '../../../apiClient/http/backendError';
 import {BackendErrorLabel, SyntheticErrorLabel} from '../../../apiClient/http/backendErrorLabel';
-import {UrlUtil} from '../../../commons/util';
 import {Runtime} from '../../../commons/util/runtime';
+import {getURLParameter, hasURLParameter} from '../../../commons/util/urlUtil';
 import {LogoFullIcon} from '../../../components/icon';
 import {Config} from '../../../config';
 import {useApplicationContext} from '../../../page/rootProvider';
@@ -131,7 +131,7 @@ const LoginComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
   const [twoFactorSubmitFailedOnce, setTwoFactorSubmitFailedOnce] = useState(false);
   const isEnterpriseLoginV2Enabled = getEnterpriseLoginV2FF();
 
-  const isOauth = UrlUtil.hasURLParameter(QUERY_KEY.SCOPE, getOAuthQueryString(window.location));
+  const isOauth = hasURLParameter(QUERY_KEY.SCOPE, getOAuthQueryString(window.location));
   const shouldEnterSSO = isOauth && isEnterpriseLoginV2Enabled && location.pathname !== ROUTE.PASSWORD_LOGIN;
 
   const [routeAction, setRouteAction] = useState<'login' | 'verify'>('login');
@@ -173,7 +173,7 @@ const LoginComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
   }, [isEntropyRequired]);
 
   useEffect(() => {
-    const queryClientType = UrlUtil.getURLParameter(QUERY_KEY.CLIENT_TYPE);
+    const queryClientType = getURLParameter(QUERY_KEY.CLIENT_TYPE);
     if (queryClientType === ClientType.TEMPORARY) {
       fireAndForgetInvoker.fireAndForget(async () => {
         await pushLoginData({clientType: ClientType.TEMPORARY});
@@ -189,8 +189,8 @@ const LoginComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
   }, [defaultSSOCode, embedded, navigate]);
 
   useEffect(() => {
-    const queryConversationCode = UrlUtil.getURLParameter(QUERY_KEY.CONVERSATION_CODE);
-    const queryConversationKey = UrlUtil.getURLParameter(QUERY_KEY.CONVERSATION_KEY);
+    const queryConversationCode = getURLParameter(QUERY_KEY.CONVERSATION_CODE);
+    const queryConversationKey = getURLParameter(QUERY_KEY.CONVERSATION_KEY);
 
     const keyAndCodeExistent = isNonEmptyString(queryConversationKey) && isNonEmptyString(queryConversationCode);
     if (keyAndCodeExistent) {
@@ -241,8 +241,8 @@ const LoginComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
   }, [resetAuthError, fireAndForgetInvoker]);
 
   useEffect(() => {
-    const isImmediateLogin = UrlUtil.hasURLParameter(QUERY_KEY.IMMEDIATE_LOGIN);
-    const is2FAEntropy = UrlUtil.hasURLParameter(QUERY_KEY.TWO_FACTOR) && isEntropyRequired;
+    const isImmediateLogin = hasURLParameter(QUERY_KEY.IMMEDIATE_LOGIN);
+    const is2FAEntropy = hasURLParameter(QUERY_KEY.TWO_FACTOR) && isEntropyRequired;
 
     if ((isImmediateLogin && !is2FAEntropy) || isOauth) {
       fireAndForgetInvoker.fireAndForget(async () => {

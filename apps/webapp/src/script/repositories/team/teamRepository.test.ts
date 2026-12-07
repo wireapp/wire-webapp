@@ -29,7 +29,7 @@ import {amplify} from 'amplify';
 import {randomUUID} from 'crypto';
 
 import {AssetRepository} from '../assets/assetRepository';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {ROLE} from '../user/userPermission';
 import {UserRepository} from '../user/userRepository';
 import {UserState} from '../user/userState';
@@ -43,7 +43,7 @@ import {translateForTest} from '../../util/test/translateForTest';
 import {WebAppEvents} from '../../webAppEvents';
 import {EventSource} from '../event/eventSource';
 import {NOTIFICATION_HANDLING_STATE} from '../event/notificationHandlingState';
-import {createExecutingFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 
 type TeamRepositoryTestDependencies = {
   readonly userState: UserState;

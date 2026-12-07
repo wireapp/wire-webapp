@@ -26,7 +26,7 @@ import {Conversation} from '../../../repositories/entity/conversation';
 import {ContentMessage as ContentMessageEntity} from '../../../repositories/entity/message/contentMessage';
 import {MemberMessage as MemberMessageEntity} from '../../../repositories/entity/message/memberMessage';
 import {Text} from '../../../repositories/entity/message/text';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {withTheme, withThemeAndRootContext} from '../../../auth/util/test/testUtil';
 import {markAsUnreadFeatureToggleName} from '../../../featureToggles/startupFeatureToggleNames';
 import type {StartupFeatureToggleName} from '../../../featureToggles/startupFeatureToggleNames';

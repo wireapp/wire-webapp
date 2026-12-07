@@ -52,13 +52,14 @@ import {DropdownMenu} from '../../../uiKit/surface/dropdownMenu/dropdownMenu';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
 import {useChannelsFeatureFlag} from '../../../util/useChannelsFeatureFlag';
 import {forcedDownloadFile, getFileNameWithExtension} from '../../../util/util';
-import {ChannelAvatar, GroupAvatar} from '../../avatar';
+import {ChannelAvatar} from '../../avatar/channelAvatar';
+import {GroupAvatar} from '../../avatar/groupAvatar';
 import {FileTypeIcon} from '../../conversation/common/fileTypeIcon/fileTypeIcon';
 import {
   CELLS_ACTION,
   useCellsActionPermissions,
 } from '../../conversation/conversationCells/common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
-import {CellsViewerAccessLabel} from '../../conversation/conversationCells/common/cellsViewerAccessLabel';
+import {CellsViewerAccessLabel} from '../../conversation/conversationCells/common/cellsViewerAccessLabel/cellsViewerAccessLabel';
 import {isInRecycleBin} from '../../conversation/conversationCells/common/recycleBin/recycleBin';
 import {EditIcon} from '../../icon';
 import {iconStyles} from '../../messagesList/message/contentMessage/asset/multipartAssets/fileAssetCard/common/fileAssetOptions/fileAssetOptions.styles';

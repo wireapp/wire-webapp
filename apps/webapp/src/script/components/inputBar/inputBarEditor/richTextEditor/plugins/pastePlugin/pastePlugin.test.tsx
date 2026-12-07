@@ -26,7 +26,7 @@ import {useEffect, type FunctionComponent} from 'react';
 
 import {render} from '@testing-library/react';
 
-import {User} from '../../../../../../repositories/entity/user';
+import {User} from '../../../../../../repositories/entity/user/user';
 import {translateForTest} from '../../../../../../util/test/translateForTest';
 import {unwrap} from '../../../../../../util/test/resultTestSupport';
 

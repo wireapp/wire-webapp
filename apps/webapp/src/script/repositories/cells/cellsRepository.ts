@@ -28,10 +28,11 @@ import type {
   RestPerformActionResponse,
   RestPromoteVersionResponse,
   RestPublicLinkDeleteSuccess,
+  GetByUuidFlagsEnum as NodeFlags,
+  RestShareLink,
 } from 'cells-sdk-ts';
 import {container, singleton} from 'tsyringe';
 
-import {NodeFlags, RestShareLink} from '../../apiClient/cells';
 import type {Node as CellsNode, NodeVersions} from '../../apiClient/cells/cellsApi.schema';
 import {APIClient} from '../../service/apiClientSingleton';
 import {createUuid} from '../../util/uuid';

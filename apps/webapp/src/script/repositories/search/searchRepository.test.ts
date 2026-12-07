@@ -17,7 +17,7 @@
  *
  */
 
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {UserRepository} from '../user/userRepository';
 import {generateUser} from '../../../../test/helper/userGenerator';
 import {createUuid} from '../../util/uuid';

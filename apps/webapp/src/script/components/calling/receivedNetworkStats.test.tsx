@@ -5,8 +5,8 @@ import {ParticipantNetworkStatsProvider} from './participantNetworkStats';
 
 import english from '../../../i18n/en-US.json';
 import {Participant} from '../../repositories/calling/participant';
-import {User} from '../../repositories/entity/user';
-import {setLocale, setStrings} from '../../util/localizerUtil';
+import {User} from '../../repositories/entity/user/user';
+import {setLocale, setStrings} from '../../util/localizerUtil/translate';
 import {translateForTest} from '../../util/test/translateForTest';
 
 describe('compact received network statistics', () => {

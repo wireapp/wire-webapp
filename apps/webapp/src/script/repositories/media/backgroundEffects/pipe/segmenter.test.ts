@@ -26,7 +26,7 @@ import {getSafeLogger} from '../helper/logger';
 import {
   createExecutingFireAndForgetInvokerForTest,
   expectFireAndForgetInvokerErrorsForTest,
-} from '../../../../page/testSupport/rootContextTestSupport';
+} from '../../../../commons/util/testUtils';
 
 jest.mock('@enormora/clock/clock', () => {
   return {

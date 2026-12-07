@@ -33,7 +33,7 @@ import {
   startsWith,
   transliterationIndex,
 } from '../../util/stringUtil';
-import type {User} from '../entity/user';
+import type {User} from '../entity/user/user';
 import {validateHandle} from '../user/userHandleGenerator';
 import type {UserRepository} from '../user/userRepository';
 

@@ -30,7 +30,7 @@ import {APIClient} from '../../../../../apiClient/apiClient';
 
 import {constructSessionId, initSession, initSessions} from './sessionHandler';
 
-import {CryptoClient} from '../../proteusService/cryptoClient';
+import type {CryptoClient} from '../../proteusService/cryptoClient/cryptoClient.types';
 import {createExecutingFireAndForgetInvokerForTest as createExecutingFireAndForgetInvokerForCoreTest} from '../../../../../commons/util/testUtils';
 
 function generatePrekeys(recipients: QualifiedUserClients): Promise<{

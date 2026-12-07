@@ -34,8 +34,8 @@ import {ROUTE} from '../route';
 import {mockStoreFactory} from '../util/test/mockStoreFactory';
 import {mountComponent, mountComponentWithRootProvider} from '../util/test/testUtil';
 import {getPrefixedSSOCode} from '../util/urlUtil';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../page/testSupport/rootContextTestSupport';

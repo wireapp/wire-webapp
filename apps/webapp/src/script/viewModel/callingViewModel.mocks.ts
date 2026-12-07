@@ -25,7 +25,7 @@ import {CALL_TYPE, CONV_TYPE} from '@wireapp/avs';
 
 import {CallingViewModel} from './callingViewModel';
 
-import {createExecutingFireAndForgetInvokerForTest} from '../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../commons/util/testUtils';
 import type {AudioRepository} from '../repositories/audio/audioRepository';
 import {Call} from '../repositories/calling/call';
 import {CallingRepository} from '../repositories/calling/callingRepository';
@@ -34,7 +34,7 @@ import {Conversation} from '../repositories/entity/conversation';
 import {MediaDevicesHandler} from '../repositories/media/mediaDevicesHandler';
 import type {MediaStreamHandler} from '../repositories/media/mediaStreamHandler';
 import {Core} from '../service/coreSingleton';
-import {type Translate} from '../util/localizerUtil';
+import type {Translate} from '../util/localizerUtil/translationTypes';
 
 export const mockCallingRepository = {
   startCall: jest.fn(),

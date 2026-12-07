@@ -22,8 +22,8 @@ import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNonEmptyString, isUndefined} from '@sindresorhus/is';
 
 import type {FeatureList} from '../../../../../apiClient/team/feature/featureList.types';
-import {E2EIHandler} from '../../../../../e2eIdentity';
 import {getE2EIConfig} from '../../../../../e2eIdentity/e2eIdentityConfig';
+import {E2EIHandler} from '../../../../../e2eIdentity/e2eIdentityEnrollment';
 
 type ConfigureE2EIOptions = {
   readonly teamFeatures: FeatureList;

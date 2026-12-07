@@ -25,8 +25,8 @@ import {ConversationRepository} from '../../../repositories/conversation/convers
 import {Conversation} from '../../../repositories/entity/conversation';
 import {TeamRepository} from '../../../repositories/team/teamRepository';
 import {TeamState} from '../../../repositories/team/teamState';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../testSupport/rootContextTestSupport';

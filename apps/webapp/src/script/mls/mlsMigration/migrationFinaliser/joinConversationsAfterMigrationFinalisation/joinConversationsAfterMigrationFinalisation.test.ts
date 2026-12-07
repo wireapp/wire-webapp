@@ -28,14 +28,14 @@ import {container} from 'tsyringe';
 
 import {ConversationDatabaseData, ConversationMapper} from '../../../../repositories/conversation/conversationMapper';
 import type {Conversation as ConversationEntity} from '../../../../repositories/entity/conversation';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {Core} from '../../../../service/coreSingleton';
 import {requireValueForTest} from '../../../../page/testSupport/rootContextTestSupport';
 import {TestFactory} from '../../../../../../test/helper/testFactory';
-import {translate} from '../../../../util/localizerUtil';
+import {translate} from '../../../../util/localizerUtil/translate';
 import {createUuid} from '../../../../util/uuid';
 
-import {joinConversationsAfterMigrationFinalisation} from '.';
+import {joinConversationsAfterMigrationFinalisation} from './joinConversationsAfterMigrationFinalisation';
 import {translateForTest} from '../../../../util/test/translateForTest';
 import {createCoreTestFixture} from '../../../../util/test/createCoreTestFixture';
 

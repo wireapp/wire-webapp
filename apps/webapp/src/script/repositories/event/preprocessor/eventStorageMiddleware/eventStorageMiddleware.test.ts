@@ -28,7 +28,7 @@ import {Asset as ProtobufAsset} from '@wireapp/protocol-messaging';
 import {AssetTransferState} from '../../../assets/assetTransferState';
 import {ConversationState} from '../../../conversation/conversationState';
 import {Conversation} from '../../../entity/conversation';
-import {User} from '../../../entity/user';
+import {User} from '../../../entity/user/user';
 import {EventError} from '../../../../error/eventError';
 import {
   createAssetAddEvent,

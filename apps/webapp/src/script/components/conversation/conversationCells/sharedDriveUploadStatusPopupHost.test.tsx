@@ -31,17 +31,14 @@ import {act, fireEvent, render, screen, waitFor, within, type RenderResult} from
 import type {FunctionComponent, ReactElement} from 'react';
 import {Maybe} from 'true-myth';
 import userEvent from '@testing-library/user-event';
-import type {UploadState} from '../../../repositories/cells/upload';
-import type {Translate} from '../../../util/localizerUtil';
+import type {UploadState} from '../../../repositories/cells/upload/lifecycle';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import type {SharedDriveUploadController} from './sharedDriveUploadController';
-import {
-  SharedDriveUploadStatusProvider,
-  useSharedDriveUploadStatus,
-  type SharedDriveMoveStatus,
-} from './sharedDriveUploadStatusContext';
+import {SharedDriveUploadStatusProvider, useSharedDriveUploadStatus} from './sharedDriveUploadStatusContext';
+import type {SharedDriveMoveStatus} from './sharedDriveMoveStatus';
 import {SharedDriveUploadStatusPopupHost} from './sharedDriveUploadStatusPopupHost';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';

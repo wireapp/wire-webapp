@@ -30,7 +30,7 @@ import {CoreCryptoUpgradeModal} from './coreCryptoUpgradeModal';
 import {renderWithCoreCryptoSupport} from './renderWithCoreCryptoSupport';
 import {startWithCoreCryptoSupport} from './startWithCoreCryptoSupport';
 
-import type {Translate} from '../util/localizerUtil';
+import type {Translate} from '../util/localizerUtil/translationTypes';
 
 const translate = ((key: string) => {
   return key;

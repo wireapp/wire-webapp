@@ -44,7 +44,8 @@ import {
 import {QUALITY_TIERS, QualityController} from './quality/qualityController';
 import {qualityTierFromModel} from './qualityTierMapping';
 
-import {getLogger, Logger} from '../../../util/logger';
+import type {Logger} from '../../../logger/logger';
+import {getLogger} from '../../../util/logger';
 import {backgroundEffectsStore} from '../useBackgroundEffectsStore';
 import {BackgroundSource} from '../videoBackgroundEffects';
 

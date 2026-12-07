@@ -22,14 +22,14 @@ import {FC, useCallback, useRef, useState} from 'react';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {QualifiedId} from '../../../apiClient/user/qualifiedId';
-import {ReactionType} from '../../../core/conversation';
+import type {ReactionType} from '../../../core/conversation/reactionType';
 import {MessageRepository} from '../../../repositories/conversation/messageRepository';
 import {Conversation} from '../../../repositories/entity/conversation';
 import {ContentMessage} from '../../../repositories/entity/message/contentMessage';
 import {TabIndex} from '../../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
 import {isTabKey} from '../../../util/keyboardUtil';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {DownloadButton} from '../../messagesList/message/contentMessage/messageActions/downloadButton';
 import {useMessageActionsState} from '../../messagesList/message/contentMessage/messageActions/messageActions.state';
 import {

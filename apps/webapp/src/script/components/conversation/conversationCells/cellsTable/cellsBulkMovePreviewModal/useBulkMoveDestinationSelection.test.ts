@@ -24,8 +24,8 @@ import {QualifiedId} from '../../../../../apiClient/user/qualifiedId';
 import {RestNode} from 'cells-sdk-ts';
 
 import {CellsRepository} from '../../../../../repositories/cells/cellsRepository';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../../page/testSupport/rootContextTestSupport';

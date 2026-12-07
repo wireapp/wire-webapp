@@ -28,9 +28,10 @@ import {ClientType} from '../../apiClient/client/clientType';
 import type {RegisteredClient} from '../../apiClient/client/registeredClient';
 import {BackendError} from '../../apiClient/http/backendError';
 import {BackendErrorLabel} from '../../apiClient/http/backendErrorLabel';
-import type {ProteusService} from '../messagingProtocols/proteus';
+import type {ProteusService} from '../messagingProtocols/proteus/proteusService/proteusService';
 import {getCoreCryptoDbName} from '../messagingProtocols/proteus/proteusService/cryptoClient/coreCryptoWrapper/coreCryptoWrapper';
-import {LowDiskSpaceError, RecordNotFoundError} from '../storage/engine/error';
+import {LowDiskSpaceError} from '../storage/engine/error/lowDiskSpaceError';
+import {RecordNotFoundError} from '../storage/engine/error/recordNotFoundError';
 import {MemoryEngine} from '../storage/engine/memoryEngine';
 
 import {ClientDatabaseRepository} from './clientDatabaseRepository';

@@ -40,7 +40,7 @@ import {
 } from '../../../../apiClient/event/conversationEvent';
 import {BackendError} from '../../../../apiClient/http/backendError';
 import {BackendErrorLabel} from '../../../../apiClient/http/backendErrorLabel';
-import {StatusCode} from '../../../../apiClient/http';
+import {StatusCodes as StatusCode} from 'http-status-codes';
 import {TimeInMillis} from '../../../../commons/util/timeUtil';
 import {Decoder} from '../../../../commons/base64/decoder';
 
@@ -76,14 +76,17 @@ import {InitClientOptions, MLSService, MLSServiceEvents} from './mlsService';
 import {
   pauseProposalProcessing,
   resumeProposalProcessing,
-} from '../eventHandler/events/messageAdd/incomingProposalsQueue';
+} from '../eventHandler/events/messageAdd/incomingProposalsQueue/incomingProposalsQueue';
 
 import {MlsBufferedMessageRecoveryRequiredError} from '../recovery/mlsBufferedMessageRecoveryRequiredError';
 
-import {AddUsersFailure, AddUsersFailureReasons} from '../../../conversation';
+import {
+  type AddUsersFailure,
+  AddUsersFailureReasons,
+} from '../../../conversation/conversationService/conversationService.types';
 import {CoreDatabase, deleteDB, openDB} from '../../../storage/coreDb';
-import {RecurringTaskScheduler} from '../../../util/recurringTaskScheduler';
-import {TaskScheduler} from '../../../util/taskScheduler';
+import {RecurringTaskScheduler} from '../../../util/recurringTaskScheduler/recurringTaskScheduler';
+import {TaskScheduler} from '../../../util/taskScheduler/taskScheduler';
 type MLSServiceTestSetup = readonly [
   MLSService,
   {

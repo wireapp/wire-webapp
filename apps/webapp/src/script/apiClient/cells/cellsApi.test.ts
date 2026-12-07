@@ -41,7 +41,7 @@ import {CellsStorage} from './cellsStorage/cellsStorage';
 import {S3Service} from './cellsStorage/s3Service';
 
 import {AccessTokenStore} from '../auth/accessTokenStore';
-import {HttpClient} from '../http';
+import {HttpClient} from '../http/httpClient';
 import {cellsConfigMock} from '../mocks/cells';
 import {nodePlatform} from '../shims/node/platform';
 

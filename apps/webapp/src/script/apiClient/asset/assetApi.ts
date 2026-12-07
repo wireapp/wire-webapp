@@ -23,18 +23,17 @@ import {AssetUploadData, PostAssetsResponseSchema} from './assetApi.schema';
 import {AssetRetentionPolicy} from './assetRetentionPolicy';
 import {isValidToken, isValidUUID} from './assetUtil';
 
-import {getLogger, type Logger} from '../../logger/getLogger';
-import {
-  BackendError,
-  handleProgressEvent,
-  HttpClient,
-  ProgressCallback,
-  RequestCancelable,
-  SyntheticErrorLabel,
-} from '../http/';
+import {getLogger} from '../../logger/getLogger';
+import type {Logger} from '../../logger/logger';
+import {BackendError} from '../http/backendError';
+import {SyntheticErrorLabel} from '../http/backendErrorLabel';
+import {HttpClient} from '../http/httpClient';
+import type {RequestCancelable} from '../http/requestCancelable';
+import {handleProgressEvent, type ProgressCallback} from '../http/requestProgressHandler';
 import type {BufferPlatform} from '../platform';
 import {unsafeAlphanumeric} from '../shims/node/random';
-import {QualifiedId, RequestCancellationError} from '../user';
+import type {QualifiedId} from '../user/qualifiedId';
+import {RequestCancellationError} from '../user/userError';
 
 export interface CipherOptions {
   /** Set a custom algorithm for encryption */

@@ -18,8 +18,8 @@
  */
 
 import {waitFor} from '@testing-library/react';
-import {CredentialType} from '../core/messagingProtocols/mls';
-import {LowPrecisionTaskScheduler} from '../core/util/lowPrecisionTaskScheduler';
+import {CredentialType} from '@wireapp/core-crypto';
+import {LowPrecisionTaskScheduler} from '../core/util/lowPrecisionTaskScheduler/lowPrecisionTaskScheduler';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {noop} from 'noop-esm';
 import {task} from 'true-myth';
@@ -29,7 +29,7 @@ import {PrimaryModal} from '../components/modals/primaryModal';
 import {PrimaryModalType} from '../components/modals/primaryModal/primaryModalTypes';
 import {ConversationState} from '../repositories/conversation/conversationState';
 import {Conversation} from '../repositories/entity/conversation';
-import {User} from '../repositories/entity/user';
+import {User} from '../repositories/entity/user/user';
 import {UserState} from '../repositories/user/userState';
 import {Core} from '../service/coreSingleton';
 import {
@@ -37,17 +37,19 @@ import {
   expectFireAndForgetInvokerErrorsForTest,
 } from '../commons/util/testUtils';
 import {createFireAndForgetInvokerForTest, requireValueForTest} from '../page/testSupport/rootContextTestSupport';
-import * as util from '../util/util';
+import * as supportsMls from '../browser/supportsMls';
 
 import {E2EIHandler} from './e2eIdentityEnrollment';
 import * as e2eIdentityVerification from './e2eIdentityVerification';
 import {getEnrollmentStore} from './enrollment.store';
+import {MLSStatuses} from './mlsStatus';
 import {OIDCServiceStore} from './oidcService/oidcServiceStorage';
+import type {WireIdentity} from './e2eIdentityVerification';
 import {translateForTest} from '../util/test/translateForTest';
 import {createCoreTestFixture} from '../util/test/createCoreTestFixture';
 import {CONVERSATION_PROTOCOL} from '../apiClient/team/feature/featureList.types';
 
-jest.mock('./oidcService', () => {
+jest.mock('./oidcService/oidcService', () => {
   return {
     // Mock the OIDCService class
     OIDCService: jest.fn().mockImplementation(() => {
@@ -77,8 +79,8 @@ function wait(ms: number): Promise<unknown> {
 const generateWireIdentity = (
   selfClientId: string,
   credentialType: CredentialType = CredentialType.X509,
-  status: e2eIdentityVerification.MLSStatuses = e2eIdentityVerification.MLSStatuses.NOT_ACTIVATED,
-): e2eIdentityVerification.WireIdentity => {
+  status: MLSStatuses = MLSStatuses.NOT_ACTIVATED,
+): WireIdentity => {
   return {
     x509Identity: {
       certificate: '',
@@ -178,7 +180,7 @@ describe('E2EIHandler', () => {
       },
     });
     container.registerInstance(Core, coreMock);
-    jest.spyOn(util, 'supportsMLS').mockReturnValue(true);
+    jest.spyOn(supportsMls, 'supportsMLS').mockReturnValue(true);
     // Reset the singleton instance before each test
     E2EIHandler.resetInstance();
     // Clear all mocks before each test
@@ -191,7 +193,7 @@ describe('E2EIHandler', () => {
     enrollmentStore.clear.timer();
 
     // Mock the Config to enable e2eIdentity
-    (util.supportsMLS as jest.Mock).mockReturnValue(true);
+    (supportsMls.supportsMLS as jest.Mock).mockReturnValue(true);
 
     jest.spyOn(PrimaryModal, 'show');
 
@@ -503,9 +505,7 @@ describe('E2EIHandler', () => {
       jest.spyOn(getE2EIServiceForTest(), 'isFreshMLSSelfClient').mockReturnValue(task.resolve(false));
       jest
         .spyOn(e2eIdentityVerification, 'getActiveWireIdentity')
-        .mockResolvedValue(
-          generateWireIdentity(selfClientId, CredentialType.Basic, e2eIdentityVerification.MLSStatuses.VALID),
-        );
+        .mockResolvedValue(generateWireIdentity(selfClientId, CredentialType.Basic, MLSStatuses.VALID));
 
       const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
       const instance = await E2EIHandler.getInstance().initialize({...params, fireAndForgetInvoker});
@@ -539,9 +539,7 @@ describe('E2EIHandler', () => {
         jest.spyOn(getE2EIServiceForTest(), 'isFreshMLSSelfClient').mockReturnValue(task.resolve(false));
         jest
           .spyOn(e2eIdentityVerification, 'getActiveWireIdentity')
-          .mockResolvedValue(
-            generateWireIdentity(selfClientId, CredentialType.Basic, e2eIdentityVerification.MLSStatuses.VALID),
-          );
+          .mockResolvedValue(generateWireIdentity(selfClientId, CredentialType.Basic, MLSStatuses.VALID));
 
         const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
         const instance = await E2EIHandler.getInstance().initialize({...params, fireAndForgetInvoker});

@@ -20,6 +20,7 @@
 import {useEffect, useState, useRef, FormEvent, type FunctionComponent} from 'react';
 
 import {isNan, isNonEmptyString, isNullOrUndefined} from '@sindresorhus/is';
+import {noop} from 'noop-esm';
 import {connect} from 'react-redux';
 import {Navigate} from 'react-router';
 
@@ -34,14 +35,13 @@ import type {RegisteredClient} from '../../apiClient/client/registeredClient';
 import type {ConversationJoinData} from '../../apiClient/conversation/data/conversationJoinData';
 import type {ConversationEvent} from '../../apiClient/event/conversationEvent';
 import {BackendErrorLabel} from '../../apiClient/http/backendErrorLabel';
-import {UrlUtil} from '../../commons/util';
+import {getURLParameter, pathWithParams} from '../../commons/util/urlUtil';
 import {Config} from '../../config';
 import {useApplicationContext} from '../../page/rootProvider';
 import {Column, Columns} from '../../uiKit/layout/column/column';
 import {H1} from '../../uiKit/typography/heading/heading';
 import {Muted} from '../../uiKit/typography/text/text';
 import {isBackendError} from '../../util/typePredicateUtil';
-import {noop} from '../../util/util';
 import {AppAlreadyOpen} from '../component/appAlreadyOpen';
 import {JoinGuestLinkPasswordModal} from '../component/joinGuestLinkPasswordModal';
 import {WirelessContainer} from '../component/wirelessContainer';
@@ -100,9 +100,9 @@ const ConversationJoinComponent: FunctionComponent<Props & ConnectedProps & Disp
   const isWirePublicInstance = Config.getConfig().BRAND_NAME === 'Wire';
 
   useEffect(() => {
-    const localConversationCode = UrlUtil.getURLParameter(QUERY_KEY.CONVERSATION_CODE);
-    const localConversationKey = UrlUtil.getURLParameter(QUERY_KEY.CONVERSATION_KEY);
-    const parsedExpiresIn = parseInt(UrlUtil.getURLParameter(QUERY_KEY.JOIN_EXPIRES), 10);
+    const localConversationCode = getURLParameter(QUERY_KEY.CONVERSATION_CODE);
+    const localConversationKey = getURLParameter(QUERY_KEY.CONVERSATION_KEY);
+    const parsedExpiresIn = parseInt(getURLParameter(QUERY_KEY.JOIN_EXPIRES), 10);
     const localExpiresIn = parsedExpiresIn !== 0 && !isNan(parsedExpiresIn) ? parsedExpiresIn : undefined;
 
     setConversationCode(localConversationCode);
@@ -134,7 +134,7 @@ const ConversationJoinComponent: FunctionComponent<Props & ConnectedProps & Disp
     const conversationPath = isNonEmptyString(conversation)
       ? `#/conversation/${conversation}${isNonEmptyString(domain) ? `/${domain}` : ''}`
       : '';
-    const redirectLocation = `${UrlUtil.pathWithParams(EXTERNAL_ROUTE.WEBAPP)}${conversationPath}`;
+    const redirectLocation = `${pathWithParams(EXTERNAL_ROUTE.WEBAPP)}${conversationPath}`;
     window.location.replace(redirectLocation);
   };
 

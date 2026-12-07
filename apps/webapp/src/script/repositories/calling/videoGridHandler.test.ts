@@ -20,7 +20,7 @@ import {getGrid, updateVideoGrid} from './videoGridHandler';
 import {Call} from './call';
 import {CALL_TYPE, CONV_TYPE} from '@wireapp/avs';
 import {buildMediaDevicesHandler} from '../../auth/util/test/testUtil';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {createUuid} from '../../util/uuid';
 import {Conversation} from '../entity/conversation';
 import {Participant} from './participant';

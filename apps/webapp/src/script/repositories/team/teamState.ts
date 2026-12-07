@@ -30,7 +30,7 @@ import {UserType} from '../../apiClient/user/user';
 import {Config} from '../../config';
 import {sortUsersByPriority} from '../../util/stringUtil';
 import {Conversation} from '../entity/conversation';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {ROLE, roleMap} from '../user/userPermission';
 import {UserState} from '../user/userState';
 

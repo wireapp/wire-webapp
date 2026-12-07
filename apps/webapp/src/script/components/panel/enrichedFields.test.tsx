@@ -20,11 +20,11 @@
 import {render, waitFor} from '@testing-library/react';
 import type {RichInfo} from '../../apiClient/user/richInfo';
 
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {RichProfileRepository} from '../../repositories/user/richProfileRepository';
 import {translateForTest} from '../../util/test/translateForTest';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
   requireValueForTest,

@@ -19,7 +19,9 @@
 
 import React, {type FunctionComponent} from 'react';
 
-import {formatDateNumeral, formatTimeShort, fromUnixTime, TIME_IN_MILLIS} from '../../../util/timeUtil';
+import {fromUnixTime} from 'date-fns';
+
+import {formatDateNumeral, formatTimeShort, TIME_IN_MILLIS} from '../../../util/timeUtil';
 
 interface MessageTimeProps {
   timestamp: number;

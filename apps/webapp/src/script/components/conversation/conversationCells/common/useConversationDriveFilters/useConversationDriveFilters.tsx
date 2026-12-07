@@ -24,13 +24,14 @@ import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import type {RootContextValue} from '../../../../../page/rootProvider';
 import {CellsRepository} from '../../../../../repositories/cells/cellsRepository';
 import {ConversationRepository} from '../../../../../repositories/conversation/conversationRepository';
-import type {FilterConfig, FilterItem} from '../cellsFiltersBar/filterConfig';
+import type {FilterConfig} from '../cellsFiltersBar/filterConfig';
 import {
   type ConversationDriveFiltersState,
   getActiveConversationDriveFilterType,
   isFilterTypeDisabled,
 } from '../driveFilters/driveFilters';
 import {FILE_TYPE_CATALOG} from '../driveFilters/fileTypeCatalog';
+import type {FilterItem} from '../filterPopover/filterPopover';
 import {useDriveEnabledParticipantFilterItems} from '../useDriveEnabledParticipantFilterItems/useDriveEnabledParticipantFilterItems';
 import {useGetAllTags} from '../useGetAllTags/useGetAllTags';
 

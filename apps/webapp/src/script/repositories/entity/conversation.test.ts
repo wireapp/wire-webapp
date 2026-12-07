@@ -31,7 +31,7 @@ import {ConversationMapper} from '../conversation/conversationMapper';
 import {NOTIFICATION_STATE} from '../conversation/notificationSetting';
 import '../../localization/localizer';
 import {StatusType} from '../../message/statusType';
-import {translate} from '../../util/localizerUtil';
+import {translate} from '../../util/localizerUtil/translate';
 import {translateForTest} from '../../util/test/translateForTest';
 import {createUuid} from '../../util/uuid';
 
@@ -40,7 +40,7 @@ import {ContentMessage} from './message/contentMessage';
 import {Message} from './message/message';
 import {PingMessage} from './message/pingMessage';
 import {Text} from './message/text';
-import {User} from './user';
+import {User} from './user/user';
 
 import {entities} from '../../../../test/api/payloads';
 import {UserType} from '../../apiClient/user/user';

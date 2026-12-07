@@ -46,15 +46,16 @@ import nock from 'nock';
 import {v4 as uuidv4} from 'uuid';
 
 import {APIClient} from '../apiClient/apiClient';
-import {AccentColor, ValidationUtil} from '../commons/util';
+import {AccentColorID} from '../commons/util/accentColor';
+import {isUUIDv4} from '../commons/util/validationUtil';
 import {GenericMessage, Text} from '@wireapp/protocol-messaging';
 
 import {Account, EVENTS} from './account';
 import {Maybe, result, task} from 'true-myth';
 import type {MetaClient} from './client/clientService';
 import {ConnectionState} from './connectionState/connectionState';
-import type {MLSService} from './messagingProtocols/mls';
-import {NotificationSource} from './notification';
+import type {MLSService} from './messagingProtocols/mls/mlsService/mlsService';
+import {NotificationSource} from './notification/notificationSource.types';
 import {createExecutingFireAndForgetInvokerForTest as createExecutingFireAndForgetInvokerForCoreTest} from '../commons/util/testUtils';
 import {createWebSocketServerFixture, type WebSocketServerFixture} from '../../../test/core/fixtures/webSocketServer';
 import type {EncryptedStore} from './secretStore/encryptedStore';
@@ -358,7 +359,7 @@ describe('Account', () => {
           domain: 'example.com',
           id: '024174ec-c098-4104-9424-3849804acb78',
         },
-        accent_id: AccentColor.AccentColorID.BRIGHT_ORANGE,
+        accent_id: AccentColorID.BRIGHT_ORANGE,
         picture: [],
         name: 'Example User',
         id: '024174ec-c098-4104-9424-3849804acb78',
@@ -437,7 +438,7 @@ describe('Account', () => {
         password: 'my-secret',
       });
 
-      expect(ValidationUtil.isUUIDv4(userId)).toBe(true);
+      expect(isUUIDv4(userId)).toBe(true);
       expect(clientType).toBe(ClientType.TEMPORARY);
     });
 

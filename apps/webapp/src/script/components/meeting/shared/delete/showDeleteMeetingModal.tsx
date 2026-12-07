@@ -25,7 +25,7 @@ import {
 } from './showDeleteMeetingModal.styles';
 
 import {TrashIcon} from '../../../../uiKit/dataDisplay/icon/trashIcon';
-import type {Translate, TranslationKey} from '../../../../util/localizerUtil';
+import type {Translate, TranslationKey} from '../../../../util/localizerUtil/translationTypes';
 import {PrimaryModal} from '../../../modals/primaryModal';
 
 export type DeleteMeetingModalMode = 'forAll' | 'forMe';

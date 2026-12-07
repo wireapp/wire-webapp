@@ -3,7 +3,7 @@ import {createDeterministicClock, type DeterministicClock} from '@enormora/clock
 import {NetworkStatsHistory, NETWORK_STATS_HISTORY_WINDOW_MS} from './networkStatsHistory';
 import type {ParticipantNetworkSample} from './networkStats.types';
 import {Participant} from './participant';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {translateForTest} from '../../util/test/translateForTest';
 
 const sample = (receivedAt = Date.now()): ParticipantNetworkSample => {

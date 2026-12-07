@@ -24,26 +24,26 @@ import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.ty
 import {FEATURE_STATUS} from '../../apiClient/team/feature/featureList.types';
 
 import {FileWithPreview} from '../conversation/useFilesUploadState/useFilesUploadState';
-import {InputBar} from './';
+import {InputBar} from './inputBar';
 import {AssetRepository} from '../../repositories/assets/assetRepository';
 import {CellsRepository} from '../../repositories/cells/cellsRepository';
 import {ConversationRepository} from '../../repositories/conversation/conversationRepository';
 import {MessageRepository} from '../../repositories/conversation/messageRepository';
 import {Conversation} from '../../repositories/entity/conversation';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {EventRepository} from '../../repositories/event/eventRepository';
 import {PropertiesRepository} from '../../repositories/properties/propertiesRepository';
 import {PropertiesService} from '../../repositories/properties/propertiesService';
 import {SearchRepository} from '../../repositories/search/searchRepository';
 import {SelfService} from '../../repositories/self/selfService';
-import {StorageRepository} from '../../repositories/storage';
+import {StorageRepository} from '../../repositories/storage/storageRepository';
 import {TeamState} from '../../repositories/team/teamState';
 import {withThemeAndRootContext} from '../../auth/util/test/testUtil';
 import {Config} from '../../config';
 import {disableMessagePreprocessingFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
-import {translate} from '../../util/localizerUtil';
+import {translate} from '../../util/localizerUtil/translate';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../page/testSupport/rootContextTestSupport';
@@ -53,7 +53,7 @@ import {TestFactory} from '../../../../test/helper/testFactory';
 import {translateForTest} from '../../util/test/translateForTest';
 import type {ReactNode} from 'react';
 
-jest.mock('../avatar', () => {
+jest.mock('../avatar/avatar', () => {
   return {
     AVATAR_SIZE: {X_LARGE: 'avatar-xl'},
     Avatar: () => {

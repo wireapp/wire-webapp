@@ -27,13 +27,13 @@ import {
   FEATURE_STATUS,
   type FeatureList,
 } from '../../../apiClient/team/feature/featureList.types';
-import type {Account} from '../../../core';
+import type {Account} from '../../../core/account';
 import type {MetaClient} from '../../../core/client/clientService';
 
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 
 import {mockStoreFactory} from '../../util/test/mockStoreFactory';
-import {ClientActionCreator} from '../action/creator/';
+import {ClientActionCreator} from './creator/clientActionCreator';
 
 import {actionRoot} from '.';
 

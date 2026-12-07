@@ -26,8 +26,8 @@ import {AssetRemoteData} from '../../../../../../../repositories/assets/assetRem
 import {AssetTransferState} from '../../../../../../../repositories/assets/assetTransferState';
 import type {FileAsset} from '../../../../../../../repositories/entity/message/fileAsset';
 import type {AssetUrl} from '../useAssetTransfer/useAssetTransfer';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../../../../page/testSupport/rootContextTestSupport';

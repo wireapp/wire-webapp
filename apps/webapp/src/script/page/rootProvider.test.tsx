@@ -22,9 +22,11 @@ import {ReactNode, useContext} from 'react';
 
 import {renderHook} from '@testing-library/react';
 
-import {StartupFeatureToggleName} from '../featureToggles/startupFeatureToggles';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
-import {applockRefactoredFeatureToggleName} from '../featureToggles/startupFeatureToggleNames';
+import {
+  applockRefactoredFeatureToggleName,
+  type StartupFeatureToggleName,
+} from '../featureToggles/startupFeatureToggleNames';
 import {MainViewModel} from '../viewModel/mainViewModel';
 import {createRootContextValueForTest, createRootProviderWrapperForTest} from './testSupport/rootContextTestSupport';
 import {RootContext, RootContextValue, useApplicationContext, useMainViewModel} from './rootProvider';

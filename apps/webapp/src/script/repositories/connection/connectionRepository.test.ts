@@ -31,14 +31,14 @@ import {SelfService} from '../self/selfService';
 import {TeamService} from '../team/teamService';
 import {UserRepository} from '../user/userRepository';
 import {generateUser} from '../../../../test/helper/userGenerator';
-import type {Translate} from '../../util/localizerUtil';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 import {translateForTest} from '../../util/test/translateForTest';
 import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
 import {createUuid} from '../../util/uuid';
 
 import {ConnectionEntity} from './connectionEntity';
 import {ConnectionRepository} from './connectionRepository';
-import type {User} from '../entity/user';
+import type {User} from '../entity/user/user';
 import {ConnectionService} from './connectionService';
 import {ConnectionState} from './connectionState';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';

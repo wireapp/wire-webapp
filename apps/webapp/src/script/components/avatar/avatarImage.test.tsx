@@ -19,12 +19,12 @@
 
 import {render, waitFor} from '@testing-library/react';
 
-import {AVATAR_SIZE} from './';
+import {AVATAR_SIZE} from './avatar';
 import {AssetRemoteData} from '../../repositories/assets/assetRemoteData';
 import {AssetRepository} from '../../repositories/assets/assetRepository';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {viewportObserver} from '../../util/dom/viewportObserver';
-import {createExecutingFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 
 import {AvatarImage} from './avatarImage';
 import {translateForTest} from '../../util/test/translateForTest';

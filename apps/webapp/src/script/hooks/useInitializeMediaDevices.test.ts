@@ -22,7 +22,7 @@ import {renderHook, waitFor} from '@testing-library/react';
 
 import {MediaDevicesHandler} from '../repositories/media/mediaDevicesHandler';
 import {MediaStreamHandler} from '../repositories/media/mediaStreamHandler';
-import {createExecutingFireAndForgetInvokerForTest} from '../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../commons/util/testUtils';
 
 import {useInitializeMediaDevices} from './useInitializeMediaDevices';
 

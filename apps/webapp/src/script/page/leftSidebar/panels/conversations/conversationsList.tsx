@@ -33,7 +33,7 @@ import {isNonEmptyString, isNullOrUndefined} from '@sindresorhus/is';
 import {useVirtualizer} from '@tanstack/react-virtual';
 import {useDebouncedCallback} from 'use-debounce';
 
-import {ConnectionRequests} from './connectionRequests';
+import {ConnectionRequests} from './connectionRequests/connectionRequests';
 import {
   conversationsList,
   headingTitle,
@@ -45,7 +45,7 @@ import {getConversationsToDisplay} from './helpers';
 import {useSidebarStore} from './useSidebarStore';
 
 import {TimeInMillis} from '../../../../commons/util/timeUtil';
-import {ConversationListCell} from '../../../../components/conversationListCell';
+import {ConversationListCell} from '../../../../components/conversationListCell/conversationListCell';
 import type {RegisterConversationElement} from '../../../../hooks/useConversationFocus';
 import {Call} from '../../../../repositories/calling/call';
 import {CallState} from '../../../../repositories/calling/callState';
@@ -55,7 +55,7 @@ import {
 } from '../../../../repositories/conversation/conversationLabelRepository';
 import {ConversationState} from '../../../../repositories/conversation/conversationState';
 import {Conversation, isConversationEntity} from '../../../../repositories/entity/conversation';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {generateConversationUrl} from '../../../../router/routeGenerator';
 import {createNavigate, createNavigateKeyboard} from '../../../../router/routerBindings';
 import {WIDTH} from '../../../../uiKit/layout/sizes/sizes';

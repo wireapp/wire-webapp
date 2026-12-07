@@ -23,7 +23,7 @@ import {Maybe, maybe} from 'true-myth';
 
 import {parseQualifiedId} from '../../../../core/util/qualifiedIdUtil';
 import {Conversation} from '../../../../repositories/entity/conversation';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {CellNode, CellNodeType} from '../../../../types/cellNode';
 import {matchQualifiedIds} from '../../../../util/qualifiedId';
 import {TIME_IN_MILLIS} from '../../../../util/timeUtil';

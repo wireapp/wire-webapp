@@ -19,6 +19,7 @@
 
 import {isNonEmptyString, isNullOrUndefined} from '@sindresorhus/is';
 import {isValid} from 'date-fns';
+import {noop} from 'noop-esm';
 import {escape} from 'underscore';
 import {create} from 'zustand';
 
@@ -30,14 +31,13 @@ import {
   PrimaryModalType,
   QueuedModalItem,
   Text,
-  type Translate,
 } from './primaryModalTypes';
 
 import {Config} from '../../../config';
 import {ClientNotificationData} from '../../../repositories/notification/preferenceNotificationRepository';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {getLogger} from '../../../util/logger';
 import {formatLocale} from '../../../util/timeUtil';
-import {noop} from '../../../util/util';
 import {createUuid} from '../../../util/uuid';
 
 type PrimaryModalState = {

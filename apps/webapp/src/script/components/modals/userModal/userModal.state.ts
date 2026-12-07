@@ -17,10 +17,10 @@
  *
  */
 
+import {noop} from 'noop-esm';
 import {create} from 'zustand';
 
 import {QualifiedId} from '../../../apiClient/user/qualifiedId';
-import {noop} from '../../../util/util';
 
 type UserModalState = {
   userId: QualifiedId | null;

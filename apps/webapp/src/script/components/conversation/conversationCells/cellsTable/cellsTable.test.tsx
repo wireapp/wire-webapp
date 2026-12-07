@@ -26,7 +26,7 @@ import userEvent from '@testing-library/user-event';
 import {noop} from 'noop-esm';
 
 import {BackendError} from '../../../../apiClient/http/backendError';
-import {StatusCode} from '../../../../apiClient/http';
+import {StatusCodes as StatusCode} from 'http-status-codes';
 import {ThemeProvider, themes, THEME_ID} from '../../../../uiKit/identity/theme/theme';
 import {PrimaryModalComponent} from '../../../modals/primaryModal/primaryModal';
 import {JobsTaskStatus, RestActionStatus} from 'cells-sdk-ts';
@@ -35,8 +35,8 @@ import {CellsRepository} from '../../../../repositories/cells/cellsRepository';
 import type {Conversation} from '../../../../repositories/entity/conversation';
 import * as utilities from '../../../../util/util';
 
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../page/testSupport/rootContextTestSupport';

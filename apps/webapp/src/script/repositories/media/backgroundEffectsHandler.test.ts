@@ -21,7 +21,7 @@ import {BackgroundEffectsHandler, ReleasableMediaStream} from './backgroundEffec
 import {backgroundEffectsStore} from './useBackgroundEffectsStore';
 import {DEFAULT_BUILTIN_BACKGROUND_ID} from './videoBackgroundEffects';
 import {SELFIE_MULTICLASS_MODEL_PATH, SELFIE_SEGMENTER_MODEL_PATH} from './backgroundEffects/pipe/options';
-import {detectCapabilities} from './backgroundEffects';
+import {detectCapabilities} from './backgroundEffects/helper/capability';
 import {createFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
 
 function createBackgroundEffectsHandlerForTest(
@@ -46,7 +46,7 @@ jest.mock('./videoBackgroundEffects', () => {
   };
 });
 
-jest.mock('./backgroundEffects', () => {
+jest.mock('./backgroundEffects/helper/capability', () => {
   return {
     detectCapabilities: jest.fn(),
   };

@@ -33,8 +33,8 @@ import type {ConversationJoinData} from '../../../apiClient/conversation/data/co
 import type {ConversationEvent} from '../../../apiClient/event/conversationEvent';
 import {BackendError} from '../../../apiClient/http/backendError';
 import {BackendErrorLabel} from '../../../apiClient/http/backendErrorLabel';
-import {UrlUtil} from '../../../commons/util';
 import {Runtime} from '../../../commons/util/runtime';
+import {getURLParameter, hasURLParameter} from '../../../commons/util/urlUtil';
 import {isValidEmail, PATTERN} from '../../../commons/util/validationUtil';
 import {Config} from '../../../config';
 import {useApplicationContext} from '../../../page/rootProvider';
@@ -102,7 +102,7 @@ type AutomaticLoginRequestControls = {
 
 function consumeAutomaticLoginRequest(automaticLoginRequestControls: AutomaticLoginRequestControls): void {
   const hasAutomaticLoginRequest =
-    automaticLoginRequestControls.shouldAutoLogin || UrlUtil.hasURLParameter(QUERY_KEY.SSO_AUTO_LOGIN);
+    automaticLoginRequestControls.shouldAutoLogin || hasURLParameter(QUERY_KEY.SSO_AUTO_LOGIN);
   if (!hasAutomaticLoginRequest) {
     return;
   }
@@ -199,14 +199,14 @@ const SingleSignOnFormComponent: FunctionComponent<SingleSignOnFormProps & Conne
   }, [conversationError, conversationInfo?.has_password]);
 
   useEffect(() => {
-    const queryAutoLogin = UrlUtil.hasURLParameter(QUERY_KEY.SSO_AUTO_LOGIN);
+    const queryAutoLogin = hasURLParameter(QUERY_KEY.SSO_AUTO_LOGIN);
     if (queryAutoLogin && isNonEmptyString(initialCode)) {
       setShouldAutoLogin(true);
     }
   }, [initialCode]);
 
   useEffect(() => {
-    const queryClientType = UrlUtil.getURLParameter(QUERY_KEY.CLIENT_TYPE);
+    const queryClientType = getURLParameter(QUERY_KEY.CLIENT_TYPE);
     if (queryClientType === ClientType.TEMPORARY) {
       fireAndForgetInvoker.fireAndForget(async () => {
         await pushLoginData({clientType: ClientType.TEMPORARY});
@@ -215,15 +215,15 @@ const SingleSignOnFormComponent: FunctionComponent<SingleSignOnFormProps & Conne
   }, [fireAndForgetInvoker, pushLoginData]);
 
   useEffect(() => {
-    const queryLogoutReason = UrlUtil.getURLParameter(QUERY_KEY.LOGOUT_REASON);
+    const queryLogoutReason = getURLParameter(QUERY_KEY.LOGOUT_REASON);
     if (isNonEmptyString(queryLogoutReason)) {
       setLogoutReason(queryLogoutReason);
     }
   }, [doCheckConversationCode, doGetConversationInfoByCode]);
 
   useEffect(() => {
-    const queryConversationCode = UrlUtil.getURLParameter(QUERY_KEY.CONVERSATION_CODE);
-    const queryConversationKey = UrlUtil.getURLParameter(QUERY_KEY.CONVERSATION_KEY);
+    const queryConversationCode = getURLParameter(QUERY_KEY.CONVERSATION_CODE);
+    const queryConversationKey = getURLParameter(QUERY_KEY.CONVERSATION_KEY);
 
     const keyAndCodeExistent = isNonEmptyString(queryConversationKey) && isNonEmptyString(queryConversationCode);
     if (keyAndCodeExistent) {

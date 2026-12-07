@@ -17,7 +17,7 @@
  *
  */
 
-import {getConnectionQualityHander} from './';
+import {getConnectionQualityHander} from './connectionQualityHandler';
 import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
 import {fn, type Mock} from '@vitest/spy';
 

@@ -21,7 +21,7 @@ import {fireEvent, render} from '@testing-library/react';
 import {fn} from '@vitest/spy';
 import {toBeDisabled, toBeVisible, toHaveAttribute, toHaveValue} from '@testing-library/jest-dom/matchers';
 
-import {setStrings, translate} from '../../util/localizerUtil';
+import {setStrings, translate} from '../../util/localizerUtil/translate';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,

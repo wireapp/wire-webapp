@@ -19,8 +19,8 @@
 
 import {CSSObject} from '@emotion/react';
 
-import {COLOR} from '../colors';
-import {COLOR_V2} from '../colorsV2';
+import {COLOR} from '../colors/colors';
+import {COLOR_V2} from '../colorsV2/colorsV2';
 
 const light: () => CSSObject = () => {
   return {

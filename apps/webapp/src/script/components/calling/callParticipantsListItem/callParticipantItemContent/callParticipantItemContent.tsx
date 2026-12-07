@@ -31,11 +31,11 @@ import {
 } from './callParticipantItemContent.styles';
 
 import {useApplicationContext} from '../../../../page/rootProvider';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {TabIndex} from '../../../../uiKit/utils/enums';
 import {capitalizeFirstChar} from '../../../../util/stringUtil';
 import * as Icon from '../../../icon';
-import {UserInfo} from '../../../userInfo';
+import {UserInfo} from '../../../userInfo/userInfo';
 
 interface CallParticipantItemContentProps {
   user: User;

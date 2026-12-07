@@ -17,7 +17,7 @@
  *
  */
 
-import {PreKey} from '../../auth/';
+import type {PreKey} from '../../auth/preKey';
 
 export enum LegalHoldMemberStatus {
   DISABLED = 'disabled',

@@ -24,7 +24,7 @@ import {act, renderHook} from '@testing-library/react';
 import {Maybe, maybe} from 'true-myth';
 
 import {SharedDriveUploadStatusProvider, useSharedDriveUploadStatus} from './sharedDriveUploadStatusContext';
-import type {SharedDriveMoveStatus} from './sharedDriveUploadStatusContext';
+import type {SharedDriveMoveStatus} from './sharedDriveMoveStatus';
 import {useBulkActionStatusReporter, type BulkActionStatusReporter} from './useBulkActionStatusReporter';
 
 const items = [

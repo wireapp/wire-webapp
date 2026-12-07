@@ -35,7 +35,7 @@ import {$createMentionNode, MentionNode} from '../../nodes/mentionNode';
 import {markdownTransformers} from '../../utils/markdownTransformers';
 import {createWireLexicalEditorTestHarness} from '../../testSupport/createWireLexicalEditorTestHarness';
 import {DraftStatePlugin} from './draftStatePlugin';
-import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../commons/util/testUtils';
 
 type EditorCapturePluginProps = {
   readonly onReady: (editor: LexicalEditor) => void;

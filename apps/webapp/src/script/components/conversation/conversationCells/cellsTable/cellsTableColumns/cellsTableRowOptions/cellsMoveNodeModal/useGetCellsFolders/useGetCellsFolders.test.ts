@@ -23,7 +23,7 @@ import {act, cleanup, renderHook, waitFor, type RenderHookResult} from '@testing
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {RestNode} from 'cells-sdk-ts';
 
-import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../../../commons/util/testUtils';
 import {CellNode} from '../../../../../../../../types/cellNode';
 
 import {useGetCellsFolders} from './useGetCellsFolders';

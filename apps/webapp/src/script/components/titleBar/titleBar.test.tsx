@@ -29,12 +29,12 @@ import {WebAppEvents} from '../../webAppEvents';
 
 import en from '../../../i18n/en-US.json';
 import ru from '../../../i18n/ru-RU.json';
-import {TitleBar} from './';
+import {TitleBar} from './titleBar';
 import {CallingRepository} from '../../repositories/calling/callingRepository';
 import {CallState} from '../../repositories/calling/callState';
 import {ConversationVerificationState} from '../../repositories/conversation/conversationVerificationState';
 import {Conversation} from '../../repositories/entity/conversation';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {TeamState} from '../../repositories/team/teamState';
 import {withTheme} from '../../auth/util/test/testUtil';
 import {withThemeAndRootContext} from '../../auth/util/test/testUtil';
@@ -43,7 +43,7 @@ import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../page/testSupport/rootContextTestSupport';
-import {setStrings, translate} from '../../util/localizerUtil';
+import {setStrings, translate} from '../../util/localizerUtil/translate';
 
 import {TestFactory} from '../../../../test/helper/testFactory';
 import {PanelState} from '../../page/rightSidebar/rightSidebar';

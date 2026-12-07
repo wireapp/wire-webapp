@@ -19,7 +19,7 @@
 
 import {render} from '@testing-library/react';
 
-import {LegalHoldDot} from './';
+import {LegalHoldDot} from './legalHoldDot';
 import {translateForTest} from '../../util/test/translateForTest';
 import {
   createRootContextValueForTest,

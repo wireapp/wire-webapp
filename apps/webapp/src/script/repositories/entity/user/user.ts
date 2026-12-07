@@ -29,7 +29,7 @@ import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList
 import {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {UserType} from '../../../apiClient/user/user';
 import {ACCENT_ID} from '../../../config';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {clamp} from '../../../util/numberUtil';
 import {getFirstChar} from '../../../util/stringUtil';
 import {TIME_IN_MILLIS} from '../../../util/timeUtil';

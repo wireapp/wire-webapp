@@ -19,7 +19,7 @@
 
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {container} from 'tsyringe';
-import {AddUsersFailureReasons} from '../../core/conversation';
+import {AddUsersFailureReasons} from '../../core/conversation/conversationService/conversationService.types';
 
 import {generateConversation as _generateConversation} from '../../../../test/helper/conversationGenerator';
 import {TestFactory} from '../../../../test/helper/testFactory';

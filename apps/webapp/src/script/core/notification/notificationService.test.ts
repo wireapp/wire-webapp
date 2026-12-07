@@ -28,9 +28,10 @@ import {BackendEvent} from '../../apiClient/event/backendEvent';
 import {CONVERSATION_EVENT} from '../../apiClient/event/conversationEvent';
 import {MemoryEngine} from '../storage/engine/memoryEngine';
 
-import {ConversationService} from '../conversation';
+import {ConversationService} from '../conversation/conversationService/conversationService';
 
-import {HandledEventPayload, HandledEventResult, NotificationService, NotificationSource} from '.';
+import {type HandledEventPayload, type HandledEventResult, NotificationService} from './notificationService';
+import {NotificationSource} from './notificationSource.types';
 import {createExecutingFireAndForgetInvokerForTest as createExecutingFireAndForgetInvokerForCoreTest} from '../../commons/util/testUtils';
 
 const BASE_URL = 'mock-backend.wire.com';

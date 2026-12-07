@@ -36,8 +36,10 @@ import {runClientVersionCheck} from '../../applicationPeriodicChecks/runClientVe
 import {startApplicationPeriodicChecks} from '../../applicationPeriodicChecks/startApplicationPeriodicChecks';
 import {SIGN_OUT_REASON} from '../../auth/signOutReason';
 import {Config, Configuration} from '../../config';
-import {markAsUnreadFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
-import {StartupFeatureToggleName} from '../../featureToggles/startupFeatureToggles';
+import {
+  markAsUnreadFeatureToggleName,
+  type StartupFeatureToggleName,
+} from '../../featureToggles/startupFeatureToggleNames';
 import {useAppSoftLock} from '../../hooks/useAppSoftLock';
 import {useSingleInstance} from '../../hooks/useSingleInstance';
 import {useUserPropertyValue} from '../../hooks/useUserProperty';
@@ -53,15 +55,15 @@ import {APIClient} from '../../service/apiClientSingleton';
 import {Core} from '../../service/coreSingleton';
 import {THEME_ID} from '../../uiKit/identity/theme/theme';
 import {StyledApp} from '../../uiKit/layout/styledApp/styledApp';
-import type {Translate} from '../../util/localizerUtil';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 import {TIME_IN_MILLIS} from '../../util/timeUtil';
 import {MainViewModel} from '../../viewModel/mainViewModel';
 import {WebAppEvents} from '../../webAppEvents';
-import {AppLoader} from '../appLoader/index';
+import {AppLoader} from '../appLoader/appLoader';
 import {MeetingStoreRoot} from '../meeting/meetingStore/meetingStoreRoot';
 import {LeaveGroupAdminModal} from '../modals/leaveGroupAdminModal/leaveGroupAdminModal';
 import {PrimaryModalComponent} from '../modals/primaryModal/primaryModal';
-import {QualityFeedbackModal} from '../modals/qualityFeedbackModal';
+import {QualityFeedbackModal} from '../modals/qualityFeedbackModal/qualityFeedbackModal';
 
 type AppProps = {
   readonly downloadApplicationLogs: Maybe<ApplicationLogDownload>;
