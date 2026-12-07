@@ -17,7 +17,7 @@
  *
  */
 
-import is, {isNonEmptyString, isUndefined} from '@sindresorhus/is';
+import is from '@sindresorhus/is';
 import {
   Conversation,
   CONVERSATION_TYPE,
@@ -251,14 +251,14 @@ export class ConversationService extends TypedEventEmitter<Events> {
           // An accessible MLS team group must not remain on the pre-upgrade blacklist.
           // Its name and membership may have changed since the old Proteus filter hid it.
           const isAffectedGroup =
-            !isUndefined(conversation) &&
+            !is.undefined(conversation) &&
             conversation.protocol === CONVERSATION_PROTOCOL.MLS &&
             conversation.type === CONVERSATION_TYPE.REGULAR &&
-            isNonEmptyString(conversation.team);
+            is.nonEmptyString(conversation.team);
 
           if (isAffectedGroup) {
             const blacklisted = await transaction.objectStore('conversationBlacklist').get(id.id);
-            if (!isUndefined(blacklisted) && stringifyQualifiedId(blacklisted) === stringifyQualifiedId(id)) {
+            if (!is.undefined(blacklisted) && stringifyQualifiedId(blacklisted) === stringifyQualifiedId(id)) {
               await transaction.objectStore('conversationBlacklist').delete(id.id);
             }
           }

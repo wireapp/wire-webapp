@@ -17,8 +17,7 @@
  *
  */
 
-import {isNonEmptyString} from '@sindresorhus/is';
-
+import is from '@sindresorhus/is';
 import {ConnectionStatus} from '@wireapp/api-client/lib/connection/';
 import {
   CONVERSATION_TYPE,
@@ -133,7 +132,7 @@ const is1to1ConversationWithUser =
 
     if (
       protocol === CONVERSATION_PROTOCOL.MLS &&
-      (conversation.type() !== CONVERSATION_TYPE.ONE_TO_ONE || isNonEmptyString(conversation.teamId))
+      (conversation.type() !== CONVERSATION_TYPE.ONE_TO_ONE || is.nonEmptyString(conversation.teamId))
     ) {
       return false;
     }

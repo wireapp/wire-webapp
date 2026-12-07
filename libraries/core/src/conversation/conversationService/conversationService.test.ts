@@ -107,7 +107,7 @@ describe('ConversationService', () => {
     apiClients.forEach(client => client.disconnect());
   });
 
-  async function buildConversationService() {
+  async function buildConversationService(database?: CoreDatabase) {
     const client = new APIClient({urls: APIClient.BACKEND.STAGING});
     apiClients.push(client);
     jest.spyOn(client.api.conversation, 'postMlsMessage').mockReturnValue(
@@ -164,7 +164,7 @@ describe('ConversationService', () => {
       handleMLSWelcomeMessageEvent: jest.fn(),
     } as unknown as MLSService;
 
-    const mockedDb = await openDB('core-test-db');
+    const mockedDb = database ?? (await openDB('core-test-db'));
 
     const groupIdFromConversationId = jest.fn(async () => 'groupId');
 

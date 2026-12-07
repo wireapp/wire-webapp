@@ -20,7 +20,7 @@
 import {createDeterministicWallClock} from '@enormora/wall-clock/deterministic-wall-clock';
 import {ClientEvent, CONVERSATION} from 'Repositories/event/Client';
 
-import {assertNotNullOrUndefined} from '@sindresorhus/is';
+import {ok as assertNotNullOrUndefined} from 'node:assert';
 import {ConversationMapper, type ConversationDatabaseData} from './ConversationMapper';
 import {CONVERSATION_EVENT} from '@wireapp/api-client/lib/event';
 
