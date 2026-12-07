@@ -205,7 +205,7 @@
     "babel-plugin-polyfill-corejs3": "1.0.0",
     "babel-plugin-transform-import-meta": "3.1.0",
     "browserslist": "4.29.6",
-    "concurrently": "10.0.7",
+    "concurrently": "10.1.0",
     "copy": "0.3.2",
     "cosmiconfig": "9.0.2",
     "countly-sdk-web": "24.11.4",
