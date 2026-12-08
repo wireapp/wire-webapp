@@ -34,6 +34,7 @@ const createMeetingSeries = (title: string): MeetingSeries => {
     qualified_id: {id: title, domain: 'example.com'},
     qualified_creator: {id: 'creator-id', domain: 'example.com'},
     title,
+    type: 'scheduled',
     tzid: 'Europe/Berlin',
     has_password: false,
     invited_emails: [],

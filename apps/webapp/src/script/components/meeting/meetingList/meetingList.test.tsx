@@ -91,6 +91,7 @@ const createMeetingSeries = (start: string, end: string, title: string): Meeting
     recurrence: 'doesNotRepeat',
     conversation_id: title,
     title,
+    type: 'scheduled',
     qualified_id: {id: `meeting-${title}`, domain: 'example.com'},
     qualified_creator: {id: 'creator-id', domain: 'example.com'},
     qualified_conversation: {id: 'conv-id', domain: 'example.com'},

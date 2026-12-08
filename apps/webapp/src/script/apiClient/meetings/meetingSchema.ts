@@ -52,6 +52,7 @@ const meetingFieldsSchema = {
   recurrence: meetingRecurrenceSchema.optional(),
   start_time: utcTimeSchema,
   title: z.string().min(1).max(maximumMeetingTitleLength),
+  type: z.enum(['immediate', 'scheduled']),
   tzid: z.string().min(1),
   updated_at: utcTimeSchema,
 } as const;

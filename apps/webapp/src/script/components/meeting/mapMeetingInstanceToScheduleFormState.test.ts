@@ -50,6 +50,7 @@ const createMeetingInstance = (
       conversation_id: 'conv-id',
       qualified_conversation: {id: 'conv-id', domain: 'example.com'},
       title: 'Weekly sync',
+      type: 'scheduled',
       qualified_id: {id: 'meeting-id', domain: 'example.com'},
       qualified_creator: {id: 'creator-id', domain: 'example.com'},
       tzid: 'Europe/Berlin',
