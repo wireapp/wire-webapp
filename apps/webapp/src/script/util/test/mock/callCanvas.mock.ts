@@ -17,7 +17,7 @@
  *
  */
 
-import {spyOn} from '@vitest/spy';
+import {fn} from '@vitest/spy';
 
 type CallCanvasTestHooks = {
   readonly beforeEach: (callback: () => void) => void;
@@ -26,11 +26,13 @@ type CallCanvasTestHooks = {
 
 export function registerCallCanvasContextForTest(options: CallCanvasTestHooks): void {
   const {beforeEach, afterEach} = options;
+  const canvasPrototype = HTMLCanvasElement.prototype;
   const canvases = new Set<HTMLCanvasElement>();
-  let restoreCanvasContext: (() => void) | undefined;
+  let originalGetContext: PropertyDescriptor | undefined;
 
   beforeEach(() => {
-    const getContext = spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+    originalGetContext = Object.getOwnPropertyDescriptor(canvasPrototype, 'getContext');
+    const getContext = fn(
       function getCallCanvasContext(this: HTMLCanvasElement, contextId: string): RenderingContext | null {
         if (contextId !== '2d') {
           return null;
@@ -41,13 +43,15 @@ export function registerCallCanvasContextForTest(options: CallCanvasTestHooks): 
         return {imageSmoothingEnabled: false, imageSmoothingQuality: 'low'} as CanvasRenderingContext2D;
       },
     );
-    restoreCanvasContext = () => {
-      getContext.mockRestore();
-    };
+    Object.defineProperty(canvasPrototype, 'getContext', {configurable: true, value: getContext, writable: true});
   });
 
   afterEach(() => {
-    restoreCanvasContext?.();
+    if (originalGetContext === undefined) {
+      Reflect.deleteProperty(canvasPrototype, 'getContext');
+    } else {
+      Object.defineProperty(canvasPrototype, 'getContext', originalGetContext);
+    }
     for (const canvas of canvases) {
       canvas.remove();
     }

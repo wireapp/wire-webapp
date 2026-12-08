@@ -31,6 +31,10 @@ const participant = (id: string, clientId: string, domain = 'example.com'): Part
 };
 
 describe('AVS participant network samples', () => {
+  afterEach(() => {
+    alice.audioStream(undefined);
+  });
+
   const self = participant('self', 'local');
   const alice = participant('alice', 'desktop');
   const aliceMobile = participant('alice', 'mobile');
@@ -127,24 +131,20 @@ describe('AVS participant network samples', () => {
   });
 
   it('matches unlabelled tracks against the participant media stream and retains unknown quality as unknown', () => {
-    const track = new window.RTCAudioSource().createTrack();
-    const audioStream = new MediaStream([track]);
+    const track = {id: 'audio-track'} as MediaStreamTrack;
+    const audioStream = {getTracks: () => {return [track]}} as MediaStream;
     alice.audioStream(audioStream);
-    try {
-      const info = NetworkQualityInfoSchema.parse({
-        ...sample,
-        quality: 0,
-        rx: {
-          audio: [{...audio, trackId: track.id, userId: null, clientId: null}],
-          video: [],
-        },
-      });
-      updateParticipantNetworkStats(call, info, 'sft', 'sft', 1000);
-      expect(alice.networkStats()?.audio[0].bitrate).toBe(32000);
-      expect(self.networkStats()?.quality).toBeNull();
-    } finally {
-      track.stop();
-      alice.audioStream(undefined);
-    }
+
+    const info = NetworkQualityInfoSchema.parse({
+      ...sample,
+      quality: 0,
+      rx: {
+        audio: [{...audio, trackId: track.id, userId: null, clientId: null}],
+        video: [],
+      },
+    });
+    updateParticipantNetworkStats(call, info, 'sft', 'sft', 1000);
+    expect(alice.networkStats()?.audio[0].bitrate).toBe(32000);
+    expect(self.networkStats()?.quality).toBeNull();
   });
 });

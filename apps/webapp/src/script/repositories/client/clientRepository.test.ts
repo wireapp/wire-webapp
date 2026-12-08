@@ -17,8 +17,11 @@
  *
  */
 
+import {clearAllMocks, fn, restoreAllMocks, spyOn} from '@vitest/spy';
+
 import {ClientClassification} from '../../apiClient/client/clientClassification';
 import {ClientType} from '../../apiClient/client/clientType';
+import type {RegisteredClient} from '../../apiClient/client/registeredClient';
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import {Maybe} from 'true-myth';
@@ -68,7 +71,8 @@ describe('ClientRepository', () => {
 
   afterEach(() => {
     PrimaryModal.show = originalPrimaryModalShow;
-    jest.clearAllMocks();
+    restoreAllMocks();
+    clearAllMocks();
   });
 
   describe('constructCookieLabelKey', () => {
@@ -105,7 +109,7 @@ describe('ClientRepository', () => {
         '': {[entities.user.john_doe.id]: clients},
       };
 
-      spyOn(testFactory.client_repository.clientService, 'getClientsByUserIds').and.callFake(() => {
+      spyOn(testFactory.client_repository.clientService, 'getClientsByUserIds').mockImplementation(() => {
         return Promise.resolve(apiResponse);
       });
 
@@ -118,21 +122,24 @@ describe('ClientRepository', () => {
   });
 
   describe('getValidLocalClient', () => {
-    const clientPayloadServer = {
+    const clientPayloadServer: RegisteredClient = {
       address: '62.96.148.44',
       class: ClientClassification.DESKTOP,
+      capabilities: [],
+      cookie: 'client-cookie',
       id: clientId,
       label: 'Windows 10',
       location: {
         lat: 52.5233,
         lon: 13.4138,
       },
+      mls_public_keys: {},
       model: 'Wire for Windows',
       time: '2016-05-02T11:53:49.976Z',
-      type: 'permanent',
+      type: ClientType.PERMANENT,
     };
 
-    const clientPayloadDatabase = {
+    const clientPayloadDatabase: ClientRecord = {
       ...clientPayloadServer,
       meta: {
         is_verified: true,
@@ -144,8 +151,8 @@ describe('ClientRepository', () => {
     it('resolves with a valid client', () => {
       const clientService = testFactory.client_repository.clientService;
 
-      spyOn(clientService, 'loadClientFromDb').and.returnValue(Promise.resolve(clientPayloadDatabase));
-      spyOn(clientService, 'getClientById').and.returnValue(Promise.resolve(clientPayloadServer));
+      spyOn(clientService, 'loadClientFromDb').mockReturnValue(Promise.resolve(clientPayloadDatabase));
+      spyOn(clientService, 'getClientById').mockReturnValue(Promise.resolve(clientPayloadServer));
 
       return testFactory.client_repository.getValidLocalClient().then(client => {
         expect(client).toBeDefined();
@@ -153,55 +160,59 @@ describe('ClientRepository', () => {
       });
     });
 
-    it('rejects with an error if no client found locally', () => {
+    it('rejects with an error if no client found locally', async () => {
       const clientService = testFactory.client_repository.clientService;
-      spyOn(clientService, 'loadClientFromDb').and.returnValue(
+      spyOn(clientService, 'loadClientFromDb').mockReturnValue(
         Promise.resolve(ClientRepository.PRIMARY_KEY_CURRENT_CLIENT),
       );
       const backendError: Error & {code?: HTTP_STATUS} = new Error('not found locally');
       backendError.code = HTTP_STATUS.NOT_FOUND;
-      spyOn(clientService, 'getClientById').and.callFake(() => {
+      spyOn(clientService, 'getClientById').mockImplementation(() => {
         return Promise.reject(backendError);
       });
 
-      return testFactory.client_repository
-        .getValidLocalClient()
-        .then(fail)
-        .catch((error: unknown) => {
-          expect(error).toEqual(jasmine.any(ClientError));
-          if (error instanceof ClientError) {
-            expect(error.type).toBe(ClientError.TYPE.NO_VALID_CLIENT);
-          } else {
-            throw error;
-          }
-        });
+      const error = await testFactory.client_repository.getValidLocalClient().then(
+        () => {
+          throw new Error('Expected getValidLocalClient to reject when the local client is missing');
+        },
+        (rejection: unknown) => {return rejection},
+      );
+
+      expect(error).toEqual(expect.any(ClientError));
+      if (error instanceof ClientError) {
+        expect(error.type).toBe(ClientError.TYPE.NO_VALID_CLIENT);
+      } else {
+        throw error;
+      }
     });
 
-    it('rejects with an error if client removed on backend', () => {
+    it('rejects with an error if client removed on backend', async () => {
       const clientService = testFactory.client_repository.clientService;
-      spyOn(clientService, 'loadClientFromDb').and.returnValue(Promise.resolve(clientPayloadDatabase));
-      spyOn(testFactory.storage_service, 'deleteDatabase').and.returnValue(Promise.resolve(true));
+      spyOn(clientService, 'loadClientFromDb').mockReturnValue(Promise.resolve(clientPayloadDatabase));
+      spyOn(testFactory.storage_service, 'deleteDatabase').mockReturnValue(Promise.resolve(true));
       const backendError: Error & {response?: {status: HTTP_STATUS}} = new Error('not found on backend');
       backendError.response = {status: HTTP_STATUS.NOT_FOUND};
-      spyOn(clientService, 'getClientById').and.callFake(() => {
+      spyOn(clientService, 'getClientById').mockImplementation(() => {
         return Promise.reject(backendError);
       });
 
-      return testFactory.client_repository
-        .getValidLocalClient()
-        .then(fail)
-        .catch((error: unknown) => {
-          expect(error).toEqual(jasmine.any(ClientError));
-          if (error instanceof ClientError) {
-            expect(error.type).toBe(ClientError.TYPE.NO_VALID_CLIENT);
-          } else {
-            throw error;
-          }
-        });
+      const error = await testFactory.client_repository.getValidLocalClient().then(
+        () => {
+          throw new Error('Expected getValidLocalClient to reject when the backend client is missing');
+        },
+        (rejection: unknown) => {return rejection},
+      );
+
+      expect(error).toEqual(expect.any(ClientError));
+      if (error instanceof ClientError) {
+        expect(error.type).toBe(ClientError.TYPE.NO_VALID_CLIENT);
+      } else {
+        throw error;
+      }
     });
 
     it('rejects with an error if something else fails', async () => {
-      spyOn(testFactory.client_repository.clientService, 'loadClientFromDb').and.returnValue(
+      spyOn(testFactory.client_repository.clientService, 'loadClientFromDb').mockReturnValue(
         Promise.reject(new Error('Expected unit test error')),
       );
 
@@ -213,8 +224,7 @@ describe('ClientRepository', () => {
 
   describe('isCurrentClientPermanent', () => {
     beforeEach(() => {
-      (jasmine as any).getEnv().allowRespy(true);
-      spyOn(Runtime, 'isDesktopApp').and.returnValue(false);
+      spyOn(Runtime, 'isDesktopApp').mockReturnValue(false);
       testFactory.client_repository['clientState'].currentClient = undefined;
     });
 
@@ -227,7 +237,7 @@ describe('ClientRepository', () => {
       };
       const clientEntity = ClientMapper.mapClient(clientPayload, true, '');
       testFactory.client_repository['clientState'].currentClient = clientEntity;
-      spyOn(Runtime, 'isDesktopApp').and.returnValue(true);
+      spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
       const isPermanent = testFactory.client_repository.isCurrentClientPermanent();
 
       expect(isPermanent).toBeTruthy();
@@ -242,14 +252,14 @@ describe('ClientRepository', () => {
       };
       const clientEntity = ClientMapper.mapClient(clientPayload, true, '');
       testFactory.client_repository['clientState'].currentClient = clientEntity;
-      spyOn(Runtime, 'isDesktopApp').and.returnValue(true);
+      spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
       const isPermanent = testFactory.client_repository.isCurrentClientPermanent();
 
       expect(isPermanent).toBeTruthy();
     });
 
     it('throws an error on Electron if no current client', () => {
-      spyOn(Runtime, 'isDesktopApp').and.returnValue(true);
+      spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
       const functionCall = (): boolean => {
         return testFactory.client_repository.isCurrentClientPermanent();
       };
@@ -360,10 +370,10 @@ describe('ClientRepository', () => {
 
   describe('logoutClient', () => {
     it('uses the injected translate function for the logout modal copy', async () => {
-      const translate = jest.fn((translationKey: Parameters<Translate>[0]) => {
+      const translate = fn((translationKey: Parameters<Translate>[0]) => {
         return `translated:${translationKey}`;
       }) as Translate;
-      const primaryModalShow = jest.fn();
+      const primaryModalShow = fn();
       const clientRepository = new ClientRepository(
         {} as any,
         {} as any,

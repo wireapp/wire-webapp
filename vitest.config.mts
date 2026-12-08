@@ -313,6 +313,13 @@ const webappLegacyApplicationTestFiles = [
   'apps/webapp/src/script/components/meeting/meetingParticipantsPicker/meetingParticipantsPicker.test.tsx',
   'apps/webapp/src/script/components/meeting/meetingStore/meetingStoreRoot.test.tsx',
   'apps/webapp/src/script/page/leftSidebar/panels/conversations/conversations.test.tsx',
+  'apps/webapp/src/script/repositories/calling/call.test.ts',
+  'apps/webapp/src/script/repositories/calling/participantNetworkStats.test.ts',
+  'apps/webapp/src/script/repositories/calling/videoGridHandler.test.ts',
+  'apps/webapp/src/script/repositories/client/clientRepository.test.ts',
+  'apps/webapp/src/script/repositories/connection/connectionRepository.test.ts',
+  'apps/webapp/src/script/repositories/permission/permissionHandlers.test.ts',
+  'apps/webapp/src/script/viewModel/callingViewModel.test.ts',
 ];
 
 export default defineConfig({

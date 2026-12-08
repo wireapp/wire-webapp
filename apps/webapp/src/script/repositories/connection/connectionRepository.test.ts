@@ -17,6 +17,8 @@
  *
  */
 
+import {clearAllMocks, fn, restoreAllMocks, spyOn} from '@vitest/spy';
+
 import {ConnectionStatus} from '../../apiClient/connection/connectionStatus';
 import {BackendError} from '../../apiClient/http/backendError';
 import {BackendErrorLabel} from '../../apiClient/http/backendErrorLabel';
@@ -55,7 +57,7 @@ function buildConnectionRepository(translate: Translate): readonly [
   const connectionService = new ConnectionService();
   const selfService = new SelfService();
   const teamService = new TeamService();
-  const userRepository = {refreshUser: jest.fn()} as unknown as UserRepository;
+  const userRepository = {refreshUser: fn()} as unknown as UserRepository;
   return [
     new ConnectionRepository(connectionService, userRepository, selfService, teamService, translate, connectionState),
     {connectionState, userRepository, connectionService},
@@ -63,7 +65,7 @@ function buildConnectionRepository(translate: Translate): readonly [
 }
 
 function createConnection(): User {
-  const user = generateUser();
+  const user = generateUser(undefined, {assets: []});
   const connection = new ConnectionEntity();
   connection.userId = user.qualifiedId;
   connection.conversationId = {id: createUuid(), domain: user.domain};
@@ -76,7 +78,8 @@ describe('ConnectionRepository', () => {
 
   afterEach(() => {
     PrimaryModal.show = originalPrimaryModalShow;
-    jest.clearAllMocks();
+    restoreAllMocks();
+    clearAllMocks();
   });
 
   describe('cancelRequest', () => {
@@ -85,24 +88,31 @@ describe('ConnectionRepository', () => {
     it('sets the connection status to cancelled', () => {
       const user = createConnection();
       connectionRepository.addConnectionEntity(requireValueForTest(user.connection()));
-      jest.spyOn(connectionService, 'putConnections').mockResolvedValue({} as any);
+      spyOn(connectionService, 'putConnections').mockResolvedValue({} as any);
       return connectionRepository.cancelRequest(user).then(() => {
         expect(connectionService.putConnections).toHaveBeenCalled();
       });
     });
 
-    it('switches the conversation if requested', () => {
+    it('switches the conversation if requested', async () => {
       const user = createConnection();
       connectionRepository.addConnectionEntity(requireValueForTest(user.connection()));
-      const amplifySpy = jasmine.createSpy('conversation_show');
+      spyOn(connectionService, 'putConnections').mockResolvedValue({} as any);
+      const amplifySpy = fn();
       amplify.subscribe(WebAppEvents.CONVERSATION.SHOW, amplifySpy);
 
-      return connectionRepository
-        .cancelRequest(user, true, new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest))
-        .then(() => {
-          expect(connectionService.putConnections).toHaveBeenCalled();
-          expect(amplifySpy).toHaveBeenCalled();
-        });
+      try {
+        await connectionRepository.cancelRequest(
+          user,
+          true,
+          new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest),
+        );
+
+        expect(connectionService.putConnections).toHaveBeenCalled();
+        expect(amplifySpy).toHaveBeenCalled();
+      } finally {
+        amplify.unsubscribe(WebAppEvents.CONVERSATION.SHOW, amplifySpy);
+      }
     });
 
     it('deletes connection request if the other user does not exist on backend anymore', async () => {
@@ -110,13 +120,13 @@ describe('ConnectionRepository', () => {
 
       connectionRepository.addConnectionEntity(requireValueForTest(user.connection()));
 
-      jest.spyOn(userRepository, 'refreshUser').mockImplementationOnce(async () => {
+      spyOn(userRepository, 'refreshUser').mockImplementationOnce(async () => {
         user.isDeleted = true;
         return user;
       });
-      jest
-        .spyOn(connectionService, 'putConnections')
-        .mockRejectedValueOnce(new BackendError('', BackendErrorLabel.NOT_CONNECTED, StatusCodes.FORBIDDEN));
+      spyOn(connectionService, 'putConnections').mockRejectedValueOnce(
+        new BackendError('', BackendErrorLabel.NOT_CONNECTED, StatusCodes.FORBIDDEN),
+      );
       await connectionRepository.cancelRequest(user);
 
       expect(connectionService.putConnections).toHaveBeenCalled();
@@ -155,7 +165,7 @@ describe('ConnectionRepository', () => {
         to: '7025598b-ffac-4993-8a81-af3f35b7147f',
       };
 
-      jest.spyOn(connectionService, 'getConnections').mockResolvedValue([connectionRequest, connectionRequest]);
+      spyOn(connectionService, 'getConnections').mockResolvedValue([connectionRequest, connectionRequest]);
 
       await connectionRepository.getConnections([]);
 
@@ -170,15 +180,14 @@ describe('ConnectionRepository', () => {
 
   describe('createConnection', () => {
     it('uses the injected translate function for modal copy', async () => {
-      const translate = jest.fn((translationKey: Parameters<Translate>[0]) => {
+      const translate = fn((translationKey: Parameters<Translate>[0]) => {
         return `translated:${translationKey}`;
       }) as Translate;
       const [connectionRepository, {connectionService}] = buildConnectionRepository(translate);
-      const user = generateUser();
-      const primaryModalShow = jest.fn();
+      const user = generateUser(undefined, {assets: []});
+      const primaryModalShow = fn();
 
-      connectionService.postConnections = jest
-        .fn()
+      connectionService.postConnections = fn()
         .mockRejectedValueOnce(
           new BackendError('', BackendErrorLabel.FEDERATION_NOT_ALLOWED, StatusCodes.FORBIDDEN),
         ) as any;
