@@ -17,61 +17,25 @@
  *
  */
 
+import {windowTitleLoggerDebug as mockWindowTitleLoggerDebug} from '../../../../test/helper/moduleMocks/windowTitleUpdater.mocks';
+
 import {act, render, type RenderResult} from '@testing-library/react';
+import {clearAllMocks, fn, type Mock} from '@vitest/spy';
 import {amplify} from 'amplify';
 
 import {WebAppEvents} from '../../webAppEvents';
 
 import {NOTIFICATION_HANDLING_STATE} from '../../repositories/event/notificationHandlingState';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
-import {getLogger} from '../../util/logger';
 import {translateForTest} from '../../util/test/translateForTest';
 
 import {ContentState, useAppState} from '../useAppState';
+import {requireValueForTest} from '../testSupport/rootContextTestSupport';
 import {WindowTitleUpdater} from './windowTitleUpdater';
-
-jest.mock('amplify');
-jest.mock('tsyringe', () => {
-  const actualTsyringeModule = jest.requireActual('tsyringe');
-
-  return {
-    ...actualTsyringeModule,
-    container: {
-      resolve: jest.fn(),
-    },
-  };
-});
-jest.mock('../../util/componentUtil');
-jest.mock('../../util/logger', () => {
-  return {
-    getLogger: jest.fn(() => {
-      return {debug: jest.fn()};
-    }),
-  };
-});
-
-const mockWindowTitleLoggerDebug = (getLogger as jest.Mock).mock.results[0].value.debug as jest.Mock;
-jest.mock('../../config', () => {
-  return {
-    Config: {
-      getConfig: jest.fn(() => {
-        return {BRAND_NAME: 'Wire'};
-      }),
-    },
-  };
-});
-jest.mock('../useAppState', () => {
-  const actualUseAppStateModule = jest.requireActual('../useAppState');
-
-  return {
-    ...actualUseAppStateModule,
-    useAppState: jest.fn(),
-  };
-});
 
 describe('WindowTitleUpdater', () => {
   const activeNotificationStateHandlers = new Set<(notificationState: NOTIFICATION_HANDLING_STATE) => void>();
-  const setUnreadMessagesCount = jest.fn();
+  const setUnreadMessagesCount = fn();
   let connectionRequests: unknown[];
   let unreadConversations: unknown[];
 
@@ -80,8 +44,8 @@ describe('WindowTitleUpdater', () => {
   };
 
   const latestNotificationStateHandler = (): ((notificationState: NOTIFICATION_HANDLING_STATE) => void) => {
-    const subscribeCalls = (amplify.subscribe as jest.Mock).mock.calls;
-    const latestSubscribeCall = subscribeCalls.at(-1);
+    const subscribeCalls = (amplify.subscribe as Mock).mock.calls;
+    const latestSubscribeCall = requireValueForTest(subscribeCalls.at(-1));
 
     return latestSubscribeCall[1];
   };
@@ -95,25 +59,28 @@ describe('WindowTitleUpdater', () => {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    clearAllMocks();
+    (amplify.subscribe as Mock).mockClear();
+    (amplify.unsubscribe as Mock).mockClear();
+    (amplify.publish as Mock).mockClear();
     activeNotificationStateHandlers.clear();
     connectionRequests = [];
     unreadConversations = [];
 
-    (amplify.subscribe as jest.Mock).mockImplementation(
+    (amplify.subscribe as Mock).mockImplementation(
       (_eventName: string, notificationStateHandler: (notificationState: NOTIFICATION_HANDLING_STATE) => void) => {
         activeNotificationStateHandlers.add(notificationStateHandler);
       },
     );
-    (amplify.unsubscribe as jest.Mock).mockImplementation(
+    (amplify.unsubscribe as Mock).mockImplementation(
       (_eventName: string, notificationStateHandler: (notificationState: NOTIFICATION_HANDLING_STATE) => void) => {
         activeNotificationStateHandlers.delete(notificationStateHandler);
       },
     );
-    (useAppState as unknown as jest.Mock).mockImplementation(selector => {
+    (useAppState as unknown as Mock).mockImplementation(selector => {
       return selector({contentState: ContentState.CONVERSATION, setUnreadMessagesCount});
     });
-    (useKoSubscribableChildren as jest.Mock).mockImplementation((_state: unknown, properties: string[]) => {
+    (useKoSubscribableChildren as Mock).mockImplementation((_state: unknown, properties: string[]) => {
       if (properties.includes('connectRequests')) {
         return {connectRequests: connectionRequests};
       }

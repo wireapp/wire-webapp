@@ -17,8 +17,11 @@
  *
  */
 
+import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
+
+import '../../../../../test/helper/moduleMocks/conversationDetails.mocks';
+
 import {act, fireEvent, render} from '@testing-library/react';
-import {type ReactElement} from 'react';
 import {ConnectionStatus} from '../../../apiClient/connection/connectionStatus';
 import {CONVERSATION_CELLS_STATE, CONVERSATION_TYPE} from '../../../apiClient/conversation/conversation';
 import {
@@ -63,34 +66,6 @@ import {ActionsViewModel} from '../../../viewModel/actionsViewModel';
 import {MainViewModel} from '../../../viewModel/mainViewModel';
 import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
 import {PanelState} from '../rightSidebar';
-
-jest.mock('../../../components/panel/enrichedFields', () => {
-  return {
-    useEnrichedFields: (): never[] => {
-      return [];
-    },
-    EnrichedFields: function EnrichedFields({
-      showAvailability = false,
-    }: {
-      showAvailability?: boolean;
-    }): ReactElement | null {
-      if (!showAvailability) {
-        return null;
-      }
-
-      return <div data-uie-name="item-enriched-value" />;
-    },
-    __esModule: true,
-  };
-});
-jest.mock('../../../components/panel/userDetails', () => {
-  return {
-    UserDetails: () => {
-      return <div />;
-    },
-    __esModule: true,
-  };
-});
 
 const testFactory = new TestFactory();
 let conversationRepository: ConversationRepository;
@@ -207,11 +182,11 @@ const getDefaultParams = (): GetDefaultParamsResult => {
 describe('ConversationDetails', () => {
   const enableCellsEnvironmentForTest = (): void => {
     const config = Config.getConfig();
-    jest.spyOn(Config, 'getConfig').mockReturnValue({...config, FEATURE: {...config.FEATURE, ENABLE_CELLS: true}});
+    spyOn(Config, 'getConfig').mockReturnValue({...config, FEATURE: {...config.FEATURE, ENABLE_CELLS: true}});
   };
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    restoreAllMocks();
   });
 
   afterAll(() => {
@@ -235,7 +210,7 @@ describe('ConversationDetails', () => {
     const defaultProps = getDefaultParams();
     defaultProps.teamState.teamFeatures({cells: {status: FEATURE_STATUS.ENABLED}} as FeatureList);
     defaultProps.selfUser.teamId = selfUserTeamId;
-    const togglePanel = jest.fn();
+    const togglePanel = fn();
     const {getByTestId} = render(
       withThemeAndRootContext(
         <ConversationDetails
@@ -262,7 +237,7 @@ describe('ConversationDetails', () => {
     const props = getDefaultParams();
     props.teamState.teamFeatures({cells: {status: FEATURE_STATUS.DISABLED}} as FeatureList);
     props.selfUser.teamId = 'conversation-team';
-    const togglePanel = jest.fn();
+    const togglePanel = fn();
 
     const view = render(
       withThemeAndRootContext(
@@ -388,8 +363,8 @@ describe('ConversationDetails', () => {
   it("returns the right actions depending on the conversation's type for non group creators", () => {
     const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
     const otherUser = new User('other-user', '', translateForTest);
-    jest.spyOn(otherUser as any, 'isConnected').mockReturnValue(true);
-    jest.spyOn(conversation as any, 'isClearable').mockReturnValue(true);
+    spyOn(otherUser as any, 'isConnected').mockReturnValue(true);
+    spyOn(conversation as any, 'isClearable').mockReturnValue(true);
     conversation.participating_user_ets([otherUser]);
 
     const defaultProps = getDefaultParams();

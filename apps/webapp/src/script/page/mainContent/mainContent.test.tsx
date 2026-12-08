@@ -17,7 +17,11 @@
  *
  */
 
-import {act, render, screen, waitFor} from '@testing-library/react';
+import {fn} from '@vitest/spy';
+
+import '../../../../test/helper/moduleMocks/mainContent.mocks';
+
+import {act, render, screen} from '@testing-library/react';
 
 import {User} from '../../repositories/entity/user/user';
 import type {AppLockRepository} from '../../repositories/user/appLockRepository';
@@ -35,33 +39,6 @@ import {createRootContextValueForTest} from '../testSupport/rootContextTestSuppo
 import {RootProvider} from '../rootProvider';
 import {ContentState, useAppState} from '../useAppState';
 
-jest.mock('./panels/preferences/accountPreferences', () => {
-  return {
-    AccountPreferences: () => {
-      return <span>AccountPreferences</span>;
-    },
-    __esModule: true,
-  };
-});
-
-jest.mock('@formkit/auto-animate/react', () => {
-  return {
-    __esModule: true,
-    useAutoAnimate: jest.fn(),
-  };
-});
-
-jest.mock('react-transition-group', () => {
-  return {
-    CSSTransition: ({children}: any) => {
-      return children;
-    },
-    SwitchTransition: ({children}: any) => {
-      return children;
-    },
-  };
-});
-
 const mockDevicesHandler = {
   availableDevices: (): (MediaDeviceInfo | ElectronDesktopCapturerSource)[] => {
     return [];
@@ -76,12 +53,20 @@ function isFeatureToggleDisabledForTest(): boolean {
 }
 
 describe('Preferences', () => {
+  const initialContentState = useAppState.getState().contentState;
+
+  afterEach(() => {
+    act(() => {
+      useAppState.getState().setContentState(initialContentState);
+    });
+  });
+
   const mainViewModel = {
     content: {
       repositories: {
         calling: {
-          startConnectionTest: jest.fn(),
-          startScanTest: jest.fn(),
+          startConnectionTest: fn(),
+          startScanTest: fn(),
         },
         media: {
           devicesHandler: mockDevicesHandler,
@@ -92,16 +77,15 @@ describe('Preferences', () => {
 
   const defaultParams = {
     appLockRepository: {} as AppLockRepository,
-    openRightSidebar: jest.fn(),
+    openRightSidebar: fn(),
     selfUser: new User('selfUser', '', translateForTest),
-    reloadApp: jest.fn(),
+    reloadApp: fn(),
   };
   const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
 
-  it('renders the right component according to view state', () => {
+  it('renders the right component according to view state', async () => {
     const {setContentState} = useAppState.getState();
 
-    jest.useFakeTimers();
     render(
       withTheme(
         <RootProvider
@@ -123,16 +107,9 @@ describe('Preferences', () => {
       setContentState(ContentState.PREFERENCES_ABOUT);
     });
 
-    waitFor(() => {
-      return screen.getByText('accessibility.headings.preferencesAbout');
-    });
-
-    act(() => {
-      jest.advanceTimersByTime(1000);
-    });
+    await screen.findByText('accessibility.headings.preferencesAbout');
 
     expect(screen.queryByText('AccountPreferences')).toBeNull();
     expect(screen.queryByText('accessibility.headings.preferencesAbout')).not.toBeNull();
-    jest.useRealTimers();
   });
 });

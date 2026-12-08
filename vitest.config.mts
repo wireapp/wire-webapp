@@ -323,6 +323,16 @@ const webappLegacyApplicationTestFiles = [
   'apps/webapp/src/script/auth/page/entropyContainer.test.tsx',
   'apps/webapp/src/script/auth/page/index.test.tsx',
   'apps/webapp/src/script/auth/util/trackingUtil.test.ts',
+  'apps/webapp/src/script/main/loadLocalClient.test.ts',
+  'apps/webapp/src/script/page/components/windowTitleUpdater.test.tsx',
+  'apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationTabs/teamCreation/teamCreationModal.test.tsx',
+  'apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationsList.test.tsx',
+  'apps/webapp/src/script/page/leftSidebar/panels/conversations/tabAndFilterSettings/tabAndFilterSettings.test.tsx',
+  'apps/webapp/src/script/page/mainContent/mainContent.test.tsx',
+  'apps/webapp/src/script/page/mainContent/panels/collection/collection.test.tsx',
+  'apps/webapp/src/script/page/mainContent/panels/collection/collectionDetails.test.tsx',
+  'apps/webapp/src/script/page/mainContent/panels/preferences/useCameraReloadOnCallEnd.test.ts',
+  'apps/webapp/src/script/page/rightSidebar/conversationDetails/conversationDetails.test.tsx',
 ];
 
 export default defineConfig({
