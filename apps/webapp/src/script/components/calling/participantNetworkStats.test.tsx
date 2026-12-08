@@ -1,6 +1,7 @@
 import {setStrings, setLocale} from '../../util/localizerUtil/translate';
 import {act, render, screen, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {vi} from 'vitest';
 import {useState, type ReactNode} from 'react';
 import type {NetworkQualityInterval} from '../../repositories/calling/networkQualityInterval';
 import {ParticipantNetworkStats, ParticipantNetworkStatsProvider} from './participantNetworkStats';
@@ -9,10 +10,6 @@ import {
   NETWORK_STATS_HISTORY_WINDOW_MS,
   type NetworkStatsHistoryEntry,
 } from '../../repositories/calling/networkStatsHistory';
-
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'setSystemTime' | 'advanceTimersByTime' | 'useRealTimers'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
 
 const selfSample: ParticipantNetworkSample = {
   receivedAt: 1000,
@@ -123,8 +120,8 @@ describe('connection statistics integration', () => {
       expect(screen.getByRole('alert')).toHaveTextContent('Cannot update AVS interval');
     });
     it('shows zero sending audio while muted, retains history for five minutes and resumes after unmuting', () => {
-      testTimerApi.useFakeTimers();
-      testTimerApi.setSystemTime(1000000);
+      vi.useFakeTimers();
+      vi.setSystemTime(1000000);
       const before = {...selfSample, receivedAt: 999000};
       const muted = {...selfSample, receivedAt: 1000000, audioMuted: true};
       const history = [before, muted].map(sample => {
@@ -149,7 +146,7 @@ describe('connection statistics integration', () => {
         expect(points?.length).toBeGreaterThan(1);
         expect(points?.at(-1)?.[1]).toBeGreaterThan(points?.[0]?.[1] ?? Infinity);
         act(() => {
-          testTimerApi.advanceTimersByTime(NETWORK_STATS_HISTORY_WINDOW_MS);
+          vi.advanceTimersByTime(NETWORK_STATS_HISTORY_WINDOW_MS);
         });
         expect(audio.getByText('videoCallStatsNoAudio')).toBeInTheDocument();
         expect(audio.queryByRole('img', {name: graphName})).not.toBeInTheDocument();
@@ -167,13 +164,13 @@ describe('connection statistics integration', () => {
         expect(audio.getByText('32 kbit/s', {selector: 'dd'})).toBeInTheDocument();
       } finally {
         view.unmount();
-        testTimerApi.useRealTimers();
+        vi.useRealTimers();
       }
     });
 
     it('renders collected video history, retains gaps, and returns to No video on expiry', async () => {
-      testTimerApi.useFakeTimers();
-      testTimerApi.setSystemTime(1000000);
+      vi.useFakeTimers();
+      vi.setSystemTime(1000000);
       const video = {...peerSample.video[0], trackId: 'remote-video'};
       const before: ParticipantNetworkSample = {...peerSample, receivedAt: 998000, video: [video]};
       const missing: ParticipantNetworkSample = {...peerSample, receivedAt: 999000, video: []};
@@ -196,7 +193,7 @@ describe('connection statistics integration', () => {
             .querySelectorAll('polyline'),
         ).toHaveLength(2);
         act(() => {
-          testTimerApi.advanceTimersByTime(NETWORK_STATS_HISTORY_WINDOW_MS);
+          vi.advanceTimersByTime(NETWORK_STATS_HISTORY_WINDOW_MS);
         });
         view.rerender(<ParticipantNetworkStats name="Alice" isSelf={false} history={complete} />);
         expect(screen.getByText('videoCallStatsNoVideo')).toBeInTheDocument();
@@ -205,7 +202,7 @@ describe('connection statistics integration', () => {
         ).not.toBeInTheDocument();
       } finally {
         view.unmount();
-        testTimerApi.useRealTimers();
+        vi.useRealTimers();
       }
     });
   });
