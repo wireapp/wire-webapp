@@ -23,9 +23,9 @@ import type {Clock} from '@enormora/clock/clock';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNullOrUndefined} from '@sindresorhus/is';
-import {vi} from 'vitest';
 import {noop} from 'noop-esm';
 import {Maybe} from 'true-myth';
+import {vi} from 'vitest';
 
 import type {StartupFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
 import type {Translate} from '../../util/localizerUtil/translationTypes';

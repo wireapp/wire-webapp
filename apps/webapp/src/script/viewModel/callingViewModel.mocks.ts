@@ -18,10 +18,10 @@
  */
 
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
-import {vi} from 'vitest';
 import {amplify} from 'amplify';
 import ko from 'knockout';
 import {container} from 'tsyringe';
+import {vi} from 'vitest';
 
 import {CALL_TYPE, CONV_TYPE} from '@wireapp/avs';
 

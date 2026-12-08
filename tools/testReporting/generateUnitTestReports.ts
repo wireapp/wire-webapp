@@ -72,6 +72,7 @@ export type UnitTestReportManifest = {
 type CommandExecutionResult = {
   readonly exitCode: number;
   readonly output: string;
+  readonly standardOutput: string;
 };
 
 type RunCommand = (
@@ -130,9 +131,11 @@ export function findTestableProjects(vitestListOutput: string): readonly Testabl
     });
 }
 
-export async function discoverTestableProjects(): Promise<readonly TestableProject[]> {
+export async function discoverTestableProjects(
+  runCommand: RunCommand = runCommandAndCaptureOutput,
+): Promise<readonly TestableProject[]> {
   const vitestProjectListCommand = createVitestProjectListCommand();
-  const commandResult = await runCommandAndCaptureOutput(
+  const commandResult = await runCommand(
     vitestProjectListCommand.command,
     vitestProjectListCommand.commandArguments,
     process.cwd(),
@@ -142,7 +145,7 @@ export async function discoverTestableProjects(): Promise<readonly TestableProje
     throw new Error('Failed to discover Vitest projects');
   }
 
-  return findTestableProjects(commandResult.output);
+  return findTestableProjects(commandResult.standardOutput);
 }
 
 function readRequiredEnvironmentValue(name: string): string {
@@ -299,6 +302,7 @@ function runCommandAndCaptureOutput(
   return new Promise((resolveCommand): void => {
     let commandHasFailedToStart = false;
     let commandOutput = '';
+    let commandStandardOutput = '';
     const childProcess = spawn(command, commandArguments, {
       cwd: workspaceRoot,
       env: process.env,
@@ -307,7 +311,9 @@ function runCommandAndCaptureOutput(
 
     childProcess.stdout.on('data', (outputChunk: Buffer): void => {
       process.stdout.write(outputChunk);
-      commandOutput += outputChunk.toString();
+      const standardOutputChunk = outputChunk.toString();
+      commandStandardOutput += standardOutputChunk;
+      commandOutput += standardOutputChunk;
     });
 
     childProcess.stderr.on('data', (outputChunk: Buffer): void => {
@@ -320,12 +326,16 @@ function runCommandAndCaptureOutput(
       const errorMessage = `Failed to start command: ${error.message}\n`;
       process.stderr.write(errorMessage);
       commandOutput += errorMessage;
-      resolveCommand({exitCode: 1, output: commandOutput});
+      resolveCommand({exitCode: 1, output: commandOutput, standardOutput: commandStandardOutput});
     });
 
     childProcess.on('close', (exitCode: number | null): void => {
       if (!commandHasFailedToStart) {
-        resolveCommand({exitCode: exitCode ?? 1, output: commandOutput});
+        resolveCommand({
+          exitCode: exitCode ?? 1,
+          output: commandOutput,
+          standardOutput: commandStandardOutput,
+        });
       }
     });
   });

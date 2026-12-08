@@ -81,7 +81,9 @@ describe('selectPreviewDefaultEnabledStartupFeatureToggleNames', () => {
     const expectedDefaultNames = selectPreviewDefaultEnabledStartupFeatureToggleNames(startupFeatureToggleRegistry);
 
     expect(previewDefaultEnabledStartupFeatureToggleNames).toEqual(expectedDefaultNames);
-    expect(startupFeatureToggleNames).toEqual(expect.arrayContaining(previewDefaultEnabledStartupFeatureToggleNames));
+    expect(startupFeatureToggleNames).toEqual(
+      expect.arrayContaining([...previewDefaultEnabledStartupFeatureToggleNames]),
+    );
   });
 
   it('keeps Drive bulk restore disabled by default in preview builds', () => {

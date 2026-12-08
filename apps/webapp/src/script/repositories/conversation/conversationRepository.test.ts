@@ -1947,6 +1947,10 @@ describe('ConversationRepository', () => {
 
       await conversationRepository.init1To1Conversations([connection], [conversation]);
       expect(conversation.type()).toEqual(CONVERSATION_TYPE.CONNECT);
+
+      const resolvedConversation = await conversationRepository.resolve1To1Conversation(otherUserId);
+      expect(resolvedConversation).toBe(conversation);
+      expect(resolvedConversation?.type()).toEqual(CONVERSATION_TYPE.CONNECT);
     });
   });
 

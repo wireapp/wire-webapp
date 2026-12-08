@@ -24,6 +24,7 @@ import {
   createReportFileName,
   createVitestProjectListCommand,
   createVitestTestCommand,
+  discoverTestableProjects,
   findTestableProjects,
   runProjectTestReports,
   sanitizeProjectNameForFileName,
@@ -52,15 +53,22 @@ function createProjectTestResult(project: TestableProject, exitCode: number, out
 
 describe('generate-unit-test-reports', (): void => {
   it.each(['browser', 'core-lib', 'node', 'webapp'])(
-    'discovers and deduplicates the %s Vitest project across its test files',
-    (projectName): void => {
+    'discovers and deduplicates the %s Vitest project without parsing stderr warnings',
+    async (projectName): Promise<void> => {
       const vitestListOutput = JSON.stringify([
         {file: `apps/webapp/src/${projectName}/first.test.ts`, projectName},
         {file: `apps/webapp/src/${projectName}/second.test.ts`, projectName},
         {file: 'apps/webapp/src/legacy.test.ts', projectName: 'webapp-legacy'},
       ]);
+      const vitestStderrWarning = 'Vitest emitted a warning before completing test discovery';
 
-      const actualProjects = findTestableProjects(vitestListOutput);
+      const actualProjects = await discoverTestableProjects(async () => {
+        return {
+          exitCode: 0,
+          output: `${vitestListOutput}\n${vitestStderrWarning}`,
+          standardOutput: vitestListOutput,
+        };
+      });
 
       expect(actualProjects).toEqual([{name: projectName}, {name: 'webapp-legacy'}]);
     },
@@ -181,7 +189,11 @@ describe('generate-unit-test-reports', (): void => {
         }
         executedProjectNames.push(projectName);
 
-        return {exitCode: projectName === 'first-project' ? 1 : 0, output: `${projectName} output`};
+        return {
+          exitCode: projectName === 'first-project' ? 1 : 0,
+          output: `${projectName} output`,
+          standardOutput: '',
+        };
       },
     );
 

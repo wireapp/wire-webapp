@@ -108,7 +108,7 @@ describe('useFilePaste', () => {
  * Mock implementation of the browser's DataTransfer API
  *
  * Why do we need this?
- * 1. DataTransfer is a browser API not available in Jest's test environment
+ * 1. The tests provide a DataTransfer fixture for jsdom
  * 2. When files are pasted in a real browser, they come as a ClipboardEvent
  *    containing a DataTransfer object with:
  *    - files: List of pasted files
