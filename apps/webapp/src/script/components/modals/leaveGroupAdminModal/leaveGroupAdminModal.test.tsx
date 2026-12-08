@@ -17,6 +17,10 @@
  *
  */
 
+import {clearAllMocks, fn} from '@vitest/spy';
+
+import '../../../../../test/helper/moduleMocks/leaveGroupAdminModal.mocks';
+
 import React from 'react';
 
 import {act, fireEvent, render, waitFor, type RenderResult} from '@testing-library/react';
@@ -33,14 +37,6 @@ import {
 
 import {LeaveGroupAdminModal} from './leaveGroupAdminModal';
 import {useLeaveGroupAdminModalStore} from './useLeaveGroupAdminModalStore';
-
-jest.mock('./adminSearchInput', () => {
-  return {
-    AdminSearchInput: () => {
-      return <div data-uie-name="admin-search-input" />;
-    },
-  };
-});
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
@@ -66,7 +62,7 @@ describe('LeaveGroupAdminModal', () => {
     act(() => {
       useLeaveGroupAdminModalStore.getState().hide();
     });
-    jest.clearAllMocks();
+    clearAllMocks();
   });
 
   it('shows the no-eligible-users variant and does not show leave/promote action', () => {
@@ -76,8 +72,8 @@ describe('LeaveGroupAdminModal', () => {
       useLeaveGroupAdminModalStore.getState().show({
         conversation,
         eligibleUsers: [],
-        onDelete: jest.fn(),
-        onLeave: jest.fn().mockResolvedValue(undefined),
+        onDelete: fn(),
+        onLeave: fn().mockResolvedValue(undefined),
       });
     });
 
@@ -96,8 +92,8 @@ describe('LeaveGroupAdminModal', () => {
   it('keeps leave blocked when role assignment fails and resets loading state', async () => {
     const conversation = generateConversation({name: 'Team Group'});
     const selectedUser = createEligibleUser('selected-user');
-    const onDelete = jest.fn();
-    const onLeave = jest.fn().mockRejectedValue(new Error('Role assignment failed'));
+    const onDelete = fn();
+    const onLeave = fn().mockRejectedValue(new Error('Role assignment failed'));
 
     act(() => {
       useLeaveGroupAdminModalStore.getState().show({

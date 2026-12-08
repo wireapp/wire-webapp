@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../test/helper/moduleMocks/userDetails.mocks';
+
 import {ReactElement} from 'react';
 
 import {render, type RenderResult} from '@testing-library/react';
@@ -29,15 +31,6 @@ import {translate} from '../../util/localizerUtil/translate';
 import {createUuid} from '../../util/uuid';
 
 import {UserDetails} from './userDetails';
-
-jest.mock('../avatar/avatar', () => {
-  return {
-    Avatar: () => {
-      return <div data-testid="mock-avatar" />;
-    },
-    AVATAR_SIZE: {X_LARGE: 'x-large'},
-  };
-});
 
 function renderWithRootProvider(element: ReactElement): RenderResult {
   return render(
