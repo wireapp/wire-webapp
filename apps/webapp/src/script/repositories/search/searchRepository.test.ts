@@ -17,6 +17,8 @@
  *
  */
 
+import {fn, spyOn as spyOnForTest, type Mock, type Mocked} from '@vitest/spy';
+
 import {User} from '../entity/user/user';
 import {UserRepository} from '../user/userRepository';
 import {generateUser} from '../../../../test/helper/userGenerator';
@@ -36,21 +38,23 @@ type SerializedSearchUser = {name: string; username: string};
 function buildSearchRepository(): readonly [
   SearchRepository,
   {
-    readonly userRepository: jest.Mocked<UserRepository>;
-    readonly core: jest.Mocked<Core>;
-    readonly apiClient: jest.Mocked<APIClient>;
-    readonly teamRepository: {getTeamSupportedProtocols: jest.Mock<CONVERSATION_PROTOCOL[]>};
+    readonly userRepository: Mocked<UserRepository>;
+    readonly core: Mocked<Core>;
+    readonly apiClient: Mocked<APIClient>;
+    readonly teamRepository: {
+      getTeamSupportedProtocols: Mock<(...invocationArguments: unknown[]) => CONVERSATION_PROTOCOL[]>;
+    };
   },
 ] {
   const userRepository = {
-    getUsersById: jest.fn((): User[] => {
+    getUsersById: fn((): User[] => {
       return [];
     }),
-  } as unknown as jest.Mocked<UserRepository>;
-  const core = {backendFeatures: {isFederated: false, domain: 'local.example'}} as unknown as jest.Mocked<Core>;
-  const apiClient = {api: {user: {getSearchContacts: jest.fn()}}} as unknown as jest.Mocked<APIClient>;
+  } as unknown as Mocked<UserRepository>;
+  const core = {backendFeatures: {isFederated: false, domain: 'local.example'}} as unknown as Mocked<Core>;
+  const apiClient = {api: {user: {getSearchContacts: fn()}}} as unknown as Mocked<APIClient>;
   const teamRepository = {
-    getTeamSupportedProtocols: jest.fn(() => {
+    getTeamSupportedProtocols: fn(() => {
       return [CONVERSATION_PROTOCOL.PROTEUS];
     }),
   };
@@ -216,9 +220,9 @@ describe('SearchRepository', () => {
       async query => {
         const [searchRepository, {apiClient, core, userRepository}] = buildSearchRepository();
         core.backendFeatures.isFederated = true;
-        const localUser = generateUser({id: 'local-user', domain: 'local.example'});
-        const legacyUser = generateUser({id: 'legacy-user', domain: ''});
-        jest.spyOn(apiClient.api.user, 'getSearchContacts').mockResolvedValue({
+        const localUser = generateUser({id: 'local-user', domain: 'local.example'}, {assets: []});
+        const legacyUser = generateUser({id: 'legacy-user', domain: ''}, {assets: []});
+        spyOnForTest(apiClient.api.user, 'getSearchContacts').mockResolvedValue({
           response: {
             documents: [
               {id: localUser.id, qualified_id: localUser.qualifiedId},
@@ -249,8 +253,8 @@ describe('SearchRepository', () => {
         const [searchRepository, {apiClient, core, userRepository, teamRepository}] = buildSearchRepository();
         core.backendFeatures.isFederated = true;
         teamRepository.getTeamSupportedProtocols.mockReturnValue(protocols);
-        const remoteUser = generateUser({id: 'remote-user', domain: 'remote.example'});
-        jest.spyOn(apiClient.api.user, 'getSearchContacts').mockResolvedValue({
+        const remoteUser = generateUser({id: 'remote-user', domain: 'remote.example'}, {assets: []});
+        spyOnForTest(apiClient.api.user, 'getSearchContacts').mockResolvedValue({
           response: {documents: [{id: remoteUser.id, qualified_id: remoteUser.qualifiedId}]},
         } as any);
         userRepository.getUsersById.mockResolvedValue([remoteUser]);
@@ -265,7 +269,7 @@ describe('SearchRepository', () => {
     it('keeps federated search available outside teams', async () => {
       const [searchRepository, {apiClient, core, teamRepository}] = buildSearchRepository();
       core.backendFeatures.isFederated = true;
-      jest.spyOn(apiClient.api.user, 'getSearchContacts').mockResolvedValue({response: {documents: []}} as any);
+      spyOnForTest(apiClient.api.user, 'getSearchContacts').mockResolvedValue({response: {documents: []}} as any);
 
       await searchRepository.searchByName('alice@remote.example');
 
@@ -275,7 +279,7 @@ describe('SearchRepository', () => {
 
     it('returns empty array if no users are found', async () => {
       const [searchRepository, {apiClient}] = buildSearchRepository();
-      jest.spyOn(apiClient.api.user, 'getSearchContacts').mockResolvedValue({response: {documents: []}} as any);
+      spyOnForTest(apiClient.api.user, 'getSearchContacts').mockResolvedValue({response: {documents: []}} as any);
 
       const suggestions = await searchRepository.searchByName('term');
 
@@ -291,9 +295,9 @@ describe('SearchRepository', () => {
       const searchResults = localUsers.map(({qualifiedId}) => {
         return qualifiedId;
       });
-      jest
-        .spyOn(apiClient.api.user, 'getSearchContacts')
-        .mockResolvedValue({response: {documents: searchResults}} as any);
+      spyOnForTest(apiClient.api.user, 'getSearchContacts').mockResolvedValue({
+        response: {documents: searchResults},
+      } as any);
 
       const suggestions = await searchRepository.searchByName('term');
 
@@ -308,9 +312,9 @@ describe('SearchRepository', () => {
       const searchResults = localUsers.map(({qualifiedId}) => {
         return qualifiedId;
       });
-      jest
-        .spyOn(apiClient.api.user, 'getSearchContacts')
-        .mockResolvedValue({response: {documents: searchResults}} as any);
+      spyOnForTest(apiClient.api.user, 'getSearchContacts').mockResolvedValue({
+        response: {documents: searchResults},
+      } as any);
 
       const suggestions = await searchRepository.searchByName('@felix');
 
@@ -320,17 +324,22 @@ describe('SearchRepository', () => {
 
     it('filters out selfUser', async () => {
       const [searchRepository, {apiClient, userRepository}] = buildSearchRepository();
-      const selfUser = generateUser();
+      const selfUser = generateUser(undefined, {assets: []});
       selfUser.isMe = true;
-      const localUsers = [generateUser(), generateUser(), generateUser(), selfUser];
+      const localUsers = [
+        ...Array.from({length: 3}, () => {
+          return generateUser(undefined, {assets: []});
+        }),
+        selfUser,
+      ];
       userRepository.getUsersById.mockResolvedValue(localUsers);
 
       const searchResults = localUsers.map(({qualifiedId}) => {
         return qualifiedId;
       });
-      jest
-        .spyOn(apiClient.api.user, 'getSearchContacts')
-        .mockResolvedValue({response: {documents: searchResults}} as any);
+      spyOnForTest(apiClient.api.user, 'getSearchContacts').mockResolvedValue({
+        response: {documents: searchResults},
+      } as any);
 
       const suggestions = await searchRepository.searchByName('term');
 
@@ -340,18 +349,23 @@ describe('SearchRepository', () => {
     it('returns team users first', async () => {
       const [searchRepository, {apiClient, userRepository}] = buildSearchRepository();
       const teamId = createUuid();
-      const teamUsers = [generateUser(undefined, {team: teamId}), generateUser(undefined, {team: teamId})];
-      const otherTeamUsers = [generateUser(undefined, {team: createUuid()})];
-      const localUsers = [generateUser(), generateUser(), generateUser()];
+      const teamUsers = [
+        generateUser(undefined, {team: teamId, assets: []}),
+        generateUser(undefined, {team: teamId, assets: []}),
+      ];
+      const otherTeamUsers = [generateUser(undefined, {team: createUuid(), assets: []})];
+      const localUsers = Array.from({length: 3}, () => {
+        return generateUser(undefined, {assets: []});
+      });
       const allUsers = [...localUsers, ...otherTeamUsers, ...teamUsers];
       userRepository.getUsersById.mockResolvedValue(allUsers);
 
       const searchResults = allUsers.map(({qualifiedId}) => {
         return qualifiedId;
       });
-      jest
-        .spyOn(apiClient.api.user, 'getSearchContacts')
-        .mockResolvedValue({response: {documents: searchResults}} as any);
+      spyOnForTest(apiClient.api.user, 'getSearchContacts').mockResolvedValue({
+        response: {documents: searchResults},
+      } as any);
 
       const suggestions = await searchRepository.searchByName('term', teamId);
 

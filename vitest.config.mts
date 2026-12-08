@@ -363,6 +363,9 @@ const webappLegacyApplicationTestFiles = [
   'apps/webapp/src/script/repositories/event/preprocessor/eventStorageMiddleware/eventStorageMiddleware.test.ts',
   'apps/webapp/src/script/repositories/event/preprocessor/repliesUpdaterMiddleware.test.ts',
   'apps/webapp/src/script/repositories/lifeCycleRepository/lifeCycleRepository.test.ts',
+  'apps/webapp/src/script/repositories/search/searchRepository.test.ts',
+  'apps/webapp/src/script/repositories/team/teamRepository.test.ts',
+  'apps/webapp/src/script/repositories/team/teamService.test.ts',
 ];
 
 export default defineConfig({
