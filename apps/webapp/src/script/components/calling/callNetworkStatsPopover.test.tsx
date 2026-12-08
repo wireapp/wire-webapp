@@ -96,7 +96,12 @@ describe('call header connection statistics', () => {
     };
     const container = callWindow.document.createElement('div');
     callWindow.document.body.appendChild(container);
-    render(<WindowContextProvider value={callWindow}><Content /></WindowContextProvider>, {wrapper, container});
+    render(
+      <WindowContextProvider value={callWindow}>
+        <Content />
+      </WindowContextProvider>,
+      {wrapper, container},
+    );
     return {self, alice, bob};
   };
 
