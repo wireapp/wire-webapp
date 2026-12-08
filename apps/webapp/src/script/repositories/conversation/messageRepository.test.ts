@@ -244,8 +244,8 @@ describe('MessageRepository', () => {
       const [messageRepository, {core, eventRepository, propertiesRepository}] =
         await buildMessageRepository(translateForTest);
       propertiesRepository.receiptMode(RECEIPT_MODE.ON);
-      const send = jest.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
-      jest.spyOn(eventRepository, 'injectEvent').mockResolvedValue(undefined);
+      const send = spyOnForTest(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
+      spyOnForTest(eventRepository, 'injectEvent').mockResolvedValue(undefined);
       const conversation = generateConversation(CONVERSATION_TYPE.ONE_TO_ONE);
       ConversationMapper.updateProperties(conversation, {protocol});
 
