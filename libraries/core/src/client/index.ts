@@ -18,6 +18,7 @@
  */
 
 export * from './ClientInfo';
+export * from './ClientRemovedError';
 export * from './ClientService';
 export * from './ClientBackendRepository';
 export * from './ClientDatabaseRepository';

@@ -26,12 +26,12 @@ import {
   RegisteredClient,
 } from '@wireapp/api-client/lib/client/';
 import {QualifiedId} from '@wireapp/api-client/lib/user';
-import axios from 'axios';
-import {StatusCodes} from 'http-status-codes';
 
 import {APIClient} from '@wireapp/api-client';
 import {LogFactory} from '@wireapp/commons';
-import {CRUDEngine} from '@wireapp/store-engine';
+import {CRUDEngine, error as StoreEngineError} from '@wireapp/store-engine';
+
+import {ClientRemovedError} from './ClientRemovedError';
 
 import type {ProteusService} from '../messagingProtocols/proteus';
 import {InitialPrekeys} from '../messagingProtocols/proteus/ProteusService/CryptoClient';
@@ -102,17 +102,22 @@ export class ClientService {
     try {
       return await this.database.getLocalClient();
     } catch (error) {
-      return undefined;
+      const isRecordNotFound =
+        error instanceof StoreEngineError.RecordNotFoundError ||
+        (error as Error).constructor.name === StoreEngineError.RecordNotFoundError.name;
+      if (isRecordNotFound) {
+        return undefined;
+      }
+      throw error;
     }
   }
 
   /**
-   * Will try to load the local client from the database into memory.
-   * Will return undefined if the client is not found in the database or if the client does not exist on the backend.
-   * If the client doesn't exist on backend it will purge the database and return undefined.
-   * If the client is found on the backend it will update the local client in the database and return it.
+   * Will try to load the local client from the database into memory and refresh it from the backend.
    *
-   * @return the loaded client or undefined
+   * @return the loaded client, or undefined if there is no local client in the database
+   * @throws {ClientRemovedError} after wiping the local identity, if the backend's list of self clients does not contain the local client
+   * @throws any local read error or backend error as is, without wiping anything
    */
   public async loadClient(): Promise<MetaClient | undefined> {
     const loadedClient = await this.getLocalClient();
@@ -121,22 +126,29 @@ export class ClientService {
       return undefined;
     }
 
-    try {
-      const remoteClient = await this.apiClient.api.client.getClient(loadedClient.id);
-      return this.database.updateLocalClient(remoteClient);
-    } catch (error) {
-      const notFoundOnBackend = axios.isAxiosError(error) ? error.response?.status === StatusCodes.NOT_FOUND : false;
-      if (notFoundOnBackend && this.storeEngine) {
-        const shouldDeleteWholeDatabase = loadedClient.type === ClientType.TEMPORARY;
-        await this.proteusService.wipe();
-        if (shouldDeleteWholeDatabase) {
-          await this.storeEngine.clearTables();
-        }
-        const log = `No valid client on backend, deleting identity (deleting content: ${shouldDeleteWholeDatabase ? 'yes' : 'no'})`;
-        this.logger.warn(log);
-      }
+    const remoteClients = await this.apiClient.api.client.getClients();
+    if (!Array.isArray(remoteClients)) {
+      throw new Error('Listing the self clients returned an unexpected response');
     }
-    return undefined;
+
+    const remoteClient = remoteClients.find(({id}) => id === loadedClient.id);
+    if (!remoteClient) {
+      await this.wipeRemovedClient(loadedClient);
+      throw new ClientRemovedError(loadedClient.id);
+    }
+
+    return this.database.updateLocalClient(remoteClient);
+  }
+
+  private async wipeRemovedClient(removedClient: MetaClient): Promise<void> {
+    const shouldDeleteWholeDatabase = removedClient.type === ClientType.TEMPORARY;
+    await this.proteusService.wipe();
+    if (shouldDeleteWholeDatabase) {
+      await this.storeEngine.clearTables();
+    }
+    this.logger.warn(
+      `No valid client on backend, deleting identity (deleting content: ${shouldDeleteWholeDatabase ? 'yes' : 'no'})`,
+    );
   }
 
   private createLocalClient(client: RegisteredClient, domain?: string): Promise<MetaClient> {

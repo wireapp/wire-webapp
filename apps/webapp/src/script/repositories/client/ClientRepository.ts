@@ -21,7 +21,6 @@ import {ClientType, PublicClient, RegisteredClient} from '@wireapp/api-client/li
 import {UserClientAddEvent, UserClientRemoveEvent, USER_EVENT} from '@wireapp/api-client/lib/event';
 import {QualifiedId} from '@wireapp/api-client/lib/user/';
 import {amplify} from 'amplify';
-import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import ko from 'knockout';
 import murmurhash from 'murmurhash';
 import {container} from 'tsyringe';
@@ -126,18 +125,22 @@ export class ClientRepository {
    * Retrieves meta information about specific client of the self user.
    * @param clientId ID of client to be retrieved
    * @returns Resolves with the retrieved client information
+   * @throws {ClientError} of type `NO_VALID_CLIENT` only if the backend's list of self clients does not contain the client.
+   * Any other failure is rethrown as is.
    */
-  private getClientByIdFromBackend(clientId: string): Promise<RegisteredClient> {
-    return this.clientService.getClientById(clientId).catch(error => {
-      const status = error.response?.status;
-      const clientNotFoundBackend = status === HTTP_STATUS.NOT_FOUND;
-      if (clientNotFoundBackend) {
-        this.logger.warn(`Local client no longer exists on the backend`, error);
-        throw new ClientError(ClientError.TYPE.NO_VALID_CLIENT, ClientError.MESSAGE.NO_VALID_CLIENT);
-      }
+  private async getClientByIdFromBackend(clientId: string): Promise<RegisteredClient> {
+    const clients = await this.clientService.getClients();
+    if (!Array.isArray(clients)) {
+      throw new ClientError(ClientError.TYPE.REQUEST_FAILURE, ClientError.MESSAGE.REQUEST_FAILURE);
+    }
 
-      throw error;
-    });
+    const client = clients.find(({id}) => id === clientId);
+    if (!client) {
+      this.logger.warn(`Local client no longer exists on the backend`);
+      throw new ClientError(ClientError.TYPE.NO_VALID_CLIENT, ClientError.MESSAGE.NO_VALID_CLIENT);
+    }
+
+    return client;
   }
 
   /**
@@ -153,7 +156,7 @@ export class ClientRepository {
       .then(clientRecord => {
         if (typeof clientRecord === 'string') {
           this.logger.warn('No local client found in database');
-          throw new ClientError(ClientError.TYPE.NO_VALID_CLIENT, ClientError.MESSAGE.NO_VALID_CLIENT);
+          throw new ClientError(ClientError.TYPE.CLIENT_NOT_SET, ClientError.MESSAGE.CLIENT_NOT_SET);
         }
 
         const currentClient = ClientMapper.mapClient(clientRecord, true, clientRecord.domain);

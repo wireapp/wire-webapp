@@ -30,6 +30,7 @@ import {StatusCodes as HTTP_STATUS, StatusCodes} from 'http-status-codes';
 
 import {isBackendError} from 'Util/TypePredicateUtil';
 
+import {treatRemovedClientAsAbsent} from './ClientAction';
 import {AuthActionCreator} from './creator/';
 import {LabeledError} from './LabeledError';
 import {LocalStorageAction, LocalStorageKey} from './LocalStorageAction';
@@ -101,7 +102,7 @@ export class AuthAction {
         await dispatch(selfAction.fetchSelf());
         let entropyData: Uint8Array | undefined = undefined;
         if (getEntropy) {
-          const existingClient = await core.service!.client.loadClient();
+          const existingClient = await core.service!.client.loadClient().catch(treatRemovedClientAsAbsent);
           entropyData = existingClient ? undefined : await getEntropy();
         }
         await onAfterLogin(dispatch, getState, global);

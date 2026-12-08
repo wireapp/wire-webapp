@@ -105,51 +105,58 @@ describe('ClientRepository', () => {
       },
     };
 
-    it('resolves with a valid client', () => {
+    it('resolves with a valid client', async () => {
       const clientService = testFactory.client_repository.clientService;
 
       spyOn(clientService, 'loadClientFromDb').and.returnValue(Promise.resolve(clientPayloadDatabase));
-      spyOn(clientService, 'getClientById').and.returnValue(Promise.resolve(clientPayloadServer));
+      spyOn(clientService, 'getClients').and.returnValue(Promise.resolve([clientPayloadServer]));
 
-      return testFactory.client_repository.getValidLocalClient().then(client => {
-        expect(client).toBeDefined();
-        expect(client.id).toBe(clientId);
+      const client = await testFactory.client_repository.getValidLocalClient();
+
+      expect(client.id).toBe(clientId);
+    });
+
+    it('rejects with NO_VALID_CLIENT if the backend lists the self clients without the local client', async () => {
+      const clientService = testFactory.client_repository.clientService;
+      spyOn(clientService, 'loadClientFromDb').and.returnValue(Promise.resolve(clientPayloadDatabase));
+      spyOn(clientService, 'getClients').and.returnValue(Promise.resolve([{...clientPayloadServer, id: 'other'}]));
+
+      await expect(testFactory.client_repository.getValidLocalClient()).rejects.toMatchObject({
+        type: ClientError.TYPE.NO_VALID_CLIENT,
       });
     });
 
-    it('rejects with an error if no client found locally', () => {
+    it('rethrows a 404 from the backend without treating the client as removed', async () => {
+      const clientService = testFactory.client_repository.clientService;
+      spyOn(clientService, 'loadClientFromDb').and.returnValue(Promise.resolve(clientPayloadDatabase));
+      const backendError: Error & {response?: {status: HTTP_STATUS}} = new Error('not found on backend');
+      backendError.response = {status: HTTP_STATUS.NOT_FOUND};
+      spyOn(clientService, 'getClients').and.callFake(() => Promise.reject(backendError));
+
+      await expect(testFactory.client_repository.getValidLocalClient()).rejects.toBe(backendError);
+    });
+
+    it('rejects without NO_VALID_CLIENT if the backend does not return a list', async () => {
+      const clientService = testFactory.client_repository.clientService;
+      spyOn(clientService, 'loadClientFromDb').and.returnValue(Promise.resolve(clientPayloadDatabase));
+      spyOn(clientService, 'getClients').and.returnValue(Promise.resolve({} as any));
+
+      await expect(testFactory.client_repository.getValidLocalClient()).rejects.toMatchObject({
+        type: ClientError.TYPE.REQUEST_FAILURE,
+      });
+    });
+
+    it('rejects without NO_VALID_CLIENT if no client is found locally', async () => {
       const clientService = testFactory.client_repository.clientService;
       spyOn(clientService, 'loadClientFromDb').and.returnValue(
         Promise.resolve(ClientRepository.PRIMARY_KEY_CURRENT_CLIENT),
       );
-      const backendError: Error & {code?: HTTP_STATUS} = new Error('not found locally');
-      backendError.code = HTTP_STATUS.NOT_FOUND;
-      spyOn(clientService, 'getClientById').and.callFake(() => Promise.reject(backendError));
+      const getClientsSpy = spyOn(clientService, 'getClients');
 
-      return testFactory.client_repository
-        .getValidLocalClient()
-        .then(fail)
-        .catch(error => {
-          expect(error).toEqual(jasmine.any(ClientError));
-          expect(error.type).toBe(ClientError.TYPE.NO_VALID_CLIENT);
-        });
-    });
-
-    it('rejects with an error if client removed on backend', () => {
-      const clientService = testFactory.client_repository.clientService;
-      spyOn(clientService, 'loadClientFromDb').and.returnValue(Promise.resolve(clientPayloadDatabase));
-      spyOn(testFactory.storage_service, 'deleteDatabase').and.returnValue(Promise.resolve(true));
-      const backendError: Error & {response?: {status: HTTP_STATUS}} = new Error('not found on backend');
-      backendError.response = {status: HTTP_STATUS.NOT_FOUND};
-      spyOn(clientService, 'getClientById').and.callFake(() => Promise.reject(backendError));
-
-      return testFactory.client_repository
-        .getValidLocalClient()
-        .then(fail)
-        .catch(error => {
-          expect(error).toEqual(jasmine.any(ClientError));
-          expect(error.type).toBe(ClientError.TYPE.NO_VALID_CLIENT);
-        });
+      await expect(testFactory.client_repository.getValidLocalClient()).rejects.toMatchObject({
+        type: ClientError.TYPE.CLIENT_NOT_SET,
+      });
+      expect(getClientsSpy).not.toHaveBeenCalled();
     });
 
     it('rejects with an error if something else fails', async () => {

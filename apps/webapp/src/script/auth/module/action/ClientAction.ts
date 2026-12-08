@@ -19,7 +19,7 @@
 
 import {ClientClassification, ClientType, RegisteredClient} from '@wireapp/api-client/lib/client/';
 import {FEATURE_KEY, FEATURE_STATUS} from '@wireapp/api-client/lib/team';
-import {ClientInfo} from '@wireapp/core/lib/client/';
+import {ClientInfo, ClientRemovedError} from '@wireapp/core/lib/client/';
 
 import {Runtime} from '@wireapp/commons';
 
@@ -29,6 +29,14 @@ import {ClientActionCreator} from './creator/';
 
 import * as StringUtil from '../../util/stringUtil';
 import type {ThunkAction} from '../reducer';
+
+/** On login, a local client that was removed on the backend (and already wiped) means a fresh device. */
+export const treatRemovedClientAsAbsent = (error: unknown): undefined => {
+  if (error instanceof ClientRemovedError) {
+    return undefined;
+  }
+  throw error;
+};
 
 export class ClientAction {
   doGetAllClients = (): ThunkAction<Promise<RegisteredClient[]>> => {
@@ -65,7 +73,7 @@ export class ClientAction {
     entropyData?: Uint8Array,
   ): ThunkAction => {
     return async (dispatch, getState, {core, actions: {clientAction}}) => {
-      const localClient = await core.getLocalClient();
+      const localClient = await core.getLocalClient()?.catch(treatRemovedClientAsAbsent);
       const commonConfig = (await core.service?.team.getCommonFeatureConfig()) ?? {};
 
       const useAsyncNotificationStream =

@@ -24,6 +24,7 @@ import {ClientClassification, ClientType} from '@wireapp/api-client/lib/client/'
 import {FEATURE_KEY, FEATURE_STATUS, FeatureList} from '@wireapp/api-client/lib/team';
 import {QualifiedId} from '@wireapp/api-client/lib/user';
 import {EVENTS as CoreEvents} from '@wireapp/core/lib/Account';
+import {ClientRemovedError} from '@wireapp/core/lib/client';
 import {MLSServiceEvents} from '@wireapp/core/lib/messagingProtocols/mls';
 import {amplify} from 'amplify';
 import 'core-js/full/reflect';
@@ -443,10 +444,7 @@ export class App {
 
       await this.initiateSelfUser(selfUser);
       eventLogger.log(AppInitializationStep.UserInitialize);
-      const localClient = await this.core.getLocalClient();
-      if (!localClient) {
-        throw new ClientError(CLIENT_ERROR_TYPE.NO_VALID_CLIENT, 'Client has been deleted on backend');
-      }
+      const localClient = await this.loadLocalClient();
 
       let teamFeatures: FeatureList = {};
       let teamMembers: QualifiedId[] = [];
@@ -464,7 +462,7 @@ export class App {
         await this.core.initClient(localClient, getClientMLSConfig(teamFeatures));
       } catch (error) {
         console.warn('Failed to initialize client', {error});
-        this.showForceLogoutModal(SIGN_OUT_REASON.CLIENT_REMOVED);
+        this.showForceLogoutModal(SIGN_OUT_REASON.APP_INIT);
       }
 
       const e2eiHandler = await configureE2EI(teamFeatures);
@@ -685,9 +683,7 @@ export class App {
       switch (type) {
         case CLIENT_ERROR_TYPE.NO_VALID_CLIENT: {
           this.logger.warn(`Redirecting to login: ${message}`, error);
-          return isReload
-            ? this.repository.lifeCycle.redirectToLogin(SIGN_OUT_REASON.SESSION_EXPIRED)
-            : this.repository.lifeCycle.logout(SIGN_OUT_REASON.CLIENT_REMOVED, true);
+          return this.repository.lifeCycle.logout(SIGN_OUT_REASON.CLIENT_REMOVED, true);
         }
         case AccessTokenError.TYPE.NOT_FOUND_IN_CACHE:
         case AccessTokenError.TYPE.RETRIES_EXCEEDED:
@@ -746,6 +742,21 @@ export class App {
     selfUser.localClient = await clientRepository.getValidLocalClient();
     await this.repository.client.getClientsForSelf();
     return selfUser.localClient;
+  }
+
+  private async loadLocalClient() {
+    try {
+      const localClient = await this.core.getLocalClient();
+      if (!localClient) {
+        throw new ClientError(CLIENT_ERROR_TYPE.CLIENT_NOT_SET, 'No local client found in database');
+      }
+      return localClient;
+    } catch (error) {
+      if (error instanceof ClientRemovedError) {
+        throw new ClientError(CLIENT_ERROR_TYPE.NO_VALID_CLIENT, 'Client has been deleted on backend');
+      }
+      throw error;
+    }
   }
 
   /**
