@@ -135,6 +135,7 @@ const createMeetingStore = ({
       removeMeetingByQualifiedId: vi.fn(),
       syncMeetingByQualifiedId: vi.fn().mockReturnValue(task.reject('meetingNotFound')),
       loadMeetingForEdit: vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.updateFailed)),
+      rotateMeetingLink: vi.fn(),
     };
   });
 };
@@ -233,6 +234,8 @@ describe('useScheduleMeetingSubmit', () => {
         recurrence: 'doesNotRepeat',
         conversation_id: 'conversation-id',
         tzid: 'Europe/Berlin',
+        has_password: false,
+        invited_emails: [],
       },
       formState,
       {id: 'conversation-id', domain: 'example.com'},
@@ -317,6 +320,7 @@ describe('useScheduleMeetingSubmit', () => {
         conversation_id: 'conversation-id',
         tzid: 'Europe/Berlin',
         has_password: false,
+        invited_emails: [],
       },
       {...formState, invitedEmails},
       {id: 'conversation-id', domain: 'example.com'},
@@ -344,6 +348,8 @@ describe('useScheduleMeetingSubmit', () => {
         recurrence: 'doesNotRepeat',
         conversation_id: 'conversation-id',
         tzid: 'Europe/Berlin',
+        has_password: false,
+        invited_emails: [],
       },
       formState,
       {id: 'conversation-id', domain: 'example.com'},

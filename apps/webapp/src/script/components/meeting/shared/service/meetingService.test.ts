@@ -52,6 +52,7 @@ const scheduleCommand: ScheduleMeetingCommand = {
   end: futureEndDate,
   recurrence: 'doesNotRepeat',
   selectedUsers: [],
+  invitedEmails: [],
 };
 
 const updateCommand = (overrides: Partial<UpdateMeetingCommand> = {}): UpdateMeetingCommand => {
@@ -67,6 +68,8 @@ const updateCommand = (overrides: Partial<UpdateMeetingCommand> = {}): UpdateMee
     originalRecurrence: 'doesNotRepeat',
     selectedUsers: [],
     originalSelectedUsers: [],
+    invitedEmails: [],
+    originalInvitedEmails: [],
     qualifiedConversation: maybe.just(qualifiedConversation),
     ...overrides,
   };
@@ -163,6 +166,7 @@ describe('scheduleMeeting', () => {
 
     const conversationRepository = {
       saveMeetingConversationFromBackend,
+      requestMeetingConversationCode,
       safeGetConversationById,
       establishMeetingConversation,
       safeAddUsers,

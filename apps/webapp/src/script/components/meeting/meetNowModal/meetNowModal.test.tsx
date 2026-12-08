@@ -150,6 +150,7 @@ const createMeetingStore = (meetNowMeeting: MeetingStoreState['meetNowMeeting'])
       scheduleMeeting: vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
       meetNowMeeting,
       updateMeeting: vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+      rotateMeetingLink: vi.fn(),
       loadMeetingForEdit: vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.updateFailed)),
       deleteMeetingForMe: vi.fn().mockReturnValue(task.resolve(undefined)),
       deleteMeetingForAll: vi.fn().mockReturnValue(task.resolve(undefined)),

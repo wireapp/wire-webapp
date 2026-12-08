@@ -20,7 +20,7 @@
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
-import {task} from 'true-myth';
+import {Maybe, task} from 'true-myth';
 
 import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
 import {mediaDevicesStore} from '../../../repositories/media/useMediaDevicesStore';
@@ -91,14 +91,22 @@ const renderSurface = (
   render(
     withThemeAndRootContext(
       <MeetingPrepSurface
+        titleId="meeting-prep"
         meetingTitle="Design review"
         meetingStartTime={meetingStartTime}
+        meetingEndTime={Maybe.nothing()}
+        isCallInProgress={false}
+        invitees={[]}
+        organizerId={Maybe.nothing()}
+        brandName="Wire"
+        onTestConnection={Maybe.nothing()}
         participant={participant}
         onCancel={onCancel}
         onPermissionDenied={onPermissionDenied}
         onJoin={onJoin}
         requestPreviewStream={overrides.requestPreviewStream ?? pendingPreview}
         releasePreviewStream={vi.fn()}
+        playSpeakerTest={vi.fn()}
       />,
       rootProviderWrapper,
     ),

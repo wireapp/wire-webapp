@@ -19,7 +19,7 @@
 
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {afterEach, describe, expect, it, type Mock, vi} from 'vitest';
-import {task} from 'true-myth';
+import {Maybe, task} from 'true-myth';
 
 import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
 import {User} from '../../../repositories/entity/user/user';
@@ -70,8 +70,13 @@ const renderModal = (
     withThemeAndRootContext(
       <MeetingPrepModal
         participant={participant}
+        isCallInProgress={false}
+        invitees={[]}
+        brandName="Wire"
+        openTroubleshooting={Maybe.nothing()}
         requestPreviewStream={requestPreviewStream}
         releasePreviewStream={vi.fn()}
+        playSpeakerTest={vi.fn()}
         joinMeeting={joinMeeting}
       />,
       rootProviderWrapper,

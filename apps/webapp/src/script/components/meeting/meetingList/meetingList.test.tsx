@@ -127,6 +127,7 @@ const createMeetingStoreForTest = (): StoreApi<MeetingStoreState> => {
       removeMeetingByQualifiedId: vi.fn(),
       loadMeetingForEdit: vi.fn(),
       syncMeetingByQualifiedId: vi.fn(),
+      rotateMeetingLink: vi.fn(),
     };
   });
 };
