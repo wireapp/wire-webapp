@@ -17,6 +17,7 @@
  *
  */
 
+import {isUint8Array} from '@sindresorhus/is';
 import {fn, restoreAllMocks, spyOn, type Mock} from '@vitest/spy';
 import {waitFor} from '@testing-library/react';
 import {noop} from 'noop-esm';
@@ -31,7 +32,7 @@ import {RequestCancellationError} from '../../apiClient/user/userError';
 import {createCoreTestFixture} from '../../util/test/createCoreTestFixture';
 import {AssetService} from '../../core/conversation/assetService/assetService';
 import type {EncryptedAssetUploaded} from '../../core/cryptography/assetCryptography/encryptedAsset';
-import {createFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
+import {createFireAndForgetInvokerForTest, requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
 
 describe('encrypted PDF uploads', () => {
   const createPreview: Mock<typeof createPdfPreview> = fn<typeof createPdfPreview>();
@@ -74,8 +75,10 @@ describe('encrypted PDF uploads', () => {
     const result = await repository.uploadFile(file, 'message', options, true);
 
     expect(uploadAsset).toHaveBeenCalledTimes(2);
-    expect(Buffer.from(uploadAsset.mock.calls[1][0])).toEqual(Buffer.from('thumbnail'));
-    expect(uploadAsset.mock.calls[1][1]).toEqual(
+    const [previewBytes, previewOptions] = requireValueForTest(uploadAsset.mock.calls.at(1));
+    expect(isUint8Array(previewBytes)).toBe(true);
+    expect(Buffer.from(previewBytes)).toEqual(Buffer.from('thumbnail'));
+    expect(previewOptions).toEqual(
       expect.objectContaining({
         retention: options.retention,
         auditData: {...options.auditData, filename: 'report.pdf.preview.png', filetype: 'image/png'},
