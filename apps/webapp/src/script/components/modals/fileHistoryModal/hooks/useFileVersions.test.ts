@@ -17,7 +17,15 @@
  *
  */
 
-import {renderHook, waitFor, act} from '@testing-library/react';
+import {act, renderHook, waitFor} from '@testing-library/react';
+import {clearAllMocks, fn} from '@vitest/spy';
+
+import {
+  mockForcedDownloadFile,
+  mockGetNode,
+  mockGetNodeVersions,
+  mockPromoteNodeDraft,
+} from '../../../../../../test/helper/moduleMocks/useFileVersions.mocks';
 
 import {createExecutingFireAndForgetInvokerForTest} from '../../../../commons/util/testUtils';
 import {
@@ -27,59 +35,6 @@ import {
 
 import {useFileVersions} from './useFileVersions';
 import {translateForTest} from '../../../../util/test/translateForTest';
-
-// Mock the dependencies
-const mockGetNode = jest.fn();
-const mockGetNodeVersions = jest.fn();
-const mockPromoteNodeDraft = jest.fn();
-const mockForcedDownloadFile = jest.fn();
-
-jest.mock('tsyringe', () => {
-  return {
-    container: {
-      resolve: jest.fn(() => {
-        return {
-          getNode: mockGetNode,
-          getNodeVersions: mockGetNodeVersions,
-          promoteNodeDraft: mockPromoteNodeDraft,
-        };
-      }),
-    },
-    singleton: jest.fn(() => {
-      return jest.fn();
-    }),
-    injectable: jest.fn(() => {
-      return jest.fn();
-    }),
-  };
-});
-
-jest.mock('../../../../util/util', () => {
-  return {
-    forcedDownloadFile: (args: any) => {
-      return mockForcedDownloadFile(args);
-    },
-    getFileExtension: (path: string) => {
-      const match = path.match(/\.([^.]+)$/);
-      return match ? match[1] : '';
-    },
-    getName: (path: string) => {
-      const parts = path.split('/');
-      return parts[parts.length - 1];
-    },
-  };
-});
-
-jest.mock('../utils/fileVersionUtils', () => {
-  return {
-    groupVersionsByDate: (versions: any[]) => {
-      if (!versions || versions.length === 0) {
-        return {};
-      }
-      return {Today: versions};
-    },
-  };
-});
 
 describe('useFileVersions', () => {
   const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
@@ -111,7 +66,7 @@ describe('useFileVersions', () => {
   ];
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    clearAllMocks();
     mockGetNode.mockResolvedValue(mockNode);
     mockGetNodeVersions.mockResolvedValue(mockVersions);
     mockPromoteNodeDraft.mockResolvedValue(undefined);
@@ -267,8 +222,8 @@ describe('useFileVersions', () => {
 
   describe('File Version Restore', () => {
     it('should restore a file version successfully', async () => {
-      const onClose = jest.fn();
-      const onRestore = jest.fn();
+      const onClose = fn();
+      const onRestore = fn();
       const {result} = renderHook(
         () => {
           return useFileVersions('test-uuid', onClose, onRestore);
@@ -351,8 +306,8 @@ describe('useFileVersions', () => {
       const error = new Error('Restore failed');
       mockPromoteNodeDraft.mockRejectedValue(error);
 
-      const onClose = jest.fn();
-      const onRestore = jest.fn();
+      const onClose = fn();
+      const onRestore = fn();
       const {result} = renderHook(
         () => {
           return useFileVersions('test-uuid', onClose, onRestore);
@@ -385,8 +340,8 @@ describe('useFileVersions', () => {
     });
 
     it('should reset all state after successful restore', async () => {
-      const onClose = jest.fn();
-      const onRestore = jest.fn();
+      const onClose = fn();
+      const onRestore = fn();
       const {result} = renderHook(
         () => {
           return useFileVersions('test-uuid', onClose, onRestore);
@@ -461,7 +416,7 @@ describe('useFileVersions', () => {
 
   describe('Callback Handling', () => {
     it('should call onClose callback during reset', async () => {
-      const onClose = jest.fn();
+      const onClose = fn();
       const {result} = renderHook(
         () => {
           return useFileVersions('test-uuid', onClose);
@@ -487,7 +442,7 @@ describe('useFileVersions', () => {
     });
 
     it('should call onRestore callback during reset', async () => {
-      const onRestore = jest.fn();
+      const onRestore = fn();
       const {result} = renderHook(
         () => {
           return useFileVersions('test-uuid', undefined, onRestore);

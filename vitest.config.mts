@@ -377,6 +377,8 @@ const webappLegacyApplicationTestFiles = [
   'apps/webapp/src/script/components/panel/userDetails.test.tsx',
   'apps/webapp/src/script/repositories/conversation/conversationVerificationStateHandler/mls/mlsStateHandler.test.ts',
   'apps/webapp/src/script/repositories/self/selfRepository.test.ts',
+  'apps/webapp/src/script/components/modals/fileHistoryModal/fileHistoryModal.test.tsx',
+  'apps/webapp/src/script/components/modals/fileHistoryModal/hooks/useFileVersions.test.ts',
 ];
 
 export default defineConfig({
