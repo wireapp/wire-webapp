@@ -22,6 +22,7 @@ import {Dexie} from 'dexie';
 import {result, type Maybe, type Task} from 'true-myth';
 
 import {BackendError} from '../apiClient/http/backendError';
+import {ClientRemovedError} from '../core/client/clientRemovedError';
 import type {MetaClient} from '../core/client/clientService';
 import {LowDiskSpaceError} from '../core/storage/engine/error/lowDiskSpaceError';
 import {BASE_ERROR_TYPE} from '../error/baseError';
@@ -39,9 +40,9 @@ function isClientStorageFailure(error: Error): boolean {
 /**
  * Loads the local client during app initialization.
  *
- * `NO_VALID_CLIENT` makes the app wipe all local data, so it is only used when the client is missing locally or was
- * removed on the backend. If the client could not be loaded at all (e.g. the database cannot be read because the disk
- * is full), the failure keeps its cause and cannot be reported as a missing client.
+ * `NO_VALID_CLIENT` makes the app wipe all local data, so it is only used when the backend confirmed the removal of the
+ * client. A missing local record is `CLIENT_NOT_SET`, and every other failure keeps its cause, so neither can be
+ * reported as a removed client.
  */
 export function loadLocalClient(
   getLocalClient: () => Task<Maybe<MetaClient>, Error>,
@@ -49,6 +50,11 @@ export function loadLocalClient(
 ): Task<MetaClient, ClientError> {
   return getLocalClient()
     .mapRejected(error => {
+      if (error instanceof ClientRemovedError) {
+        logger.warn('The local client was removed on the backend', {error});
+        return new ClientError(CLIENT_ERROR_TYPE.NO_VALID_CLIENT, 'Client has been deleted on backend');
+      }
+
       logger.error('Failed to load the local client', {error});
       let errorType: CLIENT_ERROR_TYPE | BASE_ERROR_TYPE = BASE_ERROR_TYPE.UNKNOWN;
       if (isClientRequestFailure(error)) {
@@ -63,7 +69,7 @@ export function loadLocalClient(
     })
     .andThen(localClient => {
       if (localClient.isNothing) {
-        return result.err(new ClientError(CLIENT_ERROR_TYPE.NO_VALID_CLIENT, 'Client has been deleted on backend'));
+        return result.err(new ClientError(CLIENT_ERROR_TYPE.CLIENT_NOT_SET, 'No local client found in database'));
       }
 
       return result.ok(localClient.value);

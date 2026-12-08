@@ -31,6 +31,8 @@ import {Page} from './page';
 import {getURLParameter} from '../../commons/util/urlUtil';
 import {LogoFullIcon} from '../../components/icon';
 import {Config} from '../../config';
+import {treatRemovedClientAsAbsent} from '../../core/client/clientRemovedError';
+import type {MetaClient} from '../../core/client/clientService';
 import {useSingleInstance} from '../../hooks/useSingleInstance';
 import '../../localization/localizer';
 import {useApplicationContext} from '../../page/rootProvider';
@@ -74,7 +76,7 @@ const IndexComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
     await doInit({isImmediateLogin: true, shouldValidateLocalClient: true});
     // Check if the user is already logged in
     if (!hasOtherInstance) {
-      const localClientResult = await core.getLocalClient();
+      const localClientResult = await core.getLocalClient().orElse(treatRemovedClientAsAbsent<MetaClient>);
       if (localClientResult.isErr) {
         throw localClientResult.error;
       }

@@ -43,6 +43,7 @@ import {
 
 import {E2EIServiceExternal, type PkiEnvironmentFactory} from './e2eiServiceExternal';
 
+import {ClientRemovedError} from '../../../client/clientRemovedError';
 import {CoreDatabase, deleteDB, openDB} from '../../../storage/coreDb';
 import {getUUID} from '../../../test/payloadHelper';
 import {parseFullQualifiedClientId} from '../../../util/fullyQualifiedClientIdUtils';
@@ -188,6 +189,13 @@ describe('E2EIServiceExternal', () => {
     it('considers a genuinely missing client fresh', async () => {
       const [service, {loadLocalClient}] = await buildE2EIService('freshMissingClient');
       loadLocalClient.mockReturnValue(task.resolve(Maybe.nothing()));
+
+      await expect(service.isFreshMLSSelfClient()).resolves.toEqual(result.ok(true));
+    });
+
+    it('considers a client removed on the backend fresh', async () => {
+      const [service, {loadLocalClient}] = await buildE2EIService('freshRemovedClient');
+      loadLocalClient.mockReturnValue(task.reject(new ClientRemovedError('local-client')));
 
       await expect(service.isFreshMLSSelfClient()).resolves.toEqual(result.ok(true));
     });

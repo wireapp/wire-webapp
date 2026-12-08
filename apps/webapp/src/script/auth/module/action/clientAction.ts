@@ -27,6 +27,8 @@ import {RegisteredClient} from '../../../apiClient/client/registeredClient';
 import {FEATURE_KEY, FEATURE_STATUS} from '../../../apiClient/team/feature/featureList.types';
 import {Runtime} from '../../../commons/util/runtime';
 import type {ClientInfo} from '../../../core/client/clientInfo';
+import {treatRemovedClientAsAbsent} from '../../../core/client/clientRemovedError';
+import type {MetaClient} from '../../../core/client/clientService';
 import {getClientMLSConfig} from '../../../repositories/client/clientMlsConfig';
 import {toError} from '../../../util/toError';
 import * as StringUtil from '../../util/stringUtil';
@@ -67,7 +69,7 @@ export class ClientAction {
     entropyData?: Uint8Array,
   ): ThunkAction => {
     return async (dispatch, getState, {core, clock, actions: {clientAction}}) => {
-      const localClientResult = await core.getLocalClient();
+      const localClientResult = await core.getLocalClient().orElse(treatRemovedClientAsAbsent<MetaClient>);
       if (localClientResult.isErr) {
         throw localClientResult.error;
       }

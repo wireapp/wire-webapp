@@ -669,7 +669,7 @@ export class App {
         );
       } catch (error: unknown) {
         console.warn('Failed to initialize client', {error});
-        this.showForceLogoutModal(SIGN_OUT_REASON.CLIENT_REMOVED);
+        this.showForceLogoutModal(SIGN_OUT_REASON.APP_INIT);
       }
 
       subscribeToMLSKeyPackageUpdates({
@@ -1076,9 +1076,7 @@ export class App {
       switch (type) {
         case CLIENT_ERROR_TYPE.NO_VALID_CLIENT: {
           this.logger.warn(`Redirecting to login: ${message}`, {error});
-          return isReload
-            ? this.repository.lifeCycle.redirectToLogin(SIGN_OUT_REASON.SESSION_EXPIRED)
-            : this.repository.lifeCycle.logout(SIGN_OUT_REASON.CLIENT_REMOVED, true);
+          return this.repository.lifeCycle.logout(SIGN_OUT_REASON.CLIENT_REMOVED, true);
         }
         case AccessTokenError.TYPE.NOT_FOUND_IN_CACHE:
         case AccessTokenError.TYPE.RETRIES_EXCEEDED:

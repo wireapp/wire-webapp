@@ -22,6 +22,8 @@ import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi} fr
 import {ClientClassification} from '../../apiClient/client/clientClassification';
 import {ClientType} from '../../apiClient/client/clientType';
 import type {RegisteredClient} from '../../apiClient/client/registeredClient';
+import {BackendError} from '../../apiClient/http/backendError';
+import {BackendErrorLabel} from '../../apiClient/http/backendErrorLabel';
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import {Maybe} from 'true-myth';
@@ -148,74 +150,65 @@ describe('ClientRepository', () => {
       },
     };
 
-    it('resolves with a valid client', () => {
+    it('resolves with a valid client', async () => {
       const clientService = testFactory.client_repository.clientService;
+      vi.spyOn(clientService, 'loadClientFromDb').mockResolvedValue(clientPayloadDatabase);
+      vi.spyOn(clientService, 'getClients').mockResolvedValue([
+        {...clientPayloadServer, id: 'other-client'},
+        clientPayloadServer,
+      ]);
 
-      vi.spyOn(clientService, 'loadClientFromDb').mockReturnValue(Promise.resolve(clientPayloadDatabase));
-      vi.spyOn(clientService, 'getClientById').mockReturnValue(Promise.resolve(clientPayloadServer));
+      const client = await testFactory.client_repository.getValidLocalClient();
 
-      return testFactory.client_repository.getValidLocalClient().then(client => {
-        expect(client).toBeDefined();
-        expect(client.id).toBe(clientId);
+      expect(client.id).toBe(clientId);
+    });
+
+    it('rejects with CLIENT_NOT_SET without asking the backend if no client is found locally', async () => {
+      const clientService = testFactory.client_repository.clientService;
+      vi.spyOn(clientService, 'loadClientFromDb').mockResolvedValue(ClientRepository.PRIMARY_KEY_CURRENT_CLIENT);
+      const getClients = vi.spyOn(clientService, 'getClients');
+
+      await expect(testFactory.client_repository.getValidLocalClient()).rejects.toMatchObject({
+        type: ClientError.TYPE.CLIENT_NOT_SET,
+      });
+      expect(getClients).not.toHaveBeenCalled();
+    });
+
+    it('rejects with NO_VALID_CLIENT if the backend client list does not contain the client', async () => {
+      const clientService = testFactory.client_repository.clientService;
+      vi.spyOn(clientService, 'loadClientFromDb').mockResolvedValue(clientPayloadDatabase);
+      vi.spyOn(clientService, 'getClients').mockResolvedValue([{...clientPayloadServer, id: 'other-client'}]);
+
+      await expect(testFactory.client_repository.getValidLocalClient()).rejects.toMatchObject({
+        type: ClientError.TYPE.NO_VALID_CLIENT,
       });
     });
 
-    it('rejects with an error if no client found locally', async () => {
+    it.each([
+      ['a 404 backend error', new BackendError('Not found', BackendErrorLabel.NOT_FOUND, HTTP_STATUS.NOT_FOUND)],
+      ['a 500 backend error', new BackendError('Server error', BackendErrorLabel.SERVER_ERROR, 500)],
+      ['a network error', new Error('Network Error')],
+    ])('rethrows %s from the client list request', async (_, requestError) => {
       const clientService = testFactory.client_repository.clientService;
-      vi.spyOn(clientService, 'loadClientFromDb').mockReturnValue(
-        Promise.resolve(ClientRepository.PRIMARY_KEY_CURRENT_CLIENT),
-      );
-      const backendError: Error & {code?: HTTP_STATUS} = new Error('not found locally');
-      backendError.code = HTTP_STATUS.NOT_FOUND;
-      vi.spyOn(clientService, 'getClientById').mockImplementation(() => {
-        return Promise.reject(backendError);
-      });
+      vi.spyOn(clientService, 'loadClientFromDb').mockResolvedValue(clientPayloadDatabase);
+      vi.spyOn(clientService, 'getClients').mockRejectedValue(requestError);
 
-      const error = await testFactory.client_repository.getValidLocalClient().then(
-        () => {
-          throw new Error('Expected getValidLocalClient to reject when the local client is missing');
-        },
-        (rejection: unknown) => {
-          return rejection;
-        },
-      );
-
-      expect(error).toEqual(expect.any(ClientError));
-      if (error instanceof ClientError) {
-        expect(error.type).toBe(ClientError.TYPE.NO_VALID_CLIENT);
-      } else {
-        throw error;
-      }
+      await expect(testFactory.client_repository.getValidLocalClient()).rejects.toBe(requestError);
     });
 
-    it('rejects with an error if client removed on backend', async () => {
+    it('rejects with REQUEST_FAILURE if the client list response is not an array', async () => {
       const clientService = testFactory.client_repository.clientService;
-      vi.spyOn(clientService, 'loadClientFromDb').mockReturnValue(Promise.resolve(clientPayloadDatabase));
-      vi.spyOn(testFactory.storage_service, 'deleteDatabase').mockReturnValue(Promise.resolve(true));
-      const backendError: Error & {response?: {status: HTTP_STATUS}} = new Error('not found on backend');
-      backendError.response = {status: HTTP_STATUS.NOT_FOUND};
-      vi.spyOn(clientService, 'getClientById').mockImplementation(() => {
-        return Promise.reject(backendError);
-      });
-
-      const error = await testFactory.client_repository.getValidLocalClient().then(
-        () => {
-          throw new Error('Expected getValidLocalClient to reject when the backend client is missing');
-        },
-        (rejection: unknown) => {
-          return rejection;
-        },
+      vi.spyOn(clientService, 'loadClientFromDb').mockResolvedValue(clientPayloadDatabase);
+      vi.spyOn(clientService, 'getClients').mockResolvedValue(
+        '<html>Maintenance</html>' as unknown as RegisteredClient[],
       );
 
-      expect(error).toEqual(expect.any(ClientError));
-      if (error instanceof ClientError) {
-        expect(error.type).toBe(ClientError.TYPE.NO_VALID_CLIENT);
-      } else {
-        throw error;
-      }
+      await expect(testFactory.client_repository.getValidLocalClient()).rejects.toMatchObject({
+        type: ClientError.TYPE.REQUEST_FAILURE,
+      });
     });
 
-    it('rejects with an error if something else fails', async () => {
+    it('rejects with DATABASE_FAILURE if the local client cannot be read', async () => {
       vi.spyOn(testFactory.client_repository.clientService, 'loadClientFromDb').mockReturnValue(
         Promise.reject(new Error('Expected unit test error')),
       );

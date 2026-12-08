@@ -46,6 +46,7 @@ import {Decoder} from '../../../../commons/base64/decoder';
 import {TypedEventEmitter} from '../../../../commons/typedEventEmitter/typedEventEmitter';
 import {TimeInMillis} from '../../../../commons/util/timeUtil';
 import {getLogger} from '../../../../logger/getLogger';
+import {treatRemovedClientAsAbsent} from '../../../client/clientRemovedError';
 import {CoreDatabase} from '../../../storage/coreDb';
 import {parseFullQualifiedClientId} from '../../../util/fullyQualifiedClientIdUtils';
 import {StringifiedQualifiedId, stringifyQualifiedId} from '../../../util/qualifiedIdUtil';
@@ -294,9 +295,12 @@ export class E2EIServiceExternal extends TypedEventEmitter<Events> {
   }
 
   public isFreshMLSSelfClient(): Task<boolean, Error> {
-    return this.localClientLoader.loadClient().map(client => {
-      return client.isNothing || !this.mlsService.isInitializedMLSClient(client.value);
-    });
+    return this.localClientLoader
+      .loadClient()
+      .orElse(treatRemovedClientAsAbsent<RegisteredClient>)
+      .map(client => {
+        return client.isNothing || !this.mlsService.isInitializedMLSClient(client.value);
+      });
   }
 
   private get acmeService(): AcmeService {

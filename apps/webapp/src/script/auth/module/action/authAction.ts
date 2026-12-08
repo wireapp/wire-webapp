@@ -35,6 +35,8 @@ import {BackendErrorLabel, SyntheticErrorLabel} from '../../../apiClient/http/ba
 import {OAuthBody} from '../../../apiClient/oauth/oAuthBody';
 import {OAuthClient} from '../../../apiClient/oauth/oAuthClient';
 import type {TeamData} from '../../../apiClient/team/team/teamData';
+import {treatRemovedClientAsAbsent} from '../../../core/client/clientRemovedError';
+import type {MetaClient} from '../../../core/client/clientService';
 import {isCoreCryptoDatabaseOpenError} from '../../../core/messagingProtocols/proteus/proteusService/cryptoClient/coreCryptoWrapper/coreCryptoDatabaseOpenError';
 import {LowDiskSpaceError} from '../../../core/storage/engine/error/lowDiskSpaceError';
 import {toError} from '../../../util/toError';
@@ -115,7 +117,7 @@ export class AuthAction {
         await dispatch(selfAction.fetchSelf());
         let entropyData: Uint8Array | undefined = undefined;
         if (getEntropy !== undefined) {
-          const existingClientResult = await core.getLocalClient();
+          const existingClientResult = await core.getLocalClient().orElse(treatRemovedClientAsAbsent<MetaClient>);
           if (existingClientResult.isErr) {
             throw existingClientResult.error;
           }

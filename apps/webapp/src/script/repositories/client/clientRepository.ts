@@ -19,7 +19,6 @@
 
 import {isNonEmptyString, isNullOrUndefined, isTruthy, isUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
-import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import ko from 'knockout';
 import murmurhash from 'murmurhash';
 import {Maybe} from 'true-myth';
@@ -48,7 +47,7 @@ import {getLogger} from '../../util/logger';
 import {matchQualifiedIds} from '../../util/qualifiedId';
 import {loadValue} from '../../util/storageUtil';
 import {toError} from '../../util/toError';
-import {isAxiosError, isErrorWithCode, isErrorWithType} from '../../util/typePredicateUtil';
+import {isErrorWithCode, isErrorWithType} from '../../util/typePredicateUtil';
 import {WebAppEvents} from '../../webAppEvents';
 import type {CryptographyRepository} from '../cryptography/cryptographyRepository';
 import {User} from '../entity/user/user';
@@ -144,18 +143,24 @@ export class ClientRepository {
    * Retrieves meta information about specific client of the self user.
    * @param clientId ID of client to be retrieved
    * @returns Resolves with the retrieved client information
+   * @throws {ClientError} of type `NO_VALID_CLIENT` only if the backend's list of self clients does not contain the client.
+   * Any other failure is rethrown as is.
    */
-  private getClientByIdFromBackend(clientId: string): Promise<RegisteredClient> {
-    return this.clientService.getClientById(clientId).catch((error: unknown) => {
-      const status = isAxiosError(error) ? error.response?.status : undefined;
-      const clientNotFoundBackend = status === HTTP_STATUS.NOT_FOUND;
-      if (clientNotFoundBackend) {
-        this.logger.warn(`Local client no longer exists on the backend`, {error});
-        throw new ClientError(ClientError.TYPE.NO_VALID_CLIENT, ClientError.MESSAGE.NO_VALID_CLIENT);
-      }
+  private async getClientByIdFromBackend(clientId: string): Promise<RegisteredClient> {
+    const clients: unknown = await this.clientService.getClients();
+    if (!Array.isArray(clients)) {
+      throw new ClientError(ClientError.TYPE.REQUEST_FAILURE, ClientError.MESSAGE.REQUEST_FAILURE);
+    }
 
-      throw error;
+    const client = (clients as RegisteredClient[]).find(({id}) => {
+      return id === clientId;
     });
+    if (client === undefined) {
+      this.logger.warn('Local client no longer exists on the backend');
+      throw new ClientError(ClientError.TYPE.NO_VALID_CLIENT, ClientError.MESSAGE.NO_VALID_CLIENT);
+    }
+
+    return client;
   }
 
   /**
@@ -171,7 +176,7 @@ export class ClientRepository {
       .then(clientRecord => {
         if (typeof clientRecord === 'string') {
           this.logger.warn('No local client found in database');
-          throw new ClientError(ClientError.TYPE.NO_VALID_CLIENT, ClientError.MESSAGE.NO_VALID_CLIENT);
+          throw new ClientError(ClientError.TYPE.CLIENT_NOT_SET, ClientError.MESSAGE.CLIENT_NOT_SET);
         }
 
         const currentClient = ClientMapper.mapClient(clientRecord, true, clientRecord.domain);
