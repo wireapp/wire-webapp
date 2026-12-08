@@ -54,13 +54,14 @@ describe('call header connection statistics', () => {
     callWindow: Window = window,
     connectionQualityEnabled = true,
     withInitialSample = true,
+    initialQuality: number | null = 1,
   ): {self: Participant; alice: Participant; bob: Participant} => {
     const self = person('Me', true);
     const alice = person('Alice');
     const bob = person('Bob');
     const noStats = person('No stats');
     if (withInitialSample) {
-      self.networkStats(sample(1240000));
+      self.networkStats({...sample(1240000), quality: initialQuality});
     }
     alice.networkStats({...sample(1080000), quality: null, rttMs: null});
     bob.networkStats({...sample(420000), quality: null, rttMs: null});
@@ -248,11 +249,22 @@ describe('call header connection statistics', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('starts with Good until the first sample, but preserves Unknown for later missing samples', async () => {
+  it.each([null, 0])('starts with Good when the initial sample has no valid quality (%s)', initialQuality => {
+    setup(window, true, true, initialQuality);
+    expect(screen.getByRole('button', {name: 'videoCallStatsTitle: videoCallStatsGood'})).toBeInTheDocument();
+  });
+
+  it('starts with Good until a valid quality arrives and later shows unknown quality without text', async () => {
     const user = userEvent.setup();
     const {self} = setup(window, true, false);
     await user.click(screen.getByRole('button', {name: 'videoCallStatsTitle: videoCallStatsGood'}));
-    expect(screen.getByRole('heading', {name: 'videoCallStatsConnectionGoodTitle'})).toBeInTheDocument();
+    expect(screen.getByRole('heading', {name: 'videoCallStatsConnectionUnknownTitle'})).toBeInTheDocument();
+    for (const quality of [null, 0]) {
+      act(() => {
+        self.networkStats({...sample(0), quality});
+      });
+      expect(screen.getByRole('button', {name: 'videoCallStatsTitle: videoCallStatsGood'})).toBeInTheDocument();
+    }
     act(() => {
       self.networkStats({...sample(1240000), quality: 3});
     });
@@ -260,7 +272,9 @@ describe('call header connection statistics', () => {
     act(() => {
       self.networkStats(undefined);
     });
-    expect(screen.getByRole('button', {name: 'videoCallStatsTitle: videoCallStatsUnknown'})).toBeInTheDocument();
+    const unknownButton = screen.getByRole('button', {name: 'videoCallStatsTitle'});
+    expect(unknownButton).toHaveTextContent('');
+    expect(unknownButton.querySelector('span')).toBeNull();
   });
 
   it('reflects live quality, Off and the screenshare label in the existing media cards', async () => {
@@ -277,6 +291,10 @@ describe('call header connection statistics', () => {
     expect(screen.getByRole('button', {name: 'videoCallStatsTitle: videoCallStatsOff'})).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await user.selectOptions(screen.getByRole('combobox', {name: 'videoCallStatsInterval'}), '5');
+    expect(screen.getByRole('button', {name: 'videoCallStatsTitle: videoCallStatsGood'})).toBeInTheDocument();
+    act(() => {
+      self.networkStats({...sample(0), quality: null});
+    });
     expect(screen.getByRole('button', {name: 'videoCallStatsTitle: videoCallStatsGood'})).toBeInTheDocument();
     act(() => {
       self.networkStats({...sample(1240000), quality: 3});

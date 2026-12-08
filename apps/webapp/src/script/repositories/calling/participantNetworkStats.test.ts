@@ -87,9 +87,13 @@ describe('AVS participant network samples', () => {
   });
 
   it('records microphone mute state for outgoing history without altering AVS metrics or received audio', () => {
-    const info = NetworkQualityInfoSchema.parse({...sample, rx: {
-      audio: [{...audio, trackId: 'remote-audio', userId: 'alice@example.com', clientId: 'desktop'}], video: [],
-    }});
+    const info = NetworkQualityInfoSchema.parse({
+      ...sample,
+      rx: {
+        audio: [{...audio, trackId: 'remote-audio', userId: 'alice@example.com', clientId: 'desktop'}],
+        video: [],
+      },
+    });
     updateParticipantNetworkStats(call, info, 'sft', 'sft', Date.now(), 10, true);
     expect(self.networkStats()).toMatchObject({audioMuted: true, audio: [audio]});
     expect(self.networkStatsHistory().at(-1)?.sample?.audioMuted).toBe(true);

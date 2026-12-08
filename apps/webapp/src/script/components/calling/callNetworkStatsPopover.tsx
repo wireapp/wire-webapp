@@ -114,23 +114,28 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
   const selfDetailsId = useId();
   const [reportFailed, setReportFailed] = useState(false);
   const [, refreshOrder] = useState(0);
-  const [hasReceivedSample, setHasReceivedSample] = useState(!isUndefined(networkStats));
+  const hasValidQuality =
+    !isUndefined(networkStats) && networkStats.quality !== null && !isUndefined(descriptions[networkStats.quality]);
+  const [hasReceivedSample, setHasReceivedSample] = useState(hasValidQuality);
   const [sampleBeforePause, setSampleBeforePause] = useState<typeof networkStats>();
   useEffect(() => {
     if (intervalSeconds === 0) {
       setHasReceivedSample(false);
       setSampleBeforePause(networkStats);
-    } else if (!isUndefined(networkStats) && networkStats !== sampleBeforePause) {
+    } else if (hasValidQuality && networkStats !== sampleBeforePause) {
       setHasReceivedSample(true);
     }
-  }, [intervalSeconds, networkStats, sampleBeforePause]);
+  }, [intervalSeconds, networkStats, sampleBeforePause, hasValidQuality]);
   const displayedQuality = hasReceivedSample ? networkStats?.quality : QUALITY.NORMAL;
   const status = networkQualityStatus(intervalSeconds === 0 ? null : displayedQuality);
-  const statusLabel = translateStatsLabel(intervalSeconds === 0 ? 'Off' : status.label);
+  let statusLabel = status.label === 'Unknown' ? '' : translateStatsLabel(status.label);
+  if (intervalSeconds === 0) {
+    statusLabel = translateStatsLabel('Off');
+  }
   const description =
     intervalSeconds === 0
       ? ({title: 'videoCallStatsConnectionOffTitle', body: 'videoCallStatsConnectionOffBody'} as const)
-      : (descriptions[displayedQuality ?? 0] ??
+      : (descriptions[networkStats?.quality ?? 0] ??
         ({title: 'videoCallStatsConnectionUnknownTitle', body: 'videoCallStatsWaiting'} as const));
   const levels: Partial<Record<number, SignalStrengthLevel>> = {
     [QUALITY.NORMAL]: SIGNAL_STRENGTH_LEVELS.high,
@@ -209,11 +214,15 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
       >
         <Button
           css={connectionStatsTrigger}
-          aria-label={`${translateStatsLabel('Connection statistics')}: ${statusLabel}`}
+          aria-label={
+            statusLabel !== ''
+              ? `${translateStatsLabel('Connection statistics')}: ${statusLabel}`
+              : translateStatsLabel('Connection statistics')
+          }
           data-uie-name="call-connection-quality"
         >
           <SignalStrengthIcon width={14} height={14} level={signalLevel} color={status.color} />
-          <span>{statusLabel}</span>
+          {statusLabel !== '' && <span>{statusLabel}</span>}
         </Button>
         <Popover css={connectionStatsPopover} placement="bottom" offset={8} isNonModal>
           <Dialog aria-label={translateStatsLabel('Connection statistics')} css={{outline: 'none'}}>

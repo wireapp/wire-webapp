@@ -127,22 +127,42 @@ describe('connection statistics integration', () => {
       testTimerApi.setSystemTime(1000000);
       const before = {...selfSample, receivedAt: 999000};
       const muted = {...selfSample, receivedAt: 1000000, audioMuted: true};
-      const history = [before, muted].map(sample => {return {receivedAt: sample.receivedAt, intervalSeconds: 1, sample}});
-      const view = render(<ParticipantNetworkStats name="Me" isSelf isAudioMuted sample={muted} history={history} sections="media" />);
+      const history = [before, muted].map(sample => {
+        return {receivedAt: sample.receivedAt, intervalSeconds: 1, sample};
+      });
+      const view = render(
+        <ParticipantNetworkStats name="Me" isSelf isAudioMuted sample={muted} history={history} sections="media" />,
+      );
       try {
         const audio = within(screen.getByRole('region', {name: 'videoCallStatsMediaRegion:videoCallStatsAudio'}));
         expect(audio.getByText('videoCallStatsNoAudio')).toBeInTheDocument();
         expect(audio.getByText('0 kbit/s', {selector: 'dd'})).toBeInTheDocument();
         const graphName = 'videoCallStatsHistoryLabel:videoCallStatsAudio videoCallStatsBandwidth';
         const line = audio.getByRole('img', {name: graphName}).querySelector('polyline');
-        const points = line?.getAttribute('points')?.trim().split(/\s+/).map(point => {return point.split(',').map(Number)});
+        const points = line
+          ?.getAttribute('points')
+          ?.trim()
+          .split(/\s+/)
+          .map(point => {
+            return point.split(',').map(Number);
+          });
         expect(points?.length).toBeGreaterThan(1);
         expect(points?.at(-1)?.[1]).toBeGreaterThan(points?.[0]?.[1] ?? Infinity);
-        act(() => { testTimerApi.advanceTimersByTime(NETWORK_STATS_HISTORY_WINDOW_MS); });
+        act(() => {
+          testTimerApi.advanceTimersByTime(NETWORK_STATS_HISTORY_WINDOW_MS);
+        });
         expect(audio.getByText('videoCallStatsNoAudio')).toBeInTheDocument();
         expect(audio.queryByRole('img', {name: graphName})).not.toBeInTheDocument();
         const resumed = {...selfSample, receivedAt: Date.now()};
-        view.rerender(<ParticipantNetworkStats name="Me" isSelf sample={resumed} history={[{receivedAt: resumed.receivedAt, intervalSeconds: 1, sample: resumed}]} sections="media" />);
+        view.rerender(
+          <ParticipantNetworkStats
+            name="Me"
+            isSelf
+            sample={resumed}
+            history={[{receivedAt: resumed.receivedAt, intervalSeconds: 1, sample: resumed}]}
+            sections="media"
+          />,
+        );
         expect(audio.queryByText('videoCallStatsNoAudio')).not.toBeInTheDocument();
         expect(audio.getByText('32 kbit/s', {selector: 'dd'})).toBeInTheDocument();
       } finally {
