@@ -30,6 +30,8 @@ import {
   type ByRoleOptions,
 } from '@testing-library/react';
 
+import {fn, restoreAllMocks, spyOn, type Mock} from '@vitest/spy';
+
 import {PrimaryModal} from '../modals/primaryModal';
 import {removeCurrentModal} from '../modals/primaryModal/primaryModalState';
 import {BackupRepository} from '../../repositories/backup/backupRepository';
@@ -50,7 +52,7 @@ describe('HistoryImport', () => {
   type SetupResult = {
     backupRepository: BackupRepository;
     file: File;
-    switchContent: jest.Mock<any, any, any>;
+    switchContent: Mock;
     user: User;
     container: HTMLElement;
     baseElement: HTMLElement;
@@ -175,28 +177,28 @@ describe('HistoryImport', () => {
     file = createFile(),
     isEncrypted = false,
   }: {file?: File; isEncrypted?: boolean} = {}): SetupResult => {
-    const translate = jest.fn((translationKey: string) => {
+    const translate = fn((translationKey: string) => {
       return translationKey;
     });
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
-    jest.spyOn(RootProvider, 'useApplicationContext').mockImplementation(() => {
+    spyOn(RootProvider, 'useApplicationContext').mockImplementation(() => {
       return {
         fireAndForgetInvoker,
         translate,
       } as unknown as RootContextValue;
     });
 
-    jest.spyOn(BackupUtil, 'checkBackupEncryption').mockResolvedValue(isEncrypted);
-    jest.spyOn(Util, 'loadFileBuffer').mockResolvedValue(new ArrayBuffer(8));
+    spyOn(BackupUtil, 'checkBackupEncryption').mockResolvedValue(isEncrypted);
+    spyOn(Util, 'loadFileBuffer').mockResolvedValue(new ArrayBuffer(8));
 
     const backupRepository = {
-      cancelAction: jest.fn(),
-      importHistory: jest.fn().mockResolvedValue(undefined),
+      cancelAction: fn(),
+      importHistory: fn().mockResolvedValue(undefined),
     } as unknown as BackupRepository;
 
     const user = {id: 'user-1'} as unknown as User;
-    const switchContent = jest.fn();
+    const switchContent = fn();
 
     const view = render(
       <HistoryImport backupRepository={backupRepository} file={file} switchContent={switchContent} user={user} />,
@@ -217,11 +219,11 @@ describe('HistoryImport', () => {
 
   afterEach(() => {
     removeCurrentModal();
-    jest.restoreAllMocks();
+    restoreAllMocks();
   });
 
   it('uses a stable modal id for the password prompt', async () => {
-    const showSpy = jest.spyOn(PrimaryModal, 'show');
+    const showSpy = spyOn(PrimaryModal, 'show');
 
     setup({isEncrypted: true});
 

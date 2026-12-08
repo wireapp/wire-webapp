@@ -18,6 +18,7 @@
  */
 
 import {render, waitFor} from '@testing-library/react';
+import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
 import ko from 'knockout';
 
 import {Conversation} from '../../../../repositories/entity/conversation';
@@ -44,6 +45,8 @@ const rootProviderWrapper = createRootProviderWrapperForTest(
 );
 
 describe('message', () => {
+  afterEach(restoreAllMocks);
+
   let defaultParams: ContentMessageProps;
   const textValue = 'hello';
 
@@ -51,33 +54,33 @@ describe('message', () => {
     const message = new ContentMessage(undefined, translateForTest);
     message.user(new User(createUuid(), '', translateForTest));
     const textAsset = new Text('', textValue);
-    spyOn(textAsset, 'render').and.returnValue(`<span>${textValue}</span>`);
+    spyOn(textAsset, 'render').mockReturnValue(`<span>${textValue}</span>`);
     message.assets.push(textAsset);
 
     defaultParams = {
       contextMenu: {entries: ko.observable([])},
       conversation: new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest),
-      findMessage: jest.fn(),
+      findMessage: fn(),
       isFocused: true,
       isLastDeliveredMessage: false,
       hideHeader: false,
       message,
-      onClickAvatar: jest.fn(),
-      onClickButton: jest.fn(),
-      onClickCancelRequest: jest.fn(),
-      onClickImage: jest.fn(),
-      onClickInvitePeople: jest.fn(),
-      onClickMessage: jest.fn(),
-      onClickParticipants: jest.fn(),
-      onClickReaction: jest.fn(),
-      onClickReactionDetails: jest.fn(),
-      onClickDetails: jest.fn(),
-      onClickTimestamp: jest.fn(),
-      onRetry: jest.fn(),
+      onClickAvatar: fn(),
+      onClickButton: fn(),
+      onClickCancelRequest: fn(),
+      onClickImage: fn(),
+      onClickInvitePeople: fn(),
+      onClickMessage: fn(),
+      onClickParticipants: fn(),
+      onClickReaction: fn(),
+      onClickReactionDetails: fn(),
+      onClickDetails: fn(),
+      onClickTimestamp: fn(),
+      onRetry: fn(),
       selfId: {domain: '', id: createUuid()},
       isMsgElementsFocusable: true,
       isFileShareRestricted: false,
-      loadUsersByIdsFromDb: jest.fn().mockResolvedValue([]),
+      loadUsersByIdsFromDb: fn().mockResolvedValue([]),
     };
   });
 
@@ -141,7 +144,7 @@ describe('message', () => {
     const quotedMessage = new ContentMessage(createUuid(), translateForTest);
     const quoteText = 'I am a quote';
     const quoteAsset = new Text('', textValue);
-    spyOn(quoteAsset, 'render').and.returnValue(`<span>${quoteText}</span>`);
+    spyOn(quoteAsset, 'render').mockReturnValue(`<span>${quoteText}</span>`);
     quotedMessage.assets.push(quoteAsset);
     const findMessage = (): Promise<ContentMessage> => {
       return Promise.resolve(quotedMessage);

@@ -17,6 +17,7 @@
  *
  */
 
+import {spyOn} from '@vitest/spy';
 import assert from 'node:assert';
 
 import {
@@ -41,6 +42,10 @@ import {translateForTest} from '../../../../util/test/translateForTest';
 
 import {showMeetingPartialAddFailureModal} from './showMeetingPartialAddFailureModal';
 
+type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'useRealTimers' | 'runAllTimers'>;
+
+const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
+
 setStrings({en});
 
 const createUser = (qualifiedId: {id: string; domain: string}, name: string): User => {
@@ -50,21 +55,21 @@ const createUser = (qualifiedId: {id: string; domain: string}, name: string): Us
 };
 
 describe('showMeetingPartialAddFailureModal', () => {
-  const showModalSpy = jest.spyOn(PrimaryModal, 'show');
+  const showModalSpy = spyOn(PrimaryModal, 'show');
 
   beforeEach(() => {
-    jest.useFakeTimers();
+    testTimerApi.useFakeTimers();
     showModalSpy.mockClear();
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    testTimerApi.useRealTimers();
   });
 
   it('does not show a modal when failedToAdd is empty', () => {
     showMeetingPartialAddFailureModal({failedToAdd: [], users: [], translate});
 
-    jest.runAllTimers();
+    testTimerApi.runAllTimers();
 
     expect(showModalSpy).not.toHaveBeenCalled();
   });
@@ -87,7 +92,7 @@ describe('showMeetingPartialAddFailureModal', () => {
 
     expect(showModalSpy).not.toHaveBeenCalled();
 
-    jest.runAllTimers();
+    testTimerApi.runAllTimers();
 
     expect(showModalSpy).toHaveBeenCalledWith(
       PrimaryModal.type.ACKNOWLEDGE,
@@ -116,7 +121,7 @@ describe('showMeetingPartialAddFailureModal', () => {
       translate,
     });
 
-    jest.runAllTimers();
+    testTimerApi.runAllTimers();
 
     const translatedMessage = showModalSpy.mock.calls[0][1].text?.translatedMessage;
     expect(translatedMessage).toMatchObject({
@@ -174,7 +179,7 @@ describe('showMeetingPartialAddFailureModal', () => {
     ];
 
     showMeetingPartialAddFailureModal({failedToAdd, users, translate});
-    jest.runAllTimers();
+    testTimerApi.runAllTimers();
 
     const translatedMessage = showModalSpy.mock.calls[0][1].text?.translatedMessage;
     expect(translatedMessage).toMatchObject({kind: 'sequence'});

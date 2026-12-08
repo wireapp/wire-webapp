@@ -16,6 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+import {fn} from '@vitest/spy';
 import type {ComponentProps} from 'react';
 
 import {render} from '@testing-library/react';
@@ -72,13 +73,13 @@ function createUserForTest(userName: string): User {
 
 function createDeviceDetailsPropertiesForTest(userName: string): ComponentProps<typeof DeviceDetails> {
   return {
-    clickToShowSelfFingerprint: jest.fn(),
+    clickToShowSelfFingerprint: fn(),
     clientRepository: {} as unknown as ClientRepository,
     conversationState: {
-      activeConversation: jest.fn().mockReturnValue(undefined),
+      activeConversation: fn().mockReturnValue(undefined),
     } as unknown as ConversationState,
     cryptographyRepository: {
-      getRemoteFingerprint: jest.fn().mockResolvedValue(undefined),
+      getRemoteFingerprint: fn().mockResolvedValue(undefined),
     } as unknown as CryptographyRepository,
     device: createDeviceForTest(),
     logger: {} as unknown as Logger,

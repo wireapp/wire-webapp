@@ -18,6 +18,8 @@
 
 import {render} from '@testing-library/react';
 
+import {fn} from '@vitest/spy';
+
 import en from '../../../../../i18n/en-US.json';
 import {User} from '../../../../repositories/entity/user/user';
 import type {PropertiesRepository} from '../../../../repositories/properties/propertiesRepository';
@@ -83,7 +85,7 @@ function createPropertiesRepositoryForTest(): PropertiesRepository {
         },
       },
     },
-    savePreference: jest.fn(),
+    savePreference: fn(),
   } as unknown as PropertiesRepository;
 }
 

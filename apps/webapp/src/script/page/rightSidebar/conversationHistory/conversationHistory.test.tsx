@@ -18,6 +18,7 @@
  */
 
 import {render, screen} from '@testing-library/react';
+import {fn, spyOn} from '@vitest/spy';
 import {container} from 'tsyringe';
 
 import {User} from '../../../repositories/entity/user/user';
@@ -41,7 +42,7 @@ type IsolatedTestFunction = () => Promise<void>;
 function withConferenceCallingDisabled(testFunction: TestFunction): IsolatedTestFunction {
   return async function runWithConferenceCallingDisabled(): Promise<void> {
     const teamState = container.resolve(TeamState);
-    const conferenceCallingSpy = jest.spyOn(teamState, 'isConferenceCallingEnabled').mockReturnValue(false);
+    const conferenceCallingSpy = spyOn(teamState, 'isConferenceCallingEnabled').mockReturnValue(false);
 
     try {
       await testFunction();
@@ -54,9 +55,7 @@ function withConferenceCallingDisabled(testFunction: TestFunction): IsolatedTest
 function renderConversationHistory(selfUser: User): ReturnType<typeof render> {
   const teamState = container.resolve(TeamState);
   return render(
-    withTheme(
-      <ConversationHistory onClose={jest.fn()} onGoBack={jest.fn()} selfUser={selfUser} teamState={teamState} />,
-    ),
+    withTheme(<ConversationHistory onClose={fn()} onGoBack={fn()} selfUser={selfUser} teamState={teamState} />),
     {
       wrapper: rootProviderWrapper,
     },

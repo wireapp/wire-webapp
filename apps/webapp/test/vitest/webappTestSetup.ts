@@ -17,4 +17,11 @@
  *
  */
 
+import 'core-js/full/reflect';
+import '@testing-library/jest-dom/vitest';
+
+import {configure} from '@testing-library/react';
+import './intersectionObserverMock';
 import '../../src/script/util/test/mock/wireEnvMock';
+
+configure({testIdAttribute: 'data-uie-name'});

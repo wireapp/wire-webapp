@@ -17,6 +17,8 @@
  *
  */
 
+import {fn} from '@vitest/spy';
+
 import {Config} from '../config';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {createExecutingFireAndForgetInvokerForTest} from '../commons/util/testUtils';
@@ -44,7 +46,7 @@ describe('APIClientSingleton', () => {
   it('executes API client timeouts when the injected Clock advances', () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     using apiClient = new APIClient({clock, fireAndForgetInvoker: fireAndForgetInvokerForTest});
-    const timeoutCallback = jest.fn();
+    const timeoutCallback = fn();
 
     apiClient.config.wallClock.setTimeout(timeoutCallback, 100);
 
@@ -58,7 +60,7 @@ describe('APIClientSingleton', () => {
   it('clears API client timeouts through the injected Clock', () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     using apiClient = new APIClient({clock, fireAndForgetInvoker: fireAndForgetInvokerForTest});
-    const timeoutCallback = jest.fn();
+    const timeoutCallback = fn();
 
     const timeoutIdentifier = apiClient.config.wallClock.setTimeout(timeoutCallback, 100);
     apiClient.config.wallClock.clearTimeout(timeoutIdentifier);

@@ -17,6 +17,8 @@
  *
  */
 
+import {fn, type Mock} from '@vitest/spy';
+
 import {CONVERSATION_TYPE} from '../../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 import {task} from 'true-myth';
@@ -40,7 +42,7 @@ const callNotEstablishedCopy = {
   translate: translateForTest,
 };
 
-const createDeps = (startAudio: jest.Mock): JoinMeetingCallDeps => {
+const createDeps = (startAudio: Mock): JoinMeetingCallDeps => {
   const conversation = createConversation(
     CONVERSATION_TYPE.REGULAR,
     CONVERSATION_PROTOCOL.MLS,
@@ -68,14 +70,14 @@ const createDeps = (startAudio: jest.Mock): JoinMeetingCallDeps => {
       },
     } as unknown as CallingRepository,
     callingViewModel: {
-      callActions: {answer: jest.fn(), startAudio},
+      callActions: {answer: fn(), startAudio},
     } as unknown as CallingViewModel,
   };
 };
 
 describe('joinPreparedMeeting', () => {
   it('starts the call with the chosen camera and microphone', async () => {
-    const startAudio = jest.fn().mockResolvedValue(true);
+    const startAudio = fn().mockResolvedValue(true);
 
     const joined = await joinPreparedMeeting({
       deps: createDeps(startAudio),
@@ -93,7 +95,7 @@ describe('joinPreparedMeeting', () => {
   });
 
   it('does not start the call when the internet guard blocks it', async () => {
-    const startAudio = jest.fn();
+    const startAudio = fn();
 
     const joined = await joinPreparedMeeting({
       deps: createDeps(startAudio),
@@ -111,7 +113,7 @@ describe('joinPreparedMeeting', () => {
   });
 
   it('stays unjoined when starting the call resolves without a call', async () => {
-    const startAudio = jest.fn().mockResolvedValue(false);
+    const startAudio = fn().mockResolvedValue(false);
 
     const joined = await joinPreparedMeeting({
       deps: createDeps(startAudio),

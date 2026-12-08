@@ -18,6 +18,7 @@
  */
 
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {fn, type Mock} from '@vitest/spy';
 import {task} from 'true-myth';
 
 import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
@@ -55,7 +56,7 @@ const expectClosed = async (): Promise<void> => {
 };
 
 const renderModal = (
-  joinMeeting: jest.Mock = jest.fn().mockResolvedValue(true),
+  joinMeeting: Mock = fn().mockResolvedValue(true),
   requestPreviewStream: RequestMeetingPrepPreview = failedPreview,
 ): void => {
   const rootProviderWrapper = createRootProviderWrapperForTest(
@@ -70,7 +71,7 @@ const renderModal = (
       <MeetingPrepModal
         participant={participant}
         requestPreviewStream={requestPreviewStream}
-        releasePreviewStream={jest.fn()}
+        releasePreviewStream={fn()}
         joinMeeting={joinMeeting}
       />,
       rootProviderWrapper,
@@ -168,7 +169,7 @@ describe('MeetingPrepModal', () => {
   });
 
   it('joins with the chosen camera and microphone, then closes', async () => {
-    const joinMeeting = jest.fn().mockResolvedValue(true);
+    const joinMeeting = fn().mockResolvedValue(true);
     const preview = Promise.withResolvers<void>();
     renderModal(joinMeeting, () => {
       return task.tryOrElse(
@@ -205,7 +206,7 @@ describe('MeetingPrepModal', () => {
     let finishJoin: (joined: boolean) => void = () => {
       return undefined;
     };
-    const joinMeeting = jest.fn(() => {
+    const joinMeeting = fn(() => {
       return new Promise<boolean>(resolve => {
         finishJoin = resolve;
       });
@@ -244,7 +245,7 @@ describe('MeetingPrepModal', () => {
     let finishJoin: (joined: boolean) => void = () => {
       return undefined;
     };
-    const joinMeeting = jest.fn(() => {
+    const joinMeeting = fn(() => {
       return new Promise<boolean>(resolve => {
         finishJoin = resolve;
       });
@@ -265,7 +266,7 @@ describe('MeetingPrepModal', () => {
   });
 
   it('stays open when the join does not start', async () => {
-    const joinMeeting = jest.fn().mockResolvedValue(false);
+    const joinMeeting = fn().mockResolvedValue(false);
     renderModal(joinMeeting);
     act(() => {
       useMeetingPrepModal.getState().open(session);

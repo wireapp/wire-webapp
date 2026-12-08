@@ -19,6 +19,8 @@
 
 //@ts-check
 
+import {fn, spyOn} from '@vitest/spy';
+
 import {ConnectionStatus} from '../../apiClient/connection/connectionStatus';
 import type {Connection} from '../../apiClient/connection/connection';
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
@@ -159,7 +161,7 @@ describe('Conversation', () => {
 
   describe('translation injection', () => {
     it('uses the injected translate function for unavailable 1:1 display names', () => {
-      const translate = jest.fn((translationKey: string) => {
+      const translate = fn((translationKey: string) => {
         return `translated:${translationKey}`;
       });
       const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translate);
@@ -292,7 +294,7 @@ describe('Conversation', () => {
         const message_et = createMessageForTest();
         message_et.timestamp(second_timestamp);
         message_et.user(self_user);
-        jest.spyOn(message_et, 'isSystem').mockReturnValue(true);
+        spyOn(message_et, 'isSystem').mockReturnValue(true);
 
         conversation_et.last_read_timestamp(first_timestamp);
         conversation_et.last_server_timestamp(second_timestamp);

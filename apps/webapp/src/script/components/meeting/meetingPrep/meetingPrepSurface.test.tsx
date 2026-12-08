@@ -19,6 +19,7 @@
 
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {fn, type Mock} from '@vitest/spy';
 import {task} from 'true-myth';
 
 import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
@@ -67,10 +68,9 @@ const pendingPreview: RequestMeetingPrepPreview = () => {
 
 type RenderSurfaceResult = {
   fireAndForgetInvoker: FireAndForgetInvoker;
-  onCancel: (() => void) | jest.Mock<any, any, any>;
-  onPermissionDenied: ((kind: MeetingPrepDeviceKind) => void) | jest.Mock<any, any, any>;
-  onJoin:
-    jest.Mock<any, any, any> | ((choice: {cameraEnabled: boolean; microphoneEnabled: boolean}) => void | Promise<void>);
+  onCancel: (() => void) | Mock;
+  onPermissionDenied: ((kind: MeetingPrepDeviceKind) => void) | Mock;
+  onJoin: Mock | ((choice: {cameraEnabled: boolean; microphoneEnabled: boolean}) => void | Promise<void>);
 };
 const renderSurface = (
   overrides: Partial<{
@@ -80,9 +80,9 @@ const renderSurface = (
     requestPreviewStream: RequestMeetingPrepPreview;
   }> = {},
 ): RenderSurfaceResult => {
-  const onCancel = overrides.onCancel ?? jest.fn();
-  const onPermissionDenied = overrides.onPermissionDenied ?? jest.fn();
-  const onJoin = overrides.onJoin ?? jest.fn();
+  const onCancel = overrides.onCancel ?? fn();
+  const onPermissionDenied = overrides.onPermissionDenied ?? fn();
+  const onJoin = overrides.onJoin ?? fn();
   const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
   const rootProviderWrapper = createRootProviderWrapperForTest(
     createRootContextValueForTest({translate: translateForPrepTest, fireAndForgetInvoker}),
@@ -98,7 +98,7 @@ const renderSurface = (
         onPermissionDenied={onPermissionDenied}
         onJoin={onJoin}
         requestPreviewStream={overrides.requestPreviewStream ?? pendingPreview}
-        releasePreviewStream={jest.fn()}
+        releasePreviewStream={fn()}
       />,
       rootProviderWrapper,
     ),
@@ -140,10 +140,10 @@ describe('MeetingPrepSurface', () => {
 
   it('joins with the camera and microphone toggles', async () => {
     const previewStream = {
-      getAudioTracks: jest.fn(() => {
+      getAudioTracks: fn(() => {
         return [];
       }),
-      getVideoTracks: jest.fn(() => {
+      getVideoTracks: fn(() => {
         return [];
       }),
     } as unknown as MediaStream;
@@ -211,7 +211,7 @@ describe('MeetingPrepSurface', () => {
 
   it('hides the camera loading indicator after the preview video can play', async () => {
     const previewStream = {
-      getVideoTracks: jest.fn(() => {
+      getVideoTracks: fn(() => {
         return [];
       }),
     } as unknown as MediaStream;
@@ -248,7 +248,7 @@ describe('MeetingPrepSurface', () => {
 
   it('shows the loading indicator again after toggling the camera off and on', async () => {
     const previewStream = {
-      getVideoTracks: jest.fn(() => {
+      getVideoTracks: fn(() => {
         return [];
       }),
     } as unknown as MediaStream;
@@ -322,7 +322,7 @@ describe('MeetingPrepSurface', () => {
   });
 
   it('reports a microphone permission failure after enabling the microphone', async () => {
-    const onPermissionDenied = jest.fn();
+    const onPermissionDenied = fn();
     const requestPreviewStream: RequestMeetingPrepPreview = request => {
       return request.mediaKind === meetingPrepMediaKinds.audio
         ? task.tryOrElse(
@@ -353,7 +353,7 @@ describe('MeetingPrepSurface', () => {
     let finishJoin: () => void = () => {
       return undefined;
     };
-    const onJoin = jest.fn(() => {
+    const onJoin = fn(() => {
       return new Promise<void>(resolve => {
         finishJoin = () => {
           return resolve();
@@ -419,7 +419,7 @@ describe('MeetingPrepSurface', () => {
 
   it('keeps only one device list open and removes the preview when the camera is off', async () => {
     const previewStream = {
-      getVideoTracks: jest.fn(() => {
+      getVideoTracks: fn(() => {
         return [];
       }),
     } as unknown as MediaStream;

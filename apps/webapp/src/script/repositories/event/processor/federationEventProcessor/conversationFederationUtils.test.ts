@@ -35,9 +35,9 @@ describe('ConversationFederationUtils', () => {
     it('correctly categorizes conversations for deletion', () => {
       const deletedDomain = 'deleted.wire.link';
 
-      const user1 = generateUser();
-      const user2 = generateUser();
-      const userFromDeletedDomain = generateUser({domain: deletedDomain, id: 'test-id'});
+      const user1 = generateUser(undefined, {assets: []});
+      const user2 = generateUser(undefined, {assets: []});
+      const userFromDeletedDomain = generateUser({domain: deletedDomain, id: 'test-id'}, {assets: []});
 
       const conversations: Conversation[] = [
         generateConversation({
@@ -90,8 +90,8 @@ describe('ConversationFederationUtils', () => {
     it('finds connection requests to delete', () => {
       const deletedDomain = 'deleted.wire.link';
 
-      const user1 = generateUser();
-      const userFromDeletedDomain = generateUser({domain: deletedDomain, id: 'test-id'});
+      const user1 = generateUser(undefined, {assets: []});
+      const userFromDeletedDomain = generateUser({domain: deletedDomain, id: 'test-id'}, {assets: []});
 
       const conversations: Conversation[] = [
         generateConversation({
@@ -125,9 +125,9 @@ describe('ConversationFederationUtils', () => {
     it('correctly finds one to one conversations to disable', () => {
       const deletedDomain = 'deleted.wire.link';
 
-      const user1 = generateUser();
-      const user2 = generateUser();
-      const userFromDeletedDomain = generateUser({domain: deletedDomain, id: 'test-id'});
+      const user1 = generateUser(undefined, {assets: []});
+      const user2 = generateUser(undefined, {assets: []});
+      const userFromDeletedDomain = generateUser({domain: deletedDomain, id: 'test-id'}, {assets: []});
 
       const conversations: Conversation[] = [
         generateConversation({
@@ -177,8 +177,8 @@ describe('ConversationFederationUtils', () => {
     it('correctly handles multiple conversations with the same domain', () => {
       const deletedDomain = 'deleted.wire.link';
 
-      const user1 = generateUser();
-      const user2 = generateUser({id: 'test-user-id-1', domain: deletedDomain});
+      const user1 = generateUser(undefined, {assets: []});
+      const user2 = generateUser({id: 'test-user-id-1', domain: deletedDomain}, {assets: []});
 
       const conversations: Conversation[] = [
         generateConversation({
@@ -223,7 +223,7 @@ describe('ConversationFederationUtils', () => {
 
     it('handles conversations with no matching criteria', () => {
       const deletedDomain = 'deleted.wire.link';
-      const user1 = generateUser();
+      const user1 = generateUser(undefined, {assets: []});
 
       const conversations: Conversation[] = [
         generateConversation({
@@ -262,12 +262,18 @@ describe('ConversationFederationUtils', () => {
     it('correctly identifies and categorizes conversations to remove users from', () => {
       const selfDomain = 'webapp.wire.link';
       const deletedDomains = ['deleted-1.wire.link', 'deleted-2.wire.link'];
-      const selfUser = generateUser({id: 'self-user-id', domain: selfDomain});
+      const selfUser = generateUser({id: 'self-user-id', domain: selfDomain}, {assets: []});
 
-      const user1 = generateUser();
-      const user2 = generateUser();
-      const userFromDeletedDomain1 = generateUser({domain: deletedDomains[0], id: 'userFromDeletedDomain1'});
-      const userFromDeletedDomain2 = generateUser({domain: deletedDomains[1], id: 'userFromDeletedDomain2'});
+      const user1 = generateUser(undefined, {assets: []});
+      const user2 = generateUser(undefined, {assets: []});
+      const userFromDeletedDomain1 = generateUser(
+        {domain: deletedDomains[0], id: 'userFromDeletedDomain1'},
+        {assets: []},
+      );
+      const userFromDeletedDomain2 = generateUser(
+        {domain: deletedDomains[1], id: 'userFromDeletedDomain2'},
+        {assets: []},
+      );
 
       const conversations: Conversation[] = [
         generateConversation({
@@ -308,13 +314,22 @@ describe('ConversationFederationUtils', () => {
       const selfDomain = 'webapp.wire.link';
       const unrelatedDomain = 'unrelated.wire.link';
       const deletedDomains = ['deleted-1.wire.link', 'deleted-2.wire.link'];
-      const selfUser = generateUser({id: 'self-user-id', domain: selfDomain});
+      const selfUser = generateUser({id: 'self-user-id', domain: selfDomain}, {assets: []});
 
-      const user1 = generateUser();
-      const user2 = generateUser();
-      const userFromUnrelatedDomain = generateUser({domain: unrelatedDomain, id: 'userFromUnrelatedDomain'});
-      const userFromDeletedDomain1 = generateUser({domain: deletedDomains[0], id: 'userFromDeletedDomain1'});
-      const userFromDeletedDomain2 = generateUser({domain: deletedDomains[1], id: 'userFromDeletedDomain2'});
+      const user1 = generateUser(undefined, {assets: []});
+      const user2 = generateUser(undefined, {assets: []});
+      const userFromUnrelatedDomain = generateUser(
+        {domain: unrelatedDomain, id: 'userFromUnrelatedDomain'},
+        {assets: []},
+      );
+      const userFromDeletedDomain1 = generateUser(
+        {domain: deletedDomains[0], id: 'userFromDeletedDomain1'},
+        {assets: []},
+      );
+      const userFromDeletedDomain2 = generateUser(
+        {domain: deletedDomains[1], id: 'userFromDeletedDomain2'},
+        {assets: []},
+      );
 
       const conversations: Conversation[] = [
         generateConversation({
@@ -362,8 +377,8 @@ describe('ConversationFederationUtils', () => {
     it('handles conversations with no users to remove due to domain criteria', () => {
       const deletedDomains = ['deleted-1.wire.link', 'deleted-2.wire.link'];
 
-      const user1 = generateUser();
-      const user2 = generateUser({domain: 'other-domain-1', id: 'user2'});
+      const user1 = generateUser(undefined, {assets: []});
+      const user2 = generateUser({domain: 'other-domain-1', id: 'user2'}, {assets: []});
 
       const conversations: Conversation[] = [
         generateConversation({

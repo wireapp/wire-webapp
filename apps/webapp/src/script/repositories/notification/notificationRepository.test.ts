@@ -17,6 +17,8 @@
  *
  */
 
+import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
+
 import {ConnectionStatus} from '../../apiClient/connection/connectionStatus';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
@@ -91,7 +93,7 @@ function buildNotificationRepository(
 ] {
   const userState = container.resolve(UserState);
   const conversationRepository = {
-    isMessageRead: jest.fn(async () => {
+    isMessageRead: fn(async () => {
       return false;
     }),
   };
@@ -129,9 +131,11 @@ function buildNotificationRepository(
   return [notificationRepository, {userState, clock, fireAndForgetInvoker}] as const;
 }
 
-(window as any).Notification = jest.fn();
+(window as any).Notification = fn();
 
 describe('NotificationRepository', () => {
+  afterEach(restoreAllMocks);
+
   const userState = container.resolve(UserState);
   let notificationRepository: NotificationRepository;
   const userMapper = new UserMapper({} as any, translateForTest);
@@ -159,8 +163,8 @@ describe('NotificationRepository', () => {
 
   it('routes permission checks through the fire-and-forget invoker', () => {
     const fireAndForgetInvoker: FireAndForgetInvoker = {
-      fireAndForget: jest.fn(),
-      waitUntilAllSettled: jest.fn(async (): Promise<void> => {
+      fireAndForget: fn(),
+      waitUntilAllSettled: fn(async (): Promise<void> => {
         return undefined;
       }),
     };
@@ -177,7 +181,7 @@ describe('NotificationRepository', () => {
   });
 
   it('requests permission when the platform reports the default permission', async () => {
-    const requestPermission = jest.fn(async () => {
+    const requestPermission = fn(async () => {
       return 'granted' as const;
     });
     const [notificationRepository] = buildNotificationRepository(translateForTest, undefined, {
@@ -198,7 +202,7 @@ describe('NotificationRepository', () => {
     });
 
     notificationRepository.updatePermissionState(BrowserPermissionStatus.PROMPT);
-    jest.spyOn(Runtime, 'isSupportingPermissions').mockReturnValue(false);
+    spyOn(Runtime, 'isSupportingPermissions').mockReturnValue(false);
 
     await notificationRepository.checkPermission();
 
@@ -216,12 +220,12 @@ describe('NotificationRepository', () => {
       },
       timeout: 5000,
       title: 'A conversation',
-      trigger: jest.fn(),
+      trigger: fn(),
     };
 
     it('does not schedule a timeout until the platform shows the notification', () => {
       const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-      const setTimeoutSpy = jest.spyOn(clock, 'setTimeout');
+      const setTimeoutSpy = spyOn(clock, 'setTimeout');
       let request: Parameters<SystemNotificationApi['show']>[0] | undefined;
       const notificationApi = {
         isSupported: () => {
@@ -254,8 +258,8 @@ describe('NotificationRepository', () => {
 
     it('clears the timeout when the notification closes', () => {
       const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-      const setTimeoutSpy = jest.spyOn(clock, 'setTimeout');
-      const clearTimeoutSpy = jest.spyOn(clock, 'clearTimeout');
+      const setTimeoutSpy = spyOn(clock, 'setTimeout');
+      const clearTimeoutSpy = spyOn(clock, 'clearTimeout');
       let request: Parameters<SystemNotificationApi['show']>[0] | undefined;
       const notificationApi = {
         isSupported: () => {
@@ -318,8 +322,8 @@ describe('NotificationRepository', () => {
 
     it('closes the platform handle and removes the queue entry on timeout', () => {
       const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-      const setTimeoutSpy = jest.spyOn(clock, 'setTimeout');
-      const close = jest.fn(() => {
+      const setTimeoutSpy = spyOn(clock, 'setTimeout');
+      const close = fn(() => {
         return result.ok(undefined);
       });
       let request: Parameters<SystemNotificationApi['show']>[0] | undefined;
@@ -353,7 +357,7 @@ describe('NotificationRepository', () => {
     it('logs a timeout close failure without reporting that the notification closed', () => {
       const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
       const closeError = new Error('notification could not be closed');
-      const close = jest.fn(() => {
+      const close = fn(() => {
         return result.err({kind: systemNotificationErrorKinds.closeFailed, cause: closeError});
       });
       let request: Parameters<SystemNotificationApi['show']>[0] | undefined;
@@ -373,9 +377,9 @@ describe('NotificationRepository', () => {
         },
       } as SystemNotificationApi;
       const [repository] = buildNotificationRepository(translateForTest, clock, notificationApi);
-      const errorSpy = jest.spyOn(repository['logger'], 'error');
-      const infoSpy = jest.spyOn(repository['logger'], 'info');
-      const setTimeoutSpy = jest.spyOn(clock, 'setTimeout');
+      const errorSpy = spyOn(repository['logger'], 'error');
+      const infoSpy = spyOn(repository['logger'], 'info');
+      const setTimeoutSpy = spyOn(clock, 'setTimeout');
 
       repository['showNotificationInBrowser'](notificationContent);
       request?.onShow?.();
@@ -413,11 +417,11 @@ describe('NotificationRepository', () => {
         },
       } as SystemNotificationApi;
       const [repository] = buildNotificationRepository(translateForTest, undefined, notificationApi);
-      repository['callingRepository'].setViewModeMinimized = jest.fn(async () => {
+      repository['callingRepository'].setViewModeMinimized = fn(async () => {
         return undefined;
       });
-      const errorSpy = jest.spyOn(repository['logger'], 'error');
-      const infoSpy = jest.spyOn(repository['logger'], 'info');
+      const errorSpy = spyOn(repository['logger'], 'error');
+      const infoSpy = spyOn(repository['logger'], 'info');
 
       repository['showNotificationInBrowser'](notificationContent);
       request?.onClick();
@@ -449,7 +453,7 @@ describe('NotificationRepository', () => {
           });
         },
       });
-      const errorSpy = jest.spyOn(repository['logger'], 'error');
+      const errorSpy = spyOn(repository['logger'], 'error');
       repository.notifications = [
         {
           body: 'A message',
@@ -494,8 +498,8 @@ describe('NotificationRepository', () => {
           });
         },
       });
-      jest.spyOn(repository['conversationRepository'], 'isMessageRead').mockResolvedValue(true);
-      const errorSpy = jest.spyOn(repository['logger'], 'error');
+      spyOn(repository['conversationRepository'], 'isMessageRead').mockResolvedValue(true);
+      const errorSpy = spyOn(repository['logger'], 'error');
       repository.notifications = [
         {
           body: 'A message',
@@ -557,14 +561,14 @@ describe('NotificationRepository', () => {
       return false;
     };
     notificationRepository.updatePermissionState(BrowserPermissionStatus.GRANTED);
-    jest.spyOn(notificationRepository['notificationApi'], 'isSupported').mockReturnValue(true);
-    spyOn(notificationRepository['assetRepository'], 'getObjectUrl').and.returnValue(
+    spyOn(notificationRepository['notificationApi'], 'isSupported').mockReturnValue(true);
+    spyOn(notificationRepository['assetRepository'], 'getObjectUrl').mockReturnValue(
       Promise.resolve('/image/logo/notification.png'),
     );
 
     const {setContentState} = useAppState.getState();
     setContentState(ContentState.CONVERSATION);
-    const showNotificationSpy = jest.spyOn(notificationRepository as any, 'showNotification');
+    const showNotificationSpy = spyOn(notificationRepository as any, 'showNotification');
 
     createTruncatedTitle = () => {
       return translateForTest('notificationTitleGroup');
@@ -659,7 +663,7 @@ describe('NotificationRepository', () => {
     });
 
     it('if the browser does not support them', () => {
-      jest.spyOn(notificationRepository['notificationApi'], 'isSupported').mockReturnValue(false);
+      spyOn(notificationRepository['notificationApi'], 'isSupported').mockReturnValue(false);
       return notificationRepository.notify(message, undefined, conversation).then(() => {
         expect(notificationRepository['showNotification']).not.toHaveBeenCalled();
       });
@@ -668,19 +672,20 @@ describe('NotificationRepository', () => {
     it('if the browser tab has focus and conversation is active', () => {
       const conversationState = container.resolve(ConversationState);
       const callState = container.resolve(CallState);
+      const joinedCallPresence: {readonly joinedCall: () => unknown} = callState;
       conversationState.activeConversation(conversation);
       document.hasFocus = () => {
         return true;
       };
-      spyOn(callState, 'joinedCall').and.returnValue(true);
-      jest.spyOn(callState, 'viewMode').mockReturnValueOnce(CallingViewMode.MINIMIZED);
+      spyOn(joinedCallPresence, 'joinedCall').mockReturnValue(true);
+      spyOn(callState, 'viewMode').mockReturnValueOnce(CallingViewMode.MINIMIZED);
 
       return notificationRepository
         .notify(message, undefined, conversation)
         .then(() => {
           expect(notificationRepository['showNotification']).not.toHaveBeenCalled();
 
-          jest.spyOn(callState, 'viewMode').mockReturnValueOnce(CallingViewMode.DETACHED_WINDOW);
+          spyOn(callState, 'viewMode').mockReturnValueOnce(CallingViewMode.DETACHED_WINDOW);
 
           return notificationRepository.notify(message, undefined, conversation);
         })
@@ -755,7 +760,7 @@ describe('NotificationRepository', () => {
     beforeEach(() => {
       const mentionMessage = new ContentMessage(createUuid(), translateForTest);
       mentionMessage.addAsset(generateTextAsset());
-      spyOn(mentionMessage, 'isUserMentioned').and.returnValue(true);
+      spyOn(mentionMessage, 'isUserMentioned').mockReturnValue(true);
 
       const textMessage = new ContentMessage(createUuid(), translateForTest);
       textMessage.addAsset(generateTextAsset());

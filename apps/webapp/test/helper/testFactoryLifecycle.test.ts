@@ -17,6 +17,8 @@
  *
  */
 
+import {fn} from '@vitest/spy';
+
 import {Cookie} from '../../src/script/apiClient/auth/cookie';
 import {CookieStore} from '../../src/script/apiClient/auth/cookieStore';
 import {container} from 'tsyringe';
@@ -55,11 +57,11 @@ describe('TestFactory resource ownership', () => {
     disposalMethod => {
       const firstFactory = createFactory();
       const firstClient = container.resolve(APIClient);
-      const onFirstCookieRefresh = jest.fn();
+      const onFirstCookieRefresh = fn();
       firstClient.on(APIClient.TOPIC.COOKIE_REFRESH, onFirstCookieRefresh);
       const secondFactory = createFactory();
       const secondClient = container.resolve(APIClient);
-      const onSecondCookieRefresh = jest.fn();
+      const onSecondCookieRefresh = fn();
       secondClient.on(APIClient.TOPIC.COOKIE_REFRESH, onSecondCookieRefresh);
 
       CookieStore.setCookie(refreshedCookie);
@@ -77,7 +79,7 @@ describe('TestFactory resource ownership', () => {
   );
 
   it('releases clients across repeated factory creation and scope exit', () => {
-    const onCookieRefresh = jest.fn();
+    const onCookieRefresh = fn();
     const lifecycleRepetitions = 50;
 
     for (let repetition = 0; repetition < lifecycleRepetitions; repetition++) {
@@ -91,7 +93,7 @@ describe('TestFactory resource ownership', () => {
   });
 
   it('releases its client when a scope exits because of an exception', () => {
-    const onCookieRefresh = jest.fn();
+    const onCookieRefresh = fn();
     const scopeError = new Error('Factory scope failed');
 
     expect(() => {

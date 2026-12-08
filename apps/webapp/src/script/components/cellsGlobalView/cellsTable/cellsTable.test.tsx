@@ -19,6 +19,7 @@
 
 import {render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {fn} from '@vitest/spy';
 import {Maybe} from 'true-myth';
 
 import {CellsTable} from './cellsTable';
@@ -53,7 +54,7 @@ const createNode = (id: string, type: CellNodeType): CellNode => {
   };
 };
 
-const renderCellsTable = (themeId = THEME_ID.LIGHT, featureTogglesEnabled = true, onToggleSort = jest.fn()): void => {
+const renderCellsTable = (themeId = THEME_ID.LIGHT, featureTogglesEnabled = true, onToggleSort = fn()): void => {
   const wrapper = createRootProviderWrapperForTest(
     createRootContextValueForTest({
       translate: translateForTest,
@@ -103,7 +104,7 @@ describe.each([THEME_ID.LIGHT, THEME_ID.DARK])('global Files table in the %s the
 
   it('keeps name sorting available without a selection column', async () => {
     const user = userEvent.setup();
-    const onToggleSort = jest.fn();
+    const onToggleSort = fn();
     renderCellsTable(themeId, true, onToggleSort);
 
     await user.click(screen.getByRole('button', {name: 'cells.tableRow.name'}));

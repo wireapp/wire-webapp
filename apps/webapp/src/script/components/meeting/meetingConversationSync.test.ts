@@ -17,6 +17,8 @@
  *
  */
 
+import {fn, type Mock} from '@vitest/spy';
+
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {task} from 'true-myth';
@@ -53,16 +55,16 @@ const createConversation = (epoch = 0): Conversation => {
 describe('syncMeetingConversationParticipants', () => {
   const createRepository = ({
     conversation = createConversation(),
-    establishMeetingConversation = jest.fn().mockReturnValue(task.resolve({failedToAdd: []})),
-    safeAddUsers = jest.fn().mockReturnValue(task.resolve({failedToAdd: []})),
-    safeRemoveMembers = jest.fn().mockReturnValue(task.resolve(undefined)),
-    safeGetConversationById = jest.fn().mockReturnValue(task.resolve(conversation)),
+    establishMeetingConversation = fn().mockReturnValue(task.resolve({failedToAdd: []})),
+    safeAddUsers = fn().mockReturnValue(task.resolve({failedToAdd: []})),
+    safeRemoveMembers = fn().mockReturnValue(task.resolve(undefined)),
+    safeGetConversationById = fn().mockReturnValue(task.resolve(conversation)),
   }: {
     conversation?: Conversation;
-    establishMeetingConversation?: jest.Mock;
-    safeAddUsers?: jest.Mock;
-    safeRemoveMembers?: jest.Mock;
-    safeGetConversationById?: jest.Mock;
+    establishMeetingConversation?: Mock;
+    safeAddUsers?: Mock;
+    safeRemoveMembers?: Mock;
+    safeGetConversationById?: Mock;
   } = {}): ConversationRepository => {
     return {
       safeGetConversationById,
@@ -73,8 +75,8 @@ describe('syncMeetingConversationParticipants', () => {
   };
 
   it('establishes the meeting conversation on create even with zero participants', async () => {
-    const establishMeetingConversation = jest.fn().mockReturnValue(task.resolve({failedToAdd: []}));
-    const safeAddUsers = jest.fn().mockReturnValue(task.resolve({failedToAdd: []}));
+    const establishMeetingConversation = fn().mockReturnValue(task.resolve({failedToAdd: []}));
+    const safeAddUsers = fn().mockReturnValue(task.resolve({failedToAdd: []}));
     const conversationRepository = createRepository({establishMeetingConversation, safeAddUsers});
 
     const result = await syncMeetingConversationParticipants(conversationRepository, {
@@ -97,8 +99,8 @@ describe('syncMeetingConversationParticipants', () => {
   it('establishes with selected users on create without calling safeAddUsers', async () => {
     const alice = createUser('1');
     const bob = createUser('2');
-    const establishMeetingConversation = jest.fn().mockReturnValue(task.resolve({failedToAdd: []}));
-    const safeAddUsers = jest.fn().mockReturnValue(task.resolve({failedToAdd: []}));
+    const establishMeetingConversation = fn().mockReturnValue(task.resolve({failedToAdd: []}));
+    const safeAddUsers = fn().mockReturnValue(task.resolve({failedToAdd: []}));
     const conversationRepository = createRepository({establishMeetingConversation, safeAddUsers});
 
     const result = await syncMeetingConversationParticipants(conversationRepository, {
@@ -122,7 +124,7 @@ describe('syncMeetingConversationParticipants', () => {
     const alice = createUser('1');
     const failedToAdd = [{users: [alice.qualifiedId], backends: [], reason: 'UNREACHABLE_BACKENDS'}];
     const conversationRepository = createRepository({
-      establishMeetingConversation: jest.fn().mockReturnValue(task.resolve({failedToAdd})),
+      establishMeetingConversation: fn().mockReturnValue(task.resolve({failedToAdd})),
     });
 
     const result = await syncMeetingConversationParticipants(conversationRepository, {
@@ -150,9 +152,9 @@ describe('syncMeetingConversationParticipants', () => {
     const alice = createUser('1');
     const charlie = createUser('3');
     const establishedConversation = createConversation(1);
-    const safeRemoveMembers = jest.fn().mockReturnValue(task.resolve(undefined));
-    const safeAddUsers = jest.fn().mockReturnValue(task.resolve({failedToAdd: []}));
-    const establishMeetingConversation = jest.fn().mockReturnValue(task.resolve({failedToAdd: []}));
+    const safeRemoveMembers = fn().mockReturnValue(task.resolve(undefined));
+    const safeAddUsers = fn().mockReturnValue(task.resolve({failedToAdd: []}));
+    const establishMeetingConversation = fn().mockReturnValue(task.resolve({failedToAdd: []}));
     const conversationRepository = createRepository({
       conversation: establishedConversation,
       safeRemoveMembers,
@@ -177,8 +179,8 @@ describe('syncMeetingConversationParticipants', () => {
   it('adds users via safeAddUsers on update without establishing the conversation', async () => {
     const charlie = createUser('3');
     const unestablishedConversation = createConversation(0);
-    const establishMeetingConversation = jest.fn().mockReturnValue(task.resolve({failedToAdd: []}));
-    const safeAddUsers = jest.fn().mockReturnValue(task.resolve({failedToAdd: []}));
+    const establishMeetingConversation = fn().mockReturnValue(task.resolve({failedToAdd: []}));
+    const safeAddUsers = fn().mockReturnValue(task.resolve({failedToAdd: []}));
     const conversationRepository = createRepository({
       conversation: unestablishedConversation,
       establishMeetingConversation,
@@ -202,7 +204,7 @@ describe('syncMeetingConversationParticipants', () => {
     const charlie = createUser('3');
     const failedToAdd = [{users: [charlie.qualifiedId], backends: [], reason: 'UNREACHABLE_BACKENDS'}];
     const conversationRepository = createRepository({
-      safeAddUsers: jest.fn().mockReturnValue(task.resolve({failedToAdd})),
+      safeAddUsers: fn().mockReturnValue(task.resolve({failedToAdd})),
     });
 
     const result = await syncMeetingConversationParticipants(conversationRepository, {
@@ -229,7 +231,7 @@ describe('syncMeetingConversationParticipants', () => {
   it('returns addFailed when safeAddUsers rejects on update', async () => {
     const charlie = createUser('3');
     const conversationRepository = createRepository({
-      safeAddUsers: jest.fn().mockReturnValue(task.reject(new Error('add failed'))),
+      safeAddUsers: fn().mockReturnValue(task.reject(new Error('add failed'))),
     });
 
     const result = await syncMeetingConversationParticipants(conversationRepository, {
@@ -247,7 +249,7 @@ describe('syncMeetingConversationParticipants', () => {
   it('returns removeFailed when safeRemoveMembers rejects', async () => {
     const alice = createUser('1');
     const conversationRepository = createRepository({
-      safeRemoveMembers: jest.fn().mockReturnValue(task.reject(new Error('remove failed'))),
+      safeRemoveMembers: fn().mockReturnValue(task.reject(new Error('remove failed'))),
     });
 
     const result = await syncMeetingConversationParticipants(conversationRepository, {
@@ -264,7 +266,7 @@ describe('syncMeetingConversationParticipants', () => {
 
   it('returns conversationNotFound when safeGetConversationById rejects', async () => {
     const conversationRepository = createRepository({
-      safeGetConversationById: jest.fn().mockReturnValue(task.reject(new Error('not found'))),
+      safeGetConversationById: fn().mockReturnValue(task.reject(new Error('not found'))),
     });
 
     const result = await syncMeetingConversationParticipants(conversationRepository, {

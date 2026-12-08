@@ -17,6 +17,8 @@
  *
  */
 
+import {clearAllMocks, fn, spyOn} from '@vitest/spy';
+
 import {CONVERSATION_TYPE} from '../../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 import {QualifiedId} from '../../../apiClient/user/qualifiedId';
@@ -66,13 +68,13 @@ describe('initialiseMigrationOfProteusConversations', () => {
     testFactory = new TestFactory(
       createCoreTestFixture({
         backendFeatures: {isFederated: false},
-        service: {conversation: {tryEstablishingMLSGroup: jest.fn()}},
+        service: {conversation: {tryEstablishingMLSGroup: fn()}},
       }),
     );
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    clearAllMocks();
     container.clearInstances();
   });
 
@@ -80,7 +82,7 @@ describe('initialiseMigrationOfProteusConversations', () => {
     const proteusConversation = createProteusConversation();
     const mockedConversationRepository = await testFactory.exposeConversationActors();
 
-    jest.spyOn(mockedConversationRepository, 'updateConversationProtocol').mockResolvedValueOnce(proteusConversation);
+    spyOn(mockedConversationRepository, 'updateConversationProtocol').mockResolvedValueOnce(proteusConversation);
 
     await initialiseMigrationOfProteusConversations([proteusConversation], selfUserId, mockedConversationRepository);
 
@@ -100,7 +102,7 @@ describe('initialiseMigrationOfProteusConversations', () => {
     const mockedConversationRepository = await testFactory.exposeConversationActors();
 
     const mixedConversation = changeConversationProtocolToMixed(proteusConversation, mockGroupId);
-    jest.spyOn(mockedConversationRepository, 'updateConversationProtocol').mockResolvedValueOnce(mixedConversation);
+    spyOn(mockedConversationRepository, 'updateConversationProtocol').mockResolvedValueOnce(mixedConversation);
 
     await initialiseMigrationOfProteusConversations([proteusConversation], selfUserId, mockedConversationRepository);
 

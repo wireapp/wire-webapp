@@ -17,6 +17,7 @@
  *
  */
 
+import {fn, type Mock} from '@vitest/spy';
 import {createRef} from 'react';
 
 import userEvent from '@testing-library/user-event';
@@ -38,16 +39,16 @@ import {SidebarTabs} from '../useSidebarStore';
 
 describe('ConversationHeader', () => {
   type RenderHeaderResult = {
-    onSearchTab: jest.Mock<any, any, any>;
-    onSearchEnterClick: jest.Mock<any, any, any>;
-    onSearchChange: jest.Mock<any, any, any>;
+    onSearchTab: Mock;
+    onSearchEnterClick: Mock;
+    onSearchChange: Mock;
     clock: DeterministicClock;
   };
   const renderHeader = ({
-    onSearchTab = jest.fn(),
-    onSearchEnterClick = jest.fn(),
-    onSearchChange = jest.fn(),
-    hasSearchTabResult = jest.fn(() => {
+    onSearchTab = fn(),
+    onSearchEnterClick = fn(),
+    onSearchChange = fn(),
+    hasSearchTabResult = fn(() => {
       return true;
     }),
     searchValue = 'search',
@@ -69,8 +70,8 @@ describe('ConversationHeader', () => {
           onSearchEnterClick={onSearchEnterClick}
           onSearchTab={onSearchTab}
           hasSearchTabResult={hasSearchTabResult}
-          onBeforeSearchTab={jest.fn()}
-          jumpToRecentSearch={jest.fn()}
+          onBeforeSearchTab={fn()}
+          jumpToRecentSearch={fn()}
           searchInputRef={createRef()}
         />,
         wrapper,

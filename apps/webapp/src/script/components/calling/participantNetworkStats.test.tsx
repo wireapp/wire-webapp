@@ -12,6 +12,10 @@ import {
   type NetworkStatsHistoryEntry,
 } from '../../repositories/calling/networkStatsHistory';
 
+type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'setSystemTime' | 'advanceTimersByTime' | 'useRealTimers'>;
+
+const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
+
 const selfSample: ParticipantNetworkSample = {
   receivedAt: 1000,
   quality: 1,
@@ -111,8 +115,8 @@ describe('connection statistics integration', () => {
       expect(screen.getByRole('alert')).toHaveTextContent('Cannot update AVS interval');
     });
     it('renders collected video history, retains gaps, and returns to No video on expiry', async () => {
-      jest.useFakeTimers();
-      jest.setSystemTime(1000000);
+      testTimerApi.useFakeTimers();
+      testTimerApi.setSystemTime(1000000);
       const video = {...peerSample.video[0], trackId: 'remote-video'};
       const before: ParticipantNetworkSample = {...peerSample, receivedAt: 998000, video: [video]};
       const missing: ParticipantNetworkSample = {...peerSample, receivedAt: 999000, video: []};
@@ -129,14 +133,14 @@ describe('connection statistics integration', () => {
         expect(screen.queryByText('No video')).not.toBeInTheDocument();
         expect(screen.getByRole('img', {name: /Video Bandwidth history/}).querySelectorAll('polyline')).toHaveLength(2);
         act(() => {
-          jest.advanceTimersByTime(NETWORK_STATS_HISTORY_WINDOW_MS);
+          testTimerApi.advanceTimersByTime(NETWORK_STATS_HISTORY_WINDOW_MS);
         });
         view.rerender(<ParticipantNetworkStats name="Alice" isSelf={false} history={complete} />);
         expect(screen.getByText('No video')).toBeInTheDocument();
         expect(screen.queryByRole('img', {name: /Video Bandwidth history/})).not.toBeInTheDocument();
       } finally {
         view.unmount();
-        jest.useRealTimers();
+        testTimerApi.useRealTimers();
       }
     });
   });

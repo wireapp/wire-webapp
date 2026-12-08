@@ -19,6 +19,8 @@
 
 import {render, screen} from '@testing-library/react';
 
+import {clearAllMocks, fn, spyOn, type MockInstance} from '@vitest/spy';
+
 import {PropertiesRepository} from '../../../../../repositories/properties/propertiesRepository';
 import {AppLockRepository} from '../../../../../repositories/user/appLockRepository';
 import {AppLockState} from '../../../../../repositories/user/appLockState';
@@ -78,7 +80,7 @@ const createMockPropertiesRepository = (): PropertiesRepository => {
 
 const createMockAppLockRepository = (): AppLockRepository => {
   return {
-    setEnabled: jest.fn(),
+    setEnabled: fn(),
   } as unknown as AppLockRepository;
 };
 
@@ -87,22 +89,22 @@ const rootProviderWrapper = createRootProviderWrapperForTest(
 );
 
 describe('PrivacySection', () => {
-  let configSpy: jest.SpyInstance;
-  let desktopConfigSpy: jest.SpyInstance;
+  let configSpy: MockInstance;
+  let desktopConfigSpy: MockInstance;
 
   beforeEach(() => {
-    configSpy = jest.spyOn(Config, 'getConfig').mockReturnValue({
+    configSpy = spyOn(Config, 'getConfig').mockReturnValue({
       FEATURE: {
         ENABLE_MDM_CONFIG: false,
       },
     } as unknown as ReturnType<typeof Config.getConfig>);
-    desktopConfigSpy = jest.spyOn(Config, 'getDesktopConfig').mockReturnValue(undefined);
+    desktopConfigSpy = spyOn(Config, 'getDesktopConfig').mockReturnValue(undefined);
   });
 
   afterEach(() => {
     configSpy.mockRestore();
     desktopConfigSpy.mockRestore();
-    jest.clearAllMocks();
+    clearAllMocks();
   });
 
   describe('app lock checkbox', () => {

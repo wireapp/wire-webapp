@@ -17,6 +17,8 @@
  *
  */
 
+import {fn, type Mock} from '@vitest/spy';
+
 import {CONVERSATION_TYPE} from '../../../apiClient/conversation/conversation';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {RECEIPT_MODE} from '../../../apiClient/conversation/data/conversationReceiptModeUpdateData';
@@ -41,8 +43,8 @@ import {
 } from '../../../commons/util/testUtils';
 
 type ReadReceiptEventServiceStub = {
-  loadEvents: jest.Mock<Promise<unknown[]>, [conversationId: string, eventIds: string[]]>;
-  replaceEvent: jest.Mock;
+  loadEvents: Mock<(...invocationArguments: [conversationId: string, eventIds: string[]]) => Promise<unknown[]>>;
+  replaceEvent: Mock;
 };
 type ReadReceiptMiddlewareDependencies = {
   eventService: ReadReceiptEventServiceStub;
@@ -54,8 +56,10 @@ type ReadReceiptMiddlewareFixture = readonly [ReceiptsMiddleware, ReadReceiptMid
 function buildReadReceiptMiddleware(): ReadReceiptMiddlewareFixture {
   const selfUser = new User(createUuid(), '', translateForTest);
   const eventService: ReadReceiptEventServiceStub = {
-    loadEvents: jest.fn<Promise<unknown[]>, [conversationId: string, eventIds: string[]]>().mockResolvedValue([]),
-    replaceEvent: jest.fn(),
+    loadEvents: fn<
+      (...invocationArguments: [conversationId: string, eventIds: string[]]) => Promise<unknown[]>
+    >().mockResolvedValue([]),
+    replaceEvent: fn(),
   };
   const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
@@ -77,7 +81,7 @@ describe('ReceiptsMiddleware', () => {
       conversation.type(type);
       conversation.receiptMode(RECEIPT_MODE.ON);
       const repository = {
-        getConversationById: jest.fn().mockResolvedValue(conversation),
+        getConversationById: fn().mockResolvedValue(conversation),
       } as unknown as ConversationRepository;
       const middleware = new ReceiptsMiddleware(
         {} as any,

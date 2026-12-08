@@ -16,6 +16,8 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+import {clearAllMocks, fn, spyOn, type Mock} from '@vitest/spy';
+
 import {ListViewModel} from './listViewModel';
 
 import {SidebarTabs, useSidebarStore} from '../page/leftSidebar/panels/conversations/useSidebarStore';
@@ -24,7 +26,7 @@ import {ContentState, ListState, useAppState} from '../page/useAppState';
 import * as Router from '../router/router';
 import {translateForTest} from '../util/test/translateForTest';
 
-type ListViewModelTestTeamRepository = {getTeam: jest.Mock<Promise<unknown>, []>};
+type ListViewModelTestTeamRepository = {getTeam: Mock<(...invocationArguments: []) => Promise<unknown>>};
 type ListViewModelTestFixture = {
   readonly fireAndForgetInvoker: ReturnType<typeof createExecutingFireAndForgetInvokerForTest>;
   readonly listViewModel: ListViewModel;
@@ -32,7 +34,7 @@ type ListViewModelTestFixture = {
 };
 
 const createListViewModel = (): ListViewModelTestFixture => {
-  const switchContent = jest.fn((contentState: ContentState) => {
+  const switchContent = fn((contentState: ContentState) => {
     useAppState.setState({contentState});
   });
 
@@ -40,13 +42,13 @@ const createListViewModel = (): ListViewModelTestFixture => {
     actions: {},
     calling: {},
     content: {
-      loadPreviousContent: jest.fn(),
+      loadPreviousContent: fn(),
       switchContent,
     },
     isFederated: false,
   } as unknown as ConstructorParameters<typeof ListViewModel>[0];
 
-  const teamRepository: ListViewModelTestTeamRepository = {getTeam: jest.fn().mockResolvedValue(undefined)};
+  const teamRepository: ListViewModelTestTeamRepository = {getTeam: fn().mockResolvedValue(undefined)};
   const repositories = {
     calling: {},
     conversation: {},
@@ -65,7 +67,7 @@ const createListViewModel = (): ListViewModelTestFixture => {
 
 describe('ListViewModel', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    clearAllMocks();
     useSidebarStore.setState({currentTab: SidebarTabs.RECENT});
     useAppState.setState({listState: ListState.CONVERSATIONS});
   });
@@ -115,8 +117,8 @@ describe('ListViewModel', () => {
 
   it('does not repeat navigation when opening the active preference', () => {
     const {listViewModel} = createListViewModel();
-    const setHistoryParam = jest.spyOn(Router, 'setHistoryParam');
-    const switchContent = jest.spyOn(listViewModel.contentViewModel, 'switchContent');
+    const setHistoryParam = spyOn(Router, 'setHistoryParam');
+    const switchContent = spyOn(listViewModel.contentViewModel, 'switchContent');
 
     useAppState.setState({listState: ListState.PREFERENCES, contentState: ContentState.PREFERENCES_ACCOUNT});
 
@@ -128,8 +130,8 @@ describe('ListViewModel', () => {
 
   it('navigates when opening a different preference', () => {
     const {listViewModel} = createListViewModel();
-    const setHistoryParam = jest.spyOn(Router, 'setHistoryParam');
-    const switchContent = jest.spyOn(listViewModel.contentViewModel, 'switchContent');
+    const setHistoryParam = spyOn(Router, 'setHistoryParam');
+    const switchContent = spyOn(listViewModel.contentViewModel, 'switchContent');
 
     useAppState.setState({listState: ListState.PREFERENCES, contentState: ContentState.PREFERENCES_ACCOUNT});
 
@@ -149,7 +151,7 @@ describe('ListViewModel', () => {
     [ContentState.PREFERENCES_OPTIONS, '/preferences/options'],
   ])('maps preference %s to its deep link', (contentState, path) => {
     const {listViewModel} = createListViewModel();
-    const setHistoryParam = jest.spyOn(Router, 'setHistoryParam');
+    const setHistoryParam = spyOn(Router, 'setHistoryParam');
 
     listViewModel.openPreferences(contentState);
 
@@ -158,7 +160,7 @@ describe('ListViewModel', () => {
 
   it('navigates to the meetings deep link when opening meetings', () => {
     const {listViewModel} = createListViewModel();
-    const setHistoryParam = jest.spyOn(Router, 'setHistoryParam');
+    const setHistoryParam = spyOn(Router, 'setHistoryParam');
 
     listViewModel.openMeetingsList();
 
@@ -168,7 +170,7 @@ describe('ListViewModel', () => {
 
   it('does not repeat navigation when opening the active meetings list', () => {
     const {listViewModel} = createListViewModel();
-    const setHistoryParam = jest.spyOn(Router, 'setHistoryParam');
+    const setHistoryParam = spyOn(Router, 'setHistoryParam');
 
     useAppState.setState({listState: ListState.MEETINGS, contentState: ContentState.MEETINGS});
 
@@ -179,8 +181,8 @@ describe('ListViewModel', () => {
 
   it('refreshes the team when opening the account preference', async () => {
     const {fireAndForgetInvoker, listViewModel, teamRepository} = createListViewModel();
-    const setHistoryParam = jest.spyOn(Router, 'setHistoryParam');
-    const switchContent = jest.spyOn(listViewModel.contentViewModel, 'switchContent');
+    const setHistoryParam = spyOn(Router, 'setHistoryParam');
+    const switchContent = spyOn(listViewModel.contentViewModel, 'switchContent');
 
     useAppState.setState({listState: ListState.PREFERENCES, contentState: ContentState.PREFERENCES_ACCOUNT});
 

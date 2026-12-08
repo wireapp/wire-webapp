@@ -19,6 +19,7 @@
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
 import ko from 'knockout';
 import {container} from 'tsyringe';
 import {maybe, task} from 'true-myth';
@@ -58,22 +59,22 @@ const createMeetingStore = (scheduleMeeting: MeetingStoreState['scheduleMeeting'
       meetingSeries: [],
       isLoading: false,
       hasLoadError: false,
-      loadMeetings: jest.fn().mockResolvedValue(undefined),
+      loadMeetings: fn().mockResolvedValue(undefined),
       scheduleMeeting,
-      meetNowMeeting: jest.fn().mockReturnValue(task.reject(meetingSubmitErrors.createFailed)),
-      updateMeeting: jest.fn().mockReturnValue(task.reject(meetingSubmitErrors.updateFailed)),
-      loadMeetingForEdit: jest.fn().mockReturnValue(task.reject(meetingSubmitErrors.updateFailed)),
-      deleteMeetingForMe: jest.fn().mockReturnValue(task.resolve(undefined)),
-      deleteMeetingForAll: jest.fn().mockReturnValue(task.resolve(undefined)),
-      removeMeetingByQualifiedId: jest.fn(),
-      syncMeetingByQualifiedId: jest.fn().mockReturnValue(task.reject('meetingNotFound')),
+      meetNowMeeting: fn().mockReturnValue(task.reject(meetingSubmitErrors.createFailed)),
+      updateMeeting: fn().mockReturnValue(task.reject(meetingSubmitErrors.updateFailed)),
+      loadMeetingForEdit: fn().mockReturnValue(task.reject(meetingSubmitErrors.updateFailed)),
+      deleteMeetingForMe: fn().mockReturnValue(task.resolve(undefined)),
+      deleteMeetingForAll: fn().mockReturnValue(task.resolve(undefined)),
+      removeMeetingByQualifiedId: fn(),
+      syncMeetingByQualifiedId: fn().mockReturnValue(task.reject('meetingNotFound')),
     };
   });
 };
 
 const setupContainerMocks = (): void => {
   const selfUser = new User('self-id', 'example.com', translateForTest);
-  const conversationState = {findConversation: jest.fn().mockReturnValue(undefined)} as unknown as ConversationState;
+  const conversationState = {findConversation: fn().mockReturnValue(undefined)} as unknown as ConversationState;
   const userState = {
     self: ko.observable(selfUser),
     connectedUsers: ko.pureComputed(() => {
@@ -89,7 +90,7 @@ const setupContainerMocks = (): void => {
     }),
   } as unknown as TeamState;
 
-  jest.spyOn(container, 'resolve').mockImplementation(token => {
+  spyOn(container, 'resolve').mockImplementation(token => {
     if (token === ConversationState) return conversationState;
     if (token === UserState) return userState;
     if (token === TeamState) return teamState;
@@ -98,9 +99,7 @@ const setupContainerMocks = (): void => {
 };
 
 type RenderModalResult = {fireAndForgetInvoker: FireAndForgetInvoker};
-const renderModal = (
-  scheduleMeeting = jest.fn().mockReturnValue(task.resolve({failedToAdd: []})),
-): RenderModalResult => {
+const renderModal = (scheduleMeeting = fn().mockReturnValue(task.resolve({failedToAdd: []}))): RenderModalResult => {
   setupContainerMocks();
   const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
   const store = createMeetingStore(scheduleMeeting);
@@ -108,7 +107,7 @@ const renderModal = (
     content: {
       repositories: {
         conversation: {
-          findConversation: jest.fn(),
+          findConversation: fn(),
           getAllGroupConversations: () => {
             return [];
           },
@@ -162,7 +161,7 @@ describe('ScheduleMeetingModal', () => {
       useScheduleMeetingModal.getState().close();
       useScheduleMeetingModal.getState().reset(clock);
     });
-    jest.restoreAllMocks();
+    restoreAllMocks();
   });
 
   it('focuses the title and closes when Escape is pressed after opening', () => {
@@ -194,7 +193,7 @@ describe('ScheduleMeetingModal', () => {
 
   it('stays open when Escape is pressed while submission is pending', async () => {
     const deferred = createDeferred<{failedToAdd: User[]}>();
-    const scheduleMeeting = jest.fn().mockReturnValue(
+    const scheduleMeeting = fn().mockReturnValue(
       task.tryOrElse(
         () => {
           return meetingSubmitErrors.createFailed;

@@ -19,6 +19,8 @@
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
+import {fn} from '@vitest/spy';
+
 import {ClientEvent, CONVERSATION} from '../event/client';
 
 import {Article, LinkPreview, Mention} from '@wireapp/protocol-messaging';
@@ -399,7 +401,7 @@ describe('Event Mapper', () => {
     });
 
     it('uses the injected translate function for team member leave fallback names', () => {
-      const translate = jest.fn((translationKey: string) => {
+      const translate = fn((translationKey: string) => {
         return `translated:${translationKey}`;
       });
       const teamMember = new User(createUuid(), '', translateForTest);

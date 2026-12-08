@@ -18,6 +18,7 @@
  */
 
 import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react';
+import {fn, type Mock} from '@vitest/spy';
 import type {ReactElement} from 'react';
 import {CONVERSATION_TYPE} from '../../../apiClient/conversation/conversation';
 import {DefaultConversationRoleName} from '../../../apiClient/conversation/conversationRole';
@@ -64,36 +65,32 @@ const createConversation = (protocol = CONVERSATION_PROTOCOL.PROTEUS): Conversat
 type ArrangeResult = {
   props: {
     repository: {
-      updateConversationProtocol: jest.Mock<
-        Promise<Conversation>,
-        [conversation: Conversation, protocol: CONVERSATION_PROTOCOL],
-        any
+      updateConversationProtocol: Mock<
+        (...invocationArguments: [conversation: Conversation, protocol: CONVERSATION_PROTOCOL]) => Promise<Conversation>
       >;
-      tryEstablishingMLSGroup: jest.Mock<Promise<void>, unknown[], any>;
-      safeEnsureConversationExists: jest.Mock<task.Task<void, never>, [], any>;
+      tryEstablishingMLSGroup: Mock<(...invocationArguments: unknown[]) => Promise<void>>;
+      safeEnsureConversationExists: Mock<(...invocationArguments: []) => task.Task<void, never>>;
     };
     teamState: {teamFeatures: ko.Observable<FeatureList | undefined>};
     conversation: Conversation;
     selfUser: {teamId: string; qualifiedId: {id: string; domain: string}};
   };
   repository: {
-    updateConversationProtocol: jest.Mock<
-      Promise<Conversation>,
-      [conversation: Conversation, protocol: CONVERSATION_PROTOCOL],
-      any
+    updateConversationProtocol: Mock<
+      (...invocationArguments: [conversation: Conversation, protocol: CONVERSATION_PROTOCOL]) => Promise<Conversation>
     >;
-    tryEstablishingMLSGroup: jest.Mock<Promise<void>, unknown[], any>;
-    safeEnsureConversationExists: jest.Mock<task.Task<void, never>, [], any>;
+    tryEstablishingMLSGroup: Mock<(...invocationArguments: unknown[]) => Promise<void>>;
+    safeEnsureConversationExists: Mock<(...invocationArguments: []) => task.Task<void, never>>;
   };
   teamState: {teamFeatures: ko.Observable<FeatureList | undefined>};
 };
 const arrange = (): ArrangeResult => {
   const repository = {
-    updateConversationProtocol: jest.fn(async (conversation: Conversation, protocol: CONVERSATION_PROTOCOL) => {
+    updateConversationProtocol: fn(async (conversation: Conversation, protocol: CONVERSATION_PROTOCOL) => {
       return ConversationMapper.updateProperties(conversation, {protocol, groupId: 'group'});
     }),
-    tryEstablishingMLSGroup: jest.fn(asyncNoop),
-    safeEnsureConversationExists: jest.fn(() => {
+    tryEstablishingMLSGroup: fn(asyncNoop),
+    safeEnsureConversationExists: fn(() => {
       return task.resolve().map(noop);
     }),
   };

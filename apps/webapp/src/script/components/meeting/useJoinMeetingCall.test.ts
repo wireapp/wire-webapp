@@ -17,6 +17,7 @@
  *
  */
 
+import {fn} from '@vitest/spy';
 import {Result} from 'true-myth';
 
 import {joinMeetingCallErrors} from './joinMeetingCall';
@@ -25,8 +26,8 @@ import {handleJoinMeetingCallResult} from './useJoinMeetingCall';
 
 describe('handleJoinMeetingCallResult', () => {
   it('shows the conversation-not-found modal when joinMeetingCall returns conversationNotFound', () => {
-    const showConversationNotFoundModal = jest.fn();
-    const showJoinFailedModal = jest.fn();
+    const showConversationNotFoundModal = fn();
+    const showJoinFailedModal = fn();
 
     handleJoinMeetingCallResult(Result.err(joinMeetingCallErrors.conversationNotFound), {
       showConversationNotFoundModal,
@@ -38,8 +39,8 @@ describe('handleJoinMeetingCallResult', () => {
   });
 
   it('shows the call-not-established modal when joinMeetingCall returns joinFailed', () => {
-    const showConversationNotFoundModal = jest.fn();
-    const showJoinFailedModal = jest.fn();
+    const showConversationNotFoundModal = fn();
+    const showJoinFailedModal = fn();
 
     handleJoinMeetingCallResult(Result.err(joinMeetingCallErrors.joinFailed), {
       showConversationNotFoundModal,
@@ -51,8 +52,8 @@ describe('handleJoinMeetingCallResult', () => {
   });
 
   it('does not show a modal when joinMeetingCall succeeds', () => {
-    const showConversationNotFoundModal = jest.fn();
-    const showJoinFailedModal = jest.fn();
+    const showConversationNotFoundModal = fn();
+    const showJoinFailedModal = fn();
 
     handleJoinMeetingCallResult(Result.ok(true), {
       showConversationNotFoundModal,

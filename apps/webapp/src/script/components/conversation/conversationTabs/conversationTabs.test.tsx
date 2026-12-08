@@ -17,6 +17,7 @@
  *
  */
 
+import {fn, type MockedFunction} from '@vitest/spy';
 import {useState, type ReactElement} from 'react';
 
 import {act, render, type RenderResult} from '@testing-library/react';
@@ -63,8 +64,8 @@ const failedState: UploadState = {
 };
 
 type TestController = SharedDriveUploadController & {
-  snapshots: jest.MockedFunction<SharedDriveUploadController['snapshots']>;
-  subscribe: jest.MockedFunction<SharedDriveUploadController['subscribe']>;
+  snapshots: MockedFunction<SharedDriveUploadController['snapshots']>;
+  subscribe: MockedFunction<SharedDriveUploadController['subscribe']>;
 };
 
 type CreateControllerResult = {controller: TestController; setState: (nextState: UploadState | null) => void};
@@ -74,20 +75,20 @@ const createController = (state: UploadState | null = null): CreateControllerRes
     return undefined;
   };
   const controller: TestController = {
-    snapshots: jest.fn(scope => {
+    snapshots: fn(scope => {
       return scope === conversationQualifiedIdString && currentState ? [currentState] : [];
     }),
-    subscribe: jest.fn(listener => {
+    subscribe: fn(listener => {
       notify = listener;
-      return jest.fn();
+      return fn();
     }),
-    upload: jest.fn(),
-    updateRefresh: jest.fn(),
-    cancel: jest.fn(),
-    retryUpload: jest.fn(),
-    retryPublish: jest.fn(),
-    discard: jest.fn(),
-    retryDiscard: jest.fn(),
+    upload: fn(),
+    updateRefresh: fn(),
+    cancel: fn(),
+    retryUpload: fn(),
+    retryPublish: fn(),
+    discard: fn(),
+    retryDiscard: fn(),
   };
 
   return {
@@ -103,7 +104,7 @@ const renderTabs = (
   controller: SharedDriveUploadController,
   isUploadStatusIndicatorEnabled = true,
   dismissedUpload: Maybe<DismissedUpload> = Maybe.nothing<DismissedUpload>(),
-  onIndexChange: (index: number) => void = jest.fn(),
+  onIndexChange: (index: number) => void = fn(),
   activeTabIndex = 0,
   themeId = THEME_ID.DEFAULT,
 ): RenderResult => {

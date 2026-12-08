@@ -18,6 +18,7 @@
  */
 
 import {fireEvent, render} from '@testing-library/react';
+import {fn, restoreAllMocks, spyOn, type MockedFunction, type MockInstance} from '@vitest/spy';
 import type {ComponentProps} from 'react';
 import {CONVERSATION_CELLS_STATE} from '../../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
@@ -48,7 +49,7 @@ const rootProviderWrapper = createRootProviderWrapperForTest(
 function createMemberMessage(systemType: SystemMessageType, users?: User[]): MemberMessageEntity {
   const message = new MemberMessageEntity(translateForTest);
   message.memberMessageType = systemType;
-  const actor = generateUser();
+  const actor = generateUser(undefined, {assets: []});
   message.user(actor);
   if (users) {
     message.userIds(
@@ -75,7 +76,7 @@ const createBaseProps = (
   return {
     conversation,
     message,
-    cancelPendingReadReceiptsForConversation: jest.fn(),
+    cancelPendingReadReceiptsForConversation: fn(),
     selfId: {id: createUuid(), domain: 'test.wire.link'},
     isFocused: false,
     isSelfTemporaryGuest: false,
@@ -84,32 +85,32 @@ const createBaseProps = (
     hideHeader: false,
     hasReadReceiptsTurnedOn: false,
     isHighlighted: false,
-    handleFocus: jest.fn(),
-    handleArrowKeyDown: jest.fn(),
-    setMsgElementsFocusable: jest.fn(),
-    onClickAvatar: jest.fn(),
-    onClickImage: jest.fn(),
-    onClickInvitePeople: jest.fn(),
-    onClickReactionDetails: jest.fn(),
-    onClickMessage: jest.fn(),
-    onClickTimestamp: jest.fn(),
-    onClickParticipants: jest.fn(),
-    onClickDetails: jest.fn(),
-    onClickResetSession: jest.fn(),
-    onClickCancelRequest: jest.fn(),
+    handleFocus: fn(),
+    handleArrowKeyDown: fn(),
+    setMsgElementsFocusable: fn(),
+    onClickAvatar: fn(),
+    onClickImage: fn(),
+    onClickInvitePeople: fn(),
+    onClickReactionDetails: fn(),
+    onClickMessage: fn(),
+    onClickTimestamp: fn(),
+    onClickParticipants: fn(),
+    onClickDetails: fn(),
+    onClickResetSession: fn(),
+    onClickCancelRequest: fn(),
     messageRepository: {
-      getMessageInConversationById: jest.fn(),
-      getMessageInConversationByReplacementId: jest.fn(),
-      ensureMessageSender: jest.fn(),
-      sendButtonAction: jest.fn(),
-      sendTextWithLinkPreview: jest.fn(),
-      retryUploadFile: jest.fn(),
-      toggleReaction: jest.fn(),
+      getMessageInConversationById: fn(),
+      getMessageInConversationByReplacementId: fn(),
+      ensureMessageSender: fn(),
+      sendButtonAction: fn(),
+      sendTextWithLinkPreview: fn(),
+      retryUploadFile: fn(),
+      toggleReaction: fn(),
     } as any,
-    loadUsersByIdsFromDb: jest.fn().mockResolvedValue([]),
+    loadUsersByIdsFromDb: fn().mockResolvedValue([]),
     messageActions: {
-      deleteMessage: jest.fn(),
-      deleteMessageEveryone: jest.fn(),
+      deleteMessage: fn(),
+      deleteMessageEveryone: fn(),
     },
     isMsgElementsFocusable: false,
   };
@@ -126,7 +127,9 @@ describe('MessageWrapper', () => {
       );
       conversation.cellsState(CONVERSATION_CELLS_STATE.READY);
 
-      const message = createMemberMessage(SystemMessageType.CONVERSATION_CREATE, [generateUser()]);
+      const message = createMemberMessage(SystemMessageType.CONVERSATION_CREATE, [
+        generateUser(undefined, {assets: []}),
+      ]);
       const props = createBaseProps(conversation, message);
 
       const {getByTitle} = render(withTheme(<MessageWrapper {...props} />), {wrapper: rootProviderWrapper});
@@ -143,7 +146,9 @@ describe('MessageWrapper', () => {
       );
       conversation.cellsState(CONVERSATION_CELLS_STATE.PENDING);
 
-      const message = createMemberMessage(SystemMessageType.CONVERSATION_CREATE, [generateUser()]);
+      const message = createMemberMessage(SystemMessageType.CONVERSATION_CREATE, [
+        generateUser(undefined, {assets: []}),
+      ]);
       const props = createBaseProps(conversation, message);
 
       const {getByTitle} = render(withTheme(<MessageWrapper {...props} />), {wrapper: rootProviderWrapper});
@@ -160,7 +165,9 @@ describe('MessageWrapper', () => {
       );
       conversation.cellsState(CONVERSATION_CELLS_STATE.DISABLED);
 
-      const message = createMemberMessage(SystemMessageType.CONVERSATION_CREATE, [generateUser()]);
+      const message = createMemberMessage(SystemMessageType.CONVERSATION_CREATE, [
+        generateUser(undefined, {assets: []}),
+      ]);
       const props = createBaseProps(conversation, message);
 
       const {queryByText} = render(withTheme(<MessageWrapper {...props} />), {wrapper: rootProviderWrapper});
@@ -178,7 +185,9 @@ describe('MessageWrapper', () => {
       conversation.cellsState(CONVERSATION_CELLS_STATE.READY);
       conversation.isGuest(true);
 
-      const message = createMemberMessage(SystemMessageType.CONVERSATION_CREATE, [generateUser()]);
+      const message = createMemberMessage(SystemMessageType.CONVERSATION_CREATE, [
+        generateUser(undefined, {assets: []}),
+      ]);
       const props = createBaseProps(conversation, message);
 
       const {getByTitle} = render(withTheme(<MessageWrapper {...props} />), {wrapper: rootProviderWrapper});
@@ -198,7 +207,9 @@ describe('MessageWrapper', () => {
       conversation.cellsState(CONVERSATION_CELLS_STATE.READY);
       conversation.globalMessageTimer(60000);
 
-      const message = createMemberMessage(SystemMessageType.CONVERSATION_CREATE, [generateUser()]);
+      const message = createMemberMessage(SystemMessageType.CONVERSATION_CREATE, [
+        generateUser(undefined, {assets: []}),
+      ]);
       const props = createBaseProps(conversation, message);
 
       const {getByText} = render(withTheme(<MessageWrapper {...props} />), {wrapper: rootProviderWrapper});
@@ -216,7 +227,9 @@ describe('MessageWrapper', () => {
       conversation.cellsState(CONVERSATION_CELLS_STATE.DISABLED);
       conversation.globalMessageTimer(0);
 
-      const message = createMemberMessage(SystemMessageType.CONVERSATION_CREATE, [generateUser()]);
+      const message = createMemberMessage(SystemMessageType.CONVERSATION_CREATE, [
+        generateUser(undefined, {assets: []}),
+      ]);
       const props = createBaseProps(conversation, message);
 
       const {getByText} = render(withTheme(<MessageWrapper {...props} />), {wrapper: rootProviderWrapper});
@@ -234,7 +247,9 @@ describe('MessageWrapper', () => {
       conversation.cellsState(CONVERSATION_CELLS_STATE.DISABLED);
       conversation.globalMessageTimer(60000);
 
-      const message = createMemberMessage(SystemMessageType.CONVERSATION_CREATE, [generateUser()]);
+      const message = createMemberMessage(SystemMessageType.CONVERSATION_CREATE, [
+        generateUser(undefined, {assets: []}),
+      ]);
       const props = createBaseProps(conversation, message);
 
       const {queryByText} = render(withTheme(<MessageWrapper {...props} />), {wrapper: rootProviderWrapper});
@@ -252,7 +267,9 @@ describe('MessageWrapper', () => {
       conversation.cellsState(CONVERSATION_CELLS_STATE.PENDING);
       conversation.globalMessageTimer(60000);
 
-      const message = createMemberMessage(SystemMessageType.CONVERSATION_CREATE, [generateUser()]);
+      const message = createMemberMessage(SystemMessageType.CONVERSATION_CREATE, [
+        generateUser(undefined, {assets: []}),
+      ]);
       const props = createBaseProps(conversation, message);
 
       const {getByText, getByTitle} = render(withTheme(<MessageWrapper {...props} />), {wrapper: rootProviderWrapper});
@@ -264,12 +281,10 @@ describe('MessageWrapper', () => {
 
   describe('Mark as unread context menu entry', () => {
     type RenderContentMessageResult = ReturnType<typeof render> & {
-      readonly isFeatureToggleEnabledForTest: jest.MockedFunction<
-        (featureToggleName: StartupFeatureToggleName) => boolean
-      >;
-      readonly cancelPendingReadReceiptsForConversation: jest.MockedFunction<(conversation: Conversation) => void>;
+      readonly isFeatureToggleEnabledForTest: MockedFunction<(featureToggleName: StartupFeatureToggleName) => boolean>;
+      readonly cancelPendingReadReceiptsForConversation: MockedFunction<(conversation: Conversation) => void>;
       readonly conversation: Conversation;
-      readonly markUnreadFrom: jest.SpiedFunction<Conversation['markUnreadFrom']>;
+      readonly markUnreadFrom: MockInstance<Conversation['markUnreadFrom']>;
       readonly message: ContentMessageEntity;
       readonly actionOrder: string[];
     };
@@ -283,15 +298,15 @@ describe('MessageWrapper', () => {
       );
       const message = new ContentMessageEntity(createUuid(), translateForTest);
       message.timestamp(1_000);
-      message.user(generateUser());
+      message.user(generateUser(undefined, {assets: []}));
       message.addAsset(new Text(createUuid(), 'hello'));
       const actionOrder: string[] = [];
       const markUnreadFromOriginal = conversation.markUnreadFrom.bind(conversation);
-      const markUnreadFrom = jest.spyOn(conversation, 'markUnreadFrom').mockImplementation(selectedMessage => {
+      const markUnreadFrom = spyOn(conversation, 'markUnreadFrom').mockImplementation(selectedMessage => {
         actionOrder.push('mark unread');
         markUnreadFromOriginal(selectedMessage);
       });
-      const cancelPendingReadReceiptsForConversation = jest.fn((conversationToCancel: Conversation): void => {
+      const cancelPendingReadReceiptsForConversation = fn((conversationToCancel: Conversation): void => {
         expect(conversationToCancel).toBe(conversation);
         actionOrder.push('cancel pending receipts');
       });
@@ -301,7 +316,7 @@ describe('MessageWrapper', () => {
         isFocused: true,
       };
 
-      const isFeatureToggleEnabledForTest = jest.fn((featureToggleName: StartupFeatureToggleName): boolean => {
+      const isFeatureToggleEnabledForTest = fn((featureToggleName: StartupFeatureToggleName): boolean => {
         return isMarkAsUnreadEnabled === true && featureToggleName === markAsUnreadFeatureToggleName;
       });
 
@@ -329,7 +344,7 @@ describe('MessageWrapper', () => {
     }
 
     afterEach(() => {
-      jest.restoreAllMocks();
+      restoreAllMocks();
     });
 
     it('marks the conversation as unread from the message when the entry is clicked', () => {

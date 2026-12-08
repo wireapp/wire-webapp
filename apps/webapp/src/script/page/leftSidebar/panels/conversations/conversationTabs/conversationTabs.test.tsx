@@ -19,6 +19,7 @@
 
 import {render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {fn, spyOn} from '@vitest/spy';
 import ko from 'knockout';
 import {container} from 'tsyringe';
 
@@ -45,7 +46,7 @@ import {SidebarTabs} from '../useSidebarStore';
 const internalEnvironmentUrl = 'https://app.wire.com';
 const conversationRepository = {
   conversationLabelRepository: {
-    getLabelConversations: jest.fn().mockReturnValue([]),
+    getLabelConversations: fn().mockReturnValue([]),
     labels: ko.observableArray([]),
   } as unknown as ConversationLabelRepository,
 } as unknown as ConversationRepository;
@@ -71,7 +72,7 @@ function withTranslationStrings(
 
 function withInternalEnvironment(testFunction: TranslationTestFunction): IsolatedTranslationTestFunction {
   return async function runInternalEnvironmentTest(): Promise<void> {
-    const environmentSpy = jest.spyOn(Environment, 'getWebEnvironment').mockReturnValue({
+    const environmentSpy = spyOn(Environment, 'getWebEnvironment').mockReturnValue({
       isDev: false,
       isEdge: false,
       isInternal: true,
@@ -81,7 +82,7 @@ function withInternalEnvironment(testFunction: TranslationTestFunction): Isolate
       isStaging: false,
       name: 'Internal Environment',
     });
-    const dataDogSpy = jest.spyOn(DataDog, 'isDataDogEnabled').mockReturnValue(true);
+    const dataDogSpy = spyOn(DataDog, 'isDataDogEnabled').mockReturnValue(true);
 
     try {
       await testFunction();
@@ -98,9 +99,9 @@ function withTeamCreationEnabled(testFunction: TranslationTestFunction): Isolate
     const teamState = container.resolve(TeamState);
     const originalVersion = core.backendFeatures.version;
     core.backendFeatures.version = 7;
-    const isInTeamSpy = jest.spyOn(teamState, 'isInTeam').mockReturnValue(false);
+    const isInTeamSpy = spyOn(teamState, 'isInTeam').mockReturnValue(false);
     const realConfig = Config.getConfig();
-    const configSpy = jest.spyOn(Config, 'getConfig').mockReturnValue({
+    const configSpy = spyOn(Config, 'getConfig').mockReturnValue({
       ...realConfig,
       FEATURE: {...realConfig.FEATURE, ENABLE_TEAM_CREATION: true},
       MIN_TEAM_CREATION_SUPPORTED_API_VERSION: 7,
@@ -132,9 +133,9 @@ function renderConversationTabs(
           channelConversations={[]}
           draftConversations={[]}
           conversationRepository={conversationRepository}
-          onChangeTab={jest.fn()}
+          onChangeTab={fn()}
           currentTab={SidebarTabs.RECENT}
-          onClickPreferences={jest.fn()}
+          onClickPreferences={fn()}
           showNotificationsBadge={false}
           selfUser={selfUser}
         />,

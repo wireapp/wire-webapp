@@ -17,6 +17,7 @@
  *
  */
 
+import {restoreAllMocks, spyOn} from '@vitest/spy';
 import {fireEvent, waitFor} from '@testing-library/react';
 import {ClientClassification} from '../../apiClient/client/clientClassification';
 import {ClientType} from '../../apiClient/client/clientType';
@@ -38,16 +39,17 @@ const queries = [
 describe('ClientList device-limit recovery', () => {
   const originalUrl = window.location.href;
   afterEach(() => {
+    restoreAllMocks();
     window.history.replaceState({}, '', originalUrl);
   });
 
   it.each(queries)('continues after device removal with the original request (%s)', async query => {
     window.history.replaceState({}, '', `#${ROUTE.CLIENTS}${query}`);
     const push = spyOn(history, 'pushState');
-    spyOn(actionRoot.clientAction, 'doRemoveClient').and.returnValue(() => {
+    spyOn(actionRoot.clientAction, 'doRemoveClient').mockReturnValue(() => {
       return Promise.resolve();
     });
-    spyOn(actionRoot.clientAction, 'doInitializeClient').and.returnValue(() => {
+    spyOn(actionRoot.clientAction, 'doInitializeClient').mockReturnValue(() => {
       return Promise.resolve();
     });
     const store = mockStoreFactory()({

@@ -17,6 +17,8 @@
  */
 
 import {$convertFromMarkdownString} from '@lexical/markdown';
+import {fn, type Mock} from '@vitest/spy';
+
 import {$createMentionNode} from './nodes/mentionNode';
 import {LexicalEditor, $createParagraphNode, $createTextNode, $getRoot, KEY_ENTER_COMMAND} from 'lexical';
 import {noop} from 'noop-esm';
@@ -34,6 +36,13 @@ import {RichTextEditor} from './richTextEditor';
 
 import {markdownTransformers} from './utils/markdownTransformers';
 
+type TestTimerApi = Pick<
+  typeof jest,
+  'useFakeTimers' | 'runOnlyPendingTimers' | 'useRealTimers' | 'advanceTimersByTime'
+>;
+
+const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
+
 type RichTextEditorTestOptions = {
   readonly disableMessagePreprocessing: boolean;
   readonly mentionCandidates: readonly User[];
@@ -43,9 +52,9 @@ type RichTextEditorTestOptions = {
 
 type RichTextEditorTestFixture = {
   readonly editor: LexicalEditor;
-  readonly onUpdate: jest.Mock<void, [MessageContent]>;
-  readonly onSend: jest.Mock<void, []>;
-  readonly saveDraftState: jest.Mock<void, [string, string, string | undefined]>;
+  readonly onUpdate: Mock<(...invocationArguments: [MessageContent]) => void>;
+  readonly onSend: Mock<(...invocationArguments: []) => void>;
+  readonly saveDraftState: Mock<(...invocationArguments: [string, string, string | undefined]) => void>;
 };
 
 type RichTextEditorTestFunction = () => void;
@@ -67,26 +76,26 @@ function createTestUser(userName: string): User {
 
 function withFakeTimers(testFunction: RichTextEditorTestFunction): RichTextEditorTestFunction {
   return function (): void {
-    jest.useFakeTimers();
+    testTimerApi.useFakeTimers();
 
     try {
       testFunction();
     } finally {
-      jest.runOnlyPendingTimers();
-      jest.useRealTimers();
+      testTimerApi.runOnlyPendingTimers();
+      testTimerApi.useRealTimers();
     }
   };
 }
 
 function withAsyncFakeTimers(testFunction: AsyncRichTextEditorTestFunction): AsyncRichTextEditorTestFunction {
   return async function (): Promise<void> {
-    jest.useFakeTimers();
+    testTimerApi.useFakeTimers();
 
     try {
       await testFunction();
     } finally {
-      jest.runOnlyPendingTimers();
-      jest.useRealTimers();
+      testTimerApi.runOnlyPendingTimers();
+      testTimerApi.useRealTimers();
     }
   };
 }
@@ -94,9 +103,9 @@ function withAsyncFakeTimers(testFunction: AsyncRichTextEditorTestFunction): Asy
 function renderRichTextEditor(
   richTextEditorTestOptions: RichTextEditorTestOptions = defaultRichTextEditorTestOptions,
 ): Result<RichTextEditorTestFixture, Error> {
-  const onUpdate = jest.fn<void, [MessageContent]>();
-  const onSend = jest.fn<void, []>();
-  const saveDraftState = jest.fn<void, [string, string, string | undefined]>();
+  const onUpdate = fn<(...invocationArguments: [MessageContent]) => void>();
+  const onSend = fn<(...invocationArguments: []) => void>();
+  const saveDraftState = fn<(...invocationArguments: [string, string, string | undefined]) => void>();
   let capturedEditor: Maybe<LexicalEditor> = Maybe.nothing();
 
   function captureEditor(editor: LexicalEditor): void {
@@ -194,7 +203,7 @@ describe('RichTextEditor', () => {
       });
 
       act(() => {
-        jest.advanceTimersByTime(800);
+        testTimerApi.advanceTimersByTime(800);
       });
 
       expect(fixture.saveDraftState).toHaveBeenLastCalledWith(
@@ -225,7 +234,7 @@ describe('RichTextEditor', () => {
       });
 
       act(() => {
-        jest.advanceTimersByTime(800);
+        testTimerApi.advanceTimersByTime(800);
       });
 
       expect(fixture.saveDraftState).toHaveBeenLastCalledWith(
@@ -258,7 +267,7 @@ describe('RichTextEditor', () => {
       });
 
       act(() => {
-        jest.advanceTimersByTime(800);
+        testTimerApi.advanceTimersByTime(800);
       });
 
       expect(fixture.saveDraftState).toHaveBeenLastCalledWith(
@@ -286,7 +295,7 @@ describe('RichTextEditor', () => {
       });
 
       await act(async () => {
-        jest.advanceTimersByTime(800);
+        testTimerApi.advanceTimersByTime(800);
         await Promise.resolve();
       });
 

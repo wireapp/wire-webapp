@@ -18,6 +18,8 @@
  */
 
 import {act, fireEvent, render, waitFor, screen} from '@testing-library/react';
+import {restoreAllMocks, spyOn} from '@vitest/spy';
+
 import {ClientType} from '../../../apiClient/client/clientType';
 import {BackendError} from '../../../apiClient/http/backendError';
 import {BackendErrorLabel} from '../../../apiClient/http/backendErrorLabel';
@@ -46,7 +48,11 @@ import {
 } from '../../../page/testSupport/rootContextTestSupport';
 import {translateForTest} from '../../../util/test/translateForTest';
 
+const configurationSource: {readonly getConfig: () => RecursivePartial<Configuration>} = Config;
+
 describe('Login', () => {
+  afterEach(restoreAllMocks);
+
   const originalUrl = window.location.href;
   afterEach(() => {
     window.history.replaceState({}, '', originalUrl);
@@ -56,16 +62,18 @@ describe('Login', () => {
     const query = '?client_id=client&scope=read%3Aself&state=a%2Bb&code_challenge=challenge&code_challenge_method=S256';
     if (isOAuth) {
       window.history.replaceState({}, '', `#${ROUTE.PASSWORD_LOGIN}${query}`);
-      spyOn(actionRoot.authAction, 'doInit').and.returnValue(() => {
+      spyOn(actionRoot.authAction, 'doInit').mockReturnValue(() => {
         return Promise.reject(new Error('No existing session'));
       });
     }
-    const historyPushSpy = spyOn(history, 'pushState');
+    const historyPushSpy = spyOn(history, 'pushState').mockImplementation(() => {
+      return undefined;
+    });
 
     const email = 'email@mail.com';
     const password = 'password';
 
-    spyOn(actionRoot.authAction, 'doLogin').and.returnValue(() => {
+    spyOn(actionRoot.authAction, 'doLogin').mockReturnValue(() => {
       return Promise.resolve();
     });
 
@@ -94,12 +102,14 @@ describe('Login', () => {
   });
 
   it('redirects to client deletion page if max devices is reached', async () => {
-    const historyPushSpy = spyOn(history, 'pushState');
+    const historyPushSpy = spyOn(history, 'pushState').mockImplementation(() => {
+      return undefined;
+    });
 
     const email = 'email@mail.com';
     const password = 'password';
 
-    spyOn(actionRoot.authAction, 'doLogin').and.returnValue(() => {
+    spyOn(actionRoot.authAction, 'doLogin').mockReturnValue(() => {
       return Promise.reject(
         new BackendError('Too many clients', BackendErrorLabel.TOO_MANY_CLIENTS, StatusCodes.NOT_FOUND),
       );
@@ -126,12 +136,14 @@ describe('Login', () => {
   });
 
   it('successfully logs in with handle', async () => {
-    const historyPushSpy = spyOn(history, 'pushState');
+    const historyPushSpy = spyOn(history, 'pushState').mockImplementation(() => {
+      return undefined;
+    });
 
     const handle = 'extra-long-handle-with-special-characters...';
     const password = 'password';
 
-    spyOn(actionRoot.authAction, 'doLogin').and.returnValue(() => {
+    spyOn(actionRoot.authAction, 'doLogin').mockReturnValue(() => {
       return Promise.resolve();
     });
 
@@ -163,8 +175,8 @@ describe('Login', () => {
     );
     const authErrorTransitions: (Error | null)[] = [];
 
-    spyOn(Runtime, 'isDesktopApp').and.returnValue(true);
-    spyOn(actionRoot.authAction, 'doLogin').and.returnValue(async (dispatch: ThunkDispatch): Promise<void> => {
+    spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
+    spyOn(actionRoot.authAction, 'doLogin').mockReturnValue(async (dispatch: ThunkDispatch): Promise<void> => {
       dispatch(AuthActionCreator.startLogin());
       dispatch(AuthActionCreator.failedLogin(invalidCredentialsError));
       throw invalidCredentialsError;
@@ -201,10 +213,12 @@ describe('Login', () => {
       new Error('Failed to open the CoreCrypto database'),
     );
     let loginAttempts = 0;
-    const historyPushSpy = spyOn(history, 'pushState');
+    const historyPushSpy = spyOn(history, 'pushState').mockImplementation(() => {
+      return undefined;
+    });
 
-    spyOn(Runtime, 'isDesktopApp').and.returnValue(true);
-    const doLogin = spyOn(actionRoot.authAction, 'doLogin').and.returnValue(
+    spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
+    const doLogin = spyOn(actionRoot.authAction, 'doLogin').mockReturnValue(
       async (dispatch: ThunkDispatch): Promise<void> => {
         dispatch(AuthActionCreator.startLogin());
         loginAttempts += 1;
@@ -261,7 +275,7 @@ describe('Login', () => {
 
   describe('with account registration and SSO disabled', () => {
     it('hides the back button', () => {
-      spyOn<{getConfig: () => RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
+      spyOn(configurationSource, 'getConfig').mockReturnValue({
         FEATURE: {
           ENABLE_ACCOUNT_REGISTRATION: false,
           ENABLE_DOMAIN_DISCOVERY: false,
@@ -277,7 +291,7 @@ describe('Login', () => {
 
   describe('with account registration enabled', () => {
     it('shows the back button', () => {
-      spyOn<{getConfig: () => RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
+      spyOn(configurationSource, 'getConfig').mockReturnValue({
         FEATURE: {
           ENABLE_ACCOUNT_REGISTRATION: true,
         },
@@ -297,15 +311,15 @@ describe.each([
   const originalUrl = window.location.href;
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    restoreAllMocks();
     window.history.replaceState({}, '', originalUrl);
   });
 
   it('routes a direct OAuth login request to the enterprise entry with its query intact', async () => {
     window.history.replaceState({}, '', `#/login/${query}`);
-    jest.spyOn(authHelpers, 'getEnterpriseLoginV2FF').mockReturnValue(true);
-    const replace = jest.spyOn(history, 'replaceState').mockReturnValue(undefined);
-    jest.spyOn(actionRoot.authAction, 'doInit').mockReturnValue(() => {
+    spyOn(authHelpers, 'getEnterpriseLoginV2FF').mockReturnValue(true);
+    const replace = spyOn(history, 'replaceState').mockReturnValue(undefined);
+    spyOn(actionRoot.authAction, 'doInit').mockReturnValue(() => {
       return Promise.reject(new Error('No existing session'));
     });
     mountComponentWithRootProvider({
@@ -326,16 +340,16 @@ describe.each([
 
   it('preserves OAuth when an existing session reaches the device limit', async () => {
     window.history.replaceState({}, '', `#/login/${query}`);
-    jest.spyOn(authHelpers, 'getEnterpriseLoginV2FF').mockReturnValue(true);
-    jest.spyOn(actionRoot.authAction, 'doInit').mockReturnValue(() => {
+    spyOn(authHelpers, 'getEnterpriseLoginV2FF').mockReturnValue(true);
+    spyOn(actionRoot.authAction, 'doInit').mockReturnValue(() => {
       return Promise.resolve();
     });
-    jest.spyOn(actionRoot.clientAction, 'doInitializeClient').mockReturnValue(() => {
+    spyOn(actionRoot.clientAction, 'doInitializeClient').mockReturnValue(() => {
       return Promise.reject(
         new BackendError('Too many clients', BackendErrorLabel.TOO_MANY_CLIENTS, StatusCodes.FORBIDDEN),
       );
     });
-    const push = jest.spyOn(history, 'pushState').mockReturnValue(undefined);
+    const push = spyOn(history, 'pushState').mockReturnValue(undefined);
     mountComponentWithRootProvider({
       component: <Login />,
       rootProviderWrapperForTest: createRootProviderWrapperForTest(
@@ -354,11 +368,11 @@ describe.each([
 
   it('keeps the password step accessible after enterprise email discovery', async () => {
     window.history.replaceState({}, '', `#${ROUTE.PASSWORD_LOGIN}${query}`);
-    jest.spyOn(authHelpers, 'getEnterpriseLoginV2FF').mockReturnValue(true);
-    const init = jest.spyOn(actionRoot.authAction, 'doInit').mockReturnValue(() => {
+    spyOn(authHelpers, 'getEnterpriseLoginV2FF').mockReturnValue(true);
+    const init = spyOn(actionRoot.authAction, 'doInit').mockReturnValue(() => {
       return Promise.resolve();
     });
-    const initializeClient = jest.spyOn(actionRoot.clientAction, 'doInitializeClient').mockReturnValue(() => {
+    const initializeClient = spyOn(actionRoot.clientAction, 'doInitializeClient').mockReturnValue(() => {
       return Promise.reject(new Error('No existing session'));
     });
 
