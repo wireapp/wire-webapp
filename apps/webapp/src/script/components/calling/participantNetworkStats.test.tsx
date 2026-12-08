@@ -1,7 +1,8 @@
+import {beforeAll, describe, expect, it, vi} from 'vitest';
+
 import {setStrings, setLocale} from '../../util/localizerUtil/translate';
 import {act, render, screen, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {vi} from 'vitest';
 import {useState, type ReactNode} from 'react';
 import type {NetworkQualityInterval} from '../../repositories/calling/networkQualityInterval';
 import {ParticipantNetworkStats, ParticipantNetworkStatsProvider} from './participantNetworkStats';
