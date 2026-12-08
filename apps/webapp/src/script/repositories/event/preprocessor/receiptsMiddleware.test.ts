@@ -64,7 +64,12 @@ function buildReadReceiptMiddleware(): ReadReceiptMiddlewareFixture {
   const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
   return [
-    new ReceiptsMiddleware(eventService as unknown as EventService, {} as any, selfUser, fireAndForgetInvoker),
+    new ReceiptsMiddleware(
+      eventService as unknown as EventService,
+      {getConversationById: jest.fn().mockResolvedValue(undefined)} as unknown as ConversationRepository,
+      selfUser,
+      fireAndForgetInvoker,
+    ),
     {eventService, selfUser, fireAndForgetInvoker},
   ] as const;
 }
@@ -75,7 +80,9 @@ describe('ReceiptsMiddleware', () => {
       [CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_TYPE.REGULAR, true],
       [CONVERSATION_PROTOCOL.MIXED, CONVERSATION_TYPE.REGULAR, false],
       [CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.REGULAR, false],
-      [CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.ONE_TO_ONE, true],
+      [CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.ONE_TO_ONE, false],
+      [CONVERSATION_PROTOCOL.MIXED, CONVERSATION_TYPE.ONE_TO_ONE, false],
+      [CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_TYPE.ONE_TO_ONE, true],
     ])('sets receipt expectations for protocol %s and type %s', async (protocol, type, expected) => {
       const conversation = new Conversation('conversation', '', protocol, translateForTest);
       conversation.type(type);
@@ -98,6 +105,58 @@ describe('ReceiptsMiddleware', () => {
       await middleware.processEvent(event as IncomingEvent);
 
       expect(event.data.expects_read_confirmation).toBe(expected);
+    });
+
+    it.each([
+      [CONVERSATION_PROTOCOL.PROTEUS, StatusType.SEEN, true],
+      [CONVERSATION_PROTOCOL.MIXED, StatusType.SEEN, false],
+      [CONVERSATION_PROTOCOL.MLS, StatusType.SEEN, false],
+      [CONVERSATION_PROTOCOL.MLS, StatusType.DELIVERED, true],
+    ])('processes confirmation for protocol %s and status %s: %s', async (protocol, status, expected) => {
+      const conversation = new Conversation('conversation', 'example.com', protocol, translateForTest);
+      conversation.type(CONVERSATION_TYPE.ONE_TO_ONE);
+      const repository = {
+        getConversationById: jest.fn().mockResolvedValue(conversation),
+      } as unknown as ConversationRepository;
+      const eventService = {loadEvents: jest.fn().mockResolvedValue([])};
+      const middleware = new ReceiptsMiddleware(
+        eventService as unknown as EventService,
+        repository,
+        new User('self', '', translateForTest),
+        createExecutingFireAndForgetInvokerForTest(),
+      );
+      const event = createConfirmationEvent(status);
+      event.qualified_conversation = conversation.qualifiedId;
+
+      await middleware.processEvent(event);
+
+      expect(eventService.loadEvents).toHaveBeenCalledTimes(expected ? 1 : 0);
+      if (status === StatusType.SEEN) {
+        expect(repository.getConversationById).toHaveBeenCalledWith(conversation.qualifiedId);
+      }
+    });
+
+    it('preserves a Proteus one-to-one sender opting out of read receipts', async () => {
+      const conversation = new Conversation('conversation', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
+      conversation.type(CONVERSATION_TYPE.ONE_TO_ONE);
+      const repository = {
+        getConversationById: jest.fn().mockResolvedValue(conversation),
+      } as unknown as ConversationRepository;
+      const middleware = new ReceiptsMiddleware(
+        {} as EventService,
+        repository,
+        new User('self', '', translateForTest),
+        createExecutingFireAndForgetInvokerForTest(),
+      );
+      const event = {
+        conversation: conversation.id,
+        type: ClientEvent.CONVERSATION.MESSAGE_ADD,
+        data: {expects_read_confirmation: false},
+      };
+
+      await middleware.processEvent(event as IncomingEvent);
+
+      expect(event.data.expects_read_confirmation).toBe(false);
     });
 
     it('ignores read receipt for which original message is not found', async () => {

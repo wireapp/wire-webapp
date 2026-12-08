@@ -74,12 +74,6 @@ describe('browser API-client platform', () => {
     expect(browserPlatform.websocket.bufferToString(messageBytes.buffer)).toBe('\u00c3\u00a9');
   });
 
-  it('computes the existing base64 MD5 checksum', () => {
-    const assetBytes = new Uint8Array([8, 8]);
-
-    expect(browserPlatform.buffer.base64MD5FromBuffer(assetBytes.buffer)).toBe('w+7NCDwPSCf1JgWbA7deTA==');
-  });
-
   it('assembles multipart bytes in a browser Blob', async () => {
     const assetBytes = new Uint8Array([0, 128, 255]);
     const multipartBody = browserPlatform.buffer.concatToBuffer('header\r\n', assetBytes, '\r\nfooter');

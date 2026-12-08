@@ -17,18 +17,7 @@
  *
  */
 
-import {base64MD5FromBuffer, bufferToString, concatToBuffer} from './buffer';
-
-describe('"base64MD5FromBuffer"', () => {
-  it('can generate base64 encoded md5 hash from buffer', () => {
-    const size = 8;
-    const array = new Uint8Array([size, size]);
-    const base64Result = base64MD5FromBuffer(array.buffer);
-    const base64Expected = 'w+7NCDwPSCf1JgWbA7deTA==';
-
-    expect(base64Result).toBe(base64Expected);
-  });
-});
+import {bufferToString, concatToBuffer} from './buffer';
 
 describe('"bufferToString"', () => {
   it('converts an ArrayBuffer to a string', () => {

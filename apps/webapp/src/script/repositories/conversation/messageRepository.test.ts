@@ -206,10 +206,31 @@ describe('MessageRepository', () => {
 
   describe('read receipts after migration', () => {
     it.each([
+      [CONVERSATION_PROTOCOL.PROTEUS, true],
+      [CONVERSATION_PROTOCOL.MIXED, false],
+      [CONVERSATION_PROTOCOL.MLS, false],
+    ])('requests read receipts for one-to-one pings with protocol %s: %s', async (protocol, expected) => {
+      const [messageRepository, {core, eventRepository, propertiesRepository}] =
+        await buildMessageRepository(translateForTest);
+      propertiesRepository.receiptMode(RECEIPT_MODE.ON);
+      const send = jest.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
+      jest.spyOn(eventRepository, 'injectEvent').mockResolvedValue(undefined);
+      const conversation = generateConversation(CONVERSATION_TYPE.ONE_TO_ONE);
+      ConversationMapper.updateProperties(conversation, {protocol});
+
+      await messageRepository.sendPing(conversation);
+
+      const [sendOptions] = requireValueForTest(send.mock.calls.at(0));
+      expect(sendOptions.payload.knock?.expectsReadConfirmation).toBe(expected);
+    });
+
+    it.each([
       [CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_TYPE.REGULAR, true],
       [CONVERSATION_PROTOCOL.MIXED, CONVERSATION_TYPE.REGULAR, false],
       [CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.REGULAR, false],
-      [CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.ONE_TO_ONE, true],
+      [CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.ONE_TO_ONE, false],
+      [CONVERSATION_PROTOCOL.MIXED, CONVERSATION_TYPE.ONE_TO_ONE, false],
+      [CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_TYPE.ONE_TO_ONE, true],
     ])('checks the current protocol %s and conversation type %s before sending', async (protocol, type, shouldSend) => {
       const [messageRepository] = await buildMessageRepository(translateForTest);
       const send = jest
