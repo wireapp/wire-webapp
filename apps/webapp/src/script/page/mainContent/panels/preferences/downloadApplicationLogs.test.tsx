@@ -17,7 +17,7 @@
  */
 
 import {isNull} from '@sindresorhus/is';
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {vi} from 'vitest';
 import {Maybe, task} from 'true-myth';

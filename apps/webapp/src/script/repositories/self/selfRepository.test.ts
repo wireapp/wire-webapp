@@ -41,10 +41,6 @@ import * as SelfSupportedProtocols from './selfSupportedProtocols/selfSupportedP
 import {Core} from '../../service/coreSingleton';
 import {createCoreTestFixture} from '../../util/test/createCoreTestFixture';
 
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'useRealTimers'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 let testFactory: TestFactory;
 let selfRepositoryForSubscriptionCleanup: SelfRepository | undefined;
 
@@ -136,11 +132,11 @@ describe('SelfRepository', () => {
   });
   describe('initialisePeriodicSelfSupportedProtocolsCheck', () => {
     beforeAll(() => {
-      testTimerApi.useFakeTimers();
+      vi.useFakeTimers();
     });
 
     afterAll(() => {
-      testTimerApi.useRealTimers();
+      vi.useRealTimers();
     });
 
     it.each([

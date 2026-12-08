@@ -17,7 +17,7 @@
  */
 
 import {assertNotNull} from '@sindresorhus/is';
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 import {ContentEditable} from '@lexical/react/LexicalContentEditable';
 import {LexicalComposer} from '@lexical/react/LexicalComposer';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';

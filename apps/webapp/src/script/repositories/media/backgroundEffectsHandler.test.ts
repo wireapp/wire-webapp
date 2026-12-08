@@ -35,10 +35,6 @@ function createBackgroundEffectsHandlerForTest(
   return new BackgroundEffectsHandler(controller, createFireAndForgetInvokerForTest());
 }
 
-type BackgroundEffectsTestTimers = Pick<typeof jest, 'useFakeTimers' | 'useRealTimers' | 'runOnlyPendingTimers'>;
-const backgroundEffectsTestTimers =
-  (globalThis as typeof globalThis & {readonly vi?: BackgroundEffectsTestTimers}).vi ?? jest;
-
 describe('BackgroundEffectsHandler', () => {
   let mockController: any;
   let mockStorage: any;
@@ -49,14 +45,14 @@ describe('BackgroundEffectsHandler', () => {
 
   afterEach(() => {
     try {
-      backgroundEffectsTestTimers.runOnlyPendingTimers();
+      vi.runOnlyPendingTimers();
     } finally {
       for (const unsubscribe of unsubscribeFromBackgroundEffects) {
         unsubscribe();
       }
       unsubscribeFromBackgroundEffects.clear();
       subscribeForTest.mockRestore();
-      backgroundEffectsTestTimers.useRealTimers();
+      vi.useRealTimers();
       if (originalMediaStream === undefined) {
         Reflect.deleteProperty(globalThis, 'MediaStream');
       } else {
@@ -67,7 +63,7 @@ describe('BackgroundEffectsHandler', () => {
   });
 
   beforeEach(() => {
-    backgroundEffectsTestTimers.useFakeTimers();
+    vi.useFakeTimers();
     vi.clearAllMocks();
     (loadBackgroundSource as Mock).mockReset();
     subscribeForTest = vi.spyOn(backgroundEffectsStore, 'subscribe').mockImplementation(listener => {

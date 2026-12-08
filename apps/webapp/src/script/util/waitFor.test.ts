@@ -20,21 +20,14 @@
 import {waitFor} from './waitFor';
 import {vi} from 'vitest';
 
-type TestTimerApi = Pick<
-  typeof jest,
-  'useFakeTimers' | 'advanceTimersByTime' | 'runAllTimers' | 'clearAllTimers' | 'useRealTimers'
->;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 describe('waitFor', () => {
   beforeEach(() => {
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
-    testTimerApi.clearAllTimers();
-    testTimerApi.useRealTimers();
+    vi.clearAllTimers();
+    vi.useRealTimers();
   });
 
   it('should resolve if condition is true', async () => {
@@ -52,7 +45,7 @@ describe('waitFor', () => {
     }, 100);
 
     const promise = waitFor(condition, 200, 50);
-    testTimerApi.advanceTimersByTime(101);
+    vi.advanceTimersByTime(101);
 
     const result = await promise;
     expect(result).toBe('hello');
@@ -62,7 +55,7 @@ describe('waitFor', () => {
     const condition = vi.fn().mockReturnValue(false);
 
     const promise = waitFor(condition, 50, 50);
-    testTimerApi.runAllTimers();
+    vi.runAllTimers();
 
     const result = await promise;
     expect(result).toBe(undefined);

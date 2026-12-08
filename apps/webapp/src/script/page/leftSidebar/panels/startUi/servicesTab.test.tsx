@@ -34,13 +34,9 @@ import {
 
 import {ServicesTab} from './servicesTab';
 
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'advanceTimersByTimeAsync' | 'useRealTimers'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 describe('ServicesTab', () => {
   it('reports a rejected search when the debounce callback runs', async () => {
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
     try {
       const searchError = new Error('Service search failed');
       const searchForServices = vi.fn().mockRejectedValue(searchError);
@@ -67,13 +63,13 @@ describe('ServicesTab', () => {
       expect(searchForServices).not.toHaveBeenCalled();
 
       await act(async () => {
-        await testTimerApi.advanceTimersByTimeAsync(300);
+        await vi.advanceTimersByTimeAsync(300);
       });
 
       expect(searchForServices).toHaveBeenCalledWith('calendar');
       await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker, [searchError]);
     } finally {
-      testTimerApi.useRealTimers();
+      vi.useRealTimers();
     }
   });
 });

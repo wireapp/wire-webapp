@@ -17,6 +17,8 @@
  *
  */
 
+import {vi} from 'vitest';
+
 import {RichProfileRepository} from '../../../src/script/repositories/user/richProfileRepository';
 import {createUuid} from '../../../src/script/util/uuid';
 
@@ -31,7 +33,7 @@ describe('RichProfileRepository', () => {
     it("fetches the user's rich profile if it is not already in cache", () => {
       const userId = createUuid();
       const response = [];
-      spyOn(richProfileRepository.apiClient.api.user, 'getRichInfo').and.returnValue(Promise.resolve(response));
+      vi.spyOn(richProfileRepository.apiClient.api.user, 'getRichInfo').mockReturnValue(Promise.resolve(response));
 
       return richProfileRepository.getUserRichProfile(userId).then(richProfile => {
         expect(richProfileRepository.apiClient.api.user.getRichInfo).toHaveBeenCalledTimes(1);

@@ -154,24 +154,22 @@ describe('TitleBar', () => {
     callingRepository = await testFactory.exposeCallingActors();
   });
 
-  type TestTimerApi = Pick<typeof jest, 'runOnlyPendingTimersAsync' | 'useFakeTimers' | 'useRealTimers'>;
-  const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
   let subscribeSpy: MockInstance<typeof amplify.subscribe> | undefined;
   let publishSpy: MockInstance<typeof amplify.publish> | undefined;
 
   beforeEach(() => {
     mockedUseMatchMedia.mockReset();
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterEach(async () => {
     try {
       cleanup();
       await act(async () => {
-        await testTimerApi.runOnlyPendingTimersAsync();
+        await vi.runOnlyPendingTimersAsync();
       });
     } finally {
-      testTimerApi.useRealTimers();
+      vi.useRealTimers();
 
       if (subscribeSpy !== undefined) {
         subscribeSpy.mockRestore();

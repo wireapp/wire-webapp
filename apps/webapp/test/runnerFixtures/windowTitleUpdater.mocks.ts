@@ -51,26 +51,13 @@ function createAppStateMock(
   return {...actualAppState, useAppState: vi.fn()};
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('amplify');
-  jest.doMock('tsyringe', () => {
-    return createTsyringeMock(jest.requireActual<typeof import('tsyringe')>('tsyringe'));
-  });
-  jest.doMock('../../src/script/util/componentUtil');
-  jest.doMock('../../src/script/util/logger', createLoggerMock);
-  jest.doMock('../../src/script/config', createConfigMock);
-  jest.doMock('../../src/script/page/useAppState', () => {
-    return createAppStateMock(jest.requireActual('../../src/script/page/useAppState'));
-  });
-} else {
-  vi.doMock('amplify', createAmplifyMockModule);
-  vi.doMock('tsyringe', async () => {
-    return createTsyringeMock(await vi.importActual<typeof import('tsyringe')>('tsyringe'));
-  });
-  vi.doMock('../../src/script/util/componentUtil');
-  vi.doMock('../../src/script/util/logger', createLoggerMock);
-  vi.doMock('../../src/script/config', createConfigMock);
-  vi.doMock('../../src/script/page/useAppState', async () => {
-    return createAppStateMock(await vi.importActual('../../src/script/page/useAppState'));
-  });
-}
+vi.doMock('amplify', createAmplifyMockModule);
+vi.doMock('tsyringe', async () => {
+  return createTsyringeMock(await vi.importActual<typeof import('tsyringe')>('tsyringe'));
+});
+vi.doMock('../../src/script/util/componentUtil');
+vi.doMock('../../src/script/util/logger', createLoggerMock);
+vi.doMock('../../src/script/config', createConfigMock);
+vi.doMock('../../src/script/page/useAppState', async () => {
+  return createAppStateMock(await vi.importActual('../../src/script/page/useAppState'));
+});

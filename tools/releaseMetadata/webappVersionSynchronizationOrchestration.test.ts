@@ -41,7 +41,7 @@ type SynchronizationHarness = {
 };
 
 function createPackageDocument(version: string): Readonly<Record<string, unknown>> {
-  return {name: '@wireapp/example', private: true, version, scripts: {test: 'jest'}};
+  return {name: '@wireapp/example', private: true, version, scripts: {test: 'vitest run'}};
 }
 
 function createLockfileDocument(version: string): Readonly<Record<string, unknown>> {

@@ -16,11 +16,10 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+
+import {vi} from 'vitest';
+
 import type {ReactElement} from 'react';
-
-type VitestMockingApi = typeof import('vitest').vi;
-
-const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: VitestMockingApi}).vi;
 
 type PasswordGeneratorButtonProps = {
   readonly onGeneratePassword: (password: string) => void;
@@ -61,32 +60,12 @@ function createCellsShareContentMocks(): {
   };
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/components/cells/shareModal/cellsShareExpirationFields', () => {
-    return createCellsShareContentMocks().expirationFields;
-  });
-  jest.doMock(
-    '../../src/script/components/conversation/conversationCells/common/cellsTableLoader/cellsTableLoader',
-    () => {
-      return createCellsShareContentMocks().tableLoader;
-    },
-  );
-  jest.doMock('../../src/script/components/passwordGeneratorButton/passwordGeneratorButton', () => {
-    return createCellsShareContentMocks().passwordGenerator;
-  });
-} else if (vitestMockingApi !== undefined) {
-  vitestMockingApi.doMock('../../src/script/components/cells/shareModal/cellsShareExpirationFields', () => {
-    return createCellsShareContentMocks().expirationFields;
-  });
-  vitestMockingApi.doMock(
-    '../../src/script/components/conversation/conversationCells/common/cellsTableLoader/cellsTableLoader',
-    () => {
-      return createCellsShareContentMocks().tableLoader;
-    },
-  );
-  vitestMockingApi.doMock('../../src/script/components/passwordGeneratorButton/passwordGeneratorButton', () => {
-    return createCellsShareContentMocks().passwordGenerator;
-  });
-} else {
-  throw new Error('Expected Jest or Vitest to register Cells share content mocks');
-}
+vi.doMock('../../src/script/components/cells/shareModal/cellsShareExpirationFields', () => {
+  return createCellsShareContentMocks().expirationFields;
+});
+vi.doMock('../../src/script/components/conversation/conversationCells/common/cellsTableLoader/cellsTableLoader', () => {
+  return createCellsShareContentMocks().tableLoader;
+});
+vi.doMock('../../src/script/components/passwordGeneratorButton/passwordGeneratorButton', () => {
+  return createCellsShareContentMocks().passwordGenerator;
+});

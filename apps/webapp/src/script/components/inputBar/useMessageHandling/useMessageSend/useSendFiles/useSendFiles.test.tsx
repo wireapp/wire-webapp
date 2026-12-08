@@ -16,10 +16,6 @@ import type {FileWithPreview} from '../../../../conversation/useFilesUploadState
 
 import {useSendFiles} from './useSendFiles';
 
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'runOnlyPendingTimersAsync' | 'useRealTimers'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 type Repository = {
   promoteNodeDraft: Mock<(...invocationArguments: [{uuid: string; versionId: string}]) => Promise<void>>;
 };
@@ -41,17 +37,17 @@ const createFile = (id: string, preview = `blob:${id}`): FileWithPreview => {
 
 describe('useSendFiles', () => {
   beforeEach(() => {
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterEach(async () => {
     try {
       cleanup();
       await act(async () => {
-        await testTimerApi.runOnlyPendingTimersAsync();
+        await vi.runOnlyPendingTimersAsync();
       });
     } finally {
-      testTimerApi.useRealTimers();
+      vi.useRealTimers();
       vi.restoreAllMocks();
     }
   });

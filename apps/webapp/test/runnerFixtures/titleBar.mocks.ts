@@ -19,10 +19,6 @@
 
 import {vi} from 'vitest';
 
-type VitestMockingApi = typeof import('vitest').vi;
-
-const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: VitestMockingApi}).vi;
-
 function createCallAlertMock(): {
   readonly useCallAlertState: () => {readonly showStartedCallAlert: ReturnType<typeof vi.fn>};
 } {
@@ -33,10 +29,4 @@ function createCallAlertMock(): {
   };
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/components/calling/useCallAlertState', createCallAlertMock);
-} else if (vitestMockingApi !== undefined) {
-  vitestMockingApi.doMock('../../src/script/components/calling/useCallAlertState', createCallAlertMock);
-} else {
-  throw new Error('Expected Jest or Vitest to register title bar mocks');
-}
+vi.doMock('../../src/script/components/calling/useCallAlertState', createCallAlertMock);

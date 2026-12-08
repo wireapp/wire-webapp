@@ -54,10 +54,6 @@ import {translateForTest} from '../../../../util/test/translateForTest';
 
 type ConversationsProps = React.ComponentProps<typeof Conversations>;
 
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'runOnlyPendingTimers' | 'useRealTimers'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 const create1to1Conversation = (userName: string): Conversation => {
   const conversation = new Conversation(userName, 'domain', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
   const user = new User(`${userName}-id`, 'domain', translateForTest);
@@ -206,15 +202,15 @@ describe('Conversations', () => {
     expect(firstResult).toHaveFocus();
     await user.keyboard('{ArrowDown}');
     expect(secondResult).toHaveFocus();
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
     try {
       fireEvent.keyDown(requireValueForTest<HTMLElement>(secondResult ?? undefined), {key: 'Enter'});
       expect(navigate).toHaveBeenCalledWith(expect.any(String));
       act(() => {
-        testTimerApi.runOnlyPendingTimers();
+        vi.runOnlyPendingTimers();
       });
     } finally {
-      testTimerApi.useRealTimers();
+      vi.useRealTimers();
       navigate.mockRestore();
     }
   });
@@ -611,15 +607,15 @@ describe('Conversations', () => {
       ),
     );
     const openPrefButton = getByTitle('preferencesHeadline');
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
     try {
       fireEvent.click(openPrefButton);
       expect(defaultParams.listViewModel.openPreferences).toHaveBeenCalledWith(ContentState.PREFERENCES_ACCOUNT);
       act(() => {
-        testTimerApi.runOnlyPendingTimers();
+        vi.runOnlyPendingTimers();
       });
     } finally {
-      testTimerApi.useRealTimers();
+      vi.useRealTimers();
     }
   });
 

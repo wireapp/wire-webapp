@@ -147,9 +147,6 @@ describe('VideoAsset', () => {
   });
 
   beforeEach(() => {
-    if (typeof jest !== 'undefined') {
-      jest.clearAllMocks();
-    }
     vi.clearAllMocks();
     URL.revokeObjectURL = vi.fn();
     setupAssetRepository();

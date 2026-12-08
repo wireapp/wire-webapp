@@ -53,16 +53,12 @@ import {translateForTest} from '../util/test/translateForTest';
 import {registerCallCanvasContextForTest} from '../util/test/mock/callCanvas.mock';
 import {CONVERSATION_PROTOCOL} from '../apiClient/team/feature/featureList.types';
 
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'runAllTimers' | 'useRealTimers'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 describe('CallingViewModel', () => {
   const originalPrimaryModalShow = PrimaryModal.show;
   registerCallCanvasContextForTest({afterEach, beforeEach});
 
   afterEach(() => {
-    testTimerApi.useRealTimers();
+    vi.useRealTimers();
     vi.restoreAllMocks();
     disposeCallingViewModelSubscriptionsForTest();
     callState.calls.removeAll();
@@ -92,7 +88,7 @@ describe('CallingViewModel', () => {
     });
 
     it('lets the user leave previous call before answering a new one', async () => {
-      testTimerApi.useFakeTimers();
+      vi.useFakeTimers();
       const [callingViewModel] = buildCallingViewModel(translateForTest);
       const joinedCall = buildCall(
         new Conversation('conversation1', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest),
@@ -105,7 +101,7 @@ describe('CallingViewModel', () => {
       });
       const newCall = buildCall(new Conversation('conversation2', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest));
       Promise.resolve().then(() => {
-        testTimerApi.runAllTimers();
+        vi.runAllTimers();
       });
       await callingViewModel.callActions.answer(newCall);
       expect(mockCallingRepository.leaveCall).toHaveBeenCalledWith(
@@ -149,7 +145,7 @@ describe('CallingViewModel', () => {
     });
 
     it('lets the user leave previous call before starting a new one', async () => {
-      testTimerApi.useFakeTimers();
+      vi.useFakeTimers();
       const [callingViewModel] = buildCallingViewModel(translateForTest);
       const joinedCall = buildCall(
         new Conversation('conversation1', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest),
@@ -162,7 +158,7 @@ describe('CallingViewModel', () => {
       });
       const conversation = new Conversation('conversation2', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
       Promise.resolve().then(() => {
-        testTimerApi.runAllTimers();
+        vi.runAllTimers();
       });
       await callingViewModel.callActions.startAudio(conversation);
       expect(mockCallingRepository.leaveCall).toHaveBeenCalledWith(
@@ -393,7 +389,7 @@ describe('CallingViewModel', () => {
 
   describe('MLS conference call', () => {
     beforeAll(() => {
-      testTimerApi.useRealTimers();
+      vi.useRealTimers();
     });
 
     it('uses the injected translate function for second-call warning copy', async () => {

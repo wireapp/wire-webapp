@@ -78,7 +78,7 @@ function createPackageDocument(version: string): Readonly<Record<string, unknown
     name: '@wireapp/example',
     private: true,
     version,
-    scripts: {test: 'jest'},
+    scripts: {test: 'vitest run'},
   };
 }
 

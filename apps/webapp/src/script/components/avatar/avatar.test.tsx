@@ -42,10 +42,6 @@ const rootProviderWrapper = createRootProviderWrapperForTest(
 );
 const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'runOnlyPendingTimers' | 'useRealTimers'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 describe('Avatar', () => {
   it('executes onClick with current participant', () => {
     const participant = new User('id', '', translateForTest);
@@ -124,12 +120,12 @@ describe('Avatar', () => {
     const participant = new User('id', '', translateForTest);
     participant.name('Anton Bertha');
     const pictureResource = {downloadProgress: 100} as AssetRemoteData;
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
     try {
       participant.previewPictureResource(pictureResource);
-      testTimerApi.runOnlyPendingTimers();
+      vi.runOnlyPendingTimers();
     } finally {
-      testTimerApi.useRealTimers();
+      vi.useRealTimers();
     }
 
     viewportObserver.trackElement = (_element, onVisibilityChange) => {

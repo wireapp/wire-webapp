@@ -29,11 +29,6 @@ import {browserPlatform} from '../apiClient/shims/browser/platform';
 const fireAndForgetInvokerForTest = createExecutingFireAndForgetInvokerForTest();
 
 async function getAxiosHeadersConstructor(): Promise<typeof import('axios').AxiosHeaders> {
-  if (typeof jest !== 'undefined') {
-    return jest.requireActual<typeof import('axios')>('axios').AxiosHeaders;
-  }
-
-  const {vi} = await import('vitest');
   const {AxiosHeaders} = await vi.importActual<typeof import('axios')>('axios');
 
   return AxiosHeaders;

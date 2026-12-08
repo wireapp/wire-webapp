@@ -17,6 +17,8 @@
  *
  */
 
+import {vi} from 'vitest';
+
 import ko from 'knockout';
 
 import '../../../src/script/viewModel/bindings/commonBindings';
@@ -32,7 +34,9 @@ describe('ko.bindingHandlers', () => {
         callback: () => 'yay',
       };
 
-      spyOn(handler, 'callback');
+      vi.spyOn(handler, 'callback').mockImplementation(() => {
+        return undefined;
+      });
     });
 
     it('handler is only called once', () => {
@@ -41,7 +45,7 @@ describe('ko.bindingHandlers', () => {
       observable(false);
 
       expect(handler.callback).toHaveBeenCalled();
-      expect(handler.callback.calls.count()).toEqual(1);
+      expect(handler.callback.mock.calls.length).toEqual(1);
       expect(handler.callback).toHaveBeenCalledWith(true);
     });
   });

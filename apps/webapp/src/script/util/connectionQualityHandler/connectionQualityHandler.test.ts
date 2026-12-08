@@ -21,10 +21,6 @@ import {getConnectionQualityHander} from './connectionQualityHandler';
 import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
 import {vi, type Mock} from 'vitest';
 
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'advanceTimersByTime' | 'clearAllTimers' | 'useRealTimers'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 function getAvailableConnectionQualityHandlerForTest(): NonNullable<ReturnType<typeof getConnectionQualityHander>> {
   return requireValueForTest(getConnectionQualityHander());
 }
@@ -41,7 +37,7 @@ describe('connectionQualityListener', () => {
   let unsubscribe: (() => void) | undefined;
 
   beforeEach(() => {
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
     originalConnectionDescriptor = Object.getOwnPropertyDescriptor(navigator, 'connection');
     mockConnection = {
       effectiveType: '4g',
@@ -64,8 +60,8 @@ describe('connectionQualityListener', () => {
     } else {
       Reflect.deleteProperty(navigator, 'connection');
     }
-    testTimerApi.clearAllTimers();
-    testTimerApi.useRealTimers();
+    vi.clearAllTimers();
+    vi.useRealTimers();
   });
 
   it('should return null if navigator.connection is not supported', () => {
@@ -140,10 +136,10 @@ describe('connectionQualityListener', () => {
 
     unsubscribe = handler.subscribe(callback);
 
-    testTimerApi.advanceTimersByTime(60000);
+    vi.advanceTimersByTime(60000);
     expect(callback).toHaveBeenCalledTimes(2); // Initial call + 1 refresh
 
-    testTimerApi.advanceTimersByTime(60000);
+    vi.advanceTimersByTime(60000);
     expect(callback).toHaveBeenCalledTimes(3); // 2nd refresh
   });
 });

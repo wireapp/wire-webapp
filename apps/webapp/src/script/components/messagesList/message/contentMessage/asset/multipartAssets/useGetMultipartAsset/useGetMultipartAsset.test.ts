@@ -31,10 +31,6 @@ import {
 import {useGetMultipartAsset} from './useGetMultipartAsset';
 import {translateForTest} from '../../../../../../../util/test/translateForTest';
 
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'advanceTimersByTime' | 'clearAllTimers' | 'useRealTimers'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 const mockNode: RestNode = {
   Path: '/path/to/test.pdf',
   Uuid: 'test-uuid',
@@ -442,7 +438,7 @@ describe('useGetMultipartAsset', () => {
     });
 
     it('should retry when preview is processing and retryPreviewUntilSuccess is true', async () => {
-      testTimerApi.useFakeTimers();
+      vi.useFakeTimers();
 
       try {
         const processingNode: RestNode = {
@@ -497,7 +493,7 @@ describe('useGetMultipartAsset', () => {
 
         // Wait for retry
         await act(async () => {
-          testTimerApi.advanceTimersByTime(100);
+          vi.advanceTimersByTime(100);
           await fireAndForgetInvoker.waitUntilAllSettled();
         });
 
@@ -505,8 +501,8 @@ describe('useGetMultipartAsset', () => {
         expect(result.current.isLoading).toBe(false);
         expect(result.current.imagePreviewUrl).toBe('https://example.com/preview.png');
       } finally {
-        testTimerApi.clearAllTimers();
-        testTimerApi.useRealTimers();
+        vi.clearAllTimers();
+        vi.useRealTimers();
       }
     });
   });

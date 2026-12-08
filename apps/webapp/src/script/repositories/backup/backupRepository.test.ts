@@ -53,10 +53,6 @@ import {
   createExecutingFireAndForgetInvokerForTest,
 } from '../../commons/util/testUtils';
 
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'setSystemTime' | 'useRealTimers'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 const conversationId = '35a9a89d-70dc-4d9e-88a2-4d8758458a6a';
 
 const conversation = generateConversation({
@@ -212,10 +208,10 @@ describe('BackupRepository', () => {
   describe('createMetaData', () => {
     it('creates backup metadata', async () => {
       const [, {backupService}] = await buildBackupRepository(testFactory);
-      testTimerApi.useFakeTimers();
+      vi.useFakeTimers();
       try {
         const freezedTime = new Date();
-        testTimerApi.setSystemTime(freezedTime);
+        vi.setSystemTime(freezedTime);
         const userId = createUuid();
         const clientId = createUuid();
 
@@ -227,7 +223,7 @@ describe('BackupRepository', () => {
         expect(metaDescription.user_id).toBe(userId);
         expect(metaDescription.version).toBe(backupService.getDatabaseVersion());
       } finally {
-        testTimerApi.useRealTimers();
+        vi.useRealTimers();
       }
     });
   });

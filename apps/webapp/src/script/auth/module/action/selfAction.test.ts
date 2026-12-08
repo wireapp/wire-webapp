@@ -162,16 +162,11 @@ describe('SelfAction', () => {
     const store = mockStoreFactory({
       apiClient: mockedApiClient,
     })({});
-    try {
-      await store.dispatch(actionRoot.selfAction.doCheckPasswordState());
-      fail();
-    } catch {
-      // TODO: Check for thrown error with jest error helpers (`await expect(Promise).rejects.toThrow()`)
-      expect(store.getActions()).toEqual([
-        SelfActionCreator.startSetPasswordState(),
-        SelfActionCreator.failedSetPasswordState(expectedError),
-      ]);
-    }
+    await expect(store.dispatch(actionRoot.selfAction.doCheckPasswordState())).rejects.toBe(error);
+    expect(store.getActions()).toEqual([
+      SelfActionCreator.startSetPasswordState(),
+      SelfActionCreator.failedSetPasswordState(expectedError),
+    ]);
   });
 
   it('can set the self email', async () => {

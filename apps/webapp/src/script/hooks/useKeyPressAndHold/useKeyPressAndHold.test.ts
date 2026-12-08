@@ -24,10 +24,6 @@ import {KEY} from '../../util/keyboardUtil';
 
 import {useKeyPressAndHold} from './useKeyPressAndHold';
 
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'advanceTimersByTime' | 'clearAllTimers' | 'useRealTimers'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 type KeyPressAndHoldTestFixture = {
   readonly onHold: Mock<() => boolean>;
   readonly onRelease: Mock<() => void>;
@@ -54,13 +50,13 @@ function createKeyPressAndHoldTestFixture(): KeyPressAndHoldTestFixture {
 
 describe('useKeyPressAndHold', () => {
   beforeEach(() => {
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
     cleanup();
-    testTimerApi.clearAllTimers();
-    testTimerApi.useRealTimers();
+    vi.clearAllTimers();
+    vi.useRealTimers();
   });
 
   it('triggers onHold after holdDelay and onRelease when key is released', () => {
@@ -75,7 +71,7 @@ describe('useKeyPressAndHold', () => {
     });
 
     act(() => {
-      testTimerApi.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
     });
 
     expect(fixture.onHold).toHaveBeenCalledTimes(1);
@@ -102,7 +98,7 @@ describe('useKeyPressAndHold', () => {
 
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', {key: KEY.SPACE}));
-      testTimerApi.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
       window.dispatchEvent(new KeyboardEvent('keyup', {key: KEY.SPACE}));
     });
 
@@ -122,7 +118,7 @@ describe('useKeyPressAndHold', () => {
 
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', {key: KEY.SPACE}));
-      testTimerApi.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
       window.dispatchEvent(new KeyboardEvent('keyup', {key: KEY.SPACE}));
     });
 
@@ -138,7 +134,7 @@ describe('useKeyPressAndHold', () => {
 
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', {key: KEY.SPACE}));
-      testTimerApi.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
       window.dispatchEvent(new KeyboardEvent('keyup', {key: KEY.SPACE}));
     });
 
@@ -159,7 +155,7 @@ describe('useKeyPressAndHold', () => {
     unmount();
 
     act(() => {
-      testTimerApi.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
     });
 
     expect(fixture.onHold).not.toHaveBeenCalled();
@@ -174,7 +170,7 @@ describe('useKeyPressAndHold', () => {
 
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', {key: KEY.SPACE}));
-      testTimerApi.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
     });
 
     expect(fixture.onHold).toHaveBeenCalledTimes(1);
@@ -185,7 +181,7 @@ describe('useKeyPressAndHold', () => {
 
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', {key: KEY.SPACE}));
-      testTimerApi.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
     });
 
     expect(fixture.onHold).toHaveBeenCalledTimes(2);

@@ -61,8 +61,6 @@ const conversationId = 'conversation';
 const conversationDomain = 'example.com';
 const filesUrl = `#/conversation/${conversationId}/${conversationDomain}/files`;
 const messagesUrl = `#/conversation/${conversationId}/${conversationDomain}`;
-type ConversationTestTimers = Pick<typeof jest, 'useFakeTimers' | 'useRealTimers' | 'runOnlyPendingTimersAsync'>;
-const conversationTestTimers = (globalThis as typeof globalThis & {readonly vi?: ConversationTestTimers}).vi ?? jest;
 type RenderConversationOptions = {
   readonly selfUserTeamId?: string;
   readonly isCellsEnabledForTeam?: boolean;
@@ -230,20 +228,20 @@ describe('Conversation', () => {
   async function completeConversationActionForTest<ActionResult>(
     performAction: () => ActionResult,
   ): Promise<ActionResult> {
-    conversationTestTimers.useFakeTimers();
+    vi.useFakeTimers();
     try {
       const result = performAction();
       await act(async () => {
         await attachedWork.waitUntilAllSettled();
       });
       await act(async () => {
-        await conversationTestTimers.runOnlyPendingTimersAsync();
+        await vi.runOnlyPendingTimersAsync();
         await attachedWork.waitUntilAllSettled();
       });
 
       return result;
     } finally {
-      conversationTestTimers.useRealTimers();
+      vi.useRealTimers();
     }
   }
 

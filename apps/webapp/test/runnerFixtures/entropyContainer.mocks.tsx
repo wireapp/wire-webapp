@@ -16,6 +16,9 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+
+import {vi} from 'vitest';
+
 import type {ReactElement} from 'react';
 
 import {EntropyData} from '../../src/script/util/entropy';
@@ -30,10 +33,6 @@ type EntropyCanvasMockModule = {
 };
 
 const DEFAULT_ENTROPY_PERCENT = 25;
-
-type VitestMockingApi = typeof import('vitest').vi;
-
-const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: VitestMockingApi}).vi;
 
 function createEntropyCanvasMock(): EntropyCanvasMockModule {
   return {
@@ -53,10 +52,4 @@ function createEntropyCanvasMock(): EntropyCanvasMockModule {
   };
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/auth/component/entropyCanvas', createEntropyCanvasMock);
-} else if (vitestMockingApi !== undefined) {
-  vitestMockingApi.doMock('../../src/script/auth/component/entropyCanvas', createEntropyCanvasMock);
-} else {
-  throw new Error('Expected Jest or Vitest to register the entropy canvas mock');
-}
+vi.doMock('../../src/script/auth/component/entropyCanvas', createEntropyCanvasMock);

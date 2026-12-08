@@ -24,10 +24,6 @@ import {vi, type Mock, type MockedClass} from 'vitest';
 
 import {InViewport} from './inViewport';
 
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'clearAllTimers' | 'useRealTimers' | 'advanceTimersByTime'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 type IntersectionUpdateOptions = {
   element: HTMLElement;
   intersectionRatio: number;
@@ -88,7 +84,7 @@ describe('InViewport', () => {
   let elementFromPointMock: Mock<(...invocationArguments: unknown[]) => Element | null>;
 
   beforeEach(() => {
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
     elementAtPoint = null;
     elementFromPointMock = vi.fn(() => {
       return elementAtPoint;
@@ -99,8 +95,8 @@ describe('InViewport', () => {
   afterEach(() => {
     cleanup();
     document.elementFromPoint = originalElementFromPoint;
-    testTimerApi.clearAllTimers();
-    testTimerApi.useRealTimers();
+    vi.clearAllTimers();
+    vi.useRealTimers();
   });
 
   it('does not check overlays for an off-screen element', () => {
@@ -121,7 +117,7 @@ describe('InViewport', () => {
     expect(elementFromPointMock).not.toHaveBeenCalled();
 
     act(() => {
-      testTimerApi.advanceTimersByTime(1200);
+      vi.advanceTimersByTime(1200);
     });
 
     expect(elementFromPointMock).not.toHaveBeenCalled();
@@ -151,7 +147,7 @@ describe('InViewport', () => {
     const geometryChecksAfterVisibility = elementFromPointMock.mock.calls.length;
 
     act(() => {
-      testTimerApi.advanceTimersByTime(1200);
+      vi.advanceTimersByTime(1200);
     });
 
     expect(elementFromPointMock).toHaveBeenCalledTimes(geometryChecksAfterVisibility);
@@ -195,7 +191,7 @@ describe('InViewport', () => {
 
     elementAtPoint = renderedElement;
     act(() => {
-      testTimerApi.advanceTimersByTime(300);
+      vi.advanceTimersByTime(300);
     });
 
     expect(onVisible).toHaveBeenCalledTimes(1);
@@ -225,7 +221,7 @@ describe('InViewport', () => {
 
     const geometryChecksAfterExit = elementFromPointMock.mock.calls.length;
     act(() => {
-      testTimerApi.advanceTimersByTime(900);
+      vi.advanceTimersByTime(900);
     });
     expect(elementFromPointMock).toHaveBeenCalledTimes(geometryChecksAfterExit);
 
@@ -245,7 +241,7 @@ describe('InViewport', () => {
 
     const geometryChecksAfterUnmount = elementFromPointMock.mock.calls.length;
     act(() => {
-      testTimerApi.advanceTimersByTime(900);
+      vi.advanceTimersByTime(900);
     });
 
     expect(elementFromPointMock).toHaveBeenCalledTimes(geometryChecksAfterUnmount);

@@ -28,9 +28,6 @@ import {CopyToClipboardButton} from './copyToClipboardButton';
 
 import {withTheme} from '../../auth/util/test/testUtil';
 
-type TestTimerApi = typeof jest;
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 const copyTextMock = copyText as Mock<typeof copyText>;
 
 describe('CopyToClipboardButton', () => {
@@ -42,16 +39,16 @@ describe('CopyToClipboardButton', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     copyTextMock.mockResolvedValue(undefined);
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
     cleanup();
     act(() => {
-      testTimerApi.runOnlyPendingTimers();
+      vi.runOnlyPendingTimers();
     });
     vi.restoreAllMocks();
-    testTimerApi.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('renders the button with the correct text', () => {

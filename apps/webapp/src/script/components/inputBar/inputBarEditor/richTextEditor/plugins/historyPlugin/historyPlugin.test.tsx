@@ -16,6 +16,8 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+import {vi} from 'vitest';
+
 import {LexicalComposer} from '@lexical/react/LexicalComposer';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
 import {
@@ -38,10 +40,6 @@ import {editorConfig} from '../../editorConfig';
 import {EmojiNode} from '../../nodes/emojiNode';
 import {$createMentionNode, MentionNode} from '../../nodes/mentionNode';
 import {HistoryPlugin} from './historyPlugin';
-
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'advanceTimersByTime' | 'clearAllTimers' | 'useRealTimers'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
 
 type EditorCapturePluginProps = {
   readonly onReady: (editor: LexicalEditor) => void;
@@ -70,14 +68,14 @@ function throwEditorError(error: unknown): never {
 
 function withFakeTimers(testFunction: HistoryTestFunction): HistoryTestFunction {
   return function (): void {
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
 
     try {
       testFunction();
     } finally {
       cleanup();
-      testTimerApi.clearAllTimers();
-      testTimerApi.useRealTimers();
+      vi.clearAllTimers();
+      vi.useRealTimers();
     }
   };
 }
@@ -156,7 +154,7 @@ function getEmojiNodeCount(editor: LexicalEditor): number {
 
 function advancePastHistoryMergeWindow(): void {
   act(() => {
-    testTimerApi.advanceTimersByTime(301);
+    vi.advanceTimersByTime(301);
   });
 }
 
@@ -197,11 +195,11 @@ describe('HistoryPlugin', () => {
       const fixture = unwrap(renderHistoryPlugin());
       setEditorText(fixture.editor, 'first');
       act(() => {
-        testTimerApi.advanceTimersByTime(100);
+        vi.advanceTimersByTime(100);
       });
       setEditorText(fixture.editor, 'second');
       act(() => {
-        testTimerApi.advanceTimersByTime(100);
+        vi.advanceTimersByTime(100);
       });
       setEditorText(fixture.editor, 'third');
       advancePastHistoryMergeWindow();

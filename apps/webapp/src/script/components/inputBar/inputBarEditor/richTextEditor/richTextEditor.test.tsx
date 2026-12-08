@@ -36,13 +36,6 @@ import {RichTextEditor} from './richTextEditor';
 
 import {markdownTransformers} from './utils/markdownTransformers';
 
-type TestTimerApi = Pick<
-  typeof jest,
-  'useFakeTimers' | 'runOnlyPendingTimers' | 'useRealTimers' | 'advanceTimersByTime'
->;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 type RichTextEditorTestOptions = {
   readonly disableMessagePreprocessing: boolean;
   readonly mentionCandidates: readonly User[];
@@ -76,26 +69,26 @@ function createTestUser(userName: string): User {
 
 function withFakeTimers(testFunction: RichTextEditorTestFunction): RichTextEditorTestFunction {
   return function (): void {
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
 
     try {
       testFunction();
     } finally {
-      testTimerApi.runOnlyPendingTimers();
-      testTimerApi.useRealTimers();
+      vi.runOnlyPendingTimers();
+      vi.useRealTimers();
     }
   };
 }
 
 function withAsyncFakeTimers(testFunction: AsyncRichTextEditorTestFunction): AsyncRichTextEditorTestFunction {
   return async function (): Promise<void> {
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
 
     try {
       await testFunction();
     } finally {
-      testTimerApi.runOnlyPendingTimers();
-      testTimerApi.useRealTimers();
+      vi.runOnlyPendingTimers();
+      vi.useRealTimers();
     }
   };
 }
@@ -203,7 +196,7 @@ describe('RichTextEditor', () => {
       });
 
       act(() => {
-        testTimerApi.advanceTimersByTime(800);
+        vi.advanceTimersByTime(800);
       });
 
       expect(fixture.saveDraftState).toHaveBeenLastCalledWith(
@@ -234,7 +227,7 @@ describe('RichTextEditor', () => {
       });
 
       act(() => {
-        testTimerApi.advanceTimersByTime(800);
+        vi.advanceTimersByTime(800);
       });
 
       expect(fixture.saveDraftState).toHaveBeenLastCalledWith(
@@ -267,7 +260,7 @@ describe('RichTextEditor', () => {
       });
 
       act(() => {
-        testTimerApi.advanceTimersByTime(800);
+        vi.advanceTimersByTime(800);
       });
 
       expect(fixture.saveDraftState).toHaveBeenLastCalledWith(
@@ -295,7 +288,7 @@ describe('RichTextEditor', () => {
       });
 
       await act(async () => {
-        testTimerApi.advanceTimersByTime(800);
+        vi.advanceTimersByTime(800);
         await Promise.resolve();
       });
 

@@ -16,11 +16,10 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+
+import {vi} from 'vitest';
+
 import type {ReactElement, ReactNode} from 'react';
-
-type VitestMockingApi = typeof import('vitest').vi;
-
-const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: VitestMockingApi}).vi;
 
 type FullscreenModalProps = {
   readonly children: ReactNode;
@@ -128,53 +127,24 @@ function createFileFullscreenModalMocks(): {
   };
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/components/fullscreenModal/fullscreenModal', () => {
-    return createFileFullscreenModalMocks().fullscreenModal;
-  });
-  jest.doMock('../../src/script/components/fileFullscreenModal/fileHeader/fileHeader', () => {
-    return createFileFullscreenModalMocks().fileHeader;
-  });
-  jest.doMock('../../src/script/components/fileFullscreenModal/fileEditor/fileEditor', () => {
-    return createFileFullscreenModalMocks().fileEditor;
-  });
-  jest.doMock('../../src/script/components/fileFullscreenModal/fileLoader/fileLoader', () => {
-    return createFileFullscreenModalMocks().fileLoader;
-  });
-  jest.doMock('../../src/script/components/fileFullscreenModal/imageFileView/imageFileView', () => {
-    return createFileFullscreenModalMocks().imageFileView;
-  });
-  jest.doMock('../../src/script/components/fileFullscreenModal/noPreviewAvailable/noPreviewAvailable', () => {
-    return createFileFullscreenModalMocks().noPreviewAvailable;
-  });
-  jest.doMock('../../src/script/components/fileFullscreenModal/pdfViewer/pdfViewer', () => {
-    return createFileFullscreenModalMocks().pdfViewer;
-  });
-} else if (vitestMockingApi !== undefined) {
-  vitestMockingApi.doMock('../../src/script/components/fullscreenModal/fullscreenModal', () => {
-    return createFileFullscreenModalMocks().fullscreenModal;
-  });
-  vitestMockingApi.doMock('../../src/script/components/fileFullscreenModal/fileHeader/fileHeader', () => {
-    return createFileFullscreenModalMocks().fileHeader;
-  });
-  vitestMockingApi.doMock('../../src/script/components/fileFullscreenModal/fileEditor/fileEditor', () => {
-    return createFileFullscreenModalMocks().fileEditor;
-  });
-  vitestMockingApi.doMock('../../src/script/components/fileFullscreenModal/fileLoader/fileLoader', () => {
-    return createFileFullscreenModalMocks().fileLoader;
-  });
-  vitestMockingApi.doMock('../../src/script/components/fileFullscreenModal/imageFileView/imageFileView', () => {
-    return createFileFullscreenModalMocks().imageFileView;
-  });
-  vitestMockingApi.doMock(
-    '../../src/script/components/fileFullscreenModal/noPreviewAvailable/noPreviewAvailable',
-    () => {
-      return createFileFullscreenModalMocks().noPreviewAvailable;
-    },
-  );
-  vitestMockingApi.doMock('../../src/script/components/fileFullscreenModal/pdfViewer/pdfViewer', () => {
-    return createFileFullscreenModalMocks().pdfViewer;
-  });
-} else {
-  throw new Error('Expected Jest or Vitest to register file-fullscreen modal mocks');
-}
+vi.doMock('../../src/script/components/fullscreenModal/fullscreenModal', () => {
+  return createFileFullscreenModalMocks().fullscreenModal;
+});
+vi.doMock('../../src/script/components/fileFullscreenModal/fileHeader/fileHeader', () => {
+  return createFileFullscreenModalMocks().fileHeader;
+});
+vi.doMock('../../src/script/components/fileFullscreenModal/fileEditor/fileEditor', () => {
+  return createFileFullscreenModalMocks().fileEditor;
+});
+vi.doMock('../../src/script/components/fileFullscreenModal/fileLoader/fileLoader', () => {
+  return createFileFullscreenModalMocks().fileLoader;
+});
+vi.doMock('../../src/script/components/fileFullscreenModal/imageFileView/imageFileView', () => {
+  return createFileFullscreenModalMocks().imageFileView;
+});
+vi.doMock('../../src/script/components/fileFullscreenModal/noPreviewAvailable/noPreviewAvailable', () => {
+  return createFileFullscreenModalMocks().noPreviewAvailable;
+});
+vi.doMock('../../src/script/components/fileFullscreenModal/pdfViewer/pdfViewer', () => {
+  return createFileFullscreenModalMocks().pdfViewer;
+});

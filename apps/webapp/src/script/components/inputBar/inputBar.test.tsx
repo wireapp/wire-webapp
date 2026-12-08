@@ -70,15 +70,9 @@ let getConfigSpy: Mock<typeof Config.getConfig>;
 let searchRepository: SearchRepository;
 let storageRepository: StorageRepository;
 
-type TestTimerApi = Pick<
-  typeof jest,
-  'runOnlyPendingTimers' | 'runOnlyPendingTimersAsync' | 'useFakeTimers' | 'useRealTimers'
->;
 type RenderInputBarResult = ReturnType<typeof render> & {
   readonly fireAndForgetInvoker: ReturnType<typeof createExecutingFireAndForgetInvokerForTest>;
 };
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
 
 describe('InputBar', () => {
   afterAll(() => {
@@ -150,7 +144,7 @@ describe('InputBar', () => {
   };
 
   beforeEach(() => {
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
     const propertiesService = new PropertiesService();
     const selfService = new SelfService();
     propertiesRepository = new PropertiesRepository(
@@ -166,9 +160,9 @@ describe('InputBar', () => {
     getConfigSpy.mockReturnValue(defaultConfig);
     vi.clearAllMocks();
     await act(async () => {
-      await testTimerApi.runOnlyPendingTimersAsync();
+      await vi.runOnlyPendingTimersAsync();
     });
-    testTimerApi.useRealTimers();
+    vi.useRealTimers();
   });
 
   const testMessage = 'text';
@@ -238,7 +232,7 @@ describe('InputBar', () => {
     const {getByTestId} = renderInputBar(props);
 
     await act(async () => {
-      await testTimerApi.runOnlyPendingTimersAsync();
+      await vi.runOnlyPendingTimersAsync();
     });
     const inputBar = getByTestId('input-message');
 
@@ -246,7 +240,7 @@ describe('InputBar', () => {
 
     await act(async () => {
       fireEvent.input(inputBar, {data: testMessage});
-      await testTimerApi.runOnlyPendingTimersAsync();
+      await vi.runOnlyPendingTimersAsync();
     });
 
     expect(inputBar.textContent).toBe(testMessage);
@@ -314,11 +308,11 @@ describe('InputBar', () => {
     expect(propertiesRepository.typingIndicatorMode()).not.toBe(defaultValue);
 
     await act(async () => {
-      await testTimerApi.runOnlyPendingTimersAsync();
+      await vi.runOnlyPendingTimersAsync();
     });
     await act(async () => {
       fireEvent.input(inputBar, {data: testMessage});
-      await testTimerApi.runOnlyPendingTimersAsync();
+      await vi.runOnlyPendingTimersAsync();
     });
 
     expect(inputBar.textContent).toBe(testMessage);
@@ -330,7 +324,7 @@ describe('InputBar', () => {
     const props = getDefaultProps();
     const {getByTestId, queryByTestId, fireAndForgetInvoker} = renderInputBar(props);
     await act(async () => {
-      await testTimerApi.runOnlyPendingTimersAsync();
+      await vi.runOnlyPendingTimersAsync();
       await fireAndForgetInvoker.waitUntilAllSettled();
     });
 
@@ -347,7 +341,7 @@ describe('InputBar', () => {
     });
 
     await act(async () => {
-      await testTimerApi.runOnlyPendingTimersAsync();
+      await vi.runOnlyPendingTimersAsync();
       await fireAndForgetInvoker.waitUntilAllSettled();
     });
 

@@ -19,7 +19,7 @@
 
 import '../../../../test/runnerFixtures/trackingUtil.mocks';
 
-import {vi} from 'vitest';
+import {vi, type Mock} from 'vitest';
 
 import {Config} from '../../config';
 import {createUuid} from '../../util/uuid';
@@ -54,12 +54,12 @@ describe('trackingUtil', () => {
     });
     localStorage.clear();
     resetTelemetrySession();
-    (Config.getConfig as jest.Mock).mockClear();
-    (createUuid as jest.Mock).mockClear();
+    (Config.getConfig as Mock).mockClear();
+    (createUuid as Mock).mockClear();
     queueCommand.mockClear();
     initializeCountly.mockClear();
-    (Config.getConfig as jest.Mock).mockReturnValue(defaultConfiguration);
-    (createUuid as jest.Mock).mockReturnValue(generatedDeviceId);
+    (Config.getConfig as Mock).mockReturnValue(defaultConfiguration);
+    (createUuid as Mock).mockReturnValue(generatedDeviceId);
     vi.spyOn(window, 'addEventListener').mockImplementation(vi.fn());
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent);
   });
@@ -127,7 +127,7 @@ describe('trackingUtil', () => {
     it.each([{COUNTLY_ENABLE_LOGGING: false}, {COUNTLY_API_KEY: ''}])(
       'does not initialize with disabled telemetry: %p',
       configurationOverride => {
-        (Config.getConfig as jest.Mock).mockReturnValue({...defaultConfiguration, ...configurationOverride});
+        (Config.getConfig as Mock).mockReturnValue({...defaultConfiguration, ...configurationOverride});
 
         initializeTelemetry();
 

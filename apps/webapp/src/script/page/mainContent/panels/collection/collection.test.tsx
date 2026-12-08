@@ -54,19 +54,8 @@ import {CONVERSATION_CELLS_STATE} from '../../../../apiClient/conversation/conve
 import {Config} from '../../../../config';
 import {driveOffboardingFeatureToggleName} from '../../../../featureToggles/startupFeatureToggleNames';
 
-type TestTimerApi = Pick<typeof jest, 'useRealTimers' | 'advanceTimersByTime'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 function useFakeSearchTimers(): void {
-  type VitestTimerApi = Pick<typeof import('vitest').vi, 'useFakeTimers'>;
-  const vitestTimers = (globalThis as typeof globalThis & {readonly vi?: VitestTimerApi}).vi;
-  if (vitestTimers !== undefined) {
-    vitestTimers.useFakeTimers({toFake: ['Date', 'setTimeout', 'clearTimeout']});
-    return;
-  }
-
-  jest.useFakeTimers();
+  vi.useFakeTimers({toFake: ['Date', 'setTimeout', 'clearTimeout']});
 }
 
 const createImageMessage = (timestamp: number = Date.now()): ContentMessage => {
@@ -142,7 +131,7 @@ describe('Collection', () => {
   });
 
   afterEach(() => {
-    testTimerApi.useRealTimers();
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -289,12 +278,12 @@ describe('Collection', () => {
     await act(async () => {
       const input = getByTestId('full-search-header-input');
       fireEvent.change(input, {target: {value: 'term'}});
-      testTimerApi.advanceTimersByTime(499);
+      vi.advanceTimersByTime(499);
     });
     expect(mockConversationRepository.searchInConversation).not.toHaveBeenCalled();
 
     await act(async () => {
-      testTimerApi.advanceTimersByTime(1);
+      vi.advanceTimersByTime(1);
       await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker);
     });
     expect(mockConversationRepository.searchInConversation).toHaveBeenCalledWith(
@@ -344,7 +333,7 @@ describe('FullSearch', () => {
   );
 
   afterEach(() => {
-    testTimerApi.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('calls change immediately with the normalized query and debounces the search provider', async () => {
@@ -361,14 +350,14 @@ describe('FullSearch', () => {
 
     await act(async () => {
       fireEvent.change(getByTestId('full-search-header-input'), {target: {value: ' term '}});
-      testTimerApi.advanceTimersByTime(499);
+      vi.advanceTimersByTime(499);
     });
 
     expect(change).toHaveBeenCalledWith('term');
     expect(searchProvider).not.toHaveBeenCalled();
 
     await act(async () => {
-      testTimerApi.advanceTimersByTime(1);
+      vi.advanceTimersByTime(1);
     });
 
     expect(searchProvider).toHaveBeenCalledWith('term', expect.any(AbortSignal));
@@ -384,7 +373,7 @@ describe('FullSearch', () => {
 
     await act(async () => {
       fireEvent.change(getByTestId('full-search-header-input'), {target: {value: 'term'}});
-      testTimerApi.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
     });
 
     expect(getByText('fullsearchNoResults')).toBeInTheDocument();
@@ -420,13 +409,13 @@ describe('FullSearch', () => {
     try {
       await act(async () => {
         fireEvent.change(input, {target: {value: 'term'}});
-        testTimerApi.advanceTimersByTime(500);
+        vi.advanceTimersByTime(500);
       });
       expect(searchProvider).toHaveBeenCalledTimes(1);
 
       await act(async () => {
         fireEvent.change(input, {target: {value: 'terms'}});
-        testTimerApi.advanceTimersByTime(500);
+        vi.advanceTimersByTime(500);
       });
       expect(searchProvider).toHaveBeenCalledTimes(2);
       expect(searchProvider).toHaveBeenLastCalledWith('terms', expect.any(AbortSignal));

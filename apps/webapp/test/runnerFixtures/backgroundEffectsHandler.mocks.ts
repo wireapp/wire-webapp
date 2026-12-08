@@ -40,14 +40,8 @@ function createCapabilityMockModule(): Readonly<Record<string, unknown>> {
   };
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/util/localStorage', createLocalStorageMockModule);
-  jest.doMock('../../src/script/repositories/media/videoBackgroundEffects', createVideoBackgroundEffectsMockModule);
-  jest.doMock('../../src/script/repositories/media/backgroundEffects/helper/capability', createCapabilityMockModule);
-} else {
-  vi.doMock('../../src/script/util/localStorage', createLocalStorageMockModule);
-  vi.doMock('../../src/script/repositories/media/videoBackgroundEffects', createVideoBackgroundEffectsMockModule);
-  vi.doMock('../../src/script/repositories/media/backgroundEffects/helper/capability', createCapabilityMockModule);
-}
+vi.doMock('../../src/script/util/localStorage', createLocalStorageMockModule);
+vi.doMock('../../src/script/repositories/media/videoBackgroundEffects', createVideoBackgroundEffectsMockModule);
+vi.doMock('../../src/script/repositories/media/backgroundEffects/helper/capability', createCapabilityMockModule);
 
 export {};

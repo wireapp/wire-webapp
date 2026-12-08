@@ -17,7 +17,7 @@
  *
  */
 
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 import userEvent from '@testing-library/user-event';
 import {renderHook} from '@testing-library/react';
 import {vi} from 'vitest';

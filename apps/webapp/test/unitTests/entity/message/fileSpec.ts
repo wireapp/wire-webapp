@@ -19,6 +19,8 @@
 
 //@ts-check
 
+import {vi} from 'vitest';
+
 import {FileAsset} from '../../../../src/script/repositories/entity/message/fileAsset';
 
 describe('FileAsset', () => {
@@ -31,7 +33,7 @@ describe('FileAsset', () => {
       const file = new FileAsset();
 
       file.file_type = 'video/mp4';
-      jest.spyOn(document, 'createElement').mockImplementationOnce(() => {
+      vi.spyOn(document, 'createElement').mockImplementationOnce(() => {
         return {
           canPlayType: () => {
             return 'yes';
@@ -45,7 +47,7 @@ describe('FileAsset', () => {
       const file = new FileAsset();
 
       file.file_type = 'image/jpg';
-      jest.spyOn(document, 'createElement').mockImplementationOnce(() => {
+      vi.spyOn(document, 'createElement').mockImplementationOnce(() => {
         return {
           canPlayType: () => {
             return '';
@@ -55,7 +57,7 @@ describe('FileAsset', () => {
       expect(file.isVideo()).toBeFalsy();
 
       file.file_type = 'image/png';
-      jest.spyOn(document, 'createElement').mockImplementationOnce(() => {
+      vi.spyOn(document, 'createElement').mockImplementationOnce(() => {
         return {
           canPlayType: () => {
             return '';
@@ -65,7 +67,7 @@ describe('FileAsset', () => {
       expect(file.isVideo()).toBeFalsy();
 
       file.file_type = 'image/gif';
-      jest.spyOn(document, 'createElement').mockImplementationOnce(() => {
+      vi.spyOn(document, 'createElement').mockImplementationOnce(() => {
         return {
           canPlayType: () => {
             return '';

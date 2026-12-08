@@ -17,7 +17,7 @@
  *
  */
 
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 import {vi} from 'vitest';
 
 import {act, cleanup, fireEvent, render} from '@testing-library/react';
@@ -41,10 +41,6 @@ const rootProviderWrapper = createRootProviderWrapperForTest(
 );
 const translationRootProviderWrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate}));
 
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'runOnlyPendingTimers' | 'clearAllTimers' | 'useRealTimers'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 type TranslationTestFunction = () => void | Promise<void>;
 type IsolatedTranslationTestFunction = () => Promise<void>;
 
@@ -67,15 +63,15 @@ registerTestIdAttributeForEachTest({afterEach, beforeEach, testIdAttribute: 'dat
 
 describe('WarningsContainer', () => {
   beforeEach(() => {
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
     useWarningsState.setState({name: '', warnings: []});
   });
 
   afterEach(() => {
     try {
       act(() => {
-        testTimerApi.runOnlyPendingTimers();
-        testTimerApi.runOnlyPendingTimers();
+        vi.runOnlyPendingTimers();
+        vi.runOnlyPendingTimers();
       });
     } finally {
       try {
@@ -86,9 +82,9 @@ describe('WarningsContainer', () => {
         vi.restoreAllMocks();
       } finally {
         try {
-          testTimerApi.clearAllTimers();
+          vi.clearAllTimers();
         } finally {
-          testTimerApi.useRealTimers();
+          vi.useRealTimers();
         }
       }
     }

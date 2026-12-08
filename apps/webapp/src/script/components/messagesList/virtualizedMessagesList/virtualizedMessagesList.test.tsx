@@ -45,17 +45,7 @@ import {translateForTest} from '../../../util/test/translateForTest';
 
 import {VirtualizedMessagesList} from './virtualizedMessagesList';
 
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'runOnlyPendingTimers' | 'useRealTimers'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 function spyOnVirtualizer(): MockInstance<typeof useVirtualizer> {
-  if (typeof jest !== 'undefined') {
-    const virtualizerModule = jest.requireActual<typeof import('@tanstack/react-virtual')>('@tanstack/react-virtual');
-
-    return vi.spyOn(virtualizerModule, 'useVirtualizer');
-  }
-
   return vi.mocked(useVirtualizer).mockClear();
 }
 
@@ -110,7 +100,7 @@ describe('VirtualizedMessagesList', () => {
       wrapper: createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateForTest})),
     });
 
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
     try {
       fireEvent.click(renderedList.getByRole('button', {name: 'jumpToLastMessage'}));
 
@@ -118,11 +108,11 @@ describe('VirtualizedMessagesList', () => {
       expect(properties.conversation.isAutoReadSuppressed()).toBe(false);
       expect(properties.conversation.last_read_timestamp()).toBe(200);
       act(() => {
-        testTimerApi.runOnlyPendingTimers();
+        vi.runOnlyPendingTimers();
       });
     } finally {
       renderedList.unmount();
-      testTimerApi.useRealTimers();
+      vi.useRealTimers();
     }
   });
   it.each([

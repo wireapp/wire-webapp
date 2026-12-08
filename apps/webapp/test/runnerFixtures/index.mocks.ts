@@ -18,24 +18,9 @@
  */
 import {vi} from 'vitest';
 
-type VitestMockingApi = typeof import('vitest').vi;
-
-const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: VitestMockingApi}).vi;
-
-if (typeof jest !== 'undefined') {
-  jest.doMock('react-router', () => {
-    return {
-      ...jest.requireActual<typeof import('react-router')>('react-router'),
-      Navigate: vi.fn(),
-    };
-  });
-} else if (vitestMockingApi !== undefined) {
-  vitestMockingApi.doMock('react-router', async () => {
-    return {
-      ...(await vitestMockingApi.importActual<typeof import('react-router')>('react-router')),
-      Navigate: vi.fn(),
-    };
-  });
-} else {
-  throw new Error('Expected Jest or Vitest to register the React Router mock');
-}
+vi.doMock('react-router', async () => {
+  return {
+    ...(await vi.importActual<typeof import('react-router')>('react-router')),
+    Navigate: vi.fn(),
+  };
+});

@@ -17,10 +17,10 @@
  *
  */
 
+import {vi} from 'vitest';
+
 import {useEffect, type KeyboardEventHandler, type MouseEventHandler, type ReactElement, type ReactNode} from 'react';
 import type {CSSObject} from '@emotion/react';
-
-declare const vi: typeof import('vitest').vi;
 
 function createInViewportMockModule(): Readonly<Record<string, unknown>> {
   type MockInViewportProps = {
@@ -83,10 +83,6 @@ function createInViewportMockModule(): Readonly<Record<string, unknown>> {
   };
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/components/inViewport/inViewport', createInViewportMockModule);
-} else {
-  vi.doMock('../../src/script/components/inViewport/inViewport', createInViewportMockModule);
-}
+vi.doMock('../../src/script/components/inViewport/inViewport', createInViewportMockModule);
 
 export {};

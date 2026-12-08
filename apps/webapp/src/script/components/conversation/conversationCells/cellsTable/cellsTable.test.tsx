@@ -69,8 +69,6 @@ import {
 } from '../common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
 
 const originalReadableStreamDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'ReadableStream');
-type CellsTableTestTimers = Pick<typeof jest, 'useFakeTimers' | 'useRealTimers' | 'runOnlyPendingTimersAsync'>;
-const cellsTableTestTimers = (globalThis as typeof globalThis & {readonly vi?: CellsTableTestTimers}).vi ?? jest;
 
 type ResponsiveMediaRuleForTest = {
   readonly mediaRule: CSSMediaRule;
@@ -2383,14 +2381,14 @@ describe('CellsTable selection', () => {
       fireEvent.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
       fireEvent.click(screen.getByRole('button', {name: 'Delete permanently'}));
       const deleteButton = within(screen.getByRole('dialog')).getByRole('button', {name: 'Delete'});
-      cellsTableTestTimers.useFakeTimers();
+      vi.useFakeTimers();
       try {
         fireEvent.click(deleteButton);
         await act(async () => {
-          await cellsTableTestTimers.runOnlyPendingTimersAsync();
+          await vi.runOnlyPendingTimersAsync();
         });
       } finally {
-        cellsTableTestTimers.useRealTimers();
+        vi.useRealTimers();
       }
 
       expect(await screen.findByText('cells.bulkDelete.status.deleting')).toBeInTheDocument();
@@ -2398,32 +2396,32 @@ describe('CellsTable selection', () => {
         expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(1);
       });
 
-      cellsTableTestTimers.useFakeTimers();
+      vi.useFakeTimers();
       try {
         act(() => {
           clock.advanceByMilliseconds(1000);
         });
         await act(async () => {
-          await cellsTableTestTimers.runOnlyPendingTimersAsync();
+          await vi.runOnlyPendingTimersAsync();
         });
       } finally {
-        cellsTableTestTimers.useRealTimers();
+        vi.useRealTimers();
       }
       await waitFor(() => {
         expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(2);
       });
       expect(screen.getByText('cells.bulkDelete.status.deleting')).toBeInTheDocument();
 
-      cellsTableTestTimers.useFakeTimers();
+      vi.useFakeTimers();
       try {
         act(() => {
           clock.advanceByMilliseconds(1000);
         });
         await act(async () => {
-          await cellsTableTestTimers.runOnlyPendingTimersAsync();
+          await vi.runOnlyPendingTimersAsync();
         });
       } finally {
-        cellsTableTestTimers.useRealTimers();
+        vi.useRealTimers();
       }
       await waitFor(() => {
         expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(3);
@@ -2609,29 +2607,29 @@ describe('CellsTable selection', () => {
       fireEvent.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
       fireEvent.click(screen.getByRole('button', {name: 'Delete permanently'}));
       const deleteButton = within(screen.getByRole('dialog')).getByRole('button', {name: 'Delete'});
-      cellsTableTestTimers.useFakeTimers();
+      vi.useFakeTimers();
       try {
         fireEvent.click(deleteButton);
         await act(async () => {
           await fireAndForgetInvoker.waitUntilAllSettled();
-          await cellsTableTestTimers.runOnlyPendingTimersAsync();
+          await vi.runOnlyPendingTimersAsync();
         });
       } finally {
-        cellsTableTestTimers.useRealTimers();
+        vi.useRealTimers();
       }
       expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(1);
 
-      cellsTableTestTimers.useFakeTimers();
+      vi.useFakeTimers();
       try {
         act(() => {
           view.rerenderWithSelectionScope('another-bin-folder');
           clock.advanceByMilliseconds(10_000);
         });
         await act(async () => {
-          await cellsTableTestTimers.runOnlyPendingTimersAsync();
+          await vi.runOnlyPendingTimersAsync();
         });
       } finally {
-        cellsTableTestTimers.useRealTimers();
+        vi.useRealTimers();
       }
 
       expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(1);
@@ -4927,17 +4925,17 @@ describe('CellsTable restoring selected Bin items', () => {
       ).toBeInTheDocument();
       const confirmationButton = within(confirmation).getByRole('button', {name: 'Restore selected items'});
 
-      cellsTableTestTimers.useFakeTimers();
+      vi.useFakeTimers();
       try {
         fireEvent.click(confirmationButton);
         await act(async () => {
           await fireAndForgetInvoker.waitUntilAllSettled();
         });
         await act(async () => {
-          await cellsTableTestTimers.runOnlyPendingTimersAsync();
+          await vi.runOnlyPendingTimersAsync();
         });
       } finally {
-        cellsTableTestTimers.useRealTimers();
+        vi.useRealTimers();
       }
 
       expect(repository.restoreNodes).toHaveBeenCalledTimes(1);
@@ -5093,7 +5091,7 @@ describe('CellsTable restoring selected Bin items', () => {
         const confirmationButton = within(screen.getByRole('dialog')).getByRole('button', {
           name: 'Restore selected items',
         });
-        cellsTableTestTimers.useFakeTimers();
+        vi.useFakeTimers();
         try {
           fireEvent.click(confirmationButton);
 
@@ -5110,10 +5108,10 @@ describe('CellsTable restoring selected Bin items', () => {
             await fireAndForgetInvoker.waitUntilAllSettled();
           });
           await act(async () => {
-            await cellsTableTestTimers.runOnlyPendingTimersAsync();
+            await vi.runOnlyPendingTimersAsync();
           });
         } finally {
-          cellsTableTestTimers.useRealTimers();
+          vi.useRealTimers();
         }
 
         expect(restoreNodes).toHaveBeenCalledTimes(1);

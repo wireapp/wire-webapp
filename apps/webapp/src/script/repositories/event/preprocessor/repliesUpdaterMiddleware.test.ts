@@ -54,11 +54,8 @@ function buildRepliesUpdaterMiddleware(): readonly [
 }
 
 describe('QuotedMessageMiddleware', () => {
-  type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'advanceTimersByTime' | 'useRealTimers'>;
-  const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
   afterEach(() => {
-    testTimerApi.useRealTimers();
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -78,10 +75,10 @@ describe('QuotedMessageMiddleware', () => {
 
       const event = createMessageAddEvent({dataOverrides: {replacing_message_id: originalMessage.id}});
 
-      testTimerApi.useFakeTimers();
+      vi.useFakeTimers();
 
       await repliesUpdaterMiddleware.processEvent(event);
-      testTimerApi.advanceTimersByTime(1);
+      vi.advanceTimersByTime(1);
 
       expect(eventService.replaceEvent).toHaveBeenCalledWith(
         expect.objectContaining({data: expect.objectContaining({quote: {message_id: event.id}})}),
@@ -141,10 +138,10 @@ describe('QuotedMessageMiddleware', () => {
         dataOverrides: {replacing_message_id: originalMessage.id},
       });
 
-      testTimerApi.useFakeTimers();
+      vi.useFakeTimers();
 
       await repliesUpdaterMiddleware.processEvent(event);
-      testTimerApi.advanceTimersByTime(1);
+      vi.advanceTimersByTime(1);
 
       expect(eventService.replaceEvent).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -212,10 +209,10 @@ describe('QuotedMessageMiddleware', () => {
 
       const event = createMessageAddEvent({dataOverrides: {replacing_message_id: originalMessage.id}});
 
-      testTimerApi.useFakeTimers();
+      vi.useFakeTimers();
 
       await repliesUpdaterMiddleware.processEvent(event);
-      testTimerApi.advanceTimersByTime(1);
+      vi.advanceTimersByTime(1);
 
       // Verify both multipart and regular replies are updated
       expect(eventService.replaceEvent).toHaveBeenCalledWith(

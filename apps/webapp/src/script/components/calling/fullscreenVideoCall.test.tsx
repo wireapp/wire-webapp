@@ -1,6 +1,6 @@
 import '../../../../test/runnerFixtures/fullscreenVideoCall.mocks';
 
-import {vi} from 'vitest';
+import {vi, type Mock} from 'vitest';
 
 import {setStrings, setLocale, translate} from '../../util/localizerUtil/translate';
 import {observable} from 'knockout';
@@ -57,10 +57,7 @@ import {KEY} from '../../util/keyboardUtil';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import {registerCallCanvasContextForTest} from '../../util/test/mock/callCanvas.mock';
 
-const useMatchMediaMock = useMatchMedia as jest.Mock;
-
-type TestTimerApi = typeof jest;
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
+const useMatchMediaMock = useMatchMedia as Mock;
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
@@ -103,7 +100,7 @@ describe('connection statistics integration', () => {
     };
 
     beforeEach(() => {
-      testTimerApi.useFakeTimers();
+      vi.useFakeTimers();
       useMatchMediaMock.mockImplementation(query => {
         return query === QUERY.desktop;
       });
@@ -112,10 +109,10 @@ describe('connection statistics integration', () => {
     afterEach(() => {
       cleanup();
       act(() => {
-        testTimerApi.runOnlyPendingTimers();
+        vi.runOnlyPendingTimers();
       });
       vi.restoreAllMocks();
-      testTimerApi.useRealTimers();
+      vi.useRealTimers();
     });
 
     it('opens statistics from the header and switches between details and participants', () => {

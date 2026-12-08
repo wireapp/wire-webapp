@@ -106,14 +106,11 @@ import {EventName} from '../tracking/eventName';
 import {Segmentation} from '../tracking/segmentation';
 import {registerCallCanvasContextForTest} from '../../util/test/mock/callCanvas.mock';
 
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'useRealTimers' | 'advanceTimersByTime'>;
 type CallingRepositoryTestResourceHooks = {
   readonly afterAll: (callback: () => void) => void;
   readonly afterEach: (callback: () => void) => void;
   readonly beforeEach: (callback: () => void) => void;
 };
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
 
 registerCallCanvasContextForTest({afterEach, beforeEach});
 
@@ -3091,7 +3088,7 @@ describe('init AVS state', () => {
   let wCall: Wcall | undefined;
   let autoAnsweringUserForTest: number | undefined;
   beforeEach(() => {
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
     vi.spyOn(Date, 'now');
     client = createCallingRepositoryForTest({
       eventRepository: {injectEvent: noop} as unknown as EventRepository,
@@ -3108,7 +3105,7 @@ describe('init AVS state', () => {
     }
     client.destroy();
     wCall = undefined;
-    testTimerApi.useRealTimers();
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -3121,7 +3118,7 @@ describe('init AVS state', () => {
     vi.spyOn(wCallInstance, 'setBackground');
     vi.spyOn(wCallInstance, 'poll');
     nowMock.mockReturnValue(500);
-    testTimerApi.advanceTimersByTime(500);
+    vi.advanceTimersByTime(500);
 
     expect(wCallInstance.poll).toHaveBeenCalledTimes(1);
     expect(wCallInstance.setBackground).not.toHaveBeenCalled();
@@ -3136,7 +3133,7 @@ describe('init AVS state', () => {
     vi.spyOn(wCallInstance, 'setBackground');
     vi.spyOn(wCallInstance, 'poll');
     nowMock.mockReturnValue(3001);
-    testTimerApi.advanceTimersByTime(500);
+    vi.advanceTimersByTime(500);
 
     expect(wCallInstance.poll).toHaveBeenCalledTimes(1);
     expect(wCallInstance.setBackground).toHaveBeenCalledTimes(1);
@@ -3153,7 +3150,7 @@ describe('init AVS state', () => {
     });
     vi.spyOn(wCallInstance, 'poll');
     nowMock.mockReturnValue(3001);
-    testTimerApi.advanceTimersByTime(500);
+    vi.advanceTimersByTime(500);
 
     expect(wCallInstance.poll).toHaveBeenCalledTimes(1);
     expect(wCallInstance.setBackground).toHaveBeenCalledTimes(1);

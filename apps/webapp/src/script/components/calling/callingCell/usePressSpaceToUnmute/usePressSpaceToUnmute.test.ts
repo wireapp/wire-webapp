@@ -53,7 +53,7 @@ describe('usePressSpaceToUnmute', () => {
   beforeEach(() => {
     vi.clearAllMocks();
 
-    (useAppNotification as jest.Mock).mockReturnValue(mockMicOnNotification);
+    (useAppNotification as Mock).mockReturnValue(mockMicOnNotification);
   });
 
   it("doesn't set up key press handler when not enabled", () => {
@@ -116,7 +116,7 @@ describe('usePressSpaceToUnmute', () => {
       });
     });
 
-    const onHoldCallback = (useKeyPressAndHold as jest.Mock).mock.calls[0][0].onHold;
+    const onHoldCallback = (useKeyPressAndHold as Mock).mock.calls[0][0].onHold;
 
     onHoldCallback();
 
@@ -138,7 +138,7 @@ describe('usePressSpaceToUnmute', () => {
       });
     });
 
-    const onHoldCallback = (useKeyPressAndHold as jest.Mock).mock.calls[0][0].onHold;
+    const onHoldCallback = (useKeyPressAndHold as Mock).mock.calls[0][0].onHold;
 
     onHoldCallback();
 
@@ -160,7 +160,7 @@ describe('usePressSpaceToUnmute', () => {
       });
     });
 
-    const onReleaseCallback = (useKeyPressAndHold as jest.Mock).mock.calls[0][0].onRelease;
+    const onReleaseCallback = (useKeyPressAndHold as Mock).mock.calls[0][0].onRelease;
 
     onReleaseCallback();
 

@@ -33,13 +33,6 @@ import {createUuid} from '../../../../../../../util/uuid';
 import {DeviceDetailsPreferences} from './deviceDetailsPreferences';
 import {translateForTest} from '../../../../../../../util/test/translateForTest';
 
-type TestTimerApi = Pick<
-  typeof jest,
-  'useFakeTimers' | 'advanceTimersToNextTimer' | 'clearAllTimers' | 'useRealTimers'
->;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 describe('DeviceDetailsPreferences', () => {
   const rootContextValue = createRootContextValueForTest({translate: translateForTest});
   const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
@@ -78,7 +71,7 @@ describe('DeviceDetailsPreferences', () => {
     await waitFor(() => {
       return getAllByText('00');
     });
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
 
     try {
       await act(async () => {
@@ -87,19 +80,19 @@ describe('DeviceDetailsPreferences', () => {
       expect(defaultParams.onResetSession).toHaveBeenCalled();
       expect(getByText('preferencesDevicesSessionOngoing')).toBeDefined();
       act(() => {
-        testTimerApi.advanceTimersToNextTimer();
+        vi.advanceTimersToNextTimer();
       });
       expect(getByText('preferencesDevicesSessionConfirmation')).toBeDefined();
 
       act(() => {
-        testTimerApi.advanceTimersToNextTimer();
+        vi.advanceTimersToNextTimer();
       });
       expect(queryByText('preferencesDevicesSessionConfirmation')).toBeNull();
       expect(queryByText('preferencesDevicesSessionOngoing')).toBeNull();
       expect(getByText('preferencesDevicesSessionReset')).toBeDefined();
     } finally {
-      testTimerApi.clearAllTimers();
-      testTimerApi.useRealTimers();
+      vi.clearAllTimers();
+      vi.useRealTimers();
     }
   });
 

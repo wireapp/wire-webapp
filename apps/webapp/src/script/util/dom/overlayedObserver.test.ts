@@ -22,18 +22,11 @@ import {vi} from 'vitest';
 
 import {overlayedObserver} from './overlayedObserver';
 
-type TestTimerApi = Pick<
-  typeof jest,
-  'useFakeTimers' | 'advanceTimersByTime' | 'getTimerCount' | 'clearAllTimers' | 'useRealTimers'
->;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 describe('overlayedObserver', () => {
   let originalElementFromPointDescriptor: PropertyDescriptor | undefined;
 
   beforeEach(() => {
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
     originalElementFromPointDescriptor = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
   });
 
@@ -47,8 +40,8 @@ describe('overlayedObserver', () => {
     } else {
       Reflect.deleteProperty(document, 'elementFromPoint');
     }
-    testTimerApi.clearAllTimers();
-    testTimerApi.useRealTimers();
+    vi.clearAllTimers();
+    vi.useRealTimers();
   });
 
   describe('addElement', () => {
@@ -132,7 +125,7 @@ describe('overlayedObserver', () => {
       document.elementFromPoint = () => {
         return element;
       };
-      testTimerApi.advanceTimersByTime(301);
+      vi.advanceTimersByTime(301);
 
       expect(callbackSpy.onVisible).toHaveBeenCalled();
     });
@@ -155,9 +148,9 @@ describe('overlayedObserver', () => {
         overlayedObserver.trackElement(element, onChange);
 
         expect(onChange).toHaveBeenCalledWith(true);
-        expect(testTimerApi.getTimerCount()).toBe(0);
+        expect(vi.getTimerCount()).toBe(0);
 
-        testTimerApi.advanceTimersByTime(301);
+        vi.advanceTimersByTime(301);
 
         expect(elementFromPoint).toHaveBeenCalledTimes(1);
       } finally {
@@ -197,7 +190,7 @@ describe('overlayedObserver', () => {
         document.elementFromPoint = () => {
           return overlay;
         };
-        testTimerApi.advanceTimersByTime(301);
+        vi.advanceTimersByTime(301);
 
         expect(callbackSpy.onChange).toHaveBeenNthCalledWith(2, false);
 
@@ -205,7 +198,7 @@ describe('overlayedObserver', () => {
         document.elementFromPoint = () => {
           return element;
         };
-        testTimerApi.advanceTimersByTime(301);
+        vi.advanceTimersByTime(301);
 
         expect(callbackSpy.onChange).toHaveBeenNthCalledWith(3, true);
       } finally {

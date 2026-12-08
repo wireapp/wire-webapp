@@ -17,6 +17,8 @@
  *
  */
 
+import {vi} from 'vitest';
+
 import {translate} from '../../../src/script/util/localizerUtil/translate';
 import {
   formatDayMonth,
@@ -488,14 +490,14 @@ describe('TimeUtil', () => {
     ];
 
     beforeAll(() => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
     });
 
     afterAll(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
     it.each(cases)('for %s (%s) should return %s week(s)', (_, date, weeks) => {
-      jest.setSystemTime(currentDate);
+      vi.setSystemTime(currentDate);
       expect(weeksPassedSinceDate(date)).toBe(weeks);
     });
   });

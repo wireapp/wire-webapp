@@ -25,17 +25,13 @@ import {useTypingIndicator} from './useTypingIndicator';
 
 import {TYPING_TIMEOUT} from '../typingIndicator';
 
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'useRealTimers' | 'advanceTimersByTime'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 describe('useTypingIndicator', () => {
   beforeAll(() => {
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterAll(() => {
-    testTimerApi.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('never calls the callback if user has not yet touched the keyboard', () => {
@@ -90,10 +86,10 @@ describe('useTypingIndicator', () => {
 
     rerender({text: 'a', isEnabled: true, onTypingChange});
 
-    testTimerApi.advanceTimersByTime(TYPING_TIMEOUT - 1);
+    vi.advanceTimersByTime(TYPING_TIMEOUT - 1);
     expect(onTypingChange).not.toHaveBeenCalledWith(false);
 
-    testTimerApi.advanceTimersByTime(1);
+    vi.advanceTimersByTime(1);
     expect(onTypingChange).toHaveBeenCalledWith(false);
   });
 
@@ -151,7 +147,7 @@ describe('useTypingIndicator', () => {
     rerender({text: 'abc', isEnabled: true, onTypingChange});
     expect(onTypingChange).toHaveBeenCalledTimes(1);
 
-    testTimerApi.advanceTimersByTime(TYPING_TIMEOUT + 1);
+    vi.advanceTimersByTime(TYPING_TIMEOUT + 1);
     expect(onTypingChange).toHaveBeenCalledWith(false);
 
     rerender({text: 'abcd', isEnabled: true, onTypingChange});

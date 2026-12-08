@@ -17,7 +17,7 @@
  *
  */
 
-declare const vi: typeof import('vitest').vi;
+import {vi} from 'vitest';
 
 function createUseInViewMockModule(): Readonly<Record<string, unknown>> {
   return {
@@ -30,10 +30,6 @@ function createUseInViewMockModule(): Readonly<Record<string, unknown>> {
   };
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/hooks/useInView/useInView', createUseInViewMockModule);
-} else {
-  vi.doMock('../../src/script/hooks/useInView/useInView', createUseInViewMockModule);
-}
+vi.doMock('../../src/script/hooks/useInView/useInView', createUseInViewMockModule);
 
 export {};

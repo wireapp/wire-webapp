@@ -34,10 +34,6 @@ function createUseChannelsFeatureFlagMockModule(): Readonly<Record<string, unkno
   };
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/util/useChannelsFeatureFlag', createUseChannelsFeatureFlagMockModule);
-} else {
-  vi.doMock('../../src/script/util/useChannelsFeatureFlag', createUseChannelsFeatureFlagMockModule);
-}
+vi.doMock('../../src/script/util/useChannelsFeatureFlag', createUseChannelsFeatureFlagMockModule);
 
 export {};

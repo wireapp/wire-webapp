@@ -27,7 +27,6 @@ import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport
 import {mediaDevicesStore} from './useMediaDevicesStore';
 import {loadValue, storeValue} from '../../util/storageUtil';
 
-/* npx jest --config apps/webapp/jest.config.ts --runTestsByPath src/script/repositories/media/mediaDevicesHandler.test.ts */
 describe('MediaDevicesHandler', () => {
   /**
    * Test data from a real-world scenario:

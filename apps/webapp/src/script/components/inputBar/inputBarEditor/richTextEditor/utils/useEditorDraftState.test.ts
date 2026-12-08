@@ -29,10 +29,6 @@ import {
 } from '../testSupport/createWireLexicalEditorTestHarness';
 import {useEditorDraftState} from './useEditorDraftState';
 
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'advanceTimersByTime' | 'clearAllTimers' | 'useRealTimers'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 type SaveDraftState = (editorState: string, plainMessage: string, replyId?: string) => void;
 
 type DraftStateCharacterizationTestCase = {
@@ -82,14 +78,14 @@ const draftStateCharacterizationTestCases: readonly DraftStateCharacterizationTe
 ];
 
 function executeWithFakeTimers(testFunction: DraftStateTestFunction): void {
-  testTimerApi.useFakeTimers();
+  vi.useFakeTimers();
 
   try {
     testFunction();
   } finally {
     cleanup();
-    testTimerApi.clearAllTimers();
-    testTimerApi.useRealTimers();
+    vi.clearAllTimers();
+    vi.useRealTimers();
   }
 }
 
@@ -170,13 +166,13 @@ describe('useEditorDraftState', () => {
       expect(saveDraftState).not.toHaveBeenCalled();
 
       act(() => {
-        testTimerApi.advanceTimersByTime(799);
+        vi.advanceTimersByTime(799);
       });
 
       expect(saveDraftState).not.toHaveBeenCalled();
 
       act(() => {
-        testTimerApi.advanceTimersByTime(1);
+        vi.advanceTimersByTime(1);
       });
 
       expect(saveDraftState).toHaveBeenCalledWith(
@@ -204,7 +200,7 @@ describe('useEditorDraftState', () => {
 
       act(() => {
         renderedHook.result.current.saveDraft();
-        testTimerApi.advanceTimersByTime(800);
+        vi.advanceTimersByTime(800);
       });
 
       expect(saveDraftState).toHaveBeenCalledWith(
@@ -232,7 +228,7 @@ describe('useEditorDraftState', () => {
 
       act(() => {
         renderedHook.result.current.saveDraft();
-        testTimerApi.advanceTimersByTime(800);
+        vi.advanceTimersByTime(800);
       });
 
       expect(saveDraftState).toHaveBeenCalledWith(
@@ -260,7 +256,7 @@ describe('useEditorDraftState', () => {
 
       act(() => {
         renderedHook.result.current.saveDraft();
-        testTimerApi.advanceTimersByTime(800);
+        vi.advanceTimersByTime(800);
       });
 
       expect(saveDraftState).toHaveBeenCalledWith(expect.stringContaining('"type":"emoji"'), '🧪', undefined);
@@ -311,7 +307,7 @@ describe('useEditorDraftState', () => {
 
       act(() => {
         renderedHook.result.current.saveDraft();
-        testTimerApi.advanceTimersByTime(800);
+        vi.advanceTimersByTime(800);
       });
 
       expect(saveDraftState).not.toHaveBeenCalled();

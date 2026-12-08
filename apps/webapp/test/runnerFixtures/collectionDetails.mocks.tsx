@@ -17,7 +17,7 @@
  *
  */
 
-declare const vi: typeof import('vitest').vi;
+import {vi} from 'vitest';
 
 function createImageMockModule(): Readonly<Record<string, unknown>> {
   return {
@@ -55,34 +55,18 @@ function createLinkPreviewAssetComponentMockModule(): Readonly<Record<string, un
   };
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/components/image/image', createImageMockModule);
-  jest.doMock(
-    '../../src/script/components/messagesList/message/contentMessage/asset/audioAsset/audioAsset',
-    createAudioAssetMockModule,
-  );
-  jest.doMock(
-    '../../src/script/components/messagesList/message/contentMessage/asset/fileAsset/fileAsset',
-    createFileAssetMockModule,
-  );
-  jest.doMock(
-    '../../src/script/components/messagesList/message/contentMessage/asset/linkPreviewAssetComponent',
-    createLinkPreviewAssetComponentMockModule,
-  );
-} else {
-  vi.doMock('../../src/script/components/image/image', createImageMockModule);
-  vi.doMock(
-    '../../src/script/components/messagesList/message/contentMessage/asset/audioAsset/audioAsset',
-    createAudioAssetMockModule,
-  );
-  vi.doMock(
-    '../../src/script/components/messagesList/message/contentMessage/asset/fileAsset/fileAsset',
-    createFileAssetMockModule,
-  );
-  vi.doMock(
-    '../../src/script/components/messagesList/message/contentMessage/asset/linkPreviewAssetComponent',
-    createLinkPreviewAssetComponentMockModule,
-  );
-}
+vi.doMock('../../src/script/components/image/image', createImageMockModule);
+vi.doMock(
+  '../../src/script/components/messagesList/message/contentMessage/asset/audioAsset/audioAsset',
+  createAudioAssetMockModule,
+);
+vi.doMock(
+  '../../src/script/components/messagesList/message/contentMessage/asset/fileAsset/fileAsset',
+  createFileAssetMockModule,
+);
+vi.doMock(
+  '../../src/script/components/messagesList/message/contentMessage/asset/linkPreviewAssetComponent',
+  createLinkPreviewAssetComponentMockModule,
+);
 
 export {};

@@ -37,10 +37,6 @@ function createReactVirtualMockModule(): Readonly<Record<string, unknown>> {
   };
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('@tanstack/react-virtual', createReactVirtualMockModule);
-} else {
-  vi.doMock('@tanstack/react-virtual', createReactVirtualMockModule);
-}
+vi.doMock('@tanstack/react-virtual', createReactVirtualMockModule);
 
 export {};

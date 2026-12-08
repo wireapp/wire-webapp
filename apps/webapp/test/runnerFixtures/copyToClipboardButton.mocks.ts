@@ -20,18 +20,8 @@ import {vi, type Mock} from 'vitest';
 
 import type {copyText} from '../../src/script/util/clipboardUtil';
 
-type VitestMockingApi = typeof import('vitest').vi;
-
-const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: VitestMockingApi}).vi;
-
 function createClipboardUtilMock(): {readonly copyText: Mock<typeof copyText>} {
   return {copyText: vi.fn<typeof copyText>()};
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/util/clipboardUtil', createClipboardUtilMock);
-} else if (vitestMockingApi !== undefined) {
-  vitestMockingApi.doMock('../../src/script/util/clipboardUtil', createClipboardUtilMock);
-} else {
-  throw new Error('Expected Jest or Vitest to register the clipboard mock');
-}
+vi.doMock('../../src/script/util/clipboardUtil', createClipboardUtilMock);

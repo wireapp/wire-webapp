@@ -41,10 +41,6 @@ const rootProviderWrapper = createRootProviderWrapperForTest(
 );
 const translationRootProviderWrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate}));
 
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'runAllTimers' | 'clearAllTimers' | 'useRealTimers'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 type TranslationTestFunction = () => void | Promise<void>;
 type IsolatedTranslationTestFunction = () => Promise<void>;
 
@@ -87,8 +83,8 @@ describe('DecryptErrorMessage', () => {
 
   afterEach(() => {
     cleanup();
-    testTimerApi.clearAllTimers();
-    testTimerApi.useRealTimers();
+    vi.clearAllTimers();
+    vi.useRealTimers();
   });
 
   it(
@@ -315,7 +311,7 @@ describe('DecryptErrorMessage', () => {
   });
 
   it('shows loading spinner during session reset', async () => {
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
     const props = {
       message: createError(200),
       onClickResetSession: vi.fn(),
@@ -341,7 +337,7 @@ describe('DecryptErrorMessage', () => {
     expect(queryByTestId('status-loading')).not.toBeNull();
 
     act(() => {
-      testTimerApi.runAllTimers();
+      vi.runAllTimers();
     });
     expect(queryByTestId('status-loading')).toBeNull();
     expect(queryByTestId('do-reset-encryption-session')).not.toBeNull();

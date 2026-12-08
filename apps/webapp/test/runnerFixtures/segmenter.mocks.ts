@@ -109,20 +109,11 @@ function createMetricsMockModule(): Readonly<Record<string, unknown>> {
   };
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('@enormora/clock/clock', createClockMockModule);
-  jest.doMock('../../src/script/repositories/media/backgroundEffects/pipe/renderer', createRendererMockModule);
-  jest.doMock('@mediapipe/tasks-vision', createTasksVisionMockModule);
-  jest.doMock('../../src/script/repositories/media/backgroundEffects/pipe/filter', createFilterMockModule);
-  jest.doMock('../../src/script/repositories/media/backgroundEffects/helper/logger', createLoggerMockModule);
-  jest.doMock('../../src/script/repositories/media/backgroundEffects/helper/metrics', createMetricsMockModule);
-} else {
-  vi.doMock('@enormora/clock/clock', createClockMockModule);
-  vi.doMock('../../src/script/repositories/media/backgroundEffects/pipe/renderer', createRendererMockModule);
-  vi.doMock('@mediapipe/tasks-vision', createTasksVisionMockModule);
-  vi.doMock('../../src/script/repositories/media/backgroundEffects/pipe/filter', createFilterMockModule);
-  vi.doMock('../../src/script/repositories/media/backgroundEffects/helper/logger', createLoggerMockModule);
-  vi.doMock('../../src/script/repositories/media/backgroundEffects/helper/metrics', createMetricsMockModule);
-}
+vi.doMock('@enormora/clock/clock', createClockMockModule);
+vi.doMock('../../src/script/repositories/media/backgroundEffects/pipe/renderer', createRendererMockModule);
+vi.doMock('@mediapipe/tasks-vision', createTasksVisionMockModule);
+vi.doMock('../../src/script/repositories/media/backgroundEffects/pipe/filter', createFilterMockModule);
+vi.doMock('../../src/script/repositories/media/backgroundEffects/helper/logger', createLoggerMockModule);
+vi.doMock('../../src/script/repositories/media/backgroundEffects/helper/metrics', createMetricsMockModule);
 
 export {};

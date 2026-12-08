@@ -19,10 +19,6 @@
 
 import {vi} from 'vitest';
 
-type VitestMockingApi = typeof import('vitest').vi;
-
-const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: VitestMockingApi}).vi;
-
 function createOIDCServiceInstanceMock(): Record<string, unknown> {
   return {
     clearProgress: vi.fn(),
@@ -44,10 +40,4 @@ function createOIDCServiceModuleMock(): Record<string, unknown> {
   };
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/e2eIdentity/oidcService/oidcService', createOIDCServiceModuleMock);
-} else if (vitestMockingApi !== undefined) {
-  vitestMockingApi.doMock('../../src/script/e2eIdentity/oidcService/oidcService', createOIDCServiceModuleMock);
-} else {
-  throw new Error('Expected Jest or Vitest to register E2EI enrollment mocks');
-}
+vi.doMock('../../src/script/e2eIdentity/oidcService/oidcService', createOIDCServiceModuleMock);

@@ -17,25 +17,23 @@
  *
  */
 
+import {vi} from 'vitest';
+
 import {cleanup, renderHook, act} from '@testing-library/react';
 import ko from 'knockout';
 
 import {useKoSubscribableChildren} from './componentUtil';
 
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'advanceTimersByTime' | 'clearAllTimers' | 'useRealTimers'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 describe('ComponentUtil', () => {
   describe('useKoSubscribableChildren', () => {
     beforeEach(() => {
-      testTimerApi.useFakeTimers();
+      vi.useFakeTimers();
     });
 
     afterEach(() => {
       cleanup();
-      testTimerApi.clearAllTimers();
-      testTimerApi.useRealTimers();
+      vi.clearAllTimers();
+      vi.useRealTimers();
     });
 
     it('returns a new object with updated values, when one observable changes', () => {
@@ -49,7 +47,7 @@ describe('ComponentUtil', () => {
       const preResult = result.current;
       act(() => {
         obj.observableA(1);
-        testTimerApi.advanceTimersByTime(1);
+        vi.advanceTimersByTime(1);
       });
       const postResult = result.current;
 

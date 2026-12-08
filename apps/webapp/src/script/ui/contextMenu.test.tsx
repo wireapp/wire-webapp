@@ -17,7 +17,7 @@
  *
  */
 
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 import {act, screen, waitFor} from '@testing-library/react';
 
 import {vi} from 'vitest';

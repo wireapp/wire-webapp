@@ -22,24 +22,18 @@ import {vi} from 'vitest';
 
 import {useDatePassed} from './useDatePassed';
 
-type TestTimerApi = Pick<
-  typeof jest,
-  'useFakeTimers' | 'setSystemTime' | 'advanceTimersByTime' | 'clearAllTimers' | 'useRealTimers'
->;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
 const baseTimeMilliseconds = new Date('2024-01-01T00:00:00.000Z').getTime();
 
 describe('useDatePassed', () => {
   beforeEach(() => {
-    testTimerApi.useFakeTimers();
-    testTimerApi.setSystemTime(new Date(baseTimeMilliseconds));
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(baseTimeMilliseconds));
   });
 
   afterEach(() => {
     cleanup();
-    testTimerApi.clearAllTimers();
-    testTimerApi.useRealTimers();
+    vi.clearAllTimers();
+    vi.useRealTimers();
   });
 
   it('does not call the callback when target date is in the future', () => {
@@ -51,7 +45,7 @@ describe('useDatePassed', () => {
     });
 
     act(() => {
-      testTimerApi.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
     });
     expect(callback).not.toHaveBeenCalled();
   });
@@ -65,7 +59,7 @@ describe('useDatePassed', () => {
     });
 
     act(() => {
-      testTimerApi.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
     });
     expect(callback).toHaveBeenCalledTimes(1);
   });
@@ -79,7 +73,7 @@ describe('useDatePassed', () => {
     });
 
     act(() => {
-      testTimerApi.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
     });
     expect(callback).toHaveBeenCalledTimes(1);
   });
@@ -98,7 +92,7 @@ describe('useDatePassed', () => {
     );
 
     act(() => {
-      testTimerApi.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
     });
     expect(callback).not.toHaveBeenCalled();
 
@@ -106,7 +100,7 @@ describe('useDatePassed', () => {
     rerender({enabled: true, target: newTarget});
 
     act(() => {
-      testTimerApi.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
     });
     expect(callback).toHaveBeenCalledTimes(1);
   });
@@ -125,7 +119,7 @@ describe('useDatePassed', () => {
     );
 
     act(() => {
-      testTimerApi.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
     });
     expect(callback).toHaveBeenCalledTimes(1);
 
@@ -137,7 +131,7 @@ describe('useDatePassed', () => {
     rerender({target: newTarget, enabled: true});
 
     act(() => {
-      testTimerApi.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
     });
     expect(callback).toHaveBeenCalledTimes(1);
   });

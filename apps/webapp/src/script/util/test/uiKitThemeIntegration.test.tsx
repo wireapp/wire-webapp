@@ -19,7 +19,7 @@
 
 import type {JSX} from 'react';
 
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 import {useTheme} from '@emotion/react';
 import {render, screen} from '@testing-library/react';
 

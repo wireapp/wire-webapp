@@ -42,7 +42,7 @@ function createTestPackageDocument(version?: string): TestPackageDocument {
   const packageDocument: Record<string, unknown> = {
     name: '@wireapp/example',
     private: true,
-    scripts: {test: 'jest'},
+    scripts: {test: 'vitest run'},
   };
 
   if (isString(version)) {

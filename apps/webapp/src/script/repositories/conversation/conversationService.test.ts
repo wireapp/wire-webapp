@@ -35,9 +35,6 @@ import {ConversationService} from './conversationService';
 
 type EventServiceLike = Pick<EventService, 'loadEventsWithCategory'>;
 type GetConversation = APIClient['api']['conversation']['getConversation'];
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'advanceTimersByTime' | 'useRealTimers'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
 
 describe('ConversationService', () => {
   describe('searchInConversation', () => {
@@ -57,7 +54,7 @@ describe('ConversationService', () => {
     }
 
     afterEach(() => {
-      testTimerApi.useRealTimers();
+      vi.useRealTimers();
     });
 
     it('matches multipart message text content', async () => {
@@ -221,7 +218,7 @@ describe('ConversationService', () => {
     });
 
     it('stops aborted searches at a batch boundary', async () => {
-      testTimerApi.useFakeTimers();
+      vi.useFakeTimers();
       const events = new Array(501).fill(null).map((_, index) => {
         return createMessageEvent(`event-id-${index}`, 'term');
       });
@@ -240,7 +237,7 @@ describe('ConversationService', () => {
       await Promise.resolve();
 
       abortController.abort();
-      testTimerApi.advanceTimersByTime(0);
+      vi.advanceTimersByTime(0);
 
       await expect(searchPromise).rejects.toMatchObject({name: 'AbortError'});
     });

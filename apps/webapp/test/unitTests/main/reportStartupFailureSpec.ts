@@ -17,6 +17,8 @@
  *
  */
 
+import {vi} from 'vitest';
+
 import {asyncNoop} from 'noop-esm';
 
 import {BASE_ERROR_TYPE, BaseError} from '../../../src/script/error/baseError';
@@ -25,8 +27,8 @@ import {reportStartupFailure} from '../../../src/script/main/reportStartupFailur
 describe('reportStartupFailure', () => {
   it('reports startup failure before handling a BaseError', async () => {
     const baseError = new BaseError(BASE_ERROR_TYPE.UNKNOWN, 'Expected startup failure');
-    const reportStartup = jest.fn(asyncNoop);
-    const handleBaseError = jest.fn(asyncNoop);
+    const reportStartup = vi.fn(asyncNoop);
+    const handleBaseError = vi.fn(asyncNoop);
 
     await expect(reportStartupFailure(baseError, {handleBaseError, reportStartup})).resolves.toBeUndefined();
 
@@ -37,8 +39,8 @@ describe('reportStartupFailure', () => {
 
   it('reports startup failure before rethrowing an unexpected error', async () => {
     const unexpectedError = new Error('Unexpected startup failure');
-    const reportStartup = jest.fn(asyncNoop);
-    const handleBaseError = jest.fn(asyncNoop);
+    const reportStartup = vi.fn(asyncNoop);
+    const handleBaseError = vi.fn(asyncNoop);
 
     await expect(reportStartupFailure(unexpectedError, {handleBaseError, reportStartup})).rejects.toBe(unexpectedError);
 

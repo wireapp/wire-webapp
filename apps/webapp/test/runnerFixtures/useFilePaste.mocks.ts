@@ -21,10 +21,6 @@ import {vi, type Mock} from 'vitest';
 import type {formatLocale} from '../../src/script/util/timeUtil';
 import type {checkFileSharingPermission} from '../../src/script/components/conversation/utils/checkFileSharingPermission';
 
-type VitestMockingApi = typeof import('vitest').vi;
-
-const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: VitestMockingApi}).vi;
-
 function createFileSharingPermissionMock(): {
   readonly checkFileSharingPermission: Mock<typeof checkFileSharingPermission>;
 } {
@@ -42,18 +38,5 @@ function createTimeUtilMock(): {readonly formatLocale: Mock<typeof formatLocale>
   return {formatLocale: vi.fn<typeof formatLocale>()};
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock(
-    '../../src/script/components/conversation/utils/checkFileSharingPermission',
-    createFileSharingPermissionMock,
-  );
-  jest.doMock('../../src/script/util/timeUtil', createTimeUtilMock);
-} else if (vitestMockingApi !== undefined) {
-  vitestMockingApi.doMock(
-    '../../src/script/components/conversation/utils/checkFileSharingPermission',
-    createFileSharingPermissionMock,
-  );
-  vitestMockingApi.doMock('../../src/script/util/timeUtil', createTimeUtilMock);
-} else {
-  throw new Error('Expected Jest or Vitest to register file-paste mocks');
-}
+vi.doMock('../../src/script/components/conversation/utils/checkFileSharingPermission', createFileSharingPermissionMock);
+vi.doMock('../../src/script/util/timeUtil', createTimeUtilMock);

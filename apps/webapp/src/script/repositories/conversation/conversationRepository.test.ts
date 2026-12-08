@@ -136,10 +136,6 @@ import {generateUser as generateUserWithProfileAssets} from '../../../../test/he
 import {Core} from '../../service/coreSingleton';
 import {createCoreTestFixture} from '../../util/test/createCoreTestFixture';
 
-type TestTimerApi = Pick<typeof jest, 'useRealTimers' | 'useFakeTimers' | 'setSystemTime' | 'advanceTimersByTime'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 // Repository tests do not exercise profile asset mapping; empty assets avoid starting avatar updates.
 function generateUser(qualifiedUserId?: QualifiedId): User {
   return generateUserWithProfileAssets(qualifiedUserId, {assets: []});
@@ -2099,11 +2095,11 @@ describe('ConversationRepository', () => {
 
   describe('clearConversation', () => {
     afterEach(() => {
-      testTimerApi.useRealTimers();
+      vi.useRealTimers();
     });
 
     beforeEach(() => {
-      testTimerApi.useFakeTimers();
+      vi.useFakeTimers();
     });
 
     it('clears all the messages from database and local state and re-applies creation message', async () => {
@@ -2122,7 +2118,7 @@ describe('ConversationRepository', () => {
       vi.spyOn(conversationRepository['eventService'], 'deleteEvents').mockImplementationOnce(vi.fn());
 
       const mockedCurrentDate = new Date(1000);
-      testTimerApi.setSystemTime(mockedCurrentDate);
+      vi.setSystemTime(mockedCurrentDate);
       await conversationRepository.clearConversation(conversationEntity);
 
       expect(messageRepository.updateClearedTimestamp).toHaveBeenCalledWith(conversationEntity);
@@ -4426,11 +4422,11 @@ describe('ConversationRepository', () => {
 
   describe('scheduleMissingUsersAndConversationsMetadataRefresh', () => {
     beforeAll(() => {
-      testTimerApi.useFakeTimers();
+      vi.useFakeTimers();
     });
 
     afterAll(() => {
-      testTimerApi.useRealTimers();
+      vi.useRealTimers();
     });
 
     it('should not call loadMissingConversations & refreshAllConversationsUnavailableParticipants for non federated envs', async () => {
@@ -4465,7 +4461,7 @@ describe('ConversationRepository', () => {
         'refreshAllConversationsUnavailableParticipants',
       );
 
-      testTimerApi.advanceTimersByTime(3600000 * 4);
+      vi.advanceTimersByTime(3600000 * 4);
 
       await Promise.resolve();
 
