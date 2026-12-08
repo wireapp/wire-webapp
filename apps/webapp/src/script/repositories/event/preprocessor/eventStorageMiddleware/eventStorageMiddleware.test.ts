@@ -17,6 +17,8 @@
  *
  */
 
+import {fn, type Mocked} from '@vitest/spy';
+
 import {CONVERSATION_EVENT} from '../../../../apiClient/event/conversationEvent';
 import {ClientAction, GenericMessage} from '@wireapp/protocol-messaging';
 import {CryptographyMapper} from '../../../cryptography/cryptographyMapper';
@@ -64,30 +66,46 @@ function requireMappedSessionResetEvent(
 function buildEventStorageMiddleware(): readonly [
   EventStorageMiddleware,
   {
-    readonly eventService: jest.Mocked<EventService>;
-    readonly conversationState: jest.Mocked<ConversationState>;
+    readonly eventService: Mocked<EventService>;
+    readonly conversationState: Mocked<ConversationState>;
     readonly selfUser: User;
   },
 ] {
   const eventService = {
-    saveEvent: jest.fn(event => {
+    saveEvent: fn((event: unknown): unknown => {
       return event;
     }),
-    loadEvent: jest.fn(),
-    replaceEvent: jest.fn(event => {
+    loadEvent: fn(),
+    replaceEvent: fn((event: unknown): unknown => {
       return event;
     }),
-    deleteEvent: jest.fn(),
-  } as unknown as jest.Mocked<EventService>;
+    deleteEvent: fn(),
+  } as unknown as Mocked<EventService>;
   const conversationState = {
-    findConversation: jest.fn(),
-  } as unknown as jest.Mocked<ConversationState>;
+    findConversation: fn(),
+  } as unknown as Mocked<ConversationState>;
   const selfUser = new User(createUuid(), '', translateForTest);
 
   return [
     new EventStorageMiddleware(eventService, selfUser, conversationState),
     {eventService, conversationState, selfUser},
   ] as const;
+}
+
+async function expectEventValidationFailure(processEvent: Promise<unknown>, expectedMessage: string): Promise<void> {
+  let error: unknown;
+  try {
+    await processEvent;
+  } catch (rejection: unknown) {
+    error = rejection;
+  }
+
+  if (error === undefined) {
+    throw new Error('Expected event processing to fail validation');
+  }
+
+  expect(error).toBeInstanceOf(EventError);
+  expect(error).toMatchObject({message: expectedMessage, type: EventError.TYPE.VALIDATION_FAILED});
 }
 
 describe('EventStorageMiddleware', () => {
@@ -218,11 +236,9 @@ describe('EventStorageMiddleware', () => {
       const eventWithSameId = {...event, from: createUuid()};
       eventService.loadEvent.mockResolvedValue({primary_key: '', category: 1, ...eventWithSameId});
 
-      await expect(eventStorageMiddleware.processEvent(event, EventSource.WEBSOCKET)).rejects.toEqual(
-        new EventError(
-          EventError.TYPE.VALIDATION_FAILED,
-          'Event validation failed: ID previously used by another user',
-        ),
+      await expectEventValidationFailure(
+        eventStorageMiddleware.processEvent(event, EventSource.WEBSOCKET),
+        'Event validation failed: ID previously used by another user',
       );
     });
 
@@ -238,11 +254,9 @@ describe('EventStorageMiddleware', () => {
 
       const event = createMemberLeaveEvent(conversationId, userIds);
 
-      await expect(eventStorageMiddleware.processEvent(event, EventSource.WEBSOCKET)).rejects.toEqual(
-        new EventError(
-          EventError.TYPE.VALIDATION_FAILED,
-          'Event validation failed: User is not part of the conversation',
-        ),
+      await expectEventValidationFailure(
+        eventStorageMiddleware.processEvent(event, EventSource.WEBSOCKET),
+        'Event validation failed: User is not part of the conversation',
       );
     });
 
@@ -265,11 +279,9 @@ describe('EventStorageMiddleware', () => {
 
       const event = createMemberLeaveEvent(conversationId, userIds);
 
-      await expect(eventStorageMiddleware.processEvent(event, EventSource.WEBSOCKET)).rejects.toEqual(
-        new EventError(
-          EventError.TYPE.VALIDATION_FAILED,
-          'Event validation failed: User is not part of the conversation',
-        ),
+      await expectEventValidationFailure(
+        eventStorageMiddleware.processEvent(event, EventSource.WEBSOCKET),
+        'Event validation failed: User is not part of the conversation',
       );
     });
 
@@ -297,11 +309,9 @@ describe('EventStorageMiddleware', () => {
       const event = createMessageAddEvent();
       eventService.loadEvent.mockResolvedValue(toSavedEvent({...event, type: ClientEvent.CALL.E_CALL} as any));
 
-      await expect(eventStorageMiddleware.processEvent(event, EventSource.WEBSOCKET)).rejects.toEqual(
-        new EventError(
-          EventError.TYPE.VALIDATION_FAILED,
-          'Event validation failed: ID already used for a different type of message',
-        ),
+      await expectEventValidationFailure(
+        eventStorageMiddleware.processEvent(event, EventSource.WEBSOCKET),
+        'Event validation failed: ID already used for a different type of message',
       );
     });
 
@@ -310,11 +320,9 @@ describe('EventStorageMiddleware', () => {
       const event = createMessageAddEvent();
       eventService.loadEvent.mockResolvedValue(toSavedEvent(event));
 
-      await expect(eventStorageMiddleware.processEvent(event, EventSource.WEBSOCKET)).rejects.toEqual(
-        new EventError(
-          EventError.TYPE.VALIDATION_FAILED,
-          'Event validation failed: ID already used for a successfully sent message',
-        ),
+      await expectEventValidationFailure(
+        eventStorageMiddleware.processEvent(event, EventSource.WEBSOCKET),
+        'Event validation failed: ID already used for a successfully sent message',
       );
     });
 
@@ -324,11 +332,9 @@ describe('EventStorageMiddleware', () => {
       const storedEvent = {...event, data: {...event.data, previews: ['1']}};
       eventService.loadEvent.mockResolvedValue(toSavedEvent(storedEvent));
 
-      await expect(eventStorageMiddleware.processEvent(event, EventSource.WEBSOCKET)).rejects.toEqual(
-        new EventError(
-          EventError.TYPE.VALIDATION_FAILED,
-          'Event validation failed: ID already used for a successfully sent message',
-        ),
+      await expectEventValidationFailure(
+        eventStorageMiddleware.processEvent(event, EventSource.WEBSOCKET),
+        'Event validation failed: ID already used for a successfully sent message',
       );
     });
 
@@ -340,11 +346,9 @@ describe('EventStorageMiddleware', () => {
 
       const newEvent = {...event, data: {...event.data, content: 'different content', previews: ['1']}};
 
-      await expect(eventStorageMiddleware.processEvent(newEvent, EventSource.WEBSOCKET)).rejects.toEqual(
-        new EventError(
-          EventError.TYPE.VALIDATION_FAILED,
-          'Event validation failed: Link preview with different text content',
-        ),
+      await expectEventValidationFailure(
+        eventStorageMiddleware.processEvent(newEvent, EventSource.WEBSOCKET),
+        'Event validation failed: Link preview with different text content',
       );
     });
 
@@ -382,8 +386,9 @@ describe('EventStorageMiddleware', () => {
 
       linkPreviewEvent.data.replacing_message_id = 'missing';
 
-      await expect(eventStorageMiddleware.processEvent(linkPreviewEvent, EventSource.WEBSOCKET)).rejects.toEqual(
-        new EventError(EventError.TYPE.VALIDATION_FAILED, 'Event validation failed: Edit event without original event'),
+      await expectEventValidationFailure(
+        eventStorageMiddleware.processEvent(linkPreviewEvent, EventSource.WEBSOCKET),
+        'Event validation failed: Edit event without original event',
       );
     });
 

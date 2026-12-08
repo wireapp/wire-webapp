@@ -357,6 +357,12 @@ const webappLegacyApplicationTestFiles = [
   'apps/webapp/src/script/components/messagesList/message/contentMessage/asset/fileAsset/fileAsset.test.tsx',
   'apps/webapp/src/script/components/messagesList/message/contentMessage/asset/fileAsset/pdfAssetPreview.test.tsx',
   'apps/webapp/src/script/components/messagesList/message/contentMessage/asset/videoAsset/videoAsset.test.tsx',
+  'apps/webapp/src/script/repositories/conversation/conversationRepository.safeWrappers.test.ts',
+  'apps/webapp/src/script/repositories/conversation/conversationService.test.ts',
+  'apps/webapp/src/script/repositories/conversation/conversationVerificationStateHandler/proteus/proteusStateHandler.test.ts',
+  'apps/webapp/src/script/repositories/event/preprocessor/eventStorageMiddleware/eventStorageMiddleware.test.ts',
+  'apps/webapp/src/script/repositories/event/preprocessor/repliesUpdaterMiddleware.test.ts',
+  'apps/webapp/src/script/repositories/lifeCycleRepository/lifeCycleRepository.test.ts',
 ];
 
 export default defineConfig({
