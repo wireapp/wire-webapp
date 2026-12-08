@@ -51,7 +51,10 @@ describe('call header connection statistics', () => {
     setLocale('en');
   });
 
-  const setup = (callWindow: Window = window, connectionQualityEnabled = true): {self: Participant; alice: Participant; bob: Participant} => {
+  const setup = (
+    callWindow: Window = window,
+    connectionQualityEnabled = true,
+  ): {self: Participant; alice: Participant; bob: Participant} => {
     const self = person('Me', true);
     const alice = person('Alice');
     const bob = person('Bob');
@@ -65,7 +68,11 @@ describe('call header connection statistics', () => {
       const [detailsVisible, setDetailsVisible] = useState(false);
       const [interval, setInterval] = useState<NetworkQualityInterval>(10);
       return (
-        <ParticipantNetworkStatsProvider connectionQualityEnabled={connectionQualityEnabled} intervalSeconds={interval} onIntervalChange={setInterval}>
+        <ParticipantNetworkStatsProvider
+          connectionQualityEnabled={connectionQualityEnabled}
+          intervalSeconds={interval}
+          onIntervalChange={setInterval}
+        >
           <CallNetworkStatsPopover
             downloadReport={fn()}
             renderParticipant={(participant, expanded, onToggle) => {
