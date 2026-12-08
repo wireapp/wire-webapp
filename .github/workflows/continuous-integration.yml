@@ -332,44 +332,14 @@ jobs:
       - name: Test
         run: ./tools/ci/runWithNetworkIsolation.sh npx just test-ci
 
-      - name: Upload coverage reports
+      - name: Upload unified coverage report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-reports
           if-no-files-found: error
           retention-days: 1
-          path: |
-            target/coverage/apps/webapp
-            target/coverage/apps/server
-            target/coverage/apps/webapp/core
-            target/coverage/apps/webapp/apiClient
-            target/coverage/apps/webapp/commons
-
-  unit-tests-vitest:
-    runs-on: ubuntu-26.04-arm
-    name: Unit tests (Vitest)
-    permissions:
-      contents: read
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 1
-
-      - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm clean-install && npx just setup
-
-      - name: Test
-        run: ./tools/ci/runWithNetworkIsolation.sh npx just test-vitest
+          path: target/coverage/
 
   public-production-package:
     runs-on: ubuntu-26.04

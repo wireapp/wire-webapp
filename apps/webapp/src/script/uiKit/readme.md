@@ -11,7 +11,7 @@ For licensing information, see the attached LICENSE file and the list of third-p
 ### Development
 
 ```bash
-rtk npx just test-vitest --project browser apps/webapp/src/script/uiKit
+rtk npx just test --project browser apps/webapp/src/script/uiKit
 ```
 
 ### Creating New Components

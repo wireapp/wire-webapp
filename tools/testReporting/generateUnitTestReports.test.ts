@@ -17,14 +17,13 @@
  *
  */
 
-import {resolve} from 'node:path';
-
 import {
   createCombinedReport,
-  createJestTestCommand,
   createManifest,
   createProjectReport,
   createReportFileName,
+  createVitestProjectListCommand,
+  createVitestTestCommand,
   findTestableProjects,
   runProjectTestReports,
   sanitizeProjectNameForFileName,
@@ -42,7 +41,7 @@ const reportSettings: ReportSettings = {
 
 function createProjectTestResult(project: TestableProject, exitCode: number, output: string): ProjectTestResult {
   return {
-    command: createJestTestCommand(project),
+    command: createVitestTestCommand(project),
     exitCode,
     output,
     project,
@@ -52,70 +51,45 @@ function createProjectTestResult(project: TestableProject, exitCode: number, out
 }
 
 describe('generate-unit-test-reports', (): void => {
-  it.each(['commons', 'core', 'apiClient', 'uiKit'])(
-    'discovers the dedicated Jest configuration for relocated %s sources',
-    (sourceDirectoryName): void => {
-      const workspaceRoot = resolve(__dirname, '../..');
-      const projectName = `${sourceDirectoryName}-tests`;
-      const jestConfigOutput = JSON.stringify({
-        configs: [
-          {
-            displayName: {name: projectName},
-            rootDir: resolve(workspaceRoot, 'apps/webapp'),
-            roots: [resolve(workspaceRoot, 'apps/webapp/src/script', sourceDirectoryName)],
-          },
-        ],
-      });
-
-      const actualProjects = findTestableProjects(jestConfigOutput, workspaceRoot);
-
-      expect(actualProjects).toEqual([
-        {
-          jestConfigFile: `apps/webapp/test/${sourceDirectoryName}/jest.config.js`,
-          name: projectName,
-          root: 'apps/webapp',
-          type: 'app',
-        },
+  it.each(['browser', 'core-lib', 'node', 'webapp'])(
+    'discovers and deduplicates the %s Vitest project across its test files',
+    (projectName): void => {
+      const vitestListOutput = JSON.stringify([
+        {file: `apps/webapp/src/${projectName}/first.test.ts`, projectName},
+        {file: `apps/webapp/src/${projectName}/second.test.ts`, projectName},
+        {file: 'apps/webapp/src/legacy.test.ts', projectName: 'webapp-legacy'},
       ]);
+
+      const actualProjects = findTestableProjects(vitestListOutput);
+
+      expect(actualProjects).toEqual([{name: projectName}, {name: 'webapp-legacy'}]);
     },
   );
 
   it.each([
-    ['apps/webapp', 'apps/webapp/jest.config.ts'],
-    ['apps/server', 'apps/server/jest.config.js'],
-  ])('preserves Jest configuration discovery for %s', (projectRoot, expectedConfigFile): void => {
-    const workspaceRoot = resolve(__dirname, '../..');
-    const rootDirectory = resolve(workspaceRoot, projectRoot);
-    const jestConfigOutput = JSON.stringify({configs: [{rootDir: rootDirectory, roots: [rootDirectory]}]});
-
-    const actualProjects = findTestableProjects(jestConfigOutput, workspaceRoot);
-
-    expect(
-      actualProjects.map(project => {
-        return project.jestConfigFile;
-      }),
-    ).toEqual([expectedConfigFile]);
+    ['malformed JSON', '{', 'Vitest did not return valid project list JSON'],
+    [
+      'an entry without a project name',
+      JSON.stringify([{file: 'apps/webapp/example.test.ts'}]),
+      'Vitest project list entry is missing its project name',
+    ],
+  ])('rejects Vitest discovery output with %s', (_description, vitestListOutput, expectedErrorMessage): void => {
+    expect(() => {
+      return findTestableProjects(vitestListOutput);
+    }).toThrow(expectedErrorMessage);
   });
 
-  it('creates a native Jest CI test command for each project', (): void => {
-    const actualCommand = createJestTestCommand({
-      jestConfigFile: 'apps/webapp/jest.config.ts',
-      name: 'webapp',
-      root: 'apps/webapp',
-      type: 'app',
-    });
+  it('creates Vitest discovery and project test commands', (): void => {
+    const actualDiscoveryCommand = createVitestProjectListCommand();
+    const actualTestCommand = createVitestTestCommand({name: 'webapp'});
 
-    expect(actualCommand).toEqual({
+    expect(actualDiscoveryCommand).toEqual({
       command: 'npx',
-      commandArguments: [
-        'jest',
-        '--config',
-        'apps/webapp/jest.config.ts',
-        '--ci',
-        '--verbose',
-        '--maxWorkers=2',
-        '--coverage',
-      ],
+      commandArguments: ['vitest', 'list', '--config', './vitest.config.mts', '--filesOnly', '--json'],
+    });
+    expect(actualTestCommand).toEqual({
+      command: 'npx',
+      commandArguments: ['just', 'test', '--project', 'webapp', '--reporter=verbose'],
     });
   });
 
@@ -137,16 +111,8 @@ describe('generate-unit-test-reports', (): void => {
 
   it('writes consistent metadata into project reports and the manifest', (): void => {
     const projectTestResults = [
-      createProjectTestResult(
-        {jestConfigFile: 'apps/server/jest.config.js', name: 'server', root: 'apps/server', type: 'app'},
-        0,
-        'server output',
-      ),
-      createProjectTestResult(
-        {jestConfigFile: 'apps/webapp/jest.config.ts', name: 'webapp', root: 'apps/webapp', type: 'app'},
-        1,
-        'webapp output',
-      ),
+      createProjectTestResult({name: 'node'}, 0, 'node output'),
+      createProjectTestResult({name: 'webapp'}, 1, 'webapp output'),
     ];
     const actualProjectReport = createProjectReport(projectTestResults[0], reportSettings);
     const actualManifest = createManifest(projectTestResults, reportSettings);
@@ -161,14 +127,14 @@ describe('generate-unit-test-reports', (): void => {
       overallStatus: 'failed',
       projects: [
         {
-          command: 'npx jest --config apps/server/jest.config.js --ci --verbose --maxWorkers=2 --coverage',
+          command: 'npx just test --project node --reporter=verbose',
           exitCode: 0,
-          name: 'server',
-          reportFileName: 'unit-tests-server-abc123.log',
+          name: 'node',
+          reportFileName: 'unit-tests-node-abc123.log',
           status: 'passed',
         },
         {
-          command: 'npx jest --config apps/webapp/jest.config.ts --ci --verbose --maxWorkers=2 --coverage',
+          command: 'npx just test --project webapp --reporter=verbose',
           exitCode: 1,
           name: 'webapp',
           reportFileName: 'unit-tests-webapp-abc123.log',
@@ -181,38 +147,22 @@ describe('generate-unit-test-reports', (): void => {
 
   it('creates a combined report with every project once in sorted order and explicit delimiters', (): void => {
     const projectTestResults = [
-      createProjectTestResult(
-        {jestConfigFile: 'apps/webapp/jest.config.ts', name: 'webapp', root: 'apps/webapp', type: 'app'},
-        0,
-        'webapp output',
-      ),
-      createProjectTestResult(
-        {jestConfigFile: 'apps/server/jest.config.js', name: 'server', root: 'apps/server', type: 'app'},
-        0,
-        'server output',
-      ),
+      createProjectTestResult({name: 'webapp'}, 0, 'webapp output'),
+      createProjectTestResult({name: 'node'}, 0, 'node output'),
     ];
     const actualCombinedReport = createCombinedReport(projectTestResults, reportSettings);
 
-    expect(actualCombinedReport).toContain('===== BEGIN PROJECT: server =====');
-    expect(actualCombinedReport).toContain('===== END PROJECT: server =====');
+    expect(actualCombinedReport).toContain('===== BEGIN PROJECT: node =====');
+    expect(actualCombinedReport).toContain('===== END PROJECT: node =====');
     expect(actualCombinedReport).toContain('===== BEGIN PROJECT: webapp =====');
-    expect(actualCombinedReport.indexOf('BEGIN PROJECT: server')).toBeLessThan(
+    expect(actualCombinedReport.indexOf('BEGIN PROJECT: node')).toBeLessThan(
       actualCombinedReport.indexOf('BEGIN PROJECT: webapp'),
     );
     expect((actualCombinedReport.match(/===== BEGIN PROJECT:/g) ?? []).length).toBe(2);
   });
 
   it('continues after failures and returns a failing result for the failed project', async (): Promise<void> => {
-    const testableProjects = [
-      {jestConfigFile: 'apps/first/jest.config.js', name: 'first-project', root: 'apps/first', type: 'app'},
-      {
-        jestConfigFile: 'apps/second/jest.config.js',
-        name: 'second-project',
-        root: 'apps/second',
-        type: 'app',
-      },
-    ] satisfies readonly TestableProject[];
+    const testableProjects = [{name: 'first-project'}, {name: 'second-project'}] satisfies readonly TestableProject[];
     const executedProjectNames: string[] = [];
     const projectTestResults = await runProjectTestReports(
       testableProjects,
@@ -220,7 +170,15 @@ describe('generate-unit-test-reports', (): void => {
       async (command, commandArguments) => {
         expect(command).toBe('npx');
 
-        const projectName = commandArguments.includes('apps/first/jest.config.js') ? 'first-project' : 'second-project';
+        const projectOptionIndex = commandArguments.indexOf('--project');
+        if (projectOptionIndex === -1) {
+          throw new Error('The project test command did not contain a project option');
+        }
+
+        const projectName = commandArguments.at(projectOptionIndex + 1);
+        if (projectName === undefined) {
+          throw new Error('The project test command did not contain a project name');
+        }
         executedProjectNames.push(projectName);
 
         return {exitCode: projectName === 'first-project' ? 1 : 0, output: `${projectName} output`};
