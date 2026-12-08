@@ -231,9 +231,7 @@ describe('CallingViewModel', () => {
       const [callingViewModel, {fireAndForgetInvoker}] = buildCallingViewModel(translateForTest);
       const call = buildCall(new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest));
       mockCallScreenSharingState(call, false);
-      (mockMediaDevicesHandler.getScreenSources as Mock).mockResolvedValue([
-        createScreenSource('unrecognized-source'),
-      ]);
+      (mockMediaDevicesHandler.getScreenSources as Mock).mockResolvedValue([createScreenSource('unrecognized-source')]);
       const captureStarted = Promise.withResolvers<void>();
       (mockCallingRepository.toggleScreenshare as Mock).mockImplementation(() => {
         captureStarted.resolve();

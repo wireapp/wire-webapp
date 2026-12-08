@@ -109,8 +109,9 @@ describe('ConversationRepository safe* wrappers', () => {
       const failedToAdd = [{users: [], backends: [], reason: AddUsersFailureReasons.UNREACHABLE_BACKENDS}];
       const conversationRepository = requireValueForTest(testFactory.conversation_repository);
       spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
-      getConversationServiceForTest(conversationRepository).establishMLSGroupConversation = fn()
-        .mockResolvedValue({failedToAdd});
+      getConversationServiceForTest(conversationRepository).establishMLSGroupConversation = fn().mockResolvedValue({
+        failedToAdd,
+      });
 
       const settled = await conversationRepository.establishMeetingConversation({
         groupId: 'group-id',
@@ -137,8 +138,8 @@ describe('ConversationRepository safe* wrappers', () => {
       const error = new Error('MLS commit failed');
       const conversationRepository = requireValueForTest(testFactory.conversation_repository);
       spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
-      getConversationServiceForTest(conversationRepository).establishMLSGroupConversation = fn()
-        .mockRejectedValue(error);
+      getConversationServiceForTest(conversationRepository).establishMLSGroupConversation =
+        fn().mockRejectedValue(error);
 
       const settled = await conversationRepository.establishMeetingConversation({
         groupId: 'group-id',
@@ -167,8 +168,9 @@ describe('ConversationRepository safe* wrappers', () => {
       const user = generateUser(undefined, {assets: []});
       const failedToAdd = [{users: [], backends: [], reason: AddUsersFailureReasons.UNREACHABLE_BACKENDS}];
       const conversationRepository = requireValueForTest(testFactory.conversation_repository);
-      getConversationServiceForTest(conversationRepository).addUsersToMLSConversation = fn()
-        .mockResolvedValue({failedToAdd});
+      getConversationServiceForTest(conversationRepository).addUsersToMLSConversation = fn().mockResolvedValue({
+        failedToAdd,
+      });
 
       const settled = await conversationRepository.safeAddUsers(conversation, [user]);
 
@@ -218,8 +220,7 @@ describe('ConversationRepository safe* wrappers', () => {
       const user = generateUser(undefined, {assets: []});
       const error = new Error('MLS commit failed');
       const conversationRepository = requireValueForTest(testFactory.conversation_repository);
-      getConversationServiceForTest(conversationRepository).addUsersToMLSConversation = fn()
-        .mockRejectedValue(error);
+      getConversationServiceForTest(conversationRepository).addUsersToMLSConversation = fn().mockRejectedValue(error);
 
       const settled = await conversationRepository.safeAddUsers(conversation, [user]);
 

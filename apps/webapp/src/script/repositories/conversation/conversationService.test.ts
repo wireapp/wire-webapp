@@ -74,8 +74,9 @@ describe('ConversationService', () => {
         ephemeral_expires: false,
       };
 
-      const loadEventsWithCategory = fn<EventServiceLike['loadEventsWithCategory']>()
-        .mockResolvedValue([multipartEvent]);
+      const loadEventsWithCategory = fn<EventServiceLike['loadEventsWithCategory']>().mockResolvedValue([
+        multipartEvent,
+      ]);
       const eventService: EventServiceLike = {loadEventsWithCategory};
 
       const conversationService = new ConversationService(
@@ -127,8 +128,9 @@ describe('ConversationService', () => {
         ephemeral_expires: false,
       } as unknown as EventRecord;
 
-      const loadEventsWithCategory = fn<EventServiceLike['loadEventsWithCategory']>()
-        .mockResolvedValue([compositeEvent]);
+      const loadEventsWithCategory = fn<EventServiceLike['loadEventsWithCategory']>().mockResolvedValue([
+        compositeEvent,
+      ]);
       const eventService: EventServiceLike = {loadEventsWithCategory};
 
       const conversationService = new ConversationService(
@@ -167,8 +169,7 @@ describe('ConversationService', () => {
         },
       ] as unknown as EventRecord[];
 
-      const loadEventsWithCategory = fn<EventServiceLike['loadEventsWithCategory']>()
-        .mockResolvedValue(matchingEvents);
+      const loadEventsWithCategory = fn<EventServiceLike['loadEventsWithCategory']>().mockResolvedValue(matchingEvents);
       const eventService: EventServiceLike = {loadEventsWithCategory};
 
       const conversationService = new ConversationService(
@@ -185,8 +186,10 @@ describe('ConversationService', () => {
       const expiredEvent = createMessageEvent('expired-event-id', 'term', {ephemeral_expires: true});
       const matchingEvent = createMessageEvent('matching-event-id', 'term');
 
-      const loadEventsWithCategory = fn<EventServiceLike['loadEventsWithCategory']>()
-        .mockResolvedValue([expiredEvent, matchingEvent]);
+      const loadEventsWithCategory = fn<EventServiceLike['loadEventsWithCategory']>().mockResolvedValue([
+        expiredEvent,
+        matchingEvent,
+      ]);
       const eventService: EventServiceLike = {loadEventsWithCategory};
 
       const conversationService = new ConversationService(
@@ -200,8 +203,9 @@ describe('ConversationService', () => {
     });
 
     it('returns no results for whitespace-only queries without loading events', async () => {
-      const loadEventsWithCategory = fn<EventServiceLike['loadEventsWithCategory']>()
-        .mockResolvedValue([createMessageEvent('matching-event-id', 'term')]);
+      const loadEventsWithCategory = fn<EventServiceLike['loadEventsWithCategory']>().mockResolvedValue([
+        createMessageEvent('matching-event-id', 'term'),
+      ]);
       const eventService: EventServiceLike = {loadEventsWithCategory};
 
       const conversationService = new ConversationService(
@@ -220,8 +224,7 @@ describe('ConversationService', () => {
       const events = new Array(501).fill(null).map((_, index) => {
         return createMessageEvent(`event-id-${index}`, 'term');
       });
-      const loadEventsWithCategory = fn<EventServiceLike['loadEventsWithCategory']>()
-        .mockResolvedValue(events);
+      const loadEventsWithCategory = fn<EventServiceLike['loadEventsWithCategory']>().mockResolvedValue(events);
       const eventService: EventServiceLike = {loadEventsWithCategory};
       const abortController = new AbortController();
 

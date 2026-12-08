@@ -187,10 +187,9 @@ describe('ConnectionRepository', () => {
       const user = generateUser(undefined, {assets: []});
       const primaryModalShow = fn();
 
-      connectionService.postConnections = fn()
-        .mockRejectedValueOnce(
-          new BackendError('', BackendErrorLabel.FEDERATION_NOT_ALLOWED, StatusCodes.FORBIDDEN),
-        ) as any;
+      connectionService.postConnections = fn().mockRejectedValueOnce(
+        new BackendError('', BackendErrorLabel.FEDERATION_NOT_ALLOWED, StatusCodes.FORBIDDEN),
+      ) as any;
       PrimaryModal.show = primaryModalShow;
 
       await connectionRepository.createConnection(user);

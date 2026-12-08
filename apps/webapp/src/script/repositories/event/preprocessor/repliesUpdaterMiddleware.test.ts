@@ -219,9 +219,9 @@ describe('QuotedMessageMiddleware', () => {
 
       // Verify both multipart and regular replies are updated
       expect(eventService.replaceEvent).toHaveBeenCalledWith(
-          expect.objectContaining({
-            data: expect.objectContaining({
-              text: expect.objectContaining({quote: {message_id: event.id}}),
+        expect.objectContaining({
+          data: expect.objectContaining({
+            text: expect.objectContaining({quote: {message_id: event.id}}),
           }),
         }),
       );

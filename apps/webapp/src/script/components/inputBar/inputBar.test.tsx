@@ -71,7 +71,10 @@ let getConfigSpy: Mock<typeof Config.getConfig>;
 let searchRepository: SearchRepository;
 let storageRepository: StorageRepository;
 
-type TestTimerApi = Pick<typeof jest, 'runOnlyPendingTimers' | 'runOnlyPendingTimersAsync' | 'useFakeTimers' | 'useRealTimers'>;
+type TestTimerApi = Pick<
+  typeof jest,
+  'runOnlyPendingTimers' | 'runOnlyPendingTimersAsync' | 'useFakeTimers' | 'useRealTimers'
+>;
 type RenderInputBarResult = ReturnType<typeof render> & {
   readonly fireAndForgetInvoker: ReturnType<typeof createExecutingFireAndForgetInvokerForTest>;
 };

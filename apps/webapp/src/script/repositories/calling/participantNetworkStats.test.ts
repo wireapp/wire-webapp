@@ -132,7 +132,11 @@ describe('AVS participant network samples', () => {
 
   it('matches unlabelled tracks against the participant media stream and retains unknown quality as unknown', () => {
     const track = {id: 'audio-track'} as MediaStreamTrack;
-    const audioStream = {getTracks: () => {return [track]}} as MediaStream;
+    const audioStream = {
+      getTracks: () => {
+        return [track];
+      },
+    } as MediaStream;
     alice.audioStream(audioStream);
 
     const info = NetworkQualityInfoSchema.parse({

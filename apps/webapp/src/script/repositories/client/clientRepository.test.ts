@@ -175,7 +175,9 @@ describe('ClientRepository', () => {
         () => {
           throw new Error('Expected getValidLocalClient to reject when the local client is missing');
         },
-        (rejection: unknown) => {return rejection},
+        (rejection: unknown) => {
+          return rejection;
+        },
       );
 
       expect(error).toEqual(expect.any(ClientError));
@@ -200,7 +202,9 @@ describe('ClientRepository', () => {
         () => {
           throw new Error('Expected getValidLocalClient to reject when the backend client is missing');
         },
-        (rejection: unknown) => {return rejection},
+        (rejection: unknown) => {
+          return rejection;
+        },
       );
 
       expect(error).toEqual(expect.any(ClientError));

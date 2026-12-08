@@ -55,9 +55,12 @@ if (typeof jest !== 'undefined') {
       return createFilePreviewCardMocks().imagePreviewCard;
     },
   );
-  vitestMockingApi.doMock('../../../src/script/components/inputBar/filePreviews/filePreviewCard/filePreviewCard', () => {
-    return createFilePreviewCardMocks().filePreviewCard;
-  });
+  vitestMockingApi.doMock(
+    '../../../src/script/components/inputBar/filePreviews/filePreviewCard/filePreviewCard',
+    () => {
+      return createFilePreviewCardMocks().filePreviewCard;
+    },
+  );
 } else {
   throw new Error('Expected Jest or Vitest to register file-preview card mocks');
 }

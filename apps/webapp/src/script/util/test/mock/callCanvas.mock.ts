@@ -32,17 +32,18 @@ export function registerCallCanvasContextForTest(options: CallCanvasTestHooks): 
 
   beforeEach(() => {
     originalGetContext = Object.getOwnPropertyDescriptor(canvasPrototype, 'getContext');
-    const getContext = fn(
-      function getCallCanvasContext(this: HTMLCanvasElement, contextId: string): RenderingContext | null {
-        if (contextId !== '2d') {
-          return null;
-        }
+    const getContext = fn(function getCallCanvasContext(
+      this: HTMLCanvasElement,
+      contextId: string,
+    ): RenderingContext | null {
+      if (contextId !== '2d') {
+        return null;
+      }
 
-        canvases.add(this);
+      canvases.add(this);
 
-        return {imageSmoothingEnabled: false, imageSmoothingQuality: 'low'} as CanvasRenderingContext2D;
-      },
-    );
+      return {imageSmoothingEnabled: false, imageSmoothingQuality: 'low'} as CanvasRenderingContext2D;
+    });
     Object.defineProperty(canvasPrototype, 'getContext', {configurable: true, value: getContext, writable: true});
   });
 
