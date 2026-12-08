@@ -17,14 +17,10 @@
  *
  */
 
+import {vi} from 'vitest';
+
 import {createAmplifyMockModule} from './amplify.mocks';
 
-declare const vi: typeof import('vitest').vi;
-
-if (typeof jest !== 'undefined') {
-  jest.doMock('amplify');
-} else {
-  vi.doMock('amplify', createAmplifyMockModule);
-}
+vi.doMock('amplify', createAmplifyMockModule);
 
 export {};

@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {Maybe} from 'true-myth';
 
@@ -31,7 +31,7 @@ function createTestLogging(namespaces: Maybe<string>): {
   readonly output: Record<keyof Logger, Mock<(...mockArguments: [string]) => void>>;
 } {
   const clock = createDeterministicClock({initialUnixEpochMicroseconds: 1760000000000000n});
-  const output = {debug: fn(), info: fn(), warn: fn(), error: fn()};
+  const output = {debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn()};
   const logging = createPinoLogging(
     Maybe.just({clock, persistenceOutput: Maybe.nothing<LogOutput>(), output: createConsoleOutput(output), namespaces}),
   );
@@ -70,7 +70,7 @@ describe('Wire logging through Pino browser', () => {
 
   it('forwards sanitized JSON lines to destinations and uses the injected clock on each call', () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 1000n});
-    const output = fn();
+    const output = vi.fn();
     const logging = createPinoLogging(
       Maybe.just({clock, persistenceOutput: Maybe.nothing<LogOutput>(), output, namespaces: Maybe.just('*')}),
     );
@@ -99,7 +99,7 @@ describe('Wire logging through Pino browser', () => {
 
   it('sanitizes every destination input before output, including errors and serialization failures', () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 1000n});
-    const destination = fn();
+    const destination = vi.fn();
     const logging = createPinoLogging(
       Maybe.just({
         clock,
@@ -246,9 +246,9 @@ describe('Wire logging through Pino browser', () => {
   });
 
   it('does not read time or attributes for a filtered call', () => {
-    const readTime = fn().mockReturnValue(1234);
-    const readAttribute = fn();
-    const output = fn();
+    const readTime = vi.fn().mockReturnValue(1234);
+    const readAttribute = vi.fn();
+    const output = vi.fn();
     const clock = {
       get currentUnixEpochMilliseconds(): number {
         return readTime();
@@ -410,7 +410,7 @@ describe('Wire logging through Pino browser', () => {
       msg: 'Failure',
       serializationError: 'Unable to serialize log attributes',
     });
-    const failingOutput = fn(() => {
+    const failingOutput = vi.fn(() => {
       throw new Error('Output unavailable');
     });
     logging.configure(

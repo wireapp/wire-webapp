@@ -39,6 +39,7 @@ import {KEY_UPDATE_HOLD_IN_MILLISECONDS} from './keyUpdateQueue';
 
 import {Participant} from '../../../repositories/calling/participant';
 import {User} from '../../../repositories/entity/user/user';
+import {describe, expect, it} from 'vitest';
 
 const startOfCallInMilliseconds = 1_000_000;
 

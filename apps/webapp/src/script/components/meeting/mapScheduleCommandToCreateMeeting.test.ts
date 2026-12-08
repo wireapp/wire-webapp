@@ -20,6 +20,7 @@
 import {MeetingRecurrenceFrequency} from '../../apiClient/meetings/meetingRecurrence';
 
 import {mapScheduleCommandToCreateMeeting} from './mapScheduleCommandToCreateMeeting';
+import {describe, expect, it} from 'vitest';
 
 const futureStartDate = new Date('2026-06-23T16:00:00.000Z');
 const futureEndDate = new Date('2026-06-23T17:00:00.000Z');

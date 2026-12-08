@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import {getSharedDriveDroppedFiles} from './getSharedDriveDroppedFiles';
 
 interface TestFileEntry {
@@ -126,7 +126,7 @@ describe('getSharedDriveDroppedFiles', () => {
   it('uses the regular file list without reading ordinary file entries', async () => {
     const file = new File(['content'], 'document.txt', {type: 'text/plain'});
     const fileEntry = createFileEntry(file, '/document.txt');
-    const readFile = fn(fileEntry.file);
+    const readFile = vi.fn(fileEntry.file);
     const dataTransfer = createDataTransfer([{...fileEntry, file: readFile}], [file]);
 
     const result = await getSharedDriveDroppedFiles(dataTransfer);

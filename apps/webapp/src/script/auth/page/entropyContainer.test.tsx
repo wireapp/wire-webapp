@@ -20,13 +20,13 @@
 import '../../../../test/runnerFixtures/entropyContainer.mocks';
 
 import {fireEvent, render, screen} from '@testing-library/react';
-import {fn} from '@vitest/spy';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {EntropyContainer} from './entropyContainer';
 
 import {withIntl, withTheme} from '../util/test/testUtil';
 describe('EntropyContainer', () => {
-  const mockonSetEntropy = fn<() => void>();
+  const mockonSetEntropy = vi.fn<() => void>();
 
   beforeEach(() => {
     mockonSetEntropy.mockClear();

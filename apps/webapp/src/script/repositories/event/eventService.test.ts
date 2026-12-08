@@ -24,6 +24,7 @@ import {StorageSchemata} from '../storage/storageSchemata';
 import {createMessageAddEvent, toSavedEvent} from '../../../../test/helper/eventGenerator';
 
 import {EventService} from './eventService';
+import {describe, expect, it} from 'vitest';
 
 describe('EventService', () => {
   it.each([

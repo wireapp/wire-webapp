@@ -43,6 +43,7 @@ import {UserIsUnknownError} from '../user/userError';
 import {BackendError} from './backendError';
 import {BackendErrorLabel} from './backendErrorLabel';
 import {StatusCodes as StatusCode} from 'http-status-codes';
+import {describe, expect, it} from 'vitest';
 
 describe('mapBackendError', () => {
   describe('Focused critical cases', () => {

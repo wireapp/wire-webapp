@@ -10,6 +10,7 @@ import {
   createRootProviderWrapperForTest,
 } from '../../../../page/testSupport/rootContextTestSupport';
 import {translateForTest} from '../../../../util/test/translateForTest';
+import {describe, expect, it} from 'vitest';
 
 const wrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateForTest}));
 const participant = (name: string, media: 'screen' | 'video' | 'audio' | 'none', self = false): Participant => {

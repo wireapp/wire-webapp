@@ -34,6 +34,7 @@ import {translateForTest} from '../../../../../util/test/translateForTest';
 import {CellsTableNameColumn} from './cellsTableNameColumn';
 
 import {FilePreviewProvider} from '../../common/cellsFilePreviewModalContext/cellsFilePreviewModalContext';
+import {afterEach, describe, expect, it} from 'vitest';
 
 const file: CellFile = {
   id: 'file-id',

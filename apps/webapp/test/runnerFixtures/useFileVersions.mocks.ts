@@ -17,30 +17,27 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import type {RestVersion} from 'cells-sdk-ts';
 
 import type {FileVersion} from '../../src/script/components/modals/fileHistoryModal/types';
 import type {forcedDownloadFile} from '../../src/script/util/util';
 
-type VitestMockingApi = typeof import('vitest').vi;
 type FileNodeResponse = {readonly Path: string | null; readonly PreSignedGET?: {readonly Url: string}};
 type GetNodeOptions = {readonly uuid: string};
 type GetNodeVersionsOptions = {readonly uuid: string; readonly flags: readonly string[]};
 type PromoteNodeDraftOptions = {readonly uuid: string; readonly versionId: string};
 
-const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: VitestMockingApi}).vi;
-
-export const mockGetNode = fn<(options: GetNodeOptions) => Promise<FileNodeResponse>>();
-export const mockGetNodeVersions = fn<(options: GetNodeVersionsOptions) => Promise<unknown[]>>();
-export const mockPromoteNodeDraft = fn<(options: PromoteNodeDraftOptions) => Promise<void>>();
-export const mockForcedDownloadFile = fn<typeof forcedDownloadFile>();
+export const mockGetNode = vi.fn<(options: GetNodeOptions) => Promise<FileNodeResponse>>();
+export const mockGetNodeVersions = vi.fn<(options: GetNodeVersionsOptions) => Promise<unknown[]>>();
+export const mockPromoteNodeDraft = vi.fn<(options: PromoteNodeDraftOptions) => Promise<void>>();
+export const mockForcedDownloadFile = vi.fn<typeof forcedDownloadFile>();
 
 function createTsyringeMock(): Record<string, unknown> {
   return {
     container: {
-      resolve: fn(() => {
+      resolve: vi.fn(() => {
         return {
           getNode: mockGetNode,
           getNodeVersions: mockGetNodeVersions,
@@ -48,11 +45,11 @@ function createTsyringeMock(): Record<string, unknown> {
         };
       }),
     },
-    injectable: fn(() => {
-      return fn();
+    injectable: vi.fn(() => {
+      return vi.fn();
     }),
-    singleton: fn(() => {
-      return fn();
+    singleton: vi.fn(() => {
+      return vi.fn();
     }),
   };
 }
@@ -85,17 +82,6 @@ function createFileVersionUtilsMock(): Record<string, unknown> {
   return {groupVersionsByDate: groupVersionsByDateForTest};
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('tsyringe', createTsyringeMock);
-  jest.doMock('../../src/script/util/util', createUtilMock);
-  jest.doMock('../../src/script/components/modals/fileHistoryModal/utils/fileVersionUtils', createFileVersionUtilsMock);
-} else if (vitestMockingApi !== undefined) {
-  vitestMockingApi.doMock('tsyringe', createTsyringeMock);
-  vitestMockingApi.doMock('../../src/script/util/util', createUtilMock);
-  vitestMockingApi.doMock(
-    '../../src/script/components/modals/fileHistoryModal/utils/fileVersionUtils',
-    createFileVersionUtilsMock,
-  );
-} else {
-  throw new Error('Expected Jest or Vitest to register file version mocks');
-}
+vi.doMock('tsyringe', createTsyringeMock);
+vi.doMock('../../src/script/util/util', createUtilMock);
+vi.doMock('../../src/script/components/modals/fileHistoryModal/utils/fileVersionUtils', createFileVersionUtilsMock);

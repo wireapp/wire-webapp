@@ -20,7 +20,7 @@
 import {windowTitleLoggerDebug as mockWindowTitleLoggerDebug} from '../../../../test/runnerFixtures/windowTitleUpdater.mocks';
 
 import {act, render, type RenderResult} from '@testing-library/react';
-import {clearAllMocks, fn, type Mock} from '@vitest/spy';
+import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import {amplify} from 'amplify';
 
 import {WebAppEvents} from '../../webAppEvents';
@@ -35,7 +35,7 @@ import {WindowTitleUpdater} from './windowTitleUpdater';
 
 describe('WindowTitleUpdater', () => {
   const activeNotificationStateHandlers = new Set<(notificationState: NOTIFICATION_HANDLING_STATE) => void>();
-  const setUnreadMessagesCount = fn();
+  const setUnreadMessagesCount = vi.fn();
   let connectionRequests: unknown[];
   let unreadConversations: unknown[];
 
@@ -59,7 +59,7 @@ describe('WindowTitleUpdater', () => {
   };
 
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
     (amplify.subscribe as Mock).mockClear();
     (amplify.unsubscribe as Mock).mockClear();
     (amplify.publish as Mock).mockClear();

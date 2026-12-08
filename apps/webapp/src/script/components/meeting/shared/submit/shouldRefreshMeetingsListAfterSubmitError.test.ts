@@ -23,6 +23,7 @@ import {
   isMeetingDeletedDespiteSubmitError,
   shouldRefreshMeetingsListAfterSubmitError,
 } from './shouldRefreshMeetingsListAfterSubmitError';
+import {describe, expect, it} from 'vitest';
 
 describe('shouldRefreshMeetingsListAfterSubmitError', () => {
   it('returns true for participant sync partial failures', () => {

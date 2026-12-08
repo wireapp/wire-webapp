@@ -19,6 +19,7 @@
 
 import type {OAuthBody} from '../../apiClient/oauth/oAuthBody';
 import {getOAuthQueryString, oAuthScope, oAuthScopesToString, Scope, withOAuthQuery} from './oauthUtil';
+import {describe, expect, it} from 'vitest';
 
 const queries = [
   '?scope=read%3Aself&client_id=test&state=a%2Bb%26c&code_challenge=challenge&code_challenge_method=S256',

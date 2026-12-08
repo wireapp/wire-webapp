@@ -23,6 +23,7 @@ import {StorageService} from '../storage/storageService';
 import {StorageSchemata} from '../storage/storageSchemata';
 
 import {NotificationService} from './notificationService';
+import {describe, expect, it} from 'vitest';
 
 describe('NotificationService persisted cursor', () => {
   it.each([

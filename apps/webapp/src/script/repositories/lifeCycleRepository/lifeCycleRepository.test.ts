@@ -17,7 +17,7 @@
  *
  */
 
-import {clearAllMocks, fn, restoreAllMocks, spyOn, type Mock, type MockInstance} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, type Mock, type MockInstance, vi} from 'vitest';
 import {amplify} from 'amplify';
 import {Maybe} from 'true-myth';
 
@@ -46,28 +46,28 @@ import {translateForTest} from '../../util/test/translateForTest';
 
 const createMockDependencies = (): LifeCycleDependencies => {
   return {
-    cleanupAccountLogs: fn(),
+    cleanupAccountLogs: vi.fn(),
     clientRepository: {
-      isCurrentClientPermanent: fn(),
-      constructCookieLabelKey: fn(),
+      isCurrentClientPermanent: vi.fn(),
+      constructCookieLabelKey: vi.fn(),
     } as unknown as ClientRepository,
     conversationRepository: {
-      getActiveConversation: fn(),
-      sendTypingStop: fn(),
+      getActiveConversation: vi.fn(),
+      sendTypingStop: vi.fn(),
     } as unknown as ConversationRepository,
     eventRepository: {
-      disconnectWebSocket: fn(),
+      disconnectWebSocket: vi.fn(),
     } as unknown as EventRepository,
     storageRepository: {
-      deleteDatabase: fn(),
+      deleteDatabase: vi.fn(),
     } as unknown as StorageRepository,
     userRepository: {
       userState: {
-        self: fn(),
+        self: vi.fn(),
       },
     } as unknown as UserRepository,
     core: {
-      logout: fn(),
+      logout: vi.fn(),
     } as any,
   };
 };
@@ -99,8 +99,8 @@ describe('LifeCycleRepository', () => {
     lifeCycleRepository = new LifeCycleRepository(mockDependencies);
 
     mockUser = {
-      email: fn().mockReturnValue('test@example.com'),
-      isTemporaryGuest: fn().mockReturnValue(false),
+      email: vi.fn().mockReturnValue('test@example.com'),
+      isTemporaryGuest: vi.fn().mockReturnValue(false),
     };
 
     mockConversation = {
@@ -108,7 +108,7 @@ describe('LifeCycleRepository', () => {
     };
 
     setWindowLocation('/?param=value#/test');
-    replaceLocationMock = spyOn(browserLocationModule, 'replaceBrowserLocation').mockImplementation(() => {
+    replaceLocationMock = vi.spyOn(browserLocationModule, 'replaceBrowserLocation').mockImplementation(() => {
       return undefined;
     });
 
@@ -120,18 +120,18 @@ describe('LifeCycleRepository', () => {
       },
     });
 
-    Storage.prototype.setItem = fn();
-    Storage.prototype.getItem = fn();
-    Storage.prototype.clear = fn();
+    Storage.prototype.setItem = vi.fn();
+    Storage.prototype.getItem = vi.fn();
+    Storage.prototype.clear = vi.fn();
 
-    (amplify as any).store = fn().mockReturnValue({});
-    (amplify as any).publish = fn();
+    (amplify as any).store = vi.fn().mockReturnValue({});
+    (amplify as any).publish = vi.fn();
 
-    clearAllMocks();
+    vi.clearAllMocks();
   });
 
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
     setWindowLocation('/');
     Object.defineProperty(window, 'navigator', {
       writable: true,
@@ -196,7 +196,7 @@ describe('LifeCycleRepository', () => {
 
       const guestUser = {
         ...mockUser,
-        isTemporaryGuest: fn().mockReturnValue(true),
+        isTemporaryGuest: vi.fn().mockReturnValue(true),
       };
       (mockDependencies.userRepository as any).userState.self.mockReturnValue(guestUser);
 
@@ -210,7 +210,7 @@ describe('LifeCycleRepository', () => {
 
       const guestUser = {
         ...mockUser,
-        isTemporaryGuest: fn().mockReturnValue(true),
+        isTemporaryGuest: vi.fn().mockReturnValue(true),
       };
       (mockDependencies.userRepository as any).userState.self.mockReturnValue(guestUser);
 
@@ -232,7 +232,7 @@ describe('LifeCycleRepository', () => {
     it('should use doSimpleRedirect for non-temporary guest reasons', () => {
       const guestUser = {
         ...mockUser,
-        isTemporaryGuest: fn().mockReturnValue(true),
+        isTemporaryGuest: vi.fn().mockReturnValue(true),
       };
       (mockDependencies.userRepository as any).userState.self.mockReturnValue(guestUser);
 
@@ -256,7 +256,7 @@ describe('LifeCycleRepository', () => {
       const {reason, clearAllData, deletesLogs} = options;
       const qualifiedId = {domain: 'example.com', id: 'current-account'};
       const user = new User(qualifiedId.id, qualifiedId.domain, translateForTest);
-      spyOn(mockDependencies.userRepository['userState'], 'self').mockReturnValue(user);
+      vi.spyOn(mockDependencies.userRepository['userState'], 'self').mockReturnValue(user);
 
       await lifeCycleRepository.logout(reason, clearAllData);
 
@@ -276,7 +276,7 @@ describe('LifeCycleRepository', () => {
 
     it('awaits account log cleanup before core logout and redirect, ignoring concurrent requests', async () => {
       const cleanup = Promise.withResolvers<void>();
-      spyOn(mockDependencies, 'cleanupAccountLogs').mockReturnValue(cleanup.promise);
+      vi.spyOn(mockDependencies, 'cleanupAccountLogs').mockReturnValue(cleanup.promise);
       const logout = lifeCycleRepository.logout(SIGN_OUT_REASON.USER_REQUESTED, true);
       await lifeCycleRepository.logout(SIGN_OUT_REASON.USER_REQUESTED, true);
       expect(mockDependencies.cleanupAccountLogs).toHaveBeenCalledTimes(1);
@@ -290,7 +290,7 @@ describe('LifeCycleRepository', () => {
 
     it('cleans logs while offline without waiting for backend logout', async () => {
       Object.defineProperty(navigator, 'onLine', {value: false, configurable: true});
-      const subscribe = spyOn(window, 'addEventListener').mockImplementation(() => {
+      const subscribe = vi.spyOn(window, 'addEventListener').mockImplementation(() => {
         return undefined;
       });
       try {
@@ -303,20 +303,20 @@ describe('LifeCycleRepository', () => {
     });
 
     it('continues logout when account log cleanup fails', async () => {
-      spyOn(mockDependencies, 'cleanupAccountLogs').mockRejectedValue(new Error('Storage denied'));
+      vi.spyOn(mockDependencies, 'cleanupAccountLogs').mockRejectedValue(new Error('Storage denied'));
       await lifeCycleRepository.logout(SIGN_OUT_REASON.USER_REQUESTED, true);
       expect(mockDependencies.core.logout).toHaveBeenCalled();
       expect(lifeCycleRepository.redirectToLogin).toHaveBeenCalled();
     });
 
     beforeEach(() => {
-      spyOn(lifeCycleRepository, 'redirectToLogin').mockImplementation(() => {
+      vi.spyOn(lifeCycleRepository, 'redirectToLogin').mockImplementation(() => {
         return undefined;
       });
-      spyOn(CacheRepository, 'clearLocalStorage').mockReturnValue(['key1', 'key2']);
+      vi.spyOn(CacheRepository, 'clearLocalStorage').mockReturnValue(['key1', 'key2']);
 
-      (useTypingIndicatorState as any).getState = fn().mockReturnValue({
-        clearTypingUsers: fn(),
+      (useTypingIndicatorState as any).getState = vi.fn().mockReturnValue({
+        clearTypingUsers: vi.fn(),
       });
 
       (mockDependencies.userRepository as any).userState.self.mockReturnValue(mockUser);
@@ -327,7 +327,7 @@ describe('LifeCycleRepository', () => {
       const user = new User('user-without-email', '', translateForTest);
       (mockDependencies.userRepository['userState'].self as unknown as Mock).mockReturnValue(user);
       Object.assign(mockDependencies.clientRepository, {
-        loadCurrentClientType: fn(),
+        loadCurrentClientType: vi.fn(),
         selfUser: () => {
           return user;
         },
@@ -433,7 +433,7 @@ describe('LifeCycleRepository', () => {
             'z.storage.StorageKey.AUTH.COOKIE_LABEL.other': 'other-cookie',
             'unrelated-key': 'unrelated',
           };
-          (amplify as any).store = fn().mockReturnValue(amplifyStoreData);
+          (amplify as any).store = vi.fn().mockReturnValue(amplifyStoreData);
           (mockDependencies.clientRepository.constructCookieLabelKey as Mock).mockReturnValue(
             'z.storage.StorageKey.AUTH.COOKIE_LABEL.cookie-key',
           );
@@ -455,7 +455,7 @@ describe('LifeCycleRepository', () => {
             'z.storage.StorageKey.AUTH.COOKIE_LABEL.cookie-key': 'user-cookie',
             'z.storage.StorageKey.AUTH.COOKIE_LABEL.other': 'other-cookie',
           };
-          (amplify as any).store = fn().mockReturnValue(amplifyStoreData);
+          (amplify as any).store = vi.fn().mockReturnValue(amplifyStoreData);
           (mockDependencies.clientRepository.constructCookieLabelKey as Mock).mockReturnValue(
             'z.storage.StorageKey.AUTH.COOKIE_LABEL.cookie-key',
           );
@@ -649,7 +649,7 @@ describe('LifeCycleRepository', () => {
 
       it('should wait for online connectivity when offline', async () => {
         Object.defineProperty(window.navigator, 'onLine', {configurable: true, value: false});
-        const addEventListenerSpy = spyOn(window, 'addEventListener').mockImplementation(() => {
+        const addEventListenerSpy = vi.spyOn(window, 'addEventListener').mockImplementation(() => {
           return undefined;
         });
 
@@ -667,8 +667,8 @@ describe('LifeCycleRepository', () => {
     });
 
     it('should clear typing users state', async () => {
-      const clearTypingUsersMock = fn();
-      (useTypingIndicatorState as any).getState = fn().mockReturnValue({
+      const clearTypingUsersMock = vi.fn();
+      (useTypingIndicatorState as any).getState = vi.fn().mockReturnValue({
         clearTypingUsers: clearTypingUsersMock,
       });
 
@@ -713,7 +713,7 @@ describe('LifeCycleRepository', () => {
     });
 
     it('should save redirect hash for user profiles when not signed in', () => {
-      const mockSetItem = spyOn(Storage.prototype, 'setItem');
+      const mockSetItem = vi.spyOn(Storage.prototype, 'setItem');
       setWindowLocation('/#/user/123');
 
       doSimpleRedirect(SIGN_OUT_REASON.NOT_SIGNED_IN);

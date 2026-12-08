@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, restoreAllMocks, type Mock} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import type {ReactNode} from 'react';
 
@@ -73,9 +73,9 @@ const createJoinTestMocks = ({
   safeGetConversationByIdResult?: ReturnType<typeof task.resolve> | ReturnType<typeof task.reject>;
   startAudioResult?: Promise<void>;
 } = {}): JoinTestMocks => {
-  const findConversation = fn().mockReturnValue(findConversationResult);
-  const safeGetConversationById = fn().mockReturnValue(safeGetConversationByIdResult);
-  const startAudio = fn().mockReturnValue(startAudioResult);
+  const findConversation = vi.fn().mockReturnValue(findConversationResult);
+  const safeGetConversationById = vi.fn().mockReturnValue(safeGetConversationByIdResult);
+  const startAudio = vi.fn().mockReturnValue(startAudioResult);
 
   const conversationState = {
     findConversation,
@@ -88,7 +88,7 @@ const createJoinTestMocks = ({
           safeGetConversationById,
         },
         calling: {
-          findCall: fn().mockReturnValue(undefined),
+          findCall: vi.fn().mockReturnValue(undefined),
         },
       },
     },
@@ -103,8 +103,8 @@ const createJoinTestMocks = ({
 };
 
 const createMeetingStore = ({
-  loadMeetings = fn().mockResolvedValue(undefined),
-  meetNowMeeting = fn().mockReturnValue(task.resolve({failedToAdd: [], qualifiedConversation})),
+  loadMeetings = vi.fn().mockResolvedValue(undefined),
+  meetNowMeeting = vi.fn().mockReturnValue(task.resolve({failedToAdd: [], qualifiedConversation})),
 }: Partial<Pick<MeetingStoreState, 'loadMeetings' | 'meetNowMeeting'>> = {}): StoreApi<MeetingStoreState> => {
   return createStore<MeetingStoreState>(() => {
     return {
@@ -112,14 +112,14 @@ const createMeetingStore = ({
       isLoading: false,
       hasLoadError: false,
       loadMeetings,
-      scheduleMeeting: fn().mockReturnValue(task.resolve({failedToAdd: []})),
+      scheduleMeeting: vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
       meetNowMeeting,
-      updateMeeting: fn().mockReturnValue(task.resolve({failedToAdd: []})),
-      loadMeetingForEdit: fn().mockReturnValue(task.reject(meetingSubmitErrors.updateFailed)),
-      deleteMeetingForMe: fn().mockReturnValue(task.resolve(undefined)),
-      deleteMeetingForAll: fn().mockReturnValue(task.resolve(undefined)),
-      removeMeetingByQualifiedId: fn(),
-      syncMeetingByQualifiedId: fn().mockReturnValue(task.reject('meetingNotFound')),
+      updateMeeting: vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+      loadMeetingForEdit: vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.updateFailed)),
+      deleteMeetingForMe: vi.fn().mockReturnValue(task.resolve(undefined)),
+      deleteMeetingForAll: vi.fn().mockReturnValue(task.resolve(undefined)),
+      removeMeetingByQualifiedId: vi.fn(),
+      syncMeetingByQualifiedId: vi.fn().mockReturnValue(task.reject('meetingNotFound')),
     };
   });
 };
@@ -147,7 +147,7 @@ describe('useMeetNowSubmit', () => {
   });
 
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
     act(() => {
       useWarningsState.setState({name: '', warnings: []});
       useMeetingPrepModal.getState().close();
@@ -155,8 +155,8 @@ describe('useMeetNowSubmit', () => {
   });
 
   it('opens the prep modal after a successful submit', async () => {
-    const loadMeetings = fn().mockResolvedValue(undefined);
-    const meetNowMeeting = fn().mockReturnValue(
+    const loadMeetings = vi.fn().mockResolvedValue(undefined);
+    const meetNowMeeting = vi.fn().mockReturnValue(
       task.resolve({
         failedToAdd: [],
         qualifiedConversation,
@@ -188,8 +188,8 @@ describe('useMeetNowSubmit', () => {
   });
 
   it('returns creationFailed when meeting creation fails', async () => {
-    const loadMeetings = fn().mockResolvedValue(undefined);
-    const meetNowMeeting = fn().mockReturnValue(task.reject(meetingSubmitErrors.createFailed));
+    const loadMeetings = vi.fn().mockResolvedValue(undefined);
+    const meetNowMeeting = vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.createFailed));
     const store = createMeetingStore({loadMeetings, meetNowMeeting});
     const {startAudio, mainViewModel} = createJoinTestMocks();
 
@@ -214,8 +214,8 @@ describe('useMeetNowSubmit', () => {
   });
 
   it('returns setupFailed and refreshes meetings after a partial create failure', async () => {
-    const loadMeetings = fn().mockResolvedValue(undefined);
-    const meetNowMeeting = fn().mockReturnValue(task.reject(meetingSubmitErrors.addParticipantsFailed));
+    const loadMeetings = vi.fn().mockResolvedValue(undefined);
+    const meetNowMeeting = vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.addParticipantsFailed));
     const store = createMeetingStore({loadMeetings, meetNowMeeting});
     const {startAudio, mainViewModel} = createJoinTestMocks();
 
@@ -240,8 +240,8 @@ describe('useMeetNowSubmit', () => {
   });
 
   it('returns setupFailed when saving the created conversation fails', async () => {
-    const loadMeetings = fn().mockResolvedValue(undefined);
-    const meetNowMeeting = fn().mockReturnValue(task.reject(meetingSubmitErrors.conversationSetupFailed));
+    const loadMeetings = vi.fn().mockResolvedValue(undefined);
+    const meetNowMeeting = vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.conversationSetupFailed));
     const store = createMeetingStore({loadMeetings, meetNowMeeting});
     const {startAudio, mainViewModel} = createJoinTestMocks();
 

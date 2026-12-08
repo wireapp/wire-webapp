@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, spyOn as spyOnForTest, type Mock, type Mocked} from '@vitest/spy';
+import {describe, expect, it, type Mock, type Mocked, vi} from 'vitest';
 
 import {User} from '../entity/user/user';
 import {UserRepository} from '../user/userRepository';
@@ -47,14 +47,14 @@ function buildSearchRepository(): readonly [
   },
 ] {
   const userRepository = {
-    getUsersById: fn((): User[] => {
+    getUsersById: vi.fn((): User[] => {
       return [];
     }),
   } as unknown as Mocked<UserRepository>;
   const core = {backendFeatures: {isFederated: false, domain: 'local.example'}} as unknown as Mocked<Core>;
-  const apiClient = {api: {user: {getSearchContacts: fn()}}} as unknown as Mocked<APIClient>;
+  const apiClient = {api: {user: {getSearchContacts: vi.fn()}}} as unknown as Mocked<APIClient>;
   const teamRepository = {
-    getTeamSupportedProtocols: fn(() => {
+    getTeamSupportedProtocols: vi.fn(() => {
       return [CONVERSATION_PROTOCOL.PROTEUS];
     }),
   };
@@ -222,7 +222,7 @@ describe('SearchRepository', () => {
         core.backendFeatures.isFederated = true;
         const localUser = generateUser({id: 'local-user', domain: 'local.example'}, {assets: []});
         const legacyUser = generateUser({id: 'legacy-user', domain: ''}, {assets: []});
-        spyOnForTest(apiClient.api.user, 'getSearchContacts').mockResolvedValue({
+        vi.spyOn(apiClient.api.user, 'getSearchContacts').mockResolvedValue({
           response: {
             documents: [
               {id: localUser.id, qualified_id: localUser.qualifiedId},
@@ -254,7 +254,7 @@ describe('SearchRepository', () => {
         core.backendFeatures.isFederated = true;
         teamRepository.getTeamSupportedProtocols.mockReturnValue(protocols);
         const remoteUser = generateUser({id: 'remote-user', domain: 'remote.example'}, {assets: []});
-        spyOnForTest(apiClient.api.user, 'getSearchContacts').mockResolvedValue({
+        vi.spyOn(apiClient.api.user, 'getSearchContacts').mockResolvedValue({
           response: {documents: [{id: remoteUser.id, qualified_id: remoteUser.qualifiedId}]},
         } as any);
         userRepository.getUsersById.mockResolvedValue([remoteUser]);
@@ -269,7 +269,7 @@ describe('SearchRepository', () => {
     it('keeps federated search available outside teams', async () => {
       const [searchRepository, {apiClient, core, teamRepository}] = buildSearchRepository();
       core.backendFeatures.isFederated = true;
-      spyOnForTest(apiClient.api.user, 'getSearchContacts').mockResolvedValue({response: {documents: []}} as any);
+      vi.spyOn(apiClient.api.user, 'getSearchContacts').mockResolvedValue({response: {documents: []}} as any);
 
       await searchRepository.searchByName('alice@remote.example');
 
@@ -279,7 +279,7 @@ describe('SearchRepository', () => {
 
     it('returns empty array if no users are found', async () => {
       const [searchRepository, {apiClient}] = buildSearchRepository();
-      spyOnForTest(apiClient.api.user, 'getSearchContacts').mockResolvedValue({response: {documents: []}} as any);
+      vi.spyOn(apiClient.api.user, 'getSearchContacts').mockResolvedValue({response: {documents: []}} as any);
 
       const suggestions = await searchRepository.searchByName('term');
 
@@ -295,7 +295,7 @@ describe('SearchRepository', () => {
       const searchResults = localUsers.map(({qualifiedId}) => {
         return qualifiedId;
       });
-      spyOnForTest(apiClient.api.user, 'getSearchContacts').mockResolvedValue({
+      vi.spyOn(apiClient.api.user, 'getSearchContacts').mockResolvedValue({
         response: {documents: searchResults},
       } as any);
 
@@ -312,7 +312,7 @@ describe('SearchRepository', () => {
       const searchResults = localUsers.map(({qualifiedId}) => {
         return qualifiedId;
       });
-      spyOnForTest(apiClient.api.user, 'getSearchContacts').mockResolvedValue({
+      vi.spyOn(apiClient.api.user, 'getSearchContacts').mockResolvedValue({
         response: {documents: searchResults},
       } as any);
 
@@ -337,7 +337,7 @@ describe('SearchRepository', () => {
       const searchResults = localUsers.map(({qualifiedId}) => {
         return qualifiedId;
       });
-      spyOnForTest(apiClient.api.user, 'getSearchContacts').mockResolvedValue({
+      vi.spyOn(apiClient.api.user, 'getSearchContacts').mockResolvedValue({
         response: {documents: searchResults},
       } as any);
 
@@ -363,7 +363,7 @@ describe('SearchRepository', () => {
       const searchResults = allUsers.map(({qualifiedId}) => {
         return qualifiedId;
       });
-      spyOnForTest(apiClient.api.user, 'getSearchContacts').mockResolvedValue({
+      vi.spyOn(apiClient.api.user, 'getSearchContacts').mockResolvedValue({
         response: {documents: searchResults},
       } as any);
 

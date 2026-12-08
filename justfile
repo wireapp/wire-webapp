@@ -178,19 +178,14 @@ configure-webapp:
 docker *dockerArguments:
     node ./tools/dockerPublication/pushDocker.mts "$@"
 
-# Run all unit tests with native Jest multi-project execution.
+# Run unit and integration tests with Vitest.
 [group('testing')]
-test *jestArguments:
-    jest --config ./jest.config.js "$@"
-
-# Run the migrated unit test projects together with Vitest.
-[group('testing')]
-test-vitest *vitestArguments:
+test *vitestArguments:
     vitest run --config ./vitest.config.mts "$@"
 
-# Run the migrated unit test projects in Vitest watch mode.
+# Run unit and integration tests in Vitest watch mode.
 [group('testing')]
-test-vitest-watch *vitestArguments:
+test-watch *vitestArguments:
     vitest watch --config ./vitest.config.mts "$@"
 
 # Run Playwright with the webapp's shared configuration.
@@ -203,18 +198,10 @@ e2e-test *playwrightArguments:
 e2e-ui *playwrightArguments:
     npx playwright test --config apps/webapp/playwright.config.ts --ui "$@"
 
-# Run each Jest project separately to preserve its coverage thresholds.
+# Run Vitest and enforce coverage thresholds for the server, webapp, core, and API client.
 [group('testing')]
-test-ci:
-    for jest_config_path in apps/*/jest.config.* apps/webapp/test/core/jest.config.js apps/webapp/test/uiKit/jest.config.js apps/webapp/test/apiClient/jest.config.js apps/webapp/test/commons/jest.config.js; do \
-        CI=true jest --config "${jest_config_path}" --ci --coverage --maxWorkers=2 || exit $?; \
-    done
-    CI=true jest --config tools/jest.config.js --ci --maxWorkers=2
-
-# Run all unit tests in watch mode through the repository Jest project configuration.
-[group('testing')]
-test-watch:
-    jest --config ./jest.config.js --watch
+test-ci *vitestArguments:
+    CI=true vitest run --config ./vitest.config.mts --coverage "$@"
 
 # Extract i18next strings from webapp JavaScript, HTML, and template files.
 [group('translation')]

@@ -23,6 +23,7 @@ import {User} from '../../../repositories/entity/user/user';
 import {translateForTest} from '../../../util/test/translateForTest';
 
 import {canEditMeeting} from './canEditMeeting';
+import {describe, expect, it} from 'vitest';
 
 const FUTURE_MEETING_TIMESTAMP = Date.parse('2026-06-15T13:00:00.000Z');
 const ONGOING_MEETING_TIMESTAMP = Date.parse('2026-06-15T14:30:00.000Z');

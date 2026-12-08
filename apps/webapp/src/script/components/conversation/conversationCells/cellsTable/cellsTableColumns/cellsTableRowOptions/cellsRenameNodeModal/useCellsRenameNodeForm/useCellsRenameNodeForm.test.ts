@@ -17,7 +17,7 @@
  *
  */
 
-import {clearAllMocks, fn, type Mock, type Mocked} from '@vitest/spy';
+import {beforeEach, describe, expect, it, type Mock, type Mocked, vi} from 'vitest';
 
 import {ChangeEvent, FormEvent} from 'react';
 import {act, renderHook} from '@testing-library/react';
@@ -59,15 +59,15 @@ describe('useCellsRenameForm', () => {
   };
 
   const createEvent = (): FormEvent<HTMLFormElement> => {
-    return {preventDefault: fn()} as unknown as FormEvent<HTMLFormElement>;
+    return {preventDefault: vi.fn()} as unknown as FormEvent<HTMLFormElement>;
   };
 
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
     mockCellsRepository = {
-      renameNode: fn().mockResolvedValue(undefined),
+      renameNode: vi.fn().mockResolvedValue(undefined),
     } as unknown as Mocked<CellsRepository>;
-    onSuccess = fn();
+    onSuccess = vi.fn();
   });
 
   it('trims the base name and avoids trailing dots for folders', async () => {

@@ -20,7 +20,7 @@
 import {act, render, waitFor} from '@testing-library/react';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
 
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 
 import {ClientEntity} from '../../../../../../../repositories/client/clientEntity';
 import {withTheme} from '../../../../../../../auth/util/test/testUtil';
@@ -33,13 +33,6 @@ import {createUuid} from '../../../../../../../util/uuid';
 import {DeviceDetailsPreferences} from './deviceDetailsPreferences';
 import {translateForTest} from '../../../../../../../util/test/translateForTest';
 
-type TestTimerApi = Pick<
-  typeof jest,
-  'useFakeTimers' | 'advanceTimersToNextTimer' | 'clearAllTimers' | 'useRealTimers'
->;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 describe('DeviceDetailsPreferences', () => {
   const rootContextValue = createRootContextValueForTest({translate: translateForTest});
   const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
@@ -48,12 +41,12 @@ describe('DeviceDetailsPreferences', () => {
   device.time = new Date().toISOString();
   const defaultParams = {
     device,
-    getFingerprint: fn().mockResolvedValue('00000000'),
-    getCertificate: fn().mockResolvedValue('00000000'),
-    onClose: fn(),
-    onRemove: fn(),
-    onResetSession: fn().mockResolvedValue(undefined),
-    onVerify: fn((_, isVerified) => {
+    getFingerprint: vi.fn().mockResolvedValue('00000000'),
+    getCertificate: vi.fn().mockResolvedValue('00000000'),
+    onClose: vi.fn(),
+    onRemove: vi.fn(),
+    onResetSession: vi.fn().mockResolvedValue(undefined),
+    onVerify: vi.fn((_, isVerified) => {
       return device.meta?.isVerified(isVerified);
     }),
   };
@@ -78,7 +71,7 @@ describe('DeviceDetailsPreferences', () => {
     await waitFor(() => {
       return getAllByText('00');
     });
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
 
     try {
       await act(async () => {
@@ -87,19 +80,19 @@ describe('DeviceDetailsPreferences', () => {
       expect(defaultParams.onResetSession).toHaveBeenCalled();
       expect(getByText('preferencesDevicesSessionOngoing')).toBeDefined();
       act(() => {
-        testTimerApi.advanceTimersToNextTimer();
+        vi.advanceTimersToNextTimer();
       });
       expect(getByText('preferencesDevicesSessionConfirmation')).toBeDefined();
 
       act(() => {
-        testTimerApi.advanceTimersToNextTimer();
+        vi.advanceTimersToNextTimer();
       });
       expect(queryByText('preferencesDevicesSessionConfirmation')).toBeNull();
       expect(queryByText('preferencesDevicesSessionOngoing')).toBeNull();
       expect(getByText('preferencesDevicesSessionReset')).toBeDefined();
     } finally {
-      testTimerApi.clearAllTimers();
-      testTimerApi.useRealTimers();
+      vi.clearAllTimers();
+      vi.useRealTimers();
     }
   });
 

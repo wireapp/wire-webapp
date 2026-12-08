@@ -17,7 +17,7 @@
  *
  */
 
-import {clearAllMocks, fn, type Mocked} from '@vitest/spy';
+import {beforeEach, describe, expect, it, type Mocked, vi} from 'vitest';
 
 import '../../../../../../../../test/runnerFixtures/imageAsset.mocks';
 
@@ -47,7 +47,7 @@ type ImageLoggerMock = Mocked<ImageLogger>;
 type ImageAssetTestWrapperProperties = {children: ReactNode};
 
 function buildImageLoggerMock(): ImageLoggerMock {
-  return {error: fn()};
+  return {error: vi.fn()};
 }
 
 describe('image-asset', () => {
@@ -58,7 +58,7 @@ describe('image-asset', () => {
   const fakeImageUrl = 'https://test.com/image.png';
   const retryLabel = translateForTest('conversationImageAssetRetry');
   const mockUser = new User('user-id', 'test-domain.wire.com', translateForTest);
-  const getAssetUrlMock = fn<(...invocationArguments: Parameters<GetAssetUrl>) => ReturnType<GetAssetUrl>>();
+  const getAssetUrlMock = vi.fn<(...invocationArguments: Parameters<GetAssetUrl>) => ReturnType<GetAssetUrl>>();
   const imageLoggerMock = buildImageLoggerMock();
 
   function rootProviderWrapper(properties: ImageAssetTestWrapperProperties): ReactNode {
@@ -92,13 +92,13 @@ describe('image-asset', () => {
     getAssetUrl: getAssetUrlMock,
     logger: imageLoggerMock,
     message: createDefaultMessage(),
-    onClick: fn(),
+    onClick: vi.fn(),
   };
 
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
     getAssetUrlMock.mockReset();
-    getAssetUrlMock.mockResolvedValue({url: fakeImageUrl, dispose: fn()});
+    getAssetUrlMock.mockResolvedValue({url: fakeImageUrl, dispose: vi.fn()});
   });
 
   it('waits for the resource before loading the image', async () => {
@@ -175,7 +175,7 @@ describe('image-asset', () => {
       }),
     );
 
-    const onClickMock = fn();
+    const onClickMock = vi.fn();
     render(<ImageAsset {...defaultProps} asset={image} onClick={onClickMock} />, {wrapper: rootProviderWrapper});
 
     const imageElement = screen.getByTestId('image-loader');
@@ -200,7 +200,7 @@ describe('image-asset', () => {
     getAssetUrlMock.mockRejectedValueOnce(new Error('Initial image load failed'));
 
     const image = createImageWithResource();
-    const onClickMock = fn();
+    const onClickMock = vi.fn();
     render(<ImageAsset {...defaultProps} asset={image} onClick={onClickMock} />, {wrapper: rootProviderWrapper});
 
     const retryButton = await screen.findByRole('button', {name: retryLabel});
@@ -239,7 +239,7 @@ describe('image-asset', () => {
     getAssetUrlMock.mockRejectedValueOnce(new Error('Initial image load failed'));
 
     const image = createImageWithResource();
-    const onClickMock = fn();
+    const onClickMock = vi.fn();
     render(<ImageAsset {...defaultProps} asset={image} onClick={onClickMock} />, {wrapper: rootProviderWrapper});
 
     const retryButton = await screen.findByRole('button', {name: retryLabel});
@@ -276,7 +276,7 @@ describe('image-asset', () => {
       expect(screen.getByTestId('image-loader')).toBeDefined();
     });
 
-    resolveRetryLoad({url: fakeImageUrl, dispose: fn()});
+    resolveRetryLoad({url: fakeImageUrl, dispose: vi.fn()});
     await waitFor(() => {
       expect(screen.getByTestId('image-asset-img')).toBeDefined();
     });
@@ -300,7 +300,7 @@ describe('image-asset', () => {
       }),
     );
 
-    const onClickMock = fn();
+    const onClickMock = vi.fn();
     render(<ImageAsset {...defaultProps} asset={image} onClick={onClickMock} />, {wrapper: rootProviderWrapper});
 
     const imageElement = screen.getByTestId('image-loader');
@@ -321,7 +321,7 @@ describe('image-asset', () => {
     fireEvent.keyDown(imageContainer, {key: ' ', code: 'Space'});
     expect(onClickMock).not.toHaveBeenCalled();
 
-    resolvePendingLoad({url: fakeImageUrl, dispose: fn()});
+    resolvePendingLoad({url: fakeImageUrl, dispose: vi.fn()});
     await waitFor(() => {
       expect(screen.getByTestId('image-asset-img')).toBeDefined();
     });
@@ -351,7 +351,7 @@ describe('image-asset', () => {
       expect(getAssetUrlMock).toHaveBeenCalled();
     });
 
-    const disposeAssetUrlMock = fn();
+    const disposeAssetUrlMock = vi.fn();
     unmount();
     resolvePendingLoad({url: fakeImageUrl, dispose: disposeAssetUrlMock});
 
@@ -384,7 +384,7 @@ describe('image-asset', () => {
       }),
     );
 
-    const onClickMock = fn();
+    const onClickMock = vi.fn();
     const message = createDefaultMessage();
     const props = {...defaultProps, asset: image, message, onClick: onClickMock};
 
@@ -410,7 +410,7 @@ describe('image-asset', () => {
       }),
     );
 
-    const onClickMock = fn();
+    const onClickMock = vi.fn();
     const message = createDefaultMessage();
     const props = {...defaultProps, asset: image, message, onClick: onClickMock};
 
@@ -437,7 +437,7 @@ describe('image-asset', () => {
       }),
     );
 
-    const onClickMock = fn();
+    const onClickMock = vi.fn();
     const message = createDefaultMessage();
     const props = {...defaultProps, asset: image, message, onClick: onClickMock};
 

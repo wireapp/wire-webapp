@@ -19,7 +19,7 @@
 
 import {fireEvent, render, screen} from '@testing-library/react';
 
-import {fn, type Mock} from '@vitest/spy';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 
 import {translateForTest} from '../../../util/test/translateForTest';
 import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
@@ -36,8 +36,8 @@ type CreateTestPropsResult = {
   handleScheduleMeeting: Mock;
 };
 const createTestProps = (): CreateTestPropsResult => {
-  const handleMeetNow = fn();
-  const handleScheduleMeeting = fn();
+  const handleMeetNow = vi.fn();
+  const handleScheduleMeeting = vi.fn();
 
   const props: MeetingMultiActionButtonProps = {
     useMeetingActionsHook: () => {

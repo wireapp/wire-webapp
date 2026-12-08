@@ -21,6 +21,7 @@ import type {MeetingInstance} from '../types/meetingInstance';
 import type {MeetingSeries} from '../types/meetingSeries';
 
 import {groupMeetingInstancesByDay} from './groupMeetingInstancesByDay';
+import {describe, expect, it} from 'vitest';
 
 const createMeetingSeries = (title: string): MeetingSeries => {
   return {

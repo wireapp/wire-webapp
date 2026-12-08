@@ -17,12 +17,8 @@
  *
  */
 
-declare const vi: typeof import('vitest').vi;
+import {vi} from 'vitest';
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/repositories/team/teamService');
-} else {
-  vi.doMock('../../src/script/repositories/team/teamService');
-}
+vi.doMock('../../src/script/repositories/team/teamService');
 
 export {};

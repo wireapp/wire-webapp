@@ -17,7 +17,7 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 import {spawnSync, type SpawnSyncReturns} from 'node:child_process';
 import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -25,6 +25,7 @@ import path from 'node:path';
 
 import {isArray, isPlainObject, isString} from '@sindresorhus/is';
 import {load} from 'js-yaml';
+import {describe, expect, it} from 'vitest';
 
 const workflowRoot = process.cwd();
 const sourceProfileResolver = path.join(
@@ -121,39 +122,39 @@ function findWorkflowStepUsing(
 
 function readWorkflowDocumentStep(jobName: string, stepName: string): Record<string, unknown> {
   const workflowDocument = load(readFileSync(path.join(workflowRoot, '.github/workflows/e2e-tests.yml'), 'utf8'));
-  assert(isPlainObject(workflowDocument));
-  assert(isPlainObject(workflowDocument.jobs));
+  nodeAssert(isPlainObject(workflowDocument));
+  nodeAssert(isPlainObject(workflowDocument.jobs));
   const workflowJob: unknown = workflowDocument.jobs[jobName];
-  assert(isPlainObject(workflowJob));
-  assert(isArray(workflowJob.steps));
+  nodeAssert(isPlainObject(workflowJob));
+  nodeAssert(isArray(workflowJob.steps));
   const workflowStep = findWorkflowStep(workflowJob.steps, stepName);
-  assert(workflowStep !== undefined);
+  nodeAssert(workflowStep !== undefined);
 
   return workflowStep;
 }
 
 function readWorkflowRunScript(jobName: string, stepName: string): string {
   const workflowDocument = load(readFileSync(path.join(workflowRoot, '.github/workflows/e2e-tests.yml'), 'utf8'));
-  assert(isPlainObject(workflowDocument));
-  assert(isPlainObject(workflowDocument.jobs));
+  nodeAssert(isPlainObject(workflowDocument));
+  nodeAssert(isPlainObject(workflowDocument.jobs));
   const workflowJob = workflowDocument.jobs[jobName];
-  assert(isPlainObject(workflowJob));
-  assert(isArray(workflowJob.steps));
+  nodeAssert(isPlainObject(workflowJob));
+  nodeAssert(isArray(workflowJob.steps));
   const workflowStep = findWorkflowStep(workflowJob.steps, stepName);
-  assert(workflowStep !== undefined);
-  assert(isString(workflowStep.run));
+  nodeAssert(workflowStep !== undefined);
+  nodeAssert(isString(workflowStep.run));
 
   return workflowStep.run;
 }
 
 function readCompositeActionRunScript(actionPath: string, stepName: string): string {
   const actionDocument = load(readFileSync(actionPath, 'utf8'));
-  assert(isPlainObject(actionDocument));
-  assert(isPlainObject(actionDocument.runs));
-  assert(isArray(actionDocument.runs.steps));
+  nodeAssert(isPlainObject(actionDocument));
+  nodeAssert(isPlainObject(actionDocument.runs));
+  nodeAssert(isArray(actionDocument.runs.steps));
   const actionStep = findWorkflowStep(actionDocument.runs.steps, stepName);
-  assert(actionStep !== undefined);
-  assert(isString(actionStep.run));
+  nodeAssert(actionStep !== undefined);
+  nodeAssert(isString(actionStep.run));
 
   return actionStep.run;
 }
@@ -311,7 +312,7 @@ describe('source-owned E2E compatibility contract', () => {
       expect(actualUnknownProfile.stderr).toContain('Add the source-owned E2E contract');
 
       const profileCase = legacyProfiles[2];
-      assert(profileCase !== undefined);
+      nodeAssert(profileCase !== undefined);
       createLegacySourceFixture(sourceRoot, profileCase);
       const startupPath = path.join(sourceRoot, profileCase.startupPath);
       rmSync(startupPath);
@@ -502,7 +503,7 @@ fi
   it.each([legacyProfiles[0], legacyProfiles[1], legacyProfiles[2], legacyProfiles[4], legacyProfiles[5]])(
     'passes literal Playwright arguments through the $profile invocation',
     profileCase => {
-      assert(profileCase !== undefined);
+      nodeAssert(profileCase !== undefined);
       const sourceRoot = createFixtureDirectory();
       const capturePath = path.join(sourceRoot, 'commands.log');
       try {
@@ -543,7 +544,7 @@ fi
   it.each([legacyProfiles[0], legacyProfiles[5]])(
     'publishes a merged report through the $profile Testiny source path',
     profileCase => {
-      assert(profileCase !== undefined);
+      nodeAssert(profileCase !== undefined);
       const sourceRoot = createFixtureDirectory();
       const commandCapturePath = path.join(sourceRoot, 'node-arguments.txt');
       try {
@@ -589,7 +590,7 @@ fi
     const blobReportPath = path.join(sourceRoot, 'apps/webapp/playwright-report/blob-reports/report-1.zip');
     try {
       const profileCase = legacyProfiles[2];
-      assert(profileCase !== undefined);
+      nodeAssert(profileCase !== undefined);
       createLegacySourceFixture(sourceRoot, profileCase);
       writeFixtureFile({
         root: sourceRoot,
@@ -645,16 +646,16 @@ fi
 describe('immutable E2E source checkout', () => {
   it('uses the artifact commit in every E2E job and rejects a different checked out SHA', () => {
     const workflowDocument = load(readFileSync(path.join(workflowRoot, '.github/workflows/e2e-tests.yml'), 'utf8'));
-    assert(isPlainObject(workflowDocument));
-    assert(isPlainObject(workflowDocument.jobs));
+    nodeAssert(isPlainObject(workflowDocument));
+    nodeAssert(isPlainObject(workflowDocument.jobs));
 
     for (const jobName of ['bootstrap_smoke_test', 'compute_shards', 'test', 'e2e-report']) {
       const e2eJob: unknown = workflowDocument.jobs[jobName];
-      assert(isPlainObject(e2eJob));
-      assert(isArray(e2eJob.steps));
+      nodeAssert(isPlainObject(e2eJob));
+      nodeAssert(isArray(e2eJob.steps));
       const checkoutStep = findWorkflowStep(e2eJob.steps, 'Check out E2E test source');
-      assert(checkoutStep !== undefined);
-      assert(isPlainObject(checkoutStep.with));
+      nodeAssert(checkoutStep !== undefined);
+      nodeAssert(isPlainObject(checkoutStep.with));
       expect(checkoutStep.with.testCommit).toBe('${{ inputs.testCommit }}');
       expect(checkoutStep.with.sourceCompatibilityIdentity).toBe('${{ inputs.sourceCompatibilityIdentity }}');
 
@@ -662,19 +663,19 @@ describe('immutable E2E source checkout', () => {
         e2eJob.steps,
         'actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f',
       );
-      assert(sourceNodeRuntimeSetup !== undefined);
-      assert(isPlainObject(sourceNodeRuntimeSetup.with));
+      nodeAssert(sourceNodeRuntimeSetup !== undefined);
+      nodeAssert(isPlainObject(sourceNodeRuntimeSetup.with));
       expect(sourceNodeRuntimeSetup.with['node-version-file']).toBe('.nvmrc');
     }
 
     const actionPath = path.join(workflowRoot, '.github/actions/checkout-e2e-test-source/action.yml');
     const actionDocument = load(readFileSync(actionPath, 'utf8'));
-    assert(isPlainObject(actionDocument));
-    assert(isPlainObject(actionDocument.runs));
-    assert(isArray(actionDocument.runs.steps));
+    nodeAssert(isPlainObject(actionDocument));
+    nodeAssert(isPlainObject(actionDocument.runs));
+    nodeAssert(isArray(actionDocument.runs.steps));
     const checkoutStep = findWorkflowStep(actionDocument.runs.steps, 'Check out requested E2E test commit');
-    assert(checkoutStep !== undefined);
-    assert(isPlainObject(checkoutStep.with));
+    nodeAssert(checkoutStep !== undefined);
+    nodeAssert(isPlainObject(checkoutStep.with));
     expect(checkoutStep.with.ref).toBe('${{ inputs.testCommit }}');
 
     const sourceRoot = createFixtureDirectory();
@@ -745,9 +746,9 @@ exit 1
 describe('shared E2E workflow orchestration', () => {
   it('runs workflow steps with Bash semantics required by its shell scripts', () => {
     const workflowDocument = load(readFileSync(path.join(workflowRoot, '.github/workflows/e2e-tests.yml'), 'utf8'));
-    assert(isPlainObject(workflowDocument));
-    assert(isPlainObject(workflowDocument.defaults));
-    assert(isPlainObject(workflowDocument.defaults.run));
+    nodeAssert(isPlainObject(workflowDocument));
+    nodeAssert(isPlainObject(workflowDocument.defaults));
+    nodeAssert(isPlainObject(workflowDocument.defaults.run));
     expect(workflowDocument.defaults.run.shell).toBe('bash');
 
     const bashOnlyScript = 'set -euo pipefail; selected_value=expected; [[ "${selected_value}" == expected ]]';
@@ -890,7 +891,7 @@ printf '%s\\n' "\${FIXTURE_PLAYWRIGHT_LISTING}"
       expect(readFileSync(completenessOutput, 'utf8')).toContain('reportsComplete=false');
 
       const downloadStep = readWorkflowDocumentStep('e2e-report', 'Download available shard reports');
-      assert(isPlainObject(downloadStep.with));
+      nodeAssert(isPlainObject(downloadStep.with));
       expect(downloadStep.with.path).toBe('${{ steps.checkout_e2e_source.outputs.blobReportRoot }}');
       expect(downloadStep.with['merge-multiple']).toBe(true);
       expect(downloadStep.with).not.toHaveProperty('if-no-artifact-found');

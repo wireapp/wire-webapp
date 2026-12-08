@@ -18,7 +18,7 @@
  */
 
 import {render, waitFor} from '@testing-library/react';
-import {fn} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {CONVERSATION_TYPE} from '../../../../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../../../../apiClient/team/feature/featureList.types';
@@ -77,8 +77,8 @@ describe('DevicesPreferences', () => {
     container.registerInstance(
       Core,
       createCoreTestFixture({
-        isMLSActiveForClient: fn().mockReturnValue(true),
-        service: {e2eIdentity: {getUsersIdentities: fn().mockResolvedValue(new Map())}},
+        isMLSActiveForClient: vi.fn().mockReturnValue(true),
+        service: {e2eIdentity: {getUsersIdentities: vi.fn().mockResolvedValue(new Map())}},
       }),
     );
   });
@@ -96,12 +96,12 @@ describe('DevicesPreferences', () => {
     clientState,
     conversationState: new ConversationState(),
     cryptographyRepository: {
-      getLocalFingerprint: fn().mockResolvedValue('0000000000000'),
-      getRemoteFingerprint: fn().mockResolvedValue('1111111111'),
+      getLocalFingerprint: vi.fn().mockResolvedValue('0000000000000'),
+      getRemoteFingerprint: vi.fn().mockResolvedValue('1111111111'),
     } as unknown as CryptographyRepository,
-    removeDevice: fn(),
-    resetSession: fn(),
-    verifyDevice: fn(),
+    removeDevice: vi.fn(),
+    resetSession: vi.fn(),
+    verifyDevice: vi.fn(),
     selfUser,
   };
 

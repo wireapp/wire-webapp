@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {fireEvent, render} from '@testing-library/react';
 import ko from 'knockout';
 import {noop} from 'noop-esm';
@@ -66,8 +66,8 @@ describe('MediaButton', () => {
   it('displays the media buttons if the media is uploaded', () => {
     const props: MediaButtonProps = {...getDefaultProps(), transferState: AssetTransferState.UPLOADED};
 
-    props.play = fn(props.play);
-    props.pause = fn(props.pause ?? noop);
+    props.play = vi.fn(props.play);
+    props.pause = vi.fn(props.pause ?? noop);
 
     const {getByRole} = render(<MediaButton {...props} />, {wrapper: rootProviderWrapper});
 

@@ -8,7 +8,7 @@
  * (at your option) any later version.
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 import {execFile} from 'node:child_process';
 import {mkdtemp, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -16,6 +16,7 @@ import {promisify} from 'node:util';
 
 import {planBetaReleaseHistory, planProductionReleaseHistory} from './releaseHistory.ts';
 import type {ExecuteGitCommand} from './releaseHistory.ts';
+import {describe, expect, it} from 'vitest';
 
 const executeFile = promisify(execFile);
 const deterministicGitEnvironment: NodeJS.ProcessEnv = {
@@ -156,7 +157,7 @@ describe('SemVer release history planning', () => {
         releaseHistoryDependencies(executeGitCommand),
       ).toPromise();
 
-      assert(actualResult.isOk);
+      nodeAssert(actualResult.isOk);
       expect(actualResult.value).toMatchObject({
         kind: 'beta',
         currentTag: 'v1.1.0-beta.2',
@@ -230,7 +231,7 @@ describe('SemVer release history planning', () => {
         releaseHistoryDependencies(executeGitCommand),
       ).toPromise();
 
-      assert(actualResult.isOk);
+      nodeAssert(actualResult.isOk);
       expect(actualResult.value).toMatchObject({
         kind: 'production',
         currentTag: 'v1.1.0',
@@ -249,7 +250,7 @@ describe('SemVer release history planning', () => {
       }),
     ).toPromise();
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toContain('Invalid Beta candidate tag');
   });
 });

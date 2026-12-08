@@ -27,6 +27,7 @@ import {
   createRootProviderWrapperForTest,
 } from '../../page/testSupport/rootContextTestSupport';
 import {translateForTest} from '../../util/test/translateForTest';
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 
 describe('useMeetingActions', () => {
   let originalMeetNowModalState = useMeetNowModal.getState();

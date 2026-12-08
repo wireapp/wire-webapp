@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import {toBeInTheDocument} from '@testing-library/jest-dom/matchers';
 import type {ReactElement, ReactNode} from 'react';
 
@@ -121,7 +121,7 @@ describe('SharedDriveUploadStatusScope', () => {
     act(() => {
       return result.current.updateMoveStatus({...status, kind: 'completed'});
     });
-    const getBackgroundMoveInfo = fn();
+    const getBackgroundMoveInfo = vi.fn();
     act(() => {
       return result.current.observeBackgroundAction({
         actionName: 'move',
@@ -133,7 +133,7 @@ describe('SharedDriveUploadStatusScope', () => {
         pollingPolicy: createBulkJobPollingPolicy(() => {
           return 0.5;
         }),
-        onOutcome: fn(),
+        onOutcome: vi.fn(),
       });
     });
 

@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import {toBeInTheDocument} from '@testing-library/jest-dom/matchers';
 import {render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -37,8 +37,8 @@ expect.extend({toBeInTheDocument} as unknown as Parameters<typeof expect.extend>
 describe('global Files header', () => {
   it('keeps search and refresh available with bulk feature toggles enabled', async () => {
     const user = userEvent.setup();
-    const onRefresh = fn();
-    const onSearch = fn();
+    const onRefresh = vi.fn();
+    const onSearch = vi.fn();
     const wrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
         translate: translateForTest,
@@ -52,7 +52,7 @@ describe('global Files header', () => {
         <CellsHeader
           searchValue=""
           onSearch={onSearch}
-          onClearSearch={fn()}
+          onClearSearch={vi.fn()}
           onRefresh={onRefresh}
           searchStatus="idle"
           filters={[]}

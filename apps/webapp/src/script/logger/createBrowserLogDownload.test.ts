@@ -16,7 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {WritableStream} from 'node:stream/web';
 import {Maybe, Result} from 'true-myth';
@@ -34,13 +34,13 @@ type BrowserLogDownloadTestOptions = {
   readonly createArchive: Mock<(...mockArguments: [BrowserLogArchiveOptions]) => BrowserLogArchive>;
 };
 
-function withWritableStream(test: () => Promise<void>): () => Promise<void> {
+function withWritableStream(runTest: () => Promise<void>): () => Promise<void> {
   return async function runWithWritableStream(): Promise<void> {
     const streamScope: Partial<Pick<typeof globalThis, 'WritableStream'>> = globalThis;
     const originalWritableStream = Maybe.of(Object.getOwnPropertyDescriptor(streamScope, 'WritableStream'));
     Object.defineProperty(streamScope, 'WritableStream', {configurable: true, value: WritableStream});
     try {
-      await test();
+      await runTest();
     } finally {
       originalWritableStream.match({
         Just(descriptor) {
@@ -69,9 +69,9 @@ describe('browser log download', () => {
     readonly close: Mock;
     readonly abort: Mock;
   } {
-    const close = fn();
-    const abort = fn();
-    const write = fn();
+    const close = vi.fn();
+    const abort = vi.fn();
+    const write = vi.fn();
     const directory: BrowserLogExportDirectory = {
       async getDirectoryHandle() {
         return directory;
@@ -81,9 +81,9 @@ describe('browser log download', () => {
         throw new Error('Empty directory');
       },
     };
-    const pickSaveFile = fn(async function pickSaveFile(): Promise<Pick<FileSystemFileHandle, 'createWritable'>> {
+    const pickSaveFile = vi.fn(async function pickSaveFile(): Promise<Pick<FileSystemFileHandle, 'createWritable'>> {
       return {
-        createWritable: fn(async () => {
+        createWritable: vi.fn(async () => {
           return new WritableStream<Uint8Array>({
             write(chunk) {
               write(chunk);
@@ -104,10 +104,10 @@ describe('browser log download', () => {
         initialUnixEpochMicroseconds: BigInt(initialUnixEpochMilliseconds) * 1_000n,
       }),
       showSaveFilePicker: Maybe.just(pickSaveFile),
-      getDirectory: fn(async () => {
+      getDirectory: vi.fn(async () => {
         return directory;
       }),
-      createArchive: fn((options: BrowserLogArchiveOptions) => {
+      createArchive: vi.fn((options: BrowserLogArchiveOptions) => {
         return {
           async addFile() {},
           async close() {

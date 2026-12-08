@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import {toBeEmptyDOMElement, toHaveTextContent, toHaveValue} from '@testing-library/jest-dom/matchers';
 import {KeyboardEvent as ReactKeyboardEvent, useCallback, useState, type FunctionComponent} from 'react';
 
@@ -101,20 +101,20 @@ type RenderSearchResult = {
 };
 const renderSearch = (callbacks: Partial<Omit<SearchHarnessProps, 'clock'>> = {}): RenderSearchResult => {
   const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-  const onSearch = callbacks.onSearch ?? fn();
+  const onSearch = callbacks.onSearch ?? vi.fn();
   const onEnter =
     callbacks.onEnter ??
-    fn(() => {
+    vi.fn(() => {
       return false;
     });
-  const onTab = callbacks.onTab ?? fn();
+  const onTab = callbacks.onTab ?? vi.fn();
   const hasTabResult =
     callbacks.hasTabResult ??
-    fn(() => {
+    vi.fn(() => {
       return true;
     });
-  const onBeforeTab = callbacks.onBeforeTab ?? fn();
-  const onTabHandled = callbacks.onTabHandled ?? fn();
+  const onBeforeTab = callbacks.onBeforeTab ?? vi.fn();
+  const onTabHandled = callbacks.onTabHandled ?? vi.fn();
 
   render(<SearchHarness {...{clock, onSearch, onEnter, onTab, hasTabResult, onBeforeTab, onTabHandled}} />);
 
@@ -159,7 +159,7 @@ describe('useConversationSearch', () => {
   });
 
   it('preserves native Tab when a pending query has no result', async () => {
-    const hasTabResult = fn(() => {
+    const hasTabResult = vi.fn(() => {
       return false;
     });
     const {onTabHandled} = renderSearch({hasTabResult});

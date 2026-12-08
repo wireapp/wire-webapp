@@ -39,6 +39,7 @@ import {
   forTestsOnlyFeatureToggleName,
   previewDefaultEnabledStartupFeatureToggleNames,
 } from './startupFeatureToggleNames';
+import {describe, expect, it} from 'vitest';
 
 const featureToggleNamesWithDedicatedExistenceTests = [
   applockRefactoredFeatureToggleName,

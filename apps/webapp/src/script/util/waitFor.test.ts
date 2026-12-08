@@ -18,27 +18,20 @@
  */
 
 import {waitFor} from './waitFor';
-import {fn} from '@vitest/spy';
-
-type TestTimerApi = Pick<
-  typeof jest,
-  'useFakeTimers' | 'advanceTimersByTime' | 'runAllTimers' | 'clearAllTimers' | 'useRealTimers'
->;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 describe('waitFor', () => {
   beforeEach(() => {
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
-    testTimerApi.clearAllTimers();
-    testTimerApi.useRealTimers();
+    vi.clearAllTimers();
+    vi.useRealTimers();
   });
 
   it('should resolve if condition is true', async () => {
-    const condition = fn().mockReturnValue(true);
+    const condition = vi.fn().mockReturnValue(true);
 
     const result = await waitFor(condition);
 
@@ -46,23 +39,23 @@ describe('waitFor', () => {
   });
 
   it('should resolve if condition is true after some time', async () => {
-    const condition = fn().mockReturnValue(false);
+    const condition = vi.fn().mockReturnValue(false);
     setTimeout(() => {
       return condition.mockReturnValue('hello');
     }, 100);
 
     const promise = waitFor(condition, 200, 50);
-    testTimerApi.advanceTimersByTime(101);
+    vi.advanceTimersByTime(101);
 
     const result = await promise;
     expect(result).toBe('hello');
   });
 
   it('should resolve with undefined if condition is never true', async () => {
-    const condition = fn().mockReturnValue(false);
+    const condition = vi.fn().mockReturnValue(false);
 
     const promise = waitFor(condition, 50, 50);
-    testTimerApi.runAllTimers();
+    vi.runAllTimers();
 
     const result = await promise;
     expect(result).toBe(undefined);

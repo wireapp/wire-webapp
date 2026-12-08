@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mocked} from '@vitest/spy';
+import {beforeEach, describe, expect, it, type Mocked, vi} from 'vitest';
 import {act, renderHook, waitFor} from '@testing-library/react';
 import {Result} from 'true-myth';
 
@@ -33,7 +33,7 @@ describe('useMoveCellsNode', () => {
 
   beforeEach(() => {
     cellsRepository = {
-      moveNode: fn().mockResolvedValue(undefined),
+      moveNode: vi.fn().mockResolvedValue(undefined),
     } as unknown as Mocked<CellsRepository>;
   });
 

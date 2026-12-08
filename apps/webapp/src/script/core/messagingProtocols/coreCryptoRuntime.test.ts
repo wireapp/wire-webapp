@@ -18,6 +18,7 @@
  */
 
 import {spawnSync} from 'node:child_process';
+import {describe, expect, it} from 'vitest';
 
 describe('CoreCrypto native runtime', () => {
   it('initializes the real WebAssembly runtime, rolls back failed Proteus transactions, and releases handles', () => {

@@ -34,6 +34,7 @@ import type {StorageErrorConstructors} from '../../test/storage/storageErrorCons
 import {RecordAlreadyExistsError} from './error/recordAlreadyExistsError';
 import {RecordNotFoundError} from './error/recordNotFoundError';
 import {RecordTypeError} from './error/recordTypeError';
+import {beforeEach, describe, expect, it} from 'vitest';
 
 const STORE_NAME = 'store-name';
 const storageErrorConstructors: StorageErrorConstructors = {

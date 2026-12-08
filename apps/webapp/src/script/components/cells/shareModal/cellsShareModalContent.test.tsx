@@ -20,8 +20,7 @@
 import type {ReactNode} from 'react';
 
 import {fireEvent, render} from '@testing-library/react';
-import {clearAllMocks, fn} from '@vitest/spy';
-import type {Mock} from '@vitest/spy';
+import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import '../../../../../test/runnerFixtures/cellsShareModalContent.mocks';
 
@@ -70,19 +69,19 @@ const defaultPublicLink = {
   status: 'success' as const,
   link: 'https://example.com/link',
   isEnabled: true,
-  onToggle: fn(),
+  onToggle: vi.fn(),
   disabled: false,
 };
 
 const defaultPassword = {
   isEnabled: true,
-  onToggle: fn(),
+  onToggle: vi.fn(),
   value: '',
-  onChange: fn(),
-  onGeneratePassword: fn(),
+  onChange: vi.fn(),
+  onGeneratePassword: vi.fn(),
   hasExistingPassword: false,
   isEditingPassword: false,
-  onChangePasswordClick: fn(),
+  onChangePasswordClick: vi.fn(),
 };
 
 const defaultExpiration: {
@@ -92,9 +91,9 @@ const defaultExpiration: {
   onChange: Mock;
 } = {
   isEnabled: false,
-  onToggle: fn(),
+  onToggle: vi.fn(),
   dateTime: null,
-  onChange: fn(),
+  onChange: vi.fn(),
 };
 
 const defaultProps = {
@@ -109,7 +108,7 @@ const defaultProps = {
 
 describe('CellsShareModalContent', () => {
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('password section', () => {
@@ -183,7 +182,7 @@ describe('CellsShareModalContent', () => {
     });
 
     it('should call onChangePasswordClick when Change Password button is clicked', () => {
-      const onChangePasswordClick = fn();
+      const onChangePasswordClick = vi.fn();
       const props = {
         ...defaultProps,
         password: {
@@ -243,7 +242,7 @@ describe('CellsShareModalContent', () => {
     });
 
     it('should call onGeneratePassword when password generator button is clicked', () => {
-      const onGeneratePassword = fn();
+      const onGeneratePassword = vi.fn();
       const props = {
         ...defaultProps,
         password: {

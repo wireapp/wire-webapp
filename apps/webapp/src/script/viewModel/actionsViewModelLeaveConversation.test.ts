@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, restoreAllMocks, spyOn, type Mock} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import ko from 'knockout';
 import {DefaultConversationRoleName} from '../apiClient/conversation/conversationRole';
 import {FEATURE_KEY, FEATURE_STATUS, type FeatureList} from '../apiClient/team/feature/featureList.types';
@@ -81,8 +81,8 @@ function buildActionsViewModel(options: BuildActionsViewModelOptions): ActionsVi
   const {
     selfUser = new User('self-id', 'example.com', translateForTest),
     teamFeatures,
-    setMemberConversationRole = fn().mockResolvedValue(undefined),
-    leaveConversationMock = fn().mockResolvedValue(undefined),
+    setMemberConversationRole = vi.fn().mockResolvedValue(undefined),
+    leaveConversationMock = vi.fn().mockResolvedValue(undefined),
     translate,
   } = options;
   const mockUserState = {self: ko.observable(selfUser)} as unknown as UserState;
@@ -90,11 +90,11 @@ function buildActionsViewModel(options: BuildActionsViewModelOptions): ActionsVi
 
   const conversationRepository = {
     leaveConversation: leaveConversationMock,
-    clearConversation: fn().mockResolvedValue(undefined),
+    clearConversation: vi.fn().mockResolvedValue(undefined),
     conversationRoleRepository: {setMemberConversationRole},
   } as unknown as ConversationRepository;
   const connectionRepository = {
-    blockUser: fn().mockResolvedValue(undefined),
+    blockUser: vi.fn().mockResolvedValue(undefined),
   } as unknown as ConnectionRepository;
 
   const vm = new ActionsViewModel(
@@ -129,19 +129,19 @@ describe('ActionsViewModel.leaveConversation', () => {
   let mockShow: Mock;
 
   beforeEach(() => {
-    mockShow = fn();
-    spyOn(useLeaveGroupAdminModalStore, 'getState').mockReturnValue({show: mockShow} as any);
-    spyOn(PrimaryModal, 'show').mockReturnValue(undefined);
+    mockShow = vi.fn();
+    vi.spyOn(useLeaveGroupAdminModalStore, 'getState').mockReturnValue({show: mockShow} as any);
+    vi.spyOn(PrimaryModal, 'show').mockReturnValue(undefined);
   });
 
   afterEach(() => {
-    return restoreAllMocks();
+    return vi.restoreAllMocks();
   });
 
   it('uses the injected translate function for modal copy', async () => {
     const selfUser = new User('self-id', 'example.com', translateForTest);
     const userToBlock = makeEligibleUser('blocked-user');
-    const translate = fn((translationKey: Parameters<Translate>[0]) => {
+    const translate = vi.fn((translationKey: Parameters<Translate>[0]) => {
       return `translated:${translationKey}`;
     }) as Translate;
 
@@ -301,10 +301,10 @@ describe('ActionsViewModel.leaveConversation', () => {
       conversation.roles({[selfUser.id]: DefaultConversationRoleName.WIRE_ADMIN});
 
       const callOrder: string[] = [];
-      const setMemberConversationRole = fn().mockImplementation(async () => {
+      const setMemberConversationRole = vi.fn().mockImplementation(async () => {
         return callOrder.push('setRole');
       });
-      const leaveConversationMock = fn().mockImplementation(async () => {
+      const leaveConversationMock = vi.fn().mockImplementation(async () => {
         return callOrder.push('leave');
       });
 
@@ -335,8 +335,8 @@ describe('ActionsViewModel.leaveConversation', () => {
       const conversation = generateConversation({users: [newAdmin]});
       conversation.roles({[selfUser.id]: DefaultConversationRoleName.WIRE_ADMIN});
 
-      const setMemberConversationRole = fn().mockRejectedValue(new Error('Role assignment failed'));
-      const leaveConversationMock = fn().mockResolvedValue(undefined);
+      const setMemberConversationRole = vi.fn().mockRejectedValue(new Error('Role assignment failed'));
+      const leaveConversationMock = vi.fn().mockResolvedValue(undefined);
 
       const {vm} = buildActionsViewModel({
         selfUser,

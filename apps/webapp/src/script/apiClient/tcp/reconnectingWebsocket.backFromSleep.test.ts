@@ -17,8 +17,7 @@
  *
  */
 
-import {clearAllMocks, fn} from '@vitest/spy';
-import type {Mock} from '@vitest/spy';
+import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {nodePlatform} from '../shims/node/platform';
 
@@ -97,19 +96,19 @@ function expectSocketHandlersToBeBound(socket: MockSocket): void {
 function createMockSocket(readyState: WEBSOCKET_STATE): MockSocket {
   return {
     binaryType: 'blob',
-    close: fn(),
+    close: vi.fn(),
     onclose: null,
     onerror: null,
     onmessage: null,
     onopen: null,
     readyState,
-    reconnect: fn(),
-    send: fn(),
+    reconnect: vi.fn(),
+    send: vi.fn(),
   };
 }
 
 function createMockWebsocketFactory(...sockets: MockSocket[]): MockWebsocketFactory {
-  const websocketFactory = fn<() => MockSocket>();
+  const websocketFactory = vi.fn<() => MockSocket>();
 
   sockets.forEach(socket => {
     websocketFactory.mockReturnValueOnce(socket);
@@ -120,8 +119,8 @@ function createMockWebsocketFactory(...sockets: MockSocket[]): MockWebsocketFact
 
 function createBackFromSleepHandlerTestDependencies(): BackFromSleepHandlerTestDependencies {
   const registrations: BackFromSleepRegistration[] = [];
-  const stopBackFromSleepHandler = fn();
-  const backFromSleepHandler = fn((registration: BackFromSleepRegistration) => {
+  const stopBackFromSleepHandler = vi.fn();
+  const backFromSleepHandler = vi.fn((registration: BackFromSleepRegistration) => {
     registrations.push(registration);
     return stopBackFromSleepHandler;
   });
@@ -145,13 +144,13 @@ function getLatestBackFromSleepRegistration(registrations: BackFromSleepRegistra
 
 describe('ReconnectingWebsocket back from sleep handling', () => {
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('registers onBackFromSleep without an isDisconnected gate', () => {
     const {backFromSleepHandler, registrations} = createBackFromSleepHandlerTestDependencies();
 
-    new ReconnectingWebsocket(fn(), {
+    new ReconnectingWebsocket(vi.fn(), {
       platform: nodePlatform.websocket,
       backFromSleepHandler: Maybe.just(backFromSleepHandler),
       pingInterval: Maybe.nothing(),
@@ -168,7 +167,7 @@ describe('ReconnectingWebsocket back from sleep handling', () => {
     const oldSocket = createMockSocket(WEBSOCKET_STATE.OPEN);
     const newSocket = createMockSocket(WEBSOCKET_STATE.CONNECTING);
     const websocketFactory = createMockWebsocketFactory(oldSocket, newSocket);
-    const websocket = new ReconnectingWebsocket(fn(), {
+    const websocket = new ReconnectingWebsocket(vi.fn(), {
       platform: nodePlatform.websocket,
       backFromSleepHandler: Maybe.just(backFromSleepHandler),
       pingInterval: Maybe.nothing(),
@@ -191,7 +190,7 @@ describe('ReconnectingWebsocket back from sleep handling', () => {
 
   it('increments connection attempts while preserving the wrapper generation', async () => {
     const socket = createMockSocket(WEBSOCKET_STATE.CONNECTING);
-    const onReconnect = fn().mockResolvedValue('wss://example.test/await');
+    const onReconnect = vi.fn().mockResolvedValue('wss://example.test/await');
     const websocket = new ReconnectingWebsocket(onReconnect, {
       platform: nodePlatform.websocket,
       backFromSleepHandler: Maybe.nothing(),
@@ -225,14 +224,14 @@ describe('ReconnectingWebsocket back from sleep handling', () => {
 
   it('passes the active reconnect context to the socket-open callback', async () => {
     const socket = createMockSocket(WEBSOCKET_STATE.CONNECTING);
-    const websocket = new ReconnectingWebsocket(fn().mockResolvedValue('wss://example.invalid/await'), {
+    const websocket = new ReconnectingWebsocket(vi.fn().mockResolvedValue('wss://example.invalid/await'), {
       platform: nodePlatform.websocket,
       backFromSleepHandler: Maybe.nothing(),
       pingInterval: Maybe.nothing(),
       wallClock: createTestWallClock(0),
       websocketFactory: Maybe.just(createMockWebsocketFactory(socket)),
     });
-    const onOpen = fn();
+    const onOpen = vi.fn();
     websocket.setOnOpen(onOpen);
     websocket.connect();
 
@@ -250,14 +249,14 @@ describe('ReconnectingWebsocket back from sleep handling', () => {
 
   it('passes the active reconnect context to the socket-error callback and logs a safe error', async () => {
     const socket = createMockSocket(WEBSOCKET_STATE.CONNECTING);
-    const websocket = new ReconnectingWebsocket(fn().mockResolvedValue('wss://example.invalid/await'), {
+    const websocket = new ReconnectingWebsocket(vi.fn().mockResolvedValue('wss://example.invalid/await'), {
       platform: nodePlatform.websocket,
       backFromSleepHandler: Maybe.nothing(),
       pingInterval: Maybe.nothing(),
       wallClock: createTestWallClock(0),
       websocketFactory: Maybe.just(createMockWebsocketFactory(socket)),
     });
-    const onError = fn();
+    const onError = vi.fn();
     websocket.setOnError(onError);
     websocket.connect();
     await websocket['internalOnReconnect']();
@@ -281,7 +280,7 @@ describe('ReconnectingWebsocket back from sleep handling', () => {
     const oldSocket = createMockSocket(WEBSOCKET_STATE.CLOSED);
     const newSocket = createMockSocket(WEBSOCKET_STATE.CONNECTING);
     const websocketFactory = createMockWebsocketFactory(oldSocket, newSocket);
-    const websocket = new ReconnectingWebsocket(fn(), {
+    const websocket = new ReconnectingWebsocket(vi.fn(), {
       platform: nodePlatform.websocket,
       backFromSleepHandler: Maybe.just(backFromSleepHandler),
       pingInterval: Maybe.nothing(),
@@ -305,7 +304,7 @@ describe('ReconnectingWebsocket back from sleep handling', () => {
     const oldSocket = createMockSocket(WEBSOCKET_STATE.CLOSED);
     const newSocket = createMockSocket(WEBSOCKET_STATE.CONNECTING);
     const websocketFactory = createMockWebsocketFactory(oldSocket, newSocket);
-    const websocket = new ReconnectingWebsocket(fn(), {
+    const websocket = new ReconnectingWebsocket(vi.fn(), {
       platform: nodePlatform.websocket,
       backFromSleepHandler: Maybe.just(backFromSleepHandler),
       pingInterval: Maybe.nothing(),
@@ -332,12 +331,12 @@ describe('ReconnectingWebsocket back from sleep handling', () => {
     const oldSocket = createMockSocket(WEBSOCKET_STATE.OPEN);
     const newSocket = createMockSocket(WEBSOCKET_STATE.CONNECTING);
     const websocketFactory = createMockWebsocketFactory(oldSocket, newSocket);
-    const onOpen = fn();
-    const onMessage = fn();
+    const onOpen = vi.fn();
+    const onMessage = vi.fn();
     const openEvent = {type: 'open'} as Event;
     const staleMessage = {data: Buffer.from('stale message', 'utf-8')} as MessageEvent;
     const activeMessage = {data: Buffer.from('active message', 'utf-8')} as MessageEvent;
-    const websocket = new ReconnectingWebsocket(fn(), {
+    const websocket = new ReconnectingWebsocket(vi.fn(), {
       platform: nodePlatform.websocket,
       backFromSleepHandler: Maybe.just(backFromSleepHandler),
       pingInterval: Maybe.nothing(),
@@ -368,15 +367,15 @@ describe('ReconnectingWebsocket back from sleep handling', () => {
     const previousSocket = createMockSocket(WEBSOCKET_STATE.OPEN);
     const nextSocket = createMockSocket(WEBSOCKET_STATE.OPEN);
     const {backFromSleepHandler} = createBackFromSleepHandlerTestDependencies();
-    const websocket = new ReconnectingWebsocket(fn(), {
+    const websocket = new ReconnectingWebsocket(vi.fn(), {
       platform: nodePlatform.websocket,
       backFromSleepHandler: Maybe.just(backFromSleepHandler),
       pingInterval: Maybe.nothing(),
       wallClock: createTestWallClock(0),
       websocketFactory: Maybe.just(createMockWebsocketFactory(previousSocket, nextSocket)),
     });
-    const onClose = fn();
-    const onMessage = fn();
+    const onClose = vi.fn();
+    const onMessage = vi.fn();
     websocket.setOnClose(onClose);
     websocket.setOnMessage(onMessage);
     websocket.connect();
@@ -395,7 +394,7 @@ describe('ReconnectingWebsocket back from sleep handling', () => {
 
   it('does not throw or reconnect when back from sleep is detected without a socket instance', () => {
     const {backFromSleepHandler, registrations} = createBackFromSleepHandlerTestDependencies();
-    new ReconnectingWebsocket(fn(), {
+    new ReconnectingWebsocket(vi.fn(), {
       platform: nodePlatform.websocket,
       backFromSleepHandler: Maybe.just(backFromSleepHandler),
       pingInterval: Maybe.nothing(),
@@ -411,7 +410,7 @@ describe('ReconnectingWebsocket back from sleep handling', () => {
   it('restarts the sleep handler after disconnect and does not register duplicates while active', () => {
     const {backFromSleepHandler, stopBackFromSleepHandler} = createBackFromSleepHandlerTestDependencies();
     const socket = createMockSocket(WEBSOCKET_STATE.OPEN);
-    const websocket = new ReconnectingWebsocket(fn(), {
+    const websocket = new ReconnectingWebsocket(vi.fn(), {
       platform: nodePlatform.websocket,
       backFromSleepHandler: Maybe.just(backFromSleepHandler),
       pingInterval: Maybe.nothing(),

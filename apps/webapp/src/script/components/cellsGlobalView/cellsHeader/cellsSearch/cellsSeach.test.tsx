@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import {toHaveAttribute} from '@testing-library/jest-dom/matchers';
 import type {ReactNode} from 'react';
 
@@ -53,7 +53,7 @@ expect.extend({toHaveAttribute} as unknown as Parameters<typeof expect.extend>[0
 
 describe('CellsSearch', () => {
   it('displays the files-only search placeholder in the all-files Drive view', () => {
-    render(<CellsSearch searchValue="" onSearch={fn()} onClearSearch={fn()} />, {wrapper});
+    render(<CellsSearch searchValue="" onSearch={vi.fn()} onClearSearch={vi.fn()} />, {wrapper});
 
     expect(screen.getByRole('textbox', {name: 'Search files'})).toHaveAttribute('placeholder', 'Search files');
   });

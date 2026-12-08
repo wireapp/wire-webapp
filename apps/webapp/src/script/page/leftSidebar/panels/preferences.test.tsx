@@ -19,7 +19,7 @@
 
 import {render} from '@testing-library/react';
 
-import {fn, spyOn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 
 import {Runtime} from '../../../commons/util/runtime';
 
@@ -34,17 +34,17 @@ import {Preferences} from './preferences';
 
 describe('Preferences', () => {
   const defaultParams = {
-    teamRepository: {getTeam: fn()},
-    preferenceNotificationRepository: {getNotifications: fn()},
-    onPreferenceItemClick: fn(),
+    teamRepository: {getTeam: vi.fn()},
+    preferenceNotificationRepository: {getNotifications: vi.fn()},
+    onPreferenceItemClick: vi.fn(),
   };
   const rootProviderWrapper = createRootProviderWrapperForTest(
     createRootContextValueForTest({translate: translateForTest}),
   );
 
   it('renders the right preferences items', () => {
-    spyOn(Runtime, 'isDesktopApp').mockReturnValue(false);
-    spyOn(Runtime, 'isSupportingLegacyCalling').mockReturnValue(false);
+    vi.spyOn(Runtime, 'isDesktopApp').mockReturnValue(false);
+    vi.spyOn(Runtime, 'isSupportingLegacyCalling').mockReturnValue(false);
     const {getByText, queryByText} = render(<Preferences {...defaultParams} />, {wrapper: rootProviderWrapper});
     expect(getByText('preferencesAccount')).not.toBeNull();
     expect(getByText('preferencesDevices')).not.toBeNull();
@@ -69,16 +69,16 @@ describe('Preferences', () => {
   });
 
   it('renders the a/v section in a desktop app', () => {
-    spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
-    spyOn(Runtime, 'isSupportingLegacyCalling').mockReturnValue(true);
+    vi.spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
+    vi.spyOn(Runtime, 'isSupportingLegacyCalling').mockReturnValue(true);
     const {queryByText} = render(<Preferences {...defaultParams} />, {wrapper: rootProviderWrapper});
     expect(queryByText('preferencesAV')).not.toBeNull();
     expect(queryByText('preferencesAbout')).not.toBeNull();
   });
 
   it('renders the about section in a web app', () => {
-    spyOn(Runtime, 'isDesktopApp').mockReturnValue(false);
-    spyOn(Runtime, 'isSupportingLegacyCalling').mockReturnValue(false);
+    vi.spyOn(Runtime, 'isDesktopApp').mockReturnValue(false);
+    vi.spyOn(Runtime, 'isSupportingLegacyCalling').mockReturnValue(false);
     const {queryByText} = render(<Preferences {...defaultParams} />, {wrapper: rootProviderWrapper});
     expect(queryByText('preferencesAV')).toBeNull();
     expect(queryByText('preferencesAbout')).not.toBeNull();

@@ -17,8 +17,7 @@
  *
  */
 
-import {clearAllMocks, fn, spyOn} from '@vitest/spy';
-import type {Mock, Mocked} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, type Mock, type Mocked, vi} from 'vitest';
 
 import {noop} from 'noop-esm';
 
@@ -35,7 +34,7 @@ import {RequestCancellationError} from '../user/userError';
 
 describe('AssetAPI', () => {
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
   });
 
   let assetAPI: AssetAPI;
@@ -48,7 +47,7 @@ describe('AssetAPI', () => {
   const mockArrayBuffer = new ArrayBuffer(8);
 
   beforeEach(() => {
-    mockSendRequest = fn();
+    mockSendRequest = vi.fn();
     mockHttpClient = {
       sendRequest: mockSendRequest,
     } as unknown as Mocked<HttpClient>;
@@ -57,7 +56,7 @@ describe('AssetAPI', () => {
   });
 
   afterEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('getAsset', () => {
@@ -129,7 +128,7 @@ describe('AssetAPI', () => {
     });
 
     it('passes the progress callback as the final argument', async () => {
-      const progressCallback = fn();
+      const progressCallback = vi.fn();
       mockSendRequest.mockImplementation(async requestConfig => {
         requestConfig.onDownloadProgress({loaded: 1, total: 2});
 
@@ -313,7 +312,7 @@ describe('AssetAPI', () => {
     );
 
     it('should handle progress callback', async () => {
-      const progressCallback = fn();
+      const progressCallback = vi.fn();
       mockSendRequest.mockResolvedValue({
         data: mockUploadResponse,
         headers: {},
@@ -462,7 +461,7 @@ describe('AssetAPI', () => {
         expires: 'invalid-date',
       };
 
-      const consoleWarnSpy = spyOn(console, 'log').mockImplementation(noop);
+      const consoleWarnSpy = vi.spyOn(console, 'log').mockImplementation(noop);
 
       mockSendRequest.mockResolvedValue({
         data: invalidResponse,

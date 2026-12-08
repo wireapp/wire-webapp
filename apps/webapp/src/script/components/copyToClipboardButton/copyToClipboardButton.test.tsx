@@ -18,8 +18,7 @@
  */
 
 import {act, cleanup, fireEvent, render} from '@testing-library/react';
-import {fn, resetAllMocks, restoreAllMocks} from '@vitest/spy';
-import type {Mock} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import '../../../../test/runnerFixtures/copyToClipboardButton.mocks';
 
@@ -29,30 +28,27 @@ import {CopyToClipboardButton} from './copyToClipboardButton';
 
 import {withTheme} from '../../auth/util/test/testUtil';
 
-type TestTimerApi = typeof jest;
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 const copyTextMock = copyText as Mock<typeof copyText>;
 
 describe('CopyToClipboardButton', () => {
   const textToCopy = 'some text';
   const displayText = 'Copy to Clipboard';
   const copySuccessText = 'Copied!';
-  const onCopySuccess = fn();
+  const onCopySuccess = vi.fn();
 
   beforeEach(() => {
-    resetAllMocks();
+    vi.resetAllMocks();
     copyTextMock.mockResolvedValue(undefined);
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
     cleanup();
     act(() => {
-      testTimerApi.runOnlyPendingTimers();
+      vi.runOnlyPendingTimers();
     });
-    restoreAllMocks();
-    testTimerApi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   it('renders the button with the correct text', () => {

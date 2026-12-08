@@ -17,7 +17,7 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {maybe} from 'true-myth';
 
@@ -26,6 +26,7 @@ import type {MeetingSeries} from './types/meetingSeries';
 import {TIME_IN_MILLIS} from '../../util/timeUtil';
 
 import {resolveCurrentMeetingReminderPayload} from './resolveCurrentMeetingReminderPayload';
+import {describe, expect, it} from 'vitest';
 
 const createMeetingSeries = (overrides: Partial<MeetingSeries> = {}): MeetingSeries => {
   return {
@@ -55,7 +56,7 @@ describe('resolveCurrentMeetingReminderPayload', () => {
   it('returns the current series fields when the occurrence is still scheduled', () => {
     const resolved = resolveCurrentMeetingReminderPayload([createMeetingSeries({title: 'Renamed sync'})], payload);
 
-    assert(maybe.isJust(resolved));
+    nodeAssert(maybe.isJust(resolved));
     expect(resolved.value.meetingTitle).toBe('Renamed sync');
     expect(resolved.value.meetingStartTime).toBe('2026-06-01T10:00:00.000Z');
   });

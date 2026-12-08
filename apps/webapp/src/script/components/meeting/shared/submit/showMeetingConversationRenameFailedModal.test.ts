@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, restoreAllMocks, spyOn, type Mock} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {task} from 'true-myth';
 
@@ -29,11 +29,11 @@ import {showMeetingConversationRenameFailedModal} from './showMeetingConversatio
 
 describe('showMeetingConversationRenameFailedModal', () => {
   beforeEach(() => {
-    spyOn(PrimaryModal, 'show').mockImplementation(fn());
+    vi.spyOn(PrimaryModal, 'show').mockImplementation(vi.fn());
   });
 
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('shows a confirm modal with retry copy', () => {
@@ -61,7 +61,8 @@ describe('showMeetingConversationRenameFailedModal', () => {
   });
 
   it('re-shows the modal when retry rename fails', async () => {
-    const retryRename = fn()
+    const retryRename = vi
+      .fn()
       .mockReturnValueOnce(task.reject(meetingSubmitErrors.conversationRenameFailed))
       .mockReturnValueOnce(task.resolve(undefined));
 

@@ -9,7 +9,7 @@
  */
 
 import {render, screen, type RenderResult} from '@testing-library/react';
-import {fn} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {container} from 'tsyringe';
 
 import {
@@ -33,7 +33,7 @@ const defaultProps = {
   senderName: 'Sender',
   timestamp: 1700000000000,
   isOpen: true,
-  onClose: fn(),
+  onClose: vi.fn(),
   isLoading: false,
   isError: false,
 };

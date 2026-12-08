@@ -18,7 +18,7 @@
  */
 
 import {act} from '@testing-library/react';
-import {restoreAllMocks, spyOn} from '@vitest/spy';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import {noop} from 'noop-esm';
 
 import {CustomEnvironmentRedirect} from './customEnvironmentRedirect';
@@ -27,10 +27,6 @@ import {actionRoot} from '../module/action';
 import {initialRootState} from '../module/reducer';
 import {mockStoreFactory} from '../util/test/mockStoreFactory';
 import {mountComponent} from '../util/test/testUtil';
-
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'advanceTimersByTime' | 'useRealTimers'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
 
 type MockedURLSearchParamsInstance = URLSearchParams & {get(): string};
 type MockedURLSearchParamsConstructor = new () => MockedURLSearchParamsInstance;
@@ -47,27 +43,27 @@ function createMockedURLSearchParams(value: string): MockedURLSearchParamsConstr
   };
 }
 describe('CustomEnvironmentRedirect', () => {
-  afterEach(restoreAllMocks);
+  afterEach(vi.restoreAllMocks);
 
   it('redirects to the given url after some time', async () => {
     const expectedHost = 'http://localhost:8080?test=true&clienttype=permanent&sso_auto_login=true';
     const originalURLSearchParams = window.URLSearchParams;
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
     try {
       window.URLSearchParams = createMockedURLSearchParams(expectedHost);
-      spyOn(actionRoot.navigationAction, 'doNavigate').mockReturnValue(noop);
+      vi.spyOn(actionRoot.navigationAction, 'doNavigate').mockReturnValue(noop);
       mountComponent(<CustomEnvironmentRedirect />, mockStoreFactory()(initialRootState));
 
       act(() => {
-        testTimerApi.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
       });
       expect(actionRoot.navigationAction.doNavigate).toHaveBeenCalledTimes(0);
       act(() => {
-        testTimerApi.advanceTimersByTime(5000);
+        vi.advanceTimersByTime(5000);
       });
       expect(actionRoot.navigationAction.doNavigate).toHaveBeenCalledWith(expectedHost);
     } finally {
-      testTimerApi.useRealTimers();
+      vi.useRealTimers();
       window.URLSearchParams = originalURLSearchParams;
     }
   });

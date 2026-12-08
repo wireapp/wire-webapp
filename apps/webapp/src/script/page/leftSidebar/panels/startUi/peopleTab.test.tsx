@@ -18,7 +18,7 @@
  */
 
 import {fireEvent, render, screen, waitFor} from '@testing-library/react';
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import ko from 'knockout';
 
 import {withThemeAndRootContext} from '../../../../auth/util/test/testUtil';
@@ -140,7 +140,7 @@ describe('PeopleTab', () => {
     } satisfies MinimalTeamRepository;
     const conversationRepositoryDouble = {} satisfies MinimalConversationRepository;
     const userRepositoryDouble = {} satisfies MinimalUserRepository;
-    const onSearchResults = fn<(...invocationArguments: [SearchResultsData | undefined]) => void>();
+    const onSearchResults = vi.fn<(...invocationArguments: [SearchResultsData | undefined]) => void>();
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const rootProviderWrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
@@ -156,9 +156,9 @@ describe('PeopleTab', () => {
       conversationState,
       isFederated: false,
       isTeam: true,
-      onClickApp: fn(),
-      onClickContact: fn(),
-      onClickUser: fn(),
+      onClickApp: vi.fn(),
+      onClickContact: vi.fn(),
+      onClickUser: vi.fn(),
       onSearchResults,
       searchQuery: '',
       searchRepository: searchRepositoryDouble as PeopleTabProps['searchRepository'],
@@ -211,7 +211,7 @@ describe('PeopleTab', () => {
         return searchUsersByQuery(query, users);
       },
     } satisfies MinimalSearchRepository;
-    const loadTeamAppsAndCollaborators = fn(async () => {
+    const loadTeamAppsAndCollaborators = vi.fn(async () => {
       return undefined;
     });
     const teamRepositoryDouble = {
@@ -222,8 +222,8 @@ describe('PeopleTab', () => {
     } satisfies MinimalTeamRepository;
     const conversationRepositoryDouble = {} satisfies MinimalConversationRepository;
     const userRepositoryDouble = {} satisfies MinimalUserRepository;
-    const onClickApp = fn();
-    const onSearchResults = fn<(...invocationArguments: [SearchResultsData | undefined]) => void>();
+    const onClickApp = vi.fn();
+    const onSearchResults = vi.fn<(...invocationArguments: [SearchResultsData | undefined]) => void>();
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const rootProviderWrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
@@ -240,8 +240,8 @@ describe('PeopleTab', () => {
       isFederated: false,
       isTeam: true,
       onClickApp,
-      onClickContact: fn(),
-      onClickUser: fn(),
+      onClickContact: vi.fn(),
+      onClickUser: vi.fn(),
       onSearchResults,
       searchQuery: '',
       searchRepository: searchRepositoryDouble as PeopleTabProps['searchRepository'],

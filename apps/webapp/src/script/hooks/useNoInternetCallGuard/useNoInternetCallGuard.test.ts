@@ -18,8 +18,7 @@
  */
 
 import {act, renderHook} from '@testing-library/react';
-import {clearAllMocks, fn} from '@vitest/spy';
-import type {Mock} from '@vitest/spy';
+import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import '../../../../test/runnerFixtures/useNoInternetCallGuard.mocks';
 
@@ -49,7 +48,7 @@ const noInternetCallGuardCopy = {
 
 describe('useNoInternetCallGuard', () => {
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('should show modal and not call startCall when warning is NO_INTERNET', () => {
@@ -57,7 +56,7 @@ describe('useNoInternetCallGuard', () => {
     const {result} = renderHook(() => {
       return useNoInternetCallGuard(noInternetCallGuardCopy);
     });
-    const startCall = fn();
+    const startCall = vi.fn();
 
     act(() => {
       result.current(startCall);
@@ -83,7 +82,7 @@ describe('useNoInternetCallGuard', () => {
     const {result} = renderHook(() => {
       return useNoInternetCallGuard(noInternetCallGuardCopy);
     });
-    const startCall = fn();
+    const startCall = vi.fn();
 
     act(() => {
       result.current(startCall);
@@ -98,7 +97,7 @@ describe('useNoInternetCallGuard', () => {
     const {result} = renderHook(() => {
       return useNoInternetCallGuard(noInternetCallGuardCopy);
     });
-    const startCall = fn();
+    const startCall = vi.fn();
 
     act(() => {
       result.current(startCall);
@@ -113,7 +112,7 @@ describe('useNoInternetCallGuard', () => {
     const {result, rerender} = renderHook(() => {
       return useNoInternetCallGuard(noInternetCallGuardCopy);
     });
-    const startCall = fn();
+    const startCall = vi.fn();
 
     act(() => {
       result.current(startCall);
@@ -163,8 +162,8 @@ describe('useNoInternetCallGuard', () => {
     const {result} = renderHook(() => {
       return useNoInternetCallGuard(noInternetCallGuardCopy);
     });
-    const startAudio = fn();
-    const startVideo = fn();
+    const startAudio = vi.fn();
+    const startVideo = vi.fn();
 
     act(() => {
       result.current(startAudio);

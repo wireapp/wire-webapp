@@ -16,7 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import {$convertToMarkdownString} from '@lexical/markdown';
 import {LexicalComposer} from '@lexical/react/LexicalComposer';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
@@ -74,9 +74,9 @@ function throwEditorError(error: unknown): never {
 }
 
 function renderPastePlugin(renderPastePluginOptions: RenderPastePluginOptions): Result<PastePluginTestFixture, Error> {
-  const getMentionCandidates = fn<(...mockArguments: []) => User[]>().mockReturnValue(
-    renderPastePluginOptions.mentionCandidates.slice(),
-  );
+  const getMentionCandidates = vi
+    .fn<(...mockArguments: []) => User[]>()
+    .mockReturnValue(renderPastePluginOptions.mentionCandidates.slice());
   let capturedEditor: Maybe<LexicalEditor> = Maybe.nothing();
 
   function captureEditor(editor: LexicalEditor): void {
@@ -98,7 +98,7 @@ function renderPastePlugin(renderPastePluginOptions: RenderPastePluginOptions): 
 }
 
 function createPasteEvent(pasteEventOptions: PasteEventOptions): PasteEventFixture {
-  const preventDefault = fn<(...mockArguments: []) => void>();
+  const preventDefault = vi.fn<(...mockArguments: []) => void>();
   const clipboardData = {
     getData(format: string): string {
       return format === 'text/html' ? pasteEventOptions.htmlContent : pasteEventOptions.plainText;

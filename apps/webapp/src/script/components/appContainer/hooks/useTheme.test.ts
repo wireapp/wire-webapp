@@ -23,6 +23,7 @@ import {amplify} from 'amplify';
 import {WebAppEvents} from '../../../webAppEvents';
 
 import {Theme, useTheme} from './useTheme';
+import {describe, expect, it} from 'vitest';
 
 describe('useTheme', () => {
   it.each([

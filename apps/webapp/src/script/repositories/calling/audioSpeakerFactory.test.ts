@@ -1,4 +1,4 @@
-import {fn, restoreAllMocks, type Mock} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {AudioSpeakerFactory} from './audioSpeakerFactory';
 
@@ -20,13 +20,13 @@ describe('AudioSpeakerFactory', () => {
     document.body.appendChild(mockBaseElement);
 
     mockStream = {} as MediaStream;
-    playMock = fn(() => {
+    playMock = vi.fn(() => {
       return Promise.resolve();
     });
     originalAudioDescriptor = Object.getOwnPropertyDescriptor(window, 'Audio');
     Object.defineProperty(window, 'Audio', {
       configurable: true,
-      value: fn<typeof Audio>(function constructAudioSpeaker(): HTMLAudioElement {
+      value: vi.fn<typeof Audio>(function constructAudioSpeaker(): HTMLAudioElement {
         const audioElement = document.createElement('audio');
         Object.defineProperty(audioElement, 'play', {value: playMock, writable: true});
 
@@ -37,7 +37,7 @@ describe('AudioSpeakerFactory', () => {
   });
 
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
     if (originalAudioDescriptor === undefined) {
       Reflect.deleteProperty(window, 'Audio');
     } else {

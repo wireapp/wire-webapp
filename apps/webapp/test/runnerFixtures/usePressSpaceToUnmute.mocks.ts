@@ -16,62 +16,29 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
-type VitestMockingApi = typeof import('vitest').vi;
+vi.doMock('../../src/script/hooks/useKeyPressAndHold/useKeyPressAndHold', () => {
+  return {
+    useKeyPressAndHold: vi.fn(),
+  };
+});
 
-const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: VitestMockingApi}).vi;
+vi.doMock('../../src/script/components/appNotification/appNotification', () => {
+  return {
+    useAppNotification: vi.fn(),
+  };
+});
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/hooks/useKeyPressAndHold/useKeyPressAndHold', () => {
-    return {
-      useKeyPressAndHold: fn(),
-    };
-  });
-
-  jest.doMock('../../src/script/components/appNotification/appNotification', () => {
-    return {
-      useAppNotification: fn(),
-    };
-  });
-
-  jest.doMock('../../src/script/hooks/useActiveWindow', () => {
-    return {
-      useActiveWindowState: {
-        getState: fn().mockReturnValue({
-          activeWindow: {
-            addEventListener: fn(),
-            removeEventListener: fn(),
-          } as unknown as Window,
-        }),
-      },
-    };
-  });
-} else if (vitestMockingApi !== undefined) {
-  vitestMockingApi.doMock('../../src/script/hooks/useKeyPressAndHold/useKeyPressAndHold', () => {
-    return {
-      useKeyPressAndHold: fn(),
-    };
-  });
-
-  vitestMockingApi.doMock('../../src/script/components/appNotification/appNotification', () => {
-    return {
-      useAppNotification: fn(),
-    };
-  });
-
-  vitestMockingApi.doMock('../../src/script/hooks/useActiveWindow', () => {
-    return {
-      useActiveWindowState: {
-        getState: fn().mockReturnValue({
-          activeWindow: {
-            addEventListener: fn(),
-            removeEventListener: fn(),
-          } as unknown as Window,
-        }),
-      },
-    };
-  });
-} else {
-  throw new Error('Expected Jest or Vitest to register space-to-unmute mocks');
-}
+vi.doMock('../../src/script/hooks/useActiveWindow', () => {
+  return {
+    useActiveWindowState: {
+      getState: vi.fn().mockReturnValue({
+        activeWindow: {
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        } as unknown as Window,
+      }),
+    },
+  };
+});

@@ -18,7 +18,7 @@
  */
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import {Maybe, task, type Task} from 'true-myth';
 import {ClientType} from '../../../apiClient/client/clientType';
 import type {RegisteredClient} from '../../../apiClient/client/registeredClient';
@@ -40,8 +40,8 @@ import {actionRoot} from '.';
 describe('ClientAction', () => {
   it('registers a new client only for confirmed absence', async () => {
     const client = {id: 'new-client'} as MetaClient;
-    const registerClient = fn().mockResolvedValue(client);
-    const initClient = fn().mockResolvedValue(client);
+    const registerClient = vi.fn().mockResolvedValue(client);
+    const initClient = vi.fn().mockResolvedValue(client);
     const store = mockStoreFactory({
       actions: actionRoot,
       core: {
@@ -61,8 +61,8 @@ describe('ClientAction', () => {
 
   it('does not register or initialize a client after a failed lookup', async () => {
     const lookupError = new Error('Client service unavailable');
-    const registerClient = fn();
-    const initClient = fn();
+    const registerClient = vi.fn();
+    const initClient = vi.fn();
     const store = mockStoreFactory({
       actions: actionRoot,
       core: {

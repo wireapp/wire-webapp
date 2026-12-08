@@ -17,7 +17,7 @@
  */
 
 import {assertNotNull} from '@sindresorhus/is';
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 import {$createParagraphNode, $getRoot, $nodesOfType, LexicalEditor} from 'lexical';
 
 import {
@@ -26,6 +26,7 @@ import {
 } from '../testSupport/createWireLexicalEditorTestHarness';
 
 import {EmojiNode} from './emojiNode';
+import {describe, expect, it} from 'vitest';
 
 function appendEmojiNode(editor: LexicalEditor, emojiText: string): void {
   editor.update(

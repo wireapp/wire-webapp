@@ -32,6 +32,7 @@ import {createUuid} from '../../../util/uuid';
 import {groupMessagesBySenderAndTime, isMarker} from './messagesGroup';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
+import {describe, expect, it} from 'vitest';
 
 describe('MessagesGroup', () => {
   const eventMapper = new EventMapper(undefined, translate);

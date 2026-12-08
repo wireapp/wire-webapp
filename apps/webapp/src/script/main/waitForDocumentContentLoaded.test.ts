@@ -17,13 +17,13 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import {waitForDocumentContentLoaded} from './waitForDocumentContentLoaded';
 
 describe('waitForDocumentContentLoaded', () => {
   it('waits for DOMContentLoaded while the document is loading', async () => {
     const documentEvents = new EventTarget();
-    const readMonotonicMicroseconds = fn(() => {
+    const readMonotonicMicroseconds = vi.fn(() => {
       return 100n;
     });
     const documentContentLoaded = waitForDocumentContentLoaded({
@@ -45,7 +45,7 @@ describe('waitForDocumentContentLoaded', () => {
   });
 
   it('resolves immediately for an interactive document without waiting for another DOM event', async () => {
-    const subscribeToDocumentContentLoaded = fn();
+    const subscribeToDocumentContentLoaded = vi.fn();
     const documentContentLoaded = waitForDocumentContentLoaded({
       readDocumentReadyState() {
         return 'interactive';
@@ -61,7 +61,7 @@ describe('waitForDocumentContentLoaded', () => {
   });
 
   it('resolves immediately for a complete document without waiting for another DOM event', async () => {
-    const subscribeToDocumentContentLoaded = fn();
+    const subscribeToDocumentContentLoaded = vi.fn();
     const documentContentLoaded = waitForDocumentContentLoaded({
       readDocumentReadyState() {
         return 'complete';

@@ -17,10 +17,10 @@
  *
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {isUndefined} from '@sindresorhus/is';
 
@@ -48,7 +48,7 @@ import {
 const firstRequestOf = (requests: SystemNotificationRequest[]): SystemNotificationRequest => {
   const firstRequest = requests.at(0);
 
-  assert(!isUndefined(firstRequest), 'expected the notifier to have requested a notification');
+  nodeAssert(!isUndefined(firstRequest), 'expected the notifier to have requested a notification');
 
   return firstRequest;
 };
@@ -94,9 +94,9 @@ const createNotifierWithFakeNotificationApi = (
 ): CreateNotifierWithFakeNotificationApiResult => {
   const requests: SystemNotificationRequest[] = [];
   const closedTags: string[] = [];
-  const logger = {info: fn(), warn: fn()};
-  const openMeetingsList = fn();
-  const openMeetingPrep = fn();
+  const logger = {info: vi.fn(), warn: vi.fn()};
+  const openMeetingsList = vi.fn();
+  const openMeetingPrep = vi.fn();
 
   const notifier = createMeetingReminderOsNotifier({
     notificationApi: {

@@ -17,7 +17,7 @@
  *
  */
 
-declare const vi: typeof import('vitest').vi;
+import {vi} from 'vitest';
 
 function createTelemetryHelpersMockModule(): Readonly<Record<string, unknown>> {
   return {
@@ -27,10 +27,6 @@ function createTelemetryHelpersMockModule(): Readonly<Record<string, unknown>> {
   };
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/repositories/tracking/telemetry.helpers', createTelemetryHelpersMockModule);
-} else {
-  vi.doMock('../../src/script/repositories/tracking/telemetry.helpers', createTelemetryHelpersMockModule);
-}
+vi.doMock('../../src/script/repositories/tracking/telemetry.helpers', createTelemetryHelpersMockModule);
 
 export {};

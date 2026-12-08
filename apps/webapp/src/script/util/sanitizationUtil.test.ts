@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, spyOn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import {User} from '../repositories/entity/user/user';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
 import {Declension} from './localizerUtil/localizerUtil.types';
@@ -83,10 +83,10 @@ describe('sanitizationUtil', () => {
   describe('safeWindowOpen', () => {
     it('does not contain a reference to the opening tab', () => {
       const mockedWindow = {
-        focus: fn(),
+        focus: vi.fn(),
         opener: 'remove me',
       };
-      spyOn(window, 'open').mockImplementation(() => {
+      vi.spyOn(window, 'open').mockImplementation(() => {
         return mockedWindow as any;
       });
       const newWindow = safeWindowOpen('https://wire.com/');

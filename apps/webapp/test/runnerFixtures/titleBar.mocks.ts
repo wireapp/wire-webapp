@@ -17,26 +17,16 @@
  *
  */
 
-import {fn} from '@vitest/spy';
-
-type VitestMockingApi = typeof import('vitest').vi;
-
-const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: VitestMockingApi}).vi;
+import {vi} from 'vitest';
 
 function createCallAlertMock(): {
-  readonly useCallAlertState: () => {readonly showStartedCallAlert: ReturnType<typeof fn>};
+  readonly useCallAlertState: () => {readonly showStartedCallAlert: ReturnType<typeof vi.fn>};
 } {
   return {
     useCallAlertState: () => {
-      return {showStartedCallAlert: fn()};
+      return {showStartedCallAlert: vi.fn()};
     },
   };
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/components/calling/useCallAlertState', createCallAlertMock);
-} else if (vitestMockingApi !== undefined) {
-  vitestMockingApi.doMock('../../src/script/components/calling/useCallAlertState', createCallAlertMock);
-} else {
-  throw new Error('Expected Jest or Vitest to register title bar mocks');
-}
+vi.doMock('../../src/script/components/calling/useCallAlertState', createCallAlertMock);

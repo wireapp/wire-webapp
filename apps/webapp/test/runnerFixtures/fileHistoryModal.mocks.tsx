@@ -19,18 +19,14 @@
 
 import type {ReactElement} from 'react';
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import type {useFileHistoryModal} from '../../src/script/components/modals/fileHistoryModal/hooks/useFileHistoryModal';
 import type {useFileVersions} from '../../src/script/components/modals/fileHistoryModal/hooks/useFileVersions';
 import type {FileInfo} from '../../src/script/components/modals/fileHistoryModal/types';
 
-type VitestMockingApi = typeof import('vitest').vi;
-
-const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: VitestMockingApi}).vi;
-
-export const mockedUseFileHistoryModal = fn<typeof useFileHistoryModal>();
-export const mockedUseFileVersions = fn<typeof useFileVersions>();
+export const mockedUseFileHistoryModal = vi.fn<typeof useFileHistoryModal>();
+export const mockedUseFileVersions = vi.fn<typeof useFileVersions>();
 
 function renderFileHistoryHeader(options: {readonly file?: FileInfo}): ReactElement {
   return <div data-uie-name="file-history-header">{options.file?.name}</div>;
@@ -44,38 +40,18 @@ function renderFileLoader(): ReactElement {
   return <div data-uie-name="file-loader">Loading...</div>;
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/components/modals/fileHistoryModal/hooks/useFileHistoryModal', () => {
-    return {useFileHistoryModal: mockedUseFileHistoryModal};
-  });
-  jest.doMock('../../src/script/components/modals/fileHistoryModal/hooks/useFileVersions', () => {
-    return {useFileVersions: mockedUseFileVersions};
-  });
-  jest.doMock('../../src/script/components/modals/fileHistoryModal/fileHistoryHeader', () => {
-    return {FileHistoryHeader: renderFileHistoryHeader};
-  });
-  jest.doMock('../../src/script/components/modals/fileHistoryModal/fileHistoryContent', () => {
-    return {FileHistoryContent: renderFileHistoryContent};
-  });
-  jest.doMock('../../src/script/components/fileFullscreenModal/fileLoader/fileLoader', () => {
-    return {FileLoader: renderFileLoader};
-  });
-} else if (vitestMockingApi !== undefined) {
-  vitestMockingApi.doMock('../../src/script/components/modals/fileHistoryModal/hooks/useFileHistoryModal', () => {
-    return {useFileHistoryModal: mockedUseFileHistoryModal};
-  });
-  vitestMockingApi.doMock('../../src/script/components/modals/fileHistoryModal/hooks/useFileVersions', () => {
-    return {useFileVersions: mockedUseFileVersions};
-  });
-  vitestMockingApi.doMock('../../src/script/components/modals/fileHistoryModal/fileHistoryHeader', () => {
-    return {FileHistoryHeader: renderFileHistoryHeader};
-  });
-  vitestMockingApi.doMock('../../src/script/components/modals/fileHistoryModal/fileHistoryContent', () => {
-    return {FileHistoryContent: renderFileHistoryContent};
-  });
-  vitestMockingApi.doMock('../../src/script/components/fileFullscreenModal/fileLoader/fileLoader', () => {
-    return {FileLoader: renderFileLoader};
-  });
-} else {
-  throw new Error('Expected Jest or Vitest to register file history modal mocks');
-}
+vi.doMock('../../src/script/components/modals/fileHistoryModal/hooks/useFileHistoryModal', () => {
+  return {useFileHistoryModal: mockedUseFileHistoryModal};
+});
+vi.doMock('../../src/script/components/modals/fileHistoryModal/hooks/useFileVersions', () => {
+  return {useFileVersions: mockedUseFileVersions};
+});
+vi.doMock('../../src/script/components/modals/fileHistoryModal/fileHistoryHeader', () => {
+  return {FileHistoryHeader: renderFileHistoryHeader};
+});
+vi.doMock('../../src/script/components/modals/fileHistoryModal/fileHistoryContent', () => {
+  return {FileHistoryContent: renderFileHistoryContent};
+});
+vi.doMock('../../src/script/components/fileFullscreenModal/fileLoader/fileLoader', () => {
+  return {FileLoader: renderFileLoader};
+});

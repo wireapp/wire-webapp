@@ -17,8 +17,8 @@
  *
  */
 
-import {spyOn} from '@vitest/spy';
-import assert from 'node:assert';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import nodeAssert from 'node:assert';
 
 import {
   type AddUsersFailure,
@@ -42,10 +42,6 @@ import {translateForTest} from '../../../../util/test/translateForTest';
 
 import {showMeetingPartialAddFailureModal} from './showMeetingPartialAddFailureModal';
 
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'useRealTimers' | 'runAllTimers'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 setStrings({en});
 
 const createUser = (qualifiedId: {id: string; domain: string}, name: string): User => {
@@ -55,21 +51,21 @@ const createUser = (qualifiedId: {id: string; domain: string}, name: string): Us
 };
 
 describe('showMeetingPartialAddFailureModal', () => {
-  const showModalSpy = spyOn(PrimaryModal, 'show');
+  const showModalSpy = vi.spyOn(PrimaryModal, 'show');
 
   beforeEach(() => {
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
     showModalSpy.mockClear();
   });
 
   afterEach(() => {
-    testTimerApi.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('does not show a modal when failedToAdd is empty', () => {
     showMeetingPartialAddFailureModal({failedToAdd: [], users: [], translate});
 
-    testTimerApi.runAllTimers();
+    vi.runAllTimers();
 
     expect(showModalSpy).not.toHaveBeenCalled();
   });
@@ -92,7 +88,7 @@ describe('showMeetingPartialAddFailureModal', () => {
 
     expect(showModalSpy).not.toHaveBeenCalled();
 
-    testTimerApi.runAllTimers();
+    vi.runAllTimers();
 
     expect(showModalSpy).toHaveBeenCalledWith(
       PrimaryModal.type.ACKNOWLEDGE,
@@ -121,7 +117,7 @@ describe('showMeetingPartialAddFailureModal', () => {
       translate,
     });
 
-    testTimerApi.runAllTimers();
+    vi.runAllTimers();
 
     const translatedMessage = showModalSpy.mock.calls[0][1].text?.translatedMessage;
     expect(translatedMessage).toMatchObject({
@@ -179,12 +175,12 @@ describe('showMeetingPartialAddFailureModal', () => {
     ];
 
     showMeetingPartialAddFailureModal({failedToAdd, users, translate});
-    testTimerApi.runAllTimers();
+    vi.runAllTimers();
 
     const translatedMessage = showModalSpy.mock.calls[0][1].text?.translatedMessage;
     expect(translatedMessage).toMatchObject({kind: 'sequence'});
 
-    assert(translatedMessage?.kind === 'sequence');
+    nodeAssert(translatedMessage?.kind === 'sequence');
 
     expect(
       translatedMessage.messages.map(message => {

@@ -17,7 +17,7 @@
  *
  */
 
-import {spyOn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 
 import '../../../../../../test/runnerFixtures/systemMessage.mocks';
 
@@ -124,7 +124,7 @@ describe('SystemMessage', () => {
   it('renders the MLS caption link with an application-controlled destination', () => {
     const mlsSupportUrl = 'https://support.example/mls';
     const originalConfig = Config.getConfig();
-    const configSpy = spyOn(Config, 'getConfig').mockReturnValue({
+    const configSpy = vi.spyOn(Config, 'getConfig').mockReturnValue({
       ...originalConfig,
       URL: {
         ...originalConfig.URL,

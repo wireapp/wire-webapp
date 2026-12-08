@@ -17,10 +17,10 @@
  *
  */
 
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 import {act, screen, waitFor} from '@testing-library/react';
 
-import {fn, spyOn} from '@vitest/spy';
+import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {showContextMenu} from './contextMenu';
 import {requireValueForTest} from '../page/testSupport/rootContextTestSupport';
@@ -72,7 +72,7 @@ const closeMenu = async (): Promise<void> => {
 
 describe('ContextMenu positioning', () => {
   beforeAll(() => {
-    spyOn(ActiveWindowMod, 'useActiveWindowState').mockImplementation(() => {
+    vi.spyOn(ActiveWindowMod, 'useActiveWindowState').mockImplementation(() => {
       return {activeWindow: window};
     });
     (ActiveWindowMod.useActiveWindowState as any).getState = () => {
@@ -92,11 +92,11 @@ describe('ContextMenu positioning', () => {
   it('anchor-based placement: bottom-end', async () => {
     setMenuOffsetSize(20, 10);
 
-    const entries = [{label: 'First', identifier: 'first-id', click: fn()}, {label: 'Second'}];
+    const entries = [{label: 'First', identifier: 'first-id', click: vi.fn()}, {label: 'Second'}];
 
     const anchor = document.createElement('button');
     document.body.appendChild(anchor);
-    spyOn(anchor, 'getBoundingClientRect').mockReturnValue({
+    vi.spyOn(anchor, 'getBoundingClientRect').mockReturnValue({
       left: 100,
       top: 100,
       right: 140,
@@ -128,7 +128,7 @@ describe('ContextMenu positioning', () => {
   it('falls back to cursor position when no anchor is provided', async () => {
     setMenuOffsetSize(20, 10);
 
-    const entries = [{label: 'A', click: fn()}];
+    const entries = [{label: 'A', click: vi.fn()}];
 
     await openMenu({
       event: new MouseEvent('contextmenu', {clientX: 300, clientY: 400}),
@@ -146,7 +146,7 @@ describe('ContextMenu positioning', () => {
     Object.defineProperty(window, 'innerHeight', {configurable: true, value: 200});
     setMenuOffsetSize(60, 40);
 
-    const entries = [{label: 'Edge', click: fn()}];
+    const entries = [{label: 'Edge', click: vi.fn()}];
 
     await openMenu({
       event: new MouseEvent('contextmenu', {clientX: 290, clientY: 195}),
@@ -166,7 +166,7 @@ describe('ContextMenu positioning', () => {
 
   it('Enter triggers the selected item click and closes cleanly', async () => {
     setMenuOffsetSize(10, 10);
-    const clickSpy = fn();
+    const clickSpy = vi.fn();
     const entries = [{label: 'Click me', click: clickSpy}];
 
     const focusTrap = document.createElement('button');
@@ -190,7 +190,7 @@ describe('ContextMenu positioning', () => {
 
   it('exposes disabled entries and does not invoke their action', async () => {
     setMenuOffsetSize(10, 10);
-    const clickSpy = fn();
+    const clickSpy = vi.fn();
 
     await openMenu({
       event: new MouseEvent('click', {clientX: 10, clientY: 10}),

@@ -18,7 +18,7 @@
  */
 
 import {createDeterministicClock, type DeterministicClock} from '@enormora/clock/deterministic-clock';
-import {fn, type Mock} from '@vitest/spy';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 
 import {GROUP_CONVERSATION_TYPE} from '../../../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
@@ -127,18 +127,18 @@ const meetingConversationResponse = {
 
 describe('scheduleMeeting', () => {
   const createDeps = ({
-    createMeetingMock = fn().mockReturnValue(
+    createMeetingMock = vi.fn().mockReturnValue(
       task.resolve({
         qualified_conversation: qualifiedConversation,
         qualified_id: meetingId,
         conversation: meetingConversationResponse,
       }),
     ),
-    saveMeetingConversationFromBackend = fn().mockReturnValue(task.resolve(undefined)),
-    safeGetConversationById = fn().mockReturnValue(task.resolve(createConversation())),
-    establishMeetingConversation = fn().mockReturnValue(task.resolve({failedToAdd: []})),
-    safeAddUsers = fn().mockReturnValue(task.resolve({failedToAdd: []})),
-    requestMeetingConversationCode = fn().mockReturnValue(task.resolve(undefined)),
+    saveMeetingConversationFromBackend = vi.fn().mockReturnValue(task.resolve(undefined)),
+    safeGetConversationById = vi.fn().mockReturnValue(task.resolve(createConversation())),
+    establishMeetingConversation = vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+    safeAddUsers = vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+    requestMeetingConversationCode = vi.fn().mockReturnValue(task.resolve(undefined)),
   }: {
     createMeetingMock?: Mock;
     saveMeetingConversationFromBackend?: Mock;
@@ -155,7 +155,7 @@ describe('scheduleMeeting', () => {
   } => {
     const meetingsRepository = {
       createMeeting: createMeetingMock,
-      getMeetingsList: fn(),
+      getMeetingsList: vi.fn(),
     } as unknown as MeetingsRepository;
 
     const conversationRepository = {
@@ -170,7 +170,7 @@ describe('scheduleMeeting', () => {
       deps: {
         meetingsRepository,
         conversationRepository,
-        callingRepository: {findCall: fn(), leaveCall: fn()} as unknown as CallingRepository,
+        callingRepository: {findCall: vi.fn(), leaveCall: vi.fn()} as unknown as CallingRepository,
         clock,
         deviceTimeZone,
       },
@@ -245,7 +245,7 @@ describe('scheduleMeeting', () => {
 
   it('returns addParticipantsFailed when MLS establishment fails after create', async () => {
     const {deps} = createDeps({
-      establishMeetingConversation: fn().mockReturnValue(task.reject(new Error('establish failed'))),
+      establishMeetingConversation: vi.fn().mockReturnValue(task.reject(new Error('establish failed'))),
     });
 
     const result = await scheduleMeeting(scheduleCommand, deps);
@@ -256,7 +256,7 @@ describe('scheduleMeeting', () => {
 
   it('returns conversationSetupFailed when saving the created conversation fails', async () => {
     const {deps} = createDeps({
-      saveMeetingConversationFromBackend: fn().mockReturnValue(task.reject(new Error('save failed'))),
+      saveMeetingConversationFromBackend: vi.fn().mockReturnValue(task.reject(new Error('save failed'))),
     });
 
     const result = await scheduleMeeting(scheduleCommand, deps);
@@ -267,7 +267,7 @@ describe('scheduleMeeting', () => {
 
   it('returns createFailed when API fails', async () => {
     const {deps} = createDeps({
-      createMeetingMock: fn().mockReturnValue(task.reject(new Error('network'))),
+      createMeetingMock: vi.fn().mockReturnValue(task.reject(new Error('network'))),
     });
 
     const result = await scheduleMeeting(scheduleCommand, deps);
@@ -286,10 +286,10 @@ describe('scheduleMeeting', () => {
   });
 
   it('continues meeting setup when requesting the conversation code fails', async () => {
-    const establishMeetingConversation = fn().mockReturnValue(task.resolve({failedToAdd: []}));
+    const establishMeetingConversation = vi.fn().mockReturnValue(task.resolve({failedToAdd: []}));
     const {deps} = createDeps({
       establishMeetingConversation,
-      requestMeetingConversationCode: fn().mockReturnValue(task.reject(new Error('code request failed'))),
+      requestMeetingConversationCode: vi.fn().mockReturnValue(task.reject(new Error('code request failed'))),
     });
 
     const result = await scheduleMeeting(scheduleCommand, deps);
@@ -313,18 +313,18 @@ describe('meetNowMeeting', () => {
     requestMeetingConversationCode: Mock;
   };
   const createDeps = ({
-    createMeetingMock = fn().mockReturnValue(
+    createMeetingMock = vi.fn().mockReturnValue(
       task.resolve({
         qualified_conversation: qualifiedConversation,
         qualified_id: meetingId,
         conversation: meetingConversationResponse,
       }),
     ),
-    saveMeetingConversationFromBackend = fn().mockReturnValue(task.resolve(undefined)),
-    safeGetConversationById = fn().mockReturnValue(task.resolve(createConversation())),
-    establishMeetingConversation = fn().mockReturnValue(task.resolve({failedToAdd: []})),
-    safeAddUsers = fn().mockReturnValue(task.resolve({failedToAdd: []})),
-    requestMeetingConversationCode = fn().mockReturnValue(task.resolve(undefined)),
+    saveMeetingConversationFromBackend = vi.fn().mockReturnValue(task.resolve(undefined)),
+    safeGetConversationById = vi.fn().mockReturnValue(task.resolve(createConversation())),
+    establishMeetingConversation = vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+    safeAddUsers = vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+    requestMeetingConversationCode = vi.fn().mockReturnValue(task.resolve(undefined)),
   }: {
     createMeetingMock?: Mock;
     saveMeetingConversationFromBackend?: Mock;
@@ -335,7 +335,7 @@ describe('meetNowMeeting', () => {
   } = {}): CreateDepsResult => {
     const meetingsRepository = {
       createMeeting: createMeetingMock,
-      getMeetingsList: fn(),
+      getMeetingsList: vi.fn(),
     } as unknown as MeetingsRepository;
 
     const conversationRepository = {
@@ -350,7 +350,7 @@ describe('meetNowMeeting', () => {
       deps: {
         meetingsRepository,
         conversationRepository,
-        callingRepository: {findCall: fn(), leaveCall: fn()} as unknown as CallingRepository,
+        callingRepository: {findCall: vi.fn(), leaveCall: vi.fn()} as unknown as CallingRepository,
         clock,
         deviceTimeZone,
       },
@@ -445,7 +445,7 @@ describe('updateMeeting', () => {
     establishMeetingConversation: Mock;
   };
   const createDeps = ({
-    updateMeetingMock = fn().mockReturnValue(
+    updateMeetingMock = vi.fn().mockReturnValue(
       task.resolve({
         title: 'Weekly sync',
         qualified_conversation: qualifiedConversation,
@@ -453,12 +453,12 @@ describe('updateMeeting', () => {
         conversation: meetingConversationResponse,
       }),
     ),
-    saveMeetingConversationFromBackend = fn().mockReturnValue(task.resolve(undefined)),
-    safeGetConversationById = fn().mockReturnValue(task.resolve(createMeetingConversation())),
-    renameConversation = fn().mockResolvedValue(undefined),
-    safeAddUsers = fn().mockReturnValue(task.resolve({failedToAdd: []})),
-    safeRemoveMembers = fn().mockReturnValue(task.resolve(undefined)),
-    establishMeetingConversation = fn().mockReturnValue(task.resolve({failedToAdd: []})),
+    saveMeetingConversationFromBackend = vi.fn().mockReturnValue(task.resolve(undefined)),
+    safeGetConversationById = vi.fn().mockReturnValue(task.resolve(createMeetingConversation())),
+    renameConversation = vi.fn().mockResolvedValue(undefined),
+    safeAddUsers = vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+    safeRemoveMembers = vi.fn().mockReturnValue(task.resolve(undefined)),
+    establishMeetingConversation = vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
   }: {
     updateMeetingMock?: Mock;
     saveMeetingConversationFromBackend?: Mock;
@@ -470,7 +470,7 @@ describe('updateMeeting', () => {
   } = {}): CreateDepsResult2 => {
     const meetingsRepository = {
       updateMeeting: updateMeetingMock,
-      getMeetingsList: fn(),
+      getMeetingsList: vi.fn(),
     } as unknown as MeetingsRepository;
 
     const conversationRepository = {
@@ -486,7 +486,7 @@ describe('updateMeeting', () => {
       deps: {
         meetingsRepository,
         conversationRepository,
-        callingRepository: {findCall: fn(), leaveCall: fn()} as unknown as CallingRepository,
+        callingRepository: {findCall: vi.fn(), leaveCall: vi.fn()} as unknown as CallingRepository,
         clock,
         deviceTimeZone,
       },
@@ -506,7 +506,7 @@ describe('updateMeeting', () => {
     const charlie = createUser('3');
     const establishedConversation = createMeetingConversation();
     const {deps, updateMeetingMock, saveMeetingConversationFromBackend, safeRemoveMembers, safeAddUsers} = createDeps({
-      safeGetConversationById: fn().mockReturnValue(task.resolve(establishedConversation)),
+      safeGetConversationById: vi.fn().mockReturnValue(task.resolve(establishedConversation)),
     });
 
     const result = await updateMeeting(
@@ -553,7 +553,7 @@ describe('updateMeeting', () => {
     const conversation = createMeetingConversation({name: 'Stale call name'});
     const participant = createUser('1');
     const {deps, updateMeetingMock, safeAddUsers, renameConversation} = createDeps({
-      safeGetConversationById: fn().mockReturnValue(task.resolve(conversation)),
+      safeGetConversationById: vi.fn().mockReturnValue(task.resolve(conversation)),
     });
 
     const result = await updateMeeting(
@@ -627,7 +627,7 @@ describe('updateMeeting', () => {
   it('renames the dedicated meeting conversation when the live name differs from the title', async () => {
     const conversation = createMeetingConversation({name: 'Old title'});
     const {deps, renameConversation} = createDeps({
-      updateMeetingMock: fn().mockReturnValue(
+      updateMeetingMock: vi.fn().mockReturnValue(
         task.resolve({
           title: 'New title',
           qualified_conversation: qualifiedConversation,
@@ -635,7 +635,7 @@ describe('updateMeeting', () => {
           conversation: meetingConversationResponse,
         }),
       ),
-      safeGetConversationById: fn().mockReturnValue(task.resolve(conversation)),
+      safeGetConversationById: vi.fn().mockReturnValue(task.resolve(conversation)),
     });
 
     const result = await updateMeeting(updateCommand({title: 'New title'}), deps);
@@ -649,7 +649,7 @@ describe('updateMeeting', () => {
     const laterStart = new Date('2026-06-23T18:00:00.000Z');
     const laterEnd = new Date('2026-06-23T19:00:00.000Z');
     const {deps, updateMeetingMock, renameConversation} = createDeps({
-      updateMeetingMock: fn().mockReturnValue(
+      updateMeetingMock: vi.fn().mockReturnValue(
         task.resolve({
           title: 'Weekly sync',
           qualified_conversation: qualifiedConversation,
@@ -657,7 +657,7 @@ describe('updateMeeting', () => {
           conversation: meetingConversationResponse,
         }),
       ),
-      safeGetConversationById: fn().mockReturnValue(task.resolve(conversation)),
+      safeGetConversationById: vi.fn().mockReturnValue(task.resolve(conversation)),
     });
 
     const result = await updateMeeting(
@@ -681,7 +681,7 @@ describe('updateMeeting', () => {
   it('returns conversationRenameFailed when renaming the conversation fails after a successful update', async () => {
     const conversation = createMeetingConversation({name: 'Old title'});
     const {deps} = createDeps({
-      updateMeetingMock: fn().mockReturnValue(
+      updateMeetingMock: vi.fn().mockReturnValue(
         task.resolve({
           title: 'New title',
           qualified_conversation: qualifiedConversation,
@@ -689,8 +689,8 @@ describe('updateMeeting', () => {
           conversation: meetingConversationResponse,
         }),
       ),
-      safeGetConversationById: fn().mockReturnValue(task.resolve(conversation)),
-      renameConversation: fn().mockRejectedValue(new Error('rename failed')),
+      safeGetConversationById: vi.fn().mockReturnValue(task.resolve(conversation)),
+      renameConversation: vi.fn().mockRejectedValue(new Error('rename failed')),
     });
 
     const result = await updateMeeting(updateCommand({title: 'New title'}), deps);
@@ -701,7 +701,7 @@ describe('updateMeeting', () => {
 
   it('returns updateFailed when updateMeeting fails', async () => {
     const {deps} = createDeps({
-      updateMeetingMock: fn().mockReturnValue(task.reject(new Error('network'))),
+      updateMeetingMock: vi.fn().mockReturnValue(task.reject(new Error('network'))),
     });
 
     const result = await updateMeeting(updateCommand({title: 'New title'}), deps);
@@ -712,7 +712,7 @@ describe('updateMeeting', () => {
 
   it('returns conversationSetupFailed when saving the updated conversation fails', async () => {
     const {deps} = createDeps({
-      saveMeetingConversationFromBackend: fn().mockReturnValue(task.reject(new Error('save failed'))),
+      saveMeetingConversationFromBackend: vi.fn().mockReturnValue(task.reject(new Error('save failed'))),
     });
 
     const result = await updateMeeting(updateCommand({title: 'New title'}), deps);
@@ -725,7 +725,7 @@ describe('updateMeeting', () => {
     const alice = createUser('1');
     const bob = createUser('2');
     const {deps, safeRemoveMembers} = createDeps({
-      safeRemoveMembers: fn().mockReturnValue(task.reject(new Error('remove failed'))),
+      safeRemoveMembers: vi.fn().mockReturnValue(task.reject(new Error('remove failed'))),
     });
 
     const result = await updateMeeting(
@@ -746,7 +746,7 @@ describe('updateMeeting', () => {
     const alice = createUser('1');
     const charlie = createUser('3');
     const {deps, safeAddUsers} = createDeps({
-      safeAddUsers: fn().mockReturnValue(task.reject(new Error('add failed'))),
+      safeAddUsers: vi.fn().mockReturnValue(task.reject(new Error('add failed'))),
     });
 
     const result = await updateMeeting(

@@ -22,6 +22,7 @@ import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
+import {describe, expect, it} from 'vitest';
 
 function attemptWireBuildsUpdate(targetBranchName: string, workingDirectory = process.cwd()): string {
   const updateScriptPath = path.join(process.cwd(), 'tools/wireBuilds/updateWireBuilds.sh');

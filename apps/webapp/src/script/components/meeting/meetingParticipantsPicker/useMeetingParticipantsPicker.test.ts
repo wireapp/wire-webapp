@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import {act, fireEvent, renderHook} from '@testing-library/react';
 
 import {User} from '../../../repositories/entity/user/user';
@@ -75,8 +75,8 @@ const createOptions = (
     disabled: false,
     filter: '',
     selectedUsers: [],
-    onSelectedUsersChange: fn(),
-    onFilterChange: fn(),
+    onSelectedUsersChange: vi.fn(),
+    onFilterChange: vi.fn(),
     ...overrides,
   };
 };
@@ -87,7 +87,7 @@ describe('useMeetingParticipantsPicker', () => {
     const active = createConversation('active', 'Engineering', members);
     const other = createConversation('other', 'Announcements', members);
     const removed = createConversation('removed', 'Engineering old', members, {removed: true});
-    const getAllGroupConversations = fn(() => {
+    const getAllGroupConversations = vi.fn(() => {
       return [active, other, removed];
     });
 
@@ -105,7 +105,7 @@ describe('useMeetingParticipantsPicker', () => {
   });
 
   it('opens and closes the picker while clearing the filter on close', () => {
-    const onFilterChange = fn();
+    const onFilterChange = vi.fn();
     const {result} = renderHook(() => {
       return useMeetingParticipantsPicker(createOptions({onFilterChange}));
     });
@@ -144,7 +144,7 @@ describe('useMeetingParticipantsPicker', () => {
     const service = createUser('service', 'Service');
     service.isService = true;
     const conversation = createConversation('conversation', 'Project', [imported, guest, temporaryGuest, service]);
-    const onSelectedUsersChange = fn();
+    const onSelectedUsersChange = vi.fn();
     const options = createOptions({selectedUsers: [manual], onSelectedUsersChange});
     const {result, rerender} = renderHook(
       currentOptions => {
@@ -170,7 +170,7 @@ describe('useMeetingParticipantsPicker', () => {
   });
 
   it('closes and clears the filter when clicking outside', () => {
-    const onFilterChange = fn();
+    const onFilterChange = vi.fn();
     const {result} = renderHook(() => {
       return useMeetingParticipantsPicker(createOptions({onFilterChange}));
     });
@@ -187,7 +187,7 @@ describe('useMeetingParticipantsPicker', () => {
   });
 
   it('stops Escape from propagating to the meeting dialog', () => {
-    const dialogKeyDown = fn();
+    const dialogKeyDown = vi.fn();
     window.addEventListener('keydown', dialogKeyDown);
     const {result} = renderHook(() => {
       return useMeetingParticipantsPicker(createOptions());

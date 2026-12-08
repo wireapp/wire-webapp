@@ -17,7 +17,7 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {Maybe} from 'true-myth';
 
@@ -26,6 +26,7 @@ import {
   createWebAppReleasePlanningGitHubClient,
   type WebAppReleasePlanningGitHubClient,
 } from './webappReleasePlanningGitHubClient.ts';
+import {describe, expect, it} from 'vitest';
 
 type PullRequestResponseOptions = {
   readonly number: number;
@@ -104,7 +105,7 @@ describe('WebApp release planning GitHub client', () => {
 
     const actualPullRequestsResult = await githubClient.listPullRequestsForCommit({commitSha: 'a'.repeat(40)});
 
-    assert(actualPullRequestsResult.isOk);
+    nodeAssert(actualPullRequestsResult.isOk);
     expect(actualPullRequestsResult.value).toEqual([
       {
         number: 42,
@@ -116,7 +117,7 @@ describe('WebApp release planning GitHub client', () => {
       },
     ]);
     const actualRequest = fakeHttpClient.requests.at(0);
-    assert(actualRequest !== undefined);
+    nodeAssert(actualRequest !== undefined);
     expect(actualRequest.method).toBe('get');
     expect(actualRequest.url.pathname).toBe(
       '/repos/wireapp/wire-webapp/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/pulls',
@@ -134,9 +135,9 @@ describe('WebApp release planning GitHub client', () => {
 
     const actualPullRequestsResult = await githubClient.listPullRequestsForCommit({commitSha: 'a'.repeat(40)});
 
-    assert(actualPullRequestsResult.isOk);
+    nodeAssert(actualPullRequestsResult.isOk);
     const firstPullRequest = actualPullRequestsResult.value.at(0);
-    assert(firstPullRequest !== undefined);
+    nodeAssert(firstPullRequest !== undefined);
     expect(firstPullRequest.mergeCommitSha.isNothing).toBe(true);
   });
 
@@ -153,7 +154,7 @@ describe('WebApp release planning GitHub client', () => {
 
     const actualPullRequestsResult = await githubClient.listPullRequestsForCommit({commitSha: 'b'.repeat(40)});
 
-    assert(actualPullRequestsResult.isOk);
+    nodeAssert(actualPullRequestsResult.isOk);
     expect(actualPullRequestsResult.value).toHaveLength(101);
     expect(
       fakeHttpClient.requests.map(request => {
@@ -172,7 +173,7 @@ describe('WebApp release planning GitHub client', () => {
 
     const actualPullRequestsResult = await githubClient.listPullRequestsForCommit({commitSha: 'c'.repeat(40)});
 
-    assert(actualPullRequestsResult.isErr);
+    nodeAssert(actualPullRequestsResult.isErr);
     expect(actualPullRequestsResult.error.message).toBe('Malformed GitHub pull request response');
   });
 
@@ -186,7 +187,7 @@ describe('WebApp release planning GitHub client', () => {
 
     const actualPullRequestsResult = await githubClient.listPullRequestsForCommit({commitSha: 'd'.repeat(40)});
 
-    assert(actualPullRequestsResult.isErr);
+    nodeAssert(actualPullRequestsResult.isErr);
     expect(actualPullRequestsResult.error.message).toBe('Malformed GitHub pull request response');
   });
 
@@ -200,7 +201,7 @@ describe('WebApp release planning GitHub client', () => {
 
     const actualPullRequestsResult = await githubClient.listPullRequestsForCommit({commitSha: 'a'.repeat(40)});
 
-    assert(actualPullRequestsResult.isErr);
+    nodeAssert(actualPullRequestsResult.isErr);
     expect(actualPullRequestsResult.error.message).toBe('Malformed GitHub pull request response');
   });
 
@@ -215,7 +216,7 @@ describe('WebApp release planning GitHub client', () => {
 
     const actualPullRequestsResult = await githubClient.listPullRequestsForCommit({commitSha: 'e'.repeat(40)});
 
-    assert(actualPullRequestsResult.isErr);
+    nodeAssert(actualPullRequestsResult.isErr);
     expect(actualPullRequestsResult.error.message).not.toContain(githubToken);
     expect(actualPullRequestsResult.error.message).toContain('[REDACTED]');
   });

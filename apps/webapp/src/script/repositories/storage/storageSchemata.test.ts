@@ -22,6 +22,7 @@ import {Dexie, type Transaction} from 'dexie';
 import {IDBFactory, IDBKeyRange} from 'fake-indexeddb';
 
 import {StorageSchemata} from './storageSchemata';
+import {describe, expect, it} from 'vitest';
 
 type StorageSchema = (typeof StorageSchemata.SCHEMATA)[number];
 

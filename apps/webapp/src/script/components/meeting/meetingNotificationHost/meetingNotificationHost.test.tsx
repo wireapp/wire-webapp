@@ -18,7 +18,7 @@
  */
 
 import {fireEvent, render, screen, type RenderResult} from '@testing-library/react';
-import {clearAllMocks} from '@vitest/spy';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
 
@@ -67,7 +67,7 @@ const renderHost = (isStandalone = true, translate: Translate = translateForTest
 
 describe('MeetingNotificationHost', () => {
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
     useMeetingNotificationStore.getState().clearNotifications();
   });
 

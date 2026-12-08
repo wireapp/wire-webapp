@@ -31,6 +31,7 @@ import {translateForTest} from '../../../util/test/translateForTest';
 import type {Translate} from '../../../util/localizerUtil/translationTypes';
 
 import {ParticipantAvatarTooltip} from './participantAvatarTooltip';
+import {describe, expect, it} from 'vitest';
 
 const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 

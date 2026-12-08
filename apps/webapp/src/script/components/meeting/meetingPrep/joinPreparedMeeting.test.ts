@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 
 import {CONVERSATION_TYPE} from '../../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
@@ -70,14 +70,14 @@ const createDeps = (startAudio: Mock): JoinMeetingCallDeps => {
       },
     } as unknown as CallingRepository,
     callingViewModel: {
-      callActions: {answer: fn(), startAudio},
+      callActions: {answer: vi.fn(), startAudio},
     } as unknown as CallingViewModel,
   };
 };
 
 describe('joinPreparedMeeting', () => {
   it('starts the call with the chosen camera and microphone', async () => {
-    const startAudio = fn().mockResolvedValue(true);
+    const startAudio = vi.fn().mockResolvedValue(true);
 
     const joined = await joinPreparedMeeting({
       deps: createDeps(startAudio),
@@ -95,7 +95,7 @@ describe('joinPreparedMeeting', () => {
   });
 
   it('does not start the call when the internet guard blocks it', async () => {
-    const startAudio = fn();
+    const startAudio = vi.fn();
 
     const joined = await joinPreparedMeeting({
       deps: createDeps(startAudio),
@@ -113,7 +113,7 @@ describe('joinPreparedMeeting', () => {
   });
 
   it('stays unjoined when starting the call resolves without a call', async () => {
-    const startAudio = fn().mockResolvedValue(false);
+    const startAudio = vi.fn().mockResolvedValue(false);
 
     const joined = await joinPreparedMeeting({
       deps: createDeps(startAudio),

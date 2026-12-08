@@ -17,7 +17,7 @@
  *
  */
 
-import {spyOn} from '@vitest/spy';
+import {afterAll, describe, expect, it, vi} from 'vitest';
 
 import {CONVERSATION_TYPE} from '../../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL, FEATURE_STATUS} from '../../../apiClient/team/feature/featureList.types';
@@ -83,7 +83,7 @@ describe('finaliseMigrationOfMixedConversations', () => {
     const mixedConversation = createMixedConversation();
     const mlsConversation = changeConversationProtocolToMLS(mixedConversation);
 
-    spyOn(teamRepository['teamState'], 'teamFeatures').mockReturnValueOnce({
+    vi.spyOn(teamRepository['teamState'], 'teamFeatures').mockReturnValueOnce({
       mlsMigration: {
         status: FEATURE_STATUS.ENABLED,
         config: {
@@ -93,7 +93,7 @@ describe('finaliseMigrationOfMixedConversations', () => {
       },
     });
 
-    spyOn(conversationRepository, 'updateConversationProtocol').mockResolvedValueOnce(mlsConversation);
+    vi.spyOn(conversationRepository, 'updateConversationProtocol').mockResolvedValueOnce(mlsConversation);
 
     await finaliseMigrationOfMixedConversations(
       [mixedConversation],
@@ -116,7 +116,7 @@ describe('finaliseMigrationOfMixedConversations', () => {
 
     const mlsConversation = changeConversationProtocolToMLS(mixedConversation);
 
-    spyOn(teamRepository['teamState'], 'teamFeatures').mockReturnValueOnce({
+    vi.spyOn(teamRepository['teamState'], 'teamFeatures').mockReturnValueOnce({
       mlsMigration: {
         status: FEATURE_STATUS.ENABLED,
         config: {
@@ -126,7 +126,7 @@ describe('finaliseMigrationOfMixedConversations', () => {
       },
     });
 
-    spyOn(conversationRepository, 'updateConversationProtocol').mockResolvedValueOnce(mlsConversation);
+    vi.spyOn(conversationRepository, 'updateConversationProtocol').mockResolvedValueOnce(mlsConversation);
 
     await finaliseMigrationOfMixedConversations(
       [mixedConversation],
@@ -147,7 +147,7 @@ describe('finaliseMigrationOfMixedConversations', () => {
     const mixedConversation = createMixedConversation();
     injectParticipantsIntoConversation(mixedConversation, {doAllSupportMLS: false});
 
-    spyOn(teamRepository['teamState'], 'teamFeatures').mockReturnValueOnce({
+    vi.spyOn(teamRepository['teamState'], 'teamFeatures').mockReturnValueOnce({
       mlsMigration: {
         status: FEATURE_STATUS.ENABLED,
         config: {
@@ -157,7 +157,7 @@ describe('finaliseMigrationOfMixedConversations', () => {
       },
     });
 
-    spyOn(conversationRepository, 'updateConversationProtocol');
+    vi.spyOn(conversationRepository, 'updateConversationProtocol');
 
     await finaliseMigrationOfMixedConversations(
       [mixedConversation],

@@ -17,7 +17,7 @@
  *
  */
 
-import {restoreAllMocks, spyOn} from '@vitest/spy';
+import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import '../../../../../test/runnerFixtures/qualityFeedbackModal.mocks';
 
@@ -56,9 +56,6 @@ import {
   withTheme,
 } from '../../../auth/util/test/testUtil';
 
-type FeedbackTestTimers = Pick<typeof jest, 'useFakeTimers' | 'useRealTimers' | 'runAllTimersAsync'>;
-const feedbackTestTimers = (globalThis as typeof globalThis & {readonly vi?: FeedbackTestTimers}).vi ?? jest;
-
 describe('QualityFeedbackModal', () => {
   afterAll(() => {
     testFactory.dispose();
@@ -87,7 +84,7 @@ describe('QualityFeedbackModal', () => {
   let originalQualityFeedback: string | null;
 
   beforeEach(() => {
-    feedbackTestTimers.useFakeTimers();
+    vi.useFakeTimers();
     originalQualityFeedback = localStorage.getItem(CALL_QUALITY_FEEDBACK_KEY);
     localStorage.removeItem(CALL_QUALITY_FEEDBACK_KEY);
     originalSelfUser = userState.self();
@@ -97,12 +94,12 @@ describe('QualityFeedbackModal', () => {
   afterEach(async () => {
     try {
       await act(async () => {
-        await feedbackTestTimers.runAllTimersAsync();
+        await vi.runAllTimersAsync();
       });
     } finally {
       cleanup();
-      feedbackTestTimers.useRealTimers();
-      restoreAllMocks();
+      vi.useRealTimers();
+      vi.restoreAllMocks();
       useCallAlertState.setState(useCallAlertState.getInitialState());
       userState.self(originalSelfUser);
       if (originalQualityFeedback === null) {
@@ -178,7 +175,7 @@ describe('QualityFeedbackModal', () => {
       useCallAlertState.getState().setConversationId(call.conversation.qualifiedId);
     });
 
-    spyOn(amplify, 'publish').mockReturnValue({
+    vi.spyOn(amplify, 'publish').mockReturnValue({
       eventKey: WebAppEvents.ANALYTICS.EVENT,
       type: EventName.CALLING.QUALITY_REVIEW,
       value: {
@@ -207,7 +204,7 @@ describe('QualityFeedbackModal', () => {
       useCallAlertState.getState().setConversationId(call.conversation.qualifiedId);
     });
 
-    spyOn(amplify, 'publish').mockReturnValue({
+    vi.spyOn(amplify, 'publish').mockReturnValue({
       eventKey: WebAppEvents.ANALYTICS.EVENT,
       type: EventName.CALLING.QUALITY_REVIEW,
       value: {

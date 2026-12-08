@@ -29,6 +29,7 @@ import {Readable} from 'node:stream';
 import path from 'node:path';
 
 import {CopyConfig} from './copyConfig.mts';
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 const LIB_ROOT = path.resolve(__dirname);
 const SPEC_FIXTURES = './spec/fixtures';
 let temporaryDirectoryPath: string | undefined;

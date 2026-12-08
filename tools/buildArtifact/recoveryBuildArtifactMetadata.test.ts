@@ -17,12 +17,13 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {validateRecoveryBuildArtifactMetadata} from './recoveryBuildArtifactMetadata';
 import {formatRecoverableBuildArtifactMetadataOutputs} from './recoveryBuildArtifactMetadataOutput';
 import type {BuildArtifactHtmlDocument} from './buildArtifactMetadata';
 import type {BuildMetadata} from '../../apps/server/configuration/buildMetadata.ts';
+import {describe, expect, it} from 'vitest';
 
 const releaseBuildMetadata: BuildMetadata = {
   version: '2026-07-20.1',
@@ -56,7 +57,7 @@ describe('recovery build artifact metadata validation', () => {
   it('accepts current four-field metadata', () => {
     const validationResult = validateMetadata(releaseBuildMetadata, releaseBuildMetadata.version);
 
-    assert(validationResult.isOk);
+    nodeAssert(validationResult.isOk);
     expect(validationResult.value).toStrictEqual({kind: 'current', metadata: releaseBuildMetadata});
   });
 
@@ -67,7 +68,7 @@ describe('recovery build artifact metadata validation', () => {
 
       const validationResult = validateMetadata(legacyMetadata, historicalVersion);
 
-      assert(validationResult.isOk);
+      nodeAssert(validationResult.isOk);
       expect(validationResult.value).toStrictEqual({kind: 'legacy', metadata: legacyMetadata});
     },
   );
@@ -78,7 +79,7 @@ describe('recovery build artifact metadata validation', () => {
   ])('rejects current metadata missing %s', (_fieldName, metadata) => {
     const validationResult = validateMetadata(metadata, releaseBuildMetadata.version);
 
-    assert(validationResult.isErr);
+    nodeAssert(validationResult.isErr);
     expect(validationResult.error.message).toBe('Build artifact metadata is invalid');
   });
 
@@ -88,7 +89,7 @@ describe('recovery build artifact metadata validation', () => {
       releaseBuildMetadata.version,
     );
 
-    assert(validationResult.isErr);
+    nodeAssert(validationResult.isErr);
     expect(validationResult.error.message).toBe('Legacy build artifact metadata is invalid');
   });
 
@@ -101,7 +102,7 @@ describe('recovery build artifact metadata validation', () => {
       '2026.07.15.12.00',
     );
 
-    assert(validationResult.isErr);
+    nodeAssert(validationResult.isErr);
     expect(validationResult.error.message).toContain('Legacy build artifact commit');
   });
 
@@ -115,14 +116,14 @@ describe('recovery build artifact metadata validation', () => {
       releaseBuildMetadata.version,
     );
 
-    assert(validationResult.isErr);
+    nodeAssert(validationResult.isErr);
     expect(validationResult.error.message).toContain('Build artifact commit');
   });
 
   it('rejects a current expected version mismatch', () => {
     const validationResult = validateMetadata(releaseBuildMetadata, '2026-07-20.2');
 
-    assert(validationResult.isErr);
+    nodeAssert(validationResult.isErr);
     expect(validationResult.error.message).toContain('Build artifact version');
   });
 
@@ -133,7 +134,7 @@ describe('recovery build artifact metadata validation', () => {
     };
     const validationResult = validateMetadata(legacyMetadata, legacyMetadata.version);
 
-    assert(validationResult.isOk);
+    nodeAssert(validationResult.isOk);
     expect(formatRecoverableBuildArtifactMetadataOutputs(validationResult.value)).toBe(
       [
         `artifact_version=${legacyMetadata.version}`,
@@ -148,7 +149,7 @@ describe('recovery build artifact metadata validation', () => {
   it('writes all four current outputs exactly', () => {
     const validationResult = validateMetadata(releaseBuildMetadata, releaseBuildMetadata.version);
 
-    assert(validationResult.isOk);
+    nodeAssert(validationResult.isOk);
     expect(formatRecoverableBuildArtifactMetadataOutputs(validationResult.value)).toBe(
       [
         `artifact_version=${releaseBuildMetadata.version}`,

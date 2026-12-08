@@ -18,8 +18,7 @@
  */
 
 import {renderHook} from '@testing-library/react';
-import {clearAllMocks, fn} from '@vitest/spy';
-import type {Mock} from '@vitest/spy';
+import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import '../../../../../../test/runnerFixtures/usePressSpaceToUnmute.mocks';
 
@@ -32,11 +31,11 @@ import {usePressSpaceToUnmute} from './usePressSpaceToUnmute';
 
 describe('usePressSpaceToUnmute', () => {
   const notificationMessage = 'videoCallParticipantPressSpaceToUnmuteNotification';
-  const mockToggleMute = fn();
-  const mockIsMuted = fn();
+  const mockToggleMute = vi.fn();
+  const mockIsMuted = vi.fn();
   const mockMicOnNotification = {
-    show: fn(),
-    close: fn(),
+    show: vi.fn(),
+    close: vi.fn(),
   };
 
   const defaultCallState = {
@@ -52,9 +51,9 @@ describe('usePressSpaceToUnmute', () => {
   } as unknown as CallState;
 
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
 
-    (useAppNotification as jest.Mock).mockReturnValue(mockMicOnNotification);
+    (useAppNotification as Mock).mockReturnValue(mockMicOnNotification);
   });
 
   it("doesn't set up key press handler when not enabled", () => {
@@ -117,7 +116,7 @@ describe('usePressSpaceToUnmute', () => {
       });
     });
 
-    const onHoldCallback = (useKeyPressAndHold as jest.Mock).mock.calls[0][0].onHold;
+    const onHoldCallback = (useKeyPressAndHold as Mock).mock.calls[0][0].onHold;
 
     onHoldCallback();
 
@@ -139,7 +138,7 @@ describe('usePressSpaceToUnmute', () => {
       });
     });
 
-    const onHoldCallback = (useKeyPressAndHold as jest.Mock).mock.calls[0][0].onHold;
+    const onHoldCallback = (useKeyPressAndHold as Mock).mock.calls[0][0].onHold;
 
     onHoldCallback();
 
@@ -161,7 +160,7 @@ describe('usePressSpaceToUnmute', () => {
       });
     });
 
-    const onReleaseCallback = (useKeyPressAndHold as jest.Mock).mock.calls[0][0].onRelease;
+    const onReleaseCallback = (useKeyPressAndHold as Mock).mock.calls[0][0].onRelease;
 
     onReleaseCallback();
 

@@ -8,6 +8,7 @@ import {receivedMediaQuality} from '../../repositories/calling/networkQualityRat
 import type {NetworkStatsHistoryEntry} from '../../repositories/calling/networkStatsHistory';
 import type {ParticipantNetworkSample} from '../../repositories/calling/networkStats.types';
 import {setLocale, setStrings} from '../../util/localizerUtil/translate';
+import {beforeAll, describe, expect, it} from 'vitest';
 
 const wrapper = ({children}: {children: ReactNode}): ReactNode => {
   return <ParticipantNetworkStatsProvider connectionQualityEnabled>{children}</ParticipantNetworkStatsProvider>;

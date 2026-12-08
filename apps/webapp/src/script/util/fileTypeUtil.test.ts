@@ -18,6 +18,7 @@
  */
 
 import {isFileEditable} from './fileTypeUtil';
+import {describe, expect, it} from 'vitest';
 
 describe('isFileEditable', () => {
   it('returns true for odf extension', () => {

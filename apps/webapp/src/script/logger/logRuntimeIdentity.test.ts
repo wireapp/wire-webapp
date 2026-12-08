@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {noop} from 'noop-esm';
 import {Maybe} from 'true-myth';
@@ -41,13 +41,13 @@ type StartupLoggingFixture = {
 function createStartupLoggingFixture(debugEnabled: boolean): StartupLoggingFixture {
   const clock = createDeterministicClock({initialUnixEpochMicroseconds: 1_000_000n});
   const consoleOutput = {
-    debug: fn<(...mockArguments: [string]) => void>(),
-    info: fn<(...mockArguments: [string]) => void>(),
-    warn: fn<(...mockArguments: [string]) => void>(),
-    error: fn<(...mockArguments: [string]) => void>(),
+    debug: vi.fn<(...mockArguments: [string]) => void>(),
+    info: vi.fn<(...mockArguments: [string]) => void>(),
+    warn: vi.fn<(...mockArguments: [string]) => void>(),
+    error: vi.fn<(...mockArguments: [string]) => void>(),
   };
   const logging = createPinoLogging(Maybe.nothing());
-  const createPersistenceOutput = fn<(...mockArguments: []) => Maybe<BrowserLogPersistence>>(() => {
+  const createPersistenceOutput = vi.fn<(...mockArguments: []) => Maybe<BrowserLogPersistence>>(() => {
     return Maybe.nothing();
   });
   initializeLogging({
@@ -138,7 +138,7 @@ describe('runtime identity', () => {
 
   it('keeps browser startup identity on the configured Pino destination', () => {
     const {options} = createStartupLoggingFixture(false);
-    const info = fn();
+    const info = vi.fn();
 
     logStartupRuntimeIdentity({
       clock: options.clock,
@@ -162,7 +162,7 @@ describe('runtime identity', () => {
 
   it.each([false, true])('contains logging failures during startup in Desktop=%s', isDesktopApp => {
     const {options} = createStartupLoggingFixture(false);
-    const failingOutput = fn(() => {
+    const failingOutput = vi.fn(() => {
       throw new Error('Logging unavailable');
     });
 
@@ -184,7 +184,7 @@ describe('runtime identity', () => {
 
   it('emits the origin and unchanged build values through Pino', () => {
     const origin = 'https://custom.example.com';
-    const persistenceOutput = fn<(...mockArguments: Parameters<LogOutput>) => ReturnType<LogOutput>>();
+    const persistenceOutput = vi.fn<(...mockArguments: Parameters<LogOutput>) => ReturnType<LogOutput>>();
     const logging = createPinoLogging(Maybe.nothing());
     const logger = logging.getLogger('RuntimeIdentity');
     logging.configure(

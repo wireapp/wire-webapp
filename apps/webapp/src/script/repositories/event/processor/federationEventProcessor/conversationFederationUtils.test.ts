@@ -29,6 +29,7 @@ import {
   getUsersToDeleteFromFederatedConversations,
   FederationConnectionRemovedResult,
 } from './conversationFederationUtils';
+import {describe, expect, it} from 'vitest';
 
 describe('ConversationFederationUtils', () => {
   describe('getFederationDeleteEventUpdates', () => {

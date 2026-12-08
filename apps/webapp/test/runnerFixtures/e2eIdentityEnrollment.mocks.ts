@@ -17,17 +17,13 @@
  *
  */
 
-import {fn} from '@vitest/spy';
-
-type VitestMockingApi = typeof import('vitest').vi;
-
-const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: VitestMockingApi}).vi;
+import {vi} from 'vitest';
 
 function createOIDCServiceInstanceMock(): Record<string, unknown> {
   return {
-    clearProgress: fn(),
-    handleAuthentication: fn().mockResolvedValue({}),
-    handleSilentAuthentication: fn().mockResolvedValue({
+    clearProgress: vi.fn(),
+    handleAuthentication: vi.fn().mockResolvedValue({}),
+    handleSilentAuthentication: vi.fn().mockResolvedValue({
       id_token: 'ID_TOKEN',
       access_token: 'ACCESS_TOKEN',
       refresh_token: 'REFRESH_TOKEN  ',
@@ -39,15 +35,9 @@ function createOIDCServiceInstanceMock(): Record<string, unknown> {
 
 function createOIDCServiceModuleMock(): Record<string, unknown> {
   return {
-    OIDCService: fn(createOIDCServiceInstanceMock),
-    getOIDCServiceInstance: fn(),
+    OIDCService: vi.fn(createOIDCServiceInstanceMock),
+    getOIDCServiceInstance: vi.fn(),
   };
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/e2eIdentity/oidcService/oidcService', createOIDCServiceModuleMock);
-} else if (vitestMockingApi !== undefined) {
-  vitestMockingApi.doMock('../../src/script/e2eIdentity/oidcService/oidcService', createOIDCServiceModuleMock);
-} else {
-  throw new Error('Expected Jest or Vitest to register E2EI enrollment mocks');
-}
+vi.doMock('../../src/script/e2eIdentity/oidcService/oidcService', createOIDCServiceModuleMock);

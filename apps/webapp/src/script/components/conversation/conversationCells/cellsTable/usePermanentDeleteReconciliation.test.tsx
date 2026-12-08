@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import {act, renderHook, waitFor} from '@testing-library/react';
 import {JobsTaskStatus} from 'cells-sdk-ts';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
@@ -57,22 +57,22 @@ const deleteStatus: SharedDriveMoveStatus = {
 
 const createOptions = (): ReconciliationTestSetup => {
   const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-  const deleteNodes = fn().mockResolvedValue({
+  const deleteNodes = vi.fn().mockResolvedValue({
     Status: 'Background',
     BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
   });
-  const getBackgroundActionInfo = fn().mockResolvedValue({Status: JobsTaskStatus.Error});
+  const getBackgroundActionInfo = vi.fn().mockResolvedValue({Status: JobsTaskStatus.Error});
   const cellsRepository = {
     deleteNodes,
     getBackgroundActionInfo,
   } as unknown as CellsRepository;
-  const onRefresh = fn();
-  const onRefreshAndReportSuccess = fn().mockResolvedValue(true);
-  const onDeleteCompleted = fn();
-  const onReconciliationCompleted = fn();
-  const onReviewResolved = fn();
-  const reportError = fn();
-  const onContinueAfterViewLeave = fn();
+  const onRefresh = vi.fn();
+  const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
+  const onDeleteCompleted = vi.fn();
+  const onReconciliationCompleted = vi.fn();
+  const onReviewResolved = vi.fn();
+  const reportError = vi.fn();
+  const onContinueAfterViewLeave = vi.fn();
   const options = {
     cellsRepository,
     clock,

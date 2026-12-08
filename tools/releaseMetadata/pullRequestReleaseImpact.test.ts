@@ -17,7 +17,7 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {
   resolvePullRequestReleaseImpact,
@@ -25,6 +25,7 @@ import {
   validatePullRequestSemverPolicy,
 } from './pullRequestReleaseImpact.ts';
 import type {PullRequestReleaseImpact} from './pullRequestReleaseImpact.ts';
+import {describe, expect, it} from 'vitest';
 
 const releaseImpactCases: readonly {readonly label: string; readonly impact: PullRequestReleaseImpact}[] = [
   {label: 'semver:major', impact: 'major'},
@@ -38,7 +39,7 @@ describe('pull request release-impact resolution', () => {
   it.each(releaseImpactCases)('resolves $label to $impact', options => {
     const actualResult = resolvePullRequestReleaseImpact([options.label]);
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(actualResult.value).toBe(options.impact);
   });
 
@@ -54,7 +55,7 @@ describe('pull request release-impact resolution', () => {
       options.label,
     ]);
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(actualResult.value).toBe(options.impact);
   });
 
@@ -67,7 +68,7 @@ describe('pull request release-impact resolution', () => {
   ])('rejects missing supported labels in $labels', options => {
     const actualResult = resolvePullRequestReleaseImpact(options.labels);
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toContain('no release-impact label');
     for (const label of supportedLabelNames) {
       expect(actualResult.error.message).toContain(label);
@@ -82,7 +83,7 @@ describe('pull request release-impact resolution', () => {
   ])('rejects conflicting release-impact labels in $labels', options => {
     const actualResult = resolvePullRequestReleaseImpact(options.labels);
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toContain('conflicting release-impact labels');
     for (const label of supportedLabelNames) {
       expect(actualResult.error.message).toContain(label);
@@ -94,7 +95,7 @@ describe('pull request target-branch release-impact policy', () => {
   it.each(releaseImpactCases)('accepts $label targeting main', options => {
     const actualResult = validatePullRequestReleaseImpact({targetBranch: 'main', labels: [options.label]});
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(actualResult.value).toBe(options.impact);
   });
 
@@ -105,14 +106,14 @@ describe('pull request target-branch release-impact policy', () => {
     ])('accepts $label', options => {
       const actualResult = validatePullRequestReleaseImpact({targetBranch, labels: ['renovate', options.label]});
 
-      assert(actualResult.isOk);
+      nodeAssert(actualResult.isOk);
       expect(actualResult.value).toBe(options.impact);
     });
 
     it.each(['semver:major', 'semver:minor'])('rejects %s', label => {
       const actualResult = validatePullRequestReleaseImpact({targetBranch, labels: [label]});
 
-      assert(actualResult.isErr);
+      nodeAssert(actualResult.isErr);
       expect(actualResult.error.message).toContain(targetBranch);
       expect(actualResult.error.message).toContain(label);
       expect(actualResult.error.message).toContain('allow only semver:patch or semver:none');
@@ -125,7 +126,7 @@ describe('pull request target-branch release-impact policy', () => {
       for (const labels of [[], ['semver:patch', 'semver:none']]) {
         const actualResult = validatePullRequestReleaseImpact({targetBranch, labels});
 
-        assert(actualResult.isErr);
+        nodeAssert(actualResult.isErr);
         expect(actualResult.error.message).toContain(targetBranch);
         expect(actualResult.error.message).toContain('exactly one');
       }
@@ -146,7 +147,7 @@ describe('pull request target-branch release-impact policy', () => {
   ])('rejects unsupported target %s explicitly', targetBranch => {
     const actualResult = validatePullRequestReleaseImpact({targetBranch, labels: ['semver:patch']});
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toContain('Unsupported pull request target branch');
     expect(actualResult.error.message).toContain('main, release/*, or maintenance/*');
   });
@@ -159,7 +160,7 @@ describe('pull request-time SemVer policy', () => {
       labels: [options.label],
     });
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(actualResult.value).toBe(options.impact);
   });
 
@@ -172,7 +173,7 @@ describe('pull request-time SemVer policy', () => {
       labels: options.labels,
     });
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toContain(options.diagnostic);
     expect(actualResult.error.message).not.toContain('Unsupported pull request target branch');
   });
@@ -185,9 +186,9 @@ describe('pull request-time SemVer policy', () => {
     });
     const releaseBranchResult = validatePullRequestSemverPolicy({targetBranch: 'release/1.1.0', labels});
 
-    assert(intermediateResult.isOk);
+    nodeAssert(intermediateResult.isOk);
     expect(intermediateResult.value).toBe('minor');
-    assert(releaseBranchResult.isErr);
+    nodeAssert(releaseBranchResult.isErr);
     expect(releaseBranchResult.error.message).toContain('allow only semver:patch or semver:none');
   });
 });

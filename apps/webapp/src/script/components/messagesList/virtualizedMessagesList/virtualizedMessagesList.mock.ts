@@ -17,8 +17,6 @@
  *
  */
 
-declare const vi: typeof import('vitest').vi;
+import {vi} from 'vitest';
 
-if (typeof vi !== 'undefined') {
-  vi.doMock('@tanstack/react-virtual', {spy: true});
-}
+vi.doMock('@tanstack/react-virtual', {spy: true});

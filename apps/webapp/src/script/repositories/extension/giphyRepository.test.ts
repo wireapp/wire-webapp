@@ -17,7 +17,7 @@
  *
  */
 
-import {spyOn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 
 import {GiphyResult} from '../../apiClient/giphy/giphyResult';
 import {container} from 'tsyringe';
@@ -193,11 +193,11 @@ describe('Giphy Repository', () => {
       const giphyService = new GiphyService(container.resolve(APIClient));
       const giphyRepository = new GiphyRepository(giphyService);
 
-      spyOn(giphyService, 'getRandom');
-      spyOn(giphyService, 'getById');
+      vi.spyOn(giphyService, 'getRandom');
+      vi.spyOn(giphyService, 'getById');
 
-      spyOn(apiClient.api.giphy, 'getGiphyRandom').mockResolvedValueOnce(randomFooGiphyResponse);
-      spyOn(apiClient.api.giphy, 'getGiphyById').mockResolvedValueOnce(getByIdResponse);
+      vi.spyOn(apiClient.api.giphy, 'getGiphyRandom').mockResolvedValueOnce(randomFooGiphyResponse);
+      vi.spyOn(apiClient.api.giphy, 'getGiphyById').mockResolvedValueOnce(getByIdResponse);
 
       const tag = 'foo';
       await giphyRepository.getRandomGif({tag});

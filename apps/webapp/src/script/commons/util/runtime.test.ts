@@ -20,6 +20,7 @@
 import platform from 'platform';
 
 import {Runtime} from './runtime';
+import {describe, expect, it} from 'vitest';
 
 describe('isAndroid', () => {
   it('knows if running on Android', () => {

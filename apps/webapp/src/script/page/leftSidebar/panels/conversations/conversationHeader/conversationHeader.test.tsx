@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import {createRef} from 'react';
 
 import userEvent from '@testing-library/user-event';
@@ -45,10 +45,10 @@ describe('ConversationHeader', () => {
     clock: DeterministicClock;
   };
   const renderHeader = ({
-    onSearchTab = fn(),
-    onSearchEnterClick = fn(),
-    onSearchChange = fn(),
-    hasSearchTabResult = fn(() => {
+    onSearchTab = vi.fn(),
+    onSearchEnterClick = vi.fn(),
+    onSearchChange = vi.fn(),
+    hasSearchTabResult = vi.fn(() => {
       return true;
     }),
     searchValue = 'search',
@@ -70,8 +70,8 @@ describe('ConversationHeader', () => {
           onSearchEnterClick={onSearchEnterClick}
           onSearchTab={onSearchTab}
           hasSearchTabResult={hasSearchTabResult}
-          onBeforeSearchTab={fn()}
-          jumpToRecentSearch={fn()}
+          onBeforeSearchTab={vi.fn()}
+          jumpToRecentSearch={vi.fn()}
           searchInputRef={createRef()}
         />,
         wrapper,

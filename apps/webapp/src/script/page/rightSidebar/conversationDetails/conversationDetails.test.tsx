@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
+import {afterAll, afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
 
 import '../../../../../test/runnerFixtures/conversationDetails.mocks';
 
@@ -182,11 +182,11 @@ const getDefaultParams = (): GetDefaultParamsResult => {
 describe('ConversationDetails', () => {
   const enableCellsEnvironmentForTest = (): void => {
     const config = Config.getConfig();
-    spyOn(Config, 'getConfig').mockReturnValue({...config, FEATURE: {...config.FEATURE, ENABLE_CELLS: true}});
+    vi.spyOn(Config, 'getConfig').mockReturnValue({...config, FEATURE: {...config.FEATURE, ENABLE_CELLS: true}});
   };
 
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   afterAll(() => {
@@ -210,7 +210,7 @@ describe('ConversationDetails', () => {
     const defaultProps = getDefaultParams();
     defaultProps.teamState.teamFeatures({cells: {status: FEATURE_STATUS.ENABLED}} as FeatureList);
     defaultProps.selfUser.teamId = selfUserTeamId;
-    const togglePanel = fn();
+    const togglePanel = vi.fn();
     const {getByTestId} = render(
       withThemeAndRootContext(
         <ConversationDetails
@@ -237,7 +237,7 @@ describe('ConversationDetails', () => {
     const props = getDefaultParams();
     props.teamState.teamFeatures({cells: {status: FEATURE_STATUS.DISABLED}} as FeatureList);
     props.selfUser.teamId = 'conversation-team';
-    const togglePanel = fn();
+    const togglePanel = vi.fn();
 
     const view = render(
       withThemeAndRootContext(
@@ -363,8 +363,8 @@ describe('ConversationDetails', () => {
   it("returns the right actions depending on the conversation's type for non group creators", () => {
     const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
     const otherUser = new User('other-user', '', translateForTest);
-    spyOn(otherUser as any, 'isConnected').mockReturnValue(true);
-    spyOn(conversation as any, 'isClearable').mockReturnValue(true);
+    vi.spyOn(otherUser as any, 'isConnected').mockReturnValue(true);
+    vi.spyOn(conversation as any, 'isClearable').mockReturnValue(true);
     conversation.participating_user_ets([otherUser]);
 
     const defaultProps = getDefaultParams();

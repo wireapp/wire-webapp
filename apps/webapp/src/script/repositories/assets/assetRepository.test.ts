@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {noop} from 'noop-esm';
 
 import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
@@ -30,7 +30,7 @@ import {Core} from '../../service/coreSingleton';
 import {createCoreTestFixture} from '../../util/test/createCoreTestFixture';
 
 describe('AssetRepository', () => {
-  afterEach(restoreAllMocks);
+  afterEach(vi.restoreAllMocks);
 
   let assetRepository: AssetRepository;
   const messageId = createUuid();
@@ -46,9 +46,9 @@ describe('AssetRepository', () => {
     core = createCoreTestFixture({
       service: {
         asset: {
-          uploadAsset: fn(),
-          downloadAsset: fn(),
-          downloadRawAsset: fn(),
+          uploadAsset: vi.fn(),
+          downloadAsset: vi.fn(),
+          downloadRawAsset: vi.fn(),
         },
       },
     });
@@ -57,7 +57,7 @@ describe('AssetRepository', () => {
   });
 
   it('keeps track of current uploads and removes it once finished', async () => {
-    spyOn(requireValueForTest(core.service).asset, 'uploadAsset').mockImplementation(() => {
+    vi.spyOn(requireValueForTest(core.service).asset, 'uploadAsset').mockImplementation(() => {
       expect(assetRepository.getNumberOfOngoingUploads()).toBe(1);
       return Promise.resolve({
         cancel: noop,
@@ -76,7 +76,7 @@ describe('AssetRepository', () => {
   });
 
   it('removes cancelled uploads and cancels upload', () => {
-    spyOn(requireValueForTest(core.service).asset, 'uploadAsset').mockImplementation(() => {
+    vi.spyOn(requireValueForTest(core.service).asset, 'uploadAsset').mockImplementation(() => {
       expect(assetRepository.getNumberOfOngoingUploads()).toBe(1);
       return Promise.resolve({
         cancel: noop,
@@ -98,29 +98,31 @@ describe('AssetRepository', () => {
   });
 
   it('updates the upload progress while the file is being uploaded', async () => {
-    spyOn(requireValueForTest(core.service).asset, 'uploadAsset').mockImplementation((_asset, _options, callback) => {
-      const uploadProgress = assetRepository.getUploadProgress(messageId);
+    vi.spyOn(requireValueForTest(core.service).asset, 'uploadAsset').mockImplementation(
+      (_asset, _options, callback) => {
+        const uploadProgress = assetRepository.getUploadProgress(messageId);
 
-      const reportProgress = requireValueForTest(callback);
-      reportProgress(0.1);
-      expect(uploadProgress()).toBe(10);
+        const reportProgress = requireValueForTest(callback);
+        reportProgress(0.1);
+        expect(uploadProgress()).toBe(10);
 
-      reportProgress(0.5);
-      expect(uploadProgress()).toBe(50);
+        reportProgress(0.5);
+        expect(uploadProgress()).toBe(50);
 
-      reportProgress(1);
-      expect(uploadProgress()).toBe(100);
-      return Promise.resolve({
-        cancel: noop,
-        response: Promise.resolve({
-          cipherText: new Uint8Array(),
-          domain: '',
-          key: '',
-          keyBytes: new Uint8Array(),
-          sha256: new Uint8Array(),
-        }),
-      });
-    });
+        reportProgress(1);
+        expect(uploadProgress()).toBe(100);
+        return Promise.resolve({
+          cancel: noop,
+          response: Promise.resolve({
+            cipherText: new Uint8Array(),
+            domain: '',
+            key: '',
+            keyBytes: new Uint8Array(),
+            sha256: new Uint8Array(),
+          }),
+        });
+      },
+    );
     await assetRepository.uploadFile(file, messageId, options, isAuditLogEnabled);
   });
 
@@ -132,7 +134,7 @@ describe('AssetRepository', () => {
       filetype: 'filetype',
     };
     options.auditData = assetAuditData;
-    const uploadAssetSpy = spyOn(requireValueForTest(core.service).asset, 'uploadAsset').mockImplementation(() => {
+    const uploadAssetSpy = vi.spyOn(requireValueForTest(core.service).asset, 'uploadAsset').mockImplementation(() => {
       return Promise.resolve({
         cancel: noop,
         response: Promise.resolve({
@@ -158,7 +160,7 @@ describe('AssetRepository', () => {
     };
     options.auditData = assetAuditData;
 
-    const uploadAssetSpy = spyOn(requireValueForTest(core.service).asset, 'uploadAsset').mockImplementation(() => {
+    const uploadAssetSpy = vi.spyOn(requireValueForTest(core.service).asset, 'uploadAsset').mockImplementation(() => {
       return Promise.resolve({
         cancel: noop,
         response: Promise.resolve({
@@ -185,12 +187,12 @@ describe('AssetRepository', () => {
       otrKey,
       sha256,
       urlData: {key: 'test-key', token: 'test-token'},
-      updateProgress: fn(),
+      updateProgress: vi.fn(),
       cancelDownload: null as (() => void) | null,
     };
 
-    spyOn(requireValueForTest(core.service).asset, 'downloadAsset').mockReturnValue({
-      cancel: fn(),
+    vi.spyOn(requireValueForTest(core.service).asset, 'downloadAsset').mockReturnValue({
+      cancel: vi.fn(),
       response: Promise.resolve({buffer: mockBuffer, mimeType: mockMimeType}),
     });
 
@@ -215,12 +217,12 @@ describe('AssetRepository', () => {
       otrKey: undefined as Uint8Array | undefined,
       sha256: undefined as Uint8Array | undefined,
       urlData: {key: 'test-key', token: 'test-token'},
-      updateProgress: fn(),
+      updateProgress: vi.fn(),
       cancelDownload: null as (() => void) | null,
     };
 
-    spyOn(requireValueForTest(core.service).asset, 'downloadRawAsset').mockReturnValue({
-      cancel: fn(),
+    vi.spyOn(requireValueForTest(core.service).asset, 'downloadRawAsset').mockReturnValue({
+      cancel: vi.fn(),
       response: Promise.resolve({buffer: mockBuffer, mimeType: mockMimeType}),
     });
 
@@ -240,12 +242,12 @@ describe('AssetRepository', () => {
       otrKey: new Uint8Array([1, 2, 3, 4]),
       sha256: new Uint8Array([5, 6, 7, 8]),
       urlData: {key: 'test-key', token: 'test-token'},
-      updateProgress: fn(),
+      updateProgress: vi.fn(),
       cancelDownload: null as (() => void) | null,
     };
 
-    spyOn(requireValueForTest(core.service).asset, 'downloadAsset').mockReturnValue({
-      cancel: fn(),
+    vi.spyOn(requireValueForTest(core.service).asset, 'downloadAsset').mockReturnValue({
+      cancel: vi.fn(),
       response: Promise.reject(new Error('Asset not found: 404')),
     });
 

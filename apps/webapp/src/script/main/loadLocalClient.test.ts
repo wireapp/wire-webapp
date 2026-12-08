@@ -19,7 +19,7 @@
 
 import '../../../test/runnerFixtures/loadLocalClient.mocks';
 
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import {AxiosError} from 'axios';
 import {Dexie} from 'dexie';
 import {Maybe, result, task} from 'true-myth';
@@ -35,7 +35,7 @@ import type {Logger} from '../logger/logger';
 import {loadLocalClient} from './loadLocalClient';
 
 function createLogger(): Logger {
-  return {error: fn()} as unknown as Logger;
+  return {error: vi.fn()} as unknown as Logger;
 }
 
 describe('loadLocalClient', () => {

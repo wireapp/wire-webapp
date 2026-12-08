@@ -21,6 +21,7 @@ import {spawnSync} from 'node:child_process';
 import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {delimiter, dirname, join, resolve} from 'node:path';
+import {describe, expect, it} from 'vitest';
 
 const bundledBuildRecipes = 'package-server-public: build-server-bundle build-webapp-public';
 const historicalBuildRecipes =

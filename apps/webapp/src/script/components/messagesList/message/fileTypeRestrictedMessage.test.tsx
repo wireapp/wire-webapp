@@ -17,7 +17,7 @@
  *
  */
 
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 
 import {render} from '@testing-library/react';
 
@@ -30,6 +30,7 @@ import {
 import {setStrings, translate} from '../../../util/localizerUtil/translate';
 
 import {FileTypeRestrictedMessage} from './fileTypeRestrictedMessage';
+import {describe, expect, it} from 'vitest';
 
 const translationRootProviderWrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate}));
 

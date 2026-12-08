@@ -17,11 +17,9 @@
  *
  */
 
+import {vi} from 'vitest';
+
 import type {ReactElement} from 'react';
-
-type VitestMockingApi = typeof import('vitest').vi;
-
-const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: VitestMockingApi}).vi;
 
 type AvatarMockModule = {
   readonly AVATAR_SIZE: {readonly X_LARGE: string};
@@ -39,10 +37,4 @@ function createAvatarMock(): AvatarMockModule {
   };
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/components/avatar/avatar', createAvatarMock);
-} else if (vitestMockingApi !== undefined) {
-  vitestMockingApi.doMock('../../src/script/components/avatar/avatar', createAvatarMock);
-} else {
-  throw new Error('Expected Jest or Vitest to register the avatar mock');
-}
+vi.doMock('../../src/script/components/avatar/avatar', createAvatarMock);

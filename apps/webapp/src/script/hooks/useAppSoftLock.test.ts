@@ -18,8 +18,7 @@
  */
 
 import {renderHook, waitFor} from '@testing-library/react';
-import {fn, resetAllMocks} from '@vitest/spy';
-import type {Mock} from '@vitest/spy';
+import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import '../../../test/runnerFixtures/useAppSoftLock.mocks';
 
@@ -35,20 +34,20 @@ const isFreshMLSSelfClientMock = isFreshMLSSelfClient as Mock<typeof isFreshMLSS
 const E2EIHandlerMock = E2EIHandler as unknown as {readonly getInstance: Mock<typeof E2EIHandler.getInstance>};
 
 describe('useAppSoftLock', () => {
-  const callingRepository = {setSoftLock: fn()} as unknown as CallingRepository;
-  const notificationRepository = {setSoftLock: fn()} as unknown as NotificationRepository;
+  const callingRepository = {setSoftLock: vi.fn()} as unknown as CallingRepository;
+  const notificationRepository = {setSoftLock: vi.fn()} as unknown as NotificationRepository;
 
   beforeEach(() => {
-    resetAllMocks();
+    vi.resetAllMocks();
   });
 
   it('should not do anything if e2ei is not enabled', () => {
     E2EIHandlerMock.getInstance.mockReturnValue({
-      isE2EIEnabled: fn(() => {
+      isE2EIEnabled: vi.fn(() => {
         return false;
       }),
-      on: fn(),
-      off: fn(),
+      on: vi.fn(),
+      off: vi.fn(),
     } as any);
     const {result} = renderHook(() => {
       return useAppSoftLock(callingRepository, notificationRepository);
@@ -60,13 +59,13 @@ describe('useAppSoftLock', () => {
 
   it('should set soft lock to true if the user has used up the entire grace period', async () => {
     E2EIHandlerMock.getInstance.mockReturnValue({
-      isE2EIEnabled: fn(() => {
+      isE2EIEnabled: vi.fn(() => {
         return true;
       }),
-      on: fn((eventName, callback) => {
+      on: vi.fn((eventName, callback) => {
         return callback({status: 'locked'});
       }),
-      off: fn(),
+      off: vi.fn(),
     } as any);
 
     const {result} = renderHook(() => {
@@ -83,13 +82,13 @@ describe('useAppSoftLock', () => {
   it('should set softLock if the device is a fresh new device', async () => {
     isFreshMLSSelfClientMock.mockResolvedValue(true);
     E2EIHandlerMock.getInstance.mockReturnValue({
-      isE2EIEnabled: fn(() => {
+      isE2EIEnabled: vi.fn(() => {
         return true;
       }),
-      on: fn((eventName, callback) => {
+      on: vi.fn((eventName, callback) => {
         return callback({status: 'valid'});
       }),
-      off: fn(),
+      off: vi.fn(),
     } as any);
 
     const {result} = renderHook(() => {

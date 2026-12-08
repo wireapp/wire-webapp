@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import React from 'react';
 
@@ -43,13 +43,13 @@ const rootProviderWrapper = createRootProviderWrapperForTest(
 function createMessageReactionsTestProps(): MessageReactionsProps {
   return {
     translate: translateForTest,
-    handleReactionClick: fn(),
+    handleReactionClick: vi.fn(),
     messageFocusedTabIndex: 0,
     currentMsgActionName: '',
-    toggleActiveMenu: fn(),
-    handleKeyDown: fn(),
-    handleCurrentMsgAction: fn(),
-    resetActionMenuStates: fn(),
+    toggleActiveMenu: vi.fn(),
+    handleKeyDown: vi.fn(),
+    handleCurrentMsgAction: vi.fn(),
+    resetActionMenuStates: vi.fn(),
     wrapperRef: React.createRef<HTMLDivElement>(),
   };
 }

@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, spyOn, type Mock} from '@vitest/spy';
+import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import '../../../../../../test/runnerFixtures/conversationsList.mocks';
 
@@ -83,11 +83,11 @@ describe('ConversationsList', () => {
     } as CallState;
     currentFocus = '';
     currentFolder = {} as ConversationLabel;
-    resetConversationFocus = fn();
-    handleArrowKeyDown = fn(() => {
-      return fn();
+    resetConversationFocus = vi.fn();
+    handleArrowKeyDown = vi.fn(() => {
+      return vi.fn();
     });
-    clearSearchFilter = fn();
+    clearSearchFilter = vi.fn();
     useSidebarStore.setState({currentTab: SidebarTabs.RECENT});
   });
 
@@ -151,8 +151,8 @@ describe('ConversationsList', () => {
     expect(buttonFor(conversations[0])).toHaveAttribute('tabindex', '0');
 
     const previousArrowHandler = handleArrowKeyDown;
-    handleArrowKeyDown = fn(() => {
-      return fn();
+    handleArrowKeyDown = vi.fn(() => {
+      return vi.fn();
     });
     currentFocus = conversations[1].id;
     rerender(renderList());
@@ -173,9 +173,9 @@ describe('ConversationsList', () => {
     const userNames = ['Alice', 'Bob', 'Charlie'];
     const conversations = userNames.map(create1to1Conversation);
 
-    const getBoundingClientRect = spyOn(window.Element.prototype, 'getBoundingClientRect').mockReturnValue(
-      new DOMRect(0, 0, 1000, 1000),
-    );
+    const getBoundingClientRect = vi
+      .spyOn(window.Element.prototype, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(0, 0, 1000, 1000));
     try {
       const {findByText} = renderComponent(conversations);
 

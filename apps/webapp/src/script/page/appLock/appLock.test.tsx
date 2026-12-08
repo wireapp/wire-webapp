@@ -18,7 +18,7 @@
  */
 
 import {act, render} from '@testing-library/react';
-import {spyOn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 
 import {FEATURE_STATUS} from '../../apiClient/team/feature/featureList.types';
 import {amplify} from 'amplify';
@@ -84,7 +84,7 @@ const createTeamState = ({
   status?: string;
 } = {}): TeamState => {
   const teamState = new TeamState();
-  spyOn(teamState, 'isTeam').mockImplementation(
+  vi.spyOn(teamState, 'isTeam').mockImplementation(
     ko.pureComputed(() => {
       return true;
     }),
@@ -98,7 +98,7 @@ const createTeamState = ({
       status,
     },
   };
-  spyOn(teamState, 'teamFeatures').mockImplementation(ko.observable(teamFeatures));
+  vi.spyOn(teamState, 'teamFeatures').mockImplementation(ko.observable(teamFeatures));
   return teamState;
 };
 
@@ -214,7 +214,7 @@ describe('AppLock', () => {
       const appLockRepository = createAppLockRepository(appLockState);
       appLockState.hasPassphrase(true);
       appLockState.isActivatedInPreferences(true);
-      spyOn(document, 'querySelector').mockReturnValue(document.createElement('div'));
+      vi.spyOn(document, 'querySelector').mockReturnValue(document.createElement('div'));
 
       const props = {
         appLockRepository,
@@ -233,7 +233,7 @@ describe('AppLock', () => {
       const appLockRepository = createAppLockRepository(appLockState);
       appLockState.hasPassphrase(false);
       appLockState.isActivatedInPreferences(true);
-      spyOn(document, 'querySelector').mockReturnValue(document.createElement('div'));
+      vi.spyOn(document, 'querySelector').mockReturnValue(document.createElement('div'));
 
       const props = {
         appLockRepository,
@@ -255,7 +255,7 @@ describe('AppLock', () => {
       const appLockState = createAppLockState(createTeamState({enforceAppLock: true, status: 'enabled'}));
       const appLockRepository = createAppLockRepository(appLockState);
       appLockState.hasPassphrase(false);
-      spyOn(document, 'querySelector').mockReturnValue(document.createElement('div'));
+      vi.spyOn(document, 'querySelector').mockReturnValue(document.createElement('div'));
 
       const props = {
         appLockRepository,
@@ -279,7 +279,7 @@ describe('AppLock', () => {
     const appLockRepository = createAppLockRepository(appLockState);
     appLockState.hasPassphrase(true);
     appLockState.isActivatedInPreferences(true);
-    spyOn(document, 'querySelector').mockReturnValue(document.createElement('div'));
+    vi.spyOn(document, 'querySelector').mockReturnValue(document.createElement('div'));
 
     const props = {
       appLockRepository,

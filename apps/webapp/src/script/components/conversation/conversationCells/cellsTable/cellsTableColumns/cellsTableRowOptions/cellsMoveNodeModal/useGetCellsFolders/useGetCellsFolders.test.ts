@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {act, cleanup, renderHook, waitFor, type RenderHookResult} from '@testing-library/react';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
@@ -50,7 +50,7 @@ describe('useGetCellsFolders', () => {
       Path: 'wire-cells-web/destination',
     } as RestNode;
     cellsRepository = {
-      getAllNodes: fn().mockResolvedValue({Nodes: [folderNode]}),
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: [folderNode]}),
     };
     clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();

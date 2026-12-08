@@ -24,6 +24,7 @@ import {Text} from '../../../../src/script/repositories/entity/message/text';
 import {StatusType} from '../../../../src/script/message/statusType';
 import {translate} from '../../../../src/script/util/localizerUtil/translate';
 import {translateForTest} from '../../../../src/script/util/test/translateForTest';
+import {beforeEach, describe, expect, it} from 'vitest';
 
 describe('Message Entities', () => {
   let message_et = null;

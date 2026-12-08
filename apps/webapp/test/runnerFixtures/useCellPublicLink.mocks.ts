@@ -16,11 +16,10 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+
+import {vi} from 'vitest';
+
 export {};
-
-type VitestMockingApi = typeof import('vitest').vi;
-
-const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: VitestMockingApi}).vi;
 
 function createCellsConfigurationMock(): {readonly Config: {getConfig: () => {CELLS_PYDIO_URL: string}}} {
   return {
@@ -32,10 +31,4 @@ function createCellsConfigurationMock(): {readonly Config: {getConfig: () => {CE
   };
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/config', createCellsConfigurationMock);
-} else if (vitestMockingApi !== undefined) {
-  vitestMockingApi.doMock('../../src/script/config', createCellsConfigurationMock);
-} else {
-  throw new Error('Expected Jest or Vitest to register the Cells configuration mock');
-}
+vi.doMock('../../src/script/config', createCellsConfigurationMock);

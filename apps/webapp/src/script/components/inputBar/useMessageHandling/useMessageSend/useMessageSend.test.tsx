@@ -9,7 +9,7 @@
  */
 
 import {act, cleanup, renderHook} from '@testing-library/react';
-import {fn, spyOn, type Mock, type MockInstance} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, type Mock, type MockInstance, vi} from 'vitest';
 
 import {FileWithPreview, useFileUploadState} from '../../../conversation/useFilesUploadState/useFilesUploadState';
 import {Config} from '../../../../config';
@@ -66,24 +66,24 @@ type CreatePropsResult = {
 const createProps = (overrides: Record<string, unknown> = {}): CreatePropsResult => {
   return {
     replyMessageEntity: null,
-    eventRepository: {eventService: {loadEvent: fn()}} as never,
-    messageRepository: {sendTextWithLinkPreview: fn()} as never,
+    eventRepository: {eventService: {loadEvent: vi.fn()}} as never,
+    messageRepository: {sendTextWithLinkPreview: vi.fn()} as never,
     conversation: {
       id: conversationId,
       mlsVerificationState: () => {
         return 'unverified';
       },
     } as never,
-    conversationRepository: {refreshMLSConversationVerificationState: fn()} as never,
-    cellsRepository: {promoteNodeDraft: fn().mockResolvedValue(undefined)} as never,
-    draftState: {reset: fn()},
-    cancelMessageEditing: fn(),
-    cancelMessageReply: fn(),
+    conversationRepository: {refreshMLSConversationVerificationState: vi.fn()} as never,
+    cellsRepository: {promoteNodeDraft: vi.fn().mockResolvedValue(undefined)} as never,
+    draftState: {reset: vi.fn()},
+    cancelMessageEditing: vi.fn(),
+    cancelMessageReply: vi.fn(),
     editedMessage: undefined,
-    replyMessageCallback: fn(),
+    replyMessageCallback: vi.fn(),
     editorRef: {current: null},
     pastedFile: null,
-    sendPastedFile: fn(),
+    sendPastedFile: vi.fn(),
     messageContent: {text: 'hello', mentions: []},
     translate: ((key: string) => {
       return key;
@@ -103,8 +103,9 @@ describe('useMessageSend', () => {
     appNotificationTimeoutCompletions = new Set();
     const notificationWindow: Window = window;
     const originalWindowSetTimeout = notificationWindow.setTimeout.bind(notificationWindow);
-    appNotificationTimeoutSpy = spyOn(notificationWindow, 'setTimeout').mockImplementation(
-      (handler, timeout, ...argumentsList) => {
+    appNotificationTimeoutSpy = vi
+      .spyOn(notificationWindow, 'setTimeout')
+      .mockImplementation((handler, timeout, ...argumentsList) => {
         if (timeout !== appNotificationDelayMilliseconds) {
           return originalWindowSetTimeout(handler, timeout, ...argumentsList);
         }
@@ -128,13 +129,12 @@ describe('useMessageSend', () => {
             completion.resolve();
           }
         }, timeout);
-      },
-    );
+      });
     notificationContainer = document.createElement('div');
     notificationContainer.id = 'app-notification';
     document.body.appendChild(notificationContainer);
     useFileUploadState.getState().clearAll({conversationId});
-    configSpy = spyOn(Config, 'getConfig').mockReturnValue({
+    configSpy = vi.spyOn(Config, 'getConfig').mockReturnValue({
       FEATURE: {ENABLE_CELLS: true},
       MAXIMUM_MESSAGE_LENGTH: 1000,
     } as never);
@@ -173,10 +173,10 @@ describe('useMessageSend', () => {
   });
 
   it('publishes every ready draft before sending text with preserved attachment metadata', async () => {
-    const sendTextWithLinkPreview = fn();
+    const sendTextWithLinkPreview = vi.fn();
     const publication = createDeferred<void>();
     const publicationStarted = createDeferred<void>();
-    const promoteNodeDraft = fn().mockImplementation(() => {
+    const promoteNodeDraft = vi.fn().mockImplementation(() => {
       publicationStarted.resolve();
 
       return publication.promise;
@@ -236,8 +236,8 @@ describe('useMessageSend', () => {
   });
 
   it('returns publication failures without sending or clearing retryable files', async () => {
-    const sendTextWithLinkPreview = fn();
-    const promoteNodeDraft = fn().mockRejectedValue(new Error('publication failed'));
+    const sendTextWithLinkPreview = vi.fn();
+    const promoteNodeDraft = vi.fn().mockRejectedValue(new Error('publication failed'));
     const file = createFile('failed');
     useFileUploadState.getState().addFiles({conversationId, files: [file]});
     const {result} = renderHook(() => {
@@ -259,7 +259,7 @@ describe('useMessageSend', () => {
   });
 
   it('preserves image, audio, and video attachment metadata', async () => {
-    const sendTextWithLinkPreview = fn();
+    const sendTextWithLinkPreview = vi.fn();
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const file = createFile('media', 'success', {
       audio: {durationInMillis: 3},
@@ -291,7 +291,7 @@ describe('useMessageSend', () => {
   });
 
   it('sends text without attachments when no files are selected', async () => {
-    const sendTextWithLinkPreview = fn();
+    const sendTextWithLinkPreview = vi.fn();
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const {result} = renderHook(() => {
       return useMessageSend(createProps({messageRepository: {sendTextWithLinkPreview} as never, fireAndForgetInvoker}));
@@ -309,8 +309,8 @@ describe('useMessageSend', () => {
 
   it('deletes an edited message when existing whitespace normalization produces empty text', async () => {
     const editedMessage = {id: 'edited-message'};
-    const deleteMessageForEveryone = fn().mockResolvedValue(undefined);
-    const sendMessageEdit = fn().mockResolvedValue(undefined);
+    const deleteMessageForEveryone = vi.fn().mockResolvedValue(undefined);
+    const sendMessageEdit = vi.fn().mockResolvedValue(undefined);
     const {result} = renderHook(() => {
       return useMessageSend(
         createProps({
@@ -332,13 +332,13 @@ describe('useMessageSend', () => {
   it('keeps message edits fire-and-forget while resetting the composer', async () => {
     const editCompletion = createDeferred<void>();
     const editStarted = createDeferred<void>();
-    const sendMessageEdit = fn().mockImplementation(() => {
+    const sendMessageEdit = vi.fn().mockImplementation(() => {
       editStarted.resolve();
 
       return editCompletion.promise;
     });
-    const draftReset = fn();
-    const cancelMessageReply = fn();
+    const draftReset = vi.fn();
+    const cancelMessageReply = vi.fn();
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const {result} = renderHook(() => {
       return useMessageSend(
@@ -383,10 +383,10 @@ describe('useMessageSend', () => {
   });
 
   it('keeps empty reply identifiers when creating the outgoing quote', async () => {
-    const loadEvent = fn().mockResolvedValue({id: ''});
-    const sendTextWithLinkPreview = fn();
+    const loadEvent = vi.fn().mockResolvedValue({id: ''});
+    const sendTextWithLinkPreview = vi.fn();
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
-    const hashEvent = spyOn(MessageHasher, 'hashEvent').mockResolvedValue(new ArrayBuffer(0));
+    const hashEvent = vi.spyOn(MessageHasher, 'hashEvent').mockResolvedValue(new ArrayBuffer(0));
     const {result} = renderHook(() => {
       return useMessageSend(
         createProps({

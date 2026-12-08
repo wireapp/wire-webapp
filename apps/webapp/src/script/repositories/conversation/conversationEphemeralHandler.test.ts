@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 
 import {ContentMessage} from '../entity/message/contentMessage';
 import {Text} from '../entity/message/text';
@@ -40,7 +40,7 @@ describe('ConversationEphemeralHandler', () => {
     const {expiration, isRetained, isTracked} = options;
     const message = new ContentMessage('timed-message', translateForTest);
     message.ephemeral_expires(expiration);
-    const onMessageTimeout = fn();
+    const onMessageTimeout = vi.fn();
     const ephemeralHandler = new ConversationEphemeralHandler(
       {} as EventService,
       {onMessageTimeout},
@@ -66,7 +66,7 @@ describe('ConversationEphemeralHandler', () => {
     message.user(selfUser);
     message.assets([new Text('text-asset', 'Test Message')]);
     message.ephemeral_expires('0');
-    const onMessageTimeout = fn();
+    const onMessageTimeout = vi.fn();
     const ephemeralHandler = new ConversationEphemeralHandler(
       {} as EventService,
       {onMessageTimeout},

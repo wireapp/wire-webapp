@@ -34,6 +34,7 @@ import {ListItemTabIndentationPlugin} from '../listIndentationPlugin/listIndenta
 import {markdownTransformers} from '../../utils/markdownTransformers';
 
 import {ListMaxIndentLevelPlugin} from './listMaxIndentLevelPlugin';
+import {describe, expect, it} from 'vitest';
 
 type EditorCapturePluginProps = {
   readonly onReady: (editor: LexicalEditor) => void;

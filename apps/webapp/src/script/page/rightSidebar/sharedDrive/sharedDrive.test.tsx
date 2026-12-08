@@ -19,7 +19,7 @@
 
 import {render} from '@testing-library/react';
 
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 
 import {SharedDrive} from './sharedDrive';
 
@@ -67,7 +67,7 @@ describe('SharedDrive', () => {
     conversation.participating_user_ets([editor, viewer]);
 
     const {getAllByText, getByTestId, getByText} = render(
-      <SharedDrive activeConversation={conversation} onBack={fn()} onClose={fn()} />,
+      <SharedDrive activeConversation={conversation} onBack={vi.fn()} onClose={vi.fn()} />,
       {wrapper: rootProviderWrapper},
     );
 
@@ -87,7 +87,7 @@ describe('SharedDrive', () => {
     conversation.teamId = 'conversation-team';
     conversation.selfUser(createUser({id: 'self-user', name: 'Self user', teamId: 'conversation-team'}));
 
-    const view = render(<SharedDrive activeConversation={conversation} onBack={fn()} onClose={fn()} />, {
+    const view = render(<SharedDrive activeConversation={conversation} onBack={vi.fn()} onClose={vi.fn()} />, {
       wrapper: offboardingRootProviderWrapper,
     });
 
@@ -102,7 +102,7 @@ describe('SharedDrive', () => {
     conversation.teamId = 'conversation-team';
     conversation.selfUser(createUser({id: 'self-user', name: 'Self user', teamId: 'conversation-team'}));
 
-    const view = render(<SharedDrive activeConversation={conversation} onBack={fn()} onClose={fn()} />, {
+    const view = render(<SharedDrive activeConversation={conversation} onBack={vi.fn()} onClose={vi.fn()} />, {
       wrapper: rootProviderWrapper,
     });
 
@@ -116,7 +116,7 @@ describe('SharedDrive', () => {
     conversation.selfUser(createUser({id: 'self-user', name: 'Self user', teamId: 'team-a'}));
     conversation.participating_user_ets([createUser({id: 'editor', name: 'Team B editor', teamId: 'team-b'})]);
 
-    const view = render(<SharedDrive activeConversation={conversation} onBack={fn()} onClose={fn()} />, {
+    const view = render(<SharedDrive activeConversation={conversation} onBack={vi.fn()} onClose={vi.fn()} />, {
       wrapper: offboardingRootProviderWrapper,
     });
 
@@ -130,7 +130,7 @@ describe('SharedDrive', () => {
     participant.username('long-participant-handle');
     conversation.participating_user_ets([participant]);
 
-    const {getByText} = render(<SharedDrive activeConversation={conversation} onBack={fn()} onClose={fn()} />, {
+    const {getByText} = render(<SharedDrive activeConversation={conversation} onBack={vi.fn()} onClose={vi.fn()} />, {
       wrapper: rootProviderWrapper,
     });
 
@@ -148,7 +148,7 @@ describe('SharedDrive', () => {
     service.type = UserType.BOT;
     conversation.participating_user_ets([app, service]);
 
-    const {queryByText} = render(<SharedDrive activeConversation={conversation} onBack={fn()} onClose={fn()} />, {
+    const {queryByText} = render(<SharedDrive activeConversation={conversation} onBack={vi.fn()} onClose={vi.fn()} />, {
       wrapper: rootProviderWrapper,
     });
 

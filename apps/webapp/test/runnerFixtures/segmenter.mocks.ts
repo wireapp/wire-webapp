@@ -17,24 +17,22 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import type {VideoFilter} from '../../src/script/repositories/media/backgroundEffects/pipe/filter';
 import type {WebGLRenderer} from '../../src/script/repositories/media/backgroundEffects/pipe/renderer';
 
-declare const vi: typeof import('vitest').vi;
-
 function createClockMockModule(): Readonly<Record<string, unknown>> {
   return {
-    createClock: fn(() => {
+    createClock: vi.fn(() => {
       return {
-        setTimeout: fn((callback: () => void) => {
+        setTimeout: vi.fn((callback: () => void) => {
           callback();
           return 1;
         }),
-        clearTimeout: fn(),
-        setInterval: fn(),
-        clearInterval: fn(),
+        clearTimeout: vi.fn(),
+        setInterval: vi.fn(),
+        clearInterval: vi.fn(),
         currentUnixEpochMilliseconds: 0,
         currentDate: new Date(0),
       };
@@ -44,15 +42,15 @@ function createClockMockModule(): Readonly<Record<string, unknown>> {
 
 function createRendererMockModule(): Readonly<Record<string, unknown>> {
   return {
-    WebGLRenderer: fn(function createWebGLRenderer(): Pick<
+    WebGLRenderer: vi.fn(function createWebGLRenderer(): Pick<
       WebGLRenderer,
       'renderWithNewMasks' | 'renderWithPreviousMask' | 'renderPassthrough' | 'close'
     > {
       return {
-        renderWithNewMasks: fn(),
-        renderWithPreviousMask: fn(),
-        renderPassthrough: fn(),
-        close: fn(),
+        renderWithNewMasks: vi.fn(),
+        renderWithPreviousMask: vi.fn(),
+        renderPassthrough: vi.fn(),
+        close: vi.fn(),
       };
     }),
   };
@@ -61,14 +59,14 @@ function createRendererMockModule(): Readonly<Record<string, unknown>> {
 function createTasksVisionMockModule(): Readonly<Record<string, unknown>> {
   return {
     FilesetResolver: {
-      forVisionTasks: fn().mockResolvedValue({}),
+      forVisionTasks: vi.fn().mockResolvedValue({}),
     },
     ImageSegmenter: {
-      createFromOptions: fn(async () => {
+      createFromOptions: vi.fn(async () => {
         return {
-          close: fn(),
-          setOptions: fn(),
-          segmentForVideo: fn(),
+          close: vi.fn(),
+          setOptions: vi.fn(),
+          segmentForVideo: vi.fn(),
         };
       }),
     },
@@ -77,10 +75,10 @@ function createTasksVisionMockModule(): Readonly<Record<string, unknown>> {
 
 function createFilterMockModule(): Readonly<Record<string, unknown>> {
   return {
-    VideoFilter: fn(function createVideoFilter(): Pick<VideoFilter, 'render' | 'destroy'> {
+    VideoFilter: vi.fn(function createVideoFilter(): Pick<VideoFilter, 'render' | 'destroy'> {
       return {
-        render: fn(),
-        destroy: fn(),
+        render: vi.fn(),
+        destroy: vi.fn(),
       };
     }),
   };
@@ -88,12 +86,12 @@ function createFilterMockModule(): Readonly<Record<string, unknown>> {
 
 function createLoggerMockModule(): Readonly<Record<string, unknown>> {
   return {
-    getSafeLogger: fn(() => {
+    getSafeLogger: vi.fn(() => {
       return {
-        log: fn(),
-        info: fn(),
-        warn: fn(),
-        error: fn(),
+        log: vi.fn(),
+        info: vi.fn(),
+        warn: vi.fn(),
+        error: vi.fn(),
       };
     }),
   };
@@ -101,30 +99,21 @@ function createLoggerMockModule(): Readonly<Record<string, unknown>> {
 
 function createMetricsMockModule(): Readonly<Record<string, unknown>> {
   return {
-    createMetricsWindow: fn(() => {
+    createMetricsWindow: vi.fn(() => {
       return {};
     }),
-    pushMetricsSample: fn(),
-    buildMetrics: fn(() => {
+    pushMetricsSample: vi.fn(),
+    buildMetrics: vi.fn(() => {
       return {};
     }),
   };
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('@enormora/clock/clock', createClockMockModule);
-  jest.doMock('../../src/script/repositories/media/backgroundEffects/pipe/renderer', createRendererMockModule);
-  jest.doMock('@mediapipe/tasks-vision', createTasksVisionMockModule);
-  jest.doMock('../../src/script/repositories/media/backgroundEffects/pipe/filter', createFilterMockModule);
-  jest.doMock('../../src/script/repositories/media/backgroundEffects/helper/logger', createLoggerMockModule);
-  jest.doMock('../../src/script/repositories/media/backgroundEffects/helper/metrics', createMetricsMockModule);
-} else {
-  vi.doMock('@enormora/clock/clock', createClockMockModule);
-  vi.doMock('../../src/script/repositories/media/backgroundEffects/pipe/renderer', createRendererMockModule);
-  vi.doMock('@mediapipe/tasks-vision', createTasksVisionMockModule);
-  vi.doMock('../../src/script/repositories/media/backgroundEffects/pipe/filter', createFilterMockModule);
-  vi.doMock('../../src/script/repositories/media/backgroundEffects/helper/logger', createLoggerMockModule);
-  vi.doMock('../../src/script/repositories/media/backgroundEffects/helper/metrics', createMetricsMockModule);
-}
+vi.doMock('@enormora/clock/clock', createClockMockModule);
+vi.doMock('../../src/script/repositories/media/backgroundEffects/pipe/renderer', createRendererMockModule);
+vi.doMock('@mediapipe/tasks-vision', createTasksVisionMockModule);
+vi.doMock('../../src/script/repositories/media/backgroundEffects/pipe/filter', createFilterMockModule);
+vi.doMock('../../src/script/repositories/media/backgroundEffects/helper/logger', createLoggerMockModule);
+vi.doMock('../../src/script/repositories/media/backgroundEffects/helper/metrics', createMetricsMockModule);
 
 export {};

@@ -18,6 +18,7 @@
  */
 
 import {AccessTokenType, parseAccessToken, parseValue} from './parseAccessToken';
+import {describe, expect, it} from 'vitest';
 
 describe('parseValue', () => {
   it('parses a value from a key/value string', () => {

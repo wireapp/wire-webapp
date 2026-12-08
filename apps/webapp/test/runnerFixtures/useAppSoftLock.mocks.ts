@@ -17,34 +17,22 @@
  *
  */
 
-import {fn} from '@vitest/spy';
-import type {Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import type {E2EIHandler} from '../../src/script/e2eIdentity/e2eIdentityEnrollment';
 import type {isFreshMLSSelfClient} from '../../src/script/e2eIdentity/e2eIdentityVerification';
 
-type VitestMockingApi = typeof import('vitest').vi;
-
-const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: VitestMockingApi}).vi;
-
 function createE2EIEnrollmentMock(): {
   readonly E2EIHandler: {readonly getInstance: Mock<typeof E2EIHandler.getInstance>};
 } {
-  return {E2EIHandler: {getInstance: fn<typeof E2EIHandler.getInstance>()}};
+  return {E2EIHandler: {getInstance: vi.fn<typeof E2EIHandler.getInstance>()}};
 }
 
 function createE2EIVerificationMock(): {
   readonly isFreshMLSSelfClient: Mock<typeof isFreshMLSSelfClient>;
 } {
-  return {isFreshMLSSelfClient: fn<typeof isFreshMLSSelfClient>()};
+  return {isFreshMLSSelfClient: vi.fn<typeof isFreshMLSSelfClient>()};
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/e2eIdentity/e2eIdentityEnrollment', createE2EIEnrollmentMock);
-  jest.doMock('../../src/script/e2eIdentity/e2eIdentityVerification', createE2EIVerificationMock);
-} else if (vitestMockingApi !== undefined) {
-  vitestMockingApi.doMock('../../src/script/e2eIdentity/e2eIdentityEnrollment', createE2EIEnrollmentMock);
-  vitestMockingApi.doMock('../../src/script/e2eIdentity/e2eIdentityVerification', createE2EIVerificationMock);
-} else {
-  throw new Error('Expected Jest or Vitest to register the app soft lock mocks');
-}
+vi.doMock('../../src/script/e2eIdentity/e2eIdentityEnrollment', createE2EIEnrollmentMock);
+vi.doMock('../../src/script/e2eIdentity/e2eIdentityVerification', createE2EIVerificationMock);

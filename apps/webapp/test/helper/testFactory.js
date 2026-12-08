@@ -66,16 +66,22 @@ import {UserService} from '../../src/script/repositories/user/userService';
 import {UserState} from '../../src/script/repositories/user/userState';
 import {serverTimeHandler} from '../../src/script/time/serverTimeHandler';
 import {translate} from '../../src/script/util/localizerUtil/translate';
+import {WebAppEvents} from '../../src/script/webAppEvents';
 
 import {entities} from '../api/payloads';
 import {MediaStreamHandler} from '../../src/script/repositories/media/mediaStreamHandler';
 import {MediaDevicesHandler} from '../../src/script/repositories/media/mediaDevicesHandler';
 import {MediaConstraintsHandler} from '../../src/script/repositories/media/mediaConstraintsHandler';
 import {BackgroundEffectsHandler} from '../../src/script/repositories/media/backgroundEffectsHandler';
+import {captureAmplifySubscriptionsForTest} from './captureAmplifySubscriptionsForTest';
 
 export class TestFactory {
   /** @type {APIClient} */
   #apiClient;
+  /** @type {Array<() => void>} */
+  #amplifySubscriptionDisposers = [];
+  /** @type {Array<() => void>} */
+  #conversationJoinListenerDisposers = [];
   #fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
   /** @param {Core | undefined} core */
@@ -117,6 +123,26 @@ export class TestFactory {
   /** @returns {void} */
   dispose() {
     this.#apiClient.dispose();
+    this.#amplifySubscriptionDisposers.forEach(disposeSubscriptions => {
+      disposeSubscriptions();
+    });
+    this.#amplifySubscriptionDisposers.length = 0;
+    this.#conversationJoinListenerDisposers.forEach(disposeListener => {
+      disposeListener();
+    });
+    this.#conversationJoinListenerDisposers.length = 0;
+  }
+
+  /**
+   * @template Value
+   * @param {() => Value} createActor
+   * @returns {Value}
+   */
+  #createActorWithCapturedAmplifySubscriptions(createActor) {
+    const capturedActor = captureAmplifySubscriptionsForTest(createActor);
+    this.#amplifySubscriptionDisposers.push(capturedActor.dispose);
+
+    return capturedActor.value;
   }
 
   /** @returns {void} */
@@ -157,13 +183,11 @@ export class TestFactory {
   async exposeClientActors() {
     const cryptographyRepository = await this.exposeCryptographyActors();
 
-    this.client_service = new ClientService(this.storage_service);
-    this.client_repository = new ClientRepository(
-      this.client_service,
-      cryptographyRepository,
-      translate,
-      new ClientState(),
-    );
+    const clientService = new ClientService(this.storage_service);
+    this.client_service = clientService;
+    this.client_repository = this.#createActorWithCapturedAmplifySubscriptions(() => {
+      return new ClientRepository(clientService, cryptographyRepository, translate, new ClientState());
+    });
 
     const currentClient = new ClientEntity(false, null);
     currentClient.address = '62.96.148.44';
@@ -187,17 +211,21 @@ export class TestFactory {
   async exposeEventActors() {
     const userRepository = await this.exposeUserActors();
 
-    this.event_service = new EventService(this.storage_service);
-    this.notification_service = new NotificationService(this.storage_service);
-    this.conversation_service = new ConversationService(this.event_service);
+    const eventService = new EventService(this.storage_service);
+    const notificationService = new NotificationService(this.storage_service);
+    this.event_service = eventService;
+    this.notification_service = notificationService;
+    this.conversation_service = new ConversationService(eventService);
 
-    this.event_repository = new EventRepository(
-      this.event_service,
-      this.notification_service,
-      serverTimeHandler,
-      this.#fireAndForgetInvoker,
-      userRepository['userState'],
-    );
+    this.event_repository = this.#createActorWithCapturedAmplifySubscriptions(() => {
+      return new EventRepository(
+        eventService,
+        notificationService,
+        serverTimeHandler,
+        this.#fireAndForgetInvoker,
+        userRepository['userState'],
+      );
+    });
 
     return this.event_repository;
   }
@@ -210,13 +238,15 @@ export class TestFactory {
     this.assetRepository = new AssetRepository();
 
     this.connection_service = new ConnectionService();
-    this.user_service = new UserService(this.storage_service);
-    this.propertyRepository = new PropertiesRepository(
+    const userService = new UserService(this.storage_service);
+    this.user_service = userService;
+    const propertyRepository = new PropertiesRepository(
       new PropertiesService(),
       new SelfService(),
       translate,
       this.#fireAndForgetInvoker,
     );
+    this.propertyRepository = propertyRepository;
 
     const userState = new UserState();
     const selfUser = new User('self-id', '', translate);
@@ -224,17 +254,19 @@ export class TestFactory {
     userState.self(selfUser);
     userState.users([selfUser]);
 
-    this.user_repository = new UserRepository(
-      this.user_service,
-      this.assetRepository,
-      new SelfService(),
-      clientRepository,
-      serverTimeHandler,
-      this.propertyRepository,
-      translate,
-      this.#fireAndForgetInvoker,
-      userState,
-    );
+    this.user_repository = this.#createActorWithCapturedAmplifySubscriptions(() => {
+      return new UserRepository(
+        userService,
+        this.assetRepository,
+        new SelfService(),
+        clientRepository,
+        serverTimeHandler,
+        propertyRepository,
+        translate,
+        this.#fireAndForgetInvoker,
+        userState,
+      );
+    });
 
     return this.user_repository;
   }
@@ -244,17 +276,16 @@ export class TestFactory {
    */
   async exposeConnectionActors() {
     const userRepository = await this.exposeUserActors();
-    this.connection_service = new ConnectionService();
-    this.self_service = new SelfService();
-    this.team_service = new TeamService();
+    const connectionService = new ConnectionService();
+    const selfService = new SelfService();
+    const teamService = new TeamService();
+    this.connection_service = connectionService;
+    this.self_service = selfService;
+    this.team_service = teamService;
 
-    this.connection_repository = new ConnectionRepository(
-      this.connection_service,
-      userRepository,
-      this.self_service,
-      this.team_service,
-      translate,
-    );
+    this.connection_repository = this.#createActorWithCapturedAmplifySubscriptions(() => {
+      return new ConnectionRepository(connectionService, userRepository, selfService, teamService, translate);
+    });
 
     return this.connection_repository;
   }
@@ -279,16 +310,18 @@ export class TestFactory {
     }
     this.team_service = new TeamService();
     this.team_service.getAllTeamFeatures = async () => ({});
-    this.team_repository = new TeamRepository(
-      userRepository,
-      this.assetRepository,
-      () => Promise.resolve(),
-      this.team_service,
-      translate,
-      this.#fireAndForgetInvoker,
-      userRepository['userState'],
-      new TeamState(userRepository['userState']),
-    );
+    this.team_repository = this.#createActorWithCapturedAmplifySubscriptions(() => {
+      return new TeamRepository(
+        userRepository,
+        this.assetRepository,
+        () => Promise.resolve(),
+        this.team_service,
+        translate,
+        this.#fireAndForgetInvoker,
+        userRepository['userState'],
+        new TeamState(userRepository['userState']),
+      );
+    });
     return this.team_repository;
   }
 
@@ -301,16 +334,19 @@ export class TestFactory {
     const teamRepository = await this.exposeTeamActors();
     const clientRepository = await this.exposeClientActors();
 
-    this.self_service = new SelfService();
+    const selfService = new SelfService();
+    this.self_service = selfService;
 
-    this.self_repository = new SelfRepository(
-      this.self_service,
-      userRepository,
-      teamRepository,
-      clientRepository,
-      fireAndForgetInvoker,
-      userRepository['userState'],
-    );
+    this.self_repository = this.#createActorWithCapturedAmplifySubscriptions(() => {
+      return new SelfRepository(
+        selfService,
+        userRepository,
+        teamRepository,
+        clientRepository,
+        fireAndForgetInvoker,
+        userRepository['userState'],
+      );
+    });
 
     return this.self_repository;
   }
@@ -327,14 +363,16 @@ export class TestFactory {
     if (this.event_service === undefined) {
       throw new Error('Event service was not initialized');
     }
-    this.conversation_service = new ConversationService(this.event_service);
+    const conversationService = new ConversationService(this.event_service);
+    this.conversation_service = conversationService;
 
-    this.propertyRepository = new PropertiesRepository(
+    const propertyRepository = new PropertiesRepository(
       new PropertiesService(),
       new SelfService(),
       translate,
       this.#fireAndForgetInvoker,
     );
+    this.propertyRepository = propertyRepository;
 
     if (
       this.user_repository === undefined ||
@@ -355,49 +393,62 @@ export class TestFactory {
     const clientState = new ClientState();
     clientState.currentClient = clientEntity;
 
-    this.message_repository = new MessageRepository(
-      /** @returns {ConversationRepository} */
-      function getConversationRepository() {
-        if (testFactory.conversation_repository === undefined) {
-          throw new Error('Conversation repository was not initialized');
-        }
-        return testFactory.conversation_repository;
-      },
-      this.cryptography_repository,
-      eventRepository,
-      this.propertyRepository,
-      serverTimeHandler,
-      userRepository,
-      this.assetRepository,
-      new AudioRepository(),
-      translate,
-      this.#fireAndForgetInvoker,
-      userRepository['userState'],
-      clientState,
-    );
+    this.message_repository = this.#createActorWithCapturedAmplifySubscriptions(() => {
+      return new MessageRepository(
+        /** @returns {ConversationRepository} */
+        function getConversationRepository() {
+          if (testFactory.conversation_repository === undefined) {
+            throw new Error('Conversation repository was not initialized');
+          }
+          return testFactory.conversation_repository;
+        },
+        this.cryptography_repository,
+        eventRepository,
+        propertyRepository,
+        serverTimeHandler,
+        userRepository,
+        this.assetRepository,
+        new AudioRepository(),
+        translate,
+        this.#fireAndForgetInvoker,
+        userRepository['userState'],
+        clientState,
+      );
+    });
     const core = container.resolve(Core);
     /** @type {CallingRepository} */
     const callingRepository = this.calling_repository ?? Object.create(CallingRepository.prototype);
-    this.conversation_repository = new ConversationRepository(
-      this.conversation_service,
-      this.message_repository,
-      connectionRepository,
-      eventRepository,
-      teamRepository,
-      userRepository,
-      selfRepository,
-      this.propertyRepository,
-      callingRepository,
-      serverTimeHandler,
-      translate,
-      {isMarkAsUnreadFeatureEnabled: false},
-      this.#fireAndForgetInvoker,
-      userRepository['userState'],
-      teamRepository['teamState'],
-      conversationState,
-      connectionRepository['connectionState'],
-      core,
-    );
+    this.conversation_repository = this.#createActorWithCapturedAmplifySubscriptions(() => {
+      return new ConversationRepository(
+        conversationService,
+        this.message_repository,
+        connectionRepository,
+        eventRepository,
+        teamRepository,
+        userRepository,
+        selfRepository,
+        propertyRepository,
+        callingRepository,
+        serverTimeHandler,
+        translate,
+        {isMarkAsUnreadFeatureEnabled: false},
+        this.#fireAndForgetInvoker,
+        userRepository['userState'],
+        teamRepository['teamState'],
+        conversationState,
+        connectionRepository['connectionState'],
+        core,
+      );
+    });
+    const capturedConversationRepository = this.conversation_repository;
+    this.#conversationJoinListenerDisposers.push(() => {
+      window.removeEventListener(
+        WebAppEvents.CONVERSATION.JOIN,
+        /** @type {EventListener} */ (
+          /** @type {unknown} */ (capturedConversationRepository['onConversationJoinRequested'])
+        ),
+      );
+    });
 
     return this.conversation_repository;
   }
@@ -420,19 +471,21 @@ export class TestFactory {
     /** @type {BackgroundEffectsHandler} */
     const backgroundEffectsHandler = Object.create(BackgroundEffectsHandler.prototype);
 
-    this.calling_repository = new CallingRepository(
-      this.message_repository,
-      this.event_repository,
-      this.user_repository,
-      mediaStreamHandler,
-      mediaDevicesHandler,
-      serverTimeHandler,
-      backgroundEffectsHandler,
-      translate,
-      this.#fireAndForgetInvoker,
-      undefined,
-      conversationRepository['conversationState'],
-    );
+    this.calling_repository = this.#createActorWithCapturedAmplifySubscriptions(() => {
+      return new CallingRepository(
+        this.message_repository,
+        this.event_repository,
+        this.user_repository,
+        mediaStreamHandler,
+        mediaDevicesHandler,
+        serverTimeHandler,
+        backgroundEffectsHandler,
+        translate,
+        this.#fireAndForgetInvoker,
+        undefined,
+        conversationRepository['conversationState'],
+      );
+    });
 
     return this.calling_repository;
   }

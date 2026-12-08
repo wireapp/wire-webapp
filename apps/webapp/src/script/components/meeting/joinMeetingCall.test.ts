@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
@@ -106,8 +106,8 @@ describe('joinMeetingCall', () => {
   registerCallCanvasContextForTest({afterEach, beforeEach});
 
   it('starts an outgoing call when the meeting conversation is found locally and no incoming call exists', async () => {
-    const startAudio = fn().mockResolvedValue(true);
-    const answer = fn().mockResolvedValue(true);
+    const startAudio = vi.fn().mockResolvedValue(true);
+    const answer = vi.fn().mockResolvedValue(true);
     const deps = createDeps({
       callingViewModel: {
         callActions: {answer, startAudio},
@@ -123,8 +123,8 @@ describe('joinMeetingCall', () => {
 
   it('ensures the MLS group exists locally before starting the call', async () => {
     const conversation = createMeetingConversation();
-    const startAudio = fn().mockResolvedValue(true);
-    const safeEnsureConversationExists = fn(() => {
+    const startAudio = vi.fn().mockResolvedValue(true);
+    const safeEnsureConversationExists = vi.fn(() => {
       return task.resolve(undefined);
     });
 
@@ -141,7 +141,7 @@ describe('joinMeetingCall', () => {
         safeEnsureConversationExists,
       } as unknown as ConversationRepository,
       callingViewModel: {
-        callActions: {answer: fn(), startAudio},
+        callActions: {answer: vi.fn(), startAudio},
       } as unknown as CallingViewModel,
     });
 
@@ -157,7 +157,7 @@ describe('joinMeetingCall', () => {
 
   it('returns joinFailed when ensuring the MLS group fails', async () => {
     const conversation = createMeetingConversation();
-    const startAudio = fn().mockResolvedValue(true);
+    const startAudio = vi.fn().mockResolvedValue(true);
 
     const deps = createDeps({
       conversationState: {
@@ -174,7 +174,7 @@ describe('joinMeetingCall', () => {
         },
       } as unknown as ConversationRepository,
       callingViewModel: {
-        callActions: {answer: fn(), startAudio},
+        callActions: {answer: vi.fn(), startAudio},
       } as unknown as CallingViewModel,
     });
 
@@ -188,8 +188,8 @@ describe('joinMeetingCall', () => {
   it('answers an incoming call when one exists in the meeting conversation', async () => {
     const conversation = createMeetingConversation();
     const incomingCall = createIncomingCall(conversation);
-    const startAudio = fn().mockResolvedValue(true);
-    const answer = fn().mockResolvedValue(true);
+    const startAudio = vi.fn().mockResolvedValue(true);
+    const answer = vi.fn().mockResolvedValue(true);
 
     const deps = createDeps({
       conversationState: {
@@ -216,14 +216,14 @@ describe('joinMeetingCall', () => {
 
   it('fetches the conversation when it is not available locally', async () => {
     const conversation = createMeetingConversation();
-    const startAudio = fn().mockResolvedValue(true);
-    const findConversation = fn(() => {
+    const startAudio = vi.fn().mockResolvedValue(true);
+    const findConversation = vi.fn(() => {
       return undefined;
     });
-    const safeGetConversationById = fn(() => {
+    const safeGetConversationById = vi.fn(() => {
       return task.resolve(conversation);
     });
-    const safeEnsureConversationExists = fn(() => {
+    const safeEnsureConversationExists = vi.fn(() => {
       return task.resolve(undefined);
     });
 
@@ -236,7 +236,7 @@ describe('joinMeetingCall', () => {
         safeEnsureConversationExists,
       } as unknown as ConversationRepository,
       callingViewModel: {
-        callActions: {answer: fn(), startAudio},
+        callActions: {answer: vi.fn(), startAudio},
       } as unknown as CallingViewModel,
     });
 
@@ -276,8 +276,8 @@ describe('joinMeetingCall', () => {
     const deps = createDeps({
       callingViewModel: {
         callActions: {
-          answer: fn(),
-          startAudio: fn().mockResolvedValue(false),
+          answer: vi.fn(),
+          startAudio: vi.fn().mockResolvedValue(false),
         },
       } as unknown as CallingViewModel,
     });
@@ -291,8 +291,8 @@ describe('joinMeetingCall', () => {
     const deps = createDeps({
       callingViewModel: {
         callActions: {
-          answer: fn(),
-          startAudio: fn(async () => {
+          answer: vi.fn(),
+          startAudio: vi.fn(async () => {
             throw new Error('start failed');
           }),
         },
@@ -317,10 +317,10 @@ describe('joinMeetingCall', () => {
       } as unknown as CallingRepository,
       callingViewModel: {
         callActions: {
-          answer: fn(async () => {
+          answer: vi.fn(async () => {
             throw new Error('answer failed');
           }),
-          startAudio: fn(),
+          startAudio: vi.fn(),
         },
       } as unknown as CallingViewModel,
     });

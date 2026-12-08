@@ -28,6 +28,7 @@ import {
 
 import {VerificationBadges} from './verificationBadges';
 import {translateForTest} from '../../../../util/test/translateForTest';
+import {describe, expect, it} from 'vitest';
 
 const rootContextValue = createRootContextValueForTest({translate: translateForTest});
 const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);

@@ -18,7 +18,7 @@
  */
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
-import {spyOn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import {
   FEATURE_KEY,
   FEATURE_STATUS,
@@ -91,7 +91,7 @@ describe('getClientMLSConfig', () => {
     const teamFeatures = createEnabledTeamFeatures();
     const systemCryptoDescriptor = Object.getOwnPropertyDescriptor(window, 'systemCrypto');
     Object.defineProperty(window, 'systemCrypto', {configurable: true, value: undefined});
-    const desktopAppCapability = spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
+    const desktopAppCapability = vi.spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
 
     try {
       expect(getE2EIConfig(teamFeatures)).toBeUndefined();

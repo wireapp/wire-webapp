@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {UserState} from '../user/userState';
 
@@ -29,7 +29,7 @@ import {MEDIA_STREAM_ERROR} from './mediaStreamError';
 describe('MediaStreamHandler', () => {
   let streamHandler: MediaStreamHandler;
   let originalGetUserMedia = window.navigator.mediaDevices.getUserMedia;
-  let getUserMediaMock = fn<typeof originalGetUserMedia>();
+  let getUserMediaMock = vi.fn<typeof originalGetUserMedia>();
   const enhancedAudioConstraints = {
     autoGainControl: true,
     echoCancellation: true,
@@ -49,7 +49,7 @@ describe('MediaStreamHandler', () => {
   });
 
   beforeEach(() => {
-    getUserMediaMock = fn<typeof originalGetUserMedia>();
+    getUserMediaMock = vi.fn<typeof originalGetUserMedia>();
     window.navigator.mediaDevices.getUserMedia = getUserMediaMock;
     streamHandler = new MediaStreamHandler(mediaConstraintsHandler);
   });

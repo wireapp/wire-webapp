@@ -22,6 +22,7 @@ import type {MeetingSeries} from '../types/meetingSeries';
 import {canDeleteMeetingForAll, canDeleteMeetingForMe} from './canDeleteMeeting';
 import {User} from '../../../repositories/entity/user/user';
 import {translateForTest} from '../../../util/test/translateForTest';
+import {describe, expect, it} from 'vitest';
 
 const createSeries = (overrides: Partial<MeetingSeries> = {}): MeetingSeries => {
   return {

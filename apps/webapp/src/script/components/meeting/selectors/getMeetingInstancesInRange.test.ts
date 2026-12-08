@@ -26,6 +26,7 @@ import {
   getMeetingInstancesInRange,
   getNextMeetingInstance,
 } from './getMeetingInstancesInRange';
+import {describe, expect, it} from 'vitest';
 
 const createMeetingSeries = (overrides: Partial<MeetingSeries> & Pick<MeetingSeries, 'recurrence'>): MeetingSeries => {
   return {

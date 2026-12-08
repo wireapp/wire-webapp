@@ -17,6 +17,7 @@
  */
 
 import {wrapMentionsWithTags} from './wrapMentionsWithTags';
+import {describe, expect, it} from 'vitest';
 
 type MentionTagCharacterizationTestCase = {
   readonly description: string;

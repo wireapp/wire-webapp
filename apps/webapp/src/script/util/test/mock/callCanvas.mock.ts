@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 type CallCanvasTestHooks = {
   readonly beforeEach: (callback: () => void) => void;
@@ -32,7 +32,7 @@ export function registerCallCanvasContextForTest(options: CallCanvasTestHooks): 
 
   beforeEach(() => {
     originalGetContext = Object.getOwnPropertyDescriptor(canvasPrototype, 'getContext');
-    const getContext = fn(function getCallCanvasContext(
+    const getContext = vi.fn(function getCallCanvasContext(
       this: HTMLCanvasElement,
       contextId: string,
     ): RenderingContext | null {
@@ -42,7 +42,13 @@ export function registerCallCanvasContextForTest(options: CallCanvasTestHooks): 
 
       canvases.add(this);
 
-      return {imageSmoothingEnabled: false, imageSmoothingQuality: 'low'} as CanvasRenderingContext2D;
+      const context: Pick<CanvasRenderingContext2D, 'clearRect' | 'imageSmoothingEnabled' | 'imageSmoothingQuality'> = {
+        clearRect: vi.fn<CanvasRenderingContext2D['clearRect']>(),
+        imageSmoothingEnabled: false,
+        imageSmoothingQuality: 'low',
+      };
+
+      return context as CanvasRenderingContext2D;
     });
     Object.defineProperty(canvasPrototype, 'getContext', {configurable: true, value: getContext, writable: true});
   });

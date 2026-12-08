@@ -18,7 +18,7 @@
  */
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
-import {fn, type Mock} from '@vitest/spy';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
 import {task} from 'true-myth';
@@ -54,12 +54,12 @@ const createConversation = (): Conversation => {
 };
 
 const createDeps = ({
-  safeGetConversationById = fn().mockReturnValue(task.resolve(createConversation())),
-  leaveConversation = fn().mockResolvedValue(undefined),
-  deleteConversationLocally = fn().mockResolvedValue(undefined),
-  deleteMeeting = fn().mockReturnValue(task.resolve(undefined)),
-  findCall = fn().mockReturnValue(undefined),
-  leaveCall = fn(),
+  safeGetConversationById = vi.fn().mockReturnValue(task.resolve(createConversation())),
+  leaveConversation = vi.fn().mockResolvedValue(undefined),
+  deleteConversationLocally = vi.fn().mockResolvedValue(undefined),
+  deleteMeeting = vi.fn().mockReturnValue(task.resolve(undefined)),
+  findCall = vi.fn().mockReturnValue(undefined),
+  leaveCall = vi.fn(),
 }: {
   safeGetConversationById?: Mock;
   leaveConversation?: Mock;
@@ -108,8 +108,8 @@ const createDeps = ({
 
 describe('deleteMeetingForMe', () => {
   it('leaves the call before leaving the conversation when in a call', async () => {
-    const leaveConversation = fn().mockResolvedValue(undefined);
-    const leaveCall = fn();
+    const leaveConversation = vi.fn().mockResolvedValue(undefined);
+    const leaveCall = vi.fn();
     const callOrder: string[] = [];
 
     leaveCall.mockImplementation(() => {
@@ -120,7 +120,7 @@ describe('deleteMeetingForMe', () => {
     });
 
     const {deps} = createDeps({
-      findCall: fn().mockReturnValue({}),
+      findCall: vi.fn().mockReturnValue({}),
       leaveCall,
       leaveConversation,
     });
@@ -132,7 +132,7 @@ describe('deleteMeetingForMe', () => {
   });
 
   it('skips leaveCall when not in a call', async () => {
-    const leaveCall = fn();
+    const leaveCall = vi.fn();
     const {deps} = createDeps({leaveCall});
 
     const result = await deleteMeetingForMe(command, deps);
@@ -142,10 +142,10 @@ describe('deleteMeetingForMe', () => {
   });
 
   it('leaves the conversation for the command qualifiedConversation', async () => {
-    const leaveConversation = fn().mockResolvedValue(undefined);
+    const leaveConversation = vi.fn().mockResolvedValue(undefined);
     const conversation = createConversation();
     const {deps, safeGetConversationById} = createDeps({
-      safeGetConversationById: fn().mockReturnValue(task.resolve(conversation)),
+      safeGetConversationById: vi.fn().mockReturnValue(task.resolve(conversation)),
       leaveConversation,
     });
 
@@ -158,7 +158,7 @@ describe('deleteMeetingForMe', () => {
 
   it('returns leaveConversationFailed when leaving the conversation fails', async () => {
     const {deps} = createDeps({
-      leaveConversation: fn().mockRejectedValue(new Error('leave failed')),
+      leaveConversation: vi.fn().mockRejectedValue(new Error('leave failed')),
     });
 
     const result = await deleteMeetingForMe(command, deps);
@@ -167,9 +167,9 @@ describe('deleteMeetingForMe', () => {
   });
 
   it('returns leaveConversationFailed when remote conversation fetch fails', async () => {
-    const leaveConversation = fn().mockResolvedValue(undefined);
+    const leaveConversation = vi.fn().mockResolvedValue(undefined);
     const {deps} = createDeps({
-      safeGetConversationById: fn().mockReturnValue(task.reject(new Error('not found'))),
+      safeGetConversationById: vi.fn().mockReturnValue(task.reject(new Error('not found'))),
       leaveConversation,
     });
 
@@ -192,9 +192,9 @@ describe('deleteMeetingForAll', () => {
   });
 
   it('leaves the call before deleting when in a call', async () => {
-    const leaveCall = fn();
+    const leaveCall = vi.fn();
     const callOrder: string[] = [];
-    const deleteMeeting = fn().mockImplementation(() => {
+    const deleteMeeting = vi.fn().mockImplementation(() => {
       callOrder.push('deleteMeeting');
       return task.resolve(undefined);
     });
@@ -203,7 +203,7 @@ describe('deleteMeetingForAll', () => {
     });
 
     const {deps} = createDeps({
-      findCall: fn().mockReturnValue({}),
+      findCall: vi.fn().mockReturnValue({}),
       leaveCall,
       deleteMeeting,
     });
@@ -216,11 +216,11 @@ describe('deleteMeetingForAll', () => {
 
   it('calls deleteMeeting before removing the conversation locally', async () => {
     const callOrder: string[] = [];
-    const deleteMeeting = fn().mockImplementation(() => {
+    const deleteMeeting = vi.fn().mockImplementation(() => {
       callOrder.push('deleteMeeting');
       return task.resolve(undefined);
     });
-    const deleteConversationLocally = fn().mockImplementation(async () => {
+    const deleteConversationLocally = vi.fn().mockImplementation(async () => {
       callOrder.push('deleteConversationLocally');
     });
 
@@ -233,10 +233,10 @@ describe('deleteMeetingForAll', () => {
   });
 
   it('does not remove the conversation locally when deleteMeeting fails', async () => {
-    const deleteConversationLocally = fn().mockResolvedValue(undefined);
+    const deleteConversationLocally = vi.fn().mockResolvedValue(undefined);
     const {deps} = createDeps({
       deleteConversationLocally,
-      deleteMeeting: fn().mockReturnValue(task.reject(new Error('delete failed'))),
+      deleteMeeting: vi.fn().mockReturnValue(task.reject(new Error('delete failed'))),
     });
 
     const result = await deleteMeetingForAll(command, deps);
@@ -247,7 +247,7 @@ describe('deleteMeetingForAll', () => {
 
   it('returns deleteSucceededButLocalCleanupFailed when deleteMeeting succeeds but local cleanup fails', async () => {
     const {deps} = createDeps({
-      deleteConversationLocally: fn().mockRejectedValue(new Error('local cleanup failed')),
+      deleteConversationLocally: vi.fn().mockRejectedValue(new Error('local cleanup failed')),
     });
 
     const result = await deleteMeetingForAll(command, deps);

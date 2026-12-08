@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import {createRestartQueue} from './restartQueue';
 
 const flushPromises = (): Promise<void> => {
@@ -30,7 +30,8 @@ describe('createRestartQueue', () => {
 
     const {promise: firstRestartGate, resolve: resolveFirst} = Promise.withResolvers<void>();
 
-    const restart = fn()
+    const restart = vi
+      .fn()
       .mockImplementationOnce(async () => {
         calls.push('first-start');
         await firstRestartGate;
@@ -61,7 +62,7 @@ describe('createRestartQueue', () => {
   });
 
   it('continues after a rejected restart', async () => {
-    const restart = fn().mockRejectedValueOnce(new Error('restart failed')).mockResolvedValueOnce(undefined);
+    const restart = vi.fn().mockRejectedValueOnce(new Error('restart failed')).mockResolvedValueOnce(undefined);
 
     const enqueueRestart = createRestartQueue(restart);
 

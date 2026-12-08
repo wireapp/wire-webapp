@@ -18,7 +18,7 @@
  */
 
 import {fireEvent, render, screen, waitFor, type RenderResult} from '@testing-library/react';
-import {fn, spyOn} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {container} from 'tsyringe';
 
 import {
@@ -51,14 +51,14 @@ const translate = (key: string): string => {
 
 const defaultProps = {
   id: 'file-id',
-  onClose: fn(),
+  onClose: vi.fn(),
   fileName: 'document',
   fileExtension: 'pdf',
   fileUrl: 'https://example.com/document.pdf',
   senderName: 'John Doe',
   timestamp: 1700000000000,
-  onEditModeChange: fn(),
-  onFileContentRefresh: fn(),
+  onEditModeChange: vi.fn(),
+  onFileContentRefresh: vi.fn(),
 };
 
 type CreateWrapperResult = (properties: {readonly children: ReactNode}) => ReactNode;
@@ -105,9 +105,9 @@ describe('FileHeader', () => {
   it('preserves the default Cells download path and resolves the latest pre-signed URL', async () => {
     container.reset();
     const signedUrl = 'https://cells.example.com/signed-document.pdf';
-    const getNode = fn().mockResolvedValue({PreSignedGET: {Url: signedUrl}});
+    const getNode = vi.fn().mockResolvedValue({PreSignedGET: {Url: signedUrl}});
     container.registerInstance(CellsRepository, {getNode} as unknown as CellsRepository);
-    const forceDownload = spyOn(util, 'forcedDownloadFile').mockResolvedValue(undefined);
+    const forceDownload = vi.spyOn(util, 'forcedDownloadFile').mockResolvedValue(undefined);
     renderHeader({selfUserDriveRole: CELLS_SELF_USER_DRIVE_ROLE.EDITOR});
 
     fireEvent.click(screen.getByRole('button', {name: 'Download'}));
@@ -120,7 +120,7 @@ describe('FileHeader', () => {
 
   it('uses the chat download callback without resolving Cells services or permissions', async () => {
     container.reset();
-    const onDownload = fn().mockResolvedValue(undefined);
+    const onDownload = vi.fn().mockResolvedValue(undefined);
     renderHeader({props: {context: 'chat', onDownload, fileUrl: undefined, isEditable: true}});
 
     const downloadButton = screen.getByRole('button', {name: 'Download'});

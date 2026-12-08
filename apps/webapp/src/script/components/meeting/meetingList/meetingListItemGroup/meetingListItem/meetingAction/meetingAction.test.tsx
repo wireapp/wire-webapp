@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import {toBeInTheDocument} from '@testing-library/jest-dom/matchers';
 import {render, screen, type RenderResult} from '@testing-library/react';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
@@ -64,11 +64,11 @@ const createMeetingStoreForTest = (): MeetingStore => {
     clock: createDeterministicClock({initialUnixEpochMicroseconds: 0n}),
     deviceTimeZone: {ianaTimeZoneId: 'Europe/Berlin'},
     serviceTasks: {
-      scheduleMeeting: fn(),
-      meetNowMeeting: fn(),
-      updateMeeting: fn(),
-      deleteMeetingForMe: fn(),
-      deleteMeetingForAll: fn(),
+      scheduleMeeting: vi.fn(),
+      meetNowMeeting: vi.fn(),
+      updateMeeting: vi.fn(),
+      deleteMeetingForMe: vi.fn(),
+      deleteMeetingForAll: vi.fn(),
     } as MeetingStoreServiceTasks,
   });
 };

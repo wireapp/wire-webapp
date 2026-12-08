@@ -17,7 +17,7 @@
  *
  */
 
-/** @jest-environment node */
+/** @vitest-environment node */
 
 import 'core-js/stable/structured-clone';
 import 'fake-indexeddb/auto';
@@ -41,6 +41,7 @@ import {RecordNotFoundError} from '../../core/storage/engine/error/recordNotFoun
 import {RecordTypeError} from '../../core/storage/engine/error/recordTypeError';
 
 import {IndexedDBEngine} from './indexedDatabaseEngine';
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 
 const storageErrorConstructors: StorageErrorConstructors = {
   RecordAlreadyExistsError,

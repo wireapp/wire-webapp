@@ -19,7 +19,7 @@
 
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {fn, restoreAllMocks, spyOn, type Mock} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import ko from 'knockout';
 import {container} from 'tsyringe';
 import {task} from 'true-myth';
@@ -60,7 +60,7 @@ function createDeferredMeetNowMeeting(): CreateDeferredMeetNowMeetingResult {
   let deferredMeeting: PromiseWithResolvers<CreateMeetingSuccess> | undefined;
 
   return {
-    meetNowMeeting: fn(() => {
+    meetNowMeeting: vi.fn(() => {
       const meeting = (deferredMeeting ??= Promise.withResolvers<CreateMeetingSuccess>());
 
       return task.tryOrElse(
@@ -85,21 +85,21 @@ function createDeferredMeetNowMeeting(): CreateDeferredMeetNowMeetingResult {
 }
 
 const createMainViewModel = (): MainViewModel => {
-  const safeGetConversationById = fn().mockReturnValue(task.resolve({qualifiedId: qualifiedConversation}));
-  const startAudio = fn().mockReturnValue(Promise.resolve(undefined));
+  const safeGetConversationById = vi.fn().mockReturnValue(task.resolve({qualifiedId: qualifiedConversation}));
+  const startAudio = vi.fn().mockReturnValue(Promise.resolve(undefined));
 
   return {
     content: {
       repositories: {
         conversation: {
           safeGetConversationById,
-          hasConversationWith: fn().mockReturnValue(false),
+          hasConversationWith: vi.fn().mockReturnValue(false),
           getAllGroupConversations: () => {
             return [];
           },
         },
         calling: {
-          findCall: fn().mockReturnValue(undefined),
+          findCall: vi.fn().mockReturnValue(undefined),
         },
         search: {
           normalizeQuery: (query: string) => {
@@ -139,15 +139,15 @@ const createMeetingStore = (meetNowMeeting: MeetingStoreState['meetNowMeeting'])
       meetingSeries: [],
       isLoading: false,
       hasLoadError: false,
-      loadMeetings: fn().mockResolvedValue(undefined),
-      scheduleMeeting: fn().mockReturnValue(task.resolve({failedToAdd: []})),
+      loadMeetings: vi.fn().mockResolvedValue(undefined),
+      scheduleMeeting: vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
       meetNowMeeting,
-      updateMeeting: fn().mockReturnValue(task.resolve({failedToAdd: []})),
-      loadMeetingForEdit: fn().mockReturnValue(task.reject(meetingSubmitErrors.updateFailed)),
-      deleteMeetingForMe: fn().mockReturnValue(task.resolve(undefined)),
-      deleteMeetingForAll: fn().mockReturnValue(task.resolve(undefined)),
-      removeMeetingByQualifiedId: fn(),
-      syncMeetingByQualifiedId: fn().mockReturnValue(task.reject('meetingNotFound')),
+      updateMeeting: vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+      loadMeetingForEdit: vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.updateFailed)),
+      deleteMeetingForMe: vi.fn().mockReturnValue(task.resolve(undefined)),
+      deleteMeetingForAll: vi.fn().mockReturnValue(task.resolve(undefined)),
+      removeMeetingByQualifiedId: vi.fn(),
+      syncMeetingByQualifiedId: vi.fn().mockReturnValue(task.reject('meetingNotFound')),
     };
   });
 };
@@ -156,7 +156,7 @@ type SetupContainerMocksResult = {conversationState: ConversationState};
 const setupContainerMocks = (): SetupContainerMocksResult => {
   const selfUser = new User('self-id', 'example.com', translateForTest);
   const conversationState = {
-    findConversation: fn().mockReturnValue(undefined),
+    findConversation: vi.fn().mockReturnValue(undefined),
   } as unknown as ConversationState;
   const userState = {
     self: ko.observable(selfUser),
@@ -173,7 +173,7 @@ const setupContainerMocks = (): SetupContainerMocksResult => {
     }),
   } as unknown as TeamState;
 
-  spyOn(container, 'resolve').mockImplementation(token => {
+  vi.spyOn(container, 'resolve').mockImplementation(token => {
     if (token === ConversationState) {
       return conversationState;
     }
@@ -265,7 +265,7 @@ describe('MeetNowModal', () => {
       useMeetNowModal.getState().close();
       useMeetNowModal.getState().reset();
     });
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('disables browser autocomplete for the meeting title', async () => {
@@ -379,7 +379,7 @@ describe('MeetNowModal', () => {
   });
 
   it('shows a title error and does not start the meeting when the title is too long', async () => {
-    const meetNowMeeting = fn().mockReturnValue(task.resolve({failedToAdd: [], qualifiedConversation}));
+    const meetNowMeeting = vi.fn().mockReturnValue(task.resolve({failedToAdd: [], qualifiedConversation}));
     renderMeetNowModal({meetNowMeeting});
 
     act(() => {

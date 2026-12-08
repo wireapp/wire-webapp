@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mocked} from '@vitest/spy';
+import {beforeEach, describe, expect, it, type Mocked, vi} from 'vitest';
 import {act, renderHook, waitFor} from '@testing-library/react';
 import {RestNode, RestNodeCollection} from 'cells-sdk-ts';
 import {Maybe} from 'true-myth';
@@ -71,11 +71,11 @@ type FakeCellsRepository = Mocked<Pick<CellsRepository, 'searchNodes'>>;
 type FakeUserRepository = Mocked<Pick<UserRepository, 'getUsersById'>>;
 
 function createFakeCellsRepository(searchResult: Partial<RestNodeCollection> = {}): FakeCellsRepository {
-  return {searchNodes: fn().mockResolvedValue({Nodes: [], ...searchResult})};
+  return {searchNodes: vi.fn().mockResolvedValue({Nodes: [], ...searchResult})};
 }
 
 function createFakeUserRepository(): FakeUserRepository {
-  return {getUsersById: fn().mockResolvedValue([])};
+  return {getUsersById: vi.fn().mockResolvedValue([])};
 }
 
 function createDeferred<T>(): PromiseWithResolvers<T> {
@@ -107,7 +107,7 @@ function renderSearchHook({
   cellsRepository = createFakeCellsRepository(),
   userRepository = createFakeUserRepository(),
   enabled = true,
-  onClear = fn(),
+  onClear = vi.fn(),
   fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest(),
   filters = emptyFilters,
   sort = null,
@@ -194,7 +194,7 @@ describe('useConversationSearchFiles', () => {
           enabled: true,
           fireAndForgetInvoker,
           filters: emptyFilters,
-          onClear: fn(),
+          onClear: vi.fn(),
           sort,
         });
       },
@@ -255,7 +255,7 @@ describe('useConversationSearchFiles', () => {
 
   it('clears the previous browse rows as soon as search opens', async () => {
     const search = createDeferred<RestNodeCollection>();
-    const cellsRepository = {searchNodes: fn().mockReturnValue(search.promise)} as FakeCellsRepository;
+    const cellsRepository = {searchNodes: vi.fn().mockReturnValue(search.promise)} as FakeCellsRepository;
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
     act(() => {
@@ -313,7 +313,7 @@ describe('useConversationSearchFiles', () => {
 
   it('does not write to the store when disabled mid-flight', async () => {
     const search = createDeferred<RestNodeCollection>();
-    const cellsRepository = {searchNodes: fn().mockReturnValue(search.promise)} as FakeCellsRepository;
+    const cellsRepository = {searchNodes: vi.fn().mockReturnValue(search.promise)} as FakeCellsRepository;
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
     const {rerender} = renderHook(
@@ -325,7 +325,7 @@ describe('useConversationSearchFiles', () => {
           enabled,
           fireAndForgetInvoker,
           filters: emptyFilters,
-          onClear: fn(),
+          onClear: vi.fn(),
           sort: null,
         });
       },
@@ -429,7 +429,7 @@ describe('useConversationSearchFiles', () => {
   });
 
   it('reloads the unfiltered search list when all filters are cleared with no query', async () => {
-    const onClear = fn();
+    const onClear = vi.fn();
     const cellsRepository = createFakeCellsRepository({
       Nodes: [createRestNode('all-files.pdf')],
     });
@@ -480,7 +480,7 @@ describe('useConversationSearchFiles', () => {
   });
 
   it('reloads the unfiltered search list when the search input is emptied while search is open', async () => {
-    const onClear = fn();
+    const onClear = vi.fn();
     const cellsRepository = createFakeCellsRepository({
       Nodes: [createRestNode('all-files.pdf')],
     });
@@ -515,7 +515,7 @@ describe('useConversationSearchFiles', () => {
   });
 
   it('clears search-owned rows before handing control back to browse mode', async () => {
-    const onClear = fn();
+    const onClear = vi.fn();
     const {result, fireAndForgetInvoker} = renderSearchHook({onClear});
     await act(() => {
       return fireAndForgetInvoker.waitUntilAllSettled();

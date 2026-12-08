@@ -19,7 +19,7 @@
 
 import {act, fireEvent, render, waitFor, within, type RenderResult} from '@testing-library/react';
 import type {ReactNode} from 'react';
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 
 import {User} from '../../../../../../repositories/entity/user/user';
 import type {ReactionMap} from '../../../../../../repositories/storage/record/eventRecord';
@@ -61,14 +61,14 @@ function createMessageReactionsTestFixture(): MessageReactionsTestFixture {
     fireAndForgetInvoker,
     translate: translateForTest,
     reactions,
-    handleReactionClick: fn(),
-    onTooltipReactionCountClick: fn(),
+    handleReactionClick: vi.fn(),
+    onTooltipReactionCountClick: vi.fn(),
     isMessageFocused: false,
-    onLastReactionKeyEvent: fn(),
+    onLastReactionKeyEvent: vi.fn(),
     isRemovedFromConversation: false,
     selfUserId: generateQualifiedId(),
     users: [...users],
-    loadUsersByIdsFromDb: fn().mockResolvedValue([]),
+    loadUsersByIdsFromDb: vi.fn().mockResolvedValue([]),
   };
 
   return {defaultProps, fireAndForgetInvoker, users};
@@ -140,7 +140,7 @@ describe('MessageReactionsList', () => {
     const [firstUser] = users;
     const departedUser = new User('departed-user', 'test.wire.link', translateForTest);
     departedUser.name('Former Member');
-    const loadUsersByIdsFromDb = fn().mockResolvedValue([departedUser]);
+    const loadUsersByIdsFromDb = vi.fn().mockResolvedValue([departedUser]);
     const translate: Translate = (identifier, substitutions): string => {
       if (identifier === 'conversationLikesCaptionPlural') {
         return `${substitutions?.firstUser}, ${substitutions?.secondUser}`;
@@ -185,7 +185,7 @@ describe('MessageReactionsList', () => {
     firstDepartedUser.name('First Former Member');
     secondDepartedUser.name('Second Former Member');
     thirdDepartedUser.name('Third Former Member');
-    const loadUsersByIdsFromDb = fn().mockResolvedValue([secondDepartedUser, firstDepartedUser]);
+    const loadUsersByIdsFromDb = vi.fn().mockResolvedValue([secondDepartedUser, firstDepartedUser]);
     const translate: Translate = (identifier, substitutions): string => {
       if (identifier === 'conversationLikesCaptionPluralMoreThan2') {
         return String(substitutions?.userNames ?? '');
@@ -232,7 +232,7 @@ describe('MessageReactionsList', () => {
     const {defaultProps, fireAndForgetInvoker} = createMessageReactionsTestFixture();
     const departedUser = new User('departed-user', 'test.wire.link', translateForTest);
     departedUser.name('Former Member');
-    const loadUsersByIdsFromDb = fn().mockResolvedValue([departedUser]);
+    const loadUsersByIdsFromDb = vi.fn().mockResolvedValue([departedUser]);
     const translate: Translate = (identifier, substitutions): string => {
       if (identifier === 'conversationLikesCaptionSingular') {
         return String(substitutions?.userName ?? '');
@@ -284,7 +284,7 @@ describe('MessageReactionsList', () => {
         reject(error);
       };
     });
-    const loadUsersByIdsFromDb = fn().mockReturnValueOnce(firstLookup).mockResolvedValueOnce([departedUser]);
+    const loadUsersByIdsFromDb = vi.fn().mockReturnValueOnce(firstLookup).mockResolvedValueOnce([departedUser]);
     const translate: Translate = (identifier, substitutions): string => {
       if (identifier === 'conversationLikesCaptionSingular') {
         return String(substitutions?.userName ?? '');

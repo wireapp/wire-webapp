@@ -18,16 +18,12 @@
  */
 
 import {act, cleanup, fireEvent, render} from '@testing-library/react';
-import {restoreAllMocks, spyOn} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {noop} from 'noop-esm';
 
 import {registerTestIdAttributeForEachTest} from '../../util/test/registerTestIdAttributeForEachTest';
 
 import {FadingScrollbar, parseColor} from './fadingScrollbar';
-
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'advanceTimersByTime' | 'clearAllTimers' | 'useRealTimers'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
 
 registerTestIdAttributeForEachTest({beforeEach, afterEach, testIdAttribute: 'data-uie-name'});
 
@@ -35,9 +31,9 @@ describe('FadingScrollbar', () => {
   let step: FrameRequestCallback = noop;
 
   beforeEach(() => {
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
     step = noop;
-    spyOn(window, 'requestAnimationFrame').mockImplementation(frameCallback => {
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(frameCallback => {
       step = frameCallback;
 
       return 0;
@@ -46,9 +42,9 @@ describe('FadingScrollbar', () => {
 
   afterEach(() => {
     cleanup();
-    restoreAllMocks();
-    testTimerApi.clearAllTimers();
-    testTimerApi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.clearAllTimers();
+    vi.useRealTimers();
   });
 
   const getAlpha = (element: HTMLElement): number => {
@@ -79,7 +75,7 @@ describe('FadingScrollbar', () => {
 
     // Fast forward past the debounce time
     act(() => {
-      testTimerApi.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
     });
 
     // Run fade out animation

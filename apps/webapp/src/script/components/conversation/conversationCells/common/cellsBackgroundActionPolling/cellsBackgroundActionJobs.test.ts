@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {waitFor} from '@testing-library/react';
 import {JobsTaskStatus, RestActionStatus, type RestPerformActionResponse} from 'cells-sdk-ts';
@@ -37,8 +37,8 @@ const createCheckOptions = (): Parameters<typeof checkCellsBackgroundActionJobs>
 } => {
   return {
     cellsRepository: {
-      getBackgroundActionInfo: fn().mockResolvedValue({Status: JobsTaskStatus.Finished}),
-      getBackgroundMoveInfo: fn().mockResolvedValue({Status: JobsTaskStatus.Finished}),
+      getBackgroundActionInfo: vi.fn().mockResolvedValue({Status: JobsTaskStatus.Finished}),
+      getBackgroundMoveInfo: vi.fn().mockResolvedValue({Status: JobsTaskStatus.Finished}),
     },
     actionName: 'delete' as const,
     jobUuids: ['job-1'],
@@ -143,8 +143,8 @@ describe('observeCellsBackgroundActionJobs', () => {
   it('reads the requested action and retries a rejected read under the caller policy', async () => {
     const options = createCheckOptions();
     options.cellsRepository.getBackgroundMoveInfo.mockRejectedValueOnce(new Error('offline'));
-    const onOutcome = fn();
-    const getUnknownRetryDelay = fn(() => {
+    const onOutcome = vi.fn();
+    const getUnknownRetryDelay = vi.fn(() => {
       return 500;
     });
 

@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, spyOn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import type {MutableRefObject} from 'react';
 
 import {renderHook, act} from '@testing-library/react';
@@ -100,13 +100,13 @@ describe('useScrollToLastUnreadMessage', () => {
     let animationFrameCallback: FrameRequestCallback = () => {
       return 0;
     };
-    spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {
       animationFrameCallback = callback;
       return 1;
     });
 
-    const scrollToIndex = fn();
-    const measure = fn();
+    const scrollToIndex = vi.fn();
+    const measure = vi.fn();
     const virtualizer = {
       measure,
       scrollToIndex,

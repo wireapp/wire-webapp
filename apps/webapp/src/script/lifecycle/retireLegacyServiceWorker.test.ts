@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import {retireLegacyServiceWorker} from './retireLegacyServiceWorker';
 import {Maybe} from 'true-myth';
 
@@ -29,7 +29,7 @@ type RegistrationFixture = {
 };
 
 function createRegistration(serviceWorkerScriptUrl: string, scope: string = `${origin}/`): RegistrationFixture {
-  const unregister = fn<(...mockArguments: []) => Promise<boolean>>(async () => {
+  const unregister = vi.fn<(...mockArguments: []) => Promise<boolean>>(async () => {
     return true;
   });
   const registration = {
@@ -90,7 +90,7 @@ describe('retireLegacyServiceWorker', () => {
       'wire-user-data',
       'unrelated-cache',
     ];
-    const deleteCache = fn<(...mockArguments: [string]) => Promise<boolean>>(async () => {
+    const deleteCache = vi.fn<(...mockArguments: [string]) => Promise<boolean>>(async () => {
       return true;
     });
     const cacheStorage = {
@@ -129,7 +129,7 @@ describe('retireLegacyServiceWorker', () => {
         return [registration];
       },
     };
-    const deleteCache = fn<(...mockArguments: [string]) => Promise<boolean>>(async () => {
+    const deleteCache = vi.fn<(...mockArguments: [string]) => Promise<boolean>>(async () => {
       throw cleanupError;
     });
     const cacheStorage = {
@@ -138,7 +138,7 @@ describe('retireLegacyServiceWorker', () => {
       },
       delete: deleteCache,
     };
-    const recordCleanupFailure = fn();
+    const recordCleanupFailure = vi.fn();
 
     await retireLegacyServiceWorker({
       origin,

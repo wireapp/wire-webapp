@@ -18,7 +18,7 @@
  */
 
 import {fireEvent, render, screen} from '@testing-library/react';
-import {fn, type Mock} from '@vitest/spy';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 
 import {MeetingStatus, type MeetingStatusProps} from './meetingStatus';
 import {MeetingTemporalStatuses} from '../../../../utils/meetingStatusUtil';
@@ -31,7 +31,7 @@ import {
 } from '../../../../../../page/testSupport/rootContextTestSupport';
 
 const createTestProps = (): MeetingStatusProps & {joinMeeting: Mock} => {
-  const joinMeeting = fn();
+  const joinMeeting = vi.fn();
 
   return {
     temporalStatus: MeetingTemporalStatuses.ON_GOING,
@@ -68,7 +68,7 @@ describe('MeetingStatus', () => {
     render(
       <StyledApp themeId={THEME_ID.DEFAULT}>
         {rootProviderWrapper({
-          children: <MeetingStatus {...props} joinMeeting={fn()} isJoinDisabled isCallActive />,
+          children: <MeetingStatus {...props} joinMeeting={vi.fn()} isJoinDisabled isCallActive />,
         })}
       </StyledApp>,
     );
@@ -90,7 +90,7 @@ describe('MeetingStatus', () => {
             <MeetingStatus
               {...props}
               temporalStatus={MeetingTemporalStatuses.PAST}
-              joinMeeting={fn()}
+              joinMeeting={vi.fn()}
               isJoinDisabled
               isCallActive
             />

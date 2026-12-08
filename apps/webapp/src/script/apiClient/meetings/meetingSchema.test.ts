@@ -17,7 +17,7 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {
   ADD_PERMISSION,
@@ -31,6 +31,7 @@ import type {ValidatedMeetingConversation} from '../conversation/conversationSch
 import {CONVERSATION_PROTOCOL} from '../team/feature/featureList.types';
 import {MeetingRecurrenceFrequency} from './meetingRecurrence';
 import {meetingSchema, meetingWithConversationSchema, meetingsListResponseSchema} from './meetingSchema';
+import {describe, expect, it} from 'vitest';
 
 describe('meetingSchema', () => {
   const validMeeting = {
@@ -236,7 +237,7 @@ describe('meetingSchema', () => {
   it('strips deprecated trial and keeps tzid on a V17 payload', () => {
     const result = meetingSchema.safeParse({...validMeeting, trial: false});
 
-    assert(result.success);
+    nodeAssert(result.success);
 
     expect(result.data.tzid).toBe('Europe/Berlin');
     expect(result.data).not.toHaveProperty('trial');

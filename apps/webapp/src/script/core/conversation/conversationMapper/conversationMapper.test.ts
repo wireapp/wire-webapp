@@ -34,6 +34,7 @@ import {ConversationMapper} from './conversationMapper';
 import {NotificationSource} from '../../notification/notificationSource.types';
 import {MessageSendingState} from '../message/message.types';
 import {PayloadBundle, PayloadBundleType} from '../message/payloadBundle';
+import {describe, expect, it} from 'vitest';
 
 describe('ConversationMapper', () => {
   describe('"mapConversationEvent"', () => {

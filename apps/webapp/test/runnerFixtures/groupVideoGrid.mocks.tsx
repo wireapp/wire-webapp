@@ -16,30 +16,16 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
-type VitestMockingApi = typeof import('vitest').vi;
 
-const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: VitestMockingApi}).vi;
+import {vi} from 'vitest';
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/components/avatar/avatar', () => {
-    return {
-      AVATAR_SIZE: {MEDIUM: 'medium', LARGE: 'large'},
-      Avatar: () => {
-        return <div data-testid="mock-avatar" />;
-      },
-    };
-  });
-} else if (vitestMockingApi !== undefined) {
-  vitestMockingApi.doMock('../../src/script/components/avatar/avatar', () => {
-    return {
-      AVATAR_SIZE: {MEDIUM: 'medium', LARGE: 'large'},
-      Avatar: () => {
-        return <div data-testid="mock-avatar" />;
-      },
-    };
-  });
-} else {
-  throw new Error('Expected Jest or Vitest to register the avatar mock');
-}
+vi.doMock('../../src/script/components/avatar/avatar', () => {
+  return {
+    AVATAR_SIZE: {MEDIUM: 'medium', LARGE: 'large'},
+    Avatar: () => {
+      return <div data-testid="mock-avatar" />;
+    },
+  };
+});
 
 export {};

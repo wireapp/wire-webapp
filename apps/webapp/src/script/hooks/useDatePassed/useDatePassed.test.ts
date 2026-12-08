@@ -18,32 +18,26 @@
  */
 
 import {cleanup, renderHook, act} from '@testing-library/react';
-import {fn} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {useDatePassed} from './useDatePassed';
 
-type TestTimerApi = Pick<
-  typeof jest,
-  'useFakeTimers' | 'setSystemTime' | 'advanceTimersByTime' | 'clearAllTimers' | 'useRealTimers'
->;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
 const baseTimeMilliseconds = new Date('2024-01-01T00:00:00.000Z').getTime();
 
 describe('useDatePassed', () => {
   beforeEach(() => {
-    testTimerApi.useFakeTimers();
-    testTimerApi.setSystemTime(new Date(baseTimeMilliseconds));
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(baseTimeMilliseconds));
   });
 
   afterEach(() => {
     cleanup();
-    testTimerApi.clearAllTimers();
-    testTimerApi.useRealTimers();
+    vi.clearAllTimers();
+    vi.useRealTimers();
   });
 
   it('does not call the callback when target date is in the future', () => {
-    const callback = fn();
+    const callback = vi.fn();
     const target = new Date(baseTimeMilliseconds + 2000);
 
     renderHook(() => {
@@ -51,13 +45,13 @@ describe('useDatePassed', () => {
     });
 
     act(() => {
-      testTimerApi.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
     });
     expect(callback).not.toHaveBeenCalled();
   });
 
   it('calls the callback when target date has passed', () => {
-    const callback = fn();
+    const callback = vi.fn();
     const target = new Date(baseTimeMilliseconds + 1000);
 
     renderHook(() => {
@@ -65,13 +59,13 @@ describe('useDatePassed', () => {
     });
 
     act(() => {
-      testTimerApi.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
     });
     expect(callback).toHaveBeenCalledTimes(1);
   });
 
   it('calls the callback when dates are equal', () => {
-    const callback = fn();
+    const callback = vi.fn();
     const target = new Date(baseTimeMilliseconds);
 
     renderHook(() => {
@@ -79,13 +73,13 @@ describe('useDatePassed', () => {
     });
 
     act(() => {
-      testTimerApi.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
     });
     expect(callback).toHaveBeenCalledTimes(1);
   });
 
   it('does not call the callback when hook is disabled', () => {
-    const callback = fn();
+    const callback = vi.fn();
     const target = new Date(baseTimeMilliseconds + 1000);
 
     const {rerender} = renderHook(
@@ -98,7 +92,7 @@ describe('useDatePassed', () => {
     );
 
     act(() => {
-      testTimerApi.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
     });
     expect(callback).not.toHaveBeenCalled();
 
@@ -106,13 +100,13 @@ describe('useDatePassed', () => {
     rerender({enabled: true, target: newTarget});
 
     act(() => {
-      testTimerApi.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
     });
     expect(callback).toHaveBeenCalledTimes(1);
   });
 
   it('resets and works again when the target changes after the date has passed', () => {
-    const callback = fn();
+    const callback = vi.fn();
     const target = new Date(baseTimeMilliseconds + 1000);
 
     const {rerender} = renderHook(
@@ -125,7 +119,7 @@ describe('useDatePassed', () => {
     );
 
     act(() => {
-      testTimerApi.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
     });
     expect(callback).toHaveBeenCalledTimes(1);
 
@@ -137,7 +131,7 @@ describe('useDatePassed', () => {
     rerender({target: newTarget, enabled: true});
 
     act(() => {
-      testTimerApi.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
     });
     expect(callback).toHaveBeenCalledTimes(1);
   });

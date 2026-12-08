@@ -19,7 +19,7 @@
 
 import '../../../../test/runnerFixtures/teamMemberLeave.mocks';
 
-import {fn, spyOn as spyOnForTest, type Mocked, type MockInstance} from '@vitest/spy';
+import {afterEach, describe, expect, it, type Mocked, type MockInstance, vi} from 'vitest';
 
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
@@ -96,39 +96,39 @@ function buildConversationRepository(): TeamMemberLeaveTestFixture {
       | 'saveConversationStateInDb'
     >
   > = {
-    deleteConversation: fn(),
-    deleteConversationFromDb: fn(),
-    wipeMLSCapableConversation: fn(),
-    postBots: fn(),
-    saveConversationStateInDb: fn(),
+    deleteConversation: vi.fn(),
+    deleteConversationFromDb: vi.fn(),
+    wipeMLSCapableConversation: vi.fn(),
+    postBots: vi.fn(),
+    saveConversationStateInDb: vi.fn(),
   };
 
   const messageRepository: Mocked<Pick<MessageRepository, 'setClientMismatchHandler'>> = {
-    setClientMismatchHandler: fn(),
+    setClientMismatchHandler: vi.fn(),
   };
 
   const callingRepository = {} as CallingRepository;
 
   const connectionRepository: Mocked<Pick<ConnectionRepository, 'setDeleteConnectionRequestConversationHandler'>> = {
-    setDeleteConnectionRequestConversationHandler: fn(),
+    setDeleteConnectionRequestConversationHandler: vi.fn(),
   };
 
   const eventRepository: Mocked<Pick<EventRepository, 'eventService' | 'injectEvent' | 'injectEvents'>> = {
     eventService: new EventService(),
-    injectEvent: fn(),
-    injectEvents: fn(),
+    injectEvent: vi.fn(),
+    injectEvents: vi.fn(),
   };
 
   const selfRepository: Mocked<Pick<SelfRepository, 'on'>> = {
-    on: fn(),
+    on: vi.fn(),
   };
 
   const teamRepository = {} as TeamRepository;
 
   const userRepository: Mocked<Pick<UserRepository, 'on' | 'getUserById' | 'getUsersById'>> = {
-    on: fn(),
-    getUserById: fn(),
-    getUsersById: fn(),
+    on: vi.fn(),
+    getUserById: vi.fn(),
+    getUsersById: vi.fn(),
   };
 
   const propertiesRepository = {} as PropertiesRepository;
@@ -181,7 +181,7 @@ function setupTeamMemberLeaveSpies(
   eventRepository: Mocked<Pick<EventRepository, 'injectEvent'>>,
 ): TeamMemberLeaveSpies {
   eventRepository.injectEvent.mockResolvedValue(undefined);
-  const clearSpy = spyOnForTest(
+  const clearSpy = vi.spyOn(
     conversationRepository as unknown as {clearUsersFromConversation: ClearConversationUsersFunction},
     'clearUsersFromConversation',
   );
@@ -305,7 +305,7 @@ describe('ConversationRepository.teamMemberLeave', () => {
     dependencies.userRepository.getUserById.mockResolvedValue(userB);
     dependencies.userRepository.getUsersById.mockResolvedValue([]);
 
-    spyOnForTest(conversationRepository, 'updateParticipatingUserEntities').mockImplementation(async conversation => {
+    vi.spyOn(conversationRepository, 'updateParticipatingUserEntities').mockImplementation(async conversation => {
       return conversation;
     });
 

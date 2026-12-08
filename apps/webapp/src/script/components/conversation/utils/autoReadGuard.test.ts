@@ -17,14 +17,14 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import ko from 'knockout';
 
 import {withAutoReadGuard} from './autoReadGuard';
 
 describe('withAutoReadGuard', () => {
   it('allows a previously guarded callback to run after normal reading resumes', () => {
-    const callback = fn();
+    const callback = vi.fn();
     const conversation = {isAutoReadSuppressed: ko.observable(true)};
     const guardedCallback = withAutoReadGuard(conversation, callback);
 
@@ -35,7 +35,7 @@ describe('withAutoReadGuard', () => {
     expect(callback).toHaveBeenCalledTimes(1);
   });
   it('runs the callback with its arguments while auto-read is not suppressed', () => {
-    const callback = fn();
+    const callback = vi.fn();
     const conversation = {isAutoReadSuppressed: ko.observable(false)};
 
     withAutoReadGuard(conversation, callback)('a', 1);
@@ -44,7 +44,7 @@ describe('withAutoReadGuard', () => {
   });
 
   it('skips the callback while auto-read is suppressed', () => {
-    const callback = fn();
+    const callback = vi.fn();
     const conversation = {isAutoReadSuppressed: ko.observable(true)};
 
     withAutoReadGuard(conversation, callback)();
@@ -53,7 +53,7 @@ describe('withAutoReadGuard', () => {
   });
 
   it('evaluates suppression when the wrapped callback runs, not when it is created', () => {
-    const callback = fn();
+    const callback = vi.fn();
     const conversation = {isAutoReadSuppressed: ko.observable(false)};
     const guarded = withAutoReadGuard(conversation, callback);
 

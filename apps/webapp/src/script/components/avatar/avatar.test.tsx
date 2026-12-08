@@ -19,7 +19,7 @@
 
 import {act, fireEvent, render} from '@testing-library/react';
 
-import {fn, spyOn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 
 import {User} from '../../repositories/entity/user/user';
 import {ServiceEntity} from '../../repositories/integration/serviceEntity';
@@ -42,10 +42,6 @@ const rootProviderWrapper = createRootProviderWrapperForTest(
 );
 const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'runOnlyPendingTimers' | 'useRealTimers'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 describe('Avatar', () => {
   it('executes onClick with current participant', () => {
     const participant = new User('id', '', translateForTest);
@@ -53,7 +49,7 @@ describe('Avatar', () => {
 
     const props = {
       fireAndForgetInvoker,
-      onAvatarClick: fn(),
+      onAvatarClick: vi.fn(),
       participant,
     };
 
@@ -113,23 +109,23 @@ describe('Avatar', () => {
   it('uses the explicitly passed invoker for user avatar image work', async () => {
     const rootContextInvoker = createFireAndForgetInvokerForTest();
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
-    const fireAndForgetInvokerSpy = spyOn(fireAndForgetInvoker, 'fireAndForget');
+    const fireAndForgetInvokerSpy = vi.spyOn(fireAndForgetInvoker, 'fireAndForget');
     const wrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({fireAndForgetInvoker: rootContextInvoker, translate: translateForTest}),
     );
     const originalTrackElement = viewportObserver.trackElement;
     const assetRepository = container.resolve(AssetRepository);
     const avatarObjectUrl = Promise.withResolvers<string>();
-    const getObjectUrl = spyOn(assetRepository, 'getObjectUrl').mockReturnValue(avatarObjectUrl.promise);
+    const getObjectUrl = vi.spyOn(assetRepository, 'getObjectUrl').mockReturnValue(avatarObjectUrl.promise);
     const participant = new User('id', '', translateForTest);
     participant.name('Anton Bertha');
     const pictureResource = {downloadProgress: 100} as AssetRemoteData;
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
     try {
       participant.previewPictureResource(pictureResource);
-      testTimerApi.runOnlyPendingTimers();
+      vi.runOnlyPendingTimers();
     } finally {
-      testTimerApi.useRealTimers();
+      vi.useRealTimers();
     }
 
     viewportObserver.trackElement = (_element, onVisibilityChange) => {

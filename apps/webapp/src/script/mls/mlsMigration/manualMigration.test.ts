@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mocked} from '@vitest/spy';
+import {describe, expect, it, type Mocked, vi} from 'vitest';
 
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import {DefaultConversationRoleName} from '../../apiClient/conversation/conversationRole';
@@ -63,15 +63,15 @@ const createConversation = (protocol = CONVERSATION_PROTOCOL.PROTEUS): Conversat
 const arrange = (protocol = CONVERSATION_PROTOCOL.PROTEUS): ManualMigrationTestFixture => {
   const conversation = createConversation(protocol);
   const repository: ManualMigrationRepository = {
-    updateConversationProtocol: fn(
+    updateConversationProtocol: vi.fn(
       async (current: UpdateConversationProtocolArguments[0], next: UpdateConversationProtocolArguments[1]) => {
         return ConversationMapper.updateProperties(current, {protocol: next, groupId: 'group'});
       },
     ),
-    tryEstablishingMLSGroup: fn(async (_: EstablishManualMLSGroupOptions) => {
+    tryEstablishingMLSGroup: vi.fn(async (_: EstablishManualMLSGroupOptions) => {
       return asyncNoop();
     }),
-    safeEnsureConversationExists: fn((_: EnsureManualConversationOptions) => {
+    safeEnsureConversationExists: vi.fn((_: EnsureManualConversationOptions) => {
       return task.resolve().map(noop);
     }),
   };

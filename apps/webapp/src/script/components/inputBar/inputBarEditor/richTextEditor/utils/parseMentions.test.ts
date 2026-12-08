@@ -28,6 +28,7 @@ import {
 import {$createMentionNode} from '../nodes/mentionNode';
 
 import {parseMentions} from './parseMentions';
+import {describe, expect, it} from 'vitest';
 
 type CreateTestUserOptions = {
   readonly userId: string;

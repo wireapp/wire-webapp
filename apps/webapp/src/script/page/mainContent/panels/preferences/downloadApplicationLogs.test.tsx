@@ -17,9 +17,9 @@
  */
 
 import {isNull} from '@sindresorhus/is';
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import {Maybe, task} from 'true-myth';
 
 import {DownloadApplicationLogs} from './downloadApplicationLogs';
@@ -63,7 +63,7 @@ describe('DownloadApplicationLogs', () => {
     'restores the button after %s and only reports failures',
     async outcome => {
       const completion = Promise.withResolvers<void>();
-      const download = fn(() => {
+      const download = vi.fn(() => {
         return task
           .tryOr('failed' as const, () => {
             return completion.promise;
@@ -97,7 +97,8 @@ describe('DownloadApplicationLogs', () => {
 
   it('recovers from an unexpected throw and clears the error on retry', async () => {
     const retry = Promise.withResolvers<'saved'>();
-    const download = fn<ApplicationLogDownload>()
+    const download = vi
+      .fn<ApplicationLogDownload>()
       .mockImplementationOnce(() => {
         throw new Error('Unexpected failure');
       })

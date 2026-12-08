@@ -19,13 +19,13 @@
 
 import {renderHook} from '@testing-library/react';
 
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 
 import {useSyncCurrentRange} from './useSyncCurrentRange';
 
 describe('useSyncCurrentRange', () => {
   it('should increment currentStart when currentPage is the last in the range but not the last page', () => {
-    const setCurrentStart = fn();
+    const setCurrentStart = vi.fn();
 
     const {rerender} = renderHook(
       (totalPages: number) => {
@@ -49,7 +49,7 @@ describe('useSyncCurrentRange', () => {
   });
 
   it('should decrement currentStart when the end of the range is higher than the last page', () => {
-    const setCurrentStart = fn();
+    const setCurrentStart = vi.fn();
 
     const {rerender} = renderHook(
       (totalPages: number) => {
@@ -73,7 +73,7 @@ describe('useSyncCurrentRange', () => {
   });
 
   it('should not change currentStart when conditions are not met', () => {
-    const setCurrentStart = fn();
+    const setCurrentStart = vi.fn();
 
     const {rerender} = renderHook(
       (totalPages: number) => {
@@ -101,7 +101,7 @@ describe('useSyncCurrentRange', () => {
   });
 
   it('should not do anything if visibleDots is larger than totalPages', () => {
-    const setCurrentStart = fn();
+    const setCurrentStart = vi.fn();
 
     const {rerender} = renderHook(
       ({totalPages, visibleDots}) => {

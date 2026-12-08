@@ -21,6 +21,7 @@ import {
   meetingPasswordConfirmationErrorKey,
   meetingPasswordErrorKey,
 } from './meetingPasswordValidation';
+import {describe, expect, it} from 'vitest';
 
 describe('getMeetingPasswordError', () => {
   it('allows both optional password fields to be empty', () => {

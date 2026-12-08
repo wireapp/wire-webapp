@@ -19,7 +19,7 @@
 
 import {render} from '@testing-library/react';
 
-import {spyOn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 
 import {Message} from '../../../../../../../repositories/entity/message/message';
 import {User} from '../../../../../../../repositories/entity/user/user';
@@ -33,8 +33,8 @@ describe('AssetHeader', () => {
   it('displays the expected username and time', () => {
     const timestamp = new Date('2021-01-21T15:08:14.225Z').getTime();
     const userName = 'John Doe';
-    spyOn(TimeUtil, 'formatTimeShort').mockReturnValue('3:08 PM');
-    spyOn(TimeUtil, 'formatDateShort').mockReturnValue('01/21');
+    vi.spyOn(TimeUtil, 'formatTimeShort').mockReturnValue('3:08 PM');
+    vi.spyOn(TimeUtil, 'formatDateShort').mockReturnValue('01/21');
 
     const user = new User(createUuid(), '', translateForTest);
     user.name(userName);

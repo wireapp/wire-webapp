@@ -17,7 +17,7 @@
  *
  */
 
-import {clearAllMocks, fn, restoreAllMocks, spyOn, type Mock} from '@vitest/spy';
+import {afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {STATE} from '@wireapp/avs';
@@ -53,17 +53,13 @@ import {translateForTest} from '../util/test/translateForTest';
 import {registerCallCanvasContextForTest} from '../util/test/mock/callCanvas.mock';
 import {CONVERSATION_PROTOCOL} from '../apiClient/team/feature/featureList.types';
 
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'runAllTimers' | 'useRealTimers'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 describe('CallingViewModel', () => {
   const originalPrimaryModalShow = PrimaryModal.show;
   registerCallCanvasContextForTest({afterEach, beforeEach});
 
   afterEach(() => {
-    testTimerApi.useRealTimers();
-    restoreAllMocks();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
     disposeCallingViewModelSubscriptionsForTest();
     callState.calls.removeAll();
     callState.selectableScreens([]);
@@ -73,13 +69,13 @@ describe('CallingViewModel', () => {
     (mockCallingRepository.findCall as Mock).mockReset();
     (mockCallingRepository.startCall as Mock).mockReset();
     (mockCallingRepository.toggleScreenshare as Mock).mockReset().mockResolvedValue(undefined);
-    mockCallingRepository.onChooseScreen = fn();
+    mockCallingRepository.onChooseScreen = vi.fn();
     (mockAudioRepository.loop as Mock).mockClear();
     (mockMediaDevicesHandler.getScreenSources as Mock).mockReset().mockResolvedValue([]);
     (mockMediaStreamHandler.selectScreenToShare as Mock).mockReset().mockImplementation(async showSelection => {
       await showSelection();
     });
-    clearAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('answerCall', () => {
@@ -92,7 +88,7 @@ describe('CallingViewModel', () => {
     });
 
     it('lets the user leave previous call before answering a new one', async () => {
-      testTimerApi.useFakeTimers();
+      vi.useFakeTimers();
       const [callingViewModel] = buildCallingViewModel(translateForTest);
       const joinedCall = buildCall(
         new Conversation('conversation1', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest),
@@ -100,12 +96,12 @@ describe('CallingViewModel', () => {
       joinedCall.state(STATE.MEDIA_ESTAB);
       callState.calls.push(joinedCall);
 
-      spyOn(PrimaryModal, 'show').mockImplementation((_, payload) => {
+      vi.spyOn(PrimaryModal, 'show').mockImplementation((_, payload) => {
         return payload.primaryAction?.action?.();
       });
       const newCall = buildCall(new Conversation('conversation2', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest));
       Promise.resolve().then(() => {
-        testTimerApi.runAllTimers();
+        vi.runAllTimers();
       });
       await callingViewModel.callActions.answer(newCall);
       expect(mockCallingRepository.leaveCall).toHaveBeenCalledWith(
@@ -149,7 +145,7 @@ describe('CallingViewModel', () => {
     });
 
     it('lets the user leave previous call before starting a new one', async () => {
-      testTimerApi.useFakeTimers();
+      vi.useFakeTimers();
       const [callingViewModel] = buildCallingViewModel(translateForTest);
       const joinedCall = buildCall(
         new Conversation('conversation1', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest),
@@ -157,12 +153,12 @@ describe('CallingViewModel', () => {
       joinedCall.state(STATE.MEDIA_ESTAB);
       callState.calls.push(joinedCall);
 
-      spyOn(PrimaryModal, 'show').mockImplementation((_, payload) => {
+      vi.spyOn(PrimaryModal, 'show').mockImplementation((_, payload) => {
         return payload.primaryAction?.action?.();
       });
       const conversation = new Conversation('conversation2', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
       Promise.resolve().then(() => {
-        testTimerApi.runAllTimers();
+        vi.runAllTimers();
       });
       await callingViewModel.callActions.startAudio(conversation);
       expect(mockCallingRepository.leaveCall).toHaveBeenCalledWith(
@@ -184,7 +180,7 @@ describe('CallingViewModel', () => {
     }
 
     function mockCallScreenSharingState(call: Call, isSharingScreen: boolean): void {
-      spyOn(call, 'getSelfParticipant').mockReturnValue({
+      vi.spyOn(call, 'getSelfParticipant').mockReturnValue({
         sharesScreen: () => {
           return isSharingScreen;
         },
@@ -322,8 +318,8 @@ describe('CallingViewModel', () => {
       });
       const [callingViewModel] = buildCallingViewModel(translateForTest, fireAndForgetInvoker);
       const call = buildCall(new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest));
-      const selfParticipant = {sharesScreen: fn().mockReturnValue(false)};
-      spyOn(call, 'getSelfParticipant').mockReturnValue(selfParticipant as unknown as Participant);
+      const selfParticipant = {sharesScreen: vi.fn().mockReturnValue(false)};
+      vi.spyOn(call, 'getSelfParticipant').mockReturnValue(selfParticipant as unknown as Participant);
       const startError = new Error('Screen capture could not start');
       const stopError = new Error('Screen capture could not stop');
       (mockMediaDevicesHandler.getScreenSources as Mock).mockResolvedValue([createScreenSource('screen:first')]);
@@ -348,8 +344,8 @@ describe('CallingViewModel', () => {
     it('uses the browser picker and tracks stopping an active share', async () => {
       const [callingViewModel, {fireAndForgetInvoker}] = buildCallingViewModel(translateForTest);
       const call = buildCall(new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest));
-      const selfParticipant = {sharesScreen: fn().mockReturnValue(false)};
-      spyOn(call, 'getSelfParticipant').mockReturnValue(selfParticipant as unknown as Participant);
+      const selfParticipant = {sharesScreen: vi.fn().mockReturnValue(false)};
+      vi.spyOn(call, 'getSelfParticipant').mockReturnValue(selfParticipant as unknown as Participant);
       (mockMediaStreamHandler.selectScreenToShare as Mock).mockImplementation(showSelection => {
         const screenSelectionPromise = showSelection();
         mockCallingRepository.onChooseScreen('screen:first');
@@ -369,7 +365,7 @@ describe('CallingViewModel', () => {
       expect(mockMediaStreamHandler.selectScreenToShare).toHaveBeenCalled();
       expect(mockCallingRepository.toggleScreenshare).toHaveBeenCalledWith(call);
 
-      clearAllMocks();
+      vi.clearAllMocks();
       selfParticipant.sharesScreen.mockReturnValue(true);
       const stopCompletion = Promise.withResolvers<void>();
       (mockCallingRepository.toggleScreenshare as Mock).mockReturnValue(stopCompletion.promise);
@@ -393,18 +389,18 @@ describe('CallingViewModel', () => {
 
   describe('MLS conference call', () => {
     beforeAll(() => {
-      testTimerApi.useRealTimers();
+      vi.useRealTimers();
     });
 
     it('uses the injected translate function for second-call warning copy', async () => {
-      const translate = fn((translationKey: Parameters<Translate>[0]) => {
+      const translate = vi.fn((translationKey: Parameters<Translate>[0]) => {
         return `translated:${translationKey}`;
       }) as Translate;
       const [callingViewModel] = buildCallingViewModel(translate);
       const joinedCall = buildCall(
         new Conversation('conversation1', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest),
       );
-      const primaryModalShow = fn();
+      const primaryModalShow = vi.fn();
       const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
       joinedCall.state(STATE.MEDIA_ESTAB);

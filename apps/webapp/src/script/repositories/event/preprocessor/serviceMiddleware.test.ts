@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mocked} from '@vitest/spy';
+import {describe, expect, it, type Mocked, vi} from 'vitest';
 
 import {ConversationRepository} from '../../conversation/conversationRepository';
 import {EventBuilder} from '../../conversation/eventBuilder/eventBuilder';
@@ -40,8 +40,8 @@ function buildServiceMiddleware(): readonly [
   },
 ] {
   const selfUser = new User(createUuid(), '', translateForTest);
-  const conversationRepository = {getConversationById: fn()} as unknown as Mocked<ConversationRepository>;
-  const userRepository = {getUsersById: fn()} as unknown as Mocked<UserRepository>;
+  const conversationRepository = {getConversationById: vi.fn()} as unknown as Mocked<ConversationRepository>;
+  const userRepository = {getUsersById: vi.fn()} as unknown as Mocked<UserRepository>;
 
   return [
     new ServiceMiddleware(conversationRepository, userRepository, selfUser),

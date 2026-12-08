@@ -35,6 +35,7 @@ import {
   requireValueForTest,
 } from '../../../../../../page/testSupport/rootContextTestSupport';
 import {MeetingParticipants} from './meetingParticipants';
+import {describe, expect, it} from 'vitest';
 
 const qualifiedConversation: QualifiedId = {id: 'conversation-id', domain: 'example.com'};
 const qualifiedCreator: QualifiedId = {id: 'creator-id', domain: 'example.com'};

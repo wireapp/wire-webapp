@@ -29,6 +29,7 @@ import {
 } from '../../../page/testSupport/rootContextTestSupport';
 
 import {ConversationProtocolDetails} from './conversationProtocolDetails';
+import {describe, expect, it} from 'vitest';
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),

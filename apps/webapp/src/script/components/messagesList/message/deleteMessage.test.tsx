@@ -29,6 +29,7 @@ import {
 import {createUuid} from '../../../util/uuid';
 
 import {DeleteMessage} from './deleteMessage';
+import {describe, expect, it} from 'vitest';
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),

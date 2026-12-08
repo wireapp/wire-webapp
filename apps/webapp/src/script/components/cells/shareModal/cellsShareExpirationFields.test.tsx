@@ -18,7 +18,7 @@
  */
 
 import {render, screen} from '@testing-library/react';
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 
 import {StyledApp} from '../../../uiKit/layout/styledApp/styledApp';
@@ -85,7 +85,7 @@ describe('CellsShareExpirationFields', () => {
     it('renders with default +1 hour from now when no dateTime prop is provided', () => {
       const fixedTime = new Date('2025-01-21T10:30:00');
 
-      const onChangeMock = fn();
+      const onChangeMock = vi.fn();
       render(
         <StyledApp themeId={THEME_ID.DEFAULT}>
           <CellsShareExpirationFields
@@ -106,7 +106,7 @@ describe('CellsShareExpirationFields', () => {
       const fixedTime = new Date('2025-01-21T10:00:00');
 
       const providedDateTime = new Date('2025-01-25T15:30:00');
-      const onChangeMock = fn();
+      const onChangeMock = vi.fn();
 
       render(
         <StyledApp themeId={THEME_ID.DEFAULT}>
@@ -144,7 +144,7 @@ describe('CellsShareExpirationFields', () => {
     it('calls onChange with correct values when component mounts with no dateTime prop', () => {
       const fixedTime = new Date('2025-01-21T10:30:00');
 
-      const onChangeMock = fn();
+      const onChangeMock = vi.fn();
       render(
         <StyledApp themeId={THEME_ID.DEFAULT}>
           <CellsShareExpirationFields
@@ -167,7 +167,7 @@ describe('CellsShareExpirationFields', () => {
     it('calls onChange with dateTime +1 hour from now when no dateTime prop', () => {
       const fixedTime = new Date('2025-01-21T10:30:00');
 
-      const onChangeMock = fn();
+      const onChangeMock = vi.fn();
       render(
         <StyledApp themeId={THEME_ID.DEFAULT}>
           <CellsShareExpirationFields
@@ -191,7 +191,7 @@ describe('CellsShareExpirationFields', () => {
       const fixedTime = new Date('2025-01-21T10:00:00');
 
       const providedDateTime = new Date('2025-01-25T15:30:00');
-      const onChangeMock = fn();
+      const onChangeMock = vi.fn();
 
       render(
         <StyledApp themeId={THEME_ID.DEFAULT}>
@@ -237,7 +237,7 @@ describe('CellsShareExpirationFields', () => {
     it('correctly handles +1 hour across day boundary (23:30 → 00:30 next day)', () => {
       const fixedTime = new Date('2025-01-21T23:30:00');
 
-      const onChangeMock = fn();
+      const onChangeMock = vi.fn();
       render(
         <StyledApp themeId={THEME_ID.DEFAULT}>
           <CellsShareExpirationFields
@@ -265,7 +265,7 @@ describe('CellsShareExpirationFields', () => {
 
       // Provide a dateTime in the past
       const pastDateTime = new Date('2025-01-20T15:30:00');
-      const onChangeMock = fn();
+      const onChangeMock = vi.fn();
 
       render(
         <StyledApp themeId={THEME_ID.DEFAULT}>

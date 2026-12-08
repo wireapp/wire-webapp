@@ -30,6 +30,7 @@ import {setStrings, translate} from '../../../../util/localizerUtil/translate';
 import {ConversationFeature} from './conversationFeature';
 
 import {ConversationType} from '../types';
+import {describe, expect, it} from 'vitest';
 
 expect.extend({toHaveAttribute, toHaveTextContent} as unknown as Parameters<typeof expect.extend>[0]);
 

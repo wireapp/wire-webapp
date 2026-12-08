@@ -8,7 +8,7 @@
  * (at your option) any later version.
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import {toBeInTheDocument, toHaveFocus} from '@testing-library/jest-dom/matchers';
 import {fireEvent, render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -20,8 +20,8 @@ type RenderSettingsTabResult = {
   onOpenPreferences: Mock;
 };
 function renderSettingsTab({isDebugEnabled = true}: {isDebugEnabled?: boolean} = {}): RenderSettingsTabResult {
-  const onOpenDeveloperMenu = fn();
-  const onOpenPreferences = fn();
+  const onOpenDeveloperMenu = vi.fn();
+  const onOpenPreferences = vi.fn();
 
   render(
     <SettingsTab

@@ -18,7 +18,7 @@
  */
 
 import {act, render} from '@testing-library/react';
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import {noop} from 'noop-esm';
 
 import type {IntegrationRepository} from '../../../../repositories/integration/integrationRepository';
@@ -34,16 +34,12 @@ import {
 
 import {ServicesTab} from './servicesTab';
 
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'advanceTimersByTimeAsync' | 'useRealTimers'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 describe('ServicesTab', () => {
   it('reports a rejected search when the debounce callback runs', async () => {
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
     try {
       const searchError = new Error('Service search failed');
-      const searchForServices = fn().mockRejectedValue(searchError);
+      const searchForServices = vi.fn().mockRejectedValue(searchError);
       const integrationRepository = {
         services() {
           return [];
@@ -67,13 +63,13 @@ describe('ServicesTab', () => {
       expect(searchForServices).not.toHaveBeenCalled();
 
       await act(async () => {
-        await testTimerApi.advanceTimersByTimeAsync(300);
+        await vi.advanceTimersByTimeAsync(300);
       });
 
       expect(searchForServices).toHaveBeenCalledWith('calendar');
       await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker, [searchError]);
     } finally {
-      testTimerApi.useRealTimers();
+      vi.useRealTimers();
     }
   });
 });

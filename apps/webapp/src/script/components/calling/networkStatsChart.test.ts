@@ -2,6 +2,7 @@ import {isUndefined} from '@sindresorhus/is';
 import {networkHistorySegments, videoIsAvailable, summarizeNetworkMedia} from './networkStatsChart';
 import type {NetworkStatsHistoryEntry} from '../../repositories/calling/networkStatsHistory';
 import type {ParticipantNetworkSample} from '../../repositories/calling/networkStats.types';
+import {describe, expect, it} from 'vitest';
 
 const sample = (receivedAt: number, bitrate = 100): ParticipantNetworkSample => {
   return {

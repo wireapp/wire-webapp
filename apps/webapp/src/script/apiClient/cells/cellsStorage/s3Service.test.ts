@@ -17,8 +17,7 @@
  *
  */
 
-import {clearAllMocks, fn, spyOn} from '@vitest/spy';
-import type {Mock} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {GetObjectCommand, S3Client, S3ServiceException} from '@aws-sdk/client-s3';
 import {Upload} from '@aws-sdk/lib-storage';
@@ -29,7 +28,7 @@ import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {isDefined} from 'ts-extras';
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {CellsStorageError} from './cellsStorage';
 import {createAbortableXhrHttpHandler, MAX_QUEUE_SIZE, PART_SIZE, S3Service} from './s3Service';
@@ -58,7 +57,7 @@ describe('S3Service', () => {
 
   function getLastS3ClientConfiguration(): Record<string, unknown> {
     const s3ClientConfiguration = createdS3ClientConfigurations.at(-1);
-    assert(isDefined(s3ClientConfiguration), 'Expected an S3 client to be created');
+    nodeAssert(isDefined(s3ClientConfiguration), 'Expected an S3 client to be created');
 
     return s3ClientConfiguration as Record<string, unknown>;
   }
@@ -86,23 +85,23 @@ describe('S3Service', () => {
   });
 
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
 
-    mockSend = fn().mockResolvedValue({});
+    mockSend = vi.fn().mockResolvedValue({});
     createdS3ClientConfigurations = [];
     const mockS3Client = {
       send: mockSend,
     } as unknown as S3Client;
-    createS3ClientForTest = fn((configuration: ConstructorParameters<typeof S3Client>[0]) => {
+    createS3ClientForTest = vi.fn((configuration: ConstructorParameters<typeof S3Client>[0]) => {
       createdS3ClientConfigurations.push(configuration);
 
       return mockS3Client;
     });
     const mockUpload = {
-      on: fn(),
-      done: fn().mockResolvedValue(undefined),
+      on: vi.fn(),
+      done: vi.fn().mockResolvedValue(undefined),
     } as unknown as Upload;
-    createUploadForTest = fn((_: ConstructorParameters<typeof Upload>[0]) => {
+    createUploadForTest = vi.fn((_: ConstructorParameters<typeof Upload>[0]) => {
       return mockUpload as unknown as Pick<Upload, 'on' | 'done'>;
     });
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 1_700_000_000_000_000n});
@@ -110,7 +109,7 @@ describe('S3Service', () => {
     service = new S3Service({
       config: testConfig,
       accessTokenStore: {
-        getAccessToken: fn().mockReturnValue('test-access-token'),
+        getAccessToken: vi.fn().mockReturnValue('test-access-token'),
         tokenExpirationDate: clock.currentUnixEpochMilliseconds + 1000,
       } as unknown as AccessTokenStore,
       dependencies: {
@@ -136,7 +135,7 @@ describe('S3Service', () => {
   it('passes the upload abort signal to the XHR handler', async () => {
     const abortController = new AbortController();
     const request = {} as never;
-    const handle = spyOn(XhrHttpHandler.prototype, 'handle').mockResolvedValue({response: {} as never});
+    const handle = vi.spyOn(XhrHttpHandler.prototype, 'handle').mockResolvedValue({response: {} as never});
 
     try {
       const requestHandler = createAbortableXhrHttpHandler(abortController.signal);
@@ -149,7 +148,7 @@ describe('S3Service', () => {
   });
 
   it('rejects an XHR that completes without an HTTP response', async () => {
-    const handle = spyOn(XhrHttpHandler.prototype, 'handle').mockResolvedValue({response: {statusCode: 0} as never});
+    const handle = vi.spyOn(XhrHttpHandler.prototype, 'handle').mockResolvedValue({response: {statusCode: 0} as never});
     const requestHandler = createAbortableXhrHttpHandler(new AbortController().signal);
 
     try {
@@ -164,15 +163,15 @@ describe('S3Service', () => {
   it('aborts the underlying XHR when the upload signal is cancelled', async () => {
     const abortController = new AbortController();
     const xhr = {
-      upload: {addEventListener: fn()},
-      addEventListener: fn(),
-      open: fn(),
-      setRequestHeader: fn(),
-      send: fn(),
-      abort: fn(),
+      upload: {addEventListener: vi.fn()},
+      addEventListener: vi.fn(),
+      open: vi.fn(),
+      setRequestHeader: vi.fn(),
+      send: vi.fn(),
+      abort: vi.fn(),
     };
     const originalXMLHttpRequestDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'XMLHttpRequest');
-    const createXMLHttpRequestForTest = fn(function XMLHttpRequestForTest(): typeof xhr {
+    const createXMLHttpRequestForTest = vi.fn(function XMLHttpRequestForTest(): typeof xhr {
       return xhr;
     });
     Object.defineProperty(globalThis, 'XMLHttpRequest', {
@@ -243,7 +242,7 @@ describe('S3Service', () => {
     });
 
     it('uses the normal access token as the signing key when no API key is configured', async () => {
-      const accessTokenStore = {getAccessToken: fn().mockReturnValue('normal-user-token')};
+      const accessTokenStore = {getAccessToken: vi.fn().mockReturnValue('normal-user-token')};
       mockSend.mockResolvedValueOnce({
         Body: {
           transformToWebStream: () => {
@@ -266,12 +265,12 @@ describe('S3Service', () => {
     });
 
     it('signs the archive GET with the token refreshed during selection creation', async () => {
-      const accessTokenStore = {getAccessToken: fn().mockReturnValue('initial-token')};
+      const accessTokenStore = {getAccessToken: vi.fn().mockReturnValue('initial-token')};
       const storageService = createS3ServiceForTest({
         config: {...testConfig, apiKey: undefined},
         accessTokenStore: accessTokenStore as unknown as AccessTokenStore,
       });
-      const createSelection = fn(async () => {
+      const createSelection = vi.fn(async () => {
         accessTokenStore.getAccessToken.mockReturnValue('refreshed-token');
         return {data: {Uuid: 'selection-id'}} as never;
       });
@@ -329,8 +328,8 @@ describe('S3Service', () => {
   describe('putObject', () => {
     it('creates an Upload with the correct parameters', async () => {
       const mockUpload = {
-        on: fn(),
-        done: fn().mockResolvedValue(undefined),
+        on: vi.fn(),
+        done: vi.fn().mockResolvedValue(undefined),
       };
 
       createUploadForTest.mockImplementation(() => {
@@ -365,8 +364,8 @@ describe('S3Service', () => {
       };
 
       const mockUpload = {
-        on: fn(),
-        done: fn().mockResolvedValue(undefined),
+        on: vi.fn(),
+        done: vi.fn().mockResolvedValue(undefined),
       };
 
       createUploadForTest.mockImplementation(() => {
@@ -387,8 +386,8 @@ describe('S3Service', () => {
     it('handles EntityTooLarge errors with a specific error message', async () => {
       const error = createS3Error('EntityTooLarge', 'Entity too large');
       const mockUpload = {
-        on: fn(),
-        done: fn().mockRejectedValue(error),
+        on: vi.fn(),
+        done: vi.fn().mockRejectedValue(error),
       };
 
       createUploadForTest.mockImplementation(() => {
@@ -404,8 +403,8 @@ describe('S3Service', () => {
       const errorMessage = 'Some other error';
       const error = createS3Error(errorName, errorMessage);
       const mockUpload = {
-        on: fn(),
-        done: fn().mockRejectedValue(error),
+        on: vi.fn(),
+        done: vi.fn().mockRejectedValue(error),
       };
 
       createUploadForTest.mockImplementation(() => {
@@ -421,8 +420,8 @@ describe('S3Service', () => {
     it('passes through other types of errors without wrapping them', async () => {
       const error = new Error('Unexpected error');
       const mockUpload = {
-        on: fn(),
-        done: fn().mockRejectedValue(error),
+        on: vi.fn(),
+        done: vi.fn().mockRejectedValue(error),
       };
 
       createUploadForTest.mockImplementation(() => {
@@ -433,16 +432,16 @@ describe('S3Service', () => {
     });
 
     it('forwards every incremental progress event to the callback', async () => {
-      const progressCallback = fn();
+      const progressCallback = vi.fn();
       const mockUpload = {
-        on: fn().mockImplementation((event, callback) => {
+        on: vi.fn().mockImplementation((event, callback) => {
           if (event === 'httpUploadProgress') {
             callback({loaded: 10, total: 100});
             callback({loaded: 45, total: 100});
             callback({loaded: 80, total: 100});
           }
         }),
-        done: fn().mockResolvedValue(undefined),
+        done: vi.fn().mockResolvedValue(undefined),
       };
 
       createUploadForTest.mockImplementation(() => {
@@ -457,14 +456,14 @@ describe('S3Service', () => {
     });
 
     it('does not call progress callback when progress information is missing', async () => {
-      const progressCallback = fn();
+      const progressCallback = vi.fn();
       const mockUpload = {
-        on: fn().mockImplementation((event, callback) => {
+        on: vi.fn().mockImplementation((event, callback) => {
           if (event === 'httpUploadProgress') {
             callback({loaded: undefined, total: undefined});
           }
         }),
-        done: fn().mockResolvedValue(undefined),
+        done: vi.fn().mockResolvedValue(undefined),
       };
 
       createUploadForTest.mockImplementation(() => {
@@ -478,8 +477,8 @@ describe('S3Service', () => {
 
     it('does not set up progress listener when no callback is provided', async () => {
       const mockUpload = {
-        on: fn(),
-        done: fn().mockResolvedValue(undefined),
+        on: vi.fn(),
+        done: vi.fn().mockResolvedValue(undefined),
       };
 
       createUploadForTest.mockImplementation(() => {
@@ -496,10 +495,10 @@ describe('S3Service', () => {
 class MockBlob {
   size: number = 0;
   type: string = '';
-  slice = fn().mockReturnThis();
-  arrayBuffer = fn().mockResolvedValue(new ArrayBuffer(0));
-  text = fn().mockResolvedValue('');
-  stream = fn().mockReturnValue({locked: false, getReader: fn()});
+  slice = vi.fn().mockReturnThis();
+  arrayBuffer = vi.fn().mockResolvedValue(new ArrayBuffer(0));
+  text = vi.fn().mockResolvedValue('');
+  stream = vi.fn().mockReturnValue({locked: false, getReader: vi.fn()});
 }
 
 class MockFile {
@@ -517,10 +516,10 @@ class MockFile {
     this.size = this.content.length;
   }
 
-  arrayBuffer = fn().mockResolvedValue(new ArrayBuffer(0));
-  slice = fn().mockReturnValue(new MockBlob());
-  stream = fn().mockReturnValue({locked: false, getReader: fn()});
-  text = fn().mockImplementation(() => {
+  arrayBuffer = vi.fn().mockResolvedValue(new ArrayBuffer(0));
+  slice = vi.fn().mockReturnValue(new MockBlob());
+  stream = vi.fn().mockReturnValue({locked: false, getReader: vi.fn()});
+  text = vi.fn().mockImplementation(() => {
     return Promise.resolve(this.content);
   });
 }
