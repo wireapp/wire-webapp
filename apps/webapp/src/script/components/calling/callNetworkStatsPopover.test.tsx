@@ -189,7 +189,9 @@ describe('call header connection statistics', () => {
     expect(screen.getByText('videoCallStatsConnectionGoodBody')).toBeInTheDocument();
     expect(screen.queryByText('videoCallStatsQuality')).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
-    expect(screen.queryByRole('region', {name: 'videoCallStatsMediaRegion:videoCallStatsAudio'})).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', {name: 'videoCallStatsMediaRegion:videoCallStatsAudio'}),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole('button', {name: 'videoCallStatsReport'})).toBeInTheDocument();
     expect(screen.getByRole('button', {name: 'videoCallStatsShowOnTiles'})).toHaveAttribute('aria-pressed', 'false');
     await user.click(screen.getByRole('button', {name: 'redirectShowDetails'}));
@@ -219,7 +221,9 @@ describe('call header connection statistics', () => {
       }
     }
     expect(screen.getByRole('combobox', {name: 'videoCallStatsInterval'})).toHaveValue('10');
-    expect(screen.queryByRole('region', {name: 'videoCallStatsMediaRegion:videoCallStatsAudio'})).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', {name: 'videoCallStatsMediaRegion:videoCallStatsAudio'}),
+    ).not.toBeInTheDocument();
     const selfRow = screen.getByRole('button', {name: 'videoCallStatsYourSending'});
     expect(within(selfRow).queryByRole('img')).not.toBeInTheDocument();
     await user.click(selfRow);

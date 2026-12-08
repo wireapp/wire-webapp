@@ -33,10 +33,12 @@ const peerSample: ParticipantNetworkSample = {
 
 describe('connection statistics integration', () => {
   beforeAll(() => {
-    setStrings({en: {
-      videoCallStatsMediaRegion: 'videoCallStatsMediaRegion:{media}',
-      videoCallStatsHistoryLabel: 'videoCallStatsHistoryLabel:{label}',
-    }});
+    setStrings({
+      en: {
+        videoCallStatsMediaRegion: 'videoCallStatsMediaRegion:{media}',
+        videoCallStatsHistoryLabel: 'videoCallStatsHistoryLabel:{label}',
+      },
+    });
     setLocale('en');
   });
 
@@ -67,7 +69,11 @@ describe('connection statistics integration', () => {
         />,
       );
       expect(screen.getByText('videoCallStatsPoor')).toBeInTheDocument();
-      expect(within(screen.getByRole('region', {name: 'videoCallStatsMediaRegion:videoCallStatsVideo'})).getByText('videoCallStatsNoVideo')).toBeInTheDocument();
+      expect(
+        within(screen.getByRole('region', {name: 'videoCallStatsMediaRegion:videoCallStatsVideo'})).getByText(
+          'videoCallStatsNoVideo',
+        ),
+      ).toBeInTheDocument();
       expect(screen.queryByText('-1%')).not.toBeInTheDocument();
     });
     it('supports Off and re-enables collection through the settings', async () => {
@@ -82,7 +88,13 @@ describe('connection statistics integration', () => {
       };
       render(<Wrapper />);
       const select = screen.getByRole('combobox', {name: 'videoCallStatsInterval'});
-      expect(within(select).getAllByRole('option').map(option => {return (option as HTMLOptionElement).value})).toEqual(['1', '5', '10', '20', '0']);
+      expect(
+        within(select)
+          .getAllByRole('option')
+          .map(option => {
+            return (option as HTMLOptionElement).value;
+          }),
+      ).toEqual(['1', '5', '10', '20', '0']);
       await user.selectOptions(select, '0');
       const off = screen.getByRole('status');
       expect(off).toHaveTextContent('videoCallStatsOffMessage');
@@ -123,17 +135,25 @@ describe('connection statistics integration', () => {
       const view = render(<ParticipantNetworkStats name="Alice" isSelf={false} sample={missing} history={history} />);
       try {
         expect(screen.getByText('videoCallStatsNoVideo')).toBeInTheDocument();
-        expect(screen.getByRole('img', {name: 'videoCallStatsHistoryLabel:videoCallStatsVideo videoCallStatsBandwidth'})).toBeInTheDocument();
+        expect(
+          screen.getByRole('img', {name: 'videoCallStatsHistoryLabel:videoCallStatsVideo videoCallStatsBandwidth'}),
+        ).toBeInTheDocument();
         const complete = [...history, {receivedAt: resumed.receivedAt, intervalSeconds: 1, sample: resumed}];
         view.rerender(<ParticipantNetworkStats name="Alice" isSelf={false} sample={resumed} history={complete} />);
         expect(screen.queryByText('videoCallStatsNoVideo')).not.toBeInTheDocument();
-        expect(screen.getByRole('img', {name: 'videoCallStatsHistoryLabel:videoCallStatsVideo videoCallStatsBandwidth'}).querySelectorAll('polyline')).toHaveLength(2);
+        expect(
+          screen
+            .getByRole('img', {name: 'videoCallStatsHistoryLabel:videoCallStatsVideo videoCallStatsBandwidth'})
+            .querySelectorAll('polyline'),
+        ).toHaveLength(2);
         act(() => {
           testTimerApi.advanceTimersByTime(NETWORK_STATS_HISTORY_WINDOW_MS);
         });
         view.rerender(<ParticipantNetworkStats name="Alice" isSelf={false} history={complete} />);
         expect(screen.getByText('videoCallStatsNoVideo')).toBeInTheDocument();
-        expect(screen.queryByRole('img', {name: 'videoCallStatsHistoryLabel:videoCallStatsVideo videoCallStatsBandwidth'})).not.toBeInTheDocument();
+        expect(
+          screen.queryByRole('img', {name: 'videoCallStatsHistoryLabel:videoCallStatsVideo videoCallStatsBandwidth'}),
+        ).not.toBeInTheDocument();
       } finally {
         view.unmount();
         testTimerApi.useRealTimers();
