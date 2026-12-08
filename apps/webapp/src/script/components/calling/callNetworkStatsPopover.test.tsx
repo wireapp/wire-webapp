@@ -54,12 +54,15 @@ describe('call header connection statistics', () => {
   const setup = (
     callWindow: Window = window,
     connectionQualityEnabled = true,
+    withInitialSample = true,
   ): {self: Participant; alice: Participant; bob: Participant} => {
     const self = person('Me', true);
     const alice = person('Alice');
     const bob = person('Bob');
     const noStats = person('No stats');
-    self.networkStats(sample(1240000));
+    if (withInitialSample) {
+      self.networkStats(sample(1240000));
+    }
     alice.networkStats({...sample(1080000), quality: null, rttMs: null});
     bob.networkStats({...sample(420000), quality: null, rttMs: null});
     alice.videoState(VIDEO_STATE.STARTED);
@@ -242,6 +245,17 @@ describe('call header connection statistics', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('starts with Good until the first sample, but preserves Unknown for later missing samples', async () => {
+    const user = userEvent.setup();
+    const {self} = setup(window, true, false);
+    await user.click(screen.getByRole('button', {name: 'Connection statistics: Good'}));
+    expect(screen.getByRole('heading', {name: 'Your connection is good'})).toBeInTheDocument();
+    act(() => { self.networkStats({...sample(1240000), quality: 3}); });
+    expect(screen.getByRole('button', {name: 'Connection statistics: Poor'})).toBeInTheDocument();
+    act(() => { self.networkStats(undefined); });
+    expect(screen.getByRole('button', {name: 'Connection statistics: Unknown'})).toBeInTheDocument();
+  });
+
   it('reflects live quality, Off and the screenshare label in the existing media cards', async () => {
     const user = userEvent.setup();
     const {self, alice} = setup();
@@ -256,6 +270,9 @@ describe('call header connection statistics', () => {
     expect(screen.getByRole('button', {name: 'Connection statistics: Off'})).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await user.selectOptions(screen.getByRole('combobox', {name: 'Update interval'}), '5');
+    expect(screen.getByRole('button', {name: 'Connection statistics: Good'})).toBeInTheDocument();
+    act(() => { self.networkStats({...sample(1240000), quality: 3}); });
+    expect(screen.getByRole('button', {name: 'Connection statistics: Poor'})).toBeInTheDocument();
     act(() => {
       alice.videoState(VIDEO_STATE.SCREENSHARE);
     });

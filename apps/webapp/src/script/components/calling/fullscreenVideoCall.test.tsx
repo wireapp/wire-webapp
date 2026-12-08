@@ -121,7 +121,7 @@ describe('connection statistics integration', () => {
     it('opens statistics from the header and switches between details and participants', () => {
       const props = createProps();
       const view = render(withTheme(<FullscreenVideoCall {...props} />), {wrapper: rootProviderWrapper});
-      const stats = view.getByRole('button', {name: 'Connection statistics: Unknown'});
+      const stats = view.getByRole('button', {name: 'Connection statistics: Good'});
       fireEvent.click(stats);
       expect(stats).toHaveAttribute('aria-expanded', 'true');
       expect(view.getByRole('dialog', {name: 'Connection statistics'})).toBeInTheDocument();

@@ -112,12 +112,23 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
   const selfDetailsId = useId();
   const [reportFailed, setReportFailed] = useState(false);
   const [, refreshOrder] = useState(0);
-  const status = networkQualityStatus(intervalSeconds === 0 ? null : networkStats?.quality);
+  const [hasReceivedSample, setHasReceivedSample] = useState(!isUndefined(networkStats));
+  const [sampleBeforePause, setSampleBeforePause] = useState<typeof networkStats>();
+  useEffect(() => {
+    if (intervalSeconds === 0) {
+      setHasReceivedSample(false);
+      setSampleBeforePause(networkStats);
+    } else if (!isUndefined(networkStats) && networkStats !== sampleBeforePause) {
+      setHasReceivedSample(true);
+    }
+  }, [intervalSeconds, networkStats, sampleBeforePause]);
+  const displayedQuality = hasReceivedSample ? networkStats?.quality : QUALITY.NORMAL;
+  const status = networkQualityStatus(intervalSeconds === 0 ? null : displayedQuality);
   const statusLabel = translateStatsLabel(intervalSeconds === 0 ? 'Off' : status.label);
   const description =
     intervalSeconds === 0
       ? ({title: 'videoCallStatsConnectionOffTitle', body: 'videoCallStatsConnectionOffBody'} as const)
-      : (descriptions[networkStats?.quality ?? 0] ??
+      : (descriptions[displayedQuality ?? 0] ??
         ({title: 'videoCallStatsConnectionUnknownTitle', body: 'videoCallStatsWaiting'} as const));
   const levels: Partial<Record<number, SignalStrengthLevel>> = {
     [QUALITY.NORMAL]: SIGNAL_STRENGTH_LEVELS.high,
@@ -127,7 +138,7 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
   const signalLevel =
     intervalSeconds === 0
       ? SIGNAL_STRENGTH_LEVELS.none
-      : (levels[networkStats?.quality ?? 0] ?? SIGNAL_STRENGTH_LEVELS.none);
+      : (levels[displayedQuality ?? 0] ?? SIGNAL_STRENGTH_LEVELS.none);
   const peers = participants.filter(participant => {
     const sample = participant.networkStats();
     return (
