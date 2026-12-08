@@ -207,7 +207,9 @@ export const createBulkRestoreController = (initialOptions: BulkRestoreOptions):
     updateSnapshot({isRefreshingReview: true});
     const {clock} = options;
     let deadline: ReturnType<typeof clock.setTimeout> | undefined;
-    const deadlineReached = new Promise<'timed-out'>(resolve => {
+    let settleDeadline: ((outcome: 'timed-out' | undefined) => void) | undefined;
+    const deadlineReached = new Promise<'timed-out' | undefined>(resolve => {
+      settleDeadline = resolve;
       deadline = clock.setTimeout(() => {
         resolve('timed-out');
       }, REVIEW_REFRESH_DEADLINE_MS);
@@ -226,6 +228,7 @@ export const createBulkRestoreController = (initialOptions: BulkRestoreOptions):
       if (deadline !== undefined) {
         clock.clearTimeout(deadline);
       }
+      settleDeadline?.(undefined);
       if (mounted && generation === reviewGeneration) {
         updateSnapshot({isRefreshingReview: false});
       }
