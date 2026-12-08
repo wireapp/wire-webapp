@@ -524,10 +524,12 @@ describe('LifeCycleRepository', () => {
           });
         });
 
-        it('should call clearCryptoData for MLS_CLIENT_MISMATCH (without clearData)', async () => {
+        it('should call clearCryptoData and keep the history for MLS_CLIENT_MISMATCH (without clearData)', async () => {
           await lifeCycleRepository.logout(SIGN_OUT_REASON.MLS_CLIENT_MISMATCH, false);
 
-          expect(localStorage.clear).toHaveBeenCalled();
+          expect(localStorage.clear).not.toHaveBeenCalled();
+          expect(mockDependencies.storageRepository.deleteDatabase).not.toHaveBeenCalled();
+          expect(amplify.publish).toHaveBeenCalledWith(WebAppEvents.LIFECYCLE.SIGNED_OUT, false);
           expect(mockDependencies.core.logout).toHaveBeenCalledWith({
             clearAllData: false,
             clearCryptoData: true,
