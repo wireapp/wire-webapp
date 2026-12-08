@@ -238,8 +238,8 @@ describe('MessageRepository', () => {
   describe('read receipts after migration', () => {
     it.each([
       [CONVERSATION_PROTOCOL.PROTEUS, true],
-      [CONVERSATION_PROTOCOL.MIXED, false],
-      [CONVERSATION_PROTOCOL.MLS, false],
+      [CONVERSATION_PROTOCOL.MIXED, true],
+      [CONVERSATION_PROTOCOL.MLS, true],
     ])('requests read receipts for one-to-one pings with protocol %s: %s', async (protocol, expected) => {
       const [messageRepository, {core, eventRepository, propertiesRepository}] =
         await buildMessageRepository(translateForTest);
@@ -257,10 +257,10 @@ describe('MessageRepository', () => {
 
     it.each([
       [CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_TYPE.REGULAR, true],
-      [CONVERSATION_PROTOCOL.MIXED, CONVERSATION_TYPE.REGULAR, false],
+      [CONVERSATION_PROTOCOL.MIXED, CONVERSATION_TYPE.REGULAR, true],
       [CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.REGULAR, false],
-      [CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.ONE_TO_ONE, false],
-      [CONVERSATION_PROTOCOL.MIXED, CONVERSATION_TYPE.ONE_TO_ONE, false],
+      [CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.ONE_TO_ONE, true],
+      [CONVERSATION_PROTOCOL.MIXED, CONVERSATION_TYPE.ONE_TO_ONE, true],
       [CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_TYPE.ONE_TO_ONE, true],
     ])('checks the current protocol %s and conversation type %s before sending', async (protocol, type, shouldSend) => {
       const [messageRepository] = await buildMessageRepository(translateForTest);

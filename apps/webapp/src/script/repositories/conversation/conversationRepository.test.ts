@@ -3772,18 +3772,18 @@ describe('ConversationRepository', () => {
 
   describe('shouldSendReadReceipt', () => {
     it.each([
-      [CONVERSATION_PROTOCOL.MIXED, CONVERSATION_TYPE.REGULAR],
-      [CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.REGULAR],
-      [CONVERSATION_PROTOCOL.MIXED, CONVERSATION_TYPE.ONE_TO_ONE],
-      [CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.ONE_TO_ONE],
-    ])('does not expect read receipts for %s and type %s even with enabled settings', (protocol, type) => {
+      [CONVERSATION_PROTOCOL.MIXED, CONVERSATION_TYPE.REGULAR, true],
+      [CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.REGULAR, false],
+      [CONVERSATION_PROTOCOL.MIXED, CONVERSATION_TYPE.ONE_TO_ONE, true],
+      [CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.ONE_TO_ONE, true],
+    ])('expects read receipts for %s and type %s with enabled settings: %s', (protocol, type, expected) => {
       const propertyRepository = requireValueForTest(testFactory.propertyRepository);
       propertyRepository.receiptMode(RECEIPT_MODE.ON);
       const conversation = _generateConversation({type, protocol});
       conversation.teamId = 'team';
       conversation.receiptMode(RECEIPT_MODE.ON);
 
-      expect(testFactory.conversation_repository.expectReadReceipt(conversation)).toBe(false);
+      expect(testFactory.conversation_repository.expectReadReceipt(conversation)).toBe(expected);
     });
 
     it('uses the account preference for 1:1 conversations', () => {
@@ -4435,7 +4435,7 @@ describe('ConversationRepository', () => {
   });
 
   describe('updateConversationProtocol', () => {
-    it('clears receipt mode when another client starts migration', async () => {
+    it('preserves receipt mode when another client starts migration', async () => {
       const conversation = _generateConversation({type: CONVERSATION_TYPE.REGULAR});
       conversation.receiptMode(RECEIPT_MODE.ON);
       const repository = await testFactory.exposeConversationActors();
@@ -4459,29 +4459,29 @@ describe('ConversationRepository', () => {
 
       await repository['onProtocolUpdate'](conversation, event);
 
-      expect(conversation.receiptMode()).toBe(RECEIPT_MODE.OFF);
+      expect(conversation.receiptMode()).toBe(RECEIPT_MODE.ON);
     });
 
-    it.each([CONVERSATION_PROTOCOL.MIXED, CONVERSATION_PROTOCOL.MLS])(
-      'clears and persists group receipt mode when refreshing protocol %s',
-      async protocol => {
-        const conversation = _generateConversation({type: CONVERSATION_TYPE.REGULAR});
-        conversation.receiptMode(RECEIPT_MODE.ON);
-        const repository = await testFactory.exposeConversationActors();
-        const save = jest
-          .spyOn(repository['conversationService'], 'saveConversationStateInDb')
-          .mockResolvedValue(conversation);
-        jest
-          .spyOn(repository['conversationService'], 'getConversationById')
-          .mockResolvedValue(generateAPIConversation({protocol, overwites: {receipt_mode: RECEIPT_MODE.ON}}));
+    it.each([
+      [CONVERSATION_PROTOCOL.MIXED, RECEIPT_MODE.ON],
+      [CONVERSATION_PROTOCOL.MLS, RECEIPT_MODE.OFF],
+    ])('persists group receipt mode when refreshing protocol %s: %s', async (protocol, expectedMode) => {
+      const conversation = _generateConversation({type: CONVERSATION_TYPE.REGULAR});
+      conversation.receiptMode(RECEIPT_MODE.ON);
+      const repository = await testFactory.exposeConversationActors();
+      const save = jest
+        .spyOn(repository['conversationService'], 'saveConversationStateInDb')
+        .mockResolvedValue(conversation);
+      jest
+        .spyOn(repository['conversationService'], 'getConversationById')
+        .mockResolvedValue(generateAPIConversation({protocol, overwites: {receipt_mode: RECEIPT_MODE.ON}}));
 
-        const updated = await repository['refreshConversationProtocolProperties'](conversation);
+      const updated = await repository['refreshConversationProtocolProperties'](conversation);
 
-        expect(updated.receiptMode()).toBe(RECEIPT_MODE.OFF);
-        expect(save).toHaveBeenCalledWith(updated);
-        expect(updated.serialize().receipt_mode).toBe(RECEIPT_MODE.OFF);
-      },
-    );
+      expect(updated.receiptMode()).toBe(expectedMode);
+      expect(save).toHaveBeenCalledWith(updated);
+      expect(updated.serialize().receipt_mode).toBe(expectedMode);
+    });
 
     afterEach(() => {
       jest.clearAllMocks();
@@ -4537,7 +4537,7 @@ describe('ConversationRepository', () => {
         EventRepository.SOURCE.BACKEND_RESPONSE,
       );
 
-      expect(updatedConversation.receiptMode()).toBe(RECEIPT_MODE.OFF);
+      expect(updatedConversation.receiptMode()).toBe(RECEIPT_MODE.ON);
       expect(updatedConversation.protocol).toEqual(CONVERSATION_PROTOCOL.MIXED);
       expect(updatedConversation.cipherSuite).toEqual(newCipherSuite);
       expect(updatedConversation.epoch).toEqual(newEpoch);
