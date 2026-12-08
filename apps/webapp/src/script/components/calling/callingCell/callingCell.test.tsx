@@ -19,7 +19,7 @@
 
 import {act} from 'react';
 
-import {fn, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {mockCallAlertState} from '../../../../../test/runnerFixtures/callingCell.mocks';
 
@@ -76,12 +76,12 @@ const createCall = (
 
 const createProps = async (): Promise<CallingCellProps> => {
   const mockCallingRepository: Partial<CallingRepository> = {
-    sendModeratorMute: fn(),
+    sendModeratorMute: vi.fn(),
     supportsScreenSharing: true,
   };
 
   const mockTeamState = new TeamState();
-  spyOn(mockTeamState, 'isExternal').mockReturnValue(false);
+  vi.spyOn(mockTeamState, 'isExternal').mockReturnValue(false);
 
   const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
   conversation.participating_user_ets([new User('id', '', translateForTest)]);
@@ -90,7 +90,7 @@ const createProps = async (): Promise<CallingCellProps> => {
     callActions: {} as CallActions,
     callingRepository: mockCallingRepository as CallingRepository,
     propertiesRepository: {
-      getPreference: fn(),
+      getPreference: vi.fn(),
     } as unknown as PropertiesRepository,
     conversation,
     hasAccessToCamera: true,

@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {
   ADD_PERMISSION,
@@ -333,7 +333,7 @@ describe('ConversationMapper', () => {
       );
       conversation.teamId = 'team-id';
       conversation.participating_user_ids([{id: 'other-user', domain: 'test-domain'}]);
-      const groupChanges = fn();
+      const groupChanges = vi.fn();
       const subscription = conversation.isGroup.subscribe(groupChanges);
 
       try {
@@ -1107,7 +1107,7 @@ describe('ConversationMapper', () => {
 
     it('maps roles properly for personal group conversation', () => {
       const conversationEntity = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
-      spyOn(conversationEntity, 'isGroup').mockImplementationOnce(
+      vi.spyOn(conversationEntity, 'isGroup').mockImplementationOnce(
         ko.pureComputed(() => {
           return true;
         }),
@@ -1119,7 +1119,7 @@ describe('ConversationMapper', () => {
 
     it('maps roles properly for personal one2one conversation', () => {
       const conversationEntity = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
-      spyOn(conversationEntity, 'isGroup').mockImplementationOnce(
+      vi.spyOn(conversationEntity, 'isGroup').mockImplementationOnce(
         ko.pureComputed(() => {
           return false;
         }),

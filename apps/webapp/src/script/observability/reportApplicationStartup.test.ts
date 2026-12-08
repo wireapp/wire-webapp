@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {Maybe} from 'true-myth';
 
 import type {ApplicationStartupReport} from './applicationStartupReport';
@@ -34,7 +34,7 @@ describe('reportApplicationStartup', () => {
       },
     };
     const logger = {
-      warn: fn(),
+      warn: vi.fn(),
     };
 
     await reportApplicationStartup(
@@ -73,7 +73,7 @@ describe('reportApplicationStartup', () => {
       },
     };
     const logger = {
-      warn: fn(),
+      warn: vi.fn(),
     };
 
     await expect(

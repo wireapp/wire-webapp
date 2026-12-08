@@ -18,7 +18,7 @@
  */
 
 import {fireEvent, render} from '@testing-library/react';
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {toBeDisabled, toBeVisible, toHaveAttribute, toHaveValue} from '@testing-library/jest-dom/matchers';
 
 import {setStrings, translate} from '../../util/localizerUtil/translate';
@@ -46,10 +46,10 @@ describe('JoinGuestLinkPasswordModal', () => {
 
   beforeEach(() => {
     setStrings({en});
-    onSubmitPasswordMock = fn<(password: string) => void>();
+    onSubmitPasswordMock = vi.fn<(password: string) => void>();
     props = {
       onSubmitPassword: onSubmitPasswordMock,
-      onClose: fn(),
+      onClose: vi.fn(),
       conversationName: 'test group',
       error: null,
     };
@@ -61,7 +61,7 @@ describe('JoinGuestLinkPasswordModal', () => {
   });
 
   it('renders a dialog and closes when its background is clicked', () => {
-    const onClose = fn();
+    const onClose = vi.fn();
     const {container, getByRole} = render(
       <StyledApp themeId={THEME_ID.DEFAULT}>
         <JoinGuestLinkPasswordModal {...props} onClose={onClose} />

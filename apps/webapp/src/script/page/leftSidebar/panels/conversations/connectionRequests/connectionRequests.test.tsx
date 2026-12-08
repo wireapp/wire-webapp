@@ -19,7 +19,7 @@
 
 import {render, screen} from '@testing-library/react';
 
-import {clearAllMocks, fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {translateForTest} from '../../../../../util/test/translateForTest';
 import {
@@ -32,14 +32,14 @@ import {ConnectionRequests} from './connectionRequests';
 
 import {generateUser} from '../../../../../../../test/helper/userGenerator';
 
-const mockOnConnectionRequestClick = fn();
+const mockOnConnectionRequestClick = vi.fn();
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
 );
 
 describe('ConnectionRequests', () => {
   afterEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
   });
 
   const user = generateUser({id: createUuid(), domain: 'test.wire.test'}, {assets: []});

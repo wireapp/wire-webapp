@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import '../../../../../../../../test/runnerFixtures/teamCreationModal.mocks';
 
@@ -47,8 +47,8 @@ const testIdentifiers = {
 };
 
 describe('TeamCreationModal', () => {
-  const onCloseMock = fn();
-  const onSuccessMock = fn();
+  const onCloseMock = vi.fn();
+  const onSuccessMock = vi.fn();
   const userName = 'testUser';
   const rootContextValue = createRootContextValueForTest({translate: translateForTest});
   const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);

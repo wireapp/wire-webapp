@@ -17,14 +17,14 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {createFileDropHandler} from './createFileDropHandler';
 
 const file = new File(['content'], 'document.txt', {type: 'text/plain'});
 
 describe('createFileDropHandler', () => {
   it('processes dropped files when uploads are allowed', () => {
-    const onFileDrop = fn();
+    const onFileDrop = vi.fn();
     const handleFileDrop = createFileDropHandler({isFileDropAllowed: true, onFileDrop});
 
     handleFileDrop([file], []);
@@ -33,7 +33,7 @@ describe('createFileDropHandler', () => {
   });
 
   it('ignores dropped files when uploads are restricted', () => {
-    const onFileDrop = fn();
+    const onFileDrop = vi.fn();
     const handleFileDrop = createFileDropHandler({isFileDropAllowed: false, onFileDrop});
 
     handleFileDrop([file], []);

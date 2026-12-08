@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, restoreAllMocks, spyOn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 import React from 'react';
 
 import userEvent from '@testing-library/user-event';
@@ -70,27 +70,27 @@ const create1to1Conversation = (userName: string): Conversation => {
 
 const defaultParams: Omit<ConversationsProps, 'conversationRepository' | 'searchRepository'> = {
   listViewModel: {
-    switchList: fn(),
-    openPreferences: fn(),
+    switchList: vi.fn(),
+    openPreferences: vi.fn(),
     mainViewModel: {actions: {}},
     contentViewModel: {
-      loadPreviousContent: fn(),
-      switchContent: fn(),
+      loadPreviousContent: vi.fn(),
+      switchContent: vi.fn(),
     },
   } as unknown as ConversationsProps['listViewModel'],
   preferenceNotificationRepository: {
     notifications: observable([]),
   } as unknown as ConversationsProps['preferenceNotificationRepository'],
   propertiesRepository: {
-    getPreference: fn(),
-    savePreference: fn(),
+    getPreference: vi.fn(),
+    savePreference: vi.fn(),
   } as unknown as ConversationsProps['propertiesRepository'],
   selfUser: new User('', '', translateForTest),
   integrationRepository: {integrations: observable([])} as unknown as ConversationsProps['integrationRepository'],
-  teamRepository: {getTeam: fn()} as unknown as ConversationsProps['teamRepository'],
+  teamRepository: {getTeam: vi.fn()} as unknown as ConversationsProps['teamRepository'],
   userRepository: {
     users: observable([]),
-    getUsersById: fn().mockResolvedValue([]),
+    getUsersById: vi.fn().mockResolvedValue([]),
   } as unknown as ConversationsProps['userRepository'],
   isConversationListCollapseEnabled: false,
 };
@@ -110,7 +110,7 @@ describe('Conversations', () => {
   afterEach(() => {
     cleanup();
     testFactory.dispose();
-    restoreAllMocks();
+    vi.restoreAllMocks();
     useAppState.setState(initialAppState, true);
     useSidebarStore.setState(initialSidebarState, true);
     window.Element.prototype.getBoundingClientRect = initialGetBoundingClientRect;
@@ -135,7 +135,7 @@ describe('Conversations', () => {
         return [];
       },
     });
-    window.Element.prototype.getBoundingClientRect = fn().mockReturnValue({height: 1000, width: 1000});
+    window.Element.prototype.getBoundingClientRect = vi.fn().mockReturnValue({height: 1000, width: 1000});
     Object.defineProperty(window.HTMLElement.prototype, 'clientHeight', {configurable: true, value: 1000});
     Object.defineProperty(window.HTMLElement.prototype, 'clientWidth', {configurable: true, value: 1000});
     Object.defineProperty(window.HTMLElement.prototype, 'offsetHeight', {configurable: true, value: 1000});
@@ -149,8 +149,8 @@ describe('Conversations', () => {
     const conversationState = new ConversationState();
     conversationState.conversations([firstConversation, secondConversation]);
     const callState = {activeCalls: observable([]), joinableCalls: observable([])} as unknown as CallState;
-    window.HTMLElement.prototype.scrollTo = fn();
-    const navigate = spyOn(Router, 'navigate').mockImplementation(() => {
+    window.HTMLElement.prototype.scrollTo = vi.fn();
+    const navigate = vi.spyOn(Router, 'navigate').mockImplementation(() => {
       return undefined;
     });
     const {container, getByRole} = render(
@@ -224,7 +224,7 @@ describe('Conversations', () => {
     const conversation = create1to1Conversation('Alice');
     conversationState.conversations([conversation]);
     const callState = {activeCalls: observable([]), joinableCalls: observable([])} as unknown as CallState;
-    window.HTMLElement.prototype.scrollTo = fn();
+    window.HTMLElement.prototype.scrollTo = vi.fn();
     const {container, getByRole} = render(
       withTheme(
         <Conversations
@@ -267,8 +267,8 @@ describe('Conversations', () => {
     const wallClock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     const rootContext = createRootContextValueForTest({translate: translateForTest, clock: wallClock});
     const rootWrapper = createRootProviderWrapperForTest(rootContext);
-    const lookupGroups = spyOn(conversationRepository, 'getGroupsByName').mockReturnValue([]);
-    window.HTMLElement.prototype.scrollTo = fn();
+    const lookupGroups = vi.spyOn(conversationRepository, 'getGroupsByName').mockReturnValue([]);
+    window.HTMLElement.prototype.scrollTo = vi.fn();
 
     const {getByRole, queryByText, unmount} = render(
       withThemeAndRootContext(
@@ -332,11 +332,11 @@ describe('Conversations', () => {
     const callState = {activeCalls: observable([]), joinableCalls: observable([])} as unknown as CallState;
     const wallClock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     const rootContext = createRootContextValueForTest({translate: translateForTest, clock: wallClock});
-    const navigate = spyOn(Router, 'navigate').mockImplementation(() => {
+    const navigate = vi.spyOn(Router, 'navigate').mockImplementation(() => {
       return undefined;
     });
-    window.HTMLElement.prototype.scrollTo = fn();
-    window.HTMLElement.prototype.scrollIntoView = fn();
+    window.HTMLElement.prototype.scrollTo = vi.fn();
+    window.HTMLElement.prototype.scrollIntoView = vi.fn();
 
     const {getByRole} = render(
       withThemeAndRootContext(
@@ -374,8 +374,8 @@ describe('Conversations', () => {
     const callState = {activeCalls: observable([]), joinableCalls: observable([])} as unknown as CallState;
     const wallClock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     const rootContext = createRootContextValueForTest({translate: translateForTest, clock: wallClock});
-    window.HTMLElement.prototype.scrollTo = fn();
-    window.HTMLElement.prototype.scrollIntoView = fn();
+    window.HTMLElement.prototype.scrollTo = vi.fn();
+    window.HTMLElement.prototype.scrollIntoView = vi.fn();
 
     const {container, getByRole} = render(
       withThemeAndRootContext(
@@ -407,8 +407,8 @@ describe('Conversations', () => {
     const callState = {activeCalls: observable([]), joinableCalls: observable([])} as unknown as CallState;
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     const rootContext = createRootContextValueForTest({translate: translateForTest, clock});
-    const lookupGroups = spyOn(conversationRepository, 'getGroupsByName').mockReturnValue([]);
-    window.HTMLElement.prototype.scrollTo = fn();
+    const lookupGroups = vi.spyOn(conversationRepository, 'getGroupsByName').mockReturnValue([]);
+    window.HTMLElement.prototype.scrollTo = vi.fn();
 
     const {getByRole} = render(
       withThemeAndRootContext(
@@ -445,8 +445,8 @@ describe('Conversations', () => {
     const callState = {activeCalls: observable([]), joinableCalls: observable([])} as unknown as CallState;
     const wallClock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     const rootContext = createRootContextValueForTest({translate: translateForTest, clock: wallClock});
-    const lookupGroups = spyOn(conversationRepository, 'getGroupsByName').mockReturnValue([]);
-    window.HTMLElement.prototype.scrollTo = fn();
+    const lookupGroups = vi.spyOn(conversationRepository, 'getGroupsByName').mockReturnValue([]);
+    window.HTMLElement.prototype.scrollTo = vi.fn();
 
     const {getByRole, getByTitle} = render(
       withThemeAndRootContext(
@@ -478,7 +478,7 @@ describe('Conversations', () => {
     const secondConversation = create1to1Conversation('Alina');
     conversationState.conversations([firstConversation, secondConversation]);
     const callState = {activeCalls: observable([]), joinableCalls: observable([])} as unknown as CallState;
-    window.HTMLElement.prototype.scrollTo = fn();
+    window.HTMLElement.prototype.scrollTo = vi.fn();
     const {container, getByRole, unmount} = render(
       withTheme(
         <Conversations
@@ -532,7 +532,7 @@ describe('Conversations', () => {
     const secondConversation = create1to1Conversation('Alina');
     conversationState.conversations([firstConversation, secondConversation]);
     const callState = {activeCalls: observable([]), joinableCalls: observable([])} as unknown as CallState;
-    window.HTMLElement.prototype.scrollTo = fn();
+    window.HTMLElement.prototype.scrollTo = vi.fn();
     const {container, getByRole, getByTitle} = render(
       withTheme(
         <Conversations
@@ -576,7 +576,7 @@ describe('Conversations', () => {
     const conversationState = new ConversationState();
     conversationState.conversations([create1to1Conversation('Alice')]);
     const callState = {activeCalls: observable([]), joinableCalls: observable([])} as unknown as CallState;
-    window.HTMLElement.prototype.scrollTo = fn();
+    window.HTMLElement.prototype.scrollTo = vi.fn();
     const {getByRole} = render(
       withTheme(
         <Conversations
@@ -636,7 +636,7 @@ describe('Conversations', () => {
 
   it('clears the deep link when switching from preferences to a conversation tab', () => {
     useAppState.setState({listState: ListState.PREFERENCES});
-    const setHistoryParam = spyOn(Router, 'setHistoryParam');
+    const setHistoryParam = vi.spyOn(Router, 'setHistoryParam');
     const {getByTitle} = render(
       withTheme(
         <Conversations
@@ -657,7 +657,7 @@ describe('Conversations', () => {
   it('preserves the conversation deep link when switching between conversation list tabs', () => {
     useAppState.setState({listState: ListState.CONVERSATIONS});
     useSidebarStore.setState({currentTab: SidebarTabs.RECENT});
-    const setHistoryParam = spyOn(Router, 'setHistoryParam');
+    const setHistoryParam = vi.spyOn(Router, 'setHistoryParam');
     setHistoryParam.mockClear();
     const {getByTitle} = render(
       withTheme(

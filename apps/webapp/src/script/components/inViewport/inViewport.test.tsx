@@ -20,7 +20,7 @@
 import {isHtmlElement, isUndefined} from '@sindresorhus/is';
 import {act, cleanup, render} from '@testing-library/react';
 
-import {fn, type Mock, type MockedClass} from '@vitest/spy';
+import {vi, type Mock, type MockedClass} from 'vitest';
 
 import {InViewport} from './inViewport';
 
@@ -90,7 +90,7 @@ describe('InViewport', () => {
   beforeEach(() => {
     testTimerApi.useFakeTimers();
     elementAtPoint = null;
-    elementFromPointMock = fn(() => {
+    elementFromPointMock = vi.fn(() => {
       return elementAtPoint;
     });
     document.elementFromPoint = elementFromPointMock;
@@ -104,8 +104,8 @@ describe('InViewport', () => {
   });
 
   it('does not check overlays for an off-screen element', () => {
-    const onVisible = fn();
-    const onVisibilityLost = fn();
+    const onVisible = vi.fn();
+    const onVisibilityLost = vi.fn();
     const renderedElement = render(
       <InViewport checkOverlay onVisible={onVisible} onVisibilityLost={onVisibilityLost} />,
     ).container.firstElementChild;
@@ -128,7 +128,7 @@ describe('InViewport', () => {
   });
 
   it('starts overlay checks when an element intersects and removes them after becoming visible', () => {
-    const onVisible = fn();
+    const onVisible = vi.fn();
     const renderedElement = render(<InViewport checkOverlay onVisible={onVisible} requireFullyInView />).container
       .firstElementChild;
 
@@ -158,7 +158,7 @@ describe('InViewport', () => {
   });
 
   it('unobserves once when an uncovered element first enters fully into view', () => {
-    const onVisible = fn();
+    const onVisible = vi.fn();
     const viewportObserver = getMockViewportObserver();
     const unobserveCallsBeforeEntry = viewportObserver.unobserve.mock.calls.length;
     const renderedElement = render(<InViewport checkOverlay onVisible={onVisible} />).container.firstElementChild;
@@ -176,8 +176,8 @@ describe('InViewport', () => {
   });
 
   it('keeps a covered element pending until it is uncovered', () => {
-    const onVisible = fn();
-    const onVisibilityLost = fn();
+    const onVisible = vi.fn();
+    const onVisibilityLost = vi.fn();
     const overlay = document.createElement('div');
     elementAtPoint = overlay;
     const renderedElement = render(
@@ -203,8 +203,8 @@ describe('InViewport', () => {
   });
 
   it('stops overlay checks on exit, restarts them on entry, and cleans up on unmount', () => {
-    const onVisible = fn();
-    const onVisibilityLost = fn();
+    const onVisible = vi.fn();
+    const onVisibilityLost = vi.fn();
     const rendered = render(
       <InViewport callVisibilityLostOnUnmount checkOverlay onVisible={onVisible} onVisibilityLost={onVisibilityLost} />,
     );

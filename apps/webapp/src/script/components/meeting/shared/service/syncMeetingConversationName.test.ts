@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {GROUP_CONVERSATION_TYPE} from '../../../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
@@ -54,9 +54,9 @@ const createConversation = ({
 describe('syncMeetingConversationName', () => {
   it('renames a dedicated meeting conversation when the live name differs from the title', async () => {
     const conversation = createConversation({name: 'Old title'});
-    const renameConversation = fn().mockResolvedValue(undefined);
+    const renameConversation = vi.fn().mockResolvedValue(undefined);
     const conversationRepository = {
-      safeGetConversationById: fn().mockReturnValue(task.resolve(conversation)),
+      safeGetConversationById: vi.fn().mockReturnValue(task.resolve(conversation)),
       renameConversation,
     } as unknown as ConversationRepository;
 
@@ -71,9 +71,9 @@ describe('syncMeetingConversationName', () => {
 
   it('skips rename when the conversation name already matches the title', async () => {
     const conversation = createConversation({name: 'Same title'});
-    const renameConversation = fn().mockResolvedValue(undefined);
+    const renameConversation = vi.fn().mockResolvedValue(undefined);
     const conversationRepository = {
-      safeGetConversationById: fn().mockReturnValue(task.resolve(conversation)),
+      safeGetConversationById: vi.fn().mockReturnValue(task.resolve(conversation)),
       renameConversation,
     } as unknown as ConversationRepository;
 
@@ -91,9 +91,9 @@ describe('syncMeetingConversationName', () => {
       name: 'Old title',
       groupConversationType: GROUP_CONVERSATION_TYPE.GROUP_CONVERSATION,
     });
-    const renameConversation = fn().mockResolvedValue(undefined);
+    const renameConversation = vi.fn().mockResolvedValue(undefined);
     const conversationRepository = {
-      safeGetConversationById: fn().mockReturnValue(task.resolve(conversation)),
+      safeGetConversationById: vi.fn().mockReturnValue(task.resolve(conversation)),
       renameConversation,
     } as unknown as ConversationRepository;
 
@@ -108,8 +108,8 @@ describe('syncMeetingConversationName', () => {
 
   it('returns conversationRenameFailed when the conversation cannot be loaded', async () => {
     const conversationRepository = {
-      safeGetConversationById: fn().mockReturnValue(task.reject(new Error('missing'))),
-      renameConversation: fn(),
+      safeGetConversationById: vi.fn().mockReturnValue(task.reject(new Error('missing'))),
+      renameConversation: vi.fn(),
     } as unknown as ConversationRepository;
 
     const result = await syncMeetingConversationName(conversationRepository, {
@@ -124,8 +124,8 @@ describe('syncMeetingConversationName', () => {
   it('returns conversationRenameFailed when renameConversation fails', async () => {
     const conversation = createConversation({name: 'Old title'});
     const conversationRepository = {
-      safeGetConversationById: fn().mockReturnValue(task.resolve(conversation)),
-      renameConversation: fn().mockRejectedValue(new Error('network')),
+      safeGetConversationById: vi.fn().mockReturnValue(task.resolve(conversation)),
+      renameConversation: vi.fn().mockRejectedValue(new Error('network')),
     } as unknown as ConversationRepository;
 
     const result = await syncMeetingConversationName(conversationRepository, {

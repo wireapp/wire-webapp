@@ -17,13 +17,11 @@
  *
  */
 
-import {fn} from '@vitest/spy';
-
-declare const vi: typeof import('vitest').vi;
+import {vi} from 'vitest';
 
 function createUseChannelsFeatureFlagMockModule(): Readonly<Record<string, unknown>> {
   return {
-    useChannelsFeatureFlag: fn(() => {
+    useChannelsFeatureFlag: vi.fn(() => {
       return {
         canCreateChannels: false,
         isChannelsEnabled: false,

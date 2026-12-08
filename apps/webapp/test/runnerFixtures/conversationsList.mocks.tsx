@@ -17,9 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
-
-declare const vi: typeof import('vitest').vi;
+import {vi} from 'vitest';
 
 function createReactVirtualMockModule(): Readonly<Record<string, unknown>> {
   return {
@@ -33,7 +31,7 @@ function createReactVirtualMockModule(): Readonly<Record<string, unknown>> {
         getTotalSize: () => {
           return count * 56;
         }, // default estimated row size
-        scrollToIndex: fn(),
+        scrollToIndex: vi.fn(),
       };
     },
   };

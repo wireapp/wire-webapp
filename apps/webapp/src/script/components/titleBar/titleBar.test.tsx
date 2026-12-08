@@ -18,8 +18,7 @@
  */
 
 import {act, cleanup, fireEvent, render} from '@testing-library/react';
-import {fn, spyOn} from '@vitest/spy';
-import type {Mock, MockInstance} from '@vitest/spy';
+import {vi, type Mock, type MockInstance} from 'vitest';
 
 import '../../../../test/runnerFixtures/fullscreenVideoCall.mocks';
 import '../../../../test/runnerFixtures/titleBar.mocks';
@@ -60,23 +59,23 @@ const mockedUseMatchMedia = useMatchMedia as unknown as Mock<typeof useMatchMedi
 
 const translationRootProviderWrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate}));
 
-spyOn(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
+vi.spyOn(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
 
 const testFactory = new TestFactory();
 let callingRepository: CallingRepository;
 
 const callActions = {
-  answer: fn(),
-  changePage: fn(),
-  leave: fn(),
-  reject: fn(),
-  startAudio: fn(),
-  startVideo: fn(),
-  switchCameraInput: fn(),
-  switchScreenInput: fn(),
-  toggleCamera: fn(),
-  toggleMute: fn(),
-  toggleScreenshare: fn(),
+  answer: vi.fn(),
+  changePage: vi.fn(),
+  leave: vi.fn(),
+  reject: vi.fn(),
+  startAudio: vi.fn(),
+  startVideo: vi.fn(),
+  switchCameraInput: vi.fn(),
+  switchScreenInput: vi.fn(),
+  toggleCamera: vi.fn(),
+  toggleMute: vi.fn(),
+  toggleScreenshare: vi.fn(),
 };
 
 type GetDefaultPropsResult = {
@@ -106,7 +105,7 @@ const getDefaultProps = (callingRepository: CallingRepository, conversation: Con
     callActions,
     callState: new CallState(),
     conversation,
-    openRightSidebar: fn(),
+    openRightSidebar: vi.fn(),
     repositories: {
       calling: {
         supportsConferenceCalling: true,
@@ -187,7 +186,7 @@ describe('TitleBar', () => {
   });
 
   it('subscribes to shortcut PEOPLE and add ADD_PEOPLE events on mount', () => {
-    subscribeSpy = spyOn(amplify, 'subscribe').mockReturnValue(undefined);
+    subscribeSpy = vi.spyOn(amplify, 'subscribe').mockReturnValue(undefined);
     const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
 
     render(withTheme(<TitleBar {...getDefaultProps(callingRepository, conversation)} />));
@@ -217,7 +216,7 @@ describe('TitleBar', () => {
     const searchButton = getByText('tooltipConversationSearch');
     expect(searchButton).toBeDefined();
 
-    publishSpy = spyOn(amplify, 'publish').mockReturnValue(false);
+    publishSpy = vi.spyOn(amplify, 'publish').mockReturnValue(false);
     fireEvent.click(searchButton);
     expect(amplify.publish).toHaveBeenCalledWith(WebAppEvents.CONTENT.SWITCH, ContentState.COLLECTION);
   });

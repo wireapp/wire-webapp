@@ -18,7 +18,7 @@
  */
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import {createExecutingFireAndForgetInvokerForTest} from '../../../../../commons/util/testUtils';
 import {act, renderHook, waitFor} from '@testing-library/react';
@@ -86,15 +86,15 @@ interface BulkRestoreTestSetup {
 
 const createSetup = (): BulkRestoreTestSetup => {
   const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-  const restoreNodes = fn().mockResolvedValue({Status: RestActionStatus.Performed});
-  const lookupNodeByPath = fn().mockResolvedValue({Uuid: 'parent-uuid'});
-  const getBackgroundActionInfo = fn().mockResolvedValue({Status: JobsTaskStatus.Finished});
-  const onRefreshAndReportSuccess = fn().mockResolvedValue(true);
-  const onRestoreSettled = fn();
-  const onStatusChange = fn();
-  const onStatusCleared = fn();
-  const reportError = fn();
-  const publishStatus = fn();
+  const restoreNodes = vi.fn().mockResolvedValue({Status: RestActionStatus.Performed});
+  const lookupNodeByPath = vi.fn().mockResolvedValue({Uuid: 'parent-uuid'});
+  const getBackgroundActionInfo = vi.fn().mockResolvedValue({Status: JobsTaskStatus.Finished});
+  const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
+  const onRestoreSettled = vi.fn();
+  const onStatusChange = vi.fn();
+  const onStatusCleared = vi.fn();
+  const reportError = vi.fn();
+  const publishStatus = vi.fn();
   const backgroundActionController = createSharedDriveBackgroundActionController(publishStatus);
   backgroundActionController.register(restoreStatus);
   const options: UseBulkRestoreOptions = {
@@ -313,7 +313,7 @@ describe('useBulkRestore', () => {
 
   it('still reports the real outcome when the scope changed during the restore, without refreshing', async () => {
     const {onRefreshAndReportSuccess, onRestoreSettled, onStatusChange, publishStatus, options} = createSetup();
-    const isCurrentScope = fn().mockReturnValueOnce(true).mockReturnValue(false);
+    const isCurrentScope = vi.fn().mockReturnValueOnce(true).mockReturnValue(false);
     const {result} = renderHook(() => {
       return useBulkRestore({...options, isCurrentScope});
     });

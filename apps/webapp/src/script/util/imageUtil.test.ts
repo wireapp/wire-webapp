@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, restoreAllMocks} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {Maybe} from 'true-myth';
 import {noop} from 'noop-esm';
@@ -79,13 +79,13 @@ describe('imageUtil', () => {
     shouldFailImageLoad = false;
     Object.defineProperty(URL, 'createObjectURL', {
       ...(originalCreateObjectURLDescriptor ?? {configurable: true, writable: true}),
-      value: fn(() => {
+      value: vi.fn(() => {
         return 'mocked-url';
       }),
     });
     Object.defineProperty(URL, 'revokeObjectURL', {
       ...(originalRevokeObjectURLDescriptor ?? {configurable: true, writable: true}),
-      value: fn(noop),
+      value: vi.fn(noop),
     });
     Object.defineProperty(globalThis, 'Image', {
       configurable: true,
@@ -94,23 +94,23 @@ describe('imageUtil', () => {
     });
 
     mockContext = {
-      drawImage: fn(),
+      drawImage: vi.fn(),
     } as unknown as CanvasRenderingContext2D;
 
     mockCanvas = {
       width: 0,
       height: 0,
-      getContext: fn(() => {
+      getContext: vi.fn(() => {
         return mockContext;
       }),
-      toBlob: fn((callback: (blob: Blob | null) => void) => {
+      toBlob: vi.fn((callback: (blob: Blob | null) => void) => {
         callback(new Blob(['mocked-data'], {type: 'image/png'}));
       }),
     } as unknown as HTMLCanvasElement;
 
     Object.defineProperty(document, 'createElement', {
       ...(originalCreateElementDescriptor ?? {configurable: true, writable: true}),
-      value: fn((tagName: string) => {
+      value: vi.fn((tagName: string) => {
         if (tagName === 'canvas') {
           return mockCanvas;
         }
@@ -121,7 +121,7 @@ describe('imageUtil', () => {
   });
 
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
 
     if (originalCreateObjectURLDescriptor === undefined) {
       Reflect.deleteProperty(URL, 'createObjectURL');

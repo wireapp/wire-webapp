@@ -17,7 +17,7 @@
  *
  */
 
-import {restoreAllMocks, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {ClientEntity} from '../../../client/clientEntity';
 import {Conversation} from '../../../entity/conversation';
@@ -39,7 +39,7 @@ describe('ProteusConversationVerificationStateHandler', () => {
   });
 
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   const testFactory = new TestFactory();
@@ -59,7 +59,7 @@ describe('ProteusConversationVerificationStateHandler', () => {
 
   beforeEach(() => {
     return testFactory.exposeConversationActors().then(_conversation_repository => {
-      spyOn(testFactory.event_repository, 'injectEvent').mockReturnValue(Promise.resolve());
+      vi.spyOn(testFactory.event_repository, 'injectEvent').mockReturnValue(Promise.resolve());
       conversationRepository = _conversation_repository;
       stateHandler = conversationRepository.proteusVerificationStateHandler;
 
@@ -73,7 +73,7 @@ describe('ProteusConversationVerificationStateHandler', () => {
         clientEntity.meta.isVerified(true);
       });
 
-      spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUserEntity);
+      vi.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUserEntity);
 
       userA = new User(createUuid(), '', translateForTest);
       userB = new User(createUuid(), '', translateForTest);
@@ -111,7 +111,7 @@ describe('ProteusConversationVerificationStateHandler', () => {
   describe('onClientAdd', () => {
     it('should change state to DEGRADED if new unverified client was added', () => {
       const degradedEvent = {type: 'degraded'} as unknown as ReturnType<typeof EventBuilder.buildDegraded>;
-      spyOn(EventBuilder, 'buildDegraded').mockReturnValue(degradedEvent);
+      vi.spyOn(EventBuilder, 'buildDegraded').mockReturnValue(degradedEvent);
 
       expect(conversationAB.verification_state()).toBe(ConversationVerificationState.VERIFIED);
       expect(conversationB.verification_state()).toBe(ConversationVerificationState.VERIFIED);
@@ -132,7 +132,7 @@ describe('ProteusConversationVerificationStateHandler', () => {
     });
 
     it('should not change VERIFIED state if new verified client was added', () => {
-      spyOn(EventBuilder, 'buildAllVerified');
+      vi.spyOn(EventBuilder, 'buildAllVerified');
 
       expect(conversationAB.verification_state()).toBe(ConversationVerificationState.VERIFIED);
       expect(conversationB.verification_state()).toBe(ConversationVerificationState.VERIFIED);
@@ -158,8 +158,8 @@ describe('ProteusConversationVerificationStateHandler', () => {
     it('should change state from DEGRADED to VERIFIED if last unverified client was removed', () => {
       const degradedEvent = {type: 'degraded'} as unknown as ReturnType<typeof EventBuilder.buildDegraded>;
       const verifiedEvent = {type: 'verified'} as unknown as ReturnType<typeof EventBuilder.buildAllVerified>;
-      spyOn(EventBuilder, 'buildDegraded').mockReturnValue(degradedEvent);
-      spyOn(EventBuilder, 'buildAllVerified').mockReturnValue(verifiedEvent);
+      vi.spyOn(EventBuilder, 'buildDegraded').mockReturnValue(degradedEvent);
+      vi.spyOn(EventBuilder, 'buildAllVerified').mockReturnValue(verifiedEvent);
 
       expect(conversationAB.verification_state()).toBe(ConversationVerificationState.VERIFIED);
       expect(conversationB.verification_state()).toBe(ConversationVerificationState.VERIFIED);
@@ -192,8 +192,8 @@ describe('ProteusConversationVerificationStateHandler', () => {
     it('should change state from DEGRADED to VERIFIED if last unverified client was removed by other user', () => {
       const degradedEvent = {type: 'degraded'} as unknown as ReturnType<typeof EventBuilder.buildDegraded>;
       const verifiedEvent = {type: 'verified'} as unknown as ReturnType<typeof EventBuilder.buildAllVerified>;
-      spyOn(EventBuilder, 'buildDegraded').mockReturnValue(degradedEvent);
-      spyOn(EventBuilder, 'buildAllVerified').mockReturnValue(verifiedEvent);
+      vi.spyOn(EventBuilder, 'buildDegraded').mockReturnValue(degradedEvent);
+      vi.spyOn(EventBuilder, 'buildAllVerified').mockReturnValue(verifiedEvent);
 
       const new_client = new ClientEntity(false, null);
       new_client.meta.isVerified(false);
@@ -221,7 +221,7 @@ describe('ProteusConversationVerificationStateHandler', () => {
   describe('onMemberJoined', () => {
     it('should change state to DEGRADED if new user with unverified client was added to conversation', () => {
       const degradedEvent = {type: 'degraded'} as unknown as ReturnType<typeof EventBuilder.buildDegraded>;
-      spyOn(EventBuilder, 'buildDegraded').mockReturnValue(degradedEvent);
+      vi.spyOn(EventBuilder, 'buildDegraded').mockReturnValue(degradedEvent);
 
       const new_user = new User(createUuid(), '', translateForTest);
       const new_client_b = new ClientEntity(false, null);
@@ -243,7 +243,7 @@ describe('ProteusConversationVerificationStateHandler', () => {
     });
 
     it('should not change state if new user with verified client was added to conversation', () => {
-      spyOn(EventBuilder, 'buildDegraded');
+      vi.spyOn(EventBuilder, 'buildDegraded');
 
       const new_user = new User(createUuid(), '', translateForTest);
       const new_client_b = new ClientEntity(false, null);

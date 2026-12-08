@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {fireEvent, render} from '@testing-library/react';
 
 import {
@@ -34,8 +34,8 @@ const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
 describe('PanelHeader', () => {
   it('calls the correct callbacks for back and close', () => {
     const props = {
-      onClose: fn(),
-      onGoBack: fn(),
+      onClose: vi.fn(),
+      onGoBack: vi.fn(),
     };
 
     const {getByRole} = render(<PanelHeader {...props} />, {wrapper: rootProviderWrapper});

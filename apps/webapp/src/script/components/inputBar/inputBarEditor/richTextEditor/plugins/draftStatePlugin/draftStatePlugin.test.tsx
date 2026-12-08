@@ -16,7 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 import {$convertToMarkdownString} from '@lexical/markdown';
 import {LexicalComposer} from '@lexical/react/LexicalComposer';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
@@ -127,7 +127,7 @@ function createSerializedEmojiEditorState(): string {
 }
 
 function renderDraftStatePlugin(draftState: DraftState): Result<DraftStatePluginTestFixture, Error> {
-  const loadDraftState = fn<(...mockArguments: []) => Promise<DraftState>>().mockResolvedValue(draftState);
+  const loadDraftState = vi.fn<(...mockArguments: []) => Promise<DraftState>>().mockResolvedValue(draftState);
   let capturedEditor: Maybe<LexicalEditor> = Maybe.nothing();
 
   function captureEditor(editor: LexicalEditor): void {

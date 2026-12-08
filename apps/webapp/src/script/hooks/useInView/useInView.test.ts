@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, restoreAllMocks, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import {act, renderHook} from '@testing-library/react';
 import {noop} from 'noop-esm';
@@ -32,9 +32,9 @@ describe('useInView', () => {
   let originalIntersectionObserverDescriptor: PropertyDescriptor | undefined;
 
   beforeEach(() => {
-    mockObserve = fn();
-    mockDisconnect = fn();
-    mockIntersectionObserver = fn();
+    mockObserve = vi.fn();
+    mockDisconnect = vi.fn();
+    mockIntersectionObserver = vi.fn();
     observerCallback = noop;
 
     originalIntersectionObserverDescriptor = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
@@ -57,15 +57,15 @@ describe('useInView', () => {
 
       observe = mockObserve;
       disconnect = mockDisconnect;
-      unobserve = fn();
-      takeRecords = fn(() => {
+      unobserve = vi.fn();
+      takeRecords = vi.fn(() => {
         return [];
       });
     };
   });
 
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
 
     if (originalIntersectionObserverDescriptor === undefined) {
       Reflect.deleteProperty(window, 'IntersectionObserver');

@@ -17,7 +17,7 @@
  *
  */
 
-import {restoreAllMocks, spyOn, type MockInstance} from '@vitest/spy';
+import {vi, type MockInstance} from 'vitest';
 
 import {FEATURE_STATUS} from '../../apiClient/team/feature/featureList.types';
 import {container} from 'tsyringe';
@@ -44,14 +44,14 @@ describe('AppLockState', () => {
   beforeEach(() => {
     teamState = container.resolve(TeamState);
     appLockState = new AppLockState(teamState);
-    configSpy = spyOn(Config, 'getConfig').mockReturnValue(createConfigWithMdmEnabled(false));
-    desktopConfigSpy = spyOn(Config, 'getDesktopConfig').mockReturnValue(undefined);
+    configSpy = vi.spyOn(Config, 'getConfig').mockReturnValue(createConfigWithMdmEnabled(false));
+    desktopConfigSpy = vi.spyOn(Config, 'getDesktopConfig').mockReturnValue(undefined);
   });
 
   afterEach(() => {
     configSpy.mockRestore();
     desktopConfigSpy.mockRestore();
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('isAppLockEnabled', () => {
@@ -125,8 +125,8 @@ describe('AppLockState', () => {
             },
           });
           // Mock teamState for this group
-          spyOn(teamState, 'isTeam').mockReturnValue(true);
-          spyOn(teamState, 'teamFeatures').mockReturnValue({
+          vi.spyOn(teamState, 'isTeam').mockReturnValue(true);
+          vi.spyOn(teamState, 'teamFeatures').mockReturnValue({
             appLock: {
               status: FEATURE_STATUS.ENABLED,
               config: {
@@ -145,7 +145,7 @@ describe('AppLockState', () => {
 
         it('should disable app lock even when enforced by team', () => {
           // Override enforceAppLock for this specific test
-          spyOn(teamState, 'teamFeatures').mockReturnValue({
+          vi.spyOn(teamState, 'teamFeatures').mockReturnValue({
             appLock: {
               status: FEATURE_STATUS.ENABLED,
               config: {
@@ -168,8 +168,8 @@ describe('AppLockState', () => {
             },
           });
           // Ensure teamState is properly mocked
-          spyOn(teamState, 'isTeam').mockReturnValue(false);
-          spyOn(teamState, 'teamFeatures').mockReturnValue({
+          vi.spyOn(teamState, 'isTeam').mockReturnValue(false);
+          vi.spyOn(teamState, 'teamFeatures').mockReturnValue({
             appLock: {
               status: FEATURE_STATUS.DISABLED,
               config: {enforceAppLock: false, inactivityTimeoutSecs: 10},
@@ -195,8 +195,8 @@ describe('AppLockState', () => {
           desktopConfigSpy.mockReturnValue({
             version: '1.0',
           }); // Ensure teamState is properly mocked
-          spyOn(teamState, 'isTeam').mockReturnValue(false);
-          spyOn(teamState, 'teamFeatures').mockReturnValue({
+          vi.spyOn(teamState, 'isTeam').mockReturnValue(false);
+          vi.spyOn(teamState, 'teamFeatures').mockReturnValue({
             appLock: {
               status: FEATURE_STATUS.DISABLED,
               config: {enforceAppLock: false, inactivityTimeoutSecs: 10},
@@ -215,8 +215,8 @@ describe('AppLockState', () => {
         beforeEach(() => {
           desktopConfigSpy.mockReturnValue(undefined);
           // Ensure teamState is properly mocked
-          spyOn(teamState, 'isTeam').mockReturnValue(false);
-          spyOn(teamState, 'teamFeatures').mockReturnValue({
+          vi.spyOn(teamState, 'isTeam').mockReturnValue(false);
+          vi.spyOn(teamState, 'teamFeatures').mockReturnValue({
             appLock: {
               status: FEATURE_STATUS.DISABLED,
               config: {enforceAppLock: false, inactivityTimeoutSecs: 10},
@@ -235,8 +235,8 @@ describe('AppLockState', () => {
     describe('edge cases', () => {
       beforeEach(() => {
         // Ensure teamState is properly mocked for all edge case tests
-        spyOn(teamState, 'isTeam').mockReturnValue(false);
-        spyOn(teamState, 'teamFeatures').mockReturnValue({
+        vi.spyOn(teamState, 'isTeam').mockReturnValue(false);
+        vi.spyOn(teamState, 'teamFeatures').mockReturnValue({
           appLock: {
             status: FEATURE_STATUS.DISABLED,
             config: {enforceAppLock: false, inactivityTimeoutSecs: 10},
@@ -304,8 +304,8 @@ describe('AppLockState', () => {
     describe('isAppLockActivated', () => {
       beforeEach(() => {
         // Ensure teamState is properly mocked
-        spyOn(teamState, 'isTeam').mockReturnValue(false);
-        spyOn(teamState, 'teamFeatures').mockReturnValue({
+        vi.spyOn(teamState, 'isTeam').mockReturnValue(false);
+        vi.spyOn(teamState, 'teamFeatures').mockReturnValue({
           appLock: {
             status: FEATURE_STATUS.DISABLED,
             config: {enforceAppLock: false, inactivityTimeoutSecs: 10},

@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type MockedFunction} from '@vitest/spy';
+import {vi, type MockedFunction} from 'vitest';
 import {
   toBeDisabled,
   toBeInTheDocument,
@@ -120,27 +120,27 @@ const createController = (state: UploadState | readonly UploadState[] = uploadSt
   const dismissedUploadIdsByConversation = new Map<string, Set<string>>();
 
   return {
-    snapshots: fn(scope => {
+    snapshots: vi.fn(scope => {
       return scope === conversationQualifiedId ? (Array.isArray(state) ? state : [state]) : [];
     }),
-    subscribe: fn((_: () => void) => {
-      return fn();
+    subscribe: vi.fn((_: () => void) => {
+      return vi.fn();
     }),
-    upload: fn(),
-    updateRefresh: fn(),
-    cancel: fn(async (_: string): Promise<void> => {
+    upload: vi.fn(),
+    updateRefresh: vi.fn(),
+    cancel: vi.fn(async (_: string): Promise<void> => {
       return undefined;
     }),
-    retryUpload: fn(),
-    retryPublish: fn(),
-    discard: fn(),
-    retryDiscard: fn(),
-    dismiss: fn((scope, uploadId) => {
+    retryUpload: vi.fn(),
+    retryPublish: vi.fn(),
+    discard: vi.fn(),
+    retryDiscard: vi.fn(),
+    dismiss: vi.fn((scope, uploadId) => {
       const dismissedUploadIds = dismissedUploadIdsByConversation.get(scope) ?? new Set<string>();
       dismissedUploadIds.add(uploadId);
       dismissedUploadIdsByConversation.set(scope, dismissedUploadIds);
     }),
-    isDismissed: fn((scope, uploadId) => {
+    isDismissed: vi.fn((scope, uploadId) => {
       return dismissedUploadIdsByConversation.get(scope)?.has(uploadId) ?? false;
     }),
   };
@@ -361,7 +361,7 @@ describe('SharedDriveUploadStatusPopupHost', () => {
 
   it('offers a review button for a restore that needs review and runs its callback', async () => {
     const user = userEvent.setup();
-    const onReview = fn();
+    const onReview = vi.fn();
     renderHost(createController(), conversationQualifiedId, true, true, translateMoveSummaryForTest, {
       id: 'restore-job',
       action: 'restore',
@@ -378,7 +378,7 @@ describe('SharedDriveUploadStatusPopupHost', () => {
 
   it('disables the review button and shows it is refreshing while the review runs', async () => {
     const user = userEvent.setup();
-    const onReview = fn();
+    const onReview = vi.fn();
     renderHost(createController(), conversationQualifiedId, true, true, translateMoveSummaryForTest, {
       id: 'restore-job',
       action: 'restore',
@@ -403,7 +403,7 @@ describe('SharedDriveUploadStatusPopupHost', () => {
       kind,
       items: [{id: 'file-1', name: 'mockup.pdf', isFolder: false}],
       destinationPath: '',
-      onReview: fn(),
+      onReview: vi.fn(),
     });
 
     expect(screen.queryByRole('button', {name: 'cells.bulkAction.refresh'})).not.toBeInTheDocument();
@@ -477,13 +477,13 @@ describe('SharedDriveUploadStatusPopupHost', () => {
   it('opens when the upload controller reports a newly registered file', () => {
     const controller = createController();
     let state: UploadState | null = null;
-    let notify: () => void = fn();
+    let notify: () => void = vi.fn();
     controller.snapshots.mockImplementation(scope => {
       return scope === conversationQualifiedId && state ? [state] : [];
     });
     controller.subscribe.mockImplementation(listener => {
       notify = listener;
-      return fn();
+      return vi.fn();
     });
 
     renderHost(controller, conversationQualifiedId);
@@ -845,7 +845,7 @@ describe('SharedDriveUploadStatusPopupHost', () => {
         source: {...uploadSource, relativePath: 'Marketing/report.pdf'},
       },
     ];
-    let notify: () => void = fn();
+    let notify: () => void = vi.fn();
     const dismissedUploadIds = new Set<string>();
     const queriedUploadIds: string[] = [];
     const controller = createController(states);
@@ -863,7 +863,7 @@ describe('SharedDriveUploadStatusPopupHost', () => {
     });
     controller.subscribe.mockImplementation(listener => {
       notify = listener;
-      return fn();
+      return vi.fn();
     });
     const view = renderHost(controller, conversationQualifiedId);
 
@@ -1037,13 +1037,13 @@ describe('SharedDriveUploadStatusPopupHost', () => {
   it('renders every incremental progress update before completion', () => {
     const controller = createController(uploadState);
     let state: UploadState = uploadState;
-    let notify: () => void = fn();
+    let notify: () => void = vi.fn();
     controller.snapshots.mockImplementation(scope => {
       return scope === conversationQualifiedId ? [state] : [];
     });
     controller.subscribe.mockImplementation(listener => {
       notify = listener;
-      return fn();
+      return vi.fn();
     });
 
     renderHost(controller, conversationQualifiedId);
@@ -1078,13 +1078,13 @@ describe('SharedDriveUploadStatusPopupHost', () => {
     const user = userEvent.setup();
     const controller = createController(failedState);
     let state: UploadState = failedState;
-    let notify: () => void = fn();
+    let notify: () => void = vi.fn();
     controller.snapshots.mockImplementation(scope => {
       return scope === conversationQualifiedId ? [state] : [];
     });
     controller.subscribe.mockImplementation(listener => {
       notify = listener;
-      return fn();
+      return vi.fn();
     });
     controller.retryUpload.mockImplementation(async () => {
       state = uploadState;
@@ -1139,13 +1139,13 @@ describe('SharedDriveUploadStatusPopupHost', () => {
   it('keeps the collapsed state when the upload lifecycle changes', () => {
     const controller = createController();
     let state: UploadState = uploadState;
-    let notify: () => void = fn();
+    let notify: () => void = vi.fn();
     controller.snapshots.mockImplementation(scope => {
       return scope === conversationQualifiedId ? [state] : [];
     });
     controller.subscribe.mockImplementation(listener => {
       notify = listener;
-      return fn();
+      return vi.fn();
     });
 
     renderHost(controller, conversationQualifiedId);

@@ -19,7 +19,7 @@
 
 import {render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 import ko from 'knockout';
@@ -244,13 +244,13 @@ describe('AddParticipants', () => {
           activeConversation={createActiveConversation()}
           conversationRepository={conversationRepositoryDouble as unknown as ConversationRepository}
           integrationRepository={integrationRepositoryDouble as unknown as IntegrationRepository}
-          onBack={fn()}
-          onClose={fn()}
+          onBack={vi.fn()}
+          onClose={vi.fn()}
           searchRepository={searchRepositoryDouble as unknown as SearchRepository}
           selfUser={selfUser}
           teamRepository={teamRepositoryDouble as unknown as TeamRepository}
           teamState={teamStateDouble as TeamState}
-          togglePanel={fn()}
+          togglePanel={vi.fn()}
           userState={userStateDouble as UserState}
         />,
         rootProviderWrapper,
@@ -307,7 +307,7 @@ describe('AddParticipants', () => {
         return searchUsersByQuery(query, users);
       },
     } satisfies MinimalSearchRepository;
-    const loadTeamAppsAndCollaborators = fn(async () => {
+    const loadTeamAppsAndCollaborators = vi.fn(async () => {
       return undefined;
     });
     const teamRepositoryDouble = {
@@ -349,13 +349,13 @@ describe('AddParticipants', () => {
           })}
           conversationRepository={conversationRepositoryDouble as unknown as ConversationRepository}
           integrationRepository={integrationRepositoryDouble as unknown as IntegrationRepository}
-          onBack={fn()}
-          onClose={fn()}
+          onBack={vi.fn()}
+          onClose={vi.fn()}
           searchRepository={searchRepositoryDouble as unknown as SearchRepository}
           selfUser={selfUser}
           teamRepository={teamRepositoryDouble as unknown as TeamRepository}
           teamState={teamStateDouble as TeamState}
-          togglePanel={fn()}
+          togglePanel={vi.fn()}
           userState={userStateDouble as UserState}
         />,
         rootProviderWrapper,

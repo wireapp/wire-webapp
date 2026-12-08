@@ -21,7 +21,7 @@ import {EmojiNode} from '../nodes/emojiNode';
 import {$createParagraphNode, $createTextNode, $getRoot, LexicalEditor} from 'lexical';
 
 import {act, cleanup, renderHook} from '@testing-library/react';
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {
   createWireLexicalEditorTestHarness,
@@ -155,7 +155,7 @@ describe('useEditorDraftState', () => {
     withFakeTimersForCharacterizationTest(testCase => {
       const harness = createWireLexicalEditorTestHarness();
       importMarkdown(harness, testCase.inputMarkdown);
-      const saveDraftState = fn<SaveDraftState>();
+      const saveDraftState = vi.fn<SaveDraftState>();
       const renderedHook = renderDraftStateHook({
         editor: harness.editor,
         replaceEmojis: testCase.replaceEmojis,
@@ -194,7 +194,7 @@ describe('useEditorDraftState', () => {
     withFakeTimers(() => {
       const harness = createWireLexicalEditorTestHarness();
       importMarkdown(harness, 'first line\nsecond line');
-      const saveDraftState = fn<SaveDraftState>();
+      const saveDraftState = vi.fn<SaveDraftState>();
       const renderedHook = renderDraftStateHook({
         editor: harness.editor,
         replaceEmojis: false,
@@ -222,7 +222,7 @@ describe('useEditorDraftState', () => {
     withFakeTimers(() => {
       const harness = createWireLexicalEditorTestHarness();
       appendMentionContent(harness.editor);
-      const saveDraftState = fn<SaveDraftState>();
+      const saveDraftState = vi.fn<SaveDraftState>();
       const renderedHook = renderDraftStateHook({
         editor: harness.editor,
         replaceEmojis: false,
@@ -250,7 +250,7 @@ describe('useEditorDraftState', () => {
     withFakeTimers(() => {
       const harness = createWireLexicalEditorTestHarness();
       appendEmojiContent(harness.editor);
-      const saveDraftState = fn<SaveDraftState>();
+      const saveDraftState = vi.fn<SaveDraftState>();
       const renderedHook = renderDraftStateHook({
         editor: harness.editor,
         replaceEmojis: false,
@@ -274,7 +274,7 @@ describe('useEditorDraftState', () => {
     withFakeTimers(() => {
       const harness = createWireLexicalEditorTestHarness();
       importMarkdown(harness, 'pending draft');
-      const saveDraftState = fn<SaveDraftState>();
+      const saveDraftState = vi.fn<SaveDraftState>();
       const renderedHook = renderDraftStateHook({
         editor: harness.editor,
         replaceEmojis: false,
@@ -301,7 +301,7 @@ describe('useEditorDraftState', () => {
   it(
     'does not save when the editor reference is empty',
     withFakeTimers(() => {
-      const saveDraftState = fn<SaveDraftState>();
+      const saveDraftState = vi.fn<SaveDraftState>();
       const renderedHook = renderDraftStateHook({
         editor: null,
         replaceEmojis: false,

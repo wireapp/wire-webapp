@@ -19,7 +19,7 @@
 
 import {act, fireEvent, render} from '@testing-library/react';
 
-import {fn, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {User} from '../../repositories/entity/user/user';
 import {ServiceEntity} from '../../repositories/integration/serviceEntity';
@@ -53,7 +53,7 @@ describe('Avatar', () => {
 
     const props = {
       fireAndForgetInvoker,
-      onAvatarClick: fn(),
+      onAvatarClick: vi.fn(),
       participant,
     };
 
@@ -113,14 +113,14 @@ describe('Avatar', () => {
   it('uses the explicitly passed invoker for user avatar image work', async () => {
     const rootContextInvoker = createFireAndForgetInvokerForTest();
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
-    const fireAndForgetInvokerSpy = spyOn(fireAndForgetInvoker, 'fireAndForget');
+    const fireAndForgetInvokerSpy = vi.spyOn(fireAndForgetInvoker, 'fireAndForget');
     const wrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({fireAndForgetInvoker: rootContextInvoker, translate: translateForTest}),
     );
     const originalTrackElement = viewportObserver.trackElement;
     const assetRepository = container.resolve(AssetRepository);
     const avatarObjectUrl = Promise.withResolvers<string>();
-    const getObjectUrl = spyOn(assetRepository, 'getObjectUrl').mockReturnValue(avatarObjectUrl.promise);
+    const getObjectUrl = vi.spyOn(assetRepository, 'getObjectUrl').mockReturnValue(avatarObjectUrl.promise);
     const participant = new User('id', '', translateForTest);
     participant.name('Anton Bertha');
     const pictureResource = {downloadProgress: 100} as AssetRemoteData;

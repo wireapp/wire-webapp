@@ -19,7 +19,7 @@
 
 import {getConnectionQualityHander} from './connectionQualityHandler';
 import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'advanceTimersByTime' | 'clearAllTimers' | 'useRealTimers'>;
 
@@ -45,8 +45,8 @@ describe('connectionQualityListener', () => {
     originalConnectionDescriptor = Object.getOwnPropertyDescriptor(navigator, 'connection');
     mockConnection = {
       effectiveType: '4g',
-      addEventListener: fn<NetworkConnection['addEventListener']>(),
-      removeEventListener: fn<NetworkConnection['removeEventListener']>(),
+      addEventListener: vi.fn<NetworkConnection['addEventListener']>(),
+      removeEventListener: vi.fn<NetworkConnection['removeEventListener']>(),
     } as MockedNetworkConnection;
     Object.defineProperty(navigator, 'connection', {
       configurable: true,
@@ -89,7 +89,7 @@ describe('connectionQualityListener', () => {
   it.each(['slow-2g', '2g', '3g'] as const)('should detect slow connections correctly', quality => {
     mockConnection.effectiveType = quality;
     const handler = getAvailableConnectionQualityHandlerForTest();
-    const callback = fn();
+    const callback = vi.fn();
     handler.refresh(callback);
     expect(callback).toHaveBeenCalledWith(true);
   });
@@ -97,14 +97,14 @@ describe('connectionQualityListener', () => {
   it('should detect stable correctly', () => {
     mockConnection.effectiveType = '4g';
     const handler = getAvailableConnectionQualityHandlerForTest();
-    const callback = fn();
+    const callback = vi.fn();
     handler.refresh(callback);
     expect(callback).toHaveBeenCalledWith(false);
   });
 
   it('should call the callback on connection change', () => {
     const handler = getAvailableConnectionQualityHandlerForTest();
-    const callback = fn();
+    const callback = vi.fn();
 
     unsubscribe = handler.subscribe(callback);
     expect(callback).toHaveBeenCalled();
@@ -126,7 +126,7 @@ describe('connectionQualityListener', () => {
 
   it('should unsubscribe properly', () => {
     const handler = getAvailableConnectionQualityHandlerForTest();
-    const callback = fn();
+    const callback = vi.fn();
     const unsubscribe = handler.subscribe(callback);
 
     unsubscribe();
@@ -136,7 +136,7 @@ describe('connectionQualityListener', () => {
 
   it('should refresh the connection quality periodically', () => {
     const handler = getAvailableConnectionQualityHandlerForTest();
-    const callback = fn();
+    const callback = vi.fn();
 
     unsubscribe = handler.subscribe(callback);
 

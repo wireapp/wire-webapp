@@ -16,7 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 type VitestMockingApi = typeof import('vitest').vi;
 
@@ -28,7 +28,7 @@ if (typeof jest !== 'undefined') {
       ...jest.requireActual<typeof import('../../src/script/uiKit/layout/matchMedia/matchMedia')>(
         '../../src/script/uiKit/layout/matchMedia/matchMedia',
       ),
-      useMatchMedia: fn(),
+      useMatchMedia: vi.fn(),
     };
   });
 } else if (vitestMockingApi !== undefined) {
@@ -37,7 +37,7 @@ if (typeof jest !== 'undefined') {
       ...(await vitestMockingApi.importActual<typeof import('../../src/script/uiKit/layout/matchMedia/matchMedia')>(
         '../../src/script/uiKit/layout/matchMedia/matchMedia',
       )),
-      useMatchMedia: fn(),
+      useMatchMedia: vi.fn(),
     };
   });
 } else {

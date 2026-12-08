@@ -29,7 +29,7 @@ import {
   createRootProviderWrapperForTest,
 } from '../../../../testSupport/rootContextTestSupport';
 import {useChannelsFeatureFlag} from '../../../../../util/useChannelsFeatureFlag';
-import type {MockedFunction} from '@vitest/spy';
+import type {MockedFunction} from 'vitest';
 
 import {TabAndFilterSettings} from './tabAndFilterSettings';
 import {SidebarTabs, useSidebarStore} from '../useSidebarStore';

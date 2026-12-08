@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {WebAppEvents} from '../../../webAppEvents';
 import {amplify} from 'amplify';
@@ -34,10 +34,10 @@ type MeetingLifecycleDispatcherDouble = {
 
 const createDispatcherDouble = (): MeetingLifecycleDispatcherDouble => {
   return {
-    enqueueInitialLoad: fn(),
-    enqueueMeetingSync: fn(),
-    enqueueMeetingRemoval: fn(),
-    waitUntilAllSettled: fn(async () => {
+    enqueueInitialLoad: vi.fn(),
+    enqueueMeetingSync: vi.fn(),
+    enqueueMeetingRemoval: vi.fn(),
+    waitUntilAllSettled: vi.fn(async () => {
       return undefined;
     }),
   };
@@ -54,7 +54,7 @@ describe('subscribeToMeetingConversationEvents', () => {
 
   it('cancels and removes the meeting when self is involuntarily removed from its MLS conversation', () => {
     const dispatcher = createDispatcherDouble();
-    const onMeetingCancelled = fn();
+    const onMeetingCancelled = vi.fn();
 
     const unsubscribe = subscribeToMeetingConversationEvents({
       dispatcher,
@@ -89,7 +89,7 @@ describe('subscribeToMeetingConversationEvents', () => {
 
   it('removes the meeting without cancelling when self initiated the leave', () => {
     const dispatcher = createDispatcherDouble();
-    const onMeetingCancelled = fn();
+    const onMeetingCancelled = vi.fn();
 
     const unsubscribe = subscribeToMeetingConversationEvents({
       dispatcher,
@@ -124,7 +124,7 @@ describe('subscribeToMeetingConversationEvents', () => {
 
   it('ignores self-removed events for conversations that are not linked to a meeting in the store', () => {
     const dispatcher = createDispatcherDouble();
-    const onMeetingCancelled = fn();
+    const onMeetingCancelled = vi.fn();
 
     const unsubscribe = subscribeToMeetingConversationEvents({
       dispatcher,

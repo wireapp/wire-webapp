@@ -20,7 +20,7 @@
 import {ChangeEvent, FormEvent, type MouseEvent} from 'react';
 import {act, renderHook, type RenderHookResult} from '@testing-library/react';
 
-import {fn, type Mock, type Mocked} from '@vitest/spy';
+import {vi, type Mock, type Mocked} from 'vitest';
 
 import type {CellsRepository} from '../../../../../repositories/cells/cellsRepository';
 
@@ -38,15 +38,15 @@ describe('useCellsNewFolderForm', () => {
   let onSuccess: Mock;
 
   const createEvent = (): FormEvent<HTMLFormElement> => {
-    return {preventDefault: fn()} as unknown as FormEvent<HTMLFormElement>;
+    return {preventDefault: vi.fn()} as unknown as FormEvent<HTMLFormElement>;
   };
 
   beforeEach(() => {
     mockCellsRepository = {
-      createFolder: fn().mockResolvedValue(undefined),
-      createFile: fn().mockResolvedValue(undefined),
+      createFolder: vi.fn().mockResolvedValue(undefined),
+      createFile: vi.fn().mockResolvedValue(undefined),
     } as unknown as Mocked<CellsRepository>;
-    onSuccess = fn();
+    onSuccess = vi.fn();
   });
 
   type RenderUseCellsNewFolderFormResult = RenderHookResult<

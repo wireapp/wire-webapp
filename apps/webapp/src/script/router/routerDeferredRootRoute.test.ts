@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 
 import {SidebarTabs, useSidebarStore} from '../page/leftSidebar/panels/conversations/useSidebarStore';
@@ -37,7 +37,7 @@ describe('deferred root route evaluation', () => {
     useSidebarStore.getState().setCurrentTab(SidebarTabs.RECENT);
 
     const isDeferred = setHistoryParam('/');
-    const rootRoute = fn();
+    const rootRoute = vi.fn();
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     configureRoutes({routeDefinitions: {'/': rootRoute}, fireAndForgetInvoker});
     rootRoute.mockClear();

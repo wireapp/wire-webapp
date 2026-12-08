@@ -17,7 +17,7 @@
  *
  */
 
-import {fn as fnForTest} from '@vitest/spy';
+import {vi} from 'vitest';
 import type {ReactElement} from 'react';
 
 import {act, render, screen, waitFor, type RenderResult} from '@testing-library/react';
@@ -53,26 +53,26 @@ const filter = {
   id: 'sharedViaLink' as const,
   label: 'Public links',
   isActive: false,
-  onToggle: fnForTest(),
+  onToggle: vi.fn(),
 };
 
 const defaultProperties = {
-  onRefresh: fnForTest(),
-  onRefreshAfterEmptyBinOutcome: fnForTest().mockResolvedValue(true),
-  onEmptyBinSubmitted: fnForTest(),
-  onEmptyBinInProgressChange: fnForTest(),
+  onRefresh: vi.fn(),
+  onRefreshAfterEmptyBinOutcome: vi.fn().mockResolvedValue(true),
+  onEmptyBinSubmitted: vi.fn(),
+  onEmptyBinInProgressChange: vi.fn(),
   getCurrentCellsPath: getCellsFilesPath,
   conversationName: 'Project Alpha',
   conversationQualifiedId: {id: 'conversation-id', domain: 'wire.com'},
   cellsRepository: {} as CellsRepository,
   isSearchViewOpen: true,
   isInRecycleBin: false,
-  onOpenSearchView: fnForTest(),
+  onOpenSearchView: vi.fn(),
   searchValue: '',
-  onSearchChange: fnForTest(),
-  onSearchClear: fnForTest(),
-  onUploadFiles: fnForTest(),
-  onUploadFolder: fnForTest(),
+  onSearchChange: vi.fn(),
+  onSearchClear: vi.fn(),
+  onUploadFiles: vi.fn(),
+  onUploadFolder: vi.fn(),
   isUploadFilesEnabled: false,
   filters: [filter],
   showViewerPermission: false,
@@ -153,7 +153,7 @@ describe('CellsHeader', () => {
   });
 
   it('provides a selection overlay anchor without a startup feature opt-in and keeps breadcrumbs clickable', () => {
-    const onSelectionBarAnchorChange = fnForTest();
+    const onSelectionBarAnchorChange = vi.fn();
     const {container} = renderCellsHeader({isSearchViewOpen: false, onSelectionBarAnchorChange});
 
     const anchor = onSelectionBarAnchorChange.mock.calls.find(([element]) => {
@@ -206,11 +206,11 @@ describe('CellsHeader', () => {
 
   it('reports a failed Empty Bin refresh instead of treating it as successful', async () => {
     const cellsRepository = {
-      lookupNodeByPath: fnForTest().mockResolvedValue({Type: TreeNodeType.Collection, Uuid: 'bin-root'}),
-      deleteNodes: fnForTest().mockResolvedValue({Status: 'Performed', BackgroundActions: []}),
+      lookupNodeByPath: vi.fn().mockResolvedValue({Type: TreeNodeType.Collection, Uuid: 'bin-root'}),
+      deleteNodes: vi.fn().mockResolvedValue({Status: 'Performed', BackgroundActions: []}),
     } as unknown as CellsRepository;
-    const onRefresh = fnForTest();
-    const onRefreshAfterEmptyBinOutcome = fnForTest().mockResolvedValue(false);
+    const onRefresh = vi.fn();
+    const onRefreshAfterEmptyBinOutcome = vi.fn().mockResolvedValue(false);
     renderCellsHeader({
       cellsRepository,
       getCurrentCellsPath: () => {
@@ -237,19 +237,20 @@ describe('CellsHeader', () => {
     const getCurrentCellsPath = (): string => {
       return currentPath;
     };
-    const getBackgroundActionInfo = fnForTest()
+    const getBackgroundActionInfo = vi
+      .fn()
       .mockResolvedValueOnce({Status: JobsTaskStatus.Running})
       .mockResolvedValueOnce({Status: JobsTaskStatus.Finished});
     const cellsRepository = {
-      lookupNodeByPath: fnForTest().mockResolvedValue({Type: TreeNodeType.Collection, Uuid: 'bin-root'}),
-      deleteNodes: fnForTest().mockResolvedValue({
+      lookupNodeByPath: vi.fn().mockResolvedValue({Type: TreeNodeType.Collection, Uuid: 'bin-root'}),
+      deleteNodes: vi.fn().mockResolvedValue({
         Status: 'Background',
         BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
       }),
       getBackgroundActionInfo,
     } as unknown as CellsRepository;
-    const onEmptyBinSubmitted = fnForTest();
-    const onRefreshAfterEmptyBinOutcome = fnForTest().mockResolvedValue(true);
+    const onEmptyBinSubmitted = vi.fn();
+    const onRefreshAfterEmptyBinOutcome = vi.fn().mockResolvedValue(true);
     const properties = {
       ...defaultProperties,
       cellsRepository,
@@ -364,7 +365,7 @@ describe('CellsHeader', () => {
   });
 
   it('opens the file picker from the new-item menu', async () => {
-    const onUploadFiles = fnForTest();
+    const onUploadFiles = vi.fn();
     renderCellsHeader({isSearchViewOpen: false, onUploadFiles, isUploadFilesEnabled: true});
 
     await userEvent.click(screen.getByRole('button', {name: cellsNewItemButtonLabel}));
@@ -374,7 +375,7 @@ describe('CellsHeader', () => {
   });
 
   it('opens the folder picker from the new-item menu', async () => {
-    const onUploadFolder = fnForTest();
+    const onUploadFolder = vi.fn();
     renderCellsHeader({isSearchViewOpen: false, onUploadFolder, isUploadFilesEnabled: true});
 
     await userEvent.click(screen.getByRole('button', {name: cellsNewItemButtonLabel}));

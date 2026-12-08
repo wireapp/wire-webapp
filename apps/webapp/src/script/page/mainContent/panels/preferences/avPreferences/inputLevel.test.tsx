@@ -17,7 +17,7 @@
  *
  */
 
-import {restoreAllMocks, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {render} from '@testing-library/react';
 import {asyncNoop, noop} from 'noop-esm';
@@ -65,7 +65,7 @@ describe('InputLevel', () => {
       value: createAudioContextForTest,
     });
 
-    spyOn(globalThis, 'setInterval').mockImplementation((callback: TimerHandler) => {
+    vi.spyOn(globalThis, 'setInterval').mockImplementation((callback: TimerHandler) => {
       if (typeof callback === 'function') {
         callback();
       }
@@ -75,7 +75,7 @@ describe('InputLevel', () => {
   });
 
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
 
     if (originalAudioContextDescriptor === undefined) {
       Reflect.deleteProperty(window, 'AudioContext');

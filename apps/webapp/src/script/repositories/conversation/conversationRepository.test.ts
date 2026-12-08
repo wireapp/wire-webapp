@@ -22,7 +22,7 @@ import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {faker} from '@faker-js/faker';
 import {waitFor} from '@testing-library/react';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
-import {clearAllMocks, fn as fnForTest, spyOn as spyOnForTest, type MockInstance, restoreAllMocks} from '@vitest/spy';
+import {vi, type MockInstance} from 'vitest';
 import {GenericMessage} from '@wireapp/protocol-messaging';
 import {ClientClassification} from '../../apiClient/client/clientClassification';
 import {ConnectionStatus} from '../../apiClient/connection/connectionStatus';
@@ -198,18 +198,18 @@ function createConversationCoreForTest(): Core {
   return createCoreTestFixture({
     backendFeatures: {isFederated: false},
     service: {
-      mls: {conversationExists: fnForTest(), wipeConversation: fnForTest(), getEpoch: fnForTest()},
+      mls: {conversationExists: vi.fn(), wipeConversation: vi.fn(), getEpoch: vi.fn()},
       conversation: {
-        blacklistConversation: fnForTest(),
-        removeConversationFromBlacklist: fnForTest(),
-        establishMLS1to1Conversation: fnForTest(),
-        isMLSGroupEstablishedLocally: fnForTest(),
-        mlsGroupExistsLocally: fnForTest(),
-        wipeMLSConversation: fnForTest(),
-        addUsersToProteusConversation: fnForTest(),
-        addUsersToMLSConversation: fnForTest(),
-        removeUserFromConversation: fnForTest(),
-        removeUsersFromMLSConversation: fnForTest(),
+        blacklistConversation: vi.fn(),
+        removeConversationFromBlacklist: vi.fn(),
+        establishMLS1to1Conversation: vi.fn(),
+        isMLSGroupEstablishedLocally: vi.fn(),
+        mlsGroupExistsLocally: vi.fn(),
+        wipeMLSConversation: vi.fn(),
+        addUsersToProteusConversation: vi.fn(),
+        addUsersToMLSConversation: vi.fn(),
+        removeUserFromConversation: vi.fn(),
+        removeUsersFromMLSConversation: vi.fn(),
       },
     },
   });
@@ -238,7 +238,7 @@ function buildConversationRepository(
   } as ConversationService;
   const messageRepository = {setClientMismatchHandler: noop} as unknown as MessageRepository;
   const callingRepository: Pick<CallingRepository, 'findCall' | 'leaveCall'> = {
-    findCall: fnForTest<CallingRepository['findCall']>(),
+    findCall: vi.fn<CallingRepository['findCall']>(),
     leaveCall: noop,
   };
   const connectionRepository = {
@@ -383,7 +383,8 @@ describe('ConversationRepository detached subscriptions', () => {
     conversationState.conversations([firstConversation, secondConversation]);
     const firstLoad = Promise.withResolvers<never>();
     const secondLoad = Promise.withResolvers<never>();
-    const loadEphemeralEvents = spyOnForTest(eventRepository.eventService, 'loadEphemeralEvents')
+    const loadEphemeralEvents = vi
+      .spyOn(eventRepository.eventService, 'loadEphemeralEvents')
       .mockReturnValueOnce(firstLoad.promise)
       .mockReturnValueOnce(secondLoad.promise);
 
@@ -412,7 +413,7 @@ describe('ConversationRepository detached subscriptions', () => {
   it('reports rejected conversation state persistence to the injected invoker', async () => {
     const [, {conversationService, fireAndForgetInvoker}] = buildConversationRepository(translateForTest);
     const error = new Error('Conversation state persistence failed');
-    spyOnForTest(conversationService, 'saveConversationStateInDb').mockRejectedValue(error);
+    vi.spyOn(conversationService, 'saveConversationStateInDb').mockRejectedValue(error);
 
     amplify.publish(WebAppEvents.CONVERSATION.PERSIST_STATE, _generateConversation());
 
@@ -478,13 +479,11 @@ describe('ConversationRepository', () => {
     amplify.publish(WebAppEvents.EVENT.NOTIFICATION_HANDLING_STATE, NOTIFICATION_HANDLING_STATE.WEB_SOCKET);
     storage_service = conversationRepository['conversationService']['storageService'];
 
-    spyOnForTest(testFactory.event_repository, 'injectEvent').mockResolvedValue(undefined);
+    vi.spyOn(testFactory.event_repository, 'injectEvent').mockResolvedValue(undefined);
     conversation_et = _generateConversation();
     selfConversation = _generateConversation({type: CONVERSATION_TYPE.SELF});
     conversation_et.id = payload.conversations.knock.post.conversation;
-    spyOnForTest(conversationRepository['conversationService'], 'saveConversationStateInDb').mockResolvedValue(
-      {} as any,
-    );
+    vi.spyOn(conversationRepository['conversationService'], 'saveConversationStateInDb').mockResolvedValue({} as any);
     await conversationRepository['saveConversation'](selfConversation);
     await conversationRepository['saveConversation'](conversation_et);
   });
@@ -502,18 +501,16 @@ describe('ConversationRepository', () => {
 
   describe('translation injection', () => {
     it('uses the injected translate function for delete conversation error modal copy', async () => {
-      const translate = fnForTest((translationKey: Parameters<Translate>[0]) => {
+      const translate = vi.fn((translationKey: Parameters<Translate>[0]) => {
         return `translated:${translationKey}`;
       }) as Translate;
       const [conversationRepository, {conversationService, teamState}] = buildConversationRepository(translate);
-      const primaryModalShow = fnForTest();
+      const primaryModalShow = vi.fn();
       const conversation = new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
 
       conversation.name('Example conversation');
       teamState.team({id: createUuid()} as any);
-      conversationService.deleteConversation = fnForTest().mockRejectedValue(
-        new Error('Expected unit test error'),
-      ) as any;
+      conversationService.deleteConversation = vi.fn().mockRejectedValue(new Error('Expected unit test error')) as any;
       PrimaryModal.show = primaryModalShow;
 
       await conversationRepository.deleteConversation(conversation);
@@ -614,16 +611,15 @@ describe('ConversationRepository', () => {
         const conversation = _generateConversation({protocol: CONVERSATION_PROTOCOL.MLS});
         await repository['saveConversation'](conversation);
         const error = Object.assign(new Error('Conversation fetch failed'), {code, label});
-        spyOnForTest(repository['conversationService'], 'getConversationById').mockRejectedValue(error);
-        const deleteLocally = spyOnForTest(repository, 'deleteConversationLocally');
-        const deleteFromDb = spyOnForTest(
-          repository['conversationService'],
-          'deleteConversationFromDb',
-        ).mockResolvedValue(conversation.id);
-        const wipeMLS = spyOnForTest(repository['conversationService'], 'wipeMLSCapableConversation').mockResolvedValue(
-          undefined,
-        );
-        spyOnForTest(repository['callingRepository'], 'leaveCall').mockImplementation(noop);
+        vi.spyOn(repository['conversationService'], 'getConversationById').mockRejectedValue(error);
+        const deleteLocally = vi.spyOn(repository, 'deleteConversationLocally');
+        const deleteFromDb = vi
+          .spyOn(repository['conversationService'], 'deleteConversationFromDb')
+          .mockResolvedValue(conversation.id);
+        const wipeMLS = vi
+          .spyOn(repository['conversationService'], 'wipeMLSCapableConversation')
+          .mockResolvedValue(undefined);
+        vi.spyOn(repository['callingRepository'], 'leaveCall').mockImplementation(noop);
 
         await expect(repository['fetchConversationById'](conversation.qualifiedId)).rejects.toBeInstanceOf(
           ConversationError,
@@ -655,7 +651,7 @@ describe('ConversationRepository', () => {
       });
       await conversationRepository['saveConversation'](existing);
 
-      spyOnForTest(conversationRepository, 'updateParticipatingUserEntities').mockResolvedValue(existing);
+      vi.spyOn(conversationRepository, 'updateParticipatingUserEntities').mockResolvedValue(existing);
 
       const backendConversation = generateAPIConversation({
         id: qualifiedId,
@@ -685,7 +681,7 @@ describe('ConversationRepository', () => {
       existing.isGuest(true);
       await conversationRepository['saveConversation'](existing);
 
-      spyOnForTest(conversationRepository, 'updateParticipatingUserEntities').mockResolvedValue(existing);
+      vi.spyOn(conversationRepository, 'updateParticipatingUserEntities').mockResolvedValue(existing);
 
       const backendConversation = generateAPIConversation({
         id: qualifiedId,
@@ -724,7 +720,7 @@ describe('ConversationRepository', () => {
 
       await conversationRepository['saveConversation'](existing);
 
-      spyOnForTest(conversationRepository, 'updateParticipatingUserEntities').mockResolvedValue(existing);
+      vi.spyOn(conversationRepository, 'updateParticipatingUserEntities').mockResolvedValue(existing);
 
       const backendConversation = generateAPIConversation({
         id: qualifiedId,
@@ -764,7 +760,7 @@ describe('ConversationRepository', () => {
       existing.conversationModerator(ADD_PERMISSION.EVERYONE);
       await conversationRepository['saveConversation'](existing);
 
-      spyOnForTest(conversationRepository, 'updateParticipatingUserEntities').mockResolvedValue(existing);
+      vi.spyOn(conversationRepository, 'updateParticipatingUserEntities').mockResolvedValue(existing);
 
       const backendConversation = generateAPIConversation({
         id: qualifiedId,
@@ -909,9 +905,7 @@ describe('ConversationRepository', () => {
       connection.userId = otherUserId;
       otherUser.connection(connection);
 
-      spyOnForTest(userRepository['userService'], 'getUserSupportedProtocols').mockRejectedValueOnce(
-        new Error('error'),
-      );
+      vi.spyOn(userRepository['userService'], 'getUserSupportedProtocols').mockRejectedValueOnce(new Error('error'));
 
       const conversationEntity = await conversationRepository.init1to1Conversation(conversation, true);
       expect(conversationEntity).toEqual(conversation);
@@ -932,7 +926,7 @@ describe('ConversationRepository', () => {
       const selfUserId = {id: '109da9ca-a495-47a870-9ffbe924b2d1', domain: 'test-domain'};
       const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
-      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValueOnce(selfUser);
+      vi.spyOn(conversationRepository['userState'], 'self').mockReturnValueOnce(selfUser);
 
       const proteus1to1Conversation = _generateConversation({
         type: CONVERSATION_TYPE.ONE_TO_ONE,
@@ -945,7 +939,7 @@ describe('ConversationRepository', () => {
       connection.userId = otherUserId;
       otherUser.connection(connection);
 
-      spyOnForTest(conversationRepository['conversationService'], 'getMLS1to1Conversation');
+      vi.spyOn(conversationRepository['conversationService'], 'getMLS1to1Conversation');
 
       const conversationEntity = await conversationRepository.init1to1Conversation(proteus1to1Conversation, true);
       expect(conversationEntity).toEqual(proteus1to1Conversation);
@@ -970,7 +964,7 @@ describe('ConversationRepository', () => {
       const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
       selfUser.teamId = teamId;
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS]);
-      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      vi.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
       const proteus1to1Conversation = _generateConversation({
         type: CONVERSATION_TYPE.ONE_TO_ONE,
@@ -1006,7 +1000,7 @@ describe('ConversationRepository', () => {
       const selfUserId = {id: '109da9ca-a417-47a870-9ffbe924b2d1', domain: 'test-domain'};
       const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
-      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValueOnce(selfUser);
+      vi.spyOn(conversationRepository['userState'], 'self').mockReturnValueOnce(selfUser);
 
       const proteus1to1Conversation = _generateConversation({
         type: CONVERSATION_TYPE.REGULAR,
@@ -1017,7 +1011,7 @@ describe('ConversationRepository', () => {
       proteus1to1Conversation.participating_user_ids([otherUserId]);
       proteus1to1Conversation.participating_user_ets([otherUser]);
 
-      spyOnForTest(conversationRepository['conversationService'], 'getMLS1to1Conversation');
+      vi.spyOn(conversationRepository['conversationService'], 'getMLS1to1Conversation');
 
       const conversationEntity = await conversationRepository.init1to1Conversation(proteus1to1Conversation, true);
       expect(conversationEntity).toEqual(proteus1to1Conversation);
@@ -1032,18 +1026,16 @@ describe('ConversationRepository', () => {
       testFactory.conversation_repository['userState'].users([]);
       testFactory.conversation_repository['initiatingMlsConversationQualifiedIds'] = [];
 
-      clearAllMocks();
+      vi.clearAllMocks();
 
       const conversationRepository = testFactory.conversation_repository;
       const selfRepository = testFactory.self_repository;
       assertNotNullOrUndefined(conversationRepository);
       assertNotNullOrUndefined(selfRepository);
 
-      selfSupportedProtocolsSpy = spyOnForTest(selfRepository, 'getSelfSupportedProtocols').mockImplementation(
-        async () => {
-          return conversationRepository['userState'].self()?.supportedProtocols() ?? [];
-        },
-      );
+      selfSupportedProtocolsSpy = vi.spyOn(selfRepository, 'getSelfSupportedProtocols').mockImplementation(async () => {
+        return conversationRepository['userState'].self()?.supportedProtocols() ?? [];
+      });
     });
 
     afterEach(() => {
@@ -1052,7 +1044,7 @@ describe('ConversationRepository', () => {
     });
 
     beforeEach(() => {
-      spyOnForTest(requireValueForTest(testFactory.conversation_repository), 'saveConversation').mockImplementation(
+      vi.spyOn(requireValueForTest(testFactory.conversation_repository), 'saveConversation').mockImplementation(
         (conversation: Conversation) => {
           testFactory.conversation_repository['conversationState'].conversations.push(conversation);
           return Promise.resolve(conversation);
@@ -1104,7 +1096,7 @@ describe('ConversationRepository', () => {
 
       const selfUser = generateUser();
       selfUser.teamId = teamId;
-      spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
+      vi.spyOn(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
       userEntity.teamId = teamId;
       userEntity.isTeamMember(true);
       userEntity.teamId = teamId;
@@ -1115,7 +1107,7 @@ describe('ConversationRepository', () => {
       selfUser.teamId = teamId;
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS]);
 
-      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      vi.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
       const conversationEntity = await conversationRepository.resolve1To1Conversation(userEntity.qualifiedId);
 
@@ -1134,7 +1126,7 @@ describe('ConversationRepository', () => {
       const selfUserId = {id: '109da9ca-a495-47a8-ac70-9ffbe924b2d0', domain: 'test-domain'};
       const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
-      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      vi.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
       const proteus1to1ConversationResponse = generateAPIConversation({
         id: {id: '04ab891e-ccf1-4dba-9d74-bacec64b5b1e', domain: 'test-domain'},
@@ -1150,8 +1142,8 @@ describe('ConversationRepository', () => {
 
       const [proteus1to1Conversation] = conversationRepository.mapConversations([proteus1to1ConversationResponse]);
 
-      spyOnForTest(conversationRepository['conversationService'], 'removeConversationFromBlacklist');
-      spyOnForTest(conversationRepository['conversationService'], 'getConversationById').mockResolvedValueOnce(
+      vi.spyOn(conversationRepository['conversationService'], 'removeConversationFromBlacklist');
+      vi.spyOn(conversationRepository['conversationService'], 'getConversationById').mockResolvedValueOnce(
         proteus1to1ConversationResponse,
       );
 
@@ -1176,7 +1168,7 @@ describe('ConversationRepository', () => {
       const selfUserId = {id: '109da9ca-a495-47a8-ac70-9ffbe924b2d0', domain: 'test-domain'};
       const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS]);
-      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      vi.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
       const proteus1to1ConversationResponse = generateAPIConversation({
         id: {id: '04ab891e-ccf1-4dba-9d74-bacec64b5b1e', domain: 'test-domain'},
@@ -1190,8 +1182,8 @@ describe('ConversationRepository', () => {
       connection.conversationId = proteus1to1ConversationResponse.qualified_id;
       otherUser.connection(connection);
 
-      spyOnForTest(conversationRepository['conversationService'], 'blacklistConversation');
-      spyOnForTest(conversationRepository['conversationService'], 'getConversationById').mockResolvedValueOnce(
+      vi.spyOn(conversationRepository['conversationService'], 'blacklistConversation');
+      vi.spyOn(conversationRepository['conversationService'], 'getConversationById').mockResolvedValueOnce(
         proteus1to1ConversationResponse,
       );
 
@@ -1217,7 +1209,7 @@ describe('ConversationRepository', () => {
       const selfUserId = {id: '109da9ca-a495-47a8-ac70-9ffbe924b2d0', domain: 'test-domain'};
       const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
-      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      vi.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
       const mls1to1ConversationResponse = generateAPIConversation({
         id: {id: '04ab891e-ccf1-4dba-9d74-bacec64b5b1e', domain: 'test-domain'},
@@ -1228,11 +1220,11 @@ describe('ConversationRepository', () => {
 
       const [mls1to1Conversation] = conversationRepository.mapConversations([mls1to1ConversationResponse]);
 
-      spyOnForTest(conversationRepository['conversationService'], 'getMLS1to1Conversation').mockResolvedValueOnce({
+      vi.spyOn(conversationRepository['conversationService'], 'getMLS1to1Conversation').mockResolvedValueOnce({
         conversation: mls1to1ConversationResponse,
       });
 
-      spyOnForTest(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(
+      vi.spyOn(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(
         true,
       );
 
@@ -1251,7 +1243,7 @@ describe('ConversationRepository', () => {
 
       const selfUser = new User('self-user', 'test-domain', translateForTest);
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
-      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      vi.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
       const legacy = new Conversation('legacy-team-group', 'test-domain', CONVERSATION_PROTOCOL.MLS, translateForTest);
       legacy.teamId = 'team-id';
@@ -1268,15 +1260,12 @@ describe('ConversationRepository', () => {
         protocol: CONVERSATION_PROTOCOL.MLS,
         overwites: {group_id: 'canonical-group-id', qualified_others: [otherUserId]},
       }) as BackendMLSConversation;
-      const fetchCanonical = spyOnForTest(
-        conversationRepository['conversationService'],
-        'getMLS1to1Conversation',
-      ).mockResolvedValueOnce({conversation: canonical});
-      spyOnForTest(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValue(
-        true,
-      );
-      const moveEvents = spyOnForTest(conversationRepository['eventService'], 'moveEventsToConversation');
-      const blacklist = spyOnForTest(conversationRepository['conversationService'], 'blacklistConversation');
+      const fetchCanonical = vi
+        .spyOn(conversationRepository['conversationService'], 'getMLS1to1Conversation')
+        .mockResolvedValueOnce({conversation: canonical});
+      vi.spyOn(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValue(true);
+      const moveEvents = vi.spyOn(conversationRepository['eventService'], 'moveEventsToConversation');
+      const blacklist = vi.spyOn(conversationRepository['conversationService'], 'blacklistConversation');
 
       const resolved = await conversationRepository.resolve1To1Conversation(otherUserId);
 
@@ -1301,7 +1290,7 @@ describe('ConversationRepository', () => {
       const selfUserId = {id: '109da9ca-a495-47a8-ac70-9ffbe924b2d0', domain: 'test-domain'};
       const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
-      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      vi.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
       const mls1to1ConversationResponse = generateAPIConversation({
         id: {id: '04ab891e-ccf1-4dba-9d74-bacec64b5b1e', domain: 'test-domain'},
@@ -1351,10 +1340,10 @@ describe('ConversationRepository', () => {
 
       conversationRepository['conversationState'].conversations.push(mls1to1Conversation, proteus1to1Conversation);
 
-      spyOnForTest(conversationRepository['conversationService'], 'getMLS1to1Conversation').mockResolvedValueOnce({
+      vi.spyOn(conversationRepository['conversationService'], 'getMLS1to1Conversation').mockResolvedValueOnce({
         conversation: mls1to1ConversationResponse,
       });
-      spyOnForTest(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(
+      vi.spyOn(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(
         false,
       );
 
@@ -1373,17 +1362,17 @@ describe('ConversationRepository', () => {
         },
       }) as BackendMLSConversation;
 
-      spyOnForTest(getCoreConversationServiceForTest(), 'establishMLS1to1Conversation').mockResolvedValueOnce(
+      vi.spyOn(getCoreConversationServiceForTest(), 'establishMLS1to1Conversation').mockResolvedValueOnce(
         establishedMls1to1ConversationResponse,
       );
 
-      spyOnForTest(conversationRepository['eventService'], 'moveEventsToConversation');
-      spyOnForTest(conversationRepository['conversationState'], 'activeConversation').mockReturnValueOnce(
+      vi.spyOn(conversationRepository['eventService'], 'moveEventsToConversation');
+      vi.spyOn(conversationRepository['conversationState'], 'activeConversation').mockReturnValueOnce(
         proteus1to1Conversation,
       );
-      spyOnForTest(conversationRepository['conversationService'], 'deleteConversationFromDb');
-      spyOnForTest(conversationRepository['conversationService'], 'blacklistConversation');
-      spyOnForTest(conversationRepository['eventRepository'], 'injectEvent').mockResolvedValueOnce(undefined);
+      vi.spyOn(conversationRepository['conversationService'], 'deleteConversationFromDb');
+      vi.spyOn(conversationRepository['conversationService'], 'blacklistConversation');
+      vi.spyOn(conversationRepository['eventRepository'], 'injectEvent').mockResolvedValueOnce(undefined);
 
       const conversationEntity = await conversationRepository.resolve1To1Conversation(otherUser.qualifiedId);
 
@@ -1431,7 +1420,7 @@ describe('ConversationRepository', () => {
       const selfUserId = {id: '109da9ca-a495-47a8-ac70-9ffbe924b2d0', domain: 'test-domain'};
       const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
-      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      vi.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
       const mls1to1ConversationResponse = generateAPIConversation({
         id: {id: '04ab891e-ccf1-4dba-9d74-bacec64b5b1e', domain: 'test-domain'},
@@ -1440,10 +1429,10 @@ describe('ConversationRepository', () => {
         overwites: {group_id: mockedGroupId},
       }) as BackendMLSConversation;
 
-      spyOnForTest(conversationRepository['conversationService'], 'getMLS1to1Conversation').mockResolvedValueOnce({
+      vi.spyOn(conversationRepository['conversationService'], 'getMLS1to1Conversation').mockResolvedValueOnce({
         conversation: mls1to1ConversationResponse,
       });
-      spyOnForTest(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(
+      vi.spyOn(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(
         false,
       );
 
@@ -1462,12 +1451,12 @@ describe('ConversationRepository', () => {
         },
       }) as BackendMLSConversation;
 
-      spyOnForTest(getCoreConversationServiceForTest(), 'establishMLS1to1Conversation').mockResolvedValueOnce(
+      vi.spyOn(getCoreConversationServiceForTest(), 'establishMLS1to1Conversation').mockResolvedValueOnce(
         establishedMls1to1ConversationResponse,
       );
 
       Object.defineProperty(container.resolve(Core), 'clientId', {
-        get: fnForTest(() => {
+        get: vi.fn(() => {
           return mockSelfClientId;
         }),
         configurable: true,
@@ -1508,11 +1497,11 @@ describe('ConversationRepository', () => {
         overwites: {group_id: mockedGroupId},
       }) as BackendMLSConversation;
 
-      spyOnForTest(conversationRepository['conversationService'], 'getMLS1to1Conversation').mockResolvedValueOnce({
+      vi.spyOn(conversationRepository['conversationService'], 'getMLS1to1Conversation').mockResolvedValueOnce({
         conversation: mls1to1ConversationResponse,
       });
 
-      spyOnForTest(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(
+      vi.spyOn(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(
         false,
       );
 
@@ -1531,15 +1520,15 @@ describe('ConversationRepository', () => {
         },
       }) as BackendMLSConversation;
 
-      spyOnForTest(conversationRepository['conversationService'], 'getMLS1to1Conversation').mockResolvedValueOnce({
+      vi.spyOn(conversationRepository['conversationService'], 'getMLS1to1Conversation').mockResolvedValueOnce({
         conversation: establishedMls1to1ConversationResponse,
       });
-      spyOnForTest(getCoreConversationServiceForTest(), 'establishMLS1to1Conversation').mockResolvedValueOnce(
+      vi.spyOn(getCoreConversationServiceForTest(), 'establishMLS1to1Conversation').mockResolvedValueOnce(
         establishedMls1to1ConversationResponse,
       );
 
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
-      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValueOnce(selfUser);
+      vi.spyOn(conversationRepository['userState'], 'self').mockReturnValueOnce(selfUser);
 
       await conversationRepository.resolve1To1Conversation(otherUser.qualifiedId);
 
@@ -1560,7 +1549,7 @@ describe('ConversationRepository', () => {
       const selfUserId = {id: '109da9ca-a495-47a8-ac70-9ffbeaa4b2d0', domain: 'test-domain'};
       const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
-      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      vi.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
       selfUser.teamId = teamId;
       otherUser.teamId = teamId;
@@ -1580,10 +1569,10 @@ describe('ConversationRepository', () => {
         },
       }) as BackendMLSConversation;
 
-      spyOnForTest(conversationRepository['conversationService'], 'getMLS1to1Conversation').mockResolvedValueOnce({
+      vi.spyOn(conversationRepository['conversationService'], 'getMLS1to1Conversation').mockResolvedValueOnce({
         conversation: establishedMls1to1ConversationResponse,
       });
-      spyOnForTest(getCoreConversationServiceForTest(), 'establishMLS1to1Conversation').mockResolvedValueOnce(
+      vi.spyOn(getCoreConversationServiceForTest(), 'establishMLS1to1Conversation').mockResolvedValueOnce(
         establishedMls1to1ConversationResponse,
       );
 
@@ -1591,7 +1580,7 @@ describe('ConversationRepository', () => {
 
       conversationRepository['conversationState'].conversations.push(mls1to1Conversation);
 
-      spyOnForTest(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(
+      vi.spyOn(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(
         false,
       );
 
@@ -1613,7 +1602,7 @@ describe('ConversationRepository', () => {
       const selfUserId = {id: '109da9ca-a495-47a8-ac70-9ffbe924b2d0', domain: 'test-domain'};
       const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
-      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      vi.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
       const mls1to1ConversationResponse = generateAPIConversation({
         id: {id: '04ab891e-ccf1-4dba-9d74-bacec64b5b1e', domain: 'test-domain'},
@@ -1632,7 +1621,7 @@ describe('ConversationRepository', () => {
 
       conversationRepository['conversationState'].conversations.push(mls1to1Conversation);
 
-      spyOnForTest(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(
+      vi.spyOn(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(
         true,
       );
 
@@ -1653,7 +1642,7 @@ describe('ConversationRepository', () => {
       const selfUserId = {id: '109da9ca-a495-47a8-ac70-9ffbe924b2d0', domain: 'test-domain'};
       const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.MLS]);
-      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      vi.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
       const mls1to1ConversationResponse = generateAPIConversation({
         id: {id: '04ab891e-ccf1-4dba-9d74-bacec64b5b1e', domain: 'test-domain'},
@@ -1672,7 +1661,7 @@ describe('ConversationRepository', () => {
 
       conversationRepository['conversationState'].conversations.push(mls1to1Conversation);
 
-      spyOnForTest(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(
+      vi.spyOn(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(
         false,
       );
 
@@ -1696,7 +1685,7 @@ describe('ConversationRepository', () => {
       const selfUserId = {id: '1a9da9ca-a495-47a8-ac70-9ffbe924b2d0', domain: 'test-domain'};
       const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.MLS]);
-      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      vi.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
       const mls1to1ConversationResponse = generateAPIConversation({
         id: {id: '0aab891e-ccf1-4dba-9d74-bacec64b5b1e', domain: 'test-domain'},
@@ -1707,9 +1696,7 @@ describe('ConversationRepository', () => {
 
       const noKeysError = new ClientMLSError(ClientMLSErrorLabel.NO_KEY_PACKAGES_AVAILABLE);
 
-      spyOnForTest(getCoreConversationServiceForTest(), 'establishMLS1to1Conversation').mockRejectedValueOnce(
-        noKeysError,
-      );
+      vi.spyOn(getCoreConversationServiceForTest(), 'establishMLS1to1Conversation').mockRejectedValueOnce(noKeysError);
 
       const [mls1to1Conversation] = conversationRepository.mapConversations([mls1to1ConversationResponse]);
 
@@ -1721,7 +1708,7 @@ describe('ConversationRepository', () => {
 
       conversationRepository['conversationState'].conversations.push(mls1to1Conversation);
 
-      spyOnForTest(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(
+      vi.spyOn(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(
         false,
       );
 
@@ -1745,7 +1732,7 @@ describe('ConversationRepository', () => {
       const selfUserId = {id: '109da9ca-a495-47a8-ac70-9ffbe924b2d0', domain: 'test-domain'};
       const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.MLS]);
-      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      vi.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
       const mls1to1ConversationResponse = generateAPIConversation({
         id: {id: '04ab891e-ccf1-4dba-9d74-bacec64b5b1e', domain: 'test-domain'},
@@ -1764,7 +1751,7 @@ describe('ConversationRepository', () => {
 
       conversationRepository['conversationState'].conversations.push(mls1to1Conversation);
 
-      spyOnForTest(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(
+      vi.spyOn(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(
         true,
       );
 
@@ -1780,7 +1767,7 @@ describe('ConversationRepository', () => {
       const mockedGroupId = 'groupId';
       const currentRepositoryConfiguration = ConversationRepository.CONFIG;
 
-      spyOnForTest(ConversationRepository, 'CONFIG', 'get').mockReturnValue({
+      vi.spyOn(ConversationRepository, 'CONFIG', 'get').mockReturnValue({
         ...currentRepositoryConfiguration,
         ESTABLISH_MLS_GROUP_AFTER_CONNECTION_IS_ACCEPTED_DELAY: 0,
       });
@@ -1794,7 +1781,7 @@ describe('ConversationRepository', () => {
       const selfUserId = {id: '109da9ca-a495-47a8-ac70-9ffbe924b2d0', domain: 'test-domain'};
       const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
-      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      vi.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
       const mls1to1ConversationResponse = generateAPIConversation({
         id: {id: '04ab891e-ccf1-4dba-9d74-bacec64b5b1e', domain: 'test-domain'},
@@ -1813,11 +1800,11 @@ describe('ConversationRepository', () => {
 
       conversationRepository['conversationState'].conversations.push(mls1to1Conversation);
 
-      spyOnForTest(conversationRepository['conversationService'], 'getMLS1to1Conversation').mockResolvedValueOnce({
+      vi.spyOn(conversationRepository['conversationService'], 'getMLS1to1Conversation').mockResolvedValueOnce({
         conversation: mls1to1ConversationResponse,
       });
 
-      spyOnForTest(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(
+      vi.spyOn(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(
         false,
       );
 
@@ -1835,19 +1822,18 @@ describe('ConversationRepository', () => {
         },
       }) as BackendMLSConversation;
 
-      const establishMLS1to1ConversationSpy = spyOnForTest(
-        getCoreConversationServiceForTest(),
-        'establishMLS1to1Conversation',
-      ).mockResolvedValueOnce(establishedMls1to1ConversationResponse);
+      const establishMLS1to1ConversationSpy = vi
+        .spyOn(getCoreConversationServiceForTest(), 'establishMLS1to1Conversation')
+        .mockResolvedValueOnce(establishedMls1to1ConversationResponse);
 
       Object.defineProperty(container.resolve(Core), 'clientId', {
-        get: fnForTest(() => {
+        get: vi.fn(() => {
           return mockSelfClientId;
         }),
         configurable: true,
       });
 
-      const resolve1To1ConversationSpy = spyOnForTest(conversationRepository, 'resolve1To1Conversation');
+      const resolve1To1ConversationSpy = vi.spyOn(conversationRepository, 'resolve1To1Conversation');
 
       userRepository.emit('supportedProtocolsUpdated', {
         user: otherUser,
@@ -1872,7 +1858,7 @@ describe('ConversationRepository', () => {
       const otherUserId = {id: 'f718410c-3833-479d-bd80-a5df03f38414', domain: 'test-domain'};
       const otherUser = new User(otherUserId.id, otherUserId.domain, translateForTest);
 
-      spyOnForTest(conversationRepository, 'resolve1To1Conversation');
+      vi.spyOn(conversationRepository, 'resolve1To1Conversation');
 
       conversationRepository['conversationState'].conversations([]);
 
@@ -1906,8 +1892,8 @@ describe('ConversationRepository', () => {
         type: CONVERSATION_EVENT.MEMBER_JOIN,
       };
 
-      spyOnForTest(conversationRepository, 'createGroupConversation').mockResolvedValueOnce(createdConversation);
-      spyOnForTest(conversationService, 'postBots').mockResolvedValueOnce(memberJoinEvent);
+      vi.spyOn(conversationRepository, 'createGroupConversation').mockResolvedValueOnce(createdConversation);
+      vi.spyOn(conversationService, 'postBots').mockResolvedValueOnce(memberJoinEvent);
 
       await conversationRepository.create1to1ConversationWithService({providerId, serviceId});
 
@@ -1926,8 +1912,8 @@ describe('ConversationRepository', () => {
 
       const createdConversation = new Conversation('id', 'domain', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
 
-      spyOnForTest(conversationRepository, 'createGroupConversation').mockResolvedValueOnce(createdConversation);
-      spyOnForTest(conversationService, 'postBots').mockRejectedValueOnce(new Error(''));
+      vi.spyOn(conversationRepository, 'createGroupConversation').mockResolvedValueOnce(createdConversation);
+      vi.spyOn(conversationService, 'postBots').mockRejectedValueOnce(new Error(''));
 
       await expect(async () => {
         await conversationRepository.create1to1ConversationWithService({providerId, serviceId});
@@ -1950,7 +1936,7 @@ describe('ConversationRepository', () => {
       const selfUserId = {id: '109da9ca-a495-47a8-ac70-9ffbe924b2d0', domain: 'test-domain'};
       const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
-      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      vi.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
       const conversation = _generateConversation({type: CONVERSATION_TYPE.ONE_TO_ONE});
       conversationRepository['conversationState'].conversations.push(conversation);
@@ -1961,7 +1947,7 @@ describe('ConversationRepository', () => {
       connection.userId = otherUserId;
       otherUser.connection(connection);
 
-      spyOnForTest(conversationRepository['conversationService'], 'removeConversationFromBlacklist');
+      vi.spyOn(conversationRepository['conversationService'], 'removeConversationFromBlacklist');
 
       await conversationRepository.init1To1Conversations([connection], [conversation]);
       expect(conversation.type()).toEqual(CONVERSATION_TYPE.CONNECT);
@@ -2052,12 +2038,10 @@ describe('ConversationRepository', () => {
       );
       const message = new ContentMessage('pagination-message', translateForTest);
       message.timestamp(messageTimestampMilliseconds);
-      spyOnForTest(conversation, 'getOldestMessageWithTimestamp').mockReturnValue(message);
-      spyOnForTest(conversation, 'getLatestTimestamp').mockReturnValue(100);
+      vi.spyOn(conversation, 'getOldestMessageWithTimestamp').mockReturnValue(message);
+      vi.spyOn(conversation, 'getLatestTimestamp').mockReturnValue(100);
       const eventRepository = requireValueForTest(testFactory.event_repository);
-      const loadPrecedingEvents = spyOnForTest(eventRepository.eventService, 'loadPrecedingEvents').mockResolvedValue(
-        [],
-      );
+      const loadPrecedingEvents = vi.spyOn(eventRepository.eventService, 'loadPrecedingEvents').mockResolvedValue([]);
 
       try {
         await conversationRepository.getPrecedingMessages(conversation);
@@ -2075,11 +2059,11 @@ describe('ConversationRepository', () => {
     });
 
     it('gets messages which are not broken by design', async () => {
-      spyOnForTest(testFactory.user_repository, 'getUserById').mockReturnValue(
+      vi.spyOn(testFactory.user_repository, 'getUserById').mockReturnValue(
         Promise.resolve(new User('id', null as unknown as string, translateForTest)),
       );
       const selfUser = generateUser();
-      spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
+      vi.spyOn(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
 
       const conversation = new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
       const messageWithoutTime = {
@@ -2132,10 +2116,10 @@ describe('ConversationRepository', () => {
 
       conversationEntity.selfUser(selfUser);
 
-      spyOnForTest(eventRepository, 'injectEvent').mockImplementationOnce(fnForTest());
-      spyOnForTest(messageRepository, 'updateClearedTimestamp').mockImplementationOnce(fnForTest());
-      spyOnForTest(conversationEntity, 'removeMessages').mockImplementationOnce(fnForTest());
-      spyOnForTest(conversationRepository['eventService'], 'deleteEvents').mockImplementationOnce(fnForTest());
+      vi.spyOn(eventRepository, 'injectEvent').mockImplementationOnce(vi.fn());
+      vi.spyOn(messageRepository, 'updateClearedTimestamp').mockImplementationOnce(vi.fn());
+      vi.spyOn(conversationEntity, 'removeMessages').mockImplementationOnce(vi.fn());
+      vi.spyOn(conversationRepository['eventService'], 'deleteEvents').mockImplementationOnce(vi.fn());
 
       const mockedCurrentDate = new Date(1000);
       testTimerApi.setSystemTime(mockedCurrentDate);
@@ -2164,18 +2148,18 @@ describe('ConversationRepository', () => {
       connectionEntity.conversationId = conversation_et.qualifiedId;
       connectionEntity.userId = {id: 'id', domain: 'domain'};
 
-      spyOnForTest(testFactory.conversation_repository as any, 'fetchConversationById');
-      spyOnForTest(testFactory.user_repository, 'getUserSupportedProtocols').mockResolvedValue([
+      vi.spyOn(testFactory.conversation_repository as any, 'fetchConversationById');
+      vi.spyOn(testFactory.user_repository, 'getUserSupportedProtocols').mockResolvedValue([
         CONVERSATION_PROTOCOL.PROTEUS,
       ]);
-      spyOnForTest(testFactory.self_repository, 'getSelfSupportedProtocols').mockResolvedValue([
+      vi.spyOn(testFactory.self_repository, 'getSelfSupportedProtocols').mockResolvedValue([
         CONVERSATION_PROTOCOL.PROTEUS,
       ]);
       conversationService = requireValueForTest(testFactory.conversation_repository)['conversationService'];
-      spyOnForTest(conversationService, 'getConversationById').mockResolvedValue(
+      vi.spyOn(conversationService, 'getConversationById').mockResolvedValue(
         generateAPIConversation({id: conversation_et.qualifiedId}),
       );
-      spyOnForTest(testFactory.user_repository, 'getUsersById').mockReturnValue(Promise.resolve([]));
+      vi.spyOn(testFactory.user_repository, 'getUsersById').mockReturnValue(Promise.resolve([]));
     });
 
     it('should map a connection to an existing conversation', () => {
@@ -2248,12 +2232,10 @@ describe('ConversationRepository', () => {
         await repository['saveConversation'](conversation);
         const selfUser = generateUser();
         const timestamp = Date.now();
-        spyOnForTest(repository['userState'], 'self').mockReturnValue(selfUser);
-        const fetchConversation = spyOnForTest(repository['conversationService'], 'getConversationById');
-        const clearContent = spyOnForTest(repository as any, 'clearConversationContent').mockReturnValue(
-          Promise.resolve(),
-        );
-        const hideMessage = spyOnForTest(repository['messageRepository'], 'deleteMessageById').mockResolvedValue(1);
+        vi.spyOn(repository['userState'], 'self').mockReturnValue(selfUser);
+        const fetchConversation = vi.spyOn(repository['conversationService'], 'getConversationById');
+        const clearContent = vi.spyOn(repository as any, 'clearConversationContent').mockReturnValue(Promise.resolve());
+        const hideMessage = vi.spyOn(repository['messageRepository'], 'deleteMessageById').mockResolvedValue(1);
         const envelope = createMessageAddEvent({
           overrides: {
             from: selfUser.id,
@@ -2299,19 +2281,16 @@ describe('ConversationRepository', () => {
         const deprecatedId = 'deprecated-id-must-not-be-used';
         const selfUser = generateUser();
         const timestamp = Date.now();
-        spyOnForTest(repository['userState'], 'self').mockReturnValue(selfUser);
-        spyOnForTest(repository['conversationService'], 'loadConversation').mockResolvedValue(undefined);
-        const fetchConversation = spyOnForTest(
-          repository['conversationService'],
-          'getConversationById',
-        ).mockResolvedValue(generateAPIConversation({id: target}));
-        spyOnForTest(repository, 'updateParticipatingUserEntities').mockImplementation(async conversation => {
+        vi.spyOn(repository['userState'], 'self').mockReturnValue(selfUser);
+        vi.spyOn(repository['conversationService'], 'loadConversation').mockResolvedValue(undefined);
+        const fetchConversation = vi
+          .spyOn(repository['conversationService'], 'getConversationById')
+          .mockResolvedValue(generateAPIConversation({id: target}));
+        vi.spyOn(repository, 'updateParticipatingUserEntities').mockImplementation(async conversation => {
           return conversation;
         });
-        const clearContent = spyOnForTest(repository as any, 'clearConversationContent').mockReturnValue(
-          Promise.resolve(),
-        );
-        const hideMessage = spyOnForTest(repository['messageRepository'], 'deleteMessageById').mockResolvedValue(1);
+        const clearContent = vi.spyOn(repository as any, 'clearConversationContent').mockReturnValue(Promise.resolve());
+        const hideMessage = vi.spyOn(repository['messageRepository'], 'deleteMessageById').mockResolvedValue(1);
         const envelope = createMessageAddEvent({
           overrides: {
             from: selfUser.id,
@@ -2364,12 +2343,12 @@ describe('ConversationRepository', () => {
         type: 'conversation.message-add',
       };
 
-      spyOnForTest(testFactory.user_repository, 'getUserById').mockResolvedValue(new User('', '', translateForTest));
-      spyOnForTest(testFactory.conversation_repository, 'addMissingMember').mockResolvedValue(undefined);
-      spyOnForTest(testFactory.conversation_repository, 'getConversationById').mockReturnValue(
+      vi.spyOn(testFactory.user_repository, 'getUserById').mockResolvedValue(new User('', '', translateForTest));
+      vi.spyOn(testFactory.conversation_repository, 'addMissingMember').mockResolvedValue(undefined);
+      vi.spyOn(testFactory.conversation_repository, 'getConversationById').mockReturnValue(
         Promise.resolve(conversationEntity),
       );
-      spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
+      vi.spyOn(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
 
       return testFactory.conversation_repository['handleConversationEvent'](event as any).then(() => {
         expect(testFactory.conversation_repository.addMissingMember).toHaveBeenCalledWith(
@@ -2405,12 +2384,12 @@ describe('ConversationRepository', () => {
         type,
       };
 
-      spyOnForTest(testFactory.user_repository, 'getUserById').mockResolvedValue(new User('', '', translateForTest));
-      spyOnForTest(testFactory.conversation_repository, 'addMissingMember').mockResolvedValue(undefined);
-      spyOnForTest(testFactory.conversation_repository, 'getConversationById').mockReturnValue(
+      vi.spyOn(testFactory.user_repository, 'getUserById').mockResolvedValue(new User('', '', translateForTest));
+      vi.spyOn(testFactory.conversation_repository, 'addMissingMember').mockResolvedValue(undefined);
+      vi.spyOn(testFactory.conversation_repository, 'getConversationById').mockReturnValue(
         Promise.resolve(conversationEntity),
       );
-      spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
+      vi.spyOn(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
 
       return testFactory.conversation_repository['handleConversationEvent'](event as any).then(() => {
         expect(testFactory.conversation_repository.addMissingMember).not.toHaveBeenCalled();
@@ -2430,9 +2409,9 @@ describe('ConversationRepository', () => {
       conversationRepository['conversationState'].conversations.removeAll();
       conversationRepository['conversationState'].conversations.push(conversation);
       conversationRepository['conversationState'].activeConversation(conversation);
-      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      vi.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
-      const publishSpy = spyOnForTest(amplify, 'publish');
+      const publishSpy = vi.spyOn(amplify, 'publish');
 
       try {
         await conversationRepository['onMemberUpdate'](conversation, {
@@ -2481,11 +2460,10 @@ describe('ConversationRepository', () => {
 
         const coreConversationService = getCoreConversationServiceForTest();
 
-        spyOnForTest(coreConversationService, 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(false);
-        const selfSupportedProtocolsSpy = spyOnForTest(
-          requireValueForTest(testFactory.self_repository),
-          'getSelfSupportedProtocols',
-        ).mockResolvedValue([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
+        vi.spyOn(coreConversationService, 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(false);
+        const selfSupportedProtocolsSpy = vi
+          .spyOn(requireValueForTest(testFactory.self_repository), 'getSelfSupportedProtocols')
+          .mockResolvedValue([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
 
         const establishedMls1to1ConversationResponse = generateAPIConversation({
           id: {id: '04ab891e-ccf1-4dba-9d74-bacec64b5b1e', domain: 'test-domain'},
@@ -2502,7 +2480,7 @@ describe('ConversationRepository', () => {
           },
         }) as BackendMLSConversation;
 
-        spyOnForTest(coreConversationService, 'establishMLS1to1Conversation').mockResolvedValueOnce(
+        vi.spyOn(coreConversationService, 'establishMLS1to1Conversation').mockResolvedValueOnce(
           establishedMls1to1ConversationResponse,
         );
 
@@ -2608,10 +2586,10 @@ describe('ConversationRepository', () => {
         const conversationQualifiedId = {domain: '', id: conversation_id};
         const message_id = createUuid();
         const sending_user_id = selfUser.id;
-        spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
-        spyOnForTest(testFactory.user_repository, 'getUserById').mockResolvedValue(selfUser);
+        vi.spyOn(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
+        vi.spyOn(testFactory.user_repository, 'getUserById').mockResolvedValue(selfUser);
         const currentConfiguration = Config.getConfig();
-        spyOnForTest(Config, 'getConfig').mockReturnValue({
+        vi.spyOn(Config, 'getConfig').mockReturnValue({
           ...currentConfiguration,
           FEATURE: {
             ...currentConfiguration.FEATURE,
@@ -2667,10 +2645,9 @@ describe('ConversationRepository', () => {
           type: 0,
         } as unknown as BackendConversation;
 
-        spyOnForTest(
-          testFactory.conversation_repository['conversationService'],
-          'getConversationById',
-        ).mockResolvedValue(conversation_payload);
+        vi.spyOn(testFactory.conversation_repository['conversationService'], 'getConversationById').mockResolvedValue(
+          conversation_payload,
+        );
 
         return testFactory.conversation_repository['fetchConversationById']({domain: '', id: conversation_id})
           .then(fetched_conversation => {
@@ -2701,15 +2678,13 @@ describe('ConversationRepository', () => {
       let createEvent: ConversationCreateEvent;
 
       beforeEach(() => {
-        spyOnForTest(testFactory.conversation_repository as any, 'onCreate');
+        vi.spyOn(testFactory.conversation_repository as any, 'onCreate');
         const mappedConversation = new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
-        spyOnForTest(testFactory.conversation_repository, 'mapConversations').mockReturnValue([mappedConversation]);
-        spyOnForTest(testFactory.conversation_repository, 'updateParticipatingUserEntities').mockResolvedValue(
+        vi.spyOn(testFactory.conversation_repository, 'mapConversations').mockReturnValue([mappedConversation]);
+        vi.spyOn(testFactory.conversation_repository, 'updateParticipatingUserEntities').mockResolvedValue(
           mappedConversation,
         );
-        spyOnForTest(testFactory.conversation_repository as any, 'saveConversation').mockResolvedValue(
-          mappedConversation,
-        );
+        vi.spyOn(testFactory.conversation_repository as any, 'saveConversation').mockResolvedValue(mappedConversation);
 
         conversationId = createUuid();
         createEvent = {
@@ -2768,7 +2743,7 @@ describe('ConversationRepository', () => {
       it('should process create event for a new conversation created locally', () => {
         const conversationRepository = requireValueForTest(testFactory.conversation_repository);
         conversationRepository['conversationState'].conversations([]);
-        spyOnForTest(conversationRepository['conversationService'], 'getConversationById').mockResolvedValueOnce(
+        vi.spyOn(conversationRepository['conversationService'], 'getConversationById').mockResolvedValueOnce(
           createEvent.data,
         );
         return conversationRepository['handleConversationEvent'](createEvent).then(() => {
@@ -2781,10 +2756,9 @@ describe('ConversationRepository', () => {
         const time = new Date();
         createEvent.time = time.toISOString();
 
-        spyOnForTest(
-          testFactory.conversation_repository['conversationService'],
-          'getConversationById',
-        ).mockResolvedValue(createEvent.data);
+        vi.spyOn(testFactory.conversation_repository['conversationService'], 'getConversationById').mockResolvedValue(
+          createEvent.data,
+        );
         return testFactory.conversation_repository['handleConversationEvent'](createEvent).then(() => {
           expect(testFactory.conversation_repository['onCreate']).toHaveBeenCalled();
           expect(testFactory.conversation_repository.mapConversations).toHaveBeenCalledWith(
@@ -2797,15 +2771,13 @@ describe('ConversationRepository', () => {
 
     describe('conversation.create-meeting', () => {
       it('should process create-meeting event like conversation.create', () => {
-        spyOnForTest(testFactory.conversation_repository as any, 'onCreate');
+        vi.spyOn(testFactory.conversation_repository as any, 'onCreate');
         const mappedConversation = new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
-        spyOnForTest(testFactory.conversation_repository, 'mapConversations').mockReturnValue([mappedConversation]);
-        spyOnForTest(testFactory.conversation_repository, 'updateParticipatingUserEntities').mockResolvedValue(
+        vi.spyOn(testFactory.conversation_repository, 'mapConversations').mockReturnValue([mappedConversation]);
+        vi.spyOn(testFactory.conversation_repository, 'updateParticipatingUserEntities').mockResolvedValue(
           mappedConversation,
         );
-        spyOnForTest(testFactory.conversation_repository as any, 'saveConversation').mockResolvedValue(
-          mappedConversation,
-        );
+        vi.spyOn(testFactory.conversation_repository as any, 'saveConversation').mockResolvedValue(mappedConversation);
 
         const createMeetingEvent = {
           conversation: createUuid(),
@@ -2850,7 +2822,7 @@ describe('ConversationRepository', () => {
           type: CONVERSATION_EVENT.CREATE_MEETING,
         } as unknown as ConversationCreateMeetingEvent;
 
-        spyOnForTest(
+        vi.spyOn(
           testFactory.conversation_repository['conversationService'],
           'getConversationById',
         ).mockResolvedValueOnce(createMeetingEvent.data);
@@ -2866,16 +2838,15 @@ describe('ConversationRepository', () => {
 
       it('injects a group creation message when create-meeting has participants', async () => {
         const conversationRepository = requireValueForTest(testFactory.conversation_repository);
-        const injectEventSpy = spyOnForTest(conversationRepository['eventRepository'], 'injectEvent').mockResolvedValue(
-          undefined,
-        );
-        const updateParticipatingUserEntitiesSpy = spyOnForTest(
-          conversationRepository,
-          'updateParticipatingUserEntities',
-        ).mockResolvedValue(conversation_et);
-        const saveConversationSpy = spyOnForTest(conversationRepository as any, 'saveConversation').mockResolvedValue(
-          false,
-        );
+        const injectEventSpy = vi
+          .spyOn(conversationRepository['eventRepository'], 'injectEvent')
+          .mockResolvedValue(undefined);
+        const updateParticipatingUserEntitiesSpy = vi
+          .spyOn(conversationRepository, 'updateParticipatingUserEntities')
+          .mockResolvedValue(conversation_et);
+        const saveConversationSpy = vi
+          .spyOn(conversationRepository as any, 'saveConversation')
+          .mockResolvedValue(false);
 
         try {
           const otherUserId = {
@@ -2935,7 +2906,7 @@ describe('ConversationRepository', () => {
             type: CONVERSATION_EVENT.CREATE_MEETING,
           };
 
-          spyOnForTest(conversationRepository['conversationService'], 'getConversationById').mockResolvedValueOnce(
+          vi.spyOn(conversationRepository['conversationService'], 'getConversationById').mockResolvedValueOnce(
             createMeetingEvent.data,
           );
 
@@ -2995,14 +2966,12 @@ describe('ConversationRepository', () => {
 
       beforeEach(() => {
         const conversationRepository = requireValueForTest(testFactory.conversation_repository);
-        deleteFromDbSpy = spyOnForTest(
-          conversationRepository['conversationService'],
-          'deleteConversationFromDb',
-        ).mockResolvedValue('');
-        wipeMeetingConversationSpy = spyOnForTest(
-          conversationRepository,
-          'wipeMLSCapableConversation',
-        ).mockResolvedValue(undefined);
+        deleteFromDbSpy = vi
+          .spyOn(conversationRepository['conversationService'], 'deleteConversationFromDb')
+          .mockResolvedValue('');
+        wipeMeetingConversationSpy = vi
+          .spyOn(conversationRepository, 'wipeMLSCapableConversation')
+          .mockResolvedValue(undefined);
       });
 
       afterEach(() => {
@@ -3013,7 +2982,7 @@ describe('ConversationRepository', () => {
       it('deletes a local meeting conversation without a delete notification', async () => {
         const conversationRepository = requireValueForTest(testFactory.conversation_repository);
         const meetingConversation = await saveMeetingConversation();
-        const publishSpy = spyOnForTest(amplify, 'publish');
+        const publishSpy = vi.spyOn(amplify, 'publish');
 
         try {
           await conversationRepository['handleConversationEvent'](createDeleteMeetingEvent(meetingConversation));
@@ -3054,12 +3023,14 @@ describe('ConversationRepository', () => {
 
       it('does not throw when the conversation is unknown', async () => {
         const conversationRepository = requireValueForTest(testFactory.conversation_repository);
-        const getConversationByIdSpy = spyOnForTest(conversationRepository, 'getConversationById').mockRejectedValue(
-          new ConversationError(
-            ConversationError.TYPE.CONVERSATION_NOT_FOUND,
-            ConversationError.MESSAGE.CONVERSATION_NOT_FOUND,
-          ),
-        );
+        const getConversationByIdSpy = vi
+          .spyOn(conversationRepository, 'getConversationById')
+          .mockRejectedValue(
+            new ConversationError(
+              ConversationError.TYPE.CONVERSATION_NOT_FOUND,
+              ConversationError.MESSAGE.CONVERSATION_NOT_FOUND,
+            ),
+          );
 
         const unknownConversation = _generateConversation({
           overwites: {group_conv_type: GROUP_CONVERSATION_TYPE.MEETING},
@@ -3078,7 +3049,7 @@ describe('ConversationRepository', () => {
         const conversationRepository = requireValueForTest(testFactory.conversation_repository);
         const conversation = _generateConversation();
         await conversationRepository['saveConversation'](conversation);
-        const publishSpy = spyOnForTest(amplify, 'publish');
+        const publishSpy = vi.spyOn(amplify, 'publish');
 
         try {
           await conversationRepository['handleConversationEvent'](createDeleteEvent(conversation));
@@ -3110,7 +3081,7 @@ describe('ConversationRepository', () => {
         call.state(CALL_STATE.MEDIA_ESTAB);
         callState.calls.push(call);
 
-        const leaveCallSpy = spyOnForTest(conversationRepository['callingRepository'], 'leaveCall');
+        const leaveCallSpy = vi.spyOn(conversationRepository['callingRepository'], 'leaveCall');
 
         try {
           await conversationRepository['handleConversationEvent'](createDeleteMeetingEvent(meetingConversation));
@@ -3130,7 +3101,7 @@ describe('ConversationRepository', () => {
       it('succeeds when there is no call for the meeting conversation', async () => {
         const conversationRepository = requireValueForTest(testFactory.conversation_repository);
         const meetingConversation = await saveMeetingConversation();
-        const leaveCallSpy = spyOnForTest(conversationRepository['callingRepository'], 'leaveCall');
+        const leaveCallSpy = vi.spyOn(conversationRepository['callingRepository'], 'leaveCall');
 
         try {
           await conversationRepository['handleConversationEvent'](createDeleteMeetingEvent(meetingConversation));
@@ -3153,24 +3124,22 @@ describe('ConversationRepository', () => {
       let memberJoinEvent: ConversationMemberJoinEvent;
 
       beforeEach(async () => {
-        spyOnForTest(testFactory.conversation_repository as any, 'onMemberJoin');
-        spyOnForTest(testFactory.conversation_repository, 'updateParticipatingUserEntities');
-        spyOnForTest(testFactory.user_repository, 'getUsersById').mockReturnValue(Promise.resolve([]));
-        spyOnForTest(getCoreConversationServiceForTest(), 'mlsGroupExistsLocally').mockReturnValue(
-          Promise.resolve(true),
-        );
+        vi.spyOn(testFactory.conversation_repository as any, 'onMemberJoin');
+        vi.spyOn(testFactory.conversation_repository, 'updateParticipatingUserEntities');
+        vi.spyOn(testFactory.user_repository, 'getUsersById').mockReturnValue(Promise.resolve([]));
+        vi.spyOn(getCoreConversationServiceForTest(), 'mlsGroupExistsLocally').mockReturnValue(Promise.resolve(true));
 
         conversation_et = _generateConversation();
 
         await testFactory.conversation_repository['saveConversation'](conversation_et);
-        spyOnForTest(
+        vi.spyOn(
           testFactory.conversation_repository['conversationRoleRepository'],
           'updateConversationRoles',
         ).mockResolvedValue(undefined);
-        spyOnForTest(testFactory.user_repository, 'getUserById').mockImplementation(async userId => {
+        vi.spyOn(testFactory.user_repository, 'getUserById').mockImplementation(async userId => {
           return generateUser(userId);
         });
-        spyOnForTest(requireValueForTest(testFactory.conversation_service), 'getConversationById').mockImplementation(
+        vi.spyOn(requireValueForTest(testFactory.conversation_service), 'getConversationById').mockImplementation(
           async conversationId => {
             const conversation =
               testFactory.conversation_repository['conversationState'].findConversation(conversationId);
@@ -3192,7 +3161,7 @@ describe('ConversationRepository', () => {
 
       it('should process member-join event when joining a group conversation', () => {
         const selfUser = generateUser();
-        spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
+        vi.spyOn(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
 
         return testFactory.conversation_repository['handleConversationEvent'](memberJoinEvent).then(() => {
           expect(testFactory.conversation_repository['onMemberJoin']).toHaveBeenCalled();
@@ -3224,19 +3193,19 @@ describe('ConversationRepository', () => {
             type: CONVERSATION_EVENT.MEMBER_JOIN,
           } as ConversationMemberJoinEvent;
 
-          spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
+          vi.spyOn(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
 
           Object.defineProperty(container.resolve(Core), 'clientId', {
-            get: fnForTest(() => {
+            get: vi.fn(() => {
               return mockSelfClientId;
             }),
             configurable: true,
           });
 
-          spyOnForTest(getMlsServiceForTest(), 'conversationExists').mockResolvedValueOnce(true);
+          vi.spyOn(getMlsServiceForTest(), 'conversationExists').mockResolvedValueOnce(true);
 
           const conversationRepo = requireValueForTest(testFactory.conversation_repository);
-          spyOnForTest(conversationRepo['conversationService'], 'mlsGroupExistsLocally').mockResolvedValue(false);
+          vi.spyOn(conversationRepo['conversationService'], 'mlsGroupExistsLocally').mockResolvedValue(false);
 
           return testFactory.conversation_repository['handleConversationEvent'](memberJoinEvent).then(() => {
             expect(testFactory.conversation_repository['onMemberJoin']).toHaveBeenCalled();
@@ -3254,14 +3223,14 @@ describe('ConversationRepository', () => {
               type: CONVERSATION_EVENT.MEMBER_JOIN,
             } as ConversationMemberJoinEvent;
 
-            spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
+            vi.spyOn(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
 
             Object.defineProperty(container.resolve(Core), 'clientId', {value: mockSelfClientId});
 
-            spyOnForTest(getMlsServiceForTest(), 'conversationExists').mockResolvedValueOnce(true);
+            vi.spyOn(getMlsServiceForTest(), 'conversationExists').mockResolvedValueOnce(true);
 
             const conversationRepo = requireValueForTest(testFactory.conversation_repository);
-            spyOnForTest(conversationRepo['conversationService'], 'mlsGroupExistsLocally').mockResolvedValue(false);
+            vi.spyOn(conversationRepo['conversationService'], 'mlsGroupExistsLocally').mockResolvedValue(false);
 
             return testFactory.conversation_repository['handleConversationEvent'](memberJoinEvent).then(() => {
               expect(testFactory.conversation_repository['onMemberJoin']).toHaveBeenCalled();
@@ -3298,7 +3267,7 @@ describe('ConversationRepository', () => {
         connectionEntity.status(ConnectionStatus.PENDING);
         requireValueForTest(testFactory.connection_repository).addConnectionEntity(connectionEntity);
 
-        spyOnForTest(conversationRepo['userState'], 'self').mockReturnValue(selfUser);
+        vi.spyOn(conversationRepo['userState'], 'self').mockReturnValue(selfUser);
 
         return conversationRepo['handleConversationEvent'](memberJoinEvent).then(() => {
           expect(conversationRepo['onMemberJoin']).toHaveBeenCalled();
@@ -3331,13 +3300,13 @@ describe('ConversationRepository', () => {
         const userRepo = requireValueForTest(testFactory.user_repository);
         conversationRepo['conversationState'].conversations.push(conversation);
 
-        spyOnForTest(conversationRepo, 'resolve1To1Conversation').mockResolvedValueOnce(conversation);
+        vi.spyOn(conversationRepo, 'resolve1To1Conversation').mockResolvedValueOnce(conversation);
 
-        spyOnForTest(conversationRepo['conversationService'], 'getConversationById').mockResolvedValue(
+        vi.spyOn(conversationRepo['conversationService'], 'getConversationById').mockResolvedValue(
           generateAPIConversation({}),
         );
 
-        spyOnForTest(userRepo, 'getUserById').mockResolvedValue(selfUser);
+        vi.spyOn(userRepo, 'getUserById').mockResolvedValue(selfUser);
 
         const connectionEntity = new ConnectionEntity();
         connectionEntity.conversationId = conversation.qualifiedId;
@@ -3345,7 +3314,7 @@ describe('ConversationRepository', () => {
         connectionEntity.status(ConnectionStatus.SENT);
         requireValueForTest(testFactory.connection_repository).addConnectionEntity(connectionEntity);
 
-        spyOnForTest(conversationRepo['userState'], 'self').mockReturnValue(selfUser);
+        vi.spyOn(conversationRepo['userState'], 'self').mockReturnValue(selfUser);
 
         return conversationRepo['handleConversationEvent'](memberJoinEvent).then(() => {
           expect(conversationRepo['onMemberJoin']).toHaveBeenCalled();
@@ -3366,10 +3335,10 @@ describe('ConversationRepository', () => {
           message_et.from = selfUser.id;
           conversation_et.addMessage(message_et);
 
-          spyOnForTest(testFactory.conversation_repository, 'addDeleteMessage').mockImplementation(() => {
+          vi.spyOn(testFactory.conversation_repository, 'addDeleteMessage').mockImplementation(() => {
             return undefined;
           });
-          spyOnForTest(testFactory.conversation_repository as any, 'onMessageDeleted');
+          vi.spyOn(testFactory.conversation_repository as any, 'onMessageDeleted');
         });
       });
 
@@ -3380,7 +3349,7 @@ describe('ConversationRepository', () => {
       it('should not delete message if user is not matching', async () => {
         const message_delete_event: DeleteEvent = createDeleteEvent(message_et.id, conversation_et.id);
 
-        spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
+        vi.spyOn(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
 
         expect(conversation_et.getMessage(message_et.id)).toBeDefined();
         await expect(
@@ -3394,7 +3363,7 @@ describe('ConversationRepository', () => {
       });
 
       it('should delete message if user is self', () => {
-        spyOnForTest(testFactory.event_service, 'deleteEvent').mockResolvedValue(1);
+        vi.spyOn(testFactory.event_service, 'deleteEvent').mockResolvedValue(1);
         const message_delete_event: DeleteEvent = {
           conversation: conversation_et.id,
           data: {
@@ -3409,7 +3378,7 @@ describe('ConversationRepository', () => {
           type: ClientEvent.CONVERSATION.MESSAGE_DELETE,
         };
 
-        spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
+        vi.spyOn(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
 
         expect(conversation_et.getMessage(message_et.id)).toBeDefined();
         return testFactory.conversation_repository['handleConversationEvent'](message_delete_event).then(() => {
@@ -3420,12 +3389,12 @@ describe('ConversationRepository', () => {
       });
 
       it('should delete message and add delete message if user is not self', () => {
-        spyOnForTest(testFactory.event_service, 'deleteEvent').mockResolvedValue(1);
+        vi.spyOn(testFactory.event_service, 'deleteEvent').mockResolvedValue(1);
 
         const message_delete_event = createDeleteEvent(message_et.id, conversation_et.id);
         message_et.from = message_delete_event.from;
 
-        spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
+        vi.spyOn(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
 
         expect(conversation_et.getMessage(message_et.id)).toBeDefined();
         return testFactory.conversation_repository['handleConversationEvent'](message_delete_event).then(() => {
@@ -3436,14 +3405,14 @@ describe('ConversationRepository', () => {
       });
 
       it('should delete message and skip adding delete message for ephemeral messages', () => {
-        spyOnForTest(testFactory.event_service, 'deleteEvent').mockResolvedValue(1);
+        vi.spyOn(testFactory.event_service, 'deleteEvent').mockResolvedValue(1);
         const other_user_id = createUuid();
         message_et.from = other_user_id;
         message_et.ephemeral_expires(true);
 
         const message_delete_event = createDeleteEvent(message_et.id, conversation_et.id);
 
-        spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
+        vi.spyOn(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
 
         expect(conversation_et.getMessage(message_et.id)).toBeDefined();
         return testFactory.conversation_repository['handleConversationEvent'](message_delete_event).then(() => {
@@ -3466,7 +3435,7 @@ describe('ConversationRepository', () => {
           conversation_et.addMessage(messageToHideEt);
 
           messageId = messageToHideEt.id;
-          spyOnForTest(testFactory.conversation_repository as any, 'onMessageHidden');
+          vi.spyOn(testFactory.conversation_repository as any, 'onMessageHidden');
         });
       });
 
@@ -3496,7 +3465,7 @@ describe('ConversationRepository', () => {
       });
 
       it('should hide message if sender is self user', () => {
-        spyOnForTest(testFactory.event_service, 'deleteEvent').mockResolvedValue(1);
+        vi.spyOn(testFactory.event_service, 'deleteEvent').mockResolvedValue(1);
         const messageHiddenEvent: MessageHiddenEvent = {
           conversation: selfConversation.id,
           data: {
@@ -3512,7 +3481,7 @@ describe('ConversationRepository', () => {
 
         expect(conversation_et.getMessage(messageId)).toBeDefined();
 
-        spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
+        vi.spyOn(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
 
         return testFactory.conversation_repository['handleConversationEvent'](messageHiddenEvent).then(() => {
           expect(testFactory.conversation_repository['onMessageHidden']).toHaveBeenCalled();
@@ -3521,7 +3490,7 @@ describe('ConversationRepository', () => {
       });
 
       it('should not hide message if not send via self conversation', async () => {
-        spyOnForTest(testFactory.event_service, 'deleteEvent').mockResolvedValue(1);
+        vi.spyOn(testFactory.event_service, 'deleteEvent').mockResolvedValue(1);
         const messageHiddenEvent: MessageHiddenEvent = {
           conversation: createUuid(),
           data: {
@@ -3536,7 +3505,7 @@ describe('ConversationRepository', () => {
         };
 
         expect(conversation_et.getMessage(messageId)).toBeDefined();
-        spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
+        vi.spyOn(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
 
         await expect(
           testFactory.conversation_repository['handleConversationEvent'](messageHiddenEvent),
@@ -3556,14 +3525,12 @@ describe('ConversationRepository', () => {
         };
 
         const conversationEntity = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
-        spyOnForTest(conversationEntity, 'removeMessageById').mockImplementation(() => {
+        vi.spyOn(conversationEntity, 'removeMessageById').mockImplementation(() => {
           return undefined;
         });
 
         const conversationRepository = testFactory.conversation_repository;
-        spyOnForTest(conversationRepository['conversationState'], 'findConversation').mockReturnValue(
-          conversationEntity,
-        );
+        vi.spyOn(conversationRepository['conversationState'], 'findConversation').mockReturnValue(conversationEntity);
 
         conversationRepository['deleteLocalMessageEntity']({oldObj: deletedMessagePayload} as any);
 
@@ -3593,7 +3560,7 @@ describe('ConversationRepository', () => {
     });
 
     it('does not return any conversation if team is marked for deletion', () => {
-      spyOnForTest(conversationRepository['teamState'], 'isTeamDeleted').mockReturnValue(false);
+      vi.spyOn(conversationRepository['teamState'], 'isTeamDeleted').mockReturnValue(false);
       conversationIds.forEach(conversationId => {
         expect(
           conversationRepository['conversationState'].findConversation({domain: '', id: conversationId}),
@@ -3709,7 +3676,7 @@ describe('ConversationRepository', () => {
       const conversationEntity = _generateConversation({id: {domain: '', id: conversationId}});
       const sender = {domain: '', id: 'unknown-user-id'};
       const event = EventBuilder.buildMemberJoin(conversationEntity, sender, [sender], 1);
-      spyOnForTest(EventBuilder, 'buildMemberJoin').mockReturnValue(event);
+      vi.spyOn(EventBuilder, 'buildMemberJoin').mockReturnValue(event);
 
       return testFactory.conversation_repository.addMissingMember(conversationEntity, [sender], 0).then(() => {
         expect(testFactory.event_repository.injectEvent).toHaveBeenCalledWith(event, EventRepository.SOURCE.INJECTED);
@@ -3722,8 +3689,8 @@ describe('ConversationRepository', () => {
       // given
       const selfUser = generateUser();
       const botUserId = generateUser();
-      spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
-      spyOnForTest(testFactory.conversation_repository['eventService'], 'updateEventSequentially').mockReturnValue(
+      vi.spyOn(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
+      vi.spyOn(testFactory.conversation_repository['eventService'], 'updateEventSequentially').mockReturnValue(
         Promise.resolve(0),
       );
 
@@ -3766,8 +3733,8 @@ describe('ConversationRepository', () => {
     it('when the event is ButtonActionEvent from the self user, then marks the button as selected', async () => {
       // given
       const selfUser = generateUser();
-      spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
-      spyOnForTest(testFactory.conversation_repository['eventService'], 'updateEventSequentially').mockReturnValue(
+      vi.spyOn(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
+      vi.spyOn(testFactory.conversation_repository['eventService'], 'updateEventSequentially').mockReturnValue(
         Promise.resolve(0),
       );
 
@@ -3809,7 +3776,7 @@ describe('ConversationRepository', () => {
       // given
       const selfUser = generateUser();
       const otherUser = generateUser();
-      spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
+      vi.spyOn(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
       const conversationEntity = _generateConversation({type: CONVERSATION_TYPE.GLOBAL_TEAM});
 
       const buttonActionEvent: ButtonActionEvent = {
@@ -3896,7 +3863,7 @@ describe('ConversationRepository', () => {
       const activeGroup = _generateConversation();
       const conversationRepository = requireValueForTest(testFactory.conversation_repository);
 
-      spyOnForTest(requireValueForTest(testFactory.conversation_service), 'getConversationByIds').mockResolvedValue({
+      vi.spyOn(requireValueForTest(testFactory.conversation_service), 'getConversationByIds').mockResolvedValue({
         not_found: [inaccessibleGroup],
       });
       await conversationRepository['saveConversation'](inaccessibleGroup);
@@ -3964,13 +3931,13 @@ describe('ConversationRepository', () => {
       };
       const localConversations: any = [];
 
-      spyOnForTest(conversationService, 'getAllConversations').mockResolvedValue(
+      vi.spyOn(conversationService, 'getAllConversations').mockResolvedValue(
         remoteConversations as unknown as RemoteConversations,
       );
-      spyOnForTest(conversationService, 'loadConversationStatesFromDb').mockResolvedValue(
+      vi.spyOn(conversationService, 'loadConversationStatesFromDb').mockResolvedValue(
         localConversations as unknown as ConversationDatabaseData[],
       );
-      spyOnForTest(conversationService, 'saveConversationsInDb').mockImplementation(data => {
+      vi.spyOn(conversationService, 'saveConversationsInDb').mockImplementation(data => {
         return Promise.resolve(data);
       });
 
@@ -3986,16 +3953,16 @@ describe('ConversationRepository', () => {
       let persistedConversations: ConversationRecord[] = [existingConversation.serialize()];
       const remoteConversations = {failed: [], found: []} as unknown as RemoteConversations;
       const [conversationRepository, {conversationService}] = buildConversationRepository(translateForTest, isEnabled);
-      spyOnForTest(conversationService, 'loadConversationStatesFromDb').mockImplementation(async () => {
+      vi.spyOn(conversationService, 'loadConversationStatesFromDb').mockImplementation(async () => {
         return persistedConversations as unknown as ConversationDatabaseData[];
       });
-      const saveConversations = spyOnForTest(conversationService, 'saveConversationsInDb').mockImplementation(
-        async conversations => {
+      const saveConversations = vi
+        .spyOn(conversationService, 'saveConversationsInDb')
+        .mockImplementation(async conversations => {
           persistedConversations = conversations;
 
           return conversations;
-        },
-      );
+        });
 
       const conversations = await conversationRepository['loadRemoteConversations'](remoteConversations, []);
       const conversation = requireValueForTest(conversations.at(0));
@@ -4010,7 +3977,7 @@ describe('ConversationRepository', () => {
       expect(saveConversations).toHaveBeenCalledTimes(isEnabled ? 0 : 1);
 
       const [reloadedRepository, reloadedDependencies] = buildConversationRepository(translateForTest, true);
-      spyOnForTest(reloadedDependencies.conversationService, 'loadConversationStatesFromDb').mockResolvedValue(
+      vi.spyOn(reloadedDependencies.conversationService, 'loadConversationStatesFromDb').mockResolvedValue(
         persistedConversations as unknown as ConversationDatabaseData[],
       );
       const reloadedConversations = await reloadedRepository['loadRemoteConversations'](remoteConversations, []);
@@ -4027,10 +3994,9 @@ describe('ConversationRepository', () => {
       conversation.last_read_timestamp(200);
       conversation.manualUnreadTimestamp(100);
       conversation.messages_unordered.push(firstUnreadMessage);
-      const loadPrecedingEvents = spyOnForTest(
-        conversationRepository['eventService'],
-        'loadPrecedingEvents',
-      ).mockResolvedValue([]);
+      const loadPrecedingEvents = vi
+        .spyOn(conversationRepository['eventService'], 'loadPrecedingEvents')
+        .mockResolvedValue([]);
 
       await conversationRepository['getUnreadEvents'](conversation);
 
@@ -4046,10 +4012,9 @@ describe('ConversationRepository', () => {
       firstUnreadMessage.timestamp(300);
       conversation.last_read_timestamp(200);
       conversation.messages_unordered.push(firstUnreadMessage);
-      const loadPrecedingEvents = spyOnForTest(
-        conversationRepository['eventService'],
-        'loadPrecedingEvents',
-      ).mockResolvedValue([]);
+      const loadPrecedingEvents = vi
+        .spyOn(conversationRepository['eventService'], 'loadPrecedingEvents')
+        .mockResolvedValue([]);
 
       await conversationRepository['getUnreadEvents'](conversation);
 
@@ -4087,10 +4052,9 @@ describe('ConversationRepository', () => {
           {id: otherUserId.id, qualified_id: otherUserId, conversation_role: 'wire_member', status: 0},
         ];
       }
-      const blacklist = spyOnForTest(
-        conversationRepository['conversationService'],
-        'blacklistConversation',
-      ).mockResolvedValue(undefined);
+      const blacklist = vi
+        .spyOn(conversationRepository['conversationService'], 'blacklistConversation')
+        .mockResolvedValue(undefined);
 
       const result = await conversationRepository['filterAbandonedProteus1to1Conversations'](
         {found: [legacy, canonical], failed: [], not_found: []},
@@ -4137,13 +4101,13 @@ describe('ConversationRepository', () => {
       };
       const localConversations: any = [];
 
-      spyOnForTest(conversationService, 'getAllConversations').mockResolvedValue(
+      vi.spyOn(conversationService, 'getAllConversations').mockResolvedValue(
         remoteConversations as unknown as RemoteConversations,
       );
-      spyOnForTest(conversationService, 'loadConversationStatesFromDb').mockResolvedValue(
+      vi.spyOn(conversationService, 'loadConversationStatesFromDb').mockResolvedValue(
         localConversations as unknown as ConversationDatabaseData[],
       );
-      spyOnForTest(conversationService, 'saveConversationsInDb').mockImplementation(data => {
+      vi.spyOn(conversationService, 'saveConversationsInDb').mockImplementation(data => {
         return Promise.resolve(data);
       });
 
@@ -4184,13 +4148,13 @@ describe('ConversationRepository', () => {
       };
       const localConversations: any = [proteus1to1];
 
-      spyOnForTest(conversationService, 'getAllConversations').mockResolvedValue(
+      vi.spyOn(conversationService, 'getAllConversations').mockResolvedValue(
         remoteConversations as unknown as RemoteConversations,
       );
-      spyOnForTest(conversationService, 'loadConversationStatesFromDb').mockResolvedValue(
+      vi.spyOn(conversationService, 'loadConversationStatesFromDb').mockResolvedValue(
         localConversations as unknown as ConversationDatabaseData[],
       );
-      spyOnForTest(conversationService, 'saveConversationsInDb').mockImplementation(data => {
+      vi.spyOn(conversationService, 'saveConversationsInDb').mockImplementation(data => {
         return Promise.resolve(data);
       });
 
@@ -4220,15 +4184,15 @@ describe('ConversationRepository', () => {
       };
       const localConversations: any = [connectionReq];
 
-      spyOnForTest(conversationService, 'deleteConversationFromDb');
-      spyOnForTest(conversationService, 'blacklistConversation');
-      spyOnForTest(conversationService, 'getAllConversations').mockResolvedValue(
+      vi.spyOn(conversationService, 'deleteConversationFromDb');
+      vi.spyOn(conversationService, 'blacklistConversation');
+      vi.spyOn(conversationService, 'getAllConversations').mockResolvedValue(
         remoteConversations as unknown as RemoteConversations,
       );
-      spyOnForTest(conversationService, 'loadConversationStatesFromDb').mockResolvedValue(
+      vi.spyOn(conversationService, 'loadConversationStatesFromDb').mockResolvedValue(
         localConversations as unknown as ConversationDatabaseData[],
       );
-      spyOnForTest(conversationService, 'saveConversationsInDb').mockImplementation(data => {
+      vi.spyOn(conversationService, 'saveConversationsInDb').mockImplementation(data => {
         return Promise.resolve(data);
       });
 
@@ -4272,7 +4236,7 @@ describe('ConversationRepository', () => {
         ],
       };
 
-      spyOnForTest(conversationService, 'getAllConversations').mockResolvedValue(
+      vi.spyOn(conversationService, 'getAllConversations').mockResolvedValue(
         remoteConversations as unknown as RemoteConversations,
       );
 
@@ -4315,7 +4279,7 @@ describe('ConversationRepository', () => {
       };
 
       conversationState.missingConversations = missingConversations;
-      spyOnForTest(conversationService, 'getConversationByIds').mockResolvedValue(
+      vi.spyOn(conversationService, 'getConversationByIds').mockResolvedValue(
         remoteConversations as unknown as RemoteConversations,
       );
 
@@ -4339,7 +4303,7 @@ describe('ConversationRepository', () => {
       conversation.participating_user_ets.push(unavailableUsers[0], unavailableUsers[1], unavailableUsers[2]);
 
       const conversationRepo = await exposeConversationRepositoryForTest(testFactory);
-      spyOnForTest(requireValueForTest(testFactory.user_repository), 'refreshUsers').mockImplementation(() => {
+      vi.spyOn(requireValueForTest(testFactory.user_repository), 'refreshUsers').mockImplementation(() => {
         unavailableUsers.forEach(user => {
           user.id = createUuid();
           user.name(faker.person.fullName());
@@ -4370,7 +4334,7 @@ describe('ConversationRepository', () => {
       const [conversationRepo, {userRepository, fireAndForgetInvoker}] = buildConversationRepository(translateForTest);
       const fetchUpdates = Promise.withResolvers<Promise<User>[]>();
       const userUpdate = Promise.withResolvers<User>();
-      userRepository.refreshUsers = fnForTest().mockReturnValue(fetchUpdates.promise);
+      userRepository.refreshUsers = vi.fn().mockReturnValue(fetchUpdates.promise);
 
       const refresh = conversationRepo.refreshUnavailableParticipants(conversation);
 
@@ -4408,7 +4372,7 @@ describe('ConversationRepository', () => {
         conversation2,
       ]);
 
-      spyOnForTest(requireValueForTest(testFactory.user_repository), 'refreshUsers').mockImplementation(() => {
+      vi.spyOn(requireValueForTest(testFactory.user_repository), 'refreshUsers').mockImplementation(() => {
         unavailableUsers1.forEach(user => {
           user.id = createUuid();
           user.name(faker.person.fullName());
@@ -4448,7 +4412,7 @@ describe('ConversationRepository', () => {
       conversationState.conversations([conversation]);
       const firstUpdate = Promise.withResolvers<User>();
       const secondUpdate = Promise.withResolvers<User>();
-      userRepository.refreshUsers = fnForTest().mockResolvedValue([firstUpdate.promise, secondUpdate.promise]);
+      userRepository.refreshUsers = vi.fn().mockResolvedValue([firstUpdate.promise, secondUpdate.promise]);
 
       await conversationRepo['refreshAllConversationsUnavailableParticipants']();
 
@@ -4472,8 +4436,8 @@ describe('ConversationRepository', () => {
     it('should not call loadMissingConversations & refreshAllConversationsUnavailableParticipants for non federated envs', async () => {
       const conversationRepo = await exposeConversationRepositoryForTest(testFactory);
 
-      spyOnForTest(conversationRepo, 'loadMissingConversations');
-      spyOnForTest(
+      vi.spyOn(conversationRepo, 'loadMissingConversations');
+      vi.spyOn(
         conversationRepo as unknown as {
           refreshAllConversationsUnavailableParticipants: () => Promise<void>;
         },
@@ -4486,15 +4450,15 @@ describe('ConversationRepository', () => {
 
     it('should call loadMissingConversations & refreshAllConversationsUnavailableParticipants every 3 hours for federated envs', async () => {
       Object.defineProperty(container.resolve(Core).backendFeatures, 'isFederated', {
-        get: fnForTest(() => {
+        get: vi.fn(() => {
           return true;
         }),
         configurable: true,
       });
       const conversationRepo = await exposeConversationRepositoryForTest(testFactory);
 
-      spyOnForTest(conversationRepo, 'loadMissingConversations');
-      spyOnForTest(
+      vi.spyOn(conversationRepo, 'loadMissingConversations');
+      vi.spyOn(
         conversationRepo as unknown as {
           refreshAllConversationsUnavailableParticipants: () => Promise<void>;
         },
@@ -4515,14 +4479,14 @@ describe('ConversationRepository', () => {
       const conversation = _generateConversation({type: CONVERSATION_TYPE.REGULAR});
       conversation.receiptMode(RECEIPT_MODE.ON);
       const repository = await exposeConversationRepositoryForTest(testFactory);
-      spyOnForTest(repository['conversationService'], 'saveConversationStateInDb').mockResolvedValue(conversation);
-      spyOnForTest(repository['conversationService'], 'getConversationById').mockResolvedValue(
+      vi.spyOn(repository['conversationService'], 'saveConversationStateInDb').mockResolvedValue(conversation);
+      vi.spyOn(repository['conversationService'], 'getConversationById').mockResolvedValue(
         generateAPIConversation({protocol: CONVERSATION_PROTOCOL.MIXED}),
       );
       const eventHandler = repository as unknown as {
         addEventToConversation: ConversationRepository['addEventToConversation'];
       };
-      spyOnForTest(eventHandler, 'addEventToConversation').mockResolvedValue({
+      vi.spyOn(eventHandler, 'addEventToConversation').mockResolvedValue({
         conversationEntity: conversation,
         messageEntity: new Message('protocol-update', undefined, translateForTest),
       });
@@ -4545,10 +4509,10 @@ describe('ConversationRepository', () => {
       const conversation = _generateConversation({type: CONVERSATION_TYPE.REGULAR});
       conversation.receiptMode(RECEIPT_MODE.ON);
       const repository = await exposeConversationRepositoryForTest(testFactory);
-      const save = spyOnForTest(repository['conversationService'], 'saveConversationStateInDb').mockResolvedValue(
-        conversation,
-      );
-      spyOnForTest(repository['conversationService'], 'getConversationById').mockResolvedValue(
+      const save = vi
+        .spyOn(repository['conversationService'], 'saveConversationStateInDb')
+        .mockResolvedValue(conversation);
+      vi.spyOn(repository['conversationService'], 'getConversationById').mockResolvedValue(
         generateAPIConversation({protocol, overwites: {receipt_mode: RECEIPT_MODE.ON}}),
       );
 
@@ -4560,7 +4524,7 @@ describe('ConversationRepository', () => {
     });
 
     afterEach(() => {
-      clearAllMocks();
+      vi.clearAllMocks();
     });
 
     it('should update the protocol-related fields after protocol was updated to mixed and inject event', async () => {
@@ -4580,10 +4544,8 @@ describe('ConversationRepository', () => {
         type: CONVERSATION_EVENT.PROTOCOL_UPDATE,
       } as ConversationProtocolUpdateEvent;
 
-      spyOnForTest(conversationRepository['conversationService'], 'saveConversationStateInDb').mockResolvedValue(
-        {} as any,
-      );
-      spyOnForTest(conversationRepository['conversationService'], 'updateConversationProtocol').mockResolvedValueOnce(
+      vi.spyOn(conversationRepository['conversationService'], 'saveConversationStateInDb').mockResolvedValue({} as any);
+      vi.spyOn(conversationRepository['conversationService'], 'updateConversationProtocol').mockResolvedValueOnce(
         mockedProtocolUpdateEventResponse,
       );
 
@@ -4595,14 +4557,13 @@ describe('ConversationRepository', () => {
         overwites: {cipher_suite: newCipherSuite, epoch: newEpoch},
       });
 
-      spyOnForTest(conversationRepository['conversationService'], 'getConversationById').mockResolvedValueOnce(
+      vi.spyOn(conversationRepository['conversationService'], 'getConversationById').mockResolvedValueOnce(
         mockedConversationResponse,
       );
 
-      const injectEventSpy = spyOnForTest(
-        conversationRepository['eventRepository'],
-        'injectEvent',
-      ).mockResolvedValueOnce(undefined);
+      const injectEventSpy = vi
+        .spyOn(conversationRepository['eventRepository'], 'injectEvent')
+        .mockResolvedValueOnce(undefined);
 
       const updatedConversation = await conversationRepository.updateConversationProtocol(
         conversation,
@@ -4636,10 +4597,8 @@ describe('ConversationRepository', () => {
         type: CONVERSATION_EVENT.PROTOCOL_UPDATE,
       } as ConversationProtocolUpdateEvent;
 
-      spyOnForTest(conversationRepository['conversationService'], 'saveConversationStateInDb').mockResolvedValue(
-        {} as any,
-      );
-      spyOnForTest(conversationRepository['conversationService'], 'updateConversationProtocol').mockResolvedValueOnce(
+      vi.spyOn(conversationRepository['conversationService'], 'saveConversationStateInDb').mockResolvedValue({} as any);
+      vi.spyOn(conversationRepository['conversationService'], 'updateConversationProtocol').mockResolvedValueOnce(
         mockedProtocolUpdateEventResponse,
       );
 
@@ -4649,14 +4608,14 @@ describe('ConversationRepository', () => {
         protocol: newProtocol,
         overwites: {cipher_suite: newCipherSuite, epoch: newEpoch},
       });
-      spyOnForTest(conversationRepository['conversationService'], 'getConversationById').mockResolvedValueOnce(
+      vi.spyOn(conversationRepository['conversationService'], 'getConversationById').mockResolvedValueOnce(
         mockedConversationResponse,
       );
 
-      const injectEventMock = spyOnForTest(conversationRepository['eventRepository'], 'injectEvent').mockImplementation(
-        fnForTest(),
-      );
-      spyOnForTest(conversationRepository['callingRepository'], 'findCall').mockReturnValue({
+      const injectEventMock = vi
+        .spyOn(conversationRepository['eventRepository'], 'injectEvent')
+        .mockImplementation(vi.fn());
+      vi.spyOn(conversationRepository['callingRepository'], 'findCall').mockReturnValue({
         isActive: () => {
           return true;
         },
@@ -4686,10 +4645,8 @@ describe('ConversationRepository', () => {
         type: CONVERSATION_EVENT.PROTOCOL_UPDATE,
       } as ConversationProtocolUpdateEvent;
 
-      spyOnForTest(conversationRepository['conversationService'], 'saveConversationStateInDb').mockResolvedValue(
-        {} as any,
-      );
-      spyOnForTest(conversationRepository['conversationService'], 'updateConversationProtocol').mockResolvedValueOnce(
+      vi.spyOn(conversationRepository['conversationService'], 'saveConversationStateInDb').mockResolvedValue({} as any);
+      vi.spyOn(conversationRepository['conversationService'], 'updateConversationProtocol').mockResolvedValueOnce(
         mockedProtocolUpdateEventResponse,
       );
 
@@ -4699,14 +4656,14 @@ describe('ConversationRepository', () => {
         protocol: newProtocol,
         overwites: {cipher_suite: newCipherSuite, epoch: newEpoch},
       });
-      spyOnForTest(conversationRepository['conversationService'], 'getConversationById').mockResolvedValueOnce(
+      vi.spyOn(conversationRepository['conversationService'], 'getConversationById').mockResolvedValueOnce(
         mockedConversationResponse,
       );
 
-      const injectEventMock = spyOnForTest(conversationRepository['eventRepository'], 'injectEvent').mockImplementation(
-        fnForTest(),
-      );
-      spyOnForTest(conversationRepository['callingRepository'], 'findCall').mockReturnValue({
+      const injectEventMock = vi
+        .spyOn(conversationRepository['eventRepository'], 'injectEvent')
+        .mockImplementation(vi.fn());
+      vi.spyOn(conversationRepository['callingRepository'], 'findCall').mockReturnValue({
         isActive: () => {
           return false;
         },
@@ -4731,7 +4688,7 @@ describe('ConversationRepository', () => {
       const usersToAdd = [generateUser(), generateUser()];
 
       const coreConversationService = getCoreConversationServiceForTest();
-      spyOnForTest(coreConversationService, 'addUsersToProteusConversation').mockResolvedValue({});
+      vi.spyOn(coreConversationService, 'addUsersToProteusConversation').mockResolvedValue({});
 
       await conversationRepository.addUsers(conversation, usersToAdd);
       expect(coreConversationService.addUsersToProteusConversation).toHaveBeenCalledWith({
@@ -4753,8 +4710,8 @@ describe('ConversationRepository', () => {
       const usersToAdd = [generateUser(), generateUser()];
 
       const coreConversationService = getCoreConversationServiceForTest();
-      spyOnForTest(coreConversationService, 'addUsersToMLSConversation');
-      spyOnForTest(coreConversationService, 'addUsersToProteusConversation').mockResolvedValueOnce({});
+      vi.spyOn(coreConversationService, 'addUsersToMLSConversation');
+      vi.spyOn(coreConversationService, 'addUsersToProteusConversation').mockResolvedValueOnce({});
 
       await conversationRepository.addUsers(conversation, usersToAdd);
       expect(coreConversationService.addUsersToProteusConversation).toHaveBeenCalledWith({
@@ -4780,7 +4737,7 @@ describe('ConversationRepository', () => {
       const usersToAdd = [generateUser(), generateUser()];
 
       const coreConversationService = getCoreConversationServiceForTest();
-      spyOnForTest(coreConversationService, 'addUsersToMLSConversation').mockResolvedValue({
+      vi.spyOn(coreConversationService, 'addUsersToMLSConversation').mockResolvedValue({
         conversation: generateAPIConversation({id: conversation.qualifiedId}),
       });
 
@@ -4813,7 +4770,7 @@ describe('ConversationRepository', () => {
 
         const coreConversationService = getCoreConversationServiceForTest();
 
-        spyOnForTest(conversationRepository['eventRepository'], 'injectEvent').mockImplementation(fnForTest());
+        vi.spyOn(conversationRepository['eventRepository'], 'injectEvent').mockImplementation(vi.fn());
 
         await conversationRepository.removeMembers(conversation, [user1.qualifiedId]);
 
@@ -4839,12 +4796,12 @@ describe('ConversationRepository', () => {
 
       const coreConversationService = getCoreConversationServiceForTest();
 
-      spyOnForTest(coreConversationService, 'removeUsersFromMLSConversation').mockResolvedValueOnce(
+      vi.spyOn(coreConversationService, 'removeUsersFromMLSConversation').mockResolvedValueOnce(
         {} as BackendConversation,
       );
-      spyOnForTest(conversationRepository['eventRepository'], 'injectEvent').mockImplementation(fnForTest());
+      vi.spyOn(conversationRepository['eventRepository'], 'injectEvent').mockImplementation(vi.fn());
 
-      spyOnForTest(coreConversationService, 'removeUsersFromMLSConversation').mockResolvedValueOnce(
+      vi.spyOn(coreConversationService, 'removeUsersFromMLSConversation').mockResolvedValueOnce(
         {} as BackendConversation,
       );
       await conversationRepository.removeMembers(conversation, [user1.qualifiedId]);
@@ -4863,7 +4820,7 @@ describe('ConversationRepository', () => {
       const qualifiedId = {id: 'test-id', domain: 'test-domain'};
       const backendConversation = generateAPIConversation({id: qualifiedId});
 
-      spyOnForTest(conversationRepository['conversationService'], 'getConversationById').mockResolvedValueOnce(
+      vi.spyOn(conversationRepository['conversationService'], 'getConversationById').mockResolvedValueOnce(
         backendConversation,
       );
 
@@ -4876,9 +4833,9 @@ describe('ConversationRepository', () => {
       const qualifiedId = {id: 'test-id', domain: 'test-domain'};
       const error = new Error('Backend error');
 
-      spyOnForTest(conversationRepository['conversationService'], 'getConversationById').mockRejectedValueOnce(error);
+      vi.spyOn(conversationRepository['conversationService'], 'getConversationById').mockRejectedValueOnce(error);
 
-      const loggerSpy = spyOnForTest(conversationRepository['logger'], 'error').mockReturnValue(undefined);
+      const loggerSpy = vi.spyOn(conversationRepository['logger'], 'error').mockReturnValue(undefined);
 
       await expect(conversationRepository.fetchBackendConversationEntityById(qualifiedId)).rejects.toThrow(error);
       expect(loggerSpy).toHaveBeenCalledWith(expect.stringContaining('Failed to get conversation from backend'));
@@ -4904,12 +4861,12 @@ describe('leaveConversation', () => {
 
       conversation.participating_user_ets([generateUser(), generateUser()]);
 
-      const removeUserFromConversationSpy = spyOnForTest(
+      const removeUserFromConversationSpy = vi.spyOn(
         getConversationServiceFromCoreForTest(core),
         'removeUserFromConversation',
       );
 
-      const injectEventsSpy = spyOnForTest(eventRepository, 'injectEvents');
+      const injectEventsSpy = vi.spyOn(eventRepository, 'injectEvents');
 
       await conversationRepository.leaveConversation(conversation);
 
@@ -4930,9 +4887,9 @@ describe('deleteConversation', () => {
     teamState.team({id: teamId} as any);
     const conversation = _generateConversation({protocol: CONVERSATION_PROTOCOL.MLS});
 
-    const deleteConversationSpy = spyOnForTest(conversationService, 'deleteConversation');
-    const deleteConversationFromDbSpy = spyOnForTest(conversationService, 'deleteConversationFromDb');
-    const wipeMLSCapableConversationSpy = spyOnForTest(conversationService, 'wipeMLSCapableConversation');
+    const deleteConversationSpy = vi.spyOn(conversationService, 'deleteConversation');
+    const deleteConversationFromDbSpy = vi.spyOn(conversationService, 'deleteConversationFromDb');
+    const wipeMLSCapableConversationSpy = vi.spyOn(conversationService, 'wipeMLSCapableConversation');
 
     conversationState.conversations([conversation]);
     await conversationRepository.deleteConversation(conversation);
@@ -4949,18 +4906,18 @@ describe('deleteConversation', () => {
       buildConversationRepository(translateForTest);
     const teamId = createUuid();
 
-    spyOnForTest(conversationRepository['teamState'], 'team').mockReturnValue({id: teamId} as any);
+    vi.spyOn(conversationRepository['teamState'], 'team').mockReturnValue({id: teamId} as any);
 
     const conversation = _generateConversation({protocol: CONVERSATION_PROTOCOL.MLS});
 
-    const deleteConversationSpy = spyOnForTest(conversationService, 'deleteConversation').mockRejectedValueOnce(
-      new BackendError('Conversation not found', BackendErrorLabel.NO_CONVERSATION),
-    );
+    const deleteConversationSpy = vi
+      .spyOn(conversationService, 'deleteConversation')
+      .mockRejectedValueOnce(new BackendError('Conversation not found', BackendErrorLabel.NO_CONVERSATION));
 
-    const deleteConversationFromDbSpy = spyOnForTest(conversationService, 'deleteConversationFromDb').mockReturnValue(
-      undefined as any,
-    );
-    const wipeMLSCapableConversationSpy = spyOnForTest(conversationService, 'wipeMLSCapableConversation');
+    const deleteConversationFromDbSpy = vi
+      .spyOn(conversationService, 'deleteConversationFromDb')
+      .mockReturnValue(undefined as any);
+    const wipeMLSCapableConversationSpy = vi.spyOn(conversationService, 'wipeMLSCapableConversation');
 
     conversationState.conversations([conversation]);
     await conversationRepository.deleteConversation(conversation);
@@ -4986,7 +4943,7 @@ describe('Proteus session reset', () => {
       from: 'resetting-user',
       time: '2026-09-18T09:00:00.000Z',
     };
-    const addEvent = spyOnForTest(repository as any, 'addEventToConversation').mockResolvedValue({});
+    const addEvent = vi.spyOn(repository as any, 'addEventToConversation').mockResolvedValue({});
 
     await repository['reactToConversationEvent'](conversation, event, EventSource.WEBSOCKET);
 
@@ -4998,7 +4955,7 @@ describe('onMLSResetMessage', () => {
   beforeEach(unsubscribeConversationRepositoryEventsFromPreviousTest);
 
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('should handle MLS reset message by updating groupId & epoch of the conversation and deleting the old groupId from core crypto', async () => {
@@ -5023,11 +4980,11 @@ describe('onMLSResetMessage', () => {
     };
 
     const coreConversationService = getConversationServiceFromCoreForTest(core);
-    spyOnForTest(coreConversationService, 'wipeMLSConversation').mockReturnValue(Promise.resolve(undefined));
-    spyOnForTest(coreConversationService, 'mlsGroupExistsLocally').mockReturnValue(Promise.resolve(false));
-    const addEventSpy = spyOnForTest(conversationRepository as any, 'addEventToConversation').mockResolvedValue({});
-    const updatePropertiesSpy = spyOnForTest(ConversationMapper, 'updateProperties');
-    const saveConversationStateInDbSpy = spyOnForTest(conversationService, 'saveConversationStateInDb');
+    vi.spyOn(coreConversationService, 'wipeMLSConversation').mockReturnValue(Promise.resolve(undefined));
+    vi.spyOn(coreConversationService, 'mlsGroupExistsLocally').mockReturnValue(Promise.resolve(false));
+    const addEventSpy = vi.spyOn(conversationRepository as any, 'addEventToConversation').mockResolvedValue({});
+    const updatePropertiesSpy = vi.spyOn(ConversationMapper, 'updateProperties');
+    const saveConversationStateInDbSpy = vi.spyOn(conversationService, 'saveConversationStateInDb');
 
     await (conversationRepository as any).onMLSResetMessage(conversation, mlsResetEvent);
 
@@ -5062,13 +5019,13 @@ describe('onMLSResetMessage', () => {
     };
 
     const coreConversationService = getConversationServiceFromCoreForTest(core);
-    spyOnForTest(coreConversationService, 'wipeMLSConversation').mockReturnValue(Promise.resolve(undefined));
-    spyOnForTest(coreConversationService, 'mlsGroupExistsLocally').mockReturnValue(Promise.resolve(true));
-    spyOnForTest(getMlsServiceForTest(core), 'getEpoch').mockReturnValue(Promise.resolve(5n));
+    vi.spyOn(coreConversationService, 'wipeMLSConversation').mockReturnValue(Promise.resolve(undefined));
+    vi.spyOn(coreConversationService, 'mlsGroupExistsLocally').mockReturnValue(Promise.resolve(true));
+    vi.spyOn(getMlsServiceForTest(core), 'getEpoch').mockReturnValue(Promise.resolve(5n));
 
-    const addEventSpy = spyOnForTest(conversationRepository as any, 'addEventToConversation').mockResolvedValue({});
-    const updatePropertiesSpy = spyOnForTest(ConversationMapper, 'updateProperties');
-    const saveConversationStateInDbSpy = spyOnForTest(conversationService, 'saveConversationStateInDb');
+    const addEventSpy = vi.spyOn(conversationRepository as any, 'addEventToConversation').mockResolvedValue({});
+    const updatePropertiesSpy = vi.spyOn(ConversationMapper, 'updateProperties');
+    const saveConversationStateInDbSpy = vi.spyOn(conversationService, 'saveConversationStateInDb');
 
     await (conversationRepository as any).onMLSResetMessage(conversation, mlsResetEvent);
 
@@ -5090,7 +5047,7 @@ describe('translation migration', () => {
       return `translated:${translationKey}`;
     }) as Translate;
     const [conversationRepository] = buildConversationRepository(translate);
-    const showModalSpy = spyOnForTest(PrimaryModal, 'show').mockImplementation(() => {
+    const showModalSpy = vi.spyOn(PrimaryModal, 'show').mockImplementation(() => {
       return undefined;
     });
 
@@ -5115,12 +5072,12 @@ describe('translation migration', () => {
       return `translated:${translationKey}`;
     }) as Translate;
     const [conversationRepository, {conversationService}] = buildConversationRepository(translate);
-    const showModalSpy = spyOnForTest(PrimaryModal, 'show').mockImplementation(() => {
+    const showModalSpy = vi.spyOn(PrimaryModal, 'show').mockImplementation(() => {
       return undefined;
     });
     const conversation = new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
 
-    conversationService.getConversationCode = fnForTest().mockRejectedValue(new Error('boom'));
+    conversationService.getConversationCode = vi.fn().mockRejectedValue(new Error('boom'));
 
     await conversationRepository.stateHandler.getAccessCode(conversation);
 
@@ -5135,4 +5092,4 @@ describe('translation migration', () => {
 });
 
 // eslint-disable-next-line jest/require-top-level-describe -- Restore spies used by any suite in this file.
-afterEach(restoreAllMocks);
+afterEach(vi.restoreAllMocks);

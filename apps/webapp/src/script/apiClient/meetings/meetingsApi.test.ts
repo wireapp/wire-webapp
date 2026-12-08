@@ -17,7 +17,7 @@
  *
  */
 
-import {clearAllMocks, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {nodePlatform} from '../shims/node/platform';
 
@@ -37,7 +37,7 @@ const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
 
 describe('MeetingsAPI', () => {
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
   });
 
   afterEach(async () => {
@@ -99,13 +99,13 @@ describe('MeetingsAPI', () => {
   it('sends meeting requests through the versioned HTTP client', async () => {
     using client = new APIClient({...testConfig, platform: nodePlatform});
 
-    spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
+    vi.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
       data: {supported: [MINIMUM_API_VERSION, 17], domain: 'test.zinfra.io'},
     } as never);
 
     await client.useVersion(MINIMUM_API_VERSION, 17);
 
-    const sendJSONSpy = spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: []} as never);
+    const sendJSONSpy = vi.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: []} as never);
 
     await client.api.meetings.getMeetingsList();
 
@@ -121,13 +121,13 @@ describe('MeetingsAPI', () => {
   it('throws when meeting responses fail schema validation', async () => {
     using client = new APIClient({...testConfig, platform: nodePlatform});
 
-    spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
+    vi.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
       data: {supported: [MINIMUM_API_VERSION, 17], domain: 'test.zinfra.io'},
     } as never);
 
     await client.useVersion(MINIMUM_API_VERSION, 17);
 
-    spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: [{title: 'invalid'}]} as never);
+    vi.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: [{title: 'invalid'}]} as never);
 
     await expect(client.api.meetings.getMeetingsList()).rejects.toBeInstanceOf(ZodError);
   });
@@ -135,13 +135,13 @@ describe('MeetingsAPI', () => {
   it('returns parsed meeting responses for valid payloads', async () => {
     using client = new APIClient({...testConfig, platform: nodePlatform});
 
-    spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
+    vi.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
       data: {supported: [MINIMUM_API_VERSION, 17], domain: 'test.zinfra.io'},
     } as never);
 
     await client.useVersion(MINIMUM_API_VERSION, 17);
 
-    spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: validMeeting} as never);
+    vi.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: validMeeting} as never);
 
     const meeting = await client.api.meetings.getMeeting({id: 'meeting-id', domain: 'example.com'});
 
@@ -151,13 +151,13 @@ describe('MeetingsAPI', () => {
   it('returns parsed create meeting responses with embedded conversation', async () => {
     using client = new APIClient({...testConfig, platform: nodePlatform});
 
-    spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
+    vi.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
       data: {supported: [MINIMUM_API_VERSION, 17], domain: 'test.zinfra.io'},
     } as never);
 
     await client.useVersion(MINIMUM_API_VERSION, 17);
 
-    const sendJSONSpy = spyOn(client.transport.http, 'sendJSON').mockResolvedValue({
+    const sendJSONSpy = vi.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({
       data: validMeetingWithConversation,
     } as never);
 
@@ -188,13 +188,13 @@ describe('MeetingsAPI', () => {
   it('returns parsed update meeting responses with embedded conversation', async () => {
     using client = new APIClient({...testConfig, platform: nodePlatform});
 
-    spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
+    vi.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
       data: {supported: [MINIMUM_API_VERSION, 17], domain: 'test.zinfra.io'},
     } as never);
 
     await client.useVersion(MINIMUM_API_VERSION, 17);
 
-    spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: validMeetingWithConversation} as never);
+    vi.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: validMeetingWithConversation} as never);
 
     const meeting = await client.api.meetings.updateMeeting(
       {id: 'meeting-id', domain: 'example.com'},
@@ -214,13 +214,13 @@ describe('MeetingsAPI', () => {
   it('deletes a meeting by qualified id', async () => {
     using client = new APIClient({...testConfig, platform: nodePlatform});
 
-    spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
+    vi.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
       data: {supported: [MINIMUM_API_VERSION, 17], domain: 'test.zinfra.io'},
     } as never);
 
     await client.useVersion(MINIMUM_API_VERSION, 17);
 
-    const sendJSONSpy = spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: undefined} as never);
+    const sendJSONSpy = vi.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: undefined} as never);
 
     await client.api.meetings.deleteMeeting({id: 'meeting-id', domain: 'example.com'});
 
@@ -277,13 +277,13 @@ describe('MeetingsAPI', () => {
   ] as const)('disables infinite network retries for %s', async (_name, callMeetingsApi, responseData) => {
     using client = new APIClient({...testConfig, platform: nodePlatform});
 
-    spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
+    vi.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
       data: {supported: [MINIMUM_API_VERSION, 17], domain: 'test.zinfra.io'},
     } as never);
 
     await client.useVersion(MINIMUM_API_VERSION, 17);
 
-    const sendJSONSpy = spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: responseData} as never);
+    const sendJSONSpy = vi.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: responseData} as never);
 
     await callMeetingsApi(client.api.meetings);
 

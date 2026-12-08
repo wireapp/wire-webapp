@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, restoreAllMocks, spyOn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 import type {ReactNode} from 'react';
 
 import {act, renderHook} from '@testing-library/react';
@@ -90,8 +90,8 @@ const updateCommand = {
 };
 
 const createMainViewModel = ({
-  renameConversation = fn().mockResolvedValue(undefined),
-  safeGetConversationById = fn().mockReturnValue(task.reject(new Error('unused'))),
+  renameConversation = vi.fn().mockResolvedValue(undefined),
+  safeGetConversationById = vi.fn().mockReturnValue(task.reject(new Error('unused'))),
 }: {
   renameConversation?: Mock;
   safeGetConversationById?: Mock;
@@ -109,9 +109,9 @@ const createMainViewModel = ({
 };
 
 const createMeetingStore = ({
-  loadMeetings = fn().mockResolvedValue(undefined),
-  scheduleMeeting = fn().mockReturnValue(task.resolve({failedToAdd: []})),
-  updateMeeting = fn().mockReturnValue(task.resolve({failedToAdd: []})),
+  loadMeetings = vi.fn().mockResolvedValue(undefined),
+  scheduleMeeting = vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+  updateMeeting = vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
 }: Partial<
   Pick<MeetingStoreState, 'loadMeetings' | 'scheduleMeeting' | 'updateMeeting'>
 > = {}): StoreApi<MeetingStoreState> => {
@@ -122,13 +122,13 @@ const createMeetingStore = ({
       hasLoadError: false,
       loadMeetings,
       scheduleMeeting,
-      meetNowMeeting: fn().mockReturnValue(task.resolve({failedToAdd: []})),
+      meetNowMeeting: vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
       updateMeeting,
-      deleteMeetingForMe: fn().mockReturnValue(task.resolve(undefined)),
-      deleteMeetingForAll: fn().mockReturnValue(task.resolve(undefined)),
-      removeMeetingByQualifiedId: fn(),
-      syncMeetingByQualifiedId: fn().mockReturnValue(task.reject('meetingNotFound')),
-      loadMeetingForEdit: fn().mockReturnValue(task.reject(meetingSubmitErrors.updateFailed)),
+      deleteMeetingForMe: vi.fn().mockReturnValue(task.resolve(undefined)),
+      deleteMeetingForAll: vi.fn().mockReturnValue(task.resolve(undefined)),
+      removeMeetingByQualifiedId: vi.fn(),
+      syncMeetingByQualifiedId: vi.fn().mockReturnValue(task.reject('meetingNotFound')),
+      loadMeetingForEdit: vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.updateFailed)),
     };
   });
 };
@@ -157,16 +157,16 @@ const createWrapper = (
 describe('useScheduleMeetingSubmit', () => {
   beforeEach(() => {
     useScheduleMeetingModal.getState().reset(clock);
-    spyOn(PrimaryModal, 'show').mockImplementation(fn());
+    vi.spyOn(PrimaryModal, 'show').mockImplementation(vi.fn());
   });
 
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('does not refresh meetings after a successful submit', async () => {
-    const loadMeetings = fn().mockResolvedValue(undefined);
-    const scheduleMeeting = fn().mockReturnValue(task.resolve({failedToAdd: []}));
+    const loadMeetings = vi.fn().mockResolvedValue(undefined);
+    const scheduleMeeting = vi.fn().mockReturnValue(task.resolve({failedToAdd: []}));
     const store = createMeetingStore({loadMeetings, scheduleMeeting});
 
     const {result} = renderHook(
@@ -187,8 +187,8 @@ describe('useScheduleMeetingSubmit', () => {
   });
 
   it('returns setupFailed and refreshes meetings after a partial create failure', async () => {
-    const loadMeetings = fn().mockResolvedValue(undefined);
-    const scheduleMeeting = fn().mockReturnValue(task.reject(meetingSubmitErrors.addParticipantsFailed));
+    const loadMeetings = vi.fn().mockResolvedValue(undefined);
+    const scheduleMeeting = vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.addParticipantsFailed));
     const store = createMeetingStore({loadMeetings, scheduleMeeting});
 
     const {result} = renderHook(
@@ -209,8 +209,8 @@ describe('useScheduleMeetingSubmit', () => {
   });
 
   it('returns setupFailed and refreshes meetings after a partial update failure', async () => {
-    const loadMeetings = fn().mockResolvedValue(undefined);
-    const updateMeeting = fn().mockReturnValue(task.reject(meetingSubmitErrors.removeParticipantsFailed));
+    const loadMeetings = vi.fn().mockResolvedValue(undefined);
+    const updateMeeting = vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.removeParticipantsFailed));
     const store = createMeetingStore({loadMeetings, updateMeeting});
 
     useScheduleMeetingModal.getState().openEdit(
@@ -250,8 +250,8 @@ describe('useScheduleMeetingSubmit', () => {
   });
 
   it('returns submitFailed and does not refresh meetings when create fails before server state changes', async () => {
-    const loadMeetings = fn().mockResolvedValue(undefined);
-    const scheduleMeeting = fn().mockReturnValue(task.reject(meetingSubmitErrors.createFailed));
+    const loadMeetings = vi.fn().mockResolvedValue(undefined);
+    const scheduleMeeting = vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.createFailed));
     const store = createMeetingStore({loadMeetings, scheduleMeeting});
 
     const {result} = renderHook(
@@ -272,7 +272,7 @@ describe('useScheduleMeetingSubmit', () => {
   });
 
   it('fails closed when original edit times are missing', async () => {
-    const updateMeeting = fn().mockReturnValue(task.resolve({failedToAdd: []}));
+    const updateMeeting = vi.fn().mockReturnValue(task.resolve({failedToAdd: []}));
     const store = createMeetingStore({updateMeeting});
 
     openEditMeetingModal();
@@ -321,7 +321,7 @@ describe('useScheduleMeetingSubmit', () => {
   };
 
   it('snapshots original edit times from the upcoming form instance', async () => {
-    const updateMeeting = fn().mockReturnValue(task.resolve({failedToAdd: []}));
+    const updateMeeting = vi.fn().mockReturnValue(task.resolve({failedToAdd: []}));
     const store = createMeetingStore({updateMeeting});
 
     openEditMeetingModal({
@@ -344,8 +344,8 @@ describe('useScheduleMeetingSubmit', () => {
   });
 
   it('shows rename retry modal and refreshes meetings when conversation rename fails after update', async () => {
-    const loadMeetings = fn().mockResolvedValue(undefined);
-    const updateMeeting = fn().mockReturnValue(task.reject(meetingSubmitErrors.conversationRenameFailed));
+    const loadMeetings = vi.fn().mockResolvedValue(undefined);
+    const updateMeeting = vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.conversationRenameFailed));
     const store = createMeetingStore({loadMeetings, updateMeeting});
 
     openEditMeetingModal();
@@ -380,8 +380,8 @@ describe('useScheduleMeetingSubmit', () => {
   });
 
   it('retries rename only from the confirm primary action without calling updateMeeting again', async () => {
-    const loadMeetings = fn().mockResolvedValue(undefined);
-    const updateMeeting = fn().mockReturnValue(task.reject(meetingSubmitErrors.conversationRenameFailed));
+    const loadMeetings = vi.fn().mockResolvedValue(undefined);
+    const updateMeeting = vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.conversationRenameFailed));
     const store = createMeetingStore({loadMeetings, updateMeeting});
 
     const conversation = new Conversation(
@@ -393,8 +393,8 @@ describe('useScheduleMeetingSubmit', () => {
     conversation.name('Stale call name');
     conversation.groupConversationType(GROUP_CONVERSATION_TYPE.MEETING);
 
-    const renameConversation = fn().mockResolvedValue(undefined);
-    const safeGetConversationById = fn().mockReturnValue(task.resolve(conversation));
+    const renameConversation = vi.fn().mockResolvedValue(undefined);
+    const safeGetConversationById = vi.fn().mockReturnValue(task.resolve(conversation));
     const mainViewModel = createMainViewModel({renameConversation, safeGetConversationById});
 
     openEditMeetingModal();

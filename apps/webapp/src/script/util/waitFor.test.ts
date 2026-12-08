@@ -18,7 +18,7 @@
  */
 
 import {waitFor} from './waitFor';
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 type TestTimerApi = Pick<
   typeof jest,
@@ -38,7 +38,7 @@ describe('waitFor', () => {
   });
 
   it('should resolve if condition is true', async () => {
-    const condition = fn().mockReturnValue(true);
+    const condition = vi.fn().mockReturnValue(true);
 
     const result = await waitFor(condition);
 
@@ -46,7 +46,7 @@ describe('waitFor', () => {
   });
 
   it('should resolve if condition is true after some time', async () => {
-    const condition = fn().mockReturnValue(false);
+    const condition = vi.fn().mockReturnValue(false);
     setTimeout(() => {
       return condition.mockReturnValue('hello');
     }, 100);
@@ -59,7 +59,7 @@ describe('waitFor', () => {
   });
 
   it('should resolve with undefined if condition is never true', async () => {
-    const condition = fn().mockReturnValue(false);
+    const condition = vi.fn().mockReturnValue(false);
 
     const promise = waitFor(condition, 50, 50);
     testTimerApi.runAllTimers();

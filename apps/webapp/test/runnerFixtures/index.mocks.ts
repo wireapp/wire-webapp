@@ -16,7 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 type VitestMockingApi = typeof import('vitest').vi;
 
@@ -26,14 +26,14 @@ if (typeof jest !== 'undefined') {
   jest.doMock('react-router', () => {
     return {
       ...jest.requireActual<typeof import('react-router')>('react-router'),
-      Navigate: fn(),
+      Navigate: vi.fn(),
     };
   });
 } else if (vitestMockingApi !== undefined) {
   vitestMockingApi.doMock('react-router', async () => {
     return {
       ...(await vitestMockingApi.importActual<typeof import('react-router')>('react-router')),
-      Navigate: fn(),
+      Navigate: vi.fn(),
     };
   });
 } else {

@@ -17,8 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
-import type {Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import type {E2EIHandler} from '../../src/script/e2eIdentity/e2eIdentityEnrollment';
 import type {isFreshMLSSelfClient} from '../../src/script/e2eIdentity/e2eIdentityVerification';
@@ -30,13 +29,13 @@ const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: Vites
 function createE2EIEnrollmentMock(): {
   readonly E2EIHandler: {readonly getInstance: Mock<typeof E2EIHandler.getInstance>};
 } {
-  return {E2EIHandler: {getInstance: fn<typeof E2EIHandler.getInstance>()}};
+  return {E2EIHandler: {getInstance: vi.fn<typeof E2EIHandler.getInstance>()}};
 }
 
 function createE2EIVerificationMock(): {
   readonly isFreshMLSSelfClient: Mock<typeof isFreshMLSSelfClient>;
 } {
-  return {isFreshMLSSelfClient: fn<typeof isFreshMLSSelfClient>()};
+  return {isFreshMLSSelfClient: vi.fn<typeof isFreshMLSSelfClient>()};
 }
 
 if (typeof jest !== 'undefined') {

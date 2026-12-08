@@ -17,7 +17,7 @@
  *
  */
 
-import {restoreAllMocks, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {USER_EVENT} from '../../apiClient/event/userEvent';
 import {amplify} from 'amplify';
@@ -34,19 +34,19 @@ import {Notification, PreferenceNotificationRepository} from './preferenceNotifi
 import {translateForTest} from '../../util/test/translateForTest';
 
 describe('PreferenceNotificationRepository', () => {
-  afterEach(restoreAllMocks);
+  afterEach(vi.restoreAllMocks);
 
   const user = new User(createUuid(), '', translateForTest);
   const userObservable = ko.observable(user);
 
   beforeEach(() => {
-    spyOn(amplify, 'store').mockImplementation(() => {
+    vi.spyOn(amplify, 'store').mockImplementation(() => {
       return undefined;
     });
   });
 
   it('subscribes to preference change events', () => {
-    spyOn(amplify, 'subscribe').mockImplementation(() => {
+    vi.spyOn(amplify, 'subscribe').mockImplementation(() => {
       return undefined;
     });
 

@@ -18,7 +18,7 @@
  */
 
 import {act} from '@testing-library/react';
-import {restoreAllMocks, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {noop} from 'noop-esm';
 
 import {CustomEnvironmentRedirect} from './customEnvironmentRedirect';
@@ -47,7 +47,7 @@ function createMockedURLSearchParams(value: string): MockedURLSearchParamsConstr
   };
 }
 describe('CustomEnvironmentRedirect', () => {
-  afterEach(restoreAllMocks);
+  afterEach(vi.restoreAllMocks);
 
   it('redirects to the given url after some time', async () => {
     const expectedHost = 'http://localhost:8080?test=true&clienttype=permanent&sso_auto_login=true';
@@ -55,7 +55,7 @@ describe('CustomEnvironmentRedirect', () => {
     testTimerApi.useFakeTimers();
     try {
       window.URLSearchParams = createMockedURLSearchParams(expectedHost);
-      spyOn(actionRoot.navigationAction, 'doNavigate').mockReturnValue(noop);
+      vi.spyOn(actionRoot.navigationAction, 'doNavigate').mockReturnValue(noop);
       mountComponent(<CustomEnvironmentRedirect />, mockStoreFactory()(initialRootState));
 
       act(() => {

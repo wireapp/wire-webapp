@@ -20,7 +20,7 @@
 import {render} from '@testing-library/react';
 import {toHaveTextContent} from '@testing-library/jest-dom/matchers';
 import {isNull} from '@sindresorhus/is';
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import en from '../../../../../../../i18n/en-US.json';
 import {RootProvider} from '../../../../../../page/rootProvider';
@@ -71,7 +71,7 @@ describe('CompleteFailureToSendWarning', () => {
       const {container, getByTestId} = render(
         <StyledApp themeId={THEME_ID.DEFAULT}>
           <RootProvider value={createRootContextValueForTest({translate})}>
-            <CompleteFailureToSendWarning isMessageFocused={false} onRetry={fn()} unreachableDomain="example.test" />
+            <CompleteFailureToSendWarning isMessageFocused={false} onRetry={vi.fn()} unreachableDomain="example.test" />
           </RootProvider>
         </StyledApp>,
       );
@@ -91,7 +91,7 @@ describe('CompleteFailureToSendWarning', () => {
       const {container} = render(
         <StyledApp themeId={THEME_ID.DEFAULT}>
           <RootProvider value={createRootContextValueForTest({translate})}>
-            <CompleteFailureToSendWarning isMessageFocused={false} onRetry={fn()} unreachableDomain="R&D <Test>" />
+            <CompleteFailureToSendWarning isMessageFocused={false} onRetry={vi.fn()} unreachableDomain="R&D <Test>" />
           </RootProvider>
         </StyledApp>,
       );
@@ -113,7 +113,7 @@ describe('CompleteFailureToSendWarning', () => {
           <RootProvider value={createRootContextValueForTest({translate})}>
             <CompleteFailureToSendWarning
               isMessageFocused={false}
-              onRetry={fn()}
+              onRetry={vi.fn()}
               unreachableDomain="[bold]example[/bold]"
             />
           </RootProvider>
@@ -139,7 +139,11 @@ describe('CompleteFailureToSendWarning', () => {
         const {container} = render(
           <StyledApp themeId={THEME_ID.DEFAULT}>
             <RootProvider value={createRootContextValueForTest({translate})}>
-              <CompleteFailureToSendWarning isMessageFocused={false} onRetry={fn()} unreachableDomain="example.test" />
+              <CompleteFailureToSendWarning
+                isMessageFocused={false}
+                onRetry={vi.fn()}
+                unreachableDomain="example.test"
+              />
             </RootProvider>
           </StyledApp>,
         );
@@ -163,7 +167,11 @@ describe('CompleteFailureToSendWarning', () => {
         const {container} = render(
           <StyledApp themeId={THEME_ID.DEFAULT}>
             <RootProvider value={createRootContextValueForTest({translate})}>
-              <CompleteFailureToSendWarning isMessageFocused={false} onRetry={fn()} unreachableDomain="example.test" />
+              <CompleteFailureToSendWarning
+                isMessageFocused={false}
+                onRetry={vi.fn()}
+                unreachableDomain="example.test"
+              />
             </RootProvider>
           </StyledApp>,
         );
@@ -184,7 +192,7 @@ describe('CompleteFailureToSendWarning', () => {
       const {container, queryByTestId} = render(
         <StyledApp themeId={THEME_ID.DEFAULT}>
           <RootProvider value={createRootContextValueForTest({translate})}>
-            <CompleteFailureToSendWarning isMessageFocused={false} onRetry={fn()} />
+            <CompleteFailureToSendWarning isMessageFocused={false} onRetry={vi.fn()} />
           </RootProvider>
         </StyledApp>,
       );

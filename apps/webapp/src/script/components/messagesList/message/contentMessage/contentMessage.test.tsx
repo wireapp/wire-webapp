@@ -18,7 +18,7 @@
  */
 
 import {render, waitFor} from '@testing-library/react';
-import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 import ko from 'knockout';
 
 import {Conversation} from '../../../../repositories/entity/conversation';
@@ -45,7 +45,7 @@ const rootProviderWrapper = createRootProviderWrapperForTest(
 );
 
 describe('message', () => {
-  afterEach(restoreAllMocks);
+  afterEach(vi.restoreAllMocks);
 
   let defaultParams: ContentMessageProps;
   const textValue = 'hello';
@@ -54,33 +54,33 @@ describe('message', () => {
     const message = new ContentMessage(undefined, translateForTest);
     message.user(new User(createUuid(), '', translateForTest));
     const textAsset = new Text('', textValue);
-    spyOn(textAsset, 'render').mockReturnValue(`<span>${textValue}</span>`);
+    vi.spyOn(textAsset, 'render').mockReturnValue(`<span>${textValue}</span>`);
     message.assets.push(textAsset);
 
     defaultParams = {
       contextMenu: {entries: ko.observable([])},
       conversation: new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest),
-      findMessage: fn(),
+      findMessage: vi.fn(),
       isFocused: true,
       isLastDeliveredMessage: false,
       hideHeader: false,
       message,
-      onClickAvatar: fn(),
-      onClickButton: fn(),
-      onClickCancelRequest: fn(),
-      onClickImage: fn(),
-      onClickInvitePeople: fn(),
-      onClickMessage: fn(),
-      onClickParticipants: fn(),
-      onClickReaction: fn(),
-      onClickReactionDetails: fn(),
-      onClickDetails: fn(),
-      onClickTimestamp: fn(),
-      onRetry: fn(),
+      onClickAvatar: vi.fn(),
+      onClickButton: vi.fn(),
+      onClickCancelRequest: vi.fn(),
+      onClickImage: vi.fn(),
+      onClickInvitePeople: vi.fn(),
+      onClickMessage: vi.fn(),
+      onClickParticipants: vi.fn(),
+      onClickReaction: vi.fn(),
+      onClickReactionDetails: vi.fn(),
+      onClickDetails: vi.fn(),
+      onClickTimestamp: vi.fn(),
+      onRetry: vi.fn(),
       selfId: {domain: '', id: createUuid()},
       isMsgElementsFocusable: true,
       isFileShareRestricted: false,
-      loadUsersByIdsFromDb: fn().mockResolvedValue([]),
+      loadUsersByIdsFromDb: vi.fn().mockResolvedValue([]),
     };
   });
 
@@ -144,7 +144,7 @@ describe('message', () => {
     const quotedMessage = new ContentMessage(createUuid(), translateForTest);
     const quoteText = 'I am a quote';
     const quoteAsset = new Text('', textValue);
-    spyOn(quoteAsset, 'render').mockReturnValue(`<span>${quoteText}</span>`);
+    vi.spyOn(quoteAsset, 'render').mockReturnValue(`<span>${quoteText}</span>`);
     quotedMessage.assets.push(quoteAsset);
     const findMessage = (): Promise<ContentMessage> => {
       return Promise.resolve(quotedMessage);

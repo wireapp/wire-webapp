@@ -17,7 +17,7 @@
  *
  */
 
-import {restoreAllMocks, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {APIClient} from '../apiClient/apiClient';
 import {createExecutingFireAndForgetInvokerForTest} from '../commons/util/testUtils';
@@ -61,7 +61,7 @@ describe('browser API-client platform', () => {
   afterEach(async () => {
     await fireAndForgetInvokerForTest.waitUntilAllSettled();
     CookieStore.deleteCookie();
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('provides the browser WebSocket constructor', () => {
@@ -112,8 +112,8 @@ describe('browser API-client platform', () => {
       status: 200,
       statusText: 'OK',
     };
-    spyOn(client.transport.http, 'sendJSON').mockResolvedValue(response);
-    const sendRequest = spyOn(client.transport.http, '_sendRequest').mockResolvedValue(response);
+    vi.spyOn(client.transport.http, 'sendJSON').mockResolvedValue(response);
+    const sendRequest = vi.spyOn(client.transport.http, '_sendRequest').mockResolvedValue(response);
 
     const loginToken = await client.api.auth.postLogin({
       clientType: ClientType.PERMANENT,

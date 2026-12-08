@@ -18,7 +18,7 @@
  */
 
 import {act, renderHook, waitFor} from '@testing-library/react';
-import {clearAllMocks, fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {
   mockForcedDownloadFile,
@@ -66,7 +66,7 @@ describe('useFileVersions', () => {
   ];
 
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
     mockGetNode.mockResolvedValue(mockNode);
     mockGetNodeVersions.mockResolvedValue(mockVersions);
     mockPromoteNodeDraft.mockResolvedValue(undefined);
@@ -222,8 +222,8 @@ describe('useFileVersions', () => {
 
   describe('File Version Restore', () => {
     it('should restore a file version successfully', async () => {
-      const onClose = fn();
-      const onRestore = fn();
+      const onClose = vi.fn();
+      const onRestore = vi.fn();
       const {result} = renderHook(
         () => {
           return useFileVersions('test-uuid', onClose, onRestore);
@@ -306,8 +306,8 @@ describe('useFileVersions', () => {
       const error = new Error('Restore failed');
       mockPromoteNodeDraft.mockRejectedValue(error);
 
-      const onClose = fn();
-      const onRestore = fn();
+      const onClose = vi.fn();
+      const onRestore = vi.fn();
       const {result} = renderHook(
         () => {
           return useFileVersions('test-uuid', onClose, onRestore);
@@ -340,8 +340,8 @@ describe('useFileVersions', () => {
     });
 
     it('should reset all state after successful restore', async () => {
-      const onClose = fn();
-      const onRestore = fn();
+      const onClose = vi.fn();
+      const onRestore = vi.fn();
       const {result} = renderHook(
         () => {
           return useFileVersions('test-uuid', onClose, onRestore);
@@ -416,7 +416,7 @@ describe('useFileVersions', () => {
 
   describe('Callback Handling', () => {
     it('should call onClose callback during reset', async () => {
-      const onClose = fn();
+      const onClose = vi.fn();
       const {result} = renderHook(
         () => {
           return useFileVersions('test-uuid', onClose);
@@ -442,7 +442,7 @@ describe('useFileVersions', () => {
     });
 
     it('should call onRestore callback during reset', async () => {
-      const onRestore = fn();
+      const onRestore = vi.fn();
       const {result} = renderHook(
         () => {
           return useFileVersions('test-uuid', undefined, onRestore);

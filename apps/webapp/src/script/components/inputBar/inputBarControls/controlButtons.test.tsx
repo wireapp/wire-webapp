@@ -19,7 +19,7 @@
 
 import {render, type RenderResult} from '@testing-library/react';
 
-import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {CONVERSATION_CELLS_STATE} from '../../../apiClient/conversation/conversation';
 
@@ -41,20 +41,20 @@ type PropsType = React.ComponentProps<typeof ControlButtons>;
 const defaultParams: PropsType = {
   conversation: undefined as unknown as Conversation,
   input: '',
-  onCancelEditing: fn(),
-  onClickPing: fn(),
-  onGifClick: fn(),
-  onSelectFiles: fn(),
-  onSelectImages: fn(),
+  onCancelEditing: vi.fn(),
+  onClickPing: vi.fn(),
+  onGifClick: vi.fn(),
+  onSelectFiles: vi.fn(),
+  onSelectImages: vi.fn(),
   showGiphyButton: true,
   showFormatButton: true,
   showEmojiButton: true,
   isFormatActive: true,
   isEmojiActive: true,
-  onFormatClick: fn(),
-  onEmojiClick: fn(),
-  onCellImageUpload: fn(),
-  onCellAssetUpload: fn(),
+  onFormatClick: vi.fn(),
+  onEmojiClick: vi.fn(),
+  onCellImageUpload: vi.fn(),
+  onCellAssetUpload: vi.fn(),
 };
 
 const allButtonTitles = [
@@ -68,7 +68,7 @@ const rootContextValue = createRootContextValueForTest({translate: translateForT
 const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
 
 describe('ControlButtons', () => {
-  afterEach(restoreAllMocks);
+  afterEach(vi.restoreAllMocks);
 
   it.each<[Partial<PropsType>, string[]]>([
     [{disableFilesharing: true}, ['tooltipConversationPing']],
@@ -93,7 +93,7 @@ describe('ControlButtons', () => {
       });
   });
   it.each(['', 'message'])('hides cells upload buttons when cells uploads are disallowed (input: %s)', input => {
-    spyOn(configurationSource, 'getConfig').mockReturnValue({
+    vi.spyOn(configurationSource, 'getConfig').mockReturnValue({
       FEATURE: {ALLOWED_FILE_UPLOAD_EXTENSIONS: ['*'], ENABLE_CELLS: true},
     });
     const conversation = {
@@ -123,7 +123,7 @@ describe('ControlButtons', () => {
   });
 
   const renderCellsControls = (cellsState: CONVERSATION_CELLS_STATE): RenderResult => {
-    spyOn(configurationSource, 'getConfig').mockReturnValue({
+    vi.spyOn(configurationSource, 'getConfig').mockReturnValue({
       FEATURE: {ALLOWED_FILE_UPLOAD_EXTENSIONS: ['*'], ENABLE_CELLS: true},
     });
     const conversation = {

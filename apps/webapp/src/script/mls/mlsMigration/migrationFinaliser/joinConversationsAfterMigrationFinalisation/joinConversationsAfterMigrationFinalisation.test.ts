@@ -17,7 +17,7 @@
  *
  */
 
-import {clearAllMocks, fn as fnForTest, spyOn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import {
   CONVERSATION_TYPE,
@@ -136,7 +136,7 @@ const createConversation = (
 };
 
 const mockSafeEpoch = (core: Core): void => {
-  (core.service?.mls as unknown as {getSafeEpoch: Mock}).getSafeEpoch = fnForTest().mockResolvedValue(task.resolve(1));
+  (core.service?.mls as unknown as {getSafeEpoch: Mock}).getSafeEpoch = vi.fn().mockResolvedValue(task.resolve(1));
 };
 
 describe('joinConversationsAfterMigrationFinalisation', () => {
@@ -151,15 +151,15 @@ describe('joinConversationsAfterMigrationFinalisation', () => {
       createCoreTestFixture({
         backendFeatures: {isFederated: false},
         service: {
-          mls: {getSafeEpoch: fnForTest(), scheduleKeyMaterialRenewal: fnForTest()},
-          conversation: {mlsGroupExistsLocally: fnForTest(), joinByExternalCommit: fnForTest()},
+          mls: {getSafeEpoch: vi.fn(), scheduleKeyMaterialRenewal: vi.fn()},
+          conversation: {mlsGroupExistsLocally: vi.fn(), joinByExternalCommit: vi.fn()},
         },
       }),
     );
   });
 
   afterEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
     container.clearInstances();
   });
 
@@ -167,7 +167,7 @@ describe('joinConversationsAfterMigrationFinalisation', () => {
     const mockCore = container.resolve(Core);
     mockSafeEpoch(mockCore);
 
-    spyOn(getConversationServiceForTest(mockCore), 'mlsGroupExistsLocally').mockResolvedValue(false);
+    vi.spyOn(getConversationServiceForTest(mockCore), 'mlsGroupExistsLocally').mockResolvedValue(false);
 
     const conversationId = 'conversation1';
     const mockDomain = 'anta.wire.link';
@@ -184,9 +184,9 @@ describe('joinConversationsAfterMigrationFinalisation', () => {
       conversationGroupId,
     );
 
-    const onSuccess = fnForTest();
+    const onSuccess = vi.fn();
     const conversationRepository = await testFactory.exposeConversationActors();
-    spyOn(
+    vi.spyOn(
       (conversationRepository as unknown as {conversationService: {getSafeConversationById: Mock}}).conversationService,
       'getSafeConversationById',
     ).mockReturnValue(task.fromResult(result.ok({epoch: 1})));
@@ -210,7 +210,7 @@ describe('joinConversationsAfterMigrationFinalisation', () => {
     const mockCore = container.resolve(Core);
     mockSafeEpoch(mockCore);
 
-    spyOn(getConversationServiceForTest(mockCore), 'mlsGroupExistsLocally').mockResolvedValue(false);
+    vi.spyOn(getConversationServiceForTest(mockCore), 'mlsGroupExistsLocally').mockResolvedValue(false);
 
     const conversationId = 'conversation1';
     const mockDomain = 'anta.wire.link';
@@ -227,7 +227,7 @@ describe('joinConversationsAfterMigrationFinalisation', () => {
       conversationGroupId,
     );
 
-    const onSuccess = fnForTest();
+    const onSuccess = vi.fn();
 
     const conversationRepository = await testFactory.exposeConversationActors();
 
@@ -247,7 +247,7 @@ describe('joinConversationsAfterMigrationFinalisation', () => {
     const mockCore = container.resolve(Core);
     mockSafeEpoch(mockCore);
 
-    spyOn(getConversationServiceForTest(mockCore), 'mlsGroupExistsLocally').mockResolvedValue(false);
+    vi.spyOn(getConversationServiceForTest(mockCore), 'mlsGroupExistsLocally').mockResolvedValue(false);
 
     const conversationId = 'conversation1';
     const mockDomain = 'anta.wire.link';
@@ -264,7 +264,7 @@ describe('joinConversationsAfterMigrationFinalisation', () => {
       conversationGroupId,
     );
 
-    const onSuccess = fnForTest();
+    const onSuccess = vi.fn();
 
     const conversationRepository = await testFactory.exposeConversationActors();
 
@@ -284,7 +284,7 @@ describe('joinConversationsAfterMigrationFinalisation', () => {
     const mockCore = container.resolve(Core);
     mockSafeEpoch(mockCore);
 
-    spyOn(getConversationServiceForTest(mockCore), 'mlsGroupExistsLocally').mockResolvedValue(false);
+    vi.spyOn(getConversationServiceForTest(mockCore), 'mlsGroupExistsLocally').mockResolvedValue(false);
 
     const conversationId = 'conversation1';
     const mockDomain = 'anta.wire.link';
@@ -301,7 +301,7 @@ describe('joinConversationsAfterMigrationFinalisation', () => {
       conversationGroupId,
     );
 
-    const onSuccess = fnForTest();
+    const onSuccess = vi.fn();
 
     const conversationRepository = await testFactory.exposeConversationActors();
 

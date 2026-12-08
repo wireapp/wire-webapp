@@ -1,7 +1,7 @@
 import {isUndefined} from '@sindresorhus/is';
 import {act, cleanup, renderHook, waitFor} from '@testing-library/react';
 
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {useFileUploadState} from '../useFilesUploadState/useFilesUploadState';
@@ -29,9 +29,9 @@ type CreateRepositoryResult = {
 };
 const createRepository = (): CreateRepositoryResult => {
   return {
-    uploadNodeDraft: fn(),
-    cancelUpload: fn(),
-    deleteNodeDraft: fn(),
+    uploadNodeDraft: vi.fn(),
+    cancelUpload: vi.fn(),
+    deleteNodeDraft: vi.fn(),
   };
 };
 
@@ -41,7 +41,7 @@ describe('useFilesUploadDropzone', () => {
 
   beforeEach(() => {
     useFileUploadState.getState().clearAll({conversationId: conversation.id});
-    URL.createObjectURL = fn(() => {
+    URL.createObjectURL = vi.fn(() => {
       return 'blob:preview';
     });
   });
@@ -63,7 +63,7 @@ describe('useFilesUploadDropzone', () => {
     }>();
     const cellsRepository = createRepository();
     cellsRepository.uploadNodeDraft.mockResolvedValue({uuid: 'remote-id', versionId: 'version-id'});
-    const buildFileMetadata = fn(() => {
+    const buildFileMetadata = vi.fn(() => {
       return metadataPromise;
     });
     const {result} = renderHook(

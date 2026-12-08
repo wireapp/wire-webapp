@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mock, type MockedFunction} from '@vitest/spy';
+import {vi, type Mock, type MockedFunction} from 'vitest';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {FEATURE_STATUS, type FeatureList} from '../../apiClient/team/feature/featureList.types';
@@ -42,14 +42,14 @@ type MLSKeyPackageUpdateTestSetup = {
 function setup(initialFeatures: FeatureList = disabled): MLSKeyPackageUpdateTestSetup {
   const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
   const teamRepository = new TypedEventEmitter<{featureConfigUpdated: {newFeatureList: FeatureList}}>();
-  const reportError = fn();
+  const reportError = vi.fn();
   const fireAndForgetInvoker = createFireAndForgetInvoker({reportError});
   let features = initialFeatures;
   const getFeatures = (): FeatureList => {
     return features;
   };
   const observedAllowances: number[] = [];
-  const refreshKeyPackages = fn(async () => {
+  const refreshKeyPackages = vi.fn(async () => {
     observedAllowances.push(getMLSKeyPackageUploadAmount(getFeatures(), clock));
   });
   subscribeToMLSKeyPackageUpdates({

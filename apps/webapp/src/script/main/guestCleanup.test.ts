@@ -1,4 +1,4 @@
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {startGuestCleanup} from './guestCleanup';
@@ -6,13 +6,13 @@ import {startGuestCleanup} from './guestCleanup';
 describe('startGuestCleanup', () => {
   it('starts guest room leaving and database deletion independently and reports failures', async () => {
     const leaveGuestRoomError = new Error('Unable to leave guest room');
-    const reportError = fn();
+    const reportError = vi.fn();
     const fireAndForgetInvoker = createFireAndForgetInvoker({reportError});
     const {promise: pendingLeaveGuestRoom, reject: rejectLeaveGuestRoom} = Promise.withResolvers<void>();
-    const leaveGuestRoom = fn(() => {
+    const leaveGuestRoom = vi.fn(() => {
       return pendingLeaveGuestRoom;
     });
-    const deleteDatabase = fn().mockResolvedValue(undefined);
+    const deleteDatabase = vi.fn().mockResolvedValue(undefined);
 
     startGuestCleanup({fireAndForgetInvoker, leaveGuestRoom, deleteDatabase});
 

@@ -17,7 +17,7 @@
  *
  */
 
-import {clearAllMocks, fn, restoreAllMocks, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {ConnectionStatus} from '../../apiClient/connection/connectionStatus';
 import {BackendError} from '../../apiClient/http/backendError';
@@ -57,7 +57,7 @@ function buildConnectionRepository(translate: Translate): readonly [
   const connectionService = new ConnectionService();
   const selfService = new SelfService();
   const teamService = new TeamService();
-  const userRepository = {refreshUser: fn()} as unknown as UserRepository;
+  const userRepository = {refreshUser: vi.fn()} as unknown as UserRepository;
   return [
     new ConnectionRepository(connectionService, userRepository, selfService, teamService, translate, connectionState),
     {connectionState, userRepository, connectionService},
@@ -78,8 +78,8 @@ describe('ConnectionRepository', () => {
 
   afterEach(() => {
     PrimaryModal.show = originalPrimaryModalShow;
-    restoreAllMocks();
-    clearAllMocks();
+    vi.restoreAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('cancelRequest', () => {
@@ -88,7 +88,7 @@ describe('ConnectionRepository', () => {
     it('sets the connection status to cancelled', () => {
       const user = createConnection();
       connectionRepository.addConnectionEntity(requireValueForTest(user.connection()));
-      spyOn(connectionService, 'putConnections').mockResolvedValue({} as any);
+      vi.spyOn(connectionService, 'putConnections').mockResolvedValue({} as any);
       return connectionRepository.cancelRequest(user).then(() => {
         expect(connectionService.putConnections).toHaveBeenCalled();
       });
@@ -97,8 +97,8 @@ describe('ConnectionRepository', () => {
     it('switches the conversation if requested', async () => {
       const user = createConnection();
       connectionRepository.addConnectionEntity(requireValueForTest(user.connection()));
-      spyOn(connectionService, 'putConnections').mockResolvedValue({} as any);
-      const amplifySpy = fn();
+      vi.spyOn(connectionService, 'putConnections').mockResolvedValue({} as any);
+      const amplifySpy = vi.fn();
       amplify.subscribe(WebAppEvents.CONVERSATION.SHOW, amplifySpy);
 
       try {
@@ -120,11 +120,11 @@ describe('ConnectionRepository', () => {
 
       connectionRepository.addConnectionEntity(requireValueForTest(user.connection()));
 
-      spyOn(userRepository, 'refreshUser').mockImplementationOnce(async () => {
+      vi.spyOn(userRepository, 'refreshUser').mockImplementationOnce(async () => {
         user.isDeleted = true;
         return user;
       });
-      spyOn(connectionService, 'putConnections').mockRejectedValueOnce(
+      vi.spyOn(connectionService, 'putConnections').mockRejectedValueOnce(
         new BackendError('', BackendErrorLabel.NOT_CONNECTED, StatusCodes.FORBIDDEN),
       );
       await connectionRepository.cancelRequest(user);
@@ -165,7 +165,7 @@ describe('ConnectionRepository', () => {
         to: '7025598b-ffac-4993-8a81-af3f35b7147f',
       };
 
-      spyOn(connectionService, 'getConnections').mockResolvedValue([connectionRequest, connectionRequest]);
+      vi.spyOn(connectionService, 'getConnections').mockResolvedValue([connectionRequest, connectionRequest]);
 
       await connectionRepository.getConnections([]);
 
@@ -180,16 +180,18 @@ describe('ConnectionRepository', () => {
 
   describe('createConnection', () => {
     it('uses the injected translate function for modal copy', async () => {
-      const translate = fn((translationKey: Parameters<Translate>[0]) => {
+      const translate = vi.fn((translationKey: Parameters<Translate>[0]) => {
         return `translated:${translationKey}`;
       }) as Translate;
       const [connectionRepository, {connectionService}] = buildConnectionRepository(translate);
       const user = generateUser(undefined, {assets: []});
-      const primaryModalShow = fn();
+      const primaryModalShow = vi.fn();
 
-      connectionService.postConnections = fn().mockRejectedValueOnce(
-        new BackendError('', BackendErrorLabel.FEDERATION_NOT_ALLOWED, StatusCodes.FORBIDDEN),
-      ) as any;
+      connectionService.postConnections = vi
+        .fn()
+        .mockRejectedValueOnce(
+          new BackendError('', BackendErrorLabel.FEDERATION_NOT_ALLOWED, StatusCodes.FORBIDDEN),
+        ) as any;
       PrimaryModal.show = primaryModalShow;
 
       await connectionRepository.createConnection(user);

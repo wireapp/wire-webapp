@@ -20,8 +20,7 @@
 import '../../../../../../test/runnerFixtures/useCellPublicLink.mocks';
 
 import {act, renderHook, waitFor} from '@testing-library/react';
-import {clearAllMocks, fn} from '@vitest/spy';
-import type {MaybeMocked} from '@vitest/spy';
+import {vi, type Mocked} from 'vitest';
 import {Maybe} from 'true-myth';
 
 import {CellsRepository} from '../../../../repositories/cells/cellsRepository';
@@ -34,9 +33,9 @@ import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import type {RestShareLink} from 'cells-sdk-ts';
 
 describe('useCellPublicLink', () => {
-  let mockCellsRepository: MaybeMocked<CellsRepository>;
+  let mockCellsRepository: Mocked<CellsRepository>;
   let mockNode: CellNode | undefined;
-  const mockSetPublicLink = fn();
+  const mockSetPublicLink = vi.fn();
   const defaultFireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
   const createMockNode = (overrides: Partial<CellNode> = {}): CellNode => {
@@ -140,14 +139,14 @@ describe('useCellPublicLink', () => {
   };
 
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
 
     mockCellsRepository = {
-      createPublicLink: fn(),
-      getPublicLink: fn(),
-      deletePublicLink: fn(),
-      updatePublicLink: fn(),
-    } as unknown as MaybeMocked<CellsRepository>;
+      createPublicLink: vi.fn(),
+      getPublicLink: vi.fn(),
+      deletePublicLink: vi.fn(),
+      updatePublicLink: vi.fn(),
+    } as unknown as Mocked<CellsRepository>;
 
     mockNode = createMockNode();
   });

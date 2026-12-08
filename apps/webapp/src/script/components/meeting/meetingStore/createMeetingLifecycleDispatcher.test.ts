@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {task} from 'true-myth';
 
@@ -82,7 +82,7 @@ const createDependencies = (
     removeMeeting: () => {
       return undefined;
     },
-    reportOperationFailure: fn(),
+    reportOperationFailure: vi.fn(),
     ...overrides,
   };
 };
@@ -205,7 +205,7 @@ describe('createMeetingLifecycleDispatcher', () => {
   });
 
   it('keeps running queued work after a sync rejects', async () => {
-    const removeMeeting = fn();
+    const removeMeeting = vi.fn();
     const dispatcher = createMeetingLifecycleDispatcher(
       createDependencies({
         syncMeeting: () => {
@@ -224,7 +224,7 @@ describe('createMeetingLifecycleDispatcher', () => {
   });
 
   it('reports when a sync Task rejects', async () => {
-    const reportOperationFailure = fn();
+    const reportOperationFailure = vi.fn();
     const dispatcher = createMeetingLifecycleDispatcher(
       createDependencies({
         syncMeeting: () => {
@@ -242,7 +242,7 @@ describe('createMeetingLifecycleDispatcher', () => {
   });
 
   it('invokes the sync success callback with the fetched meeting', async () => {
-    const onSuccess = fn();
+    const onSuccess = vi.fn();
     const dispatcher = createMeetingLifecycleDispatcher(createDependencies());
 
     dispatcher.enqueueMeetingSync(meetingId, onSuccess);
@@ -252,7 +252,7 @@ describe('createMeetingLifecycleDispatcher', () => {
   });
 
   it('does not invoke the sync success callback when syncing fails', async () => {
-    const onSuccess = fn();
+    const onSuccess = vi.fn();
     const dispatcher = createMeetingLifecycleDispatcher(
       createDependencies({
         syncMeeting: () => {
@@ -268,7 +268,7 @@ describe('createMeetingLifecycleDispatcher', () => {
   });
 
   it('does not invoke the sync success callback when the store did not apply the result', async () => {
-    const onSuccess = fn();
+    const onSuccess = vi.fn();
     const dispatcher = createMeetingLifecycleDispatcher(
       createDependencies({
         syncMeeting: () => {
@@ -284,7 +284,7 @@ describe('createMeetingLifecycleDispatcher', () => {
   });
 
   it('does not invoke a sync success callback after a removal is queued for the same meeting', async () => {
-    const onSuccess = fn();
+    const onSuccess = vi.fn();
     const pendingSync = createDeferred();
     const dispatcher = createMeetingLifecycleDispatcher(
       createDependencies({
@@ -311,7 +311,7 @@ describe('createMeetingLifecycleDispatcher', () => {
   });
 
   it('keeps running queued work after the initial load throws', async () => {
-    const removeMeeting = fn();
+    const removeMeeting = vi.fn();
     const dispatcher = createMeetingLifecycleDispatcher(
       createDependencies({
         loadMeetings: async () => {
@@ -330,7 +330,7 @@ describe('createMeetingLifecycleDispatcher', () => {
   });
 
   it('keeps running queued work after a removal throws', async () => {
-    const loadMeetings = fn(async () => {
+    const loadMeetings = vi.fn(async () => {
       return undefined;
     });
     const dispatcher = createMeetingLifecycleDispatcher(

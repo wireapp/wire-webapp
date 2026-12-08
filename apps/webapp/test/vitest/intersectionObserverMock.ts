@@ -17,30 +17,30 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 function createIntersectionObserver(
   _callback: IntersectionObserverCallback,
   options: IntersectionObserverInit = {},
 ): IntersectionObserver {
   return {
-    disconnect: fn(),
-    observe: fn(),
+    disconnect: vi.fn(),
+    observe: vi.fn(),
     root: options.root ?? null,
     rootMargin: options.rootMargin ?? '0px',
     scrollMargin: '0px',
-    takeRecords: fn(() => {
+    takeRecords: vi.fn(() => {
       return [];
     }),
     thresholds: Array.isArray(options.threshold) ? options.threshold : [options.threshold ?? 0],
-    unobserve: fn(),
+    unobserve: vi.fn(),
   };
 }
 
 if (typeof window !== 'undefined') {
   Object.defineProperty(window, 'IntersectionObserver', {
     configurable: true,
-    value: fn(createIntersectionObserver),
+    value: vi.fn(createIntersectionObserver),
     writable: true,
   });
 }

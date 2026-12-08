@@ -18,7 +18,7 @@
  */
 
 import {act, render, waitFor} from '@testing-library/react';
-import {fn, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {CONVERSATION_TYPE, MLSConversation} from '../../../../../../../apiClient/conversation/conversation';
 import {CredentialType} from '@wireapp/core-crypto';
@@ -77,18 +77,18 @@ describe('E2EICertificateDetails', () => {
     const core = createCoreTestFixture({
       backendFeatures: {domain: 'domain'},
       service: {
-        conversation: {getMLSSelfConversation: fn()},
+        conversation: {getMLSSelfConversation: vi.fn()},
         e2eIdentity: {
-          initialize: fn(),
-          isEnrollmentInProgress: fn(),
-          isFreshMLSSelfClient: fn().mockReturnValue(task.resolve(false)),
-          getAllGroupUsersIdentities: fn().mockResolvedValue(new Map()),
+          initialize: vi.fn(),
+          isEnrollmentInProgress: vi.fn(),
+          isFreshMLSSelfClient: vi.fn().mockReturnValue(task.resolve(false)),
+          getAllGroupUsersIdentities: vi.fn().mockResolvedValue(new Map()),
         },
       },
     });
     container.registerInstance(Core, core);
     E2EIHandler.resetInstance();
-    spyOn(requireValueForTest(core.service?.conversation), 'getMLSSelfConversation').mockResolvedValue(
+    vi.spyOn(requireValueForTest(core.service?.conversation), 'getMLSSelfConversation').mockResolvedValue(
       generateAPIConversation({
         id: {id: 'id', domain: 'domain'},
         type: CONVERSATION_TYPE.ONE_TO_ONE,

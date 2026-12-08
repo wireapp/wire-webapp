@@ -17,7 +17,7 @@
  *
  */
 
-import {spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 import assert from 'node:assert';
 
 import {
@@ -55,7 +55,7 @@ const createUser = (qualifiedId: {id: string; domain: string}, name: string): Us
 };
 
 describe('showMeetingPartialAddFailureModal', () => {
-  const showModalSpy = spyOn(PrimaryModal, 'show');
+  const showModalSpy = vi.spyOn(PrimaryModal, 'show');
 
   beforeEach(() => {
     testTimerApi.useFakeTimers();

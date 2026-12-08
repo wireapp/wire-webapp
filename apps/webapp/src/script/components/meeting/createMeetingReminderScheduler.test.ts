@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 
 import type {MeetingSeries} from './types/meetingSeries';
@@ -70,7 +70,7 @@ describe('createMeetingReminderScheduler', () => {
     const clock = createDeterministicClock({
       initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-01T10:00:00.000Z')) * 1_000n,
     });
-    const onReminder = fn();
+    const onReminder = vi.fn();
     const scheduler = createMeetingReminderScheduler({clock, onReminder});
 
     scheduler.sync([
@@ -89,7 +89,7 @@ describe('createMeetingReminderScheduler', () => {
     const clock = createDeterministicClock({
       initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-01T09:51:00.000Z')) * 1_000n,
     });
-    const onReminder = fn();
+    const onReminder = vi.fn();
     const scheduler = createMeetingReminderScheduler({clock, onReminder});
 
     scheduler.sync([createMeetingSeries()]);
@@ -176,7 +176,7 @@ describe('createMeetingReminderScheduler', () => {
     const clock = createDeterministicClock({
       initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-01T09:49:00.000Z')) * 1_000n,
     });
-    const onReminder = fn();
+    const onReminder = vi.fn();
     const scheduler = createMeetingReminderScheduler({clock, onReminder});
 
     scheduler.sync([createMeetingSeries()]);
@@ -191,7 +191,7 @@ describe('createMeetingReminderScheduler', () => {
     const clock = createDeterministicClock({
       initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-01T09:49:00.000Z')) * 1_000n,
     });
-    const onReminder = fn();
+    const onReminder = vi.fn();
     const scheduler = createMeetingReminderScheduler({clock, onReminder});
     const meeting = createMeetingSeries();
 
@@ -229,7 +229,7 @@ describe('createMeetingReminderScheduler', () => {
     const clock = createDeterministicClock({
       initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-01T09:49:00.000Z')) * 1_000n,
     });
-    const onReminder = fn();
+    const onReminder = vi.fn();
     const scheduler = createMeetingReminderScheduler({clock, onReminder});
 
     scheduler.sync([createMeetingSeries()]);
@@ -243,7 +243,7 @@ describe('createMeetingReminderScheduler', () => {
     const clock = createDeterministicClock({
       initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-01T09:49:00.000Z')) * 1_000n,
     });
-    const onReminder = fn();
+    const onReminder = vi.fn();
     const scheduler = createMeetingReminderScheduler({clock, onReminder});
 
     scheduler.sync([createMeetingSeries()]);
@@ -284,7 +284,7 @@ describe('createMeetingReminderScheduler', () => {
     const clock = createDeterministicClock({
       initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-01T10:00:00.000Z')) * 1_000n,
     });
-    const onReminder = fn();
+    const onReminder = vi.fn();
     const scheduler = createMeetingReminderScheduler({clock, onReminder});
 
     scheduler.sync([

@@ -20,7 +20,7 @@
 import '@testing-library/jest-dom';
 import userEvent from '@testing-library/user-event';
 import {renderHook} from '@testing-library/react';
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {act} from 'react';
 import {noop} from 'noop-esm';
 
@@ -158,8 +158,8 @@ describe('useConversationFocus', () => {
 
   it('does not intercept Tab while resetting the roving focus candidate', () => {
     const conversations = [createConversation('first'), createConversation('second')];
-    const focusConversation = fn();
-    const preventDefault = fn();
+    const focusConversation = vi.fn();
+    const preventDefault = vi.fn();
     const {result} = renderHook(() => {
       return useConversationFocus(conversations, '', focusConversation);
     });
@@ -178,10 +178,10 @@ describe('useConversationFocus', () => {
 
   it('does not trap focus when the next conversation is not mounted', () => {
     const conversations = [createConversation('first'), createConversation('second')];
-    const focusConversation = fn(() => {
+    const focusConversation = vi.fn(() => {
       return false;
     });
-    const preventDefault = fn();
+    const preventDefault = vi.fn();
     const {result} = renderHook(() => {
       return useConversationFocus(conversations, '', focusConversation);
     });
@@ -197,10 +197,10 @@ describe('useConversationFocus', () => {
 
   it('keeps the current tab stop while focus is queued for a virtualized conversation', () => {
     const conversations = [createConversation('first'), createConversation('second')];
-    const focusConversation = fn(() => {
+    const focusConversation = vi.fn(() => {
       return 'pending' as const;
     });
-    const preventDefault = fn();
+    const preventDefault = vi.fn();
     const {result} = renderHook(() => {
       return useConversationFocus(conversations, '', focusConversation);
     });

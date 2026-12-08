@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {CONVERSATION_EVENT} from '../../apiClient/event/conversationEvent';
 import {GenericMessageType} from '../../core/conversation/genericMessageType';
@@ -120,7 +120,7 @@ describe('CryptographyMapper', () => {
   const coreMock = {
     service: {
       asset: {
-        decryptAsset: fn(payload => {
+        decryptAsset: vi.fn(payload => {
           return Promise.resolve(payload.cipherText);
         }),
       },

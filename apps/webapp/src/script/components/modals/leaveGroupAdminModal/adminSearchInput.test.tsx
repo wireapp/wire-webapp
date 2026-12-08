@@ -19,7 +19,7 @@
 
 import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {User} from '../../../repositories/entity/user/user';
 import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
@@ -41,8 +41,8 @@ describe('AdminSearchInput', () => {
           clearContent={false}
           eligibleUsers={[eligibleUser]}
           selectedUser={null}
-          onClearContentChange={fn()}
-          onUserSelect={fn()}
+          onClearContentChange={vi.fn()}
+          onUserSelect={vi.fn()}
         />
       </ThemeProvider>,
     );

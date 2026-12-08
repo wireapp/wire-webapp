@@ -21,7 +21,7 @@ import type {FunctionComponent} from 'react';
 
 import {matchers} from '@emotion/jest';
 import {fireEvent, render} from '@testing-library/react';
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {RangeInput, RangeInputProps} from './rangeInput';
 
@@ -39,7 +39,7 @@ const getDefaultProps = (): DefaultRangeInputProps => {
     label: 'Zoom',
     minValueLabel: '-',
     maxValueLabel: '+',
-    onChange: fn(),
+    onChange: vi.fn(),
     value: 0,
     min: 1,
     max: 3,

@@ -18,7 +18,7 @@
  */
 
 import {act, fireEvent, render, screen} from '@testing-library/react';
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import {RootProvider} from '../../../../rootProvider';
 import {createRootContextValueForTest} from '../../../../testSupport/rootContextTestSupport';
@@ -48,7 +48,7 @@ function createPropertiesRepositoryForTest(): PropertiesRepository {
         },
       },
     },
-    savePreference: fn(),
+    savePreference: vi.fn(),
   } as unknown as PropertiesRepository;
 }
 
@@ -59,15 +59,15 @@ type RenderCallOptionsResult = {
 function renderCallOptions(options: RenderCallOptions = {}): RenderCallOptionsResult {
   const {hasActiveCall = false, agcPreference = false} = options;
   const constraintsHandler = {
-    getAgcPreference: fn(() => {
+    getAgcPreference: vi.fn(() => {
       return agcPreference;
     }),
-    setAgcPreference: fn(),
+    setAgcPreference: vi.fn(),
   } as unknown as MediaConstraintsHandler;
   const propertiesRepository = createPropertiesRepositoryForTest();
   const refreshAudioInput =
     options.refreshAudioInput ??
-    fn(async (): Promise<MediaStream> => {
+    vi.fn(async (): Promise<MediaStream> => {
       return {} as MediaStream;
     });
   render(
@@ -132,7 +132,7 @@ describe('CallOptions', () => {
   });
 
   it('handles audio input refresh failures after AGC changes', async () => {
-    const refreshAudioInput = fn(async (): Promise<MediaStream> => {
+    const refreshAudioInput = vi.fn(async (): Promise<MediaStream> => {
       throw new Error('refresh failed');
     });
 

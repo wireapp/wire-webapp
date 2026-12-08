@@ -20,7 +20,7 @@
 import {act, renderHook} from '@testing-library/react';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import type {Virtualizer} from '@tanstack/react-virtual';
-import {fn as fnForTest, type MockedFunction} from '@vitest/spy';
+import {vi, type MockedFunction} from 'vitest';
 
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 
@@ -61,20 +61,24 @@ function renderUseLoadMessagesForTest(options: Partial<UseLoadMessagesHookOption
   newestMessage.timestamp(1);
   conversation.messages_unordered([newestMessage]);
   conversation.last_event_timestamp(2);
-  const getPrecedingMessages = fnForTest<
-    (
-      ...invocationArguments: Parameters<ConversationRepository['getPrecedingMessages']>
-    ) => ReturnType<ConversationRepository['getPrecedingMessages']>
-  >().mockResolvedValue([]);
-  const getSubsequentMessages = fnForTest<
-    (
-      ...invocationArguments: Parameters<ConversationRepository['getSubsequentMessages']>
-    ) => ReturnType<ConversationRepository['getSubsequentMessages']>
-  >().mockResolvedValue([]);
+  const getPrecedingMessages = vi
+    .fn<
+      (
+        ...invocationArguments: Parameters<ConversationRepository['getPrecedingMessages']>
+      ) => ReturnType<ConversationRepository['getPrecedingMessages']>
+    >()
+    .mockResolvedValue([]);
+  const getSubsequentMessages = vi
+    .fn<
+      (
+        ...invocationArguments: Parameters<ConversationRepository['getSubsequentMessages']>
+      ) => ReturnType<ConversationRepository['getSubsequentMessages']>
+    >()
+    .mockResolvedValue([]);
   const conversationRepository = {getPrecedingMessages, getSubsequentMessages} as unknown as ConversationRepository;
   const parentElement = document.createElement('div');
   const virtualItems = [{index: 0}];
-  const measure = fnForTest<(...invocationArguments: []) => void>();
+  const measure = vi.fn<(...invocationArguments: []) => void>();
   const virtualizer = {
     measure,
     getVirtualItems: () => {

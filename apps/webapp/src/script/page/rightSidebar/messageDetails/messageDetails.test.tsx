@@ -18,7 +18,7 @@
  */
 
 import {render, waitFor} from '@testing-library/react';
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import {QualifiedId} from '../../../apiClient/user/qualifiedId';
 
@@ -58,7 +58,7 @@ type GetDefaultParamsResult = {
 const getDefaultParams = (showReactions: boolean = false): GetDefaultParamsResult => {
   return {
     conversationRepository,
-    onClose: fn(),
+    onClose: vi.fn(),
     searchRepository,
     showReactions,
     teamRepository: {
@@ -69,7 +69,7 @@ const getDefaultParams = (showReactions: boolean = false): GetDefaultParamsResul
         return false;
       },
     } as unknown as TeamRepository,
-    updateEntity: fn(),
+    updateEntity: vi.fn(),
   };
 };
 
@@ -97,7 +97,7 @@ describe('MessageDetails', () => {
     message.timestamp(timestamp);
     message.user(user);
 
-    const findUsersByIds = fn((ids: QualifiedId[]) => {
+    const findUsersByIds = vi.fn((ids: QualifiedId[]) => {
       return ids.map(id => {
         return new User(id.id, 'test-domain.mock', translateForTest);
       });

@@ -18,7 +18,7 @@
  */
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {createLowPrecisionTaskScheduler} from './lowPrecisionTaskScheduler';
@@ -38,10 +38,10 @@ function createLowPrecisionTaskSchedulerForTest(): {
 describe('LowPrecisionTaskScheduler', () => {
   it("task won't run again after it was executed previously", async () => {
     const {clock, scheduler} = createLowPrecisionTaskSchedulerForTest();
-    const mockedTask = fn(() => {
+    const mockedTask = vi.fn(() => {
       return Promise.resolve('hello task');
     });
-    const reportUnexpectedBackgroundError = fn<(error: unknown) => void>();
+    const reportUnexpectedBackgroundError = vi.fn<(error: unknown) => void>();
     const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: reportUnexpectedBackgroundError});
 
     scheduler.addTask({
@@ -62,10 +62,10 @@ describe('LowPrecisionTaskScheduler', () => {
 
   it('adds single task to schedule and runs it after given delay', async () => {
     const {clock, scheduler} = createLowPrecisionTaskSchedulerForTest();
-    const mockedTask = fn(() => {
+    const mockedTask = vi.fn(() => {
       return Promise.resolve('hello task');
     });
-    const reportUnexpectedBackgroundError = fn<(error: unknown) => void>();
+    const reportUnexpectedBackgroundError = vi.fn<(error: unknown) => void>();
     const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: reportUnexpectedBackgroundError});
 
     scheduler.addTask({
@@ -87,7 +87,7 @@ describe('LowPrecisionTaskScheduler', () => {
   it('reports scheduled task failures', async () => {
     const {clock, scheduler} = createLowPrecisionTaskSchedulerForTest();
     const taskError = new Error('Low precision task failed');
-    const reportError = fn<(error: unknown) => void>();
+    const reportError = vi.fn<(error: unknown) => void>();
     const errorReportingInvoker = createFireAndForgetInvoker({reportError});
 
     scheduler.addTask({
@@ -110,9 +110,9 @@ describe('LowPrecisionTaskScheduler', () => {
   it('reports synchronous failures and defers later due tasks until the next interval tick', async () => {
     const {clock, scheduler} = createLowPrecisionTaskSchedulerForTest();
     const taskError = new Error('Synchronous low precision task failed');
-    const reportError = fn<(error: unknown) => void>();
+    const reportError = vi.fn<(error: unknown) => void>();
     const errorReportingInvoker = createFireAndForgetInvoker({reportError});
-    const laterTask = fn();
+    const laterTask = vi.fn();
 
     scheduler.addTask({
       fireAndForgetInvoker: errorReportingInvoker,
@@ -149,9 +149,9 @@ describe('LowPrecisionTaskScheduler', () => {
   it('continues the interval tick after a rejected task thenable', async () => {
     const {clock, scheduler} = createLowPrecisionTaskSchedulerForTest();
     const taskError = new Error('Rejected low precision task failed');
-    const reportError = fn<(error: unknown) => void>();
+    const reportError = vi.fn<(error: unknown) => void>();
     const errorReportingInvoker = createFireAndForgetInvoker({reportError});
-    const laterTask = fn();
+    const laterTask = vi.fn();
     const taskCompletion: PromiseLike<never> = {
       then(onFulfilled, onRejected) {
         return Promise.reject(taskError).then(onFulfilled, onRejected);
@@ -186,9 +186,9 @@ describe('LowPrecisionTaskScheduler', () => {
 
   it('adds multiple tasks to schedule and runs it after given delay', async () => {
     const {clock, scheduler} = createLowPrecisionTaskSchedulerForTest();
-    const mockedTask1 = fn().mockReturnValue(Promise.resolve('hello task 1'));
-    const mockedTask2 = fn().mockReturnValue(Promise.resolve('hello task 2'));
-    const reportUnexpectedBackgroundError = fn<(error: unknown) => void>();
+    const mockedTask1 = vi.fn().mockReturnValue(Promise.resolve('hello task 1'));
+    const mockedTask2 = vi.fn().mockReturnValue(Promise.resolve('hello task 2'));
+    const reportUnexpectedBackgroundError = vi.fn<(error: unknown) => void>();
     const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: reportUnexpectedBackgroundError});
 
     scheduler.addTask({
@@ -220,8 +220,8 @@ describe('LowPrecisionTaskScheduler', () => {
 
   it('adding a task with the same delay and key should overwrite the previous task', async () => {
     const {clock, scheduler} = createLowPrecisionTaskSchedulerForTest();
-    const mockedTask1 = fn().mockReturnValue(Promise.resolve('hello task 1'));
-    const reportUnexpectedBackgroundError = fn<(error: unknown) => void>();
+    const mockedTask1 = vi.fn().mockReturnValue(Promise.resolve('hello task 1'));
+    const reportUnexpectedBackgroundError = vi.fn<(error: unknown) => void>();
     const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: reportUnexpectedBackgroundError});
 
     scheduler.addTask({
@@ -253,9 +253,9 @@ describe('LowPrecisionTaskScheduler', () => {
 
   it('cancels tasks', async () => {
     const {clock, scheduler} = createLowPrecisionTaskSchedulerForTest();
-    const mockedTask3 = fn().mockReturnValue(Promise.resolve('hello task 3'));
-    const mockedTask4 = fn().mockReturnValue(Promise.resolve('hello task 4'));
-    const reportUnexpectedBackgroundError = fn<(error: unknown) => void>();
+    const mockedTask3 = vi.fn().mockReturnValue(Promise.resolve('hello task 3'));
+    const mockedTask4 = vi.fn().mockReturnValue(Promise.resolve('hello task 4'));
+    const reportUnexpectedBackgroundError = vi.fn<(error: unknown) => void>();
     const fireAndForgetInvoker = createFireAndForgetInvoker({reportError: reportUnexpectedBackgroundError});
 
     scheduler.addTask({

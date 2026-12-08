@@ -34,7 +34,7 @@ import {
   createRootProviderWrapperForTest,
 } from '../../page/testSupport/rootContextTestSupport';
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {FileFullscreenModal} from './fileFullscreenModal';
 
@@ -67,7 +67,7 @@ describe('FileFullscreenModal - File Version Restore', () => {
   const defaultProps = {
     id: 'test-file-id',
     isOpen: true,
-    onClose: fn(),
+    onClose: vi.fn(),
     fileName: 'document',
     fileExtension: 'csv',
     fileUrl: 'https://example.com/file.csv',

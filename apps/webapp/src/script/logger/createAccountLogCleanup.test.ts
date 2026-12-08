@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {Maybe} from 'true-myth';
 
 import type {QualifiedId} from '../apiClient/user/qualifiedId';
@@ -30,13 +30,13 @@ function createDependencies(): Parameters<typeof createAccountLogCleanup>[0] {
   return {
     isElectron: false,
     persistence: Maybe.nothing(),
-    hashQualifiedId: fn(async () => {
+    hashQualifiedId: vi.fn(async () => {
       return 'a'.repeat(64);
     }),
-    getDirectory: fn(async (): Promise<LogDirectory> => {
+    getDirectory: vi.fn(async (): Promise<LogDirectory> => {
       throw {name: 'NotFoundError'};
     }),
-    reportFailure: fn(),
+    reportFailure: vi.fn(),
   };
 }
 
@@ -58,7 +58,7 @@ describe('account log cleanup', () => {
         files.delete(name);
       },
     });
-    const getDirectory = fn(async () => {
+    const getDirectory = vi.fn(async () => {
       return directory;
     });
     await createAccountLogCleanup({...dependencies, getDirectory})(Maybe.just(qualifiedAccountIdentityFactory.build()));
@@ -70,7 +70,7 @@ describe('account log cleanup', () => {
 
   it('never touches browser storage or persistence in Electron', async () => {
     const dependencies = createDependencies();
-    const dispose = fn();
+    const dispose = vi.fn();
     await createAccountLogCleanup({...dependencies, isElectron: true, persistence: Maybe.just({dispose})})(
       Maybe.just(qualifiedAccountIdentityFactory.build()),
     );
@@ -92,7 +92,7 @@ describe('account log cleanup', () => {
 
   it('reports storage failures without rejecting logout', async () => {
     const dependencies = createDependencies();
-    const getDirectory = fn(async (): Promise<never> => {
+    const getDirectory = vi.fn(async (): Promise<never> => {
       throw new Error('Sensitive storage error');
     });
     await expect(

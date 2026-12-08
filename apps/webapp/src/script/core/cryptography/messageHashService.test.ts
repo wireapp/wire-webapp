@@ -17,7 +17,7 @@
  *
  */
 
-import {spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {AvailableMessageContent, MessageHashService} from './messageHashService';
 
@@ -34,8 +34,8 @@ describe('MessageHashService', () => {
         getTextBytes: MessageHashService['getTextBytes'];
         getLocationBytes: MessageHashService['getLocationBytes'];
       };
-      const getTextBytes = spyOn(byteReaders, 'getTextBytes');
-      const getLocationBytes = spyOn(byteReaders, 'getLocationBytes');
+      const getTextBytes = vi.spyOn(byteReaders, 'getTextBytes');
+      const getLocationBytes = vi.spyOn(byteReaders, 'getLocationBytes');
 
       messageHashService.getHash();
 

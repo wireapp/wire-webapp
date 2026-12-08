@@ -16,7 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {Maybe, Result} from 'true-myth';
 
 import type {ApplicationLogDownload} from './applicationLogDownload';
@@ -24,13 +24,13 @@ import {selectApplicationLogDownload} from './selectApplicationLogDownload';
 
 describe('application log download selection', () => {
   it('selects the native export capability in Desktop', async () => {
-    const nativeDownload = fn(async () => {
+    const nativeDownload = vi.fn(async () => {
       return 'saved' as const;
     });
-    const readDesktopCapability = fn(() => {
+    const readDesktopCapability = vi.fn(() => {
       return {version: 1 as const, download: nativeDownload};
     });
-    const browserDownload = fn<(...mockArguments: []) => ReturnType<ApplicationLogDownload>>();
+    const browserDownload = vi.fn<(...mockArguments: []) => ReturnType<ApplicationLogDownload>>();
     const selectedDownload = selectApplicationLogDownload({
       isElectron: true,
       browserDownload: Maybe.just(browserDownload),
@@ -48,8 +48,8 @@ describe('application log download selection', () => {
   });
 
   it('does not read the Desktop capability in a browser', () => {
-    const browserDownload = fn<(...mockArguments: []) => ReturnType<ApplicationLogDownload>>();
-    const readDesktopCapability = fn(() => {
+    const browserDownload = vi.fn<(...mockArguments: []) => ReturnType<ApplicationLogDownload>>();
+    const readDesktopCapability = vi.fn(() => {
       throw new Error('Desktop capability must not be read in a browser');
     });
 
@@ -63,10 +63,10 @@ describe('application log download selection', () => {
     expect(readDesktopCapability).not.toHaveBeenCalled();
   });
 
-  it.each([undefined, null, {}, {version: 2, download: fn()}, {version: 1, download: 'not callable'}])(
+  it.each([undefined, null, {}, {version: 2, download: vi.fn()}, {version: 1, download: 'not callable'}])(
     'hides the Desktop settings action for an invalid capability: %p',
     capability => {
-      const browserDownload = fn<(...mockArguments: []) => ReturnType<ApplicationLogDownload>>();
+      const browserDownload = vi.fn<(...mockArguments: []) => ReturnType<ApplicationLogDownload>>();
       const selectedDownload = selectApplicationLogDownload({
         isElectron: true,
         browserDownload: Maybe.just(browserDownload),
@@ -80,7 +80,7 @@ describe('application log download selection', () => {
   );
 
   it('rejects unsupported versions before reading the download getter', () => {
-    const readDownload = fn();
+    const readDownload = vi.fn();
     const desktopCapability = Object.defineProperty({version: 2}, 'download', {get: readDownload});
     const selectedDownload = selectApplicationLogDownload({
       isElectron: true,
@@ -107,8 +107,8 @@ describe('application log download selection', () => {
   });
 
   it.each([
-    Object.setPrototypeOf({download: fn()}, {version: 1}),
-    Object.setPrototypeOf({version: 1}, {download: fn()}),
+    Object.setPrototypeOf({download: vi.fn()}, {version: 1}),
+    Object.setPrototypeOf({version: 1}, {download: vi.fn()}),
   ])('hides the Desktop settings action when a capability field is inherited', capability => {
     const selectedDownload = selectApplicationLogDownload({
       isElectron: true,
@@ -141,7 +141,7 @@ describe('application log download selection', () => {
   it('reads the capability download getter once and preserves its receiver', async () => {
     let downloadGetterReadCount = 0;
     const desktopCapabilityReceiver = {version: 1 as const};
-    const nativeDownload = fn(function (this: typeof desktopCapabilityReceiver): Promise<'saved'> {
+    const nativeDownload = vi.fn(function (this: typeof desktopCapabilityReceiver): Promise<'saved'> {
       expect(this).toBe(desktopCapabilityReceiver);
 
       return Promise.resolve('saved');

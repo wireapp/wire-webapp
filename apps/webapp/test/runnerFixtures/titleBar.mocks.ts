@@ -17,18 +17,18 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 type VitestMockingApi = typeof import('vitest').vi;
 
 const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: VitestMockingApi}).vi;
 
 function createCallAlertMock(): {
-  readonly useCallAlertState: () => {readonly showStartedCallAlert: ReturnType<typeof fn>};
+  readonly useCallAlertState: () => {readonly showStartedCallAlert: ReturnType<typeof vi.fn>};
 } {
   return {
     useCallAlertState: () => {
-      return {showStartedCallAlert: fn()};
+      return {showStartedCallAlert: vi.fn()};
     },
   };
 }

@@ -20,7 +20,7 @@
 import {act} from 'react';
 import {cleanup, render, fireEvent} from '@testing-library/react';
 import {isNull} from '@sindresorhus/is';
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {ProteusErrors} from '../../../core/messagingProtocols/proteus/proteusService/decryptionErrorGenerator/decryptionErrorGenerator';
 
 import en from '../../../../i18n/en-US.json';
@@ -96,7 +96,7 @@ describe('DecryptErrorMessage', () => {
     withTranslationStrings(en, () => {
       const props = {
         message: createError(ProteusErrors.InvalidMessage),
-        onClickResetSession: fn(),
+        onClickResetSession: vi.fn(),
       };
 
       const {container} = render(<DecryptErrorMessage {...props} />, {
@@ -115,7 +115,7 @@ describe('DecryptErrorMessage', () => {
     withTranslationStrings(en, () => {
       const props = {
         message: createError(ProteusErrors.RemoteIdentityChanged),
-        onClickResetSession: fn(),
+        onClickResetSession: vi.fn(),
       };
 
       const {container} = render(<DecryptErrorMessage {...props} />, {
@@ -139,7 +139,7 @@ describe('DecryptErrorMessage', () => {
       () => {
         const props = {
           message: createError(ProteusErrors.InvalidMessage),
-          onClickResetSession: fn(),
+          onClickResetSession: vi.fn(),
         };
 
         const {container} = render(<DecryptErrorMessage {...props} />, {
@@ -158,7 +158,7 @@ describe('DecryptErrorMessage', () => {
     withTranslationStrings(en, () => {
       const props = {
         message: createError(ProteusErrors.InvalidMessage, 'R&D <Test>'),
-        onClickResetSession: fn(),
+        onClickResetSession: vi.fn(),
       };
 
       const {container} = render(<DecryptErrorMessage {...props} />, {
@@ -178,7 +178,7 @@ describe('DecryptErrorMessage', () => {
     withTranslationStrings(en, () => {
       const props = {
         message: createError(ProteusErrors.InvalidMessage, '[highlight]Alice[/highlight]'),
-        onClickResetSession: fn(),
+        onClickResetSession: vi.fn(),
       };
 
       const {container} = render(<DecryptErrorMessage {...props} />, {
@@ -207,7 +207,7 @@ describe('DecryptErrorMessage', () => {
       () => {
         const props = {
           message: createError(ProteusErrors.InvalidMessage),
-          onClickResetSession: fn(),
+          onClickResetSession: vi.fn(),
         };
 
         const {container} = render(<DecryptErrorMessage {...props} />, {
@@ -231,7 +231,7 @@ describe('DecryptErrorMessage', () => {
       () => {
         const props = {
           message: createError(ProteusErrors.InvalidMessage, '[highlight]Alice[/highlight]'),
-          onClickResetSession: fn(),
+          onClickResetSession: vi.fn(),
         };
 
         const {container} = render(<DecryptErrorMessage {...props} />, {
@@ -258,7 +258,7 @@ describe('DecryptErrorMessage', () => {
       () => {
         const props = {
           message: createError(ProteusErrors.InvalidMessage),
-          onClickResetSession: fn(),
+          onClickResetSession: vi.fn(),
         };
 
         const {container} = render(<DecryptErrorMessage {...props} />, {
@@ -276,7 +276,7 @@ describe('DecryptErrorMessage', () => {
   it.each([0, Number.NaN])('preserves falsy numeric error code %s in the rendered output', errorCode => {
     const props = {
       message: createError(errorCode),
-      onClickResetSession: fn(),
+      onClickResetSession: vi.fn(),
     };
 
     const {container} = render(<DecryptErrorMessage {...props} />, {wrapper: rootProviderWrapper});
@@ -292,7 +292,7 @@ describe('DecryptErrorMessage', () => {
   it('shows "reset session" action when error is recoverable', async () => {
     const props = {
       message: createError(ProteusErrors.InvalidMessage),
-      onClickResetSession: fn(),
+      onClickResetSession: vi.fn(),
     };
 
     const {getByText} = render(<DecryptErrorMessage {...props} />, {wrapper: rootProviderWrapper});
@@ -305,7 +305,7 @@ describe('DecryptErrorMessage', () => {
   it('shows remote identity changed error if sender has changed identity', async () => {
     const props = {
       message: createError(ProteusErrors.RemoteIdentityChanged),
-      onClickResetSession: fn(),
+      onClickResetSession: vi.fn(),
     };
 
     const {getByText, queryByText} = render(<DecryptErrorMessage {...props} />, {wrapper: rootProviderWrapper});
@@ -318,7 +318,7 @@ describe('DecryptErrorMessage', () => {
     testTimerApi.useFakeTimers();
     const props = {
       message: createError(200),
-      onClickResetSession: fn(),
+      onClickResetSession: vi.fn(),
     };
 
     const {getByTestId, queryByTestId} = render(<DecryptErrorMessage {...props} />, {wrapper: rootProviderWrapper});

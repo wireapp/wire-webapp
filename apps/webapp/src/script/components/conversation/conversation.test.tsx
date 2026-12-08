@@ -19,7 +19,7 @@
 import {memo, useEffect, type ComponentProps, type ReactElement} from 'react';
 
 import {act, cleanup, fireEvent, render, within, type RenderResult} from '@testing-library/react';
-import {fn, spyOn, type MockInstance} from '@vitest/spy';
+import {vi, type MockInstance} from 'vitest';
 
 import {ConversationContent} from './conversation';
 import {ConversationCells} from './conversationCells/conversationCells';
@@ -109,10 +109,10 @@ describe('Conversation', () => {
       createExecutingFireAndForgetInvokerForTest(),
     );
     const conversationRepository = {
-      sendTypingStart: fn(),
-      sendTypingStop: fn(),
+      sendTypingStart: vi.fn(),
+      sendTypingStop: vi.fn(),
     } as unknown as ConversationRepository;
-    const messageRepository = {sendReadReceipt: fn()} as unknown as MessageRepository;
+    const messageRepository = {sendReadReceipt: vi.fn()} as unknown as MessageRepository;
 
     repositories = {
       asset: new AssetRepository(),
@@ -129,7 +129,7 @@ describe('Conversation', () => {
         },
       },
       storage: storageRepository,
-      user: {getUsersByIdsFromDb: fn()},
+      user: {getUsersByIdsFromDb: vi.fn()},
     } as unknown as ViewModelRepositories;
     mainViewModel = {
       actions: {},
@@ -137,7 +137,7 @@ describe('Conversation', () => {
       content: {conversationRepository, repositories},
     } as unknown as MainViewModel;
     const config = Config.getConfig();
-    configSpy = spyOn(Config, 'getConfig').mockReturnValue({
+    configSpy = vi.spyOn(Config, 'getConfig').mockReturnValue({
       ...config,
       FEATURE: {...config.FEATURE, ENABLE_CELLS: true},
     });
@@ -209,8 +209,8 @@ describe('Conversation', () => {
           MessageListWrapper: LoadedMessageList,
           TitleBar: EmptyTitleBar,
         }}
-        openRightSidebar={fn()}
-        reloadApp={fn()}
+        openRightSidebar={vi.fn()}
+        reloadApp={vi.fn()}
         selfUser={selfUser}
         teamState={teamState}
       />,

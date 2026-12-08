@@ -19,7 +19,7 @@
 
 import 'fake-indexeddb/auto';
 
-import {clearAllMocks} from '@vitest/spy';
+import {vi} from 'vitest';
 
 function createLocalStorage(): Storage {
   const entries = new Map<string, string>();
@@ -52,7 +52,7 @@ function createLocalStorage(): Storage {
 }
 
 beforeEach(() => {
-  clearAllMocks();
+  vi.clearAllMocks();
 });
 
 Object.defineProperty(globalThis, 'localStorage', {

@@ -17,7 +17,7 @@
  *
  */
 
-import {clearAllMocks, fn, resetAllMocks, spyOn as spyOnForTest} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {RECEIPT_MODE} from '../../apiClient/conversation/data/conversationReceiptModeUpdateData';
 import {USER_EVENT, UserUpdateEvent} from '../../apiClient/event/userEvent';
@@ -175,7 +175,7 @@ describe('UserRepository', () => {
     describe('Data usage permissions', () => {
       it('syncs the "Send anonymous data" preference through WebSocket events', async () => {
         const [, {propertyRepository}] = await buildUserRepository(translateForTest);
-        const setPropertyMock = spyOnForTest(propertyRepository, 'setProperty').mockReturnValue(undefined);
+        const setPropertyMock = vi.spyOn(propertyRepository, 'setProperty').mockReturnValue(undefined);
         const turnOnErrorReporting = {
           key: 'webapp',
           type: 'user.properties-set',
@@ -215,11 +215,11 @@ describe('UserRepository', () => {
 
       it('syncs the "Receive newsletter" preference through WebSocket events', async () => {
         const [userRepository, {propertyRepository}] = await buildUserRepository(translateForTest);
-        const setPropertyMock = spyOnForTest(propertyRepository, 'setProperty').mockReturnValue(undefined);
+        const setPropertyMock = vi.spyOn(propertyRepository, 'setProperty').mockReturnValue(undefined);
 
-        const deletePropertyMock = spyOnForTest(userRepository['propertyRepository'], 'deleteProperty').mockReturnValue(
-          undefined,
-        );
+        const deletePropertyMock = vi
+          .spyOn(userRepository['propertyRepository'], 'deleteProperty')
+          .mockReturnValue(undefined);
 
         const giveOnMarketingConsent = {
           key: PropertiesRepository.CONFIG.WIRE_MARKETING_CONSENT.key,
@@ -246,9 +246,9 @@ describe('UserRepository', () => {
     describe('Privacy', () => {
       it('syncs the "Read receipts" preference through WebSocket events', async () => {
         const [, {propertyRepository}] = await buildUserRepository(translateForTest);
-        const setPropertyMock = spyOnForTest(propertyRepository, 'setProperty').mockReturnValue(undefined);
+        const setPropertyMock = vi.spyOn(propertyRepository, 'setProperty').mockReturnValue(undefined);
 
-        const deletePropertyMock = spyOnForTest(propertyRepository, 'deleteProperty').mockReturnValue(undefined);
+        const deletePropertyMock = vi.spyOn(propertyRepository, 'deleteProperty').mockReturnValue(undefined);
 
         const turnOnReceiptMode = {
           key: PropertiesRepository.CONFIG.WIRE_RECEIPT_MODE.key,
@@ -296,7 +296,7 @@ describe('UserRepository', () => {
       });
 
       it('uses the injected translate function for local-only deleted users', async () => {
-        const translate = fn((translationKey: string) => {
+        const translate = vi.fn((translationKey: string) => {
           return `translated:${translationKey}`;
         });
         const [translatedRepository] = await buildUserRepository(translate);
@@ -314,8 +314,8 @@ describe('UserRepository', () => {
         const selfUser = new User('self', 'test.wire.link', translateForTest);
         const departedUser = generateAPIUser(undefined, {name: 'Former Member'});
         userState.self(selfUser);
-        spyOnForTest(userService, 'loadUserFromDb').mockResolvedValue(departedUser);
-        const backendUsersSpy = spyOnForTest(userService, 'getUsers');
+        vi.spyOn(userService, 'loadUserFromDb').mockResolvedValue(departedUser);
+        const backendUsersSpy = vi.spyOn(userService, 'getUsers');
 
         const users = await userRepository.getUsersByIdsFromDb([requireValueForTest(departedUser.qualified_id)]);
 
@@ -339,7 +339,7 @@ describe('UserRepository', () => {
           name: 'Second Former Member',
         } as UserRecord;
         userState.self(selfUser);
-        spyOnForTest(userService, 'loadUserFromDb')
+        vi.spyOn(userService, 'loadUserFromDb')
           .mockResolvedValueOnce(firstSparseUserRecord)
           .mockResolvedValueOnce(secondSparseUserRecord);
 
@@ -367,7 +367,7 @@ describe('UserRepository', () => {
         const selfUser = new User('self', 'local.test', translateForTest);
         const requestedUserId = {id: 'departed-user', domain: 'remote.test'};
         userState.self(selfUser);
-        spyOnForTest(userService, 'loadUserFromDb').mockResolvedValue(undefined);
+        vi.spyOn(userService, 'loadUserFromDb').mockResolvedValue(undefined);
 
         const [deletedUser] = await userRepository.getUsersByIdsFromDb([requestedUserId]);
 
@@ -412,8 +412,8 @@ describe('UserRepository', () => {
 
       beforeEach(async () => {
         [userRepository, {userState, userService}] = await buildUserRepository(translateForTest);
-        resetAllMocks();
-        spyOnForTest(userService, 'loadUsersFromDb').mockResolvedValue(localUsers);
+        vi.resetAllMocks();
+        vi.spyOn(userService, 'loadUsersFromDb').mockResolvedValue(localUsers);
         const selfUser = new User('self', '', translateForTest);
         selfUser.isMe = true;
         userState.self(selfUser);
@@ -424,7 +424,7 @@ describe('UserRepository', () => {
         const newUsers = [generateAPIUser(undefined, {assets: []}), generateAPIUser(undefined, {assets: []})];
         const users = [...localUsers, ...newUsers];
         const connections = createConnections(users);
-        const fetchUserSpy = spyOnForTest(userService, 'getUsers').mockResolvedValue({found: users});
+        const fetchUserSpy = vi.spyOn(userService, 'getUsers').mockResolvedValue({found: users});
 
         await userRepository.loadUsers(new User('self', '', translateForTest), connections, [], []);
 
@@ -440,7 +440,7 @@ describe('UserRepository', () => {
         const newUsers = [generateAPIUser(undefined, {assets: []}), generateAPIUser(undefined, {assets: []})];
         const users = [...localUsers, ...newUsers];
         const connections = createConnections(users);
-        spyOnForTest(userService, 'getUsers').mockResolvedValue({found: users});
+        vi.spyOn(userService, 'getUsers').mockResolvedValue({found: users});
 
         await userRepository.loadUsers(new User('self', '', translateForTest), connections, [], []);
 
@@ -471,8 +471,8 @@ describe('UserRepository', () => {
           },
         ];
 
-        spyOnForTest(userRepository['userService'], 'loadUsersFromDb').mockResolvedValue(partialUsers as any);
-        const fetchUserSpy = spyOnForTest(userService, 'getUsers').mockResolvedValue({found: localUsers});
+        vi.spyOn(userRepository['userService'], 'loadUsersFromDb').mockResolvedValue(partialUsers as any);
+        const fetchUserSpy = vi.spyOn(userService, 'getUsers').mockResolvedValue({found: localUsers});
 
         await userRepository.loadUsers(new User('self', '', translateForTest), connections, [], []);
 
@@ -501,7 +501,7 @@ describe('UserRepository', () => {
           [entities.user.jane_roe.id]: [plain_client],
         };
 
-        spyOnForTest(clientRepository, 'getAllClientsFromDb').mockResolvedValue(recipients);
+        vi.spyOn(clientRepository, 'getAllClientsFromDb').mockResolvedValue(recipients);
 
         return userRepository.assignAllClients().then(() => {
           expect(clientRepository.getAllClientsFromDb).toHaveBeenCalled();
@@ -520,7 +520,7 @@ describe('UserRepository', () => {
         const expectedUsername = 'john_doe';
         const notFoundError = new Error('not found') as any;
         notFoundError.response = {status: HTTP_STATUS.NOT_FOUND};
-        spyOnForTest(userService, 'checkUserHandle').mockRejectedValue(notFoundError);
+        vi.spyOn(userService, 'checkUserHandle').mockRejectedValue(notFoundError);
 
         const actualUsername = await userRepository.verifyUserHandle(expectedUsername);
         expect(actualUsername).toBe(expectedUsername);
@@ -529,7 +529,7 @@ describe('UserRepository', () => {
       it('rejects when username is taken', async () => {
         const [userRepository, {userService}] = await buildUserRepository(translateForTest);
         const username = 'john_doe';
-        spyOnForTest(userService, 'checkUserHandle').mockResolvedValue(undefined);
+        vi.spyOn(userService, 'checkUserHandle').mockResolvedValue(undefined);
 
         await expect(userRepository.verifyUserHandle(username)).rejects.toMatchObject({
           message: 'User related backend request failure',
@@ -548,7 +548,7 @@ describe('UserRepository', () => {
       user.isMe = true;
       userRepository['saveUser'](user);
 
-      spyOnForTest(userService, 'getUsers').mockResolvedValue({found: [entities.user.jane_roe]});
+      vi.spyOn(userService, 'getUsers').mockResolvedValue({found: [entities.user.jane_roe]});
 
       expect(userRepository.findUserById(user.qualifiedId)?.name()).toBe('initial name');
       await Promise.all(await userRepository.refreshUsers([user.qualifiedId]));
@@ -569,13 +569,13 @@ describe('UserRepository', () => {
       userState.users(localUsers);
 
       const fetchCompletion = Promise.withResolvers<Awaited<ReturnType<UserService['getUsers']>>>();
-      const getUsers = spyOnForTest(userService, 'getUsers').mockReturnValue(fetchCompletion.promise);
+      const getUsers = vi.spyOn(userService, 'getUsers').mockReturnValue(fetchCompletion.promise);
       const firstUpdateCompletion = Promise.withResolvers<void>();
       const secondUpdateCompletion = Promise.withResolvers<void>();
       const updateCompletions = [firstUpdateCompletion, secondUpdateCompletion];
       const bothUserUpdatesStarted = Promise.withResolvers<void>();
       let updateCount = 0;
-      const updateUser = spyOnForTest(userService, 'updateUser').mockImplementation(() => {
+      const updateUser = vi.spyOn(userService, 'updateUser').mockImplementation(() => {
         const updateCompletion = updateCompletions.at(updateCount);
         updateCount += 1;
 
@@ -619,7 +619,7 @@ describe('UserRepository', () => {
 
   describe('supportedProtocols', () => {
     afterEach(() => {
-      clearAllMocks();
+      vi.clearAllMocks();
     });
 
     it("should update user's supportedProtocols", async () => {
@@ -666,7 +666,7 @@ describe('UserRepository', () => {
         },
       };
 
-      spyOnForTest(userRepository, 'emit');
+      vi.spyOn(userRepository, 'emit');
       const source = EventRepository.SOURCE.WEB_SOCKET;
 
       await userRepository['onUserEvent'](userUpdateEvent, source);
@@ -699,7 +699,7 @@ describe('UserRepository', () => {
         },
       };
 
-      spyOnForTest(userRepository, 'emit');
+      vi.spyOn(userRepository, 'emit');
       const source = EventRepository.SOURCE.WEB_SOCKET;
 
       await userRepository['onUserEvent'](userUpdateEvent, source);
@@ -727,7 +727,7 @@ describe('UserRepository', () => {
         },
       };
 
-      spyOnForTest(userRepository, 'emit');
+      vi.spyOn(userRepository, 'emit');
       const source = EventRepository.SOURCE.WEB_SOCKET;
 
       await userRepository['onUserEvent'](userUpdateEvent, source);

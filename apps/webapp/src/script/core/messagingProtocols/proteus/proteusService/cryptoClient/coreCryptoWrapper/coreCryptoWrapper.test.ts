@@ -16,7 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {deleteDB, openDB} from 'idb';
@@ -83,22 +83,22 @@ describe('CoreCryptoWrapper initialization', () => {
 
   it('preserves the database after a failed open so migration can be retried', async () => {
     const databaseOpenCause = new Error('Opaque database open failure');
-    const database = {uniffiDestroy: fn()} as unknown as Database;
-    const coreCrypto = {uniffiDestroy: fn()} as unknown as CoreCrypto;
+    const database = {uniffiDestroy: vi.fn()} as unknown as Database;
+    const coreCrypto = {uniffiDestroy: vi.fn()} as unknown as CoreCrypto;
     const databaseKey = {} as DatabaseKey;
-    const openDatabase = fn().mockRejectedValueOnce(databaseOpenCause).mockResolvedValueOnce(database);
+    const openDatabase = vi.fn().mockRejectedValueOnce(databaseOpenCause).mockResolvedValueOnce(database);
     const runtime = {
-      configureLogging: fn(),
-      createCoreCrypto: fn().mockReturnValue(coreCrypto),
-      createDatabaseKey: fn().mockReturnValue(databaseKey),
-      getVersion: fn().mockReturnValue('11.0.0'),
-      initializeWasm: fn().mockResolvedValue(undefined),
-      migrateDatabaseKey: fn().mockResolvedValue(undefined),
+      configureLogging: vi.fn(),
+      createCoreCrypto: vi.fn().mockReturnValue(coreCrypto),
+      createDatabaseKey: vi.fn().mockReturnValue(databaseKey),
+      getVersion: vi.fn().mockReturnValue('11.0.0'),
+      initializeWasm: vi.fn().mockResolvedValue(undefined),
+      migrateDatabaseKey: vi.fn().mockResolvedValue(undefined),
       openDatabase,
     };
-    const generateSecretKey = fn(async (_keyId: string, keySize: 16 | 32) => {
+    const generateSecretKey = vi.fn(async (_keyId: string, keySize: 16 | 32) => {
       return {
-        deleteKey: fn().mockResolvedValue(undefined),
+        deleteKey: vi.fn().mockResolvedValue(undefined),
         freshlyGenerated: false,
         key: new Uint8Array(keySize),
       };
@@ -106,7 +106,7 @@ describe('CoreCryptoWrapper initialization', () => {
     const build = (): ReturnType<typeof buildClient> => {
       return buildClient(
         storeEngine,
-        {clock, generateSecretKey, nbPrekeys: 100, onNewPrekeys: fn()},
+        {clock, generateSecretKey, nbPrekeys: 100, onNewPrekeys: vi.fn()},
         {enabled: true, wasmFilePath: ''},
         runtime,
       );
@@ -131,19 +131,20 @@ describe('CoreCryptoWrapper initialization', () => {
   it('reopens the same database and stored key after releasing the previous handles', async () => {
     const operations: string[] = [];
     const firstDatabase = {
-      uniffiDestroy: fn(() => {
+      uniffiDestroy: vi.fn(() => {
         operations.push('destroy first database');
       }),
     } as unknown as Database;
-    const secondDatabase = {uniffiDestroy: fn()} as unknown as Database;
+    const secondDatabase = {uniffiDestroy: vi.fn()} as unknown as Database;
     const firstCoreCrypto = {
-      uniffiDestroy: fn(() => {
+      uniffiDestroy: vi.fn(() => {
         operations.push('destroy first CoreCrypto');
       }),
     } as unknown as CoreCrypto;
-    const secondCoreCrypto = {uniffiDestroy: fn()} as unknown as CoreCrypto;
+    const secondCoreCrypto = {uniffiDestroy: vi.fn()} as unknown as CoreCrypto;
     const databaseKey = {} as DatabaseKey;
-    const openDatabase = fn()
+    const openDatabase = vi
+      .fn()
       .mockImplementationOnce(async () => {
         operations.push('open first database');
         return firstDatabase;
@@ -152,20 +153,20 @@ describe('CoreCryptoWrapper initialization', () => {
         operations.push('open second database');
         return secondDatabase;
       });
-    const createDatabaseKey = fn().mockReturnValue(databaseKey);
+    const createDatabaseKey = vi.fn().mockReturnValue(databaseKey);
     const runtime = {
-      configureLogging: fn(),
-      createCoreCrypto: fn().mockReturnValueOnce(firstCoreCrypto).mockReturnValueOnce(secondCoreCrypto),
+      configureLogging: vi.fn(),
+      createCoreCrypto: vi.fn().mockReturnValueOnce(firstCoreCrypto).mockReturnValueOnce(secondCoreCrypto),
       createDatabaseKey,
-      getVersion: fn().mockReturnValue('11.0.0'),
-      initializeWasm: fn().mockResolvedValue(undefined),
-      migrateDatabaseKey: fn().mockResolvedValue(undefined),
+      getVersion: vi.fn().mockReturnValue('11.0.0'),
+      initializeWasm: vi.fn().mockResolvedValue(undefined),
+      migrateDatabaseKey: vi.fn().mockResolvedValue(undefined),
       openDatabase,
     };
     const storedDatabaseKey = new Uint8Array(32).fill(7);
-    const generateSecretKey = fn(async (keyId: string, keySize: 16 | 32) => {
+    const generateSecretKey = vi.fn(async (keyId: string, keySize: 16 | 32) => {
       return {
-        deleteKey: fn().mockResolvedValue(undefined),
+        deleteKey: vi.fn().mockResolvedValue(undefined),
         freshlyGenerated: false,
         key: keyId === 'corecrypto-key-v2' ? storedDatabaseKey : new Uint8Array(keySize),
       };
@@ -173,7 +174,7 @@ describe('CoreCryptoWrapper initialization', () => {
     const build = (): ReturnType<typeof buildClient> => {
       return buildClient(
         storeEngine,
-        {clock, generateSecretKey, nbPrekeys: 100, onNewPrekeys: fn()},
+        {clock, generateSecretKey, nbPrekeys: 100, onNewPrekeys: vi.fn()},
         {enabled: true, wasmFilePath: ''},
         runtime,
       );

@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';
 
 import assert from 'node:assert';
@@ -94,9 +94,9 @@ const createNotifierWithFakeNotificationApi = (
 ): CreateNotifierWithFakeNotificationApiResult => {
   const requests: SystemNotificationRequest[] = [];
   const closedTags: string[] = [];
-  const logger = {info: fn(), warn: fn()};
-  const openMeetingsList = fn();
-  const openMeetingPrep = fn();
+  const logger = {info: vi.fn(), warn: vi.fn()};
+  const openMeetingsList = vi.fn();
+  const openMeetingPrep = vi.fn();
 
   const notifier = createMeetingReminderOsNotifier({
     notificationApi: {

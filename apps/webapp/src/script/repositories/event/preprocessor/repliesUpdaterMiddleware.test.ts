@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, restoreAllMocks, spyOn, type Mocked} from '@vitest/spy';
+import {vi, type Mocked} from 'vitest';
 
 import {Conversation} from '../../entity/conversation';
 import {User} from '../../entity/user/user';
@@ -42,12 +42,12 @@ function buildRepliesUpdaterMiddleware(): readonly [
   {readonly eventService: Mocked<EventService>},
 ] {
   const eventService = {
-    loadEvent: fn((): never[] => {
+    loadEvent: vi.fn((): never[] => {
       return [];
     }),
-    loadEventsReplyingToMessage: fn(),
-    loadReplacingEvent: fn(),
-    replaceEvent: fn(),
+    loadEventsReplyingToMessage: vi.fn(),
+    loadReplacingEvent: vi.fn(),
+    replaceEvent: vi.fn(),
   } as unknown as Mocked<EventService>;
 
   return [new RepliesUpdaterMiddleware(eventService), {eventService}] as const;
@@ -59,7 +59,7 @@ describe('QuotedMessageMiddleware', () => {
 
   afterEach(() => {
     testTimerApi.useRealTimers();
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   const conversation = new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
@@ -95,9 +95,9 @@ describe('QuotedMessageMiddleware', () => {
         createMessageAddEvent({dataOverrides: {quote: {message_id: originalMessage.id} as any}}),
         createMessageAddEvent({dataOverrides: {quote: {message_id: originalMessage.id} as any}}),
       ] as unknown as EventRecord[];
-      spyOn(eventService, 'loadEvent').mockReturnValue(Promise.resolve(originalMessage));
-      spyOn(eventService, 'loadEventsReplyingToMessage').mockReturnValue(Promise.resolve(replies));
-      spyOn(eventService, 'replaceEvent').mockImplementation(async eventRecord => {
+      vi.spyOn(eventService, 'loadEvent').mockReturnValue(Promise.resolve(originalMessage));
+      vi.spyOn(eventService, 'loadEventsReplyingToMessage').mockReturnValue(Promise.resolve(replies));
+      vi.spyOn(eventService, 'replaceEvent').mockImplementation(async eventRecord => {
         return eventRecord;
       });
 
@@ -166,9 +166,9 @@ describe('QuotedMessageMiddleware', () => {
           dataOverrides: {text: {content: '', quote: {message_id: originalMessage.id} as any}},
         }),
       ] as unknown as EventRecord[];
-      spyOn(eventService, 'loadEvent').mockReturnValue(Promise.resolve(originalMessage));
-      spyOn(eventService, 'loadEventsReplyingToMessage').mockReturnValue(Promise.resolve(replies));
-      spyOn(eventService, 'replaceEvent').mockImplementation(async eventRecord => {
+      vi.spyOn(eventService, 'loadEvent').mockReturnValue(Promise.resolve(originalMessage));
+      vi.spyOn(eventService, 'loadEventsReplyingToMessage').mockReturnValue(Promise.resolve(replies));
+      vi.spyOn(eventService, 'replaceEvent').mockImplementation(async eventRecord => {
         return eventRecord;
       });
 

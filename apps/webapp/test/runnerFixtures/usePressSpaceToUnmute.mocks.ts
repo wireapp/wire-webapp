@@ -16,7 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 type VitestMockingApi = typeof import('vitest').vi;
 
@@ -25,23 +25,23 @@ const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: Vites
 if (typeof jest !== 'undefined') {
   jest.doMock('../../src/script/hooks/useKeyPressAndHold/useKeyPressAndHold', () => {
     return {
-      useKeyPressAndHold: fn(),
+      useKeyPressAndHold: vi.fn(),
     };
   });
 
   jest.doMock('../../src/script/components/appNotification/appNotification', () => {
     return {
-      useAppNotification: fn(),
+      useAppNotification: vi.fn(),
     };
   });
 
   jest.doMock('../../src/script/hooks/useActiveWindow', () => {
     return {
       useActiveWindowState: {
-        getState: fn().mockReturnValue({
+        getState: vi.fn().mockReturnValue({
           activeWindow: {
-            addEventListener: fn(),
-            removeEventListener: fn(),
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
           } as unknown as Window,
         }),
       },
@@ -50,23 +50,23 @@ if (typeof jest !== 'undefined') {
 } else if (vitestMockingApi !== undefined) {
   vitestMockingApi.doMock('../../src/script/hooks/useKeyPressAndHold/useKeyPressAndHold', () => {
     return {
-      useKeyPressAndHold: fn(),
+      useKeyPressAndHold: vi.fn(),
     };
   });
 
   vitestMockingApi.doMock('../../src/script/components/appNotification/appNotification', () => {
     return {
-      useAppNotification: fn(),
+      useAppNotification: vi.fn(),
     };
   });
 
   vitestMockingApi.doMock('../../src/script/hooks/useActiveWindow', () => {
     return {
       useActiveWindowState: {
-        getState: fn().mockReturnValue({
+        getState: vi.fn().mockReturnValue({
           activeWindow: {
-            addEventListener: fn(),
-            removeEventListener: fn(),
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
           } as unknown as Window,
         }),
       },

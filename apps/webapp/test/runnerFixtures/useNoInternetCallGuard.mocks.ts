@@ -17,8 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
-import type {Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import {TYPE} from '../../src/script/viewModel/warningsContainer/warningsTypes';
 
@@ -27,16 +26,16 @@ type VitestMockingApi = typeof import('vitest').vi;
 const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: VitestMockingApi}).vi;
 
 function createWarningsStateMock(): {readonly useWarningsState: Mock<() => TYPE[]>} {
-  return {useWarningsState: fn<() => TYPE[]>()};
+  return {useWarningsState: vi.fn<() => TYPE[]>()};
 }
 
 function createPrimaryModalMock(): {
   readonly PrimaryModal: {
     readonly type: {readonly ACKNOWLEDGE: string};
-    readonly show: ReturnType<typeof fn>;
+    readonly show: ReturnType<typeof vi.fn>;
   };
 } {
-  return {PrimaryModal: {type: {ACKNOWLEDGE: 'ACKNOWLEDGE'}, show: fn()}};
+  return {PrimaryModal: {type: {ACKNOWLEDGE: 'ACKNOWLEDGE'}, show: vi.fn()}};
 }
 
 if (typeof jest !== 'undefined') {

@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {container} from 'tsyringe';
@@ -55,7 +55,7 @@ describe('ConversationRepository safe* wrappers', () => {
   });
 
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
     container.clearInstances();
   });
 
@@ -63,7 +63,7 @@ describe('ConversationRepository safe* wrappers', () => {
     it('resolves to Ok when getConversationById succeeds', async () => {
       const conversation = _generateConversation();
       const conversationRepository = requireValueForTest(testFactory.conversation_repository);
-      spyOn(conversationRepository, 'getConversationById').mockResolvedValue(conversation);
+      vi.spyOn(conversationRepository, 'getConversationById').mockResolvedValue(conversation);
 
       const settled = await conversationRepository.safeGetConversationById(conversation.qualifiedId);
 
@@ -84,7 +84,7 @@ describe('ConversationRepository safe* wrappers', () => {
       const conversationId: QualifiedId = {id: 'missing', domain: 'wire.com'};
       const error = new Error('not found');
       const conversationRepository = requireValueForTest(testFactory.conversation_repository);
-      spyOn(conversationRepository, 'getConversationById').mockRejectedValue(error);
+      vi.spyOn(conversationRepository, 'getConversationById').mockRejectedValue(error);
 
       const settled = await conversationRepository.safeGetConversationById(conversationId);
 
@@ -108,8 +108,8 @@ describe('ConversationRepository safe* wrappers', () => {
       const selfUser = generateUser(undefined, {assets: []});
       const failedToAdd = [{users: [], backends: [], reason: AddUsersFailureReasons.UNREACHABLE_BACKENDS}];
       const conversationRepository = requireValueForTest(testFactory.conversation_repository);
-      spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
-      getConversationServiceForTest(conversationRepository).establishMLSGroupConversation = fn().mockResolvedValue({
+      vi.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      getConversationServiceForTest(conversationRepository).establishMLSGroupConversation = vi.fn().mockResolvedValue({
         failedToAdd,
       });
 
@@ -137,9 +137,10 @@ describe('ConversationRepository safe* wrappers', () => {
       const selfUser = generateUser(undefined, {assets: []});
       const error = new Error('MLS commit failed');
       const conversationRepository = requireValueForTest(testFactory.conversation_repository);
-      spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
-      getConversationServiceForTest(conversationRepository).establishMLSGroupConversation =
-        fn().mockRejectedValue(error);
+      vi.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      getConversationServiceForTest(conversationRepository).establishMLSGroupConversation = vi
+        .fn()
+        .mockRejectedValue(error);
 
       const settled = await conversationRepository.establishMeetingConversation({
         groupId: 'group-id',
@@ -168,7 +169,7 @@ describe('ConversationRepository safe* wrappers', () => {
       const user = generateUser(undefined, {assets: []});
       const failedToAdd = [{users: [], backends: [], reason: AddUsersFailureReasons.UNREACHABLE_BACKENDS}];
       const conversationRepository = requireValueForTest(testFactory.conversation_repository);
-      getConversationServiceForTest(conversationRepository).addUsersToMLSConversation = fn().mockResolvedValue({
+      getConversationServiceForTest(conversationRepository).addUsersToMLSConversation = vi.fn().mockResolvedValue({
         failedToAdd,
       });
 
@@ -196,7 +197,7 @@ describe('ConversationRepository safe* wrappers', () => {
       const conversation = _generateConversation();
       conversation.groupId = 'group-id';
       const conversationRepository = requireValueForTest(testFactory.conversation_repository);
-      getConversationServiceForTest(conversationRepository).addUsersToMLSConversation = fn();
+      getConversationServiceForTest(conversationRepository).addUsersToMLSConversation = vi.fn();
 
       const settled = await conversationRepository.safeAddUsers(conversation, []);
 
@@ -220,7 +221,9 @@ describe('ConversationRepository safe* wrappers', () => {
       const user = generateUser(undefined, {assets: []});
       const error = new Error('MLS commit failed');
       const conversationRepository = requireValueForTest(testFactory.conversation_repository);
-      getConversationServiceForTest(conversationRepository).addUsersToMLSConversation = fn().mockRejectedValue(error);
+      getConversationServiceForTest(conversationRepository).addUsersToMLSConversation = vi
+        .fn()
+        .mockRejectedValue(error);
 
       const settled = await conversationRepository.safeAddUsers(conversation, [user]);
 

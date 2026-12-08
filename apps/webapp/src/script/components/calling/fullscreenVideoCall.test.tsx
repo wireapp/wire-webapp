@@ -1,6 +1,6 @@
 import '../../../../test/runnerFixtures/fullscreenVideoCall.mocks';
 
-import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {setStrings, setLocale, translate} from '../../util/localizerUtil/translate';
 import {observable} from 'knockout';
@@ -72,7 +72,7 @@ describe('connection statistics integration', () => {
   describe('fullscreenVideoCall', () => {
     const createProps = (): FullscreenVideoCallProps => {
       const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
-      spyOn(conversation, 'supportsVideoCall').mockReturnValue(true);
+      vi.spyOn(conversation, 'supportsVideoCall').mockReturnValue(true);
       const selfUser = new User('', '', translateForTest);
       selfUser.isMe = true;
       const call = new Call(
@@ -114,7 +114,7 @@ describe('connection statistics integration', () => {
       act(() => {
         testTimerApi.runOnlyPendingTimers();
       });
-      restoreAllMocks();
+      vi.restoreAllMocks();
       testTimerApi.useRealTimers();
     });
 
@@ -182,7 +182,7 @@ describe('connection statistics integration', () => {
       useMatchMediaMock.mockImplementation(mediaQuery => {
         return mediaQuery === QUERY.desktop;
       });
-      const setMaximizedSpy = fn();
+      const setMaximizedSpy = vi.fn();
       const props = createProps();
       props.setMaximizedParticipant = setMaximizedSpy;
       props.setActiveCallViewTab = noop;
@@ -226,8 +226,8 @@ describe('connection statistics integration', () => {
         cancelable: true,
       });
 
-      const preventDefaultSpy = spyOn(event, 'preventDefault');
-      const stopPropagationSpy = spyOn(event, 'stopPropagation');
+      const preventDefaultSpy = vi.spyOn(event, 'preventDefault');
+      const stopPropagationSpy = vi.spyOn(event, 'stopPropagation');
 
       act(() => {
         wrapper.dispatchEvent(event);
@@ -253,8 +253,8 @@ describe('connection statistics integration', () => {
         cancelable: true,
       });
 
-      const preventDefaultSpy = spyOn(event, 'preventDefault');
-      const stopPropagationSpy = spyOn(event, 'stopPropagation');
+      const preventDefaultSpy = vi.spyOn(event, 'preventDefault');
+      const stopPropagationSpy = vi.spyOn(event, 'stopPropagation');
 
       act(() => {
         wrapper.dispatchEvent(event);

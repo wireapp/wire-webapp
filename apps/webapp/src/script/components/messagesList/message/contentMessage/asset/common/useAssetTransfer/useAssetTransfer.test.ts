@@ -18,7 +18,7 @@
  */
 
 import {act, renderHook, waitFor} from '@testing-library/react';
-import {clearAllMocks, fn, spyOn, type Mocked} from '@vitest/spy';
+import {vi, type Mocked} from 'vitest';
 import ko from 'knockout';
 
 import {AssetRemoteData} from '../../../../../../../repositories/assets/assetRemoteData';
@@ -32,14 +32,14 @@ import {createUuid} from '../../../../../../../util/uuid';
 import {useAssetTransfer} from './useAssetTransfer';
 
 const assetRepository = {
-  getUploadProgress: fn().mockReturnValue(
+  getUploadProgress: vi.fn().mockReturnValue(
     ko.pureComputed(() => {
       return 0;
     }),
   ),
-  load: fn().mockResolvedValue(new Blob([], {type: 'image/png'})),
-  cancelUpload: fn(),
-  downloadFile: fn().mockResolvedValue(undefined),
+  load: vi.fn().mockResolvedValue(new Blob([], {type: 'image/png'})),
+  cancelUpload: vi.fn(),
+  downloadFile: vi.fn().mockResolvedValue(undefined),
 } as unknown as Mocked<AssetRepository>;
 
 describe('useAssetTransfer', () => {
@@ -51,7 +51,7 @@ describe('useAssetTransfer', () => {
   });
 
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
     assetRepository.getUploadProgress.mockReturnValue(
       ko.pureComputed(() => {
         return 0;
@@ -62,8 +62,8 @@ describe('useAssetTransfer', () => {
 
   describe('getAssetUrl', () => {
     beforeAll(() => {
-      spyOn(window.URL, 'createObjectURL').mockReturnValue('assetUrl');
-      spyOn(window.URL, 'revokeObjectURL').mockReturnValue(undefined);
+      vi.spyOn(window.URL, 'createObjectURL').mockReturnValue('assetUrl');
+      vi.spyOn(window.URL, 'revokeObjectURL').mockReturnValue(undefined);
     });
 
     it('should return the asset url', async () => {
@@ -142,14 +142,14 @@ describe('useAssetTransfer', () => {
 
     it('should return a new getAssetUrl reference when assetRepository changes', () => {
       const otherAssetRepository = {
-        getUploadProgress: fn().mockReturnValue(
+        getUploadProgress: vi.fn().mockReturnValue(
           ko.pureComputed(() => {
             return 0;
           }),
         ),
-        load: fn().mockResolvedValue(new Blob([], {type: 'image/png'})),
-        cancelUpload: fn(),
-        downloadFile: fn().mockResolvedValue(undefined),
+        load: vi.fn().mockResolvedValue(new Blob([], {type: 'image/png'})),
+        cancelUpload: vi.fn(),
+        downloadFile: vi.fn().mockResolvedValue(undefined),
       } as unknown as Mocked<AssetRepository>;
 
       const {result, rerender} = renderHook(
@@ -272,7 +272,7 @@ describe('useAssetTransfer', () => {
     it('should indicate uploaded state', () => {
       const fileAsset = new FileAsset();
       fileAsset.status(AssetTransferState.UPLOADED);
-      spyOn(message, 'getFirstAsset').mockReturnValue(fileAsset);
+      vi.spyOn(message, 'getFirstAsset').mockReturnValue(fileAsset);
       assetRepository.getUploadProgress.mockReturnValue(
         ko.pureComputed(() => {
           return -1;
@@ -290,7 +290,7 @@ describe('useAssetTransfer', () => {
     it('should indicate downloading state', () => {
       const fileAsset = new FileAsset();
       fileAsset.status(AssetTransferState.DOWNLOADING);
-      spyOn(message, 'getFirstAsset').mockReturnValue(fileAsset);
+      vi.spyOn(message, 'getFirstAsset').mockReturnValue(fileAsset);
       assetRepository.getUploadProgress.mockReturnValue(
         ko.pureComputed(() => {
           return -1;
@@ -308,7 +308,7 @@ describe('useAssetTransfer', () => {
     it('should indicate pending upload state', () => {
       const fileAsset = new FileAsset();
       fileAsset.status(AssetTransferState.UPLOAD_PENDING);
-      spyOn(message, 'getFirstAsset').mockReturnValue(fileAsset);
+      vi.spyOn(message, 'getFirstAsset').mockReturnValue(fileAsset);
       assetRepository.getUploadProgress.mockReturnValue(
         ko.pureComputed(() => {
           return -1;

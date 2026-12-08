@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {container} from 'tsyringe';
 
 import {DebugUtil} from './debugUtil';
@@ -50,7 +50,7 @@ describe('DebugUtil MLS event dropping', () => {
       translateForTest,
     );
     conversation.groupId = 'group-id';
-    const handleEvent = fn(async () => {
+    const handleEvent = vi.fn(async () => {
       return {status: 'unhandled' as const};
     });
     const conversationService = {handleEvent} as unknown as ConversationService;
@@ -60,7 +60,7 @@ describe('DebugUtil MLS event dropping', () => {
     core.service = {...core.service, notification} as NonNullable<Core['service']>;
     conversationState.activeConversation(conversation);
     const debug = new DebugUtil({} as ViewModelRepositories);
-    const displayedTargets = fn();
+    const displayedTargets = vi.fn();
     const subscription = debug.ignoredMLSConversation.subscribe(displayedTargets);
     const event = {
       type: CONVERSATION_EVENT.MLS_WELCOME_MESSAGE as const,

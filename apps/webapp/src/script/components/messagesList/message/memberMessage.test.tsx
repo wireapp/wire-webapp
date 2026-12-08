@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, resetAllMocks} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import '../../../../../test/runnerFixtures/memberMessage.mocks';
 
@@ -104,9 +104,9 @@ const baseProps = {
   hasReadReceiptsTurnedOn: false,
   isSelfDeletingMessagesOff: false,
   isSelfTemporaryGuest: false,
-  onClickCancelRequest: fn(),
-  onClickInvitePeople: fn(),
-  onClickParticipants: fn(),
+  onClickCancelRequest: vi.fn(),
+  onClickInvitePeople: vi.fn(),
+  onClickParticipants: vi.fn(),
   shouldShowInvitePeople: false,
   conversationName: 'group 1',
   isCellsConversation: false,
@@ -115,7 +115,7 @@ const baseProps = {
 
 describe('MemberMessage', () => {
   beforeEach(() => {
-    resetAllMocks();
+    vi.resetAllMocks();
   });
 
   it('shows connected message', async () => {

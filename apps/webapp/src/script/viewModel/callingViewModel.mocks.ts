@@ -18,7 +18,7 @@
  */
 
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
-import {fn, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {amplify} from 'amplify';
 import ko from 'knockout';
 import {container} from 'tsyringe';
@@ -52,35 +52,35 @@ export function disposeCallingViewModelSubscriptionsForTest(): void {
 }
 
 export const mockCallingRepository = {
-  startCall: fn(),
-  answerCall: fn(),
-  findCall: fn(),
-  onIncomingCall: fn(),
-  onRequestClientsCallback: fn(),
-  onRequestNewEpochCallback: fn(),
-  onCallParticipantChangedCallback: fn(),
-  onCallClosed: fn(),
-  leaveCall: fn(),
-  rejectCall: fn(),
-  toggleScreenshare: fn().mockResolvedValue(undefined),
-  setEpochInfo: fn(),
+  startCall: vi.fn(),
+  answerCall: vi.fn(),
+  findCall: vi.fn(),
+  onIncomingCall: vi.fn(),
+  onRequestClientsCallback: vi.fn(),
+  onRequestNewEpochCallback: vi.fn(),
+  onCallParticipantChangedCallback: vi.fn(),
+  onCallClosed: vi.fn(),
+  leaveCall: vi.fn(),
+  rejectCall: vi.fn(),
+  toggleScreenshare: vi.fn().mockResolvedValue(undefined),
+  setEpochInfo: vi.fn(),
   supportsConferenceCalling: true,
 } as unknown as CallingRepository;
 
 export const mockAudioRepository = {
-  loop: fn().mockResolvedValue(undefined),
-  stop: fn(),
+  loop: vi.fn().mockResolvedValue(undefined),
+  stop: vi.fn(),
 } as unknown as AudioRepository;
 
 export const mockMediaDevicesHandler = {
-  initializeMediaDevices: fn(() => {
+  initializeMediaDevices: vi.fn(() => {
     return Promise.resolve();
   }),
-  getScreenSources: fn().mockResolvedValue([]),
+  getScreenSources: vi.fn().mockResolvedValue([]),
 } as unknown as MediaDevicesHandler;
 
 export const mockMediaStreamHandler = {
-  selectScreenToShare: fn(async (showScreenSelection: () => Promise<void>) => {
+  selectScreenToShare: vi.fn(async (showScreenSelection: () => Promise<void>) => {
     await showScreenSelection();
   }),
 } as unknown as MediaStreamHandler;
@@ -98,7 +98,7 @@ export function buildCallingViewModel(
   fireAndForgetInvoker: FireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest(),
 ): readonly [CallingViewModel, {readonly core: Core; readonly fireAndForgetInvoker: FireAndForgetInvoker}] {
   const mockCore = container.resolve(Core);
-  const subscriptionSpy = spyOn(amplify, 'subscribe');
+  const subscriptionSpy = vi.spyOn(amplify, 'subscribe');
 
   try {
     const callingViewModel = new CallingViewModel(

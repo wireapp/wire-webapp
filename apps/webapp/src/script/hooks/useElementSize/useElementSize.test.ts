@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, restoreAllMocks, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import {createElement, type ReactElement} from 'react';
 
@@ -34,8 +34,8 @@ describe('useElementSize', () => {
   let originalResizeObserverDescriptor: PropertyDescriptor | undefined;
 
   beforeEach(() => {
-    mockObserve = fn();
-    mockDisconnect = fn();
+    mockObserve = vi.fn();
+    mockDisconnect = vi.fn();
     observerCallback = noop;
 
     originalResizeObserverDescriptor = Object.getOwnPropertyDescriptor(window, 'ResizeObserver');
@@ -46,12 +46,12 @@ describe('useElementSize', () => {
       }
       observe = mockObserve;
       disconnect = mockDisconnect;
-      unobserve = fn();
+      unobserve = vi.fn();
     } as unknown as typeof window.ResizeObserver;
   });
 
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
 
     if (originalResizeObserverDescriptor === undefined) {
       Reflect.deleteProperty(window, 'ResizeObserver');

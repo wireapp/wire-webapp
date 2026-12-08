@@ -18,7 +18,7 @@
  */
 
 import {render, fireEvent} from '@testing-library/react';
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {THEME_ID} from '../../uiKit/identity/theme/theme';
 import {StyledApp} from '../../uiKit/layout/styledApp/styledApp';
@@ -57,7 +57,7 @@ describe('InfoToggle', () => {
       isChecked: false,
       isDisabled: false,
       name: 'example',
-      setIsChecked: fn(),
+      setIsChecked: vi.fn(),
     };
 
     const {queryByText, rerender} = render(

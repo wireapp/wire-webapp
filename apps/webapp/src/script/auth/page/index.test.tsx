@@ -20,8 +20,7 @@
 import '../../../../test/runnerFixtures/index.mocks';
 
 import {act, waitFor} from '@testing-library/react';
-import {clearAllMocks, fn, restoreAllMocks, spyOn} from '@vitest/spy';
-import type {Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 import {Navigate} from 'react-router';
 import {Maybe, task} from 'true-myth';
 import {container} from 'tsyringe';
@@ -64,8 +63,8 @@ describe('when visiting the index page', () => {
   let configSpy: Pick<Mock<() => ReturnType<typeof Config.getConfig>>, 'mockReturnValue'>;
 
   beforeEach(() => {
-    clearAllMocks();
-    configSpy = spyOn(Config, 'getConfig').mockReturnValue(
+    vi.clearAllMocks();
+    configSpy = vi.spyOn(Config, 'getConfig').mockReturnValue(
       createConfiguration({
         APP_BASE: 'https://app.wire.com',
         BACKEND_NAME: 'mybrand',
@@ -79,7 +78,7 @@ describe('when visiting the index page', () => {
   });
 
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
   it('shows the logo', () => {
     const {getByTestId} = mountComponent(<Index />, mockStoreFactory()(initialRootState));
@@ -96,11 +95,11 @@ describe('when visiting the index page', () => {
         ...configuration,
         FEATURE: {...configuration.FEATURE, ENABLE_AUTO_LOGIN: true},
       });
-      const getLocalClient = spyOn(container.resolve(Core), 'getLocalClient').mockReturnValue(
-        task.resolve(localClient),
-      );
-      const historyPush = spyOn(history, 'pushState');
-      const doInit = fn().mockResolvedValue(undefined);
+      const getLocalClient = vi
+        .spyOn(container.resolve(Core), 'getLocalClient')
+        .mockReturnValue(task.resolve(localClient));
+      const historyPush = vi.spyOn(history, 'pushState');
+      const doInit = vi.fn().mockResolvedValue(undefined);
       const IndexComponent = Index.WrappedComponent;
       const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
       const rootProviderWrapper = createRootProviderWrapperForTest(
@@ -176,7 +175,7 @@ describe('when visiting the index page', () => {
   });
 
   it('navigates to login page when clicking login button', async () => {
-    const historyPushSpy = spyOn(history, 'pushState');
+    const historyPushSpy = vi.spyOn(history, 'pushState');
 
     const {getByTestId} = mountComponent(<Index />, mockStoreFactory()(initialRootState));
 
@@ -201,7 +200,7 @@ describe('when visiting the index page', () => {
       }),
     );
 
-    const historyPushSpy = spyOn(history, 'pushState');
+    const historyPushSpy = vi.spyOn(history, 'pushState');
 
     const {getByTestId} = mountComponent(<Index />, mockStoreFactory()(initialRootState));
 
@@ -248,7 +247,7 @@ describe('when visiting the index page', () => {
     });
 
     it('show create account button and navigates to account type selection on click', async () => {
-      const historyPushSpy = spyOn(history, 'pushState');
+      const historyPushSpy = vi.spyOn(history, 'pushState');
 
       const {getByTestId} = mountComponent(<Index />, mockStoreFactory()(initialRootState));
 

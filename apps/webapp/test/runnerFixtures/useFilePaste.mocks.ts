@@ -16,8 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
-import {fn} from '@vitest/spy';
-import type {Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import type {formatLocale} from '../../src/script/util/timeUtil';
 import type {checkFileSharingPermission} from '../../src/script/components/conversation/utils/checkFileSharingPermission';
@@ -29,7 +28,7 @@ const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: Vites
 function createFileSharingPermissionMock(): {
   readonly checkFileSharingPermission: Mock<typeof checkFileSharingPermission>;
 } {
-  const checkFileSharingPermissionMock = fn<typeof checkFileSharingPermission>();
+  const checkFileSharingPermissionMock = vi.fn<typeof checkFileSharingPermission>();
   checkFileSharingPermissionMock.mockImplementation(callback => {
     return callback;
   });
@@ -40,7 +39,7 @@ function createFileSharingPermissionMock(): {
 }
 
 function createTimeUtilMock(): {readonly formatLocale: Mock<typeof formatLocale>} {
-  return {formatLocale: fn<typeof formatLocale>()};
+  return {formatLocale: vi.fn<typeof formatLocale>()};
 }
 
 if (typeof jest !== 'undefined') {

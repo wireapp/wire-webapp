@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 import {Blob as NodeBlob} from 'node:buffer';
 import {CompressionStream, DecompressionStream, ReadableStream, TransformStream, WritableStream} from 'node:stream/web';
 import {Maybe, Result} from 'true-myth';
@@ -105,8 +105,8 @@ function createDestination(): {
   readonly abort: Mock;
 } {
   const chunks: Uint8Array[] = [];
-  const close = fn();
-  const abort = fn();
+  const close = vi.fn();
+  const abort = vi.fn();
   const destination = new globalThis.WritableStream<Uint8Array>({
     write(chunk) {
       chunks.push(chunk.slice());
@@ -498,7 +498,7 @@ describe('streaming browser log export', () => {
     const storage = createStorage();
     const output = createDestination();
     const owner = output.destination.getWriter();
-    const getDirectory = fn(storage.getDirectory);
+    const getDirectory = vi.fn(storage.getDirectory);
     const result = await exportBrowserLogs({
       getDirectory,
       createArchive: zipArchiveModule.createBrowserLogZipArchive,
@@ -653,7 +653,7 @@ describe('streaming browser log export', () => {
     const cancellation = new AbortController();
     const outputBlocked = Promise.withResolvers<'output-blocked'>();
     const resumeOutput = Promise.withResolvers<void>();
-    const abort = fn();
+    const abort = vi.fn();
     let readChunks = 0;
     let readsAtBlockedWrite = 0;
     let closed = false;
@@ -724,8 +724,8 @@ describe('streaming browser log export', () => {
     const cancellation = new AbortController();
     const writeStarted = Promise.withResolvers<void>();
     const finishWrite = Promise.withResolvers<void>();
-    const abort = fn();
-    const close = fn();
+    const abort = vi.fn();
+    const close = vi.fn();
     const destination = new globalThis.WritableStream<Uint8Array>({
       async write() {
         writeStarted.resolve();
@@ -753,7 +753,7 @@ describe('streaming browser log export', () => {
   it('finishes successfully when cancellation arrives after destination commit has started', async () => {
     const storage = createStorage();
     const cancellation = new AbortController();
-    const abort = fn();
+    const abort = vi.fn();
     const chunks: Uint8Array[] = [];
     const destination = new globalThis.WritableStream<Uint8Array>({
       write(chunk) {
@@ -816,7 +816,7 @@ describe('streaming browser log export', () => {
     for (let sequence = 0; sequence < fileCount; sequence += 1) {
       storage.files.set(firstFilename.replace('-1.jsonl', `-${sequence}.jsonl`), createFile(''));
     }
-    const getFileHandle = fn(storage.directory.getFileHandle);
+    const getFileHandle = vi.fn(storage.directory.getFileHandle);
     const directory: BrowserLogExportDirectory = {
       ...storage.directory,
       async getDirectoryHandle() {

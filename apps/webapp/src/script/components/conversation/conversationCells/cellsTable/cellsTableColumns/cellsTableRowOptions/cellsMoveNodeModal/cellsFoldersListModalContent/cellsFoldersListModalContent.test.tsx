@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {toBeDisabled, toBeInTheDocument, toHaveAttribute, toHaveTextContent} from '@testing-library/jest-dom/matchers';
 import {fireEvent, render, screen, type RenderResult} from '@testing-library/react';
 
@@ -54,8 +54,8 @@ const renderContent = (
           status,
           shouldShowLoadingSpinner,
           currentPath: 'wire-cells-web',
-          handlePathChange: fn(),
-          onChangeModalContent: fn(),
+          handlePathChange: vi.fn(),
+          onChangeModalContent: vi.fn(),
           ...destinationSelection,
         }}
       />
@@ -111,7 +111,7 @@ describe('CellsFoldersListModalContent', () => {
   });
 
   it('supports destination selection while keeping source and current folders disabled', () => {
-    const onSelectDestination = fn();
+    const onSelectDestination = vi.fn();
     renderContent(
       'success',
       [

@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {usePrimaryModalState, removeCurrentModal} from '../../components/modals/primaryModal/primaryModalState';
 import {User} from '../entity/user/user';
@@ -32,8 +32,8 @@ import {TeamEntity} from '../team/teamEntity';
 import {TeamState} from '../team/teamState';
 import {FEATURE_STATUS} from '../../apiClient/team/feature/featureList.types';
 
-const mockCryptoPwhashStr = fn();
-const mockCryptoPwhashStrVerify = fn();
+const mockCryptoPwhashStr = vi.fn();
+const mockCryptoPwhashStrVerify = vi.fn();
 
 const createAppLockRepository = (translate: Translate, appLockState = new AppLockState()): AppLockRepository => {
   const userState = new UserState();
@@ -82,7 +82,7 @@ describe('AppLockRepository', () => {
   });
 
   it('uses the injected translate function for the disable confirmation modal copy', async () => {
-    const translate = fn((translationKey: string) => {
+    const translate = vi.fn((translationKey: string) => {
       return `translated:${translationKey}`;
     });
     const repository = createAppLockRepository(translate);

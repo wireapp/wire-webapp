@@ -18,7 +18,7 @@
  */
 
 import {render, screen, fireEvent} from '@testing-library/react';
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 import ko from 'knockout';
 
 import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
@@ -51,8 +51,8 @@ type GetDefaultParamsResult = {
 };
 const getDefaultParams = (): GetDefaultParamsResult => {
   return {
-    onClose: fn(),
-    onGoBack: fn(),
+    onClose: vi.fn(),
+    onGoBack: vi.fn(),
     repositories: {} as ViewModelRepositories,
   };
 };
@@ -79,7 +79,7 @@ describe('Notifications', () => {
   it('sets the correct new value on the ative conversation', () => {
     const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
     const conversationRepository = {
-      setNotificationState: fn(),
+      setNotificationState: vi.fn(),
     } as Partial<ConversationRepository>;
     const defaultProps = getDefaultParams();
     render(

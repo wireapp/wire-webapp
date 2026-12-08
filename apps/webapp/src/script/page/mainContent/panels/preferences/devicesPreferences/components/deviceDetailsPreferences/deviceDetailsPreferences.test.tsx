@@ -20,7 +20,7 @@
 import {act, render, waitFor} from '@testing-library/react';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {ClientEntity} from '../../../../../../../repositories/client/clientEntity';
 import {withTheme} from '../../../../../../../auth/util/test/testUtil';
@@ -48,12 +48,12 @@ describe('DeviceDetailsPreferences', () => {
   device.time = new Date().toISOString();
   const defaultParams = {
     device,
-    getFingerprint: fn().mockResolvedValue('00000000'),
-    getCertificate: fn().mockResolvedValue('00000000'),
-    onClose: fn(),
-    onRemove: fn(),
-    onResetSession: fn().mockResolvedValue(undefined),
-    onVerify: fn((_, isVerified) => {
+    getFingerprint: vi.fn().mockResolvedValue('00000000'),
+    getCertificate: vi.fn().mockResolvedValue('00000000'),
+    onClose: vi.fn(),
+    onRemove: vi.fn(),
+    onResetSession: vi.fn().mockResolvedValue(undefined),
+    onVerify: vi.fn((_, isVerified) => {
       return device.meta?.isVerified(isVerified);
     }),
   };

@@ -18,7 +18,7 @@
  */
 
 import {act, render, screen} from '@testing-library/react';
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {task} from 'true-myth';
 import {createStore, type StoreApi} from 'zustand/vanilla';
 
@@ -42,27 +42,27 @@ describe('MeetingsConversationTab', () => {
         isLoading: false,
         hasLoadError: false,
         loadMeetings,
-        scheduleMeeting: fn().mockReturnValue(task.resolve({failedToAdd: []})),
-        meetNowMeeting: fn().mockReturnValue(task.resolve({failedToAdd: []})),
-        updateMeeting: fn().mockReturnValue(task.resolve({failedToAdd: []})),
-        deleteMeetingForMe: fn().mockReturnValue(task.resolve(undefined)),
-        deleteMeetingForAll: fn().mockReturnValue(task.resolve(undefined)),
-        removeMeetingByQualifiedId: fn(),
-        syncMeetingByQualifiedId: fn(),
-        loadMeetingForEdit: fn(),
+        scheduleMeeting: vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+        meetNowMeeting: vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+        updateMeeting: vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+        deleteMeetingForMe: vi.fn().mockReturnValue(task.resolve(undefined)),
+        deleteMeetingForAll: vi.fn().mockReturnValue(task.resolve(undefined)),
+        removeMeetingByQualifiedId: vi.fn(),
+        syncMeetingByQualifiedId: vi.fn(),
+        loadMeetingForEdit: vi.fn(),
       };
     });
   }
 
   it('refreshes meetings when switching to the tab from another tab', async () => {
-    const loadMeetings = fn().mockResolvedValue(undefined);
+    const loadMeetings = vi.fn().mockResolvedValue(undefined);
     const meetingStore = createMeetingStoreForTest(loadMeetings);
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const rootContextValue = createRootContextValueForTest({
       fireAndForgetInvoker,
       translate: translateForTest,
     });
-    const onChangeTab = fn();
+    const onChangeTab = vi.fn();
 
     render(
       <StyledApp themeId={THEME_ID.DEFAULT}>
@@ -86,14 +86,14 @@ describe('MeetingsConversationTab', () => {
   });
 
   it('does not refresh meetings when the tab is already active', async () => {
-    const loadMeetings = fn().mockResolvedValue(undefined);
+    const loadMeetings = vi.fn().mockResolvedValue(undefined);
     const meetingStore = createMeetingStoreForTest(loadMeetings);
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const rootContextValue = createRootContextValueForTest({
       fireAndForgetInvoker,
       translate: translateForTest,
     });
-    const onChangeTab = fn();
+    const onChangeTab = vi.fn();
 
     render(
       <StyledApp themeId={THEME_ID.DEFAULT}>

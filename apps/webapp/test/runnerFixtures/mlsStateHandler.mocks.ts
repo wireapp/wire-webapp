@@ -17,9 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
-
-declare const vi: typeof import('vitest').vi;
+import {vi} from 'vitest';
 
 const modulePath = '../../src/script/e2eIdentity/e2eIdentityVerification';
 
@@ -27,8 +25,8 @@ if (typeof jest !== 'undefined') {
   jest.doMock(modulePath, () => {
     return {
       ...jest.requireActual(modulePath),
-      getActiveWireIdentity: fn(),
-      getConversationVerificationState: fn(),
+      getActiveWireIdentity: vi.fn(),
+      getConversationVerificationState: vi.fn(),
     };
   });
 } else {
@@ -38,8 +36,8 @@ if (typeof jest !== 'undefined') {
 
     return {
       ...originalModule,
-      getActiveWireIdentity: fn(),
-      getConversationVerificationState: fn(),
+      getActiveWireIdentity: vi.fn(),
+      getConversationVerificationState: vi.fn(),
     };
   });
 }

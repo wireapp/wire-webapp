@@ -1,4 +1,4 @@
-import {restoreAllMocks, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {toBeInTheDocument, toHaveAttribute, toHaveTextContent} from '@testing-library/jest-dom/matchers';
 import {setStrings, setLocale} from '../../util/localizerUtil/translate';
 import statsEnglish from '../../../i18n/en-US.json';
@@ -38,7 +38,7 @@ describe('connection statistics integration', () => {
       );
       const chart = screen.getByRole('img');
       if (!(chart instanceof SVGElement)) throw new Error('Expected an SVG chart');
-      spyOn(chart, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 240, 46));
+      vi.spyOn(chart, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 240, 46));
       return chart;
     };
 
@@ -99,7 +99,7 @@ describe('connection statistics integration', () => {
   });
 
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
     setLocale('en');
     setStrings({});
   });

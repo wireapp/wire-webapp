@@ -17,7 +17,7 @@
  *
  */
 
-import {spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {act, render} from '@testing-library/react';
 import {noop} from 'noop-esm';
 
@@ -44,8 +44,8 @@ describe('SelectText', () => {
       throw new Error('The browser did not provide a text selection');
     }
 
-    const removeAllRangesSpy = spyOn(selection, 'removeAllRanges').mockImplementation(noop);
-    const addRangeSpy = spyOn(selection, 'addRange').mockImplementation(noop);
+    const removeAllRangesSpy = vi.spyOn(selection, 'removeAllRanges').mockImplementation(noop);
+    const addRangeSpy = vi.spyOn(selection, 'addRange').mockImplementation(noop);
 
     try {
       act(() => {

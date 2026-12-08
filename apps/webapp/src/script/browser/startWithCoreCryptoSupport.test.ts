@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import type {CoreCryptoSupport} from './coreCryptoSupport';
 import {startWithCoreCryptoSupport} from './startWithCoreCryptoSupport';
 
@@ -25,10 +25,10 @@ describe('startWithCoreCryptoSupport', () => {
   it('waits for detection and starts with the detected capabilities without loading the upgrade UI', async () => {
     const probe = Promise.withResolvers<CoreCryptoSupport>();
     const support: CoreCryptoSupport = {missingFeatures: []};
-    const start = fn(async () => {
+    const start = vi.fn(async () => {
       return undefined;
     });
-    const showUnsupported = fn(async () => {
+    const showUnsupported = vi.fn(async () => {
       throw new Error('Upgrade UI must not be loaded');
     });
     const starting = startWithCoreCryptoSupport({
@@ -50,10 +50,10 @@ describe('startWithCoreCryptoSupport', () => {
   it('shows unsupported capabilities without importing the application and waits for the upgrade UI', async () => {
     const support: CoreCryptoSupport = {missingFeatures: ['JS Promise Integration']};
     const shown = Promise.withResolvers<void>();
-    const start = fn(async () => {
+    const start = vi.fn(async () => {
       throw new Error('CoreCrypto must not be imported');
     });
-    const showUnsupported = fn(() => {
+    const showUnsupported = vi.fn(() => {
       return shown.promise;
     });
     let completed = false;
@@ -78,8 +78,8 @@ describe('startWithCoreCryptoSupport', () => {
 
   it('does not start the application when detection fails', async () => {
     const error = new Error('Detection failed');
-    const start = fn();
-    const showUnsupported = fn();
+    const start = vi.fn();
+    const showUnsupported = vi.fn();
     await expect(
       startWithCoreCryptoSupport({
         detectSupport: async () => {

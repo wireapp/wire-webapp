@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 type VitestMockingApi = typeof import('vitest').vi;
 
@@ -25,9 +25,9 @@ const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: Vites
 
 function createOIDCServiceInstanceMock(): Record<string, unknown> {
   return {
-    clearProgress: fn(),
-    handleAuthentication: fn().mockResolvedValue({}),
-    handleSilentAuthentication: fn().mockResolvedValue({
+    clearProgress: vi.fn(),
+    handleAuthentication: vi.fn().mockResolvedValue({}),
+    handleSilentAuthentication: vi.fn().mockResolvedValue({
       id_token: 'ID_TOKEN',
       access_token: 'ACCESS_TOKEN',
       refresh_token: 'REFRESH_TOKEN  ',
@@ -39,8 +39,8 @@ function createOIDCServiceInstanceMock(): Record<string, unknown> {
 
 function createOIDCServiceModuleMock(): Record<string, unknown> {
   return {
-    OIDCService: fn(createOIDCServiceInstanceMock),
-    getOIDCServiceInstance: fn(),
+    OIDCService: vi.fn(createOIDCServiceInstanceMock),
+    getOIDCServiceInstance: vi.fn(),
   };
 }
 

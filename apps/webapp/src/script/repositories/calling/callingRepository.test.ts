@@ -17,14 +17,7 @@
  *
  */
 
-import {
-  fn as fnForTest,
-  restoreAllMocks,
-  spyOn as spyOnForTest,
-  type Mock,
-  type MockedFunction,
-  type MockInstance,
-} from '@vitest/spy';
+import {vi, type Mock, type MockedFunction, type MockInstance} from 'vitest';
 
 import {CONVERSATION_TYPE, GROUP_CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
@@ -148,7 +141,7 @@ function registerCallingRepositoryTestResourceCleanup(options: CallingRepository
     isCallingRepositoryTestActive = true;
     window.MediaStream = mediaStreamConstructorForTest;
     const originalSetInterval = globalThis.setInterval;
-    setIntervalSpy = spyOnForTest(globalThis, 'setInterval').mockImplementation((...invocationArguments) => {
+    setIntervalSpy = vi.spyOn(globalThis, 'setInterval').mockImplementation((...invocationArguments) => {
       const intervalHandle = Reflect.apply(originalSetInterval, globalThis, invocationArguments) as ReturnType<
         typeof setInterval
       >;
@@ -260,12 +253,12 @@ function createCallingRepositoryForTest({
   backgroundEffectsHandler = {} as BackgroundEffectsHandler,
   callState = new CallState(),
   conversationState = {} as ConversationState,
-  eventRepository = {injectEvent: fnForTest()} as Pick<EventRepository, 'injectEvent'>,
+  eventRepository = {injectEvent: vi.fn()} as Pick<EventRepository, 'injectEvent'>,
   mediaDevicesHandler = buildMediaDevicesHandler(),
   mediaStreamHandler = {} as MediaStreamHandler,
   messageRepository = {} as MessageRepository,
   serverTimeHandler = {
-    toServerTimestamp: fnForTest().mockImplementation(() => {
+    toServerTimestamp: vi.fn().mockImplementation(() => {
       return Date.now();
     }),
   } as Pick<ServerTimeHandler, 'toServerTimestamp'>,
@@ -343,7 +336,7 @@ type SftCallingFixture = {
 function createCallingRepositoryWithoutEventSubscriptions(
   sftHttpClient: Pick<typeof axios, 'post'>,
 ): CallingRepository {
-  const eventSubscriptionSpy = spyOnForTest(CallingRepository.prototype, 'subscribeToEvents').mockImplementation(noop);
+  const eventSubscriptionSpy = vi.spyOn(CallingRepository.prototype, 'subscribeToEvents').mockImplementation(noop);
   try {
     return createCallingRepositoryForTest({sftHttpClient}).repository;
   } finally {
@@ -362,15 +355,15 @@ function createSftCallingFixture(): SftCallingFixture {
   const avsUser = 1;
   const requestContext = 42;
   const requestBody = '{"type":"CONF_CONN"}';
-  const postSftRequest = fnForTest<typeof axios.post>() as MockedFunction<typeof axios.post>;
+  const postSftRequest = vi.fn<typeof axios.post>() as MockedFunction<typeof axios.post>;
   postSftRequest.mockResolvedValue({status: 200, data: {type: 'CONF_CONN'}});
-  const configUpdate: MockedFunction<Wcall['configUpdate']> = fnForTest();
-  const sftResponse: MockedFunction<Wcall['sftResp']> = fnForTest();
+  const configUpdate: MockedFunction<Wcall['configUpdate']> = vi.fn();
+  const sftResponse: MockedFunction<Wcall['sftResp']> = vi.fn();
   const sftAvs: Pick<Wcall, 'configUpdate' | 'sftResp'> = {configUpdate, sftResp: sftResponse};
   const repository = createCallingRepositoryWithoutEventSubscriptions({post: postSftRequest});
   repository['wCall'] = sftAvs as Wcall;
   repository['wUser'] = avsUser;
-  const fetchConfig = spyOnForTest(repository, 'fetchConfig').mockResolvedValue(backendConfig);
+  const fetchConfig = vi.spyOn(repository, 'fetchConfig').mockResolvedValue(backendConfig);
 
   function requestConfig(): Promise<void> {
     return new Promise(resolve => {
@@ -414,15 +407,15 @@ function createSftCallingFixture(): SftCallingFixture {
 
 describe('AVS connection test', () => {
   it('forwards the progress callback and propagates AVS connection test failures', async () => {
-    const repository = createCallingRepositoryWithoutEventSubscriptions({post: fnForTest()});
+    const repository = createCallingRepositoryWithoutEventSubscriptions({post: vi.fn()});
     const error = new Error('Connection setup timed out');
-    const runConnectionTest: MockedFunction<Wcall['runConnectionTest']> = fnForTest();
+    const runConnectionTest: MockedFunction<Wcall['runConnectionTest']> = vi.fn();
     runConnectionTest.mockRejectedValue(error);
     repository['wCall'] = {runConnectionTest} as unknown as Wcall;
     repository['wUser'] = 1;
     repository['selfUser'] = new User(createUuid(), '', translateForTest);
     repository['selfClientId'] = createUuid();
-    const onProgress = fnForTest();
+    const onProgress = vi.fn();
 
     await expect(repository.startConnectionTest(onProgress)).rejects.toBe(error);
     expect(runConnectionTest).toHaveBeenCalledWith(1, onProgress);
@@ -432,13 +425,13 @@ describe('AVS connection test', () => {
 
 describe('incoming backend call subscription', () => {
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('reports rejected call events from the Amplify listener', async () => {
     const taskError = new Error('Incoming call event failed');
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
-    const subscribeSpy = spyOnForTest(amplify, 'subscribe');
+    const subscribeSpy = vi.spyOn(amplify, 'subscribe');
     const {repository} = createCallingRepositoryForTest({fireAndForgetInvoker});
     const eventSubscriptions = subscribeSpy.mock.calls.filter(([topic]) => {
       return topic === WebAppEvents.CALL.EVENT_FROM_BACKEND;
@@ -449,7 +442,7 @@ describe('incoming backend call subscription', () => {
       throw new Error('The backend call event listener was not registered');
     }
 
-    const onCallEventSpy = spyOnForTest(repository, 'onCallEvent').mockRejectedValue(taskError);
+    const onCallEventSpy = vi.spyOn(repository, 'onCallEvent').mockRejectedValue(taskError);
     const eventListener = eventSubscription[1] as (event: CallingEvent, source: string) => void;
     eventListener({} as CallingEvent, EventRepository.SOURCE.WEB_SOCKET);
 
@@ -490,7 +483,7 @@ describe('AVS network quality registration', () => {
       buildMediaDevicesHandler(),
     );
     call.participants.push(peer);
-    spyOnForTest(repository, 'findCall').mockReturnValue(call);
+    vi.spyOn(repository, 'findCall').mockReturnValue(call);
     const audio = {bitrate: 32000, jitter: 5, loss: 0};
     repository['updateCallQuality'](
       'conversation@example.com',
@@ -518,60 +511,56 @@ describe('AVS network quality registration', () => {
     peer.clearNetworkStats();
   });
   it('defaults to ten seconds and re-registers the same callback for every interval including Off', () => {
-    const repository = createCallingRepositoryWithoutEventSubscriptions({post: fnForTest()});
-    const setNetworkQualityHandler =
-      fnForTest<
+    const repository = createCallingRepositoryWithoutEventSubscriptions({post: vi.fn()});
+    const setNetworkQualityHandler = vi
+      .fn<
         (
           ...invocationArguments: Parameters<Wcall['setNetworkQualityHandler']>
         ) => ReturnType<Wcall['setNetworkQualityHandler']>
-      >().mockReturnValue(0);
+      >()
+      .mockReturnValue(0);
     const api = {
-      create:
-        fnForTest<
-          (...invocationArguments: Parameters<Wcall['create']>) => ReturnType<Wcall['create']>
-        >().mockReturnValue(7),
+      create: vi
+        .fn<(...invocationArguments: Parameters<Wcall['create']>) => ReturnType<Wcall['create']>>()
+        .mockReturnValue(7),
       setNetworkQualityHandler,
       setMuteHandler:
-        fnForTest<
-          (...invocationArguments: Parameters<Wcall['setMuteHandler']>) => ReturnType<Wcall['setMuteHandler']>
-        >(),
+        vi.fn<(...invocationArguments: Parameters<Wcall['setMuteHandler']>) => ReturnType<Wcall['setMuteHandler']>>(),
       setStateHandler:
-        fnForTest<
-          (...invocationArguments: Parameters<Wcall['setStateHandler']>) => ReturnType<Wcall['setStateHandler']>
-        >(),
+        vi.fn<(...invocationArguments: Parameters<Wcall['setStateHandler']>) => ReturnType<Wcall['setStateHandler']>>(),
       setParticipantChangedHandler:
-        fnForTest<
+        vi.fn<
           (
             ...invocationArguments: Parameters<Wcall['setParticipantChangedHandler']>
           ) => ReturnType<Wcall['setParticipantChangedHandler']>
         >(),
       setReqClientsHandler:
-        fnForTest<
+        vi.fn<
           (
             ...invocationArguments: Parameters<Wcall['setReqClientsHandler']>
           ) => ReturnType<Wcall['setReqClientsHandler']>
         >(),
       setReqNewEpochHandler:
-        fnForTest<
+        vi.fn<
           (
             ...invocationArguments: Parameters<Wcall['setReqNewEpochHandler']>
           ) => ReturnType<Wcall['setReqNewEpochHandler']>
         >(),
       setActiveSpeakerHandler:
-        fnForTest<
+        vi.fn<
           (
             ...invocationArguments: Parameters<Wcall['setActiveSpeakerHandler']>
           ) => ReturnType<Wcall['setActiveSpeakerHandler']>
         >(),
       processNotifications:
-        fnForTest<
+        vi.fn<
           (
             ...invocationArguments: Parameters<Wcall['processNotifications']>
           ) => ReturnType<Wcall['processNotifications']>
         >(),
     };
     const handler =
-      fnForTest<
+      vi.fn<
         (
           ...invocationArguments: Parameters<(typeof repository)['updateCallQuality']>
         ) => ReturnType<(typeof repository)['updateCallQuality']>
@@ -607,7 +596,7 @@ describe('AVS network quality registration', () => {
     expect(localStorage.getItem(NETWORK_QUALITY_INTERVAL_STORAGE_KEY)).toBe('10');
     setNetworkQualityHandler.mockReturnValue(0);
     repository.setNetworkQualityIntervalSeconds(0);
-    const restartedRepository = createCallingRepositoryWithoutEventSubscriptions({post: fnForTest()});
+    const restartedRepository = createCallingRepositoryWithoutEventSubscriptions({post: vi.fn()});
     expect(restartedRepository.networkQualityIntervalSeconds()).toBe(0);
     restartedRepository['createWUser'](registrationApi, 'self', 'client');
     expect(setNetworkQualityHandler).toHaveBeenLastCalledWith(7, expect.any(Function), 0, 0);
@@ -616,7 +605,7 @@ describe('AVS network quality registration', () => {
 
 describe('CallingRepository AVS logging', () => {
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it.each([
@@ -626,12 +615,12 @@ describe('CallingRepository AVS logging', () => {
     {level: LOG_LEVEL.ERROR, loggerMethod: 'error', callLogLevel: 'ERROR'},
   ] as const)('forwards $loggerMethod messages without attributes and preserves callLog formatting', options => {
     const {level, loggerMethod, callLogLevel} = options;
-    const repository = createCallingRepositoryWithoutEventSubscriptions({post: fnForTest()});
+    const repository = createCallingRepositoryWithoutEventSubscriptions({post: vi.fn()});
     const loggerSpies = {
-      debug: spyOnForTest(repository['avsLogger'], 'debug').mockImplementation(noop),
-      info: spyOnForTest(repository['avsLogger'], 'info').mockImplementation(noop),
-      warn: spyOnForTest(repository['avsLogger'], 'warn').mockImplementation(noop),
-      error: spyOnForTest(repository['avsLogger'], 'error').mockImplementation(noop),
+      debug: vi.spyOn(repository['avsLogger'], 'debug').mockImplementation(noop),
+      info: vi.spyOn(repository['avsLogger'], 'info').mockImplementation(noop),
+      warn: vi.spyOn(repository['avsLogger'], 'warn').mockImplementation(noop),
+      error: vi.spyOn(repository['avsLogger'], 'error').mockImplementation(noop),
     };
 
     expect(repository.getCallLog()).toBeUndefined();
@@ -662,8 +651,8 @@ describe('CallingRepository AVS logging', () => {
     {error: false, label: 'false'},
     {error: null, label: 'null'},
   ])('preserves the error attribute and message-only callLog entry for $label', ({error}) => {
-    const repository = createCallingRepositoryWithoutEventSubscriptions({post: fnForTest()});
-    const errorLogSpy = spyOnForTest(repository['avsLogger'], 'error').mockImplementation(noop);
+    const repository = createCallingRepositoryWithoutEventSubscriptions({post: vi.fn()});
+    const errorLogSpy = vi.spyOn(repository['avsLogger'], 'error').mockImplementation(noop);
 
     repository['avsLogHandler'](LOG_LEVEL.ERROR, ' \nFailed AVS operation\t ', error);
 
@@ -675,9 +664,9 @@ describe('CallingRepository AVS logging', () => {
   });
 
   it('appends repeated AVS messages to the existing callLog in order', () => {
-    const repository = createCallingRepositoryWithoutEventSubscriptions({post: fnForTest()});
-    spyOnForTest(repository['avsLogger'], 'info').mockImplementation(noop);
-    spyOnForTest(repository['avsLogger'], 'warn').mockImplementation(noop);
+    const repository = createCallingRepositoryWithoutEventSubscriptions({post: vi.fn()});
+    vi.spyOn(repository['avsLogger'], 'info').mockImplementation(noop);
+    vi.spyOn(repository['avsLogger'], 'warn').mockImplementation(noop);
 
     repository['avsLogHandler'](LOG_LEVEL.INFO, 'First message', undefined);
     const initialCallLog = repository.getCallLog();
@@ -710,9 +699,9 @@ describe('CallingRepository', () => {
         backendFeatures: {isFederated: false},
         service: {
           subconversation: {
-            joinConferenceSubconversation: fnForTest(),
-            leaveConferenceSubconversation: fnForTest(),
-            subscribeToEpochUpdates: fnForTest(),
+            joinConferenceSubconversation: vi.fn(),
+            leaveConferenceSubconversation: vi.fn(),
+            subscribeToEpochUpdates: vi.fn(),
           },
         },
       }),
@@ -736,7 +725,7 @@ describe('CallingRepository', () => {
     callingRepository['callState'].calls([]);
     callingRepository['conversationState'].conversations([]);
     callingRepository.destroy();
-    restoreAllMocks();
+    vi.restoreAllMocks();
     testFactory.dispose();
     container.clearInstances();
   });
@@ -901,11 +890,13 @@ describe('CallingRepository', () => {
     ])('forwards version 4.0 to AVS returning $avsResult', async ({avsResult, expectedWarnings}) => {
       const conversation = createConversation();
       callingRepository['conversationState'].conversations.push(conversation);
-      const recvMsg = spyOnForTest(wCall, 'recvMsg').mockReturnValue(avsResult);
-      const warnOutdatedClient = spyOnForTest(
-        callingRepository as unknown as {warnOutdatedClient: (conversationId: QualifiedId) => void},
-        'warnOutdatedClient',
-      ).mockImplementation(noop);
+      const recvMsg = vi.spyOn(wCall, 'recvMsg').mockReturnValue(avsResult);
+      const warnOutdatedClient = vi
+        .spyOn(
+          callingRepository as unknown as {warnOutdatedClient: (conversationId: QualifiedId) => void},
+          'warnOutdatedClient',
+        )
+        .mockImplementation(noop);
       const content = {
         type: CALL_MESSAGE_TYPE.CONF_START as const,
         version: '4.0',
@@ -942,7 +933,7 @@ describe('CallingRepository', () => {
     ])('discards an unfamiliar-version %s before AVS', async (_name, content) => {
       const conversation = createConversation();
       callingRepository['conversationState'].conversations.push(conversation);
-      const recvMsg = spyOnForTest(wCall, 'recvMsg').mockReturnValue(0);
+      const recvMsg = vi.spyOn(wCall, 'recvMsg').mockReturnValue(0);
       const mapper = new CryptographyMapper(container.resolve(Core));
       const mapped = await mapper.mapGenericMessage(
         new GenericMessage({messageId: createUuid(), calling: new Calling({content})}),
@@ -977,7 +968,7 @@ describe('CallingRepository', () => {
     it('forwards validated CONFCHECK messages to AVS', async () => {
       const conversation = createConversation();
       callingRepository['conversationState'].conversations.push(conversation);
-      const recvMsg = spyOnForTest(wCall, 'recvMsg').mockReturnValue(0);
+      const recvMsg = vi.spyOn(wCall, 'recvMsg').mockReturnValue(0);
       const content = {
         type: CALL_MESSAGE_TYPE.CONF_CHECK,
         version: '3.0',
@@ -1029,8 +1020,8 @@ describe('CallingRepository', () => {
 
       callingRepository['conversationState'].conversations.push(conversation);
       callingRepository['callState'].calls([call]);
-      spyOnForTest(callingRepository, 'muteCall');
-      spyOnForTest(wCall, 'recvMsg');
+      vi.spyOn(callingRepository, 'muteCall');
+      vi.spyOn(wCall, 'recvMsg');
 
       const event: CallingEvent = {
         content: {
@@ -1075,8 +1066,8 @@ describe('CallingRepository', () => {
 
       callingRepository['conversationState'].conversations.push(conversation);
       callingRepository['callState'].calls([call]);
-      spyOnForTest(callingRepository, 'muteCall');
-      spyOnForTest(wCall, 'recvMsg');
+      vi.spyOn(callingRepository, 'muteCall');
+      vi.spyOn(wCall, 'recvMsg');
 
       const event: CallingEvent = {
         content: {
@@ -1121,8 +1112,8 @@ describe('CallingRepository', () => {
 
       callingRepository['conversationState'].conversations.push(conversation);
       callingRepository['callState'].calls([call]);
-      spyOnForTest(callingRepository, 'muteCall');
-      spyOnForTest(wCall, 'recvMsg');
+      vi.spyOn(callingRepository, 'muteCall');
+      vi.spyOn(wCall, 'recvMsg');
 
       const someOtherClientId = 'some-other-client';
 
@@ -1152,10 +1143,9 @@ describe('CallingRepository', () => {
   it.each([1, 256, 257, 500])('sends valid moderator-mute batches for %s same-domain users', count => {
     const conversation = createConversation();
     callingRepository['conversationState'].conversations.push(conversation);
-    const sendCallingMessage = spyOnForTest(
-      callingRepository['messageRepository'],
-      'sendCallingMessage',
-    ).mockResolvedValue({} as Awaited<ReturnType<MessageRepository['sendCallingMessage']>>);
+    const sendCallingMessage = vi
+      .spyOn(callingRepository['messageRepository'], 'sendCallingMessage')
+      .mockResolvedValue({} as Awaited<ReturnType<MessageRepository['sendCallingMessage']>>);
     const participants = Array.from({length: count}, (_, index) => {
       return new Participant(new User(`user-${index}`, 'example.com', translateForTest), `client-${index}`);
     });
@@ -1189,10 +1179,9 @@ describe('CallingRepository', () => {
   it('preserves version 3.0 in outgoing AVS messages', async () => {
     const conversation = createConversation();
     callingRepository['conversationState'].conversations.push(conversation);
-    const sendCallingMessage = spyOnForTest(
-      callingRepository['messageRepository'],
-      'sendCallingMessage',
-    ).mockResolvedValue({} as Awaited<ReturnType<MessageRepository['sendCallingMessage']>>);
+    const sendCallingMessage = vi
+      .spyOn(callingRepository['messageRepository'], 'sendCallingMessage')
+      .mockResolvedValue({} as Awaited<ReturnType<MessageRepository['sendCallingMessage']>>);
     const payload = JSON.stringify({resp: false, sessid: 'session', type: CALL_MESSAGE_TYPE.CANCEL, version: '3.0'});
 
     await callingRepository['sendCallingMessage'](conversation.qualifiedId, payload);
@@ -1209,9 +1198,7 @@ describe('CallingRepository', () => {
       if (!isUndefined(subscribeToEpochUpdates)) {
         subscribeToEpochUpdates.mockClear();
       }
-      acquireCallMediaSpy = spyOnForTest(callingRepository as any, 'acquireCallMedia').mockResolvedValue(
-        new MediaStream(),
-      );
+      acquireCallMediaSpy = vi.spyOn(callingRepository as any, 'acquireCallMedia').mockResolvedValue(new MediaStream());
     });
 
     it.each([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS])(
@@ -1220,28 +1207,28 @@ describe('CallingRepository', () => {
         const conversation = createConversation(CONVERSATION_TYPE.ONE_TO_ONE, protocol);
         const callType = CALL_TYPE.NORMAL;
         const NO_MEETING = 0;
-        spyOnForTest(wCall, 'start');
+        vi.spyOn(wCall, 'start');
         await callingRepository.startCall(conversation);
         expect(wCall.start).toHaveBeenCalledWith(wUser, conversation.id, callType, CONV_TYPE.ONEONONE, 0, NO_MEETING);
       },
     );
 
     it('starts a conference call in a group conversation for proteus', async () => {
-      spyOnForTest(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
+      vi.spyOn(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
       const conversation = createConversation(CONVERSATION_TYPE.REGULAR, CONVERSATION_PROTOCOL.PROTEUS);
       const callType = CALL_TYPE.NORMAL;
       const NO_MEETING = 0;
-      spyOnForTest(wCall, 'start');
+      vi.spyOn(wCall, 'start');
       await callingRepository.startCall(conversation);
       expect(wCall.start).toHaveBeenCalledWith(wUser, conversation.id, callType, CONV_TYPE.CONFERENCE, 0, NO_MEETING);
     });
 
     it('starts a MLS conference call in a group conversation for MLS', async () => {
-      spyOnForTest(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
+      vi.spyOn(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
       const conversation = createConversation(CONVERSATION_TYPE.REGULAR, CONVERSATION_PROTOCOL.MLS);
       const callType = CALL_TYPE.NORMAL;
       const NO_MEETING = 0;
-      spyOnForTest(wCall, 'start');
+      vi.spyOn(wCall, 'start');
       await callingRepository.startCall(conversation);
       expect(wCall.start).toHaveBeenCalledWith(
         wUser,
@@ -1254,12 +1241,12 @@ describe('CallingRepository', () => {
     });
 
     it('starts a MLS conference call with meeting flag in a meeting conversation', async () => {
-      spyOnForTest(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
+      vi.spyOn(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
       const conversation = createConversation(CONVERSATION_TYPE.REGULAR, CONVERSATION_PROTOCOL.MLS);
       conversation.groupConversationType(GROUP_CONVERSATION_TYPE.MEETING);
       const callType = CALL_TYPE.NORMAL;
       const MEETING_FLAG = 1;
-      spyOnForTest(wCall, 'start');
+      vi.spyOn(wCall, 'start');
       await callingRepository.startCall(conversation);
       expect(wCall.start).toHaveBeenCalledWith(
         wUser,
@@ -1273,7 +1260,7 @@ describe('CallingRepository', () => {
 
     it('unmutes before starting an ordinary call', async () => {
       const conversation = createConversation(CONVERSATION_TYPE.ONE_TO_ONE, CONVERSATION_PROTOCOL.PROTEUS);
-      const setMute = spyOnForTest(wCall, 'setMute');
+      const setMute = vi.spyOn(wCall, 'setMute');
 
       await callingRepository.startCall(conversation);
 
@@ -1288,11 +1275,11 @@ describe('CallingRepository', () => {
     ])(
       'starts a meeting call with camera $cameraEnabled and microphone $microphoneEnabled',
       async ({cameraEnabled, microphoneEnabled, callType, mute}) => {
-        spyOnForTest(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
+        vi.spyOn(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
         const conversation = createConversation(CONVERSATION_TYPE.REGULAR, CONVERSATION_PROTOCOL.MLS);
         conversation.groupConversationType(GROUP_CONVERSATION_TYPE.MEETING);
-        const setMute = spyOnForTest(wCall, 'setMute');
-        spyOnForTest(wCall, 'start');
+        const setMute = vi.spyOn(wCall, 'setMute');
+        vi.spyOn(wCall, 'start');
 
         const call = await callingRepository.startCall(conversation, {cameraEnabled, microphoneEnabled});
 
@@ -1324,17 +1311,17 @@ describe('CallingRepository', () => {
     });
 
     it('does not start AVS when the call ends while its MLS join is pending', async () => {
-      spyOnForTest(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
+      vi.spyOn(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
       const conversation = createConversation(CONVERSATION_TYPE.REGULAR, CONVERSATION_PROTOCOL.MLS);
       const subconversationService = getSubconversationServiceForTest();
-      const unsubscribe = fnForTest();
+      const unsubscribe = vi.fn();
       const {promise: subscribed, resolve: notifySubscribed} = Promise.withResolvers<void>();
       const {promise: subscription, resolve: resolveSubscription} = Promise.withResolvers<() => void>();
-      spyOnForTest(subconversationService, 'subscribeToEpochUpdates').mockImplementationOnce(() => {
+      vi.spyOn(subconversationService, 'subscribeToEpochUpdates').mockImplementationOnce(() => {
         notifySubscribed();
         return subscription;
       });
-      const startAvs = spyOnForTest(wCall, 'start');
+      const startAvs = vi.spyOn(wCall, 'start');
 
       const start = callingRepository.startCall(conversation);
       await subscribed;
@@ -1343,7 +1330,7 @@ describe('CallingRepository', () => {
       if (pendingCall === undefined) {
         throw new Error('Expected pending call');
       }
-      const releaseMedia = spyOnForTest(pendingCall.getSelfParticipant(), 'releaseMediaStream');
+      const releaseMedia = vi.spyOn(pendingCall.getSelfParticipant(), 'releaseMediaStream');
       callingRepository.leaveCall(conversation.qualifiedId, LEAVE_CALL_REASON.MANUAL_LEAVE_BY_UI_CLICK);
       resolveSubscription(unsubscribe);
       await start;
@@ -1376,7 +1363,7 @@ describe('CallingRepository', () => {
 
       acquireCallMediaSpy.mockRejectedValueOnce(new NoAudioInputError(new Error('Microphone unavailable')));
 
-      const startSpy = spyOnForTest(wCall, 'start');
+      const startSpy = vi.spyOn(wCall, 'start');
 
       await callingRepository.startCall(conversation);
 
@@ -1388,8 +1375,8 @@ describe('CallingRepository', () => {
 
       acquireCallMediaSpy.mockRejectedValueOnce(new Error('Camera unavailable'));
 
-      const startSpy = spyOnForTest(wCall, 'start');
-      const removeCallSpy = spyOnForTest(callingRepository as any, 'removeCall');
+      const startSpy = vi.spyOn(wCall, 'start');
+      const removeCallSpy = vi.spyOn(callingRepository as any, 'removeCall');
 
       await expect(
         callingRepository.startCall(conversation, {cameraEnabled: true, microphoneEnabled: true}),
@@ -1401,11 +1388,11 @@ describe('CallingRepository', () => {
     });
 
     it('starts an audio call when video calling is disabled', async () => {
-      spyOnForTest(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
-      spyOnForTest(callingRepository['teamState'], 'isVideoCallingEnabled').mockReturnValue(false);
+      vi.spyOn(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
+      vi.spyOn(callingRepository['teamState'], 'isVideoCallingEnabled').mockReturnValue(false);
       const conversation = createConversation(CONVERSATION_TYPE.REGULAR, CONVERSATION_PROTOCOL.MLS);
       conversation.groupConversationType(GROUP_CONVERSATION_TYPE.MEETING);
-      spyOnForTest(wCall, 'start');
+      vi.spyOn(wCall, 'start');
 
       await callingRepository.startCall(conversation, {cameraEnabled: true, microphoneEnabled: true});
 
@@ -1425,11 +1412,11 @@ describe('CallingRepository', () => {
 
       acquireCallMediaSpy.mockRejectedValueOnce(new NoAudioInputError(new Error('Microphone unavailable')));
 
-      const startSpy = spyOnForTest(wCall, 'start');
-      const audioModalSpy = spyOnForTest(callingRepository as any, 'showNoAudioInputModal').mockImplementation(() => {
+      const startSpy = vi.spyOn(wCall, 'start');
+      const audioModalSpy = vi.spyOn(callingRepository as any, 'showNoAudioInputModal').mockImplementation(() => {
         return undefined;
       });
-      const cameraModalSpy = spyOnForTest(callingRepository as any, 'showNoCameraModal').mockImplementation(() => {
+      const cameraModalSpy = vi.spyOn(callingRepository as any, 'showNoCameraModal').mockImplementation(() => {
         return undefined;
       });
 
@@ -1463,9 +1450,9 @@ describe('CallingRepository', () => {
       call.state(CALL_STATE.INCOMING);
       callingRepository['conversationState'].conversations.push(conversation);
       callingRepository['callState'].calls([call]);
-      spyOnForTest(callingRepository, 'pushClients').mockResolvedValue(true);
-      const answerAvs = spyOnForTest(wCall, 'answer');
-      const sendCallingEvent = spyOnForTest(callingRepository as any, 'sendCallingEvent');
+      vi.spyOn(callingRepository, 'pushClients').mockResolvedValue(true);
+      const answerAvs = vi.spyOn(wCall, 'answer');
+      const sendCallingEvent = vi.spyOn(callingRepository as any, 'sendCallingEvent');
 
       await callingRepository.answerCall(call);
       expect(answerAvs).toHaveBeenCalledTimes(1);
@@ -1511,12 +1498,12 @@ describe('CallingRepository', () => {
       call.state(CALL_STATE.INCOMING);
       callingRepository['conversationState'].conversations.push(conversation);
       callingRepository['callState'].calls([call]);
-      spyOnForTest(callingRepository, 'pushClients').mockResolvedValue(true);
-      const unsubscribeFirst = fnForTest();
-      const unsubscribeSecond = fnForTest();
-      const subscribe = spyOnForTest(getSubconversationServiceForTest(), 'subscribeToEpochUpdates');
+      vi.spyOn(callingRepository, 'pushClients').mockResolvedValue(true);
+      const unsubscribeFirst = vi.fn();
+      const unsubscribeSecond = vi.fn();
+      const subscribe = vi.spyOn(getSubconversationServiceForTest(), 'subscribeToEpochUpdates');
       subscribe.mockResolvedValueOnce(unsubscribeFirst).mockResolvedValueOnce(unsubscribeSecond);
-      const answerAvs = spyOnForTest(wCall, 'answer');
+      const answerAvs = vi.spyOn(wCall, 'answer');
 
       await callingRepository.answerCall(call);
       callingRepository['updateCallState'](conversation.id, CALL_STATE.MEDIA_ESTAB);
@@ -1547,7 +1534,7 @@ describe('CallingRepository', () => {
       call.state(CALL_STATE.INCOMING);
       call.endedAt(Date.now());
       callingRepository['callState'].calls([call]);
-      const answerAvs = spyOnForTest(wCall, 'answer');
+      const answerAvs = vi.spyOn(wCall, 'answer');
 
       await callingRepository.answerCall(call);
 
@@ -1577,7 +1564,7 @@ describe('CallingRepository', () => {
         buildMediaDevicesHandler(),
       );
 
-      spyOnForTest(callingRepository, 'pushClients').mockResolvedValueOnce(true);
+      vi.spyOn(callingRepository, 'pushClients').mockResolvedValueOnce(true);
       callingRepository['conversationState'].conversations.push(mlsConversation);
       callingRepository['callState'].calls([incomingCall]);
 
@@ -1613,7 +1600,7 @@ describe('CallingRepository', () => {
         buildMediaDevicesHandler(),
       );
 
-      spyOnForTest(callingRepository, 'pushClients').mockResolvedValueOnce(true);
+      vi.spyOn(callingRepository, 'pushClients').mockResolvedValueOnce(true);
       callingRepository['conversationState'].conversations.push(mlsConversation);
       callingRepository['callState'].calls([incomingCall]);
 
@@ -1638,13 +1625,13 @@ describe('CallingRepository', () => {
 
       incomingCall.state(CALL_STATE.INCOMING);
 
-      spyOnForTest(callingRepository, 'pushClients').mockResolvedValueOnce(true);
+      vi.spyOn(callingRepository, 'pushClients').mockResolvedValueOnce(true);
 
-      spyOnForTest(callingRepository as any, 'acquireCallMedia').mockRejectedValue(
+      vi.spyOn(callingRepository as any, 'acquireCallMedia').mockRejectedValue(
         new NoAudioInputError(new Error('Microphone unavailable')),
       );
 
-      const answerSpy = spyOnForTest(wCall, 'answer');
+      const answerSpy = vi.spyOn(wCall, 'answer');
 
       callingRepository['conversationState'].conversations.push(conversation);
       callingRepository['callState'].calls([incomingCall]);
@@ -1670,11 +1657,11 @@ describe('CallingRepository', () => {
 
       incomingCall.state(CALL_STATE.INCOMING);
 
-      spyOnForTest(callingRepository, 'pushClients').mockResolvedValueOnce(true);
+      vi.spyOn(callingRepository, 'pushClients').mockResolvedValueOnce(true);
 
-      spyOnForTest(callingRepository as any, 'acquireCallMedia').mockRejectedValue(new Error('Camera unavailable'));
+      vi.spyOn(callingRepository as any, 'acquireCallMedia').mockRejectedValue(new Error('Camera unavailable'));
 
-      const answerSpy = spyOnForTest(wCall, 'answer');
+      const answerSpy = vi.spyOn(wCall, 'answer');
 
       callingRepository['conversationState'].conversations.push(conversation);
       callingRepository['callState'].calls([incomingCall]);
@@ -1700,17 +1687,17 @@ describe('CallingRepository', () => {
 
       incomingCall.state(CALL_STATE.INCOMING);
 
-      spyOnForTest(callingRepository, 'pushClients').mockResolvedValueOnce(true);
+      vi.spyOn(callingRepository, 'pushClients').mockResolvedValueOnce(true);
 
-      spyOnForTest(callingRepository as any, 'acquireCallMedia').mockRejectedValue(
+      vi.spyOn(callingRepository as any, 'acquireCallMedia').mockRejectedValue(
         new NoAudioInputError(new Error('Microphone unavailable')),
       );
 
-      const audioModalSpy = spyOnForTest(callingRepository as any, 'showNoAudioInputModal').mockImplementation(() => {
+      const audioModalSpy = vi.spyOn(callingRepository as any, 'showNoAudioInputModal').mockImplementation(() => {
         return undefined;
       });
 
-      const cameraModalSpy = spyOnForTest(callingRepository as any, 'showNoCameraModal').mockImplementation(() => {
+      const cameraModalSpy = vi.spyOn(callingRepository as any, 'showNoCameraModal').mockImplementation(() => {
         return undefined;
       });
 
@@ -1745,9 +1732,9 @@ describe('CallingRepository', () => {
         incomingCall.state(CALL_STATE.INCOMING);
         incomingCall.muteState(microphoneEnabled ? MuteState.SELF_MUTED : MuteState.NOT_MUTED);
 
-        spyOnForTest(callingRepository, 'pushClients').mockResolvedValueOnce(true);
-        const setMute = spyOnForTest(wCall, 'setMute');
-        const answer = spyOnForTest(wCall, 'answer');
+        vi.spyOn(callingRepository, 'pushClients').mockResolvedValueOnce(true);
+        const setMute = vi.spyOn(wCall, 'setMute');
+        const answer = vi.spyOn(wCall, 'answer');
         callingRepository['conversationState'].conversations.push(conversation);
         callingRepository['callState'].calls([incomingCall]);
 
@@ -1767,10 +1754,10 @@ describe('CallingRepository', () => {
 
   describe('showNoAudioInputModal', () => {
     it('uses the injected translate function', () => {
-      const translate = fnForTest(translateWithPrefixForTest);
+      const translate = vi.fn(translateWithPrefixForTest);
       const {repository: isolatedCallingRepository} = createCallingRepositoryForTest({translate});
 
-      const showModal = spyOnForTest(PrimaryModal, 'show').mockImplementation(() => {
+      const showModal = vi.spyOn(PrimaryModal, 'show').mockImplementation(() => {
         return undefined as never;
       });
 
@@ -1799,9 +1786,9 @@ describe('CallingRepository', () => {
     });
 
     it('renders in the main window when the main window is focused', () => {
-      const translate = fnForTest(translateWithPrefixForTest);
+      const translate = vi.fn(translateWithPrefixForTest);
       const {repository: isolatedCallingRepository} = createCallingRepositoryForTest({translate});
-      const showModal = spyOnForTest(PrimaryModal, 'show').mockImplementation(() => {
+      const showModal = vi.spyOn(PrimaryModal, 'show').mockImplementation(() => {
         return undefined as never;
       });
       const detachedDocument = document.implementation.createHTMLDocument('detached');
@@ -1824,9 +1811,9 @@ describe('CallingRepository', () => {
     });
 
     it('renders in the detached window when the detached window is focused', () => {
-      const translate = fnForTest(translateWithPrefixForTest);
+      const translate = vi.fn(translateWithPrefixForTest);
       const {repository: isolatedCallingRepository} = createCallingRepositoryForTest({translate});
-      const showModal = spyOnForTest(PrimaryModal, 'show').mockImplementation(() => {
+      const showModal = vi.spyOn(PrimaryModal, 'show').mockImplementation(() => {
         return undefined as never;
       });
       const detachedDocument = document.implementation.createHTMLDocument('detached');
@@ -1907,10 +1894,10 @@ describe('CallingRepository', () => {
         isOneToOne ? CONVERSATION_TYPE.ONE_TO_ONE : CONVERSATION_TYPE.REGULAR,
         protocol,
       );
-      const eventRepository = {injectEvent: fnForTest()};
+      const eventRepository = {injectEvent: vi.fn()};
       const {repository, callState} = createCallingRepositoryForTest({
         conversationState: {
-          findConversation: fnForTest().mockReturnValue(conversation),
+          findConversation: vi.fn().mockReturnValue(conversation),
         } as unknown as ConversationState,
         eventRepository,
       });
@@ -1919,7 +1906,7 @@ describe('CallingRepository', () => {
       repository['selfUser'] = selfUser;
       repository['selfClientId'] = createUuid();
       Object.defineProperty(repository, 'sendCallingEvent', {value: noop});
-      Object.defineProperty(repository, 'leaveMLSConference', {value: fnForTest().mockResolvedValue(undefined)});
+      Object.defineProperty(repository, 'leaveMLSConference', {value: vi.fn().mockResolvedValue(undefined)});
       const createCall = (): Call => {
         return new Call(
           {id: createUuid(), domain: ''},
@@ -2072,11 +2059,11 @@ describe('CallingRepository', () => {
 
       const audioTrack = createAudioTrackForCallingRepositoryTest();
       const selfMediaStream = new MediaStream([audioTrack]);
-      spyOnForTest(callingRepository['mediaStreamHandler'], 'requestMediaStream');
+      vi.spyOn(callingRepository['mediaStreamHandler'], 'requestMediaStream');
 
       selfParticipant.audioStream(selfMediaStream);
 
-      spyOnForTest(callingRepository, 'findCall').mockReturnValue(call);
+      vi.spyOn(callingRepository, 'findCall').mockReturnValue(call);
 
       const queries = [1, 2, 3, 4].map(() => {
         return callingRepository['getCallMediaStream']('', true, false, false);
@@ -2105,10 +2092,10 @@ describe('CallingRepository', () => {
       );
       const audioTrack = createAudioTrackForCallingRepositoryTest();
       const selfMediaStream = new MediaStream([audioTrack]);
-      spyOnForTest(callingRepository['mediaStreamHandler'], 'requestMediaStream').mockReturnValue(
+      vi.spyOn(callingRepository['mediaStreamHandler'], 'requestMediaStream').mockReturnValue(
         Promise.resolve(selfMediaStream),
       );
-      spyOnForTest(callingRepository, 'findCall').mockReturnValue(call);
+      vi.spyOn(callingRepository, 'findCall').mockReturnValue(call);
 
       const queries = [1, 2, 3, 4].map(() => {
         return callingRepository['getCallMediaStream']('', true, false, false).then(mediaStream => {
@@ -2138,9 +2125,9 @@ describe('CallingRepository', () => {
       const audioTrack = createAudioTrackForCallingRepositoryTest();
       const requestedStream = new MediaStream([audioTrack]);
 
-      spyOnForTest(callingRepository['mediaStreamHandler'], 'requestMediaStream').mockResolvedValue(requestedStream);
+      vi.spyOn(callingRepository['mediaStreamHandler'], 'requestMediaStream').mockResolvedValue(requestedStream);
 
-      spyOnForTest(callingRepository, 'findCall').mockReturnValue(call);
+      vi.spyOn(callingRepository, 'findCall').mockReturnValue(call);
 
       const mediaStream = await callingRepository['getCallMediaStream']('', true, true, false);
 
@@ -2170,12 +2157,12 @@ describe('CallingRepository', () => {
       const videoTrack = createVideoTrackForCallingRepositoryTest();
       const requestedStream = new MediaStream([videoTrack]);
 
-      spyOnForTest(callingRepository['mediaStreamHandler'], 'requestMediaStream').mockResolvedValue(requestedStream);
+      vi.spyOn(callingRepository['mediaStreamHandler'], 'requestMediaStream').mockResolvedValue(requestedStream);
 
-      spyOnForTest(callingRepository, 'findCall').mockReturnValue(call);
+      vi.spyOn(callingRepository, 'findCall').mockReturnValue(call);
 
       // We only want to test acquisition here, not BGE itself.
-      spyOnForTest(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant').mockImplementation(
+      vi.spyOn(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant').mockImplementation(
         async (stream: MediaStream) => {
           selfParticipant.updateMediaStream(stream, true);
           return stream;
@@ -2240,13 +2227,13 @@ describe('CallingRepository', () => {
       callingRepository['conversationState'].conversations.push(conversation);
       callingRepository['callState'].calls([call]);
 
-      spyOnForTest(Warnings, 'showWarning');
-      spyOnForTest(Warnings, 'hideWarning');
+      vi.spyOn(Warnings, 'showWarning');
+      vi.spyOn(Warnings, 'hideWarning');
     });
 
     it('keeps unknown network quality as a no-op', () => {
-      spyOnForTest(callingRepository['logger'], 'warn');
-      spyOnForTest(callingRepository, 'findCall');
+      vi.spyOn(callingRepository['logger'], 'warn');
+      vi.spyOn(callingRepository, 'findCall');
 
       expect(() => {
         callingRepository['updateCallQuality'](
@@ -2303,7 +2290,7 @@ describe('CallingRepository', () => {
     });
 
     it('logs warning when JSON parsing fails', () => {
-      spyOnForTest(callingRepository['logger'], 'warn');
+      vi.spyOn(callingRepository['logger'], 'warn');
       const invalidJsonString = '{invalid-json';
 
       callingRepository['updateCallQuality'](conversationId, userId, remoteClientId, invalidJsonString);
@@ -2338,7 +2325,7 @@ describe('CallingRepository', () => {
     });
 
     it('logs warning when network quality info schema validation fails', () => {
-      spyOnForTest(callingRepository['logger'], 'warn');
+      vi.spyOn(callingRepository['logger'], 'warn');
 
       const invalidQualityInfo = JSON.stringify({
         quality: 'invalid-quality',
@@ -2378,8 +2365,8 @@ describe('CallingRepository', () => {
         CALL_TYPE.NORMAL,
         buildMediaDevicesHandler(),
       );
-      const setActiveSpeakers = spyOnForTest(call, 'setActiveSpeakers');
-      spyOnForTest(callingRepository, 'findCall').mockReturnValue(call);
+      const setActiveSpeakers = vi.spyOn(call, 'setActiveSpeakers');
+      vi.spyOn(callingRepository, 'findCall').mockReturnValue(call);
 
       expect(() => {
         callingRepository['updateActiveSpeakers'](0, 'conversation-id', 'null');
@@ -2391,8 +2378,8 @@ describe('CallingRepository', () => {
   describe('stopMediaSource', () => {
     it('releases media streams', () => {
       const selfParticipant = createSelfParticipant();
-      spyOnForTest(selfParticipant, 'releaseAudioStream');
-      spyOnForTest(selfParticipant, 'releaseVideoStream');
+      vi.spyOn(selfParticipant, 'releaseAudioStream');
+      vi.spyOn(selfParticipant, 'releaseVideoStream');
 
       const call = new Call(
         {domain: '', id: ''},
@@ -2402,7 +2389,7 @@ describe('CallingRepository', () => {
         CALL_TYPE.NORMAL,
         buildMediaDevicesHandler(),
       );
-      spyOnForTest(callingRepository['callState'], 'joinedCall').mockImplementation(
+      vi.spyOn(callingRepository['callState'], 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return call;
         }),
@@ -2439,8 +2426,8 @@ describe('CallingRepository', () => {
     describe('on incoming call', () => {
       it('toggle on', async () => {
         selfParticipant.videoState(VIDEO_STATE.STOPPED);
-        spyOnForTest(selfParticipant, 'releaseVideoStream');
-        spyOnForTest(wCall, 'setVideoSendState');
+        vi.spyOn(selfParticipant, 'releaseVideoStream');
+        vi.spyOn(wCall, 'setVideoSendState');
         call.state(CALL_STATE.INCOMING);
         callingRepository.toggleCamera(call);
         expect(selfParticipant.releaseVideoStream).toHaveBeenCalledTimes(0);
@@ -2449,8 +2436,8 @@ describe('CallingRepository', () => {
 
       it('toggle off', async () => {
         selfParticipant.videoState(VIDEO_STATE.STARTED);
-        spyOnForTest(selfParticipant, 'releaseVideoStream');
-        spyOnForTest(wCall, 'setVideoSendState');
+        vi.spyOn(selfParticipant, 'releaseVideoStream');
+        vi.spyOn(wCall, 'setVideoSendState');
         call.state(CALL_STATE.INCOMING);
         callingRepository.toggleCamera(call);
 
@@ -2462,8 +2449,8 @@ describe('CallingRepository', () => {
     describe('on running call', () => {
       it('toggle on', async () => {
         selfParticipant.videoState(VIDEO_STATE.STOPPED);
-        spyOnForTest(selfParticipant, 'releaseVideoStream');
-        spyOnForTest(wCall, 'setVideoSendState');
+        vi.spyOn(selfParticipant, 'releaseVideoStream');
+        vi.spyOn(wCall, 'setVideoSendState');
         call.state(CALL_STATE.MEDIA_ESTAB);
         callingRepository.toggleCamera(call);
         expect(selfParticipant.releaseVideoStream).toHaveBeenCalledTimes(0);
@@ -2472,8 +2459,8 @@ describe('CallingRepository', () => {
 
       it('toggle off', async () => {
         selfParticipant.videoState(VIDEO_STATE.STARTED);
-        spyOnForTest(selfParticipant, 'releaseVideoStream');
-        spyOnForTest(wCall, 'setVideoSendState');
+        vi.spyOn(selfParticipant, 'releaseVideoStream');
+        vi.spyOn(wCall, 'setVideoSendState');
         call.state(CALL_STATE.MEDIA_ESTAB);
         callingRepository.toggleCamera(call);
 
@@ -2484,8 +2471,8 @@ describe('CallingRepository', () => {
       // This is an edge case. You can toggleCamera on when you have screen share enabled!
       it('toggle on when screen shared', async () => {
         selfParticipant.videoState(VIDEO_STATE.SCREENSHARE);
-        spyOnForTest(selfParticipant, 'releaseVideoStream');
-        spyOnForTest(wCall, 'setVideoSendState');
+        vi.spyOn(selfParticipant, 'releaseVideoStream');
+        vi.spyOn(wCall, 'setVideoSendState');
         call.state(CALL_STATE.MEDIA_ESTAB);
         callingRepository.toggleCamera(call);
         // Screen sharing should be stopped first
@@ -2498,14 +2485,12 @@ describe('CallingRepository', () => {
       it('uses the active group or conference call context when refreshing video input', async () => {
         const mediaStream = new MediaStream();
         call.state(CALL_STATE.MEDIA_ESTAB);
-        spyOnForTest(callingRepository['callState'], 'joinedCall')
-          .mockReturnValueOnce(call)
-          .mockReturnValueOnce(undefined);
-        spyOnForTest(callingRepository['mediaStreamHandler'], 'requestMediaStream').mockReturnValue(
+        vi.spyOn(callingRepository['callState'], 'joinedCall').mockReturnValueOnce(call).mockReturnValueOnce(undefined);
+        vi.spyOn(callingRepository['mediaStreamHandler'], 'requestMediaStream').mockReturnValue(
           Promise.resolve(mediaStream),
         );
-        spyOnForTest(callingRepository, 'stopMediaSource').mockReturnValue(true);
-        spyOnForTest(callingRepository, 'changeMediaSource').mockReturnValue(mediaStream);
+        vi.spyOn(callingRepository, 'stopMediaSource').mockReturnValue(true);
+        vi.spyOn(callingRepository, 'changeMediaSource').mockReturnValue(mediaStream);
 
         await callingRepository.refreshVideoInput();
 
@@ -2520,11 +2505,11 @@ describe('CallingRepository', () => {
       it('keeps the non-group default when refreshing video input without an active call', async () => {
         const mediaStream = new MediaStream();
         callingRepository['callState'].calls([]);
-        spyOnForTest(callingRepository['mediaStreamHandler'], 'requestMediaStream').mockReturnValue(
+        vi.spyOn(callingRepository['mediaStreamHandler'], 'requestMediaStream').mockReturnValue(
           Promise.resolve(mediaStream),
         );
-        spyOnForTest(callingRepository, 'stopMediaSource').mockReturnValue(false);
-        spyOnForTest(callingRepository, 'changeMediaSource').mockReturnValue(undefined);
+        vi.spyOn(callingRepository, 'stopMediaSource').mockReturnValue(false);
+        vi.spyOn(callingRepository, 'changeMediaSource').mockReturnValue(undefined);
 
         await callingRepository.refreshVideoInput();
 
@@ -2603,10 +2588,10 @@ describe('CallingRepository ISO', () => {
 
       const {repository: callingRepo} = createCallingRepositoryForTest({
         conversationState: {
-          findConversation: fnForTest().mockImplementation(() => {
+          findConversation: vi.fn().mockImplementation(() => {
             return conversation;
           }),
-          participating_user_ets: fnForTest(),
+          participating_user_ets: vi.fn(),
         } as unknown as ConversationState,
       });
       callingRepositoryForTest = callingRepo;
@@ -2724,16 +2709,16 @@ describe('CallingRepository ISO', () => {
       const selfUser = new User(createUuid(), '', translateForTest);
       selfUser.isMe = true;
       const conversation = new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
-      const incomingCallCallback = fnForTest();
+      const incomingCallCallback = vi.fn();
       const {repository: callingRepo} = createCallingRepositoryForTest({
         conversationState: {
-          findConversation: fnForTest().mockImplementation(() => {
+          findConversation: vi.fn().mockImplementation(() => {
             return conversation;
           }),
-          participating_user_ets: fnForTest(),
+          participating_user_ets: vi.fn(),
         } as unknown as ConversationState,
         serverTimeHandler: {
-          toServerTimestamp: fnForTest().mockImplementation(() => {
+          toServerTimestamp: vi.fn().mockImplementation(() => {
             return currentTimestamp;
           }),
         },
@@ -2741,7 +2726,7 @@ describe('CallingRepository ISO', () => {
       callingRepositoryForTest = callingRepo;
 
       const avs = await callingRepo.initAvs(selfUser, createUuid());
-      const rejectSpy = spyOnForTest(avs.wCall, 'reject').mockClear();
+      const rejectSpy = vi.spyOn(avs.wCall, 'reject').mockClear();
       callingRepo.setReady();
       callingRepo.onIncomingCall(incomingCallCallback);
 
@@ -2863,7 +2848,7 @@ describe('CallingRepository ISO', () => {
 describe.skip('E2E audio call', () => {
   beforeAll(initializeBrowserAvs);
 
-  const client = createCallingRepositoryWithoutEventSubscriptions({post: fnForTest()});
+  const client = createCallingRepositoryWithoutEventSubscriptions({post: vi.fn()});
   type E2ECallingRepositorySpies = {
     checkConcurrentJoinedCall: () => Promise<boolean>;
     getCallMediaStream: (...args: unknown[]) => Promise<MediaStream>;
@@ -2881,20 +2866,20 @@ describe.skip('E2E audio call', () => {
   let wCall: Wcall;
 
   beforeAll(() => {
-    spyOnForTest(client, 'fetchConfig').mockResolvedValue({ice_servers: [], ttl: 3600});
-    spyOnForTest(mockedClient, 'getCallMediaStream').mockResolvedValue(
+    vi.spyOn(client, 'fetchConfig').mockResolvedValue({ice_servers: [], ttl: 3600});
+    vi.spyOn(mockedClient, 'getCallMediaStream').mockResolvedValue(
       new MediaStream([createAudioTrackForCallingRepositoryTest()]),
     );
-    spyOnForTest(mockedClient, 'getMediaStream').mockReturnValue(
+    vi.spyOn(mockedClient, 'getMediaStream').mockReturnValue(
       Promise.resolve(new MediaStream([createAudioTrackForCallingRepositoryTest()])),
     );
-    spyOnForTest(client, 'onCallEvent');
-    spyOnForTest(mockedClient, 'updateParticipantStream');
-    spyOnForTest(mockedClient, 'incomingCallCallback').mockImplementation(call => {
+    vi.spyOn(client, 'onCallEvent');
+    vi.spyOn(mockedClient, 'updateParticipantStream');
+    vi.spyOn(mockedClient, 'incomingCallCallback').mockImplementation(call => {
       client.answerCall(call, CALL_TYPE.NORMAL);
     });
-    spyOnForTest(mockedClient, 'checkConcurrentJoinedCall').mockReturnValue(Promise.resolve(true));
-    spyOnForTest(mockedClient, 'sendMessage').mockImplementation(
+    vi.spyOn(mockedClient, 'checkConcurrentJoinedCall').mockReturnValue(Promise.resolve(true));
+    vi.spyOn(mockedClient, 'sendMessage').mockImplementation(
       (context, convId: string, userId: string, clientid: string, destUserId, destDeviceId, payload: string) => {
         wCall.recvMsg(
           remoteWuser,
@@ -3070,11 +3055,11 @@ describe('NotificationHandlingState', () => {
       autoAnsweringUserForTest = undefined;
     }
     client.destroy();
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('handle STREAM state notification', () => {
-    spyOnForTest(wCall, 'processNotifications');
+    vi.spyOn(wCall, 'processNotifications');
 
     amplify.publish(WebAppEvents.EVENT.NOTIFICATION_HANDLING_STATE, NOTIFICATION_HANDLING_STATE.STREAM);
 
@@ -3082,7 +3067,7 @@ describe('NotificationHandlingState', () => {
   });
 
   it('handle RECOVERY state notification', () => {
-    spyOnForTest(wCall, 'processNotifications');
+    vi.spyOn(wCall, 'processNotifications');
 
     amplify.publish(WebAppEvents.EVENT.NOTIFICATION_HANDLING_STATE, NOTIFICATION_HANDLING_STATE.RECOVERY);
 
@@ -3090,7 +3075,7 @@ describe('NotificationHandlingState', () => {
   });
 
   it('handle WEB_SOCKET state notification', () => {
-    spyOnForTest(wCall, 'processNotifications');
+    vi.spyOn(wCall, 'processNotifications');
 
     amplify.publish(WebAppEvents.EVENT.NOTIFICATION_HANDLING_STATE, NOTIFICATION_HANDLING_STATE.WEB_SOCKET);
 
@@ -3107,7 +3092,7 @@ describe('init AVS state', () => {
   let autoAnsweringUserForTest: number | undefined;
   beforeEach(() => {
     testTimerApi.useFakeTimers();
-    spyOnForTest(Date, 'now');
+    vi.spyOn(Date, 'now');
     client = createCallingRepositoryForTest({
       eventRepository: {injectEvent: noop} as unknown as EventRepository,
       mediaDevicesHandler: {
@@ -3124,17 +3109,17 @@ describe('init AVS state', () => {
     client.destroy();
     wCall = undefined;
     testTimerApi.useRealTimers();
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('start polling', async () => {
-    const nowMock = spyOnForTest(Date, 'now');
+    const nowMock = vi.spyOn(Date, 'now');
     nowMock.mockReturnValue(0);
     const {wCall: wCallInstance} = await client.initAvs(user, 'device');
     wCall = wCallInstance;
     autoAnsweringUserForTest = createAutoAnsweringWuser(wCallInstance, client);
-    spyOnForTest(wCallInstance, 'setBackground');
-    spyOnForTest(wCallInstance, 'poll');
+    vi.spyOn(wCallInstance, 'setBackground');
+    vi.spyOn(wCallInstance, 'poll');
     nowMock.mockReturnValue(500);
     testTimerApi.advanceTimersByTime(500);
 
@@ -3143,13 +3128,13 @@ describe('init AVS state', () => {
   });
 
   it('set info that app was in background to AVS', async () => {
-    const nowMock = spyOnForTest(Date, 'now');
+    const nowMock = vi.spyOn(Date, 'now');
     nowMock.mockReturnValue(0);
     const {wCall: wCallInstance} = await client.initAvs(user, 'device');
     wCall = wCallInstance;
     autoAnsweringUserForTest = createAutoAnsweringWuser(wCallInstance, client);
-    spyOnForTest(wCallInstance, 'setBackground');
-    spyOnForTest(wCallInstance, 'poll');
+    vi.spyOn(wCallInstance, 'setBackground');
+    vi.spyOn(wCallInstance, 'poll');
     nowMock.mockReturnValue(3001);
     testTimerApi.advanceTimersByTime(500);
 
@@ -3158,15 +3143,15 @@ describe('init AVS state', () => {
   });
 
   it('set info that app was in background to AVS fails', async () => {
-    const nowMock = spyOnForTest(Date, 'now');
+    const nowMock = vi.spyOn(Date, 'now');
     nowMock.mockReturnValue(0);
     const {wCall: wCallInstance} = await client.initAvs(user, 'device');
     wCall = wCallInstance;
     autoAnsweringUserForTest = createAutoAnsweringWuser(wCallInstance, client);
-    spyOnForTest(wCallInstance, 'setBackground').mockImplementation(() => {
+    vi.spyOn(wCallInstance, 'setBackground').mockImplementation(() => {
       throw new Error('AVS set background fails');
     });
-    spyOnForTest(wCallInstance, 'poll');
+    vi.spyOn(wCallInstance, 'poll');
     nowMock.mockReturnValue(3001);
     testTimerApi.advanceTimersByTime(500);
 
@@ -3187,19 +3172,19 @@ describe('setupDetachedWindowExternalLinksClick', () => {
   let openerWindow: Window;
 
   beforeEach(() => {
-    spyOnForTest(Runtime, 'isDesktopApp').mockReturnValue(true);
+    vi.spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
 
     detachedWindow = {
       document: document.implementation.createHTMLDocument('detached-window'),
     } as Window;
 
     openerWindow = {
-      open: fnForTest(),
+      open: vi.fn(),
     } as unknown as Window;
   });
 
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('opens _blank links in the opener window', () => {
@@ -3225,7 +3210,7 @@ describe('setupDetachedWindowExternalLinksClick', () => {
   });
 
   it('does not handle links outside the desktop app', () => {
-    spyOnForTest(Runtime, 'isDesktopApp').mockReturnValue(false);
+    vi.spyOn(Runtime, 'isDesktopApp').mockReturnValue(false);
 
     const link = createLinkInsideDetachedWindow(detachedWindow, '_blank');
 
@@ -3264,29 +3249,29 @@ describe('central acquire call media flow', () => {
 
   beforeEach(() => {
     mediaStreamHandler = Object.assign(Object.create(MediaStreamHandler.prototype) as MediaStreamHandler, {
-      requestMediaStream: fnForTest(),
+      requestMediaStream: vi.fn(),
     });
 
     mediaDeviceandler = Object.assign(Object.create(MediaDevicesHandler.prototype) as MediaDevicesHandler, {
-      initializeMediaDevices: fnForTest(),
+      initializeMediaDevices: vi.fn(),
     });
 
     backgroundEffectsHandler = Object.assign(
       Object.create(BackgroundEffectsHandler.prototype) as BackgroundEffectsHandler,
       {
-        isBackgroundEffectEnabled: fnForTest(() => {
+        isBackgroundEffectEnabled: vi.fn(() => {
           return true;
         }),
-        applyBackgroundEffect: fnForTest(),
-        setPreferredBackgroundEffect: fnForTest(),
+        applyBackgroundEffect: vi.fn(),
+        setPreferredBackgroundEffect: vi.fn(),
       },
     );
 
     selfParticipant = Object.assign(Object.create(Participant.prototype) as Participant, {
-      hasActiveVideo: fnForTest(() => {
+      hasActiveVideo: vi.fn(() => {
         return true;
       }),
-      sharesScreen: fnForTest(() => {
+      sharesScreen: vi.fn(() => {
         return false;
       }),
 
@@ -3294,18 +3279,18 @@ describe('central acquire call media flow', () => {
       videoStream: ko.observable<MediaStream | undefined>(undefined),
       processedVideoStream: ko.observable<{stream: MediaStream; release: () => void} | undefined>(undefined),
 
-      releaseProcessedVideoStream: fnForTest(),
-      getMediaStream: fnForTest(),
-      updateMediaStream: fnForTest(),
-      videoState: fnForTest(() => {
+      releaseProcessedVideoStream: vi.fn(),
+      getMediaStream: vi.fn(),
+      updateMediaStream: vi.fn(),
+      videoState: vi.fn(() => {
         return VIDEO_STATE.STARTED;
       }),
-      releaseVideoStream: fnForTest(),
+      releaseVideoStream: vi.fn(),
     });
 
     activeCall = Object.assign(Object.create(Call.prototype) as Call, {
       participants: ko.observableArray<Participant>([]),
-      getSelfParticipant: fnForTest(() => {
+      getSelfParticipant: vi.fn(() => {
         return selfParticipant;
       }),
       isGroupOrConference: false,
@@ -3331,24 +3316,24 @@ describe('central acquire call media flow', () => {
       );
     });
 
-    callingRepository['changeMediaSource'] = fnForTest();
-    callingRepository['stopMediaSource'] = fnForTest();
-    callingRepository['parseQualifiedId'] = fnForTest((): QualifiedId => {
+    callingRepository['changeMediaSource'] = vi.fn();
+    callingRepository['stopMediaSource'] = vi.fn();
+    callingRepository['parseQualifiedId'] = vi.fn((): QualifiedId => {
       return {domain: '', id: 'parsed-conv-id'};
     });
 
-    spyOnForTest(callingRepository, 'findCall').mockReturnValue(activeCall);
+    vi.spyOn(callingRepository, 'findCall').mockReturnValue(activeCall);
   });
 
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('acquires audio media and updates the self participant', async () => {
     const repositoryTestApi = callingRepository as unknown as CallingRepositoryTestApi;
     const audioTrack = createAudioTrackForCallingRepositoryTest();
     const stream = new MediaStream([audioTrack]);
-    spyOnForTest(mediaStreamHandler, 'requestMediaStream').mockResolvedValue(stream);
+    vi.spyOn(mediaStreamHandler, 'requestMediaStream').mockResolvedValue(stream);
 
     const result = await repositoryTestApi.acquireCallMedia(activeCall, {
       audio: true,
@@ -3371,14 +3356,16 @@ describe('central acquire call media flow', () => {
     const repositoryTestApi = callingRepository as unknown as CallingRepositoryTestApi;
     const videoTrack = createVideoTrackForCallingRepositoryTest();
     const stream = new MediaStream([videoTrack]);
-    spyOnForTest(mediaStreamHandler, 'requestMediaStream').mockResolvedValue(stream);
+    vi.spyOn(mediaStreamHandler, 'requestMediaStream').mockResolvedValue(stream);
 
-    const applyBackgroundEffectSpy = spyOnForTest(
-      repositoryTestApi as unknown as {
-        applyCurrentBackgroundEffectOnSelfParticipant(stream: MediaStream): Promise<MediaStream | void>;
-      },
-      'applyCurrentBackgroundEffectOnSelfParticipant',
-    ).mockResolvedValue(stream);
+    const applyBackgroundEffectSpy = vi
+      .spyOn(
+        repositoryTestApi as unknown as {
+          applyCurrentBackgroundEffectOnSelfParticipant(stream: MediaStream): Promise<MediaStream | void>;
+        },
+        'applyCurrentBackgroundEffectOnSelfParticipant',
+      )
+      .mockResolvedValue(stream);
 
     await repositoryTestApi.acquireCallMedia(activeCall, {
       camera: true,
@@ -3392,9 +3379,9 @@ describe('central acquire call media flow', () => {
     const repositoryTestApi = callingRepository as unknown as CallingRepositoryTestApi;
     const audioTrack = createAudioTrackForCallingRepositoryTest();
     const stream = new MediaStream([audioTrack]);
-    spyOnForTest(mediaStreamHandler, 'requestMediaStream').mockResolvedValue(stream);
+    vi.spyOn(mediaStreamHandler, 'requestMediaStream').mockResolvedValue(stream);
 
-    const applyBackgroundEffectSpy = spyOnForTest(
+    const applyBackgroundEffectSpy = vi.spyOn(
       repositoryTestApi as any,
       'applyCurrentBackgroundEffectOnSelfParticipant',
     );
@@ -3412,7 +3399,7 @@ describe('central acquire call media flow', () => {
   it('stops acquired tracks when the call ended while acquiring media', async () => {
     const repositoryTestApi = callingRepository as unknown as CallingRepositoryTestApi;
     const track = {
-      stop: fnForTest(),
+      stop: vi.fn(),
     } as unknown as MediaStreamTrack;
 
     const stream = {
@@ -3427,7 +3414,7 @@ describe('central acquire call media flow', () => {
       },
     } as unknown as MediaStream;
 
-    spyOnForTest(mediaStreamHandler, 'requestMediaStream').mockResolvedValue(stream);
+    vi.spyOn(mediaStreamHandler, 'requestMediaStream').mockResolvedValue(stream);
 
     activeCall.state(CALL_STATE.NONE);
 
@@ -3445,7 +3432,7 @@ describe('central acquire call media flow', () => {
     activeCall.state(CALL_STATE.MEDIA_ESTAB);
 
     const audioTrack = {
-      stop: fnForTest(),
+      stop: vi.fn(),
     } as unknown as MediaStreamTrack;
 
     const mediaStream = {
@@ -3464,14 +3451,14 @@ describe('central acquire call media flow', () => {
       return null;
     };
 
-    spyOnForTest(callingRepository['mediaStreamHandler'], 'requestMediaStream').mockReturnValue(
+    vi.spyOn(callingRepository['mediaStreamHandler'], 'requestMediaStream').mockReturnValue(
       new Promise(resolve => {
         resolveMediaStream = resolve;
       }),
     );
 
-    const stopSpy = spyOnForTest(audioTrack, 'stop');
-    const updateMediaStreamSpy = spyOnForTest(selfParticipant, 'updateMediaStream');
+    const stopSpy = vi.spyOn(audioTrack, 'stop');
+    const updateMediaStreamSpy = vi.spyOn(selfParticipant, 'updateMediaStream');
 
     const acquisition = repositoryTestApi.acquireCallMedia(activeCall, {
       audio: true,
@@ -3494,7 +3481,7 @@ describe('central acquire call media flow', () => {
     const audioTrack = createAudioTrackForCallingRepositoryTest();
     const mediaStream = new MediaStream([audioTrack]);
 
-    selfParticipant.updateMediaStream = fnForTest((stream: MediaStream) => {
+    selfParticipant.updateMediaStream = vi.fn((stream: MediaStream) => {
       if (stream.getAudioTracks().length > 0) {
         selfParticipant.audioStream(new MediaStream(stream.getAudioTracks()));
       }
@@ -3502,7 +3489,7 @@ describe('central acquire call media flow', () => {
       return selfParticipant.getMediaStream();
     });
 
-    selfParticipant.getMediaStream = fnForTest(() => {
+    selfParticipant.getMediaStream = vi.fn(() => {
       const audioTracks = selfParticipant.audioStream()?.getAudioTracks() ?? [];
       return new MediaStream(audioTracks);
     });
@@ -3511,16 +3498,15 @@ describe('central acquire call media flow', () => {
       return null;
     };
 
-    const requestMediaStreamSpy = spyOnForTest(
-      callingRepository['mediaStreamHandler'],
-      'requestMediaStream',
-    ).mockImplementation(() => {
-      return new Promise<MediaStream>(resolve => {
-        resolveMediaStream = resolve;
+    const requestMediaStreamSpy = vi
+      .spyOn(callingRepository['mediaStreamHandler'], 'requestMediaStream')
+      .mockImplementation(() => {
+        return new Promise<MediaStream>(resolve => {
+          resolveMediaStream = resolve;
+        });
       });
-    });
 
-    spyOnForTest(callingRepository['mediaDevicesHandler'], 'initializeMediaDevices').mockResolvedValue(undefined);
+    vi.spyOn(callingRepository['mediaDevicesHandler'], 'initializeMediaDevices').mockResolvedValue(undefined);
 
     // Start two acquisitions before the first one has finished.
     const firstRequest = callingRepository['acquireCallMedia'](activeCall, {
@@ -3551,14 +3537,14 @@ describe('central acquire call media flow', () => {
 
   it('requests only camera when audio is already available', async () => {
     activeCall.state(CALL_STATE.INCOMING);
-    spyOnForTest(backgroundEffectsHandler, 'isBackgroundEffectEnabled').mockReturnValue(false);
+    vi.spyOn(backgroundEffectsHandler, 'isBackgroundEffectEnabled').mockReturnValue(false);
 
     const audioTrack = createAudioTrackForCallingRepositoryTest();
     selfParticipant.audioStream(new MediaStream([audioTrack]));
 
     const videoTrack = createVideoTrackForCallingRepositoryTest();
 
-    selfParticipant.updateMediaStream = fnForTest((stream: MediaStream) => {
+    selfParticipant.updateMediaStream = vi.fn((stream: MediaStream) => {
       if (stream.getAudioTracks().length > 0) {
         selfParticipant.audioStream(new MediaStream(stream.getAudioTracks()));
       }
@@ -3570,19 +3556,18 @@ describe('central acquire call media flow', () => {
       return selfParticipant.getMediaStream();
     });
 
-    selfParticipant.getMediaStream = fnForTest(() => {
+    selfParticipant.getMediaStream = vi.fn(() => {
       const audioTracks = selfParticipant.audioStream()?.getAudioTracks() ?? [];
       const videoTracks = selfParticipant.videoStream()?.getVideoTracks() ?? [];
 
       return new MediaStream([...audioTracks, ...videoTracks]);
     });
 
-    const requestMediaStreamSpy = spyOnForTest(
-      callingRepository['mediaStreamHandler'],
-      'requestMediaStream',
-    ).mockResolvedValue(new MediaStream([videoTrack]));
+    const requestMediaStreamSpy = vi
+      .spyOn(callingRepository['mediaStreamHandler'], 'requestMediaStream')
+      .mockResolvedValue(new MediaStream([videoTrack]));
 
-    spyOnForTest(callingRepository['mediaDevicesHandler'], 'initializeMediaDevices').mockResolvedValue(undefined);
+    vi.spyOn(callingRepository['mediaDevicesHandler'], 'initializeMediaDevices').mockResolvedValue(undefined);
 
     await callingRepository['acquireCallMedia'](activeCall, {
       audio: true,
@@ -3609,11 +3594,9 @@ describe('central acquire call media flow', () => {
     const audioTrack = createAudioTrackForCallingRepositoryTest();
     const acquiredStream = new MediaStream([audioTrack]);
 
-    const getMediaStreamSpy = spyOnForTest(callingRepository as any, 'getMediaStream').mockResolvedValue(
-      acquiredStream,
-    );
+    const getMediaStreamSpy = vi.spyOn(callingRepository as any, 'getMediaStream').mockResolvedValue(acquiredStream);
 
-    selfParticipant.updateMediaStream = fnForTest((stream: MediaStream) => {
+    selfParticipant.updateMediaStream = vi.fn((stream: MediaStream) => {
       if (stream.getAudioTracks().length > 0) {
         selfParticipant.audioStream(new MediaStream(stream.getAudioTracks()));
       }
@@ -3621,7 +3604,7 @@ describe('central acquire call media flow', () => {
       return selfParticipant.getMediaStream();
     });
 
-    selfParticipant.getMediaStream = fnForTest(() => {
+    selfParticipant.getMediaStream = vi.fn(() => {
       const audioTracks = selfParticipant.audioStream()?.getAudioTracks() ?? [];
       const videoTracks = selfParticipant.videoStream()?.getVideoTracks() ?? [];
 
@@ -3646,13 +3629,13 @@ describe('central acquire call media flow', () => {
 
   it('requests only missing media after waiting for an ongoing acquisition', async () => {
     activeCall.state(CALL_STATE.INCOMING);
-    spyOnForTest(backgroundEffectsHandler, 'isBackgroundEffectEnabled').mockReturnValue(false);
+    vi.spyOn(backgroundEffectsHandler, 'isBackgroundEffectEnabled').mockReturnValue(false);
 
     const audioTrack = createAudioTrackForCallingRepositoryTest();
 
     const videoTrack = createVideoTrackForCallingRepositoryTest();
 
-    selfParticipant.updateMediaStream = fnForTest((stream: MediaStream) => {
+    selfParticipant.updateMediaStream = vi.fn((stream: MediaStream) => {
       if (stream.getAudioTracks().length > 0) {
         selfParticipant.audioStream(new MediaStream(stream.getAudioTracks()));
       }
@@ -3664,7 +3647,7 @@ describe('central acquire call media flow', () => {
       return selfParticipant.getMediaStream();
     });
 
-    selfParticipant.getMediaStream = fnForTest(() => {
+    selfParticipant.getMediaStream = vi.fn(() => {
       const audioTracks = selfParticipant.audioStream()?.getAudioTracks() ?? [];
       const videoTracks = selfParticipant.videoStream()?.getVideoTracks() ?? [];
 
@@ -3675,7 +3658,8 @@ describe('central acquire call media flow', () => {
       return null;
     };
 
-    const requestMediaStreamSpy = spyOnForTest(callingRepository['mediaStreamHandler'], 'requestMediaStream')
+    const requestMediaStreamSpy = vi
+      .spyOn(callingRepository['mediaStreamHandler'], 'requestMediaStream')
       .mockImplementationOnce(() => {
         return new Promise<MediaStream>(resolve => {
           resolveAudioRequest = resolve;
@@ -3683,7 +3667,7 @@ describe('central acquire call media flow', () => {
       })
       .mockResolvedValueOnce(new MediaStream([videoTrack]));
 
-    spyOnForTest(callingRepository['mediaDevicesHandler'], 'initializeMediaDevices').mockResolvedValue(undefined);
+    vi.spyOn(callingRepository['mediaDevicesHandler'], 'initializeMediaDevices').mockResolvedValue(undefined);
 
     const audioRequest = callingRepository['acquireCallMedia'](activeCall, {
       audio: true,
@@ -3717,7 +3701,7 @@ describe('central acquire call media flow', () => {
     activeCall.state(CALL_STATE.INCOMING);
 
     const audioTrack = {
-      stop: fnForTest(),
+      stop: vi.fn(),
     } as unknown as MediaStreamTrack;
 
     const acquiredStream = {
@@ -3732,13 +3716,13 @@ describe('central acquire call media flow', () => {
       },
     } as unknown as MediaStream;
 
-    const stopSpy = spyOnForTest(audioTrack, 'stop');
+    const stopSpy = vi.spyOn(audioTrack, 'stop');
 
     let resolveMediaStream: (stream: MediaStream) => void = () => {
       return null;
     };
 
-    spyOnForTest(callingRepository as any, 'getMediaStream').mockImplementation(() => {
+    vi.spyOn(callingRepository as any, 'getMediaStream').mockImplementation(() => {
       return new Promise<MediaStream>(resolve => {
         resolveMediaStream = resolve;
       });
@@ -3765,7 +3749,7 @@ describe('central acquire call media flow', () => {
   it('preserves NoAudioInputError when acquiring audio and camera fails because of audio', async () => {
     const audioError = new NoAudioInputError(new Error('Microphone unavailable'));
 
-    spyOnForTest(callingRepository as any, 'getMediaStream').mockRejectedValue(audioError);
+    vi.spyOn(callingRepository as any, 'getMediaStream').mockRejectedValue(audioError);
 
     await expect(
       callingRepository['acquireCallMedia'](activeCall, {
@@ -3779,13 +3763,12 @@ describe('central acquire call media flow', () => {
     const audioStream = new MediaStream();
     const cameraStream = new MediaStream();
 
-    const getMediaStreamSpy = spyOnForTest(callingRepository as any, 'getMediaStream')
+    const getMediaStreamSpy = vi
+      .spyOn(callingRepository as any, 'getMediaStream')
       .mockResolvedValueOnce(audioStream)
       .mockResolvedValueOnce(cameraStream);
 
-    spyOnForTest(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant').mockResolvedValue(
-      undefined,
-    );
+    vi.spyOn(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant').mockResolvedValue(undefined);
 
     selfParticipant.audioStream(undefined);
     selfParticipant.videoStream(undefined);
@@ -3804,18 +3787,18 @@ describe('central acquire call media flow', () => {
 
   it('keeps the camera stream when joining before the call is connected', async () => {
     activeCall.state(CALL_STATE.OUTGOING);
-    spyOnForTest(backgroundEffectsHandler, 'isBackgroundEffectEnabled').mockReturnValue(false);
+    vi.spyOn(backgroundEffectsHandler, 'isBackgroundEffectEnabled').mockReturnValue(false);
 
     const audioTrack = createAudioTrackForCallingRepositoryTest();
     const videoTrack = createVideoTrackForCallingRepositoryTest();
     const audioStream = new MediaStream([audioTrack]);
     const cameraStream = new MediaStream([videoTrack]);
 
-    spyOnForTest(callingRepository as any, 'getMediaStream')
+    vi.spyOn(callingRepository as any, 'getMediaStream')
       .mockResolvedValueOnce(audioStream)
       .mockResolvedValueOnce(cameraStream);
 
-    selfParticipant.updateMediaStream = fnForTest((stream: MediaStream) => {
+    selfParticipant.updateMediaStream = vi.fn((stream: MediaStream) => {
       if (stream.getAudioTracks().length > 0) {
         selfParticipant.audioStream(new MediaStream(stream.getAudioTracks()));
       }
@@ -3841,7 +3824,8 @@ describe('central acquire call media flow', () => {
     const audioStream = new MediaStream();
     const cameraError = new Error('Camera unavailable');
 
-    const getMediaStreamSpy = spyOnForTest(callingRepository as any, 'getMediaStream')
+    const getMediaStreamSpy = vi
+      .spyOn(callingRepository as any, 'getMediaStream')
       .mockResolvedValueOnce(audioStream)
       .mockRejectedValueOnce(cameraError);
 
@@ -3885,14 +3869,14 @@ describe('set background effect', () => {
       id: `${id}-video`,
       kind: 'video',
       readyState: 'live',
-      stop: fnForTest(),
+      stop: vi.fn(),
     } as unknown as MediaStreamTrack;
 
     const audioTrack = {
       id: `${id}-audio`,
       kind: 'audio',
       readyState: 'live',
-      stop: fnForTest(),
+      stop: vi.fn(),
     } as unknown as MediaStreamTrack;
 
     const videoTracks = hasVideo ? [videoTrack] : [];
@@ -3901,13 +3885,13 @@ describe('set background effect', () => {
 
     return {
       id,
-      getVideoTracks: fnForTest(() => {
+      getVideoTracks: vi.fn(() => {
         return videoTracks;
       }),
-      getAudioTracks: fnForTest(() => {
+      getAudioTracks: vi.fn(() => {
         return audioTracks;
       }),
-      getTracks: fnForTest(() => {
+      getTracks: vi.fn(() => {
         return tracks;
       }),
     } as unknown as MediaStream;
@@ -3915,48 +3899,48 @@ describe('set background effect', () => {
 
   beforeEach(() => {
     mediaStreamHandler = Object.assign(Object.create(MediaStreamHandler.prototype) as MediaStreamHandler, {
-      requestMediaStream: fnForTest(),
+      requestMediaStream: vi.fn(),
     });
 
     backgroundEffectsHandler = Object.assign(
       Object.create(BackgroundEffectsHandler.prototype) as BackgroundEffectsHandler,
       {
-        isBackgroundEffectEnabled: fnForTest(() => {
+        isBackgroundEffectEnabled: vi.fn(() => {
           return true;
         }),
-        applyBackgroundEffect: fnForTest(),
-        setPreferredBackgroundEffect: fnForTest(),
+        applyBackgroundEffect: vi.fn(),
+        setPreferredBackgroundEffect: vi.fn(),
       },
     );
 
     selfParticipant = Object.assign(Object.create(Participant.prototype) as Participant, {
-      hasActiveVideo: fnForTest(() => {
+      hasActiveVideo: vi.fn(() => {
         return true;
       }),
-      sharesScreen: fnForTest(() => {
+      sharesScreen: vi.fn(() => {
         return false;
       }),
-      audioStream: fnForTest(() => {
+      audioStream: vi.fn(() => {
         return undefined;
       }),
-      videoStream: fnForTest(() => {
+      videoStream: vi.fn(() => {
         return undefined;
       }),
-      processedVideoStream: fnForTest(() => {
+      processedVideoStream: vi.fn(() => {
         return undefined;
       }),
-      releaseProcessedVideoStream: fnForTest(),
-      getMediaStream: fnForTest(),
-      updateMediaStream: fnForTest(),
-      videoState: fnForTest(() => {
+      releaseProcessedVideoStream: vi.fn(),
+      getMediaStream: vi.fn(),
+      updateMediaStream: vi.fn(),
+      videoState: vi.fn(() => {
         return VIDEO_STATE.STARTED;
       }),
-      releaseVideoStream: fnForTest(),
+      releaseVideoStream: vi.fn(),
     });
 
     activeCall = Object.assign(Object.create(Call.prototype) as Call, {
       participants: ko.observableArray<Participant>([]),
-      getSelfParticipant: fnForTest(() => {
+      getSelfParticipant: vi.fn(() => {
         return selfParticipant;
       }),
       isGroupOrConference: false,
@@ -3982,17 +3966,17 @@ describe('set background effect', () => {
       );
     });
 
-    callingRepository['changeMediaSource'] = fnForTest();
-    callingRepository['stopMediaSource'] = fnForTest();
-    callingRepository['parseQualifiedId'] = fnForTest((): QualifiedId => {
+    callingRepository['changeMediaSource'] = vi.fn();
+    callingRepository['stopMediaSource'] = vi.fn();
+    callingRepository['parseQualifiedId'] = vi.fn((): QualifiedId => {
       return {domain: '', id: 'parsed-conv-id'};
     });
 
-    spyOnForTest(callingRepository, 'findCall').mockReturnValue(activeCall);
+    vi.spyOn(callingRepository, 'findCall').mockReturnValue(activeCall);
   });
 
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('on refreshVideoInput', () => {
@@ -4001,14 +3985,14 @@ describe('set background effect', () => {
       const processedStream = createMediaStream('processedStream');
       const processedMedia = new ReleasableMediaStream(processedStream);
 
-      spyOnForTest(mediaStreamHandler, 'requestMediaStream').mockResolvedValue(originalStream);
-      spyOnForTest(callState, 'joinedCall').mockImplementation(
+      vi.spyOn(mediaStreamHandler, 'requestMediaStream').mockResolvedValue(originalStream);
+      vi.spyOn(callState, 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return activeCall;
         }),
       );
 
-      spyOnForTest(backgroundEffectsHandler, 'applyBackgroundEffect').mockResolvedValue({
+      vi.spyOn(backgroundEffectsHandler, 'applyBackgroundEffect').mockResolvedValue({
         applied: true,
         media: processedMedia,
       });
@@ -4044,15 +4028,14 @@ describe('set background effect', () => {
       const originalStream = createMediaStream('originalStream');
       const participantStream = createMediaStream('participantStream');
 
-      spyOnForTest(selfParticipant, 'getMediaStream').mockReturnValue(participantStream);
-      callingRepository['getMediaStream'] = fnForTest(() => {
+      vi.spyOn(selfParticipant, 'getMediaStream').mockReturnValue(participantStream);
+      callingRepository['getMediaStream'] = vi.fn(() => {
         return Promise.resolve(originalStream);
       });
 
-      const applySpy = spyOnForTest(
-        callingRepository as any,
-        'applyCurrentBackgroundEffectOnSelfParticipant',
-      ).mockResolvedValue(undefined);
+      const applySpy = vi
+        .spyOn(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant')
+        .mockResolvedValue(undefined);
 
       const result = await (callingRepository as any).getCallMediaStream('conv-id', false, true, false);
 
@@ -4070,15 +4053,15 @@ describe('set background effect', () => {
       const processedStream = createMediaStream('processedStream');
       const processedMedia = new ReleasableMediaStream(processedStream);
 
-      spyOnForTest(mediaStreamHandler, 'requestMediaStream').mockResolvedValue(originalStream);
-      spyOnForTest(callState, 'joinedCall').mockImplementation(
+      vi.spyOn(mediaStreamHandler, 'requestMediaStream').mockResolvedValue(originalStream);
+      vi.spyOn(callState, 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return activeCall;
         }),
       );
-      spyOnForTest(selfParticipant, 'videoStream').mockReturnValue(previousOriginalStream);
+      vi.spyOn(selfParticipant, 'videoStream').mockReturnValue(previousOriginalStream);
 
-      spyOnForTest(backgroundEffectsHandler, 'applyBackgroundEffect').mockResolvedValue({
+      vi.spyOn(backgroundEffectsHandler, 'applyBackgroundEffect').mockResolvedValue({
         applied: true,
         media: processedMedia,
       });
@@ -4106,10 +4089,10 @@ describe('set background effect', () => {
 
       const participantStream = createMediaStream('participantStream');
 
-      spyOnForTest(selfParticipant, 'getMediaStream').mockReturnValue(participantStream);
-      spyOnForTest(callingRepository as any, 'getMediaStream').mockResolvedValue(audioStream);
+      vi.spyOn(selfParticipant, 'getMediaStream').mockReturnValue(participantStream);
+      vi.spyOn(callingRepository as any, 'getMediaStream').mockResolvedValue(audioStream);
 
-      const applySpy = spyOnForTest(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant');
+      const applySpy = vi.spyOn(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant');
 
       const result = await (callingRepository as any).getCallMediaStream('conv-id', true, false, false);
 
@@ -4126,14 +4109,14 @@ describe('set background effect', () => {
         const audioStream = createMediaStream('audioStream');
         const cameraStream = createMediaStream('cameraStream');
 
-        const getMediaStreamSpy = spyOnForTest(callingRepository as any, 'getMediaStream')
+        const getMediaStreamSpy = vi
+          .spyOn(callingRepository as any, 'getMediaStream')
           .mockResolvedValueOnce(audioStream)
           .mockResolvedValueOnce(cameraStream);
 
-        const applySpy = spyOnForTest(
-          callingRepository as any,
-          'applyCurrentBackgroundEffectOnSelfParticipant',
-        ).mockResolvedValue(cameraStream);
+        const applySpy = vi
+          .spyOn(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant')
+          .mockResolvedValue(cameraStream);
 
         const result = await (callingRepository as any).warmupMediaStreams(activeCall, true, true);
 
@@ -4151,15 +4134,15 @@ describe('set background effect', () => {
     it('updates the participant directly when BGE is disabled', async () => {
       const originalStream = createMediaStream('originalStream');
 
-      spyOnForTest(callState, 'joinedCall').mockImplementation(
+      vi.spyOn(callState, 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return activeCall;
         }),
       );
-      spyOnForTest(backgroundEffectsHandler, 'isBackgroundEffectEnabled').mockReturnValue(false);
-      spyOnForTest(callingRepository as any, 'getMediaStream').mockResolvedValue(originalStream);
+      vi.spyOn(backgroundEffectsHandler, 'isBackgroundEffectEnabled').mockReturnValue(false);
+      vi.spyOn(callingRepository as any, 'getMediaStream').mockResolvedValue(originalStream);
 
-      const applySpy = spyOnForTest(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant');
+      const applySpy = vi.spyOn(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant');
 
       const result = await (callingRepository as any).warmupMediaStreams(activeCall, true, true);
 
@@ -4177,9 +4160,9 @@ describe('set background effect', () => {
     it('updates the participant directly for audio-only warmup', async () => {
       const audioStream = createMediaStream('audioStream', {hasVideo: false, hasAudio: true});
 
-      spyOnForTest(callingRepository as any, 'getMediaStream').mockResolvedValue(audioStream);
+      vi.spyOn(callingRepository as any, 'getMediaStream').mockResolvedValue(audioStream);
 
-      const applySpy = spyOnForTest(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant');
+      const applySpy = vi.spyOn(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant');
 
       const result = await (callingRepository as any).warmupMediaStreams(activeCall, true, false);
 
@@ -4193,10 +4176,10 @@ describe('set background effect', () => {
       const originalStream = createMediaStream('originalStream');
       const [videoTrack] = originalStream.getVideoTracks();
 
-      spyOnForTest(activeCall, 'state').mockReturnValue(CALL_STATE.NONE);
-      spyOnForTest(callingRepository as any, 'getMediaStream').mockResolvedValue(originalStream);
+      vi.spyOn(activeCall, 'state').mockReturnValue(CALL_STATE.NONE);
+      vi.spyOn(callingRepository as any, 'getMediaStream').mockResolvedValue(originalStream);
 
-      const applySpy = spyOnForTest(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant');
+      const applySpy = vi.spyOn(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant');
 
       const result = await (callingRepository as any).warmupMediaStreams(activeCall, false, true);
 
@@ -4207,7 +4190,7 @@ describe('set background effect', () => {
     });
 
     it('returns false when requesting the stream fails', async () => {
-      spyOnForTest(callingRepository as any, 'getMediaStream').mockRejectedValue(new Error('camera failed'));
+      vi.spyOn(callingRepository as any, 'getMediaStream').mockRejectedValue(new Error('camera failed'));
 
       const result = await (callingRepository as any).warmupMediaStreams(activeCall, false, true);
 
@@ -4220,17 +4203,16 @@ describe('set background effect', () => {
     it('stores the selected effect and reapplies it to the original stream', async () => {
       const originalStream = createMediaStream('originalStream');
 
-      spyOnForTest(callState, 'joinedCall').mockImplementation(
+      vi.spyOn(callState, 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return activeCall;
         }),
       );
-      spyOnForTest(selfParticipant, 'videoStream').mockReturnValue(originalStream);
+      vi.spyOn(selfParticipant, 'videoStream').mockReturnValue(originalStream);
 
-      const applySpy = spyOnForTest(
-        callingRepository as any,
-        'applyCurrentBackgroundEffectOnSelfParticipant',
-      ).mockResolvedValue(originalStream);
+      const applySpy = vi
+        .spyOn(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant')
+        .mockResolvedValue(originalStream);
 
       const effect: BackgroundEffectSelection = {type: 'blur', level: 'low'};
 
@@ -4242,13 +4224,13 @@ describe('set background effect', () => {
     });
 
     it('only stores the selected effect when there is no active call', async () => {
-      spyOnForTest(callState, 'joinedCall').mockImplementation(
+      vi.spyOn(callState, 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return undefined;
         }),
       );
 
-      const applySpy = spyOnForTest(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant');
+      const applySpy = vi.spyOn(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant');
 
       const effect: BackgroundEffectSelection = {type: 'blur', level: 'low'};
 
@@ -4260,14 +4242,14 @@ describe('set background effect', () => {
     });
 
     it('does not apply the effect when the participant has no original video stream', async () => {
-      spyOnForTest(callState, 'joinedCall').mockImplementation(
+      vi.spyOn(callState, 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return activeCall;
         }),
       );
-      spyOnForTest(selfParticipant, 'videoStream').mockReturnValue(undefined);
+      vi.spyOn(selfParticipant, 'videoStream').mockReturnValue(undefined);
 
-      const applySpy = spyOnForTest(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant');
+      const applySpy = vi.spyOn(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant');
 
       const effect: BackgroundEffectSelection = {type: 'blur', level: 'low'};
 
@@ -4281,15 +4263,15 @@ describe('set background effect', () => {
     it('does not apply the effect while screen sharing', async () => {
       const originalStream = createMediaStream('originalStream');
 
-      spyOnForTest(callState, 'joinedCall').mockImplementation(
+      vi.spyOn(callState, 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return activeCall;
         }),
       );
-      spyOnForTest(selfParticipant, 'videoStream').mockReturnValue(originalStream);
-      spyOnForTest(selfParticipant, 'sharesScreen').mockReturnValue(true);
+      vi.spyOn(selfParticipant, 'videoStream').mockReturnValue(originalStream);
+      vi.spyOn(selfParticipant, 'sharesScreen').mockReturnValue(true);
 
-      const applySpy = spyOnForTest(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant');
+      const applySpy = vi.spyOn(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant');
 
       const effect: BackgroundEffectSelection = {type: 'blur', level: 'low'};
 
@@ -4316,12 +4298,12 @@ describe('set background effect', () => {
     it('does not apply background effects while screen sharing', async () => {
       const inputStream = createMediaStream('inputStream');
 
-      spyOnForTest(callState, 'joinedCall').mockImplementation(
+      vi.spyOn(callState, 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return activeCall;
         }),
       );
-      spyOnForTest(selfParticipant, 'sharesScreen').mockReturnValue(true);
+      vi.spyOn(selfParticipant, 'sharesScreen').mockReturnValue(true);
 
       const result = await callingRepository['applyCurrentBackgroundEffectOnSelfParticipant'](inputStream, true);
 
@@ -4336,14 +4318,14 @@ describe('set background effect', () => {
       const processedStream = createMediaStream('processedStream');
       const processedMedia = new ReleasableMediaStream(processedStream);
 
-      spyOnForTest(callState, 'joinedCall').mockImplementation(
+      vi.spyOn(callState, 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return activeCall;
         }),
       );
-      spyOnForTest(selfParticipant, 'videoStream').mockReturnValue(undefined);
+      vi.spyOn(selfParticipant, 'videoStream').mockReturnValue(undefined);
 
-      spyOnForTest(backgroundEffectsHandler, 'applyBackgroundEffect').mockResolvedValue({
+      vi.spyOn(backgroundEffectsHandler, 'applyBackgroundEffect').mockResolvedValue({
         applied: true,
         media: processedMedia,
       });
@@ -4370,14 +4352,14 @@ describe('set background effect', () => {
       const processedStream = createMediaStream('processedStream');
       const processedMedia = new ReleasableMediaStream(processedStream);
 
-      spyOnForTest(callState, 'joinedCall').mockImplementation(
+      vi.spyOn(callState, 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return activeCall;
         }),
       );
-      spyOnForTest(selfParticipant, 'videoStream').mockReturnValue(inputStream);
+      vi.spyOn(selfParticipant, 'videoStream').mockReturnValue(inputStream);
 
-      spyOnForTest(backgroundEffectsHandler, 'applyBackgroundEffect').mockResolvedValue({
+      vi.spyOn(backgroundEffectsHandler, 'applyBackgroundEffect').mockResolvedValue({
         applied: true,
         media: processedMedia,
       });
@@ -4400,14 +4382,14 @@ describe('set background effect', () => {
     it('falls back to the original stream when applying BGE fails', async () => {
       const inputStream = createMediaStream('inputStream');
 
-      spyOnForTest(callState, 'joinedCall').mockImplementation(
+      vi.spyOn(callState, 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return activeCall;
         }),
       );
-      spyOnForTest(selfParticipant, 'videoStream').mockReturnValue(undefined);
+      vi.spyOn(selfParticipant, 'videoStream').mockReturnValue(undefined);
 
-      spyOnForTest(backgroundEffectsHandler, 'applyBackgroundEffect').mockResolvedValue({
+      vi.spyOn(backgroundEffectsHandler, 'applyBackgroundEffect').mockResolvedValue({
         applied: false,
         media: undefined,
       } as any);
@@ -4430,13 +4412,13 @@ describe('set background effect', () => {
     it('uses the original stream directly when BGE is disabled', async () => {
       const inputStream = createMediaStream('inputStream');
 
-      spyOnForTest(callState, 'joinedCall').mockImplementation(
+      vi.spyOn(callState, 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return activeCall;
         }),
       );
-      spyOnForTest(selfParticipant, 'videoStream').mockReturnValue(undefined);
-      spyOnForTest(backgroundEffectsHandler, 'isBackgroundEffectEnabled').mockReturnValue(false);
+      vi.spyOn(selfParticipant, 'videoStream').mockReturnValue(undefined);
+      vi.spyOn(backgroundEffectsHandler, 'isBackgroundEffectEnabled').mockReturnValue(false);
 
       const result = await callingRepository['applyCurrentBackgroundEffectOnSelfParticipant'](inputStream, true);
 
@@ -4462,17 +4444,17 @@ describe('set background effect', () => {
       const previousMedia = new ReleasableMediaStream(previousProcessedStream);
       const nextMedia = new ReleasableMediaStream(nextProcessedStream);
 
-      const releaseSpy = spyOnForTest(previousMedia, 'release');
+      const releaseSpy = vi.spyOn(previousMedia, 'release');
 
-      spyOnForTest(callState, 'joinedCall').mockImplementation(
+      vi.spyOn(callState, 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return activeCall;
         }),
       );
-      spyOnForTest(selfParticipant, 'videoStream').mockReturnValue(inputStream);
-      spyOnForTest(selfParticipant, 'processedVideoStream').mockReturnValue(previousMedia);
+      vi.spyOn(selfParticipant, 'videoStream').mockReturnValue(inputStream);
+      vi.spyOn(selfParticipant, 'processedVideoStream').mockReturnValue(previousMedia);
 
-      spyOnForTest(backgroundEffectsHandler, 'applyBackgroundEffect').mockResolvedValue({
+      vi.spyOn(backgroundEffectsHandler, 'applyBackgroundEffect').mockResolvedValue({
         applied: true,
         media: nextMedia,
       });
@@ -4489,17 +4471,17 @@ describe('set background effect', () => {
       const processedStream = createMediaStream('processedStream');
       const processedMedia = new ReleasableMediaStream(processedStream);
 
-      const releaseSpy = spyOnForTest(processedMedia, 'release');
+      const releaseSpy = vi.spyOn(processedMedia, 'release');
 
-      spyOnForTest(callState, 'joinedCall').mockImplementation(
+      vi.spyOn(callState, 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return activeCall;
         }),
       );
-      spyOnForTest(selfParticipant, 'videoStream').mockReturnValue(inputStream);
-      spyOnForTest(selfParticipant, 'processedVideoStream').mockReturnValue(processedMedia);
+      vi.spyOn(selfParticipant, 'videoStream').mockReturnValue(inputStream);
+      vi.spyOn(selfParticipant, 'processedVideoStream').mockReturnValue(processedMedia);
 
-      spyOnForTest(backgroundEffectsHandler, 'applyBackgroundEffect').mockResolvedValue({
+      vi.spyOn(backgroundEffectsHandler, 'applyBackgroundEffect').mockResolvedValue({
         applied: true,
         media: processedMedia,
       });
@@ -4514,14 +4496,14 @@ describe('set background effect', () => {
       const processedStream = createMediaStream('processedStream');
       const processedMedia = new ReleasableMediaStream(processedStream);
 
-      spyOnForTest(callState, 'joinedCall').mockImplementation(
+      vi.spyOn(callState, 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return activeCall;
         }),
       );
-      spyOnForTest(selfParticipant, 'videoStream').mockReturnValue(undefined);
+      vi.spyOn(selfParticipant, 'videoStream').mockReturnValue(undefined);
 
-      spyOnForTest(backgroundEffectsHandler, 'applyBackgroundEffect').mockResolvedValue({
+      vi.spyOn(backgroundEffectsHandler, 'applyBackgroundEffect').mockResolvedValue({
         applied: true,
         media: processedMedia,
       });

@@ -17,7 +17,7 @@
  */
 
 import {act, cleanup, render} from '@testing-library/react';
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {container} from 'tsyringe';
 
 import {CALL_TYPE, STATE as CALL_STATE} from '@wireapp/avs';
@@ -69,15 +69,15 @@ const createMainViewModel = (): MainViewModel => {
   return {
     calling: {
       callActions: {
-        answer: fn(),
-        reject: fn(),
+        answer: vi.fn(),
+        reject: vi.fn(),
       },
       callingRepository: {},
-      hasAccessToCamera: fn(() => {
+      hasAccessToCamera: vi.fn(() => {
         return true;
       }),
     },
-    content: {repositories: {properties: {getPreference: fn()}}},
+    content: {repositories: {properties: {getPreference: vi.fn()}}},
   } as unknown as MainViewModel;
 };
 

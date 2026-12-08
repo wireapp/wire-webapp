@@ -17,7 +17,7 @@
  *
  */
 
-import {clearAllMocks, fn, spyOn, type Mock, type MockInstance} from '@vitest/spy';
+import {vi, type Mock, type MockInstance} from 'vitest';
 
 import '../../../../test/runnerFixtures/backgroundEffectsHandler.mocks';
 
@@ -68,9 +68,9 @@ describe('BackgroundEffectsHandler', () => {
 
   beforeEach(() => {
     backgroundEffectsTestTimers.useFakeTimers();
-    clearAllMocks();
+    vi.clearAllMocks();
     (loadBackgroundSource as Mock).mockReset();
-    subscribeForTest = spyOn(backgroundEffectsStore, 'subscribe').mockImplementation(listener => {
+    subscribeForTest = vi.spyOn(backgroundEffectsStore, 'subscribe').mockImplementation(listener => {
       const unsubscribe = originalSubscribe(listener);
       unsubscribeFromBackgroundEffects.add(unsubscribe);
 
@@ -91,19 +91,19 @@ describe('BackgroundEffectsHandler', () => {
       },
     });
     mockController = {
-      isProcessing: fn().mockReturnValue(false),
-      start: fn(),
-      stop: fn(),
-      setMode: fn(),
-      setBlurStrength: fn(),
-      setBackgroundSource: fn(),
-      setModelPath: fn(),
-      setEnhancePerformance: fn(),
+      isProcessing: vi.fn().mockReturnValue(false),
+      start: vi.fn(),
+      stop: vi.fn(),
+      setMode: vi.fn(),
+      setBlurStrength: vi.fn(),
+      setBackgroundSource: vi.fn(),
+      setModelPath: vi.fn(),
+      setEnhancePerformance: vi.fn(),
     };
 
     mockStorage = {
-      getItem: fn(),
-      setItem: fn(),
+      getItem: vi.fn(),
+      setItem: vi.fn(),
     };
 
     (getStorage as Mock).mockReturnValue(mockStorage);
@@ -116,7 +116,7 @@ describe('BackgroundEffectsHandler', () => {
         return withTrack
           ? [
               {
-                stop: fn(),
+                stop: vi.fn(),
               },
             ]
           : [];
@@ -150,11 +150,11 @@ describe('BackgroundEffectsHandler', () => {
 
     handler.setPreferredBackgroundEffect({type: 'blur', level: 'high'});
 
-    const outputTrack = {stop: fn()};
+    const outputTrack = {stop: vi.fn()};
 
     mockController.start.mockResolvedValue({
       outputTrack,
-      stop: fn(),
+      stop: vi.fn(),
     });
 
     const stream = createMockStream();
@@ -182,11 +182,11 @@ describe('BackgroundEffectsHandler', () => {
       backgroundId: 'bg1',
     });
 
-    const outputTrack = {stop: fn()};
+    const outputTrack = {stop: vi.fn()};
 
     mockController.start.mockResolvedValue({
       outputTrack,
-      stop: fn(),
+      stop: vi.fn(),
     });
 
     const stream = createMockStream();
@@ -250,8 +250,8 @@ describe('BackgroundEffectsHandler', () => {
     const handler = createBackgroundEffectsHandlerForTest(mockController);
     handler.setPreferredBackgroundEffect({type: 'blur', level: 'high'});
 
-    const outputTrack = {stop: fn()};
-    const stop = fn();
+    const outputTrack = {stop: vi.fn()};
+    const stop = vi.fn();
 
     mockController.start.mockResolvedValue({outputTrack, stop});
 
@@ -275,7 +275,7 @@ describe('BackgroundEffectsHandler', () => {
     mockController.start.mockImplementation(async () => {
       isProcessing = true;
       return {
-        stop: fn(() => {
+        stop: vi.fn(() => {
           return (isProcessing = false);
         }),
       };
@@ -302,7 +302,7 @@ describe('BackgroundEffectsHandler', () => {
     handler.setPreferredBackgroundEffect({type: 'blur', level: 'high'});
     handler.setQualityTier('privacy');
     backgroundEffectsStore.getState().setEffectiveQualityTier('balanced');
-    mockController.start.mockResolvedValue({stop: fn()});
+    mockController.start.mockResolvedValue({stop: vi.fn()});
 
     const result = await handler.applyBackgroundEffect(createMockStream());
 

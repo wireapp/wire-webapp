@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 import React from 'react';
 
 import {DefaultConversationRoleName} from '../../apiClient/conversation/conversationRole';
@@ -54,7 +54,7 @@ describe('UserList', () => {
   });
 
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('lists all selected users', () => {
@@ -67,7 +67,7 @@ describe('UserList', () => {
     const props = {
       conversationRepository,
       onSelectUser: () => {
-        return fn();
+        return vi.fn();
       },
       selfUser: user,
       selectedUsers: users,
@@ -110,15 +110,15 @@ describe('UserList', () => {
     const user = new User('test-id', '', translateForTest);
     user.isMe = true;
 
-    const setStateMock = fn();
+    const setStateMock = vi.fn();
     const useStateMock: any = (useState: any) => {
       return [useState, setStateMock];
     };
-    spyOn(React, 'useState').mockImplementation(useStateMock);
+    vi.spyOn(React, 'useState').mockImplementation(useStateMock);
 
     const [selectedUsers, setSelectedUsers] = useStateMock([]);
 
-    const mockOnSelectUser = fn((user: User) => {
+    const mockOnSelectUser = vi.fn((user: User) => {
       return setSelectedUsers(user);
     });
 

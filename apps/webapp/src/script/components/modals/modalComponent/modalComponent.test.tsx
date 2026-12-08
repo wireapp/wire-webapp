@@ -18,7 +18,7 @@
  */
 
 import {fireEvent, render, waitFor, type RenderResult} from '@testing-library/react';
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {requireValueForTest} from '../../../page/testSupport/rootContextTestSupport';
 import {THEME_ID} from '../../../uiKit/identity/theme/theme';
@@ -89,7 +89,7 @@ describe('ModalComponent', () => {
   });
 
   it('calls onBgClick when overlay is clicked', () => {
-    const onBgClick = fn();
+    const onBgClick = vi.fn();
     const {getByRole} = renderModal({onBgClick});
 
     fireEvent.click(getByRole('dialog'));
@@ -98,7 +98,7 @@ describe('ModalComponent', () => {
   });
 
   it('does not call onBgClick when modal content is clicked', () => {
-    const onBgClick = fn();
+    const onBgClick = vi.fn();
     const {getByText} = renderModal({onBgClick});
 
     fireEvent.click(getByText('Modal content'));
@@ -107,7 +107,7 @@ describe('ModalComponent', () => {
   });
 
   it('calls onOpened when modal is shown', () => {
-    const onOpened = fn();
+    const onOpened = vi.fn();
 
     renderModal({onOpened});
 
@@ -115,7 +115,7 @@ describe('ModalComponent', () => {
   });
 
   it('calls onClosed after close delay', async () => {
-    const onClosed = fn();
+    const onClosed = vi.fn();
     const {rerender} = render(
       <StyledApp themeId={THEME_ID.DEFAULT}>
         <ModalComponent isShown onClosed={onClosed}>

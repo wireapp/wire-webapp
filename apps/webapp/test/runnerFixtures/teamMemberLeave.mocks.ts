@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 type VitestMockingApi = typeof import('vitest').vi;
 
@@ -27,7 +27,7 @@ function createEventMapperMock(): Record<string, unknown> {
   const eventMapperInstance: Record<string, never> = {};
 
   return {
-    EventMapper: fn(function EventMapperForTest(): Record<string, never> {
+    EventMapper: vi.fn(function EventMapperForTest(): Record<string, never> {
       return eventMapperInstance;
     }),
   };

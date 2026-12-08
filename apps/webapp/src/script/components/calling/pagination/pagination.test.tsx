@@ -19,7 +19,7 @@
 
 import {render, fireEvent, type RenderResult} from '@testing-library/react';
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {withTheme} from '../../../auth/util/test/testUtil';
 import {translateForTest} from '../../../util/test/translateForTest';
@@ -41,7 +41,7 @@ const rootProviderWrapper = createRootProviderWrapperForTest(
 );
 
 describe('Pagination', () => {
-  const onChangePageMock = fn();
+  const onChangePageMock = vi.fn();
 
   const renderPagination = (props = {}): RenderResult => {
     return render(

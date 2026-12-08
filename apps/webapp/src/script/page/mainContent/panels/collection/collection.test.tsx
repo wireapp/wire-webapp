@@ -17,7 +17,7 @@
  *
  */
 
-import {clearAllMocks, fn, restoreAllMocks, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import '../../../../../../test/runnerFixtures/collection.mocks';
 
@@ -124,15 +124,15 @@ describe('Collection', () => {
   const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
   const messages = [createImageMessage(), createLinkMessage(), createAudioMessage(), createFileMessage()];
   const mockConversationRepository = {
-    getEventsForCategory: fn().mockResolvedValue(messages),
-    searchInConversation: fn().mockResolvedValue({messageEntities: [createLinkMessage()], query: 'term'}),
+    getEventsForCategory: vi.fn().mockResolvedValue(messages),
+    searchInConversation: vi.fn().mockResolvedValue({messageEntities: [createLinkMessage()], query: 'term'}),
   };
   const mockAssetRepository = container.resolve(AssetRepository);
   const mockMessageRepository = {} as MessageRepository;
   const mockSelfUser = new User(createUuid(), '', translateForTest);
 
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
     conversation.cellsState(CONVERSATION_CELLS_STATE.DISABLED);
     mockConversationRepository.getEventsForCategory.mockResolvedValue(messages);
     mockConversationRepository.searchInConversation.mockResolvedValue({
@@ -143,12 +143,12 @@ describe('Collection', () => {
 
   afterEach(() => {
     testTimerApi.useRealTimers();
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it.each([false, true])('shows an existing Shared Drive with offboarding flag %s', async isEnabled => {
     const config = Config.getConfig();
-    spyOn(Config, 'getConfig').mockReturnValue({...config, FEATURE: {...config.FEATURE, ENABLE_CELLS: true}});
+    vi.spyOn(Config, 'getConfig').mockReturnValue({...config, FEATURE: {...config.FEATURE, ENABLE_CELLS: true}});
     conversation.cellsState(CONVERSATION_CELLS_STATE.READY);
     const wrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
@@ -184,7 +184,7 @@ describe('Collection', () => {
 
   it('omits Shared Drive when conversation Cells is disabled', async () => {
     const config = Config.getConfig();
-    spyOn(Config, 'getConfig').mockReturnValue({...config, FEATURE: {...config.FEATURE, ENABLE_CELLS: true}});
+    vi.spyOn(Config, 'getConfig').mockReturnValue({...config, FEATURE: {...config.FEATURE, ENABLE_CELLS: true}});
     const view = render(
       withThemeAndRootContext(
         <Collection
@@ -349,8 +349,8 @@ describe('FullSearch', () => {
 
   it('calls change immediately with the normalized query and debounces the search provider', async () => {
     useFakeSearchTimers();
-    const change = fn();
-    const searchProvider = fn().mockResolvedValue({
+    const change = vi.fn();
+    const searchProvider = vi.fn().mockResolvedValue({
       messageEntities: [createTextMessage('term result')],
       query: 'term',
     });
@@ -376,7 +376,7 @@ describe('FullSearch', () => {
 
   it('clears no-results state immediately when the input is cleared', async () => {
     useFakeSearchTimers();
-    const searchProvider = fn().mockResolvedValue({messageEntities: [], query: 'term'});
+    const searchProvider = vi.fn().mockResolvedValue({messageEntities: [], query: 'term'});
 
     const {getByTestId, getByText, queryByText} = render(
       withThemeAndRootContext(<FullSearch searchProvider={searchProvider} />, rootProviderWrapper),
@@ -400,7 +400,7 @@ describe('FullSearch', () => {
     useFakeSearchTimers();
     let resolveFirstSearch: (value: {messageEntities: ContentMessage[]; query: string}) => void = noop;
     let resolveSecondSearch: (value: {messageEntities: ContentMessage[]; query: string}) => void = noop;
-    const searchProvider = fn((query: string) => {
+    const searchProvider = vi.fn((query: string) => {
       if (query === 'term') {
         return new Promise<{messageEntities: ContentMessage[]; query: string}>(resolve => {
           resolveFirstSearch = resolve;

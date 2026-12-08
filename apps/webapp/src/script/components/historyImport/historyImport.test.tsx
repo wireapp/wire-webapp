@@ -30,7 +30,7 @@ import {
   type ByRoleOptions,
 } from '@testing-library/react';
 
-import {fn, restoreAllMocks, spyOn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import {PrimaryModal} from '../modals/primaryModal';
 import {removeCurrentModal} from '../modals/primaryModal/primaryModalState';
@@ -177,28 +177,28 @@ describe('HistoryImport', () => {
     file = createFile(),
     isEncrypted = false,
   }: {file?: File; isEncrypted?: boolean} = {}): SetupResult => {
-    const translate = fn((translationKey: string) => {
+    const translate = vi.fn((translationKey: string) => {
       return translationKey;
     });
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
-    spyOn(RootProvider, 'useApplicationContext').mockImplementation(() => {
+    vi.spyOn(RootProvider, 'useApplicationContext').mockImplementation(() => {
       return {
         fireAndForgetInvoker,
         translate,
       } as unknown as RootContextValue;
     });
 
-    spyOn(BackupUtil, 'checkBackupEncryption').mockResolvedValue(isEncrypted);
-    spyOn(Util, 'loadFileBuffer').mockResolvedValue(new ArrayBuffer(8));
+    vi.spyOn(BackupUtil, 'checkBackupEncryption').mockResolvedValue(isEncrypted);
+    vi.spyOn(Util, 'loadFileBuffer').mockResolvedValue(new ArrayBuffer(8));
 
     const backupRepository = {
-      cancelAction: fn(),
-      importHistory: fn().mockResolvedValue(undefined),
+      cancelAction: vi.fn(),
+      importHistory: vi.fn().mockResolvedValue(undefined),
     } as unknown as BackupRepository;
 
     const user = {id: 'user-1'} as unknown as User;
-    const switchContent = fn();
+    const switchContent = vi.fn();
 
     const view = render(
       <HistoryImport backupRepository={backupRepository} file={file} switchContent={switchContent} user={user} />,
@@ -219,11 +219,11 @@ describe('HistoryImport', () => {
 
   afterEach(() => {
     removeCurrentModal();
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('uses a stable modal id for the password prompt', async () => {
-    const showSpy = spyOn(PrimaryModal, 'show');
+    const showSpy = vi.spyOn(PrimaryModal, 'show');
 
     setup({isEncrypted: true});
 

@@ -20,7 +20,7 @@
 import {act, fireEvent, render, waitFor, type RenderResult} from '@testing-library/react';
 import {toBeDisabled, toBeEnabled, toBeVisible} from '@testing-library/jest-dom/matchers';
 import type {ReactNode} from 'react';
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import type {GiphyRepository} from '../../repositories/extension/giphyRepository';
 import {StyledApp} from '../../uiKit/layout/styledApp/styledApp';
@@ -40,9 +40,9 @@ const inputValue = 'Yammy yammy';
 type GetDefaultPropsResult = {giphyRepository: GiphyRepository; inputValue: string; onClose: Mock};
 const getDefaultProps = (): GetDefaultPropsResult => {
   return {
-    giphyRepository: {getGifs: fn().mockResolvedValue([]), resetOffset: fn()} as unknown as GiphyRepository,
+    giphyRepository: {getGifs: vi.fn().mockResolvedValue([]), resetOffset: vi.fn()} as unknown as GiphyRepository,
     inputValue,
-    onClose: fn(),
+    onClose: vi.fn(),
   };
 };
 

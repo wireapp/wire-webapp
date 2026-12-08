@@ -1,4 +1,4 @@
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {createCallNetworkStatsReport, downloadCallNetworkStatsReport} from './callNetworkStatsReport';
 
@@ -42,7 +42,7 @@ describe('network statistics report', () => {
       direction: 'inbound',
       sample: null,
     });
-    const download = fn();
+    const download = vi.fn();
     downloadCallNetworkStatsReport(report, download);
     const [blob, filename, mime] = download.mock.calls[0];
     expect(filename).toMatch(/^wire-network-statistics-.*\.json$/);

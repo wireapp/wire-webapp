@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import type {RestVersion} from 'cells-sdk-ts';
 
@@ -32,15 +32,15 @@ type PromoteNodeDraftOptions = {readonly uuid: string; readonly versionId: strin
 
 const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: VitestMockingApi}).vi;
 
-export const mockGetNode = fn<(options: GetNodeOptions) => Promise<FileNodeResponse>>();
-export const mockGetNodeVersions = fn<(options: GetNodeVersionsOptions) => Promise<unknown[]>>();
-export const mockPromoteNodeDraft = fn<(options: PromoteNodeDraftOptions) => Promise<void>>();
-export const mockForcedDownloadFile = fn<typeof forcedDownloadFile>();
+export const mockGetNode = vi.fn<(options: GetNodeOptions) => Promise<FileNodeResponse>>();
+export const mockGetNodeVersions = vi.fn<(options: GetNodeVersionsOptions) => Promise<unknown[]>>();
+export const mockPromoteNodeDraft = vi.fn<(options: PromoteNodeDraftOptions) => Promise<void>>();
+export const mockForcedDownloadFile = vi.fn<typeof forcedDownloadFile>();
 
 function createTsyringeMock(): Record<string, unknown> {
   return {
     container: {
-      resolve: fn(() => {
+      resolve: vi.fn(() => {
         return {
           getNode: mockGetNode,
           getNodeVersions: mockGetNodeVersions,
@@ -48,11 +48,11 @@ function createTsyringeMock(): Record<string, unknown> {
         };
       }),
     },
-    injectable: fn(() => {
-      return fn();
+    injectable: vi.fn(() => {
+      return vi.fn();
     }),
-    singleton: fn(() => {
-      return fn();
+    singleton: vi.fn(() => {
+      return vi.fn();
     }),
   };
 }

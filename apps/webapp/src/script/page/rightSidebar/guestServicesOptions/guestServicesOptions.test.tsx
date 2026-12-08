@@ -18,7 +18,7 @@
  */
 
 import {act, render, waitFor} from '@testing-library/react';
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 import ko from 'knockout';
 
 import {ACCESS_STATE} from '../../../repositories/conversation/accessState';
@@ -63,8 +63,8 @@ const getDefaultParams = (isGuest: boolean = true): GetDefaultParamsResult => {
   return {
     conversationRepository,
     isGuest,
-    onBack: fn(),
-    onClose: fn(),
+    onBack: vi.fn(),
+    onClose: vi.fn(),
     teamRepository: {
       conversationHasGuestLinkEnabled: async (_: string) => {
         return true;

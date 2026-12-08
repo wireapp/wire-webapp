@@ -19,7 +19,7 @@
 
 import '../../../../test/runnerFixtures/trackingUtil.mocks';
 
-import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {Config} from '../../config';
 import {createUuid} from '../../util/uuid';
@@ -43,8 +43,8 @@ const defaultConfiguration = {
   COUNTLY_API_KEY: 'api-key',
   COUNTLY_SERVER_URL: 'https://server.url',
 };
-const queueCommand = fn();
-const initializeCountly = fn();
+const queueCommand = vi.fn();
+const initializeCountly = vi.fn();
 
 describe('trackingUtil', () => {
   beforeEach(() => {
@@ -60,12 +60,12 @@ describe('trackingUtil', () => {
     initializeCountly.mockClear();
     (Config.getConfig as jest.Mock).mockReturnValue(defaultConfiguration);
     (createUuid as jest.Mock).mockReturnValue(generatedDeviceId);
-    spyOn(window, 'addEventListener').mockImplementation(fn());
-    spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent);
+    vi.spyOn(window, 'addEventListener').mockImplementation(vi.fn());
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent);
   });
 
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
     Reflect.deleteProperty(window, 'Countly');
     localStorage.clear();
   });
@@ -107,7 +107,7 @@ describe('trackingUtil', () => {
     });
 
     it('ends the session before unloading', () => {
-      const registerListener = spyOn(window, 'addEventListener');
+      const registerListener = vi.spyOn(window, 'addEventListener');
 
       initializeTelemetry();
 

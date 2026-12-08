@@ -23,7 +23,7 @@ import type {Clock} from '@enormora/clock/clock';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNullOrUndefined} from '@sindresorhus/is';
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {noop} from 'noop-esm';
 import {Maybe} from 'true-myth';
 
@@ -63,8 +63,8 @@ function createMainViewModelForTest(): MainViewModel {
 
 export function createFireAndForgetInvokerForTest(): FireAndForgetInvoker {
   return {
-    fireAndForget: fn(),
-    waitUntilAllSettled: fn(async (): Promise<void> => {
+    fireAndForget: vi.fn(),
+    waitUntilAllSettled: vi.fn(async (): Promise<void> => {
       return undefined;
     }),
   };

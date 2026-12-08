@@ -18,7 +18,7 @@
  */
 
 import '@testing-library/jest-dom';
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import {render, screen, fireEvent, waitFor} from '@testing-library/react';
 import {StyledApp} from '../../../uiKit/layout/styledApp/styledApp';
@@ -70,8 +70,8 @@ describe('FileHistoryContent', () => {
   };
 
   beforeEach(() => {
-    mockHandleDownload = fn().mockResolvedValue(undefined);
-    mockHandleRestore = fn();
+    mockHandleDownload = vi.fn().mockResolvedValue(undefined);
+    mockHandleRestore = vi.fn();
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const rootContextValue = createRootContextValueForTest({fireAndForgetInvoker, translate: translateForTest});
     rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);

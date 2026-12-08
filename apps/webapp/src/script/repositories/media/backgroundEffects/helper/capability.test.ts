@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {noop} from 'noop-esm';
 
@@ -81,7 +81,7 @@ describe('capability', () => {
       delete (global as any).HTMLVideoElement;
     }
     // Restore document methods
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('detectCapabilities', () => {
@@ -112,9 +112,9 @@ describe('capability', () => {
       });
       // Mock document and canvas with WebGL2
       const mockCanvas = {
-        getContext: fn().mockReturnValue({}),
+        getContext: vi.fn().mockReturnValue({}),
       };
-      spyOn(document, 'createElement').mockReturnValue(mockCanvas as unknown as HTMLCanvasElement);
+      vi.spyOn(document, 'createElement').mockReturnValue(mockCanvas as unknown as HTMLCanvasElement);
       const caps = detectCapabilities();
 
       expect(caps.offscreenCanvas).toBe(true);
@@ -165,9 +165,9 @@ describe('capability', () => {
 
     it('detects WebGL2 when available', () => {
       const mockCanvas = {
-        getContext: fn().mockReturnValue({}),
+        getContext: vi.fn().mockReturnValue({}),
       };
-      spyOn(document, 'createElement').mockReturnValue(mockCanvas as unknown as HTMLCanvasElement);
+      vi.spyOn(document, 'createElement').mockReturnValue(mockCanvas as unknown as HTMLCanvasElement);
 
       const caps = detectCapabilities();
 
@@ -181,9 +181,9 @@ describe('capability', () => {
       // Test the case where document exists but getContext('webgl2') returns null
       // This simulates the behavior when document is undefined (webgl2 check returns false)
       const mockCanvas = {
-        getContext: fn().mockReturnValue(null),
+        getContext: vi.fn().mockReturnValue(null),
       };
-      spyOn(document, 'createElement').mockReturnValue(mockCanvas as unknown as HTMLCanvasElement);
+      vi.spyOn(document, 'createElement').mockReturnValue(mockCanvas as unknown as HTMLCanvasElement);
 
       const caps = detectCapabilities();
 
@@ -192,9 +192,9 @@ describe('capability', () => {
 
     it('detects WebGL2 as false when getContext returns null', () => {
       const mockCanvas = {
-        getContext: fn().mockReturnValue(null),
+        getContext: vi.fn().mockReturnValue(null),
       };
-      spyOn(document, 'createElement').mockReturnValue(mockCanvas as unknown as HTMLCanvasElement);
+      vi.spyOn(document, 'createElement').mockReturnValue(mockCanvas as unknown as HTMLCanvasElement);
 
       const caps = detectCapabilities();
 
@@ -256,9 +256,9 @@ describe('capability', () => {
         configurable: true,
       });
       const mockCanvas = {
-        getContext: fn().mockReturnValue(null), // WebGL2 not available
+        getContext: vi.fn().mockReturnValue(null), // WebGL2 not available
       };
-      spyOn(document, 'createElement').mockReturnValue(mockCanvas as unknown as HTMLCanvasElement);
+      vi.spyOn(document, 'createElement').mockReturnValue(mockCanvas as unknown as HTMLCanvasElement);
 
       const caps = detectCapabilities();
 

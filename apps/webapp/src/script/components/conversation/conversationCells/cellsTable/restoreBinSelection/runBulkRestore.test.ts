@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {JobsTaskStatus, RestActionStatus, type RestPerformActionResponse} from 'cells-sdk-ts';
 import {Maybe} from 'true-myth';
 
@@ -58,10 +58,10 @@ const backgroundWith = (...jobUuids: string[]): RestPerformActionResponse => {
 
 const createDependencies = (overrides: Partial<BulkRestoreDependencies> = {}): BulkRestoreDependencies => {
   return {
-    lookupRootParentId: fn().mockResolvedValue('parent-id'),
-    restoreNodes: fn().mockResolvedValue(performed),
-    observeJobs: fn().mockResolvedValue('all-finished'),
-    reportError: fn(),
+    lookupRootParentId: vi.fn().mockResolvedValue('parent-id'),
+    restoreNodes: vi.fn().mockResolvedValue(performed),
+    observeJobs: vi.fn().mockResolvedValue('all-finished'),
+    reportError: vi.fn(),
     ...overrides,
   };
 };
@@ -86,7 +86,7 @@ describe('runBulkRestore', () => {
   });
 
   it('resolves each root parent by name and submits its id in place of the nested selection', async () => {
-    const dependencies = createDependencies({lookupRootParentId: fn().mockResolvedValue('folder-id')});
+    const dependencies = createDependencies({lookupRootParentId: vi.fn().mockResolvedValue('folder-id')});
 
     await runBulkRestore({targets: [selected('a'), parent('Folder')], ...dependencies});
 
@@ -95,7 +95,7 @@ describe('runBulkRestore', () => {
   });
 
   it('submits an id only once when a parent id equals a selected id', async () => {
-    const dependencies = createDependencies({lookupRootParentId: fn().mockResolvedValue('a')});
+    const dependencies = createDependencies({lookupRootParentId: vi.fn().mockResolvedValue('a')});
 
     await runBulkRestore({targets: [selected('a'), parent('Folder')], ...dependencies});
 
@@ -103,7 +103,7 @@ describe('runBulkRestore', () => {
   });
 
   it('reports request-failed without submitting when a root parent cannot be found', async () => {
-    const dependencies = createDependencies({lookupRootParentId: fn().mockRejectedValue(new Error('missing'))});
+    const dependencies = createDependencies({lookupRootParentId: vi.fn().mockRejectedValue(new Error('missing'))});
 
     const outcome = await runBulkRestore({targets: [selected('a'), parent('Folder')], ...dependencies});
 
@@ -113,7 +113,7 @@ describe('runBulkRestore', () => {
 
   it('reports the underlying error when a root parent lookup fails', async () => {
     const error = new Error('missing');
-    const dependencies = createDependencies({lookupRootParentId: fn().mockRejectedValue(error)});
+    const dependencies = createDependencies({lookupRootParentId: vi.fn().mockRejectedValue(error)});
 
     await runBulkRestore({targets: [parent('Folder')], ...dependencies});
 
@@ -122,7 +122,7 @@ describe('runBulkRestore', () => {
 
   it('reports the underlying error when the restore request rejects', async () => {
     const error = new Error('network');
-    const dependencies = createDependencies({restoreNodes: fn().mockRejectedValue(error)});
+    const dependencies = createDependencies({restoreNodes: vi.fn().mockRejectedValue(error)});
 
     await runBulkRestore({targets: [selected('a')], ...dependencies});
 
@@ -130,7 +130,7 @@ describe('runBulkRestore', () => {
   });
 
   it('reports request-failed when the restore request rejects', async () => {
-    const dependencies = createDependencies({restoreNodes: fn().mockRejectedValue(new Error('network'))});
+    const dependencies = createDependencies({restoreNodes: vi.fn().mockRejectedValue(new Error('network'))});
 
     expect(await runBulkRestore({targets: [selected('a')], ...dependencies})).toBe('request-failed');
   });
@@ -150,8 +150,8 @@ describe('runBulkRestore', () => {
     {jobOutcome: 'status-unknown', expected: 'status-unknown'},
   ] as const)('maps background job outcome $jobOutcome to $expected', async ({jobOutcome, expected}) => {
     const dependencies = createDependencies({
-      restoreNodes: fn().mockResolvedValue(backgroundWith('job-1', 'job-2')),
-      observeJobs: fn().mockResolvedValue(jobOutcome),
+      restoreNodes: vi.fn().mockResolvedValue(backgroundWith('job-1', 'job-2')),
+      observeJobs: vi.fn().mockResolvedValue(jobOutcome),
     });
 
     expect(await runBulkRestore({targets: [selected('a')], ...dependencies})).toBe(expected);
@@ -160,7 +160,7 @@ describe('runBulkRestore', () => {
 
   it('reports status-unknown when a background response carries no restore job to observe', async () => {
     const dependencies = createDependencies({
-      restoreNodes: fn().mockResolvedValue({Status: RestActionStatus.Background}),
+      restoreNodes: vi.fn().mockResolvedValue({Status: RestActionStatus.Background}),
     });
 
     expect(await runBulkRestore({targets: [selected('a')], ...dependencies})).toBe('status-unknown');

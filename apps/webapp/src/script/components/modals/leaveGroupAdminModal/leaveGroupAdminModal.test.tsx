@@ -17,7 +17,7 @@
  *
  */
 
-import {clearAllMocks, fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import '../../../../../test/runnerFixtures/leaveGroupAdminModal.mocks';
 
@@ -62,7 +62,7 @@ describe('LeaveGroupAdminModal', () => {
     act(() => {
       useLeaveGroupAdminModalStore.getState().hide();
     });
-    clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('shows the no-eligible-users variant and does not show leave/promote action', () => {
@@ -72,8 +72,8 @@ describe('LeaveGroupAdminModal', () => {
       useLeaveGroupAdminModalStore.getState().show({
         conversation,
         eligibleUsers: [],
-        onDelete: fn(),
-        onLeave: fn().mockResolvedValue(undefined),
+        onDelete: vi.fn(),
+        onLeave: vi.fn().mockResolvedValue(undefined),
       });
     });
 
@@ -92,8 +92,8 @@ describe('LeaveGroupAdminModal', () => {
   it('keeps leave blocked when role assignment fails and resets loading state', async () => {
     const conversation = generateConversation({name: 'Team Group'});
     const selectedUser = createEligibleUser('selected-user');
-    const onDelete = fn();
-    const onLeave = fn().mockRejectedValue(new Error('Role assignment failed'));
+    const onDelete = vi.fn();
+    const onLeave = vi.fn().mockRejectedValue(new Error('Role assignment failed'));
 
     act(() => {
       useLeaveGroupAdminModalStore.getState().show({

@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {startApplicationPeriodicChecks} from './startApplicationPeriodicChecks';
 
@@ -25,7 +25,7 @@ describe('startApplicationPeriodicChecks', () => {
   it('executes periodic checks immediately and again after each configured delay', () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     const periodicChecksIntervalDelayInMilliseconds = 1_234;
-    const runPeriodicCheck = fn();
+    const runPeriodicCheck = vi.fn();
 
     startApplicationPeriodicChecks({
       clock,
@@ -46,7 +46,7 @@ describe('startApplicationPeriodicChecks', () => {
   it('stops executing periodic checks after cleanup is called', () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     const periodicChecksIntervalDelayInMilliseconds = 567;
-    const runPeriodicCheck = fn();
+    const runPeriodicCheck = vi.fn();
 
     const stopPeriodicChecks = startApplicationPeriodicChecks({
       clock,

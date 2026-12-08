@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, spyOn as spyOnForTest, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import {CollaboratorPermission, TeamCollaborator} from '../../apiClient/team/team/collaborator/teamCollaborator';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
@@ -76,8 +76,8 @@ function buildConnectionRepository(
   const userRepository = {} as UserRepository;
   const assetRepository = {} as AssetRepository;
   const teamService = new TeamService({} as any);
-  const onMemberDeleted = fn<(...invocationArguments: []) => Promise<void>>().mockResolvedValue(undefined);
-  const translate = fn((translationKey: string) => {
+  const onMemberDeleted = vi.fn<(...invocationArguments: []) => Promise<void>>().mockResolvedValue(undefined);
+  const translate = vi.fn((translationKey: string) => {
     return `translated:${translationKey}`;
   });
   const teamRepository = new TeamRepository(
@@ -152,10 +152,8 @@ describe('TeamRepository', () => {
     const teamRepositoryWithUpdateFeatureConfig = teamRepository as unknown as {
       updateFeatureConfig: () => Promise<unknown>;
     };
-    spyOnForTest(teamRepositoryWithUpdateFeatureConfig, 'updateFeatureConfig').mockRejectedValue(
-      notificationStateError,
-    );
-    spyOnForTest(teamRepository, 'sendAccountInfo').mockRejectedValue(accountInfoError);
+    vi.spyOn(teamRepositoryWithUpdateFeatureConfig, 'updateFeatureConfig').mockRejectedValue(notificationStateError);
+    vi.spyOn(teamRepository, 'sendAccountInfo').mockRejectedValue(accountInfoError);
 
     amplify.publish(
       WebAppEvents.TEAM.EVENT_FROM_BACKEND,
@@ -174,9 +172,9 @@ describe('TeamRepository', () => {
   describe('getTeam()', () => {
     it('returns the team entity', async () => {
       const [teamRepo, {teamService}] = buildConnectionRepository();
-      spyOnForTest(teamService, 'getTeamById').mockResolvedValue(team_metadata);
-      spyOnForTest(teamService, 'getWhitelistedServices').mockResolvedValue(services_data);
-      spyOnForTest(teamRepo, 'getSelfMember').mockResolvedValue(new TeamMemberEntity(randomUUID()));
+      vi.spyOn(teamService, 'getTeamById').mockResolvedValue(team_metadata);
+      vi.spyOn(teamService, 'getWhitelistedServices').mockResolvedValue(services_data);
+      vi.spyOn(teamRepo, 'getSelfMember').mockResolvedValue(new TeamMemberEntity(randomUUID()));
 
       const team_et = await teamRepo.getTeam();
       const [team_data] = teams_data.teams;
@@ -189,9 +187,9 @@ describe('TeamRepository', () => {
   describe('initTeam', () => {
     it('updates team feature config from backend', async () => {
       const [teamRepo, {teamService, teamState}] = buildConnectionRepository();
-      spyOnForTest(teamService, 'getTeamById').mockResolvedValue(team_metadata);
-      spyOnForTest(teamService, 'getWhitelistedServices').mockResolvedValue(services_data);
-      spyOnForTest(teamRepo, 'getSelfMember').mockResolvedValue(new TeamMemberEntity(randomUUID()));
+      vi.spyOn(teamService, 'getTeamById').mockResolvedValue(team_metadata);
+      vi.spyOn(teamService, 'getWhitelistedServices').mockResolvedValue(services_data);
+      vi.spyOn(teamRepo, 'getSelfMember').mockResolvedValue(new TeamMemberEntity(randomUUID()));
 
       const localFeatures = {
         appLock: {status: FEATURE_STATUS.ENABLED, config: {enforceAppLock: true, inactivityTimeoutSecs: 60}},
@@ -211,7 +209,7 @@ describe('TeamRepository', () => {
         },
       } as FeatureList;
 
-      spyOnForTest(teamService, 'getAllTeamFeatures').mockResolvedValue(featuresFromBackend);
+      vi.spyOn(teamService, 'getAllTeamFeatures').mockResolvedValue(featuresFromBackend);
 
       teamRepo.on('featureConfigUpdated', update => {
         expect(update.prevFeatureList).toEqual(localFeatures);
@@ -226,10 +224,10 @@ describe('TeamRepository', () => {
 
     it('marks initial compatibility defaults when fetching features fails', async () => {
       const [teamRepo, {teamService, teamState}] = buildConnectionRepository();
-      spyOnForTest(teamService, 'getTeamById').mockResolvedValue(team_metadata);
-      spyOnForTest(teamService, 'getWhitelistedServices').mockResolvedValue(services_data);
-      spyOnForTest(teamRepo, 'getSelfMember').mockResolvedValue(new TeamMemberEntity(randomUUID()));
-      spyOnForTest(teamService, 'getAllTeamFeatures').mockRejectedValue(new Error('Backend unavailable'));
+      vi.spyOn(teamService, 'getTeamById').mockResolvedValue(team_metadata);
+      vi.spyOn(teamService, 'getWhitelistedServices').mockResolvedValue(services_data);
+      vi.spyOn(teamRepo, 'getSelfMember').mockResolvedValue(new TeamMemberEntity(randomUUID()));
+      vi.spyOn(teamService, 'getAllTeamFeatures').mockRejectedValue(new Error('Backend unavailable'));
 
       await teamRepo.initTeam();
 
@@ -243,14 +241,14 @@ describe('TeamRepository', () => {
         appLock: {status: FEATURE_STATUS.ENABLED, config: {enforceAppLock: false, inactivityTimeoutSecs: 60}},
         fileSharing: {status: FEATURE_STATUS.DISABLED},
       };
-      spyOnForTest(teamService, 'getTeamById').mockResolvedValue(team_metadata);
-      spyOnForTest(teamService, 'getWhitelistedServices').mockResolvedValue(services_data);
-      spyOnForTest(teamRepo, 'getSelfMember').mockResolvedValue(new TeamMemberEntity(randomUUID()));
-      spyOnForTest(teamService, 'getAllTeamFeatures')
+      vi.spyOn(teamService, 'getTeamById').mockResolvedValue(team_metadata);
+      vi.spyOn(teamService, 'getWhitelistedServices').mockResolvedValue(services_data);
+      vi.spyOn(teamRepo, 'getSelfMember').mockResolvedValue(new TeamMemberEntity(randomUUID()));
+      vi.spyOn(teamService, 'getAllTeamFeatures')
         .mockRejectedValueOnce(new Error('Backend unavailable'))
         .mockResolvedValueOnce({})
         .mockResolvedValueOnce(backendFeatures);
-      const onUpdate = fn();
+      const onUpdate = vi.fn();
       teamRepo.on('featureConfigUpdated', onUpdate);
 
       await teamRepo.initTeam();
@@ -277,10 +275,10 @@ describe('TeamRepository', () => {
         fileSharing: {status: FEATURE_STATUS.DISABLED},
       };
       teamState.teamFeatures(previousFeatures);
-      spyOnForTest(teamService, 'getTeamById').mockResolvedValue(team_metadata);
-      spyOnForTest(teamService, 'getWhitelistedServices').mockResolvedValue(services_data);
-      spyOnForTest(teamRepo, 'getSelfMember').mockResolvedValue(new TeamMemberEntity(randomUUID()));
-      spyOnForTest(teamService, 'getAllTeamFeatures').mockRejectedValue(new Error('Backend unavailable'));
+      vi.spyOn(teamService, 'getTeamById').mockResolvedValue(team_metadata);
+      vi.spyOn(teamService, 'getWhitelistedServices').mockResolvedValue(services_data);
+      vi.spyOn(teamRepo, 'getSelfMember').mockResolvedValue(new TeamMemberEntity(randomUUID()));
+      vi.spyOn(teamService, 'getAllTeamFeatures').mockRejectedValue(new Error('Backend unavailable'));
 
       await teamRepo.initTeam();
 
@@ -299,8 +297,8 @@ describe('TeamRepository', () => {
       const [teamRepo, {teamService, teamState}] = buildConnectionRepository();
       const previousFeatures = {appLock, fileSharing: {status: FEATURE_STATUS.ENABLED}};
       teamState.teamFeatures(previousFeatures);
-      spyOnForTest(teamService, 'getAllTeamFeatures').mockResolvedValue(undefined as unknown as FeatureList);
-      const onUpdate = fn();
+      vi.spyOn(teamService, 'getAllTeamFeatures').mockResolvedValue(undefined as unknown as FeatureList);
+      const onUpdate = vi.fn();
       teamRepo.on('featureConfigUpdated', onUpdate);
 
       await teamRepo['updateFeatureConfig']();
@@ -313,8 +311,8 @@ describe('TeamRepository', () => {
       const [teamRepo, {teamService, teamState}] = buildConnectionRepository();
       const previousFeatures = {appLock, fileSharing: {status: FEATURE_STATUS.ENABLED}};
       teamState.teamFeatures(previousFeatures);
-      spyOnForTest(teamService, 'getAllTeamFeatures').mockResolvedValue({});
-      const onUpdate = fn();
+      vi.spyOn(teamService, 'getAllTeamFeatures').mockResolvedValue({});
+      const onUpdate = vi.fn();
       teamRepo.on('featureConfigUpdated', onUpdate);
 
       await teamRepo['updateFeatureConfig']();
@@ -327,7 +325,7 @@ describe('TeamRepository', () => {
       const [teamRepo, {teamService, teamState}] = buildConnectionRepository();
       const previousFeatures = {appLock};
       teamState.teamFeatures(previousFeatures);
-      spyOnForTest(teamService, 'getAllTeamFeatures').mockResolvedValue({
+      vi.spyOn(teamService, 'getAllTeamFeatures').mockResolvedValue({
         appLock: {status: FEATURE_STATUS.ENABLED},
       } as FeatureList);
 
@@ -341,7 +339,7 @@ describe('TeamRepository', () => {
       const [teamRepo, {teamService, teamState}] = buildConnectionRepository();
       const previousFeatures = {appLock, fileSharing: {status: FEATURE_STATUS.ENABLED}};
       teamState.teamFeatures(previousFeatures);
-      spyOnForTest(teamService, 'getAllTeamFeatures').mockResolvedValue({appLock});
+      vi.spyOn(teamService, 'getAllTeamFeatures').mockResolvedValue({appLock});
 
       await teamRepo['updateFeatureConfig']();
 
@@ -357,8 +355,8 @@ describe('TeamRepository', () => {
       } as FeatureList;
       teamState.teamFeatures(previousFeatures);
       teamRepo['hasPersistedSupportedProtocols'] = true;
-      spyOnForTest(teamService, 'getAllTeamFeatures').mockRejectedValue(new Error('Backend unavailable'));
-      const onUpdate = fn();
+      vi.spyOn(teamService, 'getAllTeamFeatures').mockRejectedValue(new Error('Backend unavailable'));
+      const onUpdate = vi.fn();
       teamRepo.on('featureConfigUpdated', onUpdate);
 
       await teamRepo['updateFeatureConfig']();
@@ -372,7 +370,7 @@ describe('TeamRepository', () => {
       const [teamRepo, {teamService, teamState}] = buildConnectionRepository();
       teamState.teamFeatures({appLock});
       const disabledAppLock = {...appLock, status: FEATURE_STATUS.DISABLED};
-      spyOnForTest(teamService, 'getAllTeamFeatures').mockResolvedValue({appLock: disabledAppLock});
+      vi.spyOn(teamService, 'getAllTeamFeatures').mockResolvedValue({appLock: disabledAppLock});
 
       await teamRepo['updateFeatureConfig']();
 
@@ -502,11 +500,11 @@ describe('TeamRepository', () => {
         {user: 'collab-human-id', team: teamId, permissions: [CollaboratorPermission.IMPLICIT_CONNECTION]},
       ];
 
-      spyOnForTest(teamService, 'getApps').mockResolvedValue(rawAppsFromBackend as any);
-      spyOnForTest(teamService, 'getCollaborators').mockResolvedValue(collaboratorsFromBackend);
+      vi.spyOn(teamService, 'getApps').mockResolvedValue(rawAppsFromBackend as any);
+      vi.spyOn(teamService, 'getCollaborators').mockResolvedValue(collaboratorsFromBackend);
 
-      (userRepository as any).userMapper = {mapUsersFromJson: fn().mockReturnValue([ownedApp])};
-      const getUsersByIdMock = fn().mockResolvedValue([newAppCollaborator, humanCollaborator]);
+      (userRepository as any).userMapper = {mapUsersFromJson: vi.fn().mockReturnValue([ownedApp])};
+      const getUsersByIdMock = vi.fn().mockResolvedValue([newAppCollaborator, humanCollaborator]);
       userRepository.getUsersById = getUsersByIdMock;
 
       await teamRepo.loadTeamAppsAndCollaborators(teamId);
@@ -527,10 +525,10 @@ describe('TeamRepository', () => {
       const [teamRepo, {teamState, teamService, userRepository}] = buildConnectionRepository();
       const teamId = teamState.team().id as string;
 
-      spyOnForTest(teamService, 'getApps').mockResolvedValue([]);
-      spyOnForTest(teamService, 'getCollaborators').mockResolvedValue([]);
-      (userRepository as any).userMapper = {mapUsersFromJson: fn().mockReturnValue([])};
-      userRepository.getUsersById = fn().mockResolvedValue([]);
+      vi.spyOn(teamService, 'getApps').mockResolvedValue([]);
+      vi.spyOn(teamService, 'getCollaborators').mockResolvedValue([]);
+      (userRepository as any).userMapper = {mapUsersFromJson: vi.fn().mockReturnValue([])};
+      userRepository.getUsersById = vi.fn().mockResolvedValue([]);
 
       await teamRepo.loadTeamAppsAndCollaborators(teamId);
 

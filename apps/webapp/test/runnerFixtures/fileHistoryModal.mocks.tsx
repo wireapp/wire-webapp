@@ -19,7 +19,7 @@
 
 import type {ReactElement} from 'react';
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import type {useFileHistoryModal} from '../../src/script/components/modals/fileHistoryModal/hooks/useFileHistoryModal';
 import type {useFileVersions} from '../../src/script/components/modals/fileHistoryModal/hooks/useFileVersions';
@@ -29,8 +29,8 @@ type VitestMockingApi = typeof import('vitest').vi;
 
 const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: VitestMockingApi}).vi;
 
-export const mockedUseFileHistoryModal = fn<typeof useFileHistoryModal>();
-export const mockedUseFileVersions = fn<typeof useFileVersions>();
+export const mockedUseFileHistoryModal = vi.fn<typeof useFileHistoryModal>();
+export const mockedUseFileVersions = vi.fn<typeof useFileVersions>();
 
 function renderFileHistoryHeader(options: {readonly file?: FileInfo}): ReactElement {
   return <div data-uie-name="file-history-header">{options.file?.name}</div>;

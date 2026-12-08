@@ -18,7 +18,7 @@
  */
 
 import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react';
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 import type {ReactElement} from 'react';
 import {CONVERSATION_TYPE} from '../../../apiClient/conversation/conversation';
 import {DefaultConversationRoleName} from '../../../apiClient/conversation/conversationRole';
@@ -86,11 +86,11 @@ type ArrangeResult = {
 };
 const arrange = (): ArrangeResult => {
   const repository = {
-    updateConversationProtocol: fn(async (conversation: Conversation, protocol: CONVERSATION_PROTOCOL) => {
+    updateConversationProtocol: vi.fn(async (conversation: Conversation, protocol: CONVERSATION_PROTOCOL) => {
       return ConversationMapper.updateProperties(conversation, {protocol, groupId: 'group'});
     }),
-    tryEstablishingMLSGroup: fn(asyncNoop),
-    safeEnsureConversationExists: fn(() => {
+    tryEstablishingMLSGroup: vi.fn(asyncNoop),
+    safeEnsureConversationExists: vi.fn(() => {
       return task.resolve().map(noop);
     }),
   };

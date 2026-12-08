@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {mockStoreFactory} from './mockStoreFactory';
 
@@ -40,7 +40,7 @@ describe('mockStoreFactory dependencies', () => {
   });
 
   it('passes explicit dependencies through without mutating the supplied core', () => {
-    const core = {logout: fn()};
+    const core = {logout: vi.fn()};
     const apiClient = {};
     const store = mockStoreFactory({core, apiClient})();
     const dependencies = store.dispatch((_dispatch, _getState, injectedDependencies) => {

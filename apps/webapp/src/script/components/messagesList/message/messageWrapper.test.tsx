@@ -18,7 +18,7 @@
  */
 
 import {fireEvent, render} from '@testing-library/react';
-import {fn, restoreAllMocks, spyOn, type MockedFunction, type MockInstance} from '@vitest/spy';
+import {vi, type MockedFunction, type MockInstance} from 'vitest';
 import type {ComponentProps} from 'react';
 import {CONVERSATION_CELLS_STATE} from '../../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
@@ -76,7 +76,7 @@ const createBaseProps = (
   return {
     conversation,
     message,
-    cancelPendingReadReceiptsForConversation: fn(),
+    cancelPendingReadReceiptsForConversation: vi.fn(),
     selfId: {id: createUuid(), domain: 'test.wire.link'},
     isFocused: false,
     isSelfTemporaryGuest: false,
@@ -85,32 +85,32 @@ const createBaseProps = (
     hideHeader: false,
     hasReadReceiptsTurnedOn: false,
     isHighlighted: false,
-    handleFocus: fn(),
-    handleArrowKeyDown: fn(),
-    setMsgElementsFocusable: fn(),
-    onClickAvatar: fn(),
-    onClickImage: fn(),
-    onClickInvitePeople: fn(),
-    onClickReactionDetails: fn(),
-    onClickMessage: fn(),
-    onClickTimestamp: fn(),
-    onClickParticipants: fn(),
-    onClickDetails: fn(),
-    onClickResetSession: fn(),
-    onClickCancelRequest: fn(),
+    handleFocus: vi.fn(),
+    handleArrowKeyDown: vi.fn(),
+    setMsgElementsFocusable: vi.fn(),
+    onClickAvatar: vi.fn(),
+    onClickImage: vi.fn(),
+    onClickInvitePeople: vi.fn(),
+    onClickReactionDetails: vi.fn(),
+    onClickMessage: vi.fn(),
+    onClickTimestamp: vi.fn(),
+    onClickParticipants: vi.fn(),
+    onClickDetails: vi.fn(),
+    onClickResetSession: vi.fn(),
+    onClickCancelRequest: vi.fn(),
     messageRepository: {
-      getMessageInConversationById: fn(),
-      getMessageInConversationByReplacementId: fn(),
-      ensureMessageSender: fn(),
-      sendButtonAction: fn(),
-      sendTextWithLinkPreview: fn(),
-      retryUploadFile: fn(),
-      toggleReaction: fn(),
+      getMessageInConversationById: vi.fn(),
+      getMessageInConversationByReplacementId: vi.fn(),
+      ensureMessageSender: vi.fn(),
+      sendButtonAction: vi.fn(),
+      sendTextWithLinkPreview: vi.fn(),
+      retryUploadFile: vi.fn(),
+      toggleReaction: vi.fn(),
     } as any,
-    loadUsersByIdsFromDb: fn().mockResolvedValue([]),
+    loadUsersByIdsFromDb: vi.fn().mockResolvedValue([]),
     messageActions: {
-      deleteMessage: fn(),
-      deleteMessageEveryone: fn(),
+      deleteMessage: vi.fn(),
+      deleteMessageEveryone: vi.fn(),
     },
     isMsgElementsFocusable: false,
   };
@@ -302,11 +302,11 @@ describe('MessageWrapper', () => {
       message.addAsset(new Text(createUuid(), 'hello'));
       const actionOrder: string[] = [];
       const markUnreadFromOriginal = conversation.markUnreadFrom.bind(conversation);
-      const markUnreadFrom = spyOn(conversation, 'markUnreadFrom').mockImplementation(selectedMessage => {
+      const markUnreadFrom = vi.spyOn(conversation, 'markUnreadFrom').mockImplementation(selectedMessage => {
         actionOrder.push('mark unread');
         markUnreadFromOriginal(selectedMessage);
       });
-      const cancelPendingReadReceiptsForConversation = fn((conversationToCancel: Conversation): void => {
+      const cancelPendingReadReceiptsForConversation = vi.fn((conversationToCancel: Conversation): void => {
         expect(conversationToCancel).toBe(conversation);
         actionOrder.push('cancel pending receipts');
       });
@@ -316,7 +316,7 @@ describe('MessageWrapper', () => {
         isFocused: true,
       };
 
-      const isFeatureToggleEnabledForTest = fn((featureToggleName: StartupFeatureToggleName): boolean => {
+      const isFeatureToggleEnabledForTest = vi.fn((featureToggleName: StartupFeatureToggleName): boolean => {
         return isMarkAsUnreadEnabled === true && featureToggleName === markAsUnreadFeatureToggleName;
       });
 
@@ -344,7 +344,7 @@ describe('MessageWrapper', () => {
     }
 
     afterEach(() => {
-      restoreAllMocks();
+      vi.restoreAllMocks();
     });
 
     it('marks the conversation as unread from the message when the entry is clicked', () => {

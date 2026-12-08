@@ -18,7 +18,7 @@
  */
 
 import '@testing-library/jest-dom';
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import {render} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -45,25 +45,25 @@ type CreateDependenciesResult = {
 };
 function createDependencies(): CreateDependenciesResult {
   const fireAndForgetInvoker: FireAndForgetInvoker = {
-    fireAndForget: fn(),
-    waitUntilAllSettled: fn().mockResolvedValue(undefined),
+    fireAndForget: vi.fn(),
+    waitUntilAllSettled: vi.fn().mockResolvedValue(undefined),
   };
   const sharedDriveUploadController = {
-    upload: fn().mockResolvedValue(undefined),
+    upload: vi.fn().mockResolvedValue(undefined),
   } as unknown as SharedDriveUploadController;
-  const onRefresh = fn();
+  const onRefresh = vi.fn();
 
   return {
     conversationQualifiedId,
     fireAndForgetInvoker,
-    isAcceptedFile: fn(() => {
+    isAcceptedFile: vi.fn(() => {
       return true;
     }),
     isInRecycleBin: false,
     isUploadFilesEnabled: true,
     maxFileSize: 100,
     onRefresh,
-    onReject: fn(),
+    onReject: vi.fn(),
     sharedDriveUploadController,
     uploadPath,
   };

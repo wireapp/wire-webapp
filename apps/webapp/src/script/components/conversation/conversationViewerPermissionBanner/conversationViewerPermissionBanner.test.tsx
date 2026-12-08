@@ -17,7 +17,7 @@
  *
  */
 
-import {spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {toBeInTheDocument, toBeVisible, toHaveClass} from '@testing-library/jest-dom/matchers';
 import {render, screen, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -50,7 +50,7 @@ describe('ConversationViewerPermissionBanner', () => {
     sessionStorage.removeItem('conversation-viewer-permission-banner-dismissed:conversation-1:offboarding');
   });
   it('stays visible and can be dismissed when session storage is unavailable', async () => {
-    const sessionStorageGetter = spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
+    const sessionStorageGetter = vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
       throw new Error('storage blocked');
     });
 

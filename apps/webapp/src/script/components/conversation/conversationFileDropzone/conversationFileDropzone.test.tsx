@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 import {toBeInTheDocument} from '@testing-library/jest-dom/matchers';
 import {fireEvent, render, screen} from '@testing-library/react';
 
@@ -44,8 +44,8 @@ type RenderConversationFileDropzoneResult = {
 const renderConversationFileDropzone = ({
   isCellsEnabled = true,
   isConversationFileDropzoneEnabled = true,
-  onDragEnter = fn(),
-  onFileDropped = fn(),
+  onDragEnter = vi.fn(),
+  onFileDropped = vi.fn(),
 }: {
   isCellsEnabled?: boolean;
   isConversationFileDropzoneEnabled?: boolean;
@@ -85,7 +85,7 @@ expect.extend({
 
 describe('ConversationFileDropzone', () => {
   it('mounts the conversation upload dropzone while Cells conversation view handles file drops', () => {
-    const onDragEnter = fn();
+    const onDragEnter = vi.fn();
     const {conversation} = renderConversationFileDropzone({onDragEnter});
 
     fireEvent.dragEnter(conversation);
@@ -95,7 +95,7 @@ describe('ConversationFileDropzone', () => {
   });
 
   it('does not mount the conversation upload dropzone while Shared Drive handles file drops', () => {
-    const onDragEnter = fn();
+    const onDragEnter = vi.fn();
     const {conversation} = renderConversationFileDropzone({
       isConversationFileDropzoneEnabled: false,
       onDragEnter,
@@ -108,7 +108,7 @@ describe('ConversationFileDropzone', () => {
   });
 
   it('uses the legacy drop file area when Cells is disabled', () => {
-    const onDragEnter = fn();
+    const onDragEnter = vi.fn();
     const {conversation} = renderConversationFileDropzone({
       isCellsEnabled: false,
       onDragEnter,

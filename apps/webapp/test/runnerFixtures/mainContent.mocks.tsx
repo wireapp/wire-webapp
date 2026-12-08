@@ -17,10 +17,8 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import type {ReactNode} from 'react';
-
-declare const vi: typeof import('vitest').vi;
 
 function createAccountPreferencesMockModule(): Readonly<Record<string, unknown>> {
   return {
@@ -34,7 +32,7 @@ function createAccountPreferencesMockModule(): Readonly<Record<string, unknown>>
 function createAutoAnimateMockModule(): Readonly<Record<string, unknown>> {
   return {
     __esModule: true,
-    useAutoAnimate: fn(),
+    useAutoAnimate: vi.fn(),
   };
 }
 

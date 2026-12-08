@@ -18,21 +18,21 @@
  */
 import {useEffect, type ReactNode} from 'react';
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 type VitestMockingApi = typeof import('vitest').vi;
 
 const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: VitestMockingApi}).vi;
 
 export const mockCallAlertState = {
-  clearShowAlert: fn(),
+  clearShowAlert: vi.fn(),
   showAlert: false,
 };
 
 if (typeof jest !== 'undefined') {
   jest.doMock('../../src/script/components/calling/useCallAlertState', () => {
     return {
-      useCallAlertState: fn(() => {
+      useCallAlertState: vi.fn(() => {
         return mockCallAlertState;
       }),
     };
@@ -53,7 +53,7 @@ if (typeof jest !== 'undefined') {
 } else if (vitestMockingApi !== undefined) {
   vitestMockingApi.doMock('../../src/script/components/calling/useCallAlertState', () => {
     return {
-      useCallAlertState: fn(() => {
+      useCallAlertState: vi.fn(() => {
         return mockCallAlertState;
       }),
     };

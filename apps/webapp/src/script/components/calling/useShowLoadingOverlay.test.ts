@@ -19,7 +19,7 @@
 
 import {act, renderHook} from '@testing-library/react';
 
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import {backgroundEffectsStore} from '../../repositories/media/useBackgroundEffectsStore';
 
@@ -27,7 +27,7 @@ import {useShowLoadingOverlay} from './useShowLoadingOverlay';
 
 const createMediaStream = (): MediaStream => {
   return {
-    getVideoTracks: fn(() => {
+    getVideoTracks: vi.fn(() => {
       return [];
     }),
   } as unknown as MediaStream;
@@ -37,7 +37,7 @@ type CreateProcessedVideoStreamResult = {stream: MediaStream; release: Mock};
 const createProcessedVideoStream = (stream: MediaStream): CreateProcessedVideoStreamResult => {
   return {
     stream,
-    release: fn(),
+    release: vi.fn(),
   };
 };
 

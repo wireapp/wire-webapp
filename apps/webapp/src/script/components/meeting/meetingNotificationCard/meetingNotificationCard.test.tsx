@@ -17,8 +17,7 @@
  *
  */
 import {fireEvent, render, screen, type RenderResult} from '@testing-library/react';
-import {clearAllMocks, fn} from '@vitest/spy';
-import type {Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 import {matchers} from '@emotion/jest';
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
@@ -72,7 +71,7 @@ const translateForNotificationTest: Translate = (key, substitutions) => {
 };
 const mainViewModel = {
   content: {repositories: {conversation: {}, calling: {}}},
-  calling: {callActions: {answer: fn(), startAudio: fn()}},
+  calling: {callActions: {answer: vi.fn(), startAudio: vi.fn()}},
 } as unknown as MainViewModel;
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForNotificationTest, mainViewModel}),
@@ -84,10 +83,10 @@ const renderCard = (card: ReactElement): RenderResult => {
 
 describe('MeetingNotificationCard', () => {
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
     window.history.replaceState(null, '', '#/');
     useJoinMeetingCallMock.mockReturnValue({
-      joinMeeting: fn(),
+      joinMeeting: vi.fn(),
       isJoinDisabled: false,
       isCallActive: false,
       isCallConnecting: false,
@@ -144,7 +143,7 @@ describe('MeetingNotificationCard', () => {
   ] satisfies readonly MeetingNotification[];
 
   it.each(notifications)('renders the $kind variant', notification => {
-    renderCard(<MeetingNotificationCard {...notification} onDismiss={fn()} />);
+    renderCard(<MeetingNotificationCard {...notification} onDismiss={vi.fn()} />);
 
     const card = screen.getByRole('listitem');
     expect(card).toHaveTextContent('meeting Title');
@@ -201,7 +200,7 @@ describe('MeetingNotificationCard', () => {
       <MeetingNotificationCard
         {...notification}
         qualifiedCreator={{id: '', domain: 'empty-organizer-domain'}}
-        onDismiss={fn()}
+        onDismiss={vi.fn()}
       />,
     );
 
@@ -218,7 +217,7 @@ describe('MeetingNotificationCard', () => {
         qualifiedConversationId={qualifiedConversationId}
         qualifiedCreator={qualifiedCreator}
         meetingStartTime={ongoingMeetingStartTime}
-        onDismiss={fn()}
+        onDismiss={vi.fn()}
       />,
     );
     expect(screen.getByText(`Started at ${formatLocale(ongoingMeetingStartTime, 'p')}`)).toHaveStyleRule(
@@ -228,8 +227,8 @@ describe('MeetingNotificationCard', () => {
   });
 
   it('opens the prep modal when Join is clicked', () => {
-    const joinMeeting = fn();
-    const onDismiss = fn();
+    const joinMeeting = vi.fn();
+    const onDismiss = vi.fn();
     useJoinMeetingCallMock.mockReturnValue({
       joinMeeting,
       isJoinDisabled: false,
@@ -260,9 +259,9 @@ describe('MeetingNotificationCard', () => {
   });
 
   it('uses the panel-closing callback once the call is active', () => {
-    const onCallJoined = fn();
+    const onCallJoined = vi.fn();
     useJoinMeetingCallMock.mockReturnValue({
-      joinMeeting: fn(),
+      joinMeeting: vi.fn(),
       isJoinDisabled: true,
       isCallActive: true,
       isCallConnecting: false,
@@ -278,7 +277,7 @@ describe('MeetingNotificationCard', () => {
         qualifiedConversationId={qualifiedConversationId}
         qualifiedCreator={qualifiedCreator}
         meetingStartTime={ongoingMeetingStartTime}
-        onDismiss={fn()}
+        onDismiss={vi.fn()}
         onCallJoined={onCallJoined}
       />,
     );
@@ -287,7 +286,7 @@ describe('MeetingNotificationCard', () => {
   });
 
   it('omits View for canceled cards and dismisses every variant', () => {
-    const onDismiss = fn();
+    const onDismiss = vi.fn();
     const {rerender} = renderCard(
       <MeetingNotificationCard
         id="notification-cancelled"
@@ -334,7 +333,7 @@ describe('MeetingNotificationCard', () => {
         qualifiedConversationId={qualifiedConversationId}
         qualifiedCreator={qualifiedCreator}
         meetingStartTime={meetingStartTime}
-        onDismiss={fn()}
+        onDismiss={vi.fn()}
       />,
     );
 
@@ -357,7 +356,7 @@ describe('MeetingNotificationCard', () => {
           qualifiedConversationId={qualifiedConversationId}
           qualifiedCreator={qualifiedCreator}
           meetingStartTime={meetingStartTime}
-          onDismiss={fn()}
+          onDismiss={vi.fn()}
         />
       </ThemeProvider>,
       {wrapper: productionTranslateWrapper},
@@ -387,7 +386,7 @@ describe('MeetingNotificationCard', () => {
             qualifiedConversationId={qualifiedConversationId}
             qualifiedCreator={qualifiedCreator}
             meetingStartTime={meetingStartTime}
-            onDismiss={fn()}
+            onDismiss={vi.fn()}
           />
         </ThemeProvider>,
         {wrapper: createRootProviderWrapperForTest(createRootContextValueForTest({translate}))},

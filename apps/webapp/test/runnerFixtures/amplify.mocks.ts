@@ -1,13 +1,13 @@
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 type AmplifyMockModule = {
   readonly amplify: {
-    readonly publish: ReturnType<typeof fn>;
-    readonly subscribe: ReturnType<typeof fn>;
-    readonly unsubscribe: ReturnType<typeof fn>;
+    readonly publish: ReturnType<typeof vi.fn>;
+    readonly subscribe: ReturnType<typeof vi.fn>;
+    readonly unsubscribe: ReturnType<typeof vi.fn>;
   };
 };
 
 export function createAmplifyMockModule(): AmplifyMockModule {
-  return {amplify: {publish: fn(), subscribe: fn(), unsubscribe: fn()}};
+  return {amplify: {publish: vi.fn(), subscribe: vi.fn(), unsubscribe: vi.fn()}};
 }

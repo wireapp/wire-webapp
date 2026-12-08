@@ -17,8 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
-import type {Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import type {useJoinMeetingCall} from '../../src/script/components/meeting/useJoinMeetingCall';
 
@@ -30,7 +29,7 @@ const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: Vites
 
 function createJoinMeetingCallResult(): JoinMeetingCallResult {
   return {
-    joinMeeting: fn<JoinMeetingFunction>(),
+    joinMeeting: vi.fn<JoinMeetingFunction>(),
     isJoinDisabled: false,
     isCallActive: false,
     isCallConnecting: false,
@@ -39,7 +38,7 @@ function createJoinMeetingCallResult(): JoinMeetingCallResult {
 }
 
 function createJoinMeetingCallMock(): {readonly useJoinMeetingCall: Mock<typeof useJoinMeetingCall>} {
-  const useJoinMeetingCallMock = fn<typeof useJoinMeetingCall>();
+  const useJoinMeetingCallMock = vi.fn<typeof useJoinMeetingCall>();
   useJoinMeetingCallMock.mockReturnValue(createJoinMeetingCallResult());
 
   return {useJoinMeetingCall: useJoinMeetingCallMock};

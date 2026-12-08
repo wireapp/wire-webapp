@@ -17,7 +17,7 @@
  *
  */
 
-import {clearAllMocks, fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import ko from 'knockout';
 
@@ -66,7 +66,7 @@ const mediaDevices = {
 const buildMediaDevicesHandler = (): MediaDevicesHandler => {
   return {
     currentAvailableDeviceId: mediaDevices,
-    setOnMediaDevicesRefreshHandler: fn(),
+    setOnMediaDevicesRefreshHandler: vi.fn(),
   } as unknown as MediaDevicesHandler;
 };
 
@@ -131,7 +131,7 @@ describe('Call', () => {
     callingRepository['callState'].calls([]);
     callingRepository['conversationState'].conversations([]);
     callingRepository.destroy();
-    clearAllMocks();
+    vi.clearAllMocks();
   });
 
   afterAll(() => {

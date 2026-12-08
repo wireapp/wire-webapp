@@ -19,7 +19,7 @@
 
 import {render, waitFor} from '@testing-library/react';
 import {toHaveAttribute, toHaveTextContent} from '@testing-library/jest-dom/matchers';
-import {fn, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {Config} from '../../../../../config';
 import {RootProvider} from '../../../../rootProvider';
@@ -79,7 +79,7 @@ function withCameraConfiguration(
         },
       },
     };
-    const configSpy = spyOn(Config, 'getConfig').mockReturnValue(configWithTestValues);
+    const configSpy = vi.spyOn(Config, 'getConfig').mockReturnValue(configWithTestValues);
 
     try {
       await testFunction();
@@ -91,8 +91,8 @@ function withCameraConfiguration(
 
 function createStreamHandlerForTest(): MediaStreamHandler {
   return {
-    requestMediaStream: fn().mockResolvedValue(undefined),
-    releaseTracksFromStream: fn(),
+    requestMediaStream: vi.fn().mockResolvedValue(undefined),
+    releaseTracksFromStream: vi.fn(),
   } as unknown as MediaStreamHandler;
 }
 
@@ -104,7 +104,7 @@ async function renderCameraPreferences(): Promise<ReturnType<typeof render>> {
       <RootProvider value={rootContextValue}>
         <CameraPreferences
           hasActiveCameraStream={false}
-          refreshStream={fn().mockResolvedValue(undefined)}
+          refreshStream={vi.fn().mockResolvedValue(undefined)}
           streamHandler={createStreamHandlerForTest()}
         />
       </RootProvider>

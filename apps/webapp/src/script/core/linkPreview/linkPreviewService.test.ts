@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {noop} from 'noop-esm';
 
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
@@ -56,7 +56,7 @@ describe('LinkPreviewService', () => {
       token: 'asset-token',
     };
 
-    const uploadAsset = fn<AssetService['uploadAsset']>().mockResolvedValue({
+    const uploadAsset = vi.fn<AssetService['uploadAsset']>().mockResolvedValue({
       cancel: noop,
       response: Promise.resolve(uploadedAsset),
     });

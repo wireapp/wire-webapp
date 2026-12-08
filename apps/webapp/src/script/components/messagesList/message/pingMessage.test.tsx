@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {render} from '@testing-library/react';
 import ko from 'knockout';
 
@@ -62,7 +62,7 @@ describe('PingMessage', () => {
       isMessageFocused: true,
       is1to1Conversation: false,
       isLastDeliveredMessage: false,
-      onClickDetails: fn(),
+      onClickDetails: vi.fn(),
       message: createPingMessage({
         caption: ko.pureComputed(() => {
           return 'caption';

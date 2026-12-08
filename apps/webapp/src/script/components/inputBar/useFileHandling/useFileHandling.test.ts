@@ -19,7 +19,7 @@
 
 import {act, fireEvent, renderHook} from '@testing-library/react';
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {translateForTest} from '../../../util/test/translateForTest';
 
@@ -27,8 +27,8 @@ import {useFileHandling} from './useFileHandling';
 
 describe('useFileHandling', () => {
   it('does not send a pasted file after upload permission is revoked, then allows it again', () => {
-    const uploadDroppedFiles = fn();
-    const uploadImages = fn();
+    const uploadDroppedFiles = vi.fn();
+    const uploadImages = vi.fn();
     const {result, rerender} = renderHook(
       ({isFileUploadAllowed}) => {
         return useFileHandling({uploadDroppedFiles, uploadImages, isFileUploadAllowed, translate: translateForTest});

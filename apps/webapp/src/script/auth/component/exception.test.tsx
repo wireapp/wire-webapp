@@ -19,7 +19,7 @@
 
 import {render, screen} from '@testing-library/react';
 import {IntlProvider} from 'react-intl';
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {toBeVisible} from '@testing-library/jest-dom/matchers';
 
 import germanMessages from '../../../i18n/de-DE.json';
@@ -42,7 +42,7 @@ describe('Exception', () => {
   it('uses the English storage message when the selected locale has no translation', () => {
     render(
       <StyledApp themeId={THEME_ID.DEFAULT}>
-        <IntlProvider locale="de-DE" messages={germanMessagesWithoutStorageError} onError={fn()}>
+        <IntlProvider locale="de-DE" messages={germanMessagesWithoutStorageError} onError={vi.fn()}>
           <Exception errors={[{label: storageErrorLabel}]} />
         </IntlProvider>
       </StyledApp>,
@@ -59,7 +59,7 @@ describe('Exception', () => {
         <IntlProvider
           locale="de-DE"
           messages={{...germanMessages, [storageErrorMessageId]: localStorageErrorMessage}}
-          onError={fn()}
+          onError={vi.fn()}
         >
           <Exception errors={[{label: storageErrorLabel}]} />
         </IntlProvider>

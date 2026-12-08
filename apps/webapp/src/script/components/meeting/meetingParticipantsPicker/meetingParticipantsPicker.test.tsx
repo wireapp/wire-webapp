@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {useState, type FunctionComponent} from 'react';
 
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
@@ -291,7 +291,7 @@ describe('MeetingParticipantsPicker', () => {
   it('shows local groups and channels below contacts and filters them with the same input', async () => {
     const group = createConversation('group', 'Engineering', [users[0]]);
     const channel = createConversation('channel', 'Announcements', [users[1]], true);
-    const getAllGroupConversations = fn(() => {
+    const getAllGroupConversations = vi.fn(() => {
       return [group, channel];
     });
     const user = userEvent.setup();
@@ -472,7 +472,7 @@ describe('MeetingParticipantsPicker', () => {
     const guest = createUser('guest', 'Guest User', 'guest');
     const conversation = createConversation('group', 'Project', [selected, guest]);
     const user = userEvent.setup();
-    const getAllGroupConversations = fn(() => {
+    const getAllGroupConversations = vi.fn(() => {
       return [conversation];
     });
 
@@ -497,7 +497,7 @@ describe('MeetingParticipantsPicker', () => {
     const first = createConversation('first', 'First group', [shared, onlyInFirst]);
     const second = createConversation('second', 'Second group', [shared]);
     const user = userEvent.setup();
-    const getAllGroupConversations = fn(() => {
+    const getAllGroupConversations = vi.fn(() => {
       return [first, second];
     });
 

@@ -16,7 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 import {ContentEditable} from '@lexical/react/LexicalContentEditable';
 import {LexicalComposer} from '@lexical/react/LexicalComposer';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
@@ -87,10 +87,10 @@ const EditorCapturePlugin: FunctionComponent<EditorCapturePluginProps> = props =
 };
 
 function renderGlobalEventsPlugin(): Result<GlobalEventsPluginTestFixture, Error> {
-  const onShiftTab = fn<(...mockArguments: []) => void>();
-  const onEscape = fn<(...mockArguments: []) => void>();
-  const onArrowUp = fn<(...mockArguments: []) => void>();
-  const onBlur = fn<(...mockArguments: []) => void>();
+  const onShiftTab = vi.fn<(...mockArguments: []) => void>();
+  const onEscape = vi.fn<(...mockArguments: []) => void>();
+  const onArrowUp = vi.fn<(...mockArguments: []) => void>();
+  const onBlur = vi.fn<(...mockArguments: []) => void>();
   let capturedEditor: Maybe<LexicalEditor> = Maybe.nothing();
 
   function captureEditor(editor: LexicalEditor): void {

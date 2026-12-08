@@ -18,8 +18,7 @@
  */
 
 import {renderHook} from '@testing-library/react';
-import {clearAllMocks, fn} from '@vitest/spy';
-import type {Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import '../../../../../../test/runnerFixtures/usePressSpaceToUnmute.mocks';
 
@@ -32,11 +31,11 @@ import {usePressSpaceToUnmute} from './usePressSpaceToUnmute';
 
 describe('usePressSpaceToUnmute', () => {
   const notificationMessage = 'videoCallParticipantPressSpaceToUnmuteNotification';
-  const mockToggleMute = fn();
-  const mockIsMuted = fn();
+  const mockToggleMute = vi.fn();
+  const mockIsMuted = vi.fn();
   const mockMicOnNotification = {
-    show: fn(),
-    close: fn(),
+    show: vi.fn(),
+    close: vi.fn(),
   };
 
   const defaultCallState = {
@@ -52,7 +51,7 @@ describe('usePressSpaceToUnmute', () => {
   } as unknown as CallState;
 
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
 
     (useAppNotification as jest.Mock).mockReturnValue(mockMicOnNotification);
   });

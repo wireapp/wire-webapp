@@ -19,7 +19,7 @@
 
 import {render, waitFor} from '@testing-library/react';
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {AVATAR_SIZE} from './avatar';
 import {AssetRemoteData} from '../../repositories/assets/assetRemoteData';
@@ -48,7 +48,7 @@ describe('AvatarImage', () => {
 
   it('fetches full avatar image for large avatars', async () => {
     const assetRepoSpy = {
-      getObjectUrl: fn().mockReturnValue(Promise.resolve()),
+      getObjectUrl: vi.fn().mockReturnValue(Promise.resolve()),
     };
     const assetRepo = assetRepoSpy as unknown as AssetRepository;
     const resource = {
@@ -73,7 +73,7 @@ describe('AvatarImage', () => {
 
   it('fetches preview avatar image for low pixel ratio devices', async () => {
     const assetRepoSpy = {
-      getObjectUrl: fn().mockReturnValue(Promise.resolve()),
+      getObjectUrl: vi.fn().mockReturnValue(Promise.resolve()),
     };
     const assetRepo = assetRepoSpy as unknown as AssetRepository;
     const resource = {
@@ -98,7 +98,7 @@ describe('AvatarImage', () => {
 
   it('fetches preview avatar image for small avatars', async () => {
     const assetRepoSpy = {
-      getObjectUrl: fn().mockReturnValue(Promise.resolve()),
+      getObjectUrl: vi.fn().mockReturnValue(Promise.resolve()),
     };
     const assetRepo = assetRepoSpy as unknown as AssetRepository;
     const resource = {
@@ -124,7 +124,7 @@ describe('AvatarImage', () => {
 
   it('does not try to fetch non-existent avatar', async () => {
     const assetRepoSpy = {
-      getObjectUrl: fn().mockReturnValue(Promise.resolve()),
+      getObjectUrl: vi.fn().mockReturnValue(Promise.resolve()),
     };
     const assetRepo = assetRepoSpy as unknown as AssetRepository;
     const props = {
@@ -146,7 +146,7 @@ describe('AvatarImage', () => {
   it('clears a previously loaded avatar when the picture resource is removed', async () => {
     const avatarUrl = 'blob:avatar-image';
     const assetRepoSpy = {
-      getObjectUrl: fn().mockReturnValue(Promise.resolve(avatarUrl)),
+      getObjectUrl: vi.fn().mockReturnValue(Promise.resolve(avatarUrl)),
     };
     const assetRepo = assetRepoSpy as unknown as AssetRepository;
     const resource = {

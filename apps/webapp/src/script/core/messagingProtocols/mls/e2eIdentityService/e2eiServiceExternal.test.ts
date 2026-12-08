@@ -17,8 +17,7 @@
  *
  */
 
-import {fn, spyOn} from '@vitest/spy';
-import type {Mock, Mocked, MockedFunction} from '@vitest/spy';
+import {vi, type Mock, type Mocked, type MockedFunction} from 'vitest';
 
 import {TimeInMillis} from '../../../../commons/util/timeUtil';
 import axios from 'axios';
@@ -76,14 +75,14 @@ type E2EIServiceTestSetup = readonly [
 
 async function buildE2EIService(dbName = 'core-test-db'): Promise<E2EIServiceTestSetup> {
   const transactionContext = {
-    checkCredentials: fn().mockResolvedValue(undefined),
+    checkCredentials: vi.fn().mockResolvedValue(undefined),
   } as unknown as Mocked<CoreCryptoContext>;
 
   const coreCrypto = {
-    getUserIdentities: fn(),
-    getClientIds: fn().mockResolvedValue([]),
-    getPkiEnvironment: fn().mockResolvedValue(undefined),
-    transaction: fn(fn => {
+    getUserIdentities: vi.fn(),
+    getClientIds: vi.fn().mockResolvedValue([]),
+    getPkiEnvironment: vi.fn().mockResolvedValue(undefined),
+    transaction: vi.fn(fn => {
       return fn(transactionContext);
     }),
   } as unknown as Mocked<CoreCrypto>;
@@ -92,22 +91,22 @@ async function buildE2EIService(dbName = 'core-test-db'): Promise<E2EIServiceTes
     validatedClientId: 'client-id',
     api: {
       client: {
-        getNonce: fn(),
-        getAccessToken: fn(),
+        getNonce: vi.fn(),
+        getAccessToken: vi.fn(),
       },
     },
   } as unknown as Mocked<APIClient>;
 
-  const loadLocalClient = fn<() => Task<Maybe<RegisteredClient>, Error>>();
+  const loadLocalClient = vi.fn<() => Task<Maybe<RegisteredClient>, Error>>();
 
   const mockedDb = await openDB(dbName);
   openedCoreDatabases.push(mockedDb);
 
   const mockedMLSService = {
-    on: fn(),
-    getClientIds: fn(),
-    conversationExists: fn(),
-    isInitializedMLSClient: fn(),
+    on: vi.fn(),
+    getClientIds: vi.fn(),
+    conversationExists: vi.fn(),
+    isInitializedMLSClient: vi.fn(),
   } as unknown as MLSService;
 
   const recurringTaskScheduler = new RecurringTaskScheduler(
@@ -126,12 +125,12 @@ async function buildE2EIService(dbName = 'core-test-db'): Promise<E2EIServiceTes
   );
 
   const pkiEnvironment = {
-    addTrustAnchor: fn(),
-    addIntermediateCert: fn(),
-    getTrustAnchors: fn().mockResolvedValue([]),
+    addTrustAnchor: vi.fn(),
+    addIntermediateCert: vi.fn(),
+    getTrustAnchors: vi.fn().mockResolvedValue([]),
   } as unknown as Mocked<PkiEnvironment>;
 
-  const pkiEnvironmentFactory: MockedFunction<PkiEnvironmentFactory> = fn<PkiEnvironmentFactory>(() => {
+  const pkiEnvironmentFactory: MockedFunction<PkiEnvironmentFactory> = vi.fn<PkiEnvironmentFactory>(() => {
     // Mirrors `createPkiEnvironment` in coreCryptoWrapper, which sets the environment on CoreCrypto
     coreCrypto.getPkiEnvironment.mockResolvedValue(pkiEnvironment);
     return task.resolve(pkiEnvironment);
@@ -205,7 +204,7 @@ describe('E2EIServiceExternal', () => {
         type: ClientType.PERMANENT,
       };
       loadLocalClient.mockReturnValue(task.resolve(Maybe.just(localClient)));
-      spyOn(mlsService, 'isInitializedMLSClient').mockReturnValue(initialized);
+      vi.spyOn(mlsService, 'isInitializedMLSClient').mockReturnValue(initialized);
 
       await expect(service.isFreshMLSSelfClient()).resolves.toEqual(result.ok(initialized === false));
       expect(mlsService.isInitializedMLSClient).toHaveBeenCalledWith(localClient);
@@ -222,7 +221,7 @@ describe('E2EIServiceExternal', () => {
   });
 
   beforeEach(() => {
-    axiosMock.get = fn(async url => {
+    axiosMock.get = vi.fn(async url => {
       if (url === `${discoveryUrl}/roots.pem`) {
         return {data: mockedRootCA};
       }
@@ -233,10 +232,10 @@ describe('E2EIServiceExternal', () => {
 
       return {data: null};
     }) as unknown as typeof axiosMock.get;
-    axiosMock.request = fn(async () => {
+    axiosMock.request = vi.fn(async () => {
       return {status: 200, headers: {}, data: new ArrayBuffer(0)};
     }) as unknown as typeof axiosMock.request;
-    axiosMock.create = fn(() => {
+    axiosMock.create = vi.fn(() => {
       return axiosMock;
     }) as unknown as typeof axiosMock.create;
   });
@@ -264,7 +263,7 @@ describe('E2EIServiceExternal', () => {
       const user2 = {domain: 'elna.wire.link', id: 'b7d287e4-7bbd-40e0-a550-6b18dcaf5f31'};
       const userIds = [user1, user2];
 
-      spyOn(mlsService, 'conversationExists').mockResolvedValue(false);
+      vi.spyOn(mlsService, 'conversationExists').mockResolvedValue(false);
 
       const userIdentities = await service.getUsersIdentities(groupId, userIds);
 
@@ -288,7 +287,7 @@ describe('E2EIServiceExternal', () => {
         ]),
       );
 
-      spyOn(mlsService, 'conversationExists').mockResolvedValue(true);
+      vi.spyOn(mlsService, 'conversationExists').mockResolvedValue(true);
 
       const userIdentities = await service.getUsersIdentities(groupId, userIds);
 
@@ -322,7 +321,7 @@ describe('E2EIServiceExternal', () => {
         }),
       );
 
-      spyOn(mlsService, 'conversationExists').mockResolvedValue(true);
+      vi.spyOn(mlsService, 'conversationExists').mockResolvedValue(true);
 
       const userIdentities = await service.getUsersIdentities(groupId, userIds);
 
@@ -358,7 +357,7 @@ describe('E2EIServiceExternal', () => {
         createMLSClientId(userOnSecondDomain, secondX509DeviceId),
         createMLSClientId(userOnSecondDomain, secondBasicDeviceId),
       ]);
-      spyOn(mlsService, 'conversationExists').mockResolvedValue(true);
+      vi.spyOn(mlsService, 'conversationExists').mockResolvedValue(true);
 
       const userIdentities = await service.getUsersIdentities(groupId, [userOnFirstDomain, userOnSecondDomain]);
 
@@ -397,8 +396,8 @@ describe('E2EIServiceExternal', () => {
 
       const clientIds = [user1, user2];
 
-      spyOn(mlsService, 'getClientIds').mockResolvedValue(clientIds);
-      spyOn(mlsService, 'conversationExists').mockResolvedValue(false);
+      vi.spyOn(mlsService, 'getClientIds').mockResolvedValue(clientIds);
+      vi.spyOn(mlsService, 'conversationExists').mockResolvedValue(false);
 
       const userIdentities = await service.getAllGroupUsersIdentities(groupId);
 
@@ -420,8 +419,8 @@ describe('E2EIServiceExternal', () => {
       };
       const clientIds = [user1, user2];
 
-      spyOn(mlsService, 'getClientIds').mockResolvedValue(clientIds);
-      spyOn(mlsService, 'conversationExists').mockResolvedValue(true);
+      vi.spyOn(mlsService, 'getClientIds').mockResolvedValue(clientIds);
+      vi.spyOn(mlsService, 'conversationExists').mockResolvedValue(true);
 
       coreCrypto.getUserIdentities.mockResolvedValue(
         new Map([
@@ -441,7 +440,7 @@ describe('E2EIServiceExternal', () => {
   });
 
   describe('initialize', () => {
-    const authenticate = fn(async () => {
+    const authenticate = vi.fn(async () => {
       return 'id-token';
     });
 
@@ -498,13 +497,13 @@ describe('E2EIServiceExternal', () => {
   });
 
   describe('credentials check', () => {
-    const authenticate = fn(async () => {
+    const authenticate = vi.fn(async () => {
       return 'id-token';
     });
 
     it('emits credentialsChecked after a successful check', async () => {
       const [service] = await buildE2EIService('credentialsCheckedEvent');
-      const listener = fn();
+      const listener = vi.fn();
       service.on('credentialsChecked', listener);
 
       await service.initialize(discoveryUrl, authenticate);
@@ -514,7 +513,7 @@ describe('E2EIServiceExternal', () => {
 
     it('logs a failed check without emitting credentialsChecked', async () => {
       const [service, {transactionContext}] = await buildE2EIService('credentialsCheckFailure');
-      const listener = fn();
+      const listener = vi.fn();
       service.on('credentialsChecked', listener);
       transactionContext.checkCredentials.mockRejectedValueOnce(new Error('CRL endpoint unavailable'));
 
@@ -528,7 +527,7 @@ describe('E2EIServiceExternal', () => {
       const [service, {coreCrypto, transactionContext}] = await buildE2EIService(
         'credentialsCheckInvalidOwnCredential',
       );
-      const listener = fn();
+      const listener = vi.fn();
       service.on('credentialsChecked', listener);
       const invalidCredentialsError = CoreCryptoError.Mls.new({
         mlsError: MlsError.Other.new({
@@ -571,7 +570,7 @@ describe('E2EIServiceExternal', () => {
     it('schedules a check every 24 hours and runs it once on first initialization', async () => {
       const [service, {recurringTaskScheduler, transactionContext}] =
         await buildE2EIService('credentialsCheckSchedule');
-      const registerTask = spyOn(recurringTaskScheduler, 'registerTask');
+      const registerTask = vi.spyOn(recurringTaskScheduler, 'registerTask');
 
       await service.initialize(discoveryUrl, authenticate);
 
@@ -598,7 +597,7 @@ describe('E2EIServiceExternal', () => {
   describe('PKI environment hooks', () => {
     const initializeService = async (dbName: string, crlProxy?: string): Promise<InitializedService> => {
       const [service, dependencies] = await buildE2EIService(dbName);
-      const authenticate = fn(async () => {
+      const authenticate = vi.fn(async () => {
         return 'id-token';
       });
       await service.initialize(discoveryUrl, authenticate, {crlProxy});
@@ -647,7 +646,7 @@ describe('E2EIServiceExternal', () => {
     it('performs ACME requests with the given method, headers and body', async () => {
       const {hooks} = await initializeService('hooksHttpRequest');
       const responseBody = new TextEncoder().encode('{"ok":true}').buffer;
-      axiosMock.request = fn(async () => {
+      axiosMock.request = vi.fn(async () => {
         return {status: 200, headers: {'replay-nonce': 'nonce'}, data: responseBody};
       }) as unknown as typeof axiosMock.request;
 

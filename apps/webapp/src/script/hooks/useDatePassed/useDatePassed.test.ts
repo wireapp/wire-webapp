@@ -18,7 +18,7 @@
  */
 
 import {cleanup, renderHook, act} from '@testing-library/react';
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {useDatePassed} from './useDatePassed';
 
@@ -43,7 +43,7 @@ describe('useDatePassed', () => {
   });
 
   it('does not call the callback when target date is in the future', () => {
-    const callback = fn();
+    const callback = vi.fn();
     const target = new Date(baseTimeMilliseconds + 2000);
 
     renderHook(() => {
@@ -57,7 +57,7 @@ describe('useDatePassed', () => {
   });
 
   it('calls the callback when target date has passed', () => {
-    const callback = fn();
+    const callback = vi.fn();
     const target = new Date(baseTimeMilliseconds + 1000);
 
     renderHook(() => {
@@ -71,7 +71,7 @@ describe('useDatePassed', () => {
   });
 
   it('calls the callback when dates are equal', () => {
-    const callback = fn();
+    const callback = vi.fn();
     const target = new Date(baseTimeMilliseconds);
 
     renderHook(() => {
@@ -85,7 +85,7 @@ describe('useDatePassed', () => {
   });
 
   it('does not call the callback when hook is disabled', () => {
-    const callback = fn();
+    const callback = vi.fn();
     const target = new Date(baseTimeMilliseconds + 1000);
 
     const {rerender} = renderHook(
@@ -112,7 +112,7 @@ describe('useDatePassed', () => {
   });
 
   it('resets and works again when the target changes after the date has passed', () => {
-    const callback = fn();
+    const callback = vi.fn();
     const target = new Date(baseTimeMilliseconds + 1000);
 
     const {rerender} = renderHook(

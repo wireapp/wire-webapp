@@ -16,7 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {Maybe} from 'true-myth';
 
 import {selectBrowserLogSaveFilePicker, type BrowserLogSaveFilePicker} from './selectBrowserLogSaveFilePicker';
@@ -30,7 +30,7 @@ describe('browser log save picker capability', () => {
   });
 
   it('does not access the browser picker capability in Electron', () => {
-    const readPickerCapability = fn(() => {
+    const readPickerCapability = vi.fn(() => {
       throw new Error('Electron must use native logging');
     });
     const browserWindow = {

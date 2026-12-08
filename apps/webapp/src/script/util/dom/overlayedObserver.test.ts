@@ -18,7 +18,7 @@
  */
 
 import {noop} from 'noop-esm';
-import {fn, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {overlayedObserver} from './overlayedObserver';
 
@@ -56,7 +56,7 @@ describe('overlayedObserver', () => {
       const callbackSpy = {
         onVisible: noop,
       };
-      spyOn(callbackSpy, 'onVisible');
+      vi.spyOn(callbackSpy, 'onVisible');
 
       const element = document.createElement('div');
       element.style.height = '10px';
@@ -74,7 +74,7 @@ describe('overlayedObserver', () => {
       const callbackSpy = {
         onVisible: noop,
       };
-      spyOn(callbackSpy, 'onVisible');
+      vi.spyOn(callbackSpy, 'onVisible');
 
       const overlay = document.createElement('div');
       overlay.style.position = 'absolute';
@@ -104,7 +104,7 @@ describe('overlayedObserver', () => {
       const callbackSpy = {
         onVisible: noop,
       };
-      spyOn(callbackSpy, 'onVisible');
+      vi.spyOn(callbackSpy, 'onVisible');
 
       const overlay = document.createElement('div');
       overlay.style.position = 'absolute';
@@ -142,10 +142,10 @@ describe('overlayedObserver', () => {
     it('registers the element before reporting its initial visibility', () => {
       const element = document.createElement('div');
       const originalElementFromPoint = document.elementFromPoint;
-      const elementFromPoint = fn(() => {
+      const elementFromPoint = vi.fn(() => {
         return element;
       });
-      const onChange = fn(() => {
+      const onChange = vi.fn(() => {
         return overlayedObserver.removeElement(element);
       });
 
@@ -170,7 +170,7 @@ describe('overlayedObserver', () => {
       const callbackSpy = {
         onChange: noop,
       };
-      spyOn(callbackSpy, 'onChange');
+      vi.spyOn(callbackSpy, 'onChange');
 
       const element = document.createElement('div');
       element.style.height = '10px';

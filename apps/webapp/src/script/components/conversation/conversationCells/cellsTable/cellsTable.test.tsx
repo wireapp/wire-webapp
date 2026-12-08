@@ -17,7 +17,7 @@
  *
  */
 
-import {fn as fnForTest, spyOn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 import {ReadableStream as NodeReadableStream} from 'node:stream/web';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 
@@ -357,9 +357,9 @@ const createDataTransfer = (files: readonly File[]): DataTransfer => {
 
 const renderCellsTable = ({
   folderPath = 'conversation-id@example.com/Marketing/images',
-  onDropFilesToFolder = fnForTest(),
-  onDropReadError = fnForTest(),
-  onFolderDropTargetChange = fnForTest(),
+  onDropFilesToFolder = vi.fn(),
+  onDropReadError = vi.fn(),
+  onFolderDropTargetChange = vi.fn(),
   folderDropResetKey,
   selectionEnabled = true,
   selectionScopeKey = 'conversation:/files',
@@ -369,10 +369,10 @@ const renderCellsTable = ({
   cellsRepository = {} as CellsRepository,
   initialNodes,
   selfUserDriveRole = CELLS_SELF_USER_DRIVE_ROLE.EDITOR,
-  onRefresh = fnForTest(),
-  onRefreshAndReportSuccess = fnForTest().mockResolvedValue(true),
-  onRefreshAfterBulkMoveToBinOutcome = fnForTest().mockResolvedValue(true),
-  onRefreshAfterEmptyBinOutcome = fnForTest().mockResolvedValue(true),
+  onRefresh = vi.fn(),
+  onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true),
+  onRefreshAfterBulkMoveToBinOutcome = vi.fn().mockResolvedValue(true),
+  onRefreshAfterEmptyBinOutcome = vi.fn().mockResolvedValue(true),
   fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest(),
   clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n}),
   random = () => {
@@ -459,8 +459,8 @@ const renderCellsTable = ({
                   return 'recycle_bin';
                 }}
                 onRefreshAfterEmptyBinOutcome={onRefreshAfterEmptyBinOutcome}
-                onEmptyBinSubmitted={fnForTest()}
-                onInProgressChange={fnForTest()}
+                onEmptyBinSubmitted={vi.fn()}
+                onInProgressChange={vi.fn()}
               />
             )}
             {isTableVisible && (
@@ -482,7 +482,7 @@ const renderCellsTable = ({
                   return undefined;
                 }}
                 isSortingEnabled
-                onToggleSort={fnForTest()}
+                onToggleSort={vi.fn()}
                 selectionEnabled={isSelectionEnabled}
                 selectionScopeKey={scopeKey}
                 selectionBarAnchor={selectionBarAnchor}
@@ -571,10 +571,10 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/team/Shared%20Drive/Reports';
     const user = userEvent.setup();
-    const downloadSelectionArchive = fnForTest().mockImplementation(async () => {
+    const downloadSelectionArchive = vi.fn().mockImplementation(async () => {
       return createArchiveStream();
     });
-    const downloadBlob = spyOn(utilities, 'downloadBlob').mockReturnValue(0);
+    const downloadBlob = vi.spyOn(utilities, 'downloadBlob').mockReturnValue(0);
     const cellsRepository = {downloadSelectionArchive} as unknown as CellsRepository;
     const nodes = [
       createNode({
@@ -618,7 +618,7 @@ describe('CellsTable selection', () => {
 
   it('explains and blocks download when one selected item is not permitted', async () => {
     const user = userEvent.setup();
-    const downloadSelectionArchive = fnForTest().mockResolvedValue(createArchiveStream());
+    const downloadSelectionArchive = vi.fn().mockResolvedValue(createArchiveStream());
     const nodes = [
       createNode({id: 'allowed-file', name: 'Allowed.txt', type: CellNodeType.FILE}),
       createNode({
@@ -657,8 +657,8 @@ describe('CellsTable selection', () => {
       },
       {highWaterMark: 0},
     ) as unknown as ReadableStream<Uint8Array>;
-    const downloadSelectionArchive = fnForTest().mockResolvedValue(stream);
-    const downloadBlob = spyOn(utilities, 'downloadBlob').mockReturnValue(0);
+    const downloadSelectionArchive = vi.fn().mockResolvedValue(stream);
+    const downloadBlob = vi.spyOn(utilities, 'downloadBlob').mockReturnValue(0);
 
     try {
       renderCellsTable({cellsRepository: {downloadSelectionArchive} as unknown as CellsRepository});
@@ -685,12 +685,12 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files/team/Shared%20Drive';
     const user = userEvent.setup();
     let resolveArchive: ((stream: ReadableStream<Uint8Array>) => void) | undefined;
-    const downloadSelectionArchive = fnForTest((_: Parameters<CellsRepository['downloadSelectionArchive']>[0]) => {
+    const downloadSelectionArchive = vi.fn((_: Parameters<CellsRepository['downloadSelectionArchive']>[0]) => {
       return new Promise<ReadableStream<Uint8Array>>(resolve => {
         resolveArchive = resolve;
       });
     });
-    const downloadBlob = spyOn(utilities, 'downloadBlob').mockReturnValue(0);
+    const downloadBlob = vi.spyOn(utilities, 'downloadBlob').mockReturnValue(0);
     const table = renderCellsTable({cellsRepository: {downloadSelectionArchive} as unknown as CellsRepository});
 
     try {
@@ -726,7 +726,7 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/team/Shared%20Drive';
     const user = userEvent.setup();
-    const downloadSelectionArchive = fnForTest().mockRejectedValue(new Error('connection failed'));
+    const downloadSelectionArchive = vi.fn().mockRejectedValue(new Error('connection failed'));
     renderCellsTable({cellsRepository: {downloadSelectionArchive} as unknown as CellsRepository});
 
     await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
@@ -928,7 +928,7 @@ describe('CellsTable selection', () => {
 
   it('opens a captured mixed-selection confirmation and cancels without deleting', async () => {
     const user = userEvent.setup();
-    const repository = {deleteNodes: fnForTest()} as unknown as CellsRepository;
+    const repository = {deleteNodes: vi.fn()} as unknown as CellsRepository;
     renderCellsTable({cellsRepository: repository});
 
     await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
@@ -949,7 +949,7 @@ describe('CellsTable selection', () => {
 
   it('revalidates delete permission when confirming the captured selection', async () => {
     const user = userEvent.setup();
-    const deleteNodes = fnForTest();
+    const deleteNodes = vi.fn();
     const view = renderCellsTable({cellsRepository: {deleteNodes} as unknown as CellsRepository});
 
     await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
@@ -967,8 +967,8 @@ describe('CellsTable selection', () => {
 
   it('submits the captured selection once with existing non-permanent batch semantics', async () => {
     const user = userEvent.setup();
-    const deleteNodes = fnForTest().mockResolvedValue({Status: 'Performed'});
-    const onRefreshAfterBulkMoveToBinOutcome = fnForTest().mockResolvedValue(true);
+    const deleteNodes = vi.fn().mockResolvedValue({Status: 'Performed'});
+    const onRefreshAfterBulkMoveToBinOutcome = vi.fn().mockResolvedValue(true);
     const repository = {deleteNodes} as unknown as CellsRepository;
     renderCellsTable({cellsRepository: repository, onRefreshAfterBulkMoveToBinOutcome});
 
@@ -995,8 +995,8 @@ describe('CellsTable selection', () => {
     const pendingDelete = new Promise<{Status: string}>(resolve => {
       resolveDelete = resolve;
     });
-    const deleteNodes = fnForTest().mockReturnValue(pendingDelete);
-    const onRefreshAfterBulkMoveToBinOutcome = fnForTest().mockResolvedValue(true);
+    const deleteNodes = vi.fn().mockReturnValue(pendingDelete);
+    const onRefreshAfterBulkMoveToBinOutcome = vi.fn().mockResolvedValue(true);
     renderCellsTable({
       cellsRepository: {deleteNodes} as unknown as CellsRepository,
       onRefreshAfterBulkMoveToBinOutcome,
@@ -1030,8 +1030,8 @@ describe('CellsTable selection', () => {
     const pendingDelete = new Promise<{Status: string}>(resolve => {
       resolveDelete = resolve;
     });
-    const deleteNodes = fnForTest().mockReturnValue(pendingDelete);
-    const onRefreshAfterBulkMoveToBinOutcome = fnForTest().mockResolvedValue(true);
+    const deleteNodes = vi.fn().mockReturnValue(pendingDelete);
+    const onRefreshAfterBulkMoveToBinOutcome = vi.fn().mockResolvedValue(true);
     const view = renderCellsTable({
       cellsRepository: {deleteNodes} as unknown as CellsRepository,
       onRefreshAfterBulkMoveToBinOutcome,
@@ -1061,7 +1061,7 @@ describe('CellsTable selection', () => {
     const pendingDelete = new Promise<{Status: string}>(resolve => {
       resolveDelete = resolve;
     });
-    const deleteNodes = fnForTest().mockReturnValue(pendingDelete);
+    const deleteNodes = vi.fn().mockReturnValue(pendingDelete);
     const view = renderCellsTable({cellsRepository: {deleteNodes} as unknown as CellsRepository});
 
     await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
@@ -1081,8 +1081,8 @@ describe('CellsTable selection', () => {
 
   it('does not retry the batch mutation after a request error', async () => {
     const user = userEvent.setup();
-    const deleteNodes = fnForTest().mockRejectedValue(new Error('network unavailable'));
-    const onRefreshAfterBulkMoveToBinOutcome = fnForTest().mockResolvedValue(true);
+    const deleteNodes = vi.fn().mockRejectedValue(new Error('network unavailable'));
+    const onRefreshAfterBulkMoveToBinOutcome = vi.fn().mockResolvedValue(true);
     renderCellsTable({
       cellsRepository: {deleteNodes} as unknown as CellsRepository,
       onRefreshAfterBulkMoveToBinOutcome,
@@ -1102,8 +1102,8 @@ describe('CellsTable selection', () => {
 
   it('keeps the selection locked when refreshing the action outcome fails', async () => {
     const user = userEvent.setup();
-    const deleteNodes = fnForTest().mockResolvedValue({Status: 'Performed'});
-    const onRefreshAfterBulkMoveToBinOutcome = fnForTest().mockResolvedValueOnce(false).mockResolvedValue(true);
+    const deleteNodes = vi.fn().mockResolvedValue({Status: 'Performed'});
+    const onRefreshAfterBulkMoveToBinOutcome = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
     renderCellsTable({
       cellsRepository: {deleteNodes} as unknown as CellsRepository,
       onRefreshAfterBulkMoveToBinOutcome,
@@ -1127,12 +1127,12 @@ describe('CellsTable selection', () => {
 
   it('polls delete background jobs and refreshes after they finish', async () => {
     const user = userEvent.setup();
-    const deleteNodes = fnForTest().mockResolvedValue({
+    const deleteNodes = vi.fn().mockResolvedValue({
       Status: 'Background',
       BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
     });
-    const getBackgroundActionInfo = fnForTest().mockResolvedValue({Status: 'Finished'});
-    const onRefreshAfterBulkMoveToBinOutcome = fnForTest().mockResolvedValue(true);
+    const getBackgroundActionInfo = vi.fn().mockResolvedValue({Status: 'Finished'});
+    const onRefreshAfterBulkMoveToBinOutcome = vi.fn().mockResolvedValue(true);
     renderCellsTable({
       cellsRepository: {deleteNodes, getBackgroundActionInfo} as unknown as CellsRepository,
       onRefreshAfterBulkMoveToBinOutcome,
@@ -1153,14 +1153,15 @@ describe('CellsTable selection', () => {
   it('completes a move-to-bin job after leaving the Files table', async () => {
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const deleteNodes = fnForTest().mockResolvedValue({
+    const deleteNodes = vi.fn().mockResolvedValue({
       Status: 'Background',
       BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
     });
-    const getBackgroundActionInfo = fnForTest()
+    const getBackgroundActionInfo = vi
+      .fn()
       .mockResolvedValueOnce({Status: 'Running'})
       .mockResolvedValueOnce({Status: 'Finished'});
-    const onRefreshAfterBulkMoveToBinOutcome = fnForTest().mockResolvedValue(true);
+    const onRefreshAfterBulkMoveToBinOutcome = vi.fn().mockResolvedValue(true);
     const table = renderCellsTable({
       cellsRepository: {deleteNodes, getBackgroundActionInfo} as unknown as CellsRepository,
       onRefreshAfterBulkMoveToBinOutcome,
@@ -1192,15 +1193,16 @@ describe('CellsTable selection', () => {
   it('refreshes an already open Bin when a move-to-bin job finishes', async () => {
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const deleteNodes = fnForTest().mockResolvedValue({
+    const deleteNodes = vi.fn().mockResolvedValue({
       Status: 'Background',
       BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
     });
-    const getBackgroundActionInfo = fnForTest()
+    const getBackgroundActionInfo = vi
+      .fn()
       .mockResolvedValueOnce({Status: 'Running'})
       .mockResolvedValueOnce({Status: 'Finished'});
-    const onRefreshAfterBulkMoveToBinOutcome = fnForTest().mockResolvedValue(true);
-    const onRefreshAfterEmptyBinOutcome = fnForTest().mockResolvedValue(true);
+    const onRefreshAfterBulkMoveToBinOutcome = vi.fn().mockResolvedValue(true);
+    const onRefreshAfterEmptyBinOutcome = vi.fn().mockResolvedValue(true);
     const table = renderCellsTable({
       cellsRepository: {deleteNodes, getBackgroundActionInfo} as unknown as CellsRepository,
       onRefreshAfterBulkMoveToBinOutcome,
@@ -1232,8 +1234,8 @@ describe('CellsTable selection', () => {
   it('starts move-to-bin observation when the request settles after leaving Files', async () => {
     const user = userEvent.setup();
     const request = Promise.withResolvers<Awaited<ReturnType<CellsRepository['deleteNodes']>>>();
-    const deleteNodes = fnForTest().mockReturnValue(request.promise);
-    const getBackgroundActionInfo = fnForTest().mockResolvedValue({Status: 'Finished'});
+    const deleteNodes = vi.fn().mockReturnValue(request.promise);
+    const getBackgroundActionInfo = vi.fn().mockResolvedValue({Status: 'Finished'});
     const table = renderCellsTable({
       cellsRepository: {deleteNodes, getBackgroundActionInfo} as unknown as CellsRepository,
     });
@@ -1260,16 +1262,17 @@ describe('CellsTable selection', () => {
   it('retries failed Move to Bin status reads with jittered backoff without repeating the delete', async () => {
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const deleteNodes = fnForTest().mockResolvedValue({
+    const deleteNodes = vi.fn().mockResolvedValue({
       Status: 'Background',
       BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
     });
-    const getBackgroundActionInfo = fnForTest()
+    const getBackgroundActionInfo = vi
+      .fn()
       .mockRejectedValueOnce(new Error('temporary status lookup failure'))
       .mockRejectedValueOnce(new Error('another status lookup failure'))
       .mockResolvedValueOnce({Status: 'Running'})
       .mockResolvedValueOnce({Status: 'Finished'});
-    const onRefreshAfterBulkMoveToBinOutcome = fnForTest().mockResolvedValue(true);
+    const onRefreshAfterBulkMoveToBinOutcome = vi.fn().mockResolvedValue(true);
     renderCellsTable({
       cellsRepository: {deleteNodes, getBackgroundActionInfo} as unknown as CellsRepository,
       onRefreshAfterBulkMoveToBinOutcome,
@@ -1320,15 +1323,15 @@ describe('CellsTable selection', () => {
   it('keeps polling a running Move to Bin job after ten checks until it finishes', async () => {
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const deleteNodes = fnForTest().mockResolvedValue({
+    const deleteNodes = vi.fn().mockResolvedValue({
       Status: 'Background',
       BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
     });
-    const getBackgroundActionInfo = fnForTest().mockResolvedValue({Status: 'Finished'});
+    const getBackgroundActionInfo = vi.fn().mockResolvedValue({Status: 'Finished'});
     for (let check = 0; check < 15; check += 1) {
       getBackgroundActionInfo.mockResolvedValueOnce({Status: 'Running'});
     }
-    const onRefreshAfterBulkMoveToBinOutcome = fnForTest().mockResolvedValue(true);
+    const onRefreshAfterBulkMoveToBinOutcome = vi.fn().mockResolvedValue(true);
     renderCellsTable({
       cellsRepository: {deleteNodes, getBackgroundActionInfo} as unknown as CellsRepository,
       onRefreshAfterBulkMoveToBinOutcome,
@@ -1369,12 +1372,12 @@ describe('CellsTable selection', () => {
   it('stops checking unknown Move to Bin jobs after five retries without repeating the delete', async () => {
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const deleteNodes = fnForTest().mockResolvedValue({
+    const deleteNodes = vi.fn().mockResolvedValue({
       Status: 'Background',
       BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
     });
-    const getBackgroundActionInfo = fnForTest().mockResolvedValue({Status: 'Unknown'});
-    const onRefreshAfterBulkMoveToBinOutcome = fnForTest().mockResolvedValue(false);
+    const getBackgroundActionInfo = vi.fn().mockResolvedValue({Status: 'Unknown'});
+    const onRefreshAfterBulkMoveToBinOutcome = vi.fn().mockResolvedValue(false);
     renderCellsTable({
       cellsRepository: {deleteNodes, getBackgroundActionInfo} as unknown as CellsRepository,
       onRefreshAfterBulkMoveToBinOutcome,
@@ -1422,7 +1425,7 @@ describe('CellsTable selection', () => {
     'keeps the $outcome warning through failed automatic and manual refreshes',
     async ({outcome, statuses, message}) => {
       const user = userEvent.setup();
-      const deleteNodes = fnForTest();
+      const deleteNodes = vi.fn();
       if (outcome === 'request-failed') {
         deleteNodes.mockRejectedValue(new Error('request result unavailable'));
       } else {
@@ -1433,11 +1436,12 @@ describe('CellsTable selection', () => {
           }),
         });
       }
-      const getBackgroundActionInfo = fnForTest();
+      const getBackgroundActionInfo = vi.fn();
       for (const status of statuses) {
         getBackgroundActionInfo.mockResolvedValueOnce({Status: status});
       }
-      const onRefreshAfterBulkMoveToBinOutcome = fnForTest()
+      const onRefreshAfterBulkMoveToBinOutcome = vi
+        .fn()
         .mockResolvedValueOnce(false)
         .mockRejectedValueOnce(new Error('refresh unavailable'))
         .mockResolvedValueOnce(true);
@@ -1470,17 +1474,18 @@ describe('CellsTable selection', () => {
 
   it('reports a partial outcome when only some background Move to Bin jobs finish', async () => {
     const user = userEvent.setup();
-    const deleteNodes = fnForTest().mockResolvedValue({
+    const deleteNodes = vi.fn().mockResolvedValue({
       Status: 'Background',
       BackgroundActions: [
         {Name: 'delete', JobUuid: 'finished-job'},
         {Name: 'delete', JobUuid: 'failed-job'},
       ],
     });
-    const getBackgroundActionInfo = fnForTest()
+    const getBackgroundActionInfo = vi
+      .fn()
       .mockResolvedValueOnce({Status: 'Finished'})
       .mockResolvedValueOnce({Status: 'Error'});
-    const onRefreshAfterBulkMoveToBinOutcome = fnForTest().mockResolvedValue(true);
+    const onRefreshAfterBulkMoveToBinOutcome = vi.fn().mockResolvedValue(true);
     renderCellsTable({
       cellsRepository: {deleteNodes, getBackgroundActionInfo} as unknown as CellsRepository,
       onRefreshAfterBulkMoveToBinOutcome,
@@ -1505,17 +1510,18 @@ describe('CellsTable selection', () => {
 
   it('keeps a failed-job outcome visible when its automatic refresh fails', async () => {
     const user = userEvent.setup();
-    const deleteNodes = fnForTest().mockResolvedValue({
+    const deleteNodes = vi.fn().mockResolvedValue({
       Status: 'Background',
       BackgroundActions: [
         {Name: 'delete', JobUuid: 'failed-job'},
         {Name: 'delete', JobUuid: 'interrupted-job'},
       ],
     });
-    const getBackgroundActionInfo = fnForTest()
+    const getBackgroundActionInfo = vi
+      .fn()
       .mockResolvedValueOnce({Status: 'Error'})
       .mockResolvedValueOnce({Status: 'Interrupted'});
-    const onRefreshAfterBulkMoveToBinOutcome = fnForTest().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const onRefreshAfterBulkMoveToBinOutcome = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     renderCellsTable({
       cellsRepository: {deleteNodes, getBackgroundActionInfo} as unknown as CellsRepository,
       onRefreshAfterBulkMoveToBinOutcome,
@@ -1602,9 +1608,9 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
-    const onRefresh = fnForTest();
+    const onRefresh = vi.fn();
     const repository = {
-      deleteNodes: fnForTest().mockResolvedValue({Status: 'Performed'}),
+      deleteNodes: vi.fn().mockResolvedValue({Status: 'Performed'}),
     } as unknown as CellsRepository;
 
     try {
@@ -1640,9 +1646,9 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
-    const onRefreshAndReportSuccess = fnForTest().mockResolvedValue(true);
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
     const repository = {
-      deleteNodes: fnForTest().mockResolvedValue({Status: 'Background'}),
+      deleteNodes: vi.fn().mockResolvedValue({Status: 'Background'}),
     } as unknown as CellsRepository;
 
     try {
@@ -1673,9 +1679,9 @@ describe('CellsTable selection', () => {
       const deleteRequest = new Promise<{Status: string}>(resolve => {
         resolveDelete = resolve;
       });
-      const onRefresh = fnForTest();
+      const onRefresh = vi.fn();
       const repository = {
-        deleteNodes: fnForTest().mockReturnValue(deleteRequest),
+        deleteNodes: vi.fn().mockReturnValue(deleteRequest),
       } as unknown as CellsRepository;
 
       try {
@@ -1710,9 +1716,9 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
     const pendingStatus = Promise.withResolvers<unknown>();
-    const getBackgroundActionInfo = fnForTest().mockReturnValue(pendingStatus.promise);
+    const getBackgroundActionInfo = vi.fn().mockReturnValue(pendingStatus.promise);
     const repository = {
-      deleteNodes: fnForTest().mockResolvedValue({
+      deleteNodes: vi.fn().mockResolvedValue({
         Status: 'Background',
         BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
       }),
@@ -1748,7 +1754,7 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
     const request = Promise.withResolvers<Awaited<ReturnType<CellsRepository['deleteNodes']>>>();
-    const repository = {deleteNodes: fnForTest().mockReturnValue(request.promise)} as unknown as CellsRepository;
+    const repository = {deleteNodes: vi.fn().mockReturnValue(request.promise)} as unknown as CellsRepository;
 
     try {
       const table = renderCellsTable({cellsRepository: repository});
@@ -1773,11 +1779,12 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
-    const getBackgroundActionInfo = fnForTest()
+    const getBackgroundActionInfo = vi
+      .fn()
       .mockResolvedValueOnce({Status: 'Running'})
       .mockResolvedValueOnce({Status: 'Finished'});
     const repository = {
-      deleteNodes: fnForTest().mockResolvedValue({
+      deleteNodes: vi.fn().mockResolvedValue({
         Status: RestActionStatus.Background,
         BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
       }),
@@ -1809,8 +1816,8 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
     const request = Promise.withResolvers<Awaited<ReturnType<CellsRepository['deleteNodes']>>>();
-    const repository = {deleteNodes: fnForTest().mockReturnValue(request.promise)} as unknown as CellsRepository;
-    const onRefreshAndReportSuccess = fnForTest().mockResolvedValue(true);
+    const repository = {deleteNodes: vi.fn().mockReturnValue(request.promise)} as unknown as CellsRepository;
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
 
     try {
       const table = renderCellsTable({cellsRepository: repository, onRefreshAndReportSuccess});
@@ -1849,8 +1856,8 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
     const request = Promise.withResolvers<Awaited<ReturnType<CellsRepository['deleteNodes']>>>();
-    const repository = {deleteNodes: fnForTest().mockReturnValue(request.promise)} as unknown as CellsRepository;
-    const onRefreshAndReportSuccess = fnForTest().mockResolvedValue(true);
+    const repository = {deleteNodes: vi.fn().mockReturnValue(request.promise)} as unknown as CellsRepository;
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
 
     try {
       const table = renderCellsTable({cellsRepository: repository, onRefreshAndReportSuccess});
@@ -1888,9 +1895,9 @@ describe('CellsTable selection', () => {
       window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
       const user = userEvent.setup();
       const rejectedError = new BackendError('Delete rejected', undefined, StatusCode.FORBIDDEN);
-      const onRefreshAndReportSuccess = fnForTest();
+      const onRefreshAndReportSuccess = vi.fn();
       const repository = {
-        deleteNodes: fnForTest().mockRejectedValue(rejectedError),
+        deleteNodes: vi.fn().mockRejectedValue(rejectedError),
       } as unknown as CellsRepository;
 
       try {
@@ -1917,11 +1924,11 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
-    const onRefreshAndReportSuccess = fnForTest().mockResolvedValue(true);
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
     const repository = {
-      deleteNodes: fnForTest().mockRejectedValue(
-        new BackendError('Request timed out', undefined, StatusCode.REQUEST_TIMEOUT),
-      ),
+      deleteNodes: vi
+        .fn()
+        .mockRejectedValue(new BackendError('Request timed out', undefined, StatusCode.REQUEST_TIMEOUT)),
     } as unknown as CellsRepository;
 
     try {
@@ -1943,13 +1950,13 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const onRefreshAndReportSuccess = fnForTest().mockResolvedValue(true);
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
     const repository = {
-      deleteNodes: fnForTest().mockResolvedValue({
+      deleteNodes: vi.fn().mockResolvedValue({
         Status: 'Performed',
         BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job', Status: 'Running'}],
       }),
-      getBackgroundActionInfo: fnForTest().mockResolvedValue({
+      getBackgroundActionInfo: vi.fn().mockResolvedValue({
         Name: 'delete',
         JobUuid: 'delete-job',
         Status: 'Running',
@@ -1982,13 +1989,14 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const onRefreshAndReportSuccess = fnForTest().mockResolvedValue(true);
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
     const repository = {
-      deleteNodes: fnForTest().mockResolvedValue({
+      deleteNodes: vi.fn().mockResolvedValue({
         Status: 'Background',
         BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
       }),
-      getBackgroundActionInfo: fnForTest()
+      getBackgroundActionInfo: vi
+        .fn()
         .mockImplementationOnce(() => {
           return firstRead ?? Promise.reject(new Error('status unavailable'));
         })
@@ -2023,9 +2031,9 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
-    const onRefreshAndReportSuccess = fnForTest().mockResolvedValue(true);
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
     const repository = {
-      deleteNodes: fnForTest().mockRejectedValue(new Error('request failed')),
+      deleteNodes: vi.fn().mockRejectedValue(new Error('request failed')),
     } as unknown as CellsRepository;
 
     try {
@@ -2047,7 +2055,7 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin/folder-a';
     const user = userEvent.setup();
     const repository = {
-      deleteNodes: fnForTest(),
+      deleteNodes: vi.fn(),
     } as unknown as CellsRepository;
 
     try {
@@ -2082,7 +2090,8 @@ describe('CellsTable selection', () => {
     let rerenderAfterSuccessfulRefresh = (): void => {
       return undefined;
     };
-    const onRefreshAndReportSuccess = fnForTest()
+    const onRefreshAndReportSuccess = vi
+      .fn()
       .mockImplementationOnce(() => {
         return new Promise<boolean>(resolve => {
           resolveFirstRefresh = resolve;
@@ -2093,11 +2102,12 @@ describe('CellsTable selection', () => {
         return true;
       });
     const repository = {
-      deleteNodes: fnForTest().mockResolvedValue({
+      deleteNodes: vi.fn().mockResolvedValue({
         Status: 'Background',
         BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
       }),
-      getBackgroundActionInfo: fnForTest()
+      getBackgroundActionInfo: vi
+        .fn()
         .mockResolvedValueOnce({Name: 'delete', JobUuid: 'delete-job', Status: JobsTaskStatus.Running})
         .mockResolvedValueOnce({Name: 'delete', JobUuid: 'delete-job', Status: JobsTaskStatus.Finished}),
     } as unknown as CellsRepository;
@@ -2157,9 +2167,9 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const onRefreshAndReportSuccess = fnForTest().mockResolvedValue(true);
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
     const repository = {
-      deleteNodes: fnForTest().mockResolvedValue({Status: 'Background'}),
+      deleteNodes: vi.fn().mockResolvedValue({Status: 'Background'}),
     } as unknown as CellsRepository;
 
     try {
@@ -2227,7 +2237,8 @@ describe('CellsTable selection', () => {
       return refresh;
     };
     let view: ReturnType<typeof renderCellsTable> | undefined;
-    const onRefreshAndReportSuccess = fnForTest()
+    const onRefreshAndReportSuccess = vi
+      .fn()
       .mockImplementationOnce(createPendingRefresh)
       .mockImplementationOnce(createPendingRefresh)
       .mockImplementationOnce(async () => {
@@ -2238,7 +2249,7 @@ describe('CellsTable selection', () => {
         return true;
       });
     const repository = {
-      deleteNodes: fnForTest().mockResolvedValue({Status: 'Background'}),
+      deleteNodes: vi.fn().mockResolvedValue({Status: 'Background'}),
     } as unknown as CellsRepository;
 
     try {
@@ -2304,12 +2315,13 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const onRefreshAndReportSuccess = fnForTest()
+    const onRefreshAndReportSuccess = vi
+      .fn()
       .mockResolvedValueOnce(false)
       .mockRejectedValueOnce(new Error('refresh failed'))
       .mockResolvedValue(false);
     const repository = {
-      deleteNodes: fnForTest().mockRejectedValue(new Error('request outcome unknown')),
+      deleteNodes: vi.fn().mockRejectedValue(new Error('request outcome unknown')),
     } as unknown as CellsRepository;
 
     try {
@@ -2349,16 +2361,17 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const onRefreshAndReportSuccess = fnForTest()
+    const onRefreshAndReportSuccess = vi
+      .fn()
       .mockResolvedValueOnce(false)
       .mockRejectedValueOnce(new Error('refresh failed'))
       .mockResolvedValue(true);
     const repository = {
-      deleteNodes: fnForTest().mockResolvedValue({
+      deleteNodes: vi.fn().mockResolvedValue({
         Status: 'Background',
         BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
       }),
-      getBackgroundActionInfo: fnForTest().mockResolvedValue({
+      getBackgroundActionInfo: vi.fn().mockResolvedValue({
         Name: 'delete',
         JobUuid: 'delete-job',
         Status: JobsTaskStatus.Error,
@@ -2428,13 +2441,13 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const onRefreshAndReportSuccess = fnForTest().mockResolvedValue(true);
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
     const repository = {
-      deleteNodes: fnForTest().mockResolvedValue({
+      deleteNodes: vi.fn().mockResolvedValue({
         Status: 'Background',
         BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
       }),
-      getBackgroundActionInfo: fnForTest().mockResolvedValue({
+      getBackgroundActionInfo: vi.fn().mockResolvedValue({
         Name: 'delete',
         JobUuid: 'delete-job',
         Status: JobsTaskStatus.Error,
@@ -2499,16 +2512,16 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const onRefreshAndReportSuccess = fnForTest().mockResolvedValue(true);
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
     const repository = {
-      deleteNodes: fnForTest().mockResolvedValue({
+      deleteNodes: vi.fn().mockResolvedValue({
         Status: 'Background',
         BackgroundActions: [
           {Name: 'delete', JobUuid: 'failed-job'},
           {Name: 'delete', JobUuid: 'unknown-job'},
         ],
       }),
-      getBackgroundActionInfo: fnForTest().mockImplementation(({jobUuid}: {jobUuid: string}) => {
+      getBackgroundActionInfo: vi.fn().mockImplementation(({jobUuid}: {jobUuid: string}) => {
         return Promise.resolve({Status: jobUuid === 'failed-job' ? JobsTaskStatus.Error : JobsTaskStatus.Unknown});
       }),
     } as unknown as CellsRepository;
@@ -2533,7 +2546,7 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const onRefreshAndReportSuccess = fnForTest().mockResolvedValue(true);
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
     let resolveStatus: (response: {Status: typeof JobsTaskStatus.Finished}) => void = () => {
       return undefined;
     };
@@ -2541,11 +2554,11 @@ describe('CellsTable selection', () => {
       resolveStatus = resolve;
     });
     const repository = {
-      deleteNodes: fnForTest().mockResolvedValue({
+      deleteNodes: vi.fn().mockResolvedValue({
         Status: 'Background',
         BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
       }),
-      getBackgroundActionInfo: fnForTest().mockReturnValue(pendingStatus),
+      getBackgroundActionInfo: vi.fn().mockReturnValue(pendingStatus),
     } as unknown as CellsRepository;
 
     try {
@@ -2578,10 +2591,10 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const onRefreshAndReportSuccess = fnForTest().mockResolvedValue(true);
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const repository = {
-      deleteNodes: fnForTest().mockResolvedValue({Status: 'Background'}),
+      deleteNodes: vi.fn().mockResolvedValue({Status: 'Background'}),
     } as unknown as CellsRepository;
     let renderedViewForCleanup: ReturnType<typeof renderCellsTable> | undefined;
 
@@ -2641,9 +2654,9 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const onRefreshAndReportSuccess = fnForTest().mockResolvedValue(true);
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
     const repository = {
-      deleteNodes: fnForTest().mockResolvedValue({Status: 'Background'}),
+      deleteNodes: vi.fn().mockResolvedValue({Status: 'Background'}),
     } as unknown as CellsRepository;
 
     try {
@@ -2673,7 +2686,7 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
     const repository = {
-      deleteNodes: fnForTest(),
+      deleteNodes: vi.fn(),
     } as unknown as CellsRepository;
 
     try {
@@ -2696,7 +2709,7 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
     const repository = {
-      deleteNodes: fnForTest(),
+      deleteNodes: vi.fn(),
     } as unknown as CellsRepository;
 
     try {
@@ -2739,7 +2752,8 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web';
     const user = userEvent.setup();
     const repository = {
-      getAllNodes: fnForTest()
+      getAllNodes: vi
+        .fn()
         .mockResolvedValueOnce({
           Nodes: [
             {Type: 'COLLECTION', Uuid: 'source-folder', Path: 'wire-cells-web/Marketing images'},
@@ -2753,7 +2767,7 @@ describe('CellsTable selection', () => {
           ],
         })
         .mockResolvedValue({Nodes: []}),
-      moveNodes: fnForTest(),
+      moveNodes: vi.fn(),
     } as unknown as CellsRepository;
     renderCellsTable({cellsRepository: repository, folderPath: 'wire-cells-web/Marketing images'});
 
@@ -2814,15 +2828,16 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files';
     const user = userEvent.setup();
-    const onRefresh = fnForTest();
+    const onRefresh = vi.fn();
     const repository = {
-      getAllNodes: fnForTest()
+      getAllNodes: vi
+        .fn()
         .mockResolvedValueOnce({Nodes: []})
         .mockResolvedValueOnce({
           Nodes: [{Type: 'COLLECTION', Uuid: 'reports', Path: 'conversation-id@example.com/Reports'}],
         }),
-      createFolder: fnForTest().mockResolvedValue(undefined),
-      moveNodes: fnForTest().mockResolvedValue({
+      createFolder: vi.fn().mockResolvedValue(undefined),
+      moveNodes: vi.fn().mockResolvedValue({
         Status: 'Performed',
         AffectedNodes: [{Path: 'conversation-id@example.com/Reports/Wire logs.pdf', Uuid: 'file-id'}],
       }),
@@ -2873,12 +2888,12 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/Drive';
     const user = userEvent.setup();
-    const onRefresh = fnForTest();
+    const onRefresh = vi.fn();
     const breadcrumbAnchor = document.createElement('div');
     document.body.appendChild(breadcrumbAnchor);
     const repository = {
-      getAllNodes: fnForTest().mockResolvedValue({Nodes: []}),
-      moveNodes: fnForTest().mockResolvedValue({
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockResolvedValue({
         Status: 'Performed',
         BackgroundActions: [{Name: 'move', JobUuid: 'move-job', Status: 'Finished'}],
         AffectedNodes: [{Path: 'Drive/Moved.pdf', Uuid: 'moved'}],
@@ -2935,10 +2950,10 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/Drive';
     const user = userEvent.setup();
-    const onRefreshAndReportSuccess = fnForTest().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     const repository = {
-      getAllNodes: fnForTest().mockResolvedValue({Nodes: []}),
-      moveNodes: fnForTest().mockResolvedValue({
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockResolvedValue({
         Status: 'Performed',
         AffectedNodes: [{Path: 'Drive/Moved.pdf', Uuid: 'moved'}],
       }),
@@ -3022,11 +3037,11 @@ describe('CellsTable selection', () => {
       const originalHash = window.location.hash;
       window.location.hash = '#/conversation/conversation-id@example.com/files/Drive';
       const user = userEvent.setup();
-      const onRefresh = fnForTest();
-      const onRefreshAndReportSuccess = fnForTest().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+      const onRefresh = vi.fn();
+      const onRefreshAndReportSuccess = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
       const repository = {
-        getAllNodes: fnForTest().mockResolvedValue({Nodes: []}),
-        moveNodes: fnForTest().mockResolvedValue({Status: 'Performed', BackgroundActions: backgroundActions}),
+        getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+        moveNodes: vi.fn().mockResolvedValue({Status: 'Performed', BackgroundActions: backgroundActions}),
       } as unknown as CellsRepository;
       renderCellsTable({
         cellsRepository: repository,
@@ -3100,11 +3115,11 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/Drive';
     const user = userEvent.setup();
-    const onRefresh = fnForTest();
+    const onRefresh = vi.fn();
     const repository = {
-      getAllNodes: fnForTest().mockResolvedValue({Nodes: []}),
-      moveNodes: fnForTest().mockResolvedValue(response),
-      getBackgroundMoveInfo: fnForTest().mockResolvedValue({Status: 'Finished', JobUuid: 'move-job', Name: 'move'}),
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockResolvedValue(response),
+      getBackgroundMoveInfo: vi.fn().mockResolvedValue({Status: 'Finished', JobUuid: 'move-job', Name: 'move'}),
     } as unknown as CellsRepository;
     const table = renderCellsTable({
       cellsRepository: repository,
@@ -3142,9 +3157,9 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files';
     const user = userEvent.setup();
     const repository = {
-      getAllNodes: fnForTest().mockResolvedValue({Nodes: []}),
-      createFolder: fnForTest().mockRejectedValue(new Error('folder creation failed')),
-      moveNodes: fnForTest(),
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      createFolder: vi.fn().mockRejectedValue(new Error('folder creation failed')),
+      moveNodes: vi.fn(),
     } as unknown as CellsRepository;
     renderCellsTable({cellsRepository: repository, initialNodes: [createNode({type: CellNodeType.FILE})]});
 
@@ -3166,9 +3181,9 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files';
     const user = userEvent.setup();
     const repository = {
-      getAllNodes: fnForTest().mockResolvedValue({Nodes: []}),
-      createFolder: fnForTest(),
-      moveNodes: fnForTest(),
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      createFolder: vi.fn(),
+      moveNodes: vi.fn(),
     } as unknown as CellsRepository;
     renderCellsTable({cellsRepository: repository, initialNodes: [createNode({type: CellNodeType.FILE})]});
 
@@ -3190,10 +3205,10 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web/Marketing images';
     const user = userEvent.setup();
-    const onRefresh = fnForTest();
+    const onRefresh = vi.fn();
     const repository = {
-      getAllNodes: fnForTest().mockResolvedValue({Nodes: []}),
-      moveNodes: fnForTest().mockResolvedValue({
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockResolvedValue({
         Status: 'Performed',
         AffectedNodes: [
           {Uuid: 'folder-id', Path: 'conversation-id@example.com/Images'},
@@ -3247,12 +3262,12 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web';
     const user = userEvent.setup();
-    const onRefresh = fnForTest();
+    const onRefresh = vi.fn();
     const backgroundResponse = {Status: 'Background', BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}]};
     const repository = {
-      getAllNodes: fnForTest().mockResolvedValue({Nodes: []}),
-      moveNodes: fnForTest().mockResolvedValue(backgroundResponse),
-      getBackgroundMoveInfo: fnForTest().mockResolvedValue({Status: 'Running'}),
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockResolvedValue(backgroundResponse),
+      getBackgroundMoveInfo: vi.fn().mockResolvedValue({Status: 'Running'}),
     } as unknown as CellsRepository;
     const {rerenderWithSelectionScope} = renderCellsTable({
       cellsRepository: repository,
@@ -3289,10 +3304,10 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web/folder';
     const user = userEvent.setup();
-    const onRefresh = fnForTest();
+    const onRefresh = vi.fn();
     const repository = {
-      getAllNodes: fnForTest().mockResolvedValue({Nodes: []}),
-      moveNodes: fnForTest().mockResolvedValue({
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockResolvedValue({
         Status: 'Performed',
         AffectedNodes: [{Uuid: 'nested-file', Path: 'conversation-id@example.com/wire-cells-web/folder/aaaa-1.docx'}],
       }),
@@ -3333,14 +3348,15 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web/A/B';
     const user = userEvent.setup();
-    const onRefresh = fnForTest();
+    const onRefresh = vi.fn();
     const repository = {
-      getAllNodes: fnForTest()
+      getAllNodes: vi
+        .fn()
         .mockResolvedValueOnce({Nodes: []})
         .mockResolvedValueOnce({
           Nodes: [{Type: 'COLLECTION', Uuid: 'folder-b', Path: 'wire-cells-web/A/B'}],
         }),
-      moveNodes: fnForTest().mockResolvedValue({
+      moveNodes: vi.fn().mockResolvedValue({
         Status: 'Performed',
         AffectedNodes: [{Uuid: 'report-file', Path: 'conversation-id@example.com/wire-cells-web/A/Report.pdf'}],
       }),
@@ -3384,7 +3400,7 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web/Marketing images';
     const user = userEvent.setup();
-    const onRefresh = fnForTest();
+    const onRefresh = vi.fn();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     const backgroundResponse = {
       Status: 'Background',
@@ -3395,9 +3411,10 @@ describe('CellsTable selection', () => {
       ],
     };
     const repository = {
-      getAllNodes: fnForTest().mockResolvedValue({Nodes: []}),
-      moveNodes: fnForTest().mockResolvedValue(backgroundResponse),
-      getBackgroundMoveInfo: fnForTest()
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockResolvedValue(backgroundResponse),
+      getBackgroundMoveInfo: vi
+        .fn()
         .mockResolvedValueOnce({Status: 'Finished'})
         .mockResolvedValueOnce({Status: 'Running'})
         .mockResolvedValueOnce({Status: 'Finished'})
@@ -3452,17 +3469,18 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web';
     const user = userEvent.setup();
-    const onRefresh = fnForTest();
+    const onRefresh = vi.fn();
     const repository = {
-      getAllNodes: fnForTest().mockResolvedValue({Nodes: []}),
-      moveNodes: fnForTest().mockResolvedValue({
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockResolvedValue({
         Status: 'Background',
         BackgroundActions: [
           {JobUuid: 'finished-job', Name: 'move'},
           {JobUuid: 'failed-job', Name: 'move'},
         ],
       }),
-      getBackgroundMoveInfo: fnForTest()
+      getBackgroundMoveInfo: vi
+        .fn()
         .mockResolvedValueOnce({Status: 'Finished'})
         .mockResolvedValueOnce({Status: 'Error'}),
     } as unknown as CellsRepository;
@@ -3500,14 +3518,16 @@ describe('CellsTable selection', () => {
       window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web';
       const user = userEvent.setup();
       const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-      const onRefresh = fnForTest();
-      const onRefreshAndReportSuccess = fnForTest().mockResolvedValue(refreshSucceeded);
+      const onRefresh = vi.fn();
+      const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(refreshSucceeded);
       const repository = {
-        getAllNodes: fnForTest().mockResolvedValue({Nodes: []}),
-        moveNodes: fnForTest()
+        getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+        moveNodes: vi
+          .fn()
           .mockResolvedValueOnce({Status: 'Background', BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}]})
           .mockResolvedValueOnce({Status: 'Performed'}),
-        getBackgroundMoveInfo: fnForTest()
+        getBackgroundMoveInfo: vi
+          .fn()
           .mockRejectedValueOnce(new Error('Status unavailable'))
           .mockResolvedValueOnce({Status: 'Error'}),
       } as unknown as CellsRepository;
@@ -3575,12 +3595,13 @@ describe('CellsTable selection', () => {
     const randomSamples = [0, 1 - Number.EPSILON];
     let randomSampleIndex = 0;
     const repository = {
-      getAllNodes: fnForTest().mockResolvedValue({Nodes: []}),
-      moveNodes: fnForTest().mockResolvedValue({
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockResolvedValue({
         Status: 'Background',
         BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}],
       }),
-      getBackgroundMoveInfo: fnForTest()
+      getBackgroundMoveInfo: vi
+        .fn()
         .mockResolvedValueOnce({Status: 'Unknown'})
         .mockResolvedValueOnce({Status: 'Unknown'})
         .mockResolvedValueOnce({Status: 'Unknown'}),
@@ -3626,16 +3647,17 @@ describe('CellsTable selection', () => {
   it('keeps normal polling steady and resets the retry backoff after a known status', async () => {
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const random = fnForTest(() => {
+    const random = vi.fn(() => {
       return 0.5;
     });
     const repository = {
-      getAllNodes: fnForTest().mockResolvedValue({Nodes: []}),
-      moveNodes: fnForTest().mockResolvedValue({
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockResolvedValue({
         Status: 'Background',
         BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}],
       }),
-      getBackgroundMoveInfo: fnForTest()
+      getBackgroundMoveInfo: vi
+        .fn()
         .mockResolvedValueOnce({Status: 'Unknown'})
         .mockResolvedValueOnce({Status: 'Running'})
         .mockResolvedValueOnce({Status: 'Unknown'})
@@ -3698,10 +3720,11 @@ describe('CellsTable selection', () => {
       path: 'wire-cells-web/Failed.pdf',
       type: CellNodeType.FILE,
     });
-    const onRefresh = fnForTest();
+    const onRefresh = vi.fn();
     const repository = {
-      getAllNodes: fnForTest().mockResolvedValue({Nodes: []}),
-      moveNodes: fnForTest()
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi
+        .fn()
         .mockResolvedValueOnce({
           Status: 'Background',
           BackgroundActions: [
@@ -3710,7 +3733,8 @@ describe('CellsTable selection', () => {
           ],
         })
         .mockResolvedValueOnce({Status: 'Performed'}),
-      getBackgroundMoveInfo: fnForTest()
+      getBackgroundMoveInfo: vi
+        .fn()
         .mockResolvedValueOnce({Status: 'Finished'})
         .mockResolvedValueOnce({Status: 'Error'}),
     } as unknown as CellsRepository;
@@ -3755,18 +3779,19 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web';
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const onRefresh = fnForTest();
-    const random = fnForTest(() => {
+    const onRefresh = vi.fn();
+    const random = vi.fn(() => {
       return 0.5;
     });
     const repository = {
-      getAllNodes: fnForTest().mockResolvedValue({Nodes: []}),
-      moveNodes: fnForTest().mockResolvedValue({
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockResolvedValue({
         Status: 'Background',
         AffectedNodes: [{Path: 'conversation-id@example.com/Marketing images', Uuid: 'folder-id'}],
         BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}],
       }),
-      getBackgroundMoveInfo: fnForTest()
+      getBackgroundMoveInfo: vi
+        .fn()
         .mockResolvedValueOnce({Status: 'Unknown'})
         .mockResolvedValueOnce({Status: 'Unknown'})
         .mockResolvedValueOnce({Status: 'Unknown'})
@@ -3824,14 +3849,15 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web';
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const onRefresh = fnForTest();
+    const onRefresh = vi.fn();
     const repository = {
-      getAllNodes: fnForTest().mockResolvedValue({Nodes: []}),
-      moveNodes: fnForTest().mockResolvedValue({
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockResolvedValue({
         Status: 'Background',
         BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}],
       }),
-      getBackgroundMoveInfo: fnForTest()
+      getBackgroundMoveInfo: vi
+        .fn()
         .mockResolvedValueOnce({Status: 'Running'})
         .mockResolvedValueOnce({Status: 'Finished'}),
     } as unknown as CellsRepository;
@@ -3878,14 +3904,15 @@ describe('CellsTable selection', () => {
       window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web';
       const user = userEvent.setup();
       const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-      const onRefresh = fnForTest();
+      const onRefresh = vi.fn();
       const repository = {
-        getAllNodes: fnForTest().mockResolvedValue({Nodes: []}),
-        moveNodes: fnForTest().mockResolvedValue({
+        getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+        moveNodes: vi.fn().mockResolvedValue({
           Status: 'Background',
           BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}],
         }),
-        getBackgroundMoveInfo: fnForTest()
+        getBackgroundMoveInfo: vi
+          .fn()
           .mockResolvedValueOnce({Status: 'Running'})
           .mockResolvedValueOnce({Status: 'Finished'}),
       } as unknown as CellsRepository;
@@ -3923,9 +3950,9 @@ describe('CellsTable selection', () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     const moveRequest = Promise.withResolvers<Awaited<ReturnType<CellsRepository['moveNodes']>>>();
     const repository = {
-      getAllNodes: fnForTest().mockResolvedValue({Nodes: []}),
-      moveNodes: fnForTest().mockReturnValue(moveRequest.promise),
-      getBackgroundMoveInfo: fnForTest().mockResolvedValue({Status: 'Finished'}),
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockReturnValue(moveRequest.promise),
+      getBackgroundMoveInfo: vi.fn().mockResolvedValue({Status: 'Finished'}),
     } as unknown as CellsRepository;
     const table = renderCellsTable({cellsRepository: repository, clock});
 
@@ -3953,11 +3980,11 @@ describe('CellsTable selection', () => {
     ['missing job identifiers', {Status: 'Background'}],
   ])('keeps recovery guidance open for a malformed Background response with %s', async (_scenario, response) => {
     const user = userEvent.setup();
-    const onRefresh = fnForTest();
+    const onRefresh = vi.fn();
     const repository = {
-      getAllNodes: fnForTest().mockResolvedValue({Nodes: []}),
-      moveNodes: fnForTest().mockResolvedValue(response),
-      getBackgroundMoveInfo: fnForTest(),
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockResolvedValue(response),
+      getBackgroundMoveInfo: vi.fn(),
     } as unknown as CellsRepository;
     renderCellsTable({cellsRepository: repository, onRefresh});
 
@@ -3987,18 +4014,18 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web';
     const user = userEvent.setup();
-    const onRefresh = fnForTest();
+    const onRefresh = vi.fn();
     let resolveStatus: (response: {Status: string}) => void = noop;
     const pendingStatus = new Promise<{Status: string}>(resolve => {
       resolveStatus = resolve;
     });
     const repository = {
-      getAllNodes: fnForTest().mockResolvedValue({Nodes: []}),
-      moveNodes: fnForTest().mockResolvedValue({
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockResolvedValue({
         Status: 'Background',
         BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}],
       }),
-      getBackgroundMoveInfo: fnForTest().mockReturnValue(pendingStatus),
+      getBackgroundMoveInfo: vi.fn().mockReturnValue(pendingStatus),
     } as unknown as CellsRepository;
     const {unmount} = renderCellsTable({cellsRepository: repository, onRefresh});
 
@@ -4025,12 +4052,12 @@ describe('CellsTable selection', () => {
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     const repository = {
-      getAllNodes: fnForTest().mockResolvedValue({Nodes: []}),
-      moveNodes: fnForTest().mockResolvedValue({
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockResolvedValue({
         Status: 'Background',
         BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}],
       }),
-      getBackgroundMoveInfo: fnForTest().mockResolvedValue({Status: 'Running'}),
+      getBackgroundMoveInfo: vi.fn().mockResolvedValue({Status: 'Running'}),
     } as unknown as CellsRepository;
     const {unmount} = renderCellsTable({cellsRepository: repository, clock});
 
@@ -4060,8 +4087,8 @@ describe('CellsTable selection', () => {
       resolveMove = resolve;
     });
     const repository = {
-      getAllNodes: fnForTest().mockResolvedValue({Nodes: []}),
-      moveNodes: fnForTest().mockReturnValue(pendingMove),
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockReturnValue(pendingMove),
     } as unknown as CellsRepository;
     renderCellsTable({cellsRepository: repository, folderPath: 'wire-cells-web/Marketing images'});
 
@@ -4118,9 +4145,9 @@ describe('CellsTable selection', () => {
       resolveMove = resolve;
     });
     const repository = {
-      getAllNodes: fnForTest().mockResolvedValue({Nodes: []}),
-      moveNodes: fnForTest().mockReturnValue(pendingMove),
-      getBackgroundMoveInfo: fnForTest().mockResolvedValue({Status: 'Running'}),
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockReturnValue(pendingMove),
+      getBackgroundMoveInfo: vi.fn().mockResolvedValue({Status: 'Running'}),
     } as unknown as CellsRepository;
     renderCellsTable({cellsRepository: repository, clock, folderPath: 'wire-cells-web/Marketing images'});
 
@@ -4169,8 +4196,8 @@ describe('CellsTable selection', () => {
       extension: 'txt',
     });
     const repository = {
-      getAllNodes: fnForTest().mockResolvedValue({Nodes: []}),
-      moveNodes: fnForTest(),
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn(),
     } as unknown as CellsRepository;
     renderCellsTable({cellsRepository: repository, initialNodes: [folder, child]});
 
@@ -4198,8 +4225,8 @@ describe('CellsTable selection', () => {
         selfUserDriveRole: 'viewer',
       });
       const repository = {
-        getAllNodes: fnForTest().mockResolvedValue({Nodes: []}),
-        moveNodes: fnForTest(),
+        getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+        moveNodes: vi.fn(),
       } as unknown as CellsRepository;
       renderCellsTable({cellsRepository: repository, initialNodes: [folder, viewerFile]});
 
@@ -4220,14 +4247,14 @@ describe('CellsTable selection', () => {
       const originalHash = window.location.hash;
       window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web';
       const user = userEvent.setup();
-      const onRefresh = fnForTest();
+      const onRefresh = vi.fn();
       let rejectMove: (reason: unknown) => void = noop;
       const pendingMove = new Promise<object>((_, reject) => {
         rejectMove = reject;
       });
       const repository = {
-        getAllNodes: fnForTest().mockResolvedValue({Nodes: []}),
-        moveNodes: fnForTest().mockReturnValue(pendingMove),
+        getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+        moveNodes: vi.fn().mockReturnValue(pendingMove),
       } as unknown as CellsRepository;
       renderCellsTable({
         cellsRepository: repository,
@@ -4353,8 +4380,8 @@ describe('CellsTable selection scope', () => {
       resolveMove = resolve;
     });
     const repository = {
-      getAllNodes: fnForTest().mockResolvedValue({Nodes: []}),
-      moveNodes: fnForTest().mockReturnValue(pendingMove),
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockReturnValue(pendingMove),
     } as unknown as CellsRepository;
     const {rerenderWithSelectionScope} = renderCellsTable({
       cellsRepository: repository,
@@ -4502,12 +4529,12 @@ describe('CellsTable internal drag and drop', () => {
     const pendingStatus = new Promise<object>(resolve => {
       resolveStatus = resolve;
     });
-    const moveNodes = fnForTest().mockResolvedValue({
+    const moveNodes = vi.fn().mockResolvedValue({
       Status: 'Background',
       BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}],
     });
-    const getBackgroundMoveInfo = fnForTest().mockReturnValue(pendingStatus);
-    const onRefreshAndReportSuccess = fnForTest().mockResolvedValue(true);
+    const getBackgroundMoveInfo = vi.fn().mockReturnValue(pendingStatus);
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
     const {hideTable, showTable} = renderCellsTable({
       cellsRepository: {moveNodes, getBackgroundMoveInfo} as unknown as CellsRepository,
       onRefreshAndReportSuccess,
@@ -4541,10 +4568,12 @@ describe('CellsTable internal drag and drop', () => {
 
   it('blocks another drop after the Files table remounts until the background move finishes', async () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const moveNodes = fnForTest()
+    const moveNodes = vi
+      .fn()
       .mockResolvedValueOnce({Status: 'Background', BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}]})
       .mockResolvedValueOnce({Status: 'Performed', AffectedNodes: [{Uuid: 'file-id'}]});
-    const getBackgroundMoveInfo = fnForTest()
+    const getBackgroundMoveInfo = vi
+      .fn()
       .mockResolvedValueOnce({Status: 'Running'})
       .mockResolvedValueOnce({Status: 'Finished'});
     const {hideTable, showTable} = renderCellsTable({
@@ -4591,11 +4620,11 @@ describe('CellsTable internal drag and drop', () => {
   });
 
   it('moves every selected item into a folder without opening the Move dialog or uploading files', async () => {
-    const moveNodes = fnForTest().mockResolvedValue({
+    const moveNodes = vi.fn().mockResolvedValue({
       Status: 'Performed',
       AffectedNodes: [{Uuid: 'file-id'}, {Uuid: 'other-id'}],
     });
-    const onRefresh = fnForTest();
+    const onRefresh = vi.fn();
     const otherFolder = createNode({id: 'other-id', name: 'Other folder', path: 'conversation-id@example.com/Other'});
     const folder = createNode({id: 'target-id', name: 'Target', path: 'conversation-id@example.com/Target'});
     const file = createNode({
@@ -4634,7 +4663,7 @@ describe('CellsTable internal drag and drop', () => {
     {destination: 'itself', targetAccessibleName: /Source/},
     {destination: 'a descendant', targetAccessibleName: /Child/},
   ])('does not move a selected folder into $destination', ({targetAccessibleName}) => {
-    const moveNodes = fnForTest();
+    const moveNodes = vi.fn();
     const folder = createNode({id: 'source-id', name: 'Source', path: 'conversation-id@example.com/Source'});
     const child = createNode({id: 'child-id', name: 'Child', path: 'conversation-id@example.com/Source/Child'});
     renderCellsTable({initialNodes: [folder, child], cellsRepository: {moveNodes} as unknown as CellsRepository});
@@ -4650,7 +4679,7 @@ describe('CellsTable internal drag and drop', () => {
   });
 
   it('does not move a file into its current folder', () => {
-    const moveNodes = fnForTest();
+    const moveNodes = vi.fn();
     const file = createNode({
       id: 'file-id',
       name: 'Wire logs.pdf',
@@ -4675,7 +4704,7 @@ describe('CellsTable internal drag and drop', () => {
   });
 
   it('reports an unresolved outcome when the move request fails', async () => {
-    const moveNodes = fnForTest().mockRejectedValue(new Error('network unavailable'));
+    const moveNodes = vi.fn().mockRejectedValue(new Error('network unavailable'));
     renderCellsTable({cellsRepository: {moveNodes} as unknown as CellsRepository});
     fireEvent.click(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'}));
     const transfer = createInternalDragTransfer();
@@ -4691,7 +4720,7 @@ describe('CellsTable internal drag and drop', () => {
 
   it('does not start a second move while the first request is pending', async () => {
     const moveCompletion = Promise.withResolvers<unknown>();
-    const moveNodes = fnForTest().mockReturnValue(moveCompletion.promise);
+    const moveNodes = vi.fn().mockReturnValue(moveCompletion.promise);
     renderCellsTable({cellsRepository: {moveNodes} as unknown as CellsRepository});
     fireEvent.click(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'}));
     const transfer = createInternalDragTransfer();
@@ -4709,7 +4738,7 @@ describe('CellsTable internal drag and drop', () => {
   });
 
   it('does not allow dragging without Move permission', () => {
-    const moveNodes = fnForTest();
+    const moveNodes = vi.fn();
     renderCellsTable({
       cellsRepository: {moveNodes} as unknown as CellsRepository,
       selfUserDriveRole: CELLS_SELF_USER_DRIVE_ROLE.VIEWER,
@@ -4724,7 +4753,7 @@ describe('CellsTable internal drag and drop', () => {
   });
 
   it('rejects a drag after the selection scope changes', () => {
-    const moveNodes = fnForTest();
+    const moveNodes = vi.fn();
     const {rerenderWithSelectionScope} = renderCellsTable({cellsRepository: {moveNodes} as unknown as CellsRepository});
     fireEvent.click(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'}));
     const transfer = createInternalDragTransfer();
@@ -4859,8 +4888,8 @@ describe('CellsTable restoring selected Bin items', () => {
   };
   const createRepository = (overrides: Partial<Record<keyof CellsRepository, Mock>> = {}): CellsRepository => {
     return {
-      restoreNodes: fnForTest().mockResolvedValue({Status: 'Performed'}),
-      lookupNodeByPath: fnForTest().mockResolvedValue({Uuid: 'folder-uuid'}),
+      restoreNodes: vi.fn().mockResolvedValue({Status: 'Performed'}),
+      lookupNodeByPath: vi.fn().mockResolvedValue({Uuid: 'folder-uuid'}),
       ...overrides,
     } as unknown as CellsRepository;
   };
@@ -4876,7 +4905,7 @@ describe('CellsTable restoring selected Bin items', () => {
   });
 
   it('restores the confirmed top-level selection in one request and refreshes the Bin', async () => {
-    const onRefreshAndReportSuccess = fnForTest().mockResolvedValue(true);
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
     const repository = createRepository();
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const view = renderCellsTable({
@@ -4927,7 +4956,7 @@ describe('CellsTable restoring selected Bin items', () => {
       return undefined;
     };
     const repository = createRepository({
-      restoreNodes: fnForTest().mockReturnValue(
+      restoreNodes: vi.fn().mockReturnValue(
         new Promise<{Status: string}>(resolve => {
           resolveRestore = resolve;
         }),
@@ -4954,17 +4983,18 @@ describe('CellsTable restoring selected Bin items', () => {
   it('completes a restore job after leaving the Bin table', async () => {
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const getBackgroundActionInfo = fnForTest()
+    const getBackgroundActionInfo = vi
+      .fn()
       .mockResolvedValueOnce({Status: 'Running'})
       .mockResolvedValueOnce({Status: 'Finished'});
     const repository = createRepository({
-      restoreNodes: fnForTest().mockResolvedValue({
+      restoreNodes: vi.fn().mockResolvedValue({
         Status: 'Background',
         BackgroundActions: [{Name: 'restore', JobUuid: 'restore-job'}],
       }),
       getBackgroundActionInfo,
     });
-    const onRefreshAndReportSuccess = fnForTest().mockResolvedValue(true);
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
     const table = renderCellsTable({
       cellsRepository: repository,
       onRefreshAndReportSuccess,
@@ -4993,8 +5023,8 @@ describe('CellsTable restoring selected Bin items', () => {
   it('reconnects restore review after returning to the Bin', async () => {
     const user = userEvent.setup();
     const request = Promise.withResolvers<Awaited<ReturnType<CellsRepository['restoreNodes']>>>();
-    const repository = createRepository({restoreNodes: fnForTest().mockReturnValue(request.promise)});
-    const onRefreshAndReportSuccess = fnForTest().mockResolvedValue(true);
+    const repository = createRepository({restoreNodes: vi.fn().mockReturnValue(request.promise)});
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
     const table = renderCellsTable({
       cellsRepository: repository,
       onRefreshAndReportSuccess,
@@ -5040,14 +5070,14 @@ describe('CellsTable restoring selected Bin items', () => {
       const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
       const restoreRequest = Promise.withResolvers<Awaited<ReturnType<CellsRepository['restoreNodes']>>>();
       const restoreStarted = Promise.withResolvers<void>();
-      const restoreNodes = fnForTest<CellsRepository['restoreNodes']>().mockImplementation(() => {
+      const restoreNodes = vi.fn<CellsRepository['restoreNodes']>().mockImplementation(() => {
         restoreStarted.resolve();
 
         return restoreRequest.promise;
       });
-      const deleteNodes = fnForTest();
+      const deleteNodes = vi.fn();
       const repository = createRepository({restoreNodes, deleteNodes});
-      const onRefreshAndReportSuccess = fnForTest().mockResolvedValue(true);
+      const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
       const table = renderCellsTable({
         cellsRepository: repository,
         fireAndForgetInvoker,
@@ -5102,10 +5132,10 @@ describe('CellsTable restoring selected Bin items', () => {
 
   it('shows a failed restore in the popup and clears it once the Bin refresh succeeds', async () => {
     const user = userEvent.setup();
-    const repository = createRepository({restoreNodes: fnForTest().mockRejectedValue(new Error('network'))});
+    const repository = createRepository({restoreNodes: vi.fn().mockRejectedValue(new Error('network'))});
     renderCellsTable({
       cellsRepository: repository,
-      onRefreshAndReportSuccess: fnForTest().mockResolvedValue(true),
+      onRefreshAndReportSuccess: vi.fn().mockResolvedValue(true),
       initialNodes: [createBinNode('a.txt')],
     });
     await user.click(screen.getByRole('checkbox', {name: 'Select a.txt'}));
@@ -5241,10 +5271,10 @@ describe('CellsTable restoring selected Bin items', () => {
   });
 
   it('keeps the selection, asks for a Bin refresh and blocks other bulk actions when the request fails', async () => {
-    const repository = createRepository({restoreNodes: fnForTest().mockRejectedValue(new Error('network'))});
+    const repository = createRepository({restoreNodes: vi.fn().mockRejectedValue(new Error('network'))});
     renderCellsTable({
       cellsRepository: repository,
-      onRefreshAndReportSuccess: fnForTest().mockResolvedValue(true),
+      onRefreshAndReportSuccess: vi.fn().mockResolvedValue(true),
       initialNodes: [createBinNode('a.txt')],
     });
 

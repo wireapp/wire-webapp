@@ -17,7 +17,7 @@
  *
  */
 
-import {spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {readPreviewBlob} from './readPreviewBlob';
 
 describe('readPreviewBlob', () => {
@@ -30,7 +30,7 @@ describe('readPreviewBlob', () => {
   });
 
   it('rejects when the browser cannot read the blob', async () => {
-    const read = spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementation(function (this: FileReader) {
+    const read = vi.spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementation(function (this: FileReader) {
       this.dispatchEvent(new ProgressEvent('error'));
     });
 

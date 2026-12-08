@@ -1,6 +1,6 @@
 import {createDeterministicClock, type DeterministicClock} from '@enormora/clock/deterministic-clock';
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {NetworkStatsHistory, NETWORK_STATS_HISTORY_WINDOW_MS} from './networkStatsHistory';
 import type {ParticipantNetworkSample} from './networkStats.types';
@@ -20,7 +20,7 @@ const sample = (receivedAt = Date.now()): ParticipantNetworkSample => {
 };
 
 describe('call-local network statistics history', () => {
-  const onExpiry = fn<(...invocationArguments: []) => void>();
+  const onExpiry = vi.fn<(...invocationArguments: []) => void>();
   let clock: DeterministicClock;
   let history: NetworkStatsHistory;
   beforeEach(() => {

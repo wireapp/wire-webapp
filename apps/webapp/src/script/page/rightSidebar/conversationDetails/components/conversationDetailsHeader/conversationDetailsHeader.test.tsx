@@ -18,7 +18,7 @@
  */
 
 import {render, fireEvent} from '@testing-library/react';
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import {CONVERSATION_TYPE} from '../../../../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../../../../apiClient/team/feature/featureList.types';
@@ -58,7 +58,7 @@ const getDefaultProps = (): GetDefaultPropsResult => {
   return {
     isActiveGroupParticipant: true,
     canRenameGroup: true,
-    updateConversationName: fn(),
+    updateConversationName: vi.fn(),
     userParticipants: new Array(participant),
     serviceParticipants: new Array(service),
     allUsersCount: 0,

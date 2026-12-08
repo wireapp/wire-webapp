@@ -19,7 +19,7 @@
 
 import '../../../../../../test/runnerFixtures/collectionDetails.mocks';
 
-import {spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {render} from '@testing-library/react';
 
@@ -74,7 +74,7 @@ const createLinkMessage = (): ContentMessage => {
 const createAudioMessage = (): ContentMessage => {
   const message = new ContentMessage(createUuid(), translateForTest);
   const audio = new FileAsset(createUuid());
-  spyOn(audio, 'isAudio').mockReturnValue(true);
+  vi.spyOn(audio, 'isAudio').mockReturnValue(true);
   message.assets.push(audio);
   message.category = MessageCategory.FILE;
   return message;

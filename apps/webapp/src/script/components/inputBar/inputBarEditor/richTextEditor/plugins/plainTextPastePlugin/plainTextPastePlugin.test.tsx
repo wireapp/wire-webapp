@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 import {useEffect} from 'react';
 
 import {LexicalComposer} from '@lexical/react/LexicalComposer';
@@ -40,8 +40,8 @@ const EditorCapturePlugin = ({onReady}: {onReady: (editor: LexicalEditor) => voi
 
 type RenderPluginResult = {editor: LexicalEditor; onError: Mock};
 const renderPlugin = (): RenderPluginResult => {
-  const onError = fn();
-  const onReady = fn<(...mockArguments: [LexicalEditor]) => void>();
+  const onError = vi.fn();
+  const onReady = vi.fn<(...mockArguments: [LexicalEditor]) => void>();
 
   render(
     <LexicalComposer initialConfig={{namespace: 'PlainTextPastePluginTest', onError}}>
@@ -57,7 +57,7 @@ const renderPlugin = (): RenderPluginResult => {
 
 type CreatePasteEventResult = {event: ClipboardEvent; preventDefault: Mock};
 const createPasteEvent = (plainText: string): CreatePasteEventResult => {
-  const preventDefault = fn();
+  const preventDefault = vi.fn();
   const event = {
     clipboardData: {
       getData: () => {

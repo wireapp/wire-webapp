@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {toBeInTheDocument, toHaveFocus} from '@testing-library/jest-dom/matchers';
 import type {ReactElement} from 'react';
 
@@ -62,7 +62,7 @@ describe('renderWithCoreCryptoSupport', () => {
 
   it('provides detected capabilities to the application on successful startup', async () => {
     const support: CoreCryptoSupport = {missingFeatures: []};
-    const observeSupport = fn();
+    const observeSupport = vi.fn();
     function Application(): ReactElement {
       observeSupport(useCoreCryptoSupport());
       return <div>Application started</div>;
@@ -86,7 +86,7 @@ describe('renderWithCoreCryptoSupport', () => {
 
   it.each(['wire-app', 'main'])('provides capabilities to the upgrade UI and replaces the %s loader', async id => {
     const support: CoreCryptoSupport = {missingFeatures: ['JS Promise Integration']};
-    const start = fn(async () => {
+    const start = vi.fn(async () => {
       throw new Error('CoreCrypto must not be imported');
     });
     const container = createContainer(id);

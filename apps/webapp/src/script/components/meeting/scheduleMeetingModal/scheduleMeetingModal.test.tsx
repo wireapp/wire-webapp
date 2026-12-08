@@ -19,7 +19,7 @@
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
-import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 import ko from 'knockout';
 import {container} from 'tsyringe';
 import {maybe, task} from 'true-myth';
@@ -59,22 +59,22 @@ const createMeetingStore = (scheduleMeeting: MeetingStoreState['scheduleMeeting'
       meetingSeries: [],
       isLoading: false,
       hasLoadError: false,
-      loadMeetings: fn().mockResolvedValue(undefined),
+      loadMeetings: vi.fn().mockResolvedValue(undefined),
       scheduleMeeting,
-      meetNowMeeting: fn().mockReturnValue(task.reject(meetingSubmitErrors.createFailed)),
-      updateMeeting: fn().mockReturnValue(task.reject(meetingSubmitErrors.updateFailed)),
-      loadMeetingForEdit: fn().mockReturnValue(task.reject(meetingSubmitErrors.updateFailed)),
-      deleteMeetingForMe: fn().mockReturnValue(task.resolve(undefined)),
-      deleteMeetingForAll: fn().mockReturnValue(task.resolve(undefined)),
-      removeMeetingByQualifiedId: fn(),
-      syncMeetingByQualifiedId: fn().mockReturnValue(task.reject('meetingNotFound')),
+      meetNowMeeting: vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.createFailed)),
+      updateMeeting: vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.updateFailed)),
+      loadMeetingForEdit: vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.updateFailed)),
+      deleteMeetingForMe: vi.fn().mockReturnValue(task.resolve(undefined)),
+      deleteMeetingForAll: vi.fn().mockReturnValue(task.resolve(undefined)),
+      removeMeetingByQualifiedId: vi.fn(),
+      syncMeetingByQualifiedId: vi.fn().mockReturnValue(task.reject('meetingNotFound')),
     };
   });
 };
 
 const setupContainerMocks = (): void => {
   const selfUser = new User('self-id', 'example.com', translateForTest);
-  const conversationState = {findConversation: fn().mockReturnValue(undefined)} as unknown as ConversationState;
+  const conversationState = {findConversation: vi.fn().mockReturnValue(undefined)} as unknown as ConversationState;
   const userState = {
     self: ko.observable(selfUser),
     connectedUsers: ko.pureComputed(() => {
@@ -90,7 +90,7 @@ const setupContainerMocks = (): void => {
     }),
   } as unknown as TeamState;
 
-  spyOn(container, 'resolve').mockImplementation(token => {
+  vi.spyOn(container, 'resolve').mockImplementation(token => {
     if (token === ConversationState) return conversationState;
     if (token === UserState) return userState;
     if (token === TeamState) return teamState;
@@ -99,7 +99,7 @@ const setupContainerMocks = (): void => {
 };
 
 type RenderModalResult = {fireAndForgetInvoker: FireAndForgetInvoker};
-const renderModal = (scheduleMeeting = fn().mockReturnValue(task.resolve({failedToAdd: []}))): RenderModalResult => {
+const renderModal = (scheduleMeeting = vi.fn().mockReturnValue(task.resolve({failedToAdd: []}))): RenderModalResult => {
   setupContainerMocks();
   const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
   const store = createMeetingStore(scheduleMeeting);
@@ -107,7 +107,7 @@ const renderModal = (scheduleMeeting = fn().mockReturnValue(task.resolve({failed
     content: {
       repositories: {
         conversation: {
-          findConversation: fn(),
+          findConversation: vi.fn(),
           getAllGroupConversations: () => {
             return [];
           },
@@ -161,7 +161,7 @@ describe('ScheduleMeetingModal', () => {
       useScheduleMeetingModal.getState().close();
       useScheduleMeetingModal.getState().reset(clock);
     });
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('focuses the title and closes when Escape is pressed after opening', () => {
@@ -193,7 +193,7 @@ describe('ScheduleMeetingModal', () => {
 
   it('stays open when Escape is pressed while submission is pending', async () => {
     const deferred = createDeferred<{failedToAdd: User[]}>();
-    const scheduleMeeting = fn().mockReturnValue(
+    const scheduleMeeting = vi.fn().mockReturnValue(
       task.tryOrElse(
         () => {
           return meetingSubmitErrors.createFailed;

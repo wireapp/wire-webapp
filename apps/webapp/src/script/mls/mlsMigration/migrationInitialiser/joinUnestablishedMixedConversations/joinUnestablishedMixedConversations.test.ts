@@ -17,7 +17,7 @@
  *
  */
 
-import {clearAllMocks, fn as fnForTest, spyOn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import {CONVERSATION_TYPE} from '../../../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
@@ -62,11 +62,11 @@ describe('joinUnestablishedMixedConversations', () => {
       createCoreTestFixture({
         backendFeatures: {isFederated: false},
         service: {
-          mls: {getSafeEpoch: fnForTest()},
+          mls: {getSafeEpoch: vi.fn()},
           conversation: {
-            mlsGroupExistsLocally: fnForTest(),
-            joinByExternalCommit: fnForTest(),
-            tryEstablishingMLSGroup: fnForTest(),
+            mlsGroupExistsLocally: vi.fn(),
+            joinByExternalCommit: vi.fn(),
+            tryEstablishingMLSGroup: vi.fn(),
           },
         },
       }),
@@ -74,7 +74,7 @@ describe('joinUnestablishedMixedConversations', () => {
   });
 
   afterEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
     container.clearInstances();
   });
 
@@ -90,17 +90,17 @@ describe('joinUnestablishedMixedConversations', () => {
     // Use the exact same core instance the repository was constructed with to avoid mismatched spies
     const repositoryCore = (mockedConversationRepository as any).core as Core; // core is a private ctor arg
 
-    spyOn(getConversationServiceForTest(repositoryCore), 'mlsGroupExistsLocally').mockImplementation(groupId => {
+    vi.spyOn(getConversationServiceForTest(repositoryCore), 'mlsGroupExistsLocally').mockImplementation(groupId => {
       return Promise.resolve(!groupId.includes('unestablished'));
     });
 
-    (repositoryCore.service?.mls as unknown as {getSafeEpoch: Mock}).getSafeEpoch = fnForTest().mockResolvedValue(
-      task.fromResult(result.ok(1)),
-    );
+    (repositoryCore.service?.mls as unknown as {getSafeEpoch: Mock}).getSafeEpoch = vi
+      .fn()
+      .mockResolvedValue(task.fromResult(result.ok(1)));
 
     // Spy on joinByExternalCommit of the repository's core instance
-    const joinSpy = spyOn(getConversationServiceForTest(repositoryCore), 'joinByExternalCommit');
-    spyOn(
+    const joinSpy = vi.spyOn(getConversationServiceForTest(repositoryCore), 'joinByExternalCommit');
+    vi.spyOn(
       (mockedConversationRepository as unknown as {conversationService: {getSafeConversationById: Mock}})
         .conversationService,
       'getSafeConversationById',
@@ -129,10 +129,10 @@ describe('joinUnestablishedMixedConversations', () => {
     const selfUser = new User(createUuid(), 'domain', translateForTest);
     const mockedConversationRepository = await testFactory.exposeConversationActors();
     const repositoryCore = (mockedConversationRepository as any).core as Core;
-    spyOn(getConversationServiceForTest(repositoryCore), 'mlsGroupExistsLocally').mockImplementation(groupId => {
+    vi.spyOn(getConversationServiceForTest(repositoryCore), 'mlsGroupExistsLocally').mockImplementation(groupId => {
       return Promise.resolve(!groupId.includes('unestablished'));
     });
-    spyOn(mockedConversationRepository, 'tryEstablishingMLSGroup');
+    vi.spyOn(mockedConversationRepository, 'tryEstablishingMLSGroup');
 
     await joinUnestablishedMixedConversations(
       [mixedConversation1, mixedConversation2, mixedConversation3, mixedConversation4],

@@ -20,7 +20,7 @@
 import {render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 import {Maybe, maybe} from 'true-myth';
 
 import type {User} from '../../../repositories/entity/user/user';
@@ -38,8 +38,8 @@ import {emptyScheduleMeetingFormErrors} from './scheduleMeetingTypes';
 const renderScheduleMeetingForm = ({
   end = maybe.just(new Date(2026, 8, 24, 14, 0)),
   mode = 'create',
-  onEndChange = fn(),
-  onStartChange = fn(),
+  onEndChange = vi.fn(),
+  onStartChange = vi.fn(),
   start = maybe.just(new Date(2026, 8, 24, 13, 0)),
 }: {
   end?: Maybe<Date>;
@@ -81,12 +81,12 @@ const renderScheduleMeetingForm = ({
           passwordConfirmation: '',
         }}
         errors={emptyScheduleMeetingFormErrors()}
-        onTitleChange={fn()}
+        onTitleChange={vi.fn()}
         onStartChange={onStartChange}
         onEndChange={onEndChange}
-        onRecurrenceChange={fn()}
-        onSelectedUsersChange={fn()}
-        onParticipantsFilterChange={fn()}
+        onRecurrenceChange={vi.fn()}
+        onSelectedUsersChange={vi.fn()}
+        onParticipantsFilterChange={vi.fn()}
         selfUser={{} as User}
       />,
       createRootProviderWrapperForTest(
@@ -132,12 +132,12 @@ describe('ScheduleMeetingForm', () => {
             passwordConfirmation: '',
           }}
           errors={{...emptyScheduleMeetingFormErrors(), title: undefined}}
-          onTitleChange={fn()}
-          onStartChange={fn()}
-          onEndChange={fn()}
-          onRecurrenceChange={fn()}
-          onSelectedUsersChange={fn()}
-          onParticipantsFilterChange={fn()}
+          onTitleChange={vi.fn()}
+          onStartChange={vi.fn()}
+          onEndChange={vi.fn()}
+          onRecurrenceChange={vi.fn()}
+          onSelectedUsersChange={vi.fn()}
+          onParticipantsFilterChange={vi.fn()}
           selfUser={{} as User}
         />,
         createRootProviderWrapperForTest(
@@ -175,12 +175,12 @@ describe('ScheduleMeetingForm', () => {
             passwordConfirmation: '',
           }}
           errors={{...emptyScheduleMeetingFormErrors(), title: undefined}}
-          onTitleChange={fn()}
-          onStartChange={fn()}
-          onEndChange={fn()}
-          onRecurrenceChange={fn()}
-          onSelectedUsersChange={fn()}
-          onParticipantsFilterChange={fn()}
+          onTitleChange={vi.fn()}
+          onStartChange={vi.fn()}
+          onEndChange={vi.fn()}
+          onRecurrenceChange={vi.fn()}
+          onSelectedUsersChange={vi.fn()}
+          onParticipantsFilterChange={vi.fn()}
           selfUser={{} as User}
         />,
         createRootProviderWrapperForTest(
@@ -229,12 +229,12 @@ describe('ScheduleMeetingForm', () => {
             ...emptyScheduleMeetingFormErrors(),
             endBeforeStart: translateForTest('meetings.scheduleModal.error.endBeforeStart'),
           }}
-          onTitleChange={fn()}
-          onStartChange={fn()}
-          onEndChange={fn()}
-          onRecurrenceChange={fn()}
-          onSelectedUsersChange={fn()}
-          onParticipantsFilterChange={fn()}
+          onTitleChange={vi.fn()}
+          onStartChange={vi.fn()}
+          onEndChange={vi.fn()}
+          onRecurrenceChange={vi.fn()}
+          onSelectedUsersChange={vi.fn()}
+          onParticipantsFilterChange={vi.fn()}
           selfUser={{} as User}
         />,
         createRootProviderWrapperForTest(
@@ -253,7 +253,7 @@ describe('ScheduleMeetingForm', () => {
 
   it('rounds a cleared start time up to the next available interval', async () => {
     const user = userEvent.setup();
-    const onStartChange = fn();
+    const onStartChange = vi.fn();
     const mainViewModel = {
       content: {
         repositories: {
@@ -287,12 +287,12 @@ describe('ScheduleMeetingForm', () => {
             passwordConfirmation: '',
           }}
           errors={emptyScheduleMeetingFormErrors()}
-          onTitleChange={fn()}
+          onTitleChange={vi.fn()}
           onStartChange={onStartChange}
-          onEndChange={fn()}
-          onRecurrenceChange={fn()}
-          onSelectedUsersChange={fn()}
-          onParticipantsFilterChange={fn()}
+          onEndChange={vi.fn()}
+          onRecurrenceChange={vi.fn()}
+          onSelectedUsersChange={vi.fn()}
+          onParticipantsFilterChange={vi.fn()}
           selfUser={{} as User}
         />,
         createRootProviderWrapperForTest(
@@ -317,7 +317,7 @@ describe('ScheduleMeetingForm', () => {
 
   it('updates the start time date while preserving its time', async () => {
     const user = userEvent.setup();
-    const onStartChange = fn();
+    const onStartChange = vi.fn();
     renderScheduleMeetingForm({onStartChange});
 
     await user.click(screen.getByRole('button', {name: /meetings\.scheduleModal\.openCalendarAriaLabel/}));
@@ -328,7 +328,7 @@ describe('ScheduleMeetingForm', () => {
 
   it('allows selecting a past start time while editing', async () => {
     const user = userEvent.setup();
-    const onStartChange = fn();
+    const onStartChange = vi.fn();
     renderScheduleMeetingForm({
       mode: 'edit',
       onStartChange,
@@ -343,7 +343,7 @@ describe('ScheduleMeetingForm', () => {
 
   it('updates the start time while preserving its date', async () => {
     const user = userEvent.setup();
-    const onStartChange = fn();
+    const onStartChange = vi.fn();
     renderScheduleMeetingForm({onStartChange});
 
     await user.click(screen.getByRole('combobox', {name: translateForTest('meetings.scheduleModal.startsLabel')}));
@@ -354,7 +354,7 @@ describe('ScheduleMeetingForm', () => {
 
   it('updates the end time while preserving the start date', async () => {
     const user = userEvent.setup();
-    const onEndChange = fn();
+    const onEndChange = vi.fn();
     renderScheduleMeetingForm({onEndChange});
 
     await user.click(screen.getByRole('combobox', {name: translateForTest('meetings.scheduleModal.endsLabel')}));

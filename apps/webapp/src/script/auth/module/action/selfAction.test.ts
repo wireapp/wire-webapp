@@ -18,7 +18,7 @@
  */
 
 import type {Self} from '../../../apiClient/self/self';
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 
 import {SelfActionCreator} from './creator/selfActionCreator';
@@ -34,7 +34,7 @@ describe('SelfAction', () => {
     const team = {teams: [{id: 'team'}]};
     const expectedSelfUser = {assets: [], id: 'selfUserId'} as unknown as Self;
     const spies = {
-      doCheckPasswordState: fn(() => {
+      doCheckPasswordState: vi.fn(() => {
         return () => {
           return Promise.resolve();
         };

@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {nodePlatform} from '../../../apiClient/shims/node/platform';
 
@@ -38,12 +38,12 @@ describe('AssetService', () => {
         fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
       });
       const assetService = new AssetService(apiClient, nodeCrypto);
-      const progressCallback = fn();
+      const progressCallback = vi.fn();
       const request = {
         cancel: noop,
         response: Promise.resolve({buffer: new ArrayBuffer(0)}),
       };
-      const getAssetSpy = spyOn(apiClient.api.asset, 'getAsset').mockReturnValue(request);
+      const getAssetSpy = vi.spyOn(apiClient.api.asset, 'getAsset').mockReturnValue(request);
       const assetData = {
         assetKey: uuidv4(),
         assetDomain: 'asset-server.test.wire.com',
@@ -76,7 +76,7 @@ describe('AssetService', () => {
         expires: '',
       };
 
-      spyOn(apiClient.api.asset, 'postAsset').mockReturnValue({
+      vi.spyOn(apiClient.api.asset, 'postAsset').mockReturnValue({
         cancel: noop,
         response: Promise.resolve(assetServerData),
       });
@@ -101,11 +101,11 @@ describe('AssetService', () => {
       const assetService = new AssetService(apiClient, nodeCrypto);
 
       const apiUpload = {
-        cancel: fn(),
+        cancel: vi.fn(),
         response: Promise.resolve({} as any),
       };
 
-      spyOn(apiClient.api.asset, 'postAsset').mockReturnValue(apiUpload);
+      vi.spyOn(apiClient.api.asset, 'postAsset').mockReturnValue(apiUpload);
 
       const asset = await assetService.uploadAsset(Buffer.from([1, 2, 3]));
       asset.cancel();
@@ -120,16 +120,16 @@ describe('AssetService', () => {
       const assetService = new AssetService(apiClient, nodeCrypto);
 
       const apiUpload = {
-        cancel: fn(),
+        cancel: vi.fn(),
         response: Promise.resolve({} as any),
       };
 
-      spyOn(apiClient.api.asset, 'postAsset').mockImplementation((_asset, _options, progressCallback) => {
+      vi.spyOn(apiClient.api.asset, 'postAsset').mockImplementation((_asset, _options, progressCallback) => {
         progressCallback?.(1);
         return apiUpload;
       });
 
-      const onProgress = fn();
+      const onProgress = vi.fn();
       await assetService.uploadAsset(Buffer.from([1, 2, 3]), {}, onProgress);
       expect(onProgress).toHaveBeenCalledWith(1);
     });

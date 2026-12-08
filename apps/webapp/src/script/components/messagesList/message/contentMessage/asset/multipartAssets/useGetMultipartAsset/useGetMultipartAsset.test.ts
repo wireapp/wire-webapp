@@ -18,7 +18,7 @@
  */
 
 import {act, cleanup, renderHook} from '@testing-library/react';
-import {fn, type Mocked} from '@vitest/spy';
+import {vi, type Mocked} from 'vitest';
 import {RestNode} from 'cells-sdk-ts';
 
 import {CellsRepository} from '../../../../../../../repositories/cells/cellsRepository';
@@ -69,7 +69,7 @@ describe('useGetMultipartAsset', () => {
     const rootContextValue = createRootContextValueForTest({fireAndForgetInvoker, translate: translateForTest});
     rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
     mockCellsRepository = {
-      getNode: fn(),
+      getNode: vi.fn(),
     } as unknown as Mocked<CellsRepository>;
   });
 

@@ -17,7 +17,7 @@
  *
  */
 
-import {restoreAllMocks, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {User} from '../entity/user/user';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
@@ -57,7 +57,7 @@ interface CreateAvailableDevicesParams {
 }
 
 describe('MediaConstraintsHandler', () => {
-  afterEach(restoreAllMocks);
+  afterEach(vi.restoreAllMocks);
 
   const createAvailableDevices = async ({
     audio = 'mic',
@@ -379,7 +379,7 @@ describe('MediaConstraintsHandler', () => {
 
   describe('setAgcPreference', () => {
     it('stores the stringified preference for the userId', () => {
-      const setItemSpy = spyOn(Object.getPrototypeOf(localStorage), 'setItem').mockReturnValue(undefined);
+      const setItemSpy = vi.spyOn(Object.getPrototypeOf(localStorage), 'setItem').mockReturnValue(undefined);
       const selfUserId = createUuid();
       const constraintsHandler = createConstraintsHandler(selfUserId);
       constraintsHandler.setAgcPreference(true);
@@ -390,7 +390,7 @@ describe('MediaConstraintsHandler', () => {
 
   describe('getAgcPreference', () => {
     it('loads the preference for the userId', () => {
-      const getItemSpy = spyOn(Object.getPrototypeOf(localStorage), 'getItem').mockReturnValue('true');
+      const getItemSpy = vi.spyOn(Object.getPrototypeOf(localStorage), 'getItem').mockReturnValue('true');
       const selfUserId = createUuid();
       const constraintsHandler = createConstraintsHandler(selfUserId);
 
@@ -399,35 +399,35 @@ describe('MediaConstraintsHandler', () => {
     });
 
     it('defaults AGC to enabled when no AGC preference is stored', () => {
-      spyOn(Object.getPrototypeOf(localStorage), 'getItem').mockReturnValue(null);
+      vi.spyOn(Object.getPrototypeOf(localStorage), 'getItem').mockReturnValue(null);
       const constraintsHandler = createConstraintsHandler();
 
       expect(constraintsHandler.getAgcPreference()).toEqual(true);
     });
 
     it('keeps AGC disabled when AGC is stored as disabled', () => {
-      spyOn(Object.getPrototypeOf(localStorage), 'getItem').mockReturnValue('false');
+      vi.spyOn(Object.getPrototypeOf(localStorage), 'getItem').mockReturnValue('false');
       const constraintsHandler = createConstraintsHandler();
 
       expect(constraintsHandler.getAgcPreference()).toEqual(false);
     });
 
     it('keeps AGC enabled when AGC is stored as enabled', () => {
-      spyOn(Object.getPrototypeOf(localStorage), 'getItem').mockReturnValue('true');
+      vi.spyOn(Object.getPrototypeOf(localStorage), 'getItem').mockReturnValue('true');
       const constraintsHandler = createConstraintsHandler();
 
       expect(constraintsHandler.getAgcPreference()).toEqual(true);
     });
 
     it('defaults AGC to enabled when the stored AGC preference is malformed', () => {
-      spyOn(Object.getPrototypeOf(localStorage), 'getItem').mockReturnValue('not-json');
+      vi.spyOn(Object.getPrototypeOf(localStorage), 'getItem').mockReturnValue('not-json');
       const constraintsHandler = createConstraintsHandler();
 
       expect(constraintsHandler.getAgcPreference()).toEqual(true);
     });
 
     it('defaults AGC to enabled when the stored AGC preference is not boolean', () => {
-      spyOn(Object.getPrototypeOf(localStorage), 'getItem').mockReturnValue('"not-a-boolean"');
+      vi.spyOn(Object.getPrototypeOf(localStorage), 'getItem').mockReturnValue('"not-a-boolean"');
       const constraintsHandler = createConstraintsHandler();
 
       expect(constraintsHandler.getAgcPreference()).toEqual(true);

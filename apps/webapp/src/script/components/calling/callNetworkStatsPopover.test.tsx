@@ -1,4 +1,4 @@
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {useState, type ReactNode} from 'react';
 
 import {act, render, screen, within} from '@testing-library/react';
@@ -63,7 +63,7 @@ describe('call header connection statistics', () => {
       return (
         <ParticipantNetworkStatsProvider intervalSeconds={interval} onIntervalChange={setInterval}>
           <CallNetworkStatsPopover
-            downloadReport={fn()}
+            downloadReport={vi.fn()}
             renderParticipant={(participant, expanded, onToggle) => {
               return <ParticipantStatsRow participant={participant} expanded={expanded} onToggle={onToggle} />;
             }}
@@ -80,7 +80,7 @@ describe('call header connection statistics', () => {
             participantCount={3}
             minimized={false}
             isMaximized={false}
-            onTileDoubleClick={fn()}
+            onTileDoubleClick={vi.fn()}
           />
           <GroupVideoGridTile
             participant={self}
@@ -88,7 +88,7 @@ describe('call header connection statistics', () => {
             participantCount={3}
             minimized={false}
             isMaximized={false}
-            onTileDoubleClick={fn()}
+            onTileDoubleClick={vi.fn()}
           />
         </ParticipantNetworkStatsProvider>
       );

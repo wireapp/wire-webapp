@@ -19,7 +19,7 @@
 
 import {act, render} from '@testing-library/react';
 import {noop} from 'noop-esm';
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {User} from '../../repositories/entity/user/user';
 import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
@@ -32,7 +32,7 @@ describe('AppLoader', () => {
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const initialization = Promise.withResolvers<User>();
     let nextStep: (message: string) => void = noop;
-    const init = fn(async (onProgress: (message: string) => void) => {
+    const init = vi.fn(async (onProgress: (message: string) => void) => {
       nextStep = (message: string) => {
         return onProgress(message);
       };

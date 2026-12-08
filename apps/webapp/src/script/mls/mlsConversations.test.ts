@@ -17,7 +17,7 @@
  *
  */
 
-import {clearAllMocks, fn as fnForTest, spyOn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import {CONVERSATION_TYPE, GROUP_CONVERSATION_TYPE} from '../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../apiClient/team/feature/featureList.types';
@@ -79,7 +79,7 @@ function createMLSConversations(nbConversations: number, type?: CONVERSATION_TYP
 }
 
 function mockSafeEpoch(core: {service?: Core['service']}): void {
-  (core.service?.mls as unknown as {getSafeEpoch: Mock}).getSafeEpoch = fnForTest().mockResolvedValue(task.resolve(1n));
+  (core.service?.mls as unknown as {getSafeEpoch: Mock}).getSafeEpoch = vi.fn().mockResolvedValue(task.resolve(1n));
 }
 
 function createMlsCoreForTest(): Core {
@@ -87,14 +87,14 @@ function createMlsCoreForTest(): Core {
     backendFeatures: {isFederated: false},
     service: {
       mls: {
-        getSafeEpoch: fnForTest().mockResolvedValue(task.resolve(1)),
-        scheduleKeyMaterialRenewal: fnForTest(),
-        registerConversation: fnForTest(),
-        isConversationEstablished: fnForTest(),
+        getSafeEpoch: vi.fn().mockResolvedValue(task.resolve(1)),
+        scheduleKeyMaterialRenewal: vi.fn(),
+        registerConversation: vi.fn(),
+        isConversationEstablished: vi.fn(),
       },
       conversation: {
-        mlsGroupExistsLocally: fnForTest(),
-        joinByExternalCommit: fnForTest(),
+        mlsGroupExistsLocally: vi.fn(),
+        joinByExternalCommit: vi.fn(),
       },
     },
   });
@@ -112,7 +112,7 @@ describe('MLSConversations', () => {
   });
 
   afterEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
     container.clearInstances();
   });
 
@@ -127,14 +127,14 @@ describe('MLSConversations', () => {
 
       const conversationRepository = await testFactory.exposeConversationActors();
       const repositoryCore = conversationRepository['core'];
-      spyOn(getConversationServiceForTest(repositoryCore), 'mlsGroupExistsLocally').mockResolvedValue(false);
-      spyOn(
+      vi.spyOn(getConversationServiceForTest(repositoryCore), 'mlsGroupExistsLocally').mockResolvedValue(false);
+      vi.spyOn(
         (conversationRepository as unknown as {conversationService: {getSafeConversationById: Mock}})
           .conversationService,
         'getSafeConversationById',
       ).mockReturnValue(task.fromResult(result.ok({epoch: 1})));
       mockSafeEpoch(repositoryCore);
-      const joinSpy = spyOn(getConversationServiceForTest(repositoryCore), 'joinByExternalCommit');
+      const joinSpy = vi.spyOn(getConversationServiceForTest(repositoryCore), 'joinByExternalCommit');
 
       await initMLSGroupConversations(mlsConversations, conversationRepository, {core: repositoryCore});
 
@@ -150,9 +150,9 @@ describe('MLSConversations', () => {
       const conversationRepository = await testFactory.exposeConversationActors();
       const repositoryCore = conversationRepository['core'];
 
-      spyOn(getConversationServiceForTest(repositoryCore), 'mlsGroupExistsLocally').mockResolvedValue(false);
+      vi.spyOn(getConversationServiceForTest(repositoryCore), 'mlsGroupExistsLocally').mockResolvedValue(false);
       mockSafeEpoch(repositoryCore);
-      const joinSpy = spyOn(getConversationServiceForTest(repositoryCore), 'joinByExternalCommit');
+      const joinSpy = vi.spyOn(getConversationServiceForTest(repositoryCore), 'joinByExternalCommit');
 
       await initMLSGroupConversations([mlsConversation], conversationRepository, {core: repositoryCore});
 
@@ -165,14 +165,14 @@ describe('MLSConversations', () => {
 
       const conversationRepository = await testFactory.exposeConversationActors();
       const repositoryCore = conversationRepository['core'];
-      spyOn(getConversationServiceForTest(repositoryCore), 'mlsGroupExistsLocally').mockResolvedValue(false);
-      spyOn(
+      vi.spyOn(getConversationServiceForTest(repositoryCore), 'mlsGroupExistsLocally').mockResolvedValue(false);
+      vi.spyOn(
         (conversationRepository as unknown as {conversationService: {getSafeConversationById: Mock}})
           .conversationService,
         'getSafeConversationById',
       ).mockReturnValue(task.fromResult(result.ok({epoch: 1})));
       mockSafeEpoch(repositoryCore);
-      const joinSpy = spyOn(getConversationServiceForTest(repositoryCore), 'joinByExternalCommit');
+      const joinSpy = vi.spyOn(getConversationServiceForTest(repositoryCore), 'joinByExternalCommit');
 
       await initMLSGroupConversations([meetingConversation], conversationRepository, {core: repositoryCore});
 
@@ -203,12 +203,12 @@ describe('MLSConversations', () => {
       if (conversationService === undefined) {
         throw new Error('Conversation service is not initialized');
       }
-      spyOn(conversationService, 'mlsGroupExistsLocally').mockImplementation(async groupId => {
+      vi.spyOn(conversationService, 'mlsGroupExistsLocally').mockImplementation(async groupId => {
         return groupId === established.groupId;
       });
-      const recoverSpy = spyOn(conversationRepository, 'safeEnsureConversationExists').mockReturnValue(
-        task.resolve(undefined),
-      );
+      const recoverSpy = vi
+        .spyOn(conversationRepository, 'safeEnsureConversationExists')
+        .mockReturnValue(task.resolve(undefined));
 
       const result = await recoverMLSConversationsInBatches({
         conversations: [mlsGroup, mlsOneToOne, mixedSelf, established, pastMember, proteus],
@@ -242,11 +242,11 @@ describe('MLSConversations', () => {
       if (conversationService === undefined) {
         throw new Error('Conversation service is not initialized');
       }
-      spyOn(conversationService, 'mlsGroupExistsLocally').mockResolvedValue(false);
-      const recoverSpy = spyOn(conversationRepository, 'safeEnsureConversationExists').mockReturnValue(
-        task.resolve(undefined),
-      );
-      const isActive = fnForTest().mockReturnValueOnce(true).mockReturnValue(false);
+      vi.spyOn(conversationService, 'mlsGroupExistsLocally').mockResolvedValue(false);
+      const recoverSpy = vi
+        .spyOn(conversationRepository, 'safeEnsureConversationExists')
+        .mockReturnValue(task.resolve(undefined));
+      const isActive = vi.fn().mockReturnValueOnce(true).mockReturnValue(false);
 
       const result = await recoverMLSConversationsInBatches({
         conversations,
@@ -268,8 +268,9 @@ describe('MLSConversations', () => {
       if (conversationService === undefined) {
         throw new Error('Conversation service is not initialized');
       }
-      spyOn(conversationService, 'mlsGroupExistsLocally').mockResolvedValue(false);
-      const recoverSpy = spyOn(conversationRepository, 'safeEnsureConversationExists')
+      vi.spyOn(conversationService, 'mlsGroupExistsLocally').mockResolvedValue(false);
+      const recoverSpy = vi
+        .spyOn(conversationRepository, 'safeEnsureConversationExists')
         .mockReturnValueOnce(task.reject(new Error('join failed')))
         .mockReturnValue(task.resolve(undefined));
 
@@ -293,9 +294,9 @@ describe('MLSConversations', () => {
 
     const mlsConversations = createMLSConversations(nbMLSConversations, CONVERSATION_TYPE.REGULAR);
 
-    spyOn(getConversationServiceForTest(core), 'mlsGroupExistsLocally').mockResolvedValue(true);
+    vi.spyOn(getConversationServiceForTest(core), 'mlsGroupExistsLocally').mockResolvedValue(true);
     mockSafeEpoch(core);
-    spyOn(getMlsServiceForTest(core), 'scheduleKeyMaterialRenewal');
+    vi.spyOn(getMlsServiceForTest(core), 'scheduleKeyMaterialRenewal');
 
     const conversationRepository = await testFactory.exposeConversationActors();
     await initMLSGroupConversations(mlsConversations, conversationRepository, {core});
@@ -313,8 +314,8 @@ describe('MLSConversations', () => {
       const selfConversation = createMLSConversation(CONVERSATION_TYPE.SELF);
 
       const teamConversation = createMLSConversation(CONVERSATION_TYPE.GLOBAL_TEAM);
-      spyOn(getConversationServiceForTest(core), 'mlsGroupExistsLocally').mockResolvedValue(true);
-      spyOn(getMlsServiceForTest(core), 'scheduleKeyMaterialRenewal');
+      vi.spyOn(getConversationServiceForTest(core), 'mlsGroupExistsLocally').mockResolvedValue(true);
+      vi.spyOn(getMlsServiceForTest(core), 'scheduleKeyMaterialRenewal');
 
       const mlsConversations = createMLSConversations(nbMLSConversations);
       const conversations = [teamConversation, ...mlsConversations, selfConversation];
@@ -350,7 +351,7 @@ describe('MLSConversations', () => {
 
       const conversationRepository = await testFactory.exposeConversationActors();
       const repositoryCore = conversationRepository['core'];
-      spyOn(getConversationServiceForTest(repositoryCore), 'mlsGroupExistsLocally').mockResolvedValue(true);
+      vi.spyOn(getConversationServiceForTest(repositoryCore), 'mlsGroupExistsLocally').mockResolvedValue(true);
       mockSafeEpoch(core);
 
       await initialiseSelfAndTeamConversations(
@@ -382,15 +383,15 @@ describe('MLSConversations', () => {
       const repositoryCore = conversationRepository['core'];
       mockSafeEpoch(repositoryCore);
       // MLS group is not yet established locally
-      spyOn(getMlsServiceForTest(repositoryCore), 'isConversationEstablished').mockResolvedValue(false);
-      spyOn(getConversationServiceForTest(repositoryCore), 'mlsGroupExistsLocally').mockResolvedValue(false);
-      spyOn(
+      vi.spyOn(getMlsServiceForTest(repositoryCore), 'isConversationEstablished').mockResolvedValue(false);
+      vi.spyOn(getConversationServiceForTest(repositoryCore), 'mlsGroupExistsLocally').mockResolvedValue(false);
+      vi.spyOn(
         (conversationRepository as unknown as {conversationService: {getSafeConversationById: Mock}})
           .conversationService,
         'getSafeConversationById',
       ).mockReturnValue(task.fromResult(result.ok({epoch: 1})));
 
-      const joinSpy = spyOn(getConversationServiceForTest(repositoryCore), 'joinByExternalCommit');
+      const joinSpy = vi.spyOn(getConversationServiceForTest(repositoryCore), 'joinByExternalCommit');
       await initialiseSelfAndTeamConversations(
         conversations,
         conversationRepository,
@@ -418,7 +419,7 @@ describe('MLSConversations', () => {
       const mlsConversations = createMLSConversations(nbMLSConversations);
       const conversations = [teamConversation, ...mlsConversations, selfConversation];
 
-      spyOn(getMlsServiceForTest(core), 'isConversationEstablished').mockResolvedValue(true);
+      vi.spyOn(getMlsServiceForTest(core), 'isConversationEstablished').mockResolvedValue(true);
 
       const conversationRepository = await testFactory.exposeConversationActors();
       mockSafeEpoch(core);
@@ -496,10 +497,10 @@ describe('MLSConversations', () => {
 
     it('returns existsLocally and an "epoch" reading when getSafeEpoch succeeds', async () => {
       const conversationService = {
-        mlsGroupExistsLocally: fnForTest().mockResolvedValue(true),
+        mlsGroupExistsLocally: vi.fn().mockResolvedValue(true),
       } as unknown as ConversationService;
       const mlsService = {
-        getSafeEpoch: fnForTest().mockResolvedValue(task.fromResult(result.ok(5n))),
+        getSafeEpoch: vi.fn().mockResolvedValue(task.fromResult(result.ok(5n))),
       } as unknown as MLSService;
 
       const state = await readLocalMLSState(groupId, conversationService, mlsService);
@@ -510,10 +511,10 @@ describe('MLSConversations', () => {
     it('lifts a getSafeEpoch error into an "unreadable" reading', async () => {
       const error = new Error('cc-failure');
       const conversationService = {
-        mlsGroupExistsLocally: fnForTest().mockResolvedValue(true),
+        mlsGroupExistsLocally: vi.fn().mockResolvedValue(true),
       } as unknown as ConversationService;
       const mlsService = {
-        getSafeEpoch: fnForTest().mockResolvedValue(task.fromResult(result.err(error))),
+        getSafeEpoch: vi.fn().mockResolvedValue(task.fromResult(result.err(error))),
       } as unknown as MLSService;
 
       const state = await readLocalMLSState(groupId, conversationService, mlsService);
@@ -529,7 +530,7 @@ describe('MLSConversations', () => {
       response: ReturnType<typeof result.ok> | ReturnType<typeof result.err>,
     ): ConversationService => {
       return {
-        getSafeConversationById: fnForTest().mockResolvedValue(task.fromResult(response)),
+        getSafeConversationById: vi.fn().mockResolvedValue(task.fromResult(response)),
       } as unknown as ConversationService;
     };
 
@@ -618,14 +619,14 @@ describe('MLSConversations', () => {
     };
 
     const makeDeps = (overrides: EnsureMLSGroupOverrides): EnsureMLSGroupTestFixture => {
-      const wipeMLSConversation = fnForTest().mockResolvedValue(undefined);
-      const joinByExternalCommit = fnForTest().mockResolvedValue(undefined);
-      const establishMLSGroupConversationCore = fnForTest().mockResolvedValue(undefined);
+      const wipeMLSConversation = vi.fn().mockResolvedValue(undefined);
+      const joinByExternalCommit = vi.fn().mockResolvedValue(undefined);
+      const establishMLSGroupConversationCore = vi.fn().mockResolvedValue(undefined);
 
       const core = {
         service: {
           mls: {
-            getSafeEpoch: fnForTest().mockResolvedValue(task.fromResult(overrides.safeEpoch ?? result.ok(1n))),
+            getSafeEpoch: vi.fn().mockResolvedValue(task.fromResult(overrides.safeEpoch ?? result.ok(1n))),
           },
           conversation: {
             wipeMLSConversation,
@@ -636,21 +637,21 @@ describe('MLSConversations', () => {
       } as unknown as Account;
 
       const conversationService = {
-        mlsGroupExistsLocally: fnForTest().mockResolvedValue(overrides.existsLocally ?? false),
-        getSafeConversationById: fnForTest().mockResolvedValue(
-          task.fromResult(overrides.safeRemote ?? result.ok({epoch: 1})),
-        ),
+        mlsGroupExistsLocally: vi.fn().mockResolvedValue(overrides.existsLocally ?? false),
+        getSafeConversationById: vi
+          .fn()
+          .mockResolvedValue(task.fromResult(overrides.safeRemote ?? result.ok({epoch: 1}))),
       } as unknown as ConversationService;
 
       const userState = {
-        self: fnForTest().mockReturnValue({
+        self: vi.fn().mockReturnValue({
           localClient: {id: 'client-1'},
           qualifiedId: {id: 'self-id', domain: 'wire.com'},
         }),
       } as unknown as UserState;
 
       const conversationState = {
-        findConversation: fnForTest().mockReturnValue({participating_user_ids: fnForTest().mockReturnValue([])}),
+        findConversation: vi.fn().mockReturnValue({participating_user_ids: vi.fn().mockReturnValue([])}),
       } as unknown as ConversationState;
 
       return {

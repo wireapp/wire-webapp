@@ -17,7 +17,7 @@
  *
  */
 
-import {clearAllMocks, fn as fnForTest, restoreAllMocks, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 import {useMemo, useState, type FunctionComponent, type ReactElement} from 'react';
 
 import {act, cleanup, fireEvent, render, screen, waitFor, within} from '@testing-library/react';
@@ -115,18 +115,18 @@ describe('PdfAssetPreview', () => {
   }
 
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
     (IntersectionObserver as Mock).mockClear();
-    const createObjectUrl = fnForTest();
+    const createObjectUrl = vi.fn();
     URL.createObjectURL = createObjectUrl;
-    URL.revokeObjectURL = fnForTest();
+    URL.revokeObjectURL = vi.fn();
     createObjectUrl.mockReturnValueOnce('blob:thumbnail').mockReturnValueOnce('blob:pdf');
   });
 
   afterEach(() => {
     cleanup();
     container.reset();
-    restoreAllMocks();
+    vi.restoreAllMocks();
 
     if (originalCreateObjectUrlDescriptor === undefined) {
       Reflect.deleteProperty(URL, 'createObjectURL');
@@ -143,7 +143,7 @@ describe('PdfAssetPreview', () => {
 
   it('resolves the registered dialog renderer when no viewer adapter is injected', async () => {
     container.registerInstance(ChatPdfModalToken, PdfModalTestStub);
-    const loadAsset = fnForTest().mockResolvedValueOnce(png).mockResolvedValueOnce(pdf);
+    const loadAsset = vi.fn().mockResolvedValueOnce(png).mockResolvedValueOnce(pdf);
     const wrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
         translate: translateForTest,
@@ -176,7 +176,7 @@ describe('PdfAssetPreview', () => {
     const pendingPdf = new Promise<Blob | undefined>(resolve => {
       resolvePdf = resolve;
     });
-    const loadAsset = fnForTest().mockResolvedValueOnce(png).mockReturnValue(pendingPdf);
+    const loadAsset = vi.fn().mockResolvedValueOnce(png).mockReturnValue(pendingPdf);
     const wrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
         translate: translateForTest,
@@ -215,8 +215,8 @@ describe('PdfAssetPreview', () => {
   it('loads the encrypted thumbnail lazily and passes the decrypted original to the viewer adapter', async () => {
     const thumbnailResource = makeResource('thumbnail');
     const originalResource = makeResource('original');
-    const onDownload = fnForTest().mockResolvedValue(undefined);
-    const loadAsset = fnForTest().mockResolvedValueOnce(png).mockResolvedValueOnce(pdf);
+    const onDownload = vi.fn().mockResolvedValue(undefined);
+    const loadAsset = vi.fn().mockResolvedValueOnce(png).mockResolvedValueOnce(pdf);
     render(
       <PreviewHarness
         thumbnailResource={thumbnailResource}
@@ -263,13 +263,13 @@ describe('PdfAssetPreview', () => {
     let resolveFirstPdf: (blob: Blob) => void = noop;
     let firstPdfResource: AssetRemoteData | undefined;
     let pdfLoadCount = 0;
-    const loadAsset = fnForTest((resource: AssetRemoteData) => {
+    const loadAsset = vi.fn((resource: AssetRemoteData) => {
       if (resource.urlData.assetKey === 'thumbnail') {
         return Promise.resolve(png);
       }
 
       pdfLoadCount += 1;
-      resource.cancelDownload = fnForTest();
+      resource.cancelDownload = vi.fn();
       if (pdfLoadCount === 1) {
         firstPdfResource = resource;
         return new Promise<Blob>(resolve => {
@@ -312,7 +312,7 @@ describe('PdfAssetPreview', () => {
   });
 
   it('reuses the loaded PDF and thumbnail after closing and reopening the modal', async () => {
-    const loadAsset = fnForTest().mockResolvedValueOnce(png).mockResolvedValueOnce(pdf);
+    const loadAsset = vi.fn().mockResolvedValueOnce(png).mockResolvedValueOnce(pdf);
     render(
       <PreviewHarness
         thumbnailResource={makeResource('thumbnail')}
@@ -344,13 +344,13 @@ describe('PdfAssetPreview', () => {
     const thumbnailResource = makeResource('thumbnail');
     const firstOriginalResource = makeResource('original-one');
     const secondOriginalResource = makeResource('original-two');
-    const createObjectUrl = fnForTest();
+    const createObjectUrl = vi.fn();
     URL.createObjectURL = createObjectUrl;
     createObjectUrl
       .mockReturnValueOnce('blob:thumbnail')
       .mockReturnValueOnce('blob:pdf-old')
       .mockReturnValueOnce('blob:pdf-new');
-    const loadAsset = fnForTest().mockResolvedValueOnce(png).mockResolvedValueOnce(pdf).mockResolvedValueOnce(pdf);
+    const loadAsset = vi.fn().mockResolvedValueOnce(png).mockResolvedValueOnce(pdf).mockResolvedValueOnce(pdf);
     const preview = (originalResource: AssetRemoteData): ReactElement => {
       return (
         <PreviewHarness
@@ -390,7 +390,7 @@ describe('PdfAssetPreview', () => {
     const bytes = new Uint8Array(Math.max(offset + pdfHeaderBytes.length, pdfHeaderBytes.length)).fill(0x20);
     bytes.set(pdfHeaderBytes, offset);
     const originalPdf = new Blob([bytes], {type: 'application/octet-stream'});
-    const loadAsset = fnForTest().mockResolvedValueOnce(png).mockResolvedValueOnce(originalPdf);
+    const loadAsset = vi.fn().mockResolvedValueOnce(png).mockResolvedValueOnce(originalPdf);
     render(
       <PreviewHarness
         thumbnailResource={makeResource('thumbnail')}
@@ -410,7 +410,8 @@ describe('PdfAssetPreview', () => {
   });
 
   it('retries a failed PDF load after the modal closes and reopens', async () => {
-    const loadAsset = fnForTest()
+    const loadAsset = vi
+      .fn()
       .mockResolvedValueOnce(png)
       .mockRejectedValueOnce(new Error('Encrypted asset does not match its SHA-256 hash'))
       .mockResolvedValueOnce(pdf);
@@ -440,7 +441,8 @@ describe('PdfAssetPreview', () => {
   });
 
   it.each(['%PDF-X.7', '%PDF-1.x', '%PDF-10.7'])('rejects malformed PDF header %s', async header => {
-    const loadAsset = fnForTest()
+    const loadAsset = vi
+      .fn()
       .mockResolvedValueOnce(png)
       .mockResolvedValueOnce(new Blob([header], {type: 'application/octet-stream'}));
     render(
@@ -462,7 +464,7 @@ describe('PdfAssetPreview', () => {
 
   it('shows the shared unavailable state when downloaded bytes are not a PDF', async () => {
     const invalidPdf = new Blob(['not a PDF'], {type: 'application/pdf'});
-    const loadAsset = fnForTest().mockResolvedValueOnce(png).mockResolvedValueOnce(invalidPdf);
+    const loadAsset = vi.fn().mockResolvedValueOnce(png).mockResolvedValueOnce(invalidPdf);
     render(
       <PreviewHarness
         thumbnailResource={makeResource('thumbnail')}
@@ -485,7 +487,7 @@ describe('PdfAssetPreview', () => {
     new AssetRemoteData({assetKey: 'missing-key', assetDomain: 'wire.test', sha256: new Uint8Array(32)}),
     new AssetRemoteData({assetKey: 'missing-hash', assetDomain: 'wire.test', otrKey: new Uint8Array(32)}),
   ])('does not request an original PDF without complete encryption metadata', async originalResource => {
-    const loadAsset = fnForTest().mockResolvedValue(png);
+    const loadAsset = vi.fn().mockResolvedValue(png);
     render(
       <PreviewHarness
         thumbnailResource={makeResource('thumbnail')}
@@ -506,7 +508,8 @@ describe('PdfAssetPreview', () => {
   });
 
   it('uses the shared unavailable state when the encrypted asset load rejects', async () => {
-    const loadAsset = fnForTest()
+    const loadAsset = vi
+      .fn()
       .mockResolvedValueOnce(png)
       .mockRejectedValueOnce(new Error('Encrypted asset does not match its SHA-256 hash'));
     render(
@@ -533,7 +536,7 @@ describe('PdfAssetPreview', () => {
     new Blob([new Uint8Array(1_048_577)], {type: 'image/png'}),
     undefined,
   ])('does not expose unsupported thumbnail bytes', async blob => {
-    const loadAsset = fnForTest().mockResolvedValue(blob);
+    const loadAsset = vi.fn().mockResolvedValue(blob);
     render(
       <PreviewHarness
         thumbnailResource={makeResource('thumbnail')}
@@ -557,7 +560,7 @@ describe('PdfAssetPreview', () => {
         thumbnailResource={makeResource('thumbnail')}
         originalResource={makeResource('original')}
         label="Open PDF preview report.pdf"
-        loadAsset={fnForTest().mockResolvedValueOnce(png).mockResolvedValueOnce(pdf)}
+        loadAsset={vi.fn().mockResolvedValueOnce(png).mockResolvedValueOnce(pdf)}
       />,
     );
     enterViewport();

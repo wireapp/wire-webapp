@@ -18,7 +18,7 @@
  */
 
 import {fireEvent, render, screen, act} from '@testing-library/react';
-import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {THEME_ID} from '../../uiKit/identity/theme/theme';
 import {StyledApp} from '../../uiKit/layout/styledApp/styledApp';
@@ -35,17 +35,17 @@ type ProgressSnapshot = {
 
 describe('EntropyCanvas', () => {
   beforeEach(() => {
-    spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
-    spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 256, 256));
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 256, 256));
   });
 
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('reacts to drawing', async () => {
     const progressSnapshots: ProgressSnapshot[] = [];
-    const onProgress = fn((entropyData: EntropyData, percent: number, isPaused: boolean): void => {
+    const onProgress = vi.fn((entropyData: EntropyData, percent: number, isPaused: boolean): void => {
       progressSnapshots.push({entropyFrameCount: entropyData.length, percent, isPaused});
     });
 
@@ -66,7 +66,7 @@ describe('EntropyCanvas', () => {
 
   it('starts drawing again after leaving canvas', async () => {
     const progressSnapshots: ProgressSnapshot[] = [];
-    const onProgress = fn((entropyData: EntropyData, percent: number, isPaused: boolean): void => {
+    const onProgress = vi.fn((entropyData: EntropyData, percent: number, isPaused: boolean): void => {
       progressSnapshots.push({entropyFrameCount: entropyData.length, percent, isPaused});
     });
 

@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mocked} from '@vitest/spy';
+import {vi, type Mocked} from 'vitest';
 import {RestNode} from 'cells-sdk-ts';
 
 import {UserRepository} from '../../../../repositories/user/userRepository';
@@ -50,7 +50,7 @@ const createRestNodeWithoutOwner = (): RestNode => {
 
 describe('getUsersFromNodes', () => {
   it('looks up each valid owner id only once', async () => {
-    const userRepository: FakeUserRepository = {getUsersById: fn().mockResolvedValue([])};
+    const userRepository: FakeUserRepository = {getUsersById: vi.fn().mockResolvedValue([])};
 
     await getUsersFromNodes({
       nodes: [

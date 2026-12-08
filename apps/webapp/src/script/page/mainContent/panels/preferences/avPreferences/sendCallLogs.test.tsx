@@ -18,7 +18,7 @@
  */
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
-import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {task} from 'true-myth';
 import {ThemeProvider} from '../../../../../uiKit/identity/theme/theme';
 import {act, fireEvent, render, screen} from '@testing-library/react';
@@ -48,18 +48,18 @@ describe('SendCallLogs', () => {
   beforeEach(() => {
     useCallLogsUploadSettings.setState({mode: 'mock'});
     const config = Config.getConfig();
-    spyOn(Config, 'getConfig').mockReturnValue({...config, BRAND_NAME: 'Wire'});
+    vi.spyOn(Config, 'getConfig').mockReturnValue({...config, BRAND_NAME: 'Wire'});
   });
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it.each(['mock', 'server'] as const)('requires confirmation and shows the correct report in %s mode', async mode => {
     useCallLogsUploadSettings.setState({mode});
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     const service = createMockCallLogsService(clock);
-    const send = spyOn(service, 'sendCallLogs');
-    const show = spyOn(PrimaryModal, 'show').mockReturnValue(undefined);
+    const send = vi.spyOn(service, 'sendCallLogs');
+    const show = vi.spyOn(PrimaryModal, 'show').mockReturnValue(undefined);
     const wrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({translate: translateForTest, clock}),
     );
@@ -79,7 +79,7 @@ describe('SendCallLogs', () => {
     expect(send).not.toHaveBeenCalled();
     expect(show.mock.calls[0][0]).toBe(PrimaryModal.type.OPTION);
 
-    const replace = spyOn(PrimaryModal, 'replace').mockReturnValue(undefined);
+    const replace = vi.spyOn(PrimaryModal, 'replace').mockReturnValue(undefined);
     let completion: unknown;
     act(() => {
       completion = show.mock.calls[0][1].primaryAction?.action?.(true);
@@ -103,7 +103,7 @@ describe('SendCallLogs', () => {
   });
 
   it('shows the empty log message without offering to send', () => {
-    const show = spyOn(PrimaryModal, 'show').mockReturnValue(undefined);
+    const show = vi.spyOn(PrimaryModal, 'show').mockReturnValue(undefined);
     const wrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateForTest}));
     const callingRepository = {
       getCallLog: () => {
@@ -130,14 +130,14 @@ describe('SendCallLogs', () => {
     ['network', 'modalCallLogsErrorNetwork'],
     ['response', 'modalCallLogsErrorResponse'],
   ] as const)('shows the appropriate retry guidance for %s', async (status, key) => {
-    const show = spyOn(PrimaryModal, 'show').mockReturnValue(undefined);
+    const show = vi.spyOn(PrimaryModal, 'show').mockReturnValue(undefined);
     const wrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateForTest}));
     const callingRepository = {
       getCallLog: () => {
         return ['test log'];
       },
     } as unknown as CallingRepository;
-    const sendCallLogs = fn(() => {
+    const sendCallLogs = vi.fn(() => {
       return task.reject({status: status as CallLogsErrorStatus});
     });
     render(

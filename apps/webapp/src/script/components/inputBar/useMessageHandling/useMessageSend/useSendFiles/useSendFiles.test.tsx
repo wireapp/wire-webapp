@@ -10,7 +10,7 @@
 
 import {act, cleanup, renderHook} from '@testing-library/react';
 
-import {fn as fnForTest, restoreAllMocks, spyOn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import type {FileWithPreview} from '../../../../conversation/useFilesUploadState/useFilesUploadState';
 
@@ -52,13 +52,13 @@ describe('useSendFiles', () => {
       });
     } finally {
       testTimerApi.useRealTimers();
-      restoreAllMocks();
+      vi.restoreAllMocks();
     }
   });
 
   it('promotes every draft before completing and revokes previews', async () => {
-    const repository: Repository = {promoteNodeDraft: fnForTest().mockResolvedValue(undefined)};
-    const revoke = spyOn(URL, 'revokeObjectURL').mockImplementation(() => {
+    const repository: Repository = {promoteNodeDraft: vi.fn().mockResolvedValue(undefined)};
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {
       return undefined;
     });
     revoke.mockClear();
@@ -66,7 +66,7 @@ describe('useSendFiles', () => {
       return useSendFiles({
         files: [createFile('one'), createFile('two')],
         cellsRepository: repository as never,
-        clearAllFiles: fnForTest(),
+        clearAllFiles: vi.fn(),
         conversationId: 'conversation',
         sendFilesErrorMessage: 'send failed',
       });
@@ -87,7 +87,8 @@ describe('useSendFiles', () => {
     const firstPublication = createDeferred<void>();
     const secondPublication = createDeferred<void>();
     const repository: Repository = {
-      promoteNodeDraft: fnForTest()
+      promoteNodeDraft: vi
+        .fn()
         .mockReturnValueOnce(firstPublication.promise)
         .mockReturnValueOnce(secondPublication.promise),
     };
@@ -96,7 +97,7 @@ describe('useSendFiles', () => {
       return useSendFiles({
         files,
         cellsRepository: repository as never,
-        clearAllFiles: fnForTest(),
+        clearAllFiles: vi.fn(),
         conversationId: 'conversation',
         sendFilesErrorMessage: 'send failed',
       });
@@ -121,15 +122,16 @@ describe('useSendFiles', () => {
   it('does not revoke previews or cancel a promoted draft after another publication fails', async () => {
     const firstPublication = createDeferred<void>();
     const secondPublication = createDeferred<void>();
-    const cancelUpload = fnForTest();
+    const cancelUpload = vi.fn();
     const repository: Repository & {cancelUpload: Mock} = {
-      promoteNodeDraft: fnForTest()
+      promoteNodeDraft: vi
+        .fn()
         .mockReturnValueOnce(firstPublication.promise)
         .mockReturnValueOnce(secondPublication.promise),
       cancelUpload,
     };
     const files = [createFile('one'), createFile('two')];
-    const revoke = spyOn(URL, 'revokeObjectURL').mockImplementation(() => {
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {
       return undefined;
     });
     revoke.mockClear();
@@ -137,7 +139,7 @@ describe('useSendFiles', () => {
       return useSendFiles({
         files,
         cellsRepository: repository as never,
-        clearAllFiles: fnForTest(),
+        clearAllFiles: vi.fn(),
         conversationId: 'conversation',
         sendFilesErrorMessage: 'send failed',
       });

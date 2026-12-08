@@ -19,8 +19,7 @@
 
 import {createDeterministicClock, type DeterministicClock} from '@enormora/clock/deterministic-clock';
 import {isUndefined} from '@sindresorhus/is';
-import {fn} from '@vitest/spy';
-import type {Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import {onBackFromSleep, type BackFromSleepDetails} from './backFromSleepHandler';
 
@@ -41,7 +40,7 @@ const stopFunctions: (() => void)[] = [];
 
 function createBackFromSleepTestContext(options: BackFromSleepTestOptions = {}): BackFromSleepTestContext {
   const clock = createDeterministicClock({initialUnixEpochMicroseconds: 1_000_000n});
-  const callback = fn<(details: BackFromSleepDetails) => void>();
+  const callback = vi.fn<(details: BackFromSleepDetails) => void>();
   const registration = isUndefined(options.isDisconnected)
     ? {callback, clock}
     : {callback, clock, isDisconnected: options.isDisconnected};
@@ -95,7 +94,7 @@ describe('onBackFromSleep', () => {
   });
 
   it('should call the callback if disconnected during sleep', () => {
-    const isDisconnected = fn(() => {
+    const isDisconnected = vi.fn(() => {
       return true;
     });
     const {callback, clock} = createBackFromSleepTestContext({isDisconnected});
@@ -106,7 +105,7 @@ describe('onBackFromSleep', () => {
   });
 
   it('should not call the callback if not disconnected during sleep', () => {
-    const isDisconnected = fn(() => {
+    const isDisconnected = vi.fn(() => {
       return false;
     });
     const {callback, clock} = createBackFromSleepTestContext({isDisconnected});

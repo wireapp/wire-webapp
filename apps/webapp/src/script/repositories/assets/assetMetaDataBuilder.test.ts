@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {noop} from 'noop-esm';
 
@@ -58,7 +58,7 @@ describe('AssetMetaDataBuilder', () => {
       },
     });
     const calls: string[] = [];
-    const close = fn(() => {
+    const close = vi.fn(() => {
       calls.push('close');
 
       return closing.promise;
@@ -75,7 +75,7 @@ describe('AssetMetaDataBuilder', () => {
       copyFromChannel: noop,
       copyToChannel: noop,
     };
-    const decodeAudioData = fn(() => {
+    const decodeAudioData = vi.fn(() => {
       calls.push('decode');
       decodingStarted.resolve();
 

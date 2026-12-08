@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, spyOn, type Mocked} from '@vitest/spy';
+import {vi, type Mocked} from 'vitest';
 import {Quote} from '@wireapp/protocol-messaging';
 
 import {Conversation} from '../../entity/conversation';
@@ -43,12 +43,12 @@ function buildQuotedMessageMiddleware(): readonly [
   {readonly eventService: Mocked<EventService>},
 ] {
   const eventService = {
-    loadEvent: fn((): never[] => {
+    loadEvent: vi.fn((): never[] => {
       return [];
     }),
-    loadEventsReplyingToMessage: fn(),
-    loadReplacingEvent: fn(),
-    replaceEvent: fn(),
+    loadEventsReplyingToMessage: vi.fn(),
+    loadReplacingEvent: vi.fn(),
+    replaceEvent: vi.fn(),
   } as unknown as Mocked<EventService>;
 
   return [new QuotedMessageMiddleware(eventService), {eventService}] as const;
@@ -94,7 +94,7 @@ describe('QuotedMessageMiddleware', () => {
     it('decorates event with the quote metadata if validation is successful', async () => {
       const [quotedMessageMiddleware, {eventService}] = buildQuotedMessageMiddleware();
       const quotedMessage = createMessageAddEvent();
-      spyOn(MessageHasher, 'validateHash').mockResolvedValue(true);
+      vi.spyOn(MessageHasher, 'validateHash').mockResolvedValue(true);
       eventService.loadEvent.mockResolvedValue(toSavedEvent(quotedMessage));
 
       const quote = new Quote({
@@ -151,7 +151,7 @@ describe('QuotedMessageMiddleware', () => {
       it('decorates multipart event with quote metadata if validation is successful', async () => {
         const [quotedMessageMiddleware, {eventService}] = buildQuotedMessageMiddleware();
         const quotedMessage = createMessageAddEvent();
-        spyOn(MessageHasher, 'validateHash').mockResolvedValue(true);
+        vi.spyOn(MessageHasher, 'validateHash').mockResolvedValue(true);
         eventService.loadEvent.mockResolvedValue(toSavedEvent(quotedMessage));
 
         const quote = new Quote({

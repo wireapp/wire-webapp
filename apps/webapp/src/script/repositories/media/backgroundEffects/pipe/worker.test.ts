@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, spyOn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import {defaultWorkerOpts} from './options';
 
@@ -72,13 +72,13 @@ describe('Background effects worker diagnostics', () => {
 
   it('keeps worker initialization failure details in console text and the error notification', async () => {
     const error = new Error('WebGL context creation failed');
-    const consoleError = fn<typeof console.error>();
+    const consoleError = vi.fn<typeof console.error>();
     consoleErrorObserver = consoleError;
     let postMessageSpy: Mock<typeof globalThis.postMessage> | undefined;
 
     try {
       const {promise: failureNotification, resolve: resolveFailureNotification} = Promise.withResolvers<unknown>();
-      postMessageSpy = spyOn(globalThis, 'postMessage').mockImplementation((message: unknown) => {
+      postMessageSpy = vi.spyOn(globalThis, 'postMessage').mockImplementation((message: unknown) => {
         resolveFailureNotification(message);
       });
 

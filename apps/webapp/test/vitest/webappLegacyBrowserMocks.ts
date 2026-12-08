@@ -20,7 +20,7 @@
 import {TextDecoder, TextEncoder} from 'node:util';
 import type {TextEncoderEncodeIntoResult} from 'node:util';
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import '../../src/script/util/test/mock/cryptoMock';
 import '../../src/script/util/test/mock/resizeObserver.mock';
@@ -68,36 +68,36 @@ Object.defineProperties(window, textEncodingProperties);
 window.z = {userPermission: {}};
 
 Object.defineProperty(window.URL, 'createObjectURL', {
-  value: fn(),
+  value: vi.fn(),
   writable: true,
 });
 
 Object.defineProperty(window.URL, 'revokeObjectURL', {
-  value: fn(),
+  value: vi.fn(),
   writable: true,
 });
 
 Object.defineProperty(window, 'scrollTo', {
-  value: fn(),
+  value: vi.fn(),
   writable: true,
 });
 
 Object.defineProperty(document, 'elementFromPoint', {
-  value: fn().mockReturnValue(null),
+  value: vi.fn().mockReturnValue(null),
   writable: true,
 });
 
 Object.defineProperty(window, 'matchMedia', {
-  value: fn((query: string) => {
+  value: vi.fn((query: string) => {
     return {
-      addEventListener: fn(),
-      addListener: fn(),
-      dispatchEvent: fn(),
+      addEventListener: vi.fn(),
+      addListener: vi.fn(),
+      dispatchEvent: vi.fn(),
       matches: true,
       media: query,
       onchange: null,
-      removeEventListener: fn(),
-      removeListener: fn(),
+      removeEventListener: vi.fn(),
+      removeListener: vi.fn(),
     };
   }),
   writable: true,
@@ -105,7 +105,7 @@ Object.defineProperty(window, 'matchMedia', {
 
 Object.defineProperty(window.navigator, 'mediaDevices', {
   value: {
-    enumerateDevices: fn().mockResolvedValue([
+    enumerateDevices: vi.fn().mockResolvedValue([
       {
         deviceId: '',
         groupId: '87ea57a1cef35b7614c579fa44c2e0417c7cf906f8eec46d1d783b94e9b5e5d0',
@@ -113,13 +113,13 @@ Object.defineProperty(window.navigator, 'mediaDevices', {
         label: '',
       },
     ]),
-    getUserMedia: fn().mockResolvedValue(undefined),
+    getUserMedia: vi.fn().mockResolvedValue(undefined),
   },
 });
 
 Object.defineProperty(window.navigator, 'permissions', {
   value: {
-    query: fn().mockResolvedValue(undefined),
+    query: vi.fn().mockResolvedValue(undefined),
   },
   writable: true,
 });
@@ -133,11 +133,11 @@ Object.defineProperty(window, 'Response', {
       this.responseString = responseString;
     }
 
-    json = fn(() => {
+    json = vi.fn(() => {
       return this.responseString !== undefined ? JSON.parse(this.responseString) : {};
     });
 
-    text = fn(() => {
+    text = vi.fn(() => {
       return this.responseString ?? '';
     });
   },

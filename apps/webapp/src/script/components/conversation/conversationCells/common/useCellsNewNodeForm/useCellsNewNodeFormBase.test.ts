@@ -20,7 +20,7 @@
 import {ChangeEvent, FormEvent, type MouseEvent} from 'react';
 import {act, renderHook} from '@testing-library/react';
 
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import {useCellsNewNodeFormBase} from './useCellsNewNodeFormBase';
 
@@ -41,10 +41,10 @@ describe('useCellsNewNodeFormBase', () => {
     nameRequired: 'cells.newItemMenuModalForm.nameRequired',
   };
   const createEvent = (): FormEvent<HTMLFormElement> => {
-    return {preventDefault: fn()} as unknown as FormEvent<HTMLFormElement>;
+    return {preventDefault: vi.fn()} as unknown as FormEvent<HTMLFormElement>;
   };
   const createNodeMock = (): CreateNodeMock => {
-    return fn<(name: string) => Promise<void>>().mockResolvedValue(undefined);
+    return vi.fn<(name: string) => Promise<void>>().mockResolvedValue(undefined);
   };
 
   type SetupResult = {
@@ -112,7 +112,7 @@ describe('useCellsNewNodeFormBase', () => {
   });
 
   it('trims input and applies normalizeNameForCreation before calling createNode', async () => {
-    const normalizeNameForCreation = fn((rawName: string) => {
+    const normalizeNameForCreation = vi.fn((rawName: string) => {
       return `${rawName}.normalized`;
     });
     const {result, createNode} = setup({normalizeNameForCreation});
@@ -130,7 +130,7 @@ describe('useCellsNewNodeFormBase', () => {
   });
 
   it('maps 409 failures to already-exists error', async () => {
-    const {result} = setup({createNode: fn().mockRejectedValueOnce({response: {status: 409}})});
+    const {result} = setup({createNode: vi.fn().mockRejectedValueOnce({response: {status: 409}})});
 
     act(() => {
       result.current.handleChange({currentTarget: {value: 'New item'}} as ChangeEvent<HTMLInputElement>);
@@ -144,7 +144,7 @@ describe('useCellsNewNodeFormBase', () => {
   });
 
   it('maps non-409 failures to generic error', async () => {
-    const {result} = setup({createNode: fn().mockRejectedValueOnce(new Error('network error'))});
+    const {result} = setup({createNode: vi.fn().mockRejectedValueOnce(new Error('network error'))});
 
     act(() => {
       result.current.handleChange({currentTarget: {value: 'New item'}} as ChangeEvent<HTMLInputElement>);

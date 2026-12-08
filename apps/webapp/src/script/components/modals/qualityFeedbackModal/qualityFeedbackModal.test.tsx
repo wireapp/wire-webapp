@@ -17,7 +17,7 @@
  *
  */
 
-import {restoreAllMocks, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import '../../../../../test/runnerFixtures/qualityFeedbackModal.mocks';
 
@@ -102,7 +102,7 @@ describe('QualityFeedbackModal', () => {
     } finally {
       cleanup();
       feedbackTestTimers.useRealTimers();
-      restoreAllMocks();
+      vi.restoreAllMocks();
       useCallAlertState.setState(useCallAlertState.getInitialState());
       userState.self(originalSelfUser);
       if (originalQualityFeedback === null) {
@@ -178,7 +178,7 @@ describe('QualityFeedbackModal', () => {
       useCallAlertState.getState().setConversationId(call.conversation.qualifiedId);
     });
 
-    spyOn(amplify, 'publish').mockReturnValue({
+    vi.spyOn(amplify, 'publish').mockReturnValue({
       eventKey: WebAppEvents.ANALYTICS.EVENT,
       type: EventName.CALLING.QUALITY_REVIEW,
       value: {
@@ -207,7 +207,7 @@ describe('QualityFeedbackModal', () => {
       useCallAlertState.getState().setConversationId(call.conversation.qualifiedId);
     });
 
-    spyOn(amplify, 'publish').mockReturnValue({
+    vi.spyOn(amplify, 'publish').mockReturnValue({
       eventKey: WebAppEvents.ANALYTICS.EVENT,
       type: EventName.CALLING.QUALITY_REVIEW,
       value: {

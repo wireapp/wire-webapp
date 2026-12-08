@@ -17,7 +17,7 @@
  *
  */
 
-import {restoreAllMocks, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
@@ -38,7 +38,7 @@ import {translateForTest} from '../../../util/test/translateForTest';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 
 describe('EventBuilder', () => {
-  afterEach(restoreAllMocks);
+  afterEach(vi.restoreAllMocks);
 
   let event_mapper: EventMapper = new EventMapper(undefined, translate);
   let conversation_et: Conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
@@ -77,7 +77,7 @@ describe('EventBuilder', () => {
   ])('preserves member-join timestamp fallback for $timestamp', options => {
     const {timestamp, expectedMilliseconds} = options;
     const conversation = new Conversation('conversation-id', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
-    spyOn(conversation, 'getLastKnownTimestamp').mockReturnValue(100);
+    vi.spyOn(conversation, 'getLastKnownTimestamp').mockReturnValue(100);
 
     const event = EventBuilder.buildMemberJoin(conversation, {id: 'sender-id', domain: ''}, [], timestamp);
 

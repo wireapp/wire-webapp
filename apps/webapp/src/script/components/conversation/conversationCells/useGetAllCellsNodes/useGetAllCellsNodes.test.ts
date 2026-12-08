@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mocked} from '@vitest/spy';
+import {vi, type Mocked} from 'vitest';
 import {act, renderHook, waitFor} from '@testing-library/react';
 import {RestNode, RestNodeCollection} from 'cells-sdk-ts';
 
@@ -43,11 +43,11 @@ function createRestNode(name: string, uuid = name): RestNode {
 }
 
 function createFakeCellsRepository(result: Partial<RestNodeCollection> = {}): FakeCellsRepository {
-  return {getAllNodes: fn().mockResolvedValue({Nodes: [], ...result})};
+  return {getAllNodes: vi.fn().mockResolvedValue({Nodes: [], ...result})};
 }
 
 function createFakeUserRepository(): FakeUserRepository {
-  return {getUsersById: fn().mockResolvedValue([])};
+  return {getUsersById: vi.fn().mockResolvedValue([])};
 }
 
 function createDeferred<T>(): PromiseWithResolvers<T> {
@@ -104,7 +104,7 @@ describe('useGetAllCellsNodes', () => {
 
   it('does not write to the store when disabled mid-flight', async () => {
     const fetch = createDeferred<RestNodeCollection>();
-    const cellsRepository = {getAllNodes: fn().mockReturnValue(fetch.promise)} as FakeCellsRepository;
+    const cellsRepository = {getAllNodes: vi.fn().mockReturnValue(fetch.promise)} as FakeCellsRepository;
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
     const {rerender} = renderGetAllNodesHook({cellsRepository, fireAndForgetInvoker});
@@ -130,7 +130,8 @@ describe('useGetAllCellsNodes', () => {
     useCellsStore.getState().setStatus('idle');
     useCellsStore.getState().setError(null);
     const cellsRepository = {
-      getAllNodes: fn()
+      getAllNodes: vi
+        .fn()
         .mockResolvedValueOnce({Nodes: [createRestNode('moved-file.txt')]})
         .mockRejectedValueOnce(new Error('Refresh failed')),
     } as FakeCellsRepository;
@@ -222,7 +223,7 @@ describe('useGetAllCellsNodes', () => {
     const firstFetch = createDeferred<RestNodeCollection>();
     const secondFetch = createDeferred<RestNodeCollection>();
     const cellsRepository = {
-      getAllNodes: fn().mockReturnValueOnce(firstFetch.promise).mockReturnValueOnce(secondFetch.promise),
+      getAllNodes: vi.fn().mockReturnValueOnce(firstFetch.promise).mockReturnValueOnce(secondFetch.promise),
     } as FakeCellsRepository;
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 

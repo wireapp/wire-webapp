@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 import {task} from 'true-myth';
 
 import type {MeetingsRepository} from '../../repositories/meetings/meetingsRepository';
@@ -42,7 +42,7 @@ describe('loadMeetingsList', () => {
   };
 
   it('returns an empty list after a successful response with no meetings', async () => {
-    const getMeetingsList = fn().mockReturnValue(task.resolve([]));
+    const getMeetingsList = vi.fn().mockReturnValue(task.resolve([]));
     const result = await loadMeetingsList(createRepository(getMeetingsList));
 
     expect(getMeetingsList).toHaveBeenCalledTimes(1);
@@ -50,7 +50,7 @@ describe('loadMeetingsList', () => {
   });
 
   it('maps successful API meetings to meeting series', async () => {
-    const getMeetingsList = fn().mockReturnValue(task.resolve([apiMeeting]));
+    const getMeetingsList = vi.fn().mockReturnValue(task.resolve([apiMeeting]));
     const result = await loadMeetingsList(createRepository(getMeetingsList));
 
     expect(result.meetingSeries).toHaveLength(1);
@@ -61,14 +61,14 @@ describe('loadMeetingsList', () => {
   });
 
   it('fails closed when the meetings list request fails', async () => {
-    const getMeetingsList = fn().mockReturnValue(task.reject(new Error('schema')));
+    const getMeetingsList = vi.fn().mockReturnValue(task.reject(new Error('schema')));
     const result = await loadMeetingsList(createRepository(getMeetingsList));
 
     expect(result).toEqual({meetingSeries: [], hasLoadError: true});
   });
 
   it('drops invalid meetings from a successful response without failing the load', async () => {
-    const getMeetingsList = fn().mockReturnValue(
+    const getMeetingsList = vi.fn().mockReturnValue(
       task.resolve([
         apiMeeting,
         {

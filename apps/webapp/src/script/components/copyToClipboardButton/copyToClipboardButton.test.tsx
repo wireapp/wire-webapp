@@ -18,8 +18,7 @@
  */
 
 import {act, cleanup, fireEvent, render} from '@testing-library/react';
-import {fn, resetAllMocks, restoreAllMocks} from '@vitest/spy';
-import type {Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import '../../../../test/runnerFixtures/copyToClipboardButton.mocks';
 
@@ -38,10 +37,10 @@ describe('CopyToClipboardButton', () => {
   const textToCopy = 'some text';
   const displayText = 'Copy to Clipboard';
   const copySuccessText = 'Copied!';
-  const onCopySuccess = fn();
+  const onCopySuccess = vi.fn();
 
   beforeEach(() => {
-    resetAllMocks();
+    vi.resetAllMocks();
     copyTextMock.mockResolvedValue(undefined);
     testTimerApi.useFakeTimers();
   });
@@ -51,7 +50,7 @@ describe('CopyToClipboardButton', () => {
     act(() => {
       testTimerApi.runOnlyPendingTimers();
     });
-    restoreAllMocks();
+    vi.restoreAllMocks();
     testTimerApi.useRealTimers();
   });
 

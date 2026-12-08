@@ -18,7 +18,7 @@
  */
 
 import {render, screen} from '@testing-library/react';
-import {fn, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {container} from 'tsyringe';
 
 import {ClientRepository} from '../../../../repositories/client/clientRepository';
@@ -52,9 +52,9 @@ function withTeamCreationEnabled(testFunction: TestFunction): IsolatedTestFuncti
     const teamState = container.resolve(TeamState);
     const originalVersion = core.backendFeatures.version;
     core.backendFeatures.version = 7;
-    const isInTeamSpy = spyOn(teamState, 'isInTeam').mockReturnValue(false);
+    const isInTeamSpy = vi.spyOn(teamState, 'isInTeam').mockReturnValue(false);
     const realConfig = Config.getConfig();
-    const configSpy = spyOn(Config, 'getConfig').mockReturnValue({
+    const configSpy = vi.spyOn(Config, 'getConfig').mockReturnValue({
       ...realConfig,
       FEATURE: {...realConfig.FEATURE, ENABLE_TEAM_CREATION: true},
       MIN_TEAM_CREATION_SUPPORTED_API_VERSION: 7,
@@ -75,11 +75,11 @@ function renderAccountPreferences(selfUser: User): ReturnType<typeof render> {
     withTheme(
       <AccountPreferences
         appLockRepository={{} as unknown as AppLockRepository}
-        importFile={fn()}
+        importFile={vi.fn()}
         clientRepository={{} as unknown as ClientRepository}
-        conversationRepository={{leaveGuestRoom: fn()} as unknown as ConversationRepository}
+        conversationRepository={{leaveGuestRoom: vi.fn()} as unknown as ConversationRepository}
         propertiesRepository={{} as unknown as PropertiesRepository}
-        switchContent={fn()}
+        switchContent={vi.fn()}
         userRepository={{} as unknown as UserRepository}
         selfUser={selfUser}
       />,

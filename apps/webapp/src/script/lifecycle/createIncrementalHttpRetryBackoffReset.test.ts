@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 import assert from 'assert';
 
 import {APIClient} from '../service/apiClientSingleton';
@@ -39,20 +39,20 @@ type ConfigureIncrementalHttpRetryBackoffResetDependenciesForTest = {
 function createConfigureIncrementalHttpRetryBackoffResetDependenciesForTest(): ConfigureIncrementalHttpRetryBackoffResetDependenciesForTest {
   const applicationSignalListeners: ListenerMap = new Map();
   const runtimeSignalListeners: ListenerMap = new Map();
-  const resetIncrementalRetryBackoff = fn();
+  const resetIncrementalRetryBackoff = vi.fn();
   const apiClient = {
     resetIncrementalRetryBackoff,
   } as unknown as APIClient;
-  const subscribeToApplicationSignal = fn((signalName: 'visibilitychange', listener: () => void) => {
+  const subscribeToApplicationSignal = vi.fn((signalName: 'visibilitychange', listener: () => void) => {
     applicationSignalListeners.set(signalName, listener);
   });
-  const unsubscribeFromApplicationSignal = fn((signalName: 'visibilitychange', _: () => void) => {
+  const unsubscribeFromApplicationSignal = vi.fn((signalName: 'visibilitychange', _: () => void) => {
     applicationSignalListeners.delete(signalName);
   });
-  const subscribeToRuntimeSignal = fn((signalName: 'focus' | 'online' | 'unload', listener: () => void) => {
+  const subscribeToRuntimeSignal = vi.fn((signalName: 'focus' | 'online' | 'unload', listener: () => void) => {
     runtimeSignalListeners.set(signalName, listener);
   });
-  const unsubscribeFromRuntimeSignal = fn((signalName: 'focus' | 'online', _: () => void) => {
+  const unsubscribeFromRuntimeSignal = vi.fn((signalName: 'focus' | 'online', _: () => void) => {
     runtimeSignalListeners.delete(signalName);
   });
 

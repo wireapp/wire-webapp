@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {fireEvent, render} from '@testing-library/react';
 
 import {
@@ -37,7 +37,7 @@ describe('TextMessageRenderer', () => {
   );
 
   it('renders a text message', () => {
-    const onClickElement = fn();
+    const onClickElement = vi.fn();
     const txtMsg = 'simple message';
     const {getByText} = render(<TextMessageRenderer text={txtMsg} onMessageClick={onClickElement} isFocusable />);
     const txtMsgElement = getByText(txtMsg);
@@ -51,7 +51,7 @@ describe('TextMessageRenderer', () => {
   });
 
   it('renders and trigger click/keydown event of mention message correcly', () => {
-    const onClickElement = fn();
+    const onClickElement = vi.fn();
     const text = `<div class="message-mention" role="buttton" data-uie-name="label-other-mention" data-user-id="1fc1e32d-084b-49be-a392-85377f7208f3" data-user-domain="staging.zinfra.io"><span class="mention-at-sign">@</span>jj</div> yes it is`;
     const {getByTestId} = render(<TextMessageRenderer text={text} onMessageClick={onClickElement} isFocusable />);
     const mention = getByTestId('label-other-mention');
@@ -63,7 +63,7 @@ describe('TextMessageRenderer', () => {
   });
 
   it('renders a link message and should trigger click/keydown event', () => {
-    const onClickElement = fn();
+    const onClickElement = vi.fn();
 
     const linkTxt = 'this is a link';
     const text = `<a href="https://link.com" target="_blank" rel="nofollow noopener noreferrer" data-md-link="true" data-uie-name="markdown-link">${linkTxt}</a>`;
@@ -80,7 +80,7 @@ describe('TextMessageRenderer', () => {
   });
 
   it('should not trigger a key event if the message is not focused', () => {
-    const onClickElement = fn();
+    const onClickElement = vi.fn();
 
     const linkTxt = 'this is a link';
     const text = `<a href="https://link.com" target="_blank" rel="nofollow noopener noreferrer" data-md-link="true" data-uie-name="markdown-link">${linkTxt}</a>`;
@@ -94,12 +94,12 @@ describe('TextMessageRenderer', () => {
   });
 
   it('collapses long text when asked to', () => {
-    const onClickElement = fn();
+    const onClickElement = vi.fn();
 
     const text = 'this is a link<br>multiline text';
 
-    const clientHeightGetter = spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(100);
-    const scrollHeightGetter = spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(200);
+    const clientHeightGetter = vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(100);
+    const scrollHeightGetter = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(200);
 
     try {
       const {getByText} = render(

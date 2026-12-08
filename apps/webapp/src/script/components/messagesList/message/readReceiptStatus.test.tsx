@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {fireEvent, render} from '@testing-library/react';
 import ko from 'knockout';
 
@@ -66,7 +66,7 @@ describe('ReadReceiptStatus', () => {
 
   describe('1to1 conversation', () => {
     it('has no click handler', () => {
-      const onClickDetailsSpy = fn();
+      const onClickDetailsSpy = vi.fn();
       const readReceiptTime = new Date().toISOString();
       const props = {
         isMessageFocused: true,

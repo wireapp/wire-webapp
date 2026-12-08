@@ -16,7 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 import {RichTextPlugin} from '@lexical/react/LexicalRichTextPlugin';
 import {ContentEditable} from '@lexical/react/LexicalContentEditable';
 import {LexicalComposer} from '@lexical/react/LexicalComposer';
@@ -97,7 +97,7 @@ function withDefaultFeatureConfiguration(testFunction: SendPluginTestFunction): 
 }
 
 function renderSendPlugin(): Result<SendPluginTestFixture, Error> {
-  const onSend = fn<(...mockArguments: []) => void>();
+  const onSend = vi.fn<(...mockArguments: []) => void>();
   let capturedEditor: Maybe<LexicalEditor> = Maybe.nothing();
 
   function captureEditor(editor: LexicalEditor): void {

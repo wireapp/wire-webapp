@@ -18,7 +18,7 @@
  */
 
 import {act, render} from '@testing-library/react';
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {noop} from 'noop-esm';
 
 import type {IntegrationRepository} from '../../../../repositories/integration/integrationRepository';
@@ -43,7 +43,7 @@ describe('ServicesTab', () => {
     testTimerApi.useFakeTimers();
     try {
       const searchError = new Error('Service search failed');
-      const searchForServices = fn().mockRejectedValue(searchError);
+      const searchForServices = vi.fn().mockRejectedValue(searchError);
       const integrationRepository = {
         services() {
           return [];

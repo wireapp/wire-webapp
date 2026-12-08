@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {Asset} from '../repositories/entity/message/asset';
 
 import {getMessageAriaLabel} from './conversationMessages';
@@ -29,14 +29,14 @@ describe('Conversation messages', () => {
         {
           file_name: 'document.pdf',
           file_type: 'application/pdf',
-          isAudio: fn(),
-          isButton: fn(),
-          isDownloadable: fn(),
-          isFile: fn().mockReturnValue(true),
-          isImage: fn(),
-          isLocation: fn(),
-          isText: fn(),
-          isVideo: fn(),
+          isAudio: vi.fn(),
+          isButton: vi.fn(),
+          isDownloadable: vi.fn(),
+          isFile: vi.fn().mockReturnValue(true),
+          isImage: vi.fn(),
+          isLocation: vi.fn(),
+          isText: vi.fn(),
+          isVideo: vi.fn(),
           key: '',
           size: '',
           text: '',
@@ -59,14 +59,14 @@ describe('Conversation messages', () => {
         {
           file_name: 'file_example_MP3_700KB.mp3',
           file_type: 'audio/mpeg',
-          isAudio: fn().mockReturnValue(true),
-          isButton: fn(),
-          isDownloadable: fn(),
-          isFile: fn(),
-          isImage: fn(),
-          isLocation: fn(),
-          isText: fn(),
-          isVideo: fn(),
+          isAudio: vi.fn().mockReturnValue(true),
+          isButton: vi.fn(),
+          isDownloadable: vi.fn(),
+          isFile: vi.fn(),
+          isImage: vi.fn(),
+          isLocation: vi.fn(),
+          isText: vi.fn(),
+          isVideo: vi.fn(),
           key: '',
           size: '',
           text: '',
@@ -88,14 +88,14 @@ describe('Conversation messages', () => {
         {
           file_name: '',
           file_type: '',
-          isAudio: fn(),
-          isButton: fn(),
-          isDownloadable: fn(),
-          isFile: fn(),
-          isImage: fn(),
-          isLocation: fn(),
-          isText: fn().mockReturnValue(true),
-          isVideo: fn(),
+          isAudio: vi.fn(),
+          isButton: vi.fn(),
+          isDownloadable: vi.fn(),
+          isFile: vi.fn(),
+          isImage: vi.fn(),
+          isLocation: vi.fn(),
+          isText: vi.fn().mockReturnValue(true),
+          isVideo: vi.fn(),
           key: '',
           size: '',
           text: 'Hello, this is a text message',

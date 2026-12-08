@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import {asyncNoop} from 'noop-esm';
@@ -57,18 +57,18 @@ type MigrationGateCase = {
 };
 
 type MigrationFlowTestDependencies = MLSMigrationFlowDependencies & {
-  readonly registerTask: ReturnType<typeof fn<MLSMigrationFlowDependencies['registerTask']>>;
+  readonly registerTask: ReturnType<typeof vi.fn<MLSMigrationFlowDependencies['registerTask']>>;
 };
 
 function createMigrationFlowDependencies(): MigrationFlowTestDependencies {
   return {
-    isMLSSupportedByEnvironment: fn(async (): Promise<boolean> => {
+    isMLSSupportedByEnvironment: vi.fn(async (): Promise<boolean> => {
       return true;
     }),
-    registerTask: fn<MLSMigrationFlowDependencies['registerTask']>(asyncNoop),
-    initialiseMigrationOfProteusConversations: fn(asyncNoop),
-    joinUnestablishedMixedConversations: fn(asyncNoop),
-    finaliseMigrationOfMixedConversations: fn(asyncNoop),
+    registerTask: vi.fn<MLSMigrationFlowDependencies['registerTask']>(asyncNoop),
+    initialiseMigrationOfProteusConversations: vi.fn(asyncNoop),
+    joinUnestablishedMixedConversations: vi.fn(asyncNoop),
+    finaliseMigrationOfMixedConversations: vi.fn(asyncNoop),
   };
 }
 
@@ -128,10 +128,10 @@ describe('initialiseMLSMigrationFlow', () => {
     const selfTeamGroupConversations = [ownTeamProteusConversation, ownTeamMixedConversation];
     const allGroupConversations = [...selfTeamGroupConversations, otherTeamMixedConversation, noTeamMixedConversation];
     const conversationRepository = {
-      getAllTeamGroupConversations: fn(() => {
+      getAllTeamGroupConversations: vi.fn(() => {
         return selfTeamGroupConversations;
       }),
-      getAllGroupConversations: fn(() => {
+      getAllGroupConversations: vi.fn(() => {
         return allGroupConversations;
       }),
     };
@@ -143,7 +143,7 @@ describe('initialiseMLSMigrationFlow', () => {
       getTeamMLSMigrationStatus: () => {
         return MLSMigrationStatus.ONGOING;
       },
-      refreshAllKnownUsers: fn(asyncNoop),
+      refreshAllKnownUsers: vi.fn(asyncNoop),
       dependencies,
     });
 
@@ -193,7 +193,7 @@ describe('initialiseMLSMigrationFlow', () => {
       getTeamMLSMigrationStatus: () => {
         return MLSMigrationStatus.ONGOING;
       },
-      refreshAllKnownUsers: fn(asyncNoop),
+      refreshAllKnownUsers: vi.fn(asyncNoop),
       dependencies,
     });
 
@@ -234,10 +234,10 @@ describe('initialiseMLSMigrationFlow', () => {
     const otherTeamMixedConversation = createGroupConversation('other-team', CONVERSATION_PROTOCOL.MIXED);
     const allGroupConversations = [otherTeamMixedConversation];
     const conversationRepository = {
-      getAllTeamGroupConversations: fn(() => {
+      getAllTeamGroupConversations: vi.fn(() => {
         return [];
       }),
-      getAllGroupConversations: fn(() => {
+      getAllGroupConversations: vi.fn(() => {
         return allGroupConversations;
       }),
     };
@@ -249,7 +249,7 @@ describe('initialiseMLSMigrationFlow', () => {
       getTeamMLSMigrationStatus: () => {
         return MLSMigrationStatus.ONGOING;
       },
-      refreshAllKnownUsers: fn(asyncNoop),
+      refreshAllKnownUsers: vi.fn(asyncNoop),
       dependencies,
     });
 
@@ -267,16 +267,16 @@ describe('initialiseMLSMigrationFlow', () => {
     async gate => {
       const {selfUser, environmentSupportsMLS, migrationStatus} = gate;
       const conversationRepository = {
-        getAllTeamGroupConversations: fn(() => {
+        getAllTeamGroupConversations: vi.fn(() => {
           return [];
         }),
-        getAllGroupConversations: fn(() => {
+        getAllGroupConversations: vi.fn(() => {
           return [];
         }),
       };
       const dependencies: MLSMigrationFlowDependencies = {
         ...createMigrationFlowDependencies(),
-        isMLSSupportedByEnvironment: fn(async (): Promise<boolean> => {
+        isMLSSupportedByEnvironment: vi.fn(async (): Promise<boolean> => {
           return environmentSupportsMLS;
         }),
       };
@@ -287,7 +287,7 @@ describe('initialiseMLSMigrationFlow', () => {
         getTeamMLSMigrationStatus: () => {
           return migrationStatus;
         },
-        refreshAllKnownUsers: fn(asyncNoop),
+        refreshAllKnownUsers: vi.fn(asyncNoop),
         dependencies,
       });
 

@@ -17,7 +17,7 @@
  *
  */
 
-import {clearAllMocks, fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
@@ -38,7 +38,7 @@ function createPriorityQueue(options: Partial<Config> = {}): PriorityQueue {
 
 describe('PriorityQueue', () => {
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
   });
 
   let queue: PriorityQueue;
@@ -180,7 +180,7 @@ describe('PriorityQueue', () => {
     });
 
     it('does not retry execution with maxRetries set to 0', async () => {
-      const task = fn().mockReturnValue(Promise.reject(new Error('nope')));
+      const task = vi.fn().mockReturnValue(Promise.reject(new Error('nope')));
 
       queue = createPriorityQueue({maxRetries: 0});
       try {
@@ -192,7 +192,7 @@ describe('PriorityQueue', () => {
     });
 
     it('does retry execution with maxRetries set to 1', async () => {
-      const task = fn().mockReturnValue(Promise.reject(new Error('nope')));
+      const task = vi.fn().mockReturnValue(Promise.reject(new Error('nope')));
 
       queue = createPriorityQueue({maxRetries: 1});
       try {
@@ -215,7 +215,7 @@ describe('PriorityQueue', () => {
       const secondRequest = queue.add(() => {
         return requestCompletion;
       }, Priority.LOW);
-      const deletedRequest = fn(() => {
+      const deletedRequest = vi.fn(() => {
         return requestCompletion;
       });
       const deletedRequestPromise = queue.add(deletedRequest, Priority.LOW, 'delete-me');
@@ -249,7 +249,7 @@ describe('PriorityQueue', () => {
       const runningRequest = queue.add(() => {
         return requestCompletion;
       });
-      const queuedRequest = fn(() => {
+      const queuedRequest = vi.fn(() => {
         return requestCompletion;
       });
       const queuedRequestPromises = [queue.add(queuedRequest), queue.add(queuedRequest)];

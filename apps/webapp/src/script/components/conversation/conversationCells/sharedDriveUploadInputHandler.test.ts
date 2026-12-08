@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mock, type MockedFunction} from '@vitest/spy';
+import {vi, type Mock, type MockedFunction} from 'vitest';
 import type {ChangeEvent} from 'react';
 
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
@@ -45,15 +45,15 @@ type CreateDependenciesResult = {
 };
 function createDependencies(): CreateDependenciesResult {
   const fireAndForgetInvoker: FireAndForgetInvoker = {
-    fireAndForget: fn(),
-    waitUntilAllSettled: fn().mockResolvedValue(undefined),
+    fireAndForget: vi.fn(),
+    waitUntilAllSettled: vi.fn().mockResolvedValue(undefined),
   };
   const sharedDriveUploadController = {
-    upload: fn().mockResolvedValue(undefined),
+    upload: vi.fn().mockResolvedValue(undefined),
   } as unknown as SharedDriveUploadController;
-  const onRefresh = fn();
+  const onRefresh = vi.fn();
 
-  const onReject = fn();
+  const onReject = vi.fn();
 
   return {
     fireAndForgetInvoker,
@@ -64,7 +64,7 @@ function createDependencies(): CreateDependenciesResult {
     isUploadFilesEnabled: true,
     isInRecycleBin: false,
     maxFileSize: 100,
-    isAcceptedFile: fn((_: File) => {
+    isAcceptedFile: vi.fn((_: File) => {
       return true;
     }),
   };

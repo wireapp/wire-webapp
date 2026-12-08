@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {noop} from 'noop-esm';
 
@@ -25,7 +25,7 @@ import {WebGLRenderer} from './renderer';
 
 describe('WebGL failure diagnostics', () => {
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it.each([
@@ -39,23 +39,23 @@ describe('WebGL failure diagnostics', () => {
   ])('keeps $message details in console text and attributes', options => {
     const {shaderCompiled, message, attribute, failure} = options;
     const diagnosticMessage = 'Graphics driver diagnostic';
-    const consoleError = spyOn(console, 'error');
+    const consoleError = vi.spyOn(console, 'error');
     const graphicsContext = {
-      createShader: fn().mockReturnValue({}),
+      createShader: vi.fn().mockReturnValue({}),
       shaderSource: noop,
       compileShader: noop,
-      getShaderParameter: fn().mockReturnValue(shaderCompiled),
-      getShaderInfoLog: fn().mockReturnValue(diagnosticMessage),
+      getShaderParameter: vi.fn().mockReturnValue(shaderCompiled),
+      getShaderInfoLog: vi.fn().mockReturnValue(diagnosticMessage),
       deleteShader: noop,
-      createProgram: fn().mockReturnValue({}),
+      createProgram: vi.fn().mockReturnValue({}),
       attachShader: noop,
       linkProgram: noop,
-      getProgramParameter: fn().mockReturnValue(false),
-      getProgramInfoLog: fn().mockReturnValue(diagnosticMessage),
+      getProgramParameter: vi.fn().mockReturnValue(false),
+      getProgramInfoLog: vi.fn().mockReturnValue(diagnosticMessage),
       deleteProgram: noop,
     };
     const canvas = {
-      getContext: fn().mockReturnValue(graphicsContext),
+      getContext: vi.fn().mockReturnValue(graphicsContext),
     } as unknown as OffscreenCanvas;
 
     expect(() => {

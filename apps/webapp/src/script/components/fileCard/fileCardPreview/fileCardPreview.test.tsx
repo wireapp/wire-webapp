@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {
   toBeDisabled,
   toBeInTheDocument,
@@ -40,7 +40,7 @@ expect.extend({
 
 describe('FileCard.Preview', () => {
   it('runs the caller action through an accessible native button', async () => {
-    const onClick = fn();
+    const onClick = vi.fn();
     render(<FileCard.Preview src="preview.png" aria-label="Download report.pdf" onClick={onClick} />);
 
     await userEvent.click(screen.getByRole('button', {name: 'Download report.pdf'}));
@@ -50,7 +50,7 @@ describe('FileCard.Preview', () => {
   });
 
   it('supports keyboard activation without forcing dialog behavior', async () => {
-    const onClick = fn();
+    const onClick = vi.fn();
     render(<FileCard.Preview src="preview.png" aria-label="Download report.pdf" onClick={onClick} />);
 
     await userEvent.tab();
@@ -61,7 +61,7 @@ describe('FileCard.Preview', () => {
   });
 
   it('preserves dialog metadata and disabled state supplied by the caller', async () => {
-    const onClick = fn();
+    const onClick = vi.fn();
     render(
       <FileCard.Preview
         src="preview.png"
@@ -85,7 +85,7 @@ describe('FileCard.Preview', () => {
   });
 
   it('allows the caller to control image visibility and provide a loading overlay', () => {
-    const onImageLoad = fn();
+    const onImageLoad = vi.fn();
     const {rerender} = render(
       <FileCard.Preview src="preview.png" aria-label="Open report.pdf" imageVisible={false} onImageLoad={onImageLoad}>
         <span role="status">Loading preview</span>
@@ -104,7 +104,7 @@ describe('FileCard.Preview', () => {
   });
 
   it('reports image errors without choosing a feature-specific fallback', () => {
-    const onImageError = fn();
+    const onImageError = vi.fn();
     render(<FileCard.Preview src="broken.png" aria-label="Download report.pdf" onImageError={onImageError} />);
 
     fireEvent.error(screen.getByRole('presentation'));

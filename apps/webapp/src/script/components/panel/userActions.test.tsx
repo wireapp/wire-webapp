@@ -18,7 +18,7 @@
  */
 
 import {act, fireEvent, render, type RenderResult} from '@testing-library/react';
-import {clearAllMocks, fn, restoreAllMocks, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {ConnectionStatus} from '../../apiClient/connection/connectionStatus';
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
@@ -51,10 +51,10 @@ import {ActionIdentifier, Actions, UserActions} from './userActions';
 import {SidebarTabs, useSidebarStore} from '../../page/leftSidebar/panels/conversations/useSidebarStore';
 
 const actionsViewModel = {
-  open1to1Conversation: fn(),
-  getOrCreate1to1Conversation: fn(),
-  sendConnectionRequest: fn(),
-  saveConversation: fn(),
+  open1to1Conversation: vi.fn(),
+  getOrCreate1to1Conversation: vi.fn(),
+  sendConnectionRequest: vi.fn(),
+  saveConversation: vi.fn(),
 } as unknown as ActionsViewModel;
 
 const getAllActions = (queryFunction: (id: string) => HTMLElement | null): HTMLElement[] => {
@@ -92,15 +92,15 @@ describe('UserActions', () => {
       userState.self(initialSelfUser);
       useSidebarStore.setState({setCurrentTab: initialSetCurrentTab});
     });
-    restoreAllMocks();
-    clearAllMocks();
+    vi.restoreAllMocks();
+    vi.clearAllMocks();
   });
 
   it('generates actions for self user profile', () => {
     const user = new User('', '', translateForTest);
     user.isMe = true;
     const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
-    spyOn(conversation, 'isGroup').mockImplementation(
+    vi.spyOn(conversation, 'isGroup').mockImplementation(
       ko.pureComputed(() => {
         return true;
       }),
@@ -166,19 +166,19 @@ describe('UserActions', () => {
     const selfUser = new User('', '', translateForTest);
     selfUser.teamId = 'teamId2';
 
-    spyOn(user, 'isAvailable').mockImplementation(
+    vi.spyOn(user, 'isAvailable').mockImplementation(
       ko.pureComputed(() => {
         return true;
       }),
     );
     const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
     conversation.connection(connection);
-    spyOn(conversation, 'isGroup').mockImplementation(
+    vi.spyOn(conversation, 'isGroup').mockImplementation(
       ko.pureComputed(() => {
         return true;
       }),
     );
-    spyOn(conversation, 'participating_user_ids').mockImplementation(
+    vi.spyOn(conversation, 'participating_user_ids').mockImplementation(
       ko.observableArray([new User('', '', translateForTest)]),
     );
     user.connection()?.status(ConnectionStatus.ACCEPTED);
@@ -223,7 +223,7 @@ describe('UserActions', () => {
     const selfUser = new User('', '', translateForTest);
     selfUser.teamId = 'teamId2';
 
-    spyOn(user, 'isAvailable').mockImplementation(
+    vi.spyOn(user, 'isAvailable').mockImplementation(
       ko.pureComputed(() => {
         return true;
       }),
@@ -232,7 +232,7 @@ describe('UserActions', () => {
     conversation.type(CONVERSATION_TYPE.ONE_TO_ONE);
     conversation.connection(connection);
 
-    spyOn(conversation, 'participating_user_ids').mockImplementation(
+    vi.spyOn(conversation, 'participating_user_ids').mockImplementation(
       ko.observableArray([new User('', '', translateForTest)]),
     );
     user.connection()?.status(ConnectionStatus.BLOCKED);
@@ -277,7 +277,7 @@ describe('UserActions', () => {
 
     userState.self(selfUser);
 
-    spyOn(user, 'isAvailable').mockImplementation(
+    vi.spyOn(user, 'isAvailable').mockImplementation(
       ko.pureComputed(() => {
         return true;
       }),
@@ -325,7 +325,7 @@ describe('UserActions', () => {
 
     userState.self(selfUser);
 
-    spyOn(user, 'isAvailable').mockImplementation(
+    vi.spyOn(user, 'isAvailable').mockImplementation(
       ko.pureComputed(() => {
         return true;
       }),
@@ -349,7 +349,7 @@ describe('UserActions', () => {
       user,
     };
 
-    spyOn(actionsViewModel, 'getOrCreate1to1Conversation').mockRejectedValueOnce(
+    vi.spyOn(actionsViewModel, 'getOrCreate1to1Conversation').mockRejectedValueOnce(
       new ClientMLSError(ClientMLSErrorLabel.NO_KEY_PACKAGES_AVAILABLE),
     );
 
@@ -384,13 +384,13 @@ describe('UserActions', () => {
 
     userState.self(selfUser);
 
-    spyOn(user, 'isAvailable').mockImplementation(
+    vi.spyOn(user, 'isAvailable').mockImplementation(
       ko.pureComputed(() => {
         return true;
       }),
     );
     const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
-    spyOn(conversation, 'participating_user_ids').mockImplementation(ko.observableArray([user]));
+    vi.spyOn(conversation, 'participating_user_ids').mockImplementation(ko.observableArray([user]));
 
     const one2oneConversation = new Conversation('123', 'domain', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
     one2oneConversation.type(CONVERSATION_TYPE.ONE_TO_ONE);
@@ -429,12 +429,12 @@ describe('UserActions', () => {
   it('only generates remove participant action for an unavailable user', () => {
     const user = new User('', '', translateForTest);
     const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
-    spyOn(conversation, 'isGroup').mockImplementation(
+    vi.spyOn(conversation, 'isGroup').mockImplementation(
       ko.pureComputed(() => {
         return true;
       }),
     );
-    spyOn(conversation, 'participating_user_ids').mockImplementation(
+    vi.spyOn(conversation, 'participating_user_ids').mockImplementation(
       ko.observableArray([new User('', '', translateForTest)]),
     );
     user.connection()?.status(ConnectionStatus.ACCEPTED);
@@ -467,7 +467,7 @@ describe('UserActions', () => {
     user.connection(connection);
     conversation.connection(connection);
     user.connection()?.status(ConnectionStatus.UNKNOWN);
-    spyOn(user, 'isAvailable').mockImplementation(
+    vi.spyOn(user, 'isAvailable').mockImplementation(
       ko.pureComputed(() => {
         return true;
       }),
@@ -506,7 +506,7 @@ describe('UserActions', () => {
       const user = new User('', '', translateForTest);
       user.teamId = team.id;
       user.isPendingOnboarding(true);
-      spyOn(user, 'isAvailable').mockImplementation(
+      vi.spyOn(user, 'isAvailable').mockImplementation(
         ko.pureComputed(() => {
           return true;
         }),
@@ -580,7 +580,7 @@ describe('UserActions', () => {
     user.connection(connection);
     conversation.connection(connection);
     user.connection()?.status(ConnectionStatus.UNKNOWN);
-    spyOn(user, 'isAvailable').mockImplementation(
+    vi.spyOn(user, 'isAvailable').mockImplementation(
       ko.pureComputed(() => {
         return true;
       }),
@@ -615,7 +615,7 @@ describe('UserActions', () => {
     const connection = new ConnectionEntity();
     user.connection(connection);
     user.connection()?.status(ConnectionStatus.UNKNOWN);
-    spyOn(user, 'isAvailable').mockImplementation(
+    vi.spyOn(user, 'isAvailable').mockImplementation(
       ko.pureComputed(() => {
         return true;
       }),
@@ -624,13 +624,13 @@ describe('UserActions', () => {
     const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
     const selfUser = new User('', '', translateForTest);
     const originalSetCurrentTab = useSidebarStore.getState().setCurrentTab;
-    const setCurrentTab = fn();
+    const setCurrentTab = vi.fn();
     useSidebarStore.setState({setCurrentTab});
-    const sendConnectionRequest = spyOn(actionsViewModel, 'sendConnectionRequest').mockResolvedValue({
+    const sendConnectionRequest = vi.spyOn(actionsViewModel, 'sendConnectionRequest').mockResolvedValue({
       connectionStatus: ConnectionStatus.SENT,
       conversationId: {id: 'conversation-id', domain: ''},
     });
-    const saveConversation = spyOn(actionsViewModel, 'saveConversation').mockResolvedValue(conversation);
+    const saveConversation = vi.spyOn(actionsViewModel, 'saveConversation').mockResolvedValue(conversation);
 
     const {getByTestId} = renderWithRootProvider(
       <UserActions
@@ -664,7 +664,7 @@ describe('UserActions', () => {
     user.connection(connection);
     conversation.connection(connection);
     user.connection()?.status(ConnectionStatus.SENT);
-    spyOn(user, 'isAvailable').mockImplementation(
+    vi.spyOn(user, 'isAvailable').mockImplementation(
       ko.pureComputed(() => {
         return true;
       }),

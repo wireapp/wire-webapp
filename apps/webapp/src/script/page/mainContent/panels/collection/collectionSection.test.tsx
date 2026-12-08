@@ -19,7 +19,7 @@
 
 import {fireEvent, render} from '@testing-library/react';
 
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
 import {
@@ -52,7 +52,7 @@ const getDefaultProps = (limit: number): GetDefaultPropsResult => {
     label: 'cool collection',
     limit,
     messages,
-    onSelect: fn(),
+    onSelect: vi.fn(),
     uieName: 'cool-collection',
   };
 };

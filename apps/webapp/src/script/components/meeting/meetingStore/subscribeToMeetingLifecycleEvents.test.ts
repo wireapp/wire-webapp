@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {WebAppEvents} from '../../../webAppEvents';
 import {amplify} from 'amplify';
@@ -35,10 +35,10 @@ type MeetingLifecycleDispatcherDouble = {
 
 const createDispatcherDouble = (): MeetingLifecycleDispatcherDouble => {
   return {
-    enqueueInitialLoad: fn(),
-    enqueueMeetingSync: fn(),
-    enqueueMeetingRemoval: fn(),
-    waitUntilAllSettled: fn(async () => {
+    enqueueInitialLoad: vi.fn(),
+    enqueueMeetingSync: vi.fn(),
+    enqueueMeetingRemoval: vi.fn(),
+    waitUntilAllSettled: vi.fn(async () => {
       return undefined;
     }),
   };
@@ -54,9 +54,9 @@ describe('subscribeToMeetingLifecycleEvents', () => {
     unsubscribe: () => void;
   };
   const subscribe = (dispatcher: MeetingLifecycleDispatcherDouble): SubscribeResult => {
-    const notifyMeetingChange = fn();
-    const notifyUpdate = fn();
-    const onMeetingCancelled = fn();
+    const notifyMeetingChange = vi.fn();
+    const notifyUpdate = vi.fn();
+    const onMeetingCancelled = vi.fn();
     const unsubscribe = subscribeToMeetingLifecycleEvents({
       dispatcher,
       getSelfUserQualifiedId: () => {

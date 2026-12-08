@@ -18,7 +18,7 @@
  */
 
 import {act, cleanup, fireEvent, render} from '@testing-library/react';
-import {restoreAllMocks, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {noop} from 'noop-esm';
 
 import {registerTestIdAttributeForEachTest} from '../../util/test/registerTestIdAttributeForEachTest';
@@ -37,7 +37,7 @@ describe('FadingScrollbar', () => {
   beforeEach(() => {
     testTimerApi.useFakeTimers();
     step = noop;
-    spyOn(window, 'requestAnimationFrame').mockImplementation(frameCallback => {
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(frameCallback => {
       step = frameCallback;
 
       return 0;
@@ -46,7 +46,7 @@ describe('FadingScrollbar', () => {
 
   afterEach(() => {
     cleanup();
-    restoreAllMocks();
+    vi.restoreAllMocks();
     testTimerApi.clearAllTimers();
     testTimerApi.useRealTimers();
   });

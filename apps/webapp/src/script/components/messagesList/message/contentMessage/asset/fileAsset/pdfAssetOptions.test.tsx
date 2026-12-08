@@ -16,7 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 import {toHaveAttribute, toHaveFocus} from '@testing-library/jest-dom/matchers';
 import {fireEvent, render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -27,8 +27,8 @@ import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../comm
 import {PdfAssetOptions} from './pdfAssetOptions';
 
 const renderPdfAssetOptions = (canDownload = true): {onOpen: Mock; onDownload: Mock} => {
-  const onOpen = fn();
-  const onDownload = fn();
+  const onOpen = vi.fn();
+  const onDownload = vi.fn();
 
   render(
     <ThemeProvider>

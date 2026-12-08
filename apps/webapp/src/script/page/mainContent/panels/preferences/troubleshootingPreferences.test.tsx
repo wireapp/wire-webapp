@@ -19,7 +19,7 @@
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {act, fireEvent, render, screen, type RenderResult} from '@testing-library/react';
-import {restoreAllMocks, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {Maybe} from 'true-myth';
 import {ThemeProvider} from '../../../../uiKit/identity/theme/theme';
 
@@ -75,10 +75,10 @@ const setup = (
 describe('TroubleshootingPreferences', () => {
   beforeEach(() => {
     const config = Config.getConfig();
-    spyOn(Config, 'getConfig').mockReturnValue({...config, BRAND_NAME: 'Wire', VERSION: 'test-version'});
+    vi.spyOn(Config, 'getConfig').mockReturnValue({...config, BRAND_NAME: 'Wire', VERSION: 'test-version'});
   });
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('keeps the failed AVS step visible and enables retry', async () => {
@@ -221,8 +221,8 @@ describe('TroubleshootingPreferences', () => {
   });
 
   it('copies and saves the shared simulated report', async () => {
-    const copied = spyOn(clipboard, 'copyText').mockResolvedValue();
-    const saved = spyOn(utilities, 'downloadBlob').mockReturnValue(0);
+    const copied = vi.spyOn(clipboard, 'copyText').mockResolvedValue();
+    const saved = vi.spyOn(utilities, 'downloadBlob').mockReturnValue(0);
     const {clock} = setup();
     fireEvent.click(screen.getByRole('button', {name: 'troubleshooter.testConnection'}));
     await act(async () => {

@@ -20,7 +20,7 @@
 import {act, cleanup, render, screen, waitFor, within} from '@testing-library/react';
 import {toBeDisabled, toBeInTheDocument, toHaveValue} from '@testing-library/jest-dom/matchers';
 import userEvent from '@testing-library/user-event';
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 import {useState, type FunctionComponent} from 'react';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {Maybe} from 'true-myth';
@@ -68,8 +68,8 @@ function renderFolderCreationModal(createFolder: CellsRepository['createFolder']
   onClose: Mock<() => void>;
   getAllNodes: Mock<CellsRepository['getAllNodes']>;
 } {
-  const onClose = fn<() => void>();
-  const getAllNodes = fn<CellsRepository['getAllNodes']>().mockResolvedValue({Nodes: []});
+  const onClose = vi.fn<() => void>();
+  const getAllNodes = vi.fn<CellsRepository['getAllNodes']>().mockResolvedValue({Nodes: []});
   const repository = {getAllNodes, createFolder} as unknown as CellsRepository;
   const wrapper = createRootProviderWrapperForTest(
     createRootContextValueForTest({
@@ -91,11 +91,11 @@ function renderFolderCreationModal(createFolder: CellsRepository['createFolder']
           conversationName="Conversation"
           isMoveOutcomeUnresolved={false}
           isMoveRequestPending={false}
-          onMoveStart={fn()}
+          onMoveStart={vi.fn()}
           onMoveResult={() => {
             return false;
           }}
-          onMoveError={fn()}
+          onMoveError={vi.fn()}
           isBackgroundMovePending={false}
           isBackgroundMoveError={false}
           isBackgroundMoveRetryBlocked={false}
@@ -128,7 +128,7 @@ describe('CellsBulkMovePreviewModal', () => {
   it.each(['success', 'failure'])('blocks Back and Close until folder creation finishes with %s', async outcome => {
     const user = userEvent.setup();
     const creation = Promise.withResolvers<Awaited<ReturnType<CellsRepository['createFolder']>>>();
-    const createFolder = fn<CellsRepository['createFolder']>().mockReturnValue(creation.promise);
+    const createFolder = vi.fn<CellsRepository['createFolder']>().mockReturnValue(creation.promise);
     const {onClose, getAllNodes} = renderFolderCreationModal(createFolder);
     await user.click(await screen.findByRole('button', {name: 'cells.moveNodeModal.createFolder.hintButton'}));
     await user.type(screen.getByLabelText('cells.newItemMenuModal.labelFolder'), 'New folder');
@@ -169,7 +169,7 @@ describe('CellsBulkMovePreviewModal', () => {
 
   it('clears the folder name and validation error when reopening Create from the picker', async () => {
     const user = userEvent.setup();
-    const createFolder = fn<CellsRepository['createFolder']>();
+    const createFolder = vi.fn<CellsRepository['createFolder']>();
     renderFolderCreationModal(createFolder);
     await user.click(await screen.findByRole('button', {name: 'cells.moveNodeModal.createFolder.hintButton'}));
     await user.type(screen.getByLabelText('cells.newItemMenuModal.labelFolder'), 'invalid/name');
@@ -186,7 +186,7 @@ describe('CellsBulkMovePreviewModal', () => {
 
   it('clears the successful folder name when creating another folder', async () => {
     const user = userEvent.setup();
-    const createFolder = fn<CellsRepository['createFolder']>().mockResolvedValue({});
+    const createFolder = vi.fn<CellsRepository['createFolder']>().mockResolvedValue({});
     renderFolderCreationModal(createFolder);
     await user.click(await screen.findByRole('button', {name: 'cells.moveNodeModal.createFolder.hintButton'}));
     await user.type(screen.getByLabelText('cells.newItemMenuModal.labelFolder'), 'New folder');
@@ -201,8 +201,8 @@ describe('CellsBulkMovePreviewModal', () => {
   it('returns to the picker when the drive role changes to viewer', async () => {
     const user = userEvent.setup();
     const repository = {
-      getAllNodes: fn<CellsRepository['getAllNodes']>().mockResolvedValue({Nodes: []}),
-      createFolder: fn<CellsRepository['createFolder']>(),
+      getAllNodes: vi.fn<CellsRepository['getAllNodes']>().mockResolvedValue({Nodes: []}),
+      createFolder: vi.fn<CellsRepository['createFolder']>(),
     } as unknown as CellsRepository;
     const wrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
@@ -226,18 +226,18 @@ describe('CellsBulkMovePreviewModal', () => {
           <CellsSelfUserDriveRoleProvider selfUserDriveRole={role}>
             <CellsBulkMovePreviewModal
               isOpen
-              onClose={fn()}
+              onClose={vi.fn()}
               selectedNodes={[createViewerNodeForTest()]}
               cellsRepository={repository}
               conversationQualifiedId={{id: 'conversation-id', domain: 'example.com'}}
               conversationName="Conversation"
               isMoveOutcomeUnresolved={false}
               isMoveRequestPending={false}
-              onMoveStart={fn()}
+              onMoveStart={vi.fn()}
               onMoveResult={() => {
                 return false;
               }}
-              onMoveError={fn()}
+              onMoveError={vi.fn()}
               isBackgroundMovePending={false}
               isBackgroundMoveError={false}
               isBackgroundMoveRetryBlocked={false}
@@ -270,7 +270,7 @@ describe('CellsBulkMovePreviewModal', () => {
 
   it('does not offer folder creation when the current drive role is viewer', async () => {
     const repository = {
-      getAllNodes: fn<CellsRepository['getAllNodes']>().mockResolvedValue({Nodes: []}),
+      getAllNodes: vi.fn<CellsRepository['getAllNodes']>().mockResolvedValue({Nodes: []}),
     } as unknown as CellsRepository;
     const wrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
@@ -285,18 +285,18 @@ describe('CellsBulkMovePreviewModal', () => {
         <CellsSelfUserDriveRoleProvider selfUserDriveRole={CELLS_SELF_USER_DRIVE_ROLE.VIEWER}>
           <CellsBulkMovePreviewModal
             isOpen
-            onClose={fn()}
+            onClose={vi.fn()}
             selectedNodes={[createViewerNodeForTest()]}
             cellsRepository={repository}
             conversationQualifiedId={{id: 'conversation-id', domain: 'example.com'}}
             conversationName="Conversation"
             isMoveOutcomeUnresolved={false}
             isMoveRequestPending={false}
-            onMoveStart={fn()}
+            onMoveStart={vi.fn()}
             onMoveResult={() => {
               return false;
             }}
-            onMoveError={fn()}
+            onMoveError={vi.fn()}
             isBackgroundMovePending={false}
             isBackgroundMoveError={false}
             isBackgroundMoveRetryBlocked={false}

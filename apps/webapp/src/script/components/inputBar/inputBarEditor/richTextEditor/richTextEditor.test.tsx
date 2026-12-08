@@ -17,7 +17,7 @@
  */
 
 import {$convertFromMarkdownString} from '@lexical/markdown';
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import {$createMentionNode} from './nodes/mentionNode';
 import {LexicalEditor, $createParagraphNode, $createTextNode, $getRoot, KEY_ENTER_COMMAND} from 'lexical';
@@ -103,9 +103,9 @@ function withAsyncFakeTimers(testFunction: AsyncRichTextEditorTestFunction): Asy
 function renderRichTextEditor(
   richTextEditorTestOptions: RichTextEditorTestOptions = defaultRichTextEditorTestOptions,
 ): Result<RichTextEditorTestFixture, Error> {
-  const onUpdate = fn<(...invocationArguments: [MessageContent]) => void>();
-  const onSend = fn<(...invocationArguments: []) => void>();
-  const saveDraftState = fn<(...invocationArguments: [string, string, string | undefined]) => void>();
+  const onUpdate = vi.fn<(...invocationArguments: [MessageContent]) => void>();
+  const onSend = vi.fn<(...invocationArguments: []) => void>();
+  const saveDraftState = vi.fn<(...invocationArguments: [string, string, string | undefined]) => void>();
   let capturedEditor: Maybe<LexicalEditor> = Maybe.nothing();
 
   function captureEditor(editor: LexicalEditor): void {

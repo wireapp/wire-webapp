@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, restoreAllMocks, spyOn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 import type {pdfjs} from 'react-pdf';
 import {noop} from 'noop-esm';
 import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
@@ -29,13 +29,13 @@ type GetDocument = typeof pdfjs.getDocument;
 type LoadPdf = () => Promise<Pick<typeof pdfjs, 'getDocument'>>;
 
 describe('createPdfPreview', () => {
-  const getDocument: Mock<GetDocument> = fn<GetDocument>();
-  const loadPdf: Mock<LoadPdf> = fn<LoadPdf>(() => {
+  const getDocument: Mock<GetDocument> = vi.fn<GetDocument>();
+  const loadPdf: Mock<LoadPdf> = vi.fn<LoadPdf>(() => {
     return Promise.resolve({getDocument});
   });
-  const render = fn();
-  const destroy = fn().mockResolvedValue(undefined);
-  const getPage = fn();
+  const render = vi.fn();
+  const destroy = vi.fn().mockResolvedValue(undefined);
+  const getPage = vi.fn();
 
   registerCallCanvasContextForTest({afterEach, beforeEach});
 
@@ -45,7 +45,7 @@ describe('createPdfPreview', () => {
     render.mockReset();
     destroy.mockClear();
     getPage.mockReset();
-    spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(callback => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(callback => {
       callback(new Blob(['png'], {type: 'image/png'}));
     });
     getPage.mockResolvedValue({
@@ -54,7 +54,7 @@ describe('createPdfPreview', () => {
       },
       render,
     });
-    render.mockReturnValue({promise: Promise.resolve(), cancel: fn()});
+    render.mockReturnValue({promise: Promise.resolve(), cancel: vi.fn()});
     getDocument.mockReturnValue({
       promise: Promise.resolve({getPage}),
       destroy,
@@ -62,7 +62,7 @@ describe('createPdfPreview', () => {
   });
 
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('renders only the first page into a bounded PNG and releases the PDF', async () => {
@@ -104,7 +104,7 @@ describe('createPdfPreview', () => {
   });
 
   it('sends no preview when reading the candidate signature fails', async () => {
-    const read = spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementation(function (this: FileReader) {
+    const read = vi.spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementation(function (this: FileReader) {
       this.dispatchEvent(new ProgressEvent('error'));
     });
 
@@ -122,7 +122,7 @@ describe('createPdfPreview', () => {
   it('cancels while reading the signature without loading PDF.js', async () => {
     const controller = new AbortController();
     let activeReader: FileReader | undefined;
-    const read = spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementation(function (this: FileReader) {
+    const read = vi.spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementation(function (this: FileReader) {
       activeReader = this;
       controller.abort();
     });
@@ -170,12 +170,12 @@ describe('createPdfPreview', () => {
   );
 
   it('stops slow rendering after the preview time budget', async () => {
-    const timer = spyOn(window, 'setTimeout');
+    const timer = vi.spyOn(window, 'setTimeout');
     let rejectRendering: (error: Error) => void = noop;
     const rendering = new Promise<never>((_resolve, reject) => {
       rejectRendering = reject;
     });
-    const cancel = fn(() => {
+    const cancel = vi.fn(() => {
       rejectRendering(new Error('PDF.js rendering canceled'));
     });
     let markStarted: () => void = noop;
@@ -217,7 +217,7 @@ describe('createPdfPreview', () => {
 
   it('cancels pending rendering and releases the document when aborted', async () => {
     const controller = new AbortController();
-    const cancel = fn();
+    const cancel = vi.fn();
     render.mockImplementation(() => {
       controller.abort();
       return {promise: Promise.resolve(), cancel};

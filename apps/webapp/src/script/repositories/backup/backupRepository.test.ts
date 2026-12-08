@@ -18,7 +18,7 @@
  */
 
 import {isUint8Array, isUndefined} from '@sindresorhus/is';
-import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import {omit} from 'underscore';
@@ -119,9 +119,9 @@ function getWindowListenerCaptureFlag(options: boolean | AddEventListenerOptions
 async function buildBackupRepository(testFactory: TestFactory): Promise<BackupRepositoryTestFixture> {
   const storageRepository = await testFactory.exposeStorageActors();
   backupStorageServicesForCleanup.add(testFactory.storage_service);
-  spyOn(testFactory, 'exposeStorageActors').mockResolvedValue(storageRepository);
-  const amplifySubscribeSpy = spyOn(amplify, 'subscribe');
-  const addEventListenerSpy = spyOn(window, 'addEventListener');
+  vi.spyOn(testFactory, 'exposeStorageActors').mockResolvedValue(storageRepository);
+  const amplifySubscribeSpy = vi.spyOn(amplify, 'subscribe');
+  const addEventListenerSpy = vi.spyOn(window, 'addEventListener');
   let conversationRepository: ConversationRepository | undefined;
   try {
     conversationRepository = await testFactory.exposeConversationActors();
@@ -147,14 +147,14 @@ async function buildBackupRepository(testFactory: TestFactory): Promise<BackupRe
   const storageService = testFactory.storage_service;
   const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
   const backupService = new BackupService(storageService);
-  spyOn(conversationRepository, 'mapConversations').mockImplementation(conversations => {
+  vi.spyOn(conversationRepository, 'mapConversations').mockImplementation(conversations => {
     return conversations.map(conversation => {
       return generateConversation({type: conversation.type, overwites: conversation});
     });
   });
-  spyOn(conversationRepository, 'updateConversationStates');
-  spyOn(conversationRepository, 'updateConversations');
-  spyOn(conversationRepository, 'syncDeletedConversations').mockResolvedValue(undefined);
+  vi.spyOn(conversationRepository, 'updateConversationStates');
+  vi.spyOn(conversationRepository, 'updateConversations');
+  vi.spyOn(conversationRepository, 'syncDeletedConversations').mockResolvedValue(undefined);
   return [
     new BackupRepository(backupService, conversationRepository, fireAndForgetInvoker),
     {backupService, conversationRepository, storageService},
@@ -194,15 +194,15 @@ describe('BackupRepository', () => {
       } finally {
         backupStorageServicesForCleanup.clear();
         testFactory.dispose();
-        restoreAllMocks();
+        vi.restoreAllMocks();
       }
     }
   });
 
   beforeEach(() => {
     testFactory = new TestFactory();
-    spyOn(WebWorker.prototype, 'post').mockImplementation(handleZipEvent as any);
-    spyOn(Config, 'getConfig').mockReturnValue({
+    vi.spyOn(WebWorker.prototype, 'post').mockImplementation(handleZipEvent as any);
+    vi.spyOn(Config, 'getConfig').mockReturnValue({
       FEATURE: {
         ENABLE_CROSS_PLATFORM_BACKUP_EXPORT: false,
       },
@@ -296,7 +296,7 @@ describe('BackupRepository', () => {
     ])('preserves legacy JSON record truthiness for %p', async (eventContent, expectedEventContent) => {
       const [backupRepository, {backupService}] = await buildBackupRepository(testFactory);
       const user = new User('user1', '', translateForTest);
-      const importEntities = spyOn(backupService, 'importEntities').mockResolvedValue(1);
+      const importEntities = vi.spyOn(backupService, 'importEntities').mockResolvedValue(1);
       const restoredEvent = {
         conversation: conversationId,
         from: 'sender',
@@ -361,8 +361,8 @@ describe('BackupRepository', () => {
       const [backupRepository, {backupService, conversationRepository}] = await buildBackupRepository(testFactory);
       const user = new User('user1', '', translateForTest);
       const mockedDBVersion = 20;
-      spyOn(backupService, 'getDatabaseVersion').mockReturnValue(mockedDBVersion);
-      const importSpy = spyOn(backupService, 'importEntities').mockResolvedValue(1);
+      vi.spyOn(backupService, 'getDatabaseVersion').mockReturnValue(mockedDBVersion);
+      const importSpy = vi.spyOn(backupService, 'importEntities').mockResolvedValue(1);
       const users = [generateAPIUser(), generateAPIUser()];
 
       const metadata = {...createMetaData(user, 'client1', backupService), version: mockedDBVersion};
@@ -421,12 +421,12 @@ describe('BackupRepository', () => {
       const clientId = 'ClientId';
       const user = new User('user1', '', translateForTest);
       const mockHashedUserId = new Uint8Array(32);
-      const mockEncodeHeader = fn().mockResolvedValue(new Uint8Array(63));
-      const mockGenerateChaCha20Key = fn().mockImplementation(() => {
+      const mockEncodeHeader = vi.fn().mockResolvedValue(new Uint8Array(63));
+      const mockGenerateChaCha20Key = vi.fn().mockImplementation(() => {
         return new Uint8Array(32);
       });
       const mockSalt = new Uint8Array(16);
-      const mockReadBackupHeader = fn().mockReturnValue({
+      const mockReadBackupHeader = vi.fn().mockReturnValue({
         decodedHeader: {
           format: ENCRYPTED_BACKUP_FORMAT,
           version: ENCRYPTED_BACKUP_VERSION,
@@ -439,10 +439,10 @@ describe('BackupRepository', () => {
       });
 
       // Mock the behavior of BackUpHeader methods
-      spyOn(BackUpHeader.prototype, 'encodeHeader').mockImplementation(mockEncodeHeader);
-      spyOn(BackUpHeader.prototype, 'generateChaCha20Key').mockImplementation(mockGenerateChaCha20Key);
-      spyOn(BackUpHeader.prototype, 'readBackupHeader').mockImplementation(mockReadBackupHeader);
-      spyOn(WebWorker.prototype, 'post').mockResolvedValue(new Uint8Array([1, 2, 3]));
+      vi.spyOn(BackUpHeader.prototype, 'encodeHeader').mockImplementation(mockEncodeHeader);
+      vi.spyOn(BackUpHeader.prototype, 'generateChaCha20Key').mockImplementation(mockGenerateChaCha20Key);
+      vi.spyOn(BackUpHeader.prototype, 'readBackupHeader').mockImplementation(mockReadBackupHeader);
+      vi.spyOn(WebWorker.prototype, 'post').mockResolvedValue(new Uint8Array([1, 2, 3]));
 
       const [backupRepository] = await buildBackupRepository(testFactory);
       await (backupRepository as any).compressHistoryFiles(
@@ -470,15 +470,15 @@ describe('BackupRepository', () => {
       const password = '';
       const clientId = 'ClientId';
       const user = new User('user1', '', translateForTest);
-      const mockEncodeHeader = fn().mockResolvedValue(new Uint8Array(63));
-      const mockGenerateChaCha20Key = fn().mockImplementation(() => {
+      const mockEncodeHeader = vi.fn().mockResolvedValue(new Uint8Array(63));
+      const mockGenerateChaCha20Key = vi.fn().mockImplementation(() => {
         return new Uint8Array(32);
       });
 
       // Mock the behavior of BackUpHeader methods
-      spyOn(BackUpHeader.prototype, 'encodeHeader').mockImplementation(mockEncodeHeader);
-      spyOn(BackUpHeader.prototype, 'generateChaCha20Key').mockImplementation(mockGenerateChaCha20Key);
-      spyOn(WebWorker.prototype, 'post').mockResolvedValue(new Uint8Array([1, 2, 3]));
+      vi.spyOn(BackUpHeader.prototype, 'encodeHeader').mockImplementation(mockEncodeHeader);
+      vi.spyOn(BackUpHeader.prototype, 'generateChaCha20Key').mockImplementation(mockGenerateChaCha20Key);
+      vi.spyOn(WebWorker.prototype, 'post').mockResolvedValue(new Uint8Array([1, 2, 3]));
 
       const [backupRepository] = await buildBackupRepository(testFactory);
       await (backupRepository as any).compressHistoryFiles(
@@ -502,7 +502,7 @@ describe('BackupRepository', () => {
       const password = 'Password';
       const clientId = 'ClientId';
       const user = new User('user1', '', translateForTest);
-      spyOn(WebWorker.prototype, 'post').mockResolvedValue(new Uint8Array([1, 2, 3]));
+      vi.spyOn(WebWorker.prototype, 'post').mockResolvedValue(new Uint8Array([1, 2, 3]));
 
       const [backupRepository] = await buildBackupRepository(testFactory);
       const result = await (backupRepository as any).compressHistoryFiles(

@@ -18,7 +18,7 @@
  */
 
 import {act, fireEvent, render, waitFor, screen} from '@testing-library/react';
-import {restoreAllMocks, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {ClientType} from '../../../apiClient/client/clientType';
 import {BackendError} from '../../../apiClient/http/backendError';
@@ -51,7 +51,7 @@ import {translateForTest} from '../../../util/test/translateForTest';
 const configurationSource: {readonly getConfig: () => RecursivePartial<Configuration>} = Config;
 
 describe('Login', () => {
-  afterEach(restoreAllMocks);
+  afterEach(vi.restoreAllMocks);
 
   const originalUrl = window.location.href;
   afterEach(() => {
@@ -62,18 +62,18 @@ describe('Login', () => {
     const query = '?client_id=client&scope=read%3Aself&state=a%2Bb&code_challenge=challenge&code_challenge_method=S256';
     if (isOAuth) {
       window.history.replaceState({}, '', `#${ROUTE.PASSWORD_LOGIN}${query}`);
-      spyOn(actionRoot.authAction, 'doInit').mockReturnValue(() => {
+      vi.spyOn(actionRoot.authAction, 'doInit').mockReturnValue(() => {
         return Promise.reject(new Error('No existing session'));
       });
     }
-    const historyPushSpy = spyOn(history, 'pushState').mockImplementation(() => {
+    const historyPushSpy = vi.spyOn(history, 'pushState').mockImplementation(() => {
       return undefined;
     });
 
     const email = 'email@mail.com';
     const password = 'password';
 
-    spyOn(actionRoot.authAction, 'doLogin').mockReturnValue(() => {
+    vi.spyOn(actionRoot.authAction, 'doLogin').mockReturnValue(() => {
       return Promise.resolve();
     });
 
@@ -102,14 +102,14 @@ describe('Login', () => {
   });
 
   it('redirects to client deletion page if max devices is reached', async () => {
-    const historyPushSpy = spyOn(history, 'pushState').mockImplementation(() => {
+    const historyPushSpy = vi.spyOn(history, 'pushState').mockImplementation(() => {
       return undefined;
     });
 
     const email = 'email@mail.com';
     const password = 'password';
 
-    spyOn(actionRoot.authAction, 'doLogin').mockReturnValue(() => {
+    vi.spyOn(actionRoot.authAction, 'doLogin').mockReturnValue(() => {
       return Promise.reject(
         new BackendError('Too many clients', BackendErrorLabel.TOO_MANY_CLIENTS, StatusCodes.NOT_FOUND),
       );
@@ -136,14 +136,14 @@ describe('Login', () => {
   });
 
   it('successfully logs in with handle', async () => {
-    const historyPushSpy = spyOn(history, 'pushState').mockImplementation(() => {
+    const historyPushSpy = vi.spyOn(history, 'pushState').mockImplementation(() => {
       return undefined;
     });
 
     const handle = 'extra-long-handle-with-special-characters...';
     const password = 'password';
 
-    spyOn(actionRoot.authAction, 'doLogin').mockReturnValue(() => {
+    vi.spyOn(actionRoot.authAction, 'doLogin').mockReturnValue(() => {
       return Promise.resolve();
     });
 
@@ -175,8 +175,8 @@ describe('Login', () => {
     );
     const authErrorTransitions: (Error | null)[] = [];
 
-    spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
-    spyOn(actionRoot.authAction, 'doLogin').mockReturnValue(async (dispatch: ThunkDispatch): Promise<void> => {
+    vi.spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
+    vi.spyOn(actionRoot.authAction, 'doLogin').mockReturnValue(async (dispatch: ThunkDispatch): Promise<void> => {
       dispatch(AuthActionCreator.startLogin());
       dispatch(AuthActionCreator.failedLogin(invalidCredentialsError));
       throw invalidCredentialsError;
@@ -213,13 +213,14 @@ describe('Login', () => {
       new Error('Failed to open the CoreCrypto database'),
     );
     let loginAttempts = 0;
-    const historyPushSpy = spyOn(history, 'pushState').mockImplementation(() => {
+    const historyPushSpy = vi.spyOn(history, 'pushState').mockImplementation(() => {
       return undefined;
     });
 
-    spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
-    const doLogin = spyOn(actionRoot.authAction, 'doLogin').mockReturnValue(
-      async (dispatch: ThunkDispatch): Promise<void> => {
+    vi.spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
+    const doLogin = vi
+      .spyOn(actionRoot.authAction, 'doLogin')
+      .mockReturnValue(async (dispatch: ThunkDispatch): Promise<void> => {
         dispatch(AuthActionCreator.startLogin());
         loginAttempts += 1;
         if (loginAttempts === 1) {
@@ -227,8 +228,7 @@ describe('Login', () => {
           throw databaseOpenError;
         }
         dispatch(AuthActionCreator.successfulLogin());
-      },
-    );
+      });
 
     const {getByTestId} = render(
       <Router>{withTheme(<Provider store={configureStore()}>{withIntl(<Login />)}</Provider>)}</Router>,
@@ -275,7 +275,7 @@ describe('Login', () => {
 
   describe('with account registration and SSO disabled', () => {
     it('hides the back button', () => {
-      spyOn(configurationSource, 'getConfig').mockReturnValue({
+      vi.spyOn(configurationSource, 'getConfig').mockReturnValue({
         FEATURE: {
           ENABLE_ACCOUNT_REGISTRATION: false,
           ENABLE_DOMAIN_DISCOVERY: false,
@@ -291,7 +291,7 @@ describe('Login', () => {
 
   describe('with account registration enabled', () => {
     it('shows the back button', () => {
-      spyOn(configurationSource, 'getConfig').mockReturnValue({
+      vi.spyOn(configurationSource, 'getConfig').mockReturnValue({
         FEATURE: {
           ENABLE_ACCOUNT_REGISTRATION: true,
         },
@@ -311,15 +311,15 @@ describe.each([
   const originalUrl = window.location.href;
 
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
     window.history.replaceState({}, '', originalUrl);
   });
 
   it('routes a direct OAuth login request to the enterprise entry with its query intact', async () => {
     window.history.replaceState({}, '', `#/login/${query}`);
-    spyOn(authHelpers, 'getEnterpriseLoginV2FF').mockReturnValue(true);
-    const replace = spyOn(history, 'replaceState').mockReturnValue(undefined);
-    spyOn(actionRoot.authAction, 'doInit').mockReturnValue(() => {
+    vi.spyOn(authHelpers, 'getEnterpriseLoginV2FF').mockReturnValue(true);
+    const replace = vi.spyOn(history, 'replaceState').mockReturnValue(undefined);
+    vi.spyOn(actionRoot.authAction, 'doInit').mockReturnValue(() => {
       return Promise.reject(new Error('No existing session'));
     });
     mountComponentWithRootProvider({
@@ -340,16 +340,16 @@ describe.each([
 
   it('preserves OAuth when an existing session reaches the device limit', async () => {
     window.history.replaceState({}, '', `#/login/${query}`);
-    spyOn(authHelpers, 'getEnterpriseLoginV2FF').mockReturnValue(true);
-    spyOn(actionRoot.authAction, 'doInit').mockReturnValue(() => {
+    vi.spyOn(authHelpers, 'getEnterpriseLoginV2FF').mockReturnValue(true);
+    vi.spyOn(actionRoot.authAction, 'doInit').mockReturnValue(() => {
       return Promise.resolve();
     });
-    spyOn(actionRoot.clientAction, 'doInitializeClient').mockReturnValue(() => {
+    vi.spyOn(actionRoot.clientAction, 'doInitializeClient').mockReturnValue(() => {
       return Promise.reject(
         new BackendError('Too many clients', BackendErrorLabel.TOO_MANY_CLIENTS, StatusCodes.FORBIDDEN),
       );
     });
-    const push = spyOn(history, 'pushState').mockReturnValue(undefined);
+    const push = vi.spyOn(history, 'pushState').mockReturnValue(undefined);
     mountComponentWithRootProvider({
       component: <Login />,
       rootProviderWrapperForTest: createRootProviderWrapperForTest(
@@ -368,11 +368,11 @@ describe.each([
 
   it('keeps the password step accessible after enterprise email discovery', async () => {
     window.history.replaceState({}, '', `#${ROUTE.PASSWORD_LOGIN}${query}`);
-    spyOn(authHelpers, 'getEnterpriseLoginV2FF').mockReturnValue(true);
-    const init = spyOn(actionRoot.authAction, 'doInit').mockReturnValue(() => {
+    vi.spyOn(authHelpers, 'getEnterpriseLoginV2FF').mockReturnValue(true);
+    const init = vi.spyOn(actionRoot.authAction, 'doInit').mockReturnValue(() => {
       return Promise.resolve();
     });
-    const initializeClient = spyOn(actionRoot.clientAction, 'doInitializeClient').mockReturnValue(() => {
+    const initializeClient = vi.spyOn(actionRoot.clientAction, 'doInitializeClient').mockReturnValue(() => {
       return Promise.reject(new Error('No existing session'));
     });
 

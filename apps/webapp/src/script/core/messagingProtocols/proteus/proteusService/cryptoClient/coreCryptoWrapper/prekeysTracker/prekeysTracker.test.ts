@@ -17,17 +17,17 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {PrekeyTracker} from './prekeysTracker';
 
 describe('PrekeysGenerator', () => {
   const baseConfig = {
     nbPrekeys: 10,
-    onNewPrekeys: fn(),
+    onNewPrekeys: vi.fn(),
   };
   const mockPrekeyTracker = {
-    newPrekey: fn().mockResolvedValue(Uint8Array.from([])),
+    newPrekey: vi.fn().mockResolvedValue(Uint8Array.from([])),
   };
 
   it('triggers the threshold callback when number of prekeys hits the limit', async () => {

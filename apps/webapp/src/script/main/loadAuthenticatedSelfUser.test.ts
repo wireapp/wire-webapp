@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {loadAuthenticatedSelfUser} from './loadAuthenticatedSelfUser';
 
 describe('authenticated startup identity notification', () => {
@@ -26,7 +26,7 @@ describe('authenticated startup identity notification', () => {
     const retrieval = Promise.withResolvers<typeof selfUser>();
     const notification = Promise.withResolvers<void>();
     const notificationStarted = Promise.withResolvers<void>();
-    const onAuthenticatedAccount = fn(() => {
+    const onAuthenticatedAccount = vi.fn(() => {
       notificationStarted.resolve();
 
       return notification.promise;
@@ -78,7 +78,7 @@ describe('authenticated startup identity notification', () => {
 
   it('preserves authentication failures without notifying an identity', async () => {
     const failure = new Error('Authentication failed');
-    const onAuthenticatedAccount = fn();
+    const onAuthenticatedAccount = vi.fn();
 
     await expect(
       loadAuthenticatedSelfUser({

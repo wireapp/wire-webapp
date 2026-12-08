@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 
@@ -52,14 +52,14 @@ function createDependencies(
   options: Partial<Parameters<typeof handleSharedDriveDroppedFiles>[1]> = {},
 ): CreateDependenciesResult {
   const fireAndForgetInvoker: FireAndForgetInvoker = {
-    fireAndForget: fn(),
-    waitUntilAllSettled: fn().mockResolvedValue(undefined),
+    fireAndForget: vi.fn(),
+    waitUntilAllSettled: vi.fn().mockResolvedValue(undefined),
   };
   const sharedDriveUploadController = {
-    upload: fn().mockResolvedValue(undefined),
+    upload: vi.fn().mockResolvedValue(undefined),
   } as unknown as SharedDriveUploadController;
-  const onRefresh = fn();
-  const onReject = fn();
+  const onRefresh = vi.fn();
+  const onReject = vi.fn();
 
   return {
     fireAndForgetInvoker,
@@ -71,7 +71,7 @@ function createDependencies(
     isUploadFilesEnabled: true,
     isInRecycleBin: false,
     maxFileSize,
-    isAcceptedFile: fn(() => {
+    isAcceptedFile: vi.fn(() => {
       return true;
     }),
     ...options,
@@ -116,7 +116,7 @@ describe('handleSharedDriveDroppedFiles', () => {
   it('rejects unsupported input before starting upload', () => {
     const file = new File(['content'], 'blocked.exe', {type: 'application/octet-stream'});
     const dependencies = createDependencies({
-      isAcceptedFile: fn(() => {
+      isAcceptedFile: vi.fn(() => {
         return false;
       }),
     });
@@ -293,7 +293,7 @@ describe('getSharedDriveDropRejectionFeedback', () => {
   });
 
   it('maps folder read failures to specific user-facing feedback', () => {
-    const translate = fn((key: string) => {
+    const translate = vi.fn((key: string) => {
       return key;
     });
 

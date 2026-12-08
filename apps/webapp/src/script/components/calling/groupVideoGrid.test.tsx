@@ -18,7 +18,7 @@
  */
 
 import {fireEvent, render} from '@testing-library/react';
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import '../../../../test/runnerFixtures/groupVideoGrid.mocks';
 
@@ -74,7 +74,7 @@ const createMockCall = (): Call => {
 
 const createMediaStream = (): MediaStream => {
   return {
-    getVideoTracks: fn(() => {
+    getVideoTracks: vi.fn(() => {
       return [];
     }),
   } as unknown as MediaStream;
@@ -104,7 +104,7 @@ describe('GroupVideoGrid', () => {
       maximizedParticipant: null,
       minimized: false,
       selfParticipant: selfParticipant,
-      setMaximizedParticipant: fn(),
+      setMaximizedParticipant: vi.fn(),
       call: createMockCall(),
     };
 
@@ -130,7 +130,7 @@ describe('GroupVideoGrid', () => {
       maximizedParticipant: null,
       minimized: false,
       selfParticipant: participant,
-      setMaximizedParticipant: fn(),
+      setMaximizedParticipant: vi.fn(),
       call: createMockCall(),
     };
 
@@ -159,7 +159,7 @@ describe('GroupVideoGrid', () => {
       maximizedParticipant: null,
       minimized: false,
       selfParticipant: participant,
-      setMaximizedParticipant: fn(),
+      setMaximizedParticipant: vi.fn(),
       call: createMockCall(),
     };
 
@@ -180,7 +180,7 @@ describe('GroupVideoGrid', () => {
       maximizedParticipant: null,
       minimized: false,
       selfParticipant: participant,
-      setMaximizedParticipant: fn(),
+      setMaximizedParticipant: vi.fn(),
       call: createMockCall(),
     };
 
@@ -206,7 +206,7 @@ describe('GroupVideoGrid', () => {
       maximizedParticipant: null,
       minimized: false,
       selfParticipant: participant,
-      setMaximizedParticipant: fn(),
+      setMaximizedParticipant: vi.fn(),
       call: createMockCall(),
     };
 
@@ -231,7 +231,7 @@ describe('GroupVideoGrid', () => {
       maximizedParticipant: null,
       minimized: false,
       selfParticipant: participant,
-      setMaximizedParticipant: fn(),
+      setMaximizedParticipant: vi.fn(),
       call: createMockCall(),
     };
 
@@ -253,7 +253,7 @@ describe('GroupVideoGrid', () => {
       maximizedParticipant: null,
       minimized: false,
       selfParticipant: participant,
-      setMaximizedParticipant: fn(),
+      setMaximizedParticipant: vi.fn(),
       call: createMockCall(),
     };
 

@@ -18,7 +18,7 @@
  */
 
 import {isUint8Array} from '@sindresorhus/is';
-import {fn, restoreAllMocks, spyOn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 import {waitFor} from '@testing-library/react';
 import {noop} from 'noop-esm';
 
@@ -35,7 +35,7 @@ import type {EncryptedAssetUploaded} from '../../core/cryptography/assetCryptogr
 import {createFireAndForgetInvokerForTest, requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
 
 describe('encrypted PDF uploads', () => {
-  const createPreview: Mock<typeof createPdfPreview> = fn<typeof createPdfPreview>();
+  const createPreview: Mock<typeof createPdfPreview> = vi.fn<typeof createPdfPreview>();
   const file = new Blob(['%PDF'], {type: 'application/pdf'});
   const thumbnail = {blob: new Blob(['thumbnail'], {type: 'image/png'}), width: 320, height: 180};
   const options: AssetUploadOptions = {
@@ -57,9 +57,10 @@ describe('encrypted PDF uploads', () => {
   beforeEach(() => {
     createPreview.mockReset();
     createPreview.mockResolvedValue(thumbnail);
-    uploadAsset = fn<AssetService['uploadAsset']>()
-      .mockResolvedValueOnce({response: Promise.resolve(original), cancel: fn()})
-      .mockResolvedValueOnce({response: Promise.resolve(preview), cancel: fn()});
+    uploadAsset = vi
+      .fn<AssetService['uploadAsset']>()
+      .mockResolvedValueOnce({response: Promise.resolve(original), cancel: vi.fn()})
+      .mockResolvedValueOnce({response: Promise.resolve(preview), cancel: vi.fn()});
     repository = new AssetRepository(
       createCoreTestFixture({service: {asset: {uploadAsset}}}),
       undefined,
@@ -68,7 +69,7 @@ describe('encrypted PDF uploads', () => {
   });
 
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('uploads the thumbnail through the encrypted asset service and returns its descriptor', async () => {
@@ -106,7 +107,7 @@ describe('encrypted PDF uploads', () => {
       fireAndForgetInvoker: createFireAndForgetInvokerForTest(),
     });
     const service = new AssetService(apiClient);
-    const post = spyOn(apiClient.api.asset, 'postAsset').mockImplementation(() => {
+    const post = vi.spyOn(apiClient.api.asset, 'postAsset').mockImplementation(() => {
       return {
         cancel: noop,
         response: Promise.resolve({key: 'asset', domain: 'wire.test'}),
@@ -145,7 +146,7 @@ describe('encrypted PDF uploads', () => {
   it('sends the original when preview upload fails', async () => {
     uploadAsset
       .mockReset()
-      .mockResolvedValueOnce({response: Promise.resolve(original), cancel: fn()})
+      .mockResolvedValueOnce({response: Promise.resolve(original), cancel: vi.fn()})
       .mockRejectedValueOnce(new Error('Unavailable'));
 
     const result = await repository.uploadFile(file, 'message', options, false);
@@ -181,11 +182,11 @@ describe('encrypted PDF uploads', () => {
   });
 
   it('cancels an in-flight thumbnail upload', async () => {
-    const cancel = fn();
+    const cancel = vi.fn();
     let rejectUpload: (error: Error) => void = noop;
     uploadAsset
       .mockReset()
-      .mockResolvedValueOnce({response: Promise.resolve(original), cancel: fn()})
+      .mockResolvedValueOnce({response: Promise.resolve(original), cancel: vi.fn()})
       .mockImplementationOnce(() => {
         const response = new Promise<EncryptedAssetUploaded>((_resolve, reject) => {
           rejectUpload = reject;

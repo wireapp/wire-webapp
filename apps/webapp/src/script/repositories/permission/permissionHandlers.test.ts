@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {BrowserPermissionStatus} from './browserPermissionStatus';
 import {
@@ -72,7 +72,7 @@ describe('Permission Handlers', () => {
   };
 
   const mockNavigatorPermissions = (queryResponse: Promise<MockPermissionStatus>): void => {
-    const query = fn<Permissions['query']>().mockReturnValue(queryResponse as Promise<PermissionStatus>);
+    const query = vi.fn<Permissions['query']>().mockReturnValue(queryResponse as Promise<PermissionStatus>);
     Object.defineProperty(navigator.permissions, 'query', {configurable: true, value: query});
   };
 
@@ -216,7 +216,7 @@ describe('Permission Handlers', () => {
     it('should return null when Permissions API is not available', async () => {
       makePermissionsApiUnavailable();
 
-      const result = await setupPermissionListener(PermissionType.CAMERA, fn());
+      const result = await setupPermissionListener(PermissionType.CAMERA, vi.fn());
 
       expect(result).toBeNull();
     });
@@ -224,7 +224,7 @@ describe('Permission Handlers', () => {
     it('should setup listener and call callback on state change', async () => {
       const mockStatus = createMockPermissionStatus(BrowserPermissionStatus.GRANTED);
       mockNavigatorPermissions(Promise.resolve(mockStatus));
-      const callback = fn();
+      const callback = vi.fn();
 
       const result = await setupPermissionListener(PermissionType.CAMERA, callback);
 
@@ -240,7 +240,7 @@ describe('Permission Handlers', () => {
     it('should return null when setup fails', async () => {
       mockNavigatorPermissions(Promise.reject(new Error('Not supported')));
 
-      const result = await setupPermissionListener(PermissionType.CAMERA, fn());
+      const result = await setupPermissionListener(PermissionType.CAMERA, vi.fn());
 
       expect(result).toBeNull();
     });

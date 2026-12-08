@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, restoreAllMocks, spyOn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import {MediaDeviceType} from './mediaDeviceType';
 import {MediaDevicesHandler} from './mediaDevicesHandler';
@@ -174,7 +174,7 @@ describe('MediaDevicesHandler', () => {
     fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     unsubscribeStoreSubscriptions = [];
     const originalSubscribe = mediaDevicesStore.subscribe.bind(mediaDevicesStore);
-    spyOn(mediaDevicesStore, 'subscribe').mockImplementation(listener => {
+    vi.spyOn(mediaDevicesStore, 'subscribe').mockImplementation(listener => {
       const unsubscribe = originalSubscribe(listener);
       unsubscribeStoreSubscriptions.push(unsubscribe);
 
@@ -188,8 +188,8 @@ describe('MediaDevicesHandler', () => {
     const existingMediaDevices = navigator.mediaDevices;
     if (existingMediaDevices === undefined) {
       mediaDevicesApi = {
-        enumerateDevices: fn<MediaDevices['enumerateDevices']>(),
-        getUserMedia: fn<MediaDevices['getUserMedia']>(),
+        enumerateDevices: vi.fn<MediaDevices['enumerateDevices']>(),
+        getUserMedia: vi.fn<MediaDevices['getUserMedia']>(),
         ondevicechange: null,
       } as unknown as MediaDevices;
       Object.defineProperty(navigator, 'mediaDevices', {
@@ -206,11 +206,11 @@ describe('MediaDevicesHandler', () => {
         Object.defineProperty(mediaDevicesApi, 'getUserMedia', {
           configurable: true,
           writable: true,
-          value: fn<MediaDevices['getUserMedia']>(),
+          value: vi.fn<MediaDevices['getUserMedia']>(),
         });
       }
       if (originalEnumerateDevicesDescriptor?.configurable === true && 'value' in originalEnumerateDevicesDescriptor) {
-        enumerateDevicesSpy = fn<MediaDevices['enumerateDevices']>();
+        enumerateDevicesSpy = vi.fn<MediaDevices['enumerateDevices']>();
         Object.defineProperty(mediaDevicesApi, 'enumerateDevices', {
           configurable: originalEnumerateDevicesDescriptor.configurable,
           enumerable: originalEnumerateDevicesDescriptor.enumerable,
@@ -219,7 +219,7 @@ describe('MediaDevicesHandler', () => {
         });
         replacedEnumerateDevicesValue = true;
       } else {
-        enumerateDevicesSpy = spyOn(mediaDevicesApi, 'enumerateDevices') as Mock;
+        enumerateDevicesSpy = vi.spyOn(mediaDevicesApi, 'enumerateDevices') as Mock;
       }
     }
     enumerateDevicesSpy.mockClear();
@@ -231,7 +231,7 @@ describe('MediaDevicesHandler', () => {
     unsubscribeStoreSubscriptions.forEach(unsubscribe => {
       unsubscribe();
     });
-    restoreAllMocks();
+    vi.restoreAllMocks();
 
     if (originalDeviceChangeHandlerDescriptor === undefined) {
       Reflect.deleteProperty(mediaDevicesApi, 'ondevicechange');

@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 import {ReactNode, useContext} from 'react';
 
 import {renderHook} from '@testing-library/react';
@@ -55,7 +55,7 @@ function createRootProviderWrapper(
     return featureName === applockRefactoredFeatureToggleName;
   }
 
-  const isFeatureToggleEnabled = fn(isFeatureToggleEnabledForTest);
+  const isFeatureToggleEnabled = vi.fn(isFeatureToggleEnabledForTest);
   const rootContextValue = createRootContextValueForTest({
     translate: translateForTest,
     doesApplicationNeedForceReload,
@@ -124,7 +124,7 @@ describe('RootProvider', () => {
   });
 
   it('provides the injected translate function through useApplicationContext()', () => {
-    const translate = fn((identifier: Parameters<RootContextValue['translate']>[0]) => {
+    const translate = vi.fn((identifier: Parameters<RootContextValue['translate']>[0]) => {
       return identifier;
     }) as RootContextValue['translate'];
     const rootContextValue = createRootContextValueForTest({mainViewModel, translate});

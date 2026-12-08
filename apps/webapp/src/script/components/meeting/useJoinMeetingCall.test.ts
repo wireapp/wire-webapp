@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {Result} from 'true-myth';
 
 import {joinMeetingCallErrors} from './joinMeetingCall';
@@ -26,8 +26,8 @@ import {handleJoinMeetingCallResult} from './useJoinMeetingCall';
 
 describe('handleJoinMeetingCallResult', () => {
   it('shows the conversation-not-found modal when joinMeetingCall returns conversationNotFound', () => {
-    const showConversationNotFoundModal = fn();
-    const showJoinFailedModal = fn();
+    const showConversationNotFoundModal = vi.fn();
+    const showJoinFailedModal = vi.fn();
 
     handleJoinMeetingCallResult(Result.err(joinMeetingCallErrors.conversationNotFound), {
       showConversationNotFoundModal,
@@ -39,8 +39,8 @@ describe('handleJoinMeetingCallResult', () => {
   });
 
   it('shows the call-not-established modal when joinMeetingCall returns joinFailed', () => {
-    const showConversationNotFoundModal = fn();
-    const showJoinFailedModal = fn();
+    const showConversationNotFoundModal = vi.fn();
+    const showJoinFailedModal = vi.fn();
 
     handleJoinMeetingCallResult(Result.err(joinMeetingCallErrors.joinFailed), {
       showConversationNotFoundModal,
@@ -52,8 +52,8 @@ describe('handleJoinMeetingCallResult', () => {
   });
 
   it('does not show a modal when joinMeetingCall succeeds', () => {
-    const showConversationNotFoundModal = fn();
-    const showJoinFailedModal = fn();
+    const showConversationNotFoundModal = vi.fn();
+    const showJoinFailedModal = vi.fn();
 
     handleJoinMeetingCallResult(Result.ok(true), {
       showConversationNotFoundModal,

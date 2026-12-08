@@ -17,7 +17,7 @@
  */
 
 import {fireEvent, render, screen} from '@testing-library/react';
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {toBeRequired, toHaveAttribute} from '@testing-library/jest-dom/matchers';
 
 import {THEME_ID} from '../../uiKit/identity/theme/theme';
@@ -30,8 +30,8 @@ expect.extend({toBeRequired, toHaveAttribute} as unknown as Parameters<typeof ex
 
 describe('PasswordFields', () => {
   it('renders required password inputs and forwards their changes', () => {
-    const onPasswordValueChange = fn();
-    const onPasswordConfirmationChange = fn();
+    const onPasswordValueChange = vi.fn();
+    const onPasswordConfirmationChange = vi.fn();
     const passwordValueRef = {current: null};
 
     render(
@@ -72,10 +72,10 @@ describe('PasswordFields', () => {
           required={false}
           passwordValue=""
           passwordValueRef={{current: null}}
-          onPasswordValueChange={fn()}
+          onPasswordValueChange={vi.fn()}
           isPasswordInputMarkInvalid={false}
           passwordConfirmationValue=""
-          onPasswordConfirmationChange={fn()}
+          onPasswordConfirmationChange={vi.fn()}
           isPasswordConfirmationMarkInvalid={false}
         />
       </StyledApp>,
@@ -92,10 +92,10 @@ describe('PasswordFields', () => {
           translate={translateForTest}
           passwordValue="invalid"
           passwordValueRef={{current: null}}
-          onPasswordValueChange={fn()}
+          onPasswordValueChange={vi.fn()}
           isPasswordInputMarkInvalid
           passwordConfirmationValue="invalid"
-          onPasswordConfirmationChange={fn()}
+          onPasswordConfirmationChange={vi.fn()}
           isPasswordConfirmationMarkInvalid={false}
         />
       </StyledApp>,

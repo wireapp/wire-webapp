@@ -8,7 +8,7 @@
  * (at your option) any later version.
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -19,7 +19,7 @@ import {ConversationTab} from './conversationTab';
 describe('ConversationTab', () => {
   it('changes to the selected tab when clicked', async () => {
     const user = userEvent.setup();
-    const onChangeTab = fn();
+    const onChangeTab = vi.fn();
 
     render(
       <ConversationTab
@@ -39,7 +39,7 @@ describe('ConversationTab', () => {
 
   it('runs a custom click action when clicked', async () => {
     const user = userEvent.setup();
-    const onClick = fn();
+    const onClick = vi.fn();
 
     render(
       <ConversationTab

@@ -17,7 +17,7 @@
  *
  */
 
-import {clearAllMocks, fn, type Mocked} from '@vitest/spy';
+import {vi, type Mocked} from 'vitest';
 
 import '../../../../../../../../test/runnerFixtures/multipartAssets.mocks';
 
@@ -68,9 +68,9 @@ describe('MultipartAssets', () => {
   const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
 
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
     mockCellsRepository = {
-      getNode: fn(),
+      getNode: vi.fn(),
     } as unknown as Mocked<CellsRepository>;
   });
 

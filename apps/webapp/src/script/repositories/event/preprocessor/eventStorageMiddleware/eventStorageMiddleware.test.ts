@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mocked} from '@vitest/spy';
+import {vi, type Mocked} from 'vitest';
 
 import {CONVERSATION_EVENT} from '../../../../apiClient/event/conversationEvent';
 import {ClientAction, GenericMessage} from '@wireapp/protocol-messaging';
@@ -72,17 +72,17 @@ function buildEventStorageMiddleware(): readonly [
   },
 ] {
   const eventService = {
-    saveEvent: fn((event: unknown): unknown => {
+    saveEvent: vi.fn((event: unknown): unknown => {
       return event;
     }),
-    loadEvent: fn(),
-    replaceEvent: fn((event: unknown): unknown => {
+    loadEvent: vi.fn(),
+    replaceEvent: vi.fn((event: unknown): unknown => {
       return event;
     }),
-    deleteEvent: fn(),
+    deleteEvent: vi.fn(),
   } as unknown as Mocked<EventService>;
   const conversationState = {
-    findConversation: fn(),
+    findConversation: vi.fn(),
   } as unknown as Mocked<ConversationState>;
   const selfUser = new User(createUuid(), '', translateForTest);
 

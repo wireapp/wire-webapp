@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {Config} from '../config';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
@@ -46,7 +46,7 @@ describe('APIClientSingleton', () => {
   it('executes API client timeouts when the injected Clock advances', () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     using apiClient = new APIClient({clock, fireAndForgetInvoker: fireAndForgetInvokerForTest});
-    const timeoutCallback = fn();
+    const timeoutCallback = vi.fn();
 
     apiClient.config.wallClock.setTimeout(timeoutCallback, 100);
 
@@ -60,7 +60,7 @@ describe('APIClientSingleton', () => {
   it('clears API client timeouts through the injected Clock', () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     using apiClient = new APIClient({clock, fireAndForgetInvoker: fireAndForgetInvokerForTest});
-    const timeoutCallback = fn();
+    const timeoutCallback = vi.fn();
 
     const timeoutIdentifier = apiClient.config.wallClock.setTimeout(timeoutCallback, 100);
     apiClient.config.wallClock.clearTimeout(timeoutIdentifier);

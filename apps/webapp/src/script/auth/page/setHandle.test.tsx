@@ -22,7 +22,7 @@ import {IntlProvider} from 'react-intl';
 import {Provider} from 'react-redux';
 import {MemoryRouter} from 'react-router';
 
-import {restoreAllMocks, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 import {RootProvider} from '../../page/rootProvider';
@@ -80,7 +80,7 @@ describe('SetHandle', () => {
         await fireAndForgetInvoker.waitUntilAllSettled();
       }
     } finally {
-      restoreAllMocks();
+      vi.restoreAllMocks();
       cleanup();
       fireAndForgetInvoker = undefined;
     }
@@ -92,10 +92,10 @@ describe('SetHandle', () => {
       throw new Error('Expected the SetHandle test invoker to be available');
     }
 
-    spyOn(actionRoot.selfAction, 'doGetConsents').mockReturnValue(() => {
+    vi.spyOn(actionRoot.selfAction, 'doGetConsents').mockReturnValue(() => {
       return Promise.resolve();
     });
-    spyOn(actionRoot.userAction, 'checkHandles').mockReturnValue(() => {
+    vi.spyOn(actionRoot.userAction, 'checkHandles').mockReturnValue(() => {
       return Promise.resolve('');
     });
     const store = mockStoreFactory()(initialRootState);
@@ -120,13 +120,13 @@ describe('SetHandle', () => {
       throw new Error('Expected the SetHandle test invoker to be available');
     }
 
-    spyOn(actionRoot.userAction, 'checkHandles').mockReturnValue(() => {
+    vi.spyOn(actionRoot.userAction, 'checkHandles').mockReturnValue(() => {
       return Promise.resolve('');
     });
-    spyOn(actionRoot.selfAction, 'doGetConsents').mockReturnValue(() => {
+    vi.spyOn(actionRoot.selfAction, 'doGetConsents').mockReturnValue(() => {
       return Promise.resolve();
     });
-    const setHandleAction = spyOn(actionRoot.selfAction, 'setHandle').mockReturnValue(() => {
+    const setHandleAction = vi.spyOn(actionRoot.selfAction, 'setHandle').mockReturnValue(() => {
       return Promise.reject(new Error('Stop before navigation'));
     });
 

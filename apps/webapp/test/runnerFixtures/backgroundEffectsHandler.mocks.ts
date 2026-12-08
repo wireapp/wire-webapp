@@ -17,13 +17,11 @@
  *
  */
 
-import {fn} from '@vitest/spy';
-
-declare const vi: typeof import('vitest').vi;
+import {vi} from 'vitest';
 
 function createLocalStorageMockModule(): Readonly<Record<string, unknown>> {
   return {
-    getStorage: fn(),
+    getStorage: vi.fn(),
   };
 }
 
@@ -32,13 +30,13 @@ function createVideoBackgroundEffectsMockModule(): Readonly<Record<string, unkno
     BLUR_STRENGTHS: {high: 10},
     DEFAULT_BACKGROUND_EFFECT: {type: 'none'},
     DEFAULT_BUILTIN_BACKGROUND_ID: 'default-id',
-    loadBackgroundSource: fn(),
+    loadBackgroundSource: vi.fn(),
   };
 }
 
 function createCapabilityMockModule(): Readonly<Record<string, unknown>> {
   return {
-    detectCapabilities: fn(),
+    detectCapabilities: vi.fn(),
   };
 }
 

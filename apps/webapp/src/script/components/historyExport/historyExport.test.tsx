@@ -19,7 +19,7 @@
 
 import {render, waitFor} from '@testing-library/react';
 
-import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {PrimaryModal} from '../modals/primaryModal';
 import {removeCurrentModal} from '../modals/primaryModal/primaryModalState';
@@ -39,17 +39,17 @@ describe('HistoryExport', () => {
 
   afterEach(() => {
     removeCurrentModal();
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('uses a stable modal id so rerenders do not queue duplicate password modals', async () => {
-    const showSpy = spyOn(PrimaryModal, 'show').mockReturnValue(undefined);
+    const showSpy = vi.spyOn(PrimaryModal, 'show').mockReturnValue(undefined);
     const user = new User('', '', translateForTest);
-    const switchContent = fn();
+    const switchContent = vi.fn();
     const clientState = new ClientState();
     const mainViewModel = {content: {repositories: {backup: {}}}} as unknown as MainViewModel;
 
-    spyOn(RootProvider, 'useApplicationContext').mockImplementation(() => {
+    vi.spyOn(RootProvider, 'useApplicationContext').mockImplementation(() => {
       return {
         mainViewModel,
         translate: translateForTest,

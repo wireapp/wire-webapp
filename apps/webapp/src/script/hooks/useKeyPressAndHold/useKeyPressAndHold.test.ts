@@ -18,7 +18,7 @@
  */
 
 import {act, cleanup, renderHook} from '@testing-library/react';
-import {fn, type Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import {KEY} from '../../util/keyboardUtil';
 
@@ -35,10 +35,10 @@ type KeyPressAndHoldTestFixture = {
 };
 
 function createKeyPressAndHoldTestFixture(): KeyPressAndHoldTestFixture {
-  const onHold = fn(() => {
+  const onHold = vi.fn(() => {
     return true;
   });
-  const onRelease = fn();
+  const onRelease = vi.fn();
 
   return {
     onHold,
@@ -112,7 +112,7 @@ describe('useKeyPressAndHold', () => {
 
   it("doesn't call onRelease only when onHold returns false", () => {
     const fixture = createKeyPressAndHoldTestFixture();
-    const onHold = fn(() => {
+    const onHold = vi.fn(() => {
       return false;
     });
 
@@ -194,8 +194,8 @@ describe('useKeyPressAndHold', () => {
   it('uses custom active window when provided', () => {
     const fixture = createKeyPressAndHoldTestFixture();
     const mockWindow = {
-      addEventListener: fn(),
-      removeEventListener: fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
     } as unknown as Window;
 
     renderHook(() => {

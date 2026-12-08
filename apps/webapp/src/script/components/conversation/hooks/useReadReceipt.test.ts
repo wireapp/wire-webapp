@@ -20,7 +20,7 @@
 import {renderHook} from '@testing-library/react';
 import {createDeterministicClock, type DeterministicClock} from '@enormora/clock/deterministic-clock';
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
 import {Conversation} from '../../../repositories/entity/conversation';
 import {Message} from '../../../repositories/entity/message/message';
@@ -39,7 +39,7 @@ describe('useReadReceipt', () => {
   }
 
   withDeterministicClock('batches the read receipt sending per conversation', clock => {
-    const sendReadReceipt = fn();
+    const sendReadReceipt = vi.fn();
     const {result} = renderHook(() => {
       return useReadReceiptSender({messageSender: {sendReadReceipt}, clock});
     });
@@ -73,7 +73,7 @@ describe('useReadReceipt', () => {
   });
 
   withDeterministicClock('resets the batching period when another receipt is added', clock => {
-    const sendReadReceipt = fn();
+    const sendReadReceipt = vi.fn();
     const {result} = renderHook(() => {
       return useReadReceiptSender({messageSender: {sendReadReceipt}, clock});
     });
@@ -97,7 +97,7 @@ describe('useReadReceipt', () => {
   });
 
   withDeterministicClock('batches the read receipt sending per sender', clock => {
-    const sendReadReceipt = fn();
+    const sendReadReceipt = vi.fn();
     const {result} = renderHook(() => {
       return useReadReceiptSender({messageSender: {sendReadReceipt}, clock});
     });
@@ -125,7 +125,7 @@ describe('useReadReceipt', () => {
   });
 
   withDeterministicClock('does not add the same message multiple times', clock => {
-    const sendReadReceipt = fn();
+    const sendReadReceipt = vi.fn();
     const {result} = renderHook(() => {
       return useReadReceiptSender({messageSender: {sendReadReceipt}, clock});
     });
@@ -152,7 +152,7 @@ describe('useReadReceipt', () => {
   });
 
   withDeterministicClock('cancels a queued receipt when its conversation is marked unread', clock => {
-    const sendReadReceipt = fn();
+    const sendReadReceipt = vi.fn();
     const {result} = renderHook(() => {
       return useReadReceiptSender({messageSender: {sendReadReceipt}, clock});
     });
@@ -169,7 +169,7 @@ describe('useReadReceipt', () => {
   });
 
   withDeterministicClock('keeps queued receipts for other conversations when one is marked unread', clock => {
-    const sendReadReceipt = fn();
+    const sendReadReceipt = vi.fn();
     const {result} = renderHook(() => {
       return useReadReceiptSender({messageSender: {sendReadReceipt}, clock});
     });
@@ -210,7 +210,7 @@ describe('useReadReceipt', () => {
   withDeterministicClock(
     'does not send a canceled receipt after leaving the conversation resets auto-read suppression',
     clock => {
-      const sendReadReceipt = fn();
+      const sendReadReceipt = vi.fn();
       const {result} = renderHook(() => {
         return useReadReceiptSender({messageSender: {sendReadReceipt}, clock});
       });
@@ -230,7 +230,7 @@ describe('useReadReceipt', () => {
   );
 
   withDeterministicClock('sends newly queued receipts after normal reading resumes', clock => {
-    const sendReadReceipt = fn();
+    const sendReadReceipt = vi.fn();
     const {result} = renderHook(() => {
       return useReadReceiptSender({messageSender: {sendReadReceipt}, clock});
     });
@@ -252,7 +252,7 @@ describe('useReadReceipt', () => {
   });
 
   withDeterministicClock('sends queued receipts normally when unread cancellation is not used', clock => {
-    const sendReadReceipt = fn();
+    const sendReadReceipt = vi.fn();
     const {result} = renderHook(() => {
       return useReadReceiptSender({messageSender: {sendReadReceipt}, clock});
     });
