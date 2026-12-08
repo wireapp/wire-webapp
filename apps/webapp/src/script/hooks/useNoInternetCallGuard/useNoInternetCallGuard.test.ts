@@ -18,6 +18,10 @@
  */
 
 import {act, renderHook} from '@testing-library/react';
+import {clearAllMocks, fn} from '@vitest/spy';
+import type {Mock} from '@vitest/spy';
+
+import '../../../../test/helper/moduleMocks/useNoInternetCallGuard.mocks';
 
 import {PrimaryModal} from '../../components/modals/primaryModal';
 import type {TranslationKey} from '../../util/localizerUtil/translationTypes';
@@ -27,21 +31,11 @@ import {useNoInternetCallGuard} from './useNoInternetCallGuard';
 import {useWarningsState} from '../../viewModel/warningsContainer/warningsState';
 import {TYPE} from '../../viewModel/warningsContainer/warningsTypes';
 
-jest.mock('../../viewModel/warningsContainer/warningsState');
-jest.mock('../../components/modals/primaryModal', () => {
-  return {
-    PrimaryModal: {
-      type: {ACKNOWLEDGE: 'ACKNOWLEDGE'},
-      show: jest.fn(),
-    },
-  };
-});
-
 function translateForTest(identifier: TranslationKey): string {
   return identifier;
 }
 
-const mockedUseWarningsState = jest.mocked(useWarningsState);
+const mockedUseWarningsState = useWarningsState as unknown as Mock<() => TYPE[]>;
 const noInternetCallGuardCopy = {
   description: 'callNotEstablishedDescription',
   descriptionPoints: [
@@ -55,7 +49,7 @@ const noInternetCallGuardCopy = {
 
 describe('useNoInternetCallGuard', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    clearAllMocks();
   });
 
   it('should show modal and not call startCall when warning is NO_INTERNET', () => {
@@ -63,7 +57,7 @@ describe('useNoInternetCallGuard', () => {
     const {result} = renderHook(() => {
       return useNoInternetCallGuard(noInternetCallGuardCopy);
     });
-    const startCall = jest.fn();
+    const startCall = fn();
 
     act(() => {
       result.current(startCall);
@@ -89,7 +83,7 @@ describe('useNoInternetCallGuard', () => {
     const {result} = renderHook(() => {
       return useNoInternetCallGuard(noInternetCallGuardCopy);
     });
-    const startCall = jest.fn();
+    const startCall = fn();
 
     act(() => {
       result.current(startCall);
@@ -100,11 +94,11 @@ describe('useNoInternetCallGuard', () => {
   });
 
   it('should call startCall when warning is different from NO_INTERNET', () => {
-    mockedUseWarningsState.mockReturnValue(['SOME_OTHER_WARNING']);
+    mockedUseWarningsState.mockReturnValue([TYPE.CONNECTIVITY_RECONNECT]);
     const {result} = renderHook(() => {
       return useNoInternetCallGuard(noInternetCallGuardCopy);
     });
-    const startCall = jest.fn();
+    const startCall = fn();
 
     act(() => {
       result.current(startCall);
@@ -119,7 +113,7 @@ describe('useNoInternetCallGuard', () => {
     const {result, rerender} = renderHook(() => {
       return useNoInternetCallGuard(noInternetCallGuardCopy);
     });
-    const startCall = jest.fn();
+    const startCall = fn();
 
     act(() => {
       result.current(startCall);
@@ -169,8 +163,8 @@ describe('useNoInternetCallGuard', () => {
     const {result} = renderHook(() => {
       return useNoInternetCallGuard(noInternetCallGuardCopy);
     });
-    const startAudio = jest.fn();
-    const startVideo = jest.fn();
+    const startAudio = fn();
+    const startVideo = fn();
 
     act(() => {
       result.current(startAudio);

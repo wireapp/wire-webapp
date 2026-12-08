@@ -370,6 +370,8 @@ const webappLegacyApplicationTestFiles = [
   'apps/webapp/src/script/components/inputBar/inputBar.test.tsx',
   'apps/webapp/src/script/components/meeting/meetingNotificationCard/meetingNotificationCard.test.tsx',
   'apps/webapp/src/script/components/meeting/meetingNotificationHost/meetingNotificationHost.test.tsx',
+  'apps/webapp/src/script/hooks/useAppSoftLock.test.ts',
+  'apps/webapp/src/script/hooks/useNoInternetCallGuard/useNoInternetCallGuard.test.ts',
 ];
 
 export default defineConfig({
