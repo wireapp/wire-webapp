@@ -18,7 +18,7 @@
  */
 
 import '@testing-library/jest-dom/vitest';
-import {vi, type Mock} from 'vitest';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 
 import {render} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

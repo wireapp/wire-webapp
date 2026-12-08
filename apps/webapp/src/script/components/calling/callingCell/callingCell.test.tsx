@@ -19,7 +19,7 @@
 
 import {act} from 'react';
 
-import {vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {mockCallAlertState} from '../../../../../test/runnerFixtures/callingCell.mocks';
 

@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {ConnectionStatus} from '../../apiClient/connection/connectionStatus';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';

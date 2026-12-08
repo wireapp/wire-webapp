@@ -19,7 +19,7 @@
 import {memo, useEffect, type ComponentProps, type ReactElement} from 'react';
 
 import {act, cleanup, fireEvent, render, within, type RenderResult} from '@testing-library/react';
-import {vi, type MockInstance} from 'vitest';
+import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, type MockInstance, vi} from 'vitest';
 
 import {ConversationContent} from './conversation';
 import {ConversationCells} from './conversationCells/conversationCells';

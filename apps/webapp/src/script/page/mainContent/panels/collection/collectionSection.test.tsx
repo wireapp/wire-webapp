@@ -19,7 +19,7 @@
 
 import {fireEvent, render} from '@testing-library/react';
 
-import {vi, type Mock} from 'vitest';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 
 import {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
 import {

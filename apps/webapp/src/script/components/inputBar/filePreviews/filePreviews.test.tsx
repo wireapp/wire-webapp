@@ -25,6 +25,7 @@ import {FileWithPreview} from '../../conversation/useFilesUploadState/useFilesUp
 import {withTheme} from '../../../auth/util/test/testUtil';
 
 import {FilePreviews} from './filePreviews';
+import {describe, expect, it} from 'vitest';
 
 describe('FilePreviews', () => {
   const conversationId = 'local-conversation-id';

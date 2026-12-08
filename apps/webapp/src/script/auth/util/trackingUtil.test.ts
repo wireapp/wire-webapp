@@ -19,7 +19,7 @@
 
 import '../../../../test/runnerFixtures/trackingUtil.mocks';
 
-import {vi, type Mock} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {Config} from '../../config';
 import {createUuid} from '../../util/uuid';

@@ -19,7 +19,7 @@
 
 import {render, screen} from '@testing-library/react';
 
-import {vi, type MockInstance} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, type MockInstance, vi} from 'vitest';
 
 import {PropertiesRepository} from '../../../../../repositories/properties/propertiesRepository';
 import {AppLockRepository} from '../../../../../repositories/user/appLockRepository';

@@ -18,6 +18,7 @@
  */
 
 import {flattenUserClientsQualifiedIds} from './userClientsUtils';
+import {describe, expect, it} from 'vitest';
 
 describe('userClientsUtils', () => {
   it('extracts user and client info from payload', () => {

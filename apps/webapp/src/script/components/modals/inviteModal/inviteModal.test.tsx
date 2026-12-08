@@ -23,6 +23,7 @@ import {User} from '../../../repositories/entity/user/user';
 import {translateForTest} from '../../../util/test/translateForTest';
 
 import {InviteModal} from './inviteModal';
+import {describe, expect, it} from 'vitest';
 
 describe('InviteModal', () => {
   it('proper render invite modal text', async () => {

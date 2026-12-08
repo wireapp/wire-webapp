@@ -19,7 +19,7 @@
 
 import 'core-js/full/reflect';
 
-import {vi} from 'vitest';
+import {afterAll, describe, expect, it, vi} from 'vitest';
 import {container} from 'tsyringe';
 
 import {

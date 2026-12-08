@@ -17,7 +17,7 @@
  *
  */
 
-import {vi, type Mocked} from 'vitest';
+import {describe, expect, it, type Mocked, vi} from 'vitest';
 
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import {DefaultConversationRoleName} from '../../apiClient/conversation/conversationRole';

@@ -19,7 +19,7 @@
 
 import {render, screen} from '@testing-library/react';
 import {IntlProvider} from 'react-intl';
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {toBeVisible} from '@testing-library/jest-dom/matchers';
 
 import germanMessages from '../../../i18n/de-DE.json';

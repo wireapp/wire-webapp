@@ -19,7 +19,7 @@
 
 import 'fake-indexeddb/auto';
 
-import {vi} from 'vitest';
+import {afterEach, beforeEach, vi} from 'vitest';
 
 function createLocalStorage(): Storage {
   const entries = new Map<string, string>();

@@ -20,7 +20,7 @@
 import {renderHook} from '@testing-library/react';
 import {createDeterministicClock, type DeterministicClock} from '@enormora/clock/deterministic-clock';
 
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
 import {Conversation} from '../../../repositories/entity/conversation';
 import {Message} from '../../../repositories/entity/message/message';

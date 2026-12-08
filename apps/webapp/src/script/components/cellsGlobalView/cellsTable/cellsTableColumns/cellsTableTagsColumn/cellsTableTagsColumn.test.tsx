@@ -21,6 +21,7 @@ import '@testing-library/jest-dom/vitest';
 import {render, screen} from '@testing-library/react';
 
 import {CellsTableTagsColumn} from './cellsTableTagsColumn';
+import {describe, expect, it} from 'vitest';
 
 describe('CellsTableTagsColumn', () => {
   it('shows the first tag alphabetically', () => {

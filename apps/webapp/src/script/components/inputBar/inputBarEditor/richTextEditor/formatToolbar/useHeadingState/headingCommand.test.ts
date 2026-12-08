@@ -22,6 +22,7 @@ import {$createParagraphNode, $createTextNode, $getRoot} from 'lexical';
 import {createWireLexicalEditorTestHarness} from '../../testSupport/createWireLexicalEditorTestHarness';
 import {markdownTransformers} from '../../utils/markdownTransformers';
 import {headingCommand} from './headingCommand';
+import {describe, expect, it} from 'vitest';
 
 type HeadingCommandResult = {
   readonly wasHandled: boolean;

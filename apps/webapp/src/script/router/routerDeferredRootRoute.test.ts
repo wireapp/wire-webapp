@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 
 import {SidebarTabs, useSidebarStore} from '../page/leftSidebar/panels/conversations/useSidebarStore';

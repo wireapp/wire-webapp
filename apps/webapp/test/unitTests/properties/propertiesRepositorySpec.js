@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {PropertiesRepository} from '../../../src/script/repositories/properties/propertiesRepository';
 import {PropertiesService} from '../../../src/script/repositories/properties/propertiesService';

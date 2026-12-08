@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {Cookie} from '../../src/script/apiClient/auth/cookie';
 import {CookieStore} from '../../src/script/apiClient/auth/cookieStore';

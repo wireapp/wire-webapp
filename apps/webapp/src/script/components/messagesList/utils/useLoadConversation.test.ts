@@ -18,7 +18,7 @@
  */
 
 import {act, renderHook} from '@testing-library/react';
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 

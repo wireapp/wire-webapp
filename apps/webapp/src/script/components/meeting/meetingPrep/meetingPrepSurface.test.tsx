@@ -19,7 +19,7 @@
 
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
-import {vi, type Mock} from 'vitest';
+import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import {task} from 'true-myth';
 
 import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';

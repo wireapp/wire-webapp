@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
 import {amplify} from 'amplify';
 import keyboardJS, {pressKey, releaseAllKeys} from 'keyboardjs';

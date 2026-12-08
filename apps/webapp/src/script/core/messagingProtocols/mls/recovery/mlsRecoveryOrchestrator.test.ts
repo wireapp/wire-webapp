@@ -19,7 +19,7 @@
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import type {DeterministicClock} from '@enormora/clock/deterministic-clock';
-import {vi, type Mock} from 'vitest';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 
 import {SUBCONVERSATION_ID} from '../../../../apiClient/conversation/subconversation';
 import {QualifiedId} from '../../../../apiClient/user/qualifiedId';

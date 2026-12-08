@@ -33,6 +33,7 @@ import {
 } from '../../../page/testSupport/rootContextTestSupport';
 
 import {NoPreviewAvailable} from './noPreviewAvailable';
+import {describe, expect, it} from 'vitest';
 
 const translate = (key: string): string => {
   return (

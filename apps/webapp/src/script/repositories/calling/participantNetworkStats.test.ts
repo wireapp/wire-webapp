@@ -6,6 +6,7 @@ import {updateParticipantNetworkStats} from './participantNetworkStats';
 
 import {User} from '../entity/user/user';
 import {translateForTest} from '../../util/test/translateForTest';
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 
 const audio = {bitrate: 32000, jitter: 5, loss: 0.5};
 const video = {...audio, bitrate: 1080000, width: 1280, height: 720, fps: 30};

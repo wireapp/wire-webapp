@@ -47,6 +47,7 @@ import {LegalHoldModal, LegalHoldModalProps, LegalHoldModalType} from './legalHo
 
 import {TestFactory} from '../../../../../test/helper/testFactory';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
+import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 
 const userRepository = {} as UserRepository;
 const testFactory = new TestFactory();

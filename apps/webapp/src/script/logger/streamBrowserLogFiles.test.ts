@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
 import {Blob as NodeBlob} from 'node:buffer';
 import {ReadableStream as NodeReadableStream} from 'node:stream/web';
 

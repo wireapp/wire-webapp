@@ -19,7 +19,7 @@
 
 import {createDeterministicClock, type DeterministicClock} from '@enormora/clock/deterministic-clock';
 import {isUndefined} from '@sindresorhus/is';
-import {vi, type Mock} from 'vitest';
+import {afterEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {onBackFromSleep, type BackFromSleepDetails} from './backFromSleepHandler';
 

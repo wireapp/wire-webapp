@@ -18,7 +18,7 @@
  */
 
 import {Account as AccountImplementation, Account} from '../../core/account';
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
 import {createCoreTestFixture} from './createCoreTestFixture';
 import type {CoreTestDependencies} from './createCoreTestFixture';

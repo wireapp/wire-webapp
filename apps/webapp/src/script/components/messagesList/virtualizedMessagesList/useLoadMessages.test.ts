@@ -20,7 +20,7 @@
 import {act, renderHook} from '@testing-library/react';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import type {Virtualizer} from '@tanstack/react-virtual';
-import {vi, type MockedFunction} from 'vitest';
+import {describe, expect, it, type MockedFunction, vi} from 'vitest';
 
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 

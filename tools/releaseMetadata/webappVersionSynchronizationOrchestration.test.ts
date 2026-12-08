@@ -8,7 +8,7 @@
  * (at your option) any later version.
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {Task, Unit} from 'true-myth';
 
@@ -27,6 +27,7 @@ import type {
   WebAppVersionSynchronizationOptions,
   WebAppVersionSynchronizationResult,
 } from './webappVersionSynchronizationOrchestration.ts';
+import {describe, expect, it} from 'vitest';
 
 type SynchronizationHarness = {
   readonly dependencies: WebAppVersionSynchronizationDependencies;
@@ -65,7 +66,7 @@ function createPullRequest(options: {
   const productionTagName = options.productionTagName ?? 'v1.1.0';
   const webAppVersion = options.webAppVersion ?? '1.1.0';
   const markerResult = createWebAppVersionSynchronizationMarker(productionTagName);
-  assert(markerResult.isOk);
+  nodeAssert(markerResult.isOk);
 
   return {
     number: options.number,
@@ -150,7 +151,7 @@ function createSynchronizationHarness(options: {
     },
     writePackageDocuments(packageDocuments) {
       const packageVersion = packageDocuments.rootPackageDocument.version;
-      assert(typeof packageVersion === 'string');
+      nodeAssert(typeof packageVersion === 'string');
       calls.writtenVersions.push(packageVersion);
       calls.writtenPackageDocuments.push(packageDocuments);
       workingTreePackageDocuments = packageDocuments;
@@ -197,7 +198,7 @@ describe('WebApp version synchronization orchestration', () => {
 
     const actualResult = await synchronize(createSynchronizationOptions('v1.1.0'), harness.dependencies).toPromise();
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(actualResult.value).toMatchObject({
       action: 'created',
       productionTagName: 'v1.1.0',
@@ -222,7 +223,7 @@ describe('WebApp version synchronization orchestration', () => {
 
     const actualResult = await synchronize(createSynchronizationOptions('v1.2.0'), harness.dependencies).toPromise();
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(actualResult.value.webAppVersion).toBe('1.2.0');
     expect(harness.calls.writtenVersions).toEqual(['1.2.0']);
   });
@@ -235,7 +236,7 @@ describe('WebApp version synchronization orchestration', () => {
 
     const actualResult = await synchronize(createSynchronizationOptions('v1.1.0'), harness.dependencies).toPromise();
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toContain('package-lock.json');
     expect(harness.calls.writtenPackageDocuments).toEqual([]);
     expect(harness.calls.commits).toEqual([]);
@@ -250,7 +251,7 @@ describe('WebApp version synchronization orchestration', () => {
 
     const actualResult = await synchronize(createSynchronizationOptions('v1.1.0'), harness.dependencies).toPromise();
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toContain('package-lock.json');
     expect(harness.calls.commits).toEqual([]);
     expect(harness.calls.pullRequests).toEqual([]);
@@ -264,7 +265,7 @@ describe('WebApp version synchronization orchestration', () => {
 
     const actualResult = await synchronize(createSynchronizationOptions('v1.1.0'), harness.dependencies).toPromise();
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toContain('unexpected files');
     expect(harness.calls.commits).toEqual([]);
   });
@@ -274,7 +275,7 @@ describe('WebApp version synchronization orchestration', () => {
 
     const actualResult = await synchronize(createSynchronizationOptions('v1.1.0'), harness.dependencies).toPromise();
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toContain('Refusing to downgrade');
     expect(harness.calls.branchCreations).toEqual([]);
   });
@@ -284,7 +285,7 @@ describe('WebApp version synchronization orchestration', () => {
 
     const actualResult = await synchronize(createSynchronizationOptions('v1.1.0'), harness.dependencies).toPromise();
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toContain('no matching synchronization record exists');
     expect(harness.calls.branchCreations).toEqual([]);
   });
@@ -297,7 +298,7 @@ describe('WebApp version synchronization orchestration', () => {
 
     const actualResult = await synchronize(createSynchronizationOptions('v1.1.0'), harness.dependencies).toPromise();
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(actualResult.value.action).toBe('already-open');
     expect(harness.calls.pullRequestLabels).toEqual([21]);
     expect(harness.calls.branchCreations).toEqual([]);
@@ -311,7 +312,7 @@ describe('WebApp version synchronization orchestration', () => {
 
     const actualResult = await synchronize(createSynchronizationOptions('v1.1.0'), harness.dependencies).toPromise();
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(actualResult.value.action).toBe('already-merged');
     expect(harness.calls.pullRequestLabels).toEqual([]);
   });
@@ -324,7 +325,7 @@ describe('WebApp version synchronization orchestration', () => {
 
     const actualResult = await synchronize(createSynchronizationOptions('v1.1.0'), harness.dependencies).toPromise();
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toContain('closed without merging');
   });
 
@@ -336,7 +337,7 @@ describe('WebApp version synchronization orchestration', () => {
 
     const actualResult = await synchronize(createSynchronizationOptions('v1.2.0'), harness.dependencies).toPromise();
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toContain('blocked by open');
   });
 });

@@ -1,7 +1,7 @@
 {
   "extends": "./tsconfig.commons.json",
   "compilerOptions": {
-    "types": ["node", "vitest/globals"],
+    "types": ["node"],
     "noUncheckedIndexedAccess": false,
     "tsBuildInfoFile": "../../target/buildcache/webapp-commons-tests-type-check.tsbuildinfo"
   },

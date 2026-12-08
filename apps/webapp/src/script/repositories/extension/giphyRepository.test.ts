@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
 import {GiphyResult} from '../../apiClient/giphy/giphyResult';
 import {container} from 'tsyringe';

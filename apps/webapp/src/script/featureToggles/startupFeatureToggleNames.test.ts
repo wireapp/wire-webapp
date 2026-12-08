@@ -30,6 +30,7 @@ import {
   startupFeatureToggleNames,
   startupFeatureToggleRegistry,
 } from './startupFeatureToggleNames';
+import {describe, expect, it} from 'vitest';
 
 describe('selectPreviewDefaultEnabledStartupFeatureToggleNames', () => {
   it('enables Drive bulk download by default', () => {

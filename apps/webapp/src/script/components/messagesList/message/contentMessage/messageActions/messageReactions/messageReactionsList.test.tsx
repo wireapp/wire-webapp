@@ -19,7 +19,7 @@
 
 import {act, fireEvent, render, waitFor, within, type RenderResult} from '@testing-library/react';
 import type {ReactNode} from 'react';
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
 import {User} from '../../../../../../repositories/entity/user/user';
 import type {ReactionMap} from '../../../../../../repositories/storage/record/eventRecord';

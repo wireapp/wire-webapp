@@ -18,7 +18,7 @@
  */
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {Maybe, task, type Task} from 'true-myth';
 import {ClientType} from '../../../apiClient/client/clientType';
 import type {RegisteredClient} from '../../../apiClient/client/registeredClient';

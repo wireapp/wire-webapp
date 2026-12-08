@@ -18,7 +18,7 @@
  */
 
 import {render, screen} from '@testing-library/react';
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {container} from 'tsyringe';
 
 import {User} from '../../../repositories/entity/user/user';

@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {afterAll, describe, expect, it, vi} from 'vitest';
 
 import {RegisteredClient} from '../../../apiClient/client/registeredClient';
 import {CONVERSATION_PROTOCOL, FEATURE_STATUS, FeatureList} from '../../../apiClient/team/feature/featureList.types';

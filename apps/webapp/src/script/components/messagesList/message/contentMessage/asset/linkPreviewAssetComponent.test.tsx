@@ -30,6 +30,7 @@ import {
 import {translateForTest} from '../../../../../util/test/translateForTest';
 
 import {LinkPreviewAsset} from './linkPreviewAssetComponent';
+import {describe, expect, it} from 'vitest';
 
 describe('LinkPreviewAssetComponent', () => {
   const rootProviderWrapper = createRootProviderWrapperForTest(

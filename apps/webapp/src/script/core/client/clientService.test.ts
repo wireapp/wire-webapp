@@ -18,7 +18,7 @@
  */
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
-import {vi, type Mock} from 'vitest';
+import {afterEach, describe, expect, it, type Mock, vi} from 'vitest';
 import {AxiosError, AxiosResponse} from 'axios';
 import {deleteDB, openDB} from 'idb';
 import {Maybe, result} from 'true-myth';

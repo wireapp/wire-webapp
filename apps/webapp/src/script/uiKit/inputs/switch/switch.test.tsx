@@ -28,6 +28,7 @@ import {Switch} from './switch';
 
 import {THEME_ID, type Theme, themes} from '../../identity/theme/theme';
 import {StyledApp} from '../../layout/styledApp/styledApp';
+import {describe, expect, it} from 'vitest';
 
 type SwitchTestProps = ComponentProps<typeof Switch>;
 

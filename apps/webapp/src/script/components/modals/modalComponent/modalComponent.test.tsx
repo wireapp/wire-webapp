@@ -18,7 +18,7 @@
  */
 
 import {fireEvent, render, waitFor, type RenderResult} from '@testing-library/react';
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
 import {requireValueForTest} from '../../../page/testSupport/rootContextTestSupport';
 import {THEME_ID} from '../../../uiKit/identity/theme/theme';

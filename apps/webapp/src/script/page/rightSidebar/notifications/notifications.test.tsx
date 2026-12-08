@@ -18,7 +18,7 @@
  */
 
 import {render, screen, fireEvent} from '@testing-library/react';
-import {vi, type Mock} from 'vitest';
+import {afterAll, beforeAll, describe, expect, it, type Mock, vi} from 'vitest';
 import ko from 'knockout';
 
 import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';

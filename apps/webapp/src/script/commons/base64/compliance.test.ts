@@ -22,6 +22,7 @@
 import * as _sodium from 'libsodium-wrappers-sumo';
 
 import {Decoder} from './decoder';
+import {beforeAll, describe, expect, it} from 'vitest';
 
 let sodium: typeof _sodium;
 

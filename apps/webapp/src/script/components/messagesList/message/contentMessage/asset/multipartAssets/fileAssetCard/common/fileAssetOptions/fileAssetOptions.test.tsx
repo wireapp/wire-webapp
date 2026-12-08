@@ -20,7 +20,7 @@
 import type {ComponentProps} from 'react';
 
 import {fireEvent, render, screen, type RenderResult} from '@testing-library/react';
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
 import {
   CELLS_SELF_USER_DRIVE_ROLE,

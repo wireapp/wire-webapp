@@ -17,7 +17,7 @@
  *
  */
 
-import {vi, type Mock, type Mocked} from 'vitest';
+import {describe, expect, it, type Mock, type Mocked, vi} from 'vitest';
 import type {UploadState} from '../../../repositories/cells/upload/lifecycle';
 import {createCellsUploadManager, type CellsUploadManager} from '../../../repositories/cells/upload/manager';
 import type {

@@ -17,7 +17,7 @@
  *
  */
 
-import {vi, type Mocked} from 'vitest';
+import {describe, expect, it, type Mocked, vi} from 'vitest';
 
 import {CONVERSATION_EVENT} from '../../../../apiClient/event/conversationEvent';
 import {ClientAction, GenericMessage} from '@wireapp/protocol-messaging';

@@ -18,7 +18,7 @@
  */
 
 import {act, fireEvent, render, waitFor, screen} from '@testing-library/react';
-import {vi} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {ClientType} from '../../../apiClient/client/clientType';
 import {BackendError} from '../../../apiClient/http/backendError';

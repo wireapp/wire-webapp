@@ -20,7 +20,7 @@
 import {windowTitleLoggerDebug as mockWindowTitleLoggerDebug} from '../../../../test/runnerFixtures/windowTitleUpdater.mocks';
 
 import {act, render, type RenderResult} from '@testing-library/react';
-import {vi, type Mock} from 'vitest';
+import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import {amplify} from 'amplify';
 
 import {WebAppEvents} from '../../webAppEvents';

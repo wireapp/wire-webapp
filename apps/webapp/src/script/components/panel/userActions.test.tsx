@@ -18,7 +18,7 @@
  */
 
 import {act, fireEvent, render, type RenderResult} from '@testing-library/react';
-import {vi} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {ConnectionStatus} from '../../apiClient/connection/connectionStatus';
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';

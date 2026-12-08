@@ -17,7 +17,7 @@
  *
  */
 
-import {vi, type Mock} from 'vitest';
+import {afterEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import type {Conversation as BackendConversation} from '../../apiClient/conversation/conversation';
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';

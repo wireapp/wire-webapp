@@ -20,7 +20,7 @@
 import {render} from '@testing-library/react';
 import {toHaveTextContent} from '@testing-library/jest-dom/matchers';
 import {isNull} from '@sindresorhus/is';
-import {vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import en from '../../../../../../../i18n/en-US.json';
 import {RootProvider} from '../../../../../../page/rootProvider';

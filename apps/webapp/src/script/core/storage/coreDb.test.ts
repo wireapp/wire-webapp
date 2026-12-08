@@ -20,6 +20,7 @@
 import {deleteDB as deleteIndexedDb, openDB as openIndexedDb} from 'idb';
 
 import {openDB} from './coreDb';
+import {describe, expect, it} from 'vitest';
 
 // `crls` is no longer part of the schema, so it can only be inspected through the untyped view.
 const hasObjectStore = (db: {objectStoreNames: DOMStringList}, name: string): boolean => {

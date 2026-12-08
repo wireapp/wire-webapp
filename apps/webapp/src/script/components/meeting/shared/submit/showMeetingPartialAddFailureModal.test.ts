@@ -17,8 +17,8 @@
  *
  */
 
-import {vi} from 'vitest';
-import assert from 'node:assert';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import nodeAssert from 'node:assert';
 
 import {
   type AddUsersFailure,
@@ -180,7 +180,7 @@ describe('showMeetingPartialAddFailureModal', () => {
     const translatedMessage = showModalSpy.mock.calls[0][1].text?.translatedMessage;
     expect(translatedMessage).toMatchObject({kind: 'sequence'});
 
-    assert(translatedMessage?.kind === 'sequence');
+    nodeAssert(translatedMessage?.kind === 'sequence');
 
     expect(
       translatedMessage.messages.map(message => {

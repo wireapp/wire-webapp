@@ -20,7 +20,7 @@
 import {act, render, waitFor} from '@testing-library/react';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
 
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
 import {ClientEntity} from '../../../../../../../repositories/client/clientEntity';
 import {withTheme} from '../../../../../../../auth/util/test/testUtil';

@@ -18,6 +18,7 @@
  */
 
 import {isValidCellsNodeName} from './cellsNodeNameValidator';
+import {describe, expect, it} from 'vitest';
 
 describe('isValidCellsNodeName', () => {
   it.each(['report/name', 'report\\name', 'report"name'])('rejects names containing %s', name => {

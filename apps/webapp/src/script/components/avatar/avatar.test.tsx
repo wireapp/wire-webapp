@@ -19,7 +19,7 @@
 
 import {act, fireEvent, render} from '@testing-library/react';
 
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
 import {User} from '../../repositories/entity/user/user';
 import {ServiceEntity} from '../../repositories/integration/serviceEntity';

@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {render} from '@testing-library/react';
 
 import {PrimaryModal} from '../modals/primaryModal';

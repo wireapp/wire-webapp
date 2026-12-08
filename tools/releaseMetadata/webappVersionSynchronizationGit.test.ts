@@ -17,7 +17,7 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 import {Buffer} from 'node:buffer';
 import {mkdtemp, mkdir, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -36,6 +36,7 @@ import {
   webAppVersionSynchronizationPackageFilePaths,
 } from './webappVersionSynchronizationGit.ts';
 import type {WebAppVersionSynchronizationBranchInspection} from './webappVersionSynchronizationGit.ts';
+import {describe, expect, it} from 'vitest';
 
 const synchronizationBranchName = 'webapp-version-1.0.0';
 const mainCommitSha = 'a'.repeat(40);
@@ -48,7 +49,7 @@ describe('WebApp synchronization package document parsing', () => {
       'package.json',
     );
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(actualResult.value).toEqual({name: '@wireapp/example', version: '0.27.0'});
   });
 
@@ -62,13 +63,13 @@ describe('WebApp synchronization package document parsing', () => {
   ])('rejects %s', (_description, packageContents) => {
     const actualResult = parseWebAppVersionSynchronizationPackageDocument(packageContents, 'package.json');
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
   });
 
   it('rejects an empty package document', () => {
     const actualResult = parseWebAppVersionSynchronizationPackageDocument('', 'package.json');
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toBe('Empty package document: package.json');
   });
 });
@@ -196,46 +197,46 @@ describe('WebApp synchronization Git authentication', () => {
         rootPackageDocument: createPackageDocument('0.27.0'),
         lockfileDocument: createLockfileDocument('0.27.0'),
       });
-      assert(initialWriteResult.isOk);
+      nodeAssert(initialWriteResult.isOk);
       await repositoryGit.add(['package.json', 'package-lock.json']);
       await repositoryGit.commit('Initial commit');
       await repositoryGit.push('origin', 'main');
 
       const mainSnapshotResult = await gitClient.prepareLatestMain();
-      assert(mainSnapshotResult.isOk);
+      nodeAssert(mainSnapshotResult.isOk);
       expect(mainSnapshotResult.value.lockfileDocument).toEqual(createLockfileDocument('0.27.0'));
       const branchCreationResult = await gitClient.createBranchFromMain({
         branchName: synchronizationBranchName,
         mainCommitSha: mainSnapshotResult.value.commitSha,
       });
-      assert(branchCreationResult.isOk);
+      nodeAssert(branchCreationResult.isOk);
       const lockfileResult = updateWebAppVersionSynchronizationLockfile({
         lockfileDocument: mainSnapshotResult.value.lockfileDocument,
         currentVersion: '0.27.0',
         targetVersion: '1.0.0',
       });
-      assert(lockfileResult.isOk);
+      nodeAssert(lockfileResult.isOk);
       const writeResult = await gitClient.writePackageDocuments({
         rootPackageDocument: createPackageDocument('1.0.0'),
         lockfileDocument: lockfileResult.value,
       });
-      assert(writeResult.isOk);
+      nodeAssert(writeResult.isOk);
       const workingTreeResult = await gitClient.readWorkingTreePackageDocuments();
-      assert(workingTreeResult.isOk);
+      nodeAssert(workingTreeResult.isOk);
       expect(workingTreeResult.value.lockfileDocument).toEqual(createLockfileDocument('1.0.0'));
       const changedFilesResult = await gitClient.getWorkingTreeChangedFilePaths();
-      assert(changedFilesResult.isOk);
+      nodeAssert(changedFilesResult.isOk);
       expect(changedFilesResult.value).toEqual(['package-lock.json', 'package.json']);
       const commitResult = await gitClient.commit({
         message: 'Update WebApp version to 1.0.0',
         authorName: 'Synchronization test',
         authorEmail: 'synchronization@example.com',
       });
-      assert(commitResult.isOk);
+      nodeAssert(commitResult.isOk);
       const actualResult = await gitClient.pushBranch({branchName: synchronizationBranchName});
 
       if (actualResult.isErr) {
-        assert.fail(actualResult.error.message);
+        nodeAssert.fail(actualResult.error.message);
       }
 
       const remoteBranchOutput = await bareRemoteGit.raw([
@@ -249,11 +250,11 @@ describe('WebApp synchronization Git authentication', () => {
         branchName: synchronizationBranchName,
         mainCommitSha: mainSnapshotResult.value.commitSha,
       });
-      assert(branchInspectionResult.isOk);
-      assert(branchInspectionResult.value !== undefined);
+      nodeAssert(branchInspectionResult.isOk);
+      nodeAssert(branchInspectionResult.value !== undefined);
       expect(branchInspectionResult.value.changedFilePaths).toEqual(['package-lock.json', 'package.json']);
       const validationResult = validateBranch({branchInspection: branchInspectionResult.value});
-      assert(validationResult.isOk);
+      nodeAssert(validationResult.isOk);
     } finally {
       await rm(temporaryDirectoryPath, {force: true, recursive: true});
     }
@@ -269,7 +270,7 @@ describe('WebApp version synchronization branch validation', () => {
       },
     });
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toContain('unexpected files');
   });
 
@@ -306,14 +307,14 @@ describe('WebApp version synchronization branch validation', () => {
   ])('rejects recovery with $description', options => {
     const actualResult = validateBranch({branchInspection: options.branchInspection});
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toMatch(/package-lock.json|unexpected files/);
   });
 
   it('accepts a branch with one safe synchronization commit', () => {
     const actualResult = validateBranch();
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(actualResult.value).toEqual({
       branchName: synchronizationBranchName,
       productionTagName: 'v1.0.0',
@@ -431,7 +432,7 @@ describe('WebApp version synchronization branch validation', () => {
       expectedWebAppVersion,
     });
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
   });
 
   it('rejects an invalid synchronization branch name', () => {
@@ -439,7 +440,7 @@ describe('WebApp version synchronization branch validation', () => {
       branchInspection: {...createValidBranchInspection(), branchName: 'webapp-version-invalid'},
     });
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
   });
 });
 
@@ -452,7 +453,7 @@ describe('WebApp synchronization branch version ordering', () => {
       expectedWebAppVersion: '1.2.0',
     });
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(actualResult.value).toMatchObject({
       branchName: 'webapp-version-1.2.0',
       productionTagName: 'v1.2.0',
@@ -471,6 +472,6 @@ describe('WebApp synchronization branch version ordering', () => {
       expectedWebAppVersion: targetVersion,
     });
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
   });
 });

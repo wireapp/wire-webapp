@@ -18,7 +18,7 @@
  */
 
 import {createDeterministicClock, type DeterministicClock} from '@enormora/clock/deterministic-clock';
-import {vi} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {nodePlatform} from '../../../apiClient/shims/node/platform';
 

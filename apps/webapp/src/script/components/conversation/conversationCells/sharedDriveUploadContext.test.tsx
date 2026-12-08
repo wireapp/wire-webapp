@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {renderHook} from '@testing-library/react';
 
 import type {SharedDriveUploadController} from './sharedDriveUploadController';

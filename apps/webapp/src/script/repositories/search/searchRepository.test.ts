@@ -17,7 +17,7 @@
  *
  */
 
-import {vi, type Mock, type Mocked} from 'vitest';
+import {describe, expect, it, type Mock, type Mocked, vi} from 'vitest';
 
 import {User} from '../entity/user/user';
 import {UserRepository} from '../user/userRepository';

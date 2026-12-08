@@ -19,7 +19,7 @@
 
 //@ts-check
 
-import {vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {ConnectionStatus} from '../../apiClient/connection/connectionStatus';
 import type {Connection} from '../../apiClient/connection/connection';

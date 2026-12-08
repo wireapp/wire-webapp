@@ -17,11 +17,11 @@
  *
  */
 
-import {vi, type Mock} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {nodePlatform} from '../shims/node/platform';
 
-import assert from 'assert';
+import nodeAssert from 'assert';
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNullOrUndefined} from '@sindresorhus/is';
 import nock from 'nock';
@@ -367,7 +367,7 @@ describe('HttpClient', () => {
       const setTimeout = vi.fn((handler: () => void, delayInMilliseconds: number) => {
         scheduledTimeoutHandler = handler;
         observedDelayInMilliseconds.push(delayInMilliseconds);
-        assert(resolveWaitWasScheduled !== undefined);
+        nodeAssert(resolveWaitWasScheduled !== undefined);
         resolveWaitWasScheduled();
 
         return 1 as unknown as ReturnType<typeof globalThis.setTimeout>;
@@ -392,7 +392,7 @@ describe('HttpClient', () => {
 
       expect(client._sendRequest).toHaveBeenCalledTimes(1);
       expect(setTimeout).toHaveBeenCalledTimes(1);
-      assert(scheduledTimeoutHandler !== undefined);
+      nodeAssert(scheduledTimeoutHandler !== undefined);
 
       client.resetRetryBackoff();
 
@@ -414,7 +414,7 @@ describe('HttpClient', () => {
       const setTimeout = vi.fn((handler: () => void, delayInMilliseconds: number) => {
         scheduledTimeoutHandler = handler;
         observedDelayInMilliseconds.push(delayInMilliseconds);
-        assert(resolveWaitWasScheduled !== undefined);
+        nodeAssert(resolveWaitWasScheduled !== undefined);
         resolveWaitWasScheduled();
 
         return 1 as unknown as ReturnType<typeof globalThis.setTimeout>;
@@ -437,7 +437,7 @@ describe('HttpClient', () => {
 
       expect(client._sendRequest).toHaveBeenCalledTimes(1);
       expect(setTimeout).toHaveBeenCalledTimes(1);
-      assert(scheduledTimeoutHandler !== undefined);
+      nodeAssert(scheduledTimeoutHandler !== undefined);
 
       abortController.abort();
 

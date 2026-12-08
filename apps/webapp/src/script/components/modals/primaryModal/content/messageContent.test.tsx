@@ -17,7 +17,7 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 import '@testing-library/jest-dom/vitest';
 
 import {render} from '@testing-library/react';
@@ -27,6 +27,7 @@ import type {Translate} from '../../../../util/localizerUtil/translationTypes';
 
 import {MessageContent} from './messageContent';
 import type {PrimaryModalTranslatedMessage} from '../primaryModalTranslatedMessage';
+import {describe, expect, it} from 'vitest';
 
 const translationKey = 'modalOpenLinkMessage';
 
@@ -96,8 +97,8 @@ describe('MessageContent', () => {
     const translatedMessageSlot = container.querySelector('#modal-description-html');
     const normalMessageSlot = container.querySelector('#modal-description-text');
 
-    assert(translatedMessageSlot !== null);
-    assert(normalMessageSlot !== null);
+    nodeAssert(translatedMessageSlot !== null);
+    nodeAssert(normalMessageSlot !== null);
     expect(translatedMessageSlot.querySelector('strong')).toHaveTextContent('R&D <Test>');
     expect(translatedMessageSlot).not.toHaveTextContent('Legacy HTML');
     expect(normalMessageSlot).toHaveTextContent('Normal message');

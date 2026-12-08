@@ -19,7 +19,7 @@
 
 import {render, screen} from '@testing-library/react';
 
-import {vi} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {translateForTest} from '../../../../../util/test/translateForTest';
 import {

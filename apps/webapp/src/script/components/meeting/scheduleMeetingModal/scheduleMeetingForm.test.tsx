@@ -20,7 +20,7 @@
 import {render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
-import {vi, type Mock} from 'vitest';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import {Maybe, maybe} from 'true-myth';
 
 import type {User} from '../../../repositories/entity/user/user';

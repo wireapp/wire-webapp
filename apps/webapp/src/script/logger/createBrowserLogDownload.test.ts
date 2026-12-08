@@ -16,7 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-import {vi, type Mock} from 'vitest';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {WritableStream} from 'node:stream/web';
 import {Maybe, Result} from 'true-myth';
@@ -34,13 +34,13 @@ type BrowserLogDownloadTestOptions = {
   readonly createArchive: Mock<(...mockArguments: [BrowserLogArchiveOptions]) => BrowserLogArchive>;
 };
 
-function withWritableStream(test: () => Promise<void>): () => Promise<void> {
+function withWritableStream(runTest: () => Promise<void>): () => Promise<void> {
   return async function runWithWritableStream(): Promise<void> {
     const streamScope: Partial<Pick<typeof globalThis, 'WritableStream'>> = globalThis;
     const originalWritableStream = Maybe.of(Object.getOwnPropertyDescriptor(streamScope, 'WritableStream'));
     Object.defineProperty(streamScope, 'WritableStream', {configurable: true, value: WritableStream});
     try {
-      await test();
+      await runTest();
     } finally {
       originalWritableStream.match({
         Just(descriptor) {

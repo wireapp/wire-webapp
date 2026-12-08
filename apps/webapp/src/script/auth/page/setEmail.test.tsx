@@ -18,7 +18,7 @@
  */
 
 import {act, fireEvent, waitFor} from '@testing-library/react';
-import {vi} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import * as ReactRouter from 'react-router';
 
 import {SetEmail} from './setEmail';

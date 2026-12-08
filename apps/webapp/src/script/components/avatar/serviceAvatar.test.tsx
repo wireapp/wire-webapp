@@ -24,6 +24,7 @@ import {ServiceEntity} from '../../repositories/integration/serviceEntity';
 import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 
 import {ServiceAvatar} from './serviceAvatar';
+import {describe, expect, it} from 'vitest';
 
 describe('ServiceAvatar', () => {
   it('shows a service icon', async () => {

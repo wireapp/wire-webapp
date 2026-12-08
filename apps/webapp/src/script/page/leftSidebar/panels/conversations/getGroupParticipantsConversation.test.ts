@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {ConversationRepository} from '../../../../repositories/conversation/conversationRepository';
 import {SearchRepository} from '../../../../repositories/search/searchRepository';
 

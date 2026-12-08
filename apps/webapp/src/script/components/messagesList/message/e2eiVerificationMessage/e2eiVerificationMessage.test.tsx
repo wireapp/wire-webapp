@@ -19,7 +19,7 @@
 
 import {render} from '@testing-library/react';
 import {isNull} from '@sindresorhus/is';
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
 import {Maybe} from 'true-myth';

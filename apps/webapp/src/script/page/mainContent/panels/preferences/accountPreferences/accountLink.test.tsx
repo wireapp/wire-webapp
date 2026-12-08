@@ -19,7 +19,7 @@
 
 import {fireEvent, render, screen} from '@testing-library/react';
 
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
 import {withTheme} from '../../../../../auth/util/test/testUtil';
 import {translateForTest} from '../../../../../util/test/translateForTest';

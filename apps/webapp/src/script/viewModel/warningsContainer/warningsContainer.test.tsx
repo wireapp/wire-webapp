@@ -18,7 +18,7 @@
  */
 
 import '@testing-library/jest-dom/vitest';
-import {vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {act, cleanup, fireEvent, render} from '@testing-library/react';
 

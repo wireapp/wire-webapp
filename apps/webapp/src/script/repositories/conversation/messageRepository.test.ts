@@ -17,7 +17,7 @@
  *
  */
 
-import {vi, type Mock} from 'vitest';
+import {afterEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {ConnectionStatus} from '../../apiClient/connection/connectionStatus';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';

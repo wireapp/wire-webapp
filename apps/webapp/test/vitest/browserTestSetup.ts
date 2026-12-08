@@ -17,7 +17,25 @@
  *
  */
 
-import {vi} from 'vitest';
+import {cleanup} from '@testing-library/react';
+import {afterAll, afterEach, beforeAll, vi} from 'vitest';
+
+const reactTestEnvironment = globalThis as typeof globalThis & {
+  IS_REACT_ACT_ENVIRONMENT?: boolean | undefined;
+};
+let previousReactActEnvironment: boolean | undefined;
+
+afterEach(cleanup);
+
+// Preserve React Testing Library's automatic act environment for the suite.
+beforeAll(() => {
+  previousReactActEnvironment = reactTestEnvironment.IS_REACT_ACT_ENVIRONMENT;
+  reactTestEnvironment.IS_REACT_ACT_ENVIRONMENT = true;
+});
+
+afterAll(() => {
+  reactTestEnvironment.IS_REACT_ACT_ENVIRONMENT = previousReactActEnvironment;
+});
 
 function createIntersectionObserver(
   _callback: IntersectionObserverCallback,

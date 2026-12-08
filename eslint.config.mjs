@@ -155,11 +155,25 @@ const legacyRules = {
   'no-cond-assign': 'error',
   'no-const-assign': 'error',
   'no-dupe-class-members': 'error',
+  'vitest/expect-expect': 'error',
   'vitest/no-alias-methods': 'error',
+  'vitest/no-commented-out-tests': 'error',
   'vitest/no-conditional-expect': 'warn',
   'vitest/no-disabled-tests': 'warn',
   'vitest/no-done-callback': 'warn',
+  'vitest/no-focused-tests': 'error',
   'vitest/no-identical-title': 'warn',
+  'vitest/no-import-node-test': 'error',
+  'vitest/no-interpolation-in-snapshots': 'error',
+  'vitest/no-mocks-import': 'error',
+  'vitest/no-standalone-expect': 'error',
+  'vitest/no-unneeded-async-expect-function': 'error',
+  'vitest/prefer-called-exactly-once-with': 'error',
+  'vitest/require-local-test-context-for-concurrent-snapshots': 'error',
+  'vitest/valid-describe-callback': 'error',
+  'vitest/valid-expect': 'error',
+  'vitest/valid-expect-in-promise': 'error',
+  'vitest/valid-title': 'error',
   'no-duplicate-case': 'error',
   'no-else-return': 'error',
   'no-inner-declarations': 'error',
@@ -344,9 +358,22 @@ const testRunnerGlobalRestrictions = [
   {message: 'Do not commit focused tests.', name: 'fit'},
   {message: 'Do not commit focused test suites.', name: 'fdescribe'},
 ];
+const testRunnerGlobalRestrictionRule = [
+  'error',
+  {
+    // Cover references outside direct calls and hooks newer than the plugin's list.
+    globals: [
+      ...testRunnerGlobalRestrictions,
+      ...Object.keys(vitestPlugin.environments.env.globals),
+      'aroundAll',
+      'aroundEach',
+    ],
+    checkGlobalObject: true,
+    globalObjects: ['global'],
+  },
+];
 
 const productionConfigs = [
-  vitestPlugin.configs.recommended,
   jsxA11yPlugin.flatConfigs.recommended,
   typescriptPlugin.configs['flat/eslint-recommended'],
   reactPlugin.configs.flat.recommended,
@@ -1078,11 +1105,6 @@ const config = [
     plugins: {
       vitest: vitestPlugin,
     },
-    languageOptions: {
-      globals: {
-        ...vitestPlugin.environments.env.globals,
-      },
-    },
     rules: {
       'vitest/consistent-test-it': [
         'error',
@@ -1091,8 +1113,8 @@ const config = [
           withinDescribe: 'it',
         },
       ],
+      'vitest/prefer-importing-vitest-globals': 'error',
       'vitest/require-top-level-describe': 'error',
-      'no-restricted-globals': ['error', ...testRunnerGlobalRestrictions],
       'no-restricted-imports': [
         'error',
         {
@@ -1161,6 +1183,24 @@ export default [
     languageOptions: {parser: tsParser},
   },
   ...config.map(addExistingRuleFileIgnores),
+  {
+    files: ['**/*.{js,jsx,cjs,mjs,ts,tsx,mts,cts}'],
+    ignores: [
+      'apps/webapp/playwright.config.ts',
+      'apps/webapp/playwright.rspack.config.ts',
+      'apps/webapp/test/e2eTests/**',
+    ],
+    languageOptions: {
+      globals: {
+        window: 'readonly',
+        self: 'readonly',
+        global: 'readonly',
+      },
+    },
+    rules: {
+      'no-restricted-globals': testRunnerGlobalRestrictionRule,
+    },
+  },
   {
     files: ['**/*.{js,jsx,cjs,mjs,ts,tsx,mts,cts}'],
     plugins: {'no-barrel-files': noBarrelFilesPlugin},

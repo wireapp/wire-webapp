@@ -19,7 +19,7 @@
 
 import {render, waitFor} from '@testing-library/react';
 
-import {vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {AVATAR_SIZE} from './avatar';
 import {AssetRemoteData} from '../../repositories/assets/assetRemoteData';

@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {Maybe} from 'true-myth';
 
 import {createLogWorkerProcessor} from './createLogWorkerProcessor';

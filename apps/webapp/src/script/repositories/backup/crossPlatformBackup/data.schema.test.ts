@@ -18,6 +18,7 @@
  */
 
 import {AssetContentSchema, EventTableEntrySchema} from './data.schema';
+import {describe, expect, it} from 'vitest';
 
 type AssetContentOptions = {
   readonly otrKey: unknown;

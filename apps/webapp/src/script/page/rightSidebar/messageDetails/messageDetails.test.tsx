@@ -18,7 +18,7 @@
  */
 
 import {render, waitFor} from '@testing-library/react';
-import {vi, type Mock} from 'vitest';
+import {afterAll, beforeAll, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {QualifiedId} from '../../../apiClient/user/qualifiedId';
 

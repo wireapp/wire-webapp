@@ -20,6 +20,7 @@
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
 
 import {containsOnlyLink, getFirstLinkWithOffset} from './helpers';
+import {describe, expect, it} from 'vitest';
 
 describe('containsOnlyLink', () => {
   it('should return true if text only contains a bare url', () => {

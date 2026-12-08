@@ -17,7 +17,7 @@
  *
  */
 
-import {vi, type Mock} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {nodePlatform} from '../shims/node/platform';
 

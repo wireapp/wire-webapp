@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {noop} from 'noop-esm';
 
 import {QualifiedId} from '../../apiClient/user/qualifiedId';

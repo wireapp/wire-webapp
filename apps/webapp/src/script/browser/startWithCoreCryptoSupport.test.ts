@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import type {CoreCryptoSupport} from './coreCryptoSupport';
 import {startWithCoreCryptoSupport} from './startWithCoreCryptoSupport';
 

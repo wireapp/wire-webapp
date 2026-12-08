@@ -17,7 +17,7 @@
  *
  */
 
-import {vi, type Mock} from 'vitest';
+import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {isUndefined} from '@sindresorhus/is';
 import {APIClient} from '../../apiClient/apiClient';

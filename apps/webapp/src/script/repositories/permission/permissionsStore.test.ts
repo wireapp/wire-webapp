@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {AppPermissionState} from '../notification/appPermissionState';
 import {BrowserPermissionStatus} from './browserPermissionStatus';
 import {PermissionType} from './permissionType';

@@ -22,6 +22,7 @@ import {decryptWithNacl, encryptWithNacl} from 'dexie-encrypted/dist/encryptionM
 import {installHooks} from 'dexie-encrypted/dist/installHooks.js';
 import {Dexie, Table} from 'dexie';
 import {IDBFactory, IDBKeyRange} from 'fake-indexeddb';
+import {describe, expect, it} from 'vitest';
 
 type EncryptedEvent = {
   readonly id?: number;

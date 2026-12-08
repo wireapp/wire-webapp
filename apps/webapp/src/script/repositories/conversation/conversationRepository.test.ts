@@ -22,7 +22,7 @@ import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {faker} from '@faker-js/faker';
 import {waitFor} from '@testing-library/react';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
-import {vi, type MockInstance} from 'vitest';
+import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, type MockInstance, vi} from 'vitest';
 import {GenericMessage} from '@wireapp/protocol-messaging';
 import {ClientClassification} from '../../apiClient/client/clientClassification';
 import {ConnectionStatus} from '../../apiClient/connection/connectionStatus';

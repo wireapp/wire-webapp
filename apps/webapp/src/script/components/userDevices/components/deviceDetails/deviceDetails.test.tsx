@@ -16,7 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import type {ComponentProps} from 'react';
 
 import {render} from '@testing-library/react';

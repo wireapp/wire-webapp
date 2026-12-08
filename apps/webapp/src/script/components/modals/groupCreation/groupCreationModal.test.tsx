@@ -16,6 +16,7 @@ import {translateForTest} from '../../../util/test/translateForTest';
 import {createRootContextValueForTest} from '../../../page/testSupport/rootContextTestSupport';
 import {RootProvider} from '../../../page/rootProvider';
 import type {MainViewModel} from '../../../viewModel/mainViewModel';
+import {describe, expect, it} from 'vitest';
 
 type TeamStateDateSet = {
   isAppsEnabled: boolean;

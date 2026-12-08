@@ -8,7 +8,7 @@
  * (at your option) any later version.
  */
 
-import {vi, type Mock} from 'vitest';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import {toBeInTheDocument, toHaveFocus} from '@testing-library/jest-dom/matchers';
 import {fireEvent, render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

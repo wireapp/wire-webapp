@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {AudioPreference} from '../../apiClient/user/data/userPropertiesSetData';
 import {difference} from 'underscore';
 

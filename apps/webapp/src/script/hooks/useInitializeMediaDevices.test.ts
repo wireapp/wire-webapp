@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {renderHook, waitFor} from '@testing-library/react';
 
 import {MediaDevicesHandler} from '../repositories/media/mediaDevicesHandler';

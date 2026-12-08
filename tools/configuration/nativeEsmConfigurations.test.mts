@@ -21,6 +21,7 @@ import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {describe, expect, it} from 'vitest';
 
 const workspaceDirectory = path.resolve(import.meta.dirname, '../..');
 

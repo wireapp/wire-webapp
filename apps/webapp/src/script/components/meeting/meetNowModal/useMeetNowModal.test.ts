@@ -26,6 +26,7 @@ import {
   hasMeetNowFormErrors,
   useMeetNowModal,
 } from './useMeetNowModal';
+import {beforeEach, describe, expect, it} from 'vitest';
 
 describe('useMeetNowModal', () => {
   beforeEach(() => {

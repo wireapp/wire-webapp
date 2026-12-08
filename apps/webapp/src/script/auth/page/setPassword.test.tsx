@@ -36,6 +36,7 @@ import {SetPassword} from './setPassword';
 import {ValidationError} from '../module/action/validationError';
 import {initialRootState} from '../module/reducer';
 import {mockStoreFactory} from '../util/test/mockStoreFactory';
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 
 const passwordInputId = 'enter-password';
 const setPasswordButtonId = 'do-set-password';

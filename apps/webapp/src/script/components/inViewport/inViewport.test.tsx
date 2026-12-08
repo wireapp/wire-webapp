@@ -20,7 +20,7 @@
 import {isHtmlElement, isUndefined} from '@sindresorhus/is';
 import {act, cleanup, render} from '@testing-library/react';
 
-import {vi, type Mock, type MockedClass} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi, type Mock, type MockedClass} from 'vitest';
 
 import {InViewport} from './inViewport';
 

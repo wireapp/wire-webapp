@@ -19,7 +19,7 @@
 
 import {act, fireEvent, renderHook} from '@testing-library/react';
 
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
 import {translateForTest} from '../../../util/test/translateForTest';
 

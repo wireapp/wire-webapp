@@ -20,7 +20,7 @@
 import {act, fireEvent, render, waitFor, type RenderResult} from '@testing-library/react';
 import {toBeDisabled, toBeEnabled, toBeVisible} from '@testing-library/jest-dom/matchers';
 import type {ReactNode} from 'react';
-import {vi, type Mock} from 'vitest';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 
 import type {GiphyRepository} from '../../repositories/extension/giphyRepository';
 import {StyledApp} from '../../uiKit/layout/styledApp/styledApp';

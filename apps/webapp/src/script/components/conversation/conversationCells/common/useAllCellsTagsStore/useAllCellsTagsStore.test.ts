@@ -17,8 +17,8 @@
  *
  */
 
-import {vi} from 'vitest';
-import assert from 'node:assert';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+import nodeAssert from 'node:assert';
 import {result} from 'true-myth';
 
 import {CellsRepository} from '../../../../../repositories/cells/cellsRepository';
@@ -31,7 +31,7 @@ describe('validateGetAllTagsResponse()', () => {
       Values: ['finance', 'legal', 'design', 'Accounting', '', '   '],
     });
 
-    assert(result.isOk(validationResult));
+    nodeAssert(result.isOk(validationResult));
 
     expect(validationResult.value).toEqual(['Accounting', 'design', 'finance', 'legal']);
   });
@@ -39,7 +39,7 @@ describe('validateGetAllTagsResponse()', () => {
   it('returns Result ok with empty tags when Values is missing', () => {
     const validationResult = validateGetAllTagsResponse({});
 
-    assert(result.isOk(validationResult));
+    nodeAssert(result.isOk(validationResult));
 
     expect(validationResult.value).toEqual([]);
   });

@@ -19,7 +19,7 @@
 
 import {getConnectionQualityHander} from './connectionQualityHandler';
 import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
-import {vi, type Mock} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 function getAvailableConnectionQualityHandlerForTest(): NonNullable<ReturnType<typeof getConnectionQualityHander>> {
   return requireValueForTest(getConnectionQualityHander());

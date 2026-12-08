@@ -22,6 +22,7 @@ import {act, fireEvent, render} from '@testing-library/react';
 import {FileAsset} from '../../../../../../../repositories/entity/message/fileAsset';
 
 import {AudioSeekBar} from './audioSeekBar';
+import {describe, expect, it} from 'vitest';
 
 describe('AudioSeekBar', () => {
   const getAudioAsset = (): FileAsset => {

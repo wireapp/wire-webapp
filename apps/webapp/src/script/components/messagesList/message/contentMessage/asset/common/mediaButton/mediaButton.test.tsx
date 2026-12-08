@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {fireEvent, render} from '@testing-library/react';
 import ko from 'knockout';
 import {noop} from 'noop-esm';

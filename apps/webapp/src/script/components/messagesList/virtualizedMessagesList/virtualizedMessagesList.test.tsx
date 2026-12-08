@@ -19,7 +19,7 @@
 
 import './virtualizedMessagesList.mock';
 
-import {vi, type MockInstance} from 'vitest';
+import {afterEach, describe, expect, it, type MockInstance, vi} from 'vitest';
 import type {ComponentProps} from 'react';
 
 import {act, fireEvent, render} from '@testing-library/react';

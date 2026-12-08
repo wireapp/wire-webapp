@@ -19,7 +19,7 @@
 
 import {render} from '@testing-library/react';
 
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
 import {Message} from '../../../../../../../repositories/entity/message/message';
 import {User} from '../../../../../../../repositories/entity/user/user';

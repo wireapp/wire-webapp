@@ -17,7 +17,7 @@
  *
  */
 
-import {vi, type Mock} from 'vitest';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import {toBeEmptyDOMElement, toHaveTextContent, toHaveValue} from '@testing-library/jest-dom/matchers';
 import {KeyboardEvent as ReactKeyboardEvent, useCallback, useState, type FunctionComponent} from 'react';
 

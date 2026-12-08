@@ -1,4 +1,4 @@
-import {vi} from 'vitest';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {BackgroundEffectsController} from './backgroundEffectsController';
 import {backgroundEffectsStore} from '../useBackgroundEffectsStore';
 import {SELFIE_MULTICLASS_MODEL_PATH, SELFIE_SEGMENTER_MODEL_PATH} from './pipe/options';

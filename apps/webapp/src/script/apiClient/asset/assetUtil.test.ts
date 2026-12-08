@@ -18,6 +18,7 @@
  */
 
 import {isValidToken, isValidUUID} from './assetUtil';
+import {describe, expect, it} from 'vitest';
 
 describe('"isValidToken"', () => {
   it('should return true if token is valid', () => {

@@ -1,6 +1,6 @@
 import '../../../../test/runnerFixtures/fullscreenVideoCall.mocks';
 
-import {vi, type Mock} from 'vitest';
+import {afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {setStrings, setLocale, translate} from '../../util/localizerUtil/translate';
 import {observable} from 'knockout';

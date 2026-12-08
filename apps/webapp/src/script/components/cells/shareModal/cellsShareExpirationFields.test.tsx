@@ -18,7 +18,7 @@
  */
 
 import {render, screen} from '@testing-library/react';
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 
 import {StyledApp} from '../../../uiKit/layout/styledApp/styledApp';

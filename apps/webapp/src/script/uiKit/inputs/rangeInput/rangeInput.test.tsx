@@ -20,7 +20,7 @@
 import type {FunctionComponent} from 'react';
 
 import {fireEvent, render} from '@testing-library/react';
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
 import {RangeInput, RangeInputProps} from './rangeInput';
 

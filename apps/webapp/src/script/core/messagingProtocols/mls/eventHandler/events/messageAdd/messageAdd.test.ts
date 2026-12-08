@@ -17,7 +17,7 @@
  *
  */
 
-import {vi, type Mocked} from 'vitest';
+import {afterEach, describe, expect, it, type Mocked, vi} from 'vitest';
 
 import {CONVERSATION_EVENT, ConversationMLSMessageAddEvent} from '../../../../../../apiClient/event/conversationEvent';
 import {task} from 'true-myth';

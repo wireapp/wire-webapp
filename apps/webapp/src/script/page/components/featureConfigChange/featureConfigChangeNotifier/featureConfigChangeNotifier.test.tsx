@@ -18,7 +18,7 @@
  */
 
 import {act, render, waitFor} from '@testing-library/react';
-import {vi} from 'vitest';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {FEATURE_STATUS, FEATURE_KEY, FeatureList} from '../../../../apiClient/team/feature/featureList.types';
 import {Runtime} from '../../../../commons/util/runtime';

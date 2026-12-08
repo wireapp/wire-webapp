@@ -631,7 +631,6 @@ export default defineConfig({
         test: {
           name: 'node',
           environment: 'node',
-          globals: true,
           clearMocks: true,
           include: nodeTestFiles,
           exclude: [...testFileExclusions, '**/dist/**', '**/build/**'],
@@ -642,7 +641,6 @@ export default defineConfig({
         test: {
           name: 'core-lib',
           environment: 'node',
-          globals: true,
           clearMocks: true,
           // Use the Core SDK fixture for tests with controlled Core Crypto dependencies.
           alias: [
@@ -661,9 +659,8 @@ export default defineConfig({
         test: {
           name: 'browser',
           environment: 'jsdom',
-          globals: true,
           clearMocks: true,
-          setupFiles: ['apps/webapp/test/vitest/intersectionObserverMock.ts'],
+          setupFiles: ['apps/webapp/test/vitest/browserTestSetup.ts'],
           include: browserTestFiles,
           exclude: testFileExclusions,
         },
@@ -673,7 +670,6 @@ export default defineConfig({
         test: {
           name: 'webapp',
           environment: 'jsdom',
-          globals: true,
           clearMocks: true,
           setupFiles: ['apps/webapp/test/vitest/webappTestSetup.ts'],
           // Use the ordinary Webapp setup for new tests unless they need another project's infrastructure.
@@ -693,7 +689,6 @@ export default defineConfig({
         test: {
           name: 'webapp-legacy',
           environment: 'jsdom',
-          globals: true,
           clearMocks: true,
           setupFiles: ['apps/webapp/test/vitest/webappLegacyTestSetup.ts'],
           include: webappLegacyApplicationTestFiles,

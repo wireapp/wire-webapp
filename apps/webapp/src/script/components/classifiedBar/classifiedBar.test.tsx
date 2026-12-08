@@ -30,6 +30,7 @@ import {createUuid} from '../../util/uuid';
 
 import {ConversationClassifiedBar} from './classifiedBar';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
+import {describe, expect, it} from 'vitest';
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),

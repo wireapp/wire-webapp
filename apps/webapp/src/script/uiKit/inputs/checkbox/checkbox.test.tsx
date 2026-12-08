@@ -24,6 +24,7 @@ import {Checkbox} from './checkbox';
 
 import {THEME_ID} from '../../identity/theme/theme';
 import {StyledApp} from '../../layout/styledApp/styledApp';
+import {describe, expect, it} from 'vitest';
 
 type ComputedDimensions = {
   readonly width: string;

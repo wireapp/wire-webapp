@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {createCleanupStack} from './cleanupStack';
 
 describe('createCleanupStack', function () {

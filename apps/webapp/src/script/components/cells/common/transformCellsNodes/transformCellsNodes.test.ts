@@ -25,6 +25,7 @@ import {User} from '../../../../repositories/entity/user/user';
 import {translateForTest} from '../../../../util/test/translateForTest';
 
 import {transformCellsNodes} from './transformCellsNodes';
+import {describe, expect, it} from 'vitest';
 
 const createStubNode = (properties: Partial<RestNode> = {}): RestNode => {
   return {

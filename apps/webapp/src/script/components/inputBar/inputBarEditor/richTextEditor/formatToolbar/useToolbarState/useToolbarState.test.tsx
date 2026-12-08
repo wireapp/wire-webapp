@@ -39,6 +39,7 @@ import {type FunctionComponent, type ReactNode} from 'react';
 
 import {editorConfig} from '../../editorConfig';
 import {useToolbarState} from './useToolbarState';
+import {describe, expect, it} from 'vitest';
 
 type LexicalComposerTestWrapperProps = {
   readonly children: ReactNode;

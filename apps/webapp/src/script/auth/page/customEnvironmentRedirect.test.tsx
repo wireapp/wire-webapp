@@ -18,7 +18,7 @@
  */
 
 import {act} from '@testing-library/react';
-import {vi} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import {noop} from 'noop-esm';
 
 import {CustomEnvironmentRedirect} from './customEnvironmentRedirect';

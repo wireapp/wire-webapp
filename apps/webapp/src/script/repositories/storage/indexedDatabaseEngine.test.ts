@@ -41,6 +41,7 @@ import {RecordNotFoundError} from '../../core/storage/engine/error/recordNotFoun
 import {RecordTypeError} from '../../core/storage/engine/error/recordTypeError';
 
 import {IndexedDBEngine} from './indexedDatabaseEngine';
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 
 const storageErrorConstructors: StorageErrorConstructors = {
   RecordAlreadyExistsError,

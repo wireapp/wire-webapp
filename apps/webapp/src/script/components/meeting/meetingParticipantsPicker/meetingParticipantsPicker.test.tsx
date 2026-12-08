@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {useState, type FunctionComponent} from 'react';
 
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';

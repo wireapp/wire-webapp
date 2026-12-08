@@ -20,7 +20,7 @@
 import '@testing-library/jest-dom/vitest';
 import userEvent from '@testing-library/user-event';
 import {renderHook} from '@testing-library/react';
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {act} from 'react';
 import {noop} from 'noop-esm';
 

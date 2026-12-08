@@ -28,7 +28,7 @@
     "strict": true,
     "strictPropertyInitialization": false,
     "strictFunctionTypes": false,
-    "types": ["node", "wicg-file-system-access", "vitest/globals", "@testing-library/jest-dom/vitest"]
+    "types": ["node", "wicg-file-system-access", "@testing-library/jest-dom/vitest"]
   },
   "include": ["bin/**/*", "src/**/*", "test/**/*"],
   "exclude": ["node_modules", "../server/", "src/worker/"]

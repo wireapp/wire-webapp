@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {toBeInTheDocument, toHaveTextContent} from '@testing-library/jest-dom/matchers';
 import {queryByRole, render} from '@testing-library/react';
 import {ServicesOptions} from './servicesOptions';

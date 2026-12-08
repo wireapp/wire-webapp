@@ -19,7 +19,7 @@
 
 import {render, fireEvent, type RenderResult} from '@testing-library/react';
 
-import {vi} from 'vitest';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {withTheme} from '../../../auth/util/test/testUtil';
 import {translateForTest} from '../../../util/test/translateForTest';

@@ -18,7 +18,7 @@
  */
 
 import {act, renderHook} from '@testing-library/react';
-import {vi, type Mock} from 'vitest';
+import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import '../../../../../../test/runnerFixtures/useFilePaste.mocks';
 

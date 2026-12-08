@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import type {MutableRefObject} from 'react';
 
 import {renderHook, act} from '@testing-library/react';

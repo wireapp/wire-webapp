@@ -17,11 +17,12 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import type {PullRequestReleaseImpact} from './pullRequestReleaseImpact.ts';
 import {resolveNextWebAppReleaseVersion, resolveWebAppVersionBump} from './webappReleaseVersion.ts';
 import type {WebAppVersionBump} from './webappVersion.ts';
+import {describe, expect, it} from 'vitest';
 
 type WebAppVersionBumpTestCase = {
   readonly releaseImpacts: readonly PullRequestReleaseImpact[];
@@ -54,8 +55,8 @@ describe('WebApp release version domain logic', () => {
     const actualBumpResult = resolveWebAppVersionBump(releaseImpacts);
     const actualReversedBumpResult = resolveWebAppVersionBump(releaseImpacts.toReversed());
 
-    assert(actualBumpResult.isOk);
-    assert(actualReversedBumpResult.isOk);
+    nodeAssert(actualBumpResult.isOk);
+    nodeAssert(actualReversedBumpResult.isOk);
     expect(actualBumpResult.value).toBe(expectedBump);
     expect(actualReversedBumpResult.value).toBe(expectedBump);
   });
@@ -69,8 +70,8 @@ describe('WebApp release version domain logic', () => {
     const actualBumpResult = resolveWebAppVersionBump(options.releaseImpacts);
     const actualVersionResult = resolveNextWebAppReleaseVersion('1.4.0', options.releaseImpacts);
 
-    assert(actualBumpResult.isErr);
-    assert(actualVersionResult.isErr);
+    nodeAssert(actualBumpResult.isErr);
+    nodeAssert(actualVersionResult.isErr);
     expect(actualBumpResult.error.message).toBe('No release-impacting WebApp changes are present');
     expect(actualVersionResult.error.message).toBe(actualBumpResult.error.message);
   });
@@ -89,14 +90,14 @@ describe('WebApp release version domain logic', () => {
     const {currentVersion, releaseImpacts, expectedVersion} = options;
     const actualVersionResult = resolveNextWebAppReleaseVersion(currentVersion, releaseImpacts);
 
-    assert(actualVersionResult.isOk);
+    nodeAssert(actualVersionResult.isOk);
     expect(actualVersionResult.value).toBe(expectedVersion);
   });
 
   it('returns the existing stable version domain error for an invalid current version', () => {
     const actualVersionResult = resolveNextWebAppReleaseVersion('1.4.0-beta.1', ['patch']);
 
-    assert(actualVersionResult.isErr);
+    nodeAssert(actualVersionResult.isErr);
     expect(actualVersionResult.error.message).toBe('Invalid WebApp version: 1.4.0-beta.1');
   });
 
@@ -105,8 +106,8 @@ describe('WebApp release version domain logic', () => {
     const actualBumpResult = resolveWebAppVersionBump(releaseImpacts);
     const actualVersionResult = resolveNextWebAppReleaseVersion('1.4.7', releaseImpacts);
 
-    assert(actualBumpResult.isOk);
-    assert(actualVersionResult.isOk);
+    nodeAssert(actualBumpResult.isOk);
+    nodeAssert(actualVersionResult.isOk);
     expect(actualBumpResult.value).toBe('major');
     expect(actualVersionResult.value).toBe('2.0.0');
     expect(releaseImpacts).toEqual(['patch', 'none', 'major', 'minor']);

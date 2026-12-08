@@ -31,6 +31,7 @@ import {translateForTest} from '../../../../../../util/test/translateForTest';
 
 import {PartialFailureToSendWarning} from './partialFailureToSend';
 import type {User as PartialFailureUser} from './partialFailureToSend';
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 
 type CreateNamedUserOptions = Readonly<{
   id: string;

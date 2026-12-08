@@ -20,6 +20,7 @@
 import type {MeetingSeries} from '../types/meetingSeries';
 
 import {getMeetingInstancePage, getNextMeetingInstancePage} from './getMeetingInstancePage';
+import {describe, expect, it} from 'vitest';
 
 const createMeetingSeries = (overrides: Partial<MeetingSeries> = {}): MeetingSeries => {
   return {

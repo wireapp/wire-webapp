@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {createFileDropHandler} from './createFileDropHandler';
 
 const file = new File(['content'], 'document.txt', {type: 'text/plain'});

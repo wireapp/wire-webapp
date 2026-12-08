@@ -21,7 +21,7 @@ import {EmojiNode} from '../nodes/emojiNode';
 import {$createParagraphNode, $createTextNode, $getRoot, LexicalEditor} from 'lexical';
 
 import {act, cleanup, renderHook} from '@testing-library/react';
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
 import {
   createWireLexicalEditorTestHarness,

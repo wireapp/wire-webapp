@@ -29,6 +29,7 @@ import {
   isErrorWithCode,
   isErrorWithType,
 } from './typePredicateUtil';
+import {describe, expect, it} from 'vitest';
 
 describe('typePredicateUtil', () => {
   describe('isAxiosError', () => {

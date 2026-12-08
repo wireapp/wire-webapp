@@ -22,6 +22,7 @@ import {render} from '@testing-library/react';
 
 import {createReactTranslationMarker, renderReactTranslation, replaceReactComponents} from './reactLocalizerUtil';
 import {registerTestIdAttributeForEachTest} from '../test/registerTestIdAttributeForEachTest';
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 
 registerTestIdAttributeForEachTest({afterEach, beforeEach, testIdAttribute: 'data-uie-name'});
 

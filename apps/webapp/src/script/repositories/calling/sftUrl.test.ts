@@ -18,6 +18,7 @@
  */
 
 import {getAllowedSftOrigins, isAllowedSftUrl} from './sftUrl';
+import {describe, expect, it} from 'vitest';
 
 describe('isAllowedSftUrl', () => {
   const allowedSftOrigins = getAllowedSftOrigins({sft_servers: [{urls: ['https://sft.example.com']}]});

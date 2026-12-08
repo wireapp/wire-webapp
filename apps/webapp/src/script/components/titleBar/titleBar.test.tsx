@@ -18,7 +18,18 @@
  */
 
 import {act, cleanup, fireEvent, render} from '@testing-library/react';
-import {vi, type Mock, type MockInstance} from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type Mock,
+  type MockInstance,
+  vi,
+} from 'vitest';
 
 import '../../../../test/runnerFixtures/fullscreenVideoCall.mocks';
 import '../../../../test/runnerFixtures/titleBar.mocks';

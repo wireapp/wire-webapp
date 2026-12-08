@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import type {APIClient} from '../../../../apiClient/apiClient';
 import type {PreKey} from '../../../../apiClient/auth/preKey';

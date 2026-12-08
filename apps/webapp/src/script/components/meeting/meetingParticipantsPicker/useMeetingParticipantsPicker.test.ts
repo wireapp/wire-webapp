@@ -17,7 +17,7 @@
  *
  */
 
-import {vi, type Mock} from 'vitest';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import {act, fireEvent, renderHook} from '@testing-library/react';
 
 import {User} from '../../../repositories/entity/user/user';

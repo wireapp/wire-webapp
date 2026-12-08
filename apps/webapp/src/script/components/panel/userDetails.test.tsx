@@ -31,6 +31,7 @@ import {translate} from '../../util/localizerUtil/translate';
 import {createUuid} from '../../util/uuid';
 
 import {UserDetails} from './userDetails';
+import {describe, expect, it} from 'vitest';
 
 function renderWithRootProvider(element: ReactElement): RenderResult {
   return render(

@@ -20,6 +20,7 @@
 import {ready} from 'libsodium-wrappers-sumo';
 
 import {BackUpHeader, ENCRYPTED_BACKUP_FORMAT, ENCRYPTED_BACKUP_VERSION} from './backUpHeader';
+import {beforeAll, beforeEach, describe, expect, it} from 'vitest';
 
 describe('BackUpHeader', () => {
   let backUpHeader: BackUpHeader;

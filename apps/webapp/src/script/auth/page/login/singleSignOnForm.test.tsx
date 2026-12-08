@@ -18,7 +18,7 @@
  */
 
 import {act, fireEvent, render, waitFor} from '@testing-library/react';
-import {vi} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {ClientType} from '../../../apiClient/client/clientType';
 import {IntlProvider} from 'react-intl';

@@ -18,6 +18,7 @@
  */
 
 import {openFolder} from './openFolder';
+import {beforeEach, describe, expect, it} from 'vitest';
 
 const CONV_ID = 'abc-123';
 const DOMAIN = 'staging.zinfra.io';

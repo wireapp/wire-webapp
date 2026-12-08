@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';

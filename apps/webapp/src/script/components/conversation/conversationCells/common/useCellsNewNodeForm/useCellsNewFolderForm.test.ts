@@ -20,7 +20,7 @@
 import {ChangeEvent, FormEvent, type MouseEvent} from 'react';
 import {act, renderHook, type RenderHookResult} from '@testing-library/react';
 
-import {vi, type Mock, type Mocked} from 'vitest';
+import {beforeEach, describe, expect, it, type Mock, type Mocked, vi} from 'vitest';
 
 import type {CellsRepository} from '../../../../../repositories/cells/cellsRepository';
 

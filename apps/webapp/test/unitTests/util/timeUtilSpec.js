@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
 
 import {translate} from '../../../src/script/util/localizerUtil/translate';
 import {

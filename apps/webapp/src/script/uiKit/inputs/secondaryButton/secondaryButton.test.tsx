@@ -19,7 +19,7 @@
 
 import {fireEvent, render, screen} from '@testing-library/react';
 import {noop} from 'noop-esm';
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
 import {SecondaryButton} from './secondaryButton';
 

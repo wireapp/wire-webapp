@@ -17,7 +17,7 @@
  *
  */
 
-import {vi, type Mock} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {MediaDeviceType} from './mediaDeviceType';
 import {MediaDevicesHandler} from './mediaDevicesHandler';

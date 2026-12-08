@@ -17,7 +17,7 @@
  *
  */
 import {fireEvent, render, screen, type RenderResult} from '@testing-library/react';
-import {vi, type Mock} from 'vitest';
+import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {getCssDeclarationForTest} from '../../../util/test/getCssDeclarationForTest';
 import {ThemeProvider} from '../../../uiKit/identity/theme/theme';

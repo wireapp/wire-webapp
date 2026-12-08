@@ -26,6 +26,7 @@ import {User} from '../../../../repositories/entity/user/user';
 import {translateForTest} from '../../../../util/test/translateForTest';
 
 import {SystemMessage} from './systemMessage';
+import {describe, expect, it} from 'vitest';
 
 describe('SystemMessage MLS reset messages', () => {
   it('shows the resetting user and the recovery explanation as a system message', () => {

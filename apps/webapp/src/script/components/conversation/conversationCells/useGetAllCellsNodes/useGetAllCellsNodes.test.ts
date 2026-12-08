@@ -17,7 +17,7 @@
  *
  */
 
-import {vi, type Mocked} from 'vitest';
+import {beforeEach, describe, expect, it, type Mocked, vi} from 'vitest';
 import {act, renderHook, waitFor} from '@testing-library/react';
 import {RestNode, RestNodeCollection} from 'cells-sdk-ts';
 

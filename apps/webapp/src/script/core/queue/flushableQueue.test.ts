@@ -18,7 +18,7 @@
  */
 
 import {isUndefined} from '@sindresorhus/is';
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
 import {createFlushableQueue, isQueueFlushedError} from './flushableQueue';
 import {sequentialQueueOptions} from './sequentialQueueOptions';

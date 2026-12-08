@@ -19,6 +19,7 @@
 import {MentionEntity} from '../../../../../message/mentionEntity';
 
 import {createNodes} from './generateNodes';
+import {describe, expect, it} from 'vitest';
 
 type GenerateNodesTestCase = {
   readonly description: string;

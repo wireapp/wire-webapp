@@ -19,7 +19,7 @@
 
 import {nodePlatform} from '../apiClient/shims/node/platform';
 
-import {vi, type Mock} from 'vitest';
+import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import {AuthAPI} from '../apiClient/auth/authApi';
 import {isNullOrUndefined, isPlainObject} from '@sindresorhus/is';
 import {deleteDB} from 'idb';

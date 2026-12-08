@@ -20,6 +20,7 @@ import path from 'node:path';
 import {Result} from 'true-myth';
 
 import {resolveRspackSmokeAssetPath} from './rspackSmokeAssetPathResolver';
+import {describe, expect, it} from 'vitest';
 
 describe('resolveRspackSmokeAssetPath', () => {
   const buildDirectoryPath = path.resolve('/rspack-build');

@@ -17,10 +17,10 @@
  *
  */
 
-import {vi, type Mock} from 'vitest';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {isUndefined} from '@sindresorhus/is';
 
@@ -48,7 +48,7 @@ import {
 const firstRequestOf = (requests: SystemNotificationRequest[]): SystemNotificationRequest => {
   const firstRequest = requests.at(0);
 
-  assert(!isUndefined(firstRequest), 'expected the notifier to have requested a notification');
+  nodeAssert(!isUndefined(firstRequest), 'expected the notifier to have requested a notification');
 
   return firstRequest;
 };

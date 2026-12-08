@@ -17,8 +17,8 @@
  *
  */
 
-import {vi, type Mock} from 'vitest';
-import assert from 'node:assert';
+import {describe, expect, it, type Mock, vi} from 'vitest';
+import nodeAssert from 'node:assert';
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {MEETING_EVENT} from '../../../apiClient/event/meetingEvent';
@@ -316,9 +316,9 @@ describe('createMeetingStore', () => {
       throw new Error('Expected loadMeetingForEdit to succeed');
     }
 
-    assert(maybe.isJust(result.value.formState.start));
+    nodeAssert(maybe.isJust(result.value.formState.start));
     expect(result.value.formState.start.value).toEqual(new Date('2026-06-16T10:00:00.000Z'));
-    assert(maybe.isJust(result.value.formState.end));
+    nodeAssert(maybe.isJust(result.value.formState.end));
     expect(result.value.formState.end.value).toEqual(new Date('2026-06-16T11:00:00.000Z'));
   });
 
@@ -350,9 +350,9 @@ describe('createMeetingStore', () => {
       throw new Error('Expected loadMeetingForEdit to succeed');
     }
 
-    assert(maybe.isJust(result.value.formState.start));
+    nodeAssert(maybe.isJust(result.value.formState.start));
     expect(result.value.formState.start.value).toEqual(new Date('2026-06-22T10:00:00.000Z'));
-    assert(maybe.isJust(result.value.formState.end));
+    nodeAssert(maybe.isJust(result.value.formState.end));
     expect(result.value.formState.end.value).toEqual(new Date('2026-06-22T11:00:00.000Z'));
   });
 
@@ -387,9 +387,9 @@ describe('createMeetingStore', () => {
       throw new Error('Expected loadMeetingForEdit to succeed');
     }
 
-    assert(maybe.isJust(result.value.formState.start));
+    nodeAssert(maybe.isJust(result.value.formState.start));
     expect(result.value.formState.start.value).toEqual(new Date('2026-06-15T10:00:00.000Z'));
-    assert(maybe.isJust(result.value.formState.end));
+    nodeAssert(maybe.isJust(result.value.formState.end));
     expect(result.value.formState.end.value).toEqual(new Date('2026-06-15T11:00:00.000Z'));
   });
 

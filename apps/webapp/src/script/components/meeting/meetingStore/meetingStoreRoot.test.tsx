@@ -19,7 +19,7 @@
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
-import {vi, type Mock} from 'vitest';
+import {afterEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {FEATURE_STATUS, type FeatureList} from '../../../apiClient/team/feature/featureList.types';
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';

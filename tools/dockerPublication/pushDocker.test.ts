@@ -34,6 +34,7 @@ import {
   selectWebAppConfigurationEntry,
   selectReleaseCommit,
 } from './pushDocker.mts';
+import {describe, expect, it} from 'vitest';
 
 type DockerPublicationShellExecutionOptions = {
   readonly existingImmutableImage: boolean;

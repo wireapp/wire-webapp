@@ -19,7 +19,7 @@
 
 import {render, type RenderResult} from '@testing-library/react';
 
-import {vi} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {CONVERSATION_CELLS_STATE} from '../../../apiClient/conversation/conversation';
 

@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import {fireEvent, waitFor} from '@testing-library/react';
 import {ClientClassification} from '../../apiClient/client/clientClassification';
 import {ClientType} from '../../apiClient/client/clientType';

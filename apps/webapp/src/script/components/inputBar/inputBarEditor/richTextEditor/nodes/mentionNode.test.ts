@@ -18,7 +18,7 @@
 
 import {assertNotNull} from '@sindresorhus/is';
 import '@testing-library/jest-dom/vitest';
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 import {$createParagraphNode, $getRoot, $nodesOfType, LexicalEditor} from 'lexical';
 
 import {
@@ -27,6 +27,7 @@ import {
 } from '../testSupport/createWireLexicalEditorTestHarness';
 
 import {$createMentionNode, MentionNode} from './mentionNode';
+import {describe, expect, it} from 'vitest';
 
 type MentionNodeDetails = {
   readonly trigger: string;
@@ -65,7 +66,7 @@ function getExportedMentionElement(editor: LexicalEditor): HTMLElement {
 
     const exportedDOM = mentionNode.exportDOM();
     assertNotNull(exportedDOM.element);
-    assert(exportedDOM.element instanceof HTMLElement);
+    nodeAssert(exportedDOM.element instanceof HTMLElement);
 
     return exportedDOM.element;
   });

@@ -30,6 +30,7 @@ import {
   sanitizeProjectNameForFileName,
 } from './generateUnitTestReports';
 import type {ProjectTestResult, ReportSettings, TestableProject} from './generateUnitTestReports';
+import {describe, expect, it} from 'vitest';
 
 const reportSettings: ReportSettings = {
   branchName: 'dev',

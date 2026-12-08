@@ -17,7 +17,7 @@
  *
  */
 
-import {vi, type Mocked} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, type Mocked, vi} from 'vitest';
 
 import {asyncNoop} from 'noop-esm';
 

@@ -18,7 +18,7 @@
  */
 
 import {fireEvent, render} from '@testing-library/react';
-import {vi, type MockedFunction, type MockInstance} from 'vitest';
+import {afterEach, describe, expect, it, type MockedFunction, type MockInstance, vi} from 'vitest';
 import type {ComponentProps} from 'react';
 import {CONVERSATION_CELLS_STATE} from '../../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';

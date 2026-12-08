@@ -5,7 +5,7 @@
     "moduleResolution": "NodeNext",
     "target": "es2024",
     "lib": ["ES2024"],
-    "types": ["node", "vitest/globals"],
+    "types": ["node"],
     "rootDir": ".",
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,

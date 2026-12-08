@@ -18,7 +18,7 @@
  */
 
 import {render} from '@testing-library/react';
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
 import {ClientClassification} from '../../../../apiClient/client/clientClassification';
 import ko from 'knockout';

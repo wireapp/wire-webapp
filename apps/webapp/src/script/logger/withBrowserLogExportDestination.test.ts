@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
 import {WritableStream as NodeWritableStream} from 'node:stream/web';
 import {task, type Task} from 'true-myth';
 

@@ -17,7 +17,7 @@
  *
  */
 
-import {vi, type Mocked} from 'vitest';
+import {describe, expect, it, type Mocked, vi} from 'vitest';
 import {RestNode} from 'cells-sdk-ts';
 
 import {UserRepository} from '../../../../repositories/user/userRepository';

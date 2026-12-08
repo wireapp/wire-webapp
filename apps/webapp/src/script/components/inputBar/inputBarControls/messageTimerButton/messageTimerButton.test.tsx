@@ -18,7 +18,7 @@
  */
 
 import {fireEvent, render} from '@testing-library/react';
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import ko from 'knockout';
 
 import type {Conversation} from '../../../../repositories/entity/conversation';

@@ -18,7 +18,7 @@
  */
 
 import '@testing-library/jest-dom/vitest';
-import {vi, type Mock} from 'vitest';
+import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {render, screen, fireEvent, waitFor} from '@testing-library/react';
 import {StyledApp} from '../../../uiKit/layout/styledApp/styledApp';

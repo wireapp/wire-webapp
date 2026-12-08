@@ -18,7 +18,7 @@
  */
 
 import {fireEvent, render, screen, act} from '@testing-library/react';
-import {vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {THEME_ID} from '../../uiKit/identity/theme/theme';
 import {StyledApp} from '../../uiKit/layout/styledApp/styledApp';

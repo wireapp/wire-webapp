@@ -18,7 +18,7 @@
  */
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
-import {vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {task} from 'true-myth';
 import {ThemeProvider} from '../../../../../uiKit/identity/theme/theme';
 import {act, fireEvent, render, screen} from '@testing-library/react';

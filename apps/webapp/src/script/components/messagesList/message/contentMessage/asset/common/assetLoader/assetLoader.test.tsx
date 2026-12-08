@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {render, fireEvent} from '@testing-library/react';
 
 import {AssetLoader} from './assetLoader';

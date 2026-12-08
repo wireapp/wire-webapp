@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {toBeDisabled, toBeEnabled, toBeInTheDocument, toHaveTextContent} from '@testing-library/jest-dom/matchers';
 import type {ReactElement} from 'react';
 

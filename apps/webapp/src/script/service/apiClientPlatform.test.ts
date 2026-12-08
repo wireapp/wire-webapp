@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {APIClient} from '../apiClient/apiClient';
 import {createExecutingFireAndForgetInvokerForTest} from '../commons/util/testUtils';

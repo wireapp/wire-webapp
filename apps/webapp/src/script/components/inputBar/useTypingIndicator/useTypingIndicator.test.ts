@@ -19,7 +19,7 @@
 
 import {fireEvent, renderHook} from '@testing-library/react';
 
-import {vi} from 'vitest';
+import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
 
 import {useTypingIndicator} from './useTypingIndicator';
 

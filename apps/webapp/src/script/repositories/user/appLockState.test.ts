@@ -17,7 +17,7 @@
  *
  */
 
-import {vi, type MockInstance} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, type MockInstance, vi} from 'vitest';
 
 import {FEATURE_STATUS} from '../../apiClient/team/feature/featureList.types';
 import {container} from 'tsyringe';

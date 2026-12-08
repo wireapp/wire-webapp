@@ -27,7 +27,7 @@ import {
   type ByRoleMatcher,
   type ByRoleOptions,
 } from '@testing-library/react';
-import {vi, type Mock} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import '../../../../test/runnerFixtures/chooseScreen.mocks';
 import {container} from 'tsyringe';

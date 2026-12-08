@@ -17,7 +17,7 @@
  *
  */
 
-import {vi, type Mocked, type Mock} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, type Mock, type Mocked, vi} from 'vitest';
 
 import ko from 'knockout';
 import {createExecutingFireAndForgetInvokerForTest} from '../../../src/script/commons/util/testUtils';

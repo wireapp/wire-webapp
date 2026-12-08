@@ -19,6 +19,7 @@
 
 import {formatMeetingTimeRange} from './formatMeetingTimeRange';
 import {getRegionalDateLocale, setRegionalDateLocale} from '../../../../../util/timeUtil';
+import {describe, expect, it} from 'vitest';
 
 describe('formatMeetingTimeRange', () => {
   it('places the meridiem once for a same-period range', () => {

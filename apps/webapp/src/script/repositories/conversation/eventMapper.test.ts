@@ -19,7 +19,7 @@
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
-import {vi} from 'vitest';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {ClientEvent, CONVERSATION} from '../event/client';
 

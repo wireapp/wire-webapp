@@ -18,7 +18,7 @@
  */
 
 import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react';
-import {vi, type Mock} from 'vitest';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import type {ReactElement} from 'react';
 import {CONVERSATION_TYPE} from '../../../apiClient/conversation/conversation';
 import {DefaultConversationRoleName} from '../../../apiClient/conversation/conversationRole';

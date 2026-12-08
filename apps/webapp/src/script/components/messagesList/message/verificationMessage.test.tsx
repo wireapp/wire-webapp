@@ -33,6 +33,7 @@ import {translate} from '../../../util/localizerUtil/translate';
 import {registerTestIdAttributeForEachTest} from '../../../util/test/registerTestIdAttributeForEachTest';
 
 import {VerificationMessage} from './verificationMessage';
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 
 const createVerificationMessage = (
   partialVerificationMessage: Partial<VerificationMessageEntity>,

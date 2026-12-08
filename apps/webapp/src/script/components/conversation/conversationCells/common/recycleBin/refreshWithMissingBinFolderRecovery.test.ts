@@ -17,7 +17,7 @@
  *
  */
 
-import {vi, type Mock} from 'vitest';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 
 import {refreshWithMissingBinFolderRecovery} from './refreshWithMissingBinFolderRecovery';
 

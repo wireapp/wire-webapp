@@ -17,8 +17,8 @@
  *
  */
 
-import {vi, type Mock} from 'vitest';
-import assert from 'assert';
+import {describe, expect, it, type Mock, vi} from 'vitest';
+import nodeAssert from 'assert';
 
 import {APIClient} from '../service/apiClientSingleton';
 import {createIncrementalHttpRetryBackoffReset} from './createIncrementalHttpRetryBackoffReset';
@@ -92,8 +92,8 @@ describe('createIncrementalHttpRetryBackoffReset', () => {
     const visibilityChangeListener = dependenciesForTest.applicationSignalListeners.get('visibilitychange');
     const onlineListener = dependenciesForTest.runtimeSignalListeners.get('online');
 
-    assert(visibilityChangeListener !== undefined);
-    assert(onlineListener !== undefined);
+    nodeAssert(visibilityChangeListener !== undefined);
+    nodeAssert(onlineListener !== undefined);
 
     visibilityChangeListener();
     expect(dependenciesForTest.resetIncrementalRetryBackoff).not.toHaveBeenCalled();
@@ -130,7 +130,7 @@ describe('createIncrementalHttpRetryBackoffReset', () => {
 
     const focusListener = dependenciesForTest.runtimeSignalListeners.get('focus');
 
-    assert(focusListener !== undefined);
+    nodeAssert(focusListener !== undefined);
 
     focusListener();
 

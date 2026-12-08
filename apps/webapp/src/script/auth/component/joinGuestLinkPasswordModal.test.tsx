@@ -18,7 +18,7 @@
  */
 
 import {fireEvent, render} from '@testing-library/react';
-import {vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {toBeDisabled, toBeVisible, toHaveAttribute, toHaveValue} from '@testing-library/jest-dom/matchers';
 
 import {setStrings, translate} from '../../util/localizerUtil/translate';

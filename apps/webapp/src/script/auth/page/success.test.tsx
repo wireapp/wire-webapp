@@ -17,7 +17,7 @@
  *
  */
 
-import {vi, type MockInstance} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, type MockInstance, vi} from 'vitest';
 import {ReactElement} from 'react';
 
 import {fireEvent, type RenderResult} from '@testing-library/react';

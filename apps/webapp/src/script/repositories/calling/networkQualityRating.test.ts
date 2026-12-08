@@ -1,6 +1,7 @@
 import {getQualityTone, stabilizedReceivedMediaQuality, stabilizedReceivedMetricTone} from './networkQualityRating';
 import type {ParticipantNetworkSample} from './networkStats.types';
 import type {NetworkStatsHistoryEntry} from './networkStatsHistory';
+import {describe, expect, it} from 'vitest';
 
 describe('shared network quality thresholds', () => {
   it.each([

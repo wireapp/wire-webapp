@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {asyncNoop} from 'noop-esm';
 
 import type {ApplicationObservability} from './applicationObservability';

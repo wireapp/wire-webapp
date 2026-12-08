@@ -21,6 +21,7 @@ import {User} from '../../repositories/entity/user/user';
 import {translateForTest} from '../../util/test/translateForTest';
 
 import {computeParticipantDiff} from './computeMeetingParticipantDiff';
+import {describe, expect, it} from 'vitest';
 
 const createUser = (id: string, domain = 'example.com'): User => {
   const user = new User(id, domain, translateForTest);

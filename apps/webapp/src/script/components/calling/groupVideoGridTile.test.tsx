@@ -19,7 +19,7 @@
 
 import {fireEvent, render, type RenderResult} from '@testing-library/react';
 
-import {vi, type Mock} from 'vitest';
+import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import {VIDEO_STATE} from '@wireapp/avs';
 
 import {Participant} from '../../repositories/calling/participant';

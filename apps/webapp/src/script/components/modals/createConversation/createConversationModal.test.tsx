@@ -18,7 +18,7 @@
 
 import {act, fireEvent, render} from '@testing-library/react';
 import {isNull} from '@sindresorhus/is';
-import {vi, type MockInstance} from 'vitest';
+import {describe, expect, it, type MockInstance, vi} from 'vitest';
 import ko from 'knockout';
 import {container as serviceContainer, type InjectionToken} from 'tsyringe';
 

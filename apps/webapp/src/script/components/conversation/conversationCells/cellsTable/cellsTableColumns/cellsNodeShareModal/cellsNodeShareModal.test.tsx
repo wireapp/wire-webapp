@@ -20,7 +20,7 @@
 import type {ReactNode} from 'react';
 
 import {render, screen} from '@testing-library/react';
-import {vi} from 'vitest';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {Maybe} from 'true-myth';
 
 import {StyledApp} from '../../../../../../uiKit/layout/styledApp/styledApp';

@@ -18,7 +18,7 @@
  */
 
 import {act, render} from '@testing-library/react';
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {noop} from 'noop-esm';
 
 import type {IntegrationRepository} from '../../../../repositories/integration/integrationRepository';

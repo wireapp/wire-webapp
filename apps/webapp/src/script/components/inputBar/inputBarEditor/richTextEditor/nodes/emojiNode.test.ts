@@ -26,6 +26,7 @@ import {
 } from '../testSupport/createWireLexicalEditorTestHarness';
 
 import {EmojiNode} from './emojiNode';
+import {describe, expect, it} from 'vitest';
 
 function appendEmojiNode(editor: LexicalEditor, emojiText: string): void {
   editor.update(

@@ -17,7 +17,7 @@
  *
  */
 
-import {vi, type Mocked} from 'vitest';
+import {describe, expect, it, type Mocked, vi} from 'vitest';
 
 import {ConversationRepository} from '../../conversation/conversationRepository';
 import {EventBuilder} from '../../conversation/eventBuilder/eventBuilder';

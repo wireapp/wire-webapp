@@ -17,7 +17,7 @@
  *
  */
 
-import {vi, type Mocked} from 'vitest';
+import {describe, expect, it, type Mocked, vi} from 'vitest';
 import {Quote} from '@wireapp/protocol-messaging';
 
 import {Conversation} from '../../entity/conversation';

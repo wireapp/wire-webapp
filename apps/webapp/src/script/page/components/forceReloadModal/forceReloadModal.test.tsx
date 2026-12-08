@@ -17,8 +17,8 @@
  *
  */
 
-import {vi} from 'vitest';
-import assert from 'node:assert';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+import nodeAssert from 'node:assert';
 import {ReactElement} from 'react';
 
 import {render} from '@testing-library/react';
@@ -217,7 +217,7 @@ describe('ForceReloadModal', () => {
     currentModalContent.onBgClick();
     expect(usePrimaryModalState.getState().currentModalId).toBe(currentModalIdentifierBeforeBackgroundClick);
 
-    assert(currentModalContent.primaryAction?.action);
+    nodeAssert(currentModalContent.primaryAction?.action);
     currentModalContent.primaryAction.action();
 
     expect(reloadApplication).toHaveBeenCalledTimes(1);
@@ -290,7 +290,7 @@ describe('ForceReloadModal', () => {
 
     const {currentModalContent} = usePrimaryModalState.getState();
 
-    assert(currentModalContent.primaryAction?.action);
+    nodeAssert(currentModalContent.primaryAction?.action);
     currentModalContent.primaryAction.action();
     clock.advanceByMilliseconds(forceReloadDelayInMilliseconds);
 

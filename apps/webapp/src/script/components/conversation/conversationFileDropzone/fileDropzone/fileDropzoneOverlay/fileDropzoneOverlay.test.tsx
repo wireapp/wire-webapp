@@ -33,6 +33,7 @@ import {translateForTest} from '../../../../../util/test/translateForTest';
 import {FileDropzoneOverlay} from './fileDropzoneOverlay';
 
 import {CellsDriveOffboardingProvider} from '../../../conversationCells/common/cellsSelfUserDriveRole/cellsDriveOffboardingContext';
+import {describe, expect, it} from 'vitest';
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),

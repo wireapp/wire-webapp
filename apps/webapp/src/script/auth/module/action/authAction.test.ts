@@ -27,7 +27,7 @@ import {BackendErrorLabel, SyntheticErrorLabel} from '../../../apiClient/http/ba
 import type {RecursivePartial} from '../../../commons/util/typeUtil';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import {arrayLast} from 'ts-extras';
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
 import type {APIClient} from '../../../apiClient/apiClient';
 

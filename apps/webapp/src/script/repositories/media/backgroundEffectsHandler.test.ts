@@ -17,7 +17,7 @@
  *
  */
 
-import {vi, type Mock, type MockInstance} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, type Mock, type MockInstance, vi} from 'vitest';
 
 import '../../../../test/runnerFixtures/backgroundEffectsHandler.mocks';
 

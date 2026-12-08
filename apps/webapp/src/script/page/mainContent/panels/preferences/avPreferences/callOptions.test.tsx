@@ -18,7 +18,7 @@
  */
 
 import {act, fireEvent, render, screen} from '@testing-library/react';
-import {vi, type Mock} from 'vitest';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 
 import {RootProvider} from '../../../../rootProvider';
 import {createRootContextValueForTest} from '../../../../testSupport/rootContextTestSupport';

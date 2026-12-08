@@ -17,7 +17,8 @@
  *
  */
 
-import {vi} from 'vitest';
+import {fail} from 'node:assert/strict';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {AssetTransferState} from '../../../src/script/repositories/assets/assetTransferState';
 import {noop} from 'noop-esm';

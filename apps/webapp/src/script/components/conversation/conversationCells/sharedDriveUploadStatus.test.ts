@@ -26,6 +26,7 @@ import {
   toSharedDriveUploadStatus,
   type SharedDriveUploadFileStatus,
 } from './sharedDriveUploadStatus';
+import {describe, expect, it} from 'vitest';
 
 const source: UploadSource = {blob: new Blob(['data']), name: 'report.pdf', contentType: 'application/pdf', size: 4};
 const conversationQualifiedId = 'conversation@example.com';

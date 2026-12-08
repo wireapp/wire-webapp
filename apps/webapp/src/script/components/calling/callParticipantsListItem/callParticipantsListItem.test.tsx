@@ -19,7 +19,7 @@
 
 import {render} from '@testing-library/react';
 
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {Availability} from '@wireapp/protocol-messaging';
 
 import {Participant} from '../../../repositories/calling/participant';

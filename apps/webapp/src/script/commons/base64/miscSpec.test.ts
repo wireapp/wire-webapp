@@ -21,6 +21,7 @@
 
 import {Decoder} from './decoder';
 import {Encoder} from './encoder';
+import {describe, expect, it} from 'vitest';
 
 describe('Test Vectors from RFC 4648', () => {
   it('handles empty strings', () => {

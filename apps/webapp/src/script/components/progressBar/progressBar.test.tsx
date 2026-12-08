@@ -21,6 +21,7 @@ import {render} from '@testing-library/react';
 
 import {ProgressBar} from './progressBar';
 import {registerTestIdAttributeForEachTest} from '../../util/test/registerTestIdAttributeForEachTest';
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 
 registerTestIdAttributeForEachTest({afterEach, beforeEach, testIdAttribute: 'data-uie-name'});
 

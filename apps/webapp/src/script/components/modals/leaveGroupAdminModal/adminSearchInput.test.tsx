@@ -19,7 +19,7 @@
 
 import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
 import {User} from '../../../repositories/entity/user/user';
 import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';

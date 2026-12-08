@@ -18,7 +18,7 @@
  */
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 

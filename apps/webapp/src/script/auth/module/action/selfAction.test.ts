@@ -18,7 +18,7 @@
  */
 
 import type {Self} from '../../../apiClient/self/self';
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 
 import {SelfActionCreator} from './creator/selfActionCreator';

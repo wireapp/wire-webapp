@@ -21,6 +21,7 @@ import {render} from '@testing-library/react';
 
 import {GroupAvatar} from './groupAvatar';
 import {registerTestIdAttributeForEachTest} from '../../util/test/registerTestIdAttributeForEachTest';
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 
 registerTestIdAttributeForEachTest({afterEach, beforeEach, testIdAttribute: 'data-uie-name'});
 

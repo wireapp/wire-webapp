@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {RichProfileRepository} from '../../../src/script/repositories/user/richProfileRepository';
 import {createUuid} from '../../../src/script/util/uuid';

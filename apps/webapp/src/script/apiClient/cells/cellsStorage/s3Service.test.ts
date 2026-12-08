@@ -17,7 +17,7 @@
  *
  */
 
-import {vi, type Mock} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {GetObjectCommand, S3Client, S3ServiceException} from '@aws-sdk/client-s3';
 import {Upload} from '@aws-sdk/lib-storage';
@@ -28,7 +28,7 @@ import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {isDefined} from 'ts-extras';
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {CellsStorageError} from './cellsStorage';
 import {createAbortableXhrHttpHandler, MAX_QUEUE_SIZE, PART_SIZE, S3Service} from './s3Service';
@@ -57,7 +57,7 @@ describe('S3Service', () => {
 
   function getLastS3ClientConfiguration(): Record<string, unknown> {
     const s3ClientConfiguration = createdS3ClientConfigurations.at(-1);
-    assert(isDefined(s3ClientConfiguration), 'Expected an S3 client to be created');
+    nodeAssert(isDefined(s3ClientConfiguration), 'Expected an S3 client to be created');
 
     return s3ClientConfiguration as Record<string, unknown>;
   }

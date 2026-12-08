@@ -25,6 +25,7 @@ import {render, screen} from '@testing-library/react';
 
 import {THEME_ID, themes, type Theme} from '../../uiKit/identity/theme/theme';
 import {StyledApp} from '../../uiKit/layout/styledApp/styledApp';
+import {describe, expect, it} from 'vitest';
 
 function ThemeProbe(): JSX.Element {
   const theme: Theme = useTheme();

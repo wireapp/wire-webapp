@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {useMemo} from 'react';
 
 import {act, fireEvent, render, screen, type RenderResult} from '@testing-library/react';

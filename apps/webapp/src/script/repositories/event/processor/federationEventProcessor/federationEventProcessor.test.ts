@@ -19,7 +19,7 @@
 
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
-import {vi, type Mock} from 'vitest';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 
 import {CONVERSATION_EVENT} from '../../../../apiClient/event/conversationEvent';
 import {FEDERATION_EVENT} from '../../../../apiClient/event/federationEvent';

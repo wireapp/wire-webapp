@@ -17,7 +17,7 @@
  *
  */
 
-import {vi, type Mock, type Mocked} from 'vitest';
+import {afterEach, describe, expect, it, type Mock, type Mocked, vi} from 'vitest';
 
 import {
   ConversationId,

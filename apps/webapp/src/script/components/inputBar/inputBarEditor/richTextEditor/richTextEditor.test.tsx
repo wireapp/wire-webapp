@@ -17,7 +17,7 @@
  */
 
 import {$convertFromMarkdownString} from '@lexical/markdown';
-import {vi, type Mock} from 'vitest';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 
 import {$createMentionNode} from './nodes/mentionNode';
 import {LexicalEditor, $createParagraphNode, $createTextNode, $getRoot, KEY_ENTER_COMMAND} from 'lexical';

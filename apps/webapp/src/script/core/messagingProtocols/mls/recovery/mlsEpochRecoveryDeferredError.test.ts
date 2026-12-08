@@ -20,6 +20,7 @@
 import {QualifiedId} from '../../../../apiClient/user/qualifiedId';
 
 import {MlsEpochRecoveryDeferredError} from './mlsEpochRecoveryDeferredError';
+import {describe, expect, it} from 'vitest';
 
 describe('MlsEpochRecoveryDeferredError', () => {
   it('exposes conversation context', () => {

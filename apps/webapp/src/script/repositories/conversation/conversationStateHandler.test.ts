@@ -17,7 +17,7 @@
  *
  */
 
-import {vi, type Mock, type Mocked} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, type Mock, type Mocked, vi} from 'vitest';
 
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 

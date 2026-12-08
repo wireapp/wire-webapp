@@ -22,7 +22,7 @@ import {nodePlatform} from '../../../apiClient/shims/node/platform';
 import {MessageSendingStatus} from '../../../apiClient/conversation/messageSendingStatus';
 import {OTRRecipients, QualifiedOTRRecipients} from '../../../apiClient/conversation/otrRecipients';
 import {QualifiedUserClients} from '../../../apiClient/conversation/qualifiedUserClients';
-import {vi} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import {StatusCodes} from 'http-status-codes';
 import {v4 as uuidv4} from 'uuid';
 

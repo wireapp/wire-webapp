@@ -18,7 +18,7 @@
  */
 
 import {act, cleanup, fireEvent, render} from '@testing-library/react';
-import {vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {noop} from 'noop-esm';
 
 import {registerTestIdAttributeForEachTest} from '../../util/test/registerTestIdAttributeForEachTest';

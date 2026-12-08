@@ -19,7 +19,7 @@
 
 import '../../../test/runnerFixtures/loadLocalClient.mocks';
 
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {AxiosError} from 'axios';
 import {Dexie} from 'dexie';
 import {Maybe, result, task} from 'true-myth';

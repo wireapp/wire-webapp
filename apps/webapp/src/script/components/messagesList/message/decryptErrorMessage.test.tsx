@@ -20,7 +20,7 @@
 import {act} from 'react';
 import {cleanup, render, fireEvent} from '@testing-library/react';
 import {isNull} from '@sindresorhus/is';
-import {vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {ProteusErrors} from '../../../core/messagingProtocols/proteus/proteusService/decryptionErrorGenerator/decryptionErrorGenerator';
 
 import en from '../../../../i18n/en-US.json';

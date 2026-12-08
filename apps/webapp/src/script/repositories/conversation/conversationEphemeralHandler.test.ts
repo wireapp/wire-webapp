@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
 import {ContentMessage} from '../entity/message/contentMessage';
 import {Text} from '../entity/message/text';

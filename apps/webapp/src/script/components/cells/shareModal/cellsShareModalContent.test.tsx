@@ -20,7 +20,7 @@
 import type {ReactNode} from 'react';
 
 import {fireEvent, render} from '@testing-library/react';
-import {vi, type Mock} from 'vitest';
+import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import '../../../../../test/runnerFixtures/cellsShareModalContent.mocks';
 

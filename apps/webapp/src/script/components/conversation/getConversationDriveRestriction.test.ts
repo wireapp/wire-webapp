@@ -22,6 +22,7 @@ import {Maybe} from 'true-myth';
 import {getConversationDriveRestriction} from './getConversationDriveRestriction';
 
 import {CONVERSATION_CELLS_STATE} from '../../apiClient/conversation/conversation';
+import {describe, expect, it} from 'vitest';
 
 const ownTeamDrive = {
   conversationTeamId: Maybe.just('team-a'),

@@ -17,7 +17,19 @@
  *
  */
 
-import {vi, type Mock, type MockedFunction, type MockInstance} from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type Mock,
+  type MockedFunction,
+  type MockInstance,
+  vi,
+} from 'vitest';
 
 import {CONVERSATION_TYPE, GROUP_CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
@@ -73,7 +85,7 @@ import {CallingViewMode, CallState, MuteState} from './callState';
 import {type NetworkQuality, UNKNOWN_NETWORK_QUALITY} from './calling.schema';
 import {NETWORK_QUALITY_INTERVAL_STORAGE_KEY, type NetworkQualityInterval} from './networkQualityInterval';
 import {NETWORK_STATS_HISTORY_WINDOW_MS} from './networkStatsHistory';
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {parseSerializedCallingMessage} from './callingMessage.schema';
 import {CALL_MESSAGE_TYPE} from './enum/callMessageType';
@@ -906,7 +918,7 @@ describe('CallingRepository', () => {
         future: {codecs: ['example']},
       };
       const parsed = parseSerializedCallingMessage(JSON.stringify(content));
-      assert(parsed.isOk);
+      nodeAssert(parsed.isOk);
       const event: CallingEvent = {
         content: parsed.value,
         conversation: conversation.id,
@@ -977,7 +989,7 @@ describe('CallingRepository', () => {
         timestamp: '1',
       };
       const parsed = parseSerializedCallingMessage(JSON.stringify(content));
-      assert(parsed.isOk);
+      nodeAssert(parsed.isOk);
 
       await callingRepository.onCallEvent(
         {
@@ -1152,10 +1164,10 @@ describe('CallingRepository', () => {
     expect(sendCallingMessage).toHaveBeenCalledTimes(Math.ceil(count / 256));
     const receivedUsers: string[] = [];
     for (const [targetConversation, serialized, options] of sendCallingMessage.mock.calls) {
-      assert(typeof serialized === 'string');
+      nodeAssert(typeof serialized === 'string');
       const parsed = parseSerializedCallingMessage(serialized);
-      assert(parsed.isOk);
-      assert(parsed.value.type === CALL_MESSAGE_TYPE.REMOTE_MUTE);
+      nodeAssert(parsed.isOk);
+      nodeAssert(parsed.value.type === CALL_MESSAGE_TYPE.REMOTE_MUTE);
       const targets = parsed.value.data.targets;
       expect(targetConversation).toBe(conversation);
       expect(options).toEqual({nativePush: true, recipients: targets});

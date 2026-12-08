@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {usePrimaryModalState, removeCurrentModal} from '../../components/modals/primaryModal/primaryModalState';
 import {User} from '../entity/user/user';

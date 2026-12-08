@@ -19,7 +19,7 @@
 
 import {render, waitFor} from '@testing-library/react';
 import {toHaveAttribute, toHaveTextContent} from '@testing-library/jest-dom/matchers';
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
 import {Config} from '../../../../../config';
 import {RootProvider} from '../../../../rootProvider';

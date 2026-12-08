@@ -17,7 +17,7 @@
  *
  */
 
-import {vi, type MockedFunction} from 'vitest';
+import {describe, expect, it, type MockedFunction, vi} from 'vitest';
 import {
   toBeDisabled,
   toBeInTheDocument,

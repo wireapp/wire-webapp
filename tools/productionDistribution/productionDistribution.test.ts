@@ -17,7 +17,7 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 import {execFileSync} from 'node:child_process';
 
 import {
@@ -26,6 +26,7 @@ import {
   validateProductionDistributionManifest,
 } from './productionDistribution';
 import type {WireBuildsWebappFields} from './productionDistribution';
+import {describe, expect, it} from 'vitest';
 
 const expectedProductionTag = '2026-07-15.1-production';
 const expectedReleaseCommitSha = '1234567890abcdef1234567890abcdef12345678';
@@ -112,7 +113,7 @@ describe('production distribution decisions', () => {
       sourceRunId: '12345',
     });
 
-    assert(actualManifest.isOk);
+    nodeAssert(actualManifest.isOk);
     expect(actualManifest.value.artifactVersion).toBe(bootstrapReleaseVersion);
   });
 
@@ -126,7 +127,7 @@ describe('production distribution decisions', () => {
       sourceRunId: '12345',
     });
 
-    assert(actualManifest.isOk);
+    nodeAssert(actualManifest.isOk);
     expect(actualManifest.value.releaseVersion).toBe('1.1.0');
     expect(actualManifest.value.artifactVersion).toBe('1.1.0');
   });
@@ -141,7 +142,7 @@ describe('production distribution decisions', () => {
       sourceRunId: '12345',
     });
 
-    assert(actualValidation.isErr);
+    nodeAssert(actualValidation.isErr);
     expect(actualValidation.error.message).toBe('Distribution artifact version does not match the release version');
   });
 
@@ -155,7 +156,7 @@ describe('production distribution decisions', () => {
       sourceRunId: '12345',
     });
 
-    assert(actualValidation.isErr);
+    nodeAssert(actualValidation.isErr);
     expect(actualValidation.error.message).toBe('Distribution artifact metadata is invalid');
   });
 
@@ -169,7 +170,7 @@ describe('production distribution decisions', () => {
       sourceRunId: '12345',
     });
 
-    assert(actualManifest.isOk);
+    nodeAssert(actualManifest.isOk);
 
     expect(actualManifest.value.releaseCommitSha).toBe(expectedReleaseCommitSha);
     expect(actualManifest.value.cloudArtifactChecksum).toHaveLength(64);
@@ -192,7 +193,7 @@ describe('production distribution decisions', () => {
       sourceRunId: '12345',
     });
 
-    assert(actualValidation.isErr);
+    nodeAssert(actualValidation.isErr);
 
     expect(actualValidation.error.message).toBe('Distribution artifact version does not match the release version');
   });
@@ -213,7 +214,7 @@ describe('production distribution decisions', () => {
       sourceRunId: '12345',
     });
 
-    assert(actualValidation.isErr);
+    nodeAssert(actualValidation.isErr);
 
     expect(actualValidation.error.message).toBe(
       'Distribution artifact commit does not match the Production tag commit',
@@ -263,7 +264,7 @@ describe('production distribution decisions', () => {
       sourceRunId: '12345',
     });
 
-    assert(actualValidation.isErr);
+    nodeAssert(actualValidation.isErr);
 
     expect(actualValidation.error.message).toBe('Legacy distribution artifact version does not match the manifest');
   });
@@ -281,7 +282,7 @@ describe('production distribution decisions', () => {
       sourceRunId: '12345',
     });
 
-    assert(actualValidation.isErr);
+    nodeAssert(actualValidation.isErr);
 
     expect(actualValidation.error.message).toBe(
       'Legacy distribution artifact commit does not match the Production tag commit',
@@ -298,7 +299,7 @@ describe('production distribution decisions', () => {
       sourceRunId: '12345',
     });
 
-    assert(actualValidation.isErr);
+    nodeAssert(actualValidation.isErr);
 
     expect(actualValidation.error.message).toBe('Distribution artifact metadata is invalid');
   });
@@ -316,7 +317,7 @@ describe('production distribution decisions', () => {
       sourceRunId: '12345',
     });
 
-    assert(actualValidation.isErr);
+    nodeAssert(actualValidation.isErr);
 
     expect(actualValidation.error.message).toBe('Distribution artifact metadata is invalid');
   });
@@ -334,7 +335,7 @@ describe('production distribution decisions', () => {
       sourceRunId: '12345',
     });
 
-    assert(actualValidation.isErr);
+    nodeAssert(actualValidation.isErr);
 
     expect(actualValidation.error.message).toBe('Distribution artifact metadata is invalid');
   });
@@ -351,7 +352,7 @@ describe('production distribution decisions', () => {
       sourceRunId: '12345',
     });
 
-    assert(actualValidation.isErr);
+    nodeAssert(actualValidation.isErr);
 
     expect(actualValidation.error.message).toBe('Distribution artifact metadata is invalid');
   });
@@ -431,7 +432,7 @@ describe('production distribution decisions', () => {
       expectedWireBuildsFields.appVersion,
     );
 
-    assert(actualSelection.isOk);
+    nodeAssert(actualSelection.isOk);
 
     expect(actualSelection.value).toEqual({kind: 'reuse', version: expectedWireBuildsFields.version});
   });
@@ -444,7 +445,7 @@ describe('production distribution decisions', () => {
       maintenanceImageTag,
     );
 
-    assert(actualSelection.isOk);
+    nodeAssert(actualSelection.isOk);
     expect(actualSelection.value).toEqual({kind: 'reuse', version: maintenanceChartVersion});
   });
 
@@ -454,7 +455,7 @@ describe('production distribution decisions', () => {
       expectedWireBuildsFields.appVersion,
     );
 
-    assert(actualSelection.isOk);
+    nodeAssert(actualSelection.isOk);
 
     expect(actualSelection.value).toEqual({kind: 'publish'});
   });

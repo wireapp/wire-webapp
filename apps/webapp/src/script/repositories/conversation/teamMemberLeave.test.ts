@@ -19,7 +19,7 @@
 
 import '../../../../test/runnerFixtures/teamMemberLeave.mocks';
 
-import {vi, type Mocked, type MockInstance} from 'vitest';
+import {afterEach, describe, expect, it, type Mocked, type MockInstance, vi} from 'vitest';
 
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';

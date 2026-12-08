@@ -20,7 +20,7 @@
 import '@testing-library/jest-dom/vitest';
 import {act, screen, waitFor} from '@testing-library/react';
 
-import {vi} from 'vitest';
+import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {showContextMenu} from './contextMenu';
 import {requireValueForTest} from '../page/testSupport/rootContextTestSupport';

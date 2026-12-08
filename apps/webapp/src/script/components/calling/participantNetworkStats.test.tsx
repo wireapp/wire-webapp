@@ -1,4 +1,4 @@
-import {vi} from 'vitest';
+import {beforeAll, describe, expect, it, vi} from 'vitest';
 import {setStrings, setLocale} from '../../util/localizerUtil/translate';
 import statsEnglish from '../../../i18n/en-US.json';
 import statsGerman from '../../../i18n/de-DE.json';

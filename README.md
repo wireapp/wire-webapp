@@ -130,6 +130,8 @@ Telemetry's TypeScript implementation lives in `apps/webapp/src/script/telemetry
 
 ## Testing
 
+All Vitest APIs must be explicitly imported directly from `vitest`. Implicit test runner globals, ambient test runner declarations and automatic imports are prohibited.
+
 Configuration tests live alongside the generators and metadata functions in `apps/server/configuration/`. Run `npx just test --project node apps/server/configuration` to check them. After packaging, `npx just verify-server-package` extracts the ZIP outside the repository with no installed packages and checks startup, `/version`, `/config.js`, template rendering with GeoIP, private source maps, and mapped exception stacks. `npx just verify-server-bundle` also checks Rspack statistics for minification and unexpected external dependencies.
 
 Run all unit tests:

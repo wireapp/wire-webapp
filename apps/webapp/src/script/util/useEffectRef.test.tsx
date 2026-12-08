@@ -22,6 +22,7 @@ import {render, screen} from '@testing-library/react';
 import type {ReactElement} from 'react';
 
 import {useEffectRef} from './useEffectRef';
+import {describe, expect, it} from 'vitest';
 
 const VideoRefHost = ({showVideo}: {showVideo: boolean}): ReactElement => {
   const [videoElement, setVideoElement] = useEffectRef<HTMLVideoElement>();

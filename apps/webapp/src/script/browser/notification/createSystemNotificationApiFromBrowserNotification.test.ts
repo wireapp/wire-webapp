@@ -17,8 +17,8 @@
  *
  */
 
-import {vi, type Mock} from 'vitest';
-import assert from 'node:assert';
+import {describe, expect, it, type Mock, vi} from 'vitest';
+import nodeAssert from 'node:assert';
 
 import {createFactory} from '@enormora/objectory';
 import {result} from 'true-myth';
@@ -265,7 +265,7 @@ describe('createSystemNotificationApiFromBrowserNotification', () => {
 
     const handle = api.show(notificationRequestFactory.build());
 
-    assert(result.isOk(handle));
+    nodeAssert(result.isOk(handle));
     expect(result.isOk(handle.value.close())).toBe(true);
     expect(createdNotifications.at(0)?.closeCallCount).toBe(1);
   });
@@ -303,7 +303,7 @@ describe('createSystemNotificationApiFromBrowserNotification', () => {
 
     const handle = api.show(notificationRequestFactory.build({onClose}));
 
-    assert(result.isOk(handle));
+    nodeAssert(result.isOk(handle));
     handle.value.close();
 
     expect(createdNotifications.at(0)?.closeCallCount).toBe(1);
@@ -316,7 +316,7 @@ describe('createSystemNotificationApiFromBrowserNotification', () => {
 
     const handle = api.show(notificationRequestFactory.build({onClose}));
 
-    assert(result.isOk(handle));
+    nodeAssert(result.isOk(handle));
     expect(result.isErr(handle.value.close())).toBe(true);
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -354,7 +354,7 @@ describe('createSystemNotificationApiFromBrowserNotification', () => {
 
     const handle = api.show(notificationRequestFactory.build());
 
-    assert(result.isOk(handle));
+    nodeAssert(result.isOk(handle));
     expect(handle.value.close()).toEqual(
       result.err({
         kind: systemNotificationErrorKinds.closeFailed,

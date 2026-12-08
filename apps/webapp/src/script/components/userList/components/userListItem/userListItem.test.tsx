@@ -31,6 +31,7 @@ import {
 import {UserlistMode} from '../../userList';
 
 import {UserListItem, type UserListItemProps} from './userListItem';
+import {describe, expect, it} from 'vitest';
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),

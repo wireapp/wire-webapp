@@ -17,7 +17,7 @@
  *
  */
 
-import {vi, type Mock} from 'vitest';
+import {beforeAll, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {defaultWorkerOpts} from './options';
 

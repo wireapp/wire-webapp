@@ -34,6 +34,7 @@ import {Filename} from '../backup.types';
 import {exportCPBHistoryFromDatabase} from './cpb.export';
 import {importCPBHistoryToDatabase} from './cpb.import';
 import {EventTableEntrySchema} from './data.schema';
+import {describe, expect, it} from 'vitest';
 
 describe('cross-platform backup asset export', () => {
   it('exports and decodes asset encryption keys and hashes without changing their bytes', async () => {

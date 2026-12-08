@@ -17,7 +17,7 @@
  *
  */
 
-import {vi} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import type {ReactElement} from 'react';
 
 import {act, render, screen, waitFor, type RenderResult} from '@testing-library/react';

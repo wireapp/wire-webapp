@@ -17,7 +17,7 @@
  *
  */
 
-import {vi, type Mock} from 'vitest';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import type {RestPerformActionResponse} from 'cells-sdk-ts';
 
 import type {APIClient} from '../../service/apiClientSingleton';

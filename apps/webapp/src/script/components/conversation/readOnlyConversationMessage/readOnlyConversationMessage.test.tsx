@@ -18,7 +18,7 @@
  */
 
 import {render} from '@testing-library/react';
-import {vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {noop} from 'noop-esm';
 import {ConnectionStatus} from '../../../apiClient/connection/connectionStatus';
 import {CONVERSATION_TYPE} from '../../../apiClient/conversation/conversation';
