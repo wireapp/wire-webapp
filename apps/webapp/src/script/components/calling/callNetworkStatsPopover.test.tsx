@@ -115,13 +115,15 @@ describe('call header connection statistics', () => {
     return {self, alice, bob};
   };
 
-  it('disables tile statistics and clears the saved selection when connection quality is disabled', async () => {
+  it('hides the action footer and clears tile statistics when connection quality is disabled', async () => {
     localStorage.setItem('calling-network-stats-show-on-tiles', 'true');
     const user = userEvent.setup();
     setup(window, false);
     await user.click(screen.getByRole('button', {name: 'Connection statistics: Good'}));
-    expect(screen.getByRole('button', {name: 'Show on tiles'})).toBeDisabled();
-    expect(screen.getByRole('button', {name: 'Show on tiles'})).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByRole('button', {name: 'Show on tiles'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', {name: 'Report'})).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog').querySelector('footer')).toBeNull();
+    expect(screen.getByRole('button', {name: 'Show details'})).toBeInTheDocument();
     expect(document.querySelector('[data-uie-name="tile-network-statistics"]')).toBeNull();
     expect(localStorage.getItem('calling-network-stats-show-on-tiles')).toBe('false');
     cleanup();

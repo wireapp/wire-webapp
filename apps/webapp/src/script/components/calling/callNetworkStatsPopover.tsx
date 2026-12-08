@@ -245,45 +245,46 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
                 {translate('redirectShowDetails')}
               </button>
             </div>
-            <footer css={{display: 'flex', flexWrap: 'wrap', gap: 8, padding: '8px 16px 16px'}}>
-              <button
-                type="button"
-                css={[connectionStatsDetailsButton, {width: 'auto', justifyContent: 'center'}]}
-                onClick={() => {
-                  try {
-                    downloadCallNetworkStatsReport(
-                      createCallNetworkStatsReport({
-                        participants,
-                        selfParticipant,
-                        intervalSeconds: intervalSeconds ?? DEFAULT_NETWORK_QUALITY_INTERVAL,
-                      }),
-                      downloadReport,
-                    );
-                    setReportFailed(false);
-                  } catch {
-                    setReportFailed(true);
-                  }
-                }}
-              >
-                {translate('videoCallStatsReport')}
-              </button>
-              <button
-                type="button"
-                css={[connectionStatsTextAction, {marginLeft: 'auto', textAlign: 'right'}]}
-                aria-pressed={showOnTiles === true}
-                disabled={connectionQualityEnabled !== true}
-                onClick={() => {
-                  onShowOnTilesChange?.(showOnTiles !== true);
-                }}
-              >
-                {translate(showOnTiles === true ? 'videoCallStatsHideOnTiles' : 'videoCallStatsShowOnTiles')}
-              </button>
-              {reportFailed && (
-                <p role="alert" css={{width: '100%', margin: 0}}>
-                  {translate('videoCallStatsReportError')}
-                </p>
-              )}
-            </footer>
+            {connectionQualityEnabled === true && (
+              <footer css={{display: 'flex', flexWrap: 'wrap', gap: 8, padding: '8px 16px 16px'}}>
+                <button
+                  type="button"
+                  css={[connectionStatsDetailsButton, {width: 'auto', justifyContent: 'center'}]}
+                  onClick={() => {
+                    try {
+                      downloadCallNetworkStatsReport(
+                        createCallNetworkStatsReport({
+                          participants,
+                          selfParticipant,
+                          intervalSeconds: intervalSeconds ?? DEFAULT_NETWORK_QUALITY_INTERVAL,
+                        }),
+                        downloadReport,
+                      );
+                      setReportFailed(false);
+                    } catch {
+                      setReportFailed(true);
+                    }
+                  }}
+                >
+                  {translate('videoCallStatsReport')}
+                </button>
+                <button
+                  type="button"
+                  css={[connectionStatsTextAction, {marginLeft: 'auto', textAlign: 'right'}]}
+                  aria-pressed={showOnTiles === true}
+                  onClick={() => {
+                    onShowOnTilesChange?.(showOnTiles !== true);
+                  }}
+                >
+                  {translate(showOnTiles === true ? 'videoCallStatsHideOnTiles' : 'videoCallStatsShowOnTiles')}
+                </button>
+                {reportFailed && (
+                  <p role="alert" css={{width: '100%', margin: 0}}>
+                    {translate('videoCallStatsReportError')}
+                  </p>
+                )}
+              </footer>
+            )}
           </Dialog>
         </Popover>
       </DialogTrigger>
