@@ -14,6 +14,7 @@ import userEvent from '@testing-library/user-event';
 import {fn} from '@vitest/spy';
 import ko from 'knockout';
 import {container} from 'tsyringe';
+import {afterEach} from 'vitest';
 
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';
