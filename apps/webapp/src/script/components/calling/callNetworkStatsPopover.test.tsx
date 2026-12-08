@@ -43,6 +43,9 @@ const sample = (bitrate: number): ParticipantNetworkSample => {
 };
 
 describe('call header connection statistics', () => {
+  beforeEach(() => {
+    localStorage.removeItem('calling-network-stats-show-on-tiles');
+  });
   beforeAll(() => {
     setStrings({en: english});
     setLocale('en');
@@ -104,6 +107,22 @@ describe('call header connection statistics', () => {
     );
     return {self, alice, bob};
   };
+
+  it('preserves showing and hiding tile statistics when the call view is recreated', async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(screen.getByRole('button', {name: 'Connection statistics: Good'}));
+    await user.click(screen.getByRole('button', {name: 'Show on tiles'}));
+    cleanup();
+    setup();
+    await user.click(screen.getByRole('button', {name: 'Connection statistics: Good'}));
+    expect(screen.getByRole('button', {name: 'Hide on tiles'})).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', {name: 'Hide on tiles'}));
+    cleanup();
+    setup();
+    await user.click(screen.getByRole('button', {name: 'Connection statistics: Good'}));
+    expect(screen.getByRole('button', {name: 'Show on tiles'})).toHaveAttribute('aria-pressed', 'false');
+  });
 
   it('opens the popover and details in the detached call window', async () => {
     const frame = document.createElement('iframe');

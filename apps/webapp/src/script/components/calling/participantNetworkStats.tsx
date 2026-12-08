@@ -45,6 +45,7 @@ import type {NetworkStatsViewParticipant} from '../../repositories/calling/netwo
 import {ChevronDownIcon} from '../../uiKit/dataDisplay/icon/chevronDownIcon';
 import {translate} from '../../util/localizerUtil/translate';
 import type {TranslationKey} from '../../util/localizerUtil/translationTypes';
+import {getStorage} from '../../util/localStorage';
 
 type NetworkStatsSettings = {
   intervalSeconds?: NetworkQualityInterval;
@@ -55,13 +56,22 @@ type NetworkStatsSettings = {
   onParticipantRequest?: (participant: NetworkStatsViewParticipant | null) => void;
 };
 const NetworkStatsContext = createContext<NetworkStatsSettings>({intervalSeconds: DEFAULT_NETWORK_QUALITY_INTERVAL});
+const SHOW_ON_TILES_STORAGE_KEY = 'calling-network-stats-show-on-tiles';
+
+const readStoredShowOnTiles = (): boolean => {
+  try {
+    return getStorage()?.getItem(SHOW_ON_TILES_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+};
 
 export const ParticipantNetworkStatsProvider = ({
   children,
   intervalSeconds = DEFAULT_NETWORK_QUALITY_INTERVAL,
   onIntervalChange,
 }: {children: ReactNode} & Pick<NetworkStatsSettings, 'intervalSeconds' | 'onIntervalChange'>): ReactNode => {
-  const [showOnTiles, setShowOnTiles] = useState(false);
+  const [showOnTiles, setShowOnTiles] = useState(readStoredShowOnTiles);
   const [requestedParticipant, setRequestedParticipant] = useState<NetworkStatsViewParticipant | null>(null);
   return (
     <NetworkStatsContext.Provider
@@ -69,7 +79,14 @@ export const ParticipantNetworkStatsProvider = ({
         intervalSeconds,
         onIntervalChange,
         showOnTiles,
-        onShowOnTilesChange: setShowOnTiles,
+        onShowOnTilesChange: show => {
+          setShowOnTiles(show);
+          try {
+            getStorage()?.setItem(SHOW_ON_TILES_STORAGE_KEY, String(show));
+          } catch {
+            // Blocked or full storage must not prevent toggling the tile statistics.
+          }
+        },
         requestedParticipant,
         onParticipantRequest: setRequestedParticipant,
       }}
