@@ -18,9 +18,11 @@
  */
 
 import {isUint8Array, isUndefined} from '@sindresorhus/is';
+import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
+
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
-import {container} from 'tsyringe';
 import {omit} from 'underscore';
+import {amplify} from 'amplify';
 
 import {generateConversation} from '../../../../test/helper/conversationGenerator';
 import {TestFactory} from '../../../../test/helper/testFactory';
@@ -29,7 +31,7 @@ import {generateAPIUser} from '../../../../test/helper/userGenerator';
 import {User} from '../entity/user/user';
 import type {ConversationRepository} from '../conversation/conversationRepository';
 import {ClientEvent} from '../event/client';
-import {StorageService} from '../storage/storageService';
+import type {StorageService} from '../storage/storageService';
 import {StorageSchemata} from '../storage/storageSchemata';
 import {noop} from 'noop-esm';
 import {createUuid} from '../../util/uuid';
@@ -45,9 +47,15 @@ import {preprocessEvents} from './recordPreprocessors';
 import {handleZipEvent} from './zipWorker';
 
 import {Config} from '../../config';
-import {DatabaseTypes, createStorageEngine} from '../../service/storeEngineProvider';
 import {translateForTest} from '../../util/test/translateForTest';
-import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
+import {
+  assertNoUnexpectedDetachedErrorsForTest,
+  createExecutingFireAndForgetInvokerForTest,
+} from '../../commons/util/testUtils';
+
+type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'setSystemTime' | 'useRealTimers'>;
+
+const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
 
 const conversationId = '35a9a89d-70dc-4d9e-88a2-4d8758458a6a';
 
@@ -84,25 +92,73 @@ type BackupRepositoryTestDependencies = {
   readonly storageService: StorageService;
 };
 type BackupRepositoryTestFixture = readonly [BackupRepository, BackupRepositoryTestDependencies];
+type AmplifySubscriptionForTest = readonly [string, Function];
+type AmplifySubscribeCallForTest = readonly [string, unknown, Function?];
+type WindowListenerInvocationForTest = readonly [
+  string,
+  EventListenerOrEventListenerObject,
+  boolean | AddEventListenerOptions | undefined,
+];
+type WindowListenerRegistrationForTest = readonly [
+  string,
+  EventListenerOrEventListenerObject,
+  boolean,
+];
+
+const backupStorageServicesForCleanup = new Set<BackupRepositoryTestDependencies['storageService']>();
+const amplifySubscriptionsForCleanup = new Set<AmplifySubscriptionForTest>();
+const windowListenersForCleanup = new Set<WindowListenerRegistrationForTest>();
+
+function getWindowListenerCaptureFlag(options: boolean | AddEventListenerOptions | undefined): boolean {
+  if (typeof options === 'boolean') {
+    return options;
+  }
+  if (options === undefined) {
+    return false;
+  }
+
+  return options.capture === true;
+}
 
 async function buildBackupRepository(testFactory: TestFactory): Promise<BackupRepositoryTestFixture> {
-  const storageService = container.resolve(StorageService);
+  const storageRepository = await testFactory.exposeStorageActors();
+  backupStorageServicesForCleanup.add(testFactory.storage_service);
+  spyOn(testFactory, 'exposeStorageActors').mockResolvedValue(storageRepository);
+  const amplifySubscribeSpy = spyOn(amplify, 'subscribe');
+  const addEventListenerSpy = spyOn(window, 'addEventListener');
+  let conversationRepository: ConversationRepository | undefined;
+  try {
+    conversationRepository = await testFactory.exposeConversationActors();
+  } finally {
+    amplifySubscribeSpy.mock.calls.forEach(subscriptionCall => {
+      const [topic, contextOrCallback, callback] = subscriptionCall as unknown as AmplifySubscribeCallForTest;
+      const subscriptionCallback = typeof contextOrCallback === 'function' ? contextOrCallback : callback;
+      if (subscriptionCallback !== undefined) {
+        amplifySubscriptionsForCleanup.add([topic, subscriptionCallback]);
+      }
+    });
+    addEventListenerSpy.mock.calls.forEach(registration => {
+      const [eventType, listener, options] = registration as unknown as WindowListenerInvocationForTest;
+      windowListenersForCleanup.add([eventType, listener, getWindowListenerCaptureFlag(options)]);
+    });
+    amplifySubscribeSpy.mockRestore();
+    addEventListenerSpy.mockRestore();
+  }
+  if (conversationRepository === undefined) {
+    throw new Error('Expected TestFactory to create a ConversationRepository');
+  }
+
+  const storageService = testFactory.storage_service;
   const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
-  const engine = await createStorageEngine('test', DatabaseTypes.PERMANENT);
-  storageService.init(engine);
-
   const backupService = new BackupService(storageService);
-
-  const conversationRepository = await testFactory.exposeConversationActors();
-
-  jest.spyOn(conversationRepository, 'mapConversations').mockImplementation(conversations => {
-    return conversations.map(c => {
-      return generateConversation({type: c.type, overwites: c});
+  spyOn(conversationRepository, 'mapConversations').mockImplementation(conversations => {
+    return conversations.map(conversation => {
+      return generateConversation({type: conversation.type, overwites: conversation});
     });
   });
-  jest.spyOn(conversationRepository, 'updateConversationStates');
-  jest.spyOn(conversationRepository, 'updateConversations');
-  jest.spyOn(conversationRepository, 'syncDeletedConversations').mockResolvedValue(undefined);
+  spyOn(conversationRepository, 'updateConversationStates');
+  spyOn(conversationRepository, 'updateConversations');
+  spyOn(conversationRepository, 'syncDeletedConversations').mockResolvedValue(undefined);
   return [
     new BackupRepository(backupService, conversationRepository, fireAndForgetInvoker),
     {backupService, conversationRepository, storageService},
@@ -118,17 +174,39 @@ function createBlobFromUint8Array(zipData: Uint8Array<ArrayBufferLike>): Blob {
 describe('BackupRepository', () => {
   let testFactory: TestFactory;
 
-  afterEach(() => {
-    testFactory.dispose();
-  });
+  afterEach(async () => {
+    try {
+      await assertNoUnexpectedDetachedErrorsForTest();
+    } finally {
+      try {
+        const amplifySubscriptions = [...amplifySubscriptionsForCleanup];
+        amplifySubscriptions.forEach(([topic, callback]) => {
+          amplify.unsubscribe(topic, callback);
+        });
+        amplifySubscriptionsForCleanup.clear();
 
-  beforeAll(async () => {
-    jest.spyOn(WebWorker.prototype, 'post').mockImplementation(handleZipEvent as any);
+        const windowListeners = [...windowListenersForCleanup];
+        windowListeners.forEach(([eventType, listener, capture]) => {
+          window.removeEventListener(eventType, listener, capture);
+        });
+        windowListenersForCleanup.clear();
+
+        const storageServices = [...backupStorageServicesForCleanup];
+        for (const storageService of storageServices) {
+          await storageService.deleteDatabase();
+        }
+      } finally {
+        backupStorageServicesForCleanup.clear();
+        testFactory.dispose();
+        restoreAllMocks();
+      }
+    }
   });
 
   beforeEach(() => {
     testFactory = new TestFactory();
-    jest.spyOn(Config, 'getConfig').mockReturnValue({
+    spyOn(WebWorker.prototype, 'post').mockImplementation(handleZipEvent as any);
+    spyOn(Config, 'getConfig').mockReturnValue({
       FEATURE: {
         ENABLE_CROSS_PLATFORM_BACKUP_EXPORT: false,
       },
@@ -138,20 +216,23 @@ describe('BackupRepository', () => {
   describe('createMetaData', () => {
     it('creates backup metadata', async () => {
       const [, {backupService}] = await buildBackupRepository(testFactory);
-      jest.useFakeTimers();
-      const freezedTime = new Date();
-      jest.setSystemTime(freezedTime);
-      const userId = createUuid();
-      const clientId = createUuid();
+      testTimerApi.useFakeTimers();
+      try {
+        const freezedTime = new Date();
+        testTimerApi.setSystemTime(freezedTime);
+        const userId = createUuid();
+        const clientId = createUuid();
 
-      const metaDescription = createMetaData(new User(userId, '', translateForTest), clientId, backupService);
+        const metaDescription = createMetaData(new User(userId, '', translateForTest), clientId, backupService);
 
-      expect(metaDescription.client_id).toBe(clientId);
-      expect(metaDescription.creation_time).toBe(freezedTime.toISOString());
-      expect(metaDescription.platform).toBe('Web');
-      expect(metaDescription.user_id).toBe(userId);
-      expect(metaDescription.version).toBe(backupService.getDatabaseVersion());
-      jest.useRealTimers();
+        expect(metaDescription.client_id).toBe(clientId);
+        expect(metaDescription.creation_time).toBe(freezedTime.toISOString());
+        expect(metaDescription.platform).toBe('Web');
+        expect(metaDescription.user_id).toBe(userId);
+        expect(metaDescription.version).toBe(backupService.getDatabaseVersion());
+      } finally {
+        testTimerApi.useRealTimers();
+      }
     });
   });
 
@@ -219,7 +300,7 @@ describe('BackupRepository', () => {
     ])('preserves legacy JSON record truthiness for %p', async (eventContent, expectedEventContent) => {
       const [backupRepository, {backupService}] = await buildBackupRepository(testFactory);
       const user = new User('user1', '', translateForTest);
-      const importEntities = jest.spyOn(backupService, 'importEntities').mockResolvedValue(1);
+      const importEntities = spyOn(backupService, 'importEntities').mockResolvedValue(1);
       const restoredEvent = {
         conversation: conversationId,
         from: 'sender',
@@ -284,8 +365,8 @@ describe('BackupRepository', () => {
       const [backupRepository, {backupService, conversationRepository}] = await buildBackupRepository(testFactory);
       const user = new User('user1', '', translateForTest);
       const mockedDBVersion = 20;
-      jest.spyOn(backupService, 'getDatabaseVersion').mockReturnValue(mockedDBVersion);
-      const importSpy = jest.spyOn(backupService, 'importEntities').mockResolvedValue(1);
+      spyOn(backupService, 'getDatabaseVersion').mockReturnValue(mockedDBVersion);
+      const importSpy = spyOn(backupService, 'importEntities').mockResolvedValue(1);
       const users = [generateAPIUser(), generateAPIUser()];
 
       const metadata = {...createMetaData(user, 'client1', backupService), version: mockedDBVersion};
@@ -344,12 +425,12 @@ describe('BackupRepository', () => {
       const clientId = 'ClientId';
       const user = new User('user1', '', translateForTest);
       const mockHashedUserId = new Uint8Array(32);
-      const mockEncodeHeader = jest.fn().mockResolvedValue(new Uint8Array(63));
-      const mockGenerateChaCha20Key = jest.fn().mockImplementation(() => {
+      const mockEncodeHeader = fn().mockResolvedValue(new Uint8Array(63));
+      const mockGenerateChaCha20Key = fn().mockImplementation(() => {
         return new Uint8Array(32);
       });
       const mockSalt = new Uint8Array(16);
-      const mockReadBackupHeader = jest.fn().mockReturnValue({
+      const mockReadBackupHeader = fn().mockReturnValue({
         decodedHeader: {
           format: ENCRYPTED_BACKUP_FORMAT,
           version: ENCRYPTED_BACKUP_VERSION,
@@ -362,10 +443,10 @@ describe('BackupRepository', () => {
       });
 
       // Mock the behavior of BackUpHeader methods
-      jest.spyOn(BackUpHeader.prototype, 'encodeHeader').mockImplementation(mockEncodeHeader);
-      jest.spyOn(BackUpHeader.prototype, 'generateChaCha20Key').mockImplementation(mockGenerateChaCha20Key);
-      jest.spyOn(BackUpHeader.prototype, 'readBackupHeader').mockImplementation(mockReadBackupHeader);
-      jest.spyOn(WebWorker.prototype, 'post').mockResolvedValue(new Uint8Array([1, 2, 3]));
+      spyOn(BackUpHeader.prototype, 'encodeHeader').mockImplementation(mockEncodeHeader);
+      spyOn(BackUpHeader.prototype, 'generateChaCha20Key').mockImplementation(mockGenerateChaCha20Key);
+      spyOn(BackUpHeader.prototype, 'readBackupHeader').mockImplementation(mockReadBackupHeader);
+      spyOn(WebWorker.prototype, 'post').mockResolvedValue(new Uint8Array([1, 2, 3]));
 
       const [backupRepository] = await buildBackupRepository(testFactory);
       await (backupRepository as any).compressHistoryFiles(
@@ -393,15 +474,15 @@ describe('BackupRepository', () => {
       const password = '';
       const clientId = 'ClientId';
       const user = new User('user1', '', translateForTest);
-      const mockEncodeHeader = jest.fn().mockResolvedValue(new Uint8Array(63));
-      const mockGenerateChaCha20Key = jest.fn().mockImplementation(() => {
+      const mockEncodeHeader = fn().mockResolvedValue(new Uint8Array(63));
+      const mockGenerateChaCha20Key = fn().mockImplementation(() => {
         return new Uint8Array(32);
       });
 
       // Mock the behavior of BackUpHeader methods
-      jest.spyOn(BackUpHeader.prototype, 'encodeHeader').mockImplementation(mockEncodeHeader);
-      jest.spyOn(BackUpHeader.prototype, 'generateChaCha20Key').mockImplementation(mockGenerateChaCha20Key);
-      jest.spyOn(WebWorker.prototype, 'post').mockResolvedValue(new Uint8Array([1, 2, 3]));
+      spyOn(BackUpHeader.prototype, 'encodeHeader').mockImplementation(mockEncodeHeader);
+      spyOn(BackUpHeader.prototype, 'generateChaCha20Key').mockImplementation(mockGenerateChaCha20Key);
+      spyOn(WebWorker.prototype, 'post').mockResolvedValue(new Uint8Array([1, 2, 3]));
 
       const [backupRepository] = await buildBackupRepository(testFactory);
       await (backupRepository as any).compressHistoryFiles(
@@ -425,7 +506,7 @@ describe('BackupRepository', () => {
       const password = 'Password';
       const clientId = 'ClientId';
       const user = new User('user1', '', translateForTest);
-      jest.spyOn(WebWorker.prototype, 'post').mockResolvedValue(new Uint8Array([1, 2, 3]));
+      spyOn(WebWorker.prototype, 'post').mockResolvedValue(new Uint8Array([1, 2, 3]));
 
       const [backupRepository] = await buildBackupRepository(testFactory);
       const result = await (backupRepository as any).compressHistoryFiles(
