@@ -387,6 +387,7 @@ const webappLegacyApplicationTestFiles = [
   'apps/webapp/src/script/repositories/conversation/teamMemberLeave.test.ts',
   'apps/webapp/src/script/repositories/user/userRepository.test.ts',
   'apps/webapp/src/script/repositories/conversation/messageRepository.test.ts',
+  'apps/webapp/src/script/components/conversation/conversationCells/cellsTable/cellsTable.test.tsx',
 ];
 
 export default defineConfig({
