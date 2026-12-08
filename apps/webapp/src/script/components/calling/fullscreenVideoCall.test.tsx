@@ -1,4 +1,4 @@
-import '../../../../test/helper/moduleMocks/fullscreenVideoCall.mocks';
+import '../../../../test/runnerFixtures/fullscreenVideoCall.mocks';
 
 import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
 

@@ -19,7 +19,7 @@
 
 import {render, screen} from '@testing-library/react';
 
-import '../../../../../test/helper/moduleMocks/filePreviews.mocks';
+import '../../../../../test/runnerFixtures/filePreviews.mocks';
 
 import {FileWithPreview} from '../../conversation/useFilesUploadState/useFilesUploadState';
 import {withTheme} from '../../../auth/util/test/testUtil';

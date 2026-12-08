@@ -27,7 +27,7 @@ import {container} from 'tsyringe';
 import en from '../../../../i18n/en-US.json';
 import {User} from '../../../repositories/entity/user/user';
 import {UserState} from '../../../repositories/user/userState';
-import '../../../../../test/helper/moduleMocks/meetingNotificationCard.mocks';
+import '../../../../../test/runnerFixtures/meetingNotificationCard.mocks';
 import {useMeetingPrepModal} from '../meetingPrep/useMeetingPrepModal';
 import {useJoinMeetingCall} from '../useJoinMeetingCall';
 import {MeetingNotificationCard} from './meetingNotificationCard';

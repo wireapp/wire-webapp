@@ -19,7 +19,7 @@
 
 import {clearAllMocks, fn, spyOn, type MockedFunction, type MockInstance} from '@vitest/spy';
 
-import '../../../../../../test/helper/moduleMocks/mlsStateHandler.mocks';
+import '../../../../../../test/runnerFixtures/mlsStateHandler.mocks';
 
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
 import {CredentialType, E2eiConversationState} from '@wireapp/core-crypto';

@@ -19,7 +19,7 @@
 
 import {clearAllMocks, fn, type Mock} from '@vitest/spy';
 
-import '../../../../../../test/helper/moduleMocks/useCameraReloadOnCallEnd.mocks';
+import '../../../../../../test/runnerFixtures/useCameraReloadOnCallEnd.mocks';
 
 import {act, renderHook} from '@testing-library/react';
 import {amplify} from 'amplify';

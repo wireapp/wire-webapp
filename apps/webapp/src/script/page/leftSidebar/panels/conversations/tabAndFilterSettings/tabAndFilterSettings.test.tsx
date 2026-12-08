@@ -17,7 +17,7 @@
  *
  */
 
-import '../../../../../../../test/helper/moduleMocks/tabAndFilterSettings.mocks';
+import '../../../../../../../test/runnerFixtures/tabAndFilterSettings.mocks';
 
 import {cleanup, fireEvent, render, waitFor} from '@testing-library/react';
 

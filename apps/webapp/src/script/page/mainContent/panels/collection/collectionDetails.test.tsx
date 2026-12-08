@@ -17,7 +17,7 @@
  *
  */
 
-import '../../../../../../test/helper/moduleMocks/collectionDetails.mocks';
+import '../../../../../../test/runnerFixtures/collectionDetails.mocks';
 
 import {spyOn} from '@vitest/spy';
 

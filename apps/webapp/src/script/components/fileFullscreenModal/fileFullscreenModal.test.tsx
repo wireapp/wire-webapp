@@ -21,7 +21,7 @@ import type {ReactNode} from 'react';
 
 import {render, screen} from '@testing-library/react';
 
-import '../../../../test/helper/moduleMocks/fileFullscreenModal.mocks';
+import '../../../../test/runnerFixtures/fileFullscreenModal.mocks';
 
 import {
   CELLS_SELF_USER_DRIVE_ROLE,

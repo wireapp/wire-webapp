@@ -19,7 +19,7 @@
 
 import {clearAllMocks, fn, restoreAllMocks, spyOn} from '@vitest/spy';
 
-import '../../../../../../test/helper/moduleMocks/collection.mocks';
+import '../../../../../../test/runnerFixtures/collection.mocks';
 
 import {fireEvent, render, waitFor, act} from '@testing-library/react';
 import {noop} from 'noop-esm';

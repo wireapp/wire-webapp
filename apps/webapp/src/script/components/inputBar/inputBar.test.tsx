@@ -26,7 +26,7 @@ import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.ty
 import {FEATURE_STATUS} from '../../apiClient/team/feature/featureList.types';
 
 import {FileWithPreview} from '../conversation/useFilesUploadState/useFilesUploadState';
-import '../../../../test/helper/moduleMocks/inputBar.mocks';
+import '../../../../test/runnerFixtures/inputBar.mocks';
 import {InputBar} from './inputBar';
 import {AssetRepository} from '../../repositories/assets/assetRepository';
 import {CellsRepository} from '../../repositories/cells/cellsRepository';

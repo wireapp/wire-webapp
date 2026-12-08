@@ -23,7 +23,7 @@ import {fireEvent, render} from '@testing-library/react';
 import {clearAllMocks, fn} from '@vitest/spy';
 import type {Mock} from '@vitest/spy';
 
-import '../../../../../test/helper/moduleMocks/cellsShareModalContent.mocks';
+import '../../../../../test/runnerFixtures/cellsShareModalContent.mocks';
 
 import {StyledApp} from '../../../uiKit/layout/styledApp/styledApp';
 import {THEME_ID} from '../../../uiKit/identity/theme/theme';

@@ -19,7 +19,7 @@
 
 import {clearAllMocks, fn, type Mock, type MockedFunction} from '@vitest/spy';
 
-import '../../../../../../test/helper/moduleMocks/segmenter.mocks';
+import '../../../../../../test/runnerFixtures/segmenter.mocks';
 
 import {isUndefined} from '@sindresorhus/is';
 import type {WorkerProcessVideoTrackOptions} from './options';

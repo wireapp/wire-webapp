@@ -20,7 +20,7 @@
 import {fireEvent, render} from '@testing-library/react';
 import {fn} from '@vitest/spy';
 
-import '../../../../test/helper/moduleMocks/groupVideoGrid.mocks';
+import '../../../../test/runnerFixtures/groupVideoGrid.mocks';
 
 import {CALL_TYPE, VIDEO_STATE} from '@wireapp/avs';
 

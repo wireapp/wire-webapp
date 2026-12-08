@@ -19,7 +19,7 @@
 
 import {clearAllMocks, fn, spyOn, type Mock, type MockInstance} from '@vitest/spy';
 
-import '../../../../test/helper/moduleMocks/backgroundEffectsHandler.mocks';
+import '../../../../test/runnerFixtures/backgroundEffectsHandler.mocks';
 
 import {BackgroundEffectsHandler, ReleasableMediaStream} from './backgroundEffectsHandler';
 import {backgroundEffectsStore} from './useBackgroundEffectsStore';

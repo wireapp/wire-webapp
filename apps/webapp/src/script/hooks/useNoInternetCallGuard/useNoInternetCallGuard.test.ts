@@ -21,7 +21,7 @@ import {act, renderHook} from '@testing-library/react';
 import {clearAllMocks, fn} from '@vitest/spy';
 import type {Mock} from '@vitest/spy';
 
-import '../../../../test/helper/moduleMocks/useNoInternetCallGuard.mocks';
+import '../../../../test/runnerFixtures/useNoInternetCallGuard.mocks';
 
 import {PrimaryModal} from '../../components/modals/primaryModal';
 import type {TranslationKey} from '../../util/localizerUtil/translationTypes';

@@ -19,7 +19,7 @@
 
 import {spyOn} from '@vitest/spy';
 
-import '../../../../../../test/helper/moduleMocks/systemMessage.mocks';
+import '../../../../../../test/runnerFixtures/systemMessage.mocks';
 
 import {render, screen} from '@testing-library/react';
 

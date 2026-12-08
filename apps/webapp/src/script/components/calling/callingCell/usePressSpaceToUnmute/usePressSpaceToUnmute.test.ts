@@ -21,7 +21,7 @@ import {renderHook} from '@testing-library/react';
 import {clearAllMocks, fn} from '@vitest/spy';
 import type {Mock} from '@vitest/spy';
 
-import '../../../../../../test/helper/moduleMocks/usePressSpaceToUnmute.mocks';
+import '../../../../../../test/runnerFixtures/usePressSpaceToUnmute.mocks';
 
 import {useAppNotification} from '../../../appNotification/appNotification';
 import {useActiveWindowState} from '../../../../hooks/useActiveWindow';

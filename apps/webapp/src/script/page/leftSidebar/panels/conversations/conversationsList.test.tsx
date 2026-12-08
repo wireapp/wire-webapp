@@ -19,7 +19,7 @@
 
 import {fn, spyOn, type Mock} from '@vitest/spy';
 
-import '../../../../../../test/helper/moduleMocks/conversationsList.mocks';
+import '../../../../../../test/runnerFixtures/conversationsList.mocks';
 
 import {createRef} from 'react';
 

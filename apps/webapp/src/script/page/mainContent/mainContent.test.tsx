@@ -19,7 +19,7 @@
 
 import {fn} from '@vitest/spy';
 
-import '../../../../test/helper/moduleMocks/mainContent.mocks';
+import '../../../../test/runnerFixtures/mainContent.mocks';
 
 import {act, render, screen} from '@testing-library/react';
 

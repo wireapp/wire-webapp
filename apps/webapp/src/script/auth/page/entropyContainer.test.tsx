@@ -17,7 +17,7 @@
  *
  */
 
-import '../../../../test/helper/moduleMocks/entropyContainer.mocks';
+import '../../../../test/runnerFixtures/entropyContainer.mocks';
 
 import {fireEvent, render, screen} from '@testing-library/react';
 import {fn} from '@vitest/spy';

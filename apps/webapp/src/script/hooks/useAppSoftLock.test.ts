@@ -21,7 +21,7 @@ import {renderHook, waitFor} from '@testing-library/react';
 import {fn, resetAllMocks} from '@vitest/spy';
 import type {Mock} from '@vitest/spy';
 
-import '../../../test/helper/moduleMocks/useAppSoftLock.mocks';
+import '../../../test/runnerFixtures/useAppSoftLock.mocks';
 
 import {CallingRepository} from '../repositories/calling/callingRepository';
 import {NotificationRepository} from '../repositories/notification/notificationRepository';

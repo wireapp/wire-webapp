@@ -21,8 +21,8 @@ import {act, cleanup, fireEvent, render} from '@testing-library/react';
 import {fn, spyOn} from '@vitest/spy';
 import type {Mock, MockInstance} from '@vitest/spy';
 
-import '../../../../test/helper/moduleMocks/fullscreenVideoCall.mocks';
-import '../../../../test/helper/moduleMocks/titleBar.mocks';
+import '../../../../test/runnerFixtures/fullscreenVideoCall.mocks';
+import '../../../../test/runnerFixtures/titleBar.mocks';
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {amplify} from 'amplify';
 import ko from 'knockout';

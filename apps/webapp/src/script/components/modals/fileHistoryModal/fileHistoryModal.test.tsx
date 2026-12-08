@@ -23,7 +23,7 @@ import {clearAllMocks, fn} from '@vitest/spy';
 import {
   mockedUseFileHistoryModal,
   mockedUseFileVersions,
-} from '../../../../../test/helper/moduleMocks/fileHistoryModal.mocks';
+} from '../../../../../test/runnerFixtures/fileHistoryModal.mocks';
 
 import {withTheme} from '../../../auth/util/test/testUtil';
 

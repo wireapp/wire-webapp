@@ -19,7 +19,7 @@
 
 import {clearAllMocks, fn, type Mocked} from '@vitest/spy';
 
-import '../../../../../../../../test/helper/moduleMocks/imageAsset.mocks';
+import '../../../../../../../../test/runnerFixtures/imageAsset.mocks';
 
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

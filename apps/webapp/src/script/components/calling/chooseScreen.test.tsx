@@ -30,7 +30,7 @@ import {
 import {clearAllMocks, fn, restoreAllMocks, spyOn} from '@vitest/spy';
 import type {Mock} from '@vitest/spy';
 
-import '../../../../test/helper/moduleMocks/chooseScreen.mocks';
+import '../../../../test/runnerFixtures/chooseScreen.mocks';
 import {container} from 'tsyringe';
 
 import {CallState} from '../../repositories/calling/callState';

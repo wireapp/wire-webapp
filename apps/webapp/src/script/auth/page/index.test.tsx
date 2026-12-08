@@ -17,7 +17,7 @@
  *
  */
 
-import '../../../../test/helper/moduleMocks/index.mocks';
+import '../../../../test/runnerFixtures/index.mocks';
 
 import {act, waitFor} from '@testing-library/react';
 import {clearAllMocks, fn, restoreAllMocks, spyOn} from '@vitest/spy';

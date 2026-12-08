@@ -19,7 +19,7 @@
 
 import {fn, resetAllMocks} from '@vitest/spy';
 
-import '../../../../../test/helper/moduleMocks/memberMessage.mocks';
+import '../../../../../test/runnerFixtures/memberMessage.mocks';
 
 import {render} from '@testing-library/react';
 import {CONVERSATION_EVENT} from '../../../apiClient/event/conversationEvent';

@@ -17,7 +17,7 @@
  *
  */
 
-import '../../../test/helper/moduleMocks/loadLocalClient.mocks';
+import '../../../test/runnerFixtures/loadLocalClient.mocks';
 
 import {fn} from '@vitest/spy';
 import {AxiosError} from 'axios';

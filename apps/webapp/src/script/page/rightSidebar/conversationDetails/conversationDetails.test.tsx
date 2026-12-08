@@ -19,7 +19,7 @@
 
 import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
 
-import '../../../../../test/helper/moduleMocks/conversationDetails.mocks';
+import '../../../../../test/runnerFixtures/conversationDetails.mocks';
 
 import {act, fireEvent, render} from '@testing-library/react';
 import {ConnectionStatus} from '../../../apiClient/connection/connectionStatus';

@@ -21,7 +21,7 @@ import {act} from 'react';
 
 import {fn, spyOn} from '@vitest/spy';
 
-import {mockCallAlertState} from '../../../../../test/helper/moduleMocks/callingCell.mocks';
+import {mockCallAlertState} from '../../../../../test/runnerFixtures/callingCell.mocks';
 
 import {cleanup, render} from '@testing-library/react';
 

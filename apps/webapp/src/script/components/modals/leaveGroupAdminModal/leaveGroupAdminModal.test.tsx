@@ -19,7 +19,7 @@
 
 import {clearAllMocks, fn} from '@vitest/spy';
 
-import '../../../../../test/helper/moduleMocks/leaveGroupAdminModal.mocks';
+import '../../../../../test/runnerFixtures/leaveGroupAdminModal.mocks';
 
 import React from 'react';
 

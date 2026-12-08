@@ -22,7 +22,7 @@ import {clearAllMocks} from '@vitest/spy';
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
 
-import '../../../../../test/helper/moduleMocks/meetingNotificationHost.mocks';
+import '../../../../../test/runnerFixtures/meetingNotificationHost.mocks';
 
 import {MeetingNotificationHost} from './meetingNotificationHost';
 import {

@@ -17,7 +17,7 @@
  *
  */
 
-import {windowTitleLoggerDebug as mockWindowTitleLoggerDebug} from '../../../../test/helper/moduleMocks/windowTitleUpdater.mocks';
+import {windowTitleLoggerDebug as mockWindowTitleLoggerDebug} from '../../../../test/runnerFixtures/windowTitleUpdater.mocks';
 
 import {act, render, type RenderResult} from '@testing-library/react';
 import {clearAllMocks, fn, type Mock} from '@vitest/spy';

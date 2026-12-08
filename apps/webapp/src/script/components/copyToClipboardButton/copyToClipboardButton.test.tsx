@@ -21,7 +21,7 @@ import {act, cleanup, fireEvent, render} from '@testing-library/react';
 import {fn, resetAllMocks, restoreAllMocks} from '@vitest/spy';
 import type {Mock} from '@vitest/spy';
 
-import '../../../../test/helper/moduleMocks/copyToClipboardButton.mocks';
+import '../../../../test/runnerFixtures/copyToClipboardButton.mocks';
 
 import {copyText} from '../../util/clipboardUtil';
 

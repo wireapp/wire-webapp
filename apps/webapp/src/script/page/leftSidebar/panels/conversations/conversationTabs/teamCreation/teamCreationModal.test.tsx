@@ -19,7 +19,7 @@
 
 import {fn} from '@vitest/spy';
 
-import '../../../../../../../../test/helper/moduleMocks/teamCreationModal.mocks';
+import '../../../../../../../../test/runnerFixtures/teamCreationModal.mocks';
 
 import {act} from 'react';
 

@@ -17,7 +17,7 @@
  *
  */
 
-import '../../../../../test/helper/moduleMocks/callMessage.mocks';
+import '../../../../../test/runnerFixtures/callMessage.mocks';
 
 import {render, screen} from '@testing-library/react';
 import ko from 'knockout';

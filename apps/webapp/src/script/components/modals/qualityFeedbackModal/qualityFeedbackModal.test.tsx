@@ -19,7 +19,7 @@
 
 import {restoreAllMocks, spyOn} from '@vitest/spy';
 
-import '../../../../../test/helper/moduleMocks/qualityFeedbackModal.mocks';
+import '../../../../../test/runnerFixtures/qualityFeedbackModal.mocks';
 
 import {render, cleanup, fireEvent, act, type RenderResult} from '@testing-library/react';
 import {amplify} from 'amplify';

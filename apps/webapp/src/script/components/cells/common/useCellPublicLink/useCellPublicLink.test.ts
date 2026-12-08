@@ -17,7 +17,7 @@
  *
  */
 
-import '../../../../../../test/helper/moduleMocks/useCellPublicLink.mocks';
+import '../../../../../../test/runnerFixtures/useCellPublicLink.mocks';
 
 import {act, renderHook, waitFor} from '@testing-library/react';
 import {clearAllMocks, fn} from '@vitest/spy';

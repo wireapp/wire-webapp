@@ -17,7 +17,7 @@
  *
  */
 
-import '../../../../test/helper/moduleMocks/trackingUtil.mocks';
+import '../../../../test/runnerFixtures/trackingUtil.mocks';
 
 import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
 

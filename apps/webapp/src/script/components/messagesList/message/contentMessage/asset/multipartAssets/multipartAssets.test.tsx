@@ -19,7 +19,7 @@
 
 import {clearAllMocks, fn, type Mocked} from '@vitest/spy';
 
-import '../../../../../../../../test/helper/moduleMocks/multipartAssets.mocks';
+import '../../../../../../../../test/runnerFixtures/multipartAssets.mocks';
 
 import {render, screen, waitFor, act} from '@testing-library/react';
 import {RestNode} from 'cells-sdk-ts';

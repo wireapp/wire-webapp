@@ -25,7 +25,7 @@ import {
   mockGetNode,
   mockGetNodeVersions,
   mockPromoteNodeDraft,
-} from '../../../../../../test/helper/moduleMocks/useFileVersions.mocks';
+} from '../../../../../../test/runnerFixtures/useFileVersions.mocks';
 
 import {createExecutingFireAndForgetInvokerForTest} from '../../../../commons/util/testUtils';
 import {

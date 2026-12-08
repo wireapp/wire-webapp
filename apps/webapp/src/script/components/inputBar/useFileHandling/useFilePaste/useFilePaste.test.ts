@@ -20,7 +20,7 @@
 import {act, renderHook} from '@testing-library/react';
 import {clearAllMocks, fn, type Mock} from '@vitest/spy';
 
-import '../../../../../../test/helper/moduleMocks/useFilePaste.mocks';
+import '../../../../../../test/runnerFixtures/useFilePaste.mocks';
 
 import * as checkFileSharingPermissionModule from '../../../conversation/utils/checkFileSharingPermission';
 import type {Translate} from '../../../../util/localizerUtil/translationTypes';

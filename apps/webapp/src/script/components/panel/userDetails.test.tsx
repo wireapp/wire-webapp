@@ -17,7 +17,7 @@
  *
  */
 
-import '../../../../test/helper/moduleMocks/userDetails.mocks';
+import '../../../../test/runnerFixtures/userDetails.mocks';
 
 import {ReactElement} from 'react';
 
