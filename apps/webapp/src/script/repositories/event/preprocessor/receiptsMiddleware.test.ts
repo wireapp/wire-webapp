@@ -78,10 +78,10 @@ describe('ReceiptsMiddleware', () => {
   describe('processEvent', () => {
     it.each([
       [CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_TYPE.REGULAR, true],
-      [CONVERSATION_PROTOCOL.MIXED, CONVERSATION_TYPE.REGULAR, false],
+      [CONVERSATION_PROTOCOL.MIXED, CONVERSATION_TYPE.REGULAR, true],
       [CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.REGULAR, false],
-      [CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.ONE_TO_ONE, false],
-      [CONVERSATION_PROTOCOL.MIXED, CONVERSATION_TYPE.ONE_TO_ONE, false],
+      [CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.ONE_TO_ONE, true],
+      [CONVERSATION_PROTOCOL.MIXED, CONVERSATION_TYPE.ONE_TO_ONE, true],
       [CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_TYPE.ONE_TO_ONE, true],
     ])('sets receipt expectations for protocol %s and type %s', async (protocol, type, expected) => {
       const conversation = new Conversation('conversation', '', protocol, translateForTest);
@@ -108,33 +108,38 @@ describe('ReceiptsMiddleware', () => {
     });
 
     it.each([
-      [CONVERSATION_PROTOCOL.PROTEUS, StatusType.SEEN, true],
-      [CONVERSATION_PROTOCOL.MIXED, StatusType.SEEN, false],
-      [CONVERSATION_PROTOCOL.MLS, StatusType.SEEN, false],
-      [CONVERSATION_PROTOCOL.MLS, StatusType.DELIVERED, true],
-    ])('processes confirmation for protocol %s and status %s: %s', async (protocol, status, expected) => {
-      const conversation = new Conversation('conversation', 'example.com', protocol, translateForTest);
-      conversation.type(CONVERSATION_TYPE.ONE_TO_ONE);
-      const repository = {
-        getConversationById: fn().mockResolvedValue(conversation),
-      } as unknown as ConversationRepository;
-      const eventService = {loadEvents: fn().mockResolvedValue([])};
-      const middleware = new ReceiptsMiddleware(
-        eventService as unknown as EventService,
-        repository,
-        new User('self', '', translateForTest),
-        createExecutingFireAndForgetInvokerForTest(),
-      );
-      const event = createConfirmationEvent(status);
-      event.qualified_conversation = conversation.qualifiedId;
+      [CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_TYPE.ONE_TO_ONE, StatusType.SEEN, true],
+      [CONVERSATION_PROTOCOL.MIXED, CONVERSATION_TYPE.ONE_TO_ONE, StatusType.SEEN, true],
+      [CONVERSATION_PROTOCOL.MIXED, CONVERSATION_TYPE.REGULAR, StatusType.SEEN, true],
+      [CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.ONE_TO_ONE, StatusType.SEEN, true],
+      [CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.REGULAR, StatusType.SEEN, false],
+      [CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.REGULAR, StatusType.DELIVERED, true],
+    ])(
+      'processes confirmation for protocol %s, type %s and status %s: %s',
+      async (protocol, type, status, expected) => {
+        const conversation = new Conversation('conversation', 'example.com', protocol, translateForTest);
+        conversation.type(type);
+        const repository = {
+          getConversationById: fn().mockResolvedValue(conversation),
+        } as unknown as ConversationRepository;
+        const eventService = {loadEvents: fn().mockResolvedValue([])};
+        const middleware = new ReceiptsMiddleware(
+          eventService as unknown as EventService,
+          repository,
+          new User('self', '', translateForTest),
+          createExecutingFireAndForgetInvokerForTest(),
+        );
+        const event = createConfirmationEvent(status);
+        event.qualified_conversation = conversation.qualifiedId;
 
-      await middleware.processEvent(event);
+        await middleware.processEvent(event);
 
-      expect(eventService.loadEvents).toHaveBeenCalledTimes(expected ? 1 : 0);
-      if (status === StatusType.SEEN) {
-        expect(repository.getConversationById).toHaveBeenCalledWith(conversation.qualifiedId);
-      }
-    });
+        expect(eventService.loadEvents).toHaveBeenCalledTimes(expected ? 1 : 0);
+        if (status === StatusType.SEEN) {
+          expect(repository.getConversationById).toHaveBeenCalledWith(conversation.qualifiedId);
+        }
+      },
+    );
 
     it('preserves a Proteus one-to-one sender opting out of read receipts', async () => {
       const conversation = new Conversation('conversation', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
