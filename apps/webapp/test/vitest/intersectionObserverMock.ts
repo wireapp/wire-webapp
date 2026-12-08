@@ -37,8 +37,10 @@ function createIntersectionObserver(
   };
 }
 
-Object.defineProperty(window, 'IntersectionObserver', {
-  configurable: true,
-  value: fn(createIntersectionObserver),
-  writable: true,
-});
+if (typeof window !== 'undefined') {
+  Object.defineProperty(window, 'IntersectionObserver', {
+    configurable: true,
+    value: fn(createIntersectionObserver),
+    writable: true,
+  });
+}
