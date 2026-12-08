@@ -19,11 +19,14 @@
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {fn as fnForTest, restoreAllMocks, spyOn, type Mock} from '@vitest/spy';
+
 import {FEATURE_STATUS, type FeatureList} from '../../../apiClient/team/feature/featureList.types';
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {WebAppEvents} from '../../../webAppEvents';
 import {
   act,
+  cleanup,
   type ByRoleMatcher,
   type ByRoleOptions,
   type Matcher,
@@ -128,8 +131,8 @@ const MeetingTitlesProbe: FunctionComponent = () => {
 };
 
 type RenderParameters = {
-  readonly getMeetingsList?: jest.Mock;
-  readonly getMeeting?: jest.Mock;
+  readonly getMeetingsList?: Mock;
+  readonly getMeeting?: Mock;
   readonly isMeetingsFeatureEnabled?: boolean;
   readonly apiVersion?: number;
   readonly clock?: ReturnType<typeof createDeterministicClock>;
@@ -139,8 +142,8 @@ type RenderParameters = {
 };
 
 type RenderMeetingStoreRootResult = {
-  getMeetingsList: jest.Mock<any, any, any>;
-  getMeeting: jest.Mock<any, any, any>;
+  getMeetingsList: Mock;
+  getMeeting: Mock;
   container: HTMLElement;
   baseElement: HTMLElement;
   debug: ReturnType<typeof render>['debug'];
@@ -261,10 +264,10 @@ type RenderMeetingStoreRootResult = {
   ) => Promise<HTMLElement[]>;
 };
 const renderMeetingStoreRoot = ({
-  getMeetingsList = jest.fn(() => {
+  getMeetingsList = fnForTest(() => {
     return task.resolve([createApiMeeting('Weekly sync')]);
   }),
-  getMeeting = jest.fn(() => {
+  getMeeting = fnForTest(() => {
     return task.resolve(createApiMeeting('Weekly sync (updated)'));
   }),
   isMeetingsFeatureEnabled = true,
@@ -327,7 +330,8 @@ const setAvailability = (availability: Availability.Type): void => {
 
 describe('MeetingStoreRoot', () => {
   afterEach(() => {
-    jest.restoreAllMocks();
+    cleanup();
+    restoreAllMocks();
     useMeetingNotificationStore.getState().clearNotifications();
     useMeetingPrepModal.getState().close();
     act(() => {
@@ -348,10 +352,10 @@ describe('MeetingStoreRoot', () => {
 
   it('syncs a meeting into the store when a meeting created event is published', async () => {
     const {getMeeting} = renderMeetingStoreRoot({
-      getMeetingsList: jest.fn(() => {
+      getMeetingsList: fnForTest(() => {
         return task.resolve([]);
       }),
-      getMeeting: jest.fn(() => {
+      getMeeting: fnForTest(() => {
         return task.resolve(createApiMeeting('Newly created meeting'));
       }),
     });
@@ -367,10 +371,10 @@ describe('MeetingStoreRoot', () => {
 
   it('does not create a notification for the host when a meeting is created', async () => {
     const {getMeeting} = renderMeetingStoreRoot({
-      getMeetingsList: jest.fn(() => {
+      getMeetingsList: fnForTest(() => {
         return task.resolve([]);
       }),
-      getMeeting: jest.fn(() => {
+      getMeeting: fnForTest(() => {
         return task.resolve(createApiMeeting('Newly created meeting'));
       }),
     });
@@ -429,10 +433,10 @@ describe('MeetingStoreRoot', () => {
 
   it('syncs a meeting into the store when a meeting member-added event is published', async () => {
     const {getMeeting} = renderMeetingStoreRoot({
-      getMeetingsList: jest.fn(() => {
+      getMeetingsList: fnForTest(() => {
         return task.resolve([]);
       }),
-      getMeeting: jest.fn(() => {
+      getMeeting: fnForTest(() => {
         return task.resolve(createApiMeeting('Late joiner meeting'));
       }),
     });
@@ -448,10 +452,10 @@ describe('MeetingStoreRoot', () => {
 
   it('creates an invite notification from the freshly synced member-added meeting', async () => {
     const {getMeeting} = renderMeetingStoreRoot({
-      getMeetingsList: jest.fn(() => {
+      getMeetingsList: fnForTest(() => {
         return task.resolve([]);
       }),
-      getMeeting: jest.fn(() => {
+      getMeeting: fnForTest(() => {
         return task.resolve(createApiMeeting('Late joiner meeting'));
       }),
     });
@@ -503,7 +507,7 @@ describe('MeetingStoreRoot', () => {
     renderMeetingStoreRoot({
       clock,
       initialAvailability: Availability.Type.AWAY,
-      getMeetingsList: jest.fn(() => {
+      getMeetingsList: fnForTest(() => {
         return task.resolve([]);
       }),
     });
@@ -704,7 +708,7 @@ describe('MeetingStoreRoot', () => {
     const meetingFetch = new Promise<void>(resolve => {
       resolveMeeting = resolve;
     });
-    const getMeeting = jest.fn(() => {
+    const getMeeting = fnForTest(() => {
       return task.tryOrElse(
         () => {
           return new Error('fetch failed');
@@ -779,8 +783,7 @@ describe('MeetingStoreRoot', () => {
   });
 
   it('reloads meetings when missed events are reported', async () => {
-    const getMeetingsList = jest
-      .fn()
+    const getMeetingsList = fnForTest()
       .mockReturnValueOnce(task.resolve([createApiMeeting('Weekly sync')]))
       .mockReturnValueOnce(task.resolve([createApiMeeting('Weekly sync (refreshed)')]));
     renderMeetingStoreRoot({getMeetingsList});
@@ -801,7 +804,7 @@ describe('MeetingStoreRoot', () => {
     const clock = createDeterministicClock({
       initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-16T09:49:00.000Z')) * 1_000n,
     });
-    const getMeetingsList = jest.fn().mockReturnValue(task.resolve([createApiMeeting('Recovered meeting')]));
+    const getMeetingsList = fnForTest().mockReturnValue(task.resolve([createApiMeeting('Recovered meeting')]));
     renderMeetingStoreRoot({
       clock,
       fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
@@ -839,10 +842,10 @@ describe('MeetingStoreRoot', () => {
       initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-16T09:49:00.000Z')) * 1_000n,
     });
     const pendingMeeting = Promise.withResolvers<CreateApiMeetingResult>();
-    const getMeeting = jest.fn(() => {
+    const getMeeting = fnForTest(() => {
       return task.fromPromise(pendingMeeting.promise);
     });
-    const getMeetingsList = jest.fn().mockReturnValue(task.resolve([createApiMeeting('Recovered meeting')]));
+    const getMeetingsList = fnForTest().mockReturnValue(task.resolve([createApiMeeting('Recovered meeting')]));
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const {unmount} = renderMeetingStoreRoot({
       clock,
@@ -1027,7 +1030,7 @@ describe('MeetingStoreRoot', () => {
     },
   ])('keeps the $title reminder in the sidebar when its system notification fires', async record => {
     const requests: SystemNotificationRequest[] = [];
-    jest.spyOn(browserNotificationApi, 'createBrowserSystemNotificationApi').mockReturnValue({
+    spyOn(browserNotificationApi, 'createBrowserSystemNotificationApi').mockReturnValue({
       isSupported: () => {
         return true;
       },
@@ -1052,7 +1055,7 @@ describe('MeetingStoreRoot', () => {
     renderMeetingStoreRoot({
       clock,
       showMeetingNotificationHost: true,
-      getMeetingsList: jest.fn(() => {
+      getMeetingsList: fnForTest(() => {
         return task.resolve([{...record.meeting, title: record.title, tzid: 'Europe/Berlin'}]);
       }),
     });
@@ -1091,7 +1094,7 @@ describe('MeetingStoreRoot', () => {
     'shows a reminder only while available and $expectedToasts OS toasts when availability is $availability',
     async ({availability, expectedToasts}) => {
       const requests: SystemNotificationRequest[] = [];
-      jest.spyOn(browserNotificationApi, 'createBrowserSystemNotificationApi').mockReturnValue({
+      spyOn(browserNotificationApi, 'createBrowserSystemNotificationApi').mockReturnValue({
         isSupported: () => {
           return true;
         },
@@ -1146,10 +1149,10 @@ describe('MeetingStoreRoot', () => {
       initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-16T09:49:00.000Z')) * 1_000n,
     });
     renderMeetingStoreRoot({
-      getMeetingsList: jest.fn(() => {
+      getMeetingsList: fnForTest(() => {
         return task.resolve([]);
       }),
-      getMeeting: jest.fn(() => {
+      getMeeting: fnForTest(() => {
         return task.resolve(createApiMeeting('Newly created meeting'));
       }),
       clock,

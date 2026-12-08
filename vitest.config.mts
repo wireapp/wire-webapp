@@ -309,6 +309,10 @@ const webappLegacyApplicationTestFiles = [
   'apps/webapp/src/script/page/leftSidebar/panels/startUi/peopleTab.test.tsx',
   'apps/webapp/src/script/page/mainContent/panels/preferences/devicesPreferences/components/deviceDetailsPreferences/deviceDetailsPreferences.test.tsx',
   'apps/webapp/src/script/service/apiClientPlatform.test.ts',
+  'apps/webapp/src/script/auth/page/customEnvironmentRedirect.test.tsx',
+  'apps/webapp/src/script/components/meeting/meetingParticipantsPicker/meetingParticipantsPicker.test.tsx',
+  'apps/webapp/src/script/components/meeting/meetingStore/meetingStoreRoot.test.tsx',
+  'apps/webapp/src/script/page/leftSidebar/panels/conversations/conversations.test.tsx',
 ];
 
 export default defineConfig({
