@@ -42,7 +42,13 @@ export function registerCallCanvasContextForTest(options: CallCanvasTestHooks): 
 
       canvases.add(this);
 
-      return {imageSmoothingEnabled: false, imageSmoothingQuality: 'low'} as CanvasRenderingContext2D;
+      const context: Pick<CanvasRenderingContext2D, 'clearRect' | 'imageSmoothingEnabled' | 'imageSmoothingQuality'> = {
+        clearRect: fn<CanvasRenderingContext2D['clearRect']>(),
+        imageSmoothingEnabled: false,
+        imageSmoothingQuality: 'low',
+      };
+
+      return context as CanvasRenderingContext2D;
     });
     Object.defineProperty(canvasPrototype, 'getContext', {configurable: true, value: getContext, writable: true});
   });

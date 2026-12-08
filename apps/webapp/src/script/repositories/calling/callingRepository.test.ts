@@ -17,6 +17,15 @@
  *
  */
 
+import {
+  fn as fnForTest,
+  restoreAllMocks,
+  spyOn as spyOnForTest,
+  type Mock,
+  type MockedFunction,
+  type MockInstance,
+} from '@vitest/spy';
+
 import {CONVERSATION_TYPE, GROUP_CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import type {Clock} from '@enormora/clock/clock';
@@ -62,6 +71,7 @@ import {MediaType} from '../media/mediaType';
 import {UserRepository} from '../user/userRepository';
 import type {ServerTimeHandler} from '../../time/serverTimeHandler';
 import {TestFactory} from '../../../../test/helper/testFactory';
+import {captureAmplifySubscriptionsForTest} from '../../../../test/helper/captureAmplifySubscriptionsForTest';
 import {createUuid} from '../../util/uuid';
 
 import {Call} from './call';
@@ -101,6 +111,118 @@ import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport
 import {NoAudioInputError} from '../../error/noAudioInputError';
 import {EventName} from '../tracking/eventName';
 import {Segmentation} from '../tracking/segmentation';
+import {registerCallCanvasContextForTest} from '../../util/test/mock/callCanvas.mock';
+
+type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'useRealTimers' | 'advanceTimersByTime'>;
+type CallingRepositoryTestResourceHooks = {
+  readonly afterAll: (callback: () => void) => void;
+  readonly afterEach: (callback: () => void) => void;
+  readonly beforeEach: (callback: () => void) => void;
+};
+
+const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
+
+registerCallCanvasContextForTest({afterEach, beforeEach});
+
+const mediaTracksCreatedForTest = new Set<MediaStreamTrack>();
+const mediaStreamsCreatedForTest = new Set<MediaStream>();
+const originalMediaStreamConstructor = window.MediaStream;
+const mediaStreamConstructorForTest = new Proxy(originalMediaStreamConstructor, {
+  construct(mediaStreamConstructor, constructorArguments) {
+    const mediaStream = Reflect.construct(mediaStreamConstructor, constructorArguments) as MediaStream;
+    mediaStreamsCreatedForTest.add(mediaStream);
+
+    return mediaStream;
+  },
+});
+const intervalHandlesCreatedForTest = new Set<ReturnType<typeof setInterval>>();
+const callingRepositorySubscriptionDisposersForTest = new Set<() => void>();
+const callingRepositorySubscriptionDisposersForSuite = new Set<() => void>();
+let isCallingRepositoryTestActive = false;
+let setIntervalSpy: MockInstance | undefined;
+
+function registerCallingRepositoryTestResourceCleanup(options: CallingRepositoryTestResourceHooks): void {
+  const {afterAll, afterEach, beforeEach} = options;
+
+  beforeEach(() => {
+    isCallingRepositoryTestActive = true;
+    window.MediaStream = mediaStreamConstructorForTest;
+    const originalSetInterval = globalThis.setInterval;
+    setIntervalSpy = spyOnForTest(globalThis, 'setInterval').mockImplementation((...invocationArguments) => {
+      const intervalHandle = Reflect.apply(originalSetInterval, globalThis, invocationArguments) as ReturnType<
+        typeof setInterval
+      >;
+      intervalHandlesCreatedForTest.add(intervalHandle);
+
+      return intervalHandle;
+    });
+  });
+
+  afterEach(() => {
+    disposeCallingRepositorySubscriptionsForTest(callingRepositorySubscriptionDisposersForTest);
+    isCallingRepositoryTestActive = false;
+
+    for (const mediaStream of mediaStreamsCreatedForTest) {
+      for (const mediaTrack of mediaStream.getTracks()) {
+        mediaStream.removeTrack(mediaTrack);
+        mediaTrack.stop();
+      }
+    }
+    mediaStreamsCreatedForTest.clear();
+
+    mediaTracksCreatedForTest.forEach(mediaTrack => {
+      mediaTrack.stop();
+    });
+    mediaTracksCreatedForTest.clear();
+
+    intervalHandlesCreatedForTest.forEach(intervalHandle => {
+      clearInterval(intervalHandle);
+    });
+    intervalHandlesCreatedForTest.clear();
+    setIntervalSpy?.mockRestore();
+    setIntervalSpy = undefined;
+    window.MediaStream = originalMediaStreamConstructor;
+  });
+
+  afterAll(() => {
+    disposeCallingRepositorySubscriptionsForTest(callingRepositorySubscriptionDisposersForSuite);
+  });
+}
+
+registerCallingRepositoryTestResourceCleanup({afterAll, afterEach, beforeEach});
+
+function captureCallingRepositorySubscriptionsForTest(
+  createCallingRepository: () => CallingRepository,
+): CallingRepository {
+  const capturedSubscriptions = captureAmplifySubscriptionsForTest(createCallingRepository);
+  const subscriptionDisposers = isCallingRepositoryTestActive
+    ? callingRepositorySubscriptionDisposersForTest
+    : callingRepositorySubscriptionDisposersForSuite;
+  subscriptionDisposers.add(capturedSubscriptions.dispose);
+
+  return capturedSubscriptions.value;
+}
+
+function disposeCallingRepositorySubscriptionsForTest(subscriptionDisposers: Set<() => void>): void {
+  subscriptionDisposers.forEach(disposeSubscriptions => {
+    disposeSubscriptions();
+  });
+  subscriptionDisposers.clear();
+}
+
+function createAudioTrackForCallingRepositoryTest(): MediaStreamTrack {
+  const audioTrack = new window.RTCAudioSource().createTrack();
+  mediaTracksCreatedForTest.add(audioTrack);
+
+  return audioTrack;
+}
+
+function createVideoTrackForCallingRepositoryTest(): MediaStreamTrack {
+  const videoTrack = new window.RTCVideoSource().createTrack();
+  mediaTracksCreatedForTest.add(videoTrack);
+
+  return videoTrack;
+}
 
 const initializeBrowserAvs = (): Promise<Wcall> => {
   const nodeVersion = Object.getOwnPropertyDescriptor(process.versions, 'node');
@@ -125,6 +247,8 @@ type AudioFlowStat = {
   kind?: string;
   mediaType?: string;
 };
+type SubscribeToEpochUpdates = NonNullable<NonNullable<Core['service']>['subconversation']>['subscribeToEpochUpdates'];
+type MockedSubscribeToEpochUpdates = MockedFunction<NonNullable<SubscribeToEpochUpdates>> | undefined;
 type CallingRepositoryTestSetup = {
   callState: CallState;
   conversationState: ConversationState;
@@ -136,12 +260,12 @@ function createCallingRepositoryForTest({
   backgroundEffectsHandler = {} as BackgroundEffectsHandler,
   callState = new CallState(),
   conversationState = {} as ConversationState,
-  eventRepository = {injectEvent: jest.fn()} as Pick<EventRepository, 'injectEvent'>,
+  eventRepository = {injectEvent: fnForTest()} as Pick<EventRepository, 'injectEvent'>,
   mediaDevicesHandler = buildMediaDevicesHandler(),
   mediaStreamHandler = {} as MediaStreamHandler,
   messageRepository = {} as MessageRepository,
   serverTimeHandler = {
-    toServerTimestamp: jest.fn().mockImplementation(() => {
+    toServerTimestamp: fnForTest().mockImplementation(() => {
       return Date.now();
     }),
   } as Pick<ServerTimeHandler, 'toServerTimestamp'>,
@@ -170,24 +294,26 @@ function createCallingRepositoryForTest({
   return {
     callState,
     conversationState,
-    repository: new CallingRepository(
-      messageRepository as unknown as MessageRepository,
-      eventRepository as EventRepository,
-      userRepository,
-      mediaStreamHandler,
-      mediaDevicesHandler,
-      serverTimeHandler as ServerTimeHandler,
-      backgroundEffectsHandler,
-      translate,
-      fireAndForgetInvoker,
-      apiClient,
-      conversationState,
-      callState,
-      undefined,
-      undefined,
-      sftHttpClient,
-      clock,
-    ),
+    repository: captureCallingRepositorySubscriptionsForTest(() => {
+      return new CallingRepository(
+        messageRepository as unknown as MessageRepository,
+        eventRepository as EventRepository,
+        userRepository,
+        mediaStreamHandler,
+        mediaDevicesHandler,
+        serverTimeHandler as ServerTimeHandler,
+        backgroundEffectsHandler,
+        translate,
+        fireAndForgetInvoker,
+        apiClient,
+        conversationState,
+        callState,
+        undefined,
+        undefined,
+        sftHttpClient,
+        clock,
+      );
+    }),
   };
 }
 
@@ -206,10 +332,10 @@ type SftCallingFixture = {
   readonly backendConfig: CallConfigData;
   readonly avsUser: number;
   readonly requestContext: number;
-  readonly postSftRequest: jest.MockedFunction<typeof axios.post>;
-  readonly fetchConfig: jest.SpiedFunction<CallingRepository['fetchConfig']>;
-  readonly configUpdate: jest.MockedFunction<Wcall['configUpdate']>;
-  readonly sftResponse: jest.MockedFunction<Wcall['sftResp']>;
+  readonly postSftRequest: MockedFunction<typeof axios.post>;
+  readonly fetchConfig: MockInstance<CallingRepository['fetchConfig']>;
+  readonly configUpdate: MockedFunction<Wcall['configUpdate']>;
+  readonly sftResponse: MockedFunction<Wcall['sftResp']>;
   readonly requestConfig: () => Promise<void>;
   readonly sendRequest: (requestedUrl: string) => Promise<void>;
 };
@@ -217,7 +343,7 @@ type SftCallingFixture = {
 function createCallingRepositoryWithoutEventSubscriptions(
   sftHttpClient: Pick<typeof axios, 'post'>,
 ): CallingRepository {
-  const eventSubscriptionSpy = jest.spyOn(CallingRepository.prototype, 'subscribeToEvents').mockImplementation(noop);
+  const eventSubscriptionSpy = spyOnForTest(CallingRepository.prototype, 'subscribeToEvents').mockImplementation(noop);
   try {
     return createCallingRepositoryForTest({sftHttpClient}).repository;
   } finally {
@@ -236,15 +362,15 @@ function createSftCallingFixture(): SftCallingFixture {
   const avsUser = 1;
   const requestContext = 42;
   const requestBody = '{"type":"CONF_CONN"}';
-  const postSftRequest: jest.MockedFunction<typeof axios.post> = jest.fn();
+  const postSftRequest = fnForTest<typeof axios.post>() as MockedFunction<typeof axios.post>;
   postSftRequest.mockResolvedValue({status: 200, data: {type: 'CONF_CONN'}});
-  const configUpdate: jest.MockedFunction<Wcall['configUpdate']> = jest.fn();
-  const sftResponse: jest.MockedFunction<Wcall['sftResp']> = jest.fn();
+  const configUpdate: MockedFunction<Wcall['configUpdate']> = fnForTest();
+  const sftResponse: MockedFunction<Wcall['sftResp']> = fnForTest();
   const sftAvs: Pick<Wcall, 'configUpdate' | 'sftResp'> = {configUpdate, sftResp: sftResponse};
   const repository = createCallingRepositoryWithoutEventSubscriptions({post: postSftRequest});
   repository['wCall'] = sftAvs as Wcall;
   repository['wUser'] = avsUser;
-  const fetchConfig = jest.spyOn(repository, 'fetchConfig').mockResolvedValue(backendConfig);
+  const fetchConfig = spyOnForTest(repository, 'fetchConfig').mockResolvedValue(backendConfig);
 
   function requestConfig(): Promise<void> {
     return new Promise(resolve => {
@@ -288,15 +414,15 @@ function createSftCallingFixture(): SftCallingFixture {
 
 describe('AVS connection test', () => {
   it('forwards the progress callback and propagates AVS connection test failures', async () => {
-    const repository = createCallingRepositoryWithoutEventSubscriptions({post: jest.fn()});
+    const repository = createCallingRepositoryWithoutEventSubscriptions({post: fnForTest()});
     const error = new Error('Connection setup timed out');
-    const runConnectionTest: jest.MockedFunction<Wcall['runConnectionTest']> = jest.fn();
+    const runConnectionTest: MockedFunction<Wcall['runConnectionTest']> = fnForTest();
     runConnectionTest.mockRejectedValue(error);
     repository['wCall'] = {runConnectionTest} as unknown as Wcall;
     repository['wUser'] = 1;
     repository['selfUser'] = new User(createUuid(), '', translateForTest);
     repository['selfClientId'] = createUuid();
-    const onProgress = jest.fn();
+    const onProgress = fnForTest();
 
     await expect(repository.startConnectionTest(onProgress)).rejects.toBe(error);
     expect(runConnectionTest).toHaveBeenCalledWith(1, onProgress);
@@ -306,13 +432,13 @@ describe('AVS connection test', () => {
 
 describe('incoming backend call subscription', () => {
   afterEach(() => {
-    jest.restoreAllMocks();
+    restoreAllMocks();
   });
 
   it('reports rejected call events from the Amplify listener', async () => {
     const taskError = new Error('Incoming call event failed');
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
-    const subscribeSpy = jest.spyOn(amplify, 'subscribe');
+    const subscribeSpy = spyOnForTest(amplify, 'subscribe');
     const {repository} = createCallingRepositoryForTest({fireAndForgetInvoker});
     const eventSubscriptions = subscribeSpy.mock.calls.filter(([topic]) => {
       return topic === WebAppEvents.CALL.EVENT_FROM_BACKEND;
@@ -323,12 +449,17 @@ describe('incoming backend call subscription', () => {
       throw new Error('The backend call event listener was not registered');
     }
 
-    const onCallEventSpy = jest.spyOn(repository, 'onCallEvent').mockRejectedValue(taskError);
+    const onCallEventSpy = spyOnForTest(repository, 'onCallEvent').mockRejectedValue(taskError);
     const eventListener = eventSubscription[1] as (event: CallingEvent, source: string) => void;
     eventListener({} as CallingEvent, EventRepository.SOURCE.WEB_SOCKET);
 
     expect(onCallEventSpy).toHaveBeenCalledTimes(1);
     await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker, [taskError]);
+
+    disposeCallingRepositorySubscriptionsForTest(callingRepositorySubscriptionDisposersForTest);
+    amplify.publish(WebAppEvents.CALL.EVENT_FROM_BACKEND, {} as CallingEvent, EventRepository.SOURCE.WEB_SOCKET);
+
+    expect(onCallEventSpy).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -359,7 +490,7 @@ describe('AVS network quality registration', () => {
       buildMediaDevicesHandler(),
     );
     call.participants.push(peer);
-    jest.spyOn(repository, 'findCall').mockReturnValue(call);
+    spyOnForTest(repository, 'findCall').mockReturnValue(call);
     const audio = {bitrate: 32000, jitter: 5, loss: 0};
     repository['updateCallQuality'](
       'conversation@example.com',
@@ -387,40 +518,64 @@ describe('AVS network quality registration', () => {
     peer.clearNetworkStats();
   });
   it('defaults to ten seconds and re-registers the same callback for every interval including Off', () => {
-    const repository = createCallingRepositoryWithoutEventSubscriptions({post: jest.fn()});
-    const setNetworkQualityHandler = jest
-      .fn<ReturnType<Wcall['setNetworkQualityHandler']>, Parameters<Wcall['setNetworkQualityHandler']>>()
-      .mockReturnValue(0);
+    const repository = createCallingRepositoryWithoutEventSubscriptions({post: fnForTest()});
+    const setNetworkQualityHandler =
+      fnForTest<
+        (
+          ...invocationArguments: Parameters<Wcall['setNetworkQualityHandler']>
+        ) => ReturnType<Wcall['setNetworkQualityHandler']>
+      >().mockReturnValue(0);
     const api = {
-      create: jest.fn<ReturnType<Wcall['create']>, Parameters<Wcall['create']>>().mockReturnValue(7),
+      create:
+        fnForTest<
+          (...invocationArguments: Parameters<Wcall['create']>) => ReturnType<Wcall['create']>
+        >().mockReturnValue(7),
       setNetworkQualityHandler,
-      setMuteHandler: jest.fn<ReturnType<Wcall['setMuteHandler']>, Parameters<Wcall['setMuteHandler']>>(),
-      setStateHandler: jest.fn<ReturnType<Wcall['setStateHandler']>, Parameters<Wcall['setStateHandler']>>(),
-      setParticipantChangedHandler: jest.fn<
-        ReturnType<Wcall['setParticipantChangedHandler']>,
-        Parameters<Wcall['setParticipantChangedHandler']>
-      >(),
-      setReqClientsHandler: jest.fn<
-        ReturnType<Wcall['setReqClientsHandler']>,
-        Parameters<Wcall['setReqClientsHandler']>
-      >(),
-      setReqNewEpochHandler: jest.fn<
-        ReturnType<Wcall['setReqNewEpochHandler']>,
-        Parameters<Wcall['setReqNewEpochHandler']>
-      >(),
-      setActiveSpeakerHandler: jest.fn<
-        ReturnType<Wcall['setActiveSpeakerHandler']>,
-        Parameters<Wcall['setActiveSpeakerHandler']>
-      >(),
-      processNotifications: jest.fn<
-        ReturnType<Wcall['processNotifications']>,
-        Parameters<Wcall['processNotifications']>
-      >(),
+      setMuteHandler:
+        fnForTest<
+          (...invocationArguments: Parameters<Wcall['setMuteHandler']>) => ReturnType<Wcall['setMuteHandler']>
+        >(),
+      setStateHandler:
+        fnForTest<
+          (...invocationArguments: Parameters<Wcall['setStateHandler']>) => ReturnType<Wcall['setStateHandler']>
+        >(),
+      setParticipantChangedHandler:
+        fnForTest<
+          (
+            ...invocationArguments: Parameters<Wcall['setParticipantChangedHandler']>
+          ) => ReturnType<Wcall['setParticipantChangedHandler']>
+        >(),
+      setReqClientsHandler:
+        fnForTest<
+          (
+            ...invocationArguments: Parameters<Wcall['setReqClientsHandler']>
+          ) => ReturnType<Wcall['setReqClientsHandler']>
+        >(),
+      setReqNewEpochHandler:
+        fnForTest<
+          (
+            ...invocationArguments: Parameters<Wcall['setReqNewEpochHandler']>
+          ) => ReturnType<Wcall['setReqNewEpochHandler']>
+        >(),
+      setActiveSpeakerHandler:
+        fnForTest<
+          (
+            ...invocationArguments: Parameters<Wcall['setActiveSpeakerHandler']>
+          ) => ReturnType<Wcall['setActiveSpeakerHandler']>
+        >(),
+      processNotifications:
+        fnForTest<
+          (
+            ...invocationArguments: Parameters<Wcall['processNotifications']>
+          ) => ReturnType<Wcall['processNotifications']>
+        >(),
     };
-    const handler = jest.fn<
-      ReturnType<(typeof repository)['updateCallQuality']>,
-      Parameters<(typeof repository)['updateCallQuality']>
-    >();
+    const handler =
+      fnForTest<
+        (
+          ...invocationArguments: Parameters<(typeof repository)['updateCallQuality']>
+        ) => ReturnType<(typeof repository)['updateCallQuality']>
+      >();
     Object.defineProperty(repository, 'updateCallQuality', {value: handler});
     // Only the AVS registration methods are exercised here; the full WASM API is intentionally not instantiated.
     const registrationApi = api as unknown as Wcall;
@@ -452,7 +607,7 @@ describe('AVS network quality registration', () => {
     expect(localStorage.getItem(NETWORK_QUALITY_INTERVAL_STORAGE_KEY)).toBe('10');
     setNetworkQualityHandler.mockReturnValue(0);
     repository.setNetworkQualityIntervalSeconds(0);
-    const restartedRepository = createCallingRepositoryWithoutEventSubscriptions({post: jest.fn()});
+    const restartedRepository = createCallingRepositoryWithoutEventSubscriptions({post: fnForTest()});
     expect(restartedRepository.networkQualityIntervalSeconds()).toBe(0);
     restartedRepository['createWUser'](registrationApi, 'self', 'client');
     expect(setNetworkQualityHandler).toHaveBeenLastCalledWith(7, expect.any(Function), 0, 0);
@@ -461,7 +616,7 @@ describe('AVS network quality registration', () => {
 
 describe('CallingRepository AVS logging', () => {
   afterEach(() => {
-    jest.restoreAllMocks();
+    restoreAllMocks();
   });
 
   it.each([
@@ -471,12 +626,12 @@ describe('CallingRepository AVS logging', () => {
     {level: LOG_LEVEL.ERROR, loggerMethod: 'error', callLogLevel: 'ERROR'},
   ] as const)('forwards $loggerMethod messages without attributes and preserves callLog formatting', options => {
     const {level, loggerMethod, callLogLevel} = options;
-    const repository = createCallingRepositoryWithoutEventSubscriptions({post: jest.fn()});
+    const repository = createCallingRepositoryWithoutEventSubscriptions({post: fnForTest()});
     const loggerSpies = {
-      debug: jest.spyOn(repository['avsLogger'], 'debug').mockImplementation(noop),
-      info: jest.spyOn(repository['avsLogger'], 'info').mockImplementation(noop),
-      warn: jest.spyOn(repository['avsLogger'], 'warn').mockImplementation(noop),
-      error: jest.spyOn(repository['avsLogger'], 'error').mockImplementation(noop),
+      debug: spyOnForTest(repository['avsLogger'], 'debug').mockImplementation(noop),
+      info: spyOnForTest(repository['avsLogger'], 'info').mockImplementation(noop),
+      warn: spyOnForTest(repository['avsLogger'], 'warn').mockImplementation(noop),
+      error: spyOnForTest(repository['avsLogger'], 'error').mockImplementation(noop),
     };
 
     expect(repository.getCallLog()).toBeUndefined();
@@ -499,26 +654,30 @@ describe('CallingRepository AVS logging', () => {
     expect(repository.getCallLog()).toEqual([expect.stringMatching(expectedCallLogPattern)]);
   });
 
-  it.each([new Error('Socket closed'), {reason: 'Socket closed'}, 'Socket closed', 0, false, null])(
-    'preserves the error attribute and message-only callLog entry for %p',
-    error => {
-      const repository = createCallingRepositoryWithoutEventSubscriptions({post: jest.fn()});
-      const errorLogSpy = jest.spyOn(repository['avsLogger'], 'error').mockImplementation(noop);
+  it.each([
+    {error: new Error('Socket closed'), label: '[Error: Socket closed]'},
+    {error: {reason: 'Socket closed'}, label: '{"reason": "Socket closed"}'},
+    {error: 'Socket closed', label: '"Socket closed"'},
+    {error: 0, label: '0'},
+    {error: false, label: 'false'},
+    {error: null, label: 'null'},
+  ])('preserves the error attribute and message-only callLog entry for $label', ({error}) => {
+    const repository = createCallingRepositoryWithoutEventSubscriptions({post: fnForTest()});
+    const errorLogSpy = spyOnForTest(repository['avsLogger'], 'error').mockImplementation(noop);
 
-      repository['avsLogHandler'](LOG_LEVEL.ERROR, ' \nFailed AVS operation\t ', error);
+    repository['avsLogHandler'](LOG_LEVEL.ERROR, ' \nFailed AVS operation\t ', error);
 
-      expect(errorLogSpy).toHaveBeenCalledWith('Failed AVS operation', {error});
-      expect(errorLogSpy.mock.calls[0]?.[1]?.error).toBe(error);
-      expect(repository.getCallLog()).toEqual([
-        expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z \[ERROR\] Failed AVS operation$/u),
-      ]);
-    },
-  );
+    expect(errorLogSpy).toHaveBeenCalledWith('Failed AVS operation', {error});
+    expect(errorLogSpy.mock.calls[0]?.[1]?.error).toBe(error);
+    expect(repository.getCallLog()).toEqual([
+      expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z \[ERROR\] Failed AVS operation$/u),
+    ]);
+  });
 
   it('appends repeated AVS messages to the existing callLog in order', () => {
-    const repository = createCallingRepositoryWithoutEventSubscriptions({post: jest.fn()});
-    jest.spyOn(repository['avsLogger'], 'info').mockImplementation(noop);
-    jest.spyOn(repository['avsLogger'], 'warn').mockImplementation(noop);
+    const repository = createCallingRepositoryWithoutEventSubscriptions({post: fnForTest()});
+    spyOnForTest(repository['avsLogger'], 'info').mockImplementation(noop);
+    spyOnForTest(repository['avsLogger'], 'warn').mockImplementation(noop);
 
     repository['avsLogHandler'](LOG_LEVEL.INFO, 'First message', undefined);
     const initialCallLog = repository.getCallLog();
@@ -551,9 +710,9 @@ describe('CallingRepository', () => {
         backendFeatures: {isFederated: false},
         service: {
           subconversation: {
-            joinConferenceSubconversation: jest.fn(),
-            leaveConferenceSubconversation: jest.fn(),
-            subscribeToEpochUpdates: jest.fn(),
+            joinConferenceSubconversation: fnForTest(),
+            leaveConferenceSubconversation: fnForTest(),
+            subscribeToEpochUpdates: fnForTest(),
           },
         },
       }),
@@ -568,10 +727,16 @@ describe('CallingRepository', () => {
   });
 
   afterEach(() => {
+    callingRepository['callState'].calls().forEach(call => {
+      const participants = new Set([call.getSelfParticipant(), ...call.participants()]);
+      participants.forEach(participant => {
+        participant.clearNetworkStats();
+      });
+    });
     callingRepository['callState'].calls([]);
     callingRepository['conversationState'].conversations([]);
     callingRepository.destroy();
-    jest.restoreAllMocks();
+    restoreAllMocks();
     testFactory.dispose();
     container.clearInstances();
   });
@@ -736,13 +901,11 @@ describe('CallingRepository', () => {
     ])('forwards version 4.0 to AVS returning $avsResult', async ({avsResult, expectedWarnings}) => {
       const conversation = createConversation();
       callingRepository['conversationState'].conversations.push(conversation);
-      const recvMsg = jest.spyOn(wCall, 'recvMsg').mockReturnValue(avsResult);
-      const warnOutdatedClient = jest
-        .spyOn(
-          callingRepository as unknown as {warnOutdatedClient: (conversationId: QualifiedId) => void},
-          'warnOutdatedClient',
-        )
-        .mockImplementation(noop);
+      const recvMsg = spyOnForTest(wCall, 'recvMsg').mockReturnValue(avsResult);
+      const warnOutdatedClient = spyOnForTest(
+        callingRepository as unknown as {warnOutdatedClient: (conversationId: QualifiedId) => void},
+        'warnOutdatedClient',
+      ).mockImplementation(noop);
       const content = {
         type: CALL_MESSAGE_TYPE.CONF_START as const,
         version: '4.0',
@@ -779,7 +942,7 @@ describe('CallingRepository', () => {
     ])('discards an unfamiliar-version %s before AVS', async (_name, content) => {
       const conversation = createConversation();
       callingRepository['conversationState'].conversations.push(conversation);
-      const recvMsg = jest.spyOn(wCall, 'recvMsg').mockReturnValue(0);
+      const recvMsg = spyOnForTest(wCall, 'recvMsg').mockReturnValue(0);
       const mapper = new CryptographyMapper(container.resolve(Core));
       const mapped = await mapper.mapGenericMessage(
         new GenericMessage({messageId: createUuid(), calling: new Calling({content})}),
@@ -814,7 +977,7 @@ describe('CallingRepository', () => {
     it('forwards validated CONFCHECK messages to AVS', async () => {
       const conversation = createConversation();
       callingRepository['conversationState'].conversations.push(conversation);
-      const recvMsg = jest.spyOn(wCall, 'recvMsg').mockReturnValue(0);
+      const recvMsg = spyOnForTest(wCall, 'recvMsg').mockReturnValue(0);
       const content = {
         type: CALL_MESSAGE_TYPE.CONF_CHECK,
         version: '3.0',
@@ -866,8 +1029,8 @@ describe('CallingRepository', () => {
 
       callingRepository['conversationState'].conversations.push(conversation);
       callingRepository['callState'].calls([call]);
-      jest.spyOn(callingRepository, 'muteCall');
-      jest.spyOn(wCall, 'recvMsg');
+      spyOnForTest(callingRepository, 'muteCall');
+      spyOnForTest(wCall, 'recvMsg');
 
       const event: CallingEvent = {
         content: {
@@ -912,8 +1075,8 @@ describe('CallingRepository', () => {
 
       callingRepository['conversationState'].conversations.push(conversation);
       callingRepository['callState'].calls([call]);
-      jest.spyOn(callingRepository, 'muteCall');
-      jest.spyOn(wCall, 'recvMsg');
+      spyOnForTest(callingRepository, 'muteCall');
+      spyOnForTest(wCall, 'recvMsg');
 
       const event: CallingEvent = {
         content: {
@@ -958,8 +1121,8 @@ describe('CallingRepository', () => {
 
       callingRepository['conversationState'].conversations.push(conversation);
       callingRepository['callState'].calls([call]);
-      jest.spyOn(callingRepository, 'muteCall');
-      jest.spyOn(wCall, 'recvMsg');
+      spyOnForTest(callingRepository, 'muteCall');
+      spyOnForTest(wCall, 'recvMsg');
 
       const someOtherClientId = 'some-other-client';
 
@@ -989,9 +1152,10 @@ describe('CallingRepository', () => {
   it.each([1, 256, 257, 500])('sends valid moderator-mute batches for %s same-domain users', count => {
     const conversation = createConversation();
     callingRepository['conversationState'].conversations.push(conversation);
-    const sendCallingMessage = jest
-      .spyOn(callingRepository['messageRepository'], 'sendCallingMessage')
-      .mockResolvedValue({} as Awaited<ReturnType<MessageRepository['sendCallingMessage']>>);
+    const sendCallingMessage = spyOnForTest(
+      callingRepository['messageRepository'],
+      'sendCallingMessage',
+    ).mockResolvedValue({} as Awaited<ReturnType<MessageRepository['sendCallingMessage']>>);
     const participants = Array.from({length: count}, (_, index) => {
       return new Participant(new User(`user-${index}`, 'example.com', translateForTest), `client-${index}`);
     });
@@ -1025,9 +1189,10 @@ describe('CallingRepository', () => {
   it('preserves version 3.0 in outgoing AVS messages', async () => {
     const conversation = createConversation();
     callingRepository['conversationState'].conversations.push(conversation);
-    const sendCallingMessage = jest
-      .spyOn(callingRepository['messageRepository'], 'sendCallingMessage')
-      .mockResolvedValue({} as Awaited<ReturnType<MessageRepository['sendCallingMessage']>>);
+    const sendCallingMessage = spyOnForTest(
+      callingRepository['messageRepository'],
+      'sendCallingMessage',
+    ).mockResolvedValue({} as Awaited<ReturnType<MessageRepository['sendCallingMessage']>>);
     const payload = JSON.stringify({resp: false, sessid: 'session', type: CALL_MESSAGE_TYPE.CANCEL, version: '3.0'});
 
     await callingRepository['sendCallingMessage'](conversation.qualifiedId, payload);
@@ -1037,13 +1202,16 @@ describe('CallingRepository', () => {
   });
 
   describe('startCall', () => {
-    let acquireCallMediaSpy: jest.SpyInstance<Promise<MediaStream>>;
+    let acquireCallMediaSpy: MockInstance<(...invocationArguments: unknown[]) => Promise<MediaStream>>;
     beforeEach(() => {
-      const subscribeToEpochUpdates = jest.mocked(getSubconversationServiceForTest().subscribeToEpochUpdates);
-      subscribeToEpochUpdates?.mockClear();
-      acquireCallMediaSpy = jest
-        .spyOn(callingRepository as any, 'acquireCallMedia')
-        .mockResolvedValue(new MediaStream());
+      const subscribeToEpochUpdates = getSubconversationServiceForTest()
+        .subscribeToEpochUpdates as MockedSubscribeToEpochUpdates;
+      if (!isUndefined(subscribeToEpochUpdates)) {
+        subscribeToEpochUpdates.mockClear();
+      }
+      acquireCallMediaSpy = spyOnForTest(callingRepository as any, 'acquireCallMedia').mockResolvedValue(
+        new MediaStream(),
+      );
     });
 
     it.each([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS])(
@@ -1052,28 +1220,28 @@ describe('CallingRepository', () => {
         const conversation = createConversation(CONVERSATION_TYPE.ONE_TO_ONE, protocol);
         const callType = CALL_TYPE.NORMAL;
         const NO_MEETING = 0;
-        jest.spyOn(wCall, 'start');
+        spyOnForTest(wCall, 'start');
         await callingRepository.startCall(conversation);
         expect(wCall.start).toHaveBeenCalledWith(wUser, conversation.id, callType, CONV_TYPE.ONEONONE, 0, NO_MEETING);
       },
     );
 
     it('starts a conference call in a group conversation for proteus', async () => {
-      jest.spyOn(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
+      spyOnForTest(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
       const conversation = createConversation(CONVERSATION_TYPE.REGULAR, CONVERSATION_PROTOCOL.PROTEUS);
       const callType = CALL_TYPE.NORMAL;
       const NO_MEETING = 0;
-      jest.spyOn(wCall, 'start');
+      spyOnForTest(wCall, 'start');
       await callingRepository.startCall(conversation);
       expect(wCall.start).toHaveBeenCalledWith(wUser, conversation.id, callType, CONV_TYPE.CONFERENCE, 0, NO_MEETING);
     });
 
     it('starts a MLS conference call in a group conversation for MLS', async () => {
-      jest.spyOn(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
+      spyOnForTest(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
       const conversation = createConversation(CONVERSATION_TYPE.REGULAR, CONVERSATION_PROTOCOL.MLS);
       const callType = CALL_TYPE.NORMAL;
       const NO_MEETING = 0;
-      jest.spyOn(wCall, 'start');
+      spyOnForTest(wCall, 'start');
       await callingRepository.startCall(conversation);
       expect(wCall.start).toHaveBeenCalledWith(
         wUser,
@@ -1086,12 +1254,12 @@ describe('CallingRepository', () => {
     });
 
     it('starts a MLS conference call with meeting flag in a meeting conversation', async () => {
-      jest.spyOn(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
+      spyOnForTest(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
       const conversation = createConversation(CONVERSATION_TYPE.REGULAR, CONVERSATION_PROTOCOL.MLS);
       conversation.groupConversationType(GROUP_CONVERSATION_TYPE.MEETING);
       const callType = CALL_TYPE.NORMAL;
       const MEETING_FLAG = 1;
-      spyOn(wCall, 'start');
+      spyOnForTest(wCall, 'start');
       await callingRepository.startCall(conversation);
       expect(wCall.start).toHaveBeenCalledWith(
         wUser,
@@ -1105,7 +1273,7 @@ describe('CallingRepository', () => {
 
     it('unmutes before starting an ordinary call', async () => {
       const conversation = createConversation(CONVERSATION_TYPE.ONE_TO_ONE, CONVERSATION_PROTOCOL.PROTEUS);
-      const setMute = jest.spyOn(wCall, 'setMute');
+      const setMute = spyOnForTest(wCall, 'setMute');
 
       await callingRepository.startCall(conversation);
 
@@ -1120,11 +1288,11 @@ describe('CallingRepository', () => {
     ])(
       'starts a meeting call with camera $cameraEnabled and microphone $microphoneEnabled',
       async ({cameraEnabled, microphoneEnabled, callType, mute}) => {
-        jest.spyOn(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
+        spyOnForTest(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
         const conversation = createConversation(CONVERSATION_TYPE.REGULAR, CONVERSATION_PROTOCOL.MLS);
         conversation.groupConversationType(GROUP_CONVERSATION_TYPE.MEETING);
-        const setMute = jest.spyOn(wCall, 'setMute');
-        jest.spyOn(wCall, 'start');
+        const setMute = spyOnForTest(wCall, 'setMute');
+        spyOnForTest(wCall, 'start');
 
         const call = await callingRepository.startCall(conversation, {cameraEnabled, microphoneEnabled});
 
@@ -1156,17 +1324,17 @@ describe('CallingRepository', () => {
     });
 
     it('does not start AVS when the call ends while its MLS join is pending', async () => {
-      jest.spyOn(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
+      spyOnForTest(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
       const conversation = createConversation(CONVERSATION_TYPE.REGULAR, CONVERSATION_PROTOCOL.MLS);
       const subconversationService = getSubconversationServiceForTest();
-      const unsubscribe = jest.fn();
+      const unsubscribe = fnForTest();
       const {promise: subscribed, resolve: notifySubscribed} = Promise.withResolvers<void>();
       const {promise: subscription, resolve: resolveSubscription} = Promise.withResolvers<() => void>();
-      jest.spyOn(subconversationService, 'subscribeToEpochUpdates').mockImplementationOnce(() => {
+      spyOnForTest(subconversationService, 'subscribeToEpochUpdates').mockImplementationOnce(() => {
         notifySubscribed();
         return subscription;
       });
-      const startAvs = jest.spyOn(wCall, 'start');
+      const startAvs = spyOnForTest(wCall, 'start');
 
       const start = callingRepository.startCall(conversation);
       await subscribed;
@@ -1175,7 +1343,7 @@ describe('CallingRepository', () => {
       if (pendingCall === undefined) {
         throw new Error('Expected pending call');
       }
-      const releaseMedia = jest.spyOn(pendingCall.getSelfParticipant(), 'releaseMediaStream');
+      const releaseMedia = spyOnForTest(pendingCall.getSelfParticipant(), 'releaseMediaStream');
       callingRepository.leaveCall(conversation.qualifiedId, LEAVE_CALL_REASON.MANUAL_LEAVE_BY_UI_CLICK);
       resolveSubscription(unsubscribe);
       await start;
@@ -1208,7 +1376,7 @@ describe('CallingRepository', () => {
 
       acquireCallMediaSpy.mockRejectedValueOnce(new NoAudioInputError(new Error('Microphone unavailable')));
 
-      const startSpy = jest.spyOn(wCall, 'start');
+      const startSpy = spyOnForTest(wCall, 'start');
 
       await callingRepository.startCall(conversation);
 
@@ -1220,8 +1388,8 @@ describe('CallingRepository', () => {
 
       acquireCallMediaSpy.mockRejectedValueOnce(new Error('Camera unavailable'));
 
-      const startSpy = jest.spyOn(wCall, 'start');
-      const removeCallSpy = jest.spyOn(callingRepository as any, 'removeCall');
+      const startSpy = spyOnForTest(wCall, 'start');
+      const removeCallSpy = spyOnForTest(callingRepository as any, 'removeCall');
 
       await expect(
         callingRepository.startCall(conversation, {cameraEnabled: true, microphoneEnabled: true}),
@@ -1233,11 +1401,11 @@ describe('CallingRepository', () => {
     });
 
     it('starts an audio call when video calling is disabled', async () => {
-      jest.spyOn(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
-      jest.spyOn(callingRepository['teamState'], 'isVideoCallingEnabled').mockReturnValue(false);
+      spyOnForTest(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
+      spyOnForTest(callingRepository['teamState'], 'isVideoCallingEnabled').mockReturnValue(false);
       const conversation = createConversation(CONVERSATION_TYPE.REGULAR, CONVERSATION_PROTOCOL.MLS);
       conversation.groupConversationType(GROUP_CONVERSATION_TYPE.MEETING);
-      jest.spyOn(wCall, 'start');
+      spyOnForTest(wCall, 'start');
 
       await callingRepository.startCall(conversation, {cameraEnabled: true, microphoneEnabled: true});
 
@@ -1257,9 +1425,13 @@ describe('CallingRepository', () => {
 
       acquireCallMediaSpy.mockRejectedValueOnce(new NoAudioInputError(new Error('Microphone unavailable')));
 
-      const startSpy = jest.spyOn(wCall, 'start');
-      const audioModalSpy = jest.spyOn(callingRepository as any, 'showNoAudioInputModal').mockImplementation();
-      const cameraModalSpy = jest.spyOn(callingRepository as any, 'showNoCameraModal').mockImplementation();
+      const startSpy = spyOnForTest(wCall, 'start');
+      const audioModalSpy = spyOnForTest(callingRepository as any, 'showNoAudioInputModal').mockImplementation(() => {
+        return undefined;
+      });
+      const cameraModalSpy = spyOnForTest(callingRepository as any, 'showNoCameraModal').mockImplementation(() => {
+        return undefined;
+      });
 
       await callingRepository.startCall(conversation);
 
@@ -1271,8 +1443,11 @@ describe('CallingRepository', () => {
 
   describe('answerCall', () => {
     beforeEach(() => {
-      const subscribeToEpochUpdates = jest.mocked(getSubconversationServiceForTest().subscribeToEpochUpdates);
-      subscribeToEpochUpdates?.mockClear();
+      const subscribeToEpochUpdates = getSubconversationServiceForTest()
+        .subscribeToEpochUpdates as MockedSubscribeToEpochUpdates;
+      if (!isUndefined(subscribeToEpochUpdates)) {
+        subscribeToEpochUpdates.mockClear();
+      }
     });
 
     it('rejoins a retained group call after leaving while it is still ongoing', async () => {
@@ -1288,9 +1463,9 @@ describe('CallingRepository', () => {
       call.state(CALL_STATE.INCOMING);
       callingRepository['conversationState'].conversations.push(conversation);
       callingRepository['callState'].calls([call]);
-      jest.spyOn(callingRepository, 'pushClients').mockResolvedValue(true);
-      const answerAvs = jest.spyOn(wCall, 'answer');
-      const sendCallingEvent = jest.spyOn(callingRepository as any, 'sendCallingEvent');
+      spyOnForTest(callingRepository, 'pushClients').mockResolvedValue(true);
+      const answerAvs = spyOnForTest(wCall, 'answer');
+      const sendCallingEvent = spyOnForTest(callingRepository as any, 'sendCallingEvent');
 
       await callingRepository.answerCall(call);
       expect(answerAvs).toHaveBeenCalledTimes(1);
@@ -1336,12 +1511,12 @@ describe('CallingRepository', () => {
       call.state(CALL_STATE.INCOMING);
       callingRepository['conversationState'].conversations.push(conversation);
       callingRepository['callState'].calls([call]);
-      jest.spyOn(callingRepository, 'pushClients').mockResolvedValue(true);
-      const unsubscribeFirst = jest.fn();
-      const unsubscribeSecond = jest.fn();
-      const subscribe = jest.spyOn(getSubconversationServiceForTest(), 'subscribeToEpochUpdates');
+      spyOnForTest(callingRepository, 'pushClients').mockResolvedValue(true);
+      const unsubscribeFirst = fnForTest();
+      const unsubscribeSecond = fnForTest();
+      const subscribe = spyOnForTest(getSubconversationServiceForTest(), 'subscribeToEpochUpdates');
       subscribe.mockResolvedValueOnce(unsubscribeFirst).mockResolvedValueOnce(unsubscribeSecond);
-      const answerAvs = jest.spyOn(wCall, 'answer');
+      const answerAvs = spyOnForTest(wCall, 'answer');
 
       await callingRepository.answerCall(call);
       callingRepository['updateCallState'](conversation.id, CALL_STATE.MEDIA_ESTAB);
@@ -1372,7 +1547,7 @@ describe('CallingRepository', () => {
       call.state(CALL_STATE.INCOMING);
       call.endedAt(Date.now());
       callingRepository['callState'].calls([call]);
-      const answerAvs = jest.spyOn(wCall, 'answer');
+      const answerAvs = spyOnForTest(wCall, 'answer');
 
       await callingRepository.answerCall(call);
 
@@ -1402,7 +1577,7 @@ describe('CallingRepository', () => {
         buildMediaDevicesHandler(),
       );
 
-      jest.spyOn(callingRepository, 'pushClients').mockResolvedValueOnce(true);
+      spyOnForTest(callingRepository, 'pushClients').mockResolvedValueOnce(true);
       callingRepository['conversationState'].conversations.push(mlsConversation);
       callingRepository['callState'].calls([incomingCall]);
 
@@ -1438,7 +1613,7 @@ describe('CallingRepository', () => {
         buildMediaDevicesHandler(),
       );
 
-      jest.spyOn(callingRepository, 'pushClients').mockResolvedValueOnce(true);
+      spyOnForTest(callingRepository, 'pushClients').mockResolvedValueOnce(true);
       callingRepository['conversationState'].conversations.push(mlsConversation);
       callingRepository['callState'].calls([incomingCall]);
 
@@ -1463,13 +1638,13 @@ describe('CallingRepository', () => {
 
       incomingCall.state(CALL_STATE.INCOMING);
 
-      jest.spyOn(callingRepository, 'pushClients').mockResolvedValueOnce(true);
+      spyOnForTest(callingRepository, 'pushClients').mockResolvedValueOnce(true);
 
-      jest
-        .spyOn(callingRepository as any, 'acquireCallMedia')
-        .mockRejectedValue(new NoAudioInputError(new Error('Microphone unavailable')));
+      spyOnForTest(callingRepository as any, 'acquireCallMedia').mockRejectedValue(
+        new NoAudioInputError(new Error('Microphone unavailable')),
+      );
 
-      const answerSpy = jest.spyOn(wCall, 'answer');
+      const answerSpy = spyOnForTest(wCall, 'answer');
 
       callingRepository['conversationState'].conversations.push(conversation);
       callingRepository['callState'].calls([incomingCall]);
@@ -1495,11 +1670,11 @@ describe('CallingRepository', () => {
 
       incomingCall.state(CALL_STATE.INCOMING);
 
-      jest.spyOn(callingRepository, 'pushClients').mockResolvedValueOnce(true);
+      spyOnForTest(callingRepository, 'pushClients').mockResolvedValueOnce(true);
 
-      jest.spyOn(callingRepository as any, 'acquireCallMedia').mockRejectedValue(new Error('Camera unavailable'));
+      spyOnForTest(callingRepository as any, 'acquireCallMedia').mockRejectedValue(new Error('Camera unavailable'));
 
-      const answerSpy = jest.spyOn(wCall, 'answer');
+      const answerSpy = spyOnForTest(wCall, 'answer');
 
       callingRepository['conversationState'].conversations.push(conversation);
       callingRepository['callState'].calls([incomingCall]);
@@ -1525,15 +1700,19 @@ describe('CallingRepository', () => {
 
       incomingCall.state(CALL_STATE.INCOMING);
 
-      jest.spyOn(callingRepository, 'pushClients').mockResolvedValueOnce(true);
+      spyOnForTest(callingRepository, 'pushClients').mockResolvedValueOnce(true);
 
-      jest
-        .spyOn(callingRepository as any, 'acquireCallMedia')
-        .mockRejectedValue(new NoAudioInputError(new Error('Microphone unavailable')));
+      spyOnForTest(callingRepository as any, 'acquireCallMedia').mockRejectedValue(
+        new NoAudioInputError(new Error('Microphone unavailable')),
+      );
 
-      const audioModalSpy = jest.spyOn(callingRepository as any, 'showNoAudioInputModal').mockImplementation();
+      const audioModalSpy = spyOnForTest(callingRepository as any, 'showNoAudioInputModal').mockImplementation(() => {
+        return undefined;
+      });
 
-      const cameraModalSpy = jest.spyOn(callingRepository as any, 'showNoCameraModal').mockImplementation();
+      const cameraModalSpy = spyOnForTest(callingRepository as any, 'showNoCameraModal').mockImplementation(() => {
+        return undefined;
+      });
 
       callingRepository['conversationState'].conversations.push(conversation);
       callingRepository['callState'].calls([incomingCall]);
@@ -1566,9 +1745,9 @@ describe('CallingRepository', () => {
         incomingCall.state(CALL_STATE.INCOMING);
         incomingCall.muteState(microphoneEnabled ? MuteState.SELF_MUTED : MuteState.NOT_MUTED);
 
-        jest.spyOn(callingRepository, 'pushClients').mockResolvedValueOnce(true);
-        const setMute = jest.spyOn(wCall, 'setMute');
-        const answer = jest.spyOn(wCall, 'answer');
+        spyOnForTest(callingRepository, 'pushClients').mockResolvedValueOnce(true);
+        const setMute = spyOnForTest(wCall, 'setMute');
+        const answer = spyOnForTest(wCall, 'answer');
         callingRepository['conversationState'].conversations.push(conversation);
         callingRepository['callState'].calls([incomingCall]);
 
@@ -1588,10 +1767,10 @@ describe('CallingRepository', () => {
 
   describe('showNoAudioInputModal', () => {
     it('uses the injected translate function', () => {
-      const translate = jest.fn(translateWithPrefixForTest);
+      const translate = fnForTest(translateWithPrefixForTest);
       const {repository: isolatedCallingRepository} = createCallingRepositoryForTest({translate});
 
-      const showModal = jest.spyOn(PrimaryModal, 'show').mockImplementation(() => {
+      const showModal = spyOnForTest(PrimaryModal, 'show').mockImplementation(() => {
         return undefined as never;
       });
 
@@ -1620,9 +1799,9 @@ describe('CallingRepository', () => {
     });
 
     it('renders in the main window when the main window is focused', () => {
-      const translate = jest.fn(translateWithPrefixForTest);
+      const translate = fnForTest(translateWithPrefixForTest);
       const {repository: isolatedCallingRepository} = createCallingRepositoryForTest({translate});
-      const showModal = jest.spyOn(PrimaryModal, 'show').mockImplementation(() => {
+      const showModal = spyOnForTest(PrimaryModal, 'show').mockImplementation(() => {
         return undefined as never;
       });
       const detachedDocument = document.implementation.createHTMLDocument('detached');
@@ -1645,9 +1824,9 @@ describe('CallingRepository', () => {
     });
 
     it('renders in the detached window when the detached window is focused', () => {
-      const translate = jest.fn(translateWithPrefixForTest);
+      const translate = fnForTest(translateWithPrefixForTest);
       const {repository: isolatedCallingRepository} = createCallingRepositoryForTest({translate});
-      const showModal = jest.spyOn(PrimaryModal, 'show').mockImplementation(() => {
+      const showModal = spyOnForTest(PrimaryModal, 'show').mockImplementation(() => {
         return undefined as never;
       });
       const detachedDocument = document.implementation.createHTMLDocument('detached');
@@ -1720,7 +1899,7 @@ describe('CallingRepository', () => {
     ): {
       call: Call;
       callState: CallState;
-      eventRepository: {injectEvent: jest.Mock};
+      eventRepository: {injectEvent: Mock};
       repository: CallingRepository;
       conversation: Conversation;
     } => {
@@ -1728,9 +1907,11 @@ describe('CallingRepository', () => {
         isOneToOne ? CONVERSATION_TYPE.ONE_TO_ONE : CONVERSATION_TYPE.REGULAR,
         protocol,
       );
-      const eventRepository = {injectEvent: jest.fn()};
+      const eventRepository = {injectEvent: fnForTest()};
       const {repository, callState} = createCallingRepositoryForTest({
-        conversationState: {findConversation: jest.fn().mockReturnValue(conversation)} as unknown as ConversationState,
+        conversationState: {
+          findConversation: fnForTest().mockReturnValue(conversation),
+        } as unknown as ConversationState,
         eventRepository,
       });
       const selfUser = new User(createUuid(), '', translateForTest);
@@ -1738,7 +1919,7 @@ describe('CallingRepository', () => {
       repository['selfUser'] = selfUser;
       repository['selfClientId'] = createUuid();
       Object.defineProperty(repository, 'sendCallingEvent', {value: noop});
-      Object.defineProperty(repository, 'leaveMLSConference', {value: jest.fn().mockResolvedValue(undefined)});
+      Object.defineProperty(repository, 'leaveMLSConference', {value: fnForTest().mockResolvedValue(undefined)});
       const createCall = (): Call => {
         return new Call(
           {id: createUuid(), domain: ''},
@@ -1889,14 +2070,13 @@ describe('CallingRepository', () => {
         buildMediaDevicesHandler(),
       );
 
-      const source = new window.RTCAudioSource();
-      const audioTrack = source.createTrack();
+      const audioTrack = createAudioTrackForCallingRepositoryTest();
       const selfMediaStream = new MediaStream([audioTrack]);
-      spyOn(callingRepository['mediaStreamHandler'], 'requestMediaStream');
+      spyOnForTest(callingRepository['mediaStreamHandler'], 'requestMediaStream');
 
       selfParticipant.audioStream(selfMediaStream);
 
-      jest.spyOn(callingRepository, 'findCall').mockReturnValue(call);
+      spyOnForTest(callingRepository, 'findCall').mockReturnValue(call);
 
       const queries = [1, 2, 3, 4].map(() => {
         return callingRepository['getCallMediaStream']('', true, false, false);
@@ -1923,13 +2103,12 @@ describe('CallingRepository', () => {
         CALL_TYPE.NORMAL,
         buildMediaDevicesHandler(),
       );
-      const source = new window.RTCAudioSource();
-      const audioTrack = source.createTrack();
+      const audioTrack = createAudioTrackForCallingRepositoryTest();
       const selfMediaStream = new MediaStream([audioTrack]);
-      jest
-        .spyOn(callingRepository['mediaStreamHandler'], 'requestMediaStream')
-        .mockReturnValue(Promise.resolve(selfMediaStream));
-      jest.spyOn(callingRepository, 'findCall').mockReturnValue(call);
+      spyOnForTest(callingRepository['mediaStreamHandler'], 'requestMediaStream').mockReturnValue(
+        Promise.resolve(selfMediaStream),
+      );
+      spyOnForTest(callingRepository, 'findCall').mockReturnValue(call);
 
       const queries = [1, 2, 3, 4].map(() => {
         return callingRepository['getCallMediaStream']('', true, false, false).then(mediaStream => {
@@ -1953,17 +2132,15 @@ describe('CallingRepository', () => {
         buildMediaDevicesHandler(),
       );
 
-      const videoSource = new window.RTCVideoSource();
-      const videoTrack = videoSource.createTrack();
+      const videoTrack = createVideoTrackForCallingRepositoryTest();
       selfParticipant.videoStream(new MediaStream([videoTrack]));
 
-      const audioSource = new window.RTCAudioSource();
-      const audioTrack = audioSource.createTrack();
+      const audioTrack = createAudioTrackForCallingRepositoryTest();
       const requestedStream = new MediaStream([audioTrack]);
 
-      jest.spyOn(callingRepository['mediaStreamHandler'], 'requestMediaStream').mockResolvedValue(requestedStream);
+      spyOnForTest(callingRepository['mediaStreamHandler'], 'requestMediaStream').mockResolvedValue(requestedStream);
 
-      jest.spyOn(callingRepository, 'findCall').mockReturnValue(call);
+      spyOnForTest(callingRepository, 'findCall').mockReturnValue(call);
 
       const mediaStream = await callingRepository['getCallMediaStream']('', true, true, false);
 
@@ -1987,25 +2164,23 @@ describe('CallingRepository', () => {
         buildMediaDevicesHandler(),
       );
 
-      const audioSource = new window.RTCAudioSource();
-      const audioTrack = audioSource.createTrack();
+      const audioTrack = createAudioTrackForCallingRepositoryTest();
       selfParticipant.audioStream(new MediaStream([audioTrack]));
 
-      const videoSource = new window.RTCVideoSource();
-      const videoTrack = videoSource.createTrack();
+      const videoTrack = createVideoTrackForCallingRepositoryTest();
       const requestedStream = new MediaStream([videoTrack]);
 
-      jest.spyOn(callingRepository['mediaStreamHandler'], 'requestMediaStream').mockResolvedValue(requestedStream);
+      spyOnForTest(callingRepository['mediaStreamHandler'], 'requestMediaStream').mockResolvedValue(requestedStream);
 
-      jest.spyOn(callingRepository, 'findCall').mockReturnValue(call);
+      spyOnForTest(callingRepository, 'findCall').mockReturnValue(call);
 
       // We only want to test acquisition here, not BGE itself.
-      jest
-        .spyOn(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant')
-        .mockImplementation(async (stream: MediaStream) => {
+      spyOnForTest(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant').mockImplementation(
+        async (stream: MediaStream) => {
           selfParticipant.updateMediaStream(stream, true);
           return stream;
-        });
+        },
+      );
 
       const mediaStream = await callingRepository['getCallMediaStream']('', true, true, false);
 
@@ -2065,13 +2240,13 @@ describe('CallingRepository', () => {
       callingRepository['conversationState'].conversations.push(conversation);
       callingRepository['callState'].calls([call]);
 
-      jest.spyOn(Warnings, 'showWarning');
-      jest.spyOn(Warnings, 'hideWarning');
+      spyOnForTest(Warnings, 'showWarning');
+      spyOnForTest(Warnings, 'hideWarning');
     });
 
     it('keeps unknown network quality as a no-op', () => {
-      jest.spyOn(callingRepository['logger'], 'warn');
-      jest.spyOn(callingRepository, 'findCall');
+      spyOnForTest(callingRepository['logger'], 'warn');
+      spyOnForTest(callingRepository, 'findCall');
 
       expect(() => {
         callingRepository['updateCallQuality'](
@@ -2128,7 +2303,7 @@ describe('CallingRepository', () => {
     });
 
     it('logs warning when JSON parsing fails', () => {
-      jest.spyOn(callingRepository['logger'], 'warn');
+      spyOnForTest(callingRepository['logger'], 'warn');
       const invalidJsonString = '{invalid-json';
 
       callingRepository['updateCallQuality'](conversationId, userId, remoteClientId, invalidJsonString);
@@ -2163,7 +2338,7 @@ describe('CallingRepository', () => {
     });
 
     it('logs warning when network quality info schema validation fails', () => {
-      jest.spyOn(callingRepository['logger'], 'warn');
+      spyOnForTest(callingRepository['logger'], 'warn');
 
       const invalidQualityInfo = JSON.stringify({
         quality: 'invalid-quality',
@@ -2203,8 +2378,8 @@ describe('CallingRepository', () => {
         CALL_TYPE.NORMAL,
         buildMediaDevicesHandler(),
       );
-      const setActiveSpeakers = jest.spyOn(call, 'setActiveSpeakers');
-      jest.spyOn(callingRepository, 'findCall').mockReturnValue(call);
+      const setActiveSpeakers = spyOnForTest(call, 'setActiveSpeakers');
+      spyOnForTest(callingRepository, 'findCall').mockReturnValue(call);
 
       expect(() => {
         callingRepository['updateActiveSpeakers'](0, 'conversation-id', 'null');
@@ -2216,8 +2391,8 @@ describe('CallingRepository', () => {
   describe('stopMediaSource', () => {
     it('releases media streams', () => {
       const selfParticipant = createSelfParticipant();
-      jest.spyOn(selfParticipant, 'releaseAudioStream');
-      jest.spyOn(selfParticipant, 'releaseVideoStream');
+      spyOnForTest(selfParticipant, 'releaseAudioStream');
+      spyOnForTest(selfParticipant, 'releaseVideoStream');
 
       const call = new Call(
         {domain: '', id: ''},
@@ -2227,7 +2402,7 @@ describe('CallingRepository', () => {
         CALL_TYPE.NORMAL,
         buildMediaDevicesHandler(),
       );
-      jest.spyOn(callingRepository['callState'], 'joinedCall').mockImplementation(
+      spyOnForTest(callingRepository['callState'], 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return call;
         }),
@@ -2264,8 +2439,8 @@ describe('CallingRepository', () => {
     describe('on incoming call', () => {
       it('toggle on', async () => {
         selfParticipant.videoState(VIDEO_STATE.STOPPED);
-        jest.spyOn(selfParticipant, 'releaseVideoStream');
-        jest.spyOn(wCall, 'setVideoSendState');
+        spyOnForTest(selfParticipant, 'releaseVideoStream');
+        spyOnForTest(wCall, 'setVideoSendState');
         call.state(CALL_STATE.INCOMING);
         callingRepository.toggleCamera(call);
         expect(selfParticipant.releaseVideoStream).toHaveBeenCalledTimes(0);
@@ -2274,8 +2449,8 @@ describe('CallingRepository', () => {
 
       it('toggle off', async () => {
         selfParticipant.videoState(VIDEO_STATE.STARTED);
-        jest.spyOn(selfParticipant, 'releaseVideoStream');
-        jest.spyOn(wCall, 'setVideoSendState');
+        spyOnForTest(selfParticipant, 'releaseVideoStream');
+        spyOnForTest(wCall, 'setVideoSendState');
         call.state(CALL_STATE.INCOMING);
         callingRepository.toggleCamera(call);
 
@@ -2287,8 +2462,8 @@ describe('CallingRepository', () => {
     describe('on running call', () => {
       it('toggle on', async () => {
         selfParticipant.videoState(VIDEO_STATE.STOPPED);
-        jest.spyOn(selfParticipant, 'releaseVideoStream');
-        jest.spyOn(wCall, 'setVideoSendState');
+        spyOnForTest(selfParticipant, 'releaseVideoStream');
+        spyOnForTest(wCall, 'setVideoSendState');
         call.state(CALL_STATE.MEDIA_ESTAB);
         callingRepository.toggleCamera(call);
         expect(selfParticipant.releaseVideoStream).toHaveBeenCalledTimes(0);
@@ -2297,8 +2472,8 @@ describe('CallingRepository', () => {
 
       it('toggle off', async () => {
         selfParticipant.videoState(VIDEO_STATE.STARTED);
-        jest.spyOn(selfParticipant, 'releaseVideoStream');
-        jest.spyOn(wCall, 'setVideoSendState');
+        spyOnForTest(selfParticipant, 'releaseVideoStream');
+        spyOnForTest(wCall, 'setVideoSendState');
         call.state(CALL_STATE.MEDIA_ESTAB);
         callingRepository.toggleCamera(call);
 
@@ -2309,8 +2484,8 @@ describe('CallingRepository', () => {
       // This is an edge case. You can toggleCamera on when you have screen share enabled!
       it('toggle on when screen shared', async () => {
         selfParticipant.videoState(VIDEO_STATE.SCREENSHARE);
-        jest.spyOn(selfParticipant, 'releaseVideoStream');
-        jest.spyOn(wCall, 'setVideoSendState');
+        spyOnForTest(selfParticipant, 'releaseVideoStream');
+        spyOnForTest(wCall, 'setVideoSendState');
         call.state(CALL_STATE.MEDIA_ESTAB);
         callingRepository.toggleCamera(call);
         // Screen sharing should be stopped first
@@ -2323,12 +2498,14 @@ describe('CallingRepository', () => {
       it('uses the active group or conference call context when refreshing video input', async () => {
         const mediaStream = new MediaStream();
         call.state(CALL_STATE.MEDIA_ESTAB);
-        spyOn(callingRepository['callState'], 'joinedCall').and.returnValues(call, undefined);
-        spyOn(callingRepository['mediaStreamHandler'], 'requestMediaStream').and.returnValue(
+        spyOnForTest(callingRepository['callState'], 'joinedCall')
+          .mockReturnValueOnce(call)
+          .mockReturnValueOnce(undefined);
+        spyOnForTest(callingRepository['mediaStreamHandler'], 'requestMediaStream').mockReturnValue(
           Promise.resolve(mediaStream),
         );
-        spyOn(callingRepository, 'stopMediaSource').and.returnValue(true);
-        spyOn(callingRepository, 'changeMediaSource').and.returnValue(mediaStream);
+        spyOnForTest(callingRepository, 'stopMediaSource').mockReturnValue(true);
+        spyOnForTest(callingRepository, 'changeMediaSource').mockReturnValue(mediaStream);
 
         await callingRepository.refreshVideoInput();
 
@@ -2343,11 +2520,11 @@ describe('CallingRepository', () => {
       it('keeps the non-group default when refreshing video input without an active call', async () => {
         const mediaStream = new MediaStream();
         callingRepository['callState'].calls([]);
-        spyOn(callingRepository['mediaStreamHandler'], 'requestMediaStream').and.returnValue(
+        spyOnForTest(callingRepository['mediaStreamHandler'], 'requestMediaStream').mockReturnValue(
           Promise.resolve(mediaStream),
         );
-        spyOn(callingRepository, 'stopMediaSource').and.returnValue(false);
-        spyOn(callingRepository, 'changeMediaSource').and.returnValue(undefined);
+        spyOnForTest(callingRepository, 'stopMediaSource').mockReturnValue(false);
+        spyOnForTest(callingRepository, 'changeMediaSource').mockReturnValue(undefined);
 
         await callingRepository.refreshVideoInput();
 
@@ -2411,11 +2588,11 @@ describe('CallingRepository ISO', () => {
   beforeAll(initializeBrowserAvs);
 
   describe('incoming call', () => {
-    let avsUser: number;
-    let avsCall: Wcall;
+    let callingRepositoryForTest: CallingRepository | undefined;
 
     afterEach(() => {
-      return avsCall && avsCall.destroy(avsUser);
+      callingRepositoryForTest?.destroy();
+      callingRepositoryForTest = undefined;
     });
 
     it('creates and stores a new call when an incoming call arrives', async () => {
@@ -2426,17 +2603,15 @@ describe('CallingRepository ISO', () => {
 
       const {repository: callingRepo} = createCallingRepositoryForTest({
         conversationState: {
-          findConversation: jest.fn().mockImplementation(() => {
+          findConversation: fnForTest().mockImplementation(() => {
             return conversation;
           }),
-          participating_user_ets: jest.fn(),
+          participating_user_ets: fnForTest(),
         } as unknown as ConversationState,
       });
+      callingRepositoryForTest = callingRepo;
 
-      const avs = await callingRepo.initAvs(selfUser, createUuid());
-      // provide global handle for cleanup
-      avsUser = avs.wUser;
-      avsCall = avs.wCall;
+      await callingRepo.initAvs(selfUser, createUuid());
 
       // @TODO: This type is wrong here! We have to check if its a general issie with the API
       const event: CallingEvent = {
@@ -2536,8 +2711,9 @@ describe('CallingRepository ISO', () => {
     type IncomingCallContext = {
       callingRepo: CallingRepository;
       conversation: Conversation;
-      incomingCallCallback: jest.Mock;
-      rejectSpy: jest.SpyInstance;
+      incomingCallCallback: Mock;
+      avsUser: number;
+      rejectSpy: MockInstance;
       sendIncomingSetup: (setupReceivedAt: number) => Promise<void>;
       setCurrentTimestamp: (timestamp: number) => void;
       triggerIncomingh: (shouldRing: 0 | 1) => void;
@@ -2548,25 +2724,24 @@ describe('CallingRepository ISO', () => {
       const selfUser = new User(createUuid(), '', translateForTest);
       selfUser.isMe = true;
       const conversation = new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
-      const incomingCallCallback = jest.fn();
+      const incomingCallCallback = fnForTest();
       const {repository: callingRepo} = createCallingRepositoryForTest({
         conversationState: {
-          findConversation: jest.fn().mockImplementation(() => {
+          findConversation: fnForTest().mockImplementation(() => {
             return conversation;
           }),
-          participating_user_ets: jest.fn(),
+          participating_user_ets: fnForTest(),
         } as unknown as ConversationState,
         serverTimeHandler: {
-          toServerTimestamp: jest.fn().mockImplementation(() => {
+          toServerTimestamp: fnForTest().mockImplementation(() => {
             return currentTimestamp;
           }),
         },
       });
+      callingRepositoryForTest = callingRepo;
 
       const avs = await callingRepo.initAvs(selfUser, createUuid());
-      avsUser = avs.wUser;
-      avsCall = avs.wCall;
-      const rejectSpy = jest.spyOn(avsCall, 'reject').mockClear();
+      const rejectSpy = spyOnForTest(avs.wCall, 'reject').mockClear();
       callingRepo.setReady();
       callingRepo.onIncomingCall(incomingCallCallback);
 
@@ -2574,6 +2749,7 @@ describe('CallingRepository ISO', () => {
         callingRepo,
         conversation,
         incomingCallCallback,
+        avsUser: avs.wUser,
         rejectSpy,
         sendIncomingSetup: async (setupReceivedAt: number) => {
           await callingRepo.onCallEvent(
@@ -2611,6 +2787,7 @@ describe('CallingRepository ISO', () => {
         callingRepo,
         conversation,
         incomingCallCallback,
+        avsUser,
         rejectSpy,
         sendIncomingSetup,
         setCurrentTimestamp,
@@ -2686,9 +2863,7 @@ describe('CallingRepository ISO', () => {
 describe.skip('E2E audio call', () => {
   beforeAll(initializeBrowserAvs);
 
-  const {repository: client} = createCallingRepositoryForTest({
-    eventRepository: {injectEvent: noop} as unknown as EventRepository,
-  });
+  const client = createCallingRepositoryWithoutEventSubscriptions({post: fnForTest()});
   type E2ECallingRepositorySpies = {
     checkConcurrentJoinedCall: () => Promise<boolean>;
     getCallMediaStream: (...args: unknown[]) => Promise<MediaStream>;
@@ -2706,37 +2881,35 @@ describe.skip('E2E audio call', () => {
   let wCall: Wcall;
 
   beforeAll(() => {
-    jest.spyOn(client, 'fetchConfig').mockResolvedValue({ice_servers: [], ttl: 3600});
-    jest
-      .spyOn(mockedClient, 'getCallMediaStream')
-      .mockResolvedValue(new MediaStream([new window.RTCAudioSource().createTrack()]));
-    jest
-      .spyOn(mockedClient, 'getMediaStream')
-      .mockReturnValue(Promise.resolve(new MediaStream([new window.RTCAudioSource().createTrack()])));
-    jest.spyOn(client, 'onCallEvent');
-    jest.spyOn(mockedClient, 'updateParticipantStream');
-    jest.spyOn(mockedClient, 'incomingCallCallback').mockImplementation(call => {
+    spyOnForTest(client, 'fetchConfig').mockResolvedValue({ice_servers: [], ttl: 3600});
+    spyOnForTest(mockedClient, 'getCallMediaStream').mockResolvedValue(
+      new MediaStream([createAudioTrackForCallingRepositoryTest()]),
+    );
+    spyOnForTest(mockedClient, 'getMediaStream').mockReturnValue(
+      Promise.resolve(new MediaStream([createAudioTrackForCallingRepositoryTest()])),
+    );
+    spyOnForTest(client, 'onCallEvent');
+    spyOnForTest(mockedClient, 'updateParticipantStream');
+    spyOnForTest(mockedClient, 'incomingCallCallback').mockImplementation(call => {
       client.answerCall(call, CALL_TYPE.NORMAL);
     });
-    jest.spyOn(mockedClient, 'checkConcurrentJoinedCall').mockReturnValue(Promise.resolve(true));
-    jest
-      .spyOn(mockedClient, 'sendMessage')
-      .mockImplementation(
-        (context, convId: string, userId: string, clientid: string, destUserId, destDeviceId, payload: string) => {
-          wCall.recvMsg(
-            remoteWuser,
-            payload,
-            payload.length,
-            Date.now(),
-            Date.now(),
-            convId,
-            userId,
-            clientid,
-            CONV_TYPE.CONFERENCE,
-            0, // no meeting
-          );
-        },
-      );
+    spyOnForTest(mockedClient, 'checkConcurrentJoinedCall').mockReturnValue(Promise.resolve(true));
+    spyOnForTest(mockedClient, 'sendMessage').mockImplementation(
+      (context, convId: string, userId: string, clientid: string, destUserId, destDeviceId, payload: string) => {
+        wCall.recvMsg(
+          remoteWuser,
+          payload,
+          payload.length,
+          Date.now(),
+          Date.now(),
+          convId,
+          userId,
+          clientid,
+          CONV_TYPE.CONFERENCE,
+          0, // no meeting
+        );
+      },
+    );
     return client.initAvs(user, 'device').then(({wCall: wCallInstance}) => {
       remoteWuser = createAutoAnsweringWuser(wCallInstance, client);
       wCall = wCallInstance;
@@ -2745,204 +2918,261 @@ describe.skip('E2E audio call', () => {
 
   let joinedCallSub: Subscription;
   let activeCallsSub: Subscription;
-  let onCallClosed: () => void = noop;
-  let onCallConnected: () => void = noop;
+  let callClosed: Promise<void>;
+  let callConnected: Promise<void>;
+  let resolveCallClosed: () => void = noop;
+  let resolveCallConnected: () => void = noop;
+  let rejectCallConnected: (reason: unknown) => void = () => {
+    return;
+  };
+  let audioFlowingInterval: ReturnType<typeof setInterval> | undefined;
+  let hasObservedActiveCall = false;
+
+  function clearAudioFlowingIntervalForTest(): void {
+    if (isUndefined(audioFlowingInterval)) {
+      return;
+    }
+
+    clearInterval(audioFlowingInterval);
+    audioFlowingInterval = undefined;
+  }
+
   beforeEach(() => {
+    callClosed = new Promise(resolve => {
+      resolveCallClosed = resolve;
+    });
+    hasObservedActiveCall = false;
+    callConnected = new Promise((resolve, reject) => {
+      resolveCallConnected = resolve;
+      rejectCallConnected = reject;
+    });
+
     joinedCallSub = client['callState'].joinedCall.subscribe(call => {
-      if (call) {
-        const audioFlowingInterval = setInterval(() => {
-          /* Wait for audio to start flowing before calling the onCallConnected callback.
-           * To achieve this, we check every couple of ms that the stats contain audio and that there are bytes flowing there
-           * Jasmine will eventually timeout if the audio is not flowing after 5s
-           */
-          client
-            .getStats(call.conversation.qualifiedId)
-            ?.then(extractAudioStats)
-            .then(audioStats => {
-              if (audioStats.length > 0) {
-                onCallConnected();
-                clearInterval(audioFlowingInterval);
-              }
-            });
-        }, 30);
+      if (isUndefined(call)) {
+        return;
       }
+
+      audioFlowingInterval = setInterval(async () => {
+        try {
+          const stats = client.getStats(call.conversation.qualifiedId);
+          if (isUndefined(stats)) {
+            return;
+          }
+
+          const audioStats = extractAudioStats(await stats);
+          if (audioStats.length === 0) {
+            return;
+          }
+
+          resolveCallConnected();
+          clearAudioFlowingIntervalForTest();
+        } catch (error: unknown) {
+          rejectCallConnected(error);
+          clearAudioFlowingIntervalForTest();
+        }
+      }, 30);
     });
     activeCallsSub = client['callState'].calls.subscribe(calls => {
-      if (calls.length === 0) {
-        onCallClosed();
+      if (calls.length > 0) {
+        hasObservedActiveCall = true;
+        return;
+      }
+
+      if (hasObservedActiveCall) {
+        resolveCallClosed();
       }
     });
   });
 
   afterEach(() => {
+    clearAudioFlowingIntervalForTest();
+
     joinedCallSub.dispose();
     activeCallsSub.dispose();
   });
 
-  it('calls and connect with the remote user', done => {
-    onCallClosed = done;
+  it('calls and connect with the remote user', async () => {
     const conversation = createConversation();
-    onCallConnected = () => {
-      expect(client['sendMessage']).toHaveBeenCalledTimes(1);
-      expect(client.onCallEvent).toHaveBeenCalledTimes(1);
-      client
-        .getStats(conversation.qualifiedId)
-        ?.then(extractAudioStats)
-        .then(audioStats => {
-          expect(audioStats.length).toBeGreaterThan(0);
-          audioStats.forEach(stats => {
-            expect(stats.bytesFlowing).toBeGreaterThan(0);
-          });
+    await client.startCall(conversation);
+    await callConnected;
 
-          expect(client['callState'].joinedCall()).toBeDefined();
-          client.leaveCall(conversation.qualifiedId, LEAVE_CALL_REASON.MANUAL_LEAVE_BY_UI_CLICK);
-        })
-        .catch(done.fail);
-    };
-    client.startCall(conversation).catch(done.fail);
+    expect(client['sendMessage']).toHaveBeenCalledTimes(1);
+    expect(client.onCallEvent).toHaveBeenCalledTimes(1);
+
+    const stats = client.getStats(conversation.qualifiedId);
+    if (isUndefined(stats)) {
+      throw new Error('Call statistics were unavailable after audio started flowing');
+    }
+
+    const audioStats = extractAudioStats(await stats);
+    expect(audioStats.length).toBeGreaterThan(0);
+    audioStats.forEach(stats => {
+      expect(stats.bytesFlowing).toBeGreaterThan(0);
+    });
+
+    expect(client['callState'].joinedCall()).toBeDefined();
+    await client.leaveCall(conversation.qualifiedId, LEAVE_CALL_REASON.MANUAL_LEAVE_BY_UI_CLICK);
+    await callClosed;
   });
 
-  it('answers an incoming call and connect with the remote peer', done => {
-    onCallClosed = done;
+  it('answers an incoming call and connect with the remote peer', async () => {
     const conversationId = createConversation().qualifiedId;
-    onCallConnected = () => {
-      expect(client.onCallEvent).toHaveBeenCalled();
-      expect(client['incomingCallCallback']).toHaveBeenCalled();
-      client
-        .getStats(conversationId)
-        ?.then(extractAudioStats)
-        .then(audioStats => {
-          expect(audioStats.length).toBeGreaterThan(0);
-          audioStats.forEach(stats => {
-            expect(stats.bytesFlowing).toBeGreaterThan(0);
-          });
-          client.leaveCall(conversationId, LEAVE_CALL_REASON.MANUAL_LEAVE_BY_UI_CLICK);
-        })
-        .catch(done.fail);
-    };
     const NO_MEETING = 0;
     wCall.start(remoteWuser, conversationId.id, CALL_TYPE.NORMAL, CONV_TYPE.ONEONONE, 0, NO_MEETING);
+    await callConnected;
+
+    expect(client.onCallEvent).toHaveBeenCalled();
+    expect(client['incomingCallCallback']).toHaveBeenCalled();
+
+    const stats = client.getStats(conversationId);
+    if (isUndefined(stats)) {
+      throw new Error('Call statistics were unavailable after audio started flowing');
+    }
+
+    const audioStats = extractAudioStats(await stats);
+    expect(audioStats.length).toBeGreaterThan(0);
+    audioStats.forEach(stats => {
+      expect(stats.bytesFlowing).toBeGreaterThan(0);
+    });
+
+    await client.leaveCall(conversationId, LEAVE_CALL_REASON.MANUAL_LEAVE_BY_UI_CLICK);
+    await callClosed;
   });
 });
 
 describe('NotificationHandlingState', () => {
   beforeAll(initializeBrowserAvs);
 
-  const {repository: client} = createCallingRepositoryForTest({
-    eventRepository: {injectEvent: noop} as unknown as EventRepository,
-    mediaDevicesHandler: {
-      setOnMediaDevicesRefreshHandler: noop,
-    } as unknown as MediaDevicesHandler,
-  });
+  let client: CallingRepository;
   const user = new User('user-1', '', translateForTest);
   let wCall: Wcall;
   let wUserNumber: number;
+  let autoAnsweringUserForTest: number | undefined;
   //
   beforeEach(() => {
+    client = createCallingRepositoryForTest({
+      eventRepository: {injectEvent: noop} as unknown as EventRepository,
+      mediaDevicesHandler: {
+        setOnMediaDevicesRefreshHandler: noop,
+      } as unknown as MediaDevicesHandler,
+    }).repository;
+
     return client.initAvs(user, 'device').then(({wCall: wCallInstance, wUser}) => {
-      createAutoAnsweringWuser(wCallInstance, client);
+      autoAnsweringUserForTest = createAutoAnsweringWuser(wCallInstance, client);
       wCall = wCallInstance;
       wUserNumber = wUser;
     });
   });
 
-  it('handle STREAM state notification', done => {
-    jest.spyOn(wCall, 'processNotifications');
+  afterEach(() => {
+    if (!isUndefined(autoAnsweringUserForTest)) {
+      wCall.destroy(autoAnsweringUserForTest);
+      autoAnsweringUserForTest = undefined;
+    }
+    client.destroy();
+    restoreAllMocks();
+  });
+
+  it('handle STREAM state notification', () => {
+    spyOnForTest(wCall, 'processNotifications');
 
     amplify.publish(WebAppEvents.EVENT.NOTIFICATION_HANDLING_STATE, NOTIFICATION_HANDLING_STATE.STREAM);
 
     expect(wCall.processNotifications).toHaveBeenCalledWith(wUserNumber, 1);
-    done();
   });
 
-  it('handle RECOVERY state notification', done => {
-    jest.spyOn(wCall, 'processNotifications');
+  it('handle RECOVERY state notification', () => {
+    spyOnForTest(wCall, 'processNotifications');
 
     amplify.publish(WebAppEvents.EVENT.NOTIFICATION_HANDLING_STATE, NOTIFICATION_HANDLING_STATE.RECOVERY);
 
     expect(wCall.processNotifications).toHaveBeenCalledWith(wUserNumber, 1);
-    done();
   });
 
-  it('handle WEB_SOCKET state notification', done => {
-    jest.spyOn(wCall, 'processNotifications');
+  it('handle WEB_SOCKET state notification', () => {
+    spyOnForTest(wCall, 'processNotifications');
 
     amplify.publish(WebAppEvents.EVENT.NOTIFICATION_HANDLING_STATE, NOTIFICATION_HANDLING_STATE.WEB_SOCKET);
 
     expect(wCall.processNotifications).toHaveBeenCalledWith(wUserNumber, 0);
-    done();
   });
 });
 
 describe('init AVS state', () => {
   beforeAll(initializeBrowserAvs);
 
-  const {repository: client} = createCallingRepositoryForTest({
-    eventRepository: {injectEvent: noop} as unknown as EventRepository,
-    mediaDevicesHandler: {
-      setOnMediaDevicesRefreshHandler: noop,
-    } as unknown as MediaDevicesHandler,
-  });
+  let client: CallingRepository;
   const user = new User('user-1', '', translateForTest);
+  let wCall: Wcall | undefined;
+  let autoAnsweringUserForTest: number | undefined;
   beforeEach(() => {
-    jest.useFakeTimers();
-    jest.spyOn(Date, 'now');
+    testTimerApi.useFakeTimers();
+    spyOnForTest(Date, 'now');
+    client = createCallingRepositoryForTest({
+      eventRepository: {injectEvent: noop} as unknown as EventRepository,
+      mediaDevicesHandler: {
+        setOnMediaDevicesRefreshHandler: noop,
+      } as unknown as MediaDevicesHandler,
+    }).repository;
   });
 
   afterEach(() => {
-    jest.useRealTimers();
-    jest.restoreAllMocks();
+    if (!isUndefined(autoAnsweringUserForTest) && !isUndefined(wCall)) {
+      wCall.destroy(autoAnsweringUserForTest);
+      autoAnsweringUserForTest = undefined;
+    }
+    client.destroy();
+    wCall = undefined;
+    testTimerApi.useRealTimers();
+    restoreAllMocks();
   });
 
-  it('start polling', done => {
-    const nowMock = jest.spyOn(Date, 'now');
+  it('start polling', async () => {
+    const nowMock = spyOnForTest(Date, 'now');
     nowMock.mockReturnValue(0);
-    client.initAvs(user, 'device').then(({wCall: wCallInstance}) => {
-      createAutoAnsweringWuser(wCallInstance, client);
-      jest.spyOn(wCallInstance, 'setBackground');
-      jest.spyOn(wCallInstance, 'poll');
-      nowMock.mockReturnValue(500);
-      jest.advanceTimersByTime(500);
+    const {wCall: wCallInstance} = await client.initAvs(user, 'device');
+    wCall = wCallInstance;
+    autoAnsweringUserForTest = createAutoAnsweringWuser(wCallInstance, client);
+    spyOnForTest(wCallInstance, 'setBackground');
+    spyOnForTest(wCallInstance, 'poll');
+    nowMock.mockReturnValue(500);
+    testTimerApi.advanceTimersByTime(500);
 
-      expect(wCallInstance.poll).toHaveBeenCalledTimes(1);
-      expect(wCallInstance.setBackground).not.toHaveBeenCalled();
-      done();
-    });
+    expect(wCallInstance.poll).toHaveBeenCalledTimes(1);
+    expect(wCallInstance.setBackground).not.toHaveBeenCalled();
   });
 
-  it('set info that app was in background to AVS', done => {
-    const nowMock = jest.spyOn(Date, 'now');
+  it('set info that app was in background to AVS', async () => {
+    const nowMock = spyOnForTest(Date, 'now');
     nowMock.mockReturnValue(0);
-    client.initAvs(user, 'device').then(({wCall: wCallInstance}) => {
-      createAutoAnsweringWuser(wCallInstance, client);
-      jest.spyOn(wCallInstance, 'setBackground');
-      jest.spyOn(wCallInstance, 'poll');
-      nowMock.mockReturnValue(3001);
-      jest.advanceTimersByTime(500);
+    const {wCall: wCallInstance} = await client.initAvs(user, 'device');
+    wCall = wCallInstance;
+    autoAnsweringUserForTest = createAutoAnsweringWuser(wCallInstance, client);
+    spyOnForTest(wCallInstance, 'setBackground');
+    spyOnForTest(wCallInstance, 'poll');
+    nowMock.mockReturnValue(3001);
+    testTimerApi.advanceTimersByTime(500);
 
-      expect(wCallInstance.poll).toHaveBeenCalledTimes(1);
-      expect(wCallInstance.setBackground).toHaveBeenCalledTimes(1);
-      done();
-    });
+    expect(wCallInstance.poll).toHaveBeenCalledTimes(1);
+    expect(wCallInstance.setBackground).toHaveBeenCalledTimes(1);
   });
 
-  it('set info that app was in background to AVS fails', done => {
-    const nowMock = jest.spyOn(Date, 'now');
+  it('set info that app was in background to AVS fails', async () => {
+    const nowMock = spyOnForTest(Date, 'now');
     nowMock.mockReturnValue(0);
-    client.initAvs(user, 'device').then(({wCall: wCallInstance}) => {
-      createAutoAnsweringWuser(wCallInstance, client);
-      jest.spyOn(wCallInstance, 'setBackground').mockImplementation(() => {
-        throw new Error('AVS set background fails');
-      });
-      jest.spyOn(wCallInstance, 'poll');
-      nowMock.mockReturnValue(3001);
-      jest.advanceTimersByTime(500);
-
-      expect(wCallInstance.poll).toHaveBeenCalledTimes(1);
-      expect(wCallInstance.setBackground).toHaveBeenCalledTimes(1);
-      expect(wCallInstance.setBackground).toThrow('AVS set background fails');
-      done();
+    const {wCall: wCallInstance} = await client.initAvs(user, 'device');
+    wCall = wCallInstance;
+    autoAnsweringUserForTest = createAutoAnsweringWuser(wCallInstance, client);
+    spyOnForTest(wCallInstance, 'setBackground').mockImplementation(() => {
+      throw new Error('AVS set background fails');
     });
+    spyOnForTest(wCallInstance, 'poll');
+    nowMock.mockReturnValue(3001);
+    testTimerApi.advanceTimersByTime(500);
+
+    expect(wCallInstance.poll).toHaveBeenCalledTimes(1);
+    expect(wCallInstance.setBackground).toHaveBeenCalledTimes(1);
+    expect(wCallInstance.setBackground).toThrow('AVS set background fails');
   });
 });
 
@@ -2957,19 +3187,19 @@ describe('setupDetachedWindowExternalLinksClick', () => {
   let openerWindow: Window;
 
   beforeEach(() => {
-    jest.spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
+    spyOnForTest(Runtime, 'isDesktopApp').mockReturnValue(true);
 
     detachedWindow = {
       document: document.implementation.createHTMLDocument('detached-window'),
     } as Window;
 
     openerWindow = {
-      open: jest.fn(),
+      open: fnForTest(),
     } as unknown as Window;
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    restoreAllMocks();
   });
 
   it('opens _blank links in the opener window', () => {
@@ -2995,7 +3225,7 @@ describe('setupDetachedWindowExternalLinksClick', () => {
   });
 
   it('does not handle links outside the desktop app', () => {
-    jest.spyOn(Runtime, 'isDesktopApp').mockReturnValue(false);
+    spyOnForTest(Runtime, 'isDesktopApp').mockReturnValue(false);
 
     const link = createLinkInsideDetachedWindow(detachedWindow, '_blank');
 
@@ -3034,29 +3264,29 @@ describe('central acquire call media flow', () => {
 
   beforeEach(() => {
     mediaStreamHandler = Object.assign(Object.create(MediaStreamHandler.prototype) as MediaStreamHandler, {
-      requestMediaStream: jest.fn(),
+      requestMediaStream: fnForTest(),
     });
 
     mediaDeviceandler = Object.assign(Object.create(MediaDevicesHandler.prototype) as MediaDevicesHandler, {
-      initializeMediaDevices: jest.fn(),
+      initializeMediaDevices: fnForTest(),
     });
 
     backgroundEffectsHandler = Object.assign(
       Object.create(BackgroundEffectsHandler.prototype) as BackgroundEffectsHandler,
       {
-        isBackgroundEffectEnabled: jest.fn(() => {
+        isBackgroundEffectEnabled: fnForTest(() => {
           return true;
         }),
-        applyBackgroundEffect: jest.fn(),
-        setPreferredBackgroundEffect: jest.fn(),
+        applyBackgroundEffect: fnForTest(),
+        setPreferredBackgroundEffect: fnForTest(),
       },
     );
 
     selfParticipant = Object.assign(Object.create(Participant.prototype) as Participant, {
-      hasActiveVideo: jest.fn(() => {
+      hasActiveVideo: fnForTest(() => {
         return true;
       }),
-      sharesScreen: jest.fn(() => {
+      sharesScreen: fnForTest(() => {
         return false;
       }),
 
@@ -3064,18 +3294,18 @@ describe('central acquire call media flow', () => {
       videoStream: ko.observable<MediaStream | undefined>(undefined),
       processedVideoStream: ko.observable<{stream: MediaStream; release: () => void} | undefined>(undefined),
 
-      releaseProcessedVideoStream: jest.fn(),
-      getMediaStream: jest.fn(),
-      updateMediaStream: jest.fn(),
-      videoState: jest.fn(() => {
+      releaseProcessedVideoStream: fnForTest(),
+      getMediaStream: fnForTest(),
+      updateMediaStream: fnForTest(),
+      videoState: fnForTest(() => {
         return VIDEO_STATE.STARTED;
       }),
-      releaseVideoStream: jest.fn(),
+      releaseVideoStream: fnForTest(),
     });
 
     activeCall = Object.assign(Object.create(Call.prototype) as Call, {
       participants: ko.observableArray<Participant>([]),
-      getSelfParticipant: jest.fn(() => {
+      getSelfParticipant: fnForTest(() => {
         return selfParticipant;
       }),
       isGroupOrConference: false,
@@ -3084,40 +3314,41 @@ describe('central acquire call media flow', () => {
 
     callState = new CallState();
 
-    callingRepository = new CallingRepository(
-      {} as any,
-      {} as any,
-      {} as any,
-      mediaStreamHandler,
-      mediaDeviceandler,
-      {} as any,
-      backgroundEffectsHandler,
-      {} as any,
-      createExecutingFireAndForgetInvokerForTest(),
-      {} as any,
-      {} as any,
-      callState,
-    );
+    callingRepository = captureCallingRepositorySubscriptionsForTest(() => {
+      return new CallingRepository(
+        {} as any,
+        {} as any,
+        {} as any,
+        mediaStreamHandler,
+        mediaDeviceandler,
+        {} as any,
+        backgroundEffectsHandler,
+        {} as any,
+        createExecutingFireAndForgetInvokerForTest(),
+        {} as any,
+        {} as any,
+        callState,
+      );
+    });
 
-    callingRepository['changeMediaSource'] = jest.fn();
-    callingRepository['stopMediaSource'] = jest.fn();
-    callingRepository['parseQualifiedId'] = jest.fn((): QualifiedId => {
+    callingRepository['changeMediaSource'] = fnForTest();
+    callingRepository['stopMediaSource'] = fnForTest();
+    callingRepository['parseQualifiedId'] = fnForTest((): QualifiedId => {
       return {domain: '', id: 'parsed-conv-id'};
     });
 
-    jest.spyOn(callingRepository, 'findCall').mockReturnValue(activeCall);
+    spyOnForTest(callingRepository, 'findCall').mockReturnValue(activeCall);
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    restoreAllMocks();
   });
 
   it('acquires audio media and updates the self participant', async () => {
     const repositoryTestApi = callingRepository as unknown as CallingRepositoryTestApi;
-    const source = new window.RTCAudioSource();
-    const audioTrack = source.createTrack();
+    const audioTrack = createAudioTrackForCallingRepositoryTest();
     const stream = new MediaStream([audioTrack]);
-    jest.spyOn(mediaStreamHandler, 'requestMediaStream').mockResolvedValue(stream);
+    spyOnForTest(mediaStreamHandler, 'requestMediaStream').mockResolvedValue(stream);
 
     const result = await repositoryTestApi.acquireCallMedia(activeCall, {
       audio: true,
@@ -3138,19 +3369,16 @@ describe('central acquire call media flow', () => {
 
   it('applies the current background effect when camera media is requested', async () => {
     const repositoryTestApi = callingRepository as unknown as CallingRepositoryTestApi;
-    const source = new window.RTCVideoSource();
-    const videoTrack = source.createTrack();
+    const videoTrack = createVideoTrackForCallingRepositoryTest();
     const stream = new MediaStream([videoTrack]);
-    jest.spyOn(mediaStreamHandler, 'requestMediaStream').mockResolvedValue(stream);
+    spyOnForTest(mediaStreamHandler, 'requestMediaStream').mockResolvedValue(stream);
 
-    const applyBackgroundEffectSpy = jest
-      .spyOn(
-        repositoryTestApi as unknown as {
-          applyCurrentBackgroundEffectOnSelfParticipant(stream: MediaStream): Promise<MediaStream | void>;
-        },
-        'applyCurrentBackgroundEffectOnSelfParticipant',
-      )
-      .mockResolvedValue(stream);
+    const applyBackgroundEffectSpy = spyOnForTest(
+      repositoryTestApi as unknown as {
+        applyCurrentBackgroundEffectOnSelfParticipant(stream: MediaStream): Promise<MediaStream | void>;
+      },
+      'applyCurrentBackgroundEffectOnSelfParticipant',
+    ).mockResolvedValue(stream);
 
     await repositoryTestApi.acquireCallMedia(activeCall, {
       camera: true,
@@ -3162,12 +3390,11 @@ describe('central acquire call media flow', () => {
 
   it('does not apply background effects for audio-only media', async () => {
     const repositoryTestApi = callingRepository as unknown as CallingRepositoryTestApi;
-    const source = new window.RTCAudioSource();
-    const audioTrack = source.createTrack();
+    const audioTrack = createAudioTrackForCallingRepositoryTest();
     const stream = new MediaStream([audioTrack]);
-    jest.spyOn(mediaStreamHandler, 'requestMediaStream').mockResolvedValue(stream);
+    spyOnForTest(mediaStreamHandler, 'requestMediaStream').mockResolvedValue(stream);
 
-    const applyBackgroundEffectSpy = jest.spyOn(
+    const applyBackgroundEffectSpy = spyOnForTest(
       repositoryTestApi as any,
       'applyCurrentBackgroundEffectOnSelfParticipant',
     );
@@ -3185,7 +3412,7 @@ describe('central acquire call media flow', () => {
   it('stops acquired tracks when the call ended while acquiring media', async () => {
     const repositoryTestApi = callingRepository as unknown as CallingRepositoryTestApi;
     const track = {
-      stop: jest.fn(),
+      stop: fnForTest(),
     } as unknown as MediaStreamTrack;
 
     const stream = {
@@ -3200,7 +3427,7 @@ describe('central acquire call media flow', () => {
       },
     } as unknown as MediaStream;
 
-    jest.spyOn(mediaStreamHandler, 'requestMediaStream').mockResolvedValue(stream);
+    spyOnForTest(mediaStreamHandler, 'requestMediaStream').mockResolvedValue(stream);
 
     activeCall.state(CALL_STATE.NONE);
 
@@ -3218,7 +3445,7 @@ describe('central acquire call media flow', () => {
     activeCall.state(CALL_STATE.MEDIA_ESTAB);
 
     const audioTrack = {
-      stop: jest.fn(),
+      stop: fnForTest(),
     } as unknown as MediaStreamTrack;
 
     const mediaStream = {
@@ -3237,14 +3464,14 @@ describe('central acquire call media flow', () => {
       return null;
     };
 
-    jest.spyOn(callingRepository['mediaStreamHandler'], 'requestMediaStream').mockReturnValue(
+    spyOnForTest(callingRepository['mediaStreamHandler'], 'requestMediaStream').mockReturnValue(
       new Promise(resolve => {
         resolveMediaStream = resolve;
       }),
     );
 
-    const stopSpy = jest.spyOn(audioTrack, 'stop');
-    const updateMediaStreamSpy = jest.spyOn(selfParticipant, 'updateMediaStream');
+    const stopSpy = spyOnForTest(audioTrack, 'stop');
+    const updateMediaStreamSpy = spyOnForTest(selfParticipant, 'updateMediaStream');
 
     const acquisition = repositoryTestApi.acquireCallMedia(activeCall, {
       audio: true,
@@ -3264,11 +3491,10 @@ describe('central acquire call media flow', () => {
   it('shares media acquisition between concurrent requests', async () => {
     activeCall.state(CALL_STATE.INCOMING);
 
-    const source = new window.RTCAudioSource();
-    const audioTrack = source.createTrack();
+    const audioTrack = createAudioTrackForCallingRepositoryTest();
     const mediaStream = new MediaStream([audioTrack]);
 
-    selfParticipant.updateMediaStream = jest.fn((stream: MediaStream) => {
+    selfParticipant.updateMediaStream = fnForTest((stream: MediaStream) => {
       if (stream.getAudioTracks().length > 0) {
         selfParticipant.audioStream(new MediaStream(stream.getAudioTracks()));
       }
@@ -3276,7 +3502,7 @@ describe('central acquire call media flow', () => {
       return selfParticipant.getMediaStream();
     });
 
-    selfParticipant.getMediaStream = jest.fn(() => {
+    selfParticipant.getMediaStream = fnForTest(() => {
       const audioTracks = selfParticipant.audioStream()?.getAudioTracks() ?? [];
       return new MediaStream(audioTracks);
     });
@@ -3285,15 +3511,16 @@ describe('central acquire call media flow', () => {
       return null;
     };
 
-    const requestMediaStreamSpy = jest
-      .spyOn(callingRepository['mediaStreamHandler'], 'requestMediaStream')
-      .mockImplementation(() => {
-        return new Promise<MediaStream>(resolve => {
-          resolveMediaStream = resolve;
-        });
+    const requestMediaStreamSpy = spyOnForTest(
+      callingRepository['mediaStreamHandler'],
+      'requestMediaStream',
+    ).mockImplementation(() => {
+      return new Promise<MediaStream>(resolve => {
+        resolveMediaStream = resolve;
       });
+    });
 
-    jest.spyOn(callingRepository['mediaDevicesHandler'], 'initializeMediaDevices').mockResolvedValue(undefined);
+    spyOnForTest(callingRepository['mediaDevicesHandler'], 'initializeMediaDevices').mockResolvedValue(undefined);
 
     // Start two acquisitions before the first one has finished.
     const firstRequest = callingRepository['acquireCallMedia'](activeCall, {
@@ -3324,16 +3551,14 @@ describe('central acquire call media flow', () => {
 
   it('requests only camera when audio is already available', async () => {
     activeCall.state(CALL_STATE.INCOMING);
-    jest.spyOn(backgroundEffectsHandler, 'isBackgroundEffectEnabled').mockReturnValue(false);
+    spyOnForTest(backgroundEffectsHandler, 'isBackgroundEffectEnabled').mockReturnValue(false);
 
-    const audioSource = new window.RTCAudioSource();
-    const audioTrack = audioSource.createTrack();
+    const audioTrack = createAudioTrackForCallingRepositoryTest();
     selfParticipant.audioStream(new MediaStream([audioTrack]));
 
-    const videoSource = new window.RTCVideoSource();
-    const videoTrack = videoSource.createTrack();
+    const videoTrack = createVideoTrackForCallingRepositoryTest();
 
-    selfParticipant.updateMediaStream = jest.fn((stream: MediaStream) => {
+    selfParticipant.updateMediaStream = fnForTest((stream: MediaStream) => {
       if (stream.getAudioTracks().length > 0) {
         selfParticipant.audioStream(new MediaStream(stream.getAudioTracks()));
       }
@@ -3345,18 +3570,19 @@ describe('central acquire call media flow', () => {
       return selfParticipant.getMediaStream();
     });
 
-    selfParticipant.getMediaStream = jest.fn(() => {
+    selfParticipant.getMediaStream = fnForTest(() => {
       const audioTracks = selfParticipant.audioStream()?.getAudioTracks() ?? [];
       const videoTracks = selfParticipant.videoStream()?.getVideoTracks() ?? [];
 
       return new MediaStream([...audioTracks, ...videoTracks]);
     });
 
-    const requestMediaStreamSpy = jest
-      .spyOn(callingRepository['mediaStreamHandler'], 'requestMediaStream')
-      .mockResolvedValue(new MediaStream([videoTrack]));
+    const requestMediaStreamSpy = spyOnForTest(
+      callingRepository['mediaStreamHandler'],
+      'requestMediaStream',
+    ).mockResolvedValue(new MediaStream([videoTrack]));
 
-    jest.spyOn(callingRepository['mediaDevicesHandler'], 'initializeMediaDevices').mockResolvedValue(undefined);
+    spyOnForTest(callingRepository['mediaDevicesHandler'], 'initializeMediaDevices').mockResolvedValue(undefined);
 
     await callingRepository['acquireCallMedia'](activeCall, {
       audio: true,
@@ -3380,13 +3606,14 @@ describe('central acquire call media flow', () => {
     // acquireCallMedia only needs an existing stream to consider camera cached.
     selfParticipant.videoStream(new MediaStream());
 
-    const audioSource = new window.RTCAudioSource();
-    const audioTrack = audioSource.createTrack();
+    const audioTrack = createAudioTrackForCallingRepositoryTest();
     const acquiredStream = new MediaStream([audioTrack]);
 
-    const getMediaStreamSpy = jest.spyOn(callingRepository as any, 'getMediaStream').mockResolvedValue(acquiredStream);
+    const getMediaStreamSpy = spyOnForTest(callingRepository as any, 'getMediaStream').mockResolvedValue(
+      acquiredStream,
+    );
 
-    selfParticipant.updateMediaStream = jest.fn((stream: MediaStream) => {
+    selfParticipant.updateMediaStream = fnForTest((stream: MediaStream) => {
       if (stream.getAudioTracks().length > 0) {
         selfParticipant.audioStream(new MediaStream(stream.getAudioTracks()));
       }
@@ -3394,7 +3621,7 @@ describe('central acquire call media flow', () => {
       return selfParticipant.getMediaStream();
     });
 
-    selfParticipant.getMediaStream = jest.fn(() => {
+    selfParticipant.getMediaStream = fnForTest(() => {
       const audioTracks = selfParticipant.audioStream()?.getAudioTracks() ?? [];
       const videoTracks = selfParticipant.videoStream()?.getVideoTracks() ?? [];
 
@@ -3419,15 +3646,13 @@ describe('central acquire call media flow', () => {
 
   it('requests only missing media after waiting for an ongoing acquisition', async () => {
     activeCall.state(CALL_STATE.INCOMING);
-    jest.spyOn(backgroundEffectsHandler, 'isBackgroundEffectEnabled').mockReturnValue(false);
+    spyOnForTest(backgroundEffectsHandler, 'isBackgroundEffectEnabled').mockReturnValue(false);
 
-    const audioSource = new window.RTCAudioSource();
-    const audioTrack = audioSource.createTrack();
+    const audioTrack = createAudioTrackForCallingRepositoryTest();
 
-    const videoSource = new window.RTCVideoSource();
-    const videoTrack = videoSource.createTrack();
+    const videoTrack = createVideoTrackForCallingRepositoryTest();
 
-    selfParticipant.updateMediaStream = jest.fn((stream: MediaStream) => {
+    selfParticipant.updateMediaStream = fnForTest((stream: MediaStream) => {
       if (stream.getAudioTracks().length > 0) {
         selfParticipant.audioStream(new MediaStream(stream.getAudioTracks()));
       }
@@ -3439,7 +3664,7 @@ describe('central acquire call media flow', () => {
       return selfParticipant.getMediaStream();
     });
 
-    selfParticipant.getMediaStream = jest.fn(() => {
+    selfParticipant.getMediaStream = fnForTest(() => {
       const audioTracks = selfParticipant.audioStream()?.getAudioTracks() ?? [];
       const videoTracks = selfParticipant.videoStream()?.getVideoTracks() ?? [];
 
@@ -3450,8 +3675,7 @@ describe('central acquire call media flow', () => {
       return null;
     };
 
-    const requestMediaStreamSpy = jest
-      .spyOn(callingRepository['mediaStreamHandler'], 'requestMediaStream')
+    const requestMediaStreamSpy = spyOnForTest(callingRepository['mediaStreamHandler'], 'requestMediaStream')
       .mockImplementationOnce(() => {
         return new Promise<MediaStream>(resolve => {
           resolveAudioRequest = resolve;
@@ -3459,7 +3683,7 @@ describe('central acquire call media flow', () => {
       })
       .mockResolvedValueOnce(new MediaStream([videoTrack]));
 
-    jest.spyOn(callingRepository['mediaDevicesHandler'], 'initializeMediaDevices').mockResolvedValue(undefined);
+    spyOnForTest(callingRepository['mediaDevicesHandler'], 'initializeMediaDevices').mockResolvedValue(undefined);
 
     const audioRequest = callingRepository['acquireCallMedia'](activeCall, {
       audio: true,
@@ -3493,7 +3717,7 @@ describe('central acquire call media flow', () => {
     activeCall.state(CALL_STATE.INCOMING);
 
     const audioTrack = {
-      stop: jest.fn(),
+      stop: fnForTest(),
     } as unknown as MediaStreamTrack;
 
     const acquiredStream = {
@@ -3508,13 +3732,13 @@ describe('central acquire call media flow', () => {
       },
     } as unknown as MediaStream;
 
-    const stopSpy = jest.spyOn(audioTrack, 'stop');
+    const stopSpy = spyOnForTest(audioTrack, 'stop');
 
     let resolveMediaStream: (stream: MediaStream) => void = () => {
       return null;
     };
 
-    jest.spyOn(callingRepository as any, 'getMediaStream').mockImplementation(() => {
+    spyOnForTest(callingRepository as any, 'getMediaStream').mockImplementation(() => {
       return new Promise<MediaStream>(resolve => {
         resolveMediaStream = resolve;
       });
@@ -3541,7 +3765,7 @@ describe('central acquire call media flow', () => {
   it('preserves NoAudioInputError when acquiring audio and camera fails because of audio', async () => {
     const audioError = new NoAudioInputError(new Error('Microphone unavailable'));
 
-    jest.spyOn(callingRepository as any, 'getMediaStream').mockRejectedValue(audioError);
+    spyOnForTest(callingRepository as any, 'getMediaStream').mockRejectedValue(audioError);
 
     await expect(
       callingRepository['acquireCallMedia'](activeCall, {
@@ -3555,12 +3779,13 @@ describe('central acquire call media flow', () => {
     const audioStream = new MediaStream();
     const cameraStream = new MediaStream();
 
-    const getMediaStreamSpy = jest
-      .spyOn(callingRepository as any, 'getMediaStream')
+    const getMediaStreamSpy = spyOnForTest(callingRepository as any, 'getMediaStream')
       .mockResolvedValueOnce(audioStream)
       .mockResolvedValueOnce(cameraStream);
 
-    jest.spyOn(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant').mockResolvedValue(undefined);
+    spyOnForTest(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant').mockResolvedValue(
+      undefined,
+    );
 
     selfParticipant.audioStream(undefined);
     selfParticipant.videoStream(undefined);
@@ -3579,19 +3804,18 @@ describe('central acquire call media flow', () => {
 
   it('keeps the camera stream when joining before the call is connected', async () => {
     activeCall.state(CALL_STATE.OUTGOING);
-    jest.spyOn(backgroundEffectsHandler, 'isBackgroundEffectEnabled').mockReturnValue(false);
+    spyOnForTest(backgroundEffectsHandler, 'isBackgroundEffectEnabled').mockReturnValue(false);
 
-    const audioTrack = new window.RTCAudioSource().createTrack();
-    const videoTrack = new window.RTCVideoSource().createTrack();
+    const audioTrack = createAudioTrackForCallingRepositoryTest();
+    const videoTrack = createVideoTrackForCallingRepositoryTest();
     const audioStream = new MediaStream([audioTrack]);
     const cameraStream = new MediaStream([videoTrack]);
 
-    jest
-      .spyOn(callingRepository as any, 'getMediaStream')
+    spyOnForTest(callingRepository as any, 'getMediaStream')
       .mockResolvedValueOnce(audioStream)
       .mockResolvedValueOnce(cameraStream);
 
-    selfParticipant.updateMediaStream = jest.fn((stream: MediaStream) => {
+    selfParticipant.updateMediaStream = fnForTest((stream: MediaStream) => {
       if (stream.getAudioTracks().length > 0) {
         selfParticipant.audioStream(new MediaStream(stream.getAudioTracks()));
       }
@@ -3617,8 +3841,7 @@ describe('central acquire call media flow', () => {
     const audioStream = new MediaStream();
     const cameraError = new Error('Camera unavailable');
 
-    const getMediaStreamSpy = jest
-      .spyOn(callingRepository as any, 'getMediaStream')
+    const getMediaStreamSpy = spyOnForTest(callingRepository as any, 'getMediaStream')
       .mockResolvedValueOnce(audioStream)
       .mockRejectedValueOnce(cameraError);
 
@@ -3662,14 +3885,14 @@ describe('set background effect', () => {
       id: `${id}-video`,
       kind: 'video',
       readyState: 'live',
-      stop: jest.fn(),
+      stop: fnForTest(),
     } as unknown as MediaStreamTrack;
 
     const audioTrack = {
       id: `${id}-audio`,
       kind: 'audio',
       readyState: 'live',
-      stop: jest.fn(),
+      stop: fnForTest(),
     } as unknown as MediaStreamTrack;
 
     const videoTracks = hasVideo ? [videoTrack] : [];
@@ -3678,13 +3901,13 @@ describe('set background effect', () => {
 
     return {
       id,
-      getVideoTracks: jest.fn(() => {
+      getVideoTracks: fnForTest(() => {
         return videoTracks;
       }),
-      getAudioTracks: jest.fn(() => {
+      getAudioTracks: fnForTest(() => {
         return audioTracks;
       }),
-      getTracks: jest.fn(() => {
+      getTracks: fnForTest(() => {
         return tracks;
       }),
     } as unknown as MediaStream;
@@ -3692,48 +3915,48 @@ describe('set background effect', () => {
 
   beforeEach(() => {
     mediaStreamHandler = Object.assign(Object.create(MediaStreamHandler.prototype) as MediaStreamHandler, {
-      requestMediaStream: jest.fn(),
+      requestMediaStream: fnForTest(),
     });
 
     backgroundEffectsHandler = Object.assign(
       Object.create(BackgroundEffectsHandler.prototype) as BackgroundEffectsHandler,
       {
-        isBackgroundEffectEnabled: jest.fn(() => {
+        isBackgroundEffectEnabled: fnForTest(() => {
           return true;
         }),
-        applyBackgroundEffect: jest.fn(),
-        setPreferredBackgroundEffect: jest.fn(),
+        applyBackgroundEffect: fnForTest(),
+        setPreferredBackgroundEffect: fnForTest(),
       },
     );
 
     selfParticipant = Object.assign(Object.create(Participant.prototype) as Participant, {
-      hasActiveVideo: jest.fn(() => {
+      hasActiveVideo: fnForTest(() => {
         return true;
       }),
-      sharesScreen: jest.fn(() => {
+      sharesScreen: fnForTest(() => {
         return false;
       }),
-      audioStream: jest.fn(() => {
+      audioStream: fnForTest(() => {
         return undefined;
       }),
-      videoStream: jest.fn(() => {
+      videoStream: fnForTest(() => {
         return undefined;
       }),
-      processedVideoStream: jest.fn(() => {
+      processedVideoStream: fnForTest(() => {
         return undefined;
       }),
-      releaseProcessedVideoStream: jest.fn(),
-      getMediaStream: jest.fn(),
-      updateMediaStream: jest.fn(),
-      videoState: jest.fn(() => {
+      releaseProcessedVideoStream: fnForTest(),
+      getMediaStream: fnForTest(),
+      updateMediaStream: fnForTest(),
+      videoState: fnForTest(() => {
         return VIDEO_STATE.STARTED;
       }),
-      releaseVideoStream: jest.fn(),
+      releaseVideoStream: fnForTest(),
     });
 
     activeCall = Object.assign(Object.create(Call.prototype) as Call, {
       participants: ko.observableArray<Participant>([]),
-      getSelfParticipant: jest.fn(() => {
+      getSelfParticipant: fnForTest(() => {
         return selfParticipant;
       }),
       isGroupOrConference: false,
@@ -3742,32 +3965,34 @@ describe('set background effect', () => {
 
     callState = new CallState();
 
-    callingRepository = new CallingRepository(
-      {} as any,
-      {} as any,
-      {} as any,
-      mediaStreamHandler,
-      {} as any,
-      {} as any,
-      backgroundEffectsHandler,
-      {} as any,
-      createExecutingFireAndForgetInvokerForTest(),
-      {} as any,
-      {} as any,
-      callState,
-    );
+    callingRepository = captureCallingRepositorySubscriptionsForTest(() => {
+      return new CallingRepository(
+        {} as any,
+        {} as any,
+        {} as any,
+        mediaStreamHandler,
+        {} as any,
+        {} as any,
+        backgroundEffectsHandler,
+        {} as any,
+        createExecutingFireAndForgetInvokerForTest(),
+        {} as any,
+        {} as any,
+        callState,
+      );
+    });
 
-    callingRepository['changeMediaSource'] = jest.fn();
-    callingRepository['stopMediaSource'] = jest.fn();
-    callingRepository['parseQualifiedId'] = jest.fn((): QualifiedId => {
+    callingRepository['changeMediaSource'] = fnForTest();
+    callingRepository['stopMediaSource'] = fnForTest();
+    callingRepository['parseQualifiedId'] = fnForTest((): QualifiedId => {
       return {domain: '', id: 'parsed-conv-id'};
     });
 
-    jest.spyOn(callingRepository, 'findCall').mockReturnValue(activeCall);
+    spyOnForTest(callingRepository, 'findCall').mockReturnValue(activeCall);
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    restoreAllMocks();
   });
 
   describe('on refreshVideoInput', () => {
@@ -3776,14 +4001,14 @@ describe('set background effect', () => {
       const processedStream = createMediaStream('processedStream');
       const processedMedia = new ReleasableMediaStream(processedStream);
 
-      jest.spyOn(mediaStreamHandler, 'requestMediaStream').mockResolvedValue(originalStream);
-      jest.spyOn(callState, 'joinedCall').mockImplementation(
+      spyOnForTest(mediaStreamHandler, 'requestMediaStream').mockResolvedValue(originalStream);
+      spyOnForTest(callState, 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return activeCall;
         }),
       );
 
-      jest.spyOn(backgroundEffectsHandler, 'applyBackgroundEffect').mockResolvedValue({
+      spyOnForTest(backgroundEffectsHandler, 'applyBackgroundEffect').mockResolvedValue({
         applied: true,
         media: processedMedia,
       });
@@ -3819,14 +4044,15 @@ describe('set background effect', () => {
       const originalStream = createMediaStream('originalStream');
       const participantStream = createMediaStream('participantStream');
 
-      jest.spyOn(selfParticipant, 'getMediaStream').mockReturnValue(participantStream);
-      callingRepository['getMediaStream'] = jest.fn(() => {
+      spyOnForTest(selfParticipant, 'getMediaStream').mockReturnValue(participantStream);
+      callingRepository['getMediaStream'] = fnForTest(() => {
         return Promise.resolve(originalStream);
       });
 
-      const applySpy = jest
-        .spyOn(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant')
-        .mockResolvedValue(undefined);
+      const applySpy = spyOnForTest(
+        callingRepository as any,
+        'applyCurrentBackgroundEffectOnSelfParticipant',
+      ).mockResolvedValue(undefined);
 
       const result = await (callingRepository as any).getCallMediaStream('conv-id', false, true, false);
 
@@ -3844,15 +4070,15 @@ describe('set background effect', () => {
       const processedStream = createMediaStream('processedStream');
       const processedMedia = new ReleasableMediaStream(processedStream);
 
-      jest.spyOn(mediaStreamHandler, 'requestMediaStream').mockResolvedValue(originalStream);
-      jest.spyOn(callState, 'joinedCall').mockImplementation(
+      spyOnForTest(mediaStreamHandler, 'requestMediaStream').mockResolvedValue(originalStream);
+      spyOnForTest(callState, 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return activeCall;
         }),
       );
-      jest.spyOn(selfParticipant, 'videoStream').mockReturnValue(previousOriginalStream);
+      spyOnForTest(selfParticipant, 'videoStream').mockReturnValue(previousOriginalStream);
 
-      jest.spyOn(backgroundEffectsHandler, 'applyBackgroundEffect').mockResolvedValue({
+      spyOnForTest(backgroundEffectsHandler, 'applyBackgroundEffect').mockResolvedValue({
         applied: true,
         media: processedMedia,
       });
@@ -3880,10 +4106,10 @@ describe('set background effect', () => {
 
       const participantStream = createMediaStream('participantStream');
 
-      jest.spyOn(selfParticipant, 'getMediaStream').mockReturnValue(participantStream);
-      jest.spyOn(callingRepository as any, 'getMediaStream').mockResolvedValue(audioStream);
+      spyOnForTest(selfParticipant, 'getMediaStream').mockReturnValue(participantStream);
+      spyOnForTest(callingRepository as any, 'getMediaStream').mockResolvedValue(audioStream);
 
-      const applySpy = jest.spyOn(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant');
+      const applySpy = spyOnForTest(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant');
 
       const result = await (callingRepository as any).getCallMediaStream('conv-id', true, false, false);
 
@@ -3900,14 +4126,14 @@ describe('set background effect', () => {
         const audioStream = createMediaStream('audioStream');
         const cameraStream = createMediaStream('cameraStream');
 
-        const getMediaStreamSpy = jest
-          .spyOn(callingRepository as any, 'getMediaStream')
+        const getMediaStreamSpy = spyOnForTest(callingRepository as any, 'getMediaStream')
           .mockResolvedValueOnce(audioStream)
           .mockResolvedValueOnce(cameraStream);
 
-        const applySpy = jest
-          .spyOn(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant')
-          .mockResolvedValue(cameraStream);
+        const applySpy = spyOnForTest(
+          callingRepository as any,
+          'applyCurrentBackgroundEffectOnSelfParticipant',
+        ).mockResolvedValue(cameraStream);
 
         const result = await (callingRepository as any).warmupMediaStreams(activeCall, true, true);
 
@@ -3925,15 +4151,15 @@ describe('set background effect', () => {
     it('updates the participant directly when BGE is disabled', async () => {
       const originalStream = createMediaStream('originalStream');
 
-      jest.spyOn(callState, 'joinedCall').mockImplementation(
+      spyOnForTest(callState, 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return activeCall;
         }),
       );
-      jest.spyOn(backgroundEffectsHandler, 'isBackgroundEffectEnabled').mockReturnValue(false);
-      jest.spyOn(callingRepository as any, 'getMediaStream').mockResolvedValue(originalStream);
+      spyOnForTest(backgroundEffectsHandler, 'isBackgroundEffectEnabled').mockReturnValue(false);
+      spyOnForTest(callingRepository as any, 'getMediaStream').mockResolvedValue(originalStream);
 
-      const applySpy = jest.spyOn(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant');
+      const applySpy = spyOnForTest(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant');
 
       const result = await (callingRepository as any).warmupMediaStreams(activeCall, true, true);
 
@@ -3951,9 +4177,9 @@ describe('set background effect', () => {
     it('updates the participant directly for audio-only warmup', async () => {
       const audioStream = createMediaStream('audioStream', {hasVideo: false, hasAudio: true});
 
-      jest.spyOn(callingRepository as any, 'getMediaStream').mockResolvedValue(audioStream);
+      spyOnForTest(callingRepository as any, 'getMediaStream').mockResolvedValue(audioStream);
 
-      const applySpy = jest.spyOn(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant');
+      const applySpy = spyOnForTest(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant');
 
       const result = await (callingRepository as any).warmupMediaStreams(activeCall, true, false);
 
@@ -3967,10 +4193,10 @@ describe('set background effect', () => {
       const originalStream = createMediaStream('originalStream');
       const [videoTrack] = originalStream.getVideoTracks();
 
-      jest.spyOn(activeCall, 'state').mockReturnValue(CALL_STATE.NONE);
-      jest.spyOn(callingRepository as any, 'getMediaStream').mockResolvedValue(originalStream);
+      spyOnForTest(activeCall, 'state').mockReturnValue(CALL_STATE.NONE);
+      spyOnForTest(callingRepository as any, 'getMediaStream').mockResolvedValue(originalStream);
 
-      const applySpy = jest.spyOn(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant');
+      const applySpy = spyOnForTest(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant');
 
       const result = await (callingRepository as any).warmupMediaStreams(activeCall, false, true);
 
@@ -3981,7 +4207,7 @@ describe('set background effect', () => {
     });
 
     it('returns false when requesting the stream fails', async () => {
-      jest.spyOn(callingRepository as any, 'getMediaStream').mockRejectedValue(new Error('camera failed'));
+      spyOnForTest(callingRepository as any, 'getMediaStream').mockRejectedValue(new Error('camera failed'));
 
       const result = await (callingRepository as any).warmupMediaStreams(activeCall, false, true);
 
@@ -3994,16 +4220,17 @@ describe('set background effect', () => {
     it('stores the selected effect and reapplies it to the original stream', async () => {
       const originalStream = createMediaStream('originalStream');
 
-      jest.spyOn(callState, 'joinedCall').mockImplementation(
+      spyOnForTest(callState, 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return activeCall;
         }),
       );
-      jest.spyOn(selfParticipant, 'videoStream').mockReturnValue(originalStream);
+      spyOnForTest(selfParticipant, 'videoStream').mockReturnValue(originalStream);
 
-      const applySpy = jest
-        .spyOn(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant')
-        .mockResolvedValue(originalStream);
+      const applySpy = spyOnForTest(
+        callingRepository as any,
+        'applyCurrentBackgroundEffectOnSelfParticipant',
+      ).mockResolvedValue(originalStream);
 
       const effect: BackgroundEffectSelection = {type: 'blur', level: 'low'};
 
@@ -4015,13 +4242,13 @@ describe('set background effect', () => {
     });
 
     it('only stores the selected effect when there is no active call', async () => {
-      jest.spyOn(callState, 'joinedCall').mockImplementation(
+      spyOnForTest(callState, 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return undefined;
         }),
       );
 
-      const applySpy = jest.spyOn(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant');
+      const applySpy = spyOnForTest(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant');
 
       const effect: BackgroundEffectSelection = {type: 'blur', level: 'low'};
 
@@ -4033,14 +4260,14 @@ describe('set background effect', () => {
     });
 
     it('does not apply the effect when the participant has no original video stream', async () => {
-      jest.spyOn(callState, 'joinedCall').mockImplementation(
+      spyOnForTest(callState, 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return activeCall;
         }),
       );
-      jest.spyOn(selfParticipant, 'videoStream').mockReturnValue(undefined);
+      spyOnForTest(selfParticipant, 'videoStream').mockReturnValue(undefined);
 
-      const applySpy = jest.spyOn(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant');
+      const applySpy = spyOnForTest(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant');
 
       const effect: BackgroundEffectSelection = {type: 'blur', level: 'low'};
 
@@ -4054,15 +4281,15 @@ describe('set background effect', () => {
     it('does not apply the effect while screen sharing', async () => {
       const originalStream = createMediaStream('originalStream');
 
-      jest.spyOn(callState, 'joinedCall').mockImplementation(
+      spyOnForTest(callState, 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return activeCall;
         }),
       );
-      jest.spyOn(selfParticipant, 'videoStream').mockReturnValue(originalStream);
-      jest.spyOn(selfParticipant, 'sharesScreen').mockReturnValue(true);
+      spyOnForTest(selfParticipant, 'videoStream').mockReturnValue(originalStream);
+      spyOnForTest(selfParticipant, 'sharesScreen').mockReturnValue(true);
 
-      const applySpy = jest.spyOn(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant');
+      const applySpy = spyOnForTest(callingRepository as any, 'applyCurrentBackgroundEffectOnSelfParticipant');
 
       const effect: BackgroundEffectSelection = {type: 'blur', level: 'low'};
 
@@ -4089,12 +4316,12 @@ describe('set background effect', () => {
     it('does not apply background effects while screen sharing', async () => {
       const inputStream = createMediaStream('inputStream');
 
-      jest.spyOn(callState, 'joinedCall').mockImplementation(
+      spyOnForTest(callState, 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return activeCall;
         }),
       );
-      jest.spyOn(selfParticipant, 'sharesScreen').mockReturnValue(true);
+      spyOnForTest(selfParticipant, 'sharesScreen').mockReturnValue(true);
 
       const result = await callingRepository['applyCurrentBackgroundEffectOnSelfParticipant'](inputStream, true);
 
@@ -4109,16 +4336,17 @@ describe('set background effect', () => {
       const processedStream = createMediaStream('processedStream');
       const processedMedia = new ReleasableMediaStream(processedStream);
 
-      jest.spyOn(callState, 'joinedCall').mockImplementation(
+      spyOnForTest(callState, 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return activeCall;
         }),
       );
-      jest.spyOn(selfParticipant, 'videoStream').mockReturnValue(undefined);
+      spyOnForTest(selfParticipant, 'videoStream').mockReturnValue(undefined);
 
-      jest
-        .spyOn(backgroundEffectsHandler, 'applyBackgroundEffect')
-        .mockResolvedValue({applied: true, media: processedMedia});
+      spyOnForTest(backgroundEffectsHandler, 'applyBackgroundEffect').mockResolvedValue({
+        applied: true,
+        media: processedMedia,
+      });
 
       const result = await callingRepository['applyCurrentBackgroundEffectOnSelfParticipant'](inputStream, true);
 
@@ -4142,14 +4370,14 @@ describe('set background effect', () => {
       const processedStream = createMediaStream('processedStream');
       const processedMedia = new ReleasableMediaStream(processedStream);
 
-      jest.spyOn(callState, 'joinedCall').mockImplementation(
+      spyOnForTest(callState, 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return activeCall;
         }),
       );
-      jest.spyOn(selfParticipant, 'videoStream').mockReturnValue(inputStream);
+      spyOnForTest(selfParticipant, 'videoStream').mockReturnValue(inputStream);
 
-      jest.spyOn(backgroundEffectsHandler, 'applyBackgroundEffect').mockResolvedValue({
+      spyOnForTest(backgroundEffectsHandler, 'applyBackgroundEffect').mockResolvedValue({
         applied: true,
         media: processedMedia,
       });
@@ -4172,16 +4400,17 @@ describe('set background effect', () => {
     it('falls back to the original stream when applying BGE fails', async () => {
       const inputStream = createMediaStream('inputStream');
 
-      jest.spyOn(callState, 'joinedCall').mockImplementation(
+      spyOnForTest(callState, 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return activeCall;
         }),
       );
-      jest.spyOn(selfParticipant, 'videoStream').mockReturnValue(undefined);
+      spyOnForTest(selfParticipant, 'videoStream').mockReturnValue(undefined);
 
-      jest
-        .spyOn(backgroundEffectsHandler, 'applyBackgroundEffect')
-        .mockResolvedValue({applied: false, media: undefined} as any);
+      spyOnForTest(backgroundEffectsHandler, 'applyBackgroundEffect').mockResolvedValue({
+        applied: false,
+        media: undefined,
+      } as any);
 
       const result = await callingRepository['applyCurrentBackgroundEffectOnSelfParticipant'](inputStream, true);
 
@@ -4201,13 +4430,13 @@ describe('set background effect', () => {
     it('uses the original stream directly when BGE is disabled', async () => {
       const inputStream = createMediaStream('inputStream');
 
-      jest.spyOn(callState, 'joinedCall').mockImplementation(
+      spyOnForTest(callState, 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return activeCall;
         }),
       );
-      jest.spyOn(selfParticipant, 'videoStream').mockReturnValue(undefined);
-      jest.spyOn(backgroundEffectsHandler, 'isBackgroundEffectEnabled').mockReturnValue(false);
+      spyOnForTest(selfParticipant, 'videoStream').mockReturnValue(undefined);
+      spyOnForTest(backgroundEffectsHandler, 'isBackgroundEffectEnabled').mockReturnValue(false);
 
       const result = await callingRepository['applyCurrentBackgroundEffectOnSelfParticipant'](inputStream, true);
 
@@ -4233,19 +4462,20 @@ describe('set background effect', () => {
       const previousMedia = new ReleasableMediaStream(previousProcessedStream);
       const nextMedia = new ReleasableMediaStream(nextProcessedStream);
 
-      const releaseSpy = jest.spyOn(previousMedia, 'release');
+      const releaseSpy = spyOnForTest(previousMedia, 'release');
 
-      jest.spyOn(callState, 'joinedCall').mockImplementation(
+      spyOnForTest(callState, 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return activeCall;
         }),
       );
-      jest.spyOn(selfParticipant, 'videoStream').mockReturnValue(inputStream);
-      jest.spyOn(selfParticipant, 'processedVideoStream').mockReturnValue(previousMedia);
+      spyOnForTest(selfParticipant, 'videoStream').mockReturnValue(inputStream);
+      spyOnForTest(selfParticipant, 'processedVideoStream').mockReturnValue(previousMedia);
 
-      jest
-        .spyOn(backgroundEffectsHandler, 'applyBackgroundEffect')
-        .mockResolvedValue({applied: true, media: nextMedia});
+      spyOnForTest(backgroundEffectsHandler, 'applyBackgroundEffect').mockResolvedValue({
+        applied: true,
+        media: nextMedia,
+      });
 
       await callingRepository['applyCurrentBackgroundEffectOnSelfParticipant'](inputStream, false);
 
@@ -4259,17 +4489,17 @@ describe('set background effect', () => {
       const processedStream = createMediaStream('processedStream');
       const processedMedia = new ReleasableMediaStream(processedStream);
 
-      const releaseSpy = jest.spyOn(processedMedia, 'release');
+      const releaseSpy = spyOnForTest(processedMedia, 'release');
 
-      jest.spyOn(callState, 'joinedCall').mockImplementation(
+      spyOnForTest(callState, 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return activeCall;
         }),
       );
-      jest.spyOn(selfParticipant, 'videoStream').mockReturnValue(inputStream);
-      jest.spyOn(selfParticipant, 'processedVideoStream').mockReturnValue(processedMedia);
+      spyOnForTest(selfParticipant, 'videoStream').mockReturnValue(inputStream);
+      spyOnForTest(selfParticipant, 'processedVideoStream').mockReturnValue(processedMedia);
 
-      jest.spyOn(backgroundEffectsHandler, 'applyBackgroundEffect').mockResolvedValue({
+      spyOnForTest(backgroundEffectsHandler, 'applyBackgroundEffect').mockResolvedValue({
         applied: true,
         media: processedMedia,
       });
@@ -4284,14 +4514,14 @@ describe('set background effect', () => {
       const processedStream = createMediaStream('processedStream');
       const processedMedia = new ReleasableMediaStream(processedStream);
 
-      jest.spyOn(callState, 'joinedCall').mockImplementation(
+      spyOnForTest(callState, 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
           return activeCall;
         }),
       );
-      jest.spyOn(selfParticipant, 'videoStream').mockReturnValue(undefined);
+      spyOnForTest(selfParticipant, 'videoStream').mockReturnValue(undefined);
 
-      jest.spyOn(backgroundEffectsHandler, 'applyBackgroundEffect').mockResolvedValue({
+      spyOnForTest(backgroundEffectsHandler, 'applyBackgroundEffect').mockResolvedValue({
         applied: true,
         media: processedMedia,
       });

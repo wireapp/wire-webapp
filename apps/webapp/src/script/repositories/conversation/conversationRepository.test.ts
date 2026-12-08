@@ -22,6 +22,7 @@ import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {faker} from '@faker-js/faker';
 import {waitFor} from '@testing-library/react';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
+import {clearAllMocks, fn as fnForTest, spyOn as spyOnForTest, type MockInstance, restoreAllMocks} from '@vitest/spy';
 import {GenericMessage} from '@wireapp/protocol-messaging';
 import {ClientClassification} from '../../apiClient/client/clientClassification';
 import {ConnectionStatus} from '../../apiClient/connection/connectionStatus';
@@ -68,7 +69,7 @@ import {PrimaryModal} from '../../components/modals/primaryModal';
 import {buildMediaDevicesHandler, createSelfParticipant} from '../../auth/util/test/testUtil';
 import {SystemMessageType} from '../../message/systemMessageType';
 import {Call} from '../calling/call';
-import {CallingRepository} from '../calling/callingRepository';
+import type {CallingRepository} from '../calling/callingRepository';
 import {CallState} from '../calling/callState';
 import {LEAVE_CALL_REASON} from '../calling/enum/leaveCallReason';
 import {ClientEntity} from '../client/clientEntity';
@@ -109,6 +110,7 @@ import {
   expectFireAndForgetInvokerErrorsForTest,
 } from '../../commons/util/testUtils';
 import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
+import {registerCallCanvasContextForTest} from '../../util/test/mock/callCanvas.mock';
 import {createUuid} from '../../util/uuid';
 
 import {ConversationDatabaseData, ConversationMapper} from './conversationMapper';
@@ -130,16 +132,25 @@ import {NOTIFICATION_STATE} from './notificationSetting';
 import {entities, payload} from '../../../../test/api/payloads';
 import {TestFactory} from '../../../../test/helper/testFactory';
 import {createMockHttpServer, MockHttpServer} from '../../../../test/helper/mockHttpServer';
-import {generateUser} from '../../../../test/helper/userGenerator';
+import {generateUser as generateUserWithProfileAssets} from '../../../../test/helper/userGenerator';
 import {Core} from '../../service/coreSingleton';
 import {createCoreTestFixture} from '../../util/test/createCoreTestFixture';
+
+type TestTimerApi = Pick<typeof jest, 'useRealTimers' | 'useFakeTimers' | 'setSystemTime' | 'advanceTimersByTime'>;
+
+const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
+
+// Repository tests do not exercise profile asset mapping; empty assets avoid starting avatar updates.
+function generateUser(qualifiedUserId?: QualifiedId): User {
+  return generateUserWithProfileAssets(qualifiedUserId, {assets: []});
+}
 
 type ConversationRepositoryTestDependencies = {
   readonly conversationState: ConversationState;
   readonly teamState: TeamState;
   readonly userState: UserState;
   readonly eventRepository: EventRepository;
-  readonly callingRepository: CallingRepository;
+  readonly callingRepository: Pick<CallingRepository, 'findCall' | 'leaveCall'>;
   readonly userRepository: UserRepository;
   readonly teamRepository: TeamRepository;
   readonly messageRepository: MessageRepository;
@@ -149,6 +160,13 @@ type ConversationRepositoryTestDependencies = {
 };
 type ConversationRepositoryTestFixture = readonly [ConversationRepository, ConversationRepositoryTestDependencies];
 const conversationRepositoriesForSubscriptionCleanup = new Set<ConversationRepository>();
+
+async function exposeConversationRepositoryForTest(testFactory: TestFactory): Promise<ConversationRepository> {
+  const conversationRepository = await testFactory.exposeConversationActors();
+  conversationRepositoriesForSubscriptionCleanup.add(conversationRepository);
+
+  return conversationRepository;
+}
 
 type GeneratedConversation = {
   members: {others: {qualified_id: QualifiedId}[]; self: {}};
@@ -180,18 +198,18 @@ function createConversationCoreForTest(): Core {
   return createCoreTestFixture({
     backendFeatures: {isFederated: false},
     service: {
-      mls: {conversationExists: jest.fn(), wipeConversation: jest.fn(), getEpoch: jest.fn()},
+      mls: {conversationExists: fnForTest(), wipeConversation: fnForTest(), getEpoch: fnForTest()},
       conversation: {
-        blacklistConversation: jest.fn(),
-        removeConversationFromBlacklist: jest.fn(),
-        establishMLS1to1Conversation: jest.fn(),
-        isMLSGroupEstablishedLocally: jest.fn(),
-        mlsGroupExistsLocally: jest.fn(),
-        wipeMLSConversation: jest.fn(),
-        addUsersToProteusConversation: jest.fn(),
-        addUsersToMLSConversation: jest.fn(),
-        removeUserFromConversation: jest.fn(),
-        removeUsersFromMLSConversation: jest.fn(),
+        blacklistConversation: fnForTest(),
+        removeConversationFromBlacklist: fnForTest(),
+        establishMLS1to1Conversation: fnForTest(),
+        isMLSGroupEstablishedLocally: fnForTest(),
+        mlsGroupExistsLocally: fnForTest(),
+        wipeMLSConversation: fnForTest(),
+        addUsersToProteusConversation: fnForTest(),
+        addUsersToMLSConversation: fnForTest(),
+        removeUserFromConversation: fnForTest(),
+        removeUsersFromMLSConversation: fnForTest(),
       },
     },
   });
@@ -219,8 +237,10 @@ function buildConversationRepository(
     wipeMLSConversation: noop,
   } as ConversationService;
   const messageRepository = {setClientMismatchHandler: noop} as unknown as MessageRepository;
-  // @ts-ignore
-  const callingRepository = new CallingRepository();
+  const callingRepository: Pick<CallingRepository, 'findCall' | 'leaveCall'> = {
+    findCall: fnForTest<CallingRepository['findCall']>(),
+    leaveCall: noop,
+  };
   const connectionRepository = {
     setDeleteConnectionRequestConversationHandler: noop,
   } as unknown as ConnectionRepository;
@@ -245,7 +265,7 @@ function buildConversationRepository(
     userRepository,
     selfRepository,
     {} as any,
-    callingRepository,
+    callingRepository as CallingRepository,
     {} as any,
     translate,
     {isMarkAsUnreadFeatureEnabled},
@@ -307,13 +327,16 @@ function unsubscribeConversationRepositoryEventsFromPreviousTest(): void {
   conversationRepositoriesForSubscriptionCleanup.clear();
 }
 
+// eslint-disable-next-line jest/require-top-level-describe -- Release subscriptions created by any suite in this file.
+afterEach(unsubscribeConversationRepositoryEventsFromPreviousTest);
+
 describe('conversation group selection', () => {
   beforeEach(unsubscribeConversationRepositoryEventsFromPreviousTest);
 
   it('selects self-team groups separately from groups across all teams', () => {
     const [conversationRepository, {conversationState, userState}] = buildConversationRepository(translateForTest);
     const selfTeamId = 'self-team';
-    const selfUser = generateUser();
+    const selfUser = new User(createUuid(), '', translateForTest);
     selfUser.teamId = selfTeamId;
     userState.self(selfUser);
 
@@ -335,7 +358,7 @@ describe('conversation group selection', () => {
 
   it('does not match empty conversation and self-user team IDs', () => {
     const [conversationRepository, {conversationState, userState}] = buildConversationRepository(translateForTest);
-    const selfUser = generateUser();
+    const selfUser = new User(createUuid(), '', translateForTest);
     selfUser.teamId = '';
     userState.self(selfUser);
 
@@ -360,8 +383,7 @@ describe('ConversationRepository detached subscriptions', () => {
     conversationState.conversations([firstConversation, secondConversation]);
     const firstLoad = Promise.withResolvers<never>();
     const secondLoad = Promise.withResolvers<never>();
-    const loadEphemeralEvents = jest
-      .spyOn(eventRepository.eventService, 'loadEphemeralEvents')
+    const loadEphemeralEvents = spyOnForTest(eventRepository.eventService, 'loadEphemeralEvents')
       .mockReturnValueOnce(firstLoad.promise)
       .mockReturnValueOnce(secondLoad.promise);
 
@@ -390,7 +412,7 @@ describe('ConversationRepository detached subscriptions', () => {
   it('reports rejected conversation state persistence to the injected invoker', async () => {
     const [, {conversationService, fireAndForgetInvoker}] = buildConversationRepository(translateForTest);
     const error = new Error('Conversation state persistence failed');
-    jest.spyOn(conversationService, 'saveConversationStateInDb').mockRejectedValue(error);
+    spyOnForTest(conversationService, 'saveConversationStateInDb').mockRejectedValue(error);
 
     amplify.publish(WebAppEvents.CONVERSATION.PERSIST_STATE, _generateConversation());
 
@@ -399,13 +421,15 @@ describe('ConversationRepository detached subscriptions', () => {
 });
 
 describe('ConversationRepository', () => {
+  registerCallCanvasContextForTest({afterEach, beforeEach});
+
   beforeEach(unsubscribeConversationRepositoryEventsFromPreviousTest);
 
   const originalPrimaryModalShow = PrimaryModal.show;
   let testFactory: TestFactory;
 
   let conversation_et = _generateConversation();
-  const selfConversation = _generateConversation({type: CONVERSATION_TYPE.SELF});
+  let selfConversation = _generateConversation({type: CONVERSATION_TYPE.SELF});
   let self_user_et;
   let server: MockHttpServer;
   let storage_service: StorageService;
@@ -431,7 +455,13 @@ describe('ConversationRepository', () => {
     server.respondWith('GET', new RegExp(`${Config.getConfig().BACKEND_REST}/users\\?ids=${messageSenderId}`), [
       HTTP_STATUS.OK,
       {'Content-Type': 'application/json'},
-      '',
+      JSON.stringify([]),
+    ]);
+
+    server.respondWith('POST', new RegExp(`${escapeRegex(Config.getConfig().BACKEND_REST)}/list-users(?:\\?[^#]*)?$`), [
+      HTTP_STATUS.OK,
+      {'Content-Type': 'application/json'},
+      JSON.stringify({failed: [], found: [], not_found: []}),
     ]);
 
     const mark_as_read_url = `${Config.getConfig().BACKEND_REST}/conversations/${conversation_et.id}/self`;
@@ -441,15 +471,22 @@ describe('ConversationRepository', () => {
   beforeEach(async () => {
     testFactory = new TestFactory(createConversationCoreForTest());
     await testFactory.exposeCallingActors();
-    const conversationRepository = await testFactory.exposeConversationActors();
+    const initialConversationRepository = requireValueForTest(testFactory.conversation_repository);
+    conversationRepositoriesForSubscriptionCleanup.add(initialConversationRepository);
+
+    const conversationRepository = await exposeConversationRepositoryForTest(testFactory);
     amplify.publish(WebAppEvents.EVENT.NOTIFICATION_HANDLING_STATE, NOTIFICATION_HANDLING_STATE.WEB_SOCKET);
     storage_service = conversationRepository['conversationService']['storageService'];
 
-    spyOn(testFactory.event_repository, 'injectEvent').and.returnValue(Promise.resolve({}));
+    spyOnForTest(testFactory.event_repository, 'injectEvent').mockResolvedValue(undefined);
+    conversation_et = _generateConversation();
+    selfConversation = _generateConversation({type: CONVERSATION_TYPE.SELF});
     conversation_et.id = payload.conversations.knock.post.conversation;
-    jest.spyOn(conversationRepository['conversationService'], 'saveConversationStateInDb').mockResolvedValue({} as any);
+    spyOnForTest(conversationRepository['conversationService'], 'saveConversationStateInDb').mockResolvedValue(
+      {} as any,
+    );
     await conversationRepository['saveConversation'](selfConversation);
-    conversationRepository['saveConversation'](conversation_et);
+    await conversationRepository['saveConversation'](conversation_et);
   });
 
   afterEach(() => {
@@ -465,18 +502,18 @@ describe('ConversationRepository', () => {
 
   describe('translation injection', () => {
     it('uses the injected translate function for delete conversation error modal copy', async () => {
-      const translate = jest.fn((translationKey: Parameters<Translate>[0]) => {
+      const translate = fnForTest((translationKey: Parameters<Translate>[0]) => {
         return `translated:${translationKey}`;
       }) as Translate;
       const [conversationRepository, {conversationService, teamState}] = buildConversationRepository(translate);
-      const primaryModalShow = jest.fn();
+      const primaryModalShow = fnForTest();
       const conversation = new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
 
       conversation.name('Example conversation');
       teamState.team({id: createUuid()} as any);
-      conversationService.deleteConversation = jest
-        .fn()
-        .mockRejectedValue(new Error('Expected unit test error')) as any;
+      conversationService.deleteConversation = fnForTest().mockRejectedValue(
+        new Error('Expected unit test error'),
+      ) as any;
       PrimaryModal.show = primaryModalShow;
 
       await conversationRepository.deleteConversation(conversation);
@@ -577,15 +614,16 @@ describe('ConversationRepository', () => {
         const conversation = _generateConversation({protocol: CONVERSATION_PROTOCOL.MLS});
         await repository['saveConversation'](conversation);
         const error = Object.assign(new Error('Conversation fetch failed'), {code, label});
-        jest.spyOn(repository['conversationService'], 'getConversationById').mockRejectedValue(error);
-        const deleteLocally = jest.spyOn(repository, 'deleteConversationLocally');
-        const deleteFromDb = jest
-          .spyOn(repository['conversationService'], 'deleteConversationFromDb')
-          .mockResolvedValue(conversation.id);
-        const wipeMLS = jest
-          .spyOn(repository['conversationService'], 'wipeMLSCapableConversation')
-          .mockResolvedValue(undefined);
-        jest.spyOn(repository['callingRepository'], 'leaveCall').mockImplementation(noop);
+        spyOnForTest(repository['conversationService'], 'getConversationById').mockRejectedValue(error);
+        const deleteLocally = spyOnForTest(repository, 'deleteConversationLocally');
+        const deleteFromDb = spyOnForTest(
+          repository['conversationService'],
+          'deleteConversationFromDb',
+        ).mockResolvedValue(conversation.id);
+        const wipeMLS = spyOnForTest(repository['conversationService'], 'wipeMLSCapableConversation').mockResolvedValue(
+          undefined,
+        );
+        spyOnForTest(repository['callingRepository'], 'leaveCall').mockImplementation(noop);
 
         await expect(repository['fetchConversationById'](conversation.qualifiedId)).rejects.toBeInstanceOf(
           ConversationError,
@@ -617,7 +655,7 @@ describe('ConversationRepository', () => {
       });
       await conversationRepository['saveConversation'](existing);
 
-      spyOn(conversationRepository, 'updateParticipatingUserEntities').and.returnValue(Promise.resolve());
+      spyOnForTest(conversationRepository, 'updateParticipatingUserEntities').mockResolvedValue(existing);
 
       const backendConversation = generateAPIConversation({
         id: qualifiedId,
@@ -647,7 +685,7 @@ describe('ConversationRepository', () => {
       existing.isGuest(true);
       await conversationRepository['saveConversation'](existing);
 
-      spyOn(conversationRepository, 'updateParticipatingUserEntities').and.returnValue(Promise.resolve());
+      spyOnForTest(conversationRepository, 'updateParticipatingUserEntities').mockResolvedValue(existing);
 
       const backendConversation = generateAPIConversation({
         id: qualifiedId,
@@ -686,7 +724,7 @@ describe('ConversationRepository', () => {
 
       await conversationRepository['saveConversation'](existing);
 
-      spyOn(conversationRepository, 'updateParticipatingUserEntities').and.returnValue(Promise.resolve());
+      spyOnForTest(conversationRepository, 'updateParticipatingUserEntities').mockResolvedValue(existing);
 
       const backendConversation = generateAPIConversation({
         id: qualifiedId,
@@ -726,7 +764,7 @@ describe('ConversationRepository', () => {
       existing.conversationModerator(ADD_PERMISSION.EVERYONE);
       await conversationRepository['saveConversation'](existing);
 
-      spyOn(conversationRepository, 'updateParticipatingUserEntities').and.returnValue(Promise.resolve());
+      spyOnForTest(conversationRepository, 'updateParticipatingUserEntities').mockResolvedValue(existing);
 
       const backendConversation = generateAPIConversation({
         id: qualifiedId,
@@ -871,7 +909,9 @@ describe('ConversationRepository', () => {
       connection.userId = otherUserId;
       otherUser.connection(connection);
 
-      jest.spyOn(userRepository['userService'], 'getUserSupportedProtocols').mockRejectedValueOnce(new Error('error'));
+      spyOnForTest(userRepository['userService'], 'getUserSupportedProtocols').mockRejectedValueOnce(
+        new Error('error'),
+      );
 
       const conversationEntity = await conversationRepository.init1to1Conversation(conversation, true);
       expect(conversationEntity).toEqual(conversation);
@@ -892,7 +932,7 @@ describe('ConversationRepository', () => {
       const selfUserId = {id: '109da9ca-a495-47a870-9ffbe924b2d1', domain: 'test-domain'};
       const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
-      jest.spyOn(conversationRepository['userState'], 'self').mockReturnValueOnce(selfUser);
+      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValueOnce(selfUser);
 
       const proteus1to1Conversation = _generateConversation({
         type: CONVERSATION_TYPE.ONE_TO_ONE,
@@ -905,7 +945,7 @@ describe('ConversationRepository', () => {
       connection.userId = otherUserId;
       otherUser.connection(connection);
 
-      jest.spyOn(conversationRepository['conversationService'], 'getMLS1to1Conversation');
+      spyOnForTest(conversationRepository['conversationService'], 'getMLS1to1Conversation');
 
       const conversationEntity = await conversationRepository.init1to1Conversation(proteus1to1Conversation, true);
       expect(conversationEntity).toEqual(proteus1to1Conversation);
@@ -930,7 +970,7 @@ describe('ConversationRepository', () => {
       const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
       selfUser.teamId = teamId;
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS]);
-      jest.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
       const proteus1to1Conversation = _generateConversation({
         type: CONVERSATION_TYPE.ONE_TO_ONE,
@@ -966,7 +1006,7 @@ describe('ConversationRepository', () => {
       const selfUserId = {id: '109da9ca-a417-47a870-9ffbe924b2d1', domain: 'test-domain'};
       const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
-      jest.spyOn(conversationRepository['userState'], 'self').mockReturnValueOnce(selfUser);
+      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValueOnce(selfUser);
 
       const proteus1to1Conversation = _generateConversation({
         type: CONVERSATION_TYPE.REGULAR,
@@ -977,7 +1017,7 @@ describe('ConversationRepository', () => {
       proteus1to1Conversation.participating_user_ids([otherUserId]);
       proteus1to1Conversation.participating_user_ets([otherUser]);
 
-      jest.spyOn(conversationRepository['conversationService'], 'getMLS1to1Conversation');
+      spyOnForTest(conversationRepository['conversationService'], 'getMLS1to1Conversation');
 
       const conversationEntity = await conversationRepository.init1to1Conversation(proteus1to1Conversation, true);
       expect(conversationEntity).toEqual(proteus1to1Conversation);
@@ -985,25 +1025,25 @@ describe('ConversationRepository', () => {
   });
 
   describe('resolve1To1Conversation', () => {
-    let selfSupportedProtocolsSpy: jest.SpyInstance | undefined;
+    let selfSupportedProtocolsSpy: MockInstance | undefined;
 
     beforeEach(() => {
       testFactory.conversation_repository['conversationState'].conversations([]);
       testFactory.conversation_repository['userState'].users([]);
       testFactory.conversation_repository['initiatingMlsConversationQualifiedIds'] = [];
 
-      jest.clearAllMocks();
+      clearAllMocks();
 
       const conversationRepository = testFactory.conversation_repository;
       const selfRepository = testFactory.self_repository;
       assertNotNullOrUndefined(conversationRepository);
       assertNotNullOrUndefined(selfRepository);
 
-      selfSupportedProtocolsSpy = jest
-        .spyOn(selfRepository, 'getSelfSupportedProtocols')
-        .mockImplementation(async () => {
+      selfSupportedProtocolsSpy = spyOnForTest(selfRepository, 'getSelfSupportedProtocols').mockImplementation(
+        async () => {
           return conversationRepository['userState'].self()?.supportedProtocols() ?? [];
-        });
+        },
+      );
     });
 
     afterEach(() => {
@@ -1012,12 +1052,12 @@ describe('ConversationRepository', () => {
     });
 
     beforeEach(() => {
-      jest
-        .spyOn(requireValueForTest(testFactory.conversation_repository), 'saveConversation')
-        .mockImplementation((conversation: Conversation) => {
+      spyOnForTest(requireValueForTest(testFactory.conversation_repository), 'saveConversation').mockImplementation(
+        (conversation: Conversation) => {
           testFactory.conversation_repository['conversationState'].conversations.push(conversation);
           return Promise.resolve(conversation);
-        });
+        },
+      );
     });
 
     it('finds an existing 1:1 conversation within a team', async () => {
@@ -1064,7 +1104,7 @@ describe('ConversationRepository', () => {
 
       const selfUser = generateUser();
       selfUser.teamId = teamId;
-      spyOn(testFactory.conversation_repository['userState'], 'self').and.returnValue(selfUser);
+      spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
       userEntity.teamId = teamId;
       userEntity.isTeamMember(true);
       userEntity.teamId = teamId;
@@ -1075,7 +1115,7 @@ describe('ConversationRepository', () => {
       selfUser.teamId = teamId;
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS]);
 
-      jest.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
       const conversationEntity = await conversationRepository.resolve1To1Conversation(userEntity.qualifiedId);
 
@@ -1094,7 +1134,7 @@ describe('ConversationRepository', () => {
       const selfUserId = {id: '109da9ca-a495-47a8-ac70-9ffbe924b2d0', domain: 'test-domain'};
       const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
-      jest.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
       const proteus1to1ConversationResponse = generateAPIConversation({
         id: {id: '04ab891e-ccf1-4dba-9d74-bacec64b5b1e', domain: 'test-domain'},
@@ -1110,10 +1150,10 @@ describe('ConversationRepository', () => {
 
       const [proteus1to1Conversation] = conversationRepository.mapConversations([proteus1to1ConversationResponse]);
 
-      jest.spyOn(conversationRepository['conversationService'], 'removeConversationFromBlacklist');
-      jest
-        .spyOn(conversationRepository['conversationService'], 'getConversationById')
-        .mockResolvedValueOnce(proteus1to1ConversationResponse);
+      spyOnForTest(conversationRepository['conversationService'], 'removeConversationFromBlacklist');
+      spyOnForTest(conversationRepository['conversationService'], 'getConversationById').mockResolvedValueOnce(
+        proteus1to1ConversationResponse,
+      );
 
       const conversationEntity = await conversationRepository.resolve1To1Conversation(otherUser.qualifiedId);
 
@@ -1136,7 +1176,7 @@ describe('ConversationRepository', () => {
       const selfUserId = {id: '109da9ca-a495-47a8-ac70-9ffbe924b2d0', domain: 'test-domain'};
       const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS]);
-      jest.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
       const proteus1to1ConversationResponse = generateAPIConversation({
         id: {id: '04ab891e-ccf1-4dba-9d74-bacec64b5b1e', domain: 'test-domain'},
@@ -1150,10 +1190,10 @@ describe('ConversationRepository', () => {
       connection.conversationId = proteus1to1ConversationResponse.qualified_id;
       otherUser.connection(connection);
 
-      jest.spyOn(conversationRepository['conversationService'], 'blacklistConversation');
-      jest
-        .spyOn(conversationRepository['conversationService'], 'getConversationById')
-        .mockResolvedValueOnce(proteus1to1ConversationResponse);
+      spyOnForTest(conversationRepository['conversationService'], 'blacklistConversation');
+      spyOnForTest(conversationRepository['conversationService'], 'getConversationById').mockResolvedValueOnce(
+        proteus1to1ConversationResponse,
+      );
 
       const conversationEntity = await conversationRepository.resolve1To1Conversation(otherUser.qualifiedId);
 
@@ -1177,7 +1217,7 @@ describe('ConversationRepository', () => {
       const selfUserId = {id: '109da9ca-a495-47a8-ac70-9ffbe924b2d0', domain: 'test-domain'};
       const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
-      jest.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
       const mls1to1ConversationResponse = generateAPIConversation({
         id: {id: '04ab891e-ccf1-4dba-9d74-bacec64b5b1e', domain: 'test-domain'},
@@ -1188,13 +1228,13 @@ describe('ConversationRepository', () => {
 
       const [mls1to1Conversation] = conversationRepository.mapConversations([mls1to1ConversationResponse]);
 
-      jest
-        .spyOn(conversationRepository['conversationService'], 'getMLS1to1Conversation')
-        .mockResolvedValueOnce({conversation: mls1to1ConversationResponse});
+      spyOnForTest(conversationRepository['conversationService'], 'getMLS1to1Conversation').mockResolvedValueOnce({
+        conversation: mls1to1ConversationResponse,
+      });
 
-      jest
-        .spyOn(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally')
-        .mockResolvedValueOnce(true);
+      spyOnForTest(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(
+        true,
+      );
 
       const conversationEntity = await conversationRepository.resolve1To1Conversation(otherUser.qualifiedId);
 
@@ -1211,7 +1251,7 @@ describe('ConversationRepository', () => {
 
       const selfUser = new User('self-user', 'test-domain', translateForTest);
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
-      jest.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
       const legacy = new Conversation('legacy-team-group', 'test-domain', CONVERSATION_PROTOCOL.MLS, translateForTest);
       legacy.teamId = 'team-id';
@@ -1228,12 +1268,15 @@ describe('ConversationRepository', () => {
         protocol: CONVERSATION_PROTOCOL.MLS,
         overwites: {group_id: 'canonical-group-id', qualified_others: [otherUserId]},
       }) as BackendMLSConversation;
-      const fetchCanonical = jest
-        .spyOn(conversationRepository['conversationService'], 'getMLS1to1Conversation')
-        .mockResolvedValueOnce({conversation: canonical});
-      jest.spyOn(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValue(true);
-      const moveEvents = jest.spyOn(conversationRepository['eventService'], 'moveEventsToConversation');
-      const blacklist = jest.spyOn(conversationRepository['conversationService'], 'blacklistConversation');
+      const fetchCanonical = spyOnForTest(
+        conversationRepository['conversationService'],
+        'getMLS1to1Conversation',
+      ).mockResolvedValueOnce({conversation: canonical});
+      spyOnForTest(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValue(
+        true,
+      );
+      const moveEvents = spyOnForTest(conversationRepository['eventService'], 'moveEventsToConversation');
+      const blacklist = spyOnForTest(conversationRepository['conversationService'], 'blacklistConversation');
 
       const resolved = await conversationRepository.resolve1To1Conversation(otherUserId);
 
@@ -1258,7 +1301,7 @@ describe('ConversationRepository', () => {
       const selfUserId = {id: '109da9ca-a495-47a8-ac70-9ffbe924b2d0', domain: 'test-domain'};
       const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
-      jest.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
       const mls1to1ConversationResponse = generateAPIConversation({
         id: {id: '04ab891e-ccf1-4dba-9d74-bacec64b5b1e', domain: 'test-domain'},
@@ -1308,12 +1351,12 @@ describe('ConversationRepository', () => {
 
       conversationRepository['conversationState'].conversations.push(mls1to1Conversation, proteus1to1Conversation);
 
-      jest
-        .spyOn(conversationRepository['conversationService'], 'getMLS1to1Conversation')
-        .mockResolvedValueOnce({conversation: mls1to1ConversationResponse});
-      jest
-        .spyOn(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally')
-        .mockResolvedValueOnce(false);
+      spyOnForTest(conversationRepository['conversationService'], 'getMLS1to1Conversation').mockResolvedValueOnce({
+        conversation: mls1to1ConversationResponse,
+      });
+      spyOnForTest(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(
+        false,
+      );
 
       const establishedMls1to1ConversationResponse = generateAPIConversation({
         id: {id: '04ab891e-ccf1-4dba-9d74-bacec64b5b1e', domain: 'test-domain'},
@@ -1330,17 +1373,17 @@ describe('ConversationRepository', () => {
         },
       }) as BackendMLSConversation;
 
-      jest
-        .spyOn(getCoreConversationServiceForTest(), 'establishMLS1to1Conversation')
-        .mockResolvedValueOnce(establishedMls1to1ConversationResponse);
+      spyOnForTest(getCoreConversationServiceForTest(), 'establishMLS1to1Conversation').mockResolvedValueOnce(
+        establishedMls1to1ConversationResponse,
+      );
 
-      jest.spyOn(conversationRepository['eventService'], 'moveEventsToConversation');
-      jest
-        .spyOn(conversationRepository['conversationState'], 'activeConversation')
-        .mockReturnValueOnce(proteus1to1Conversation);
-      jest.spyOn(conversationRepository['conversationService'], 'deleteConversationFromDb');
-      jest.spyOn(conversationRepository['conversationService'], 'blacklistConversation');
-      jest.spyOn(conversationRepository['eventRepository'], 'injectEvent').mockResolvedValueOnce(undefined);
+      spyOnForTest(conversationRepository['eventService'], 'moveEventsToConversation');
+      spyOnForTest(conversationRepository['conversationState'], 'activeConversation').mockReturnValueOnce(
+        proteus1to1Conversation,
+      );
+      spyOnForTest(conversationRepository['conversationService'], 'deleteConversationFromDb');
+      spyOnForTest(conversationRepository['conversationService'], 'blacklistConversation');
+      spyOnForTest(conversationRepository['eventRepository'], 'injectEvent').mockResolvedValueOnce(undefined);
 
       const conversationEntity = await conversationRepository.resolve1To1Conversation(otherUser.qualifiedId);
 
@@ -1379,7 +1422,6 @@ describe('ConversationRepository', () => {
       const conversationRepository = requireValueForTest(testFactory.conversation_repository);
       const userRepository = requireValueForTest(testFactory.user_repository);
       const mockedGroupId = 'groupId';
-
       const otherUserId = {id: 'f718410c-3833-479d-bd80-a5df03f38414', domain: 'test-domain'};
       const otherUser = new User(otherUserId.id, otherUserId.domain, translateForTest);
       otherUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
@@ -1389,7 +1431,7 @@ describe('ConversationRepository', () => {
       const selfUserId = {id: '109da9ca-a495-47a8-ac70-9ffbe924b2d0', domain: 'test-domain'};
       const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
-      jest.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
       const mls1to1ConversationResponse = generateAPIConversation({
         id: {id: '04ab891e-ccf1-4dba-9d74-bacec64b5b1e', domain: 'test-domain'},
@@ -1398,12 +1440,12 @@ describe('ConversationRepository', () => {
         overwites: {group_id: mockedGroupId},
       }) as BackendMLSConversation;
 
-      jest
-        .spyOn(conversationRepository['conversationService'], 'getMLS1to1Conversation')
-        .mockResolvedValueOnce({conversation: mls1to1ConversationResponse});
-      jest
-        .spyOn(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally')
-        .mockResolvedValueOnce(false);
+      spyOnForTest(conversationRepository['conversationService'], 'getMLS1to1Conversation').mockResolvedValueOnce({
+        conversation: mls1to1ConversationResponse,
+      });
+      spyOnForTest(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(
+        false,
+      );
 
       const establishedMls1to1ConversationResponse = generateAPIConversation({
         id: {id: '04ab891e-ccf1-4dba-9d74-bacec64b5b1e', domain: 'test-domain'},
@@ -1420,12 +1462,12 @@ describe('ConversationRepository', () => {
         },
       }) as BackendMLSConversation;
 
-      jest
-        .spyOn(getCoreConversationServiceForTest(), 'establishMLS1to1Conversation')
-        .mockResolvedValueOnce(establishedMls1to1ConversationResponse);
+      spyOnForTest(getCoreConversationServiceForTest(), 'establishMLS1to1Conversation').mockResolvedValueOnce(
+        establishedMls1to1ConversationResponse,
+      );
 
       Object.defineProperty(container.resolve(Core), 'clientId', {
-        get: jest.fn(() => {
+        get: fnForTest(() => {
           return mockSelfClientId;
         }),
         configurable: true,
@@ -1466,13 +1508,13 @@ describe('ConversationRepository', () => {
         overwites: {group_id: mockedGroupId},
       }) as BackendMLSConversation;
 
-      jest
-        .spyOn(conversationRepository['conversationService'], 'getMLS1to1Conversation')
-        .mockResolvedValueOnce({conversation: mls1to1ConversationResponse});
+      spyOnForTest(conversationRepository['conversationService'], 'getMLS1to1Conversation').mockResolvedValueOnce({
+        conversation: mls1to1ConversationResponse,
+      });
 
-      jest
-        .spyOn(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally')
-        .mockResolvedValueOnce(false);
+      spyOnForTest(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(
+        false,
+      );
 
       const establishedMls1to1ConversationResponse = generateAPIConversation({
         id: {id: '04ab891e-ccf1-4dba-9d74-bacec64b5b1e', domain: 'test-domain'},
@@ -1489,15 +1531,15 @@ describe('ConversationRepository', () => {
         },
       }) as BackendMLSConversation;
 
-      jest
-        .spyOn(conversationRepository['conversationService'], 'getMLS1to1Conversation')
-        .mockResolvedValueOnce({conversation: establishedMls1to1ConversationResponse});
-      jest
-        .spyOn(getCoreConversationServiceForTest(), 'establishMLS1to1Conversation')
-        .mockResolvedValueOnce(establishedMls1to1ConversationResponse);
+      spyOnForTest(conversationRepository['conversationService'], 'getMLS1to1Conversation').mockResolvedValueOnce({
+        conversation: establishedMls1to1ConversationResponse,
+      });
+      spyOnForTest(getCoreConversationServiceForTest(), 'establishMLS1to1Conversation').mockResolvedValueOnce(
+        establishedMls1to1ConversationResponse,
+      );
 
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
-      jest.spyOn(conversationRepository['userState'], 'self').mockReturnValueOnce(selfUser);
+      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValueOnce(selfUser);
 
       await conversationRepository.resolve1To1Conversation(otherUser.qualifiedId);
 
@@ -1518,7 +1560,7 @@ describe('ConversationRepository', () => {
       const selfUserId = {id: '109da9ca-a495-47a8-ac70-9ffbeaa4b2d0', domain: 'test-domain'};
       const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
-      jest.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
       selfUser.teamId = teamId;
       otherUser.teamId = teamId;
@@ -1538,20 +1580,20 @@ describe('ConversationRepository', () => {
         },
       }) as BackendMLSConversation;
 
-      jest
-        .spyOn(conversationRepository['conversationService'], 'getMLS1to1Conversation')
-        .mockResolvedValueOnce({conversation: establishedMls1to1ConversationResponse});
-      jest
-        .spyOn(getCoreConversationServiceForTest(), 'establishMLS1to1Conversation')
-        .mockResolvedValueOnce(establishedMls1to1ConversationResponse);
+      spyOnForTest(conversationRepository['conversationService'], 'getMLS1to1Conversation').mockResolvedValueOnce({
+        conversation: establishedMls1to1ConversationResponse,
+      });
+      spyOnForTest(getCoreConversationServiceForTest(), 'establishMLS1to1Conversation').mockResolvedValueOnce(
+        establishedMls1to1ConversationResponse,
+      );
 
       const [mls1to1Conversation] = conversationRepository.mapConversations([establishedMls1to1ConversationResponse]);
 
       conversationRepository['conversationState'].conversations.push(mls1to1Conversation);
 
-      jest
-        .spyOn(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally')
-        .mockResolvedValueOnce(false);
+      spyOnForTest(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(
+        false,
+      );
 
       const conversationEntity = await conversationRepository.resolve1To1Conversation(otherUser.qualifiedId);
 
@@ -1571,7 +1613,7 @@ describe('ConversationRepository', () => {
       const selfUserId = {id: '109da9ca-a495-47a8-ac70-9ffbe924b2d0', domain: 'test-domain'};
       const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
-      jest.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
       const mls1to1ConversationResponse = generateAPIConversation({
         id: {id: '04ab891e-ccf1-4dba-9d74-bacec64b5b1e', domain: 'test-domain'},
@@ -1590,9 +1632,9 @@ describe('ConversationRepository', () => {
 
       conversationRepository['conversationState'].conversations.push(mls1to1Conversation);
 
-      jest
-        .spyOn(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally')
-        .mockResolvedValueOnce(true);
+      spyOnForTest(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(
+        true,
+      );
 
       const conversationEntity = await conversationRepository.resolve1To1Conversation(otherUser.qualifiedId);
 
@@ -1611,7 +1653,7 @@ describe('ConversationRepository', () => {
       const selfUserId = {id: '109da9ca-a495-47a8-ac70-9ffbe924b2d0', domain: 'test-domain'};
       const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.MLS]);
-      jest.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
       const mls1to1ConversationResponse = generateAPIConversation({
         id: {id: '04ab891e-ccf1-4dba-9d74-bacec64b5b1e', domain: 'test-domain'},
@@ -1630,9 +1672,9 @@ describe('ConversationRepository', () => {
 
       conversationRepository['conversationState'].conversations.push(mls1to1Conversation);
 
-      jest
-        .spyOn(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally')
-        .mockResolvedValueOnce(false);
+      spyOnForTest(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(
+        false,
+      );
 
       const conversationEntity = await conversationRepository.resolve1To1Conversation(otherUser.qualifiedId);
 
@@ -1654,7 +1696,7 @@ describe('ConversationRepository', () => {
       const selfUserId = {id: '1a9da9ca-a495-47a8-ac70-9ffbe924b2d0', domain: 'test-domain'};
       const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.MLS]);
-      jest.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
       const mls1to1ConversationResponse = generateAPIConversation({
         id: {id: '0aab891e-ccf1-4dba-9d74-bacec64b5b1e', domain: 'test-domain'},
@@ -1665,9 +1707,9 @@ describe('ConversationRepository', () => {
 
       const noKeysError = new ClientMLSError(ClientMLSErrorLabel.NO_KEY_PACKAGES_AVAILABLE);
 
-      jest
-        .spyOn(getCoreConversationServiceForTest(), 'establishMLS1to1Conversation')
-        .mockRejectedValueOnce(noKeysError);
+      spyOnForTest(getCoreConversationServiceForTest(), 'establishMLS1to1Conversation').mockRejectedValueOnce(
+        noKeysError,
+      );
 
       const [mls1to1Conversation] = conversationRepository.mapConversations([mls1to1ConversationResponse]);
 
@@ -1679,9 +1721,9 @@ describe('ConversationRepository', () => {
 
       conversationRepository['conversationState'].conversations.push(mls1to1Conversation);
 
-      jest
-        .spyOn(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally')
-        .mockResolvedValueOnce(false);
+      spyOnForTest(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(
+        false,
+      );
 
       const conversationEntity = await conversationRepository.resolve1To1Conversation(otherUser.qualifiedId);
 
@@ -1703,7 +1745,7 @@ describe('ConversationRepository', () => {
       const selfUserId = {id: '109da9ca-a495-47a8-ac70-9ffbe924b2d0', domain: 'test-domain'};
       const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.MLS]);
-      jest.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
       const mls1to1ConversationResponse = generateAPIConversation({
         id: {id: '04ab891e-ccf1-4dba-9d74-bacec64b5b1e', domain: 'test-domain'},
@@ -1722,9 +1764,9 @@ describe('ConversationRepository', () => {
 
       conversationRepository['conversationState'].conversations.push(mls1to1Conversation);
 
-      jest
-        .spyOn(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally')
-        .mockResolvedValueOnce(true);
+      spyOnForTest(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(
+        true,
+      );
 
       const conversationEntity = await conversationRepository.resolve1To1Conversation(otherUser.qualifiedId);
 
@@ -1736,6 +1778,12 @@ describe('ConversationRepository', () => {
       const conversationRepository = requireValueForTest(testFactory.conversation_repository);
       const userRepository = requireValueForTest(testFactory.user_repository);
       const mockedGroupId = 'groupId';
+      const currentRepositoryConfiguration = ConversationRepository.CONFIG;
+
+      spyOnForTest(ConversationRepository, 'CONFIG', 'get').mockReturnValue({
+        ...currentRepositoryConfiguration,
+        ESTABLISH_MLS_GROUP_AFTER_CONNECTION_IS_ACCEPTED_DELAY: 0,
+      });
 
       const otherUserId = {id: 'f718410c-3833-479d-bd80-a5df03f38414', domain: 'test-domain'};
       const otherUser = new User(otherUserId.id, otherUserId.domain, translateForTest);
@@ -1746,7 +1794,7 @@ describe('ConversationRepository', () => {
       const selfUserId = {id: '109da9ca-a495-47a8-ac70-9ffbe924b2d0', domain: 'test-domain'};
       const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
-      jest.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
       const mls1to1ConversationResponse = generateAPIConversation({
         id: {id: '04ab891e-ccf1-4dba-9d74-bacec64b5b1e', domain: 'test-domain'},
@@ -1765,13 +1813,13 @@ describe('ConversationRepository', () => {
 
       conversationRepository['conversationState'].conversations.push(mls1to1Conversation);
 
-      jest
-        .spyOn(conversationRepository['conversationService'], 'getMLS1to1Conversation')
-        .mockResolvedValueOnce({conversation: mls1to1ConversationResponse});
+      spyOnForTest(conversationRepository['conversationService'], 'getMLS1to1Conversation').mockResolvedValueOnce({
+        conversation: mls1to1ConversationResponse,
+      });
 
-      jest
-        .spyOn(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally')
-        .mockResolvedValueOnce(false);
+      spyOnForTest(conversationRepository['conversationService'], 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(
+        false,
+      );
 
       const establishedMls1to1ConversationResponse = generateAPIConversation({
         id: {id: '04ab891e-ccf1-4dba-9d74-bacec64b5b1e', domain: 'test-domain'},
@@ -1787,29 +1835,34 @@ describe('ConversationRepository', () => {
         },
       }) as BackendMLSConversation;
 
-      jest
-        .spyOn(getCoreConversationServiceForTest(), 'establishMLS1to1Conversation')
-        .mockResolvedValueOnce(establishedMls1to1ConversationResponse);
+      const establishMLS1to1ConversationSpy = spyOnForTest(
+        getCoreConversationServiceForTest(),
+        'establishMLS1to1Conversation',
+      ).mockResolvedValueOnce(establishedMls1to1ConversationResponse);
 
       Object.defineProperty(container.resolve(Core), 'clientId', {
-        get: jest.fn(() => {
+        get: fnForTest(() => {
           return mockSelfClientId;
         }),
         configurable: true,
       });
 
-      jest.spyOn(conversationRepository, 'resolve1To1Conversation');
+      const resolve1To1ConversationSpy = spyOnForTest(conversationRepository, 'resolve1To1Conversation');
 
       userRepository.emit('supportedProtocolsUpdated', {
         user: otherUser,
         supportedProtocols: [CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS],
       });
 
-      await waitFor(() => {
-        expect(conversationRepository.resolve1To1Conversation).toHaveBeenCalledWith(otherUser.qualifiedId, {
-          isLiveUpdate: true,
-        });
-      });
+      await expectFireAndForgetInvokerErrorsForTest(conversationRepository['fireAndForgetInvoker']);
+
+      expect(resolve1To1ConversationSpy).toHaveBeenCalledWith(otherUser.qualifiedId, {isLiveUpdate: true});
+      expect(establishMLS1to1ConversationSpy).toHaveBeenCalledWith(
+        mockedGroupId,
+        {client: mockSelfClientId, user: selfUserId},
+        otherUserId,
+      );
+      expect(mls1to1Conversation.epoch).toBe(1);
     });
 
     it('does not re-evaluates 1:1 conversation with user after their supported protocols are updated if conversation did not exist before', async () => {
@@ -1819,7 +1872,7 @@ describe('ConversationRepository', () => {
       const otherUserId = {id: 'f718410c-3833-479d-bd80-a5df03f38414', domain: 'test-domain'};
       const otherUser = new User(otherUserId.id, otherUserId.domain, translateForTest);
 
-      jest.spyOn(conversationRepository, 'resolve1To1Conversation');
+      spyOnForTest(conversationRepository, 'resolve1To1Conversation');
 
       conversationRepository['conversationState'].conversations([]);
 
@@ -1853,8 +1906,8 @@ describe('ConversationRepository', () => {
         type: CONVERSATION_EVENT.MEMBER_JOIN,
       };
 
-      jest.spyOn(conversationRepository, 'createGroupConversation').mockResolvedValueOnce(createdConversation);
-      jest.spyOn(conversationService, 'postBots').mockResolvedValueOnce(memberJoinEvent);
+      spyOnForTest(conversationRepository, 'createGroupConversation').mockResolvedValueOnce(createdConversation);
+      spyOnForTest(conversationService, 'postBots').mockResolvedValueOnce(memberJoinEvent);
 
       await conversationRepository.create1to1ConversationWithService({providerId, serviceId});
 
@@ -1873,8 +1926,8 @@ describe('ConversationRepository', () => {
 
       const createdConversation = new Conversation('id', 'domain', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
 
-      jest.spyOn(conversationRepository, 'createGroupConversation').mockResolvedValueOnce(createdConversation);
-      jest.spyOn(conversationService, 'postBots').mockRejectedValueOnce(new Error(''));
+      spyOnForTest(conversationRepository, 'createGroupConversation').mockResolvedValueOnce(createdConversation);
+      spyOnForTest(conversationService, 'postBots').mockRejectedValueOnce(new Error(''));
 
       await expect(async () => {
         await conversationRepository.create1to1ConversationWithService({providerId, serviceId});
@@ -1897,7 +1950,7 @@ describe('ConversationRepository', () => {
       const selfUserId = {id: '109da9ca-a495-47a8-ac70-9ffbe924b2d0', domain: 'test-domain'};
       const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
       selfUser.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
-      jest.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
       const conversation = _generateConversation({type: CONVERSATION_TYPE.ONE_TO_ONE});
       conversationRepository['conversationState'].conversations.push(conversation);
@@ -1908,7 +1961,7 @@ describe('ConversationRepository', () => {
       connection.userId = otherUserId;
       otherUser.connection(connection);
 
-      jest.spyOn(conversationRepository['conversationService'], 'removeConversationFromBlacklist');
+      spyOnForTest(conversationRepository['conversationService'], 'removeConversationFromBlacklist');
 
       await conversationRepository.init1To1Conversations([connection], [conversation]);
       expect(conversation.type()).toEqual(CONVERSATION_TYPE.CONNECT);
@@ -1999,10 +2052,12 @@ describe('ConversationRepository', () => {
       );
       const message = new ContentMessage('pagination-message', translateForTest);
       message.timestamp(messageTimestampMilliseconds);
-      jest.spyOn(conversation, 'getOldestMessageWithTimestamp').mockReturnValue(message);
-      jest.spyOn(conversation, 'getLatestTimestamp').mockReturnValue(100);
+      spyOnForTest(conversation, 'getOldestMessageWithTimestamp').mockReturnValue(message);
+      spyOnForTest(conversation, 'getLatestTimestamp').mockReturnValue(100);
       const eventRepository = requireValueForTest(testFactory.event_repository);
-      const loadPrecedingEvents = jest.spyOn(eventRepository.eventService, 'loadPrecedingEvents').mockResolvedValue([]);
+      const loadPrecedingEvents = spyOnForTest(eventRepository.eventService, 'loadPrecedingEvents').mockResolvedValue(
+        [],
+      );
 
       try {
         await conversationRepository.getPrecedingMessages(conversation);
@@ -2020,11 +2075,11 @@ describe('ConversationRepository', () => {
     });
 
     it('gets messages which are not broken by design', async () => {
-      spyOn(testFactory.user_repository, 'getUserById').and.returnValue(
+      spyOnForTest(testFactory.user_repository, 'getUserById').mockReturnValue(
         Promise.resolve(new User('id', null as unknown as string, translateForTest)),
       );
       const selfUser = generateUser();
-      spyOn(testFactory.conversation_repository['userState'], 'self').and.returnValue(selfUser);
+      spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
 
       const conversation = new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
       const messageWithoutTime = {
@@ -2060,11 +2115,11 @@ describe('ConversationRepository', () => {
 
   describe('clearConversation', () => {
     afterEach(() => {
-      jest.useRealTimers();
+      testTimerApi.useRealTimers();
     });
 
     beforeEach(() => {
-      jest.useFakeTimers();
+      testTimerApi.useFakeTimers();
     });
 
     it('clears all the messages from database and local state and re-applies creation message', async () => {
@@ -2077,13 +2132,13 @@ describe('ConversationRepository', () => {
 
       conversationEntity.selfUser(selfUser);
 
-      jest.spyOn(eventRepository, 'injectEvent').mockImplementationOnce(jest.fn());
-      jest.spyOn(messageRepository, 'updateClearedTimestamp').mockImplementationOnce(jest.fn());
-      jest.spyOn(conversationEntity, 'removeMessages').mockImplementationOnce(jest.fn());
-      jest.spyOn(conversationRepository['eventService'], 'deleteEvents').mockImplementationOnce(jest.fn());
+      spyOnForTest(eventRepository, 'injectEvent').mockImplementationOnce(fnForTest());
+      spyOnForTest(messageRepository, 'updateClearedTimestamp').mockImplementationOnce(fnForTest());
+      spyOnForTest(conversationEntity, 'removeMessages').mockImplementationOnce(fnForTest());
+      spyOnForTest(conversationRepository['eventService'], 'deleteEvents').mockImplementationOnce(fnForTest());
 
       const mockedCurrentDate = new Date(1000);
-      jest.setSystemTime(mockedCurrentDate);
+      testTimerApi.setSystemTime(mockedCurrentDate);
       await conversationRepository.clearConversation(conversationEntity);
 
       expect(messageRepository.updateClearedTimestamp).toHaveBeenCalledWith(conversationEntity);
@@ -2109,32 +2164,18 @@ describe('ConversationRepository', () => {
       connectionEntity.conversationId = conversation_et.qualifiedId;
       connectionEntity.userId = {id: 'id', domain: 'domain'};
 
-      const conversation_payload = {
-        creator: conversation_et.id,
-        id: conversation_et.id,
-        members: {
-          others: [],
-          self: {
-            hidden_ref: null,
-            id: conversation_et.id,
-            otr_archived_ref: null,
-            otr_muted_ref: null,
-            otr_muted_status: 0,
-            service: null,
-            status_ref: '0.0',
-            status_time: '2015-01-28T12:53:41.847Z',
-          },
-        },
-        name: null,
-        type: 2,
-      } as unknown as ConversationDatabaseData;
-
-      spyOn(testFactory.conversation_repository as any, 'fetchConversationById').and.callThrough();
-      spyOn(testFactory.user_repository, 'getUserSupportedProtocols').and.returnValue([CONVERSATION_PROTOCOL.PROTEUS]);
-      spyOn(testFactory.self_repository, 'getSelfSupportedProtocols').and.returnValue([CONVERSATION_PROTOCOL.PROTEUS]);
+      spyOnForTest(testFactory.conversation_repository as any, 'fetchConversationById');
+      spyOnForTest(testFactory.user_repository, 'getUserSupportedProtocols').mockResolvedValue([
+        CONVERSATION_PROTOCOL.PROTEUS,
+      ]);
+      spyOnForTest(testFactory.self_repository, 'getSelfSupportedProtocols').mockResolvedValue([
+        CONVERSATION_PROTOCOL.PROTEUS,
+      ]);
       conversationService = requireValueForTest(testFactory.conversation_repository)['conversationService'];
-      spyOn(conversationService, 'getConversationById').and.returnValue(Promise.resolve(conversation_payload));
-      spyOn(testFactory.user_repository, 'getUsersById').and.returnValue(Promise.resolve([]));
+      spyOnForTest(conversationService, 'getConversationById').mockResolvedValue(
+        generateAPIConversation({id: conversation_et.qualifiedId}),
+      );
+      spyOnForTest(testFactory.user_repository, 'getUsersById').mockReturnValue(Promise.resolve([]));
     });
 
     it('should map a connection to an existing conversation', () => {
@@ -2207,10 +2248,12 @@ describe('ConversationRepository', () => {
         await repository['saveConversation'](conversation);
         const selfUser = generateUser();
         const timestamp = Date.now();
-        jest.spyOn(repository['userState'], 'self').mockReturnValue(selfUser);
-        const fetchConversation = jest.spyOn(repository['conversationService'], 'getConversationById');
-        const clearContent = spyOn(repository as any, 'clearConversationContent').and.returnValue(Promise.resolve());
-        const hideMessage = jest.spyOn(repository['messageRepository'], 'deleteMessageById').mockResolvedValue(1);
+        spyOnForTest(repository['userState'], 'self').mockReturnValue(selfUser);
+        const fetchConversation = spyOnForTest(repository['conversationService'], 'getConversationById');
+        const clearContent = spyOnForTest(repository as any, 'clearConversationContent').mockReturnValue(
+          Promise.resolve(),
+        );
+        const hideMessage = spyOnForTest(repository['messageRepository'], 'deleteMessageById').mockResolvedValue(1);
         const envelope = createMessageAddEvent({
           overrides: {
             from: selfUser.id,
@@ -2256,16 +2299,19 @@ describe('ConversationRepository', () => {
         const deprecatedId = 'deprecated-id-must-not-be-used';
         const selfUser = generateUser();
         const timestamp = Date.now();
-        jest.spyOn(repository['userState'], 'self').mockReturnValue(selfUser);
-        jest.spyOn(repository['conversationService'], 'loadConversation').mockResolvedValue(undefined);
-        const fetchConversation = jest
-          .spyOn(repository['conversationService'], 'getConversationById')
-          .mockResolvedValue(generateAPIConversation({id: target}));
-        jest.spyOn(repository, 'updateParticipatingUserEntities').mockImplementation(async conversation => {
+        spyOnForTest(repository['userState'], 'self').mockReturnValue(selfUser);
+        spyOnForTest(repository['conversationService'], 'loadConversation').mockResolvedValue(undefined);
+        const fetchConversation = spyOnForTest(
+          repository['conversationService'],
+          'getConversationById',
+        ).mockResolvedValue(generateAPIConversation({id: target}));
+        spyOnForTest(repository, 'updateParticipatingUserEntities').mockImplementation(async conversation => {
           return conversation;
         });
-        const clearContent = spyOn(repository as any, 'clearConversationContent').and.returnValue(Promise.resolve());
-        const hideMessage = jest.spyOn(repository['messageRepository'], 'deleteMessageById').mockResolvedValue(1);
+        const clearContent = spyOnForTest(repository as any, 'clearConversationContent').mockReturnValue(
+          Promise.resolve(),
+        );
+        const hideMessage = spyOnForTest(repository['messageRepository'], 'deleteMessageById').mockResolvedValue(1);
         const envelope = createMessageAddEvent({
           overrides: {
             from: selfUser.id,
@@ -2318,14 +2364,12 @@ describe('ConversationRepository', () => {
         type: 'conversation.message-add',
       };
 
-      jest.spyOn(testFactory.user_repository, 'getUserById').mockResolvedValue(new User('', '', translateForTest));
-      spyOn(testFactory.conversation_repository, 'addMissingMember').and.returnValue(
+      spyOnForTest(testFactory.user_repository, 'getUserById').mockResolvedValue(new User('', '', translateForTest));
+      spyOnForTest(testFactory.conversation_repository, 'addMissingMember').mockResolvedValue(undefined);
+      spyOnForTest(testFactory.conversation_repository, 'getConversationById').mockReturnValue(
         Promise.resolve(conversationEntity),
       );
-      spyOn(testFactory.conversation_repository, 'getConversationById').and.returnValue(
-        Promise.resolve(conversationEntity),
-      );
-      spyOn(testFactory.conversation_repository['userState'], 'self').and.returnValue(selfUser);
+      spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
 
       return testFactory.conversation_repository['handleConversationEvent'](event as any).then(() => {
         expect(testFactory.conversation_repository.addMissingMember).toHaveBeenCalledWith(
@@ -2361,14 +2405,12 @@ describe('ConversationRepository', () => {
         type,
       };
 
-      jest.spyOn(testFactory.user_repository, 'getUserById').mockResolvedValue(new User('', '', translateForTest));
-      spyOn(testFactory.conversation_repository, 'addMissingMember').and.returnValue(
+      spyOnForTest(testFactory.user_repository, 'getUserById').mockResolvedValue(new User('', '', translateForTest));
+      spyOnForTest(testFactory.conversation_repository, 'addMissingMember').mockResolvedValue(undefined);
+      spyOnForTest(testFactory.conversation_repository, 'getConversationById').mockReturnValue(
         Promise.resolve(conversationEntity),
       );
-      spyOn(testFactory.conversation_repository, 'getConversationById').and.returnValue(
-        Promise.resolve(conversationEntity),
-      );
-      spyOn(testFactory.conversation_repository['userState'], 'self').and.returnValue(selfUser);
+      spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
 
       return testFactory.conversation_repository['handleConversationEvent'](event as any).then(() => {
         expect(testFactory.conversation_repository.addMissingMember).not.toHaveBeenCalled();
@@ -2388,9 +2430,9 @@ describe('ConversationRepository', () => {
       conversationRepository['conversationState'].conversations.removeAll();
       conversationRepository['conversationState'].conversations.push(conversation);
       conversationRepository['conversationState'].activeConversation(conversation);
-      jest.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+      spyOnForTest(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
 
-      const publishSpy = jest.spyOn(amplify, 'publish');
+      const publishSpy = spyOnForTest(amplify, 'publish');
 
       try {
         await conversationRepository['onMemberUpdate'](conversation, {
@@ -2439,10 +2481,11 @@ describe('ConversationRepository', () => {
 
         const coreConversationService = getCoreConversationServiceForTest();
 
-        jest.spyOn(coreConversationService, 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(false);
-        const selfSupportedProtocolsSpy = jest
-          .spyOn(requireValueForTest(testFactory.self_repository), 'getSelfSupportedProtocols')
-          .mockResolvedValue([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
+        spyOnForTest(coreConversationService, 'isMLSGroupEstablishedLocally').mockResolvedValueOnce(false);
+        const selfSupportedProtocolsSpy = spyOnForTest(
+          requireValueForTest(testFactory.self_repository),
+          'getSelfSupportedProtocols',
+        ).mockResolvedValue([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
 
         const establishedMls1to1ConversationResponse = generateAPIConversation({
           id: {id: '04ab891e-ccf1-4dba-9d74-bacec64b5b1e', domain: 'test-domain'},
@@ -2459,9 +2502,9 @@ describe('ConversationRepository', () => {
           },
         }) as BackendMLSConversation;
 
-        jest
-          .spyOn(coreConversationService, 'establishMLS1to1Conversation')
-          .mockResolvedValueOnce(establishedMls1to1ConversationResponse);
+        spyOnForTest(coreConversationService, 'establishMLS1to1Conversation').mockResolvedValueOnce(
+          establishedMls1to1ConversationResponse,
+        );
 
         try {
           await conversationRepository['handleConversationEvent'](welcomeEvent);
@@ -2565,9 +2608,15 @@ describe('ConversationRepository', () => {
         const conversationQualifiedId = {domain: '', id: conversation_id};
         const message_id = createUuid();
         const sending_user_id = selfUser.id;
-        spyOn(testFactory.conversation_repository['userState'], 'self').and.returnValue(selfUser);
-        spyOn(Config, 'getConfig').and.returnValue({
-          FEATURE: {ALLOWED_FILE_UPLOAD_EXTENSIONS: ['*']},
+        spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
+        spyOnForTest(testFactory.user_repository, 'getUserById').mockResolvedValue(selfUser);
+        const currentConfiguration = Config.getConfig();
+        spyOnForTest(Config, 'getConfig').mockReturnValue({
+          ...currentConfiguration,
+          FEATURE: {
+            ...currentConfiguration.FEATURE,
+            ALLOWED_FILE_UPLOAD_EXTENSIONS: ['*'],
+          },
         });
 
         const upload_start: LegacyEventRecord = {
@@ -2618,9 +2667,10 @@ describe('ConversationRepository', () => {
           type: 0,
         } as unknown as BackendConversation;
 
-        jest
-          .spyOn(testFactory.conversation_repository['conversationService'], 'getConversationById')
-          .mockResolvedValue(conversation_payload);
+        spyOnForTest(
+          testFactory.conversation_repository['conversationService'],
+          'getConversationById',
+        ).mockResolvedValue(conversation_payload);
 
         return testFactory.conversation_repository['fetchConversationById']({domain: '', id: conversation_id})
           .then(fetched_conversation => {
@@ -2651,12 +2701,15 @@ describe('ConversationRepository', () => {
       let createEvent: ConversationCreateEvent;
 
       beforeEach(() => {
-        spyOn(testFactory.conversation_repository as any, 'onCreate').and.callThrough();
-        spyOn(testFactory.conversation_repository, 'mapConversations').and.returnValue([
-          new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest),
-        ]);
-        spyOn(testFactory.conversation_repository, 'updateParticipatingUserEntities').and.returnValue(true);
-        spyOn(testFactory.conversation_repository as any, 'saveConversation').and.returnValue(false);
+        spyOnForTest(testFactory.conversation_repository as any, 'onCreate');
+        const mappedConversation = new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
+        spyOnForTest(testFactory.conversation_repository, 'mapConversations').mockReturnValue([mappedConversation]);
+        spyOnForTest(testFactory.conversation_repository, 'updateParticipatingUserEntities').mockResolvedValue(
+          mappedConversation,
+        );
+        spyOnForTest(testFactory.conversation_repository as any, 'saveConversation').mockResolvedValue(
+          mappedConversation,
+        );
 
         conversationId = createUuid();
         createEvent = {
@@ -2713,12 +2766,14 @@ describe('ConversationRepository', () => {
       });
 
       it('should process create event for a new conversation created locally', () => {
-        jest
-          .spyOn(testFactory.conversation_repository['conversationService'], 'getConversationById')
-          .mockResolvedValueOnce(createEvent.data);
-        return testFactory.conversation_repository['handleConversationEvent'](createEvent).then(() => {
-          expect(testFactory.conversation_repository['onCreate']).toHaveBeenCalled();
-          expect(testFactory.conversation_repository.mapConversations).toHaveBeenCalledWith([createEvent.data], 1);
+        const conversationRepository = requireValueForTest(testFactory.conversation_repository);
+        conversationRepository['conversationState'].conversations([]);
+        spyOnForTest(conversationRepository['conversationService'], 'getConversationById').mockResolvedValueOnce(
+          createEvent.data,
+        );
+        return conversationRepository['handleConversationEvent'](createEvent).then(() => {
+          expect(conversationRepository['onCreate']).toHaveBeenCalled();
+          expect(conversationRepository.mapConversations).toHaveBeenCalledWith([createEvent.data], 1);
         });
       });
 
@@ -2726,9 +2781,10 @@ describe('ConversationRepository', () => {
         const time = new Date();
         createEvent.time = time.toISOString();
 
-        jest
-          .spyOn(testFactory.conversation_repository['conversationService'], 'getConversationById')
-          .mockResolvedValue(createEvent.data);
+        spyOnForTest(
+          testFactory.conversation_repository['conversationService'],
+          'getConversationById',
+        ).mockResolvedValue(createEvent.data);
         return testFactory.conversation_repository['handleConversationEvent'](createEvent).then(() => {
           expect(testFactory.conversation_repository['onCreate']).toHaveBeenCalled();
           expect(testFactory.conversation_repository.mapConversations).toHaveBeenCalledWith(
@@ -2741,12 +2797,15 @@ describe('ConversationRepository', () => {
 
     describe('conversation.create-meeting', () => {
       it('should process create-meeting event like conversation.create', () => {
-        spyOn(testFactory.conversation_repository as any, 'onCreate').and.callThrough();
-        spyOn(testFactory.conversation_repository, 'mapConversations').and.returnValue([
-          new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest),
-        ]);
-        spyOn(testFactory.conversation_repository, 'updateParticipatingUserEntities').and.returnValue(true);
-        spyOn(testFactory.conversation_repository as any, 'saveConversation').and.returnValue(false);
+        spyOnForTest(testFactory.conversation_repository as any, 'onCreate');
+        const mappedConversation = new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
+        spyOnForTest(testFactory.conversation_repository, 'mapConversations').mockReturnValue([mappedConversation]);
+        spyOnForTest(testFactory.conversation_repository, 'updateParticipatingUserEntities').mockResolvedValue(
+          mappedConversation,
+        );
+        spyOnForTest(testFactory.conversation_repository as any, 'saveConversation').mockResolvedValue(
+          mappedConversation,
+        );
 
         const createMeetingEvent = {
           conversation: createUuid(),
@@ -2791,9 +2850,10 @@ describe('ConversationRepository', () => {
           type: CONVERSATION_EVENT.CREATE_MEETING,
         } as unknown as ConversationCreateMeetingEvent;
 
-        jest
-          .spyOn(testFactory.conversation_repository['conversationService'], 'getConversationById')
-          .mockResolvedValueOnce(createMeetingEvent.data);
+        spyOnForTest(
+          testFactory.conversation_repository['conversationService'],
+          'getConversationById',
+        ).mockResolvedValueOnce(createMeetingEvent.data);
 
         return testFactory.conversation_repository['handleConversationEvent'](createMeetingEvent).then(() => {
           expect(testFactory.conversation_repository['onCreate']).toHaveBeenCalled();
@@ -2806,15 +2866,16 @@ describe('ConversationRepository', () => {
 
       it('injects a group creation message when create-meeting has participants', async () => {
         const conversationRepository = requireValueForTest(testFactory.conversation_repository);
-        const injectEventSpy = jest
-          .spyOn(conversationRepository['eventRepository'], 'injectEvent')
-          .mockResolvedValue(undefined);
-        const updateParticipatingUserEntitiesSpy = jest
-          .spyOn(conversationRepository, 'updateParticipatingUserEntities')
-          .mockResolvedValue(conversation_et);
-        const saveConversationSpy = jest
-          .spyOn(conversationRepository as any, 'saveConversation')
-          .mockResolvedValue(false);
+        const injectEventSpy = spyOnForTest(conversationRepository['eventRepository'], 'injectEvent').mockResolvedValue(
+          undefined,
+        );
+        const updateParticipatingUserEntitiesSpy = spyOnForTest(
+          conversationRepository,
+          'updateParticipatingUserEntities',
+        ).mockResolvedValue(conversation_et);
+        const saveConversationSpy = spyOnForTest(conversationRepository as any, 'saveConversation').mockResolvedValue(
+          false,
+        );
 
         try {
           const otherUserId = {
@@ -2874,9 +2935,9 @@ describe('ConversationRepository', () => {
             type: CONVERSATION_EVENT.CREATE_MEETING,
           };
 
-          jest
-            .spyOn(conversationRepository['conversationService'], 'getConversationById')
-            .mockResolvedValueOnce(createMeetingEvent.data);
+          spyOnForTest(conversationRepository['conversationService'], 'getConversationById').mockResolvedValueOnce(
+            createMeetingEvent.data,
+          );
 
           await conversationRepository['handleConversationEvent'](createMeetingEvent);
 
@@ -2929,17 +2990,19 @@ describe('ConversationRepository', () => {
         return meetingConversation;
       };
 
-      let deleteFromDbSpy: jest.SpyInstance;
-      let wipeMeetingConversationSpy: jest.SpyInstance;
+      let deleteFromDbSpy: MockInstance;
+      let wipeMeetingConversationSpy: MockInstance;
 
       beforeEach(() => {
         const conversationRepository = requireValueForTest(testFactory.conversation_repository);
-        deleteFromDbSpy = jest
-          .spyOn(conversationRepository['conversationService'], 'deleteConversationFromDb')
-          .mockResolvedValue('');
-        wipeMeetingConversationSpy = jest
-          .spyOn(conversationRepository, 'wipeMLSCapableConversation')
-          .mockResolvedValue(undefined);
+        deleteFromDbSpy = spyOnForTest(
+          conversationRepository['conversationService'],
+          'deleteConversationFromDb',
+        ).mockResolvedValue('');
+        wipeMeetingConversationSpy = spyOnForTest(
+          conversationRepository,
+          'wipeMLSCapableConversation',
+        ).mockResolvedValue(undefined);
       });
 
       afterEach(() => {
@@ -2950,7 +3013,7 @@ describe('ConversationRepository', () => {
       it('deletes a local meeting conversation without a delete notification', async () => {
         const conversationRepository = requireValueForTest(testFactory.conversation_repository);
         const meetingConversation = await saveMeetingConversation();
-        const publishSpy = jest.spyOn(amplify, 'publish');
+        const publishSpy = spyOnForTest(amplify, 'publish');
 
         try {
           await conversationRepository['handleConversationEvent'](createDeleteMeetingEvent(meetingConversation));
@@ -2991,14 +3054,12 @@ describe('ConversationRepository', () => {
 
       it('does not throw when the conversation is unknown', async () => {
         const conversationRepository = requireValueForTest(testFactory.conversation_repository);
-        const getConversationByIdSpy = jest
-          .spyOn(conversationRepository, 'getConversationById')
-          .mockRejectedValue(
-            new ConversationError(
-              ConversationError.TYPE.CONVERSATION_NOT_FOUND,
-              ConversationError.MESSAGE.CONVERSATION_NOT_FOUND,
-            ),
-          );
+        const getConversationByIdSpy = spyOnForTest(conversationRepository, 'getConversationById').mockRejectedValue(
+          new ConversationError(
+            ConversationError.TYPE.CONVERSATION_NOT_FOUND,
+            ConversationError.MESSAGE.CONVERSATION_NOT_FOUND,
+          ),
+        );
 
         const unknownConversation = _generateConversation({
           overwites: {group_conv_type: GROUP_CONVERSATION_TYPE.MEETING},
@@ -3017,7 +3078,7 @@ describe('ConversationRepository', () => {
         const conversationRepository = requireValueForTest(testFactory.conversation_repository);
         const conversation = _generateConversation();
         await conversationRepository['saveConversation'](conversation);
-        const publishSpy = jest.spyOn(amplify, 'publish');
+        const publishSpy = spyOnForTest(amplify, 'publish');
 
         try {
           await conversationRepository['handleConversationEvent'](createDeleteEvent(conversation));
@@ -3049,7 +3110,7 @@ describe('ConversationRepository', () => {
         call.state(CALL_STATE.MEDIA_ESTAB);
         callState.calls.push(call);
 
-        const leaveCallSpy = jest.spyOn(conversationRepository['callingRepository'], 'leaveCall');
+        const leaveCallSpy = spyOnForTest(conversationRepository['callingRepository'], 'leaveCall');
 
         try {
           await conversationRepository['handleConversationEvent'](createDeleteMeetingEvent(meetingConversation));
@@ -3069,7 +3130,7 @@ describe('ConversationRepository', () => {
       it('succeeds when there is no call for the meeting conversation', async () => {
         const conversationRepository = requireValueForTest(testFactory.conversation_repository);
         const meetingConversation = await saveMeetingConversation();
-        const leaveCallSpy = jest.spyOn(conversationRepository['callingRepository'], 'leaveCall');
+        const leaveCallSpy = spyOnForTest(conversationRepository['callingRepository'], 'leaveCall');
 
         try {
           await conversationRepository['handleConversationEvent'](createDeleteMeetingEvent(meetingConversation));
@@ -3092,28 +3153,31 @@ describe('ConversationRepository', () => {
       let memberJoinEvent: ConversationMemberJoinEvent;
 
       beforeEach(async () => {
-        spyOn(testFactory.conversation_repository as any, 'onMemberJoin').and.callThrough();
-        spyOn(testFactory.conversation_repository, 'updateParticipatingUserEntities').and.callThrough();
-        spyOn(testFactory.user_repository, 'getUsersById').and.returnValue(Promise.resolve([]));
-        spyOn(getCoreConversationServiceForTest(), 'mlsGroupExistsLocally').and.returnValue(Promise.resolve(true));
+        spyOnForTest(testFactory.conversation_repository as any, 'onMemberJoin');
+        spyOnForTest(testFactory.conversation_repository, 'updateParticipatingUserEntities');
+        spyOnForTest(testFactory.user_repository, 'getUsersById').mockReturnValue(Promise.resolve([]));
+        spyOnForTest(getCoreConversationServiceForTest(), 'mlsGroupExistsLocally').mockReturnValue(
+          Promise.resolve(true),
+        );
 
         conversation_et = _generateConversation();
 
         await testFactory.conversation_repository['saveConversation'](conversation_et);
-        jest
-          .spyOn(testFactory.conversation_repository['conversationRoleRepository'], 'updateConversationRoles')
-          .mockResolvedValue(undefined);
-        jest.spyOn(testFactory.user_repository, 'getUserById').mockImplementation(async userId => {
+        spyOnForTest(
+          testFactory.conversation_repository['conversationRoleRepository'],
+          'updateConversationRoles',
+        ).mockResolvedValue(undefined);
+        spyOnForTest(testFactory.user_repository, 'getUserById').mockImplementation(async userId => {
           return generateUser(userId);
         });
-        jest
-          .spyOn(requireValueForTest(testFactory.conversation_service), 'getConversationById')
-          .mockImplementation(async conversationId => {
+        spyOnForTest(requireValueForTest(testFactory.conversation_service), 'getConversationById').mockImplementation(
+          async conversationId => {
             const conversation =
               testFactory.conversation_repository['conversationState'].findConversation(conversationId);
 
             return generateAPIConversation({id: conversationId, protocol: conversation?.protocol});
-          });
+          },
+        );
 
         memberJoinEvent = {
           conversation: conversation_et.id,
@@ -3128,7 +3192,7 @@ describe('ConversationRepository', () => {
 
       it('should process member-join event when joining a group conversation', () => {
         const selfUser = generateUser();
-        spyOn(testFactory.conversation_repository['userState'], 'self').and.returnValue(selfUser);
+        spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
 
         return testFactory.conversation_repository['handleConversationEvent'](memberJoinEvent).then(() => {
           expect(testFactory.conversation_repository['onMemberJoin']).toHaveBeenCalled();
@@ -3160,19 +3224,19 @@ describe('ConversationRepository', () => {
             type: CONVERSATION_EVENT.MEMBER_JOIN,
           } as ConversationMemberJoinEvent;
 
-          jest.spyOn(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
+          spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
 
           Object.defineProperty(container.resolve(Core), 'clientId', {
-            get: jest.fn(() => {
+            get: fnForTest(() => {
               return mockSelfClientId;
             }),
             configurable: true,
           });
 
-          jest.spyOn(getMlsServiceForTest(), 'conversationExists').mockResolvedValueOnce(true);
+          spyOnForTest(getMlsServiceForTest(), 'conversationExists').mockResolvedValueOnce(true);
 
           const conversationRepo = requireValueForTest(testFactory.conversation_repository);
-          jest.spyOn(conversationRepo['conversationService'], 'mlsGroupExistsLocally').mockResolvedValue(false);
+          spyOnForTest(conversationRepo['conversationService'], 'mlsGroupExistsLocally').mockResolvedValue(false);
 
           return testFactory.conversation_repository['handleConversationEvent'](memberJoinEvent).then(() => {
             expect(testFactory.conversation_repository['onMemberJoin']).toHaveBeenCalled();
@@ -3190,14 +3254,14 @@ describe('ConversationRepository', () => {
               type: CONVERSATION_EVENT.MEMBER_JOIN,
             } as ConversationMemberJoinEvent;
 
-            spyOn(testFactory.conversation_repository['userState'], 'self').and.returnValue(selfUser);
+            spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
 
             Object.defineProperty(container.resolve(Core), 'clientId', {value: mockSelfClientId});
 
-            jest.spyOn(getMlsServiceForTest(), 'conversationExists').mockResolvedValueOnce(true);
+            spyOnForTest(getMlsServiceForTest(), 'conversationExists').mockResolvedValueOnce(true);
 
             const conversationRepo = requireValueForTest(testFactory.conversation_repository);
-            jest.spyOn(conversationRepo['conversationService'], 'mlsGroupExistsLocally').mockResolvedValue(false);
+            spyOnForTest(conversationRepo['conversationService'], 'mlsGroupExistsLocally').mockResolvedValue(false);
 
             return testFactory.conversation_repository['handleConversationEvent'](memberJoinEvent).then(() => {
               expect(testFactory.conversation_repository['onMemberJoin']).toHaveBeenCalled();
@@ -3234,7 +3298,7 @@ describe('ConversationRepository', () => {
         connectionEntity.status(ConnectionStatus.PENDING);
         requireValueForTest(testFactory.connection_repository).addConnectionEntity(connectionEntity);
 
-        spyOn(conversationRepo['userState'], 'self').and.returnValue(selfUser);
+        spyOnForTest(conversationRepo['userState'], 'self').mockReturnValue(selfUser);
 
         return conversationRepo['handleConversationEvent'](memberJoinEvent).then(() => {
           expect(conversationRepo['onMemberJoin']).toHaveBeenCalled();
@@ -3267,13 +3331,13 @@ describe('ConversationRepository', () => {
         const userRepo = requireValueForTest(testFactory.user_repository);
         conversationRepo['conversationState'].conversations.push(conversation);
 
-        jest.spyOn(conversationRepo, 'resolve1To1Conversation').mockResolvedValueOnce(conversation);
+        spyOnForTest(conversationRepo, 'resolve1To1Conversation').mockResolvedValueOnce(conversation);
 
-        jest
-          .spyOn(conversationRepo['conversationService'], 'getConversationById')
-          .mockResolvedValue(generateAPIConversation({}));
+        spyOnForTest(conversationRepo['conversationService'], 'getConversationById').mockResolvedValue(
+          generateAPIConversation({}),
+        );
 
-        jest.spyOn(userRepo, 'getUserById').mockResolvedValue(selfUser);
+        spyOnForTest(userRepo, 'getUserById').mockResolvedValue(selfUser);
 
         const connectionEntity = new ConnectionEntity();
         connectionEntity.conversationId = conversation.qualifiedId;
@@ -3281,7 +3345,7 @@ describe('ConversationRepository', () => {
         connectionEntity.status(ConnectionStatus.SENT);
         requireValueForTest(testFactory.connection_repository).addConnectionEntity(connectionEntity);
 
-        spyOn(conversationRepo['userState'], 'self').and.returnValue(selfUser);
+        spyOnForTest(conversationRepo['userState'], 'self').mockReturnValue(selfUser);
 
         return conversationRepo['handleConversationEvent'](memberJoinEvent).then(() => {
           expect(conversationRepo['onMemberJoin']).toHaveBeenCalled();
@@ -3302,8 +3366,10 @@ describe('ConversationRepository', () => {
           message_et.from = selfUser.id;
           conversation_et.addMessage(message_et);
 
-          spyOn(testFactory.conversation_repository, 'addDeleteMessage');
-          spyOn(testFactory.conversation_repository as any, 'onMessageDeleted').and.callThrough();
+          spyOnForTest(testFactory.conversation_repository, 'addDeleteMessage').mockImplementation(() => {
+            return undefined;
+          });
+          spyOnForTest(testFactory.conversation_repository as any, 'onMessageDeleted');
         });
       });
 
@@ -3314,7 +3380,7 @@ describe('ConversationRepository', () => {
       it('should not delete message if user is not matching', async () => {
         const message_delete_event: DeleteEvent = createDeleteEvent(message_et.id, conversation_et.id);
 
-        spyOn(testFactory.conversation_repository['userState'], 'self').and.returnValue(selfUser);
+        spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
 
         expect(conversation_et.getMessage(message_et.id)).toBeDefined();
         await expect(
@@ -3328,7 +3394,7 @@ describe('ConversationRepository', () => {
       });
 
       it('should delete message if user is self', () => {
-        spyOn(testFactory.event_service, 'deleteEvent');
+        spyOnForTest(testFactory.event_service, 'deleteEvent').mockResolvedValue(1);
         const message_delete_event: DeleteEvent = {
           conversation: conversation_et.id,
           data: {
@@ -3343,7 +3409,7 @@ describe('ConversationRepository', () => {
           type: ClientEvent.CONVERSATION.MESSAGE_DELETE,
         };
 
-        spyOn(testFactory.conversation_repository['userState'], 'self').and.returnValue(selfUser);
+        spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
 
         expect(conversation_et.getMessage(message_et.id)).toBeDefined();
         return testFactory.conversation_repository['handleConversationEvent'](message_delete_event).then(() => {
@@ -3354,12 +3420,12 @@ describe('ConversationRepository', () => {
       });
 
       it('should delete message and add delete message if user is not self', () => {
-        spyOn(testFactory.event_service, 'deleteEvent');
+        spyOnForTest(testFactory.event_service, 'deleteEvent').mockResolvedValue(1);
 
         const message_delete_event = createDeleteEvent(message_et.id, conversation_et.id);
         message_et.from = message_delete_event.from;
 
-        spyOn(testFactory.conversation_repository['userState'], 'self').and.returnValue(selfUser);
+        spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
 
         expect(conversation_et.getMessage(message_et.id)).toBeDefined();
         return testFactory.conversation_repository['handleConversationEvent'](message_delete_event).then(() => {
@@ -3370,14 +3436,14 @@ describe('ConversationRepository', () => {
       });
 
       it('should delete message and skip adding delete message for ephemeral messages', () => {
-        spyOn(testFactory.event_service, 'deleteEvent');
+        spyOnForTest(testFactory.event_service, 'deleteEvent').mockResolvedValue(1);
         const other_user_id = createUuid();
         message_et.from = other_user_id;
         message_et.ephemeral_expires(true);
 
         const message_delete_event = createDeleteEvent(message_et.id, conversation_et.id);
 
-        spyOn(testFactory.conversation_repository['userState'], 'self').and.returnValue(selfUser);
+        spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
 
         expect(conversation_et.getMessage(message_et.id)).toBeDefined();
         return testFactory.conversation_repository['handleConversationEvent'](message_delete_event).then(() => {
@@ -3400,7 +3466,7 @@ describe('ConversationRepository', () => {
           conversation_et.addMessage(messageToHideEt);
 
           messageId = messageToHideEt.id;
-          spyOn(testFactory.conversation_repository as any, 'onMessageHidden').and.callThrough();
+          spyOnForTest(testFactory.conversation_repository as any, 'onMessageHidden');
         });
       });
 
@@ -3430,7 +3496,7 @@ describe('ConversationRepository', () => {
       });
 
       it('should hide message if sender is self user', () => {
-        spyOn(testFactory.event_service, 'deleteEvent');
+        spyOnForTest(testFactory.event_service, 'deleteEvent').mockResolvedValue(1);
         const messageHiddenEvent: MessageHiddenEvent = {
           conversation: selfConversation.id,
           data: {
@@ -3446,7 +3512,7 @@ describe('ConversationRepository', () => {
 
         expect(conversation_et.getMessage(messageId)).toBeDefined();
 
-        spyOn(testFactory.conversation_repository['userState'], 'self').and.returnValue(selfUser);
+        spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
 
         return testFactory.conversation_repository['handleConversationEvent'](messageHiddenEvent).then(() => {
           expect(testFactory.conversation_repository['onMessageHidden']).toHaveBeenCalled();
@@ -3455,7 +3521,7 @@ describe('ConversationRepository', () => {
       });
 
       it('should not hide message if not send via self conversation', async () => {
-        spyOn(testFactory.event_service, 'deleteEvent');
+        spyOnForTest(testFactory.event_service, 'deleteEvent').mockResolvedValue(1);
         const messageHiddenEvent: MessageHiddenEvent = {
           conversation: createUuid(),
           data: {
@@ -3470,7 +3536,7 @@ describe('ConversationRepository', () => {
         };
 
         expect(conversation_et.getMessage(messageId)).toBeDefined();
-        spyOn(testFactory.conversation_repository['userState'], 'self').and.returnValue(selfUser);
+        spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
 
         await expect(
           testFactory.conversation_repository['handleConversationEvent'](messageHiddenEvent),
@@ -3490,10 +3556,14 @@ describe('ConversationRepository', () => {
         };
 
         const conversationEntity = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
-        spyOn(conversationEntity, 'removeMessageById');
+        spyOnForTest(conversationEntity, 'removeMessageById').mockImplementation(() => {
+          return undefined;
+        });
 
         const conversationRepository = testFactory.conversation_repository;
-        spyOn(conversationRepository['conversationState'], 'findConversation').and.returnValue(conversationEntity);
+        spyOnForTest(conversationRepository['conversationState'], 'findConversation').mockReturnValue(
+          conversationEntity,
+        );
 
         conversationRepository['deleteLocalMessageEntity']({oldObj: deletedMessagePayload} as any);
 
@@ -3523,14 +3593,14 @@ describe('ConversationRepository', () => {
     });
 
     it('does not return any conversation if team is marked for deletion', () => {
-      spyOn(conversationRepository['teamState'], 'isTeamDeleted').and.returnValue(false);
+      spyOnForTest(conversationRepository['teamState'], 'isTeamDeleted').mockReturnValue(false);
       conversationIds.forEach(conversationId => {
         expect(
           conversationRepository['conversationState'].findConversation({domain: '', id: conversationId}),
         ).toBeDefined();
       });
 
-      (conversationRepository['teamState'].isTeamDeleted as any).and.returnValue(true);
+      (conversationRepository['teamState'].isTeamDeleted as any).mockReturnValue(true);
       conversationIds.forEach(conversationId => {
         expect(
           conversationRepository['conversationState'].findConversation({domain: '', id: conversationId}),
@@ -3636,15 +3706,14 @@ describe('ConversationRepository', () => {
   describe('addMissingMember', () => {
     it('injects a member-join event if unknown user is detected', () => {
       const conversationId = createUuid();
-      const event = {conversation: conversationId, from: 'unknown-user-id'};
-      spyOn(testFactory.conversation_repository, 'getConversationById').and.returnValue(Promise.resolve({}));
-      spyOn(EventBuilder, 'buildMemberJoin').and.returnValue(event);
+      const conversationEntity = _generateConversation({id: {domain: '', id: conversationId}});
+      const sender = {domain: '', id: 'unknown-user-id'};
+      const event = EventBuilder.buildMemberJoin(conversationEntity, sender, [sender], 1);
+      spyOnForTest(EventBuilder, 'buildMemberJoin').mockReturnValue(event);
 
-      return testFactory.conversation_repository
-        .addMissingMember({id: conversationId} as Conversation, [{domain: '', id: 'unknown-user-id'}], 0)
-        .then(() => {
-          expect(testFactory.event_repository.injectEvent).toHaveBeenCalledWith(event, EventRepository.SOURCE.INJECTED);
-        });
+      return testFactory.conversation_repository.addMissingMember(conversationEntity, [sender], 0).then(() => {
+        expect(testFactory.event_repository.injectEvent).toHaveBeenCalledWith(event, EventRepository.SOURCE.INJECTED);
+      });
     });
   });
 
@@ -3653,9 +3722,9 @@ describe('ConversationRepository', () => {
       // given
       const selfUser = generateUser();
       const botUserId = generateUser();
-      spyOn(testFactory.conversation_repository['userState'], 'self').and.returnValue(selfUser);
-      spyOn(testFactory.conversation_repository['eventService'], 'updateEventSequentially').and.returnValue(
-        Promise.resolve(),
+      spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
+      spyOnForTest(testFactory.conversation_repository['eventService'], 'updateEventSequentially').mockReturnValue(
+        Promise.resolve(0),
       );
 
       const conversationEntity = _generateConversation({type: CONVERSATION_TYPE.GLOBAL_TEAM});
@@ -3697,9 +3766,9 @@ describe('ConversationRepository', () => {
     it('when the event is ButtonActionEvent from the self user, then marks the button as selected', async () => {
       // given
       const selfUser = generateUser();
-      spyOn(testFactory.conversation_repository['userState'], 'self').and.returnValue(selfUser);
-      spyOn(testFactory.conversation_repository['eventService'], 'updateEventSequentially').and.returnValue(
-        Promise.resolve(),
+      spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
+      spyOnForTest(testFactory.conversation_repository['eventService'], 'updateEventSequentially').mockReturnValue(
+        Promise.resolve(0),
       );
 
       const conversationEntity = _generateConversation({type: CONVERSATION_TYPE.GLOBAL_TEAM});
@@ -3740,7 +3809,7 @@ describe('ConversationRepository', () => {
       // given
       const selfUser = generateUser();
       const otherUser = generateUser();
-      spyOn(testFactory.conversation_repository['userState'], 'self').and.returnValue(selfUser);
+      spyOnForTest(testFactory.conversation_repository['userState'], 'self').mockReturnValue(selfUser);
       const conversationEntity = _generateConversation({type: CONVERSATION_TYPE.GLOBAL_TEAM});
 
       const buttonActionEvent: ButtonActionEvent = {
@@ -3827,7 +3896,7 @@ describe('ConversationRepository', () => {
       const activeGroup = _generateConversation();
       const conversationRepository = requireValueForTest(testFactory.conversation_repository);
 
-      jest.spyOn(requireValueForTest(testFactory.conversation_service), 'getConversationByIds').mockResolvedValue({
+      spyOnForTest(requireValueForTest(testFactory.conversation_service), 'getConversationByIds').mockResolvedValue({
         not_found: [inaccessibleGroup],
       });
       await conversationRepository['saveConversation'](inaccessibleGroup);
@@ -3895,13 +3964,13 @@ describe('ConversationRepository', () => {
       };
       const localConversations: any = [];
 
-      jest
-        .spyOn(conversationService, 'getAllConversations')
-        .mockResolvedValue(remoteConversations as unknown as RemoteConversations);
-      jest
-        .spyOn(conversationService, 'loadConversationStatesFromDb')
-        .mockResolvedValue(localConversations as unknown as ConversationDatabaseData[]);
-      jest.spyOn(conversationService, 'saveConversationsInDb').mockImplementation(data => {
+      spyOnForTest(conversationService, 'getAllConversations').mockResolvedValue(
+        remoteConversations as unknown as RemoteConversations,
+      );
+      spyOnForTest(conversationService, 'loadConversationStatesFromDb').mockResolvedValue(
+        localConversations as unknown as ConversationDatabaseData[],
+      );
+      spyOnForTest(conversationService, 'saveConversationsInDb').mockImplementation(data => {
         return Promise.resolve(data);
       });
 
@@ -3917,16 +3986,16 @@ describe('ConversationRepository', () => {
       let persistedConversations: ConversationRecord[] = [existingConversation.serialize()];
       const remoteConversations = {failed: [], found: []} as unknown as RemoteConversations;
       const [conversationRepository, {conversationService}] = buildConversationRepository(translateForTest, isEnabled);
-      jest.spyOn(conversationService, 'loadConversationStatesFromDb').mockImplementation(async () => {
+      spyOnForTest(conversationService, 'loadConversationStatesFromDb').mockImplementation(async () => {
         return persistedConversations as unknown as ConversationDatabaseData[];
       });
-      const saveConversations = jest
-        .spyOn(conversationService, 'saveConversationsInDb')
-        .mockImplementation(async conversations => {
+      const saveConversations = spyOnForTest(conversationService, 'saveConversationsInDb').mockImplementation(
+        async conversations => {
           persistedConversations = conversations;
 
           return conversations;
-        });
+        },
+      );
 
       const conversations = await conversationRepository['loadRemoteConversations'](remoteConversations, []);
       const conversation = requireValueForTest(conversations.at(0));
@@ -3941,9 +4010,9 @@ describe('ConversationRepository', () => {
       expect(saveConversations).toHaveBeenCalledTimes(isEnabled ? 0 : 1);
 
       const [reloadedRepository, reloadedDependencies] = buildConversationRepository(translateForTest, true);
-      jest
-        .spyOn(reloadedDependencies.conversationService, 'loadConversationStatesFromDb')
-        .mockResolvedValue(persistedConversations as unknown as ConversationDatabaseData[]);
+      spyOnForTest(reloadedDependencies.conversationService, 'loadConversationStatesFromDb').mockResolvedValue(
+        persistedConversations as unknown as ConversationDatabaseData[],
+      );
       const reloadedConversations = await reloadedRepository['loadRemoteConversations'](remoteConversations, []);
 
       expect(reloadedConversations.at(0)?.manualUnreadTimestamp()).toBe(expectedMarker);
@@ -3958,9 +4027,10 @@ describe('ConversationRepository', () => {
       conversation.last_read_timestamp(200);
       conversation.manualUnreadTimestamp(100);
       conversation.messages_unordered.push(firstUnreadMessage);
-      const loadPrecedingEvents = jest
-        .spyOn(conversationRepository['eventService'], 'loadPrecedingEvents')
-        .mockResolvedValue([]);
+      const loadPrecedingEvents = spyOnForTest(
+        conversationRepository['eventService'],
+        'loadPrecedingEvents',
+      ).mockResolvedValue([]);
 
       await conversationRepository['getUnreadEvents'](conversation);
 
@@ -3976,9 +4046,10 @@ describe('ConversationRepository', () => {
       firstUnreadMessage.timestamp(300);
       conversation.last_read_timestamp(200);
       conversation.messages_unordered.push(firstUnreadMessage);
-      const loadPrecedingEvents = jest
-        .spyOn(conversationRepository['eventService'], 'loadPrecedingEvents')
-        .mockResolvedValue([]);
+      const loadPrecedingEvents = spyOnForTest(
+        conversationRepository['eventService'],
+        'loadPrecedingEvents',
+      ).mockResolvedValue([]);
 
       await conversationRepository['getUnreadEvents'](conversation);
 
@@ -4016,9 +4087,10 @@ describe('ConversationRepository', () => {
           {id: otherUserId.id, qualified_id: otherUserId, conversation_role: 'wire_member', status: 0},
         ];
       }
-      const blacklist = jest
-        .spyOn(conversationRepository['conversationService'], 'blacklistConversation')
-        .mockResolvedValue(undefined);
+      const blacklist = spyOnForTest(
+        conversationRepository['conversationService'],
+        'blacklistConversation',
+      ).mockResolvedValue(undefined);
 
       const result = await conversationRepository['filterAbandonedProteus1to1Conversations'](
         {found: [legacy, canonical], failed: [], not_found: []},
@@ -4065,13 +4137,13 @@ describe('ConversationRepository', () => {
       };
       const localConversations: any = [];
 
-      jest
-        .spyOn(conversationService, 'getAllConversations')
-        .mockResolvedValue(remoteConversations as unknown as RemoteConversations);
-      jest
-        .spyOn(conversationService, 'loadConversationStatesFromDb')
-        .mockResolvedValue(localConversations as unknown as ConversationDatabaseData[]);
-      jest.spyOn(conversationService, 'saveConversationsInDb').mockImplementation(data => {
+      spyOnForTest(conversationService, 'getAllConversations').mockResolvedValue(
+        remoteConversations as unknown as RemoteConversations,
+      );
+      spyOnForTest(conversationService, 'loadConversationStatesFromDb').mockResolvedValue(
+        localConversations as unknown as ConversationDatabaseData[],
+      );
+      spyOnForTest(conversationService, 'saveConversationsInDb').mockImplementation(data => {
         return Promise.resolve(data);
       });
 
@@ -4112,13 +4184,13 @@ describe('ConversationRepository', () => {
       };
       const localConversations: any = [proteus1to1];
 
-      jest
-        .spyOn(conversationService, 'getAllConversations')
-        .mockResolvedValue(remoteConversations as unknown as RemoteConversations);
-      jest
-        .spyOn(conversationService, 'loadConversationStatesFromDb')
-        .mockResolvedValue(localConversations as unknown as ConversationDatabaseData[]);
-      jest.spyOn(conversationService, 'saveConversationsInDb').mockImplementation(data => {
+      spyOnForTest(conversationService, 'getAllConversations').mockResolvedValue(
+        remoteConversations as unknown as RemoteConversations,
+      );
+      spyOnForTest(conversationService, 'loadConversationStatesFromDb').mockResolvedValue(
+        localConversations as unknown as ConversationDatabaseData[],
+      );
+      spyOnForTest(conversationService, 'saveConversationsInDb').mockImplementation(data => {
         return Promise.resolve(data);
       });
 
@@ -4148,15 +4220,15 @@ describe('ConversationRepository', () => {
       };
       const localConversations: any = [connectionReq];
 
-      jest.spyOn(conversationService, 'deleteConversationFromDb');
-      jest.spyOn(conversationService, 'blacklistConversation');
-      jest
-        .spyOn(conversationService, 'getAllConversations')
-        .mockResolvedValue(remoteConversations as unknown as RemoteConversations);
-      jest
-        .spyOn(conversationService, 'loadConversationStatesFromDb')
-        .mockResolvedValue(localConversations as unknown as ConversationDatabaseData[]);
-      jest.spyOn(conversationService, 'saveConversationsInDb').mockImplementation(data => {
+      spyOnForTest(conversationService, 'deleteConversationFromDb');
+      spyOnForTest(conversationService, 'blacklistConversation');
+      spyOnForTest(conversationService, 'getAllConversations').mockResolvedValue(
+        remoteConversations as unknown as RemoteConversations,
+      );
+      spyOnForTest(conversationService, 'loadConversationStatesFromDb').mockResolvedValue(
+        localConversations as unknown as ConversationDatabaseData[],
+      );
+      spyOnForTest(conversationService, 'saveConversationsInDb').mockImplementation(data => {
         return Promise.resolve(data);
       });
 
@@ -4200,9 +4272,9 @@ describe('ConversationRepository', () => {
         ],
       };
 
-      jest
-        .spyOn(conversationService, 'getAllConversations')
-        .mockResolvedValue(remoteConversations as unknown as RemoteConversations);
+      spyOnForTest(conversationService, 'getAllConversations').mockResolvedValue(
+        remoteConversations as unknown as RemoteConversations,
+      );
 
       await conversationRepository.loadConversations([], []);
 
@@ -4242,10 +4314,10 @@ describe('ConversationRepository', () => {
         ],
       };
 
-      jest.replaceProperty(conversationState, 'missingConversations', missingConversations as any);
-      jest
-        .spyOn(conversationService, 'getConversationByIds')
-        .mockResolvedValue(remoteConversations as unknown as RemoteConversations);
+      conversationState.missingConversations = missingConversations;
+      spyOnForTest(conversationService, 'getConversationByIds').mockResolvedValue(
+        remoteConversations as unknown as RemoteConversations,
+      );
 
       expect(conversationState.missingConversations).toHaveLength(missingConversations.length);
 
@@ -4266,8 +4338,8 @@ describe('ConversationRepository', () => {
 
       conversation.participating_user_ets.push(unavailableUsers[0], unavailableUsers[1], unavailableUsers[2]);
 
-      const conversationRepo = await testFactory.exposeConversationActors();
-      spyOn(requireValueForTest(testFactory.user_repository), 'refreshUsers').and.callFake(() => {
+      const conversationRepo = await exposeConversationRepositoryForTest(testFactory);
+      spyOnForTest(requireValueForTest(testFactory.user_repository), 'refreshUsers').mockImplementation(() => {
         unavailableUsers.forEach(user => {
           user.id = createUuid();
           user.name(faker.person.fullName());
@@ -4298,7 +4370,7 @@ describe('ConversationRepository', () => {
       const [conversationRepo, {userRepository, fireAndForgetInvoker}] = buildConversationRepository(translateForTest);
       const fetchUpdates = Promise.withResolvers<Promise<User>[]>();
       const userUpdate = Promise.withResolvers<User>();
-      userRepository.refreshUsers = jest.fn().mockReturnValue(fetchUpdates.promise);
+      userRepository.refreshUsers = fnForTest().mockReturnValue(fetchUpdates.promise);
 
       const refresh = conversationRepo.refreshUnavailableParticipants(conversation);
 
@@ -4330,13 +4402,13 @@ describe('ConversationRepository', () => {
       conversation1.participating_user_ets.push(unavailableUsers1[0], unavailableUsers1[1], unavailableUsers1[2]);
       conversation2.participating_user_ets.push(unavailableUsers2[0], unavailableUsers2[1], unavailableUsers2[2]);
 
-      const conversationRepo = await testFactory.exposeConversationActors();
+      const conversationRepo = await exposeConversationRepositoryForTest(testFactory);
       requireValueForTest(testFactory.conversation_repository)['conversationState'].conversations([
         conversation1,
         conversation2,
       ]);
 
-      spyOn(requireValueForTest(testFactory.user_repository), 'refreshUsers').and.callFake(() => {
+      spyOnForTest(requireValueForTest(testFactory.user_repository), 'refreshUsers').mockImplementation(() => {
         unavailableUsers1.forEach(user => {
           user.id = createUuid();
           user.name(faker.person.fullName());
@@ -4376,7 +4448,7 @@ describe('ConversationRepository', () => {
       conversationState.conversations([conversation]);
       const firstUpdate = Promise.withResolvers<User>();
       const secondUpdate = Promise.withResolvers<User>();
-      userRepository.refreshUsers = jest.fn().mockResolvedValue([firstUpdate.promise, secondUpdate.promise]);
+      userRepository.refreshUsers = fnForTest().mockResolvedValue([firstUpdate.promise, secondUpdate.promise]);
 
       await conversationRepo['refreshAllConversationsUnavailableParticipants']();
 
@@ -4390,21 +4462,23 @@ describe('ConversationRepository', () => {
 
   describe('scheduleMissingUsersAndConversationsMetadataRefresh', () => {
     beforeAll(() => {
-      jest.useFakeTimers();
+      testTimerApi.useFakeTimers();
     });
 
     afterAll(() => {
-      jest.useRealTimers();
+      testTimerApi.useRealTimers();
     });
 
     it('should not call loadMissingConversations & refreshAllConversationsUnavailableParticipants for non federated envs', async () => {
-      const conversationRepo = await testFactory.exposeConversationActors();
+      const conversationRepo = await exposeConversationRepositoryForTest(testFactory);
 
-      spyOn(conversationRepo, 'loadMissingConversations').and.callThrough();
-      spyOn(
-        conversationRepo,
-        'refreshAllConversationsUnavailableParticipants' as keyof ConversationRepository,
-      ).and.callThrough();
+      spyOnForTest(conversationRepo, 'loadMissingConversations');
+      spyOnForTest(
+        conversationRepo as unknown as {
+          refreshAllConversationsUnavailableParticipants: () => Promise<void>;
+        },
+        'refreshAllConversationsUnavailableParticipants',
+      );
 
       expect(conversationRepo.loadMissingConversations).not.toHaveBeenCalled();
       expect(conversationRepo['refreshAllConversationsUnavailableParticipants']).not.toHaveBeenCalled();
@@ -4412,20 +4486,22 @@ describe('ConversationRepository', () => {
 
     it('should call loadMissingConversations & refreshAllConversationsUnavailableParticipants every 3 hours for federated envs', async () => {
       Object.defineProperty(container.resolve(Core).backendFeatures, 'isFederated', {
-        get: jest.fn(() => {
+        get: fnForTest(() => {
           return true;
         }),
         configurable: true,
       });
-      const conversationRepo = await testFactory.exposeConversationActors();
+      const conversationRepo = await exposeConversationRepositoryForTest(testFactory);
 
-      spyOn(conversationRepo, 'loadMissingConversations').and.callThrough();
-      spyOn(
-        conversationRepo,
-        'refreshAllConversationsUnavailableParticipants' as keyof ConversationRepository,
-      ).and.callThrough();
+      spyOnForTest(conversationRepo, 'loadMissingConversations');
+      spyOnForTest(
+        conversationRepo as unknown as {
+          refreshAllConversationsUnavailableParticipants: () => Promise<void>;
+        },
+        'refreshAllConversationsUnavailableParticipants',
+      );
 
-      jest.advanceTimersByTime(3600000 * 4);
+      testTimerApi.advanceTimersByTime(3600000 * 4);
 
       await Promise.resolve();
 
@@ -4438,15 +4514,15 @@ describe('ConversationRepository', () => {
     it('preserves receipt mode when another client starts migration', async () => {
       const conversation = _generateConversation({type: CONVERSATION_TYPE.REGULAR});
       conversation.receiptMode(RECEIPT_MODE.ON);
-      const repository = await testFactory.exposeConversationActors();
-      jest.spyOn(repository['conversationService'], 'saveConversationStateInDb').mockResolvedValue(conversation);
-      jest
-        .spyOn(repository['conversationService'], 'getConversationById')
-        .mockResolvedValue(generateAPIConversation({protocol: CONVERSATION_PROTOCOL.MIXED}));
+      const repository = await exposeConversationRepositoryForTest(testFactory);
+      spyOnForTest(repository['conversationService'], 'saveConversationStateInDb').mockResolvedValue(conversation);
+      spyOnForTest(repository['conversationService'], 'getConversationById').mockResolvedValue(
+        generateAPIConversation({protocol: CONVERSATION_PROTOCOL.MIXED}),
+      );
       const eventHandler = repository as unknown as {
         addEventToConversation: ConversationRepository['addEventToConversation'];
       };
-      jest.spyOn(eventHandler, 'addEventToConversation').mockResolvedValue({
+      spyOnForTest(eventHandler, 'addEventToConversation').mockResolvedValue({
         conversationEntity: conversation,
         messageEntity: new Message('protocol-update', undefined, translateForTest),
       });
@@ -4468,13 +4544,13 @@ describe('ConversationRepository', () => {
     ])('persists group receipt mode when refreshing protocol %s: %s', async (protocol, expectedMode) => {
       const conversation = _generateConversation({type: CONVERSATION_TYPE.REGULAR});
       conversation.receiptMode(RECEIPT_MODE.ON);
-      const repository = await testFactory.exposeConversationActors();
-      const save = jest
-        .spyOn(repository['conversationService'], 'saveConversationStateInDb')
-        .mockResolvedValue(conversation);
-      jest
-        .spyOn(repository['conversationService'], 'getConversationById')
-        .mockResolvedValue(generateAPIConversation({protocol, overwites: {receipt_mode: RECEIPT_MODE.ON}}));
+      const repository = await exposeConversationRepositoryForTest(testFactory);
+      const save = spyOnForTest(repository['conversationService'], 'saveConversationStateInDb').mockResolvedValue(
+        conversation,
+      );
+      spyOnForTest(repository['conversationService'], 'getConversationById').mockResolvedValue(
+        generateAPIConversation({protocol, overwites: {receipt_mode: RECEIPT_MODE.ON}}),
+      );
 
       const updated = await repository['refreshConversationProtocolProperties'](conversation);
 
@@ -4484,13 +4560,13 @@ describe('ConversationRepository', () => {
     });
 
     afterEach(() => {
-      jest.clearAllMocks();
+      clearAllMocks();
     });
 
     it('should update the protocol-related fields after protocol was updated to mixed and inject event', async () => {
       const conversation = _generateConversation({type: CONVERSATION_TYPE.REGULAR});
       conversation.receiptMode(RECEIPT_MODE.ON);
-      const conversationRepository = await testFactory.exposeConversationActors();
+      const conversationRepository = await exposeConversationRepositoryForTest(testFactory);
 
       const mockedProtocolUpdateEventResponse = {
         data: {
@@ -4504,12 +4580,12 @@ describe('ConversationRepository', () => {
         type: CONVERSATION_EVENT.PROTOCOL_UPDATE,
       } as ConversationProtocolUpdateEvent;
 
-      jest
-        .spyOn(conversationRepository['conversationService'], 'saveConversationStateInDb')
-        .mockResolvedValue({} as any);
-      jest
-        .spyOn(conversationRepository['conversationService'], 'updateConversationProtocol')
-        .mockResolvedValueOnce(mockedProtocolUpdateEventResponse);
+      spyOnForTest(conversationRepository['conversationService'], 'saveConversationStateInDb').mockResolvedValue(
+        {} as any,
+      );
+      spyOnForTest(conversationRepository['conversationService'], 'updateConversationProtocol').mockResolvedValueOnce(
+        mockedProtocolUpdateEventResponse,
+      );
 
       const newProtocol = CONVERSATION_PROTOCOL.MIXED;
       const newCipherSuite = 1;
@@ -4519,13 +4595,14 @@ describe('ConversationRepository', () => {
         overwites: {cipher_suite: newCipherSuite, epoch: newEpoch},
       });
 
-      jest
-        .spyOn(conversationRepository['conversationService'], 'getConversationById')
-        .mockResolvedValueOnce(mockedConversationResponse);
+      spyOnForTest(conversationRepository['conversationService'], 'getConversationById').mockResolvedValueOnce(
+        mockedConversationResponse,
+      );
 
-      const injectEventSpy = jest
-        .spyOn(conversationRepository['eventRepository'], 'injectEvent')
-        .mockResolvedValueOnce(undefined);
+      const injectEventSpy = spyOnForTest(
+        conversationRepository['eventRepository'],
+        'injectEvent',
+      ).mockResolvedValueOnce(undefined);
 
       const updatedConversation = await conversationRepository.updateConversationProtocol(
         conversation,
@@ -4544,11 +4621,10 @@ describe('ConversationRepository', () => {
     });
 
     it('should inject a system message if conversation protocol changed to mls during a call', async () => {
-      jest.useFakeTimers();
       const conversation = _generateConversation();
       const selfUser = generateUser();
       conversation.selfUser(selfUser);
-      const conversationRepository = await testFactory.exposeConversationActors();
+      const conversationRepository = await exposeConversationRepositoryForTest(testFactory);
       const newProtocol = CONVERSATION_PROTOCOL.MLS;
 
       const mockedProtocolUpdateEventResponse = {
@@ -4560,12 +4636,12 @@ describe('ConversationRepository', () => {
         type: CONVERSATION_EVENT.PROTOCOL_UPDATE,
       } as ConversationProtocolUpdateEvent;
 
-      jest
-        .spyOn(conversationRepository['conversationService'], 'saveConversationStateInDb')
-        .mockResolvedValue({} as any);
-      jest
-        .spyOn(conversationRepository['conversationService'], 'updateConversationProtocol')
-        .mockResolvedValueOnce(mockedProtocolUpdateEventResponse);
+      spyOnForTest(conversationRepository['conversationService'], 'saveConversationStateInDb').mockResolvedValue(
+        {} as any,
+      );
+      spyOnForTest(conversationRepository['conversationService'], 'updateConversationProtocol').mockResolvedValueOnce(
+        mockedProtocolUpdateEventResponse,
+      );
 
       const newCipherSuite = 1;
       const newEpoch = 2;
@@ -4573,14 +4649,14 @@ describe('ConversationRepository', () => {
         protocol: newProtocol,
         overwites: {cipher_suite: newCipherSuite, epoch: newEpoch},
       });
-      jest
-        .spyOn(conversationRepository['conversationService'], 'getConversationById')
-        .mockResolvedValueOnce(mockedConversationResponse);
+      spyOnForTest(conversationRepository['conversationService'], 'getConversationById').mockResolvedValueOnce(
+        mockedConversationResponse,
+      );
 
-      const injectEventMock = jest
-        .spyOn(conversationRepository['eventRepository'], 'injectEvent')
-        .mockImplementation(jest.fn());
-      jest.spyOn(conversationRepository['callingRepository'], 'findCall').mockReturnValue({
+      const injectEventMock = spyOnForTest(conversationRepository['eventRepository'], 'injectEvent').mockImplementation(
+        fnForTest(),
+      );
+      spyOnForTest(conversationRepository['callingRepository'], 'findCall').mockReturnValue({
         isActive: () => {
           return true;
         },
@@ -4595,11 +4671,10 @@ describe('ConversationRepository', () => {
     });
 
     it("should NOT inject a system message if conversation protocol changed to mls if we're not atively participating in a call", async () => {
-      jest.useFakeTimers();
       const conversation = _generateConversation();
       const selfUser = generateUser();
       conversation.selfUser(selfUser);
-      const conversationRepository = await testFactory.exposeConversationActors();
+      const conversationRepository = await exposeConversationRepositoryForTest(testFactory);
       const newProtocol = CONVERSATION_PROTOCOL.MLS;
 
       const mockedProtocolUpdateEventResponse = {
@@ -4611,12 +4686,12 @@ describe('ConversationRepository', () => {
         type: CONVERSATION_EVENT.PROTOCOL_UPDATE,
       } as ConversationProtocolUpdateEvent;
 
-      jest
-        .spyOn(conversationRepository['conversationService'], 'saveConversationStateInDb')
-        .mockResolvedValue({} as any);
-      jest
-        .spyOn(conversationRepository['conversationService'], 'updateConversationProtocol')
-        .mockResolvedValueOnce(mockedProtocolUpdateEventResponse);
+      spyOnForTest(conversationRepository['conversationService'], 'saveConversationStateInDb').mockResolvedValue(
+        {} as any,
+      );
+      spyOnForTest(conversationRepository['conversationService'], 'updateConversationProtocol').mockResolvedValueOnce(
+        mockedProtocolUpdateEventResponse,
+      );
 
       const newCipherSuite = 1;
       const newEpoch = 2;
@@ -4624,14 +4699,14 @@ describe('ConversationRepository', () => {
         protocol: newProtocol,
         overwites: {cipher_suite: newCipherSuite, epoch: newEpoch},
       });
-      jest
-        .spyOn(conversationRepository['conversationService'], 'getConversationById')
-        .mockResolvedValueOnce(mockedConversationResponse);
+      spyOnForTest(conversationRepository['conversationService'], 'getConversationById').mockResolvedValueOnce(
+        mockedConversationResponse,
+      );
 
-      const injectEventMock = jest
-        .spyOn(conversationRepository['eventRepository'], 'injectEvent')
-        .mockImplementation(jest.fn());
-      jest.spyOn(conversationRepository['callingRepository'], 'findCall').mockReturnValue({
+      const injectEventMock = spyOnForTest(conversationRepository['eventRepository'], 'injectEvent').mockImplementation(
+        fnForTest(),
+      );
+      spyOnForTest(conversationRepository['callingRepository'], 'findCall').mockReturnValue({
         isActive: () => {
           return false;
         },
@@ -4651,12 +4726,12 @@ describe('ConversationRepository', () => {
   describe('addUsers', () => {
     it('should add users to proteus conversation', async () => {
       const conversation = _generateConversation();
-      const conversationRepository = await testFactory.exposeConversationActors();
+      const conversationRepository = await exposeConversationRepositoryForTest(testFactory);
 
       const usersToAdd = [generateUser(), generateUser()];
 
       const coreConversationService = getCoreConversationServiceForTest();
-      spyOn(coreConversationService, 'addUsersToProteusConversation');
+      spyOnForTest(coreConversationService, 'addUsersToProteusConversation').mockResolvedValue({});
 
       await conversationRepository.addUsers(conversation, usersToAdd);
       expect(coreConversationService.addUsersToProteusConversation).toHaveBeenCalledWith({
@@ -4673,13 +4748,13 @@ describe('ConversationRepository', () => {
         protocol: CONVERSATION_PROTOCOL.MIXED,
         groupId: mockedGroupId,
       });
-      const conversationRepository = await testFactory.exposeConversationActors();
+      const conversationRepository = await exposeConversationRepositoryForTest(testFactory);
 
       const usersToAdd = [generateUser(), generateUser()];
 
       const coreConversationService = getCoreConversationServiceForTest();
-      jest.spyOn(coreConversationService, 'addUsersToMLSConversation');
-      jest.spyOn(coreConversationService, 'addUsersToProteusConversation').mockResolvedValueOnce({});
+      spyOnForTest(coreConversationService, 'addUsersToMLSConversation');
+      spyOnForTest(coreConversationService, 'addUsersToProteusConversation').mockResolvedValueOnce({});
 
       await conversationRepository.addUsers(conversation, usersToAdd);
       expect(coreConversationService.addUsersToProteusConversation).toHaveBeenCalledWith({
@@ -4700,12 +4775,14 @@ describe('ConversationRepository', () => {
     it('should add users to mls group of mls conversation', async () => {
       const mockedGroupId = `mockedGroupId`;
       const conversation = _generateConversation({protocol: CONVERSATION_PROTOCOL.MLS, groupId: mockedGroupId});
-      const conversationRepository = await testFactory.exposeConversationActors();
+      const conversationRepository = await exposeConversationRepositoryForTest(testFactory);
 
       const usersToAdd = [generateUser(), generateUser()];
 
       const coreConversationService = getCoreConversationServiceForTest();
-      spyOn(coreConversationService, 'addUsersToMLSConversation');
+      spyOnForTest(coreConversationService, 'addUsersToMLSConversation').mockResolvedValue({
+        conversation: generateAPIConversation({id: conversation.qualifiedId}),
+      });
 
       await conversationRepository.addUsers(conversation, usersToAdd);
       expect(coreConversationService.addUsersToMLSConversation).toHaveBeenCalledWith({
@@ -4722,7 +4799,7 @@ describe('ConversationRepository', () => {
     it.each([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MIXED])(
       'should remove member from %s conversation',
       async protocol => {
-        const conversationRepository = await testFactory.exposeConversationActors();
+        const conversationRepository = await exposeConversationRepositoryForTest(testFactory);
 
         const conversation = _generateConversation({protocol});
 
@@ -4736,7 +4813,7 @@ describe('ConversationRepository', () => {
 
         const coreConversationService = getCoreConversationServiceForTest();
 
-        jest.spyOn(conversationRepository['eventRepository'], 'injectEvent').mockImplementation(jest.fn());
+        spyOnForTest(conversationRepository['eventRepository'], 'injectEvent').mockImplementation(fnForTest());
 
         await conversationRepository.removeMembers(conversation, [user1.qualifiedId]);
 
@@ -4748,7 +4825,7 @@ describe('ConversationRepository', () => {
     );
 
     it('should remove member from mls conversation', async () => {
-      const conversationRepository = await testFactory.exposeConversationActors();
+      const conversationRepository = await exposeConversationRepositoryForTest(testFactory);
 
       const conversation = _generateConversation({protocol: CONVERSATION_PROTOCOL.MLS});
 
@@ -4762,14 +4839,14 @@ describe('ConversationRepository', () => {
 
       const coreConversationService = getCoreConversationServiceForTest();
 
-      jest
-        .spyOn(coreConversationService, 'removeUsersFromMLSConversation')
-        .mockResolvedValueOnce({} as BackendConversation);
-      jest.spyOn(conversationRepository['eventRepository'], 'injectEvent').mockImplementation(jest.fn());
+      spyOnForTest(coreConversationService, 'removeUsersFromMLSConversation').mockResolvedValueOnce(
+        {} as BackendConversation,
+      );
+      spyOnForTest(conversationRepository['eventRepository'], 'injectEvent').mockImplementation(fnForTest());
 
-      jest
-        .spyOn(coreConversationService, 'removeUsersFromMLSConversation')
-        .mockResolvedValueOnce({} as BackendConversation);
+      spyOnForTest(coreConversationService, 'removeUsersFromMLSConversation').mockResolvedValueOnce(
+        {} as BackendConversation,
+      );
       await conversationRepository.removeMembers(conversation, [user1.qualifiedId]);
 
       expect(coreConversationService.removeUsersFromMLSConversation).toHaveBeenCalledWith({
@@ -4782,26 +4859,26 @@ describe('ConversationRepository', () => {
 
   describe('fetchBackendConversationEntityById', () => {
     it('returns backend conversation entity on success', async () => {
-      const conversationRepository = await testFactory.exposeConversationActors();
+      const conversationRepository = await exposeConversationRepositoryForTest(testFactory);
       const qualifiedId = {id: 'test-id', domain: 'test-domain'};
       const backendConversation = generateAPIConversation({id: qualifiedId});
 
-      jest
-        .spyOn(conversationRepository['conversationService'], 'getConversationById')
-        .mockResolvedValueOnce(backendConversation);
+      spyOnForTest(conversationRepository['conversationService'], 'getConversationById').mockResolvedValueOnce(
+        backendConversation,
+      );
 
       const result = await conversationRepository.fetchBackendConversationEntityById(qualifiedId);
       expect(result).toBe(backendConversation);
     });
 
     it('throws and logs error when backend call fails', async () => {
-      const conversationRepository = await testFactory.exposeConversationActors();
+      const conversationRepository = await exposeConversationRepositoryForTest(testFactory);
       const qualifiedId = {id: 'test-id', domain: 'test-domain'};
       const error = new Error('Backend error');
 
-      jest.spyOn(conversationRepository['conversationService'], 'getConversationById').mockRejectedValueOnce(error);
+      spyOnForTest(conversationRepository['conversationService'], 'getConversationById').mockRejectedValueOnce(error);
 
-      const loggerSpy = jest.spyOn(conversationRepository['logger'], 'error').mockReturnValue(undefined);
+      const loggerSpy = spyOnForTest(conversationRepository['logger'], 'error').mockReturnValue(undefined);
 
       await expect(conversationRepository.fetchBackendConversationEntityById(qualifiedId)).rejects.toThrow(error);
       expect(loggerSpy).toHaveBeenCalledWith(expect.stringContaining('Failed to get conversation from backend'));
@@ -4827,12 +4904,12 @@ describe('leaveConversation', () => {
 
       conversation.participating_user_ets([generateUser(), generateUser()]);
 
-      const removeUserFromConversationSpy = jest.spyOn(
+      const removeUserFromConversationSpy = spyOnForTest(
         getConversationServiceFromCoreForTest(core),
         'removeUserFromConversation',
       );
 
-      const injectEventsSpy = jest.spyOn(eventRepository, 'injectEvents');
+      const injectEventsSpy = spyOnForTest(eventRepository, 'injectEvents');
 
       await conversationRepository.leaveConversation(conversation);
 
@@ -4853,9 +4930,9 @@ describe('deleteConversation', () => {
     teamState.team({id: teamId} as any);
     const conversation = _generateConversation({protocol: CONVERSATION_PROTOCOL.MLS});
 
-    const deleteConversationSpy = jest.spyOn(conversationService, 'deleteConversation');
-    const deleteConversationFromDbSpy = jest.spyOn(conversationService, 'deleteConversationFromDb');
-    const wipeMLSCapableConversationSpy = jest.spyOn(conversationService, 'wipeMLSCapableConversation');
+    const deleteConversationSpy = spyOnForTest(conversationService, 'deleteConversation');
+    const deleteConversationFromDbSpy = spyOnForTest(conversationService, 'deleteConversationFromDb');
+    const wipeMLSCapableConversationSpy = spyOnForTest(conversationService, 'wipeMLSCapableConversation');
 
     conversationState.conversations([conversation]);
     await conversationRepository.deleteConversation(conversation);
@@ -4872,18 +4949,18 @@ describe('deleteConversation', () => {
       buildConversationRepository(translateForTest);
     const teamId = createUuid();
 
-    jest.spyOn(conversationRepository['teamState'], 'team').mockReturnValue({id: teamId} as any);
+    spyOnForTest(conversationRepository['teamState'], 'team').mockReturnValue({id: teamId} as any);
 
     const conversation = _generateConversation({protocol: CONVERSATION_PROTOCOL.MLS});
 
-    const deleteConversationSpy = jest
-      .spyOn(conversationService, 'deleteConversation')
-      .mockRejectedValueOnce(new BackendError('Conversation not found', BackendErrorLabel.NO_CONVERSATION));
+    const deleteConversationSpy = spyOnForTest(conversationService, 'deleteConversation').mockRejectedValueOnce(
+      new BackendError('Conversation not found', BackendErrorLabel.NO_CONVERSATION),
+    );
 
-    const deleteConversationFromDbSpy = jest
-      .spyOn(conversationService, 'deleteConversationFromDb')
-      .mockReturnValue(undefined as any);
-    const wipeMLSCapableConversationSpy = jest.spyOn(conversationService, 'wipeMLSCapableConversation');
+    const deleteConversationFromDbSpy = spyOnForTest(conversationService, 'deleteConversationFromDb').mockReturnValue(
+      undefined as any,
+    );
+    const wipeMLSCapableConversationSpy = spyOnForTest(conversationService, 'wipeMLSCapableConversation');
 
     conversationState.conversations([conversation]);
     await conversationRepository.deleteConversation(conversation);
@@ -4909,7 +4986,7 @@ describe('Proteus session reset', () => {
       from: 'resetting-user',
       time: '2026-09-18T09:00:00.000Z',
     };
-    const addEvent = jest.spyOn(repository as any, 'addEventToConversation').mockResolvedValue({});
+    const addEvent = spyOnForTest(repository as any, 'addEventToConversation').mockResolvedValue({});
 
     await repository['reactToConversationEvent'](conversation, event, EventSource.WEBSOCKET);
 
@@ -4921,7 +4998,7 @@ describe('onMLSResetMessage', () => {
   beforeEach(unsubscribeConversationRepositoryEventsFromPreviousTest);
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    clearAllMocks();
   });
 
   it('should handle MLS reset message by updating groupId & epoch of the conversation and deleting the old groupId from core crypto', async () => {
@@ -4946,11 +5023,11 @@ describe('onMLSResetMessage', () => {
     };
 
     const coreConversationService = getConversationServiceFromCoreForTest(core);
-    spyOn(coreConversationService, 'wipeMLSConversation').and.returnValue(Promise.resolve(undefined));
-    spyOn(coreConversationService, 'mlsGroupExistsLocally').and.returnValue(Promise.resolve(false));
-    const addEventSpy = jest.spyOn(conversationRepository as any, 'addEventToConversation').mockResolvedValue({});
-    const updatePropertiesSpy = jest.spyOn(ConversationMapper, 'updateProperties');
-    const saveConversationStateInDbSpy = jest.spyOn(conversationService, 'saveConversationStateInDb');
+    spyOnForTest(coreConversationService, 'wipeMLSConversation').mockReturnValue(Promise.resolve(undefined));
+    spyOnForTest(coreConversationService, 'mlsGroupExistsLocally').mockReturnValue(Promise.resolve(false));
+    const addEventSpy = spyOnForTest(conversationRepository as any, 'addEventToConversation').mockResolvedValue({});
+    const updatePropertiesSpy = spyOnForTest(ConversationMapper, 'updateProperties');
+    const saveConversationStateInDbSpy = spyOnForTest(conversationService, 'saveConversationStateInDb');
 
     await (conversationRepository as any).onMLSResetMessage(conversation, mlsResetEvent);
 
@@ -4985,13 +5062,13 @@ describe('onMLSResetMessage', () => {
     };
 
     const coreConversationService = getConversationServiceFromCoreForTest(core);
-    spyOn(coreConversationService, 'wipeMLSConversation').and.returnValue(Promise.resolve(undefined));
-    spyOn(coreConversationService, 'mlsGroupExistsLocally').and.returnValue(Promise.resolve(true));
-    spyOn(getMlsServiceForTest(core), 'getEpoch').and.returnValue(Promise.resolve(5n));
+    spyOnForTest(coreConversationService, 'wipeMLSConversation').mockReturnValue(Promise.resolve(undefined));
+    spyOnForTest(coreConversationService, 'mlsGroupExistsLocally').mockReturnValue(Promise.resolve(true));
+    spyOnForTest(getMlsServiceForTest(core), 'getEpoch').mockReturnValue(Promise.resolve(5n));
 
-    const addEventSpy = jest.spyOn(conversationRepository as any, 'addEventToConversation').mockResolvedValue({});
-    const updatePropertiesSpy = jest.spyOn(ConversationMapper, 'updateProperties');
-    const saveConversationStateInDbSpy = jest.spyOn(conversationService, 'saveConversationStateInDb');
+    const addEventSpy = spyOnForTest(conversationRepository as any, 'addEventToConversation').mockResolvedValue({});
+    const updatePropertiesSpy = spyOnForTest(ConversationMapper, 'updateProperties');
+    const saveConversationStateInDbSpy = spyOnForTest(conversationService, 'saveConversationStateInDb');
 
     await (conversationRepository as any).onMLSResetMessage(conversation, mlsResetEvent);
 
@@ -5013,7 +5090,7 @@ describe('translation migration', () => {
       return `translated:${translationKey}`;
     }) as Translate;
     const [conversationRepository] = buildConversationRepository(translate);
-    const showModalSpy = jest.spyOn(PrimaryModal, 'show').mockImplementation(() => {
+    const showModalSpy = spyOnForTest(PrimaryModal, 'show').mockImplementation(() => {
       return undefined;
     });
 
@@ -5038,12 +5115,12 @@ describe('translation migration', () => {
       return `translated:${translationKey}`;
     }) as Translate;
     const [conversationRepository, {conversationService}] = buildConversationRepository(translate);
-    const showModalSpy = jest.spyOn(PrimaryModal, 'show').mockImplementation(() => {
+    const showModalSpy = spyOnForTest(PrimaryModal, 'show').mockImplementation(() => {
       return undefined;
     });
     const conversation = new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
 
-    conversationService.getConversationCode = jest.fn().mockRejectedValue(new Error('boom'));
+    conversationService.getConversationCode = fnForTest().mockRejectedValue(new Error('boom'));
 
     await conversationRepository.stateHandler.getAccessCode(conversation);
 
@@ -5056,3 +5133,6 @@ describe('translation migration', () => {
     expect(matchingCall).toBeDefined();
   });
 });
+
+// eslint-disable-next-line jest/require-top-level-describe -- Restore spies used by any suite in this file.
+afterEach(restoreAllMocks);
