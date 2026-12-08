@@ -17,7 +17,11 @@
  *
  */
 
-import {render, fireEvent, act, type RenderResult} from '@testing-library/react';
+import {restoreAllMocks, spyOn} from '@vitest/spy';
+
+import '../../../../../test/runnerFixtures/qualityFeedbackModal.mocks';
+
+import {render, cleanup, fireEvent, act, type RenderResult} from '@testing-library/react';
 import {amplify} from 'amplify';
 import {container} from 'tsyringe';
 
@@ -42,6 +46,7 @@ import {
 
 import {QualityFeedbackModal} from './qualityFeedbackModal';
 import {translateForTest} from '../../../util/test/translateForTest';
+import {registerCallCanvasContextForTest} from '../../../util/test/mock/callCanvas.mock';
 
 import {
   buildMediaDevicesHandler,
@@ -51,13 +56,8 @@ import {
   withTheme,
 } from '../../../auth/util/test/testUtil';
 
-jest.mock('../../../repositories/tracking/telemetry.helpers', () => {
-  return {
-    isTelemetryEnabledAtCurrentEnvironment: () => {
-      return true;
-    },
-  };
-});
+type FeedbackTestTimers = Pick<typeof jest, 'useFakeTimers' | 'useRealTimers' | 'runAllTimersAsync'>;
+const feedbackTestTimers = (globalThis as typeof globalThis & {readonly vi?: FeedbackTestTimers}).vi ?? jest;
 
 describe('QualityFeedbackModal', () => {
   afterAll(() => {
@@ -82,15 +82,43 @@ describe('QualityFeedbackModal', () => {
   let call: Call;
   const testFactory = new TestFactory();
   const user = new User('userId', 'domain', translateForTest);
+  let userState: UserState;
+  let originalSelfUser: User;
+  let originalQualityFeedback: string | null;
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    jest.spyOn(container.resolve(UserState), 'self').mockReturnValue(user);
+    feedbackTestTimers.useFakeTimers();
+    originalQualityFeedback = localStorage.getItem(CALL_QUALITY_FEEDBACK_KEY);
+    localStorage.removeItem(CALL_QUALITY_FEEDBACK_KEY);
+    originalSelfUser = userState.self();
+    userState.self(user);
   });
+
+  afterEach(async () => {
+    try {
+      await act(async () => {
+        await feedbackTestTimers.runAllTimersAsync();
+      });
+    } finally {
+      cleanup();
+      feedbackTestTimers.useRealTimers();
+      restoreAllMocks();
+      useCallAlertState.setState(useCallAlertState.getInitialState());
+      userState.self(originalSelfUser);
+      if (originalQualityFeedback === null) {
+        localStorage.removeItem(CALL_QUALITY_FEEDBACK_KEY);
+      } else {
+        localStorage.setItem(CALL_QUALITY_FEEDBACK_KEY, originalQualityFeedback);
+      }
+    }
+  });
+
+  registerCallCanvasContextForTest({beforeEach: beforeAll, afterEach: afterAll});
 
   beforeAll(() => {
     return testFactory.exposeCallingActors().then(injectedCallingRepository => {
       callingRepository = injectedCallingRepository;
+      userState = container.resolve(UserState);
       const conversation = createConversation();
       const selfParticipant = createSelfParticipant();
 
@@ -150,7 +178,7 @@ describe('QualityFeedbackModal', () => {
       useCallAlertState.getState().setConversationId(call.conversation.qualifiedId);
     });
 
-    jest.spyOn(amplify, 'publish').mockReturnValue({
+    spyOn(amplify, 'publish').mockReturnValue({
       eventKey: WebAppEvents.ANALYTICS.EVENT,
       type: EventName.CALLING.QUALITY_REVIEW,
       value: {
@@ -179,7 +207,7 @@ describe('QualityFeedbackModal', () => {
       useCallAlertState.getState().setConversationId(call.conversation.qualifiedId);
     });
 
-    jest.spyOn(amplify, 'publish').mockReturnValue({
+    spyOn(amplify, 'publish').mockReturnValue({
       eventKey: WebAppEvents.ANALYTICS.EVENT,
       type: EventName.CALLING.QUALITY_REVIEW,
       value: {
@@ -216,7 +244,7 @@ describe('QualityFeedbackModal', () => {
     act(() => {
       const storedQualityFeedbackState = localStorage.getItem(CALL_QUALITY_FEEDBACK_KEY);
       const storedData = JSON.parse(storedQualityFeedbackState ?? '{}');
-      expect(storedData['userId']).toBeUndefined();
+      expect(storedData['userId']).toBeNull();
     });
   });
 });

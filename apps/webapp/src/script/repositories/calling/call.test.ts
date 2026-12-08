@@ -17,6 +17,8 @@
  *
  */
 
+import {clearAllMocks, fn} from '@vitest/spy';
+
 import ko from 'knockout';
 
 import {CALL_TYPE, CONV_TYPE, Wcall} from '@wireapp/avs';
@@ -32,6 +34,7 @@ import {Participant} from './participant';
 
 import {TestFactory} from '../../../../test/helper/testFactory';
 import {translateForTest} from '../../util/test/translateForTest';
+import {registerCallCanvasContextForTest} from '../../util/test/mock/callCanvas.mock';
 
 const createSelfParticipant = (): Participant => {
   const selfUser = new User('', '', translateForTest);
@@ -63,11 +66,13 @@ const mediaDevices = {
 const buildMediaDevicesHandler = (): MediaDevicesHandler => {
   return {
     currentAvailableDeviceId: mediaDevices,
-    setOnMediaDevicesRefreshHandler: jest.fn(),
+    setOnMediaDevicesRefreshHandler: fn(),
   } as unknown as MediaDevicesHandler;
 };
 
 describe('Call', () => {
+  registerCallCanvasContextForTest({afterEach, beforeEach});
+
   afterAll(() => {
     testFactory.dispose();
   });
@@ -126,7 +131,7 @@ describe('Call', () => {
     callingRepository['callState'].calls([]);
     callingRepository['conversationState'].conversations([]);
     callingRepository.destroy();
-    jest.clearAllMocks();
+    clearAllMocks();
   });
 
   afterAll(() => {

@@ -16,7 +16,8 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-import {render} from '@testing-library/react';
+import {act, cleanup, render} from '@testing-library/react';
+import {fn} from '@vitest/spy';
 import {container} from 'tsyringe';
 
 import {CALL_TYPE, STATE as CALL_STATE} from '@wireapp/avs';
@@ -35,9 +36,14 @@ import {
 import type {MainViewModel} from '../../../viewModel/mainViewModel';
 import {buildMediaDevicesHandler} from '../../../auth/util/test/testUtil';
 import {translateForTest} from '../../../util/test/translateForTest';
+import {registerCallCanvasContextForTest} from '../../../util/test/mock/callCanvas.mock';
 import {createUuid} from '../../../util/uuid';
 
 import {MeetingCallingView} from './meetingCallingView';
+
+type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'runOnlyPendingTimersAsync' | 'useRealTimers'>;
+
+const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
 
 const createCall = (type: CONVERSATION_TYPE, groupConversationType?: GROUP_CONVERSATION_TYPE): Call => {
   const id = createUuid();
@@ -63,19 +69,21 @@ const createMainViewModel = (): MainViewModel => {
   return {
     calling: {
       callActions: {
-        answer: jest.fn(),
-        reject: jest.fn(),
+        answer: fn(),
+        reject: fn(),
       },
       callingRepository: {},
-      hasAccessToCamera: jest.fn(() => {
+      hasAccessToCamera: fn(() => {
         return true;
       }),
     },
-    content: {repositories: {properties: {getPreference: jest.fn()}}},
+    content: {repositories: {properties: {getPreference: fn()}}},
   } as unknown as MainViewModel;
 };
 
 describe('MeetingCallingView', () => {
+  registerCallCanvasContextForTest({afterEach, beforeEach});
+
   const callState = container.resolve(CallState);
   const mainViewModel = createMainViewModel();
   const rootProviderWrapper = createRootProviderWrapperForTest(
@@ -84,6 +92,22 @@ describe('MeetingCallingView', () => {
       translate: translateForTest,
     }),
   );
+
+  beforeEach(() => {
+    testTimerApi.useFakeTimers();
+  });
+
+  afterEach(async () => {
+    try {
+      cleanup();
+      callState.calls([]);
+      await act(async () => {
+        await testTimerApi.runOnlyPendingTimersAsync();
+      });
+    } finally {
+      testTimerApi.useRealTimers();
+    }
+  });
 
   it('renders incoming 1:1, group, and meeting calls', () => {
     const calls = [

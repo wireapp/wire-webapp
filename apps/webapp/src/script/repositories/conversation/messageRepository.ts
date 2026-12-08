@@ -147,7 +147,7 @@ export interface MessageSendingOptions {
 }
 
 type AddedMessageWaiter = {
-  readonly messagePromise: Promise<Message>;
+  readonly messagePromise: Promise<Message | undefined>;
   readonly dispose: () => void;
 };
 
@@ -337,26 +337,26 @@ export class MessageRepository {
   }
 
   private createAddedMessageWaiter(conversation: Conversation, messageId: string): AddedMessageWaiter {
-    let resolveMessage: ((messageEntity: Message) => void) | undefined;
+    let resolveMessage: ((messageEntity: Message | undefined) => void) | undefined;
     let isDisposed = false;
 
-    const messagePromise = new Promise<Message>((resolve): void => {
+    const messagePromise = new Promise<Message | undefined>((resolve): void => {
       resolveMessage = resolve;
     });
 
-    function dispose(): void {
+    function dispose(messageEntity?: Message): void {
       if (!isDisposed) {
         isDisposed = true;
         amplify.unsubscribe(WebAppEvents.CONVERSATION.MESSAGE.ADDED, onMessageAdded);
+        resolveMessage?.(messageEntity);
       }
     }
 
     function onMessageAdded(messageEntity: Message): void {
       const isMatchingMessage = messageEntity.id === messageId && messageEntity.conversation_id === conversation.id;
 
-      if (isMatchingMessage && !isUndefined(resolveMessage)) {
-        dispose();
-        resolveMessage(messageEntity);
+      if (isMatchingMessage) {
+        dispose(messageEntity);
       }
     }
 
@@ -377,7 +377,7 @@ export class MessageRepository {
 
       if (sendResult.state === MessageSendingState.OUTGOING_SENT) {
         const messageEntity = await addedMessageWaiter.messagePromise;
-        if (messageEntity.status() === StatusType.SENDING) {
+        if (messageEntity?.status() === StatusType.SENDING) {
           const updatedStatus = messageEntity.readReceipts().length > 0 ? StatusType.SEEN : StatusType.SENT;
           messageEntity.status(updatedStatus);
 

@@ -17,10 +17,13 @@
  *
  */
 
+import {fn} from '@vitest/spy';
+
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import {asyncNoop} from 'noop-esm';
 
 import {generateConversation} from '../../../../test/helper/conversationGenerator';
+import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
 import {translateForTest} from '../../util/test/translateForTest';
 import {TIME_IN_MILLIS} from '../../util/timeUtil';
 
@@ -53,15 +56,19 @@ type MigrationGateCase = {
   readonly migrationStatus: MLSMigrationStatus;
 };
 
-function createMigrationFlowDependencies(): MLSMigrationFlowDependencies {
+type MigrationFlowTestDependencies = MLSMigrationFlowDependencies & {
+  readonly registerTask: ReturnType<typeof fn<MLSMigrationFlowDependencies['registerTask']>>;
+};
+
+function createMigrationFlowDependencies(): MigrationFlowTestDependencies {
   return {
-    isMLSSupportedByEnvironment: jest.fn(async (): Promise<boolean> => {
+    isMLSSupportedByEnvironment: fn(async (): Promise<boolean> => {
       return true;
     }),
-    registerTask: jest.fn(asyncNoop),
-    initialiseMigrationOfProteusConversations: jest.fn(asyncNoop),
-    joinUnestablishedMixedConversations: jest.fn(asyncNoop),
-    finaliseMigrationOfMixedConversations: jest.fn(asyncNoop),
+    registerTask: fn<MLSMigrationFlowDependencies['registerTask']>(asyncNoop),
+    initialiseMigrationOfProteusConversations: fn(asyncNoop),
+    joinUnestablishedMixedConversations: fn(asyncNoop),
+    finaliseMigrationOfMixedConversations: fn(asyncNoop),
   };
 }
 
@@ -121,10 +128,10 @@ describe('initialiseMLSMigrationFlow', () => {
     const selfTeamGroupConversations = [ownTeamProteusConversation, ownTeamMixedConversation];
     const allGroupConversations = [...selfTeamGroupConversations, otherTeamMixedConversation, noTeamMixedConversation];
     const conversationRepository = {
-      getAllTeamGroupConversations: jest.fn(() => {
+      getAllTeamGroupConversations: fn(() => {
         return selfTeamGroupConversations;
       }),
-      getAllGroupConversations: jest.fn(() => {
+      getAllGroupConversations: fn(() => {
         return allGroupConversations;
       }),
     };
@@ -136,7 +143,7 @@ describe('initialiseMLSMigrationFlow', () => {
       getTeamMLSMigrationStatus: () => {
         return MLSMigrationStatus.ONGOING;
       },
-      refreshAllKnownUsers: jest.fn(asyncNoop),
+      refreshAllKnownUsers: fn(asyncNoop),
       dependencies,
     });
 
@@ -186,7 +193,7 @@ describe('initialiseMLSMigrationFlow', () => {
       getTeamMLSMigrationStatus: () => {
         return MLSMigrationStatus.ONGOING;
       },
-      refreshAllKnownUsers: jest.fn(asyncNoop),
+      refreshAllKnownUsers: fn(asyncNoop),
       dependencies,
     });
 
@@ -204,7 +211,7 @@ describe('initialiseMLSMigrationFlow', () => {
     );
 
     activeMixedConversation.status(ConversationStatus.PAST_MEMBER);
-    const [{task}] = jest.mocked(dependencies.registerTask).mock.calls[0];
+    const [{task}] = requireValueForTest(dependencies.registerTask.mock.calls.at(0));
     await task();
 
     expect(dependencies.initialiseMigrationOfProteusConversations).toHaveBeenLastCalledWith(
@@ -227,10 +234,10 @@ describe('initialiseMLSMigrationFlow', () => {
     const otherTeamMixedConversation = createGroupConversation('other-team', CONVERSATION_PROTOCOL.MIXED);
     const allGroupConversations = [otherTeamMixedConversation];
     const conversationRepository = {
-      getAllTeamGroupConversations: jest.fn(() => {
+      getAllTeamGroupConversations: fn(() => {
         return [];
       }),
-      getAllGroupConversations: jest.fn(() => {
+      getAllGroupConversations: fn(() => {
         return allGroupConversations;
       }),
     };
@@ -242,7 +249,7 @@ describe('initialiseMLSMigrationFlow', () => {
       getTeamMLSMigrationStatus: () => {
         return MLSMigrationStatus.ONGOING;
       },
-      refreshAllKnownUsers: jest.fn(asyncNoop),
+      refreshAllKnownUsers: fn(asyncNoop),
       dependencies,
     });
 
@@ -260,16 +267,16 @@ describe('initialiseMLSMigrationFlow', () => {
     async gate => {
       const {selfUser, environmentSupportsMLS, migrationStatus} = gate;
       const conversationRepository = {
-        getAllTeamGroupConversations: jest.fn(() => {
+        getAllTeamGroupConversations: fn(() => {
           return [];
         }),
-        getAllGroupConversations: jest.fn(() => {
+        getAllGroupConversations: fn(() => {
           return [];
         }),
       };
       const dependencies: MLSMigrationFlowDependencies = {
         ...createMigrationFlowDependencies(),
-        isMLSSupportedByEnvironment: jest.fn(async (): Promise<boolean> => {
+        isMLSSupportedByEnvironment: fn(async (): Promise<boolean> => {
           return environmentSupportsMLS;
         }),
       };
@@ -280,7 +287,7 @@ describe('initialiseMLSMigrationFlow', () => {
         getTeamMLSMigrationStatus: () => {
           return migrationStatus;
         },
-        refreshAllKnownUsers: jest.fn(asyncNoop),
+        refreshAllKnownUsers: fn(asyncNoop),
         dependencies,
       });
 

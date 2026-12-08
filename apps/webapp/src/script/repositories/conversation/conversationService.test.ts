@@ -17,6 +17,8 @@
  *
  */
 
+import {fn, type Mock} from '@vitest/spy';
+
 import type {Conversation as BackendConversation} from '../../apiClient/conversation/conversation';
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';
 
@@ -32,6 +34,10 @@ import type {Core} from '../../service/coreSingleton';
 import {ConversationService} from './conversationService';
 
 type EventServiceLike = Pick<EventService, 'loadEventsWithCategory'>;
+type GetConversation = APIClient['api']['conversation']['getConversation'];
+type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'advanceTimersByTime' | 'useRealTimers'>;
+
+const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
 
 describe('ConversationService', () => {
   describe('searchInConversation', () => {
@@ -51,7 +57,7 @@ describe('ConversationService', () => {
     }
 
     afterEach(() => {
-      jest.useRealTimers();
+      testTimerApi.useRealTimers();
     });
 
     it('matches multipart message text content', async () => {
@@ -68,12 +74,9 @@ describe('ConversationService', () => {
         ephemeral_expires: false,
       };
 
-      const loadEventsWithCategory = jest
-        .fn<
-          ReturnType<EventServiceLike['loadEventsWithCategory']>,
-          Parameters<EventServiceLike['loadEventsWithCategory']>
-        >()
-        .mockResolvedValue([multipartEvent]);
+      const loadEventsWithCategory = fn<EventServiceLike['loadEventsWithCategory']>().mockResolvedValue([
+        multipartEvent,
+      ]);
       const eventService: EventServiceLike = {loadEventsWithCategory};
 
       const conversationService = new ConversationService(
@@ -97,7 +100,7 @@ describe('ConversationService', () => {
       const {content, matchesLegacyText} = options;
       const event = createMessageEvent('legacy-text-event', '', {data: {content, message: 'legacy caption'}});
       const eventService: EventServiceLike = {
-        loadEventsWithCategory: jest.fn().mockResolvedValue([event]),
+        loadEventsWithCategory: fn<EventServiceLike['loadEventsWithCategory']>().mockResolvedValue([event]),
       };
       const conversationService = new ConversationService(
         eventService,
@@ -125,12 +128,9 @@ describe('ConversationService', () => {
         ephemeral_expires: false,
       } as unknown as EventRecord;
 
-      const loadEventsWithCategory = jest
-        .fn<
-          ReturnType<EventServiceLike['loadEventsWithCategory']>,
-          Parameters<EventServiceLike['loadEventsWithCategory']>
-        >()
-        .mockResolvedValue([compositeEvent]);
+      const loadEventsWithCategory = fn<EventServiceLike['loadEventsWithCategory']>().mockResolvedValue([
+        compositeEvent,
+      ]);
       const eventService: EventServiceLike = {loadEventsWithCategory};
 
       const conversationService = new ConversationService(
@@ -169,12 +169,7 @@ describe('ConversationService', () => {
         },
       ] as unknown as EventRecord[];
 
-      const loadEventsWithCategory = jest
-        .fn<
-          ReturnType<EventServiceLike['loadEventsWithCategory']>,
-          Parameters<EventServiceLike['loadEventsWithCategory']>
-        >()
-        .mockResolvedValue(matchingEvents);
+      const loadEventsWithCategory = fn<EventServiceLike['loadEventsWithCategory']>().mockResolvedValue(matchingEvents);
       const eventService: EventServiceLike = {loadEventsWithCategory};
 
       const conversationService = new ConversationService(
@@ -191,12 +186,10 @@ describe('ConversationService', () => {
       const expiredEvent = createMessageEvent('expired-event-id', 'term', {ephemeral_expires: true});
       const matchingEvent = createMessageEvent('matching-event-id', 'term');
 
-      const loadEventsWithCategory = jest
-        .fn<
-          ReturnType<EventServiceLike['loadEventsWithCategory']>,
-          Parameters<EventServiceLike['loadEventsWithCategory']>
-        >()
-        .mockResolvedValue([expiredEvent, matchingEvent]);
+      const loadEventsWithCategory = fn<EventServiceLike['loadEventsWithCategory']>().mockResolvedValue([
+        expiredEvent,
+        matchingEvent,
+      ]);
       const eventService: EventServiceLike = {loadEventsWithCategory};
 
       const conversationService = new ConversationService(
@@ -210,12 +203,9 @@ describe('ConversationService', () => {
     });
 
     it('returns no results for whitespace-only queries without loading events', async () => {
-      const loadEventsWithCategory = jest
-        .fn<
-          ReturnType<EventServiceLike['loadEventsWithCategory']>,
-          Parameters<EventServiceLike['loadEventsWithCategory']>
-        >()
-        .mockResolvedValue([createMessageEvent('matching-event-id', 'term')]);
+      const loadEventsWithCategory = fn<EventServiceLike['loadEventsWithCategory']>().mockResolvedValue([
+        createMessageEvent('matching-event-id', 'term'),
+      ]);
       const eventService: EventServiceLike = {loadEventsWithCategory};
 
       const conversationService = new ConversationService(
@@ -230,16 +220,11 @@ describe('ConversationService', () => {
     });
 
     it('stops aborted searches at a batch boundary', async () => {
-      jest.useFakeTimers();
+      testTimerApi.useFakeTimers();
       const events = new Array(501).fill(null).map((_, index) => {
         return createMessageEvent(`event-id-${index}`, 'term');
       });
-      const loadEventsWithCategory = jest
-        .fn<
-          ReturnType<EventServiceLike['loadEventsWithCategory']>,
-          Parameters<EventServiceLike['loadEventsWithCategory']>
-        >()
-        .mockResolvedValue(events);
+      const loadEventsWithCategory = fn<EventServiceLike['loadEventsWithCategory']>().mockResolvedValue(events);
       const eventService: EventServiceLike = {loadEventsWithCategory};
       const abortController = new AbortController();
 
@@ -254,7 +239,7 @@ describe('ConversationService', () => {
       await Promise.resolve();
 
       abortController.abort();
-      jest.advanceTimersByTime(0);
+      testTimerApi.advanceTimersByTime(0);
 
       await expect(searchPromise).rejects.toMatchObject({name: 'AbortError'});
     });
@@ -263,7 +248,7 @@ describe('ConversationService', () => {
   describe('getSafeConversationById', () => {
     const conversationId: QualifiedId = {id: 'conv-id', domain: 'wire.com'};
 
-    const makeService = (getConversation: jest.Mock): ConversationService => {
+    const makeService = (getConversation: Mock<GetConversation>): ConversationService => {
       const apiClient = {
         api: {conversation: {getConversation}},
       } as unknown as APIClient;
@@ -277,7 +262,7 @@ describe('ConversationService', () => {
 
     it('resolves to Ok carrying the backend response when the fetch succeeds', async () => {
       const conversation = {epoch: 3} as unknown as BackendConversation;
-      const getConversation = jest.fn().mockResolvedValue(conversation);
+      const getConversation = fn<GetConversation>().mockResolvedValue(conversation);
       const service = makeService(getConversation);
 
       const task = service.getSafeConversationById(conversationId);
@@ -299,7 +284,7 @@ describe('ConversationService', () => {
 
     it('resolves to Err carrying the original error when the fetch rejects', async () => {
       const error = new Error('network');
-      const getConversation = jest.fn().mockRejectedValue(error);
+      const getConversation = fn<GetConversation>().mockRejectedValue(error);
       const service = makeService(getConversation);
 
       const settled = await service.getSafeConversationById(conversationId);
@@ -318,7 +303,7 @@ describe('ConversationService', () => {
     });
 
     it('does not throw on rejection (the failure stays in the data model)', async () => {
-      const getConversation = jest.fn().mockRejectedValue(new Error('boom'));
+      const getConversation = fn<GetConversation>().mockRejectedValue(new Error('boom'));
       const service = makeService(getConversation);
 
       await expect(service.getSafeConversationById(conversationId)).resolves.toBeDefined();

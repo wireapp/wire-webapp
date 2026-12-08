@@ -19,15 +19,17 @@
 
 import {render, waitFor} from '@testing-library/react';
 
+import {fn} from '@vitest/spy';
+
 import {AVATAR_SIZE} from './avatar';
 import {AssetRemoteData} from '../../repositories/assets/assetRemoteData';
 import {AssetRepository} from '../../repositories/assets/assetRepository';
-import {User} from '../../repositories/entity/user/user';
 import {viewportObserver} from '../../util/dom/viewportObserver';
 import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 
 import {AvatarImage} from './avatarImage';
-import {translateForTest} from '../../util/test/translateForTest';
+
+const avatarAlt = 'Participant avatar';
 
 describe('AvatarImage', () => {
   let originalTrackElement: typeof viewportObserver.trackElement;
@@ -42,28 +44,24 @@ describe('AvatarImage', () => {
 
   afterEach(() => {
     viewportObserver.trackElement = originalTrackElement;
-    jest.resetAllMocks();
   });
 
   it('fetches full avatar image for large avatars', async () => {
     const assetRepoSpy = {
-      getObjectUrl: jasmine.createSpy().and.returnValue(Promise.resolve()),
+      getObjectUrl: fn().mockReturnValue(Promise.resolve()),
     };
     const assetRepo = assetRepoSpy as unknown as AssetRepository;
-    const participant = new User('id', '', translateForTest);
     const resource = {
       downloadProgress: 0,
     } as AssetRemoteData;
-    participant.mediumPictureResource(resource);
-
     const props = {
       assetRepository: assetRepo,
-      avatarAlt: participant.name(),
+      avatarAlt,
       avatarSize: AVATAR_SIZE.LARGE,
       fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
       devicePixelRatio: 2,
-      mediumPicture: participant.mediumPictureResource(),
-      previewPicture: participant.previewPictureResource(),
+      mediumPicture: resource,
+      previewPicture: undefined,
     };
 
     render(<AvatarImage {...props} />);
@@ -75,23 +73,20 @@ describe('AvatarImage', () => {
 
   it('fetches preview avatar image for low pixel ratio devices', async () => {
     const assetRepoSpy = {
-      getObjectUrl: jasmine.createSpy().and.returnValue(Promise.resolve()),
+      getObjectUrl: fn().mockReturnValue(Promise.resolve()),
     };
     const assetRepo = assetRepoSpy as unknown as AssetRepository;
-    const participant = new User('id', '', translateForTest);
     const resource = {
       downloadProgress: 0,
     } as AssetRemoteData;
-    participant.previewPictureResource(resource);
-
     const props = {
       assetRepository: assetRepo,
-      avatarAlt: participant.name(),
+      avatarAlt,
       avatarSize: AVATAR_SIZE.LARGE,
       fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
       devicePixelRatio: 1,
-      mediumPicture: participant.mediumPictureResource(),
-      previewPicture: participant.previewPictureResource(),
+      mediumPicture: undefined,
+      previewPicture: resource,
     };
 
     render(<AvatarImage {...props} />);
@@ -103,45 +98,42 @@ describe('AvatarImage', () => {
 
   it('fetches preview avatar image for small avatars', async () => {
     const assetRepoSpy = {
-      getObjectUrl: jasmine.createSpy().and.returnValue(Promise.resolve()),
+      getObjectUrl: fn().mockReturnValue(Promise.resolve()),
     };
     const assetRepo = assetRepoSpy as unknown as AssetRepository;
-    const participant = new User('id', '', translateForTest);
-    participant.previewPictureResource({
+    const resource = {
       downloadProgress: 0,
-    } as AssetRemoteData);
+    } as AssetRemoteData;
 
     const props = {
       assetRepository: assetRepo,
-      avatarAlt: participant.name(),
+      avatarAlt,
       avatarSize: AVATAR_SIZE.SMALL,
       fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
       devicePixelRatio: 2,
-      mediumPicture: participant.mediumPictureResource(),
-      previewPicture: participant.previewPictureResource(),
+      mediumPicture: undefined,
+      previewPicture: resource,
     };
 
     render(<AvatarImage {...props} />);
 
     await waitFor(() => {
-      return expect(assetRepoSpy.getObjectUrl).toHaveBeenCalledWith(participant.previewPictureResource());
+      return expect(assetRepoSpy.getObjectUrl).toHaveBeenCalledWith(resource);
     });
   });
 
   it('does not try to fetch non-existent avatar', async () => {
     const assetRepoSpy = {
-      getObjectUrl: jasmine.createSpy().and.returnValue(Promise.resolve()),
+      getObjectUrl: fn().mockReturnValue(Promise.resolve()),
     };
     const assetRepo = assetRepoSpy as unknown as AssetRepository;
-    const participant = new User('id', '', translateForTest);
-
     const props = {
       assetRepository: assetRepo,
-      avatarAlt: participant.name(),
+      avatarAlt,
       avatarSize: AVATAR_SIZE.LARGE,
       fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
-      mediumPicture: participant.mediumPictureResource(),
-      previewPicture: participant.previewPictureResource(),
+      mediumPicture: undefined,
+      previewPicture: undefined,
     };
 
     render(<AvatarImage {...props} />);
@@ -154,23 +146,20 @@ describe('AvatarImage', () => {
   it('clears a previously loaded avatar when the picture resource is removed', async () => {
     const avatarUrl = 'blob:avatar-image';
     const assetRepoSpy = {
-      getObjectUrl: jasmine.createSpy().and.returnValue(Promise.resolve(avatarUrl)),
+      getObjectUrl: fn().mockReturnValue(Promise.resolve(avatarUrl)),
     };
     const assetRepo = assetRepoSpy as unknown as AssetRepository;
-    const participant = new User('id', '', translateForTest);
     const resource = {
       downloadProgress: 0,
     } as AssetRemoteData;
-    participant.previewPictureResource(resource);
-
     const {rerender} = render(
       <AvatarImage
         assetRepository={assetRepo}
-        avatarAlt={participant.name()}
+        avatarAlt={avatarAlt}
         avatarSize={AVATAR_SIZE.SMALL}
         fireAndForgetInvoker={createExecutingFireAndForgetInvokerForTest()}
-        mediumPicture={participant.mediumPictureResource()}
-        previewPicture={participant.previewPictureResource()}
+        mediumPicture={undefined}
+        previewPicture={resource}
       />,
     );
 
@@ -181,7 +170,7 @@ describe('AvatarImage', () => {
     rerender(
       <AvatarImage
         assetRepository={assetRepo}
-        avatarAlt={participant.name()}
+        avatarAlt={avatarAlt}
         avatarSize={AVATAR_SIZE.SMALL}
         fireAndForgetInvoker={createExecutingFireAndForgetInvokerForTest()}
         mediumPicture={undefined}

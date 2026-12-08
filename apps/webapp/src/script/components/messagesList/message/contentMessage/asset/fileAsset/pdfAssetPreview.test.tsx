@@ -17,9 +17,10 @@
  *
  */
 
+import {clearAllMocks, fn as fnForTest, restoreAllMocks, type Mock} from '@vitest/spy';
 import {useMemo, useState, type FunctionComponent, type ReactElement} from 'react';
 
-import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react';
+import {act, cleanup, fireEvent, render, screen, waitFor, within} from '@testing-library/react';
 import {noop} from 'noop-esm';
 import {container} from 'tsyringe';
 
@@ -94,6 +95,9 @@ const PreviewHarness: FunctionComponent<PreviewHarnessProps> = ({
 };
 
 describe('PdfAssetPreview', () => {
+  const originalCreateObjectUrlDescriptor = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+  const originalRevokeObjectUrlDescriptor = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL');
+
   const makeResource = (assetKey: string): AssetRemoteData => {
     return new AssetRemoteData({
       assetKey,
@@ -104,29 +108,42 @@ describe('PdfAssetPreview', () => {
   };
 
   function enterViewport(): void {
-    const [callback] = requireValueForTest((IntersectionObserver as jest.Mock).mock.calls.at(-1));
+    const [callback] = requireValueForTest((IntersectionObserver as Mock).mock.calls.at(-1));
     act(() => {
       return callback([{isIntersecting: true} as IntersectionObserverEntry], {} as IntersectionObserver);
     });
   }
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    URL.revokeObjectURL = jest.fn();
-    jest
-      .spyOn(URL, 'createObjectURL')
-      .mockReset()
-      .mockReturnValueOnce('blob:thumbnail')
-      .mockReturnValueOnce('blob:pdf');
+    clearAllMocks();
+    (IntersectionObserver as Mock).mockClear();
+    const createObjectUrl = fnForTest();
+    URL.createObjectURL = createObjectUrl;
+    URL.revokeObjectURL = fnForTest();
+    createObjectUrl.mockReturnValueOnce('blob:thumbnail').mockReturnValueOnce('blob:pdf');
   });
 
   afterEach(() => {
+    cleanup();
     container.reset();
+    restoreAllMocks();
+
+    if (originalCreateObjectUrlDescriptor === undefined) {
+      Reflect.deleteProperty(URL, 'createObjectURL');
+    } else {
+      Object.defineProperty(URL, 'createObjectURL', originalCreateObjectUrlDescriptor);
+    }
+
+    if (originalRevokeObjectUrlDescriptor === undefined) {
+      Reflect.deleteProperty(URL, 'revokeObjectURL');
+    } else {
+      Object.defineProperty(URL, 'revokeObjectURL', originalRevokeObjectUrlDescriptor);
+    }
   });
 
   it('resolves the registered dialog renderer when no viewer adapter is injected', async () => {
     container.registerInstance(ChatPdfModalToken, PdfModalTestStub);
-    const loadAsset = jest.fn().mockResolvedValueOnce(png).mockResolvedValueOnce(pdf);
+    const loadAsset = fnForTest().mockResolvedValueOnce(png).mockResolvedValueOnce(pdf);
     const wrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
         translate: translateForTest,
@@ -159,7 +176,7 @@ describe('PdfAssetPreview', () => {
     const pendingPdf = new Promise<Blob | undefined>(resolve => {
       resolvePdf = resolve;
     });
-    const loadAsset = jest.fn().mockResolvedValueOnce(png).mockReturnValue(pendingPdf);
+    const loadAsset = fnForTest().mockResolvedValueOnce(png).mockReturnValue(pendingPdf);
     const wrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
         translate: translateForTest,
@@ -198,8 +215,8 @@ describe('PdfAssetPreview', () => {
   it('loads the encrypted thumbnail lazily and passes the decrypted original to the viewer adapter', async () => {
     const thumbnailResource = makeResource('thumbnail');
     const originalResource = makeResource('original');
-    const onDownload = jest.fn().mockResolvedValue(undefined);
-    const loadAsset = jest.fn().mockResolvedValueOnce(png).mockResolvedValueOnce(pdf);
+    const onDownload = fnForTest().mockResolvedValue(undefined);
+    const loadAsset = fnForTest().mockResolvedValueOnce(png).mockResolvedValueOnce(pdf);
     render(
       <PreviewHarness
         thumbnailResource={thumbnailResource}
@@ -246,13 +263,13 @@ describe('PdfAssetPreview', () => {
     let resolveFirstPdf: (blob: Blob) => void = noop;
     let firstPdfResource: AssetRemoteData | undefined;
     let pdfLoadCount = 0;
-    const loadAsset = jest.fn((resource: AssetRemoteData) => {
+    const loadAsset = fnForTest((resource: AssetRemoteData) => {
       if (resource.urlData.assetKey === 'thumbnail') {
         return Promise.resolve(png);
       }
 
       pdfLoadCount += 1;
-      resource.cancelDownload = jest.fn();
+      resource.cancelDownload = fnForTest();
       if (pdfLoadCount === 1) {
         firstPdfResource = resource;
         return new Promise<Blob>(resolve => {
@@ -295,7 +312,7 @@ describe('PdfAssetPreview', () => {
   });
 
   it('reuses the loaded PDF and thumbnail after closing and reopening the modal', async () => {
-    const loadAsset = jest.fn().mockResolvedValueOnce(png).mockResolvedValueOnce(pdf);
+    const loadAsset = fnForTest().mockResolvedValueOnce(png).mockResolvedValueOnce(pdf);
     render(
       <PreviewHarness
         thumbnailResource={makeResource('thumbnail')}
@@ -327,13 +344,13 @@ describe('PdfAssetPreview', () => {
     const thumbnailResource = makeResource('thumbnail');
     const firstOriginalResource = makeResource('original-one');
     const secondOriginalResource = makeResource('original-two');
-    jest
-      .spyOn(URL, 'createObjectURL')
-      .mockReset()
+    const createObjectUrl = fnForTest();
+    URL.createObjectURL = createObjectUrl;
+    createObjectUrl
       .mockReturnValueOnce('blob:thumbnail')
       .mockReturnValueOnce('blob:pdf-old')
       .mockReturnValueOnce('blob:pdf-new');
-    const loadAsset = jest.fn().mockResolvedValueOnce(png).mockResolvedValueOnce(pdf).mockResolvedValueOnce(pdf);
+    const loadAsset = fnForTest().mockResolvedValueOnce(png).mockResolvedValueOnce(pdf).mockResolvedValueOnce(pdf);
     const preview = (originalResource: AssetRemoteData): ReactElement => {
       return (
         <PreviewHarness
@@ -373,7 +390,7 @@ describe('PdfAssetPreview', () => {
     const bytes = new Uint8Array(Math.max(offset + pdfHeaderBytes.length, pdfHeaderBytes.length)).fill(0x20);
     bytes.set(pdfHeaderBytes, offset);
     const originalPdf = new Blob([bytes], {type: 'application/octet-stream'});
-    const loadAsset = jest.fn().mockResolvedValueOnce(png).mockResolvedValueOnce(originalPdf);
+    const loadAsset = fnForTest().mockResolvedValueOnce(png).mockResolvedValueOnce(originalPdf);
     render(
       <PreviewHarness
         thumbnailResource={makeResource('thumbnail')}
@@ -393,8 +410,7 @@ describe('PdfAssetPreview', () => {
   });
 
   it('retries a failed PDF load after the modal closes and reopens', async () => {
-    const loadAsset = jest
-      .fn()
+    const loadAsset = fnForTest()
       .mockResolvedValueOnce(png)
       .mockRejectedValueOnce(new Error('Encrypted asset does not match its SHA-256 hash'))
       .mockResolvedValueOnce(pdf);
@@ -424,8 +440,7 @@ describe('PdfAssetPreview', () => {
   });
 
   it.each(['%PDF-X.7', '%PDF-1.x', '%PDF-10.7'])('rejects malformed PDF header %s', async header => {
-    const loadAsset = jest
-      .fn()
+    const loadAsset = fnForTest()
       .mockResolvedValueOnce(png)
       .mockResolvedValueOnce(new Blob([header], {type: 'application/octet-stream'}));
     render(
@@ -447,7 +462,7 @@ describe('PdfAssetPreview', () => {
 
   it('shows the shared unavailable state when downloaded bytes are not a PDF', async () => {
     const invalidPdf = new Blob(['not a PDF'], {type: 'application/pdf'});
-    const loadAsset = jest.fn().mockResolvedValueOnce(png).mockResolvedValueOnce(invalidPdf);
+    const loadAsset = fnForTest().mockResolvedValueOnce(png).mockResolvedValueOnce(invalidPdf);
     render(
       <PreviewHarness
         thumbnailResource={makeResource('thumbnail')}
@@ -470,7 +485,7 @@ describe('PdfAssetPreview', () => {
     new AssetRemoteData({assetKey: 'missing-key', assetDomain: 'wire.test', sha256: new Uint8Array(32)}),
     new AssetRemoteData({assetKey: 'missing-hash', assetDomain: 'wire.test', otrKey: new Uint8Array(32)}),
   ])('does not request an original PDF without complete encryption metadata', async originalResource => {
-    const loadAsset = jest.fn().mockResolvedValue(png);
+    const loadAsset = fnForTest().mockResolvedValue(png);
     render(
       <PreviewHarness
         thumbnailResource={makeResource('thumbnail')}
@@ -491,8 +506,7 @@ describe('PdfAssetPreview', () => {
   });
 
   it('uses the shared unavailable state when the encrypted asset load rejects', async () => {
-    const loadAsset = jest
-      .fn()
+    const loadAsset = fnForTest()
       .mockResolvedValueOnce(png)
       .mockRejectedValueOnce(new Error('Encrypted asset does not match its SHA-256 hash'));
     render(
@@ -519,7 +533,7 @@ describe('PdfAssetPreview', () => {
     new Blob([new Uint8Array(1_048_577)], {type: 'image/png'}),
     undefined,
   ])('does not expose unsupported thumbnail bytes', async blob => {
-    const loadAsset = jest.fn().mockResolvedValue(blob);
+    const loadAsset = fnForTest().mockResolvedValue(blob);
     render(
       <PreviewHarness
         thumbnailResource={makeResource('thumbnail')}
@@ -543,7 +557,7 @@ describe('PdfAssetPreview', () => {
         thumbnailResource={makeResource('thumbnail')}
         originalResource={makeResource('original')}
         label="Open PDF preview report.pdf"
-        loadAsset={jest.fn().mockResolvedValueOnce(png).mockResolvedValueOnce(pdf)}
+        loadAsset={fnForTest().mockResolvedValueOnce(png).mockResolvedValueOnce(pdf)}
       />,
     );
     enterViewport();

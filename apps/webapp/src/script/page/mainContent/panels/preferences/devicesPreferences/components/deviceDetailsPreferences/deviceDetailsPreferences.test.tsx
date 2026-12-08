@@ -20,6 +20,8 @@
 import {act, render, waitFor} from '@testing-library/react';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
 
+import {fn} from '@vitest/spy';
+
 import {ClientEntity} from '../../../../../../../repositories/client/clientEntity';
 import {withTheme} from '../../../../../../../auth/util/test/testUtil';
 import {
@@ -31,6 +33,13 @@ import {createUuid} from '../../../../../../../util/uuid';
 import {DeviceDetailsPreferences} from './deviceDetailsPreferences';
 import {translateForTest} from '../../../../../../../util/test/translateForTest';
 
+type TestTimerApi = Pick<
+  typeof jest,
+  'useFakeTimers' | 'advanceTimersToNextTimer' | 'clearAllTimers' | 'useRealTimers'
+>;
+
+const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
+
 describe('DeviceDetailsPreferences', () => {
   const rootContextValue = createRootContextValueForTest({translate: translateForTest});
   const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
@@ -39,12 +48,12 @@ describe('DeviceDetailsPreferences', () => {
   device.time = new Date().toISOString();
   const defaultParams = {
     device,
-    getFingerprint: jest.fn().mockResolvedValue('00000000'),
-    getCertificate: jest.fn().mockResolvedValue('00000000'),
-    onClose: jest.fn(),
-    onRemove: jest.fn(),
-    onResetSession: jest.fn().mockResolvedValue(undefined),
-    onVerify: jest.fn((_, isVerified) => {
+    getFingerprint: fn().mockResolvedValue('00000000'),
+    getCertificate: fn().mockResolvedValue('00000000'),
+    onClose: fn(),
+    onRemove: fn(),
+    onResetSession: fn().mockResolvedValue(undefined),
+    onVerify: fn((_, isVerified) => {
       return device.meta?.isVerified(isVerified);
     }),
   };
@@ -69,30 +78,29 @@ describe('DeviceDetailsPreferences', () => {
     await waitFor(() => {
       return getAllByText('00');
     });
-    jest.useFakeTimers();
-    act(() => {
-      getByText('preferencesDevicesSessionReset').click();
-    });
-    expect(defaultParams.onResetSession).toHaveBeenCalled();
-    expect(getByText('preferencesDevicesSessionOngoing')).toBeDefined();
-    act(() => {
-      jest.advanceTimersToNextTimer();
-    });
-    await waitFor(() => {
-      return getAllByText('preferencesDevicesSessionConfirmation');
-    });
-    expect(getByText('preferencesDevicesSessionConfirmation')).toBeDefined();
+    testTimerApi.useFakeTimers();
 
-    act(() => {
-      jest.advanceTimersToNextTimer();
-      jest.advanceTimersToNextTimer();
-    });
-    await waitFor(() => {
-      return getAllByText('preferencesDevicesSessionReset');
-    });
-    expect(queryByText('preferencesDevicesSessionConfirmation')).toBeNull();
-    expect(queryByText('preferencesDevicesSessionOngoing')).toBeNull();
-    expect(getByText('preferencesDevicesSessionReset')).toBeDefined();
+    try {
+      await act(async () => {
+        getByText('preferencesDevicesSessionReset').click();
+      });
+      expect(defaultParams.onResetSession).toHaveBeenCalled();
+      expect(getByText('preferencesDevicesSessionOngoing')).toBeDefined();
+      act(() => {
+        testTimerApi.advanceTimersToNextTimer();
+      });
+      expect(getByText('preferencesDevicesSessionConfirmation')).toBeDefined();
+
+      act(() => {
+        testTimerApi.advanceTimersToNextTimer();
+      });
+      expect(queryByText('preferencesDevicesSessionConfirmation')).toBeNull();
+      expect(queryByText('preferencesDevicesSessionOngoing')).toBeNull();
+      expect(getByText('preferencesDevicesSessionReset')).toBeDefined();
+    } finally {
+      testTimerApi.clearAllTimers();
+      testTimerApi.useRealTimers();
+    }
   });
 
   it('toggles verification', async () => {

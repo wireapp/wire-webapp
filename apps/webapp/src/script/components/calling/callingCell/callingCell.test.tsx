@@ -17,9 +17,13 @@
  *
  */
 
-import {act, ReactNode} from 'react';
+import {act} from 'react';
 
-import {render, waitFor} from '@testing-library/react';
+import {fn, spyOn} from '@vitest/spy';
+
+import {mockCallAlertState} from '../../../../../test/runnerFixtures/callingCell.mocks';
+
+import {cleanup, render} from '@testing-library/react';
 
 import {CALL_TYPE, STATE as CALL_STATE} from '@wireapp/avs';
 
@@ -43,32 +47,14 @@ import {CallingCell, CallingCellProps} from './callingCell';
 import {buildMediaDevicesHandler} from '../../../auth/util/test/testUtil';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
+import {registerCallCanvasContextForTest} from '../../../util/test/mock/callCanvas.mock';
 
-const mockCallAlertState = {
-  clearShowAlert: jest.fn(),
-  showAlert: false,
-};
+type TestTimerApi = Pick<
+  typeof jest,
+  'advanceTimersByTime' | 'runOnlyPendingTimers' | 'setSystemTime' | 'useFakeTimers' | 'useRealTimers'
+>;
 
-jest.mock('../useCallAlertState', () => {
-  return {
-    useCallAlertState: jest.fn(() => {
-      return mockCallAlertState;
-    }),
-  };
-});
-
-jest.mock('../../inViewport/inViewport', () => {
-  return {
-    InViewport: ({onVisible, children}: {onVisible: () => void; children: ReactNode}) => {
-      require('react').useEffect(() => {
-        onVisible();
-      }, [onVisible]);
-
-      return <div>{children}</div>;
-    },
-    __esModule: true,
-  };
-});
+const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
 
 const createCall = (
   state: CALL_STATE,
@@ -90,12 +76,12 @@ const createCall = (
 
 const createProps = async (): Promise<CallingCellProps> => {
   const mockCallingRepository: Partial<CallingRepository> = {
-    sendModeratorMute: jest.fn(),
+    sendModeratorMute: fn(),
     supportsScreenSharing: true,
   };
 
   const mockTeamState = new TeamState();
-  jest.spyOn(mockTeamState, 'isExternal').mockReturnValue(false);
+  spyOn(mockTeamState, 'isExternal').mockReturnValue(false);
 
   const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
   conversation.participating_user_ets([new User('id', '', translateForTest)]);
@@ -104,7 +90,7 @@ const createProps = async (): Promise<CallingCellProps> => {
     callActions: {} as CallActions,
     callingRepository: mockCallingRepository as CallingRepository,
     propertiesRepository: {
-      getPreference: jest.fn(),
+      getPreference: fn(),
     } as unknown as PropertiesRepository,
     conversation,
     hasAccessToCamera: true,
@@ -114,11 +100,22 @@ const createProps = async (): Promise<CallingCellProps> => {
 };
 
 describe('ConversationListCallingCell', () => {
+  registerCallCanvasContextForTest({afterEach, beforeEach});
+
   const rootContextValue = createRootContextValueForTest({translate: translateForTest});
   const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
 
   beforeEach(() => {
+    testTimerApi.useFakeTimers();
     mockCallAlertState.clearShowAlert.mockClear();
+  });
+
+  afterEach(() => {
+    cleanup();
+    act(() => {
+      testTimerApi.runOnlyPendingTimers();
+    });
+    testTimerApi.useRealTimers();
   });
 
   it('displays an incoming ringing call', async () => {
@@ -158,17 +155,14 @@ describe('ConversationListCallingCell', () => {
 
     const {getByText, rerender, container} = render(<CallingCell {...props} />, {wrapper: rootProviderWrapper});
 
-    jest.useFakeTimers();
     const now = Date.now();
-    jest.setSystemTime(now);
+    testTimerApi.setSystemTime(now);
     act(() => {
       props.call.startedAt(now);
       rerender(<CallingCell {...props} />);
     });
 
-    await waitFor(() => {
-      return getByText('00:00');
-    });
+    expect(getByText('00:00')).toBeDefined();
 
     const callDuration = container.querySelector('[data-uie-name="call-duration"]');
 
@@ -176,10 +170,9 @@ describe('ConversationListCallingCell', () => {
     const callDurationElement = requireValueForTest(callDuration);
     expect(callDurationElement.textContent).toBe('00:00');
     act(() => {
-      jest.advanceTimersByTime(10000);
+      testTimerApi.advanceTimersByTime(10000);
     });
 
     expect(callDurationElement.textContent).toBe('00:10');
-    jest.useRealTimers();
   });
 });

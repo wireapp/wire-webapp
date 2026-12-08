@@ -18,6 +18,7 @@
  */
 
 import {act} from '@testing-library/react';
+import {restoreAllMocks, spyOn} from '@vitest/spy';
 import {noop} from 'noop-esm';
 
 import {CustomEnvironmentRedirect} from './customEnvironmentRedirect';
@@ -26,6 +27,10 @@ import {actionRoot} from '../module/action';
 import {initialRootState} from '../module/reducer';
 import {mockStoreFactory} from '../util/test/mockStoreFactory';
 import {mountComponent} from '../util/test/testUtil';
+
+type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'advanceTimersByTime' | 'useRealTimers'>;
+
+const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
 
 type MockedURLSearchParamsInstance = URLSearchParams & {get(): string};
 type MockedURLSearchParamsConstructor = new () => MockedURLSearchParamsInstance;
@@ -42,26 +47,28 @@ function createMockedURLSearchParams(value: string): MockedURLSearchParamsConstr
   };
 }
 describe('CustomEnvironmentRedirect', () => {
-  it('redirects to the given url after some time', async () => {
-    jest.useFakeTimers();
+  afterEach(restoreAllMocks);
 
+  it('redirects to the given url after some time', async () => {
     const expectedHost = 'http://localhost:8080?test=true&clienttype=permanent&sso_auto_login=true';
     const originalURLSearchParams = window.URLSearchParams;
-    window.URLSearchParams = createMockedURLSearchParams(expectedHost);
-    spyOn(actionRoot.navigationAction, 'doNavigate').and.returnValue(noop);
-    mountComponent(<CustomEnvironmentRedirect />, mockStoreFactory()(initialRootState));
+    testTimerApi.useFakeTimers();
+    try {
+      window.URLSearchParams = createMockedURLSearchParams(expectedHost);
+      spyOn(actionRoot.navigationAction, 'doNavigate').mockReturnValue(noop);
+      mountComponent(<CustomEnvironmentRedirect />, mockStoreFactory()(initialRootState));
 
-    act(() => {
-      jest.advanceTimersByTime(1000);
-    });
-    expect(actionRoot.navigationAction.doNavigate).toHaveBeenCalledTimes(0);
-    act(() => {
-      jest.advanceTimersByTime(5000);
-    });
-
-    expect(actionRoot.navigationAction.doNavigate).toHaveBeenCalledWith(expectedHost);
-
-    jest.useRealTimers();
-    window.URLSearchParams = originalURLSearchParams;
+      act(() => {
+        testTimerApi.advanceTimersByTime(1000);
+      });
+      expect(actionRoot.navigationAction.doNavigate).toHaveBeenCalledTimes(0);
+      act(() => {
+        testTimerApi.advanceTimersByTime(5000);
+      });
+      expect(actionRoot.navigationAction.doNavigate).toHaveBeenCalledWith(expectedHost);
+    } finally {
+      testTimerApi.useRealTimers();
+      window.URLSearchParams = originalURLSearchParams;
+    }
   });
 });

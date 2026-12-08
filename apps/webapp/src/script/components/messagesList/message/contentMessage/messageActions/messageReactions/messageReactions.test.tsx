@@ -61,7 +61,7 @@ describe('MessageReactions', () => {
     const props = createMessageReactionsTestProps();
     let currentMsgActionName = props.currentMsgActionName;
 
-    const {getByLabelText, getByTestId, queryByTestId, rerender} = render(
+    const {getByLabelText, getByPlaceholderText, getByTestId, queryByTestId, rerender} = render(
       <div ref={props.wrapperRef}>
         <MessageReactions {...props} />
       </div>,
@@ -83,6 +83,7 @@ describe('MessageReactions', () => {
     const emojiPickerDialogId = 'emoji-picker-dialog';
     await waitFor(() => {
       expect(getByTestId(emojiPickerDialogId)).toBeDefined();
+      expect(getByPlaceholderText(translateForTest('accessibility.emojiPickerSearchPlaceholder'))).toBeDefined();
     });
 
     act(() => {

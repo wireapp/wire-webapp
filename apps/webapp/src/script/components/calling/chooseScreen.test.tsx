@@ -27,6 +27,10 @@ import {
   type ByRoleMatcher,
   type ByRoleOptions,
 } from '@testing-library/react';
+import {clearAllMocks, fn, restoreAllMocks, spyOn} from '@vitest/spy';
+import type {Mock} from '@vitest/spy';
+
+import '../../../../test/runnerFixtures/chooseScreen.mocks';
 import {container} from 'tsyringe';
 
 import {CallState} from '../../repositories/calling/callState';
@@ -39,12 +43,6 @@ import {captureModalFocusContext} from '../../util/modalFocusUtil';
 
 import {ChooseScreen} from './chooseScreen';
 import {translateForTest} from '../../util/test/translateForTest';
-
-jest.mock('../../util/modalFocusUtil', () => {
-  return {
-    captureModalFocusContext: jest.fn(),
-  };
-});
 
 describe('ChooseScreen', () => {
   const rootProviderWrapper = createRootProviderWrapperForTest(
@@ -99,11 +97,11 @@ describe('ChooseScreen', () => {
 
   type CreateFocusContextResult = {
     targetDocument: Document;
-    createFocusRestorationCallback: () => jest.Mock<any, any, any>;
-    restoreMock: jest.Mock<any, any, any>;
+    createFocusRestorationCallback: (additionalCallback?: () => void) => Mock<() => void>;
+    restoreMock: Mock<() => void>;
   };
   const createFocusContext = (): CreateFocusContextResult => {
-    const restore = jest.fn();
+    const restore = fn<() => void>();
     return {
       targetDocument: document,
       createFocusRestorationCallback: () => {
@@ -232,11 +230,11 @@ describe('ChooseScreen', () => {
       options?: MatcherOptions | undefined,
       waitForElementOptions?: waitForOptions | undefined,
     ) => Promise<HTMLElement[]>;
-    props: {choose: jest.Mock<any, any, any>};
+    props: {choose: Mock<(screenId: string) => void>};
     focusContext: {
       targetDocument: Document;
-      createFocusRestorationCallback: () => jest.Mock<any, any, any>;
-      restoreMock: jest.Mock<any, any, any>;
+      createFocusRestorationCallback: (additionalCallback?: () => void) => Mock<() => void>;
+      restoreMock: Mock<() => void>;
     };
   };
   const setup = (): SetupResult => {
@@ -244,25 +242,25 @@ describe('ChooseScreen', () => {
     callState.selectableWindows(windows);
 
     const focusContext = createFocusContext();
-    (captureModalFocusContext as jest.Mock).mockReturnValue(focusContext);
+    (captureModalFocusContext as Mock<typeof captureModalFocusContext>).mockReturnValue(focusContext);
 
-    const props = {choose: jest.fn()};
+    const props = {choose: fn<(screenId: string) => void>()};
     const renderedComponent = render(<ChooseScreen {...props} />, {wrapper: rootProviderWrapper});
 
     return {props, focusContext, ...renderedComponent};
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    clearAllMocks();
 
-    jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb: FrameRequestCallback) => {
+    spyOn(window, 'requestAnimationFrame').mockImplementation((cb: FrameRequestCallback) => {
       cb(0);
       return 0;
     });
   });
 
   afterEach(() => {
-    (window.requestAnimationFrame as jest.Mock | undefined)?.mockRestore?.();
+    restoreAllMocks();
   });
 
   it('shows the available screens', () => {

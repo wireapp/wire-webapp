@@ -20,6 +20,7 @@
 import React from 'react';
 
 import {render, type RenderResult} from '@testing-library/react';
+import {fn} from '@vitest/spy';
 import {CONVERSATION_TYPE} from '../../../apiClient/conversation/conversation';
 import {QualifiedUserClients} from '../../../apiClient/conversation/qualifiedUserClients';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
@@ -238,14 +239,14 @@ const mediaDevices = {
 export const buildMediaDevicesHandler = (): MediaDevicesHandler => {
   return {
     currentAvailableDeviceId: mediaDevices,
-    setOnMediaDevicesRefreshHandler: jest.fn(),
+    setOnMediaDevicesRefreshHandler: fn(),
   } as unknown as MediaDevicesHandler;
 };
 
 export const buildCallingRepository = (): CallingRepository => {
   const controller: BackgroundEffectsController = {
-    getQuality: jest.fn(),
-    getCapabilityInfo: jest.fn(),
+    getQuality: fn(),
+    getCapabilityInfo: fn(),
   } as unknown as BackgroundEffectsController;
   const backgroundEffectsHandler = new BackgroundEffectsHandler(
     controller,
@@ -256,6 +257,6 @@ export const buildCallingRepository = (): CallingRepository => {
     getBackgroundEffectsHandler: () => {
       return backgroundEffectsHandler;
     },
-    isSuperhighQualityTierAllowed: jest.fn(),
+    isSuperhighQualityTierAllowed: fn(),
   } as unknown as CallingRepository;
 };

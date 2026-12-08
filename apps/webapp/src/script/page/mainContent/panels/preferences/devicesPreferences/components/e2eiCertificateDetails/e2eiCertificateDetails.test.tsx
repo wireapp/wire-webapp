@@ -17,7 +17,7 @@
  *
  */
 
-import {render, waitFor} from '@testing-library/react';
+import {act, render, waitFor} from '@testing-library/react';
 import {fn, spyOn} from '@vitest/spy';
 
 import {CONVERSATION_TYPE, MLSConversation} from '../../../../../../../apiClient/conversation/conversation';
@@ -199,6 +199,10 @@ describe('E2EICertificateDetails', () => {
       const {getByText} = render(
         withThemeAndRootContext(<E2EICertificateDetails identity={identity} isCurrentDevice />, rootProviderWrapper),
       );
+
+      await act(async () => {
+        await fireAndForgetInvoker.waitUntilAllSettled();
+      });
 
       const getCertificateButton = getByText('E2EI.getCertificate');
       expect(getCertificateButton).toBeDefined();

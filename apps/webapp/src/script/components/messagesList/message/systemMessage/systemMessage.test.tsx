@@ -17,6 +17,10 @@
  *
  */
 
+import {spyOn} from '@vitest/spy';
+
+import '../../../../../../test/runnerFixtures/systemMessage.mocks';
+
 import {render, screen} from '@testing-library/react';
 
 import {MemberRoleUpdateMessage} from '../../../../repositories/entity/message/memberRoleUpdateMessage';
@@ -32,24 +36,6 @@ import {SystemMessage} from './systemMessage';
 import {SystemMessageBase} from './systemMessageBase';
 import {Config} from '../../../../config';
 import {withTheme} from '../../../../auth/util/test/testUtil';
-
-jest.mock('../../../icon', () => {
-  return {
-    EditIcon: () => {
-      return <span data-uie-name="editicon" className="editicon"></span>;
-    },
-    InfoIcon: () => {
-      return <span data-uie-name="infoicon" className="infoicon"></span>;
-    },
-    ReadIcon: () => {
-      return <span data-uie-name="readicon" className="readicon"></span>;
-    },
-    TimerIcon: () => {
-      return <span data-uie-name="timericon" className="timericon"></span>;
-    },
-    __esModule: true,
-  };
-});
 
 describe('SystemMessage', () => {
   it('shows edit icon for RenameMessage', async () => {
@@ -138,7 +124,7 @@ describe('SystemMessage', () => {
   it('renders the MLS caption link with an application-controlled destination', () => {
     const mlsSupportUrl = 'https://support.example/mls';
     const originalConfig = Config.getConfig();
-    const configSpy = jest.spyOn(Config, 'getConfig').mockReturnValue({
+    const configSpy = spyOn(Config, 'getConfig').mockReturnValue({
       ...originalConfig,
       URL: {
         ...originalConfig.URL,

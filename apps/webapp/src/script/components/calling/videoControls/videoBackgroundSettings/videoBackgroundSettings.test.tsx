@@ -19,6 +19,8 @@
 
 import {fireEvent, render, type RenderResult} from '@testing-library/react';
 
+import {clearAllMocks, fn} from '@vitest/spy';
+
 import type {BuiltinBackground} from '../../../../repositories/media/videoBackgroundEffects';
 import {translateForTest} from '../../../../util/test/translateForTest';
 import {
@@ -52,15 +54,15 @@ describe('VideoBackgroundSettings', () => {
   const defaultProps = {
     selectedEffect: {type: 'none'} as const,
     backgrounds,
-    onSelectEffect: jest.fn(),
+    onSelectEffect: fn(),
     backgroundEffectsQuality: 'balanced' as const,
-    onBackgroundEffectsQualityChange: jest.fn(),
-    onClose: jest.fn(),
+    onBackgroundEffectsQualityChange: fn(),
+    onClose: fn(),
     isWebGLAvailable: true,
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    clearAllMocks();
   });
 
   const renderComponent = (props = {}): RenderResult => {
@@ -200,9 +202,7 @@ describe('VideoBackgroundSettings', () => {
 
     const preview = container.querySelectorAll('.bg-tile__preview')[3] as HTMLElement;
 
-    expect(preview).toHaveStyle({
-      backgroundImage: 'url(office.jpg), linear-gradient(red, blue)',
-    });
+    expect(preview.style.backgroundImage).toBe('url("office.jpg"), linear-gradient(red, blue)');
   });
 
   it('does not mark another blur level as pressed when high blur is selected', () => {

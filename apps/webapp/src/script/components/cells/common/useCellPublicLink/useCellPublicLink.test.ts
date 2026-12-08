@@ -17,7 +17,11 @@
  *
  */
 
+import '../../../../../../test/runnerFixtures/useCellPublicLink.mocks';
+
 import {act, renderHook, waitFor} from '@testing-library/react';
+import {clearAllMocks, fn} from '@vitest/spy';
+import type {MaybeMocked} from '@vitest/spy';
 import {Maybe} from 'true-myth';
 
 import {CellsRepository} from '../../../../repositories/cells/cellsRepository';
@@ -29,22 +33,10 @@ import {useCellPublicLink} from './useCellPublicLink';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import type {RestShareLink} from 'cells-sdk-ts';
 
-jest.mock('../../../../config', () => {
-  return {
-    Config: {
-      getConfig: () => {
-        return {
-          CELLS_PYDIO_URL: 'https://cells.example.com',
-        };
-      },
-    },
-  };
-});
-
 describe('useCellPublicLink', () => {
-  let mockCellsRepository: jest.Mocked<CellsRepository>;
+  let mockCellsRepository: MaybeMocked<CellsRepository>;
   let mockNode: CellNode | undefined;
-  const mockSetPublicLink = jest.fn();
+  const mockSetPublicLink = fn();
   const defaultFireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
   const createMockNode = (overrides: Partial<CellNode> = {}): CellNode => {
@@ -148,14 +140,14 @@ describe('useCellPublicLink', () => {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    clearAllMocks();
 
     mockCellsRepository = {
-      createPublicLink: jest.fn(),
-      getPublicLink: jest.fn(),
-      deletePublicLink: jest.fn(),
-      updatePublicLink: jest.fn(),
-    } as unknown as jest.Mocked<CellsRepository>;
+      createPublicLink: fn(),
+      getPublicLink: fn(),
+      deletePublicLink: fn(),
+      updatePublicLink: fn(),
+    } as unknown as MaybeMocked<CellsRepository>;
 
     mockNode = createMockNode();
   });

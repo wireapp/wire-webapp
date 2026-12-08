@@ -18,6 +18,8 @@
  */
 
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {fn, spyOn} from '@vitest/spy';
+import {amplify} from 'amplify';
 import ko from 'knockout';
 import {container} from 'tsyringe';
 
@@ -35,37 +37,50 @@ import {MediaDevicesHandler} from '../repositories/media/mediaDevicesHandler';
 import type {MediaStreamHandler} from '../repositories/media/mediaStreamHandler';
 import {Core} from '../service/coreSingleton';
 import type {Translate} from '../util/localizerUtil/translationTypes';
+import {WebAppEvents} from '../webAppEvents';
+
+type CallingViewModelSubscription = readonly [topic: string, callback: Function];
+
+const callingViewModelSubscriptions: CallingViewModelSubscription[] = [];
+
+export function disposeCallingViewModelSubscriptionsForTest(): void {
+  for (const [topic, callback] of callingViewModelSubscriptions) {
+    amplify.unsubscribe(topic, callback);
+  }
+
+  callingViewModelSubscriptions.length = 0;
+}
 
 export const mockCallingRepository = {
-  startCall: jest.fn(),
-  answerCall: jest.fn(),
-  findCall: jest.fn(),
-  onIncomingCall: jest.fn(),
-  onRequestClientsCallback: jest.fn(),
-  onRequestNewEpochCallback: jest.fn(),
-  onCallParticipantChangedCallback: jest.fn(),
-  onCallClosed: jest.fn(),
-  leaveCall: jest.fn(),
-  rejectCall: jest.fn(),
-  toggleScreenshare: jest.fn().mockResolvedValue(undefined),
-  setEpochInfo: jest.fn(),
+  startCall: fn(),
+  answerCall: fn(),
+  findCall: fn(),
+  onIncomingCall: fn(),
+  onRequestClientsCallback: fn(),
+  onRequestNewEpochCallback: fn(),
+  onCallParticipantChangedCallback: fn(),
+  onCallClosed: fn(),
+  leaveCall: fn(),
+  rejectCall: fn(),
+  toggleScreenshare: fn().mockResolvedValue(undefined),
+  setEpochInfo: fn(),
   supportsConferenceCalling: true,
 } as unknown as CallingRepository;
 
 export const mockAudioRepository = {
-  loop: jest.fn().mockResolvedValue(undefined),
-  stop: jest.fn(),
+  loop: fn().mockResolvedValue(undefined),
+  stop: fn(),
 } as unknown as AudioRepository;
 
 export const mockMediaDevicesHandler = {
-  initializeMediaDevices: jest.fn(() => {
+  initializeMediaDevices: fn(() => {
     return Promise.resolve();
   }),
-  getScreenSources: jest.fn().mockResolvedValue([]),
+  getScreenSources: fn().mockResolvedValue([]),
 } as unknown as MediaDevicesHandler;
 
 export const mockMediaStreamHandler = {
-  selectScreenToShare: jest.fn(async (showScreenSelection: () => Promise<void>) => {
+  selectScreenToShare: fn(async (showScreenSelection: () => Promise<void>) => {
     await showScreenSelection();
   }),
 } as unknown as MediaStreamHandler;
@@ -83,24 +98,44 @@ export function buildCallingViewModel(
   fireAndForgetInvoker: FireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest(),
 ): readonly [CallingViewModel, {readonly core: Core; readonly fireAndForgetInvoker: FireAndForgetInvoker}] {
   const mockCore = container.resolve(Core);
-  const callingViewModel = new CallingViewModel(
-    mockCallingRepository,
-    mockAudioRepository,
-    mockMediaDevicesHandler,
-    mockMediaStreamHandler,
-    {} as any,
-    {} as any,
-    {} as any,
-    translate,
-    fireAndForgetInvoker,
-    {} as any,
-    callState,
-    {
-      isConferenceCallingEnabled: ko.pureComputed(() => {
-        return true;
-      }),
-    } as any,
-  );
+  const subscriptionSpy = spyOn(amplify, 'subscribe');
 
-  return [callingViewModel, {core: mockCore, fireAndForgetInvoker}] as const;
+  try {
+    const callingViewModel = new CallingViewModel(
+      mockCallingRepository,
+      mockAudioRepository,
+      mockMediaDevicesHandler,
+      mockMediaStreamHandler,
+      {} as any,
+      {} as any,
+      {} as any,
+      translate,
+      fireAndForgetInvoker,
+      {} as any,
+      callState,
+      {
+        isConferenceCallingEnabled: ko.pureComputed(() => {
+          return true;
+        }),
+      } as any,
+    );
+    const callStateSubscription = subscriptionSpy.mock.calls.find(([topic]) => {
+      return topic === WebAppEvents.CALL.STATE.TOGGLE;
+    });
+    if (callStateSubscription === undefined) {
+      throw new Error('Expected CallingViewModel to subscribe to the call-state toggle event');
+    }
+
+    const [topic, contextOrCallback, callbackWithContext] = callStateSubscription;
+    const subscriptionCallback = typeof contextOrCallback === 'function' ? contextOrCallback : callbackWithContext;
+    if (typeof subscriptionCallback !== 'function') {
+      throw new Error('Expected a callback for the call-state toggle event subscription');
+    }
+
+    callingViewModelSubscriptions.push([topic, subscriptionCallback]);
+
+    return [callingViewModel, {core: mockCore, fireAndForgetInvoker}] as const;
+  } finally {
+    subscriptionSpy.mockRestore();
+  }
 }

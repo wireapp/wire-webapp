@@ -17,8 +17,9 @@
  *
  */
 
-jest.mock('../../config');
-jest.mock('../../util/uuid');
+import '../../../../test/runnerFixtures/trackingUtil.mocks';
+
+import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
 
 import {Config} from '../../config';
 import {createUuid} from '../../util/uuid';
@@ -42,8 +43,8 @@ const defaultConfiguration = {
   COUNTLY_API_KEY: 'api-key',
   COUNTLY_SERVER_URL: 'https://server.url',
 };
-const queueCommand = jest.fn();
-const initializeCountly = jest.fn();
+const queueCommand = fn();
+const initializeCountly = fn();
 
 describe('trackingUtil', () => {
   beforeEach(() => {
@@ -53,15 +54,18 @@ describe('trackingUtil', () => {
     });
     localStorage.clear();
     resetTelemetrySession();
-    jest.clearAllMocks();
+    (Config.getConfig as jest.Mock).mockClear();
+    (createUuid as jest.Mock).mockClear();
+    queueCommand.mockClear();
+    initializeCountly.mockClear();
     (Config.getConfig as jest.Mock).mockReturnValue(defaultConfiguration);
     (createUuid as jest.Mock).mockReturnValue(generatedDeviceId);
-    jest.spyOn(window, 'addEventListener').mockImplementation(jest.fn());
-    jest.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent);
+    spyOn(window, 'addEventListener').mockImplementation(fn());
+    spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent);
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    restoreAllMocks();
     Reflect.deleteProperty(window, 'Countly');
     localStorage.clear();
   });
@@ -103,7 +107,7 @@ describe('trackingUtil', () => {
     });
 
     it('ends the session before unloading', () => {
-      const registerListener = jest.spyOn(window, 'addEventListener');
+      const registerListener = spyOn(window, 'addEventListener');
 
       initializeTelemetry();
 

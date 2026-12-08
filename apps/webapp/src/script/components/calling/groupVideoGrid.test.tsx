@@ -18,6 +18,9 @@
  */
 
 import {fireEvent, render} from '@testing-library/react';
+import {fn} from '@vitest/spy';
+
+import '../../../../test/runnerFixtures/groupVideoGrid.mocks';
 
 import {CALL_TYPE, VIDEO_STATE} from '@wireapp/avs';
 
@@ -38,15 +41,7 @@ import {GroupVideoGrid, GroupVideoGripProps} from './groupVideoGrid';
 import {buildMediaDevicesHandler} from '../../auth/util/test/testUtil';
 import {translateForTest} from '../../util/test/translateForTest';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
-
-jest.mock('../avatar/avatar', () => {
-  return {
-    AVATAR_SIZE: {MEDIUM: 'medium', LARGE: 'large'},
-    Avatar: () => {
-      return <div data-testid="mock-avatar" />;
-    },
-  };
-});
+import {registerCallCanvasContextForTest} from '../../util/test/mock/callCanvas.mock';
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
@@ -79,13 +74,15 @@ const createMockCall = (): Call => {
 
 const createMediaStream = (): MediaStream => {
   return {
-    getVideoTracks: jest.fn(() => {
+    getVideoTracks: fn(() => {
       return [];
     }),
   } as unknown as MediaStream;
 };
 
 describe('GroupVideoGrid', () => {
+  registerCallCanvasContextForTest({afterEach, beforeEach});
+
   beforeEach(() => {
     backgroundEffectsStore.setState({
       isInitializing: false,
@@ -107,7 +104,7 @@ describe('GroupVideoGrid', () => {
       maximizedParticipant: null,
       minimized: false,
       selfParticipant: selfParticipant,
-      setMaximizedParticipant: jest.fn(),
+      setMaximizedParticipant: fn(),
       call: createMockCall(),
     };
 
@@ -133,7 +130,7 @@ describe('GroupVideoGrid', () => {
       maximizedParticipant: null,
       minimized: false,
       selfParticipant: participant,
-      setMaximizedParticipant: jest.fn(),
+      setMaximizedParticipant: fn(),
       call: createMockCall(),
     };
 
@@ -162,7 +159,7 @@ describe('GroupVideoGrid', () => {
       maximizedParticipant: null,
       minimized: false,
       selfParticipant: participant,
-      setMaximizedParticipant: jest.fn(),
+      setMaximizedParticipant: fn(),
       call: createMockCall(),
     };
 
@@ -183,7 +180,7 @@ describe('GroupVideoGrid', () => {
       maximizedParticipant: null,
       minimized: false,
       selfParticipant: participant,
-      setMaximizedParticipant: jest.fn(),
+      setMaximizedParticipant: fn(),
       call: createMockCall(),
     };
 
@@ -209,7 +206,7 @@ describe('GroupVideoGrid', () => {
       maximizedParticipant: null,
       minimized: false,
       selfParticipant: participant,
-      setMaximizedParticipant: jest.fn(),
+      setMaximizedParticipant: fn(),
       call: createMockCall(),
     };
 
@@ -234,7 +231,7 @@ describe('GroupVideoGrid', () => {
       maximizedParticipant: null,
       minimized: false,
       selfParticipant: participant,
-      setMaximizedParticipant: jest.fn(),
+      setMaximizedParticipant: fn(),
       call: createMockCall(),
     };
 
@@ -256,7 +253,7 @@ describe('GroupVideoGrid', () => {
       maximizedParticipant: null,
       minimized: false,
       selfParticipant: participant,
-      setMaximizedParticipant: jest.fn(),
+      setMaximizedParticipant: fn(),
       call: createMockCall(),
     };
 

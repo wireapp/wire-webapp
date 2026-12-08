@@ -18,12 +18,13 @@
  */
 
 import type {BuildMetadata} from '@wireapp/core-crypto';
+import {fn} from '@vitest/spy';
 
-export const version = jest.fn(() => {
+export const version = fn(() => {
   return 'test-core-crypto-version';
 });
 
-export const buildMetadata = jest.fn((): BuildMetadata => {
+export const buildMetadata = fn((): BuildMetadata => {
   return {
     timestamp: '2026-01-01T00:00:00Z',
     cargoDebug: 'false',

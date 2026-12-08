@@ -17,6 +17,10 @@
  *
  */
 
+import {clearAllMocks, fn, type Mocked} from '@vitest/spy';
+
+import '../../../../../../../../test/runnerFixtures/multipartAssets.mocks';
+
 import {render, screen, waitFor, act} from '@testing-library/react';
 import {RestNode} from 'cells-sdk-ts';
 
@@ -33,17 +37,6 @@ import {
 
 import {MultipartAssets} from './multipartAssets';
 import {translateForTest} from '../../../../../../util/test/translateForTest';
-
-jest.mock('../../../../../../hooks/useInView/useInView', () => {
-  return {
-    useInView: (): {elementRef: {current: null}; hasBeenInView: boolean} => {
-      return {
-        elementRef: {current: null},
-        hasBeenInView: true,
-      };
-    },
-  };
-});
 
 const mockNode: RestNode = {
   Path: '/path/to/test.pdf',
@@ -62,23 +55,23 @@ const mockRecycledNode: RestNode = {
 
 type RenderMultipartAssetsProperties = {
   assets: ICellAsset[];
-  cellsRepository: jest.Mocked<CellsRepository>;
+  cellsRepository: Mocked<CellsRepository>;
   conversationId?: string;
   senderName?: string;
   timestamp?: number;
 };
 
 describe('MultipartAssets', () => {
-  let mockCellsRepository: jest.Mocked<CellsRepository>;
+  let mockCellsRepository: Mocked<CellsRepository>;
   const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
   const rootContextValue = createRootContextValueForTest({fireAndForgetInvoker, translate: translateForTest});
   const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    clearAllMocks();
     mockCellsRepository = {
-      getNode: jest.fn(),
-    } as unknown as jest.Mocked<CellsRepository>;
+      getNode: fn(),
+    } as unknown as Mocked<CellsRepository>;
   });
 
   function createMockAsset(uuid: string, contentType: string, initialName: string): ICellAsset {

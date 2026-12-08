@@ -17,6 +17,9 @@
  *
  */
 
+import '../../../test/runnerFixtures/loadLocalClient.mocks';
+
+import {fn} from '@vitest/spy';
 import {AxiosError} from 'axios';
 import {Dexie} from 'dexie';
 import {Maybe, result, task} from 'true-myth';
@@ -31,11 +34,8 @@ import type {Logger} from '../logger/logger';
 
 import {loadLocalClient} from './loadLocalClient';
 
-// The webapp's global Axios mock omits error constructors and classification.
-jest.unmock('axios');
-
 function createLogger(): Logger {
-  return {error: jest.fn()} as unknown as Logger;
+  return {error: fn()} as unknown as Logger;
 }
 
 describe('loadLocalClient', () => {

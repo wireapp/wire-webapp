@@ -17,6 +17,7 @@
  *
  */
 
+import {fn as fnForTest, type Mock} from '@vitest/spy';
 import assert from 'node:assert';
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
@@ -77,40 +78,40 @@ describe('createMeetingStore', () => {
 
   const createServiceTasks = (overrides: Partial<MeetingStoreServiceTasks> = {}): MeetingStoreServiceTasks => {
     return {
-      scheduleMeeting: jest
-        .fn()
-        .mockReturnValue(task.resolve({failedToAdd: [], qualifiedMeetingId: apiMeeting.qualified_id})),
-      meetNowMeeting: jest.fn().mockReturnValue(
+      scheduleMeeting: fnForTest().mockReturnValue(
+        task.resolve({failedToAdd: [], qualifiedMeetingId: apiMeeting.qualified_id}),
+      ),
+      meetNowMeeting: fnForTest().mockReturnValue(
         task.resolve({
           failedToAdd: [],
           qualifiedConversation: {id: 'conversation-id', domain: 'example.com'},
           qualifiedMeetingId: apiMeeting.qualified_id,
         }),
       ),
-      updateMeeting: jest.fn().mockReturnValue(task.resolve({failedToAdd: []})),
-      deleteMeetingForMe: jest.fn().mockReturnValue(task.resolve(undefined)),
-      deleteMeetingForAll: jest.fn().mockReturnValue(task.resolve(undefined)),
+      updateMeeting: fnForTest().mockReturnValue(task.resolve({failedToAdd: []})),
+      deleteMeetingForMe: fnForTest().mockReturnValue(task.resolve(undefined)),
+      deleteMeetingForAll: fnForTest().mockReturnValue(task.resolve(undefined)),
       ...overrides,
     };
   };
 
   const createDeps = ({
-    getMeetingsList = jest.fn().mockReturnValue(task.resolve([apiMeeting])),
-    getMeeting = jest.fn().mockReturnValue(task.resolve(apiMeeting)),
-    safeGetConversationById = jest.fn(),
+    getMeetingsList = fnForTest().mockReturnValue(task.resolve([apiMeeting])),
+    getMeeting = fnForTest().mockReturnValue(task.resolve(apiMeeting)),
+    safeGetConversationById = fnForTest(),
     serviceTasks = createServiceTasks(),
     clock: clockOverride = clock,
   }: {
-    getMeetingsList?: jest.Mock;
-    getMeeting?: jest.Mock;
-    safeGetConversationById?: jest.Mock;
+    getMeetingsList?: Mock;
+    getMeeting?: Mock;
+    safeGetConversationById?: Mock;
     serviceTasks?: MeetingStoreServiceTasks;
     clock?: typeof clock;
   } = {}): MeetingStoreDeps => {
     return {
       meetingsRepository: {getMeetingsList, getMeeting} as unknown as MeetingsRepository,
       conversationRepository: {safeGetConversationById} as unknown as ConversationRepository,
-      callingRepository: {findCall: jest.fn(), leaveCall: jest.fn()} as unknown as CallingRepository,
+      callingRepository: {findCall: fnForTest(), leaveCall: fnForTest()} as unknown as CallingRepository,
       clock: clockOverride,
       deviceTimeZone: {ianaTimeZoneId: 'Europe/Berlin'},
       serviceTasks,
@@ -118,7 +119,7 @@ describe('createMeetingStore', () => {
   };
 
   it('loads meetings successfully', async () => {
-    const getMeetingsList = jest.fn().mockReturnValue(task.resolve([apiMeeting]));
+    const getMeetingsList = fnForTest().mockReturnValue(task.resolve([apiMeeting]));
     const store = createMeetingStore(createDeps({getMeetingsList}));
 
     await store.getState().loadMeetings();
@@ -138,7 +139,7 @@ describe('createMeetingStore', () => {
     const fetchGate = new Promise<void>(resolve => {
       finishFetch = resolve;
     });
-    const getMeetingsList = jest.fn().mockReturnValue(
+    const getMeetingsList = fnForTest().mockReturnValue(
       task.tryOrElse(
         () => {
           return new Error('fetch failed');
@@ -169,7 +170,7 @@ describe('createMeetingStore', () => {
   });
 
   it('sets hasLoadError when loading meetings fails', async () => {
-    const getMeetingsList = jest.fn().mockReturnValue(task.reject(new Error('network error')));
+    const getMeetingsList = fnForTest().mockReturnValue(task.reject(new Error('network error')));
     const store = createMeetingStore(createDeps({getMeetingsList}));
 
     await store.getState().loadMeetings();
@@ -187,7 +188,7 @@ describe('createMeetingStore', () => {
     const fetchGate = new Promise<void>(resolve => {
       finishFetch = resolve;
     });
-    const getMeetingsList = jest.fn().mockReturnValue(
+    const getMeetingsList = fnForTest().mockReturnValue(
       task.tryOrElse(
         () => {
           return new Error('fetch failed');
@@ -214,7 +215,7 @@ describe('createMeetingStore', () => {
     const fetchGate = new Promise<void>(resolve => {
       finishFetch = resolve;
     });
-    const getMeetingsList = jest.fn().mockReturnValue(
+    const getMeetingsList = fnForTest().mockReturnValue(
       task.tryOrElse(
         () => {
           return new Error('fetch failed');
@@ -238,11 +239,11 @@ describe('createMeetingStore', () => {
   });
 
   it('syncs a newly scheduled meeting into the store without reloading the meetings list', async () => {
-    const scheduleMeeting = jest
-      .fn()
-      .mockReturnValue(task.resolve({failedToAdd: [], qualifiedMeetingId: apiMeeting.qualified_id}));
-    const getMeetingsList = jest.fn().mockReturnValue(task.resolve([apiMeeting]));
-    const getMeeting = jest.fn().mockReturnValue(task.resolve(apiMeeting));
+    const scheduleMeeting = fnForTest().mockReturnValue(
+      task.resolve({failedToAdd: [], qualifiedMeetingId: apiMeeting.qualified_id}),
+    );
+    const getMeetingsList = fnForTest().mockReturnValue(task.resolve([apiMeeting]));
+    const getMeeting = fnForTest().mockReturnValue(task.resolve(apiMeeting));
     const store = createMeetingStore(
       createDeps({getMeetingsList, getMeeting, serviceTasks: createServiceTasks({scheduleMeeting})}),
     );
@@ -265,15 +266,15 @@ describe('createMeetingStore', () => {
   });
 
   it('syncs a newly created Meet now meeting into the store without reloading the meetings list', async () => {
-    const meetNowMeeting = jest.fn().mockReturnValue(
+    const meetNowMeeting = fnForTest().mockReturnValue(
       task.resolve({
         failedToAdd: [],
         qualifiedConversation: apiMeeting.qualified_conversation,
         qualifiedMeetingId: apiMeeting.qualified_id,
       }),
     );
-    const getMeetingsList = jest.fn().mockReturnValue(task.resolve([apiMeeting]));
-    const getMeeting = jest.fn().mockReturnValue(task.resolve(apiMeeting));
+    const getMeetingsList = fnForTest().mockReturnValue(task.resolve([apiMeeting]));
+    const getMeeting = fnForTest().mockReturnValue(task.resolve(apiMeeting));
     const store = createMeetingStore(
       createDeps({getMeetingsList, getMeeting, serviceTasks: createServiceTasks({meetNowMeeting})}),
     );
@@ -303,7 +304,7 @@ describe('createMeetingStore', () => {
       CONVERSATION_PROTOCOL.MLS,
       translateForTest,
     );
-    const safeGetConversationById = jest.fn().mockReturnValue(task.resolve(conversation));
+    const safeGetConversationById = fnForTest().mockReturnValue(task.resolve(conversation));
     const store = createMeetingStore(createDeps({safeGetConversationById}));
 
     const result = await store.getState().loadMeetingForEdit(listMeetingInstance);
@@ -328,7 +329,7 @@ describe('createMeetingStore', () => {
       CONVERSATION_PROTOCOL.MLS,
       translateForTest,
     );
-    const safeGetConversationById = jest.fn().mockReturnValue(task.resolve(conversation));
+    const safeGetConversationById = fnForTest().mockReturnValue(task.resolve(conversation));
     const store = createMeetingStore(createDeps({safeGetConversationById}));
     const recurringMeetingInstance = {
       meetingSeries: {
@@ -362,7 +363,7 @@ describe('createMeetingStore', () => {
       CONVERSATION_PROTOCOL.MLS,
       translateForTest,
     );
-    const safeGetConversationById = jest.fn().mockReturnValue(task.resolve(conversation));
+    const safeGetConversationById = fnForTest().mockReturnValue(task.resolve(conversation));
     const clock = createDeterministicClock({
       initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-15T10:30:00.000Z')) * 1_000n,
     });
@@ -393,7 +394,7 @@ describe('createMeetingStore', () => {
   });
 
   it('maps deleteMeetingForAll to a DeleteMeetingCommand for serviceTasks', async () => {
-    const deleteMeetingForAll = jest.fn().mockReturnValue(task.resolve(undefined));
+    const deleteMeetingForAll = fnForTest().mockReturnValue(task.resolve(undefined));
     const store = createMeetingStore(createDeps({serviceTasks: createServiceTasks({deleteMeetingForAll})}));
 
     const result = await store.getState().deleteMeetingForAll(listMeetingInstance);
@@ -406,7 +407,7 @@ describe('createMeetingStore', () => {
   });
 
   it('maps deleteMeetingForMe to a DeleteMeetingCommand for serviceTasks', async () => {
-    const deleteMeetingForMe = jest.fn().mockReturnValue(task.resolve(undefined));
+    const deleteMeetingForMe = fnForTest().mockReturnValue(task.resolve(undefined));
     const store = createMeetingStore(createDeps({serviceTasks: createServiceTasks({deleteMeetingForMe})}));
 
     const result = await store.getState().deleteMeetingForMe(listMeetingInstance);
@@ -457,7 +458,7 @@ describe('createMeetingStore', () => {
     };
 
     it('inserts the fetched meeting when no entry exists for its qualified id', async () => {
-      const getMeeting = jest.fn().mockReturnValue(task.resolve(apiMeeting));
+      const getMeeting = fnForTest().mockReturnValue(task.resolve(apiMeeting));
       const store = createMeetingStore(createDeps({getMeeting}));
 
       const result = await store.getState().syncMeetingByQualifiedId(apiMeeting.qualified_id);
@@ -470,7 +471,7 @@ describe('createMeetingStore', () => {
 
     it('replaces the existing entry for the same qualified id instead of duplicating it', async () => {
       const updatedApiMeeting = {...apiMeeting, title: 'Weekly sync (updated)'};
-      const getMeeting = jest.fn().mockReturnValue(task.resolve(updatedApiMeeting));
+      const getMeeting = fnForTest().mockReturnValue(task.resolve(updatedApiMeeting));
       const store = createMeetingStore(createDeps({getMeeting}), {meetingSeries: [meetingSeriesEntry]});
 
       const result = await store.getState().syncMeetingByQualifiedId(apiMeeting.qualified_id);
@@ -485,7 +486,7 @@ describe('createMeetingStore', () => {
       const fetchGate = new Promise<void>(resolve => {
         finishFetch = resolve;
       });
-      const getMeeting = jest.fn().mockReturnValue(
+      const getMeeting = fnForTest().mockReturnValue(
         task.tryOrElse(
           () => {
             return new Error('fetch failed');
@@ -509,7 +510,7 @@ describe('createMeetingStore', () => {
     });
 
     it('leaves an entry with the same bare id in another domain untouched', async () => {
-      const getMeeting = jest.fn().mockReturnValue(task.resolve(apiMeeting));
+      const getMeeting = fnForTest().mockReturnValue(task.resolve(apiMeeting));
       const store = createMeetingStore(createDeps({getMeeting}), {meetingSeries: [otherDomainEntry]});
 
       const result = await store.getState().syncMeetingByQualifiedId(apiMeeting.qualified_id);
@@ -525,7 +526,7 @@ describe('createMeetingStore', () => {
     });
 
     it('preserves existing state and rejects with fetchFailed when fetching the meeting fails', async () => {
-      const getMeeting = jest.fn().mockReturnValue(task.reject(new Error('network error')));
+      const getMeeting = fnForTest().mockReturnValue(task.reject(new Error('network error')));
       const store = createMeetingStore(createDeps({getMeeting}), {meetingSeries: [meetingSeriesEntry]});
 
       const result = await store.getState().syncMeetingByQualifiedId(apiMeeting.qualified_id);
@@ -536,7 +537,7 @@ describe('createMeetingStore', () => {
 
     it('preserves existing state and rejects with mapFailed when the fetched meeting fails to map', async () => {
       const invalidApiMeeting = {...apiMeeting, start_time: 'not-a-date'};
-      const getMeeting = jest.fn().mockReturnValue(task.resolve(invalidApiMeeting));
+      const getMeeting = fnForTest().mockReturnValue(task.resolve(invalidApiMeeting));
       const store = createMeetingStore(createDeps({getMeeting}), {meetingSeries: [meetingSeriesEntry]});
 
       const result = await store.getState().syncMeetingByQualifiedId(apiMeeting.qualified_id);

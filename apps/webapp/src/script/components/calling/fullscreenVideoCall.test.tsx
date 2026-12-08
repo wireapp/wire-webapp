@@ -1,3 +1,7 @@
+import '../../../../test/runnerFixtures/fullscreenVideoCall.mocks';
+
+import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
+
 import {setStrings, setLocale, translate} from '../../util/localizerUtil/translate';
 import {observable} from 'knockout';
 import statsEnglish from '../../../i18n/en-US.json';
@@ -21,8 +25,7 @@ import statsGerman from '../../../i18n/de-DE.json';
  *
  */
 
-import {act, cleanup, render, waitFor} from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import {act, cleanup, fireEvent, render} from '@testing-library/react';
 
 import {QUERY} from '../../uiKit/utils/mediaQueries';
 import {useMatchMedia} from '../../uiKit/layout/matchMedia/matchMedia';
@@ -52,27 +55,24 @@ import {FullscreenVideoCall, FullscreenVideoCallProps} from './fullscreenVideoCa
 import {CallingViewMode, CallState} from '../../repositories/calling/callState';
 import {KEY} from '../../util/keyboardUtil';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
+import {registerCallCanvasContextForTest} from '../../util/test/mock/callCanvas.mock';
 
 const useMatchMediaMock = useMatchMedia as jest.Mock;
 
-jest.mock('../../uiKit/layout/matchMedia/matchMedia', () => {
-  return {
-    ...jest.requireActual<typeof import('../../uiKit/layout/matchMedia/matchMedia')>(
-      '../../uiKit/layout/matchMedia/matchMedia',
-    ),
-    useMatchMedia: jest.fn(),
-  };
-});
+type TestTimerApi = typeof jest;
+const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
 );
 
 describe('connection statistics integration', () => {
+  registerCallCanvasContextForTest({afterEach, beforeEach});
+
   describe('fullscreenVideoCall', () => {
     const createProps = (): FullscreenVideoCallProps => {
       const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
-      spyOn(conversation, 'supportsVideoCall').and.returnValue(true);
+      spyOn(conversation, 'supportsVideoCall').mockReturnValue(true);
       const selfUser = new User('', '', translateForTest);
       selfUser.isMe = true;
       const call = new Call(
@@ -103,7 +103,7 @@ describe('connection statistics integration', () => {
     };
 
     beforeEach(() => {
-      jest.useFakeTimers();
+      testTimerApi.useFakeTimers();
       useMatchMediaMock.mockImplementation(query => {
         return query === QUERY.desktop;
       });
@@ -111,54 +111,55 @@ describe('connection statistics integration', () => {
 
     afterEach(() => {
       cleanup();
-      jest.restoreAllMocks();
-      jest.useRealTimers();
+      act(() => {
+        testTimerApi.runOnlyPendingTimers();
+      });
+      restoreAllMocks();
+      testTimerApi.useRealTimers();
     });
 
-    it('opens statistics from the header and switches between details and participants', async () => {
-      const user = userEvent.setup({advanceTimers: jest.advanceTimersByTime});
+    it('opens statistics from the header and switches between details and participants', () => {
       const props = createProps();
       const view = render(withTheme(<FullscreenVideoCall {...props} />), {wrapper: rootProviderWrapper});
       const stats = view.getByRole('button', {name: 'Connection statistics: Unknown'});
-      await user.click(stats);
+      fireEvent.click(stats);
       expect(stats).toHaveAttribute('aria-expanded', 'true');
       expect(view.getByRole('dialog', {name: 'Connection statistics'})).toBeInTheDocument();
-      await user.click(view.getByRole('button', {name: 'Show details'}));
+      fireEvent.click(view.getByRole('button', {name: 'Show details'}));
       expect(stats).toHaveAttribute('aria-expanded', 'false');
       expect(view.queryByRole('dialog')).not.toBeInTheDocument();
       expect(view.getByRole('complementary', {name: 'Connection statistics'})).toBeInTheDocument();
       expect(view.getByRole('combobox', {name: 'Update interval'})).toHaveValue('10');
       expect(view.container.querySelector('.call-ui__participant-list__wrapper')).toBeNull();
       const participants = view.getByTestId('do-toggle-call-participants-list');
-      await user.click(participants);
+      fireEvent.click(participants);
       expect(view.queryByRole('complementary')).not.toBeInTheDocument();
       expect(participants).toHaveAttribute('aria-checked', 'true');
       expect(view.container.querySelectorAll('.call-ui__participant-list__wrapper')).toHaveLength(1);
-      await user.click(stats);
+      fireEvent.click(stats);
       expect(participants).toHaveAttribute('aria-checked', 'false');
       expect(stats).toHaveAttribute('aria-expanded', 'true');
       expect(view.container.querySelector('.call-ui__participant-list__wrapper')).toBeNull();
-      await user.click(view.getByRole('button', {name: 'Show details'}));
-      await user.click(view.getByRole('button', {name: 'Close'}));
+      fireEvent.click(view.getByRole('button', {name: 'Show details'}));
+      fireEvent.click(view.getByRole('button', {name: 'Close'}));
       expect(view.queryByRole('complementary')).not.toBeInTheDocument();
     });
 
-    it.each([false, true])('opens the header statistics and their details when Off (mobile=%s)', async mobile => {
+    it.each([false, true])('opens the header statistics and their details when Off (mobile=%s)', mobile => {
       useMatchMediaMock.mockImplementation(query => {
         return mobile ? query === QUERY.mobile : query === QUERY.desktop;
       });
-      const user = userEvent.setup({advanceTimers: jest.advanceTimersByTime});
       const props = createProps();
       Object.defineProperty(props.callingRepository, 'networkQualityIntervalSeconds', {value: observable(0)});
       const view = render(withTheme(<FullscreenVideoCall {...props} />), {wrapper: rootProviderWrapper});
-      await user.click(view.getByRole('button', {name: 'Connection statistics: Off'}));
+      fireEvent.click(view.getByRole('button', {name: 'Connection statistics: Off'}));
       expect(view.getByRole('heading', {name: 'Connection statistics are off'})).toBeInTheDocument();
-      await user.click(view.getByRole('button', {name: 'Show details'}));
+      fireEvent.click(view.getByRole('button', {name: 'Show details'}));
       expect(view.queryByRole('dialog')).not.toBeInTheDocument();
       expect(view.getByRole('complementary', {name: 'Connection statistics'})).toBeInTheDocument();
       expect(view.getByRole('heading', {name: 'Your connection stats'})).toBeInTheDocument();
       expect(view.getByRole('combobox', {name: 'Update interval'})).toHaveValue('0');
-      await user.click(view.getByRole('button', {name: 'Close'}));
+      fireEvent.click(view.getByRole('button', {name: 'Close'}));
       expect(view.queryByRole('complementary')).not.toBeInTheDocument();
     });
 
@@ -181,7 +182,7 @@ describe('connection statistics integration', () => {
       useMatchMediaMock.mockImplementation(mediaQuery => {
         return mediaQuery === QUERY.desktop;
       });
-      const setMaximizedSpy = jasmine.createSpy();
+      const setMaximizedSpy = fn();
       const props = createProps();
       props.setMaximizedParticipant = setMaximizedSpy;
       props.setActiveCallViewTab = noop;
@@ -199,9 +200,7 @@ describe('connection statistics integration', () => {
         callViewToggleButton.click();
       });
 
-      await waitFor(() => {
-        return expect(getByText(statsEnglish.videoCallOverlayViewModeLabel)).toBeDefined();
-      });
+      expect(getByText(statsEnglish.videoCallOverlayViewModeLabel)).toBeDefined();
 
       const viewModeAllSpeakersOption = getByText(statsEnglish.videoCallOverlayViewModeSpeakers);
       act(() => {
@@ -227,8 +226,8 @@ describe('connection statistics integration', () => {
         cancelable: true,
       });
 
-      const preventDefaultSpy = jest.spyOn(event, 'preventDefault');
-      const stopPropagationSpy = jest.spyOn(event, 'stopPropagation');
+      const preventDefaultSpy = spyOn(event, 'preventDefault');
+      const stopPropagationSpy = spyOn(event, 'stopPropagation');
 
       act(() => {
         wrapper.dispatchEvent(event);
@@ -254,8 +253,8 @@ describe('connection statistics integration', () => {
         cancelable: true,
       });
 
-      const preventDefaultSpy = jest.spyOn(event, 'preventDefault');
-      const stopPropagationSpy = jest.spyOn(event, 'stopPropagation');
+      const preventDefaultSpy = spyOn(event, 'preventDefault');
+      const stopPropagationSpy = spyOn(event, 'stopPropagation');
 
       act(() => {
         wrapper.dispatchEvent(event);

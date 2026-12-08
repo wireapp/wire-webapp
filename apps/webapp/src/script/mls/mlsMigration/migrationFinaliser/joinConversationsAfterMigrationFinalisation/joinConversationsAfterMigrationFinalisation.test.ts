@@ -17,6 +17,8 @@
  *
  */
 
+import {clearAllMocks, fn as fnForTest, spyOn, type Mock} from '@vitest/spy';
+
 import {
   CONVERSATION_TYPE,
   CONVERSATION_ACCESS,
@@ -134,9 +136,7 @@ const createConversation = (
 };
 
 const mockSafeEpoch = (core: Core): void => {
-  (core.service?.mls as unknown as {getSafeEpoch: jest.Mock}).getSafeEpoch = jest
-    .fn()
-    .mockResolvedValue(task.resolve(1));
+  (core.service?.mls as unknown as {getSafeEpoch: Mock}).getSafeEpoch = fnForTest().mockResolvedValue(task.resolve(1));
 };
 
 describe('joinConversationsAfterMigrationFinalisation', () => {
@@ -151,15 +151,15 @@ describe('joinConversationsAfterMigrationFinalisation', () => {
       createCoreTestFixture({
         backendFeatures: {isFederated: false},
         service: {
-          mls: {getSafeEpoch: jest.fn(), scheduleKeyMaterialRenewal: jest.fn()},
-          conversation: {mlsGroupExistsLocally: jest.fn(), joinByExternalCommit: jest.fn()},
+          mls: {getSafeEpoch: fnForTest(), scheduleKeyMaterialRenewal: fnForTest()},
+          conversation: {mlsGroupExistsLocally: fnForTest(), joinByExternalCommit: fnForTest()},
         },
       }),
     );
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    clearAllMocks();
     container.clearInstances();
   });
 
@@ -167,7 +167,7 @@ describe('joinConversationsAfterMigrationFinalisation', () => {
     const mockCore = container.resolve(Core);
     mockSafeEpoch(mockCore);
 
-    jest.spyOn(getConversationServiceForTest(mockCore), 'mlsGroupExistsLocally').mockResolvedValue(false);
+    spyOn(getConversationServiceForTest(mockCore), 'mlsGroupExistsLocally').mockResolvedValue(false);
 
     const conversationId = 'conversation1';
     const mockDomain = 'anta.wire.link';
@@ -184,15 +184,12 @@ describe('joinConversationsAfterMigrationFinalisation', () => {
       conversationGroupId,
     );
 
-    const onSuccess = jest.fn();
+    const onSuccess = fnForTest();
     const conversationRepository = await testFactory.exposeConversationActors();
-    jest
-      .spyOn(
-        (conversationRepository as unknown as {conversationService: {getSafeConversationById: jest.Mock}})
-          .conversationService,
-        'getSafeConversationById',
-      )
-      .mockReturnValue(task.fromResult(result.ok({epoch: 1})));
+    spyOn(
+      (conversationRepository as unknown as {conversationService: {getSafeConversationById: Mock}}).conversationService,
+      'getSafeConversationById',
+    ).mockReturnValue(task.fromResult(result.ok({epoch: 1})));
 
     await joinConversationsAfterMigrationFinalisation({
       conversations: [mockedConversation],
@@ -213,7 +210,7 @@ describe('joinConversationsAfterMigrationFinalisation', () => {
     const mockCore = container.resolve(Core);
     mockSafeEpoch(mockCore);
 
-    jest.spyOn(getConversationServiceForTest(mockCore), 'mlsGroupExistsLocally').mockResolvedValue(false);
+    spyOn(getConversationServiceForTest(mockCore), 'mlsGroupExistsLocally').mockResolvedValue(false);
 
     const conversationId = 'conversation1';
     const mockDomain = 'anta.wire.link';
@@ -230,7 +227,7 @@ describe('joinConversationsAfterMigrationFinalisation', () => {
       conversationGroupId,
     );
 
-    const onSuccess = jest.fn();
+    const onSuccess = fnForTest();
 
     const conversationRepository = await testFactory.exposeConversationActors();
 
@@ -250,7 +247,7 @@ describe('joinConversationsAfterMigrationFinalisation', () => {
     const mockCore = container.resolve(Core);
     mockSafeEpoch(mockCore);
 
-    jest.spyOn(getConversationServiceForTest(mockCore), 'mlsGroupExistsLocally').mockResolvedValue(false);
+    spyOn(getConversationServiceForTest(mockCore), 'mlsGroupExistsLocally').mockResolvedValue(false);
 
     const conversationId = 'conversation1';
     const mockDomain = 'anta.wire.link';
@@ -267,7 +264,7 @@ describe('joinConversationsAfterMigrationFinalisation', () => {
       conversationGroupId,
     );
 
-    const onSuccess = jest.fn();
+    const onSuccess = fnForTest();
 
     const conversationRepository = await testFactory.exposeConversationActors();
 
@@ -287,7 +284,7 @@ describe('joinConversationsAfterMigrationFinalisation', () => {
     const mockCore = container.resolve(Core);
     mockSafeEpoch(mockCore);
 
-    jest.spyOn(getConversationServiceForTest(mockCore), 'mlsGroupExistsLocally').mockResolvedValue(false);
+    spyOn(getConversationServiceForTest(mockCore), 'mlsGroupExistsLocally').mockResolvedValue(false);
 
     const conversationId = 'conversation1';
     const mockDomain = 'anta.wire.link';
@@ -304,7 +301,7 @@ describe('joinConversationsAfterMigrationFinalisation', () => {
       conversationGroupId,
     );
 
-    const onSuccess = jest.fn();
+    const onSuccess = fnForTest();
 
     const conversationRepository = await testFactory.exposeConversationActors();
 

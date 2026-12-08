@@ -17,10 +17,13 @@
  *
  */
 
+import './virtualizedMessagesList.mock';
+
+import {fn, restoreAllMocks, spyOn, type MockInstance} from '@vitest/spy';
 import type {ComponentProps} from 'react';
 
 import {act, fireEvent, render} from '@testing-library/react';
-import type {useVirtualizer as useVirtualizerFunction, Virtualizer} from '@tanstack/react-virtual';
+import {useVirtualizer, type Virtualizer} from '@tanstack/react-virtual';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 import ko from 'knockout';
 import {noop} from 'noop-esm';
@@ -42,7 +45,21 @@ import {translateForTest} from '../../../util/test/translateForTest';
 
 import {VirtualizedMessagesList} from './virtualizedMessagesList';
 
-type VirtualizerModule = {readonly useVirtualizer: typeof useVirtualizerFunction};
+declare const vi: typeof import('vitest').vi;
+
+type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'runOnlyPendingTimers' | 'useRealTimers'>;
+
+const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
+
+function spyOnVirtualizer(): MockInstance<typeof useVirtualizer> {
+  if (typeof jest !== 'undefined') {
+    const virtualizerModule = jest.requireActual<typeof import('@tanstack/react-virtual')>('@tanstack/react-virtual');
+
+    return spyOn(virtualizerModule, 'useVirtualizer');
+  }
+
+  return vi.mocked(useVirtualizer).mockClear();
+}
 
 function createMessageListProperties(): ComponentProps<typeof VirtualizedMessagesList> {
   return {
@@ -63,7 +80,7 @@ function createMessageListProperties(): ComponentProps<typeof VirtualizedMessage
       return undefined;
     },
     invitePeople: noop,
-    loadUsersByIdsFromDb: jest.fn(),
+    loadUsersByIdsFromDb: fn(),
     messageActions: {deleteMessage: noop, deleteMessageEveryone: noop},
     onClickMessage: noop,
     onLoading: noop,
@@ -79,6 +96,8 @@ function createMessageListProperties(): ComponentProps<typeof VirtualizedMessage
 }
 
 describe('VirtualizedMessagesList', () => {
+  afterEach(restoreAllMocks);
+
   it('clears the manual unread marker when jumping to the latest message', () => {
     const properties = createMessageListProperties();
     const selectedMessage = new ContentMessage('selected-message', translateForTest);
@@ -88,18 +107,25 @@ describe('VirtualizedMessagesList', () => {
     properties.conversation.last_read_timestamp(200);
     properties.conversation.markUnreadFrom(selectedMessage);
     properties.isConversationLoaded = true;
-    jest.spyOn(properties.conversation, 'hasLastReceivedMessageLoaded').mockReturnValue(true);
+    spyOn(properties.conversation, 'hasLastReceivedMessageLoaded').mockReturnValue(true);
     const renderedList = render(withTheme(<VirtualizedMessagesList {...properties} />), {
       wrapper: createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateForTest})),
     });
 
-    fireEvent.click(renderedList.getByRole('button', {name: 'jumpToLastMessage'}));
+    testTimerApi.useFakeTimers();
+    try {
+      fireEvent.click(renderedList.getByRole('button', {name: 'jumpToLastMessage'}));
 
-    expect(properties.conversation.manualUnreadTimestamp()).toBeUndefined();
-    expect(properties.conversation.isAutoReadSuppressed()).toBe(false);
-    expect(properties.conversation.last_read_timestamp()).toBe(200);
-    renderedList.unmount();
-    jest.restoreAllMocks();
+      expect(properties.conversation.manualUnreadTimestamp()).toBeUndefined();
+      expect(properties.conversation.isAutoReadSuppressed()).toBe(false);
+      expect(properties.conversation.last_read_timestamp()).toBe(200);
+      act(() => {
+        testTimerApi.runOnlyPendingTimers();
+      });
+    } finally {
+      renderedList.unmount();
+      testTimerApi.useRealTimers();
+    }
   });
   it.each([
     {
@@ -114,8 +140,7 @@ describe('VirtualizedMessagesList', () => {
     },
   ])('$description', options => {
     const {updatesReadBoundary, expectedItemKeys} = options;
-    const virtualizerModule = jest.requireActual<VirtualizerModule>('@tanstack/react-virtual');
-    const useVirtualizer = jest.spyOn(virtualizerModule, 'useVirtualizer');
+    const useVirtualizer = spyOnVirtualizer();
     const properties = createMessageListProperties();
     const sender = new User('sender', '', translateForTest);
     properties.conversation.last_read_timestamp(10);
@@ -173,8 +198,7 @@ describe('VirtualizedMessagesList', () => {
     {cachedHeightPixels: 1, expectedHeightPixels: 1},
   ])('preserves cached measurement fallback for $cachedHeightPixels pixels', options => {
     const {cachedHeightPixels, expectedHeightPixels} = options;
-    const virtualizerModule = jest.requireActual<VirtualizerModule>('@tanstack/react-virtual');
-    const useVirtualizer = jest.spyOn(virtualizerModule, 'useVirtualizer');
+    const useVirtualizer = spyOnVirtualizer();
     const properties = createMessageListProperties();
     const renderedList = render(<VirtualizedMessagesList {...properties} />, {
       wrapper: createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateForTest})),
@@ -185,7 +209,7 @@ describe('VirtualizedMessagesList', () => {
       const measureElement = requireValueForTest(virtualizerOptions.measureElement);
       const messageElement = document.createElement('div');
       messageElement.setAttribute('data-index', '0');
-      jest.spyOn(messageElement, 'getBoundingClientRect').mockReturnValue({height: 50} as DOMRect);
+      spyOn(messageElement, 'getBoundingClientRect').mockReturnValue({height: 50} as DOMRect);
       const virtualizer = {
         scrollDirection: 'backward',
         measurementsCache: [{size: cachedHeightPixels}],

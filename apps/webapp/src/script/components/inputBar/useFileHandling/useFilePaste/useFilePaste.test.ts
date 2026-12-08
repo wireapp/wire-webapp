@@ -18,6 +18,9 @@
  */
 
 import {act, renderHook} from '@testing-library/react';
+import {clearAllMocks, fn, type Mock} from '@vitest/spy';
+
+import '../../../../../../test/runnerFixtures/useFilePaste.mocks';
 
 import * as checkFileSharingPermissionModule from '../../../conversation/utils/checkFileSharingPermission';
 import type {Translate} from '../../../../util/localizerUtil/translationTypes';
@@ -25,22 +28,8 @@ import * as TimeUtil from '../../../../util/timeUtil';
 
 import {useFilePaste} from './useFilePaste';
 
-jest.mock('../../../conversation/utils/checkFileSharingPermission', () => {
-  return {
-    checkFileSharingPermission: jest.fn(callback => {
-      return callback;
-    }),
-  };
-});
-
-jest.mock('../../../../util/timeUtil', () => {
-  return {
-    formatLocale: jest.fn(),
-  };
-});
-
 describe('useFilePaste', () => {
-  const mockOnFilePasted = jest.fn();
+  const mockOnFilePasted = fn();
   const mockDate = new Date('2024-01-01');
   const mockFormattedDate = '1 Jan 2024, 12:00';
   // After sanitization, commas and colons are replaced with hyphens
@@ -53,8 +42,8 @@ describe('useFilePaste', () => {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    (TimeUtil.formatLocale as jest.Mock).mockReturnValue(mockFormattedDate);
+    clearAllMocks();
+    (TimeUtil.formatLocale as Mock<typeof TimeUtil.formatLocale>).mockReturnValue(mockFormattedDate);
   });
 
   it('handles file paste event', () => {
@@ -153,9 +142,9 @@ class MockDataTransfer implements Partial<DataTransfer> {
     this.types = [];
     this.items = {
       length: 0,
-      add: jest.fn(),
-      clear: jest.fn(),
-      remove: jest.fn(),
+      add: fn(),
+      clear: fn(),
+      remove: fn(),
     } as unknown as DataTransferItemList;
   }
 

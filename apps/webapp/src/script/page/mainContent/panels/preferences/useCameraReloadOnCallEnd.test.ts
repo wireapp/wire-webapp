@@ -17,6 +17,10 @@
  *
  */
 
+import {clearAllMocks, fn, type Mock} from '@vitest/spy';
+
+import '../../../../../../test/runnerFixtures/useCameraReloadOnCallEnd.mocks';
+
 import {act, renderHook} from '@testing-library/react';
 import {amplify} from 'amplify';
 
@@ -26,15 +30,15 @@ import {EventName} from '../../../../repositories/tracking/eventName';
 
 import {useCameraReloadOnCallEnd} from './useCameraReloadOnCallEnd';
 
-jest.mock('amplify');
-
 describe('useCameraReloadOnCallEnd', () => {
   const mockCallingRepository = {
-    hasActiveCall: jest.fn(),
+    hasActiveCall: fn(),
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    clearAllMocks();
+    (amplify.subscribe as Mock).mockClear();
+    (amplify.unsubscribe as Mock).mockClear();
   });
 
   it('should initialize with camera reload state set to false', () => {
@@ -53,7 +57,7 @@ describe('useCameraReloadOnCallEnd', () => {
       return useCameraReloadOnCallEnd(mockCallingRepository as any);
     });
 
-    const subscribeCall = (amplify.subscribe as jest.Mock).mock.calls[0];
+    const subscribeCall = (amplify.subscribe as Mock).mock.calls[0];
     const eventHandler = subscribeCall[1];
 
     expect(result.current.shouldReloadCamera).toBe(false);
@@ -73,7 +77,7 @@ describe('useCameraReloadOnCallEnd', () => {
       return useCameraReloadOnCallEnd(mockCallingRepository as any);
     });
 
-    const subscribeCall = (amplify.subscribe as jest.Mock).mock.calls[0];
+    const subscribeCall = (amplify.subscribe as Mock).mock.calls[0];
     const eventHandler = subscribeCall[1];
 
     act(() => {
@@ -91,7 +95,7 @@ describe('useCameraReloadOnCallEnd', () => {
       return useCameraReloadOnCallEnd(mockCallingRepository as any);
     });
 
-    const subscribeCall = (amplify.subscribe as jest.Mock).mock.calls[0];
+    const subscribeCall = (amplify.subscribe as Mock).mock.calls[0];
     const eventHandler = subscribeCall[1];
 
     act(() => {

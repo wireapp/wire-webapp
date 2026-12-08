@@ -17,6 +17,8 @@
  *
  */
 
+import {restoreAllMocks, spyOn} from '@vitest/spy';
+
 import {APIClient} from '../apiClient/apiClient';
 import {createExecutingFireAndForgetInvokerForTest} from '../commons/util/testUtils';
 import {AccessTokenData} from '../apiClient/auth/accessTokenData';
@@ -26,7 +28,16 @@ import {ClientType} from '../apiClient/client/clientType';
 import {browserPlatform} from '../apiClient/shims/browser/platform';
 const fireAndForgetInvokerForTest = createExecutingFireAndForgetInvokerForTest();
 
-const {AxiosHeaders} = jest.requireActual<typeof import('axios')>('axios');
+async function getAxiosHeadersConstructor(): Promise<typeof import('axios').AxiosHeaders> {
+  if (typeof jest !== 'undefined') {
+    return jest.requireActual<typeof import('axios')>('axios').AxiosHeaders;
+  }
+
+  const {vi} = await import('vitest');
+  const {AxiosHeaders} = await vi.importActual<typeof import('axios')>('axios');
+
+  return AxiosHeaders;
+}
 
 function readBlob(blob: Blob): Promise<ArrayBuffer> {
   return new Promise((resolve, reject) => {
@@ -50,7 +61,7 @@ describe('browser API-client platform', () => {
   afterEach(async () => {
     await fireAndForgetInvokerForTest.waitUntilAllSettled();
     CookieStore.deleteCookie();
-    jest.restoreAllMocks();
+    restoreAllMocks();
   });
 
   it('provides the browser WebSocket constructor', () => {
@@ -81,6 +92,7 @@ describe('browser API-client platform', () => {
   });
 
   it('uses browser cookie handling for login, token refresh, and logout', async () => {
+    const AxiosHeaders = await getAxiosHeadersConstructor();
     using client = new APIClient({
       platform: browserPlatform,
       fireAndForgetInvoker: fireAndForgetInvokerForTest,
@@ -100,8 +112,8 @@ describe('browser API-client platform', () => {
       status: 200,
       statusText: 'OK',
     };
-    jest.spyOn(client.transport.http, 'sendJSON').mockResolvedValue(response);
-    const sendRequest = jest.spyOn(client.transport.http, '_sendRequest').mockResolvedValue(response);
+    spyOn(client.transport.http, 'sendJSON').mockResolvedValue(response);
+    const sendRequest = spyOn(client.transport.http, '_sendRequest').mockResolvedValue(response);
 
     const loginToken = await client.api.auth.postLogin({
       clientType: ClientType.PERMANENT,

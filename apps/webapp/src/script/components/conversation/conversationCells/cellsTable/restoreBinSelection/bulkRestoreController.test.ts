@@ -17,6 +17,7 @@
  *
  */
 
+import {fn as fnForTest, type Mock} from '@vitest/spy';
 import {createElement, type ReactElement, type ReactNode} from 'react';
 
 import {act, renderHook} from '@testing-library/react';
@@ -65,18 +66,18 @@ const createOptions = (
   restoreNodes: BulkRestoreOptions['cellsRepository']['restoreNodes'],
 ): {
   options: BulkRestoreOptions;
-  onStatusChange: jest.Mock;
-  onRefreshAndReportSuccess: jest.Mock;
-  publishStatus: jest.Mock;
+  onStatusChange: Mock;
+  onRefreshAndReportSuccess: Mock;
+  publishStatus: Mock;
 } => {
-  const onStatusChange = jest.fn();
-  const onRefreshAndReportSuccess = jest.fn().mockResolvedValue(true);
-  const publishStatus = jest.fn();
+  const onStatusChange = fnForTest();
+  const onRefreshAndReportSuccess = fnForTest().mockResolvedValue(true);
+  const publishStatus = fnForTest();
   const options: BulkRestoreOptions = {
     cellsRepository: {
       restoreNodes,
-      lookupNodeByPath: jest.fn(),
-      getBackgroundActionInfo: jest.fn(),
+      lookupNodeByPath: fnForTest(),
+      getBackgroundActionInfo: fnForTest(),
     },
     fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
     clock: createDeterministicClock({initialUnixEpochMicroseconds: 0n}),
@@ -88,11 +89,11 @@ const createOptions = (
       return true;
     },
     onRefreshAndReportSuccess,
-    onRestoreSettled: jest.fn(),
+    onRestoreSettled: fnForTest(),
     onStatusChange,
-    onStatusCleared: jest.fn(),
-    reportError: jest.fn(),
-    observeBackgroundAction: jest.fn(),
+    onStatusCleared: fnForTest(),
+    reportError: fnForTest(),
+    observeBackgroundAction: fnForTest(),
     publishStatus,
   };
   return {options, onStatusChange, onRefreshAndReportSuccess, publishStatus};
@@ -101,9 +102,9 @@ const createOptions = (
 describe('createBulkRestoreController', () => {
   it('removes the departed view review callback when publishing a detached failure', async () => {
     const request = Promise.withResolvers<Awaited<ReturnType<BulkRestoreOptions['cellsRepository']['restoreNodes']>>>();
-    const {options, publishStatus} = createOptions(jest.fn().mockReturnValue(request.promise));
+    const {options, publishStatus} = createOptions(fnForTest().mockReturnValue(request.promise));
     const controller = createBulkRestoreController(options);
-    const restoring = controller.restore([target], 'bin-scope', {...status, onReview: jest.fn(), isReviewing: true});
+    const restoring = controller.restore([target], 'bin-scope', {...status, onReview: fnForTest(), isReviewing: true});
 
     controller.dispose();
     request.reject(new Error('backend restore failure'));
@@ -122,8 +123,7 @@ describe('createBulkRestoreController', () => {
     const refreshStarted = Promise.withResolvers<void>();
     const requestB =
       Promise.withResolvers<Awaited<ReturnType<BulkRestoreOptions['cellsRepository']['restoreNodes']>>>();
-    const restoreNodes = jest
-      .fn()
+    const restoreNodes = fnForTest()
       .mockResolvedValueOnce({Status: RestActionStatus.Performed})
       .mockReturnValueOnce(requestB.promise);
     const {options, onRefreshAndReportSuccess} = createOptions(restoreNodes);
@@ -170,7 +170,7 @@ describe('createBulkRestoreController', () => {
   });
 
   it('resumes a detached review and clears it after a successful refresh', async () => {
-    const {options, onRefreshAndReportSuccess} = createOptions(jest.fn());
+    const {options, onRefreshAndReportSuccess} = createOptions(fnForTest());
     const controller = createBulkRestoreController(options);
 
     controller.resumeReview('refresh-failed');
@@ -186,7 +186,7 @@ describe('createBulkRestoreController', () => {
 
   it('publishes state changes to subscribers while a restore completes', async () => {
     const request = Promise.withResolvers<Awaited<ReturnType<BulkRestoreOptions['cellsRepository']['restoreNodes']>>>();
-    const {options, onStatusChange} = createOptions(jest.fn().mockReturnValue(request.promise));
+    const {options, onStatusChange} = createOptions(fnForTest().mockReturnValue(request.promise));
     const controller = createBulkRestoreController(options);
     const snapshots: boolean[] = [];
     controller.subscribe(() => {
@@ -205,7 +205,7 @@ describe('createBulkRestoreController', () => {
   it('publishes a late request result after the view disposes', async () => {
     const request = Promise.withResolvers<Awaited<ReturnType<BulkRestoreOptions['cellsRepository']['restoreNodes']>>>();
     const {options, onRefreshAndReportSuccess, publishStatus} = createOptions(
-      jest.fn().mockReturnValue(request.promise),
+      fnForTest().mockReturnValue(request.promise),
     );
     const controller = createBulkRestoreController(options);
 
@@ -227,7 +227,7 @@ describe('createBulkRestoreController', () => {
       const refresh = Promise.withResolvers<boolean>();
       const refreshStarted = Promise.withResolvers<void>();
       const {options, onRefreshAndReportSuccess, publishStatus} = createOptions(
-        jest.fn().mockResolvedValue({Status: RestActionStatus.Performed}),
+        fnForTest().mockResolvedValue({Status: RestActionStatus.Performed}),
       );
       onRefreshAndReportSuccess.mockImplementation(() => {
         refreshStarted.resolve();

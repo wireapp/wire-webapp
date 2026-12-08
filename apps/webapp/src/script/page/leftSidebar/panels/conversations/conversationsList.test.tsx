@@ -17,23 +17,9 @@
  *
  */
 
-jest.mock('@tanstack/react-virtual', () => {
-  return {
-    useVirtualizer: ({count}: {count: number}) => {
-      return {
-        getVirtualItems: () => {
-          return Array.from({length: count}, (_, index) => {
-            return {index, key: index, size: 56, start: index * 56};
-          });
-        },
-        getTotalSize: () => {
-          return count * 56;
-        }, // default estimated row size
-        scrollToIndex: jest.fn(),
-      };
-    },
-  };
-});
+import {fn, spyOn, type Mock} from '@vitest/spy';
+
+import '../../../../../../test/runnerFixtures/conversationsList.mocks';
 
 import {createRef} from 'react';
 
@@ -81,9 +67,9 @@ describe('ConversationsList', () => {
   let callState: CallState;
   let currentFocus: string;
   let currentFolder: ConversationLabel;
-  let resetConversationFocus: jest.Mock;
-  let handleArrowKeyDown: jest.Mock;
-  let clearSearchFilter: jest.Mock;
+  let resetConversationFocus: Mock;
+  let handleArrowKeyDown: Mock;
+  let clearSearchFilter: Mock;
   let conversationLabelRepository: ConversationLabelRepository = {} as ConversationLabelRepository;
 
   beforeEach(async () => {
@@ -97,11 +83,11 @@ describe('ConversationsList', () => {
     } as CallState;
     currentFocus = '';
     currentFolder = {} as ConversationLabel;
-    resetConversationFocus = jest.fn();
-    handleArrowKeyDown = jest.fn(() => {
-      return jest.fn();
+    resetConversationFocus = fn();
+    handleArrowKeyDown = fn(() => {
+      return fn();
     });
-    clearSearchFilter = jest.fn();
+    clearSearchFilter = fn();
     useSidebarStore.setState({currentTab: SidebarTabs.RECENT});
   });
 
@@ -165,8 +151,8 @@ describe('ConversationsList', () => {
     expect(buttonFor(conversations[0])).toHaveAttribute('tabindex', '0');
 
     const previousArrowHandler = handleArrowKeyDown;
-    handleArrowKeyDown = jest.fn(() => {
-      return jest.fn();
+    handleArrowKeyDown = fn(() => {
+      return fn();
     });
     currentFocus = conversations[1].id;
     rerender(renderList());
@@ -187,15 +173,20 @@ describe('ConversationsList', () => {
     const userNames = ['Alice', 'Bob', 'Charlie'];
     const conversations = userNames.map(create1to1Conversation);
 
-    window.Element.prototype.getBoundingClientRect = jest.fn().mockReturnValue({height: 1000, width: 1000});
-
-    const {findByText} = renderComponent(conversations);
-
-    await Promise.all(
-      userNames.map(async userName => {
-        return expect(await findByText(userName)).toBeDefined();
-      }),
+    const getBoundingClientRect = spyOn(window.Element.prototype, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 1000, 1000),
     );
+    try {
+      const {findByText} = renderComponent(conversations);
+
+      await Promise.all(
+        userNames.map(async userName => {
+          return expect(await findByText(userName)).toBeDefined();
+        }),
+      );
+    } finally {
+      getBoundingClientRect.mockRestore();
+    }
   });
 
   it.each(['', 'Alice'])(

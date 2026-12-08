@@ -19,26 +19,12 @@
 
 import {render, screen} from '@testing-library/react';
 
+import '../../../../../test/runnerFixtures/filePreviews.mocks';
+
 import {FileWithPreview} from '../../conversation/useFilesUploadState/useFilesUploadState';
 import {withTheme} from '../../../auth/util/test/testUtil';
 
 import {FilePreviews} from './filePreviews';
-
-jest.mock('./imagePreviewCard/imagePreviewCard', () => {
-  return {
-    ImagePreviewCard: () => {
-      return <div data-uie-name="image-preview-card" />;
-    },
-  };
-});
-
-jest.mock('./filePreviewCard/filePreviewCard', () => {
-  return {
-    FilePreviewCard: () => {
-      return <div data-uie-name="file-preview-card" />;
-    },
-  };
-});
 
 describe('FilePreviews', () => {
   const conversationId = 'local-conversation-id';

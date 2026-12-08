@@ -66,7 +66,7 @@ function buildReadReceiptMiddleware(): ReadReceiptMiddlewareFixture {
   return [
     new ReceiptsMiddleware(
       eventService as unknown as EventService,
-      {getConversationById: jest.fn().mockResolvedValue(undefined)} as unknown as ConversationRepository,
+      {getConversationById: fn().mockResolvedValue(undefined)} as unknown as ConversationRepository,
       selfUser,
       fireAndForgetInvoker,
     ),
@@ -116,9 +116,9 @@ describe('ReceiptsMiddleware', () => {
       const conversation = new Conversation('conversation', 'example.com', protocol, translateForTest);
       conversation.type(CONVERSATION_TYPE.ONE_TO_ONE);
       const repository = {
-        getConversationById: jest.fn().mockResolvedValue(conversation),
+        getConversationById: fn().mockResolvedValue(conversation),
       } as unknown as ConversationRepository;
-      const eventService = {loadEvents: jest.fn().mockResolvedValue([])};
+      const eventService = {loadEvents: fn().mockResolvedValue([])};
       const middleware = new ReceiptsMiddleware(
         eventService as unknown as EventService,
         repository,
@@ -140,7 +140,7 @@ describe('ReceiptsMiddleware', () => {
       const conversation = new Conversation('conversation', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
       conversation.type(CONVERSATION_TYPE.ONE_TO_ONE);
       const repository = {
-        getConversationById: jest.fn().mockResolvedValue(conversation),
+        getConversationById: fn().mockResolvedValue(conversation),
       } as unknown as ConversationRepository;
       const middleware = new ReceiptsMiddleware(
         {} as EventService,

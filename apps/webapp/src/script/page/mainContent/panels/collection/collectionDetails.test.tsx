@@ -17,6 +17,10 @@
  *
  */
 
+import '../../../../../../test/runnerFixtures/collectionDetails.mocks';
+
+import {spyOn} from '@vitest/spy';
+
 import {render} from '@testing-library/react';
 
 import {Conversation} from '../../../../repositories/entity/conversation';
@@ -36,38 +40,9 @@ import {createUuid} from '../../../../util/uuid';
 import {CollectionDetails} from './collectionDetails';
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
 
-jest.mock('../../../../components/image/image', () => {
-  return {
-    AssetImage: () => {
-      return <div>Image</div>;
-    },
-    __esModule: true,
-  };
-});
-jest.mock('../../../../components/messagesList/message/contentMessage/asset/audioAsset/audioAsset', () => {
-  return {
-    AudioAsset: () => {
-      return <div>Audio</div>;
-    },
-    __esModule: true,
-  };
-});
-jest.mock('../../../../components/messagesList/message/contentMessage/asset/fileAsset/fileAsset', () => {
-  return {
-    FileAsset: () => {
-      return <div>File</div>;
-    },
-    __esModule: true,
-  };
-});
-jest.mock('../../../../components/messagesList/message/contentMessage/asset/linkPreviewAssetComponent', () => {
-  return {
-    LinkPreviewAsset: () => {
-      return <div>Link Preview</div>;
-    },
-    __esModule: true,
-  };
-});
+type TestTimerApi = Pick<typeof jest, 'setSystemTime' | 'useRealTimers'>;
+
+const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
 
 const createImageMessage = (timestamp: number = Date.now()): ContentMessage => {
   const message = new ContentMessage(createUuid(), translateForTest);
@@ -99,13 +74,17 @@ const createLinkMessage = (): ContentMessage => {
 const createAudioMessage = (): ContentMessage => {
   const message = new ContentMessage(createUuid(), translateForTest);
   const audio = new FileAsset(createUuid());
-  spyOn(audio, 'isAudio').and.returnValue(true);
+  spyOn(audio, 'isAudio').mockReturnValue(true);
   message.assets.push(audio);
   message.category = MessageCategory.FILE;
   return message;
 };
 
 describe('CollectionDetails', () => {
+  afterEach(() => {
+    testTimerApi.useRealTimers();
+  });
+
   const rootProviderWrapper = createRootProviderWrapperForTest(
     createRootContextValueForTest({translate: translateForTest}),
   );
@@ -143,8 +122,14 @@ describe('CollectionDetails', () => {
   });
 
   it('groups assets by month', async () => {
-    jest.useFakeTimers();
-    jest.setSystemTime(1647298800000); // March 15 2022 00:00:00
+    type VitestTimerApi = Pick<typeof import('vitest').vi, 'useFakeTimers'>;
+    const vitestTimers = (globalThis as typeof globalThis & {readonly vi?: VitestTimerApi}).vi;
+    if (vitestTimers === undefined) {
+      jest.useFakeTimers();
+    } else {
+      vitestTimers.useFakeTimers({toFake: ['Date']});
+    }
+    testTimerApi.setSystemTime(1647298800000); // March 15 2022 00:00:00
     const ONE_DAY = 24 * 60 * 60 * 1000;
     const ONE_MONTH = 30 * ONE_DAY;
     const ONE_YEAR = 12 * ONE_MONTH;
