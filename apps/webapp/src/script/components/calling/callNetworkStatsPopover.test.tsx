@@ -11,7 +11,6 @@ import {GroupVideoGridTile} from './groupVideoGridTile';
 import {ParticipantNetworkStatsProvider} from './participantNetworkStats';
 import {WindowContextProvider} from './useWindow';
 
-import english from '../../../i18n/en-US.json';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -47,7 +46,7 @@ describe('call header connection statistics', () => {
     localStorage.removeItem('calling-network-stats-show-on-tiles');
   });
   beforeAll(() => {
-    setStrings({en: english});
+    setStrings({en: {videoCallStatsMediaRegion: 'videoCallStatsMediaRegion:{media}'}});
     setLocale('en');
   });
 
@@ -122,34 +121,34 @@ describe('call header connection statistics', () => {
     localStorage.setItem('calling-network-stats-show-on-tiles', 'true');
     const user = userEvent.setup();
     setup(window, false);
-    await user.click(screen.getByRole('button', {name: 'Connection statistics: Good'}));
-    expect(screen.queryByRole('button', {name: 'Show on tiles'})).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', {name: 'Report'})).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', {name: 'videoCallStatsTitle: videoCallStatsGood'}));
+    expect(screen.queryByRole('button', {name: 'videoCallStatsShowOnTiles'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', {name: 'videoCallStatsReport'})).not.toBeInTheDocument();
     expect(screen.getByRole('dialog').querySelector('footer')).toBeNull();
-    expect(screen.getByRole('button', {name: 'Show details'})).toBeInTheDocument();
+    expect(screen.getByRole('button', {name: 'redirectShowDetails'})).toBeInTheDocument();
     expect(document.querySelector('[data-uie-name="tile-network-statistics"]')).toBeNull();
     expect(localStorage.getItem('calling-network-stats-show-on-tiles')).toBe('false');
     cleanup();
     setup();
-    await user.click(screen.getByRole('button', {name: 'Connection statistics: Good'}));
-    expect(screen.getByRole('button', {name: 'Show on tiles'})).toBeEnabled();
-    expect(screen.getByRole('button', {name: 'Show on tiles'})).toHaveAttribute('aria-pressed', 'false');
+    await user.click(screen.getByRole('button', {name: 'videoCallStatsTitle: videoCallStatsGood'}));
+    expect(screen.getByRole('button', {name: 'videoCallStatsShowOnTiles'})).toBeEnabled();
+    expect(screen.getByRole('button', {name: 'videoCallStatsShowOnTiles'})).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('preserves showing and hiding tile statistics when the call view is recreated', async () => {
     const user = userEvent.setup();
     setup();
-    await user.click(screen.getByRole('button', {name: 'Connection statistics: Good'}));
-    await user.click(screen.getByRole('button', {name: 'Show on tiles'}));
+    await user.click(screen.getByRole('button', {name: 'videoCallStatsTitle: videoCallStatsGood'}));
+    await user.click(screen.getByRole('button', {name: 'videoCallStatsShowOnTiles'}));
     cleanup();
     setup();
-    await user.click(screen.getByRole('button', {name: 'Connection statistics: Good'}));
-    expect(screen.getByRole('button', {name: 'Hide on tiles'})).toHaveAttribute('aria-pressed', 'true');
-    await user.click(screen.getByRole('button', {name: 'Hide on tiles'}));
+    await user.click(screen.getByRole('button', {name: 'videoCallStatsTitle: videoCallStatsGood'}));
+    expect(screen.getByRole('button', {name: 'videoCallStatsHideOnTiles'})).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', {name: 'videoCallStatsHideOnTiles'}));
     cleanup();
     setup();
-    await user.click(screen.getByRole('button', {name: 'Connection statistics: Good'}));
-    expect(screen.getByRole('button', {name: 'Show on tiles'})).toHaveAttribute('aria-pressed', 'false');
+    await user.click(screen.getByRole('button', {name: 'videoCallStatsTitle: videoCallStatsGood'}));
+    expect(screen.getByRole('button', {name: 'videoCallStatsShowOnTiles'})).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('opens the popover and details in the detached call window', async () => {
@@ -163,14 +162,14 @@ describe('call header connection statistics', () => {
       setup(callWindow);
       const call = within(callWindow.document.body);
       const user = userEvent.setup({document: callWindow.document});
-      const trigger = call.getByRole('button', {name: 'Connection statistics: Good'});
+      const trigger = call.getByRole('button', {name: 'videoCallStatsTitle: videoCallStatsGood'});
       await user.click(trigger);
-      expect(call.getByRole('dialog', {name: 'Connection statistics'})).toBeInTheDocument();
+      expect(call.getByRole('dialog', {name: 'videoCallStatsTitle'})).toBeInTheDocument();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       await user.keyboard('{Escape}');
       expect(call.queryByRole('dialog')).not.toBeInTheDocument();
       await user.click(trigger);
-      await user.click(call.getByRole('button', {name: 'Show details'}));
+      await user.click(call.getByRole('button', {name: 'redirectShowDetails'}));
       expect(call.getByRole('complementary')).toBeInTheDocument();
       expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
     } finally {
@@ -182,36 +181,36 @@ describe('call header connection statistics', () => {
   it('keeps connection metrics above collapsible self and participant media without duplicate controls', async () => {
     const user = userEvent.setup();
     setup();
-    await user.click(screen.getByRole('button', {name: 'Connection statistics: Good'}));
-    expect(screen.getByRole('dialog', {name: 'Connection statistics'})).toBeInTheDocument();
+    await user.click(screen.getByRole('button', {name: 'videoCallStatsTitle: videoCallStatsGood'}));
+    expect(screen.getByRole('dialog', {name: 'videoCallStatsTitle'})).toBeInTheDocument();
     expect(screen.getByText('24 ms', {selector: 'dd'})).toBeInTheDocument();
-    expect(screen.getByText('Server', {selector: 'dd'})).toBeInTheDocument();
-    expect(screen.getByRole('heading', {name: 'Your connection is good'})).toBeInTheDocument();
-    expect(screen.getByText('Audio and video should be smooth.')).toBeInTheDocument();
-    expect(screen.queryByText('Connectivity quality')).not.toBeInTheDocument();
+    expect(screen.getByText('videoCallStatsServer', {selector: 'dd'})).toBeInTheDocument();
+    expect(screen.getByRole('heading', {name: 'videoCallStatsConnectionGoodTitle'})).toBeInTheDocument();
+    expect(screen.getByText('videoCallStatsConnectionGoodBody')).toBeInTheDocument();
+    expect(screen.queryByText('videoCallStatsQuality')).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
-    expect(screen.queryByRole('region', {name: 'Audio statistics'})).not.toBeInTheDocument();
-    expect(screen.getByRole('button', {name: 'Report'})).toBeInTheDocument();
-    expect(screen.getByRole('button', {name: 'Show on tiles'})).toHaveAttribute('aria-pressed', 'false');
-    await user.click(screen.getByRole('button', {name: 'Show details'}));
+    expect(screen.queryByRole('region', {name: 'videoCallStatsMediaRegion:videoCallStatsAudio'})).not.toBeInTheDocument();
+    expect(screen.getByRole('button', {name: 'videoCallStatsReport'})).toBeInTheDocument();
+    expect(screen.getByRole('button', {name: 'videoCallStatsShowOnTiles'})).toHaveAttribute('aria-pressed', 'false');
+    await user.click(screen.getByRole('button', {name: 'redirectShowDetails'}));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     const sidebar = within(screen.getByRole('complementary'));
     expect(sidebar.getByText('24 ms', {selector: 'dd'})).toBeInTheDocument();
-    expect(sidebar.getByText('Server', {selector: 'dd'})).toBeInTheDocument();
-    expect(sidebar.getByText('Direct', {selector: 'dd'})).toBeInTheDocument();
+    expect(sidebar.getByText('videoCallStatsServer', {selector: 'dd'})).toBeInTheDocument();
+    expect(sidebar.getByText('videoCallStatsDirect', {selector: 'dd'})).toBeInTheDocument();
     expect(sidebar.getByText('UDP', {selector: 'dd'})).toBeInTheDocument();
-    const thresholds = sidebar.getByText('Rating thresholds');
+    const thresholds = sidebar.getByText('troubleshooter.qualityThresholds');
     expect(thresholds.closest('details')).not.toHaveAttribute('open');
     await user.click(thresholds);
     expect(thresholds.closest('details')).toHaveAttribute('open');
-    const table = within(sidebar.getByRole('table', {name: 'Rating thresholds'}));
-    expect(table.getByRole('columnheader', {name: 'Good'})).toBeInTheDocument();
-    expect(table.getByRole('columnheader', {name: 'Fair'})).toBeInTheDocument();
-    expect(table.getByRole('columnheader', {name: 'Poor'})).toBeInTheDocument();
+    const table = within(sidebar.getByRole('table', {name: 'troubleshooter.qualityThresholds'}));
+    expect(table.getByRole('columnheader', {name: 'troubleshooter.status.good'})).toBeInTheDocument();
+    expect(table.getByRole('columnheader', {name: 'troubleshooter.qualityFair'})).toBeInTheDocument();
+    expect(table.getByRole('columnheader', {name: 'troubleshooter.qualityPoor'})).toBeInTheDocument();
     for (const [label, values] of [
       ['RTT · ms', ['< 150', '150–300', '> 300']],
-      ['Jitter · ms', ['< 30', '30–50', '> 50']],
-      ['Packet loss · %', ['< 5', '5–10', '> 10']],
+      ['troubleshooter.check.jitter.title · ms', ['< 30', '30–50', '> 50']],
+      ['troubleshooter.check.packetLoss.title · %', ['< 5', '5–10', '> 10']],
     ] as const) {
       const row = table.getByRole('rowheader', {name: label}).closest('tr');
       expect(row?.textContent).toContain(label);
@@ -219,45 +218,45 @@ describe('call header connection statistics', () => {
         expect(row?.textContent).toContain(value);
       }
     }
-    expect(screen.getByRole('combobox', {name: 'Update interval'})).toHaveValue('10');
-    expect(screen.queryByRole('region', {name: 'Audio statistics'})).not.toBeInTheDocument();
-    const selfRow = screen.getByRole('button', {name: 'Your sending statistics'});
+    expect(screen.getByRole('combobox', {name: 'videoCallStatsInterval'})).toHaveValue('10');
+    expect(screen.queryByRole('region', {name: 'videoCallStatsMediaRegion:videoCallStatsAudio'})).not.toBeInTheDocument();
+    const selfRow = screen.getByRole('button', {name: 'videoCallStatsYourSending'});
     expect(within(selfRow).queryByRole('img')).not.toBeInTheDocument();
     await user.click(selfRow);
-    expect(screen.getByRole('combobox', {name: 'Update interval'})).toHaveValue('10');
+    expect(screen.getByRole('combobox', {name: 'videoCallStatsInterval'})).toHaveValue('10');
     expect(screen.getByText('1.24 Mbit/s', {selector: 'dd'})).toBeInTheDocument();
-    await user.click(screen.getByRole('button', {name: 'Your sending statistics'}));
-    expect(screen.getByRole('combobox', {name: 'Update interval'})).toHaveValue('10');
+    await user.click(screen.getByRole('button', {name: 'videoCallStatsYourSending'}));
+    expect(screen.getByRole('combobox', {name: 'videoCallStatsInterval'})).toHaveValue('10');
     await user.click(within(screen.getByRole('complementary')).getByRole('button', {name: /^Alice /}));
     expect(screen.queryByText('1.24 Mbit/s', {selector: 'dd'})).not.toBeInTheDocument();
     expect(screen.getByText('1.08 Mbit/s', {selector: 'dd'})).toBeInTheDocument();
-    expect(screen.getAllByRole('region', {name: 'Audio statistics'})).toHaveLength(1);
+    expect(screen.getAllByRole('region', {name: 'videoCallStatsMediaRegion:videoCallStatsAudio'})).toHaveLength(1);
     await user.click(screen.getByRole('button', {name: /Bob/}));
     expect(screen.queryByText('1.08 Mbit/s', {selector: 'dd'})).not.toBeInTheDocument();
     expect(screen.getByText('420 kbit/s', {selector: 'dd'})).toBeInTheDocument();
-    expect(screen.queryByRole('button', {name: 'Show on tiles'})).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', {name: 'Report'})).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', {name: 'Your sending statistics'})).toBeInTheDocument();
-    expect(screen.getByRole('heading', {name: 'Your receiving statistics'})).toBeInTheDocument();
-    expect(screen.getByRole('heading', {name: 'Your connection stats'})).toBeInTheDocument();
-    expect(screen.getByRole('combobox', {name: 'Update interval'})).toHaveValue('10');
-    await user.click(screen.getByRole('button', {name: 'Close'}));
+    expect(screen.queryByRole('button', {name: 'videoCallStatsShowOnTiles'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', {name: 'videoCallStatsReport'})).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', {name: 'videoCallStatsYourSending'})).toBeInTheDocument();
+    expect(screen.getByRole('heading', {name: 'videoCallStatsYourReceiving'})).toBeInTheDocument();
+    expect(screen.getByRole('heading', {name: 'videoCallStatsYourConnectionStats'})).toBeInTheDocument();
+    expect(screen.getByRole('combobox', {name: 'videoCallStatsInterval'})).toHaveValue('10');
+    await user.click(screen.getByRole('button', {name: 'modalCloseButton'}));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('starts with Good until the first sample, but preserves Unknown for later missing samples', async () => {
     const user = userEvent.setup();
     const {self} = setup(window, true, false);
-    await user.click(screen.getByRole('button', {name: 'Connection statistics: Good'}));
-    expect(screen.getByRole('heading', {name: 'Your connection is good'})).toBeInTheDocument();
+    await user.click(screen.getByRole('button', {name: 'videoCallStatsTitle: videoCallStatsGood'}));
+    expect(screen.getByRole('heading', {name: 'videoCallStatsConnectionGoodTitle'})).toBeInTheDocument();
     act(() => {
       self.networkStats({...sample(1240000), quality: 3});
     });
-    expect(screen.getByRole('button', {name: 'Connection statistics: Poor'})).toBeInTheDocument();
+    expect(screen.getByRole('button', {name: 'videoCallStatsTitle: videoCallStatsPoor'})).toBeInTheDocument();
     act(() => {
       self.networkStats(undefined);
     });
-    expect(screen.getByRole('button', {name: 'Connection statistics: Unknown'})).toBeInTheDocument();
+    expect(screen.getByRole('button', {name: 'videoCallStatsTitle: videoCallStatsUnknown'})).toBeInTheDocument();
   });
 
   it('reflects live quality, Off and the screenshare label in the existing media cards', async () => {
@@ -266,37 +265,37 @@ describe('call header connection statistics', () => {
     act(() => {
       self.networkStats({...sample(1240000), quality: 3});
     });
-    await user.click(screen.getByRole('button', {name: 'Connection statistics: Poor'}));
-    expect(screen.getByRole('heading', {name: 'Your connection is poor'})).toBeInTheDocument();
-    await user.click(screen.getByRole('button', {name: 'Show details'}));
-    await user.click(screen.getByRole('button', {name: 'Your sending statistics'}));
-    await user.selectOptions(screen.getByRole('combobox', {name: 'Update interval'}), '0');
-    expect(screen.getByRole('button', {name: 'Connection statistics: Off'})).toBeInTheDocument();
+    await user.click(screen.getByRole('button', {name: 'videoCallStatsTitle: videoCallStatsPoor'}));
+    expect(screen.getByRole('heading', {name: 'videoCallStatsConnectionPoorTitle'})).toBeInTheDocument();
+    await user.click(screen.getByRole('button', {name: 'redirectShowDetails'}));
+    await user.click(screen.getByRole('button', {name: 'videoCallStatsYourSending'}));
+    await user.selectOptions(screen.getByRole('combobox', {name: 'videoCallStatsInterval'}), '0');
+    expect(screen.getByRole('button', {name: 'videoCallStatsTitle: videoCallStatsOff'})).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    await user.selectOptions(screen.getByRole('combobox', {name: 'Update interval'}), '5');
-    expect(screen.getByRole('button', {name: 'Connection statistics: Good'})).toBeInTheDocument();
+    await user.selectOptions(screen.getByRole('combobox', {name: 'videoCallStatsInterval'}), '5');
+    expect(screen.getByRole('button', {name: 'videoCallStatsTitle: videoCallStatsGood'})).toBeInTheDocument();
     act(() => {
       self.networkStats({...sample(1240000), quality: 3});
     });
-    expect(screen.getByRole('button', {name: 'Connection statistics: Poor'})).toBeInTheDocument();
+    expect(screen.getByRole('button', {name: 'videoCallStatsTitle: videoCallStatsPoor'})).toBeInTheDocument();
     act(() => {
       alice.videoState(VIDEO_STATE.SCREENSHARE);
     });
     await user.click(within(screen.getByRole('complementary')).getByRole('button', {name: /^Alice /}));
-    expect(screen.getByRole('heading', {name: 'Video (Screenshare)'})).toBeInTheDocument();
-    await user.click(screen.getByRole('button', {name: 'Close'}));
+    expect(screen.getByRole('heading', {name: 'videoCallStatsScreenshareVideo'})).toBeInTheDocument();
+    await user.click(screen.getByRole('button', {name: 'modalCloseButton'}));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('updates the connection explanation for all AVS quality states and missing samples', async () => {
     const user = userEvent.setup();
     const {self} = setup();
-    await user.click(screen.getByRole('button', {name: 'Connection statistics: Good'}));
+    await user.click(screen.getByRole('button', {name: 'videoCallStatsTitle: videoCallStatsGood'}));
     for (const [quality, title] of [
-      [2, 'Your connection is limited'],
-      [3, 'Your connection is poor'],
-      [4, 'There is a problem with your connection'],
-      [5, 'Your connection is reconnecting'],
+      [2, 'videoCallStatsConnectionFairTitle'],
+      [3, 'videoCallStatsConnectionPoorTitle'],
+      [4, 'videoCallStatsConnectionProblemTitle'],
+      [5, 'videoCallStatsConnectionReconnectingTitle'],
     ] as const) {
       act(() => {
         self.networkStats({...sample(1240000), quality});
@@ -306,19 +305,19 @@ describe('call header connection statistics', () => {
     act(() => {
       self.networkStats(undefined);
     });
-    expect(screen.getByRole('heading', {name: 'Checking your connection'})).toBeInTheDocument();
+    expect(screen.getByRole('heading', {name: 'videoCallStatsConnectionUnknownTitle'})).toBeInTheDocument();
   });
 
   it('shows optional peer buttons and opens the corresponding participant directly', async () => {
     const user = userEvent.setup();
     setup();
     expect(document.querySelector('[data-uie-name=tile-network-statistics]')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', {name: 'Connection statistics: Good'}));
-    await user.click(screen.getByRole('button', {name: 'Show on tiles'}));
-    expect(screen.getByRole('button', {name: 'Hide on tiles'})).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', {name: 'videoCallStatsTitle: videoCallStatsGood'}));
+    await user.click(screen.getByRole('button', {name: 'videoCallStatsShowOnTiles'}));
+    expect(screen.getByRole('button', {name: 'videoCallStatsHideOnTiles'})).toHaveAttribute('aria-pressed', 'true');
     expect(document.querySelectorAll('[data-uie-name=tile-network-statistics]')).toHaveLength(1);
     expect(screen.getByText('1.11 Mbit/s')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', {name: 'Close'}));
+    await user.click(screen.getByRole('button', {name: 'modalCloseButton'}));
     await user.click(screen.getByRole('button', {name: 'videoCallStatsForParticipant'}));
     expect(screen.getByRole('complementary')).toBeInTheDocument();
     expect(within(screen.getByRole('complementary')).getByRole('button', {name: /^Alice /})).toHaveAttribute(
@@ -326,18 +325,18 @@ describe('call header connection statistics', () => {
       'true',
     );
     expect(screen.getByText('1.08 Mbit/s', {selector: 'dd'})).toBeInTheDocument();
-    await user.click(screen.getByRole('button', {name: 'Close'}));
-    await user.click(screen.getByRole('button', {name: 'Connection statistics: Good'}));
-    await user.click(screen.getByRole('button', {name: 'Hide on tiles'}));
-    expect(screen.getByRole('button', {name: 'Show on tiles'})).toHaveAttribute('aria-pressed', 'false');
+    await user.click(screen.getByRole('button', {name: 'modalCloseButton'}));
+    await user.click(screen.getByRole('button', {name: 'videoCallStatsTitle: videoCallStatsGood'}));
+    await user.click(screen.getByRole('button', {name: 'videoCallStatsHideOnTiles'}));
+    expect(screen.getByRole('button', {name: 'videoCallStatsShowOnTiles'})).toHaveAttribute('aria-pressed', 'false');
     expect(document.querySelector('[data-uie-name=tile-network-statistics]')).not.toBeInTheDocument();
   });
   it('only lists peers with measurements and reorders them when their media changes', async () => {
     const user = userEvent.setup();
     const {alice, bob} = setup();
-    await user.click(screen.getByRole('button', {name: 'Connection statistics: Good'}));
-    await user.click(screen.getByRole('button', {name: 'Show details'}));
-    const list = screen.getByRole('list', {name: 'Your receiving statistics'});
+    await user.click(screen.getByRole('button', {name: 'videoCallStatsTitle: videoCallStatsGood'}));
+    await user.click(screen.getByRole('button', {name: 'redirectShowDetails'}));
+    const list = screen.getByRole('list', {name: 'videoCallStatsYourReceiving'});
     expect(within(list).queryByText('No stats')).not.toBeInTheDocument();
     expect(
       within(list)

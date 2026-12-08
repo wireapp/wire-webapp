@@ -1,6 +1,4 @@
 import {setStrings, setLocale} from '../../util/localizerUtil/translate';
-import statsEnglish from '../../../i18n/en-US.json';
-import statsGerman from '../../../i18n/de-DE.json';
 import {act, render, screen, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {useState, type ReactNode} from 'react';
@@ -35,23 +33,26 @@ const peerSample: ParticipantNetworkSample = {
 
 describe('connection statistics integration', () => {
   beforeAll(() => {
-    setStrings({en: statsEnglish, de: statsGerman});
+    setStrings({en: {
+      videoCallStatsMediaRegion: 'videoCallStatsMediaRegion:{media}',
+      videoCallStatsHistoryLabel: 'videoCallStatsHistoryLabel:{label}',
+    }});
     setLocale('en');
   });
 
   describe('sidebar network statistics', () => {
     it('shows connection and media data without popup triggers', () => {
       render(<ParticipantNetworkStats name="Me" isSelf sample={selfSample} />);
-      expect(screen.getByText('TURN relay')).toBeInTheDocument();
-      expect(screen.getByText('Server')).toBeInTheDocument();
+      expect(screen.getByText('videoCallStatsTurnRelay')).toBeInTheDocument();
+      expect(screen.getByText('videoCallStatsServer')).toBeInTheDocument();
       expect(screen.getByText('24 ms')).toBeInTheDocument();
       expect(screen.getByText('1.24 Mbit/s')).toBeInTheDocument();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', {name: /Network statistics/})).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', {name: 'videoCallStatsForParticipant'})).not.toBeInTheDocument();
     });
     it('shows waiting and unavailable values instead of fabricated metrics', () => {
       const view = render(<ParticipantNetworkStats name="Me" isSelf />);
-      expect(screen.getByRole('status')).toHaveTextContent('Waiting for connection statistics');
+      expect(screen.getByRole('status')).toHaveTextContent('videoCallStatsWaiting');
       expect(screen.getByRole('status').parentElement?.firstElementChild).toBe(screen.getByRole('status'));
       view.rerender(
         <ParticipantNetworkStats
@@ -65,8 +66,8 @@ describe('connection statistics integration', () => {
           }}
         />,
       );
-      expect(screen.getByText('Poor')).toBeInTheDocument();
-      expect(within(screen.getByRole('region', {name: 'Video statistics'})).getByText('No video')).toBeInTheDocument();
+      expect(screen.getByText('videoCallStatsPoor')).toBeInTheDocument();
+      expect(within(screen.getByRole('region', {name: 'videoCallStatsMediaRegion:videoCallStatsVideo'})).getByText('videoCallStatsNoVideo')).toBeInTheDocument();
       expect(screen.queryByText('-1%')).not.toBeInTheDocument();
     });
     it('supports Off and re-enables collection through the settings', async () => {
@@ -80,18 +81,13 @@ describe('connection statistics integration', () => {
         );
       };
       render(<Wrapper />);
-      const select = screen.getByRole('combobox', {name: 'Update interval'});
-      for (const value of ['0', '1', '5', '10', '20'])
-        expect(
-          within(select).getByRole('option', {
-            name: value === '0' ? 'Off' : value === '1' ? '1 second' : value + ' seconds',
-          }),
-        ).toHaveValue(value);
+      const select = screen.getByRole('combobox', {name: 'videoCallStatsInterval'});
+      expect(within(select).getAllByRole('option').map(option => {return (option as HTMLOptionElement).value})).toEqual(['1', '5', '10', '20', '0']);
       await user.selectOptions(select, '0');
       const off = screen.getByRole('status');
-      expect(off).toHaveTextContent('Statistics are off.');
+      expect(off).toHaveTextContent('videoCallStatsOffMessage');
       expect(off.parentElement?.firstElementChild).toBe(off);
-      expect(screen.queryByRole('img', {name: /history over/})).not.toBeInTheDocument();
+      expect(screen.queryByRole('img', {name: /^videoCallStatsHistoryLabel:/})).not.toBeInTheDocument();
       expect(select).toHaveValue('0');
       await user.selectOptions(select, '5');
       expect(select).toHaveValue('5');
@@ -126,18 +122,18 @@ describe('connection statistics integration', () => {
       });
       const view = render(<ParticipantNetworkStats name="Alice" isSelf={false} sample={missing} history={history} />);
       try {
-        expect(screen.getByText('No video')).toBeInTheDocument();
-        expect(screen.getByRole('img', {name: /Video Bandwidth history/})).toBeInTheDocument();
+        expect(screen.getByText('videoCallStatsNoVideo')).toBeInTheDocument();
+        expect(screen.getByRole('img', {name: 'videoCallStatsHistoryLabel:videoCallStatsVideo videoCallStatsBandwidth'})).toBeInTheDocument();
         const complete = [...history, {receivedAt: resumed.receivedAt, intervalSeconds: 1, sample: resumed}];
         view.rerender(<ParticipantNetworkStats name="Alice" isSelf={false} sample={resumed} history={complete} />);
-        expect(screen.queryByText('No video')).not.toBeInTheDocument();
-        expect(screen.getByRole('img', {name: /Video Bandwidth history/}).querySelectorAll('polyline')).toHaveLength(2);
+        expect(screen.queryByText('videoCallStatsNoVideo')).not.toBeInTheDocument();
+        expect(screen.getByRole('img', {name: 'videoCallStatsHistoryLabel:videoCallStatsVideo videoCallStatsBandwidth'}).querySelectorAll('polyline')).toHaveLength(2);
         act(() => {
           testTimerApi.advanceTimersByTime(NETWORK_STATS_HISTORY_WINDOW_MS);
         });
         view.rerender(<ParticipantNetworkStats name="Alice" isSelf={false} history={complete} />);
-        expect(screen.getByText('No video')).toBeInTheDocument();
-        expect(screen.queryByRole('img', {name: /Video Bandwidth history/})).not.toBeInTheDocument();
+        expect(screen.getByText('videoCallStatsNoVideo')).toBeInTheDocument();
+        expect(screen.queryByRole('img', {name: 'videoCallStatsHistoryLabel:videoCallStatsVideo videoCallStatsBandwidth'})).not.toBeInTheDocument();
       } finally {
         view.unmount();
         testTimerApi.useRealTimers();
@@ -148,13 +144,13 @@ describe('connection statistics integration', () => {
   it('keeps waiting through initial empty samples and clears it on a real connection measurement', () => {
     const empty: ParticipantNetworkSample = {receivedAt: Date.now(), quality: null, rttMs: null, audio: [], video: []};
     const view = render(<ParticipantNetworkStats name="Me" isSelf sections="connection" />);
-    expect(screen.getByRole('status')).toHaveTextContent('Waiting for connection statistics');
+    expect(screen.getByRole('status')).toHaveTextContent('videoCallStatsWaiting');
     view.rerender(<ParticipantNetworkStats name="Me" isSelf sections="connection" sample={empty} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Waiting for connection statistics');
+    expect(screen.getByRole('status')).toHaveTextContent('videoCallStatsWaiting');
     view.rerender(
       <ParticipantNetworkStats name="Me" isSelf sections="connection" sample={{...empty, quality: 0, rttMs: -1}} />,
     );
-    expect(screen.getByRole('status')).toHaveTextContent('Waiting for connection statistics');
+    expect(screen.getByRole('status')).toHaveTextContent('videoCallStatsWaiting');
     view.rerender(<ParticipantNetworkStats name="Me" isSelf sections="connection" sample={{...empty, rttMs: 25}} />);
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     view.rerender(<ParticipantNetworkStats name="Me" isSelf sections="connection" sample={{...empty, quality: 1}} />);
