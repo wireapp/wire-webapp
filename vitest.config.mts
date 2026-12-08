@@ -366,6 +366,10 @@ const webappLegacyApplicationTestFiles = [
   'apps/webapp/src/script/repositories/search/searchRepository.test.ts',
   'apps/webapp/src/script/repositories/team/teamRepository.test.ts',
   'apps/webapp/src/script/repositories/team/teamService.test.ts',
+  'apps/webapp/src/script/components/inputBar/filePreviews/filePreviews.test.tsx',
+  'apps/webapp/src/script/components/inputBar/inputBar.test.tsx',
+  'apps/webapp/src/script/components/meeting/meetingNotificationCard/meetingNotificationCard.test.tsx',
+  'apps/webapp/src/script/components/meeting/meetingNotificationHost/meetingNotificationHost.test.tsx',
 ];
 
 export default defineConfig({

@@ -17,13 +17,16 @@
  *
  */
 
-import {act, fireEvent, render, waitFor, type RenderResult} from '@testing-library/react';
+import {act, cleanup, fireEvent, render, waitFor, type RenderResult} from '@testing-library/react';
+import {clearAllMocks, fn, restoreAllMocks, spyOn} from '@vitest/spy';
+import type {Mock} from '@vitest/spy';
 
 import {CONVERSATION_CELLS_STATE} from '../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import {FEATURE_STATUS} from '../../apiClient/team/feature/featureList.types';
 
 import {FileWithPreview} from '../conversation/useFilesUploadState/useFilesUploadState';
+import '../../../../test/helper/moduleMocks/inputBar.mocks';
 import {InputBar} from './inputBar';
 import {AssetRepository} from '../../repositories/assets/assetRepository';
 import {CellsRepository} from '../../repositories/cells/cellsRepository';
@@ -51,30 +54,33 @@ import {createUuid} from '../../util/uuid';
 
 import {TestFactory} from '../../../../test/helper/testFactory';
 import {translateForTest} from '../../util/test/translateForTest';
-import type {ReactNode} from 'react';
-
-jest.mock('../avatar/avatar', () => {
-  return {
-    AVATAR_SIZE: {X_LARGE: 'avatar-xl'},
-    Avatar: () => {
-      return <div data-uie-name="mock-avatar" />;
-    },
-  };
-});
 
 const testFactory = new TestFactory();
 const defaultConfig = {
-  ALLOWED_IMAGE_TYPES: [],
-  FEATURE: {ALLOWED_FILE_UPLOAD_EXTENSIONS: ['*'], ENABLE_CELLS: true},
+  ...Config.getConfig(),
+  ALLOWED_IMAGE_TYPES: [] as unknown as ReturnType<typeof Config.getConfig>['ALLOWED_IMAGE_TYPES'],
+  FEATURE: {
+    ...Config.getConfig().FEATURE,
+    ALLOWED_FILE_UPLOAD_EXTENSIONS: ['*'],
+    ENABLE_CELLS: true,
+  },
 };
 
 let eventRepository: EventRepository;
-let getConfigSpy: jasmine.Spy;
+let getConfigSpy: Mock<typeof Config.getConfig>;
 let searchRepository: SearchRepository;
 let storageRepository: StorageRepository;
 
+type TestTimerApi = Pick<typeof jest, 'runOnlyPendingTimers' | 'runOnlyPendingTimersAsync' | 'useFakeTimers' | 'useRealTimers'>;
+type RenderInputBarResult = ReturnType<typeof render> & {
+  readonly fireAndForgetInvoker: ReturnType<typeof createExecutingFireAndForgetInvokerForTest>;
+};
+
+const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
+
 describe('InputBar', () => {
   afterAll(() => {
+    restoreAllMocks();
     testFactory.dispose();
   });
 
@@ -85,20 +91,10 @@ describe('InputBar', () => {
 
     storageRepository = await testFactory.exposeStorageActors();
 
-    getConfigSpy = spyOn(Config, 'getConfig').and.returnValue(defaultConfig);
+    getConfigSpy = spyOn(Config, 'getConfig').mockReturnValue(defaultConfig);
   });
 
   let propertiesRepository: PropertiesRepository;
-  type CreateRootProviderWrapperResult = (properties: {readonly children: ReactNode}) => ReactNode;
-  const createRootProviderWrapper = (): CreateRootProviderWrapperResult => {
-    return createRootProviderWrapperForTest(
-      createRootContextValueForTest({
-        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
-        translate: translateForTest,
-      }),
-    );
-  };
-
   type GetDefaultPropsResult = {
     assetRepository: AssetRepository;
     conversation: Conversation;
@@ -107,20 +103,20 @@ describe('InputBar', () => {
     conversationRepository: ConversationRepository;
     eventRepository: EventRepository;
     messageRepository: MessageRepository;
-    openGiphy: jest.Mock<any, any, any>;
+    openGiphy: Mock;
     propertiesRepository: PropertiesRepository;
     searchRepository: SearchRepository;
     storageRepository: StorageRepository;
     isCellsEnabled: boolean;
     teamState: TeamState;
     selfUser: User;
-    onShiftTab: jest.Mock<any, any, any>;
-    uploadDroppedFiles: jest.Mock<any, any, any>;
-    uploadImages: jest.Mock<any, any, any>;
-    uploadPastedFiles: jest.Mock<any, any, any>;
-    uploadFiles: jest.Mock<any, any, any>;
-    onCellImageUpload: jest.Mock<any, any, any>;
-    onCellAssetUpload: jest.Mock<any, any, any>;
+    onShiftTab: Mock;
+    uploadDroppedFiles: Mock;
+    uploadImages: Mock;
+    uploadPastedFiles: Mock;
+    uploadFiles: Mock;
+    onCellImageUpload: Mock;
+    onCellAssetUpload: Mock;
   };
   const getDefaultProps = (): GetDefaultPropsResult => {
     return {
@@ -129,29 +125,30 @@ describe('InputBar', () => {
       cellsRepository: new CellsRepository(),
       files: [] as FileWithPreview[],
       conversationRepository: {
-        sendTypingStart: jest.fn(),
-        sendTypingStop: jest.fn(),
+        sendTypingStart: fn(),
+        sendTypingStop: fn(),
       } as unknown as ConversationRepository,
       eventRepository,
       messageRepository: {} as MessageRepository,
-      openGiphy: jest.fn(),
+      openGiphy: fn(),
       propertiesRepository,
       searchRepository,
       storageRepository,
       isCellsEnabled: false,
       teamState: new TeamState(),
       selfUser: new User('id', '', translateForTest),
-      onShiftTab: jest.fn(),
-      uploadDroppedFiles: jest.fn(),
-      uploadImages: jest.fn(),
-      uploadPastedFiles: jest.fn(),
-      uploadFiles: jest.fn(),
-      onCellImageUpload: jest.fn(),
-      onCellAssetUpload: jest.fn(),
+      onShiftTab: fn(),
+      uploadDroppedFiles: fn(),
+      uploadImages: fn(),
+      uploadPastedFiles: fn(),
+      uploadFiles: fn(),
+      onCellImageUpload: fn(),
+      onCellAssetUpload: fn(),
     };
   };
 
   beforeEach(() => {
+    testTimerApi.useFakeTimers();
     const propertiesService = new PropertiesService();
     const selfService = new SelfService();
     propertiesRepository = new PropertiesRepository(
@@ -162,16 +159,27 @@ describe('InputBar', () => {
     );
   });
 
-  afterEach(() => {
-    getConfigSpy.and.returnValue(defaultConfig);
-    jest.clearAllMocks();
+  afterEach(async () => {
+    cleanup();
+    getConfigSpy.mockReturnValue(defaultConfig);
+    clearAllMocks();
+    await act(async () => {
+      await testTimerApi.runOnlyPendingTimersAsync();
+    });
+    testTimerApi.useRealTimers();
   });
 
   const testMessage = 'text';
   const pngFile = new File(['(⌐□_□)'], 'wire-example-image.png', {type: 'image/png'});
 
-  function renderInputBar(properties: ReturnType<typeof getDefaultProps>): ReturnType<typeof render> {
-    return render(withThemeAndRootContext(<InputBar {...properties} />, createRootProviderWrapper()));
+  function renderInputBar(properties: ReturnType<typeof getDefaultProps>): RenderInputBarResult {
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+    const rootProviderWrapper = createRootProviderWrapperForTest(
+      createRootContextValueForTest({fireAndForgetInvoker, translate: translateForTest}),
+    );
+    const renderedInputBar = render(withThemeAndRootContext(<InputBar {...properties} />, rootProviderWrapper));
+
+    return {...renderedInputBar, fireAndForgetInvoker};
   }
 
   it('hides cells upload buttons for viewers', () => {
@@ -227,8 +235,8 @@ describe('InputBar', () => {
     const props = getDefaultProps();
     const {getByTestId} = renderInputBar(props);
 
-    await new Promise(resolve => {
-      return setTimeout(resolve);
+    await act(async () => {
+      await testTimerApi.runOnlyPendingTimersAsync();
     });
     const inputBar = getByTestId('input-message');
 
@@ -236,13 +244,14 @@ describe('InputBar', () => {
 
     await act(async () => {
       fireEvent.input(inputBar, {data: testMessage});
+      await testTimerApi.runOnlyPendingTimersAsync();
     });
 
     expect(inputBar.textContent).toBe(testMessage);
   });
 
   it('hides markdown formatting controls when message preprocessing is disabled', () => {
-    getConfigSpy.and.returnValue({
+    getConfigSpy.mockReturnValue({
       ...defaultConfig,
       FEATURE: {...defaultConfig.FEATURE, ENABLE_MESSAGE_FORMAT_BUTTONS: true},
     });
@@ -302,25 +311,26 @@ describe('InputBar', () => {
     });
     expect(propertiesRepository.typingIndicatorMode()).not.toBe(defaultValue);
 
-    await new Promise(resolve => {
-      return setTimeout(resolve);
+    await act(async () => {
+      await testTimerApi.runOnlyPendingTimersAsync();
     });
     await act(async () => {
       fireEvent.input(inputBar, {data: testMessage});
+      await testTimerApi.runOnlyPendingTimersAsync();
     });
 
-    await waitFor(() => {
-      expect(inputBar.textContent).toBe(testMessage);
-    });
+    expect(inputBar.textContent).toBe(testMessage);
     expect(props.conversationRepository.sendTypingStart).not.toHaveBeenCalled();
     expect(props.conversationRepository.sendTypingStop).not.toHaveBeenCalled();
   });
 
   it('has pasted image', async () => {
-    const promise = Promise.resolve();
     const props = getDefaultProps();
-    const {getByTestId, queryByTestId} = renderInputBar(props);
-    await promise;
+    const {getByTestId, queryByTestId, fireAndForgetInvoker} = renderInputBar(props);
+    await act(async () => {
+      await testTimerApi.runOnlyPendingTimersAsync();
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
 
     const textArea = getByTestId('input-message');
 
@@ -334,9 +344,12 @@ describe('InputBar', () => {
       },
     });
 
-    await waitFor(() => {
-      const pastedFileControls = getByTestId('pasted-file-controls');
-      expect(pastedFileControls).toBeDefined();
+    await act(async () => {
+      await testTimerApi.runOnlyPendingTimersAsync();
+      await fireAndForgetInvoker.waitUntilAllSettled();
     });
+
+    const pastedFileControls = getByTestId('pasted-file-controls');
+    expect(pastedFileControls).toBeDefined();
   });
 });
