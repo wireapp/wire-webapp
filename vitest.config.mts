@@ -285,6 +285,10 @@ const webappLegacyApplicationTestFiles = [
   'apps/webapp/src/script/repositories/notification/notificationRepository.test.ts',
   'apps/webapp/src/script/repositories/notification/preferenceNotificationRepository.test.ts',
   'apps/webapp/test/unitTests/tracking/eventTrackingRepository.test.js',
+  'apps/webapp/src/script/mls/mlsConversations.test.ts',
+  'apps/webapp/src/script/mls/mlsMigration/migrationFinaliser/joinConversationsAfterMigrationFinalisation/joinConversationsAfterMigrationFinalisation.test.ts',
+  'apps/webapp/src/script/mls/mlsMigration/migrationInitialiser/joinUnestablishedMixedConversations/joinUnestablishedMixedConversations.test.ts',
+  'apps/webapp/src/script/mls/mlsMigration/mlsMigration.test.ts',
 ];
 
 export default defineConfig({
