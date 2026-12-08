@@ -17,6 +17,10 @@
  *
  */
 
+import {fn, restoreAllMocks, spyOn as spyOnForTest, type Mock, type MockInstance} from '@vitest/spy';
+
+import {initializeConversationWelcomeCryptoTypesForTest} from '../../../../test/runnerFixtures/conversationRepositoryMlsWelcome.mocks';
+
 import {waitFor} from '@testing-library/react';
 import {amplify} from 'amplify';
 import {container} from 'tsyringe';
@@ -52,13 +56,6 @@ import {WebAppEvents} from '../../webAppEvents';
 import {ConversationRepository} from './conversationRepository';
 import {EventBuilder} from './eventBuilder/eventBuilder';
 
-// The core suite's mock includes MLS value types missing from the default webapp mock.
-// setupTests already loads the default mock, so a jest.mock factory here would be ignored; extend the cached module instead.
-Object.assign(
-  jest.requireMock('@wireapp/core-crypto'),
-  jest.requireActual('../../../../test/core/__mocks__/@wireapp/core-crypto'),
-);
-
 describe('MLS group creation and welcome ordering', () => {
   const conversationId = {id: 'c246a4bf-dd23-4e27-970f-a20a7c0986af', domain: 'wire.com'};
   const groupId = 'Z3JvdXA=';
@@ -73,8 +70,10 @@ describe('MLS group creation and welcome ordering', () => {
   let established: boolean;
   let finishWelcome: () => void;
   let createEvent: ConversationCreateEvent;
-  let groupCreation: jest.SpyInstance;
-  let notificationError: jest.Mock;
+  let groupCreation: MockInstance;
+  let notificationError: Mock;
+
+  beforeAll(initializeConversationWelcomeCryptoTypesForTest);
 
   beforeEach(async () => {
     established = false;
@@ -94,26 +93,26 @@ describe('MLS group creation and welcome ordering', () => {
     const welcomeFinished = new Promise<void>(resolve => {
       finishWelcome = resolve;
     });
-    jest.spyOn(Object.getPrototypeOf(mls), 'verifyLocalMLSKeyPackagesAmount').mockResolvedValue(undefined);
-    jest.spyOn(mls, 'scheduleKeyMaterialRenewal').mockResolvedValue(undefined);
-    jest.spyOn(mls, 'conversationExists').mockImplementation(async () => {
+    spyOnForTest(Object.getPrototypeOf(mls), 'verifyLocalMLSKeyPackagesAmount').mockResolvedValue(undefined);
+    spyOnForTest(mls, 'scheduleKeyMaterialRenewal').mockResolvedValue(undefined);
+    spyOnForTest(mls, 'conversationExists').mockImplementation(async () => {
       return established;
     });
-    jest.spyOn(mls, 'getEpoch').mockImplementation(async () => {
+    spyOnForTest(mls, 'getEpoch').mockImplementation(async () => {
       return established ? 1n : 0n;
     });
-    jest.spyOn(mls, 'getSafeEpoch').mockImplementation(() => {
+    spyOnForTest(mls, 'getSafeEpoch').mockImplementation(() => {
       return task.resolve(established ? 1n : 0n);
     });
-    jest.spyOn(mls, 'processWelcomeMessage').mockImplementation(async () => {
+    spyOnForTest(mls, 'processWelcomeMessage').mockImplementation(async () => {
       await welcomeFinished;
       established = true;
       return new ConversationId(new TextEncoder().encode('group'));
     });
-    jest.spyOn(mls, 'joinByExternalCommit').mockResolvedValue(undefined);
-    jest.spyOn(mls, 'wipeConversation').mockResolvedValue(undefined);
-    jest.spyOn(mls, 'tryEstablishingMLSGroup').mockResolvedValue(true);
-    jest.spyOn(mls, 'decryptMessage').mockImplementation(async () => {
+    spyOnForTest(mls, 'joinByExternalCommit').mockResolvedValue(undefined);
+    spyOnForTest(mls, 'wipeConversation').mockResolvedValue(undefined);
+    spyOnForTest(mls, 'tryEstablishingMLSGroup').mockResolvedValue(true);
+    spyOnForTest(mls, 'decryptMessage').mockImplementation(async () => {
       if (!established) {
         throw new Error('Welcome has not established the group');
       }
@@ -140,10 +139,10 @@ describe('MLS group creation and welcome ordering', () => {
     const store = new MemoryEngine();
     await store.init('mls-welcome-order');
     notifications = new NotificationService(apiClient, store, conversationService);
-    notificationError = jest.fn();
+    notificationError = fn();
     notifications.on(NotificationService.TOPIC.NOTIFICATION_ERROR, notificationError);
 
-    const user = generateUser({id: sender.id, domain: sender.domain});
+    const user = generateUser({id: sender.id, domain: sender.domain}, {assets: []});
     repository['userState'].users.push(user);
     const data = generateAPIConversation({
       id: conversationId,
@@ -158,16 +157,16 @@ describe('MLS group creation and welcome ordering', () => {
       time: '2026-11-27T08:43:37.544Z',
       data,
     } as ConversationCreateEvent;
-    jest.spyOn(repository['conversationService'], 'getConversationById').mockResolvedValue(data);
-    jest.spyOn(repository, 'updateParticipatingUserEntities').mockImplementation(async conversation => {
+    spyOnForTest(repository['conversationService'], 'getConversationById').mockResolvedValue(data);
+    spyOnForTest(repository, 'updateParticipatingUserEntities').mockImplementation(async conversation => {
       return conversation;
     });
-    jest.spyOn(Object.getPrototypeOf(repository), 'updateMessageUserEntities').mockImplementation(async message => {
+    spyOnForTest(Object.getPrototypeOf(repository), 'updateMessageUserEntities').mockImplementation(async message => {
       return message;
     });
-    jest.spyOn(repository['conversationService'], 'saveConversationStateInDb').mockResolvedValue({} as never);
-    jest.spyOn(repository, 'ensureConversationExists');
-    groupCreation = jest.spyOn(Object.getPrototypeOf(repository), 'onGroupCreation');
+    spyOnForTest(repository['conversationService'], 'saveConversationStateInDb').mockResolvedValue({} as never);
+    spyOnForTest(repository, 'ensureConversationExists');
+    groupCreation = spyOnForTest(Object.getPrototypeOf(repository), 'onGroupCreation');
   });
 
   afterEach(() => {
@@ -175,7 +174,7 @@ describe('MLS group creation and welcome ordering', () => {
     finishWelcome?.();
     database?.close();
     factory.dispose();
-    jest.restoreAllMocks();
+    restoreAllMocks();
     container.clearInstances();
   });
 
@@ -234,14 +233,17 @@ describe('MLS group creation and welcome ordering', () => {
     async source => {
       await receive(createEvent, source);
       const welcome = receive(welcomeEvent(), source);
-      await waitFor(() => {
-        expect(mls.processWelcomeMessage).toHaveBeenCalledTimes(1);
-      });
-      await waitForCreation();
-      expect(established).toBe(false);
-      expectNoMLSInitialization();
-      finishWelcome();
-      await welcome;
+      try {
+        await waitFor(() => {
+          expect(mls.processWelcomeMessage).toHaveBeenCalledTimes(1);
+        });
+        await waitForCreation();
+        expect(established).toBe(false);
+        expectNoMLSInitialization();
+      } finally {
+        finishWelcome();
+        await welcome;
+      }
 
       // A later create after welcome must preserve the crypto group, too.
       await receive({...createEvent, time: '2026-11-27T08:43:39.000Z'}, source);
@@ -280,10 +282,10 @@ describe('MLS group creation and welcome ordering', () => {
   it('still ensures MLS membership before adding other devices in the explicit guest-link flow', async () => {
     const [conversation] = repository.mapConversations([createEvent.data]);
     const order: string[] = [];
-    jest.spyOn(repository, 'ensureConversationExists').mockImplementation(async () => {
+    spyOnForTest(repository, 'ensureConversationExists').mockImplementation(async () => {
       order.push('join');
     });
-    jest.spyOn(conversationService, 'addUsersToMLSConversation').mockImplementation(async () => {
+    spyOnForTest(conversationService, 'addUsersToMLSConversation').mockImplementation(async () => {
       order.push('add-devices');
       return {conversation: createEvent.data, failedToAdd: []};
     });
@@ -293,10 +295,10 @@ describe('MLS group creation and welcome ordering', () => {
 
   it('still joins missing groups during startup when no welcome was received', async () => {
     const [conversation] = repository.mapConversations([createEvent.data]);
-    jest
-      .spyOn(repository['conversationService'], 'getSafeConversationById')
-      .mockReturnValue(task.resolve(createEvent.data));
-    jest.spyOn(conversationService, 'joinByExternalCommit').mockResolvedValue(undefined);
+    spyOnForTest(repository['conversationService'], 'getSafeConversationById').mockReturnValue(
+      task.resolve(createEvent.data),
+    );
+    spyOnForTest(conversationService, 'joinByExternalCommit').mockResolvedValue(undefined);
     await initMLSGroupConversations([conversation], repository, {core});
     expect(conversationService.joinByExternalCommit).toHaveBeenCalledWith(conversationId);
   });

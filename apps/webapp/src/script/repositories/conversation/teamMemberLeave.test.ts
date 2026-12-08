@@ -17,8 +17,13 @@
  *
  */
 
+import '../../../../test/runnerFixtures/teamMemberLeave.mocks';
+
+import {fn, spyOn as spyOnForTest, type Mocked, type MockInstance} from '@vitest/spy';
+
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
+import {amplify} from 'amplify';
 
 import type {CallingRepository} from '../calling/callingRepository';
 import type {ConnectionRepository} from '../connection/connectionRepository';
@@ -34,10 +39,7 @@ import {UserState} from '../user/userState';
 import {generateConversation} from '../../../../test/helper/conversationGenerator';
 import {generateUser} from '../../../../test/helper/userGenerator';
 import {translate} from '../../util/localizerUtil/translate';
-
-jest.mock('./eventMapper', () => {
-  return {EventMapper: jest.fn().mockReturnValue({})};
-});
+import {WebAppEvents} from '../../webAppEvents';
 
 import {ConversationRepository} from './conversationRepository';
 import type {ConversationService} from './conversationService';
@@ -52,12 +54,12 @@ type TeamMemberLeaveTestDependencies = {
   readonly conversationState: ConversationState;
   readonly teamState: TeamState;
   readonly userState: UserState;
-  readonly eventRepository: jest.Mocked<Pick<EventRepository, 'eventService' | 'injectEvent' | 'injectEvents'>>;
+  readonly eventRepository: Mocked<Pick<EventRepository, 'eventService' | 'injectEvent' | 'injectEvents'>>;
   readonly callingRepository: CallingRepository;
-  readonly userRepository: jest.Mocked<Pick<UserRepository, 'on' | 'getUserById' | 'getUsersById'>>;
+  readonly userRepository: Mocked<Pick<UserRepository, 'on' | 'getUserById' | 'getUsersById'>>;
   readonly teamRepository: TeamRepository;
-  readonly messageRepository: jest.Mocked<Pick<MessageRepository, 'setClientMismatchHandler'>>;
-  readonly conversationService: jest.Mocked<
+  readonly messageRepository: Mocked<Pick<MessageRepository, 'setClientMismatchHandler'>>;
+  readonly conversationService: Mocked<
     Pick<
       ConversationService,
       | 'deleteConversation'
@@ -74,18 +76,17 @@ type TeamMemberLeaveTestFixture = readonly [ConversationRepository, TeamMemberLe
 type EventInjectFunction = EventRepository['injectEvent'];
 type ClearConversationUsersFunction = ConversationRepository['clearUsersFromConversation'];
 type TeamMemberLeaveSpies = {
-  readonly injectSpy: jest.SpyInstance<ReturnType<EventInjectFunction>, Parameters<EventInjectFunction>>;
-  readonly clearSpy: jest.SpyInstance<
-    ReturnType<ClearConversationUsersFunction>,
-    Parameters<ClearConversationUsersFunction>
-  >;
+  readonly injectSpy: MockInstance<EventInjectFunction>;
+  readonly clearSpy: MockInstance<ClearConversationUsersFunction>;
 };
+
+const conversationRepositoriesForCleanup = new Set<ConversationRepository>();
 
 function buildConversationRepository(): TeamMemberLeaveTestFixture {
   const teamState = new TeamState();
   const conversationState = new ConversationState();
 
-  const conversationService: jest.Mocked<
+  const conversationService: Mocked<
     Pick<
       ConversationService,
       | 'deleteConversation'
@@ -95,40 +96,39 @@ function buildConversationRepository(): TeamMemberLeaveTestFixture {
       | 'saveConversationStateInDb'
     >
   > = {
-    deleteConversation: jest.fn(),
-    deleteConversationFromDb: jest.fn(),
-    wipeMLSCapableConversation: jest.fn(),
-    postBots: jest.fn(),
-    saveConversationStateInDb: jest.fn(),
+    deleteConversation: fn(),
+    deleteConversationFromDb: fn(),
+    wipeMLSCapableConversation: fn(),
+    postBots: fn(),
+    saveConversationStateInDb: fn(),
   };
 
-  const messageRepository: jest.Mocked<Pick<MessageRepository, 'setClientMismatchHandler'>> = {
-    setClientMismatchHandler: jest.fn(),
+  const messageRepository: Mocked<Pick<MessageRepository, 'setClientMismatchHandler'>> = {
+    setClientMismatchHandler: fn(),
   };
 
   const callingRepository = {} as CallingRepository;
 
-  const connectionRepository: jest.Mocked<Pick<ConnectionRepository, 'setDeleteConnectionRequestConversationHandler'>> =
-    {
-      setDeleteConnectionRequestConversationHandler: jest.fn(),
-    };
-
-  const eventRepository: jest.Mocked<Pick<EventRepository, 'eventService' | 'injectEvent' | 'injectEvents'>> = {
-    eventService: new EventService(),
-    injectEvent: jest.fn(),
-    injectEvents: jest.fn(),
+  const connectionRepository: Mocked<Pick<ConnectionRepository, 'setDeleteConnectionRequestConversationHandler'>> = {
+    setDeleteConnectionRequestConversationHandler: fn(),
   };
 
-  const selfRepository: jest.Mocked<Pick<SelfRepository, 'on'>> = {
-    on: jest.fn(),
+  const eventRepository: Mocked<Pick<EventRepository, 'eventService' | 'injectEvent' | 'injectEvents'>> = {
+    eventService: new EventService(),
+    injectEvent: fn(),
+    injectEvents: fn(),
+  };
+
+  const selfRepository: Mocked<Pick<SelfRepository, 'on'>> = {
+    on: fn(),
   };
 
   const teamRepository = {} as TeamRepository;
 
-  const userRepository: jest.Mocked<Pick<UserRepository, 'on' | 'getUserById' | 'getUsersById'>> = {
-    on: jest.fn(),
-    getUserById: jest.fn(),
-    getUsersById: jest.fn(),
+  const userRepository: Mocked<Pick<UserRepository, 'on' | 'getUserById' | 'getUsersById'>> = {
+    on: fn(),
+    getUserById: fn(),
+    getUsersById: fn(),
   };
 
   const propertiesRepository = {} as PropertiesRepository;
@@ -156,6 +156,7 @@ function buildConversationRepository(): TeamMemberLeaveTestFixture {
     connectionState,
     core,
   );
+  conversationRepositoriesForCleanup.add(conversationRepository);
 
   return [
     conversationRepository,
@@ -176,23 +177,55 @@ function buildConversationRepository(): TeamMemberLeaveTestFixture {
 }
 
 function setupTeamMemberLeaveSpies(
-  repo: ConversationRepository,
-  eventRepo: jest.Mocked<Pick<EventRepository, 'injectEvent'>>,
+  conversationRepository: ConversationRepository,
+  eventRepository: Mocked<Pick<EventRepository, 'injectEvent'>>,
 ): TeamMemberLeaveSpies {
-  eventRepo.injectEvent.mockResolvedValue(undefined);
-  type ClearFn = ConversationRepository['clearUsersFromConversation'];
-  const clearSpy = jest.spyOn(repo as unknown as {clearUsersFromConversation: ClearFn}, 'clearUsersFromConversation');
-  return {injectSpy: eventRepo.injectEvent, clearSpy};
+  eventRepository.injectEvent.mockResolvedValue(undefined);
+  const clearSpy = spyOnForTest(
+    conversationRepository as unknown as {clearUsersFromConversation: ClearConversationUsersFunction},
+    'clearUsersFromConversation',
+  );
+
+  return {injectSpy: eventRepository.injectEvent, clearSpy};
+}
+
+function unsubscribeConversationRepositoryAmplifyEvents(): void {
+  conversationRepositoriesForCleanup.forEach(conversationRepository => {
+    amplify.unsubscribe(WebAppEvents.CONVERSATION.DELETE, conversationRepository['onConversationDeleteRequested']);
+    amplify.unsubscribe(
+      WebAppEvents.CONVERSATION.EVENT_FROM_BACKEND,
+      conversationRepository['onBackendConversationEvent'],
+    );
+    amplify.unsubscribe(WebAppEvents.CONVERSATION.MAP_CONNECTION, conversationRepository['onConnectionMapped']);
+    amplify.unsubscribe(WebAppEvents.CONVERSATION.MISSED_EVENTS, conversationRepository['onMissedEvents']);
+    amplify.unsubscribe(
+      WebAppEvents.CONVERSATION.PERSIST_STATE,
+      conversationRepository['onConversationStatePersistRequested'],
+    );
+    amplify.unsubscribe(
+      WebAppEvents.EVENT.NOTIFICATION_HANDLING_STATE,
+      conversationRepository['setNotificationHandlingState'],
+    );
+    amplify.unsubscribe(WebAppEvents.TEAM.MEMBER_LEAVE, conversationRepository['onTeamMemberLeave']);
+    amplify.unsubscribe(WebAppEvents.USER.UNBLOCKED, conversationRepository['onUserUnblocked']);
+    amplify.unsubscribe(
+      WebAppEvents.CONVERSATION.INJECT_LEGAL_HOLD_MESSAGE,
+      conversationRepository['onLegalHoldMessageInjectionRequested'],
+    );
+  });
+  conversationRepositoriesForCleanup.clear();
 }
 
 describe('ConversationRepository.teamMemberLeave', () => {
+  afterEach(unsubscribeConversationRepositoryAmplifyEvents);
+
   it.each([
     [CONVERSATION_TYPE.ONE_TO_ONE, CONVERSATION_PROTOCOL.PROTEUS],
     [CONVERSATION_TYPE.ONE_TO_ONE, CONVERSATION_PROTOCOL.MLS],
     [CONVERSATION_TYPE.REGULAR, CONVERSATION_PROTOCOL.PROTEUS],
     [CONVERSATION_TYPE.CONNECT, CONVERSATION_PROTOCOL.PROTEUS],
   ])('preserves deleted participants in direct conversations (%s, %s)', async (type, protocol) => {
-    const [conversationRepository, deps] = buildConversationRepository();
+    const [conversationRepository, dependencies] = buildConversationRepository();
     const deletedUser = generateUser();
     deletedUser.isDeleted = true;
     const directConversation = generateConversation({
@@ -206,16 +239,16 @@ describe('ConversationRepository.teamMemberLeave', () => {
       users: [generateUser(), deletedUser],
       overwites: {team_id: 'teamB'},
     });
-    deps.userRepository.getUserById.mockResolvedValue(deletedUser);
-    deps.userRepository.getUsersById.mockImplementation(async (userIds = []) => {
+    dependencies.userRepository.getUserById.mockResolvedValue(deletedUser);
+    dependencies.userRepository.getUsersById.mockImplementation(async (userIds = []) => {
       return groupConversation.participating_user_ets().filter(user => {
         return userIds.some(userId => {
           return userId.id === user.id && userId.domain === user.domain;
         });
       });
     });
-    deps.conversationState.conversations([directConversation, groupConversation]);
-    const {injectSpy} = setupTeamMemberLeaveSpies(conversationRepository, deps.eventRepository);
+    dependencies.conversationState.conversations([directConversation, groupConversation]);
+    const {injectSpy} = setupTeamMemberLeaveSpies(conversationRepository, dependencies.eventRepository);
 
     // Simulate the profile refresh discovering a deleted team member, including repeated opens.
     await conversationRepository.teamMemberLeave('teamB', deletedUser.qualifiedId, 0);
@@ -230,27 +263,27 @@ describe('ConversationRepository.teamMemberLeave', () => {
     }
     // History has not loaded at startup; retaining the participant keeps the chat visible.
     expect(directConversation.hasContentMessages()).toBe(false);
-    expect(deps.conversationState.visibleConversations()).toContain(directConversation);
+    expect(dependencies.conversationState.visibleConversations()).toContain(directConversation);
     expect(groupConversation.participating_user_ids()).not.toContainEqual(deletedUser.qualifiedId);
     expect(injectSpy).toHaveBeenCalledTimes(1);
     expect(injectSpy).toHaveBeenCalledWith(expect.objectContaining({conversation: groupConversation.id}));
-    expect(deps.conversationService.deleteConversation).not.toHaveBeenCalled();
-    expect(deps.conversationService.deleteConversationFromDb).not.toHaveBeenCalled();
+    expect(dependencies.conversationService.deleteConversation).not.toHaveBeenCalled();
+    expect(dependencies.conversationService.deleteConversationFromDb).not.toHaveBeenCalled();
   });
 
   it('injects team leave events only for eligible conversations and cleans up groups across teams', async () => {
-    const [conversationRepository, deps] = buildConversationRepository();
+    const [conversationRepository, dependencies] = buildConversationRepository();
     const userA = generateUser();
     const userB = generateUser();
 
-    deps.userRepository.getUserById.mockResolvedValue(userB);
-    deps.userRepository.getUsersById.mockResolvedValue([]);
+    dependencies.userRepository.getUserById.mockResolvedValue(userB);
+    dependencies.userRepository.getUsersById.mockResolvedValue([]);
 
     const groupInTeamA = generateConversation({users: [userA, userB], overwites: {team_id: 'teamA'}});
     const groupInTeamB = generateConversation({users: [userA, userB], overwites: {team_id: 'teamB'}});
 
-    deps.conversationState.conversations([groupInTeamA, groupInTeamB]);
-    const {injectSpy, clearSpy} = setupTeamMemberLeaveSpies(conversationRepository, deps.eventRepository);
+    dependencies.conversationState.conversations([groupInTeamA, groupInTeamB]);
+    const {injectSpy, clearSpy} = setupTeamMemberLeaveSpies(conversationRepository, dependencies.eventRepository);
 
     await conversationRepository.teamMemberLeave('teamB', userB.qualifiedId);
 
@@ -265,14 +298,14 @@ describe('ConversationRepository.teamMemberLeave', () => {
   });
 
   it("does nothing when the user doesn't participate in any conversation", async () => {
-    const [conversationRepository, deps] = buildConversationRepository();
+    const [conversationRepository, dependencies] = buildConversationRepository();
     const userB = generateUser();
     const otherUser = generateUser();
 
-    deps.userRepository.getUserById.mockResolvedValue(userB);
-    deps.userRepository.getUsersById.mockResolvedValue([]);
+    dependencies.userRepository.getUserById.mockResolvedValue(userB);
+    dependencies.userRepository.getUsersById.mockResolvedValue([]);
 
-    jest.spyOn(conversationRepository, 'updateParticipatingUserEntities').mockImplementation(async conversation => {
+    spyOnForTest(conversationRepository, 'updateParticipatingUserEntities').mockImplementation(async conversation => {
       return conversation;
     });
 
@@ -281,9 +314,9 @@ describe('ConversationRepository.teamMemberLeave', () => {
       overwites: {team_id: 'teamB'},
     });
 
-    deps.conversationState.conversations([conversationWithoutUser]);
+    dependencies.conversationState.conversations([conversationWithoutUser]);
 
-    const {injectSpy, clearSpy} = setupTeamMemberLeaveSpies(conversationRepository, deps.eventRepository);
+    const {injectSpy, clearSpy} = setupTeamMemberLeaveSpies(conversationRepository, dependencies.eventRepository);
 
     await conversationRepository.teamMemberLeave('teamB', userB.qualifiedId);
 
@@ -292,15 +325,15 @@ describe('ConversationRepository.teamMemberLeave', () => {
   });
 
   it('gracefully handles when there are no conversations', async () => {
-    const [conversationRepository, deps] = buildConversationRepository();
+    const [conversationRepository, dependencies] = buildConversationRepository();
     const userB = generateUser();
 
-    deps.userRepository.getUserById.mockResolvedValue(userB);
-    deps.userRepository.getUsersById.mockResolvedValue([]);
+    dependencies.userRepository.getUserById.mockResolvedValue(userB);
+    dependencies.userRepository.getUsersById.mockResolvedValue([]);
 
-    deps.conversationState.conversations([]);
+    dependencies.conversationState.conversations([]);
 
-    const {injectSpy, clearSpy} = setupTeamMemberLeaveSpies(conversationRepository, deps.eventRepository);
+    const {injectSpy, clearSpy} = setupTeamMemberLeaveSpies(conversationRepository, dependencies.eventRepository);
 
     await conversationRepository.teamMemberLeave('teamB', userB.qualifiedId);
 

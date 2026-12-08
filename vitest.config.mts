@@ -383,6 +383,8 @@ const webappLegacyApplicationTestFiles = [
   'apps/webapp/src/script/repositories/media/backgroundEffectsHandler.test.ts',
   'apps/webapp/src/script/components/titleBar/titleBar.test.tsx',
   'apps/webapp/src/script/e2eIdentity/e2eIdentityEnrollment.test.ts',
+  'apps/webapp/src/script/repositories/conversation/conversationRepository.mlsWelcome.test.ts',
+  'apps/webapp/src/script/repositories/conversation/teamMemberLeave.test.ts',
 ];
 
 export default defineConfig({
