@@ -17,26 +17,42 @@
  *
  */
 
-import {render, waitFor, act} from '@testing-library/react';
+import {act, cleanup, fireEvent, render} from '@testing-library/react';
+import {fn, resetAllMocks, restoreAllMocks} from '@vitest/spy';
+import type {Mock} from '@vitest/spy';
+
+import '../../../../test/helper/moduleMocks/copyToClipboardButton.mocks';
+
+import {copyText} from '../../util/clipboardUtil';
 
 import {CopyToClipboardButton} from './copyToClipboardButton';
 
 import {withTheme} from '../../auth/util/test/testUtil';
 
-jest.mock('../../util/clipboardUtil', () => {
-  return {
-    copyText: jest.fn(),
-  };
-});
+type TestTimerApi = typeof jest;
+const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
+
+const copyTextMock = copyText as Mock<typeof copyText>;
 
 describe('CopyToClipboardButton', () => {
   const textToCopy = 'some text';
   const displayText = 'Copy to Clipboard';
   const copySuccessText = 'Copied!';
-  const onCopySuccess = jest.fn();
+  const onCopySuccess = fn();
 
   beforeEach(() => {
-    jest.resetAllMocks();
+    resetAllMocks();
+    copyTextMock.mockResolvedValue(undefined);
+    testTimerApi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    cleanup();
+    act(() => {
+      testTimerApi.runOnlyPendingTimers();
+    });
+    restoreAllMocks();
+    testTimerApi.useRealTimers();
   });
 
   it('renders the button with the correct text', () => {
@@ -62,13 +78,11 @@ describe('CopyToClipboardButton', () => {
 
     const button = getByText(displayText);
 
-    act(() => {
-      button.click();
+    await act(async () => {
+      fireEvent.click(button);
     });
 
-    await waitFor(() => {
-      expect(onCopySuccess).toHaveBeenCalledTimes(1);
-      expect(getByText(copySuccessText)).toBeTruthy();
-    });
+    expect(onCopySuccess).toHaveBeenCalledTimes(1);
+    expect(getByText(copySuccessText)).toBeTruthy();
   });
 });

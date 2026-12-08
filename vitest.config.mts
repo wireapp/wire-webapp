@@ -338,6 +338,16 @@ const webappLegacyApplicationTestFiles = [
   'apps/webapp/src/script/components/messagesList/message/contentMessage/asset/multipartAssets/multipartAssets.test.tsx',
   'apps/webapp/src/script/components/messagesList/message/memberMessage.test.tsx',
   'apps/webapp/src/script/components/messagesList/message/systemMessage/systemMessage.test.tsx',
+  'apps/webapp/src/script/components/calling/callingCell/callingCell.test.tsx',
+  'apps/webapp/src/script/components/calling/callingCell/usePressSpaceToUnmute/usePressSpaceToUnmute.test.ts',
+  'apps/webapp/src/script/components/calling/chooseScreen.test.tsx',
+  'apps/webapp/src/script/components/calling/fullscreenVideoCall.test.tsx',
+  'apps/webapp/src/script/components/calling/groupVideoGrid.test.tsx',
+  'apps/webapp/src/script/components/cells/common/useCellPublicLink/useCellPublicLink.test.ts',
+  'apps/webapp/src/script/components/cells/shareModal/cellsShareModalContent.test.tsx',
+  'apps/webapp/src/script/components/copyToClipboardButton/copyToClipboardButton.test.tsx',
+  'apps/webapp/src/script/components/fileFullscreenModal/fileFullscreenModal.test.tsx',
+  'apps/webapp/src/script/components/inputBar/useFileHandling/useFilePaste/useFilePaste.test.ts',
 ];
 
 export default defineConfig({
