@@ -99,11 +99,7 @@ type WindowListenerInvocationForTest = readonly [
   EventListenerOrEventListenerObject,
   boolean | AddEventListenerOptions | undefined,
 ];
-type WindowListenerRegistrationForTest = readonly [
-  string,
-  EventListenerOrEventListenerObject,
-  boolean,
-];
+type WindowListenerRegistrationForTest = readonly [string, EventListenerOrEventListenerObject, boolean];
 
 const backupStorageServicesForCleanup = new Set<BackupRepositoryTestDependencies['storageService']>();
 const amplifySubscriptionsForCleanup = new Set<AmplifySubscriptionForTest>();
