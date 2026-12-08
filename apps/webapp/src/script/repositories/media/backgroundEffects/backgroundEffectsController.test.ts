@@ -1,4 +1,4 @@
-import {spyOn} from '@vitest/spy';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {BackgroundEffectsController} from './backgroundEffectsController';
 import {backgroundEffectsStore} from '../useBackgroundEffectsStore';
 import {SELFIE_MULTICLASS_MODEL_PATH, SELFIE_SEGMENTER_MODEL_PATH} from './pipe/options';
@@ -48,7 +48,7 @@ describe('BackgroundEffectsController effective quality', () => {
   });
 
   it('never writes the requested qualityTier field', async () => {
-    const setQualityTierSpy = spyOn(backgroundEffectsStore.getState(), 'setQualityTier');
+    const setQualityTierSpy = vi.spyOn(backgroundEffectsStore.getState(), 'setQualityTier');
 
     controller.setModelPath(SELFIE_MULTICLASS_MODEL_PATH);
     controller.setModelPath(SELFIE_SEGMENTER_MODEL_PATH);

@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 
 import {render, fireEvent} from '@testing-library/react';
 import ko from 'knockout';
@@ -42,8 +42,8 @@ function createMessageActionsTestProps(): MessageActionsMenuProps {
     message: new ContentMessage(createUuid(), translateForTest),
     contextMenu: {entries: ko.observable([{label: 'option1', text: 'option1'}])},
     isMessageFocused: true,
-    handleActionMenuVisibility: fn(),
-    handleReactionClick: fn(),
+    handleActionMenuVisibility: vi.fn(),
+    handleReactionClick: vi.fn(),
     reactionsTotalCount: 0,
     isRemovedFromConversation: false,
   };

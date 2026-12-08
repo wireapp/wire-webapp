@@ -20,7 +20,7 @@
 import type {ReactNode} from 'react';
 
 import {render, screen} from '@testing-library/react';
-import {fn} from '@vitest/spy';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {Maybe} from 'true-myth';
 
 import {StyledApp} from '../../../../../uiKit/layout/styledApp/styledApp';
@@ -65,10 +65,10 @@ describe('CellsShareModal', () => {
 
   const createCellsRepository = (): CellsRepository => {
     return {
-      createPublicLink: fn(),
-      getPublicLink: fn(),
-      deletePublicLink: fn(),
-      updatePublicLink: fn(),
+      createPublicLink: vi.fn(),
+      getPublicLink: vi.fn(),
+      deletePublicLink: vi.fn(),
+      updatePublicLink: vi.fn(),
     } as unknown as CellsRepository;
   };
 

@@ -23,6 +23,7 @@ import {preprocessConversations} from './recordPreprocessors';
 
 import {Conversation} from '../entity/conversation';
 import {translateForTest} from '../../util/test/translateForTest';
+import {describe, expect, it} from 'vitest';
 
 describe('preprocessConversations', () => {
   it('removes the device-local unread marker while preserving synchronized read state', () => {

@@ -17,7 +17,7 @@
  *
  */
 
-import {clearAllMocks, fn, restoreAllMocks, spyOn} from '@vitest/spy';
+import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {ClientClassification} from '../../apiClient/client/clientClassification';
 import {ClientType} from '../../apiClient/client/clientType';
@@ -71,8 +71,8 @@ describe('ClientRepository', () => {
 
   afterEach(() => {
     PrimaryModal.show = originalPrimaryModalShow;
-    restoreAllMocks();
-    clearAllMocks();
+    vi.restoreAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('constructCookieLabelKey', () => {
@@ -109,7 +109,7 @@ describe('ClientRepository', () => {
         '': {[entities.user.john_doe.id]: clients},
       };
 
-      spyOn(testFactory.client_repository.clientService, 'getClientsByUserIds').mockImplementation(() => {
+      vi.spyOn(testFactory.client_repository.clientService, 'getClientsByUserIds').mockImplementation(() => {
         return Promise.resolve(apiResponse);
       });
 
@@ -151,8 +151,8 @@ describe('ClientRepository', () => {
     it('resolves with a valid client', () => {
       const clientService = testFactory.client_repository.clientService;
 
-      spyOn(clientService, 'loadClientFromDb').mockReturnValue(Promise.resolve(clientPayloadDatabase));
-      spyOn(clientService, 'getClientById').mockReturnValue(Promise.resolve(clientPayloadServer));
+      vi.spyOn(clientService, 'loadClientFromDb').mockReturnValue(Promise.resolve(clientPayloadDatabase));
+      vi.spyOn(clientService, 'getClientById').mockReturnValue(Promise.resolve(clientPayloadServer));
 
       return testFactory.client_repository.getValidLocalClient().then(client => {
         expect(client).toBeDefined();
@@ -162,12 +162,12 @@ describe('ClientRepository', () => {
 
     it('rejects with an error if no client found locally', async () => {
       const clientService = testFactory.client_repository.clientService;
-      spyOn(clientService, 'loadClientFromDb').mockReturnValue(
+      vi.spyOn(clientService, 'loadClientFromDb').mockReturnValue(
         Promise.resolve(ClientRepository.PRIMARY_KEY_CURRENT_CLIENT),
       );
       const backendError: Error & {code?: HTTP_STATUS} = new Error('not found locally');
       backendError.code = HTTP_STATUS.NOT_FOUND;
-      spyOn(clientService, 'getClientById').mockImplementation(() => {
+      vi.spyOn(clientService, 'getClientById').mockImplementation(() => {
         return Promise.reject(backendError);
       });
 
@@ -190,11 +190,11 @@ describe('ClientRepository', () => {
 
     it('rejects with an error if client removed on backend', async () => {
       const clientService = testFactory.client_repository.clientService;
-      spyOn(clientService, 'loadClientFromDb').mockReturnValue(Promise.resolve(clientPayloadDatabase));
-      spyOn(testFactory.storage_service, 'deleteDatabase').mockReturnValue(Promise.resolve(true));
+      vi.spyOn(clientService, 'loadClientFromDb').mockReturnValue(Promise.resolve(clientPayloadDatabase));
+      vi.spyOn(testFactory.storage_service, 'deleteDatabase').mockReturnValue(Promise.resolve(true));
       const backendError: Error & {response?: {status: HTTP_STATUS}} = new Error('not found on backend');
       backendError.response = {status: HTTP_STATUS.NOT_FOUND};
-      spyOn(clientService, 'getClientById').mockImplementation(() => {
+      vi.spyOn(clientService, 'getClientById').mockImplementation(() => {
         return Promise.reject(backendError);
       });
 
@@ -216,7 +216,7 @@ describe('ClientRepository', () => {
     });
 
     it('rejects with an error if something else fails', async () => {
-      spyOn(testFactory.client_repository.clientService, 'loadClientFromDb').mockReturnValue(
+      vi.spyOn(testFactory.client_repository.clientService, 'loadClientFromDb').mockReturnValue(
         Promise.reject(new Error('Expected unit test error')),
       );
 
@@ -228,7 +228,7 @@ describe('ClientRepository', () => {
 
   describe('isCurrentClientPermanent', () => {
     beforeEach(() => {
-      spyOn(Runtime, 'isDesktopApp').mockReturnValue(false);
+      vi.spyOn(Runtime, 'isDesktopApp').mockReturnValue(false);
       testFactory.client_repository['clientState'].currentClient = undefined;
     });
 
@@ -241,7 +241,7 @@ describe('ClientRepository', () => {
       };
       const clientEntity = ClientMapper.mapClient(clientPayload, true, '');
       testFactory.client_repository['clientState'].currentClient = clientEntity;
-      spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
+      vi.spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
       const isPermanent = testFactory.client_repository.isCurrentClientPermanent();
 
       expect(isPermanent).toBeTruthy();
@@ -256,14 +256,14 @@ describe('ClientRepository', () => {
       };
       const clientEntity = ClientMapper.mapClient(clientPayload, true, '');
       testFactory.client_repository['clientState'].currentClient = clientEntity;
-      spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
+      vi.spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
       const isPermanent = testFactory.client_repository.isCurrentClientPermanent();
 
       expect(isPermanent).toBeTruthy();
     });
 
     it('throws an error on Electron if no current client', () => {
-      spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
+      vi.spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
       const functionCall = (): boolean => {
         return testFactory.client_repository.isCurrentClientPermanent();
       };
@@ -374,10 +374,10 @@ describe('ClientRepository', () => {
 
   describe('logoutClient', () => {
     it('uses the injected translate function for the logout modal copy', async () => {
-      const translate = fn((translationKey: Parameters<Translate>[0]) => {
+      const translate = vi.fn((translationKey: Parameters<Translate>[0]) => {
         return `translated:${translationKey}`;
       }) as Translate;
-      const primaryModalShow = fn();
+      const primaryModalShow = vi.fn();
       const clientRepository = new ClientRepository(
         {} as any,
         {} as any,

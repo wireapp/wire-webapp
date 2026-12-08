@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {Maybe} from 'true-myth';
 
@@ -33,7 +33,7 @@ function createTestOutput(writeToDesktop: DesktopApplicationLogWrite): {
   readonly reportFailure: Mock;
 } {
   const clock = createDeterministicClock({initialUnixEpochMicroseconds: 1_000_000n});
-  const reportFailure = fn();
+  const reportFailure = vi.fn();
   const output = createDesktopLogOutput({clock, writeToDesktop, reportFailure});
 
   return {clock, output, reportFailure};
@@ -51,7 +51,7 @@ describe('Desktop structured logging', () => {
         return this === capability ? 'written' : 'failed';
       },
     };
-    const readCapability = fn(() => {
+    const readCapability = vi.fn(() => {
       return capability;
     });
     const write = selectDesktopApplicationLogWrite({
@@ -72,10 +72,10 @@ describe('Desktop structured logging', () => {
   it.each([
     undefined,
     null,
-    {version: 2, write: fn()},
+    {version: 2, write: vi.fn()},
     {version: 1, write: 'write'},
     {version: 1},
-    Object.create({version: 1, write: fn()}),
+    Object.create({version: 1, write: vi.fn()}),
   ])('ignores an unavailable capability (%s)', capability => {
     expect(
       selectDesktopApplicationLogWrite({
@@ -123,12 +123,13 @@ describe('Desktop structured logging', () => {
     'persists sanitized Pino diagnostics and startup identity with independent console filtering ($locationSearch)',
     async options => {
       const {locationSearch, expectedConsoleInfoRecordIndexes} = options;
-      const writeToDesktop =
-        fn<(...mockArguments: [readonly string[]]) => Promise<string>>().mockResolvedValue('written');
+      const writeToDesktop = vi
+        .fn<(...mockArguments: [readonly string[]]) => Promise<string>>()
+        .mockResolvedValue('written');
       const {clock, output, reportFailure} = createTestOutput(writeToDesktop);
       const logging = createPinoLogging(Maybe.nothing());
-      const consoleOutput = {info: fn(), debug: fn(), warn: fn(), error: fn()};
-      const createPersistenceOutput = fn();
+      const consoleOutput = {info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn()};
+      const createPersistenceOutput = vi.fn();
       const browserPersistence = initializeLogging({
         loggingEnabled: true,
         clock,
@@ -156,7 +157,7 @@ describe('Desktop structured logging', () => {
       });
       const selected = logging.getLogger('Selected');
       const credential = {
-        toJSON: fn(() => {
+        toJSON: vi.fn(() => {
           return 'Bearer secret-credential';
         }),
       };
@@ -212,7 +213,7 @@ describe('Desktop structured logging', () => {
   );
 
   it('treats an empty flush as a no-op and preserves the exact serialized strings when splitting at 1024 records', async () => {
-    const writeToDesktop = fn().mockResolvedValue('written');
+    const writeToDesktop = vi.fn().mockResolvedValue('written');
     const {output} = createTestOutput(writeToDesktop);
     await output.flush();
     expect(writeToDesktop).not.toHaveBeenCalled();
@@ -229,7 +230,7 @@ describe('Desktop structured logging', () => {
   });
 
   it('limits UTF-8 records including the LF Desktop adds', async () => {
-    const writeToDesktop = fn().mockResolvedValue('written');
+    const writeToDesktop = vi.fn().mockResolvedValue('written');
     const {output} = createTestOutput(writeToDesktop);
     const largestRecord = '"' + '€'.repeat(87_379) + 'xxxx"';
     output.write(' ' + largestRecord, 'info');
@@ -243,7 +244,8 @@ describe('Desktop structured logging', () => {
 
   it('bounds queued and in-flight bytes, preserves retained ordering, and waits for acknowledgement', async () => {
     const acknowledgement = Promise.withResolvers<string>();
-    const writeToDesktop = fn<(...mockArguments: [readonly string[]]) => Promise<string>>()
+    const writeToDesktop = vi
+      .fn<(...mockArguments: [readonly string[]]) => Promise<string>>()
       .mockResolvedValue('written')
       .mockReturnValueOnce(acknowledgement.promise);
     const {output} = createTestOutput(writeToDesktop);
@@ -270,7 +272,7 @@ describe('Desktop structured logging', () => {
     'reports %s once until a successful acknowledgement and keeps accepting new batches',
     async response => {
       let succeeding = false;
-      const writeToDesktop = fn(() => {
+      const writeToDesktop = vi.fn(() => {
         if (succeeding) {
           return Promise.resolve('written');
         }
@@ -307,7 +309,7 @@ describe('Desktop structured logging', () => {
 
   it('accepts an acknowledgement just before the timeout and stays available afterward', async () => {
     const acknowledgement = Promise.withResolvers<string>();
-    const writeToDesktop = fn().mockResolvedValue('written').mockReturnValueOnce(acknowledgement.promise);
+    const writeToDesktop = vi.fn().mockResolvedValue('written').mockReturnValueOnce(acknowledgement.promise);
     const {clock, output, reportFailure} = createTestOutput(writeToDesktop);
 
     output.write('"slow write"', 'info');
@@ -325,7 +327,7 @@ describe('Desktop structured logging', () => {
   });
 
   it('keeps discarding batches without replay while an IPC write never settles', async () => {
-    const writeToDesktop = fn().mockReturnValue(Promise.withResolvers<never>().promise);
+    const writeToDesktop = vi.fn().mockReturnValue(Promise.withResolvers<never>().promise);
     const {clock, output, reportFailure} = createTestOutput(writeToDesktop);
 
     output.write('"pending"', 'info');
@@ -348,7 +350,7 @@ describe('Desktop structured logging', () => {
     'counts batches discarded during a stall and recovers after late %s',
     async settlement => {
       const acknowledgement = Promise.withResolvers<string>();
-      const writeToDesktop = fn().mockResolvedValue('written').mockReturnValueOnce(acknowledgement.promise);
+      const writeToDesktop = vi.fn().mockResolvedValue('written').mockReturnValueOnce(acknowledgement.promise);
       const {clock, output, reportFailure} = createTestOutput(writeToDesktop);
 
       output.write('"pending"', 'info');

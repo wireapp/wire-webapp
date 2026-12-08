@@ -27,6 +27,7 @@ import {translateForTest} from '../../util/test/translateForTest';
 
 import {PropertiesRepository} from './propertiesRepository';
 import {PropertiesService} from './propertiesService';
+import {describe, expect, it} from 'vitest';
 
 function createPropertiesRepository(webappProperty: unknown): PropertiesRepository {
   const apiClient = {

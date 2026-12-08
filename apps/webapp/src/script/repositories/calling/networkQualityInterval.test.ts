@@ -1,4 +1,4 @@
-import {restoreAllMocks, spyOn} from '@vitest/spy';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {
   DEFAULT_NETWORK_QUALITY_INTERVAL,
@@ -10,7 +10,7 @@ import {
 
 describe('persisted network statistics interval', () => {
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
     localStorage.removeItem(NETWORK_QUALITY_INTERVAL_STORAGE_KEY);
   });
 
@@ -31,7 +31,7 @@ describe('persisted network statistics interval', () => {
   });
 
   it('works when local storage is inaccessible', () => {
-    spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+    vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
       throw new Error('Access denied');
     });
     expect(readStoredNetworkQualityInterval()).toBe(DEFAULT_NETWORK_QUALITY_INTERVAL);
@@ -41,10 +41,10 @@ describe('persisted network statistics interval', () => {
   });
 
   it('tolerates failed storage reads and writes', () => {
-    spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('Read denied');
     });
-    spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('Storage full');
     });
     expect(readStoredNetworkQualityInterval()).toBe(DEFAULT_NETWORK_QUALITY_INTERVAL);

@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import {render, fireEvent} from '@testing-library/react';
 import {noop} from 'noop-esm';
 
@@ -27,7 +27,7 @@ import {PanelActions, MenuItem} from './panelActions';
 
 describe('PanelActions', () => {
   it('displays a single action', () => {
-    const onItemClick = fn();
+    const onItemClick = vi.fn();
     const items: MenuItem[] = [{click: onItemClick, Icon: EditIcon, identifier: 'testIdentifier', label: 'testLabel'}];
 
     const {getByRole, queryByText} = render(<PanelActions items={items} />);

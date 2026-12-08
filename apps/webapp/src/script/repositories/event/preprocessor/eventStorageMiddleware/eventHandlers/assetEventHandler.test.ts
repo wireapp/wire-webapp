@@ -21,6 +21,7 @@ import {AssetTransferState} from '../../../../assets/assetTransferState';
 import {createAssetAddEvent, toSavedEvent} from '../../../../../../../test/helper/eventGenerator';
 
 import {handleAssetEvent} from './assetEventHandler';
+import {describe, expect, it} from 'vitest';
 
 describe('assetEventHandler retry selection', () => {
   it.each([

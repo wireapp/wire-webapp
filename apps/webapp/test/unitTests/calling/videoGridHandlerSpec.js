@@ -25,6 +25,7 @@ import {Participant} from '../../../src/script/repositories/calling/participant'
 import {getGrid} from '../../../src/script/repositories/calling/videoGridHandler';
 import {User} from '../../../src/script/repositories/entity/user/user';
 import {translate} from '../../../src/script/util/localizerUtil/translate';
+import {beforeEach, describe, expect, it} from 'vitest';
 
 describe('videoGridHandler', () => {
   let participants;

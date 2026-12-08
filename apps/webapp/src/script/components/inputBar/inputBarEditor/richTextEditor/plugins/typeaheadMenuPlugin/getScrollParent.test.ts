@@ -17,6 +17,7 @@
  */
 
 import {getScrollParent} from './typeaheadMenuPlugin';
+import {describe, expect, it} from 'vitest';
 
 type ScrollParentTestFunction = () => void;
 type ScrollParentTestCase = {

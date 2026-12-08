@@ -18,7 +18,7 @@
  */
 
 import {act, fireEvent, waitFor} from '@testing-library/react';
-import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import * as ReactRouter from 'react-router';
 
 import {SetEmail} from './setEmail';
@@ -35,7 +35,7 @@ const verifyButtonId = 'do-verify-email';
 const errorMessageId = 'error-message';
 
 describe('SetEmail', () => {
-  afterEach(restoreAllMocks);
+  afterEach(vi.restoreAllMocks);
 
   it('has disabled submit button as long as there is no input', async () => {
     const {getByTestId} = mountComponent(<SetEmail />, mockStoreFactory()(initialRootState));
@@ -71,10 +71,10 @@ describe('SetEmail', () => {
   });
 
   it('trims the email', async () => {
-    spyOn(actionRoot.selfAction, 'doSetEmail').mockReturnValue(() => {
+    vi.spyOn(actionRoot.selfAction, 'doSetEmail').mockReturnValue(() => {
       return Promise.resolve();
     });
-    spyOn(ReactRouter, 'useNavigate').mockReturnValue(fn());
+    vi.spyOn(ReactRouter, 'useNavigate').mockReturnValue(vi.fn());
 
     const email = 'e@e.com';
 

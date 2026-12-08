@@ -20,6 +20,7 @@
 import {ElementNode, TextNode} from 'lexical';
 
 import {isListNode} from './isListNode';
+import {describe, expect, it} from 'vitest';
 
 const createMockElementNode = (type: string, tag: string, parent: ElementNode | null = null): ElementNode => {
   return {

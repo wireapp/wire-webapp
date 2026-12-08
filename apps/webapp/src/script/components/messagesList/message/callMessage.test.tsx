@@ -25,6 +25,7 @@ import ko from 'knockout';
 import {CallMessage as CallMessageEntity} from '../../../repositories/entity/message/callMessage';
 
 import {CallMessage} from './callMessage';
+import {describe, expect, it} from 'vitest';
 
 const createCallMessage = (partialCallMessage: Partial<CallMessageEntity>): CallMessageEntity => {
   const callMessage: Partial<CallMessageEntity> = {

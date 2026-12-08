@@ -17,29 +17,16 @@
  *
  */
 
-import {fn} from '@vitest/spy';
-
-declare const vi: typeof import('vitest').vi;
+import {vi} from 'vitest';
 
 const modulePath = '../../src/script/e2eIdentity/e2eIdentityVerification';
 
-if (typeof jest !== 'undefined') {
-  jest.doMock(modulePath, () => {
-    return {
-      ...jest.requireActual(modulePath),
-      getActiveWireIdentity: fn(),
-      getConversationVerificationState: fn(),
-    };
-  });
-} else {
-  vi.doMock(modulePath, async importOriginal => {
-    const originalModule =
-      await importOriginal<typeof import('../../src/script/e2eIdentity/e2eIdentityVerification')>();
+vi.doMock(modulePath, async importOriginal => {
+  const originalModule = await importOriginal<typeof import('../../src/script/e2eIdentity/e2eIdentityVerification')>();
 
-    return {
-      ...originalModule,
-      getActiveWireIdentity: fn(),
-      getConversationVerificationState: fn(),
-    };
-  });
-}
+  return {
+    ...originalModule,
+    getActiveWireIdentity: vi.fn(),
+    getConversationVerificationState: vi.fn(),
+  };
+});

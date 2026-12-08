@@ -17,7 +17,7 @@
  */
 
 import {act, cleanup, render} from '@testing-library/react';
-import {fn} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {container} from 'tsyringe';
 
 import {CALL_TYPE, STATE as CALL_STATE} from '@wireapp/avs';
@@ -40,10 +40,6 @@ import {registerCallCanvasContextForTest} from '../../../util/test/mock/callCanv
 import {createUuid} from '../../../util/uuid';
 
 import {MeetingCallingView} from './meetingCallingView';
-
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'runOnlyPendingTimersAsync' | 'useRealTimers'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
 
 const createCall = (type: CONVERSATION_TYPE, groupConversationType?: GROUP_CONVERSATION_TYPE): Call => {
   const id = createUuid();
@@ -69,15 +65,15 @@ const createMainViewModel = (): MainViewModel => {
   return {
     calling: {
       callActions: {
-        answer: fn(),
-        reject: fn(),
+        answer: vi.fn(),
+        reject: vi.fn(),
       },
       callingRepository: {},
-      hasAccessToCamera: fn(() => {
+      hasAccessToCamera: vi.fn(() => {
         return true;
       }),
     },
-    content: {repositories: {properties: {getPreference: fn()}}},
+    content: {repositories: {properties: {getPreference: vi.fn()}}},
   } as unknown as MainViewModel;
 };
 
@@ -94,7 +90,7 @@ describe('MeetingCallingView', () => {
   );
 
   beforeEach(() => {
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterEach(async () => {
@@ -102,10 +98,10 @@ describe('MeetingCallingView', () => {
       cleanup();
       callState.calls([]);
       await act(async () => {
-        await testTimerApi.runOnlyPendingTimersAsync();
+        await vi.runOnlyPendingTimersAsync();
       });
     } finally {
-      testTimerApi.useRealTimers();
+      vi.useRealTimers();
     }
   });
 

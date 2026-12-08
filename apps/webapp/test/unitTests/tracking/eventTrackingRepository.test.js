@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
+import {afterAll, afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {WebAppEvents} from '../../../src/script/webAppEvents';
 
@@ -27,7 +27,7 @@ import {resetStoreValue, storeValue} from '../../../src/script/util/storageUtil'
 import {TestFactory} from '../../helper/testFactory';
 
 describe('EventTrackingRepository', () => {
-  afterEach(restoreAllMocks);
+  afterEach(vi.restoreAllMocks);
 
   afterAll(() => {
     testFactory.dispose();
@@ -51,7 +51,7 @@ describe('EventTrackingRepository', () => {
       ]) {
         resetStoreValue(storageKey);
       }
-      restoreAllMocks();
+      vi.restoreAllMocks();
     });
 
     it.each([
@@ -72,8 +72,8 @@ describe('EventTrackingRepository', () => {
       );
       resetStoreValue(EventTrackingRepository.CONFIG.USER_ANALYTICS.COUNTLY_FAILED_TO_MIGRATE_DEVICE_ID);
       resetStoreValue(EventTrackingRepository.CONFIG.USER_ANALYTICS.COUNTLY_UNSYNCED_DEVICE_ID_LOCAL_STORAGE_KEY);
-      const synchronize = spyOn(testFactory.message_repository, 'sendCountlySync').mockResolvedValue(undefined);
-      spyOn(testFactory.tracking_repository, 'toggleTelemetry').mockResolvedValue(undefined);
+      const synchronize = vi.spyOn(testFactory.message_repository, 'sendCountlySync').mockResolvedValue(undefined);
+      vi.spyOn(testFactory.tracking_repository, 'toggleTelemetry').mockResolvedValue(undefined);
 
       await testFactory.tracking_repository.init(false);
 
@@ -81,8 +81,8 @@ describe('EventTrackingRepository', () => {
     });
 
     it.skip('enables error reporting, user analytics and subscribes to analytics events', () => {
-      spyOn(testFactory.tracking_repository, 'startErrorReporting');
-      spyOn(testFactory.tracking_repository, 'subscribeToProductEvents');
+      vi.spyOn(testFactory.tracking_repository, 'startErrorReporting');
+      vi.spyOn(testFactory.tracking_repository, 'subscribeToProductEvents');
 
       const properties = {
         contact_import: {},
@@ -117,7 +117,7 @@ describe('EventTrackingRepository', () => {
     it.skip('allows changing initial tracking properties', () => {
       expect(testFactory.tracking_repository.isErrorReportingActivated).toBe(false);
       expect(testFactory.tracking_repository.isProductReportingActivated).toBe(false);
-      testFactory.tracking_repository.trackProductReportingEvent = fn().mockName('trackProductReportingEvent');
+      testFactory.tracking_repository.trackProductReportingEvent = vi.fn().mockName('trackProductReportingEvent');
 
       return testFactory.tracking_repository.init(true).then(() => {
         expect(testFactory.tracking_repository.isErrorReportingActivated).toBe(true);
@@ -140,7 +140,7 @@ describe('EventTrackingRepository', () => {
 
   describe('User Tracking', () => {
     beforeEach(() => {
-      testFactory.tracking_repository.trackProductReportingEvent = fn().mockName('trackProductReportingEvent');
+      testFactory.tracking_repository.trackProductReportingEvent = vi.fn().mockName('trackProductReportingEvent');
       return testFactory.tracking_repository.init(true);
     });
 

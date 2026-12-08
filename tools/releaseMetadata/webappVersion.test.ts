@@ -17,7 +17,7 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {isString} from '@sindresorhus/is';
 
@@ -29,6 +29,7 @@ import {
   validateWebAppVersion,
 } from './webappVersion.ts';
 import type {WebAppVersionBump} from './webappVersion.ts';
+import {describe, expect, it} from 'vitest';
 
 type TestPackageDocument = Readonly<Record<string, unknown>>;
 
@@ -42,7 +43,7 @@ function createTestPackageDocument(version?: string): TestPackageDocument {
   const packageDocument: Record<string, unknown> = {
     name: '@wireapp/example',
     private: true,
-    scripts: {test: 'jest'},
+    scripts: {test: 'vitest run'},
   };
 
   if (isString(version)) {
@@ -56,7 +57,7 @@ describe('WebApp version domain logic', () => {
   it.each(['0.27.0', '1.0.0', '1.4.1', '2.10.27'])('accepts stable WebApp version %s unchanged', version => {
     const actualVersionResult = validateWebAppVersion(version);
 
-    assert(actualVersionResult.isOk);
+    nodeAssert(actualVersionResult.isOk);
     expect(actualVersionResult.value).toBe(version);
   });
 
@@ -76,7 +77,7 @@ describe('WebApp version domain logic', () => {
     const {currentVersion, bump, expectedVersion} = options;
     const actualVersionResult = incrementWebAppVersion(currentVersion, bump);
 
-    assert(actualVersionResult.isOk);
+    nodeAssert(actualVersionResult.isOk);
     expect(actualVersionResult.value).toBe(expectedVersion);
   });
 
@@ -87,7 +88,7 @@ describe('WebApp version domain logic', () => {
   ])('rejects $bump increment beyond the supported numeric range', options => {
     const actualVersionResult = incrementWebAppVersion(options.currentVersion, options.bump);
 
-    assert(actualVersionResult.isErr);
+    nodeAssert(actualVersionResult.isErr);
     expect(actualVersionResult.error.message).toContain('Invalid WebApp version:');
   });
 
@@ -96,9 +97,9 @@ describe('WebApp version domain logic', () => {
     const actualValidationResult = validateWebAppVersion(currentVersion);
     const actualComparisonResult = compareWebAppVersions(currentVersion, currentVersion);
 
-    assert(actualValidationResult.isOk);
+    nodeAssert(actualValidationResult.isOk);
     expect(actualValidationResult.value).toBe(currentVersion);
-    assert(actualComparisonResult.isOk);
+    nodeAssert(actualComparisonResult.isOk);
     expect(actualComparisonResult.value).toBe(0);
   });
 
@@ -111,7 +112,7 @@ describe('WebApp version domain logic', () => {
   ])('compares %s with %s as %s', (leftVersion, rightVersion, expectedComparison) => {
     const actualComparisonResult = compareWebAppVersions(leftVersion, rightVersion);
 
-    assert(actualComparisonResult.isOk);
+    nodeAssert(actualComparisonResult.isOk);
     expect(actualComparisonResult.value).toBe(expectedComparison);
   });
 
@@ -137,12 +138,12 @@ describe('WebApp version domain logic', () => {
     const actualLeftComparisonResult = compareWebAppVersions(invalidVersion, '1.0.0');
     const actualRightComparisonResult = compareWebAppVersions('1.0.0', invalidVersion);
 
-    assert(actualValidationResult.isErr);
-    assert(actualMajorIncrementResult.isErr);
-    assert(actualMinorIncrementResult.isErr);
-    assert(actualPatchIncrementResult.isErr);
-    assert(actualLeftComparisonResult.isErr);
-    assert(actualRightComparisonResult.isErr);
+    nodeAssert(actualValidationResult.isErr);
+    nodeAssert(actualMajorIncrementResult.isErr);
+    nodeAssert(actualMinorIncrementResult.isErr);
+    nodeAssert(actualPatchIncrementResult.isErr);
+    nodeAssert(actualLeftComparisonResult.isErr);
+    nodeAssert(actualRightComparisonResult.isErr);
 
     const expectedErrorMessage = `Invalid WebApp version: ${invalidVersion}`;
 
@@ -159,28 +160,28 @@ describe('WebApp version domain logic', () => {
     invalidVersion => {
       const actualVersionResult = validateWebAppVersion(invalidVersion);
 
-      assert(actualVersionResult.isErr);
+      nodeAssert(actualVersionResult.isErr);
     },
   );
 
   it('accepts the root WebApp package version', () => {
     const actualVersionsResult = validateWebAppPackageVersion(createTestPackageDocument('0.27.0'));
 
-    assert(actualVersionsResult.isOk);
+    nodeAssert(actualVersionsResult.isOk);
     expect(actualVersionsResult.value).toEqual({rootVersion: '0.27.0'});
   });
 
   it('rejects a missing package version', () => {
     const actualVersionsResult = validateWebAppPackageVersion(createTestPackageDocument());
 
-    assert(actualVersionsResult.isErr);
+    nodeAssert(actualVersionsResult.isErr);
     expect(actualVersionsResult.error.message).toBe('Missing WebApp package version: package.json');
   });
 
   it('rejects a malformed package version', () => {
     const actualVersionsResult = validateWebAppPackageVersion(createTestPackageDocument('1.0.0-beta.1'));
 
-    assert(actualVersionsResult.isErr);
+    nodeAssert(actualVersionsResult.isErr);
     expect(actualVersionsResult.error.message).toContain('Invalid WebApp version: 1.0.0-beta.1');
   });
 
@@ -191,7 +192,7 @@ describe('WebApp version domain logic', () => {
       targetVersion: '1.0.0',
     });
 
-    assert(actualUpdateResult.isOk);
+    nodeAssert(actualUpdateResult.isOk);
     expect(actualUpdateResult.value).toEqual({
       rootPackageDocument: {...rootPackageDocument, version: '1.0.0'},
     });
@@ -204,7 +205,7 @@ describe('WebApp version domain logic', () => {
       targetVersion: '1.0.1',
     });
 
-    assert(actualUpdateResult.isErr);
+    nodeAssert(actualUpdateResult.isErr);
     expect(actualUpdateResult.error.message).toBe('Missing WebApp package version: package.json');
   });
 });

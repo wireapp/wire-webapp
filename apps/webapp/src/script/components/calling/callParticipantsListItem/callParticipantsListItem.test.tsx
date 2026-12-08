@@ -19,7 +19,7 @@
 
 import {render} from '@testing-library/react';
 
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import {Availability} from '@wireapp/protocol-messaging';
 
 import {Participant} from '../../../repositories/calling/participant';
@@ -84,7 +84,7 @@ describe('CallParticipantsListItem', () => {
   it('should render participant user avatar', () => {
     const participant = createMockParticipant({});
     const {getByTestId} = render(
-      <CallParticipantsListItem showContextMenu onContextMenu={fn()} callParticipant={participant} />,
+      <CallParticipantsListItem showContextMenu onContextMenu={vi.fn()} callParticipant={participant} />,
       {wrapper: rootProviderWrapper},
     );
 
@@ -99,7 +99,7 @@ describe('CallParticipantsListItem', () => {
     });
 
     const {getByText} = render(
-      <CallParticipantsListItem showContextMenu onContextMenu={fn()} callParticipant={participant} />,
+      <CallParticipantsListItem showContextMenu onContextMenu={vi.fn()} callParticipant={participant} />,
       {wrapper: rootProviderWrapper},
     );
 
@@ -110,7 +110,7 @@ describe('CallParticipantsListItem', () => {
     const selfParticipant = createMockParticipant({isSelfUser: true});
 
     const {getByText} = render(
-      <CallParticipantsListItem showContextMenu onContextMenu={fn()} callParticipant={selfParticipant} />,
+      <CallParticipantsListItem showContextMenu onContextMenu={vi.fn()} callParticipant={selfParticipant} />,
       {wrapper: rootProviderWrapper},
     );
 
@@ -125,7 +125,7 @@ describe('CallParticipantsListItem', () => {
     });
 
     const {getByTestId} = render(
-      <CallParticipantsListItem showContextMenu onContextMenu={fn()} callParticipant={selfParticipant} />,
+      <CallParticipantsListItem showContextMenu onContextMenu={vi.fn()} callParticipant={selfParticipant} />,
       {wrapper: rootProviderWrapper},
     );
 
@@ -135,7 +135,7 @@ describe('CallParticipantsListItem', () => {
 
   it('should open context menu on user item click', () => {
     const participant = createMockParticipant({});
-    const onContextMenu = fn();
+    const onContextMenu = vi.fn();
     const {getByTestId} = render(
       <CallParticipantsListItem showContextMenu onContextMenu={onContextMenu} callParticipant={participant} />,
       {wrapper: rootProviderWrapper},
@@ -149,7 +149,7 @@ describe('CallParticipantsListItem', () => {
 
   it('should not open context menu when user is in unestablished audio state', () => {
     const participant = createMockParticipant({isAudioEstablished: false});
-    const onContextMenu = fn();
+    const onContextMenu = vi.fn();
     const {getByTestId} = render(
       <CallParticipantsListItem showContextMenu onContextMenu={onContextMenu} callParticipant={participant} />,
       {wrapper: rootProviderWrapper},
@@ -163,7 +163,7 @@ describe('CallParticipantsListItem', () => {
 
   it('should show "connecting..." text if user is in unestablishd audio state', () => {
     const participant = createMockParticipant({isAudioEstablished: false});
-    const onContextMenu = fn();
+    const onContextMenu = vi.fn();
     const {getByText} = render(
       <CallParticipantsListItem showContextMenu onContextMenu={onContextMenu} callParticipant={participant} />,
       {wrapper: rootProviderWrapper},

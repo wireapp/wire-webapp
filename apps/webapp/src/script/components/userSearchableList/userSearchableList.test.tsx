@@ -33,6 +33,7 @@ import type {TeamState} from '../../repositories/team/teamState';
 import {translateForTest} from '../../util/test/translateForTest';
 
 import {UserSearchableList, UserListProps} from './userSearchableList';
+import {describe, expect, it} from 'vitest';
 
 type UserDefinition = {
   id: string;

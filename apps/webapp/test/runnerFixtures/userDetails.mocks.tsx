@@ -17,7 +17,7 @@
  *
  */
 
-declare const vi: typeof import('vitest').vi;
+import {vi} from 'vitest';
 
 function createAvatarMockModule(): Readonly<Record<string, unknown>> {
   return {
@@ -28,10 +28,6 @@ function createAvatarMockModule(): Readonly<Record<string, unknown>> {
   };
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/components/avatar/avatar', createAvatarMockModule);
-} else {
-  vi.doMock('../../src/script/components/avatar/avatar', createAvatarMockModule);
-}
+vi.doMock('../../src/script/components/avatar/avatar', createAvatarMockModule);
 
 export {};

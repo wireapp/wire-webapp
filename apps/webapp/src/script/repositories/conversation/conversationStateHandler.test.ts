@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mock, type Mocked} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, type Mock, type Mocked, vi} from 'vitest';
 
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 
@@ -39,10 +39,10 @@ type ConversationStateHandlerTestSetup = {
 
 function buildHandler(): ConversationStateHandlerTestSetup {
   const conversationService: Mocked<Pick<ConversationService, 'deleteConversationCode' | 'putConversationAccess'>> = {
-    deleteConversationCode: fn(),
-    putConversationAccess: fn(),
+    deleteConversationCode: vi.fn(),
+    putConversationAccess: vi.fn(),
   };
-  const translate = fn((key: Parameters<Translate>[0]) => {
+  const translate = vi.fn((key: Parameters<Translate>[0]) => {
     return `translated:${key}`;
   }) as Translate;
   const handler = new ConversationStateHandler(conversationService as unknown as ConversationService, translate);
@@ -52,7 +52,7 @@ function buildHandler(): ConversationStateHandlerTestSetup {
 
 function buildConversation(inTeam: boolean): Conversation {
   const conversation = new Conversation('conversation-id', 'wire.com', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
-  (conversation as any).inTeam = fn(() => {
+  (conversation as any).inTeam = vi.fn(() => {
     return inTeam;
   });
   return conversation;
@@ -63,7 +63,7 @@ describe('ConversationStateHandler', () => {
   let primaryModalShow: Mock;
 
   beforeEach(() => {
-    primaryModalShow = fn();
+    primaryModalShow = vi.fn();
     PrimaryModal.show = primaryModalShow;
   });
 

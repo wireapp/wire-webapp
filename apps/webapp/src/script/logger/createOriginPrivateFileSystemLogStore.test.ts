@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {Maybe} from 'true-myth';
 
@@ -267,7 +267,7 @@ describe('worker synchronous Origin Private File System log store', () => {
   it('preserves unattributed log files when the worker binds an account after writing', async () => {
     const storage = createTestDirectory();
     const accountIdentifier = 'a'.repeat(64);
-    const respond = fn();
+    const respond = vi.fn();
     const processor = createLogWorkerProcessor({
       initialize(accountIdentifier) {
         return Maybe.just(createStoreForTest({storage, accountIdentifier}));
@@ -366,7 +366,7 @@ describe('worker synchronous Origin Private File System log store', () => {
     `${'a'.repeat(63)}\n`,
     `${'a'.repeat(64)}\n`,
   ])('returns Err for invalid account identifier %j before accessing storage', accountIdentifier => {
-    const getDirectory = fn(async () => {
+    const getDirectory = vi.fn(async () => {
       throw new Error('Unexpected storage access');
     });
 
@@ -383,7 +383,7 @@ describe('worker synchronous Origin Private File System log store', () => {
   });
 
   it('returns Err for an invalid session identifier before accessing storage', () => {
-    const getDirectory = fn(async () => {
+    const getDirectory = vi.fn(async () => {
       throw new Error('Unexpected storage access');
     });
     const storeResult = createOriginPrivateFileSystemLogStore({

@@ -17,7 +17,7 @@
  *
  */
 
-import {clearAllMocks, fn, type Mock, type Mocked} from '@vitest/spy';
+import {beforeEach, describe, expect, it, type Mock, type Mocked, vi} from 'vitest';
 import {ReactNode} from 'react';
 
 import {
@@ -69,14 +69,14 @@ describe('CellsMoveNodeModal', () => {
   let navigateToPath: Mock;
 
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
     cellsRepository = {
-      getAllNodes: fn().mockResolvedValue({Nodes: []}),
-      moveNode: fn().mockResolvedValue(undefined),
-      createFolder: fn().mockResolvedValue(undefined),
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNode: vi.fn().mockResolvedValue(undefined),
+      createFolder: vi.fn().mockResolvedValue(undefined),
     } as unknown as Mocked<CellsRepository>;
-    onClose = fn();
-    navigateToPath = fn();
+    onClose = vi.fn();
+    navigateToPath = vi.fn();
   });
 
   type RenderMoveModalResult = {

@@ -26,6 +26,7 @@ import {THEME_ID} from '../../../../../../uiKit/identity/theme/theme';
 
 import {MessageButton} from './messageButton';
 import {requireValueForTest} from '../../../../../../page/testSupport/rootContextTestSupport';
+import {describe, expect, it} from 'vitest';
 
 describe('MessageButton', () => {
   it('shows error message', async () => {

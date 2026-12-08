@@ -1,4 +1,4 @@
-import {fn} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {act, cleanup, renderHook} from '@testing-library/react';
 
@@ -40,7 +40,7 @@ describe('useFilePreview', () => {
     );
     useFileUploadState.getState().clearAll({conversationId});
     originalRevokeObjectUrlDescriptor = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL');
-    URL.revokeObjectURL = fn();
+    URL.revokeObjectURL = vi.fn();
   });
 
   afterEach(async () => {
@@ -77,7 +77,7 @@ describe('useFilePreview', () => {
   });
 
   it('cancels loading uploads, revokes the preview, and removes the local preview without deleting a draft', () => {
-    const cellsRepository = {cancelUpload: fn(), deleteNodeDraft: fn()};
+    const cellsRepository = {cancelUpload: vi.fn(), deleteNodeDraft: vi.fn()};
     const file = createFile({uploadStatus: 'uploading'});
     useFileUploadState.getState().addFiles({conversationId, files: [file]});
     const {result} = renderHook(
@@ -103,7 +103,7 @@ describe('useFilePreview', () => {
   });
 
   it('revokes the preview and discards a completed remote draft', async () => {
-    const cellsRepository = {cancelUpload: fn(), deleteNodeDraft: fn().mockResolvedValue(undefined)};
+    const cellsRepository = {cancelUpload: vi.fn(), deleteNodeDraft: vi.fn().mockResolvedValue(undefined)};
     const file = createFile();
     useFileUploadState.getState().addFiles({conversationId, files: [file]});
     const {result} = renderHook(
@@ -132,7 +132,7 @@ describe('useFilePreview', () => {
 
   it('retries a failed upload with its local resource ID and stores its new version', async () => {
     const cellsRepository = {
-      uploadNodeDraft: fn().mockResolvedValue({uuid: 'remote-id', versionId: 'new-version-id'}),
+      uploadNodeDraft: vi.fn().mockResolvedValue({uuid: 'remote-id', versionId: 'new-version-id'}),
     };
     const file = createFile({uploadStatus: 'error', remoteUuid: 'remote-id', remoteVersionId: 'old-version-id'});
     useFileUploadState.getState().addFiles({conversationId, files: [file]});
@@ -165,7 +165,7 @@ describe('useFilePreview', () => {
   it('uses the local conversation ID for development retries', async () => {
     process.env.NODE_ENV = 'development';
     const cellsRepository = {
-      uploadNodeDraft: fn().mockResolvedValue({uuid: 'remote-id', versionId: 'new-version-id'}),
+      uploadNodeDraft: vi.fn().mockResolvedValue({uuid: 'remote-id', versionId: 'new-version-id'}),
     };
     const file = createFile({uploadStatus: 'error'});
     useFileUploadState.getState().addFiles({conversationId, files: [file]});
@@ -191,7 +191,7 @@ describe('useFilePreview', () => {
   });
 
   it('keeps a failed state when retry fails', async () => {
-    const cellsRepository = {uploadNodeDraft: fn().mockRejectedValue(new Error('network'))};
+    const cellsRepository = {uploadNodeDraft: vi.fn().mockRejectedValue(new Error('network'))};
     const file = createFile({uploadStatus: 'error'});
     useFileUploadState.getState().addFiles({conversationId, files: [file]});
     const {result} = renderHook(

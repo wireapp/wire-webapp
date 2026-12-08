@@ -19,7 +19,7 @@
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
-import {fn as fnForTest, restoreAllMocks, spyOn, type Mock} from '@vitest/spy';
+import {afterEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {FEATURE_STATUS, type FeatureList} from '../../../apiClient/team/feature/featureList.types';
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
@@ -264,10 +264,10 @@ type RenderMeetingStoreRootResult = {
   ) => Promise<HTMLElement[]>;
 };
 const renderMeetingStoreRoot = ({
-  getMeetingsList = fnForTest(() => {
+  getMeetingsList = vi.fn(() => {
     return task.resolve([createApiMeeting('Weekly sync')]);
   }),
-  getMeeting = fnForTest(() => {
+  getMeeting = vi.fn(() => {
     return task.resolve(createApiMeeting('Weekly sync (updated)'));
   }),
   isMeetingsFeatureEnabled = true,
@@ -331,7 +331,7 @@ const setAvailability = (availability: Availability.Type): void => {
 describe('MeetingStoreRoot', () => {
   afterEach(() => {
     cleanup();
-    restoreAllMocks();
+    vi.restoreAllMocks();
     useMeetingNotificationStore.getState().clearNotifications();
     useMeetingPrepModal.getState().close();
     act(() => {
@@ -352,10 +352,10 @@ describe('MeetingStoreRoot', () => {
 
   it('syncs a meeting into the store when a meeting created event is published', async () => {
     const {getMeeting} = renderMeetingStoreRoot({
-      getMeetingsList: fnForTest(() => {
+      getMeetingsList: vi.fn(() => {
         return task.resolve([]);
       }),
-      getMeeting: fnForTest(() => {
+      getMeeting: vi.fn(() => {
         return task.resolve(createApiMeeting('Newly created meeting'));
       }),
     });
@@ -371,10 +371,10 @@ describe('MeetingStoreRoot', () => {
 
   it('does not create a notification for the host when a meeting is created', async () => {
     const {getMeeting} = renderMeetingStoreRoot({
-      getMeetingsList: fnForTest(() => {
+      getMeetingsList: vi.fn(() => {
         return task.resolve([]);
       }),
-      getMeeting: fnForTest(() => {
+      getMeeting: vi.fn(() => {
         return task.resolve(createApiMeeting('Newly created meeting'));
       }),
     });
@@ -433,10 +433,10 @@ describe('MeetingStoreRoot', () => {
 
   it('syncs a meeting into the store when a meeting member-added event is published', async () => {
     const {getMeeting} = renderMeetingStoreRoot({
-      getMeetingsList: fnForTest(() => {
+      getMeetingsList: vi.fn(() => {
         return task.resolve([]);
       }),
-      getMeeting: fnForTest(() => {
+      getMeeting: vi.fn(() => {
         return task.resolve(createApiMeeting('Late joiner meeting'));
       }),
     });
@@ -452,10 +452,10 @@ describe('MeetingStoreRoot', () => {
 
   it('creates an invite notification from the freshly synced member-added meeting', async () => {
     const {getMeeting} = renderMeetingStoreRoot({
-      getMeetingsList: fnForTest(() => {
+      getMeetingsList: vi.fn(() => {
         return task.resolve([]);
       }),
-      getMeeting: fnForTest(() => {
+      getMeeting: vi.fn(() => {
         return task.resolve(createApiMeeting('Late joiner meeting'));
       }),
     });
@@ -507,7 +507,7 @@ describe('MeetingStoreRoot', () => {
     renderMeetingStoreRoot({
       clock,
       initialAvailability: Availability.Type.AWAY,
-      getMeetingsList: fnForTest(() => {
+      getMeetingsList: vi.fn(() => {
         return task.resolve([]);
       }),
     });
@@ -708,7 +708,7 @@ describe('MeetingStoreRoot', () => {
     const meetingFetch = new Promise<void>(resolve => {
       resolveMeeting = resolve;
     });
-    const getMeeting = fnForTest(() => {
+    const getMeeting = vi.fn(() => {
       return task.tryOrElse(
         () => {
           return new Error('fetch failed');
@@ -783,7 +783,8 @@ describe('MeetingStoreRoot', () => {
   });
 
   it('reloads meetings when missed events are reported', async () => {
-    const getMeetingsList = fnForTest()
+    const getMeetingsList = vi
+      .fn()
       .mockReturnValueOnce(task.resolve([createApiMeeting('Weekly sync')]))
       .mockReturnValueOnce(task.resolve([createApiMeeting('Weekly sync (refreshed)')]));
     renderMeetingStoreRoot({getMeetingsList});
@@ -804,7 +805,7 @@ describe('MeetingStoreRoot', () => {
     const clock = createDeterministicClock({
       initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-16T09:49:00.000Z')) * 1_000n,
     });
-    const getMeetingsList = fnForTest().mockReturnValue(task.resolve([createApiMeeting('Recovered meeting')]));
+    const getMeetingsList = vi.fn().mockReturnValue(task.resolve([createApiMeeting('Recovered meeting')]));
     renderMeetingStoreRoot({
       clock,
       fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
@@ -842,10 +843,10 @@ describe('MeetingStoreRoot', () => {
       initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-16T09:49:00.000Z')) * 1_000n,
     });
     const pendingMeeting = Promise.withResolvers<CreateApiMeetingResult>();
-    const getMeeting = fnForTest(() => {
+    const getMeeting = vi.fn(() => {
       return task.fromPromise(pendingMeeting.promise);
     });
-    const getMeetingsList = fnForTest().mockReturnValue(task.resolve([createApiMeeting('Recovered meeting')]));
+    const getMeetingsList = vi.fn().mockReturnValue(task.resolve([createApiMeeting('Recovered meeting')]));
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const {unmount} = renderMeetingStoreRoot({
       clock,
@@ -1030,7 +1031,7 @@ describe('MeetingStoreRoot', () => {
     },
   ])('keeps the $title reminder in the sidebar when its system notification fires', async record => {
     const requests: SystemNotificationRequest[] = [];
-    spyOn(browserNotificationApi, 'createBrowserSystemNotificationApi').mockReturnValue({
+    vi.spyOn(browserNotificationApi, 'createBrowserSystemNotificationApi').mockReturnValue({
       isSupported: () => {
         return true;
       },
@@ -1055,7 +1056,7 @@ describe('MeetingStoreRoot', () => {
     renderMeetingStoreRoot({
       clock,
       showMeetingNotificationHost: true,
-      getMeetingsList: fnForTest(() => {
+      getMeetingsList: vi.fn(() => {
         return task.resolve([{...record.meeting, title: record.title, tzid: 'Europe/Berlin'}]);
       }),
     });
@@ -1094,7 +1095,7 @@ describe('MeetingStoreRoot', () => {
     'shows a reminder only while available and $expectedToasts OS toasts when availability is $availability',
     async ({availability, expectedToasts}) => {
       const requests: SystemNotificationRequest[] = [];
-      spyOn(browserNotificationApi, 'createBrowserSystemNotificationApi').mockReturnValue({
+      vi.spyOn(browserNotificationApi, 'createBrowserSystemNotificationApi').mockReturnValue({
         isSupported: () => {
           return true;
         },
@@ -1149,10 +1150,10 @@ describe('MeetingStoreRoot', () => {
       initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-16T09:49:00.000Z')) * 1_000n,
     });
     renderMeetingStoreRoot({
-      getMeetingsList: fnForTest(() => {
+      getMeetingsList: vi.fn(() => {
         return task.resolve([]);
       }),
-      getMeeting: fnForTest(() => {
+      getMeeting: vi.fn(() => {
         return task.resolve(createApiMeeting('Newly created meeting'));
       }),
       clock,

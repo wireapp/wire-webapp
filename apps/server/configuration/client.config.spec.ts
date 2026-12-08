@@ -20,6 +20,7 @@
 import {generateConfig} from './client.config';
 import {ConfigGeneratorParams} from './config.types';
 import {Env} from './env';
+import {describe, expect, it} from 'vitest';
 
 describe('Client Config', () => {
   const mockParams: ConfigGeneratorParams = {

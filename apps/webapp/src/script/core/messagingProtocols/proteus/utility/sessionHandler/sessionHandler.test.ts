@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, spyOn} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {nodePlatform} from '../../../../../apiClient/shims/node/platform';
 
@@ -68,11 +68,11 @@ function generatePrekeys(recipients: QualifiedUserClients): Promise<{
 
 describe('SessionHandler', () => {
   const cryptoClient = {
-    sessionFromMessage: fn(),
-    sessionFromPrekey: fn(),
-    sessionExists: fn(),
-    saveSession: fn(),
-    deleteSession: fn(),
+    sessionFromMessage: vi.fn(),
+    sessionFromPrekey: vi.fn(),
+    sessionExists: vi.fn(),
+    saveSession: vi.fn(),
+    deleteSession: vi.fn(),
   } as unknown as CryptoClient;
   let apiClient: APIClient;
 
@@ -82,7 +82,7 @@ describe('SessionHandler', () => {
       urls: APIClient.BACKEND.STAGING,
       fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
     });
-    spyOn(apiClient.api.user, 'postMultiPreKeyBundles').mockImplementation(generatePrekeys);
+    vi.spyOn(apiClient.api.user, 'postMultiPreKeyBundles').mockImplementation(generatePrekeys);
   });
 
   afterEach(() => {
@@ -116,7 +116,7 @@ describe('SessionHandler', () => {
 
   describe('initSession', () => {
     it('only returns sessions that already exists', async () => {
-      spyOn(cryptoClient, 'sessionExists').mockResolvedValue(true);
+      vi.spyOn(cryptoClient, 'sessionExists').mockResolvedValue(true);
 
       await initSession({userId: {id: 'user1', domain: 'domain'}, clientId: 'client1'}, {apiClient, cryptoClient});
 
@@ -126,7 +126,7 @@ describe('SessionHandler', () => {
     it('creates the session if it does not already exist', async () => {
       const userId = {id: 'user1', domain: 'domain'};
       const clientId = 'client1';
-      spyOn(cryptoClient, 'sessionExists').mockResolvedValue(false);
+      vi.spyOn(cryptoClient, 'sessionExists').mockResolvedValue(false);
 
       const sessionId = constructSessionId({
         userId,
@@ -150,11 +150,11 @@ describe('SessionHandler', () => {
         'missing-user2': ['client1', 'client2'],
       };
 
-      spyOn(cryptoClient, 'sessionExists').mockImplementation(sessionId => {
+      vi.spyOn(cryptoClient, 'sessionExists').mockImplementation(sessionId => {
         return Promise.resolve(sessionId.includes('missing') as any);
       });
 
-      const sessionFromPrekeySpy = spyOn(cryptoClient, 'sessionFromPrekey');
+      const sessionFromPrekeySpy = vi.spyOn(cryptoClient, 'sessionFromPrekey');
       const {sessions} = await initSessions({
         recipients: {domain: {...existingUserClients, ...missingUserClients}},
         apiClient,
@@ -186,7 +186,7 @@ describe('SessionHandler', () => {
         domain2: {'existing-user2': ['client21']},
       };
 
-      spyOn(cryptoClient, 'sessionExists').mockResolvedValue(true);
+      vi.spyOn(cryptoClient, 'sessionExists').mockResolvedValue(true);
 
       const {sessions, unknowns} = await initSessions({
         recipients: userClients,
@@ -203,7 +203,7 @@ describe('SessionHandler', () => {
         domain1: {'existing-user1': ['client1']},
         'offline:domain': {user2: ['client12']},
       };
-      spyOn(cryptoClient, 'sessionExists').mockResolvedValue(false);
+      vi.spyOn(cryptoClient, 'sessionExists').mockResolvedValue(false);
 
       const {sessions, failed} = await initSessions({
         recipients,

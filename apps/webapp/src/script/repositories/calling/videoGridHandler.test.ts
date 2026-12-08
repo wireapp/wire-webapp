@@ -16,7 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
-import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {getGrid, updateVideoGrid} from './videoGridHandler';
 import {Call} from './call';
@@ -34,7 +34,7 @@ describe('videoGridHandler', () => {
   registerCallCanvasContextForTest({afterEach, beforeEach});
 
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   const createCall = (): Call => {
@@ -77,9 +77,9 @@ describe('videoGridHandler', () => {
       const selfParticipant = createParticipant('self');
       const remoteParticipant = createParticipant('remote');
 
-      spyOn(call, 'participants').mockReturnValue([selfParticipant, remoteParticipant]);
-      spyOn(call, 'getRemoteParticipants').mockReturnValue([remoteParticipant]);
-      spyOn(call, 'getSelfParticipant').mockReturnValue(selfParticipant);
+      vi.spyOn(call, 'participants').mockReturnValue([selfParticipant, remoteParticipant]);
+      vi.spyOn(call, 'getRemoteParticipants').mockReturnValue([remoteParticipant]);
+      vi.spyOn(call, 'getSelfParticipant').mockReturnValue(selfParticipant);
 
       expect(getGrid(call)).toEqual({
         grid: [remoteParticipant],
@@ -97,9 +97,9 @@ describe('videoGridHandler', () => {
       const page0 = [participantA];
       const page1 = [participantB];
 
-      spyOn(call, 'participants').mockReturnValue([participantA, participantB, participantC]);
-      spyOn(call, 'pages').mockReturnValue([page0, page1]);
-      spyOn(call, 'currentPage').mockReturnValue(1);
+      vi.spyOn(call, 'participants').mockReturnValue([participantA, participantB, participantC]);
+      vi.spyOn(call, 'pages').mockReturnValue([page0, page1]);
+      vi.spyOn(call, 'currentPage').mockReturnValue(1);
 
       expect(getGrid(call)).toEqual({
         grid: page1,
@@ -114,9 +114,9 @@ describe('videoGridHandler', () => {
       const participantB = createParticipant('b');
       const participantC = createParticipant('c');
 
-      spyOn(call, 'participants').mockReturnValue([participantA, participantB, participantC]);
-      spyOn(call, 'pages').mockReturnValue([]);
-      spyOn(call, 'currentPage').mockReturnValue(5);
+      vi.spyOn(call, 'participants').mockReturnValue([participantA, participantB, participantC]);
+      vi.spyOn(call, 'pages').mockReturnValue([]);
+      vi.spyOn(call, 'currentPage').mockReturnValue(5);
 
       expect(getGrid(call)).toEqual({
         grid: [],
@@ -129,9 +129,9 @@ describe('videoGridHandler', () => {
 
       const fallbackParticipant = createParticipant('fallback');
 
-      spyOn(call, 'participants').mockReturnValue(undefined as unknown as Participant[]);
-      spyOn(call, 'pages').mockReturnValue([[fallbackParticipant]]);
-      spyOn(call, 'currentPage').mockReturnValue(0);
+      vi.spyOn(call, 'participants').mockReturnValue(undefined as unknown as Participant[]);
+      vi.spyOn(call, 'pages').mockReturnValue([[fallbackParticipant]]);
+      vi.spyOn(call, 'currentPage').mockReturnValue(0);
 
       expect(getGrid(call)).toEqual({
         grid: [fallbackParticipant],
@@ -142,7 +142,7 @@ describe('videoGridHandler', () => {
 
   describe('updateVideoGrid', () => {
     it('does nothing when call is undefined', () => {
-      const setGrid = fn();
+      const setGrid = vi.fn();
 
       expect(() => {
         return updateVideoGrid(undefined, setGrid);
@@ -160,12 +160,12 @@ describe('videoGridHandler', () => {
 
       const grid = [participantA];
 
-      spyOn(call, 'updatePages').mockImplementation(fn());
-      spyOn(call, 'participants').mockReturnValue([participantA, participantB, participantC]);
-      spyOn(call, 'pages').mockReturnValue([grid]);
-      spyOn(call, 'currentPage').mockReturnValue(0);
+      vi.spyOn(call, 'updatePages').mockImplementation(vi.fn());
+      vi.spyOn(call, 'participants').mockReturnValue([participantA, participantB, participantC]);
+      vi.spyOn(call, 'pages').mockReturnValue([grid]);
+      vi.spyOn(call, 'currentPage').mockReturnValue(0);
 
-      const setGrid = fn();
+      const setGrid = vi.fn();
 
       updateVideoGrid(call, setGrid);
 

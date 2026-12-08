@@ -17,7 +17,7 @@
  *
  */
 
-import {spyOn} from '@vitest/spy';
+import {afterAll, describe, expect, it, vi} from 'vitest';
 
 import {RegisteredClient} from '../../../apiClient/client/registeredClient';
 import {CONVERSATION_PROTOCOL, FEATURE_STATUS, FeatureList} from '../../../apiClient/team/feature/featureList.types';
@@ -32,7 +32,7 @@ import * as mlsSupport from '../../../mls/isMlsSupportedByEnvironment';
 
 const testFactory = new TestFactory();
 
-spyOn(mlsSupport, 'isMLSSupportedByEnvironment').mockResolvedValue(true);
+vi.spyOn(mlsSupport, 'isMLSSupportedByEnvironment').mockResolvedValue(true);
 
 type MLSFeaturesConfig = {
   mls: {status: FEATURE_STATUS; config: {supportedProtocols: CONVERSATION_PROTOCOL[]}};
@@ -217,14 +217,14 @@ describe('evaluateSelfSupportedProtocols', () => {
         async ({mls, mlsMigration}, expected) => {
           const selfRepository = await testFactory.exposeSelfActors();
 
-          spyOn(selfRepository['clientRepository'], 'getAllSelfClients').mockResolvedValue(selfClients);
+          vi.spyOn(selfRepository['clientRepository'], 'getAllSelfClients').mockResolvedValue(selfClients);
 
           const teamFeatureList = {
             mlsMigration,
             mls,
           } as unknown as FeatureList;
 
-          spyOn(selfRepository['teamRepository']['teamState'], 'teamFeatures').mockReturnValue(teamFeatureList);
+          vi.spyOn(selfRepository['teamRepository']['teamState'], 'teamFeatures').mockReturnValue(teamFeatureList);
 
           const supportedProtocols = await evaluateSelfSupportedProtocols(
             selfRepository['teamRepository'],

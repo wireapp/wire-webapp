@@ -23,6 +23,7 @@ import {unwrap, unwrapErr} from '../../util/test/resultTestSupport';
 
 import {mapScheduleFormToUpdateMeetingCommand} from './mapScheduleFormToUpdateMeetingCommand';
 import type {ScheduleMeetingFormState} from './scheduleMeetingModal/scheduleMeetingTypes';
+import {describe, expect, it} from 'vitest';
 
 const futureStartDate = new Date('2026-06-23T16:00:00.000Z');
 const futureEndDate = new Date('2026-06-23T17:00:00.000Z');

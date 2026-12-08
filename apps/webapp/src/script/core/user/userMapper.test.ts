@@ -27,6 +27,7 @@ import {MessageSendingState} from '../conversation/message/message.types';
 import {PayloadBundleType} from '../conversation/message/payloadBundle';
 import {UserConnectionMessage} from '../conversation/message/userMessage';
 import {NotificationSource} from '../notification/notificationSource.types';
+import {describe, expect, it} from 'vitest';
 
 describe('UserMapper', () => {
   describe('"mapUserEvent"', () => {

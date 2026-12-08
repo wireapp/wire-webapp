@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, restoreAllMocks} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {AppPermissionState} from '../notification/appPermissionState';
 import {BrowserPermissionStatus} from './browserPermissionStatus';
@@ -72,7 +72,7 @@ describe('Permission System Integration', () => {
 
   afterEach(() => {
     try {
-      restoreAllMocks();
+      vi.restoreAllMocks();
     } finally {
       try {
         if (originalPermissionsDescriptor === undefined) {
@@ -168,7 +168,7 @@ describe('Permission System Integration', () => {
     });
 
     it('should notify of state changes', () => {
-      const subscriber = fn();
+      const subscriber = vi.fn();
       const unsubscribe = permissionsStore.subscribe(subscriber);
 
       try {
@@ -209,7 +209,7 @@ describe('Permission System Integration', () => {
     });
 
     it('should handle browser permission API failures', async () => {
-      const queryPermission = fn().mockRejectedValue(new Error('Permission API not supported'));
+      const queryPermission = vi.fn().mockRejectedValue(new Error('Permission API not supported'));
       Object.defineProperty(navigator, 'permissions', {
         ...(originalPermissionsDescriptor ?? {configurable: true, writable: true}),
         value: {query: queryPermission},

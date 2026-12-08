@@ -17,7 +17,7 @@
  *
  */
 
-declare const vi: typeof import('vitest').vi;
+import {vi} from 'vitest';
 
 function createIconMockModule(): Readonly<Record<string, unknown>> {
   return {
@@ -31,10 +31,6 @@ function createIconMockModule(): Readonly<Record<string, unknown>> {
   };
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/components/icon', createIconMockModule);
-} else {
-  vi.doMock('../../src/script/components/icon', createIconMockModule);
-}
+vi.doMock('../../src/script/components/icon', createIconMockModule);
 
 export {};

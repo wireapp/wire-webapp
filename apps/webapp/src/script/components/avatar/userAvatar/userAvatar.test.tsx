@@ -33,6 +33,7 @@ import {UserAvatar} from './userAvatar';
 
 import {AVATAR_SIZE, STATE} from '../avatar';
 import {translateForTest} from '../../../util/test/translateForTest';
+import {describe, expect, it} from 'vitest';
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),

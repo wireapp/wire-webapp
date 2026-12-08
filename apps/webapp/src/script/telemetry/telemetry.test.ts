@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {
   addAllConsentFeatures,
@@ -61,8 +61,8 @@ describe('telemetry', () => {
   let initializeCountly: Mock;
 
   beforeEach(() => {
-    queueCommand = fn();
-    initializeCountly = fn();
+    queueCommand = vi.fn();
+    initializeCountly = vi.fn();
     Object.defineProperty(window, 'Countly', {
       ...(originalCountlyDescriptor ?? {configurable: true, writable: true}),
       value: {q: {push: queueCommand}, init: initializeCountly},

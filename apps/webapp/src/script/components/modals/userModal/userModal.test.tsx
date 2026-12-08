@@ -18,7 +18,7 @@
  */
 
 import {act, render, waitFor} from '@testing-library/react';
-import {fn, spyOn} from '@vitest/spy';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {ConnectionStatus} from '../../../apiClient/connection/connectionStatus';
 
@@ -87,7 +87,7 @@ describe('UserModal', () => {
           },
         },
       };
-      const configSpy = spyOn(Config, 'getConfig').mockReturnValue(configWithTestValues);
+      const configSpy = vi.spyOn(Config, 'getConfig').mockReturnValue(configWithTestValues);
 
       try {
         await testFunction();
@@ -115,7 +115,7 @@ describe('UserModal', () => {
       core: {} as Core,
       teamState: {} as TeamState,
       userRepository: {
-        refreshUser: fn(async (): Promise<User> => {
+        refreshUser: vi.fn(async (): Promise<User> => {
           return user;
         }),
       } as unknown as UserRepository,
@@ -130,7 +130,7 @@ describe('UserModal', () => {
   }
 
   it('correctly fetches user from user repository', async () => {
-    const refreshUser = fn(async () => {
+    const refreshUser = vi.fn(async () => {
       return new User('mock-id', 'test-domain.mock', translateForTest);
     });
 
@@ -152,7 +152,7 @@ describe('UserModal', () => {
   });
 
   it('shows user not found when user is deleted', async () => {
-    const refreshUser = fn(async () => {
+    const refreshUser = vi.fn(async () => {
       const user = new User('mock-id', 'test-domain.mock', translateForTest);
       user.isDeleted = true;
       return user;

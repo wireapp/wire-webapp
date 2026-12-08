@@ -18,7 +18,7 @@
  */
 
 import {act, cleanup, fireEvent, render, screen, waitFor, type RenderResult} from '@testing-library/react';
-import {clearAllMocks, fn, restoreAllMocks, spyOn, type Mocked} from '@vitest/spy';
+import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, type Mocked, vi} from 'vitest';
 import ko from 'knockout';
 import {noop} from 'noop-esm';
 
@@ -50,14 +50,14 @@ describe('VideoAsset', () => {
   const progressObservable = ko.observable(-1);
 
   const assetRepository = {
-    getUploadProgress: fn().mockReturnValue(
+    getUploadProgress: vi.fn().mockReturnValue(
       ko.pureComputed(() => {
         return progressObservable();
       }),
     ),
-    load: fn(),
-    cancelUpload: fn(),
-    downloadFile: fn().mockResolvedValue(undefined),
+    load: vi.fn(),
+    cancelUpload: vi.fn(),
+    downloadFile: vi.fn().mockResolvedValue(undefined),
   } as unknown as Mocked<AssetRepository>;
 
   const teamState = {
@@ -98,7 +98,7 @@ describe('VideoAsset', () => {
     );
     assetRepository.load.mockReset().mockResolvedValueOnce(previewBlob).mockResolvedValueOnce(videoBlob);
 
-    const createObjectUrl = fn();
+    const createObjectUrl = vi.fn();
     URL.createObjectURL = createObjectUrl;
     createObjectUrl.mockReturnValueOnce('blob:mock-preview').mockReturnValueOnce('blob:mock-video-src');
   };
@@ -110,11 +110,11 @@ describe('VideoAsset', () => {
   };
 
   beforeAll(() => {
-    spyOn(HTMLVideoElement.prototype, 'play').mockResolvedValue(undefined);
+    vi.spyOn(HTMLVideoElement.prototype, 'play').mockResolvedValue(undefined);
 
     const originalCreateElement = document.createElement.bind(document);
 
-    spyOn(document, 'createElement').mockImplementation((tagName: string, options?: ElementCreationOptions) => {
+    vi.spyOn(document, 'createElement').mockImplementation((tagName: string, options?: ElementCreationOptions) => {
       const element = originalCreateElement(tagName, options);
 
       if (tagName !== 'video') {
@@ -123,7 +123,7 @@ describe('VideoAsset', () => {
 
       const videoElement = element as HTMLVideoElement;
 
-      spyOn(videoElement, 'canPlayType').mockReturnValue('probably');
+      vi.spyOn(videoElement, 'canPlayType').mockReturnValue('probably');
       Object.defineProperty(videoElement, 'videoWidth', {configurable: true, value: 640});
       Object.defineProperty(videoElement, 'videoHeight', {configurable: true, value: 480});
 
@@ -147,11 +147,8 @@ describe('VideoAsset', () => {
   });
 
   beforeEach(() => {
-    if (typeof jest !== 'undefined') {
-      jest.clearAllMocks();
-    }
-    clearAllMocks();
-    URL.revokeObjectURL = fn();
+    vi.clearAllMocks();
+    URL.revokeObjectURL = vi.fn();
     setupAssetRepository();
   });
 
@@ -171,7 +168,7 @@ describe('VideoAsset', () => {
     }
   });
 
-  afterAll(restoreAllMocks);
+  afterAll(vi.restoreAllMocks);
 
   it('keeps the video blob URL alive while playback time updates trigger re-renders', async () => {
     const message = createVideoMessage();
@@ -274,7 +271,7 @@ describe('VideoAsset', () => {
         return deferredLoad;
       });
 
-    const createObjectUrl = fn();
+    const createObjectUrl = vi.fn();
     URL.createObjectURL = createObjectUrl;
     createObjectUrl.mockReturnValueOnce('blob:mock-preview').mockReturnValueOnce('blob:mock-deferred-video');
 

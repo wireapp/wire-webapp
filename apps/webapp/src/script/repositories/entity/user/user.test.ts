@@ -25,6 +25,7 @@ import {TIME_IN_MILLIS} from '../../../util/timeUtil';
 
 import {User} from './user';
 import {translateForTest} from '../../../util/test/translateForTest';
+import {describe, expect, it} from 'vitest';
 
 describe('User', () => {
   describe('Initials', () => {

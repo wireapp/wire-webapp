@@ -27,7 +27,7 @@ import {BackendErrorLabel, SyntheticErrorLabel} from '../../../apiClient/http/ba
 import type {RecursivePartial} from '../../../commons/util/typeUtil';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import {arrayLast} from 'ts-extras';
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 
 import type {APIClient} from '../../../apiClient/apiClient';
 
@@ -48,8 +48,8 @@ describe('AuthAction', () => {
     'requests entropy only when the client is confirmed missing: %s',
     async localClient => {
       const entropy = new Uint8Array([1, 2, 3]);
-      const getEntropy = fn().mockResolvedValue(entropy);
-      const doInitializeClient = fn(() => {
+      const getEntropy = vi.fn().mockResolvedValue(entropy);
+      const doInitializeClient = vi.fn(() => {
         return asyncNoop;
       });
       const store = mockStoreFactory({
@@ -67,7 +67,7 @@ describe('AuthAction', () => {
           },
         },
         core: {
-          login: fn().mockResolvedValue(undefined),
+          login: vi.fn().mockResolvedValue(undefined),
           getLocalClient(): Task<Maybe<MetaClient>, Error> {
             return task.resolve(localClient);
           },
@@ -96,8 +96,8 @@ describe('AuthAction', () => {
 
   it('stops authentication before entropy collection or initialization when the client Task fails', async () => {
     const lookupError = new Error('Database unavailable');
-    const getEntropy = fn();
-    const doInitializeClient = fn();
+    const getEntropy = vi.fn();
+    const doInitializeClient = vi.fn();
     const store = mockStoreFactory({
       actions: {
         clientAction: {doInitializeClient},
@@ -113,7 +113,7 @@ describe('AuthAction', () => {
         },
       },
       core: {
-        login: fn().mockResolvedValue(undefined),
+        login: vi.fn().mockResolvedValue(undefined),
         getLocalClient(): Task<Maybe<MetaClient>, Error> {
           return task.reject(lookupError);
         },
@@ -142,20 +142,20 @@ describe('AuthAction', () => {
       'Ntc8CsuNMeGFaRCqhah1dSyDFmNq6m8zL1R2h5TEtLQy_4Up8jLI8CA==.v=1.k=1.d=1494355813.tda7f3557-b40c-4b00-9a4c-4710fdc07709.c=16347884158313001066';
     const response = JSON.parse(`{"expires_in":900,"access_token":"${accessToken}","token_type":"Bearer"}`);
     const spies = {
-      doInitializeClient: fn(() => {
+      doInitializeClient: vi.fn(() => {
         return () => {
           return Promise.resolve();
         };
       }),
-      fetchSelf: fn(() => {
+      fetchSelf: vi.fn(() => {
         return () => {
           return Promise.resolve();
         };
       }),
-      generateClientPayload: fn(() => {
+      generateClientPayload: vi.fn(() => {
         return {};
       }),
-      setLocalStorage: fn(() => {
+      setLocalStorage: vi.fn(() => {
         return () => {
           return Promise.resolve();
         };
@@ -202,20 +202,20 @@ describe('AuthAction', () => {
       'Ntc8CsuNMeGFaRCqhah1dSyDFmNq6m8zL1R2h5TEtLQy_4Up8jLI8CA==.v=1.k=1.d=1494355813.tda7f3557-b40c-4b00-9a4c-4710fdc07709.c=16347884158313001066';
     const response = JSON.parse(`{"expires_in":900,"access_token":"${accessToken}","token_type":"Bearer"}`);
     const spies = {
-      doInitializeClient: fn(() => {
+      doInitializeClient: vi.fn(() => {
         return () => {
           return Promise.reject({label: BackendErrorLabel.TOO_MANY_CLIENTS});
         };
       }),
-      fetchSelf: fn(() => {
+      fetchSelf: vi.fn(() => {
         return () => {
           return Promise.resolve();
         };
       }),
-      generateClientPayload: fn(() => {
+      generateClientPayload: vi.fn(() => {
         return {};
       }),
-      setLocalStorage: fn(() => {
+      setLocalStorage: vi.fn(() => {
         return () => {
           return Promise.resolve();
         };
@@ -307,7 +307,7 @@ describe('AuthAction', () => {
 
     const mockedActions = {
       clientAction: {
-        generateClientPayload: fn().mockReturnValue({}),
+        generateClientPayload: vi.fn().mockReturnValue({}),
       },
     } as RecursivePartial<ActionRoot>;
     const mockedCore = {
@@ -338,13 +338,13 @@ describe('AuthAction', () => {
     const databaseOpenError = createCoreCryptoDatabaseOpenError(databaseOpenCause);
     let hasServerAccessToken = false;
     let clientInitializationAttempts = 0;
-    const logout = fn(async () => {
+    const logout = vi.fn(async () => {
       hasServerAccessToken = false;
     });
-    const login = fn(async () => {
+    const login = vi.fn(async () => {
       hasServerAccessToken = true;
     });
-    const doInitializeClient = fn(() => {
+    const doInitializeClient = vi.fn(() => {
       return async () => {
         expect(hasServerAccessToken).toBe(true);
         clientInitializationAttempts += 1;
@@ -357,8 +357,8 @@ describe('AuthAction', () => {
       actions: {
         authAction: {doSilentLogout: actionRoot.authAction.doSilentLogout},
         clientAction: {doInitializeClient},
-        localStorageAction: {setLocalStorage: fn().mockReturnValue(asyncNoop)},
-        selfAction: {fetchSelf: fn().mockReturnValue(asyncNoop)},
+        localStorageAction: {setLocalStorage: vi.fn().mockReturnValue(asyncNoop)},
+        selfAction: {fetchSelf: vi.fn().mockReturnValue(asyncNoop)},
       },
       core: {login, logout},
     })({});
@@ -397,16 +397,16 @@ describe('AuthAction', () => {
 
   it('labels a CoreCrypto database open error after SSO and stops the login loading state', async () => {
     const databaseOpenError = createCoreCryptoDatabaseOpenError(new Error('Opaque database open failure'));
-    const doInitializeClient = fn().mockReturnValue(async () => {
+    const doInitializeClient = vi.fn().mockReturnValue(async () => {
       throw databaseOpenError;
     });
     const store = mockStoreFactory({
       actions: {
         clientAction: {doInitializeClient},
-        localStorageAction: {setLocalStorage: fn().mockReturnValue(asyncNoop)},
-        selfAction: {fetchSelf: fn().mockReturnValue(asyncNoop)},
+        localStorageAction: {setLocalStorage: vi.fn().mockReturnValue(asyncNoop)},
+        selfAction: {fetchSelf: vi.fn().mockReturnValue(asyncNoop)},
       },
-      core: {init: fn().mockResolvedValue(undefined)},
+      core: {init: vi.fn().mockResolvedValue(undefined)},
     })({});
 
     const loginError = await store

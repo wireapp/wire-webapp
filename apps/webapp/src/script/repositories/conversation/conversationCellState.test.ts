@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, spyOn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
@@ -98,7 +98,7 @@ describe('ConversationCellState', () => {
     const callMessage = new CallMessage(CALL_MESSAGE_TYPE.ACTIVATED, undefined, 0, translateForTest);
 
     const mention = new ContentMessage(undefined, translateForTest);
-    spyOn(mention, 'isUserMentioned').mockReturnValue(true);
+    vi.spyOn(mention, 'isUserMentioned').mockReturnValue(true);
 
     const tests = [
       {
@@ -179,7 +179,7 @@ describe('ConversationCellState', () => {
     });
 
     it('uses the injected translate function for generated summary copy', () => {
-      const translate = fn((translationKey: string) => {
+      const translate = vi.fn((translationKey: string) => {
         return `translated:${translationKey}`;
       });
 

@@ -17,7 +17,7 @@
  *
  */
 
-import {spyOn} from '@vitest/spy';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {nodePlatform} from '../shims/node/platform';
 
@@ -50,7 +50,7 @@ describe('AuthAPI', () => {
       password: 'email@example.com',
     };
 
-    spyOn(apiClient.transport.http, 'sendJSON').mockReturnValue(
+    vi.spyOn(apiClient.transport.http, 'sendJSON').mockReturnValue(
       Promise.resolve({
         config: {headers: new AxiosHeaders()},
         data: '',
@@ -85,7 +85,7 @@ describe('AuthAPI', () => {
       password: 'email@example.com',
     };
 
-    spyOn(apiClient.transport.http, 'sendJSON').mockReturnValue(
+    vi.spyOn(apiClient.transport.http, 'sendJSON').mockReturnValue(
       Promise.resolve({
         config: {headers: new AxiosHeaders()},
         data: '',

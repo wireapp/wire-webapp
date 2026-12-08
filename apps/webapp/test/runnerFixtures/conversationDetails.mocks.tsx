@@ -17,9 +17,9 @@
  *
  */
 
-import type {ReactElement} from 'react';
+import {vi} from 'vitest';
 
-declare const vi: typeof import('vitest').vi;
+import type {ReactElement} from 'react';
 
 function createEnrichedFieldsMockModule(): Readonly<Record<string, unknown>> {
   return {
@@ -48,12 +48,7 @@ function createUserDetailsMockModule(): Readonly<Record<string, unknown>> {
   };
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/components/panel/enrichedFields', createEnrichedFieldsMockModule);
-  jest.doMock('../../src/script/components/panel/userDetails', createUserDetailsMockModule);
-} else {
-  vi.doMock('../../src/script/components/panel/enrichedFields', createEnrichedFieldsMockModule);
-  vi.doMock('../../src/script/components/panel/userDetails', createUserDetailsMockModule);
-}
+vi.doMock('../../src/script/components/panel/enrichedFields', createEnrichedFieldsMockModule);
+vi.doMock('../../src/script/components/panel/userDetails', createUserDetailsMockModule);
 
 export {};

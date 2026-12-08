@@ -27,6 +27,7 @@ import {createRootContextValueForTest} from '../../../page/testSupport/rootConte
 
 import {FileHistoryHeader} from './fileHistoryHeader';
 import {useFileHistoryModal} from './hooks/useFileHistoryModal';
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 
 function renderWithRootProvider(element: ReactElement): RenderResult {
   return render(

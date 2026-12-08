@@ -3,6 +3,7 @@ import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import {Maybe} from 'true-myth';
 
 import {createJoinConversationRedirectUrl, redirectToJoinConversation} from './redirectRoutes';
+import {describe, expect, it} from 'vitest';
 
 type JoinRedirectResponse = {
   readonly response: Response;

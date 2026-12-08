@@ -17,12 +17,16 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
+
 import {serverTimeHandler} from '../../../src/script/time/serverTimeHandler';
 
 describe('serverTimeHandler', () => {
   describe('getTimeOffset', () => {
     it('warns that offset cannot be retrieved when server time is not set', () => {
-      spyOn(serverTimeHandler.logger, 'warn');
+      vi.spyOn(serverTimeHandler.logger, 'warn').mockImplementation(() => {
+        return undefined;
+      });
 
       const offset = serverTimeHandler.getTimeOffset();
 
@@ -35,7 +39,7 @@ describe('serverTimeHandler', () => {
     it('converts a local timestamp to a server one', () => {
       const timeOffset = 10;
       const timestamp = 100;
-      spyOn(serverTimeHandler, 'getTimeOffset').and.returnValue(timeOffset);
+      vi.spyOn(serverTimeHandler, 'getTimeOffset').mockReturnValue(timeOffset);
 
       const adjustedTimestamp = serverTimeHandler.toServerTimestamp(timestamp);
 
@@ -47,7 +51,7 @@ describe('serverTimeHandler', () => {
     it('converts a server timestamp to a local one', () => {
       const timeOffset = 10;
       const timestamp = 100;
-      spyOn(serverTimeHandler, 'getTimeOffset').and.returnValue(timeOffset);
+      vi.spyOn(serverTimeHandler, 'getTimeOffset').mockReturnValue(timeOffset);
 
       const adjustedTimestamp = serverTimeHandler.toLocalTimestamp(timestamp);
 
@@ -58,7 +62,7 @@ describe('serverTimeHandler', () => {
   describe('toLocalTimestamp and toServerTimestamp', () => {
     it('should return the initial timestamp if the two reverse operations are applied', () => {
       const timeOffset = 10;
-      spyOn(serverTimeHandler, 'getTimeOffset').and.returnValue(timeOffset);
+      vi.spyOn(serverTimeHandler, 'getTimeOffset').mockReturnValue(timeOffset);
 
       const localTime = Date.now();
 

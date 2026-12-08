@@ -22,6 +22,7 @@ import {act} from 'react';
 import {noop} from 'noop-esm';
 
 import {useRoveFocus} from './useRoveFocus';
+import {describe, expect, it} from 'vitest';
 
 function createEvent(key: string): KeyboardEvent {
   return {key, preventDefault: noop} as KeyboardEvent;

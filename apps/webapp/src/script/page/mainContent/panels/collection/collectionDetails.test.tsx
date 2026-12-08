@@ -19,7 +19,7 @@
 
 import '../../../../../../test/runnerFixtures/collectionDetails.mocks';
 
-import {spyOn} from '@vitest/spy';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {render} from '@testing-library/react';
 
@@ -39,10 +39,6 @@ import {createUuid} from '../../../../util/uuid';
 
 import {CollectionDetails} from './collectionDetails';
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
-
-type TestTimerApi = Pick<typeof jest, 'setSystemTime' | 'useRealTimers'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
 
 const createImageMessage = (timestamp: number = Date.now()): ContentMessage => {
   const message = new ContentMessage(createUuid(), translateForTest);
@@ -74,7 +70,7 @@ const createLinkMessage = (): ContentMessage => {
 const createAudioMessage = (): ContentMessage => {
   const message = new ContentMessage(createUuid(), translateForTest);
   const audio = new FileAsset(createUuid());
-  spyOn(audio, 'isAudio').mockReturnValue(true);
+  vi.spyOn(audio, 'isAudio').mockReturnValue(true);
   message.assets.push(audio);
   message.category = MessageCategory.FILE;
   return message;
@@ -82,7 +78,7 @@ const createAudioMessage = (): ContentMessage => {
 
 describe('CollectionDetails', () => {
   afterEach(() => {
-    testTimerApi.useRealTimers();
+    vi.useRealTimers();
   });
 
   const rootProviderWrapper = createRootProviderWrapperForTest(
@@ -122,14 +118,8 @@ describe('CollectionDetails', () => {
   });
 
   it('groups assets by month', async () => {
-    type VitestTimerApi = Pick<typeof import('vitest').vi, 'useFakeTimers'>;
-    const vitestTimers = (globalThis as typeof globalThis & {readonly vi?: VitestTimerApi}).vi;
-    if (vitestTimers === undefined) {
-      jest.useFakeTimers();
-    } else {
-      vitestTimers.useFakeTimers({toFake: ['Date']});
-    }
-    testTimerApi.setSystemTime(1647298800000); // March 15 2022 00:00:00
+    vi.useFakeTimers({toFake: ['Date']});
+    vi.setSystemTime(1647298800000); // March 15 2022 00:00:00
     const ONE_DAY = 24 * 60 * 60 * 1000;
     const ONE_MONTH = 30 * ONE_DAY;
     const ONE_YEAR = 12 * ONE_MONTH;

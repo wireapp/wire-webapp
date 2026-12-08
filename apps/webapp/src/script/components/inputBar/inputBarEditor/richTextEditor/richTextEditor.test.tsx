@@ -17,7 +17,7 @@
  */
 
 import {$convertFromMarkdownString} from '@lexical/markdown';
-import {fn, type Mock} from '@vitest/spy';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 
 import {$createMentionNode} from './nodes/mentionNode';
 import {LexicalEditor, $createParagraphNode, $createTextNode, $getRoot, KEY_ENTER_COMMAND} from 'lexical';
@@ -35,13 +35,6 @@ import {createExecutingFireAndForgetInvokerForTest} from '../../../../commons/ut
 import {RichTextEditor} from './richTextEditor';
 
 import {markdownTransformers} from './utils/markdownTransformers';
-
-type TestTimerApi = Pick<
-  typeof jest,
-  'useFakeTimers' | 'runOnlyPendingTimers' | 'useRealTimers' | 'advanceTimersByTime'
->;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
 
 type RichTextEditorTestOptions = {
   readonly disableMessagePreprocessing: boolean;
@@ -76,26 +69,26 @@ function createTestUser(userName: string): User {
 
 function withFakeTimers(testFunction: RichTextEditorTestFunction): RichTextEditorTestFunction {
   return function (): void {
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
 
     try {
       testFunction();
     } finally {
-      testTimerApi.runOnlyPendingTimers();
-      testTimerApi.useRealTimers();
+      vi.runOnlyPendingTimers();
+      vi.useRealTimers();
     }
   };
 }
 
 function withAsyncFakeTimers(testFunction: AsyncRichTextEditorTestFunction): AsyncRichTextEditorTestFunction {
   return async function (): Promise<void> {
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
 
     try {
       await testFunction();
     } finally {
-      testTimerApi.runOnlyPendingTimers();
-      testTimerApi.useRealTimers();
+      vi.runOnlyPendingTimers();
+      vi.useRealTimers();
     }
   };
 }
@@ -103,9 +96,9 @@ function withAsyncFakeTimers(testFunction: AsyncRichTextEditorTestFunction): Asy
 function renderRichTextEditor(
   richTextEditorTestOptions: RichTextEditorTestOptions = defaultRichTextEditorTestOptions,
 ): Result<RichTextEditorTestFixture, Error> {
-  const onUpdate = fn<(...invocationArguments: [MessageContent]) => void>();
-  const onSend = fn<(...invocationArguments: []) => void>();
-  const saveDraftState = fn<(...invocationArguments: [string, string, string | undefined]) => void>();
+  const onUpdate = vi.fn<(...invocationArguments: [MessageContent]) => void>();
+  const onSend = vi.fn<(...invocationArguments: []) => void>();
+  const saveDraftState = vi.fn<(...invocationArguments: [string, string, string | undefined]) => void>();
   let capturedEditor: Maybe<LexicalEditor> = Maybe.nothing();
 
   function captureEditor(editor: LexicalEditor): void {
@@ -203,7 +196,7 @@ describe('RichTextEditor', () => {
       });
 
       act(() => {
-        testTimerApi.advanceTimersByTime(800);
+        vi.advanceTimersByTime(800);
       });
 
       expect(fixture.saveDraftState).toHaveBeenLastCalledWith(
@@ -234,7 +227,7 @@ describe('RichTextEditor', () => {
       });
 
       act(() => {
-        testTimerApi.advanceTimersByTime(800);
+        vi.advanceTimersByTime(800);
       });
 
       expect(fixture.saveDraftState).toHaveBeenLastCalledWith(
@@ -267,7 +260,7 @@ describe('RichTextEditor', () => {
       });
 
       act(() => {
-        testTimerApi.advanceTimersByTime(800);
+        vi.advanceTimersByTime(800);
       });
 
       expect(fixture.saveDraftState).toHaveBeenLastCalledWith(
@@ -295,7 +288,7 @@ describe('RichTextEditor', () => {
       });
 
       await act(async () => {
-        testTimerApi.advanceTimersByTime(800);
+        vi.advanceTimersByTime(800);
         await Promise.resolve();
       });
 

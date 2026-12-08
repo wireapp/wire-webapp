@@ -25,6 +25,7 @@ import {
   appendRandomDigits,
   createSuggestions,
 } from '../../../src/script/repositories/user/userHandleGenerator';
+import {describe, expect, it} from 'vitest';
 
 describe('UserHandleGenerator', () => {
   describe('generate_handle_variations', () => {

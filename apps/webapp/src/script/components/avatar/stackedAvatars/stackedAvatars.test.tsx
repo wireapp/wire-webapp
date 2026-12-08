@@ -28,6 +28,7 @@ import {
 import {translateForTest} from '../../../util/test/translateForTest';
 
 import {StackedAvatars} from './stackedAvatars';
+import {describe, expect, it} from 'vitest';
 
 const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 

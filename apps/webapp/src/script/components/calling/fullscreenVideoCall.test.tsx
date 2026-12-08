@@ -1,6 +1,6 @@
 import '../../../../test/runnerFixtures/fullscreenVideoCall.mocks';
 
-import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
+import {afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {setStrings, setLocale, translate} from '../../util/localizerUtil/translate';
 import {observable} from 'knockout';
@@ -57,10 +57,7 @@ import {KEY} from '../../util/keyboardUtil';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import {registerCallCanvasContextForTest} from '../../util/test/mock/callCanvas.mock';
 
-const useMatchMediaMock = useMatchMedia as jest.Mock;
-
-type TestTimerApi = typeof jest;
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
+const useMatchMediaMock = useMatchMedia as Mock;
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
@@ -72,7 +69,7 @@ describe('connection statistics integration', () => {
   describe('fullscreenVideoCall', () => {
     const createProps = (): FullscreenVideoCallProps => {
       const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
-      spyOn(conversation, 'supportsVideoCall').mockReturnValue(true);
+      vi.spyOn(conversation, 'supportsVideoCall').mockReturnValue(true);
       const selfUser = new User('', '', translateForTest);
       selfUser.isMe = true;
       const call = new Call(
@@ -103,7 +100,7 @@ describe('connection statistics integration', () => {
     };
 
     beforeEach(() => {
-      testTimerApi.useFakeTimers();
+      vi.useFakeTimers();
       useMatchMediaMock.mockImplementation(query => {
         return query === QUERY.desktop;
       });
@@ -112,10 +109,10 @@ describe('connection statistics integration', () => {
     afterEach(() => {
       cleanup();
       act(() => {
-        testTimerApi.runOnlyPendingTimers();
+        vi.runOnlyPendingTimers();
       });
-      restoreAllMocks();
-      testTimerApi.useRealTimers();
+      vi.restoreAllMocks();
+      vi.useRealTimers();
     });
 
     it('opens statistics from the header and switches between details and participants', () => {
@@ -182,7 +179,7 @@ describe('connection statistics integration', () => {
       useMatchMediaMock.mockImplementation(mediaQuery => {
         return mediaQuery === QUERY.desktop;
       });
-      const setMaximizedSpy = fn();
+      const setMaximizedSpy = vi.fn();
       const props = createProps();
       props.setMaximizedParticipant = setMaximizedSpy;
       props.setActiveCallViewTab = noop;
@@ -226,8 +223,8 @@ describe('connection statistics integration', () => {
         cancelable: true,
       });
 
-      const preventDefaultSpy = spyOn(event, 'preventDefault');
-      const stopPropagationSpy = spyOn(event, 'stopPropagation');
+      const preventDefaultSpy = vi.spyOn(event, 'preventDefault');
+      const stopPropagationSpy = vi.spyOn(event, 'stopPropagation');
 
       act(() => {
         wrapper.dispatchEvent(event);
@@ -253,8 +250,8 @@ describe('connection statistics integration', () => {
         cancelable: true,
       });
 
-      const preventDefaultSpy = spyOn(event, 'preventDefault');
-      const stopPropagationSpy = spyOn(event, 'stopPropagation');
+      const preventDefaultSpy = vi.spyOn(event, 'preventDefault');
+      const stopPropagationSpy = vi.spyOn(event, 'stopPropagation');
 
       act(() => {
         wrapper.dispatchEvent(event);

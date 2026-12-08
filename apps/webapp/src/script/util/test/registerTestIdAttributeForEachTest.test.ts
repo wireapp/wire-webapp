@@ -24,6 +24,7 @@ import {render, screen} from '@testing-library/react';
 import {isDefined} from 'ts-extras';
 
 import {registerTestIdAttributeForEachTest} from './registerTestIdAttributeForEachTest';
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 
 const initialTestIdAttribute = getConfig().testIdAttribute;
 

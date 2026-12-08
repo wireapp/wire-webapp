@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, spyOn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import {isNullOrUndefined} from '@sindresorhus/is';
 import {ConversationMLSWelcomeEvent, CONVERSATION_EVENT} from '../../../../../../apiClient/event/conversationEvent';
 
@@ -35,18 +35,18 @@ const mockParams = {
   } as ConversationMLSWelcomeEvent,
   source: {} as NotificationSource,
   mlsService: {
-    processWelcomeMessage: fn().mockResolvedValue({
-      copyBytes: fn(() => {
+    processWelcomeMessage: vi.fn().mockResolvedValue({
+      copyBytes: vi.fn(() => {
         return Uint8Array.from([1, 2, 3]);
       }),
     } as unknown as ConversationId),
-    scheduleKeyMaterialRenewal: fn(),
-    getEpoch: fn(),
-    emit: fn(),
+    scheduleKeyMaterialRenewal: vi.fn(),
+    getEpoch: vi.fn(),
+    emit: vi.fn(),
     logger: {
-      info: fn(),
-      warn: fn(),
-      error: fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
     },
   } as unknown as MLSService,
   dryRun: false,
@@ -70,7 +70,7 @@ describe('MLS welcomeMessage eventHandler', () => {
     });
 
     it('emits new epoch event after processing a welcome message', async () => {
-      spyOn(mockParams.mlsService, 'getEpoch').mockResolvedValue(1n);
+      vi.spyOn(mockParams.mlsService, 'getEpoch').mockResolvedValue(1n);
 
       await handleMLSWelcomeMessage(mockParams);
 

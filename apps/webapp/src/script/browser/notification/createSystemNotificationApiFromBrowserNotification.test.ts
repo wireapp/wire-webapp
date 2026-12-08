@@ -17,8 +17,8 @@
  *
  */
 
-import {fn, type Mock} from '@vitest/spy';
-import assert from 'node:assert';
+import {describe, expect, it, type Mock, vi} from 'vitest';
+import nodeAssert from 'node:assert';
 
 import {createFactory} from '@enormora/objectory';
 import {result} from 'true-myth';
@@ -119,12 +119,12 @@ const createApi = ({
   ...fakeOptions
 }: PlatformFakeOptions & {permission?: SystemNotificationPermission} = {}): ApiUnderTest => {
   const {createNotification, createdNotifications} = createPlatformFake(fakeOptions);
-  const focusWindow = fn();
-  const publishNotificationClick = fn();
-  const requestPermission = fn(async () => {
+  const focusWindow = vi.fn();
+  const publishNotificationClick = vi.fn();
+  const requestPermission = vi.fn(async () => {
     return permission;
   });
-  const logger = {warn: fn()};
+  const logger = {warn: vi.fn()};
 
   const api = createSystemNotificationApiFromBrowserNotification({
     createNotification,
@@ -149,8 +149,8 @@ const notificationRequestFactory = createFactory<SystemNotificationRequest>(() =
     body: 'Starts at 12:00 PM',
     tag: 'meeting-reminder:tag',
     requireInteraction: false,
-    onClick: fn(),
-    onClose: fn(),
+    onClick: vi.fn(),
+    onClose: vi.fn(),
   };
 });
 
@@ -167,9 +167,9 @@ describe('createSystemNotificationApiFromBrowserNotification', () => {
       isSupported: () => {
         return false;
       },
-      focusWindow: fn(),
-      publishNotificationClick: fn(),
-      logger: {warn: fn()},
+      focusWindow: vi.fn(),
+      publishNotificationClick: vi.fn(),
+      logger: {warn: vi.fn()},
     });
 
     expect(api.isSupported()).toBe(false);
@@ -197,9 +197,9 @@ describe('createSystemNotificationApiFromBrowserNotification', () => {
       isSupported: () => {
         return false;
       },
-      focusWindow: fn(),
-      publishNotificationClick: fn(),
-      logger: {warn: fn()},
+      focusWindow: vi.fn(),
+      publishNotificationClick: vi.fn(),
+      logger: {warn: vi.fn()},
     });
 
     await expect(api.requestPermission()).resolves.toBe('denied');
@@ -232,7 +232,7 @@ describe('createSystemNotificationApiFromBrowserNotification', () => {
 
   it('focuses the window and calls back when the notification is clicked', () => {
     const {api, createdNotifications, focusWindow} = createApi();
-    const onClick = fn();
+    const onClick = vi.fn();
 
     api.show(notificationRequestFactory.build({onClick}));
     createdNotifications.at(0)?.clickListener?.();
@@ -243,7 +243,7 @@ describe('createSystemNotificationApiFromBrowserNotification', () => {
 
   it('calls back when the platform shows the notification', () => {
     const {api, createdNotifications} = createApi();
-    const onShow = fn();
+    const onShow = vi.fn();
 
     api.show(notificationRequestFactory.build({onShow}));
     createdNotifications.at(0)?.showListener?.();
@@ -265,14 +265,14 @@ describe('createSystemNotificationApiFromBrowserNotification', () => {
 
     const handle = api.show(notificationRequestFactory.build());
 
-    assert(result.isOk(handle));
+    nodeAssert(result.isOk(handle));
     expect(result.isOk(handle.value.close())).toBe(true);
     expect(createdNotifications.at(0)?.closeCallCount).toBe(1);
   });
 
   it('calls back when the platform closes the notification without us', () => {
     const {api, createdNotifications} = createApi();
-    const onClose = fn();
+    const onClose = vi.fn();
 
     api.show(notificationRequestFactory.build({onClose}));
     createdNotifications.at(0)?.closeListener?.();
@@ -282,7 +282,7 @@ describe('createSystemNotificationApiFromBrowserNotification', () => {
 
   it('logs, closes and calls back when the notification errors after being shown', () => {
     const {api, createdNotifications, logger} = createApi();
-    const onClose = fn();
+    const onClose = vi.fn();
 
     const errorEvent = new Event('error');
 
@@ -299,11 +299,11 @@ describe('createSystemNotificationApiFromBrowserNotification', () => {
 
   it('reports a close once even though the platform also fires its close event', () => {
     const {api, createdNotifications} = createApi();
-    const onClose = fn();
+    const onClose = vi.fn();
 
     const handle = api.show(notificationRequestFactory.build({onClose}));
 
-    assert(result.isOk(handle));
+    nodeAssert(result.isOk(handle));
     handle.value.close();
 
     expect(createdNotifications.at(0)?.closeCallCount).toBe(1);
@@ -312,18 +312,18 @@ describe('createSystemNotificationApiFromBrowserNotification', () => {
 
   it('does not report a close that failed', () => {
     const {api} = createApi({throwOnClose: true});
-    const onClose = fn();
+    const onClose = vi.fn();
 
     const handle = api.show(notificationRequestFactory.build({onClose}));
 
-    assert(result.isOk(handle));
+    nodeAssert(result.isOk(handle));
     expect(result.isErr(handle.value.close())).toBe(true);
     expect(onClose).not.toHaveBeenCalled();
   });
 
   it('keeps the notification open and logs when closing it after an error fails', () => {
     const {api, createdNotifications, logger} = createApi({throwOnClose: true});
-    const onClose = fn();
+    const onClose = vi.fn();
 
     api.show(notificationRequestFactory.build({onClose}));
     createdNotifications.at(0)?.errorListener?.(new Event('error'));
@@ -354,7 +354,7 @@ describe('createSystemNotificationApiFromBrowserNotification', () => {
 
     const handle = api.show(notificationRequestFactory.build());
 
-    assert(result.isOk(handle));
+    nodeAssert(result.isOk(handle));
     expect(handle.value.close()).toEqual(
       result.err({
         kind: systemNotificationErrorKinds.closeFailed,

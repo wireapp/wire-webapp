@@ -18,15 +18,11 @@
  */
 
 import {act, cleanup, renderHook} from '@testing-library/react';
-import {fn, type Mock} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {KEY} from '../../util/keyboardUtil';
 
 import {useKeyPressAndHold} from './useKeyPressAndHold';
-
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'advanceTimersByTime' | 'clearAllTimers' | 'useRealTimers'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
 
 type KeyPressAndHoldTestFixture = {
   readonly onHold: Mock<() => boolean>;
@@ -35,10 +31,10 @@ type KeyPressAndHoldTestFixture = {
 };
 
 function createKeyPressAndHoldTestFixture(): KeyPressAndHoldTestFixture {
-  const onHold = fn(() => {
+  const onHold = vi.fn(() => {
     return true;
   });
-  const onRelease = fn();
+  const onRelease = vi.fn();
 
   return {
     onHold,
@@ -54,13 +50,13 @@ function createKeyPressAndHoldTestFixture(): KeyPressAndHoldTestFixture {
 
 describe('useKeyPressAndHold', () => {
   beforeEach(() => {
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
     cleanup();
-    testTimerApi.clearAllTimers();
-    testTimerApi.useRealTimers();
+    vi.clearAllTimers();
+    vi.useRealTimers();
   });
 
   it('triggers onHold after holdDelay and onRelease when key is released', () => {
@@ -75,7 +71,7 @@ describe('useKeyPressAndHold', () => {
     });
 
     act(() => {
-      testTimerApi.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
     });
 
     expect(fixture.onHold).toHaveBeenCalledTimes(1);
@@ -102,7 +98,7 @@ describe('useKeyPressAndHold', () => {
 
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', {key: KEY.SPACE}));
-      testTimerApi.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
       window.dispatchEvent(new KeyboardEvent('keyup', {key: KEY.SPACE}));
     });
 
@@ -112,7 +108,7 @@ describe('useKeyPressAndHold', () => {
 
   it("doesn't call onRelease only when onHold returns false", () => {
     const fixture = createKeyPressAndHoldTestFixture();
-    const onHold = fn(() => {
+    const onHold = vi.fn(() => {
       return false;
     });
 
@@ -122,7 +118,7 @@ describe('useKeyPressAndHold', () => {
 
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', {key: KEY.SPACE}));
-      testTimerApi.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
       window.dispatchEvent(new KeyboardEvent('keyup', {key: KEY.SPACE}));
     });
 
@@ -138,7 +134,7 @@ describe('useKeyPressAndHold', () => {
 
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', {key: KEY.SPACE}));
-      testTimerApi.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
       window.dispatchEvent(new KeyboardEvent('keyup', {key: KEY.SPACE}));
     });
 
@@ -159,7 +155,7 @@ describe('useKeyPressAndHold', () => {
     unmount();
 
     act(() => {
-      testTimerApi.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
     });
 
     expect(fixture.onHold).not.toHaveBeenCalled();
@@ -174,7 +170,7 @@ describe('useKeyPressAndHold', () => {
 
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', {key: KEY.SPACE}));
-      testTimerApi.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
     });
 
     expect(fixture.onHold).toHaveBeenCalledTimes(1);
@@ -185,7 +181,7 @@ describe('useKeyPressAndHold', () => {
 
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', {key: KEY.SPACE}));
-      testTimerApi.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
     });
 
     expect(fixture.onHold).toHaveBeenCalledTimes(2);
@@ -194,8 +190,8 @@ describe('useKeyPressAndHold', () => {
   it('uses custom active window when provided', () => {
     const fixture = createKeyPressAndHoldTestFixture();
     const mockWindow = {
-      addEventListener: fn(),
-      removeEventListener: fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
     } as unknown as Window;
 
     renderHook(() => {

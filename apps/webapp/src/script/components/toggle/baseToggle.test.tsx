@@ -20,6 +20,7 @@
 import {fireEvent, render} from '@testing-library/react';
 
 import {BaseToggle} from './baseToggle';
+import {describe, expect, it} from 'vitest';
 
 describe('BaseToggle', () => {
   it('toggles check property', async () => {

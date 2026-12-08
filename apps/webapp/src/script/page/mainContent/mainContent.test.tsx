@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import '../../../../test/runnerFixtures/mainContent.mocks';
 
@@ -65,8 +65,8 @@ describe('Preferences', () => {
     content: {
       repositories: {
         calling: {
-          startConnectionTest: fn(),
-          startScanTest: fn(),
+          startConnectionTest: vi.fn(),
+          startScanTest: vi.fn(),
         },
         media: {
           devicesHandler: mockDevicesHandler,
@@ -77,9 +77,9 @@ describe('Preferences', () => {
 
   const defaultParams = {
     appLockRepository: {} as AppLockRepository,
-    openRightSidebar: fn(),
+    openRightSidebar: vi.fn(),
     selfUser: new User('selfUser', '', translateForTest),
-    reloadApp: fn(),
+    reloadApp: vi.fn(),
   };
   const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
 

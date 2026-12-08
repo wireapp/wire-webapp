@@ -24,7 +24,7 @@ import {BackendErrorLabel, SyntheticErrorLabel} from '../../../apiClient/http/ba
 import {StatusCodes} from 'http-status-codes';
 import type {Dispatch, UnknownAction} from 'redux';
 
-import {fn, restoreAllMocks, spyOn, type Mock} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {actionRoot as ROOT_ACTIONS} from '../../module/action';
 import {ROUTE} from '../../route';
@@ -46,7 +46,7 @@ describe('Login util', () => {
     try {
       window.history.replaceState(originalHistoryState, '', originalUrl);
     } finally {
-      restoreAllMocks();
+      vi.restoreAllMocks();
     }
   });
 
@@ -95,9 +95,9 @@ describe('Login util', () => {
     it.each([false, true])('preserves the request at the device limit (OAuth: %s)', isOAuth => {
       const query = '?client_id=test-client&scope=read%3Aself&state=encoded%2Bstate&code_challenge=challenge';
       window.history.replaceState({}, '', `#/sso${isOAuth ? query : ''}`);
-      const navigate = fn<(route: string) => void>();
-      const resetAuthError = fn<() => void>();
-      const setSsoError = fn<(error: BackendError) => void>();
+      const navigate = vi.fn<(route: string) => void>();
+      const resetAuthError = vi.fn<() => void>();
+      const setSsoError = vi.fn<(error: BackendError) => void>();
 
       const error = new BackendError('Too many clients', BackendErrorLabel.TOO_MANY_CLIENTS, StatusCodes.NOT_FOUND);
 
@@ -109,9 +109,9 @@ describe('Login util', () => {
     });
 
     it('sets SSO error for custom backend not found', () => {
-      const navigate = fn<(route: string) => void>();
-      const resetAuthError = fn<() => void>();
-      const setSsoError = fn<(error: BackendError) => void>();
+      const navigate = vi.fn<(route: string) => void>();
+      const resetAuthError = vi.fn<() => void>();
+      const setSsoError = vi.fn<(error: BackendError) => void>();
 
       const error = new BackendError(
         'Custom backend not found',
@@ -127,9 +127,9 @@ describe('Login util', () => {
     });
 
     it('does not set error or navigate for ignored errors', () => {
-      const navigate = fn<(route: string) => void>();
-      const resetAuthError = fn<() => void>();
-      const setSsoError = fn<(error: BackendError) => void>();
+      const navigate = vi.fn<(route: string) => void>();
+      const resetAuthError = vi.fn<() => void>();
+      const setSsoError = vi.fn<(error: BackendError) => void>();
 
       const error = new BackendError('User cancelled', SyntheticErrorLabel.SSO_USER_CANCELLED_ERROR, StatusCodes.OK);
 
@@ -141,10 +141,10 @@ describe('Login util', () => {
     });
 
     it('sets SSO error and logs unknown errors', () => {
-      const navigate = fn<(route: string) => void>();
-      const resetAuthError = fn<() => void>();
-      const setSsoError = fn<(error: BackendError) => void>();
-      spyOn(console, 'warn').mockReturnValue(undefined);
+      const navigate = vi.fn<(route: string) => void>();
+      const resetAuthError = vi.fn<() => void>();
+      const setSsoError = vi.fn<(error: BackendError) => void>();
+      vi.spyOn(console, 'warn').mockReturnValue(undefined);
 
       const error = new BackendError('Unknown backend issue', BackendErrorLabel.SSO_FORBIDDEN, StatusCodes.FORBIDDEN);
 
@@ -170,7 +170,7 @@ describe('Login util', () => {
     let apiClient: APIClient;
 
     beforeEach(() => {
-      dispatchSpy = fn<(action: UnknownAction) => void>();
+      dispatchSpy = vi.fn<(action: UnknownAction) => void>();
       function recordDispatchedAction<ActionType extends UnknownAction>(action: ActionType): ActionType {
         dispatchSpy(action);
 
@@ -178,10 +178,10 @@ describe('Login util', () => {
       }
 
       dispatch = recordDispatchedAction;
-      navigate = fn<(route: string) => void>();
-      loginWithSSO = fn<(code: string, password?: string) => Promise<void>>().mockResolvedValue(undefined);
-      getSSOCodeByEmail = fn<APIClient['api']['account']['getSSOCodeByEmail']>();
-      getDomainRegistration = fn<APIClient['api']['account']['getDomainRegistration']>();
+      navigate = vi.fn<(route: string) => void>();
+      loginWithSSO = vi.fn<(code: string, password?: string) => Promise<void>>().mockResolvedValue(undefined);
+      getSSOCodeByEmail = vi.fn<APIClient['api']['account']['getSSOCodeByEmail']>();
+      getDomainRegistration = vi.fn<APIClient['api']['account']['getDomainRegistration']>();
       apiClient = {
         api: {
           account: {
@@ -190,7 +190,7 @@ describe('Login util', () => {
           },
         },
       } as unknown as APIClient;
-      spyOn(ROOT_ACTIONS.authAction, 'pushAccountRegistrationData').mockImplementation(() => {
+      vi.spyOn(ROOT_ACTIONS.authAction, 'pushAccountRegistrationData').mockImplementation(() => {
         return () => {
           return Promise.resolve();
         };

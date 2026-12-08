@@ -17,7 +17,7 @@
  *
  */
 
-import {restoreAllMocks, spyOn} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {UserAsset, UserAssetType} from '../../apiClient/user/userAsset';
 
@@ -44,7 +44,7 @@ describe('User Mapper', () => {
   });
 
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('mapUserFromJson', () => {
@@ -216,8 +216,8 @@ describe('User Mapper', () => {
       const adjustedExpirationDate = new Date('2018-10-16T09:16:59.294Z');
       const originalTimeOffset = serverTimeHandler.timeOffset();
 
-      spyOn(mapper['serverTimeHandler'], 'toLocalTimestamp').mockReturnValue(adjustedExpirationDate.getTime());
-      spyOn(userEntity, 'setGuestExpiration').mockImplementation(timestamp => {
+      vi.spyOn(mapper['serverTimeHandler'], 'toLocalTimestamp').mockReturnValue(adjustedExpirationDate.getTime());
+      vi.spyOn(userEntity, 'setGuestExpiration').mockImplementation(timestamp => {
         expect(timestamp).toEqual(adjustedExpirationDate.getTime());
       });
 

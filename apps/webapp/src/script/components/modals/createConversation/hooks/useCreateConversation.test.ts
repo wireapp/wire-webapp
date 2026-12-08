@@ -16,7 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-import {fn as fnForTest} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import type {KeyboardEvent, MouseEvent} from 'react';
 
 import {isFunction, isUndefined} from '@sindresorhus/is';
@@ -44,7 +44,8 @@ describe('useCreateConversation', () => {
     withIsolatedCreateConversationTest(async () => {
       const createdConversation = {qualifiedId: {id: 'conversation-id', domain: 'example.com'}};
       const pending = Promise.withResolvers<typeof createdConversation>();
-      const createGroupConversation = fnForTest()
+      const createGroupConversation = vi
+        .fn()
         .mockReturnValueOnce(pending.promise)
         .mockResolvedValue(createdConversation);
       const mainViewModel = {
@@ -67,8 +68,8 @@ describe('useCreateConversation', () => {
         {wrapper},
       );
 
-      const click = {preventDefault: fnForTest()} as unknown as MouseEvent<HTMLButtonElement>;
-      const enter = {key: 'Enter', preventDefault: fnForTest()} as unknown as KeyboardEvent<HTMLInputElement>;
+      const click = {preventDefault: vi.fn()} as unknown as MouseEvent<HTMLButtonElement>;
+      const enter = {key: 'Enter', preventDefault: vi.fn()} as unknown as KeyboardEvent<HTMLInputElement>;
 
       let submissions: Promise<void>[] = [];
       act(() => {
@@ -132,7 +133,8 @@ describe('useCreateConversation', () => {
     'lets users edit participants and retry after a non-federating backends error',
     withIsolatedCreateConversationTest(async () => {
       const createdConversation = {qualifiedId: {id: 'conversation-id', domain: 'example.com'}};
-      const createGroupConversation = fnForTest()
+      const createGroupConversation = vi
+        .fn()
         .mockRejectedValueOnce(new NonFederatingBackendsError(['first.example', 'second.example']))
         .mockResolvedValue(createdConversation);
       const mainViewModel = {

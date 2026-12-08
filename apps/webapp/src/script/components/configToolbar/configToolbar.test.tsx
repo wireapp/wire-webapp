@@ -11,7 +11,7 @@
 import {act, render, screen} from '@testing-library/react';
 
 import userEvent from '@testing-library/user-event';
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import ko from 'knockout';
 import {container} from 'tsyringe';
 
@@ -43,7 +43,7 @@ describe('ConfigToolbar', () => {
     const conversation = new Conversation('mls-id', 'example.com', CONVERSATION_PROTOCOL.MLS, translateForTest);
     conversation.groupId = 'mls-group';
     const ignoredMLSConversation = ko.observable<QualifiedId>();
-    const setIgnoreIncomingMLS = fn((enabled: boolean) => {
+    const setIgnoreIncomingMLS = vi.fn((enabled: boolean) => {
       ignoredMLSConversation(enabled ? conversation.qualifiedId : undefined);
     });
     window.wire = {
@@ -113,7 +113,7 @@ describe('ConfigToolbar', () => {
   });
 
   it.each([false, true])('toggles sending call logs from enabled=%s', async enabled => {
-    const navigateTo = fn();
+    const navigateTo = vi.fn();
     const rootContextValue = createRootContextValueForTest({
       translate: translateForTest,
       isFeatureToggleEnabled: () => {

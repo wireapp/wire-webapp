@@ -16,30 +16,13 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
-type VitestMockingApi = typeof import('vitest').vi;
-
-const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: VitestMockingApi}).vi;
-
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/uiKit/layout/matchMedia/matchMedia', () => {
-    return {
-      ...jest.requireActual<typeof import('../../src/script/uiKit/layout/matchMedia/matchMedia')>(
-        '../../src/script/uiKit/layout/matchMedia/matchMedia',
-      ),
-      useMatchMedia: fn(),
-    };
-  });
-} else if (vitestMockingApi !== undefined) {
-  vitestMockingApi.doMock('../../src/script/uiKit/layout/matchMedia/matchMedia', async () => {
-    return {
-      ...(await vitestMockingApi.importActual<typeof import('../../src/script/uiKit/layout/matchMedia/matchMedia')>(
-        '../../src/script/uiKit/layout/matchMedia/matchMedia',
-      )),
-      useMatchMedia: fn(),
-    };
-  });
-} else {
-  throw new Error('Expected Jest or Vitest to register match-media mocks');
-}
+vi.doMock('../../src/script/uiKit/layout/matchMedia/matchMedia', async () => {
+  return {
+    ...(await vi.importActual<typeof import('../../src/script/uiKit/layout/matchMedia/matchMedia')>(
+      '../../src/script/uiKit/layout/matchMedia/matchMedia',
+    )),
+    useMatchMedia: vi.fn(),
+  };
+});

@@ -19,11 +19,7 @@
 
 import {getConnectionQualityHander} from './connectionQualityHandler';
 import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
-import {fn, type Mock} from '@vitest/spy';
-
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'advanceTimersByTime' | 'clearAllTimers' | 'useRealTimers'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 function getAvailableConnectionQualityHandlerForTest(): NonNullable<ReturnType<typeof getConnectionQualityHander>> {
   return requireValueForTest(getConnectionQualityHander());
@@ -41,12 +37,12 @@ describe('connectionQualityListener', () => {
   let unsubscribe: (() => void) | undefined;
 
   beforeEach(() => {
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
     originalConnectionDescriptor = Object.getOwnPropertyDescriptor(navigator, 'connection');
     mockConnection = {
       effectiveType: '4g',
-      addEventListener: fn<NetworkConnection['addEventListener']>(),
-      removeEventListener: fn<NetworkConnection['removeEventListener']>(),
+      addEventListener: vi.fn<NetworkConnection['addEventListener']>(),
+      removeEventListener: vi.fn<NetworkConnection['removeEventListener']>(),
     } as MockedNetworkConnection;
     Object.defineProperty(navigator, 'connection', {
       configurable: true,
@@ -64,8 +60,8 @@ describe('connectionQualityListener', () => {
     } else {
       Reflect.deleteProperty(navigator, 'connection');
     }
-    testTimerApi.clearAllTimers();
-    testTimerApi.useRealTimers();
+    vi.clearAllTimers();
+    vi.useRealTimers();
   });
 
   it('should return null if navigator.connection is not supported', () => {
@@ -89,7 +85,7 @@ describe('connectionQualityListener', () => {
   it.each(['slow-2g', '2g', '3g'] as const)('should detect slow connections correctly', quality => {
     mockConnection.effectiveType = quality;
     const handler = getAvailableConnectionQualityHandlerForTest();
-    const callback = fn();
+    const callback = vi.fn();
     handler.refresh(callback);
     expect(callback).toHaveBeenCalledWith(true);
   });
@@ -97,14 +93,14 @@ describe('connectionQualityListener', () => {
   it('should detect stable correctly', () => {
     mockConnection.effectiveType = '4g';
     const handler = getAvailableConnectionQualityHandlerForTest();
-    const callback = fn();
+    const callback = vi.fn();
     handler.refresh(callback);
     expect(callback).toHaveBeenCalledWith(false);
   });
 
   it('should call the callback on connection change', () => {
     const handler = getAvailableConnectionQualityHandlerForTest();
-    const callback = fn();
+    const callback = vi.fn();
 
     unsubscribe = handler.subscribe(callback);
     expect(callback).toHaveBeenCalled();
@@ -126,7 +122,7 @@ describe('connectionQualityListener', () => {
 
   it('should unsubscribe properly', () => {
     const handler = getAvailableConnectionQualityHandlerForTest();
-    const callback = fn();
+    const callback = vi.fn();
     const unsubscribe = handler.subscribe(callback);
 
     unsubscribe();
@@ -136,14 +132,14 @@ describe('connectionQualityListener', () => {
 
   it('should refresh the connection quality periodically', () => {
     const handler = getAvailableConnectionQualityHandlerForTest();
-    const callback = fn();
+    const callback = vi.fn();
 
     unsubscribe = handler.subscribe(callback);
 
-    testTimerApi.advanceTimersByTime(60000);
+    vi.advanceTimersByTime(60000);
     expect(callback).toHaveBeenCalledTimes(2); // Initial call + 1 refresh
 
-    testTimerApi.advanceTimersByTime(60000);
+    vi.advanceTimersByTime(60000);
     expect(callback).toHaveBeenCalledTimes(3); // 2nd refresh
   });
 });

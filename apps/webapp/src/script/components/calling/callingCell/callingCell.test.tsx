@@ -19,7 +19,7 @@
 
 import {act} from 'react';
 
-import {fn, spyOn} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {mockCallAlertState} from '../../../../../test/runnerFixtures/callingCell.mocks';
 
@@ -49,13 +49,6 @@ import {translateForTest} from '../../../util/test/translateForTest';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 import {registerCallCanvasContextForTest} from '../../../util/test/mock/callCanvas.mock';
 
-type TestTimerApi = Pick<
-  typeof jest,
-  'advanceTimersByTime' | 'runOnlyPendingTimers' | 'setSystemTime' | 'useFakeTimers' | 'useRealTimers'
->;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 const createCall = (
   state: CALL_STATE,
   selfUser = new User(createUuid(), '', translateForTest),
@@ -76,12 +69,12 @@ const createCall = (
 
 const createProps = async (): Promise<CallingCellProps> => {
   const mockCallingRepository: Partial<CallingRepository> = {
-    sendModeratorMute: fn(),
+    sendModeratorMute: vi.fn(),
     supportsScreenSharing: true,
   };
 
   const mockTeamState = new TeamState();
-  spyOn(mockTeamState, 'isExternal').mockReturnValue(false);
+  vi.spyOn(mockTeamState, 'isExternal').mockReturnValue(false);
 
   const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
   conversation.participating_user_ets([new User('id', '', translateForTest)]);
@@ -90,7 +83,7 @@ const createProps = async (): Promise<CallingCellProps> => {
     callActions: {} as CallActions,
     callingRepository: mockCallingRepository as CallingRepository,
     propertiesRepository: {
-      getPreference: fn(),
+      getPreference: vi.fn(),
     } as unknown as PropertiesRepository,
     conversation,
     hasAccessToCamera: true,
@@ -106,16 +99,16 @@ describe('ConversationListCallingCell', () => {
   const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
 
   beforeEach(() => {
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
     mockCallAlertState.clearShowAlert.mockClear();
   });
 
   afterEach(() => {
     cleanup();
     act(() => {
-      testTimerApi.runOnlyPendingTimers();
+      vi.runOnlyPendingTimers();
     });
-    testTimerApi.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('displays an incoming ringing call', async () => {
@@ -156,7 +149,7 @@ describe('ConversationListCallingCell', () => {
     const {getByText, rerender, container} = render(<CallingCell {...props} />, {wrapper: rootProviderWrapper});
 
     const now = Date.now();
-    testTimerApi.setSystemTime(now);
+    vi.setSystemTime(now);
     act(() => {
       props.call.startedAt(now);
       rerender(<CallingCell {...props} />);
@@ -170,7 +163,7 @@ describe('ConversationListCallingCell', () => {
     const callDurationElement = requireValueForTest(callDuration);
     expect(callDurationElement.textContent).toBe('00:00');
     act(() => {
-      testTimerApi.advanceTimersByTime(10000);
+      vi.advanceTimersByTime(10000);
     });
 
     expect(callDurationElement.textContent).toBe('00:10');

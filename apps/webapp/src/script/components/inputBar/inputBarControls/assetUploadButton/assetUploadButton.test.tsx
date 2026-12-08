@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, spyOn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import {render, fireEvent} from '@testing-library/react';
 
 import {translateForTest} from '../../../../util/test/translateForTest';
@@ -35,7 +35,7 @@ const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
 
 describe('AssetUploadButton', () => {
   it('Does call onSelectFiles with uploaded file', () => {
-    const onSelectFiles = fn();
+    const onSelectFiles = vi.fn();
 
     const {container} = render(<AssetUploadButton onSelectFiles={onSelectFiles} />, {wrapper: rootProviderWrapper});
     const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
@@ -48,12 +48,12 @@ describe('AssetUploadButton', () => {
   });
 
   it('Does reset a form with input after upload', () => {
-    const onSelectFiles = fn();
+    const onSelectFiles = vi.fn();
 
     const {container} = render(<AssetUploadButton onSelectFiles={onSelectFiles} />, {wrapper: rootProviderWrapper});
 
     const form = container.querySelector('form');
-    spyOn(requireValueForTest(form), 'reset');
+    vi.spyOn(requireValueForTest(form), 'reset');
 
     const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
 

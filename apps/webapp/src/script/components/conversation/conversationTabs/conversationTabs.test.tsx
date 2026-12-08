@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type MockedFunction} from '@vitest/spy';
+import {describe, expect, it, type MockedFunction, vi} from 'vitest';
 import {useState, type ReactElement} from 'react';
 
 import {act, render, type RenderResult} from '@testing-library/react';
@@ -75,20 +75,20 @@ const createController = (state: UploadState | null = null): CreateControllerRes
     return undefined;
   };
   const controller: TestController = {
-    snapshots: fn(scope => {
+    snapshots: vi.fn(scope => {
       return scope === conversationQualifiedIdString && currentState ? [currentState] : [];
     }),
-    subscribe: fn(listener => {
+    subscribe: vi.fn(listener => {
       notify = listener;
-      return fn();
+      return vi.fn();
     }),
-    upload: fn(),
-    updateRefresh: fn(),
-    cancel: fn(),
-    retryUpload: fn(),
-    retryPublish: fn(),
-    discard: fn(),
-    retryDiscard: fn(),
+    upload: vi.fn(),
+    updateRefresh: vi.fn(),
+    cancel: vi.fn(),
+    retryUpload: vi.fn(),
+    retryPublish: vi.fn(),
+    discard: vi.fn(),
+    retryDiscard: vi.fn(),
   };
 
   return {
@@ -104,7 +104,7 @@ const renderTabs = (
   controller: SharedDriveUploadController,
   isUploadStatusIndicatorEnabled = true,
   dismissedUpload: Maybe<DismissedUpload> = Maybe.nothing<DismissedUpload>(),
-  onIndexChange: (index: number) => void = fn(),
+  onIndexChange: (index: number) => void = vi.fn(),
   activeTabIndex = 0,
   themeId = THEME_ID.DEFAULT,
 ): RenderResult => {

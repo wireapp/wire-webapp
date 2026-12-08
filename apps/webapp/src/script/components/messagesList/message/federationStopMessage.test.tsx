@@ -30,6 +30,7 @@ import {StyledApp} from '../../../uiKit/layout/styledApp/styledApp';
 import {setStrings, translate} from '../../../util/localizerUtil/translate';
 
 import {FederationStopMessage} from './federationStopMessage';
+import {describe, expect, it} from 'vitest';
 
 expect.extend({toHaveTextContent} as unknown as Parameters<typeof expect.extend>[0]);
 

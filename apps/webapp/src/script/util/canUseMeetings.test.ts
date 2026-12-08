@@ -20,6 +20,7 @@
 import {Config} from '../config';
 
 import {canUseMeetings} from './canUseMeetings';
+import {describe, expect, it} from 'vitest';
 
 describe('canUseMeetings', () => {
   const minSupportedApiVersion = Config.getConfig().MIN_MEETINGS_SUPPORTED_API_VERSION;

@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {Maybe} from 'true-myth';
 
@@ -145,7 +145,7 @@ describe('runtime error diagnostics', () => {
 
   it('guards event getters against reentrant reports and recovers after a getter throws', () => {
     const target: Pick<Window, 'addEventListener' | 'removeEventListener' | 'dispatchEvent'> = new EventTarget();
-    const loggedError = fn();
+    const loggedError = vi.fn();
     const unsubscribe = registerRuntimeErrorDiagnostics({
       subscribe(type, listener) {
         target.addEventListener(type, listener);
@@ -222,7 +222,7 @@ describe('runtime error diagnostics', () => {
   it('contains logging failures and skips reentrant reporting', () => {
     const target: Pick<Window, 'addEventListener' | 'removeEventListener' | 'dispatchEvent'> = new EventTarget();
     const event = new ErrorEvent('error', {error: new Error()});
-    const error = fn(() => {
+    const error = vi.fn(() => {
       target.dispatchEvent(new ErrorEvent('error', {error: new Error()}));
       throw new Error('Logging failed');
     });

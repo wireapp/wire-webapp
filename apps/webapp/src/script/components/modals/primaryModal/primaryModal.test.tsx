@@ -19,7 +19,7 @@
 
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {render, fireEvent, act} from '@testing-library/react';
-import {fn} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {toBeChecked, toHaveTextContent} from '@testing-library/jest-dom/matchers';
 
 import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
@@ -58,7 +58,7 @@ describe('PrimaryModal', () => {
   });
 
   it('replaces confirmation with a loading modal and lets Escape dismiss it', () => {
-    const close = fn();
+    const close = vi.fn();
     render(
       <StyledApp themeId={THEME_ID.DEFAULT}>
         <PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />
@@ -84,7 +84,7 @@ describe('PrimaryModal', () => {
   });
 
   it('places an optional force choice after the actions and submits the selected value', async () => {
-    const action = fn();
+    const action = vi.fn();
     const {getByRole, unmount} = render(
       <StyledApp themeId={THEME_ID.DEFAULT}>
         <PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />
@@ -167,10 +167,10 @@ describe('PrimaryModal', () => {
     it.each(['primaryAction', 'secondaryAction'] as const)(
       'reports a rejected %s while closing the modal immediately',
       async actionName => {
-        const reportError = fn();
+        const reportError = vi.fn();
         const modalInvoker = createFireAndForgetInvoker({reportError});
         const actionCompletion = Promise.withResolvers<void>();
-        const action = fn().mockReturnValue(actionCompletion.promise);
+        const action = vi.fn().mockReturnValue(actionCompletion.promise);
         const {getByRole} = render(
           <StyledApp themeId={THEME_ID.DEFAULT}>
             <PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={modalInvoker} />
@@ -220,11 +220,11 @@ describe('PrimaryModal', () => {
     });
 
     it('correctly calls action callback', async () => {
-      const actionCallback = fn();
+      const actionCallback = vi.fn();
       const {getPrimaryActionButton} = renderPrimaryModal({
         hideCloseButton: false,
         primaryAction: actionCallback,
-        secondaryAction: fn(),
+        secondaryAction: vi.fn(),
         secondaryActionText: 'secondary-text',
         translate: translateForTest,
         type: PrimaryModalType.CONFIRM,
@@ -236,11 +236,11 @@ describe('PrimaryModal', () => {
     });
 
     it('correctly calls secondary action callback', async () => {
-      const secondaryActionCallback = fn();
+      const secondaryActionCallback = vi.fn();
 
       const {getSecondaryActionButton} = renderPrimaryModal({
         hideCloseButton: false,
-        primaryAction: fn(),
+        primaryAction: vi.fn(),
         secondaryAction: secondaryActionCallback,
         secondaryActionText: 'secondary-text',
         translate: translateForTest,
@@ -255,8 +255,8 @@ describe('PrimaryModal', () => {
     it('shows close button by default', async () => {
       const {getCloseButton} = renderPrimaryModal({
         hideCloseButton: false,
-        primaryAction: fn(),
-        secondaryAction: fn(),
+        primaryAction: vi.fn(),
+        secondaryAction: vi.fn(),
         secondaryActionText: 'secondary-text',
         translate: translateForTest,
         type: PrimaryModalType.CONFIRM,
@@ -268,8 +268,8 @@ describe('PrimaryModal', () => {
     it('hides close button when hideCloseBtn is true', async () => {
       const {getCloseButton} = renderPrimaryModal({
         hideCloseButton: true,
-        primaryAction: fn(),
-        secondaryAction: fn(),
+        primaryAction: vi.fn(),
+        secondaryAction: vi.fn(),
         secondaryActionText: 'secondary-text',
         translate: translateForTest,
         type: PrimaryModalType.CONFIRM,
@@ -284,8 +284,8 @@ describe('PrimaryModal', () => {
       };
       const {getSecondaryActionButton} = renderPrimaryModal({
         hideCloseButton: false,
-        primaryAction: fn(),
-        secondaryAction: fn(),
+        primaryAction: vi.fn(),
+        secondaryAction: vi.fn(),
         secondaryActionText: null,
         translate,
         type: PrimaryModalType.CONFIRM,
@@ -299,8 +299,8 @@ describe('PrimaryModal', () => {
     it('should disable the primary button while the input is empty', async () => {
       const {getPrimaryActionButton, getInput} = renderPrimaryModal({
         hideCloseButton: false,
-        primaryAction: fn(),
-        secondaryAction: fn(),
+        primaryAction: vi.fn(),
+        secondaryAction: vi.fn(),
         secondaryActionText: 'secondary-text',
         translate: translateForTest,
         type: PrimaryModalType.INPUT,
@@ -314,11 +314,11 @@ describe('PrimaryModal', () => {
 
   describe('GuestLinkPassword', () => {
     it('should show the active primary button', async () => {
-      const action = fn();
+      const action = vi.fn();
       const {getPrimaryActionButton} = renderPrimaryModal({
         hideCloseButton: false,
         primaryAction: action,
-        secondaryAction: fn(),
+        secondaryAction: vi.fn(),
         secondaryActionText: 'secondary-text',
         translate: translateForTest,
         type: PrimaryModalType.GUEST_LINK_PASSWORD,
@@ -328,11 +328,11 @@ describe('PrimaryModal', () => {
     });
 
     it('should fire validation on submit click', async () => {
-      const action = fn();
+      const action = vi.fn();
       const {getErrorMessages, getPrimaryActionButton} = renderPrimaryModal({
         hideCloseButton: false,
         primaryAction: action,
-        secondaryAction: fn(),
+        secondaryAction: vi.fn(),
         secondaryActionText: 'secondary-text',
         translate: translateForTest,
         type: PrimaryModalType.GUEST_LINK_PASSWORD,
@@ -344,11 +344,11 @@ describe('PrimaryModal', () => {
     });
 
     it('should show the password format error only under the password field', () => {
-      const action = fn();
+      const action = vi.fn();
       const {getErrorMessages, getPasswordInput, getConfirmPasswordInput, getPrimaryActionButton} = renderPrimaryModal({
         hideCloseButton: false,
         primaryAction: action,
-        secondaryAction: fn(),
+        secondaryAction: vi.fn(),
         secondaryActionText: 'secondary-text',
         translate: translateForTest,
         type: PrimaryModalType.GUEST_LINK_PASSWORD,
@@ -363,11 +363,11 @@ describe('PrimaryModal', () => {
     });
 
     it('should fill password fields when generate password button clicked', async () => {
-      const action = fn();
+      const action = vi.fn();
       const {getGeneratePasswordButton, getConfirmPasswordInput, getPasswordInput} = renderPrimaryModal({
         hideCloseButton: false,
         primaryAction: action,
-        secondaryAction: fn(),
+        secondaryAction: vi.fn(),
         secondaryActionText: 'secondary-text',
         translate: translateForTest,
         type: PrimaryModalType.GUEST_LINK_PASSWORD,
@@ -382,11 +382,11 @@ describe('PrimaryModal', () => {
     });
 
     it('should call the action when form submitted successfully', async () => {
-      const action = fn();
+      const action = vi.fn();
       const {getGeneratePasswordButton, getPrimaryActionButton, getPasswordInput} = renderPrimaryModal({
         hideCloseButton: false,
         primaryAction: action,
-        secondaryAction: fn(),
+        secondaryAction: vi.fn(),
         secondaryActionText: 'secondary-text',
         translate: translateForTest,
         type: PrimaryModalType.GUEST_LINK_PASSWORD,

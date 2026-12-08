@@ -17,23 +17,12 @@
  *
  */
 
-import {fn} from '@vitest/spy';
-import type {Mock} from '@vitest/spy';
+import {vi, type Mock} from 'vitest';
 
 import type {useJoinMeetingCall} from '../../src/script/components/meeting/useJoinMeetingCall';
 
-type VitestMockingApi = typeof import('vitest').vi;
-
-const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: VitestMockingApi}).vi;
-
 function createJoinMeetingCallMock(): {readonly useJoinMeetingCall: Mock<typeof useJoinMeetingCall>} {
-  return {useJoinMeetingCall: fn<typeof useJoinMeetingCall>()};
+  return {useJoinMeetingCall: vi.fn<typeof useJoinMeetingCall>()};
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/components/meeting/useJoinMeetingCall', createJoinMeetingCallMock);
-} else if (vitestMockingApi !== undefined) {
-  vitestMockingApi.doMock('../../src/script/components/meeting/useJoinMeetingCall', createJoinMeetingCallMock);
-} else {
-  throw new Error('Expected Jest or Vitest to register the meeting call hook mock');
-}
+vi.doMock('../../src/script/components/meeting/useJoinMeetingCall', createJoinMeetingCallMock);

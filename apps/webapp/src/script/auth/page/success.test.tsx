@@ -17,7 +17,7 @@
  *
  */
 
-import {clearAllMocks, fn, spyOn, type MockInstance} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, type MockInstance, vi} from 'vitest';
 import {ReactElement} from 'react';
 
 import {fireEvent, type RenderResult} from '@testing-library/react';
@@ -35,19 +35,19 @@ describe('Success', () => {
   let replaceLocationMock: MockInstance<typeof browserLocationModule.replaceBrowserLocation>;
 
   beforeEach(() => {
-    spyOn(trackingUtil, 'trackTelemetryPageView').mockImplementation(fn());
-    spyOn(trackingUtil, 'resetTelemetrySession').mockImplementation(fn());
-    spyOn(urlUtil, 'pathWithParams').mockImplementation((url: string) => {
+    vi.spyOn(trackingUtil, 'trackTelemetryPageView').mockImplementation(vi.fn());
+    vi.spyOn(trackingUtil, 'resetTelemetrySession').mockImplementation(vi.fn());
+    vi.spyOn(urlUtil, 'pathWithParams').mockImplementation((url: string) => {
       return url;
     });
-    replaceLocationMock = spyOn(browserLocationModule, 'replaceBrowserLocation').mockImplementation(() => {
+    replaceLocationMock = vi.spyOn(browserLocationModule, 'replaceBrowserLocation').mockImplementation(() => {
       return undefined;
     });
   });
 
   afterEach(() => {
     replaceLocationMock.mockRestore();
-    clearAllMocks();
+    vi.clearAllMocks();
   });
 
   const renderComponent = (component: ReactElement): RenderResult => {

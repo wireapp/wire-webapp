@@ -19,7 +19,7 @@
 
 import {render, fireEvent} from '@testing-library/react';
 
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 
 import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
 
@@ -31,7 +31,7 @@ describe('deviceToggleButton', () => {
     const props = {
       currentDevice: devices[0],
       devices,
-      onChooseDevice: fn(),
+      onChooseDevice: vi.fn(),
     };
 
     const {container} = render(<DeviceToggleButton {...props} />);
@@ -47,7 +47,7 @@ describe('deviceToggleButton', () => {
     const props = {
       currentDevice: devices[0],
       devices,
-      onChooseDevice: fn(),
+      onChooseDevice: vi.fn(),
     };
 
     const {container} = render(<DeviceToggleButton {...props} />);

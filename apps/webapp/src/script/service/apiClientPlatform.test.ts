@@ -17,7 +17,7 @@
  *
  */
 
-import {restoreAllMocks, spyOn} from '@vitest/spy';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {APIClient} from '../apiClient/apiClient';
 import {createExecutingFireAndForgetInvokerForTest} from '../commons/util/testUtils';
@@ -29,11 +29,6 @@ import {browserPlatform} from '../apiClient/shims/browser/platform';
 const fireAndForgetInvokerForTest = createExecutingFireAndForgetInvokerForTest();
 
 async function getAxiosHeadersConstructor(): Promise<typeof import('axios').AxiosHeaders> {
-  if (typeof jest !== 'undefined') {
-    return jest.requireActual<typeof import('axios')>('axios').AxiosHeaders;
-  }
-
-  const {vi} = await import('vitest');
   const {AxiosHeaders} = await vi.importActual<typeof import('axios')>('axios');
 
   return AxiosHeaders;
@@ -61,7 +56,7 @@ describe('browser API-client platform', () => {
   afterEach(async () => {
     await fireAndForgetInvokerForTest.waitUntilAllSettled();
     CookieStore.deleteCookie();
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('provides the browser WebSocket constructor', () => {
@@ -112,8 +107,8 @@ describe('browser API-client platform', () => {
       status: 200,
       statusText: 'OK',
     };
-    spyOn(client.transport.http, 'sendJSON').mockResolvedValue(response);
-    const sendRequest = spyOn(client.transport.http, '_sendRequest').mockResolvedValue(response);
+    vi.spyOn(client.transport.http, 'sendJSON').mockResolvedValue(response);
+    const sendRequest = vi.spyOn(client.transport.http, '_sendRequest').mockResolvedValue(response);
 
     const loginToken = await client.api.auth.postLogin({
       clientType: ClientType.PERMANENT,

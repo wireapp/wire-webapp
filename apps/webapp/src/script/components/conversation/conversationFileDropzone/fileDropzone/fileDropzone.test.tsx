@@ -17,7 +17,7 @@
  *
  */
 
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 
 import {fireEvent, render, screen} from '@testing-library/react';
 
@@ -31,6 +31,7 @@ import {
 import {translateForTest} from '../../../../util/test/translateForTest';
 
 import {FileDropzone} from './fileDropzone';
+import {describe, expect, it} from 'vitest';
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),

@@ -19,7 +19,7 @@
 
 import {fireEvent, render, type RenderResult} from '@testing-library/react';
 
-import {clearAllMocks, fn} from '@vitest/spy';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import type {BuiltinBackground} from '../../../../repositories/media/videoBackgroundEffects';
 import {translateForTest} from '../../../../util/test/translateForTest';
@@ -54,15 +54,15 @@ describe('VideoBackgroundSettings', () => {
   const defaultProps = {
     selectedEffect: {type: 'none'} as const,
     backgrounds,
-    onSelectEffect: fn(),
+    onSelectEffect: vi.fn(),
     backgroundEffectsQuality: 'balanced' as const,
-    onBackgroundEffectsQualityChange: fn(),
-    onClose: fn(),
+    onBackgroundEffectsQualityChange: vi.fn(),
+    onClose: vi.fn(),
     isWebGLAvailable: true,
   };
 
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
   });
 
   const renderComponent = (props = {}): RenderResult => {

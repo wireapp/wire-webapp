@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, restoreAllMocks, spyOn, type Mock} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {task} from 'true-myth';
 
@@ -74,12 +74,12 @@ describe('submitDeleteMeeting', () => {
 
   beforeEach(() => {
     resetInFlightDeleteMeetingsForTest();
-    primaryModalShow = fn();
-    spyOn(PrimaryModal, 'show').mockImplementation(primaryModalShow);
+    primaryModalShow = vi.fn();
+    vi.spyOn(PrimaryModal, 'show').mockImplementation(primaryModalShow);
   });
 
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
     resetInFlightDeleteMeetingsForTest();
   });
 
@@ -107,16 +107,16 @@ describe('submitDeleteMeeting', () => {
       mode: 'forAll' as const,
       selfUser: 'selfUser' in overrides ? overrides.selfUser : createSelfUser(),
       translate: translateForTest,
-      deleteMeetingForMe: overrides.deleteMeetingForMe ?? fn().mockReturnValue(task.resolve(undefined)),
-      deleteMeetingForAll: overrides.deleteMeetingForAll ?? fn().mockReturnValue(task.resolve(undefined)),
-      removeMeetingByQualifiedId: overrides.removeMeetingByQualifiedId ?? fn(),
-      loadMeetings: overrides.loadMeetings ?? fn().mockResolvedValue(undefined),
+      deleteMeetingForMe: overrides.deleteMeetingForMe ?? vi.fn().mockReturnValue(task.resolve(undefined)),
+      deleteMeetingForAll: overrides.deleteMeetingForAll ?? vi.fn().mockReturnValue(task.resolve(undefined)),
+      removeMeetingByQualifiedId: overrides.removeMeetingByQualifiedId ?? vi.fn(),
+      loadMeetings: overrides.loadMeetings ?? vi.fn().mockResolvedValue(undefined),
     };
   };
 
   it('removes the meeting from the store after a successful delete for all', async () => {
-    const removeMeetingByQualifiedId = fn();
-    const deleteMeetingForAll = fn().mockReturnValue(task.resolve(undefined));
+    const removeMeetingByQualifiedId = vi.fn();
+    const deleteMeetingForAll = vi.fn().mockReturnValue(task.resolve(undefined));
 
     const result = await submitDeleteMeeting(
       createSubmitDeps({
@@ -132,11 +132,11 @@ describe('submitDeleteMeeting', () => {
   });
 
   it('removes the meeting and shows cleanup error when delete succeeded but local cleanup failed', async () => {
-    const removeMeetingByQualifiedId = fn();
-    const deleteMeetingForAll = fn().mockReturnValue(
-      task.reject(meetingSubmitErrors.deleteSucceededButLocalCleanupFailed),
-    );
-    const loadMeetings = fn().mockResolvedValue(undefined);
+    const removeMeetingByQualifiedId = vi.fn();
+    const deleteMeetingForAll = vi
+      .fn()
+      .mockReturnValue(task.reject(meetingSubmitErrors.deleteSucceededButLocalCleanupFailed));
+    const loadMeetings = vi.fn().mockResolvedValue(undefined);
 
     const result = await submitDeleteMeeting(
       createSubmitDeps({
@@ -163,9 +163,9 @@ describe('submitDeleteMeeting', () => {
   });
 
   it('keeps the meeting and does not refresh when delete fails before server deletion', async () => {
-    const removeMeetingByQualifiedId = fn();
-    const deleteMeetingForAll = fn().mockReturnValue(task.reject(meetingSubmitErrors.deleteFailed));
-    const loadMeetings = fn().mockResolvedValue(undefined);
+    const removeMeetingByQualifiedId = vi.fn();
+    const deleteMeetingForAll = vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.deleteFailed));
+    const loadMeetings = vi.fn().mockResolvedValue(undefined);
 
     const result = await submitDeleteMeeting(
       createSubmitDeps({
@@ -182,7 +182,7 @@ describe('submitDeleteMeeting', () => {
   });
 
   it('shows feedback when selfUser is missing', async () => {
-    const deleteMeetingForAll = fn().mockReturnValue(task.resolve(undefined));
+    const deleteMeetingForAll = vi.fn().mockReturnValue(task.resolve(undefined));
 
     const result = await submitDeleteMeeting(
       createSubmitDeps({
@@ -208,7 +208,8 @@ describe('submitDeleteMeeting', () => {
 
   it('shows feedback when a second submit for the same meeting is already in flight', async () => {
     const {promise: deleteGate, resolve: releaseDelete} = Promise.withResolvers<void>();
-    const deleteMeetingForAll = fn()
+    const deleteMeetingForAll = vi
+      .fn()
       .mockReturnValueOnce(
         task.tryOrElse(
           () => {
@@ -220,7 +221,7 @@ describe('submitDeleteMeeting', () => {
         ),
       )
       .mockReturnValue(task.resolve(undefined));
-    const removeMeetingByQualifiedId = fn();
+    const removeMeetingByQualifiedId = vi.fn();
 
     const deps = createSubmitDeps({
       deleteMeetingForAll,
@@ -254,8 +255,8 @@ describe('submitDeleteMeeting', () => {
   });
 
   it('removes the meeting from the store after a successful delete for me', async () => {
-    const removeMeetingByQualifiedId = fn();
-    const deleteMeetingForMe = fn().mockReturnValue(task.resolve(undefined));
+    const removeMeetingByQualifiedId = vi.fn();
+    const deleteMeetingForMe = vi.fn().mockReturnValue(task.resolve(undefined));
     const invitee = createSelfUser('invitee-id');
 
     const result = await submitDeleteMeeting({
@@ -273,8 +274,8 @@ describe('submitDeleteMeeting', () => {
   });
 
   it('keeps the meeting in the store when delete for me fails to leave the conversation', async () => {
-    const removeMeetingByQualifiedId = fn();
-    const deleteMeetingForMe = fn().mockReturnValue(task.reject(meetingSubmitErrors.leaveConversationFailed));
+    const removeMeetingByQualifiedId = vi.fn();
+    const deleteMeetingForMe = vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.leaveConversationFailed));
     const invitee = createSelfUser('invitee-id');
 
     const result = await submitDeleteMeeting({

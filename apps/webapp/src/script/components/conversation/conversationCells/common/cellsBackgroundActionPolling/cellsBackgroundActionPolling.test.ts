@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {JobsTaskStatus} from 'cells-sdk-ts';
 import {waitFor} from '@testing-library/react';
@@ -34,7 +34,7 @@ const createPollingOptions = (
   return {
     fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
     jobUuids: ['job-1'],
-    readStatus: fn(() => {
+    readStatus: vi.fn(() => {
       return Task.resolve(Maybe.just(JobsTaskStatus.Finished));
     }),
     clock,
@@ -50,7 +50,7 @@ const createPollingOptions = (
       return true;
     },
     onStatusSnapshot: noop,
-    onOutcome: fn(),
+    onOutcome: vi.fn(),
     ...overrides,
   };
 };
@@ -58,8 +58,8 @@ const createPollingOptions = (
 describe('pollCellsBackgroundActionJobs', () => {
   it('does not read or report when no job IDs are provided', () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const readStatus = fn();
-    const onOutcome = fn();
+    const readStatus = vi.fn();
+    const onOutcome = vi.fn();
 
     pollCellsBackgroundActionJobs(createPollingOptions(clock, {jobUuids: [], readStatus, onOutcome}));
 
@@ -71,7 +71,8 @@ describe('pollCellsBackgroundActionJobs', () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     let resolveFirst: (status: Maybe<JobsTaskStatus>) => void = noop;
     let resolveSecond: (status: Maybe<JobsTaskStatus>) => void = noop;
-    const readStatus = fn()
+    const readStatus = vi
+      .fn()
       .mockImplementationOnce(() => {
         return task.fromPromise(
           new Promise<Maybe<JobsTaskStatus>>(resolve => {
@@ -86,8 +87,8 @@ describe('pollCellsBackgroundActionJobs', () => {
           }),
         );
       });
-    const onStatusSnapshot = fn();
-    const onOutcome = fn();
+    const onStatusSnapshot = vi.fn();
+    const onOutcome = vi.fn();
 
     pollCellsBackgroundActionJobs(
       createPollingOptions(clock, {
@@ -113,15 +114,16 @@ describe('pollCellsBackgroundActionJobs', () => {
 
   it('uses the normal polling interval for running jobs and completes when all finish', async () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const readStatus = fn()
+    const readStatus = vi
+      .fn()
       .mockImplementationOnce(() => {
         return Task.resolve(Maybe.just(JobsTaskStatus.Running));
       })
       .mockImplementationOnce(() => {
         return Task.resolve(Maybe.just(JobsTaskStatus.Finished));
       });
-    const onStatusSnapshot = fn();
-    const onOutcome = fn();
+    const onStatusSnapshot = vi.fn();
+    const onOutcome = vi.fn();
 
     pollCellsBackgroundActionJobs(createPollingOptions(clock, {readStatus, onStatusSnapshot, onOutcome}));
 
@@ -141,7 +143,8 @@ describe('pollCellsBackgroundActionJobs', () => {
 
   it('bounds unknown/error retries using the caller-provided delay policy', async () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const readStatus = fn()
+    const readStatus = vi
+      .fn()
       .mockImplementationOnce(() => {
         return Task.resolve(Maybe.nothing<JobsTaskStatus>());
       })
@@ -151,10 +154,10 @@ describe('pollCellsBackgroundActionJobs', () => {
       .mockImplementationOnce(() => {
         return Task.resolve(Maybe.just(JobsTaskStatus.Unknown));
       });
-    const getUnknownRetryDelay = fn(retryIndex => {
+    const getUnknownRetryDelay = vi.fn(retryIndex => {
       return 300 + retryIndex * 100;
     });
-    const onOutcome = fn();
+    const onOutcome = vi.fn();
 
     pollCellsBackgroundActionJobs(
       createPollingOptions(clock, {
@@ -193,7 +196,8 @@ describe('pollCellsBackgroundActionJobs', () => {
 
   it('resets unknown retry backoff after a known status', async () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const readStatus = fn()
+    const readStatus = vi
+      .fn()
       .mockImplementationOnce(() => {
         return Task.resolve(Maybe.just(JobsTaskStatus.Unknown));
       })
@@ -206,10 +210,10 @@ describe('pollCellsBackgroundActionJobs', () => {
       .mockImplementationOnce(() => {
         return Task.resolve(Maybe.just(JobsTaskStatus.Finished));
       });
-    const getUnknownRetryDelay = fn(retryIndex => {
+    const getUnknownRetryDelay = vi.fn(retryIndex => {
       return 500 + retryIndex * 500;
     });
-    const onOutcome = fn();
+    const onOutcome = vi.fn();
 
     pollCellsBackgroundActionJobs(
       createPollingOptions(clock, {
@@ -248,14 +252,15 @@ describe('pollCellsBackgroundActionJobs', () => {
     {statuses: [JobsTaskStatus.Interrupted, JobsTaskStatus.Error], expected: 'all-failed'},
   ] as const)('classifies terminal statuses as $expected', async ({statuses, expected}) => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const readStatus = fn()
+    const readStatus = vi
+      .fn()
       .mockImplementationOnce(() => {
         return Task.resolve(Maybe.just(statuses[0]));
       })
       .mockImplementationOnce(() => {
         return Task.resolve(Maybe.just(statuses[1]));
       });
-    const onOutcome = fn();
+    const onOutcome = vi.fn();
 
     pollCellsBackgroundActionJobs(createPollingOptions(clock, {jobUuids: ['job-1', 'job-2'], readStatus, onOutcome}));
 
@@ -266,10 +271,10 @@ describe('pollCellsBackgroundActionJobs', () => {
 
   it('returns check-limit when the optional total check bound is reached', async () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const readStatus = fn(() => {
+    const readStatus = vi.fn(() => {
       return Task.resolve(Maybe.just(JobsTaskStatus.Running));
     });
-    const onOutcome = fn();
+    const onOutcome = vi.fn();
 
     pollCellsBackgroundActionJobs(
       createPollingOptions(clock, {
@@ -296,18 +301,18 @@ describe('pollCellsBackgroundActionJobs', () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     let resolveStatus: (status: Maybe<JobsTaskStatus>) => void = noop;
     let isCurrent = true;
-    const isCurrentGuard = fn(() => {
+    const isCurrentGuard = vi.fn(() => {
       return isCurrent;
     });
-    const readStatus = fn(() => {
+    const readStatus = vi.fn(() => {
       return task.fromPromise(
         new Promise<Maybe<JobsTaskStatus>>(resolve => {
           resolveStatus = resolve;
         }),
       );
     });
-    const onStatusSnapshot = fn();
-    const onOutcome = fn();
+    const onStatusSnapshot = vi.fn();
+    const onOutcome = vi.fn();
 
     pollCellsBackgroundActionJobs(
       createPollingOptions(clock, {
@@ -330,11 +335,11 @@ describe('pollCellsBackgroundActionJobs', () => {
 
   it('cancels scheduled polls and ignores results from in-flight reads', async () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const readStatus = fn().mockImplementationOnce(() => {
+    const readStatus = vi.fn().mockImplementationOnce(() => {
       return Task.resolve(Maybe.just(JobsTaskStatus.Running));
     });
-    const onStatusSnapshot = fn();
-    const onOutcome = fn();
+    const onStatusSnapshot = vi.fn();
+    const onOutcome = vi.fn();
 
     const cancel = pollCellsBackgroundActionJobs(
       createPollingOptions(clock, {readStatus, onStatusSnapshot, onOutcome}),
@@ -350,15 +355,15 @@ describe('pollCellsBackgroundActionJobs', () => {
     expect(onOutcome).not.toHaveBeenCalled();
 
     let resolveLateRead: (status: Maybe<JobsTaskStatus>) => void = noop;
-    const lateReadStatus = fn(() => {
+    const lateReadStatus = vi.fn(() => {
       return task.fromPromise(
         new Promise<Maybe<JobsTaskStatus>>(resolve => {
           resolveLateRead = resolve;
         }),
       );
     });
-    const onLateSnapshot = fn();
-    const onLateOutcome = fn();
+    const onLateSnapshot = vi.fn();
+    const onLateOutcome = vi.fn();
 
     const cancelDuringRead = pollCellsBackgroundActionJobs(
       createPollingOptions(clock, {

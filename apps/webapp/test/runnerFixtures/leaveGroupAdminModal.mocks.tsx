@@ -17,7 +17,7 @@
  *
  */
 
-declare const vi: typeof import('vitest').vi;
+import {vi} from 'vitest';
 
 function createAdminSearchInputMockModule(): Readonly<Record<string, unknown>> {
   return {
@@ -27,16 +27,6 @@ function createAdminSearchInputMockModule(): Readonly<Record<string, unknown>> {
   };
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock(
-    '../../src/script/components/modals/leaveGroupAdminModal/adminSearchInput',
-    createAdminSearchInputMockModule,
-  );
-} else {
-  vi.doMock(
-    '../../src/script/components/modals/leaveGroupAdminModal/adminSearchInput',
-    createAdminSearchInputMockModule,
-  );
-}
+vi.doMock('../../src/script/components/modals/leaveGroupAdminModal/adminSearchInput', createAdminSearchInputMockModule);
 
 export {};

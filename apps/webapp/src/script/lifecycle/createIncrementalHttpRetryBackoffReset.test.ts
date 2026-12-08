@@ -17,8 +17,8 @@
  *
  */
 
-import {fn, type Mock} from '@vitest/spy';
-import assert from 'assert';
+import {describe, expect, it, type Mock, vi} from 'vitest';
+import nodeAssert from 'assert';
 
 import {APIClient} from '../service/apiClientSingleton';
 import {createIncrementalHttpRetryBackoffReset} from './createIncrementalHttpRetryBackoffReset';
@@ -39,20 +39,20 @@ type ConfigureIncrementalHttpRetryBackoffResetDependenciesForTest = {
 function createConfigureIncrementalHttpRetryBackoffResetDependenciesForTest(): ConfigureIncrementalHttpRetryBackoffResetDependenciesForTest {
   const applicationSignalListeners: ListenerMap = new Map();
   const runtimeSignalListeners: ListenerMap = new Map();
-  const resetIncrementalRetryBackoff = fn();
+  const resetIncrementalRetryBackoff = vi.fn();
   const apiClient = {
     resetIncrementalRetryBackoff,
   } as unknown as APIClient;
-  const subscribeToApplicationSignal = fn((signalName: 'visibilitychange', listener: () => void) => {
+  const subscribeToApplicationSignal = vi.fn((signalName: 'visibilitychange', listener: () => void) => {
     applicationSignalListeners.set(signalName, listener);
   });
-  const unsubscribeFromApplicationSignal = fn((signalName: 'visibilitychange', _: () => void) => {
+  const unsubscribeFromApplicationSignal = vi.fn((signalName: 'visibilitychange', _: () => void) => {
     applicationSignalListeners.delete(signalName);
   });
-  const subscribeToRuntimeSignal = fn((signalName: 'focus' | 'online' | 'unload', listener: () => void) => {
+  const subscribeToRuntimeSignal = vi.fn((signalName: 'focus' | 'online' | 'unload', listener: () => void) => {
     runtimeSignalListeners.set(signalName, listener);
   });
-  const unsubscribeFromRuntimeSignal = fn((signalName: 'focus' | 'online', _: () => void) => {
+  const unsubscribeFromRuntimeSignal = vi.fn((signalName: 'focus' | 'online', _: () => void) => {
     runtimeSignalListeners.delete(signalName);
   });
 
@@ -92,8 +92,8 @@ describe('createIncrementalHttpRetryBackoffReset', () => {
     const visibilityChangeListener = dependenciesForTest.applicationSignalListeners.get('visibilitychange');
     const onlineListener = dependenciesForTest.runtimeSignalListeners.get('online');
 
-    assert(visibilityChangeListener !== undefined);
-    assert(onlineListener !== undefined);
+    nodeAssert(visibilityChangeListener !== undefined);
+    nodeAssert(onlineListener !== undefined);
 
     visibilityChangeListener();
     expect(dependenciesForTest.resetIncrementalRetryBackoff).not.toHaveBeenCalled();
@@ -130,7 +130,7 @@ describe('createIncrementalHttpRetryBackoffReset', () => {
 
     const focusListener = dependenciesForTest.runtimeSignalListeners.get('focus');
 
-    assert(focusListener !== undefined);
+    nodeAssert(focusListener !== undefined);
 
     focusListener();
 

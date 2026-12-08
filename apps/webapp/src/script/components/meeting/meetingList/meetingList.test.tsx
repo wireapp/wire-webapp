@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import {useMemo} from 'react';
 
 import {act, fireEvent, render, screen, type RenderResult} from '@testing-library/react';
@@ -116,15 +116,15 @@ const createMeetingStoreForTest = (): StoreApi<MeetingStoreState> => {
       meetingSeries: [],
       isLoading: false,
       hasLoadError: false,
-      loadMeetings: fn(),
-      scheduleMeeting: fn(),
-      meetNowMeeting: fn(),
-      updateMeeting: fn(),
-      deleteMeetingForMe: fn(),
-      deleteMeetingForAll: fn(),
-      removeMeetingByQualifiedId: fn(),
-      loadMeetingForEdit: fn(),
-      syncMeetingByQualifiedId: fn(),
+      loadMeetings: vi.fn(),
+      scheduleMeeting: vi.fn(),
+      meetNowMeeting: vi.fn(),
+      updateMeeting: vi.fn(),
+      deleteMeetingForMe: vi.fn(),
+      deleteMeetingForAll: vi.fn(),
+      removeMeetingByQualifiedId: vi.fn(),
+      loadMeetingForEdit: vi.fn(),
+      syncMeetingByQualifiedId: vi.fn(),
     };
   });
 };
@@ -149,7 +149,7 @@ const renderMeetingList = (
       <MeetingStoreProvider store={meetingStore}>
         <MeetingList
           {...props}
-          onRefresh={props.onRefresh ?? fn()}
+          onRefresh={props.onRefresh ?? vi.fn()}
           selfUser={props.selfUser}
           useMeetingListVirtualizer={useMeetingListVirtualizer}
         />
@@ -174,7 +174,7 @@ describe('MeetingList', () => {
   });
 
   it('allows retrying after the meetings list fails to load', () => {
-    const onRefresh = fn();
+    const onRefresh = vi.fn();
     renderMeetingList({meetingSeries: [], isLoading: false, hasLoadError: true, onRefresh});
 
     act(() => {

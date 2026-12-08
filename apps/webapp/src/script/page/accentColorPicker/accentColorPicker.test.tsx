@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 
 import {act, render} from '@testing-library/react';
 import ko from 'knockout';
@@ -70,7 +70,7 @@ describe('AccentColorPicker', () => {
 
   it('updates users accent color on click', async () => {
     const props = {
-      doSetAccentColor: fn(),
+      doSetAccentColor: vi.fn(),
       user: {
         accent_id: ko.observable(0),
       } as User,
@@ -91,7 +91,7 @@ describe('AccentColorPicker', () => {
 
   it('selects color on remote user accent color update', async () => {
     const props = {
-      doSetAccentColor: fn(),
+      doSetAccentColor: vi.fn(),
       user: {
         accent_id: ko.observable(0),
       } as User,

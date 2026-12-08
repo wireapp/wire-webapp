@@ -17,7 +17,7 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import ky from 'ky-release';
 import type {KyInstance} from 'ky-release';
@@ -26,6 +26,7 @@ import {Maybe} from 'true-myth';
 import {createKyHttpClient} from './githubHttpClient.ts';
 import {formatHttpRequestFailure, isHttpRequestFailure} from './githubApi.ts';
 import type {HttpClient, HttpMethod, HttpRequest, HttpRequestFailure} from './githubApi.ts';
+import {describe, expect, it} from 'vitest';
 
 function createCommentRequest(): HttpRequest {
   return {
@@ -73,10 +74,10 @@ function createTestHttpClient(kyInstance: KyInstance): HttpClient {
 async function readHttpRequestFailure(requestPromise: Promise<unknown>): Promise<HttpRequestFailure> {
   try {
     await requestPromise;
-    assert.fail('Expected the HTTP request to fail');
+    nodeAssert.fail('Expected the HTTP request to fail');
   } catch (error: unknown) {
     if (!isHttpRequestFailure(error)) {
-      assert.fail('Expected an application-owned HTTP request failure');
+      nodeAssert.fail('Expected an application-owned HTTP request failure');
     }
 
     return error;
@@ -112,7 +113,7 @@ describe('Ky HTTP client', () => {
     const failure = await readHttpRequestFailure(httpClient.requestJson(createCommentRequest()));
 
     expect(fetchCallCount).toBe(1);
-    assert(failure.kind === 'http-response-failure');
+    nodeAssert(failure.kind === 'http-response-failure');
     expect(failure.response.statusCode).toBe(403);
     expect(failure.response.githubMessage).toEqual(Maybe.just('Resource not accessible by integration'));
     expect(failure.response.documentationUrl).toEqual(
@@ -165,9 +166,9 @@ describe('Ky HTTP client', () => {
     const failure = await readHttpRequestFailure(httpClient.requestJson(createCommentRequest()));
 
     expect(fetchCallCount).toBe(3);
-    assert(failure.kind === 'http-response-failure');
+    nodeAssert(failure.kind === 'http-response-failure');
     expect(failure.response.statusCode).toBe(403);
-    assert(failure.response.githubMessage.isJust);
+    nodeAssert(failure.response.githubMessage.isJust);
     expect(failure.response.githubMessage.value).toMatch(/secondary rate limit/);
     expect(failure.response.retryAfter).toEqual(Maybe.nothing<string>());
     expect(sleepDelays).toEqual([60_000, 120_000]);
@@ -196,7 +197,7 @@ describe('Ky HTTP client', () => {
     const failure = await readHttpRequestFailure(httpClient.requestJson(createCommentRequest()));
 
     expect(fetchCallCount).toBe(3);
-    assert(failure.kind === 'http-response-failure');
+    nodeAssert(failure.kind === 'http-response-failure');
     expect(failure.response.statusCode).toBe(429);
     expect(failure.response.githubMessage.isNothing).toBe(true);
     expect(formatHttpRequestFailure(failure)).not.toContain('release comment');
@@ -288,7 +289,7 @@ describe('Ky HTTP client', () => {
 
     const failure = await readHttpRequestFailure(httpClient.requestJson(createCommentRequest()));
 
-    assert(failure.kind === 'http-response-failure');
+    nodeAssert(failure.kind === 'http-response-failure');
     expect(failure.response.statusCode).toBe(403);
     expect(failure.response.githubMessage.isNothing).toBe(true);
     expect(failure.response.documentationUrl.isNothing).toBe(true);

@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import {fireEvent, render} from '@testing-library/react';
 
 import {DropFileArea} from './dropFileArea';
@@ -26,7 +26,7 @@ import {registerTestIdAttributeForEachTest} from '../../util/test/registerTestId
 type GetDefaultPropsResult = {onFileDropped: Mock};
 const getDefaultProps = (): GetDefaultPropsResult => {
   return {
-    onFileDropped: fn(),
+    onFileDropped: vi.fn(),
   };
 };
 

@@ -8,7 +8,7 @@
  * (at your option) any later version.
  */
 
-import {fn, type Mocked} from '@vitest/spy';
+import {describe, expect, it, type Mocked, vi} from 'vitest';
 import {createCellsRepositoryGateway} from './cellsRepositoryGateway';
 import type {DraftIdentity, UploadSource} from './upload/identity';
 import {createCellsUploadManager} from './upload/manager';
@@ -26,9 +26,9 @@ type CellsRepositoryDraftIdentity = Awaited<ReturnType<CellsRepositoryGatewayTes
 
 const createRepository = (): CellsRepositoryGatewayTestRepository => {
   return {
-    uploadNodeDraft: fn().mockResolvedValue({uuid: identity.resourceUuid, versionId: identity.versionId}),
-    promoteNodeDraft: fn().mockResolvedValue(undefined),
-    deleteNodeDraft: fn().mockResolvedValue(undefined),
+    uploadNodeDraft: vi.fn().mockResolvedValue({uuid: identity.resourceUuid, versionId: identity.versionId}),
+    promoteNodeDraft: vi.fn().mockResolvedValue(undefined),
+    deleteNodeDraft: vi.fn().mockResolvedValue(undefined),
   };
 };
 
@@ -37,7 +37,7 @@ describe('createCellsRepositoryGateway', () => {
     const repository = createRepository();
     const gateway = createCellsRepositoryGateway(repository);
     const controller = new AbortController();
-    const onProgress = fn();
+    const onProgress = vi.fn();
 
     const result = await gateway.uploadDraft({
       uploadId: identity.uploadId,
@@ -79,7 +79,7 @@ describe('createCellsRepositoryGateway', () => {
       path: 'conversation-path',
       signal: controller.signal,
       abortController: controller,
-      onProgress: fn(),
+      onProgress: vi.fn(),
     });
 
     expect(result).toMatchObject({
@@ -106,7 +106,7 @@ describe('createCellsRepositoryGateway', () => {
       path: 'conversation-path',
       signal: new AbortController().signal,
       abortController: new AbortController(),
-      onProgress: fn(),
+      onProgress: vi.fn(),
     });
 
     const forwardedFile = repository.uploadNodeDraft.mock.calls[0][0].file as File;
@@ -142,7 +142,7 @@ describe('createCellsRepositoryGateway', () => {
       path: 'conversation-path',
       signal: new AbortController().signal,
       abortController: new AbortController(),
-      onProgress: fn(),
+      onProgress: vi.fn(),
     };
 
     await expect(gateway.uploadDraft(request)).resolves.toMatchObject({
@@ -176,7 +176,7 @@ describe('createCellsRepositoryGateway', () => {
         path: 'conversation-path',
         signal: new AbortController().signal,
         abortController: new AbortController(),
-        onProgress: fn(),
+        onProgress: vi.fn(),
       }),
     ).resolves.toMatchObject({
       isErr: true,
@@ -201,7 +201,7 @@ describe('createCellsRepositoryGateway', () => {
         path: 'conversation-path',
         signal: controller.signal,
         abortController: controller,
-        onProgress: fn(),
+        onProgress: vi.fn(),
       }),
     ).resolves.toMatchObject({
       isErr: true,

@@ -18,7 +18,7 @@
  */
 
 import {fireEvent, render, screen} from '@testing-library/react';
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import {StyledApp} from '../../../uiKit/layout/styledApp/styledApp';
 import {THEME_ID} from '../../../uiKit/identity/theme/theme';
 
@@ -57,7 +57,7 @@ describe('MeetingConversationsSearchableList', () => {
     const projectGroup = createConversation('group', 'Project group');
     const projectChannel = createConversation('channel', 'Project channel', true);
     const conversations = [projectGroup, projectChannel];
-    const onSelectConversation = fn();
+    const onSelectConversation = vi.fn();
 
     render(
       <StyledApp themeId={THEME_ID.DEFAULT}>
@@ -69,7 +69,7 @@ describe('MeetingConversationsSearchableList', () => {
               selectedConversationIds={new Set(['example.com-group'])}
               onSelectConversation={onSelectConversation}
               isOpen
-              onOpenChange={fn()}
+              onOpenChange={vi.fn()}
               noUnderline={false}
             />
           ),
@@ -93,7 +93,7 @@ describe('MeetingConversationsSearchableList', () => {
         translate: translateForTest,
       }),
     );
-    const onOpenChange = fn();
+    const onOpenChange = vi.fn();
 
     render(
       <StyledApp themeId={THEME_ID.DEFAULT}>
@@ -103,7 +103,7 @@ describe('MeetingConversationsSearchableList', () => {
               id="participants"
               conversations={[createConversation('group', 'Project group')]}
               selectedConversationIds={new Set()}
-              onSelectConversation={fn()}
+              onSelectConversation={vi.fn()}
               isOpen
               onOpenChange={onOpenChange}
               noUnderline={false}
@@ -131,9 +131,9 @@ describe('MeetingConversationsSearchableList', () => {
               id="participants"
               conversations={[]}
               selectedConversationIds={new Set()}
-              onSelectConversation={fn()}
+              onSelectConversation={vi.fn()}
               isOpen
-              onOpenChange={fn()}
+              onOpenChange={vi.fn()}
               noUnderline={false}
             />
           ),

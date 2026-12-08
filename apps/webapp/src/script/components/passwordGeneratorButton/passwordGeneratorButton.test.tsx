@@ -19,7 +19,7 @@
 
 import {act} from 'react';
 import {render} from '@testing-library/react';
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 
 import {THEME_ID} from '../../uiKit/identity/theme/theme';
 import {StyledApp} from '../../uiKit/layout/styledApp/styledApp';
@@ -30,7 +30,7 @@ import {PasswordGeneratorButton} from './passwordGeneratorButton';
 
 describe('PasswordGeneratorButton', () => {
   it('calls onGeneratePassword prop with a random password when clicked', () => {
-    const onGeneratePasswordMock = fn();
+    const onGeneratePasswordMock = vi.fn();
     const {getByRole} = render(
       <StyledApp themeId={THEME_ID.DEFAULT}>
         <PasswordGeneratorButton translate={translateForTest} onGeneratePassword={onGeneratePasswordMock} />
@@ -47,7 +47,7 @@ describe('PasswordGeneratorButton', () => {
   });
 
   it('calls onGeneratePassword prop with a random password with 15 charachters when clicked', () => {
-    const onGeneratePasswordMock = fn();
+    const onGeneratePasswordMock = vi.fn();
     const {getByRole} = render(
       <StyledApp themeId={THEME_ID.DEFAULT}>
         <PasswordGeneratorButton
@@ -70,7 +70,7 @@ describe('PasswordGeneratorButton', () => {
   it('displays a shield icon next to the button label', () => {
     const {getByRole} = render(
       <StyledApp themeId={THEME_ID.DEFAULT}>
-        <PasswordGeneratorButton translate={translateForTest} onGeneratePassword={fn()} />
+        <PasswordGeneratorButton translate={translateForTest} onGeneratePassword={vi.fn()} />
       </StyledApp>,
     );
     const generatePasswordButton = getByRole('button', {name: translateForTest('generatePassword')});
@@ -79,7 +79,7 @@ describe('PasswordGeneratorButton', () => {
   });
 
   it('uses the onGeneratePassword prop to generate a new password each time the button is clicked', () => {
-    const onGeneratePasswordMock = fn();
+    const onGeneratePasswordMock = vi.fn();
     const {getByRole} = render(
       <StyledApp themeId={THEME_ID.DEFAULT}>
         <PasswordGeneratorButton translate={translateForTest} onGeneratePassword={onGeneratePasswordMock} />

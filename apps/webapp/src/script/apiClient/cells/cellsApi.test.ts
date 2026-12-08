@@ -17,8 +17,7 @@
  *
  */
 
-import {clearAllMocks, fn} from '@vitest/spy';
-import type {Mock, Mocked} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, type Mock, type Mocked, vi} from 'vitest';
 
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
@@ -69,7 +68,7 @@ describe('CellsAPI', () => {
   });
 
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
 
     mockHttpClient = {
       config: {
@@ -79,36 +78,36 @@ describe('CellsAPI', () => {
     } as unknown as Mocked<HttpClient>;
 
     mockStorage = {
-      putObject: fn().mockResolvedValue(undefined),
-      getObject: fn().mockResolvedValue({
+      putObject: vi.fn().mockResolvedValue(undefined),
+      getObject: vi.fn().mockResolvedValue({
         body: new ReadableStream<Uint8Array>(),
         contentType: 'application/zip',
       }),
     } as unknown as Mocked<CellsStorage>;
 
     mockNodeServiceApi = {
-      createCheck: fn(),
-      getByUuid: fn(),
-      lookup: fn(),
-      performAction: fn(),
-      backgroundActionInfo: fn(),
-      create: fn(),
-      createSelection: fn(),
-      promoteVersion: fn(),
-      deleteVersion: fn(),
-      deletePublicLink: fn(),
-      createPublicLink: fn(),
-      nodeVersions: fn(),
-      getPublicLink: fn(),
-      updatePublicLink: fn(),
-      listNamespaceValues: fn(),
-      patchNode: fn(),
+      createCheck: vi.fn(),
+      getByUuid: vi.fn(),
+      lookup: vi.fn(),
+      performAction: vi.fn(),
+      backgroundActionInfo: vi.fn(),
+      create: vi.fn(),
+      createSelection: vi.fn(),
+      promoteVersion: vi.fn(),
+      deleteVersion: vi.fn(),
+      deletePublicLink: vi.fn(),
+      createPublicLink: vi.fn(),
+      nodeVersions: vi.fn(),
+      getPublicLink: vi.fn(),
+      updatePublicLink: vi.fn(),
+      listNamespaceValues: vi.fn(),
+      patchNode: vi.fn(),
     } as unknown as Mocked<NodeServiceApi>;
 
-    createCellsSdkClientForTest = fn(() => {
+    createCellsSdkClientForTest = vi.fn(() => {
       return mockNodeServiceApi;
     }) as Mock<(options: {readonly axiosInstance: HttpClient['client']}) => NodeServiceApi>;
-    createCellsStorageServiceForTest = fn(() => {
+    createCellsStorageServiceForTest = vi.fn(() => {
       return mockStorage;
     }) as Mock<
       (options: {
@@ -145,7 +144,7 @@ describe('CellsAPI', () => {
 
   it('creates a default S3Service if none is provided', () => {
     const accessTokenStore = {
-      getAccessToken: fn().mockReturnValue('test-access-token'),
+      getAccessToken: vi.fn().mockReturnValue('test-access-token'),
     } as unknown as AccessTokenStore;
     const api = new CellsAPI({
       cookie: nodePlatform.cookie,
@@ -167,7 +166,7 @@ describe('CellsAPI', () => {
 
   it('creates the configured storage service when storage is omitted', () => {
     const accessTokenStore = {
-      getAccessToken: fn().mockReturnValue('test-access-token'),
+      getAccessToken: vi.fn().mockReturnValue('test-access-token'),
     } as unknown as AccessTokenStore;
     const api = new CellsAPI({
       cookie: nodePlatform.cookie,
@@ -424,7 +423,7 @@ describe('CellsAPI', () => {
 
     it('uploads the file to storage with progress and abort options', async () => {
       const abortController = new AbortController();
-      const progressCallback = fn();
+      const progressCallback = vi.fn();
       mockNodeServiceApi.createCheck.mockResolvedValueOnce(
         createMockResponse({
           Results: [
@@ -1130,7 +1129,7 @@ describe('CellsAPI', () => {
     it.each([undefined, '', '   '])(
       'rejects and cancels an archive with missing content type %p',
       async contentType => {
-        const cancel = fn();
+        const cancel = vi.fn();
         mockNodeServiceApi.createSelection.mockResolvedValueOnce(createMockResponse({Uuid: 'selection-id', Nodes: []}));
         mockStorage.getObject.mockResolvedValueOnce({body: new ReadableStream<Uint8Array>({cancel}), contentType});
 
@@ -1180,7 +1179,7 @@ describe('CellsAPI', () => {
 
     it('rejects non-ZIP error payloads and propagates transfer failures', async () => {
       mockNodeServiceApi.createSelection.mockResolvedValue(createMockResponse({Uuid: 'selection-id', Nodes: []}));
-      const cancel = fn();
+      const cancel = vi.fn();
       mockStorage.getObject.mockResolvedValueOnce({
         body: new ReadableStream<Uint8Array>({cancel}),
         contentType: 'application/xml',
@@ -1566,7 +1565,7 @@ describe('CellsAPI', () => {
         Versions: mockVersions,
       };
 
-      mockNodeServiceApi.nodeVersions = fn().mockResolvedValueOnce(createMockResponse(mockResponse));
+      mockNodeServiceApi.nodeVersions = vi.fn().mockResolvedValueOnce(createMockResponse(mockResponse));
 
       const result = await cellsAPI.getNodeVersions({uuid: fileUuid});
 
@@ -1580,7 +1579,7 @@ describe('CellsAPI', () => {
         Versions: undefined,
       };
 
-      mockNodeServiceApi.nodeVersions = fn().mockResolvedValueOnce(createMockResponse(mockResponse));
+      mockNodeServiceApi.nodeVersions = vi.fn().mockResolvedValueOnce(createMockResponse(mockResponse));
 
       const result = await cellsAPI.getNodeVersions({uuid: fileUuid});
 
@@ -1592,7 +1591,7 @@ describe('CellsAPI', () => {
       const fileUuid = 'file-uuid';
       const errorMessage = 'Failed to retrieve versions';
 
-      mockNodeServiceApi.nodeVersions = fn().mockRejectedValueOnce(new Error(errorMessage));
+      mockNodeServiceApi.nodeVersions = vi.fn().mockRejectedValueOnce(new Error(errorMessage));
 
       await expect(cellsAPI.getNodeVersions({uuid: fileUuid})).rejects.toThrow(errorMessage);
     });
@@ -2963,7 +2962,7 @@ describe('CellsAPI', () => {
         Values: ['tag1', 'tag2', 'tag3'],
       };
 
-      mockNodeServiceApi.listNamespaceValues = fn().mockResolvedValueOnce(createMockResponse(mockResponse));
+      mockNodeServiceApi.listNamespaceValues = vi.fn().mockResolvedValueOnce(createMockResponse(mockResponse));
 
       const result = await cellsAPI.getAllTags();
 
@@ -2976,7 +2975,7 @@ describe('CellsAPI', () => {
         Values: [],
       };
 
-      mockNodeServiceApi.listNamespaceValues = fn().mockResolvedValueOnce(createMockResponse(mockResponse));
+      mockNodeServiceApi.listNamespaceValues = vi.fn().mockResolvedValueOnce(createMockResponse(mockResponse));
 
       const result = await cellsAPI.getAllTags();
 
@@ -2987,7 +2986,7 @@ describe('CellsAPI', () => {
     it('propagates errors when tag retrieval fails', async () => {
       const errorMessage = 'Failed to retrieve tags';
 
-      mockNodeServiceApi.listNamespaceValues = fn().mockRejectedValueOnce(new Error(errorMessage));
+      mockNodeServiceApi.listNamespaceValues = vi.fn().mockRejectedValueOnce(new Error(errorMessage));
 
       await expect(cellsAPI.getAllTags()).rejects.toThrow(errorMessage);
     });
@@ -3004,7 +3003,7 @@ describe('CellsAPI', () => {
         },
       };
 
-      mockNodeServiceApi.patchNode = fn().mockResolvedValueOnce(createMockResponse(mockResponse));
+      mockNodeServiceApi.patchNode = vi.fn().mockResolvedValueOnce(createMockResponse(mockResponse));
 
       const result = await cellsAPI.setNodeTags({uuid, tags});
 
@@ -3029,7 +3028,7 @@ describe('CellsAPI', () => {
         },
       };
 
-      mockNodeServiceApi.patchNode = fn().mockResolvedValueOnce(createMockResponse(mockResponse));
+      mockNodeServiceApi.patchNode = vi.fn().mockResolvedValueOnce(createMockResponse(mockResponse));
 
       const result = await cellsAPI.setNodeTags({uuid, tags});
 
@@ -3049,7 +3048,7 @@ describe('CellsAPI', () => {
       const tags = ['tag1', 'tag2'];
       const errorMessage = 'Failed to set tags';
 
-      mockNodeServiceApi.patchNode = fn().mockRejectedValueOnce(new Error(errorMessage));
+      mockNodeServiceApi.patchNode = vi.fn().mockRejectedValueOnce(new Error(errorMessage));
 
       await expect(cellsAPI.setNodeTags({uuid, tags})).rejects.toThrow(errorMessage);
     });
@@ -3059,7 +3058,7 @@ describe('CellsAPI', () => {
       const tags = ['tag1', 'tag2'];
       const errorMessage = 'Invalid UUID';
 
-      mockNodeServiceApi.patchNode = fn().mockRejectedValueOnce(new Error(errorMessage));
+      mockNodeServiceApi.patchNode = vi.fn().mockRejectedValueOnce(new Error(errorMessage));
 
       await expect(cellsAPI.setNodeTags({uuid, tags})).rejects.toThrow(errorMessage);
     });

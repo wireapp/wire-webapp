@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import {fireEvent, render} from '@testing-library/react';
 
 import {
@@ -35,7 +35,7 @@ describe('ShowMoreButton', () => {
 
   it('toggles button show more/show less for a quoted message', () => {
     let show = true;
-    const setShowFullText = fn(show => {
+    const setShowFullText = vi.fn(show => {
       return !show;
     });
     const {getByRole, getByText, rerender} = render(

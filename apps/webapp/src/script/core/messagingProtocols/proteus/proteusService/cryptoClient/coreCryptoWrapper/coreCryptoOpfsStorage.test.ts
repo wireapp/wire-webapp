@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 
 import {createDeterministicClock, type DeterministicClock} from '@enormora/clock/deterministic-clock';
 import {result} from 'true-myth';
@@ -47,10 +47,10 @@ const flushMicrotasks = async (): Promise<void> => {
 
 describe('removeCoreCryptoOpfsDatabase', () => {
   it('removes the database and every stable V11 SQLite companion file', async () => {
-    const removeEntry = fn().mockResolvedValue(undefined);
+    const removeEntry = vi.fn().mockResolvedValue(undefined);
     const coreCryptoDirectory = asDirectory({removeEntry});
     const opfsRoot = asDirectory({
-      getDirectoryHandle: fn().mockResolvedValue(coreCryptoDirectory),
+      getDirectoryHandle: vi.fn().mockResolvedValue(coreCryptoDirectory),
     });
 
     const outcome = await removeCoreCryptoOpfsDatabase(opfsRoot, 'corecrypto-user', createClock());
@@ -69,7 +69,7 @@ describe('removeCoreCryptoOpfsDatabase', () => {
 
   it('succeeds when the CoreCrypto OPFS directory does not exist', async () => {
     const opfsRoot = asDirectory({
-      getDirectoryHandle: fn().mockRejectedValue(new DOMException('missing', 'NotFoundError')),
+      getDirectoryHandle: vi.fn().mockRejectedValue(new DOMException('missing', 'NotFoundError')),
     });
 
     const outcome = await removeCoreCryptoOpfsDatabase(opfsRoot, 'corecrypto-user', createClock());
@@ -80,7 +80,7 @@ describe('removeCoreCryptoOpfsDatabase', () => {
   it('retries while the CoreCrypto worker is releasing a file handle', async () => {
     const clock = createClock();
     let databaseRemovalAttempts = 0;
-    const removeEntry = fn(async (entryName: string) => {
+    const removeEntry = vi.fn(async (entryName: string) => {
       if (entryName !== 'corecrypto-user') {
         return Promise.reject(new DOMException('missing', 'NotFoundError'));
       }
@@ -90,7 +90,7 @@ describe('removeCoreCryptoOpfsDatabase', () => {
         : Promise.resolve();
     });
     const opfsRoot = asDirectory({
-      getDirectoryHandle: fn().mockResolvedValue(asDirectory({removeEntry})),
+      getDirectoryHandle: vi.fn().mockResolvedValue(asDirectory({removeEntry})),
     });
 
     const outcomePromise = removeCoreCryptoOpfsDatabase(opfsRoot, 'corecrypto-user', clock).toPromise();
@@ -110,13 +110,13 @@ describe('removeCoreCryptoOpfsDatabase', () => {
 
   it('reports a file which remains locked after every retry', async () => {
     const clock = createClock();
-    const removeEntry = fn(async (entryName: string) => {
+    const removeEntry = vi.fn(async (entryName: string) => {
       return entryName === 'corecrypto-user'
         ? Promise.reject(new DOMException('still locked', 'NoModificationAllowedError'))
         : Promise.reject(new DOMException('missing', 'NotFoundError'));
     });
     const opfsRoot = asDirectory({
-      getDirectoryHandle: fn().mockResolvedValue(asDirectory({removeEntry})),
+      getDirectoryHandle: vi.fn().mockResolvedValue(asDirectory({removeEntry})),
     });
 
     const outcomePromise = removeCoreCryptoOpfsDatabase(opfsRoot, 'corecrypto-user', clock).toPromise();
@@ -137,13 +137,13 @@ describe('removeCoreCryptoOpfsDatabase', () => {
 
   it('reports non-locking deletion failures without retrying', async () => {
     const removalError = new DOMException('permission denied', 'SecurityError');
-    const removeEntry = fn(async (entryName: string) => {
+    const removeEntry = vi.fn(async (entryName: string) => {
       return entryName === 'corecrypto-user'
         ? Promise.reject(removalError)
         : Promise.reject(new DOMException('missing', 'NotFoundError'));
     });
     const opfsRoot = asDirectory({
-      getDirectoryHandle: fn().mockResolvedValue(asDirectory({removeEntry})),
+      getDirectoryHandle: vi.fn().mockResolvedValue(asDirectory({removeEntry})),
     });
 
     const outcome = await removeCoreCryptoOpfsDatabase(opfsRoot, 'corecrypto-user', createClock());

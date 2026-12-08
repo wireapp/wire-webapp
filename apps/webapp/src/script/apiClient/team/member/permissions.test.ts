@@ -18,6 +18,7 @@
  */
 
 import {Permissions, hasPermissions} from './permissions';
+import {describe, expect, it} from 'vitest';
 
 describe('Permission', () => {
   describe('hasPermission true for', () => {

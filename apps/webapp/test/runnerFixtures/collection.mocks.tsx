@@ -17,7 +17,7 @@
  *
  */
 
-declare const vi: typeof import('vitest').vi;
+import {vi} from 'vitest';
 
 function createCollectionDetailsMockModule(): Readonly<Record<string, unknown>> {
   return {
@@ -37,15 +37,7 @@ function createCollectionItemMockModule(): Readonly<Record<string, unknown>> {
   };
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock(
-    '../../src/script/page/mainContent/panels/collection/collectionDetails',
-    createCollectionDetailsMockModule,
-  );
-  jest.doMock('../../src/script/page/mainContent/panels/collection/collectionItem', createCollectionItemMockModule);
-} else {
-  vi.doMock('../../src/script/page/mainContent/panels/collection/collectionDetails', createCollectionDetailsMockModule);
-  vi.doMock('../../src/script/page/mainContent/panels/collection/collectionItem', createCollectionItemMockModule);
-}
+vi.doMock('../../src/script/page/mainContent/panels/collection/collectionDetails', createCollectionDetailsMockModule);
+vi.doMock('../../src/script/page/mainContent/panels/collection/collectionItem', createCollectionItemMockModule);
 
 export {};

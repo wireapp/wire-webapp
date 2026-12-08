@@ -17,7 +17,7 @@
  *
  */
 
-import {clearAllMocks, fn, type Mock} from '@vitest/spy';
+import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import '../../../../../../test/runnerFixtures/useCameraReloadOnCallEnd.mocks';
 
@@ -32,11 +32,11 @@ import {useCameraReloadOnCallEnd} from './useCameraReloadOnCallEnd';
 
 describe('useCameraReloadOnCallEnd', () => {
   const mockCallingRepository = {
-    hasActiveCall: fn(),
+    hasActiveCall: vi.fn(),
   };
 
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
     (amplify.subscribe as Mock).mockClear();
     (amplify.unsubscribe as Mock).mockClear();
   });

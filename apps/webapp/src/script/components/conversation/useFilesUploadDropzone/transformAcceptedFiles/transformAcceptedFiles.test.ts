@@ -1,11 +1,11 @@
-import {fn} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {transformAcceptedFiles} from './transformAcceptedFiles';
 
 const createObjectURL = URL.createObjectURL;
 
 describe('transformAcceptedFiles', () => {
   beforeEach(() => {
-    URL.createObjectURL = fn((file: File) => {
+    URL.createObjectURL = vi.fn((file: File) => {
       return `blob:${file.name}`;
     });
   });

@@ -21,6 +21,7 @@ import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 
 import {AppInitTimings} from './appInitTimings';
 import {AppInitTimingsStep} from './appInitTimingsStep';
+import {describe, expect, it} from 'vitest';
 
 describe('AppInitTimings', () => {
   it('records elapsed step timing from the monotonic clock', () => {

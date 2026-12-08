@@ -31,6 +31,7 @@ import {translateForTest} from '../../../../../util/test/translateForTest';
 import type {FilterConfig, PopoverFilterConfig} from '../cellsFiltersBar/filterConfig';
 
 import {useConversationDriveFilters} from './useConversationDriveFilters';
+import {describe, expect, it} from 'vitest';
 
 const expectedFileTypeFilterItemIds = [
   'pdfs',

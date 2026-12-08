@@ -19,6 +19,7 @@
 import {Result} from 'true-myth';
 
 import {parseRspackSmokeServerOptions} from './rspackSmokeServerOptions';
+import {describe, expect, it} from 'vitest';
 
 describe('parseRspackSmokeServerOptions', () => {
   it('parses the development build variant and port', () => {

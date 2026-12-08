@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import {
   toBeDisabled,
   toBeInTheDocument,
@@ -77,12 +77,12 @@ const renderPopup = (
         retryLabel="Retry"
         isCancelling={false}
         isRetrying={isRetrying}
-        onToggle={fn()}
-        onCancelAll={fn()}
-        onCancelUpload={fn()}
-        onRetry={fn()}
-        onDismissAll={fn()}
-        onDismissRow={fn()}
+        onToggle={vi.fn()}
+        onCancelAll={vi.fn()}
+        onCancelUpload={vi.fn()}
+        onRetry={vi.fn()}
+        onDismissAll={vi.fn()}
+        onDismissRow={vi.fn()}
       />
     </ThemeProvider>,
   );
@@ -101,7 +101,7 @@ expect.extend({
 describe('SharedDriveUploadStatusPopup', () => {
   it('renders ordered rows with distinct queued and active states', async () => {
     const user = userEvent.setup();
-    const onCancelUpload = fn();
+    const onCancelUpload = vi.fn();
     const secondUpload: SharedDriveUploadStatus = {
       ...upload,
       uploadId: 'upload-2',
@@ -132,10 +132,10 @@ describe('SharedDriveUploadStatusPopup', () => {
           retryLabel="Retry"
           isCancelling={false}
           isRetrying={false}
-          onToggle={fn()}
-          onCancelAll={fn()}
+          onToggle={vi.fn()}
+          onCancelAll={vi.fn()}
           onCancelUpload={onCancelUpload}
-          onRetry={fn()}
+          onRetry={vi.fn()}
         />
       </ThemeProvider>,
     );
@@ -180,10 +180,10 @@ describe('SharedDriveUploadStatusPopup', () => {
           retryLabel="Retry"
           isCancelling={false}
           isRetrying={false}
-          onToggle={fn()}
-          onCancelAll={fn()}
-          onCancelUpload={fn()}
-          onRetry={fn()}
+          onToggle={vi.fn()}
+          onCancelAll={vi.fn()}
+          onCancelUpload={vi.fn()}
+          onRetry={vi.fn()}
         />
       </ThemeProvider>,
     );
@@ -209,10 +209,10 @@ describe('SharedDriveUploadStatusPopup', () => {
           retryLabel="Retry"
           isCancelling={false}
           isRetrying={false}
-          onToggle={fn()}
-          onCancelAll={fn()}
-          onCancelUpload={fn()}
-          onRetry={fn()}
+          onToggle={vi.fn()}
+          onCancelAll={vi.fn()}
+          onCancelUpload={vi.fn()}
+          onRetry={vi.fn()}
         />
       </ThemeProvider>,
     );
@@ -237,10 +237,10 @@ describe('SharedDriveUploadStatusPopup', () => {
           retryLabel="Retry"
           isCancelling={false}
           isRetrying={false}
-          onToggle={fn()}
-          onCancelAll={fn()}
-          onCancelUpload={fn()}
-          onRetry={fn()}
+          onToggle={vi.fn()}
+          onCancelAll={vi.fn()}
+          onCancelUpload={vi.fn()}
+          onRetry={vi.fn()}
         />
       </ThemeProvider>,
     );
@@ -324,7 +324,7 @@ describe('SharedDriveUploadStatusPopup', () => {
 
   it('calls the toggle handler when activated by keyboard', async () => {
     const user = userEvent.setup();
-    const onToggle = fn();
+    const onToggle = vi.fn();
     render(
       <SharedDriveUploadStatusPopup
         upload={upload}
@@ -338,9 +338,9 @@ describe('SharedDriveUploadStatusPopup', () => {
         isCancelling={false}
         isRetrying={false}
         onToggle={onToggle}
-        onCancelAll={fn()}
-        onCancelUpload={fn()}
-        onRetry={fn()}
+        onCancelAll={vi.fn()}
+        onCancelUpload={vi.fn()}
+        onRetry={vi.fn()}
       />,
     );
 
@@ -353,7 +353,7 @@ describe('SharedDriveUploadStatusPopup', () => {
 
   it('invokes cancellation from the header', async () => {
     const user = userEvent.setup();
-    const onCancelAll = fn();
+    const onCancelAll = vi.fn();
     render(
       <ThemeProvider>
         <SharedDriveUploadStatusPopup
@@ -367,10 +367,10 @@ describe('SharedDriveUploadStatusPopup', () => {
           retryLabel="Retry"
           isCancelling={false}
           isRetrying={false}
-          onToggle={fn()}
+          onToggle={vi.fn()}
           onCancelAll={onCancelAll}
-          onCancelUpload={fn()}
-          onRetry={fn()}
+          onCancelUpload={vi.fn()}
+          onRetry={vi.fn()}
         />
       </ThemeProvider>,
     );
@@ -382,7 +382,7 @@ describe('SharedDriveUploadStatusPopup', () => {
 
   it('invokes cancellation from the expanded row icon action', async () => {
     const user = userEvent.setup();
-    const onCancelUpload = fn();
+    const onCancelUpload = vi.fn();
     render(
       <ThemeProvider>
         <SharedDriveUploadStatusPopup
@@ -396,10 +396,10 @@ describe('SharedDriveUploadStatusPopup', () => {
           retryLabel="Retry"
           isCancelling={false}
           isRetrying={false}
-          onToggle={fn()}
-          onCancelAll={fn()}
+          onToggle={vi.fn()}
+          onCancelAll={vi.fn()}
           onCancelUpload={onCancelUpload}
-          onRetry={fn()}
+          onRetry={vi.fn()}
         />
       </ThemeProvider>,
     );
@@ -427,10 +427,10 @@ describe('SharedDriveUploadStatusPopup', () => {
           retryLabel="Retry"
           isCancelling
           isRetrying={false}
-          onToggle={fn()}
-          onCancelAll={fn()}
-          onCancelUpload={fn()}
-          onRetry={fn()}
+          onToggle={vi.fn()}
+          onCancelAll={vi.fn()}
+          onCancelUpload={vi.fn()}
+          onRetry={vi.fn()}
         />
       </ThemeProvider>,
     );
@@ -443,7 +443,7 @@ describe('SharedDriveUploadStatusPopup', () => {
 
   it('invokes retry from the failed file row', async () => {
     const user = userEvent.setup();
-    const onRetry = fn();
+    const onRetry = vi.fn();
     render(
       <ThemeProvider>
         <SharedDriveUploadStatusPopup
@@ -462,9 +462,9 @@ describe('SharedDriveUploadStatusPopup', () => {
           retryLabel="Retry"
           isCancelling={false}
           isRetrying={false}
-          onToggle={fn()}
-          onCancelAll={fn()}
-          onCancelUpload={fn()}
+          onToggle={vi.fn()}
+          onCancelAll={vi.fn()}
+          onCancelUpload={vi.fn()}
           onRetry={onRetry}
         />
       </ThemeProvider>,
@@ -477,7 +477,7 @@ describe('SharedDriveUploadStatusPopup', () => {
 
   it('invokes dismiss from the uploaded header action', async () => {
     const user = userEvent.setup();
-    const onDismissAll = fn();
+    const onDismissAll = vi.fn();
     render(
       <ThemeProvider>
         <SharedDriveUploadStatusPopup
@@ -499,12 +499,12 @@ describe('SharedDriveUploadStatusPopup', () => {
           retryLabel="Retry"
           isCancelling={false}
           isRetrying={false}
-          onToggle={fn()}
-          onCancelAll={fn()}
-          onCancelUpload={fn()}
-          onRetry={fn()}
+          onToggle={vi.fn()}
+          onCancelAll={vi.fn()}
+          onCancelUpload={vi.fn()}
+          onRetry={vi.fn()}
           onDismissAll={onDismissAll}
-          onDismissRow={fn()}
+          onDismissRow={vi.fn()}
         />
       </ThemeProvider>,
     );
@@ -532,7 +532,7 @@ describe('SharedDriveUploadStatusPopup', () => {
 
   it('invokes dismiss for an expanded failed row', async () => {
     const user = userEvent.setup();
-    const onDismissRow = fn();
+    const onDismissRow = vi.fn();
     render(
       <ThemeProvider>
         <SharedDriveUploadStatusPopup
@@ -552,10 +552,10 @@ describe('SharedDriveUploadStatusPopup', () => {
           retryLabel="Retry"
           isCancelling={false}
           isRetrying={false}
-          onToggle={fn()}
-          onCancelAll={fn()}
-          onCancelUpload={fn()}
-          onRetry={fn()}
+          onToggle={vi.fn()}
+          onCancelAll={vi.fn()}
+          onCancelUpload={vi.fn()}
+          onRetry={vi.fn()}
           onDismissRow={onDismissRow}
         />
       </ThemeProvider>,

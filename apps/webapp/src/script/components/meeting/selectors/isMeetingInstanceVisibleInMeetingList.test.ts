@@ -21,6 +21,7 @@ import type {MeetingInstance} from '../types/meetingInstance';
 import type {MeetingSeries} from '../types/meetingSeries';
 
 import {isMeetingInstanceVisibleInMeetingList} from './isMeetingInstanceVisibleInMeetingList';
+import {describe, expect, it} from 'vitest';
 
 const createMeetingSeries = (overrides: Partial<MeetingSeries> = {}): MeetingSeries => {
   return {

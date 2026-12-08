@@ -22,6 +22,7 @@ import {User} from '../entity/user/user';
 
 import {extractClientDiff, findDeletedClients} from './clientMismatchUtil';
 import {translateForTest} from '../../util/test/translateForTest';
+import {describe, expect, it} from 'vitest';
 
 describe('ClientMismatchUtil', () => {
   describe('findDeletedClients', () => {

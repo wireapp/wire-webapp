@@ -17,7 +17,7 @@
  *
  */
 
-import {restoreAllMocks, spyOn, type Mock} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {
   DEFAULT_TABS,
@@ -34,11 +34,11 @@ import {
 
 describe('useSidebarStore', () => {
   beforeEach(() => {
-    spyOn(Storage.prototype, 'getItem').mockReturnValue(null);
-    spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    vi.spyOn(Storage.prototype, 'getItem').mockReturnValue(null);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       return undefined;
     });
-    spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
       return undefined;
     });
     useSidebarStore.setState({
@@ -50,7 +50,7 @@ describe('useSidebarStore', () => {
   });
 
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('keeps RECENT visible even when toggled', () => {

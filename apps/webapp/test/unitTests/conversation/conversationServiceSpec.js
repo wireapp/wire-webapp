@@ -22,6 +22,7 @@ import {StorageSchemata} from '../../../src/script/repositories/storage/storageS
 import {translate} from '../../../src/script/util/localizerUtil/translate';
 
 import {TestFactory} from '../../helper/testFactory';
+import {afterEach, beforeAll, beforeEach, describe, expect, it} from 'vitest';
 
 describe('ConversationService', () => {
   let conversation_service = null;

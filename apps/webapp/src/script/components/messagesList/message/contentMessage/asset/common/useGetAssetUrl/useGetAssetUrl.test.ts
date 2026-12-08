@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {act, cleanup, renderHook} from '@testing-library/react';
 
@@ -53,9 +53,9 @@ type UseGetAssetUrlTestFixture = Readonly<{
 }>;
 
 function createUseGetAssetUrlTestFixture(): UseGetAssetUrlTestFixture {
-  const assetUrl: AssetUrl = {url: 'mock-asset-url', dispose: fn()};
-  const getAssetUrl = fn<GetAssetUrl>().mockResolvedValue(assetUrl);
-  const assetStatus = fn<(transferState: AssetTransferState) => void>();
+  const assetUrl: AssetUrl = {url: 'mock-asset-url', dispose: vi.fn()};
+  const getAssetUrl = vi.fn<GetAssetUrl>().mockResolvedValue(assetUrl);
+  const assetStatus = vi.fn<(transferState: AssetTransferState) => void>();
   const originalResource = new AssetRemoteData({
     assetKey: 'mock-asset-key',
     assetDomain: 'mock-asset-domain',
@@ -64,7 +64,7 @@ function createUseGetAssetUrlTestFixture(): UseGetAssetUrlTestFixture {
   const asset: FileAsset = {
     id: 'mock-asset-id',
     status: assetStatus,
-    original_resource: fn<() => AssetRemoteData>().mockReturnValue(originalResource),
+    original_resource: vi.fn<() => AssetRemoteData>().mockReturnValue(originalResource),
   } as unknown as FileAsset;
   const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
   const rootProviderWrapper = createRootProviderWrapperForTest(
@@ -77,8 +77,8 @@ function createUseGetAssetUrlTestFixture(): UseGetAssetUrlTestFixture {
     assetUrl,
     fireAndForgetInvoker,
     getAssetUrl,
-    onError: fn<(error: Error) => void>(),
-    onSuccess: fn<(url: string) => void>(),
+    onError: vi.fn<(error: Error) => void>(),
+    onSuccess: vi.fn<(url: string) => void>(),
     rootProviderWrapper,
   };
 }
@@ -144,7 +144,7 @@ describe('useGetAssetUrl', () => {
 
   it('handles errors correctly', async () => {
     const mockError = new Error('Failed to fetch asset');
-    const getAssetUrlWithError = fn<GetAssetUrl>().mockRejectedValue(mockError);
+    const getAssetUrlWithError = vi.fn<GetAssetUrl>().mockRejectedValue(mockError);
 
     let result: Result;
 
@@ -172,7 +172,7 @@ describe('useGetAssetUrl', () => {
   it('ignores cancel errors', async () => {
     const cancelError = new Error('Operation cancelled');
     cancelError.name = AssetError.CANCEL_ERROR;
-    const getAssetUrlWithCancel = fn<GetAssetUrl>().mockRejectedValue(cancelError);
+    const getAssetUrlWithCancel = vi.fn<GetAssetUrl>().mockRejectedValue(cancelError);
 
     let result: Result;
 
@@ -296,7 +296,7 @@ describe('useGetAssetUrl', () => {
 
   it('calls onError with the error when fetch fails', async () => {
     const mockError = new Error('Failed to fetch asset');
-    const getAssetUrlWithError = fn<GetAssetUrl>().mockRejectedValue(mockError);
+    const getAssetUrlWithError = vi.fn<GetAssetUrl>().mockRejectedValue(mockError);
 
     await act(async () => {
       renderHook(
@@ -320,7 +320,7 @@ describe('useGetAssetUrl', () => {
   it('does not call onError for cancel errors', async () => {
     const cancelError = new Error('Operation cancelled');
     cancelError.name = AssetError.CANCEL_ERROR;
-    const getAssetUrlWithCancel = fn<GetAssetUrl>().mockRejectedValue(cancelError);
+    const getAssetUrlWithCancel = vi.fn<GetAssetUrl>().mockRejectedValue(cancelError);
 
     await act(async () => {
       renderHook(
@@ -342,7 +342,7 @@ describe('useGetAssetUrl', () => {
 
   it('sets isLoading to true during fetch and false after completion', async () => {
     const assetUrlRequest = Promise.withResolvers<AssetUrl>();
-    const getAssetUrlSlow = fn<GetAssetUrl>(() => {
+    const getAssetUrlSlow = vi.fn<GetAssetUrl>(() => {
       return assetUrlRequest.promise;
     });
     let result: Result;
@@ -373,7 +373,7 @@ describe('useGetAssetUrl', () => {
 
   it('sets asset status to UPLOADED even when an error occurs', async () => {
     const mockError = new Error('Failed to fetch asset');
-    const getAssetUrlWithError = fn<GetAssetUrl>().mockRejectedValue(mockError);
+    const getAssetUrlWithError = vi.fn<GetAssetUrl>().mockRejectedValue(mockError);
 
     await act(async () => {
       renderHook(

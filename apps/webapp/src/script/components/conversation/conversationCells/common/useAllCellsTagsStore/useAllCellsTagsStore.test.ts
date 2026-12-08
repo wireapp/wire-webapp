@@ -17,8 +17,8 @@
  *
  */
 
-import {fn} from '@vitest/spy';
-import assert from 'node:assert';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+import nodeAssert from 'node:assert';
 import {result} from 'true-myth';
 
 import {CellsRepository} from '../../../../../repositories/cells/cellsRepository';
@@ -31,7 +31,7 @@ describe('validateGetAllTagsResponse()', () => {
       Values: ['finance', 'legal', 'design', 'Accounting', '', '   '],
     });
 
-    assert(result.isOk(validationResult));
+    nodeAssert(result.isOk(validationResult));
 
     expect(validationResult.value).toEqual(['Accounting', 'design', 'finance', 'legal']);
   });
@@ -39,7 +39,7 @@ describe('validateGetAllTagsResponse()', () => {
   it('returns Result ok with empty tags when Values is missing', () => {
     const validationResult = validateGetAllTagsResponse({});
 
-    assert(result.isOk(validationResult));
+    nodeAssert(result.isOk(validationResult));
 
     expect(validationResult.value).toEqual([]);
   });
@@ -65,7 +65,7 @@ describe('useAllCellsTagsStore', () => {
 
   it('sets hasFetched to true after successfully fetching tags', async () => {
     const cellsRepository = {
-      getAllTags: fn().mockResolvedValue({Values: ['finance']}),
+      getAllTags: vi.fn().mockResolvedValue({Values: ['finance']}),
     } as unknown as CellsRepository;
 
     await useAllCellsTagsStore.getState().fetch(cellsRepository);
@@ -80,7 +80,7 @@ describe('useAllCellsTagsStore', () => {
 
   it('keeps hasFetched false when the tags response is invalid', async () => {
     const cellsRepository = {
-      getAllTags: fn().mockResolvedValue({Values: ['finance', 123]}),
+      getAllTags: vi.fn().mockResolvedValue({Values: ['finance', 123]}),
     } as unknown as CellsRepository;
 
     await useAllCellsTagsStore.getState().fetch(cellsRepository);
@@ -95,7 +95,7 @@ describe('useAllCellsTagsStore', () => {
 
   it('keeps hasFetched false when fetching tags fails', async () => {
     const cellsRepository = {
-      getAllTags: fn().mockRejectedValue(new Error('Network error')),
+      getAllTags: vi.fn().mockRejectedValue(new Error('Network error')),
     } as unknown as CellsRepository;
 
     await useAllCellsTagsStore.getState().fetch(cellsRepository);

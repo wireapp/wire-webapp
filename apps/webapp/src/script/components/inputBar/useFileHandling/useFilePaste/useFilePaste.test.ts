@@ -18,7 +18,7 @@
  */
 
 import {act, renderHook} from '@testing-library/react';
-import {clearAllMocks, fn, type Mock} from '@vitest/spy';
+import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import '../../../../../../test/runnerFixtures/useFilePaste.mocks';
 
@@ -29,7 +29,7 @@ import * as TimeUtil from '../../../../util/timeUtil';
 import {useFilePaste} from './useFilePaste';
 
 describe('useFilePaste', () => {
-  const mockOnFilePasted = fn();
+  const mockOnFilePasted = vi.fn();
   const mockDate = new Date('2024-01-01');
   const mockFormattedDate = '1 Jan 2024, 12:00';
   // After sanitization, commas and colons are replaced with hyphens
@@ -42,7 +42,7 @@ describe('useFilePaste', () => {
   };
 
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
     (TimeUtil.formatLocale as Mock<typeof TimeUtil.formatLocale>).mockReturnValue(mockFormattedDate);
   });
 
@@ -108,7 +108,7 @@ describe('useFilePaste', () => {
  * Mock implementation of the browser's DataTransfer API
  *
  * Why do we need this?
- * 1. DataTransfer is a browser API not available in Jest's test environment
+ * 1. The tests provide a DataTransfer fixture for jsdom
  * 2. When files are pasted in a real browser, they come as a ClipboardEvent
  *    containing a DataTransfer object with:
  *    - files: List of pasted files
@@ -142,9 +142,9 @@ class MockDataTransfer implements Partial<DataTransfer> {
     this.types = [];
     this.items = {
       length: 0,
-      add: fn(),
-      clear: fn(),
-      remove: fn(),
+      add: vi.fn(),
+      clear: vi.fn(),
+      remove: vi.fn(),
     } as unknown as DataTransferItemList;
   }
 

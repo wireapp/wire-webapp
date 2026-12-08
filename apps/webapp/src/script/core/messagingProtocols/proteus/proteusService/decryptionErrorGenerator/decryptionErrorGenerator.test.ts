@@ -26,6 +26,7 @@ import {generateDecryptionError, ProteusErrors} from './decryptionErrorGenerator
 import {CoreCryptoError, ProteusError} from '@wireapp/core-crypto';
 
 import {DecryptionError} from '../../../../errors/decryptionError';
+import {describe, expect, it} from 'vitest';
 
 const basePayload = {userId: {id: 'user1', domain: 'domain'}, clientId: 'client1'};
 

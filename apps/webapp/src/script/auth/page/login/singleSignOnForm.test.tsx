@@ -18,7 +18,7 @@
  */
 
 import {act, fireEvent, render, waitFor} from '@testing-library/react';
-import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {ClientType} from '../../../apiClient/client/clientType';
 import {IntlProvider} from 'react-intl';
@@ -66,7 +66,7 @@ delete germanMessagesWithoutStorageError[storageErrorMessageId];
 const configurationSource: {readonly getConfig: () => RecursivePartial<Configuration>} = Config;
 
 describe('SingleSignOnForm', () => {
-  afterEach(restoreAllMocks);
+  afterEach(vi.restoreAllMocks);
 
   const originalUrl = window.location.href;
 
@@ -75,21 +75,21 @@ describe('SingleSignOnForm', () => {
   });
 
   it('prefills code and disables input with initial SSO code', async () => {
-    spyOn(configurationSource, 'getConfig').mockReturnValue({
+    vi.spyOn(configurationSource, 'getConfig').mockReturnValue({
       FEATURE: {
         ENABLE_DOMAIN_DISCOVERY: false,
       },
     });
 
-    const doLogin = fn().mockReturnValue(() => {
+    const doLogin = vi.fn().mockReturnValue(() => {
       return Promise.resolve();
     });
     const initialCode = 'wire-cb6e4dfc-a4b0-4c59-a31d-303a7f5eb5ab';
 
-    spyOn(actionRoot.authAction, 'validateSSOCode').mockReturnValue(() => {
+    vi.spyOn(actionRoot.authAction, 'validateSSOCode').mockReturnValue(() => {
       return Promise.resolve();
     });
-    spyOn(actionRoot.authAction, 'doFinalizeSSOLogin').mockReturnValue(() => {
+    vi.spyOn(actionRoot.authAction, 'doFinalizeSSOLogin').mockReturnValue(() => {
       return Promise.resolve();
     });
 
@@ -109,24 +109,24 @@ describe('SingleSignOnForm', () => {
   });
 
   it('successfully logs into account with SSO code', async () => {
-    spyOn(configurationSource, 'getConfig').mockReturnValue({
+    vi.spyOn(configurationSource, 'getConfig').mockReturnValue({
       FEATURE: {
         ENABLE_DOMAIN_DISCOVERY: false,
       },
     });
 
-    const historyPushSpy = spyOn(history, 'pushState').mockImplementation(() => {
+    const historyPushSpy = vi.spyOn(history, 'pushState').mockImplementation(() => {
       return undefined;
     });
-    const doLogin = fn().mockReturnValue(() => {
+    const doLogin = vi.fn().mockReturnValue(() => {
       return Promise.resolve();
     });
     const code = 'wire-cb6e4dfc-a4b0-4c59-a31d-303a7f5eb5ab';
 
-    spyOn(actionRoot.authAction, 'validateSSOCode').mockReturnValue(() => {
+    vi.spyOn(actionRoot.authAction, 'validateSSOCode').mockReturnValue(() => {
       return Promise.resolve();
     });
-    spyOn(actionRoot.authAction, 'doFinalizeSSOLogin').mockReturnValue(() => {
+    vi.spyOn(actionRoot.authAction, 'doFinalizeSSOLogin').mockReturnValue(() => {
       return Promise.resolve();
     });
 
@@ -155,32 +155,32 @@ describe('SingleSignOnForm', () => {
       LabeledError.GENERAL_ERRORS.CORE_CRYPTO_DATABASE_OPEN,
       new Error('Failed to open the CoreCrypto database'),
     );
-    const warning = spyOn(console, 'warn').mockReturnValue(undefined);
+    const warning = vi.spyOn(console, 'warn').mockReturnValue(undefined);
     const originalHistoryState = {entry: 'sso-login'};
     window.history.replaceState(
       originalHistoryState,
       '',
       `/auth/login?tracking=a%20b&${QUERY_KEY.SSO_AUTO_LOGIN}=true&theme=dark#/sso`,
     );
-    const historyReplaceSpy = spyOn(window.history, 'replaceState');
+    const historyReplaceSpy = vi.spyOn(window.history, 'replaceState');
 
-    spyOn(actionRoot.authAction, 'validateSSOCode').mockReturnValue(() => {
+    vi.spyOn(actionRoot.authAction, 'validateSSOCode').mockReturnValue(() => {
       return Promise.resolve();
     });
     let finalizationAttempts = 0;
-    const finalizeSSOLogin = spyOn(actionRoot.authAction, 'doFinalizeSSOLogin').mockReturnValue(
-      async (dispatch: ThunkDispatch): Promise<void> => {
+    const finalizeSSOLogin = vi
+      .spyOn(actionRoot.authAction, 'doFinalizeSSOLogin')
+      .mockReturnValue(async (dispatch: ThunkDispatch): Promise<void> => {
         finalizationAttempts += 1;
         if (finalizationAttempts === 1) {
           dispatch(AuthActionCreator.startLogin());
           dispatch(AuthActionCreator.failedLogin(storageError));
         }
         throw storageError;
-      },
-    );
+      });
 
     const store = configureStore();
-    const doLogin = fn().mockResolvedValue(undefined);
+    const doLogin = vi.fn().mockResolvedValue(undefined);
     const rootProviderWrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
         fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
@@ -192,7 +192,7 @@ describe('SingleSignOnForm', () => {
         <Router>
           {withThemeAndRootContext(
             <Provider store={store}>
-              <IntlProvider locale="de-DE" messages={germanMessagesWithoutStorageError} onError={fn()}>
+              <IntlProvider locale="de-DE" messages={germanMessagesWithoutStorageError} onError={vi.fn()}>
                 <SingleSignOnForm doLogin={doLogin} initialCode={ssoCode} />
               </IntlProvider>
             </Provider>,
@@ -250,7 +250,7 @@ describe('SingleSignOnForm', () => {
   });
 
   it('shows invalid code or email error', async () => {
-    spyOn(configurationSource, 'getConfig').mockReturnValue({
+    vi.spyOn(configurationSource, 'getConfig').mockReturnValue({
       FEATURE: {
         ENABLE_DOMAIN_DISCOVERY: true,
       },
@@ -292,7 +292,7 @@ describe('SingleSignOnForm', () => {
   });
 
   it('disallows email when domain discovery is disabled', async () => {
-    spyOn(configurationSource, 'getConfig').mockReturnValue({
+    vi.spyOn(configurationSource, 'getConfig').mockReturnValue({
       FEATURE: {
         ENABLE_DOMAIN_DISCOVERY: false,
       },
@@ -334,7 +334,7 @@ describe('SingleSignOnForm', () => {
   });
 
   it('successfully redirects with registered domain and permanent client', async () => {
-    spyOn(configurationSource, 'getConfig').mockReturnValue({
+    vi.spyOn(configurationSource, 'getConfig').mockReturnValue({
       FEATURE: {
         ENABLE_DOMAIN_DISCOVERY: true,
       },
@@ -345,10 +345,10 @@ describe('SingleSignOnForm', () => {
       `${inputHost}&clienttype=permanent&sso_auto_login=true`,
     )}#${ROUTE.CUSTOM_ENV_REDIRECT}`;
 
-    spyOn(actionRoot.authAction, 'doGetDomainInfo').mockReturnValue(() => {
+    vi.spyOn(actionRoot.authAction, 'doGetDomainInfo').mockReturnValue(() => {
       return Promise.resolve({config_json_url: '', webapp_welcome_url: inputHost});
     });
-    spyOn(actionRoot.navigationAction, 'doNavigate').mockReturnValue(noop);
+    vi.spyOn(actionRoot.navigationAction, 'doNavigate').mockReturnValue(noop);
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
     const {getByTestId, container} = mountComponentWithRootProvider({
@@ -390,7 +390,7 @@ describe('SingleSignOnForm', () => {
   });
 
   it('successfully redirects with registered domain and temporary client', async () => {
-    spyOn(configurationSource, 'getConfig').mockReturnValue({
+    vi.spyOn(configurationSource, 'getConfig').mockReturnValue({
       FEATURE: {
         ENABLE_DOMAIN_DISCOVERY: true,
       },
@@ -401,10 +401,10 @@ describe('SingleSignOnForm', () => {
       `${inputHost}&clienttype=temporary&sso_auto_login=true`,
     )}#${ROUTE.CUSTOM_ENV_REDIRECT}`;
 
-    spyOn(actionRoot.authAction, 'doGetDomainInfo').mockReturnValue(() => {
+    vi.spyOn(actionRoot.authAction, 'doGetDomainInfo').mockReturnValue(() => {
       return Promise.resolve({config_json_url: '', webapp_welcome_url: inputHost});
     });
-    spyOn(actionRoot.navigationAction, 'doNavigate').mockReturnValue(noop);
+    vi.spyOn(actionRoot.navigationAction, 'doNavigate').mockReturnValue(noop);
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
     const {getByTestId, container} = mountComponentWithRootProvider({
@@ -451,12 +451,12 @@ describe('SingleSignOnForm', () => {
   });
 
   it('stores the public computer choice in the shared login data', async () => {
-    spyOn(configurationSource, 'getConfig').mockReturnValue({
+    vi.spyOn(configurationSource, 'getConfig').mockReturnValue({
       FEATURE: {
         ENABLE_DOMAIN_DISCOVERY: true,
       },
     });
-    spyOn(actionRoot.authAction, 'pushLoginData').mockReturnValue(() => {
+    vi.spyOn(actionRoot.authAction, 'pushLoginData').mockReturnValue(() => {
       return Promise.resolve();
     });
 
@@ -495,7 +495,7 @@ describe('SingleSignOnForm', () => {
 });
 
 describe('SSO OAuth continuation', () => {
-  afterEach(restoreAllMocks);
+  afterEach(vi.restoreAllMocks);
 
   const originalUrl = window.location.href;
 
@@ -507,14 +507,14 @@ describe('SSO OAuth continuation', () => {
     const query =
       '?client_id=client&redirect_uri=https%3A%2F%2Fexample.com%2Fcallback&scope=read%3Aself&state=a%2Bb%26c&response_type=code&code_challenge=challenge&code_challenge_method=S256';
     window.history.replaceState({}, '', `#/sso${query}`);
-    const historyPushSpy = spyOn(history, 'pushState').mockImplementation(() => {
+    const historyPushSpy = vi.spyOn(history, 'pushState').mockImplementation(() => {
       return undefined;
     });
-    const doLogin = fn().mockResolvedValue(undefined);
-    spyOn(actionRoot.authAction, 'validateSSOCode').mockReturnValue(() => {
+    const doLogin = vi.fn().mockResolvedValue(undefined);
+    vi.spyOn(actionRoot.authAction, 'validateSSOCode').mockReturnValue(() => {
       return Promise.resolve();
     });
-    spyOn(actionRoot.authAction, 'doFinalizeSSOLogin').mockReturnValue(() => {
+    vi.spyOn(actionRoot.authAction, 'doFinalizeSSOLogin').mockReturnValue(() => {
       return Promise.resolve();
     });
 

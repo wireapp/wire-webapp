@@ -19,7 +19,7 @@
 
 import {render} from '@testing-library/react';
 import {toHaveTextContent} from '@testing-library/jest-dom/matchers';
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 
 import en from '../../../../../../../../i18n/en-US.json';
 import {RootProvider} from '../../../../../../rootProvider';
@@ -55,13 +55,13 @@ function renderIntroduction(): ReturnType<typeof render> {
     <StyledApp themeId={THEME_ID.DEFAULT}>
       <RootProvider value={createRootContextValueForTest({translate})}>
         <Introduction
-          onNextStep={fn()}
-          onPreviousStep={fn()}
-          onSuccess={fn()}
+          onNextStep={vi.fn()}
+          onPreviousStep={vi.fn()}
+          onSuccess={vi.fn()}
           teamName=""
-          setTeamName={fn()}
+          setTeamName={vi.fn()}
           userName="test-user"
-          goToFirstStep={fn()}
+          goToFirstStep={vi.fn()}
         />
       </RootProvider>
     </StyledApp>,

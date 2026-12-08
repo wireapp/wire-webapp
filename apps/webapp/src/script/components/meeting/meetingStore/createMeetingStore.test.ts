@@ -17,8 +17,8 @@
  *
  */
 
-import {fn as fnForTest, type Mock} from '@vitest/spy';
-import assert from 'node:assert';
+import {describe, expect, it, type Mock, vi} from 'vitest';
+import nodeAssert from 'node:assert';
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {MEETING_EVENT} from '../../../apiClient/event/meetingEvent';
@@ -78,27 +78,27 @@ describe('createMeetingStore', () => {
 
   const createServiceTasks = (overrides: Partial<MeetingStoreServiceTasks> = {}): MeetingStoreServiceTasks => {
     return {
-      scheduleMeeting: fnForTest().mockReturnValue(
-        task.resolve({failedToAdd: [], qualifiedMeetingId: apiMeeting.qualified_id}),
-      ),
-      meetNowMeeting: fnForTest().mockReturnValue(
+      scheduleMeeting: vi
+        .fn()
+        .mockReturnValue(task.resolve({failedToAdd: [], qualifiedMeetingId: apiMeeting.qualified_id})),
+      meetNowMeeting: vi.fn().mockReturnValue(
         task.resolve({
           failedToAdd: [],
           qualifiedConversation: {id: 'conversation-id', domain: 'example.com'},
           qualifiedMeetingId: apiMeeting.qualified_id,
         }),
       ),
-      updateMeeting: fnForTest().mockReturnValue(task.resolve({failedToAdd: []})),
-      deleteMeetingForMe: fnForTest().mockReturnValue(task.resolve(undefined)),
-      deleteMeetingForAll: fnForTest().mockReturnValue(task.resolve(undefined)),
+      updateMeeting: vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+      deleteMeetingForMe: vi.fn().mockReturnValue(task.resolve(undefined)),
+      deleteMeetingForAll: vi.fn().mockReturnValue(task.resolve(undefined)),
       ...overrides,
     };
   };
 
   const createDeps = ({
-    getMeetingsList = fnForTest().mockReturnValue(task.resolve([apiMeeting])),
-    getMeeting = fnForTest().mockReturnValue(task.resolve(apiMeeting)),
-    safeGetConversationById = fnForTest(),
+    getMeetingsList = vi.fn().mockReturnValue(task.resolve([apiMeeting])),
+    getMeeting = vi.fn().mockReturnValue(task.resolve(apiMeeting)),
+    safeGetConversationById = vi.fn(),
     serviceTasks = createServiceTasks(),
     clock: clockOverride = clock,
   }: {
@@ -111,7 +111,7 @@ describe('createMeetingStore', () => {
     return {
       meetingsRepository: {getMeetingsList, getMeeting} as unknown as MeetingsRepository,
       conversationRepository: {safeGetConversationById} as unknown as ConversationRepository,
-      callingRepository: {findCall: fnForTest(), leaveCall: fnForTest()} as unknown as CallingRepository,
+      callingRepository: {findCall: vi.fn(), leaveCall: vi.fn()} as unknown as CallingRepository,
       clock: clockOverride,
       deviceTimeZone: {ianaTimeZoneId: 'Europe/Berlin'},
       serviceTasks,
@@ -119,7 +119,7 @@ describe('createMeetingStore', () => {
   };
 
   it('loads meetings successfully', async () => {
-    const getMeetingsList = fnForTest().mockReturnValue(task.resolve([apiMeeting]));
+    const getMeetingsList = vi.fn().mockReturnValue(task.resolve([apiMeeting]));
     const store = createMeetingStore(createDeps({getMeetingsList}));
 
     await store.getState().loadMeetings();
@@ -139,7 +139,7 @@ describe('createMeetingStore', () => {
     const fetchGate = new Promise<void>(resolve => {
       finishFetch = resolve;
     });
-    const getMeetingsList = fnForTest().mockReturnValue(
+    const getMeetingsList = vi.fn().mockReturnValue(
       task.tryOrElse(
         () => {
           return new Error('fetch failed');
@@ -170,7 +170,7 @@ describe('createMeetingStore', () => {
   });
 
   it('sets hasLoadError when loading meetings fails', async () => {
-    const getMeetingsList = fnForTest().mockReturnValue(task.reject(new Error('network error')));
+    const getMeetingsList = vi.fn().mockReturnValue(task.reject(new Error('network error')));
     const store = createMeetingStore(createDeps({getMeetingsList}));
 
     await store.getState().loadMeetings();
@@ -188,7 +188,7 @@ describe('createMeetingStore', () => {
     const fetchGate = new Promise<void>(resolve => {
       finishFetch = resolve;
     });
-    const getMeetingsList = fnForTest().mockReturnValue(
+    const getMeetingsList = vi.fn().mockReturnValue(
       task.tryOrElse(
         () => {
           return new Error('fetch failed');
@@ -215,7 +215,7 @@ describe('createMeetingStore', () => {
     const fetchGate = new Promise<void>(resolve => {
       finishFetch = resolve;
     });
-    const getMeetingsList = fnForTest().mockReturnValue(
+    const getMeetingsList = vi.fn().mockReturnValue(
       task.tryOrElse(
         () => {
           return new Error('fetch failed');
@@ -239,11 +239,11 @@ describe('createMeetingStore', () => {
   });
 
   it('syncs a newly scheduled meeting into the store without reloading the meetings list', async () => {
-    const scheduleMeeting = fnForTest().mockReturnValue(
-      task.resolve({failedToAdd: [], qualifiedMeetingId: apiMeeting.qualified_id}),
-    );
-    const getMeetingsList = fnForTest().mockReturnValue(task.resolve([apiMeeting]));
-    const getMeeting = fnForTest().mockReturnValue(task.resolve(apiMeeting));
+    const scheduleMeeting = vi
+      .fn()
+      .mockReturnValue(task.resolve({failedToAdd: [], qualifiedMeetingId: apiMeeting.qualified_id}));
+    const getMeetingsList = vi.fn().mockReturnValue(task.resolve([apiMeeting]));
+    const getMeeting = vi.fn().mockReturnValue(task.resolve(apiMeeting));
     const store = createMeetingStore(
       createDeps({getMeetingsList, getMeeting, serviceTasks: createServiceTasks({scheduleMeeting})}),
     );
@@ -266,15 +266,15 @@ describe('createMeetingStore', () => {
   });
 
   it('syncs a newly created Meet now meeting into the store without reloading the meetings list', async () => {
-    const meetNowMeeting = fnForTest().mockReturnValue(
+    const meetNowMeeting = vi.fn().mockReturnValue(
       task.resolve({
         failedToAdd: [],
         qualifiedConversation: apiMeeting.qualified_conversation,
         qualifiedMeetingId: apiMeeting.qualified_id,
       }),
     );
-    const getMeetingsList = fnForTest().mockReturnValue(task.resolve([apiMeeting]));
-    const getMeeting = fnForTest().mockReturnValue(task.resolve(apiMeeting));
+    const getMeetingsList = vi.fn().mockReturnValue(task.resolve([apiMeeting]));
+    const getMeeting = vi.fn().mockReturnValue(task.resolve(apiMeeting));
     const store = createMeetingStore(
       createDeps({getMeetingsList, getMeeting, serviceTasks: createServiceTasks({meetNowMeeting})}),
     );
@@ -304,7 +304,7 @@ describe('createMeetingStore', () => {
       CONVERSATION_PROTOCOL.MLS,
       translateForTest,
     );
-    const safeGetConversationById = fnForTest().mockReturnValue(task.resolve(conversation));
+    const safeGetConversationById = vi.fn().mockReturnValue(task.resolve(conversation));
     const store = createMeetingStore(createDeps({safeGetConversationById}));
 
     const result = await store.getState().loadMeetingForEdit(listMeetingInstance);
@@ -316,9 +316,9 @@ describe('createMeetingStore', () => {
       throw new Error('Expected loadMeetingForEdit to succeed');
     }
 
-    assert(maybe.isJust(result.value.formState.start));
+    nodeAssert(maybe.isJust(result.value.formState.start));
     expect(result.value.formState.start.value).toEqual(new Date('2026-06-16T10:00:00.000Z'));
-    assert(maybe.isJust(result.value.formState.end));
+    nodeAssert(maybe.isJust(result.value.formState.end));
     expect(result.value.formState.end.value).toEqual(new Date('2026-06-16T11:00:00.000Z'));
   });
 
@@ -329,7 +329,7 @@ describe('createMeetingStore', () => {
       CONVERSATION_PROTOCOL.MLS,
       translateForTest,
     );
-    const safeGetConversationById = fnForTest().mockReturnValue(task.resolve(conversation));
+    const safeGetConversationById = vi.fn().mockReturnValue(task.resolve(conversation));
     const store = createMeetingStore(createDeps({safeGetConversationById}));
     const recurringMeetingInstance = {
       meetingSeries: {
@@ -350,9 +350,9 @@ describe('createMeetingStore', () => {
       throw new Error('Expected loadMeetingForEdit to succeed');
     }
 
-    assert(maybe.isJust(result.value.formState.start));
+    nodeAssert(maybe.isJust(result.value.formState.start));
     expect(result.value.formState.start.value).toEqual(new Date('2026-06-22T10:00:00.000Z'));
-    assert(maybe.isJust(result.value.formState.end));
+    nodeAssert(maybe.isJust(result.value.formState.end));
     expect(result.value.formState.end.value).toEqual(new Date('2026-06-22T11:00:00.000Z'));
   });
 
@@ -363,7 +363,7 @@ describe('createMeetingStore', () => {
       CONVERSATION_PROTOCOL.MLS,
       translateForTest,
     );
-    const safeGetConversationById = fnForTest().mockReturnValue(task.resolve(conversation));
+    const safeGetConversationById = vi.fn().mockReturnValue(task.resolve(conversation));
     const clock = createDeterministicClock({
       initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-15T10:30:00.000Z')) * 1_000n,
     });
@@ -387,14 +387,14 @@ describe('createMeetingStore', () => {
       throw new Error('Expected loadMeetingForEdit to succeed');
     }
 
-    assert(maybe.isJust(result.value.formState.start));
+    nodeAssert(maybe.isJust(result.value.formState.start));
     expect(result.value.formState.start.value).toEqual(new Date('2026-06-15T10:00:00.000Z'));
-    assert(maybe.isJust(result.value.formState.end));
+    nodeAssert(maybe.isJust(result.value.formState.end));
     expect(result.value.formState.end.value).toEqual(new Date('2026-06-15T11:00:00.000Z'));
   });
 
   it('maps deleteMeetingForAll to a DeleteMeetingCommand for serviceTasks', async () => {
-    const deleteMeetingForAll = fnForTest().mockReturnValue(task.resolve(undefined));
+    const deleteMeetingForAll = vi.fn().mockReturnValue(task.resolve(undefined));
     const store = createMeetingStore(createDeps({serviceTasks: createServiceTasks({deleteMeetingForAll})}));
 
     const result = await store.getState().deleteMeetingForAll(listMeetingInstance);
@@ -407,7 +407,7 @@ describe('createMeetingStore', () => {
   });
 
   it('maps deleteMeetingForMe to a DeleteMeetingCommand for serviceTasks', async () => {
-    const deleteMeetingForMe = fnForTest().mockReturnValue(task.resolve(undefined));
+    const deleteMeetingForMe = vi.fn().mockReturnValue(task.resolve(undefined));
     const store = createMeetingStore(createDeps({serviceTasks: createServiceTasks({deleteMeetingForMe})}));
 
     const result = await store.getState().deleteMeetingForMe(listMeetingInstance);
@@ -458,7 +458,7 @@ describe('createMeetingStore', () => {
     };
 
     it('inserts the fetched meeting when no entry exists for its qualified id', async () => {
-      const getMeeting = fnForTest().mockReturnValue(task.resolve(apiMeeting));
+      const getMeeting = vi.fn().mockReturnValue(task.resolve(apiMeeting));
       const store = createMeetingStore(createDeps({getMeeting}));
 
       const result = await store.getState().syncMeetingByQualifiedId(apiMeeting.qualified_id);
@@ -471,7 +471,7 @@ describe('createMeetingStore', () => {
 
     it('replaces the existing entry for the same qualified id instead of duplicating it', async () => {
       const updatedApiMeeting = {...apiMeeting, title: 'Weekly sync (updated)'};
-      const getMeeting = fnForTest().mockReturnValue(task.resolve(updatedApiMeeting));
+      const getMeeting = vi.fn().mockReturnValue(task.resolve(updatedApiMeeting));
       const store = createMeetingStore(createDeps({getMeeting}), {meetingSeries: [meetingSeriesEntry]});
 
       const result = await store.getState().syncMeetingByQualifiedId(apiMeeting.qualified_id);
@@ -486,7 +486,7 @@ describe('createMeetingStore', () => {
       const fetchGate = new Promise<void>(resolve => {
         finishFetch = resolve;
       });
-      const getMeeting = fnForTest().mockReturnValue(
+      const getMeeting = vi.fn().mockReturnValue(
         task.tryOrElse(
           () => {
             return new Error('fetch failed');
@@ -510,7 +510,7 @@ describe('createMeetingStore', () => {
     });
 
     it('leaves an entry with the same bare id in another domain untouched', async () => {
-      const getMeeting = fnForTest().mockReturnValue(task.resolve(apiMeeting));
+      const getMeeting = vi.fn().mockReturnValue(task.resolve(apiMeeting));
       const store = createMeetingStore(createDeps({getMeeting}), {meetingSeries: [otherDomainEntry]});
 
       const result = await store.getState().syncMeetingByQualifiedId(apiMeeting.qualified_id);
@@ -526,7 +526,7 @@ describe('createMeetingStore', () => {
     });
 
     it('preserves existing state and rejects with fetchFailed when fetching the meeting fails', async () => {
-      const getMeeting = fnForTest().mockReturnValue(task.reject(new Error('network error')));
+      const getMeeting = vi.fn().mockReturnValue(task.reject(new Error('network error')));
       const store = createMeetingStore(createDeps({getMeeting}), {meetingSeries: [meetingSeriesEntry]});
 
       const result = await store.getState().syncMeetingByQualifiedId(apiMeeting.qualified_id);
@@ -537,7 +537,7 @@ describe('createMeetingStore', () => {
 
     it('preserves existing state and rejects with mapFailed when the fetched meeting fails to map', async () => {
       const invalidApiMeeting = {...apiMeeting, start_time: 'not-a-date'};
-      const getMeeting = fnForTest().mockReturnValue(task.resolve(invalidApiMeeting));
+      const getMeeting = vi.fn().mockReturnValue(task.resolve(invalidApiMeeting));
       const store = createMeetingStore(createDeps({getMeeting}), {meetingSeries: [meetingSeriesEntry]});
 
       const result = await store.getState().syncMeetingByQualifiedId(apiMeeting.qualified_id);

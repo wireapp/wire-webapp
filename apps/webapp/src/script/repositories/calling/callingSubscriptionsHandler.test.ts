@@ -17,15 +17,15 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 
 import {callingSubscriptions} from './callingSubscriptionsHandler';
 
 describe('callingSubscriptions', () => {
   it('keep tracks of ongoing calls', () => {
-    const call1 = {conversation: {id: '1', domain: '1'}, unsubscribe: fn()} as const;
-    const call2 = {conversation: {id: '2', domain: '2'}, unsubscribe: fn()} as const;
-    const call3 = {conversation: {id: '3', domain: '3'}, unsubscribe: fn()} as const;
+    const call1 = {conversation: {id: '1', domain: '1'}, unsubscribe: vi.fn()} as const;
+    const call2 = {conversation: {id: '2', domain: '2'}, unsubscribe: vi.fn()} as const;
+    const call3 = {conversation: {id: '3', domain: '3'}, unsubscribe: vi.fn()} as const;
     const calls = [call1, call2, call3] as const;
 
     calls.forEach(({conversation, unsubscribe}) => {

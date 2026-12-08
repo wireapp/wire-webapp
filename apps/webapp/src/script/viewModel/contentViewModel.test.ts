@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, spyOn} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import ko from 'knockout';
 import {container} from 'tsyringe';
 
@@ -44,13 +44,13 @@ const buildConversation = (): Conversation => {
 
 const buildContentViewModel = (): ContentViewModel => {
   const conversationRepository = {
-    getConversationById: fn().mockResolvedValue(buildConversation()),
-    init1to1Conversation: fn(),
-    refreshMLSConversationVerificationState: fn().mockResolvedValue(undefined),
+    getConversationById: vi.fn().mockResolvedValue(buildConversation()),
+    init1to1Conversation: vi.fn(),
+    refreshMLSConversationVerificationState: vi.fn().mockResolvedValue(undefined),
   } as unknown as ConversationRepository;
 
   const mainViewModel = {
-    list: {openConversations: fn()},
+    list: {openConversations: vi.fn()},
   } as unknown as MainViewModel;
 
   const repositories = {
@@ -111,7 +111,7 @@ describe('ContentViewModel', () => {
       'does not redirect away from the %s tab when connect requests empty out',
       tab => {
         const contentViewModel = buildContentViewModel();
-        const showConversationSpy = spyOn(contentViewModel, 'showConversation').mockResolvedValue(undefined);
+        const showConversationSpy = vi.spyOn(contentViewModel, 'showConversation').mockResolvedValue(undefined);
 
         useAppState.getState().setContentState(ContentState.CONNECTION_REQUESTS);
         useSidebarStore.getState().setCurrentTab(tab);
@@ -125,7 +125,7 @@ describe('ContentViewModel', () => {
 
     it('redirects to the most recent conversation when connect requests empty out on a conversation-list tab', () => {
       const contentViewModel = buildContentViewModel();
-      const showConversationSpy = spyOn(contentViewModel, 'showConversation').mockResolvedValue(undefined);
+      const showConversationSpy = vi.spyOn(contentViewModel, 'showConversation').mockResolvedValue(undefined);
 
       useAppState.getState().setContentState(ContentState.CONNECTION_REQUESTS);
       useSidebarStore.getState().setCurrentTab(SidebarTabs.RECENT);

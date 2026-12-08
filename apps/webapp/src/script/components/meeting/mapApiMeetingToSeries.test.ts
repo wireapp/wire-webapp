@@ -22,6 +22,7 @@ import {MeetingRecurrenceFrequency} from '../../apiClient/meetings/meetingRecurr
 import {unwrap, unwrapErr} from '../../util/test/resultTestSupport';
 
 import {mapApiMeetingToSeries} from './mapApiMeetingToSeries';
+import {describe, expect, it} from 'vitest';
 
 type CreateApiMeetingResult = {
   start_time: string;

@@ -18,7 +18,7 @@
  */
 
 import {fireEvent, render, screen, waitFor} from '@testing-library/react';
-import {clearAllMocks, fn} from '@vitest/spy';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {
   mockedUseFileHistoryModal,
@@ -30,16 +30,16 @@ import {withTheme} from '../../../auth/util/test/testUtil';
 import {FileHistoryModal} from './fileHistoryModal';
 
 describe('FileHistoryModal', () => {
-  const mockHideModal = fn();
-  const mockHandleDownload = fn();
-  const mockHandleRestore = fn();
-  const mockSetToBeRestoredVersionId = fn();
+  const mockHideModal = vi.fn();
+  const mockHandleDownload = vi.fn();
+  const mockHandleRestore = vi.fn();
+  const mockSetToBeRestoredVersionId = vi.fn();
 
   const defaultFileHistoryModalState = {
     isOpen: false,
     hideModal: mockHideModal,
     nodeUuid: undefined as string | undefined,
-    showModal: fn(),
+    showModal: vi.fn(),
     onRestore: undefined as (() => void) | undefined,
   };
 
@@ -55,7 +55,7 @@ describe('FileHistoryModal', () => {
   };
 
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
     mockedUseFileHistoryModal.mockReturnValue(defaultFileHistoryModalState);
     mockedUseFileVersions.mockReturnValue(defaultFileVersionsState);
   });

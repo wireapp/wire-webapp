@@ -18,7 +18,7 @@
  */
 
 import type {Self} from '../../../apiClient/self/self';
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 
 import {SelfActionCreator} from './creator/selfActionCreator';
@@ -34,7 +34,7 @@ describe('SelfAction', () => {
     const team = {teams: [{id: 'team'}]};
     const expectedSelfUser = {assets: [], id: 'selfUserId'} as unknown as Self;
     const spies = {
-      doCheckPasswordState: fn(() => {
+      doCheckPasswordState: vi.fn(() => {
         return () => {
           return Promise.resolve();
         };
@@ -162,16 +162,11 @@ describe('SelfAction', () => {
     const store = mockStoreFactory({
       apiClient: mockedApiClient,
     })({});
-    try {
-      await store.dispatch(actionRoot.selfAction.doCheckPasswordState());
-      fail();
-    } catch {
-      // TODO: Check for thrown error with jest error helpers (`await expect(Promise).rejects.toThrow()`)
-      expect(store.getActions()).toEqual([
-        SelfActionCreator.startSetPasswordState(),
-        SelfActionCreator.failedSetPasswordState(expectedError),
-      ]);
-    }
+    await expect(store.dispatch(actionRoot.selfAction.doCheckPasswordState())).rejects.toBe(error);
+    expect(store.getActions()).toEqual([
+      SelfActionCreator.startSetPasswordState(),
+      SelfActionCreator.failedSetPasswordState(expectedError),
+    ]);
   });
 
   it('can set the self email', async () => {

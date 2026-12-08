@@ -18,13 +18,13 @@
  */
 
 import type {BuildMetadata} from '@wireapp/core-crypto';
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
-export const version = fn(() => {
+export const version = vi.fn(() => {
   return 'test-core-crypto-version';
 });
 
-export const buildMetadata = fn((): BuildMetadata => {
+export const buildMetadata = vi.fn((): BuildMetadata => {
   return {
     timestamp: '2026-01-01T00:00:00Z',
     cargoDebug: 'false',

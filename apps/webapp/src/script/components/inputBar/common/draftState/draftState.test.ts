@@ -22,6 +22,7 @@ import type {Conversation} from '../../../../repositories/entity/conversation';
 import type {StorageRepository} from '../../../../repositories/storage/storageRepository';
 
 import {loadDraftState} from './draftState';
+import {describe, expect, it} from 'vitest';
 
 describe('loadDraftState', () => {
   it('returns undefined when a stored draft has no edited message', async () => {

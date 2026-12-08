@@ -18,7 +18,7 @@
 
 import {render} from '@testing-library/react';
 
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 
 import en from '../../../../../i18n/en-US.json';
 import {User} from '../../../../repositories/entity/user/user';
@@ -85,7 +85,7 @@ function createPropertiesRepositoryForTest(): PropertiesRepository {
         },
       },
     },
-    savePreference: fn(),
+    savePreference: vi.fn(),
   } as unknown as PropertiesRepository;
 }
 

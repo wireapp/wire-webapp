@@ -12,6 +12,7 @@ import type {
   NextBetaPreviewHistoryPlan,
   PlanNextBetaPreviewHistoryOptions,
 } from './releaseHistory.ts';
+import {describe, expect, it} from 'vitest';
 
 const targetMainCommit = 'a'.repeat(40);
 const latestBetaCommit = 'b'.repeat(40);

@@ -16,7 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-import {clearAllMocks, fn, spyOn, type Mock} from '@vitest/spy';
+import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {ListViewModel} from './listViewModel';
 
@@ -34,7 +34,7 @@ type ListViewModelTestFixture = {
 };
 
 const createListViewModel = (): ListViewModelTestFixture => {
-  const switchContent = fn((contentState: ContentState) => {
+  const switchContent = vi.fn((contentState: ContentState) => {
     useAppState.setState({contentState});
   });
 
@@ -42,13 +42,13 @@ const createListViewModel = (): ListViewModelTestFixture => {
     actions: {},
     calling: {},
     content: {
-      loadPreviousContent: fn(),
+      loadPreviousContent: vi.fn(),
       switchContent,
     },
     isFederated: false,
   } as unknown as ConstructorParameters<typeof ListViewModel>[0];
 
-  const teamRepository: ListViewModelTestTeamRepository = {getTeam: fn().mockResolvedValue(undefined)};
+  const teamRepository: ListViewModelTestTeamRepository = {getTeam: vi.fn().mockResolvedValue(undefined)};
   const repositories = {
     calling: {},
     conversation: {},
@@ -67,7 +67,7 @@ const createListViewModel = (): ListViewModelTestFixture => {
 
 describe('ListViewModel', () => {
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
     useSidebarStore.setState({currentTab: SidebarTabs.RECENT});
     useAppState.setState({listState: ListState.CONVERSATIONS});
   });
@@ -117,8 +117,8 @@ describe('ListViewModel', () => {
 
   it('does not repeat navigation when opening the active preference', () => {
     const {listViewModel} = createListViewModel();
-    const setHistoryParam = spyOn(Router, 'setHistoryParam');
-    const switchContent = spyOn(listViewModel.contentViewModel, 'switchContent');
+    const setHistoryParam = vi.spyOn(Router, 'setHistoryParam');
+    const switchContent = vi.spyOn(listViewModel.contentViewModel, 'switchContent');
 
     useAppState.setState({listState: ListState.PREFERENCES, contentState: ContentState.PREFERENCES_ACCOUNT});
 
@@ -130,8 +130,8 @@ describe('ListViewModel', () => {
 
   it('navigates when opening a different preference', () => {
     const {listViewModel} = createListViewModel();
-    const setHistoryParam = spyOn(Router, 'setHistoryParam');
-    const switchContent = spyOn(listViewModel.contentViewModel, 'switchContent');
+    const setHistoryParam = vi.spyOn(Router, 'setHistoryParam');
+    const switchContent = vi.spyOn(listViewModel.contentViewModel, 'switchContent');
 
     useAppState.setState({listState: ListState.PREFERENCES, contentState: ContentState.PREFERENCES_ACCOUNT});
 
@@ -151,7 +151,7 @@ describe('ListViewModel', () => {
     [ContentState.PREFERENCES_OPTIONS, '/preferences/options'],
   ])('maps preference %s to its deep link', (contentState, path) => {
     const {listViewModel} = createListViewModel();
-    const setHistoryParam = spyOn(Router, 'setHistoryParam');
+    const setHistoryParam = vi.spyOn(Router, 'setHistoryParam');
 
     listViewModel.openPreferences(contentState);
 
@@ -160,7 +160,7 @@ describe('ListViewModel', () => {
 
   it('navigates to the meetings deep link when opening meetings', () => {
     const {listViewModel} = createListViewModel();
-    const setHistoryParam = spyOn(Router, 'setHistoryParam');
+    const setHistoryParam = vi.spyOn(Router, 'setHistoryParam');
 
     listViewModel.openMeetingsList();
 
@@ -170,7 +170,7 @@ describe('ListViewModel', () => {
 
   it('does not repeat navigation when opening the active meetings list', () => {
     const {listViewModel} = createListViewModel();
-    const setHistoryParam = spyOn(Router, 'setHistoryParam');
+    const setHistoryParam = vi.spyOn(Router, 'setHistoryParam');
 
     useAppState.setState({listState: ListState.MEETINGS, contentState: ContentState.MEETINGS});
 
@@ -181,8 +181,8 @@ describe('ListViewModel', () => {
 
   it('refreshes the team when opening the account preference', async () => {
     const {fireAndForgetInvoker, listViewModel, teamRepository} = createListViewModel();
-    const setHistoryParam = spyOn(Router, 'setHistoryParam');
-    const switchContent = spyOn(listViewModel.contentViewModel, 'switchContent');
+    const setHistoryParam = vi.spyOn(Router, 'setHistoryParam');
+    const switchContent = vi.spyOn(listViewModel.contentViewModel, 'switchContent');
 
     useAppState.setState({listState: ListState.PREFERENCES, contentState: ContentState.PREFERENCES_ACCOUNT});
 

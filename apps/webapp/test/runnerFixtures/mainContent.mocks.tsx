@@ -17,10 +17,8 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import type {ReactNode} from 'react';
-
-declare const vi: typeof import('vitest').vi;
 
 function createAccountPreferencesMockModule(): Readonly<Record<string, unknown>> {
   return {
@@ -34,7 +32,7 @@ function createAccountPreferencesMockModule(): Readonly<Record<string, unknown>>
 function createAutoAnimateMockModule(): Readonly<Record<string, unknown>> {
   return {
     __esModule: true,
-    useAutoAnimate: fn(),
+    useAutoAnimate: vi.fn(),
   };
 }
 
@@ -49,23 +47,14 @@ function createReactTransitionGroupMockModule(): Readonly<Record<string, unknown
   };
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock(
-    '../../src/script/page/mainContent/panels/preferences/accountPreferences',
-    createAccountPreferencesMockModule,
-  );
-  jest.doMock('@formkit/auto-animate/react', createAutoAnimateMockModule);
-  jest.doMock('react-transition-group', createReactTransitionGroupMockModule);
-} else {
-  vi.doMock('@wireapp/core-crypto', async () => {
-    return import('../../__mocks__/@wireapp/core-crypto');
-  });
-  vi.doMock(
-    '../../src/script/page/mainContent/panels/preferences/accountPreferences',
-    createAccountPreferencesMockModule,
-  );
-  vi.doMock('@formkit/auto-animate/react', createAutoAnimateMockModule);
-  vi.doMock('react-transition-group', createReactTransitionGroupMockModule);
-}
+vi.doMock('@wireapp/core-crypto', async () => {
+  return import('../../__mocks__/@wireapp/core-crypto');
+});
+vi.doMock(
+  '../../src/script/page/mainContent/panels/preferences/accountPreferences',
+  createAccountPreferencesMockModule,
+);
+vi.doMock('@formkit/auto-animate/react', createAutoAnimateMockModule);
+vi.doMock('react-transition-group', createReactTransitionGroupMockModule);
 
 export {};

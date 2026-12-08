@@ -24,6 +24,7 @@ import type {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {translateForTest} from '../../util/test/translateForTest';
 
 import {getScheduleMeetingParticipantPool} from './getScheduleMeetingParticipantPool';
+import {describe, expect, it} from 'vitest';
 
 function createUser(qualifiedId: QualifiedId, name: string): User {
   const user = new User(qualifiedId.id, qualifiedId.domain, translateForTest);

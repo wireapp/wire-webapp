@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, restoreAllMocks, spyOn, type Mocked} from '@vitest/spy';
+import {afterEach, describe, expect, it, type Mocked, vi} from 'vitest';
 
 import {Conversation} from '../../entity/conversation';
 import {User} from '../../entity/user/user';
@@ -42,24 +42,21 @@ function buildRepliesUpdaterMiddleware(): readonly [
   {readonly eventService: Mocked<EventService>},
 ] {
   const eventService = {
-    loadEvent: fn((): never[] => {
+    loadEvent: vi.fn((): never[] => {
       return [];
     }),
-    loadEventsReplyingToMessage: fn(),
-    loadReplacingEvent: fn(),
-    replaceEvent: fn(),
+    loadEventsReplyingToMessage: vi.fn(),
+    loadReplacingEvent: vi.fn(),
+    replaceEvent: vi.fn(),
   } as unknown as Mocked<EventService>;
 
   return [new RepliesUpdaterMiddleware(eventService), {eventService}] as const;
 }
 
 describe('QuotedMessageMiddleware', () => {
-  type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'advanceTimersByTime' | 'useRealTimers'>;
-  const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
   afterEach(() => {
-    testTimerApi.useRealTimers();
-    restoreAllMocks();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   const conversation = new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
@@ -78,10 +75,10 @@ describe('QuotedMessageMiddleware', () => {
 
       const event = createMessageAddEvent({dataOverrides: {replacing_message_id: originalMessage.id}});
 
-      testTimerApi.useFakeTimers();
+      vi.useFakeTimers();
 
       await repliesUpdaterMiddleware.processEvent(event);
-      testTimerApi.advanceTimersByTime(1);
+      vi.advanceTimersByTime(1);
 
       expect(eventService.replaceEvent).toHaveBeenCalledWith(
         expect.objectContaining({data: expect.objectContaining({quote: {message_id: event.id}})}),
@@ -95,9 +92,9 @@ describe('QuotedMessageMiddleware', () => {
         createMessageAddEvent({dataOverrides: {quote: {message_id: originalMessage.id} as any}}),
         createMessageAddEvent({dataOverrides: {quote: {message_id: originalMessage.id} as any}}),
       ] as unknown as EventRecord[];
-      spyOn(eventService, 'loadEvent').mockReturnValue(Promise.resolve(originalMessage));
-      spyOn(eventService, 'loadEventsReplyingToMessage').mockReturnValue(Promise.resolve(replies));
-      spyOn(eventService, 'replaceEvent').mockImplementation(async eventRecord => {
+      vi.spyOn(eventService, 'loadEvent').mockReturnValue(Promise.resolve(originalMessage));
+      vi.spyOn(eventService, 'loadEventsReplyingToMessage').mockReturnValue(Promise.resolve(replies));
+      vi.spyOn(eventService, 'replaceEvent').mockImplementation(async eventRecord => {
         return eventRecord;
       });
 
@@ -141,10 +138,10 @@ describe('QuotedMessageMiddleware', () => {
         dataOverrides: {replacing_message_id: originalMessage.id},
       });
 
-      testTimerApi.useFakeTimers();
+      vi.useFakeTimers();
 
       await repliesUpdaterMiddleware.processEvent(event);
-      testTimerApi.advanceTimersByTime(1);
+      vi.advanceTimersByTime(1);
 
       expect(eventService.replaceEvent).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -166,9 +163,9 @@ describe('QuotedMessageMiddleware', () => {
           dataOverrides: {text: {content: '', quote: {message_id: originalMessage.id} as any}},
         }),
       ] as unknown as EventRecord[];
-      spyOn(eventService, 'loadEvent').mockReturnValue(Promise.resolve(originalMessage));
-      spyOn(eventService, 'loadEventsReplyingToMessage').mockReturnValue(Promise.resolve(replies));
-      spyOn(eventService, 'replaceEvent').mockImplementation(async eventRecord => {
+      vi.spyOn(eventService, 'loadEvent').mockReturnValue(Promise.resolve(originalMessage));
+      vi.spyOn(eventService, 'loadEventsReplyingToMessage').mockReturnValue(Promise.resolve(replies));
+      vi.spyOn(eventService, 'replaceEvent').mockImplementation(async eventRecord => {
         return eventRecord;
       });
 
@@ -212,10 +209,10 @@ describe('QuotedMessageMiddleware', () => {
 
       const event = createMessageAddEvent({dataOverrides: {replacing_message_id: originalMessage.id}});
 
-      testTimerApi.useFakeTimers();
+      vi.useFakeTimers();
 
       await repliesUpdaterMiddleware.processEvent(event);
-      testTimerApi.advanceTimersByTime(1);
+      vi.advanceTimersByTime(1);
 
       // Verify both multipart and regular replies are updated
       expect(eventService.replaceEvent).toHaveBeenCalledWith(

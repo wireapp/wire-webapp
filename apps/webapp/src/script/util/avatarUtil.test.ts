@@ -18,6 +18,7 @@
  */
 
 import {getGroupAvatarColors} from './avatarUtil';
+import {describe, expect, it} from 'vitest';
 describe('AvatarUtil', () => {
   it('should return a valid color array for a given id', () => {
     const id = 'test-id';

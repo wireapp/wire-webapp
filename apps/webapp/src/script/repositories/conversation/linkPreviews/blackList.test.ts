@@ -18,6 +18,7 @@
  */
 
 import {isBlacklisted} from './blackList';
+import {describe, expect, it} from 'vitest';
 
 describe('is_blacklisted', () => {
   it('blacklists youtu.be links', () => {

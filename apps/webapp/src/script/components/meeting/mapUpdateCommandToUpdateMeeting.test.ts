@@ -25,6 +25,7 @@ import {translateForTest} from '../../util/test/translateForTest';
 
 import {mapUpdateCommandToUpdateMeeting} from './mapUpdateCommandToUpdateMeeting';
 import type {UpdateMeetingCommand} from './shared/types/meetingCommandTypes';
+import {describe, expect, it} from 'vitest';
 
 const futureStartDate = new Date('2026-06-23T16:00:00.000Z');
 const futureEndDate = new Date('2026-06-23T17:00:00.000Z');

@@ -20,7 +20,7 @@
 import type {ComponentProps} from 'react';
 
 import {fireEvent, render, screen, type RenderResult} from '@testing-library/react';
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 
 import {
   CELLS_SELF_USER_DRIVE_ROLE,
@@ -75,7 +75,7 @@ function createDefaultProps(): ComponentProps<typeof FileAssetOptions> {
   return {
     name: 'test-document',
     extension: 'pdf',
-    onOpen: fn(),
+    onOpen: vi.fn(),
     src: 'https://example.com/file.pdf',
     id: 'file-id-123',
   };

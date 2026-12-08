@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 
 import {CONVERSATION_TYPE} from '../../../apiClient/conversation/conversation';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
@@ -56,17 +56,17 @@ type ReadReceiptMiddlewareFixture = readonly [ReceiptsMiddleware, ReadReceiptMid
 function buildReadReceiptMiddleware(): ReadReceiptMiddlewareFixture {
   const selfUser = new User(createUuid(), '', translateForTest);
   const eventService: ReadReceiptEventServiceStub = {
-    loadEvents: fn<
-      (...invocationArguments: [conversationId: string, eventIds: string[]]) => Promise<unknown[]>
-    >().mockResolvedValue([]),
-    replaceEvent: fn(),
+    loadEvents: vi
+      .fn<(...invocationArguments: [conversationId: string, eventIds: string[]]) => Promise<unknown[]>>()
+      .mockResolvedValue([]),
+    replaceEvent: vi.fn(),
   };
   const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
   return [
     new ReceiptsMiddleware(
       eventService as unknown as EventService,
-      {getConversationById: fn().mockResolvedValue(undefined)} as unknown as ConversationRepository,
+      {getConversationById: vi.fn().mockResolvedValue(undefined)} as unknown as ConversationRepository,
       selfUser,
       fireAndForgetInvoker,
     ),
@@ -88,7 +88,7 @@ describe('ReceiptsMiddleware', () => {
       conversation.type(type);
       conversation.receiptMode(RECEIPT_MODE.ON);
       const repository = {
-        getConversationById: fn().mockResolvedValue(conversation),
+        getConversationById: vi.fn().mockResolvedValue(conversation),
       } as unknown as ConversationRepository;
       const middleware = new ReceiptsMiddleware(
         {} as any,
@@ -120,9 +120,9 @@ describe('ReceiptsMiddleware', () => {
         const conversation = new Conversation('conversation', 'example.com', protocol, translateForTest);
         conversation.type(type);
         const repository = {
-          getConversationById: fn().mockResolvedValue(conversation),
+          getConversationById: vi.fn().mockResolvedValue(conversation),
         } as unknown as ConversationRepository;
-        const eventService = {loadEvents: fn().mockResolvedValue([])};
+        const eventService = {loadEvents: vi.fn().mockResolvedValue([])};
         const middleware = new ReceiptsMiddleware(
           eventService as unknown as EventService,
           repository,
@@ -145,7 +145,7 @@ describe('ReceiptsMiddleware', () => {
       const conversation = new Conversation('conversation', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
       conversation.type(CONVERSATION_TYPE.ONE_TO_ONE);
       const repository = {
-        getConversationById: fn().mockResolvedValue(conversation),
+        getConversationById: vi.fn().mockResolvedValue(conversation),
       } as unknown as ConversationRepository;
       const middleware = new ReceiptsMiddleware(
         {} as EventService,

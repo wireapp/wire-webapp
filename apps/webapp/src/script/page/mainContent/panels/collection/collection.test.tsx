@@ -17,7 +17,7 @@
  *
  */
 
-import {clearAllMocks, fn, restoreAllMocks, spyOn} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import '../../../../../../test/runnerFixtures/collection.mocks';
 
@@ -54,19 +54,8 @@ import {CONVERSATION_CELLS_STATE} from '../../../../apiClient/conversation/conve
 import {Config} from '../../../../config';
 import {driveOffboardingFeatureToggleName} from '../../../../featureToggles/startupFeatureToggleNames';
 
-type TestTimerApi = Pick<typeof jest, 'useRealTimers' | 'advanceTimersByTime'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 function useFakeSearchTimers(): void {
-  type VitestTimerApi = Pick<typeof import('vitest').vi, 'useFakeTimers'>;
-  const vitestTimers = (globalThis as typeof globalThis & {readonly vi?: VitestTimerApi}).vi;
-  if (vitestTimers !== undefined) {
-    vitestTimers.useFakeTimers({toFake: ['Date', 'setTimeout', 'clearTimeout']});
-    return;
-  }
-
-  jest.useFakeTimers();
+  vi.useFakeTimers({toFake: ['Date', 'setTimeout', 'clearTimeout']});
 }
 
 const createImageMessage = (timestamp: number = Date.now()): ContentMessage => {
@@ -124,15 +113,15 @@ describe('Collection', () => {
   const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
   const messages = [createImageMessage(), createLinkMessage(), createAudioMessage(), createFileMessage()];
   const mockConversationRepository = {
-    getEventsForCategory: fn().mockResolvedValue(messages),
-    searchInConversation: fn().mockResolvedValue({messageEntities: [createLinkMessage()], query: 'term'}),
+    getEventsForCategory: vi.fn().mockResolvedValue(messages),
+    searchInConversation: vi.fn().mockResolvedValue({messageEntities: [createLinkMessage()], query: 'term'}),
   };
   const mockAssetRepository = container.resolve(AssetRepository);
   const mockMessageRepository = {} as MessageRepository;
   const mockSelfUser = new User(createUuid(), '', translateForTest);
 
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
     conversation.cellsState(CONVERSATION_CELLS_STATE.DISABLED);
     mockConversationRepository.getEventsForCategory.mockResolvedValue(messages);
     mockConversationRepository.searchInConversation.mockResolvedValue({
@@ -142,13 +131,13 @@ describe('Collection', () => {
   });
 
   afterEach(() => {
-    testTimerApi.useRealTimers();
-    restoreAllMocks();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it.each([false, true])('shows an existing Shared Drive with offboarding flag %s', async isEnabled => {
     const config = Config.getConfig();
-    spyOn(Config, 'getConfig').mockReturnValue({...config, FEATURE: {...config.FEATURE, ENABLE_CELLS: true}});
+    vi.spyOn(Config, 'getConfig').mockReturnValue({...config, FEATURE: {...config.FEATURE, ENABLE_CELLS: true}});
     conversation.cellsState(CONVERSATION_CELLS_STATE.READY);
     const wrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
@@ -184,7 +173,7 @@ describe('Collection', () => {
 
   it('omits Shared Drive when conversation Cells is disabled', async () => {
     const config = Config.getConfig();
-    spyOn(Config, 'getConfig').mockReturnValue({...config, FEATURE: {...config.FEATURE, ENABLE_CELLS: true}});
+    vi.spyOn(Config, 'getConfig').mockReturnValue({...config, FEATURE: {...config.FEATURE, ENABLE_CELLS: true}});
     const view = render(
       withThemeAndRootContext(
         <Collection
@@ -289,12 +278,12 @@ describe('Collection', () => {
     await act(async () => {
       const input = getByTestId('full-search-header-input');
       fireEvent.change(input, {target: {value: 'term'}});
-      testTimerApi.advanceTimersByTime(499);
+      vi.advanceTimersByTime(499);
     });
     expect(mockConversationRepository.searchInConversation).not.toHaveBeenCalled();
 
     await act(async () => {
-      testTimerApi.advanceTimersByTime(1);
+      vi.advanceTimersByTime(1);
       await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker);
     });
     expect(mockConversationRepository.searchInConversation).toHaveBeenCalledWith(
@@ -344,13 +333,13 @@ describe('FullSearch', () => {
   );
 
   afterEach(() => {
-    testTimerApi.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('calls change immediately with the normalized query and debounces the search provider', async () => {
     useFakeSearchTimers();
-    const change = fn();
-    const searchProvider = fn().mockResolvedValue({
+    const change = vi.fn();
+    const searchProvider = vi.fn().mockResolvedValue({
       messageEntities: [createTextMessage('term result')],
       query: 'term',
     });
@@ -361,14 +350,14 @@ describe('FullSearch', () => {
 
     await act(async () => {
       fireEvent.change(getByTestId('full-search-header-input'), {target: {value: ' term '}});
-      testTimerApi.advanceTimersByTime(499);
+      vi.advanceTimersByTime(499);
     });
 
     expect(change).toHaveBeenCalledWith('term');
     expect(searchProvider).not.toHaveBeenCalled();
 
     await act(async () => {
-      testTimerApi.advanceTimersByTime(1);
+      vi.advanceTimersByTime(1);
     });
 
     expect(searchProvider).toHaveBeenCalledWith('term', expect.any(AbortSignal));
@@ -376,7 +365,7 @@ describe('FullSearch', () => {
 
   it('clears no-results state immediately when the input is cleared', async () => {
     useFakeSearchTimers();
-    const searchProvider = fn().mockResolvedValue({messageEntities: [], query: 'term'});
+    const searchProvider = vi.fn().mockResolvedValue({messageEntities: [], query: 'term'});
 
     const {getByTestId, getByText, queryByText} = render(
       withThemeAndRootContext(<FullSearch searchProvider={searchProvider} />, rootProviderWrapper),
@@ -384,7 +373,7 @@ describe('FullSearch', () => {
 
     await act(async () => {
       fireEvent.change(getByTestId('full-search-header-input'), {target: {value: 'term'}});
-      testTimerApi.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
     });
 
     expect(getByText('fullsearchNoResults')).toBeInTheDocument();
@@ -400,7 +389,7 @@ describe('FullSearch', () => {
     useFakeSearchTimers();
     let resolveFirstSearch: (value: {messageEntities: ContentMessage[]; query: string}) => void = noop;
     let resolveSecondSearch: (value: {messageEntities: ContentMessage[]; query: string}) => void = noop;
-    const searchProvider = fn((query: string) => {
+    const searchProvider = vi.fn((query: string) => {
       if (query === 'term') {
         return new Promise<{messageEntities: ContentMessage[]; query: string}>(resolve => {
           resolveFirstSearch = resolve;
@@ -420,13 +409,13 @@ describe('FullSearch', () => {
     try {
       await act(async () => {
         fireEvent.change(input, {target: {value: 'term'}});
-        testTimerApi.advanceTimersByTime(500);
+        vi.advanceTimersByTime(500);
       });
       expect(searchProvider).toHaveBeenCalledTimes(1);
 
       await act(async () => {
         fireEvent.change(input, {target: {value: 'terms'}});
-        testTimerApi.advanceTimersByTime(500);
+        vi.advanceTimersByTime(500);
       });
       expect(searchProvider).toHaveBeenCalledTimes(2);
       expect(searchProvider).toHaveBeenLastCalledWith('terms', expect.any(AbortSignal));

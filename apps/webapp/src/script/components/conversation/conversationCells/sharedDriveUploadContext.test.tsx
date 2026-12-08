@@ -17,7 +17,7 @@
  *
  */
 
-import {spyOn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import {renderHook} from '@testing-library/react';
 
 import type {SharedDriveUploadController} from './sharedDriveUploadController';
@@ -42,7 +42,7 @@ describe('useSharedDriveUploadController', () => {
   });
 
   it('fails when used outside a provider', () => {
-    const consoleError = spyOn(console, 'error').mockImplementation(() => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {
       return undefined;
     });
 

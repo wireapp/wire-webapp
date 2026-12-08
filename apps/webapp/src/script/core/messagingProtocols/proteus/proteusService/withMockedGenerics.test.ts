@@ -17,7 +17,7 @@
  *
  */
 
-import {spyOn} from '@vitest/spy';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import type {ProteusService} from './proteusService';
 
@@ -34,7 +34,7 @@ import {buildProteusService, cleanupProteusServiceMocks} from './proteusService.
 const prepareProteusService = async (): Promise<ProteusService> => {
   const [proteusService, {apiClient}] = await buildProteusService();
 
-  spyOn(apiClient.api.user, 'postListClients').mockImplementation(() => {
+  vi.spyOn(apiClient.api.user, 'postListClients').mockImplementation(() => {
     return Promise.resolve({
       qualified_user_map: {
         'test-domain': {
@@ -47,7 +47,7 @@ const prepareProteusService = async (): Promise<ProteusService> => {
       },
     });
   });
-  spyOn(apiClient.api.conversation, 'postConversation').mockImplementation(data => {
+  vi.spyOn(apiClient.api.conversation, 'postConversation').mockImplementation(data => {
     return Promise.resolve(data as Conversation);
   });
 
@@ -63,7 +63,7 @@ describe('sendGenericMessage', () => {
     it(`indicates when sending was canceled`, async () => {
       const proteusService = await prepareProteusService();
 
-      spyOn(proteusService['messageService'], 'sendMessage').mockReturnValue(
+      vi.spyOn(proteusService['messageService'], 'sendMessage').mockReturnValue(
         Promise.resolve({time: '', canceled: true} as any),
       );
 

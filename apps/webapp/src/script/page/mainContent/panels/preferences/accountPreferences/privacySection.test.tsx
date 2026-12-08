@@ -19,7 +19,7 @@
 
 import {render, screen} from '@testing-library/react';
 
-import {clearAllMocks, fn, spyOn, type MockInstance} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, type MockInstance, vi} from 'vitest';
 
 import {PropertiesRepository} from '../../../../../repositories/properties/propertiesRepository';
 import {AppLockRepository} from '../../../../../repositories/user/appLockRepository';
@@ -80,7 +80,7 @@ const createMockPropertiesRepository = (): PropertiesRepository => {
 
 const createMockAppLockRepository = (): AppLockRepository => {
   return {
-    setEnabled: fn(),
+    setEnabled: vi.fn(),
   } as unknown as AppLockRepository;
 };
 
@@ -93,18 +93,18 @@ describe('PrivacySection', () => {
   let desktopConfigSpy: MockInstance;
 
   beforeEach(() => {
-    configSpy = spyOn(Config, 'getConfig').mockReturnValue({
+    configSpy = vi.spyOn(Config, 'getConfig').mockReturnValue({
       FEATURE: {
         ENABLE_MDM_CONFIG: false,
       },
     } as unknown as ReturnType<typeof Config.getConfig>);
-    desktopConfigSpy = spyOn(Config, 'getDesktopConfig').mockReturnValue(undefined);
+    desktopConfigSpy = vi.spyOn(Config, 'getDesktopConfig').mockReturnValue(undefined);
   });
 
   afterEach(() => {
     configSpy.mockRestore();
     desktopConfigSpy.mockRestore();
-    clearAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('app lock checkbox', () => {

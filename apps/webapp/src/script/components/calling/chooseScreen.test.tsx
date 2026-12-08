@@ -27,8 +27,7 @@ import {
   type ByRoleMatcher,
   type ByRoleOptions,
 } from '@testing-library/react';
-import {clearAllMocks, fn, restoreAllMocks, spyOn} from '@vitest/spy';
-import type {Mock} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import '../../../../test/runnerFixtures/chooseScreen.mocks';
 import {container} from 'tsyringe';
@@ -101,7 +100,7 @@ describe('ChooseScreen', () => {
     restoreMock: Mock<() => void>;
   };
   const createFocusContext = (): CreateFocusContextResult => {
-    const restore = fn<() => void>();
+    const restore = vi.fn<() => void>();
     return {
       targetDocument: document,
       createFocusRestorationCallback: () => {
@@ -244,23 +243,23 @@ describe('ChooseScreen', () => {
     const focusContext = createFocusContext();
     (captureModalFocusContext as Mock<typeof captureModalFocusContext>).mockReturnValue(focusContext);
 
-    const props = {choose: fn<(screenId: string) => void>()};
+    const props = {choose: vi.fn<(screenId: string) => void>()};
     const renderedComponent = render(<ChooseScreen {...props} />, {wrapper: rootProviderWrapper});
 
     return {props, focusContext, ...renderedComponent};
   };
 
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
 
-    spyOn(window, 'requestAnimationFrame').mockImplementation((cb: FrameRequestCallback) => {
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb: FrameRequestCallback) => {
       cb(0);
       return 0;
     });
   });
 
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('shows the available screens', () => {

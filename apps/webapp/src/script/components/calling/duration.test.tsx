@@ -17,33 +17,31 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {act, render} from '@testing-library/react';
 
 import {Duration} from './duration';
 
-type TestTimerApi = Pick<typeof jest, 'useFakeTimers' | 'useRealTimers' | 'setSystemTime' | 'advanceTimersByTime'>;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 describe('Duration', () => {
   beforeEach(() => {
-    testTimerApi.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
-    return testTimerApi.useRealTimers();
+    return vi.useRealTimers();
   });
 
   it('shows correct timer', async () => {
     const now = Date.now();
     const {getByText, queryByText} = render(<Duration startedAt={now} />);
 
-    testTimerApi.setSystemTime(now);
+    vi.setSystemTime(now);
 
     expect(getByText('00:00')).not.toBe(null);
 
     act(() => {
-      testTimerApi.advanceTimersByTime(1001);
+      vi.advanceTimersByTime(1001);
     });
 
     expect(getByText('00:01')).not.toBe(null);

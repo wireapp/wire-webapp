@@ -22,6 +22,7 @@ import {existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {describe, expect, it} from 'vitest';
 
 const workspaceDirectory = path.resolve(__dirname, '../..');
 const nativeCompilerPath = path.join(workspaceDirectory, 'node_modules/@typescript/native-compiler/bin/tsc');

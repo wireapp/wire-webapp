@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, restoreAllMocks, spyOn, type Mock} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import type {ComponentProps, ReactElement} from 'react';
 
 import {act, cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
@@ -81,14 +81,14 @@ describe('FileAssetComponent', () => {
   const originalRevokeObjectUrlDescriptor = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL');
 
   beforeEach(() => {
-    URL.createObjectURL = fn();
-    URL.revokeObjectURL = fn();
+    URL.createObjectURL = vi.fn();
+    URL.revokeObjectURL = vi.fn();
     (IntersectionObserver as Mock).mockClear();
   });
 
   afterEach(() => {
     cleanup();
-    restoreAllMocks();
+    vi.restoreAllMocks();
 
     if (originalCreateObjectUrlDescriptor === undefined) {
       Reflect.deleteProperty(URL, 'createObjectURL');
@@ -139,7 +139,7 @@ describe('FileAssetComponent', () => {
     ['pending upload', true, false, AssetTransferState.UPLOAD_PENDING],
     ['failed upload', true, false, AssetTransferState.UPLOAD_FAILED],
   ] as const)('does not fetch PDF previews for %s', (_reason, receiving, expired, status) => {
-    const load = spyOn(container.resolve(AssetRepository), 'load');
+    const load = vi.spyOn(container.resolve(AssetRepository), 'load');
     const message = mockContentMessage('report.pdf');
     const asset = message.getFirstAsset() as FileAsset;
     asset.file_type = 'application/pdf';
@@ -177,7 +177,7 @@ describe('FileAssetComponent', () => {
 
   it('does not render or fetch a PDF preview for quoted files', () => {
     const repository = container.resolve(AssetRepository);
-    const load = spyOn(repository, 'load').mockResolvedValue(new Blob());
+    const load = vi.spyOn(repository, 'load').mockResolvedValue(new Blob());
     const previewWrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
         translate: translateForTest,
@@ -220,7 +220,7 @@ describe('FileAssetComponent', () => {
   it('removes the PDF preview and revokes its URL when the message expires', async () => {
     const png = new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])]);
     const repository = container.resolve(AssetRepository);
-    const load = spyOn(repository, 'load').mockResolvedValue(png);
+    const load = vi.spyOn(repository, 'load').mockResolvedValue(png);
     const previewWrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
         translate: translateForTest,
@@ -228,8 +228,8 @@ describe('FileAssetComponent', () => {
         mainViewModel: {content: {repositories: {asset: repository}}} as MainViewModel,
       }),
     );
-    URL.revokeObjectURL = fn();
-    spyOn(URL, 'createObjectURL').mockReturnValue('blob:expiry-preview');
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:expiry-preview');
     const message = mockContentMessage('report.pdf');
     message.status(StatusType.SENT);
     const asset = message.getFirstAsset() as FileAsset;
@@ -304,8 +304,8 @@ describe('FileAssetComponent', () => {
     });
     asset.preview_resource(previewResource);
     let resolveDownload: (blob: Blob | undefined) => void = noop;
-    const download = spyOn(repository, 'downloadFile');
-    const load = spyOn(repository, 'load').mockImplementation(resource => {
+    const download = vi.spyOn(repository, 'downloadFile');
+    const load = vi.spyOn(repository, 'load').mockImplementation(resource => {
       if (resource === previewResource) {
         return Promise.resolve(png);
       }
@@ -316,12 +316,13 @@ describe('FileAssetComponent', () => {
       }
       return Promise.resolve(pdf);
     });
-    const createObjectUrl = spyOn(URL, 'createObjectURL')
+    const createObjectUrl = vi
+      .spyOn(URL, 'createObjectURL')
       .mockReturnValueOnce('blob:thumbnail')
       .mockReturnValueOnce('blob:pdf')
       .mockReturnValue('blob:download');
-    const revokeObjectUrl = spyOn(URL, 'revokeObjectURL').mockImplementation(noop);
-    const anchorClick = spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(noop);
+    const revokeObjectUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(noop);
+    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(noop);
 
     const {unmount} = render(<FileAssetComponent message={message} teamState={teamState} />, {
       wrapper: previewWrapper,
@@ -424,10 +425,10 @@ describe('FileAssetComponent', () => {
         sha256: new Uint8Array(32),
       }),
     );
-    const load = spyOn(repository, 'load').mockImplementation(resource => {
+    const load = vi.spyOn(repository, 'load').mockImplementation(resource => {
       return Promise.resolve(resource.urlData.assetKey === 'preview' ? png : pdf);
     });
-    const download = spyOn(repository, 'downloadFile');
+    const download = vi.spyOn(repository, 'downloadFile');
     render(<FileAssetComponent message={message} teamState={teamState} />, {wrapper: previewWrapper});
 
     const trigger = screen.getByRole('button', {name: 'cells.options.label'});
@@ -488,8 +489,8 @@ describe('FileAssetComponent', () => {
         sha256: new Uint8Array(32),
       }),
     );
-    const load = spyOn(repository, 'load');
-    const download = spyOn(repository, 'downloadFile').mockResolvedValue(undefined);
+    const load = vi.spyOn(repository, 'load');
+    const download = vi.spyOn(repository, 'downloadFile').mockResolvedValue(undefined);
     render(<FileAssetComponent message={message} teamState={teamState} />, {wrapper: previewWrapper});
 
     await user.click(screen.getByRole('button', {name: 'cells.options.label'}));
@@ -507,7 +508,7 @@ describe('FileAssetComponent', () => {
 
   it('keeps file download behavior for PDFs without a preview thumbnail', async () => {
     const repository = container.resolve(AssetRepository);
-    const download = spyOn(repository, 'downloadFile').mockResolvedValue(undefined);
+    const download = vi.spyOn(repository, 'downloadFile').mockResolvedValue(undefined);
     const message = mockContentMessage('older-report.pdf');
     const asset = message.getFirstAsset() as FileAsset;
     asset.file_type = 'application/pdf';

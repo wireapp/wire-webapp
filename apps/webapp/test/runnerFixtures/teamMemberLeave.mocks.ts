@@ -17,26 +17,16 @@
  *
  */
 
-import {fn} from '@vitest/spy';
-
-type VitestMockingApi = typeof import('vitest').vi;
-
-const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: VitestMockingApi}).vi;
+import {vi} from 'vitest';
 
 function createEventMapperMock(): Record<string, unknown> {
   const eventMapperInstance: Record<string, never> = {};
 
   return {
-    EventMapper: fn(function EventMapperForTest(): Record<string, never> {
+    EventMapper: vi.fn(function EventMapperForTest(): Record<string, never> {
       return eventMapperInstance;
     }),
   };
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/repositories/conversation/eventMapper', createEventMapperMock);
-} else if (vitestMockingApi !== undefined) {
-  vitestMockingApi.doMock('../../src/script/repositories/conversation/eventMapper', createEventMapperMock);
-} else {
-  throw new Error('Expected Jest or Vitest to register the EventMapper mock');
-}
+vi.doMock('../../src/script/repositories/conversation/eventMapper', createEventMapperMock);

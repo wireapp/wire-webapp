@@ -17,11 +17,9 @@
  *
  */
 
+import {vi} from 'vitest';
+
 import type {ReactElement} from 'react';
-
-type VitestMockingApi = typeof import('vitest').vi;
-
-const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: VitestMockingApi}).vi;
 
 function renderImagePreviewCard(): ReactElement {
   return <div data-uie-name="image-preview-card" />;
@@ -41,20 +39,9 @@ function createFilePreviewCardMocks(): {
   };
 }
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/components/inputBar/filePreviews/imagePreviewCard/imagePreviewCard', () => {
-    return createFilePreviewCardMocks().imagePreviewCard;
-  });
-  jest.doMock('../../src/script/components/inputBar/filePreviews/filePreviewCard/filePreviewCard', () => {
-    return createFilePreviewCardMocks().filePreviewCard;
-  });
-} else if (vitestMockingApi !== undefined) {
-  vitestMockingApi.doMock('../../src/script/components/inputBar/filePreviews/imagePreviewCard/imagePreviewCard', () => {
-    return createFilePreviewCardMocks().imagePreviewCard;
-  });
-  vitestMockingApi.doMock('../../src/script/components/inputBar/filePreviews/filePreviewCard/filePreviewCard', () => {
-    return createFilePreviewCardMocks().filePreviewCard;
-  });
-} else {
-  throw new Error('Expected Jest or Vitest to register file-preview card mocks');
-}
+vi.doMock('../../src/script/components/inputBar/filePreviews/imagePreviewCard/imagePreviewCard', () => {
+  return createFilePreviewCardMocks().imagePreviewCard;
+});
+vi.doMock('../../src/script/components/inputBar/filePreviews/filePreviewCard/filePreviewCard', () => {
+  return createFilePreviewCardMocks().filePreviewCard;
+});

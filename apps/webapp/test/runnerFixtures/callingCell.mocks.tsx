@@ -18,59 +18,30 @@
  */
 import {useEffect, type ReactNode} from 'react';
 
-import {fn} from '@vitest/spy';
-
-type VitestMockingApi = typeof import('vitest').vi;
-
-const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: VitestMockingApi}).vi;
+import {vi} from 'vitest';
 
 export const mockCallAlertState = {
-  clearShowAlert: fn(),
+  clearShowAlert: vi.fn(),
   showAlert: false,
 };
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/components/calling/useCallAlertState', () => {
-    return {
-      useCallAlertState: fn(() => {
-        return mockCallAlertState;
-      }),
-    };
-  });
+vi.doMock('../../src/script/components/calling/useCallAlertState', () => {
+  return {
+    useCallAlertState: vi.fn(() => {
+      return mockCallAlertState;
+    }),
+  };
+});
 
-  jest.doMock('../../src/script/components/inViewport/inViewport', () => {
-    return {
-      InViewport: ({onVisible, children}: {onVisible: () => void; children: ReactNode}) => {
-        useEffect(() => {
-          onVisible();
-        }, [onVisible]);
+vi.doMock('../../src/script/components/inViewport/inViewport', () => {
+  return {
+    InViewport: ({onVisible, children}: {onVisible: () => void; children: ReactNode}) => {
+      useEffect(() => {
+        onVisible();
+      }, [onVisible]);
 
-        return <div>{children}</div>;
-      },
-      __esModule: true,
-    };
-  });
-} else if (vitestMockingApi !== undefined) {
-  vitestMockingApi.doMock('../../src/script/components/calling/useCallAlertState', () => {
-    return {
-      useCallAlertState: fn(() => {
-        return mockCallAlertState;
-      }),
-    };
-  });
-
-  vitestMockingApi.doMock('../../src/script/components/inViewport/inViewport', () => {
-    return {
-      InViewport: ({onVisible, children}: {onVisible: () => void; children: ReactNode}) => {
-        useEffect(() => {
-          onVisible();
-        }, [onVisible]);
-
-        return <div>{children}</div>;
-      },
-      __esModule: true,
-    };
-  });
-} else {
-  throw new Error('Expected Jest or Vitest to register calling cell mocks');
-}
+      return <div>{children}</div>;
+    },
+    __esModule: true,
+  };
+});

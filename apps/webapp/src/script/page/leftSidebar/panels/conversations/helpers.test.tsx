@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, spyOn} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {CONVERSATION_TYPE} from '../../../../apiClient/conversation/conversation';
 
@@ -100,16 +100,24 @@ function createRecentConversationSearchInput(options: RecentConversationSearchIn
 describe('conversationFilters', () => {
   it('detects mentions, replies, pings, and archived state', () => {
     const mentionsConversation = generateConversation({name: 'Mentions'});
-    spyOn(mentionsConversation, 'unreadState').mockReturnValue({selfMentions: [{}], selfReplies: [], pings: []} as any);
-    spyOn(mentionsConversation, 'is_archived').mockReturnValue(false as any);
+    vi.spyOn(mentionsConversation, 'unreadState').mockReturnValue({
+      selfMentions: [{}],
+      selfReplies: [],
+      pings: [],
+    } as any);
+    vi.spyOn(mentionsConversation, 'is_archived').mockReturnValue(false as any);
 
     const repliesConversation = generateConversation({name: 'Replies'});
-    spyOn(repliesConversation, 'unreadState').mockReturnValue({selfMentions: [], selfReplies: [{}], pings: []} as any);
-    spyOn(repliesConversation, 'is_archived').mockReturnValue(true as any);
+    vi.spyOn(repliesConversation, 'unreadState').mockReturnValue({
+      selfMentions: [],
+      selfReplies: [{}],
+      pings: [],
+    } as any);
+    vi.spyOn(repliesConversation, 'is_archived').mockReturnValue(true as any);
 
     const pingsConversation = generateConversation({name: 'Pings'});
-    spyOn(pingsConversation, 'unreadState').mockReturnValue({selfMentions: [], selfReplies: [], pings: [{}]} as any);
-    spyOn(pingsConversation, 'is_archived').mockReturnValue(false as any);
+    vi.spyOn(pingsConversation, 'unreadState').mockReturnValue({selfMentions: [], selfReplies: [], pings: [{}]} as any);
+    vi.spyOn(pingsConversation, 'is_archived').mockReturnValue(false as any);
 
     expect(conversationFilters.hasMentions(mentionsConversation)).toBe(true);
     expect(conversationFilters.hasReplies(repliesConversation)).toBe(true);
@@ -147,7 +155,7 @@ describe('scrollToConversation', () => {
     const element = document.createElement('div');
     element.className = 'conversation-list-cell';
     element.dataset.uieUid = conversationId;
-    element.getBoundingClientRect = fn(() => {
+    element.getBoundingClientRect = vi.fn(() => {
       return {
         top: -10,
         left: 0,
@@ -155,7 +163,7 @@ describe('scrollToConversation', () => {
         right: 10,
       };
     }) as any;
-    element.scrollIntoView = fn();
+    element.scrollIntoView = vi.fn();
     document.body.appendChild(element);
 
     scrollToConversation(conversationId);
@@ -168,7 +176,7 @@ describe('scrollToConversation', () => {
     const element = document.createElement('div');
     element.className = 'conversation-list-cell';
     element.dataset.uieUid = conversationId;
-    element.getBoundingClientRect = fn(() => {
+    element.getBoundingClientRect = vi.fn(() => {
       return {
         top: 10,
         left: 10,
@@ -176,7 +184,7 @@ describe('scrollToConversation', () => {
         right: 100,
       };
     }) as any;
-    element.scrollIntoView = fn();
+    element.scrollIntoView = vi.fn();
     document.body.appendChild(element);
 
     scrollToConversation(conversationId);
@@ -188,10 +196,10 @@ describe('scrollToConversation', () => {
 describe('getConversationsWithHeadings', () => {
   it('adds people and group headings when filtering recent conversations', () => {
     const directConversation = generateConversation({name: 'Direct'});
-    spyOn(directConversation, 'isGroup').mockReturnValue(false as any);
+    vi.spyOn(directConversation, 'isGroup').mockReturnValue(false as any);
 
     const groupConversation = generateConversation({name: 'Group'});
-    spyOn(groupConversation, 'isGroup').mockReturnValue(true as any);
+    vi.spyOn(groupConversation, 'isGroup').mockReturnValue(true as any);
 
     const result = getConversationsWithHeadings([directConversation, groupConversation], 'group', SidebarTabs.RECENT);
 
@@ -203,7 +211,7 @@ describe('getConversationsWithHeadings', () => {
 
   it('returns the list unchanged when not filtering recent conversations', () => {
     const conversation = generateConversation({name: 'Direct'});
-    spyOn(conversation, 'isGroup').mockReturnValue(false as any);
+    vi.spyOn(conversation, 'isGroup').mockReturnValue(false as any);
 
     const result = getConversationsWithHeadings([conversation], '', SidebarTabs.RECENT);
 
@@ -471,10 +479,10 @@ describe('getTabConversations', () => {
 
   it('should return unread conversations when current tab is UNREAD', () => {
     const unreadConversation = generateConversation({name: 'Unread'});
-    spyOn(unreadConversation, 'hasUnread').mockReturnValue(true as any);
+    vi.spyOn(unreadConversation, 'hasUnread').mockReturnValue(true as any);
 
     const readConversation = generateConversation({name: 'Read'});
-    spyOn(readConversation, 'hasUnread').mockReturnValue(false as any);
+    vi.spyOn(readConversation, 'hasUnread').mockReturnValue(false as any);
 
     const {conversations: filteredConversations, searchInputPlaceholder} = getTabConversations({
       currentTab: SidebarTabs.UNREAD,
@@ -520,10 +528,10 @@ describe('getTabConversations', () => {
 
   it('should return channels that are not archived when current tab is CHANNELS', () => {
     const activeChannel = generateConversation({name: 'Active Channel'});
-    spyOn(activeChannel, 'is_archived').mockReturnValue(false as any);
+    vi.spyOn(activeChannel, 'is_archived').mockReturnValue(false as any);
 
     const archivedChannel = generateConversation({name: 'Archived Channel'});
-    spyOn(archivedChannel, 'is_archived').mockReturnValue(true as any);
+    vi.spyOn(archivedChannel, 'is_archived').mockReturnValue(true as any);
 
     const {conversations: filteredConversations, searchInputPlaceholder} = getTabConversations({
       currentTab: SidebarTabs.CHANNELS,
@@ -546,10 +554,18 @@ describe('getTabConversations', () => {
 
   it('should return conversations with mentions when current tab is MENTIONS', () => {
     const mentionsConversation = generateConversation({name: 'Mentions'});
-    spyOn(mentionsConversation, 'unreadState').mockReturnValue({selfMentions: [{}], selfReplies: [], pings: []} as any);
+    vi.spyOn(mentionsConversation, 'unreadState').mockReturnValue({
+      selfMentions: [{}],
+      selfReplies: [],
+      pings: [],
+    } as any);
 
     const noMentionsConversation = generateConversation({name: 'NoMentions'});
-    spyOn(noMentionsConversation, 'unreadState').mockReturnValue({selfMentions: [], selfReplies: [], pings: []} as any);
+    vi.spyOn(noMentionsConversation, 'unreadState').mockReturnValue({
+      selfMentions: [],
+      selfReplies: [],
+      pings: [],
+    } as any);
 
     const {conversations: filteredConversations, searchInputPlaceholder} = getTabConversations({
       currentTab: SidebarTabs.MENTIONS,
@@ -572,10 +588,18 @@ describe('getTabConversations', () => {
 
   it('should return conversations with replies when current tab is REPLIES', () => {
     const repliesConversation = generateConversation({name: 'Replies'});
-    spyOn(repliesConversation, 'unreadState').mockReturnValue({selfMentions: [], selfReplies: [{}], pings: []} as any);
+    vi.spyOn(repliesConversation, 'unreadState').mockReturnValue({
+      selfMentions: [],
+      selfReplies: [{}],
+      pings: [],
+    } as any);
 
     const noRepliesConversation = generateConversation({name: 'NoReplies'});
-    spyOn(noRepliesConversation, 'unreadState').mockReturnValue({selfMentions: [], selfReplies: [], pings: []} as any);
+    vi.spyOn(noRepliesConversation, 'unreadState').mockReturnValue({
+      selfMentions: [],
+      selfReplies: [],
+      pings: [],
+    } as any);
 
     const {conversations: filteredConversations, searchInputPlaceholder} = getTabConversations({
       currentTab: SidebarTabs.REPLIES,
@@ -598,10 +622,10 @@ describe('getTabConversations', () => {
 
   it('should return conversations with pings when current tab is PINGS', () => {
     const pingsConversation = generateConversation({name: 'Pings'});
-    spyOn(pingsConversation, 'unreadState').mockReturnValue({selfMentions: [], selfReplies: [], pings: [{}]} as any);
+    vi.spyOn(pingsConversation, 'unreadState').mockReturnValue({selfMentions: [], selfReplies: [], pings: [{}]} as any);
 
     const noPingsConversation = generateConversation({name: 'NoPings'});
-    spyOn(noPingsConversation, 'unreadState').mockReturnValue({selfMentions: [], selfReplies: [], pings: []} as any);
+    vi.spyOn(noPingsConversation, 'unreadState').mockReturnValue({selfMentions: [], selfReplies: [], pings: []} as any);
 
     const {conversations: filteredConversations, searchInputPlaceholder} = getTabConversations({
       currentTab: SidebarTabs.PINGS,

@@ -17,7 +17,7 @@
  *
  */
 
-import {clearAllMocks, fn, type Mock, type MockedFunction} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, type Mock, type MockedFunction, vi} from 'vitest';
 
 import '../../../../../../test/runnerFixtures/segmenter.mocks';
 
@@ -63,14 +63,14 @@ describe('segmenter tests', () => {
   });
 
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
     (ImageSegmenter.createFromOptions as Mock).mockReset();
 
     Object.assign(globalThis, {
-      OffscreenCanvas: fn(function createOffscreenCanvas(): OffscreenCanvasForTest {
+      OffscreenCanvas: vi.fn(function createOffscreenCanvas(): OffscreenCanvasForTest {
         return {
-          addEventListener: fn(),
-          removeEventListener: fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
           width: 1,
           height: 1,
         };
@@ -78,7 +78,7 @@ describe('segmenter tests', () => {
     });
 
     Object.assign(globalThis, {
-      WritableStream: fn(function createWritableStream(
+      WritableStream: vi.fn(function createWritableStream(
         sink: UnderlyingSink<VideoFrame>,
         strategy: QueuingStrategy<VideoFrame>,
       ): WritableVideoStreamForTest {
@@ -87,7 +87,9 @@ describe('segmenter tests', () => {
           strategy,
         };
       }),
-      CountQueuingStrategy: fn(function createCountQueuingStrategy(options: QueuingStrategyInit): QueuingStrategyInit {
+      CountQueuingStrategy: vi.fn(function createCountQueuingStrategy(
+        options: QueuingStrategyInit,
+      ): QueuingStrategyInit {
         return options;
       }),
     });
@@ -118,9 +120,9 @@ describe('segmenter tests', () => {
   describe('updateSegmenterOptions', () => {
     it('updates options during runtime and updates the segmenter model', async () => {
       const firstSegmenter = {
-        close: fn(),
-        setOptions: fn(),
-        segmentForVideo: fn(),
+        close: vi.fn(),
+        setOptions: vi.fn(),
+        segmentForVideo: vi.fn(),
       };
 
       (ImageSegmenter.createFromOptions as Mock).mockResolvedValueOnce(firstSegmenter);
@@ -129,15 +131,15 @@ describe('segmenter tests', () => {
         Promise.withResolvers<UnderlyingSink<VideoFrame>>();
 
       const readable = {
-        pipeTo: fn(writer => {
+        pipeTo: vi.fn(writer => {
           resolveWriterSink(writer.sink);
           return Promise.resolve();
         }),
       } as unknown as ReadableStream;
 
       const canvas = {
-        addEventListener: fn(),
-        removeEventListener: fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
       } as unknown as OffscreenCanvas;
 
       const baseOptions: Partial<WorkerProcessVideoTrackOptions> = {
@@ -153,8 +155,8 @@ describe('segmenter tests', () => {
         readable,
         workerOptions: {...defaultWorkerOpts, ...baseOptions},
         fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
-        onMetrics: fn(),
-        onPerformanceSample: fn(),
+        onMetrics: vi.fn(),
+        onPerformanceSample: vi.fn(),
       });
 
       updateSegmenterOptions({
@@ -169,7 +171,7 @@ describe('segmenter tests', () => {
         displayWidth: 640,
         displayHeight: 480,
         timestamp: 1,
-        close: fn(),
+        close: vi.fn(),
       } as unknown as VideoFrame;
 
       const writerSink = await writerSinkPromise;
@@ -186,11 +188,11 @@ describe('segmenter tests', () => {
   it('keeps stream failure details in console text and structured attributes', async () => {
     const error = new Error('Video stream interrupted');
     const readable = {
-      pipeTo: fn().mockRejectedValue(error),
+      pipeTo: vi.fn().mockRejectedValue(error),
     } as unknown as ReadableStream;
     const canvas = {
-      addEventListener: fn(),
-      removeEventListener: fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
     } as unknown as OffscreenCanvas;
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
@@ -204,8 +206,8 @@ describe('segmenter tests', () => {
         wasmBinaryPath: '/mock/vision_wasm_internal.wasm',
       },
       fireAndForgetInvoker,
-      onMetrics: fn(),
-      onPerformanceSample: fn(),
+      onMetrics: vi.fn(),
+      onPerformanceSample: vi.fn(),
     });
 
     const loggerCreation = (getSafeLogger as MockedFunction<typeof getSafeLogger>).mock.results[0];
@@ -225,14 +227,14 @@ describe('segmenter tests', () => {
       const listeners = new Map<string, EventListener>();
 
       const canvas = {
-        addEventListener: fn((eventName: string, listener: EventListener) => {
+        addEventListener: vi.fn((eventName: string, listener: EventListener) => {
           listeners.set(eventName, listener);
         }),
-        removeEventListener: fn(),
+        removeEventListener: vi.fn(),
       } as unknown as OffscreenCanvas;
 
       const readable = {
-        pipeTo: fn().mockResolvedValue(undefined),
+        pipeTo: vi.fn().mockResolvedValue(undefined),
       } as unknown as ReadableStream;
       const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
@@ -248,8 +250,8 @@ describe('segmenter tests', () => {
           wasmBinaryPath: '/mock/vision_wasm_internal.wasm',
         },
         fireAndForgetInvoker,
-        onMetrics: fn(),
-        onPerformanceSample: fn(),
+        onMetrics: vi.fn(),
+        onPerformanceSample: vi.fn(),
       });
 
       const {WebGLRenderer} = await import('./renderer');
@@ -258,7 +260,7 @@ describe('segmenter tests', () => {
       const firstRenderer = (WebGLRenderer as unknown as Mock).mock.results[0].value;
 
       const lostEvent = {
-        preventDefault: fn(),
+        preventDefault: vi.fn(),
       } as unknown as Event;
 
       listeners.get('webglcontextlost')?.(lostEvent);
@@ -287,23 +289,25 @@ describe('segmenter tests', () => {
 
   describe('runSegmenter restart queue', () => {
     beforeEach(() => {
-      clearAllMocks();
+      vi.clearAllMocks();
 
       Object.assign(globalThis, {
-        OffscreenCanvas: fn(function createOffscreenCanvas(): OffscreenCanvasForTest {
+        OffscreenCanvas: vi.fn(function createOffscreenCanvas(): OffscreenCanvasForTest {
           return {
-            addEventListener: fn(),
-            removeEventListener: fn(),
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
             width: 1,
             height: 1,
           };
         }),
-        WritableStream: fn(function createWritableStream(sink: UnderlyingSink<VideoFrame>): WritableVideoStreamForTest {
+        WritableStream: vi.fn(function createWritableStream(
+          sink: UnderlyingSink<VideoFrame>,
+        ): WritableVideoStreamForTest {
           return {
             sink,
           };
         }),
-        CountQueuingStrategy: fn(function createCountQueuingStrategy(
+        CountQueuingStrategy: vi.fn(function createCountQueuingStrategy(
           options: QueuingStrategyInit,
         ): QueuingStrategyInit {
           return options;
@@ -315,21 +319,21 @@ describe('segmenter tests', () => {
       const listeners = new Map<string, EventListener>();
 
       const firstSegmenter = {
-        close: fn(),
-        setOptions: fn(),
-        segmentForVideo: fn(),
+        close: vi.fn(),
+        setOptions: vi.fn(),
+        segmentForVideo: vi.fn(),
       };
 
       const secondSegmenter = {
-        close: fn(),
-        setOptions: fn(),
-        segmentForVideo: fn(),
+        close: vi.fn(),
+        setOptions: vi.fn(),
+        segmentForVideo: vi.fn(),
       };
 
       const thirdSegmenter = {
-        close: fn(),
-        setOptions: fn(),
-        segmentForVideo: fn(),
+        close: vi.fn(),
+        setOptions: vi.fn(),
+        segmentForVideo: vi.fn(),
       };
 
       const {promise: secondSegmenterPromise, resolve: resolveSecondSegmenter} =
@@ -347,14 +351,14 @@ describe('segmenter tests', () => {
         .mockResolvedValueOnce(thirdSegmenter);
 
       const canvas = {
-        addEventListener: fn((eventName: string, listener: EventListener) => {
+        addEventListener: vi.fn((eventName: string, listener: EventListener) => {
           listeners.set(eventName, listener);
         }),
-        removeEventListener: fn(),
+        removeEventListener: vi.fn(),
       } as unknown as OffscreenCanvas;
 
       const readable = {
-        pipeTo: fn().mockResolvedValue(undefined),
+        pipeTo: vi.fn().mockResolvedValue(undefined),
       } as unknown as ReadableStream;
 
       await runSegmenter({
@@ -369,12 +373,12 @@ describe('segmenter tests', () => {
           wasmBinaryPath: '/mock/vision_wasm_internal.wasm',
         },
         fireAndForgetInvoker,
-        onMetrics: fn(),
-        onPerformanceSample: fn(),
+        onMetrics: vi.fn(),
+        onPerformanceSample: vi.fn(),
       });
 
       const lostEvent = {
-        preventDefault: fn(),
+        preventDefault: vi.fn(),
       } as unknown as Event;
 
       listeners.get('webglcontextlost')?.(lostEvent);
@@ -413,9 +417,9 @@ describe('segmenter tests', () => {
   describe('runSegmenter rendering', () => {
     it('renders the original frame when background effects are disabled', async () => {
       const segmenter = {
-        close: fn(),
-        setOptions: fn(),
-        segmentForVideo: fn(),
+        close: vi.fn(),
+        setOptions: vi.fn(),
+        segmentForVideo: vi.fn(),
       };
 
       (ImageSegmenter.createFromOptions as Mock).mockResolvedValueOnce(segmenter);
@@ -424,15 +428,15 @@ describe('segmenter tests', () => {
         Promise.withResolvers<UnderlyingSink<VideoFrame>>();
 
       const readable = {
-        pipeTo: fn(writer => {
+        pipeTo: vi.fn(writer => {
           resolveWriterSink(writer.sink);
           return Promise.resolve();
         }),
       } as unknown as ReadableStream;
 
       const canvas = {
-        addEventListener: fn(),
-        removeEventListener: fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
       } as unknown as OffscreenCanvas;
 
       await runSegmenter({
@@ -447,8 +451,8 @@ describe('segmenter tests', () => {
           wasmBinaryPath: '/mock/vision_wasm_internal.wasm',
         },
         fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
-        onMetrics: fn(),
-        onPerformanceSample: fn(),
+        onMetrics: vi.fn(),
+        onPerformanceSample: vi.fn(),
       });
 
       const frame = {
@@ -457,7 +461,7 @@ describe('segmenter tests', () => {
         displayWidth: 640,
         displayHeight: 480,
         timestamp: 1,
-        close: fn(),
+        close: vi.fn(),
       } as unknown as VideoFrame;
 
       const writerSink = await writerSinkPromise;
@@ -479,23 +483,23 @@ describe('segmenter tests', () => {
       const confidenceTexture = {} as WebGLTexture;
 
       const categoryMask = {
-        getAsWebGLTexture: fn(() => {
+        getAsWebGLTexture: vi.fn(() => {
           return categoryTexture;
         }),
-        close: fn(),
+        close: vi.fn(),
       };
 
       const confidenceMask = {
-        getAsWebGLTexture: fn(() => {
+        getAsWebGLTexture: vi.fn(() => {
           return confidenceTexture;
         }),
-        close: fn(),
+        close: vi.fn(),
       };
 
       const segmenter = {
-        close: fn(),
-        setOptions: fn(),
-        segmentForVideo: fn(
+        close: vi.fn(),
+        setOptions: vi.fn(),
+        segmentForVideo: vi.fn(
           (
             _source: VideoFrame,
             _timestamp: number,
@@ -515,15 +519,15 @@ describe('segmenter tests', () => {
         Promise.withResolvers<UnderlyingSink<VideoFrame>>();
 
       const readable = {
-        pipeTo: fn(writer => {
+        pipeTo: vi.fn(writer => {
           resolveWriterSink(writer.sink);
           return Promise.resolve();
         }),
       } as unknown as ReadableStream;
 
       const canvas = {
-        addEventListener: fn(),
-        removeEventListener: fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
       } as unknown as OffscreenCanvas;
 
       const options: Partial<WorkerProcessVideoTrackOptions> = {
@@ -540,8 +544,8 @@ describe('segmenter tests', () => {
         readable,
         workerOptions: {...defaultWorkerOpts, ...options},
         fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
-        onMetrics: fn(),
-        onPerformanceSample: fn(),
+        onMetrics: vi.fn(),
+        onPerformanceSample: vi.fn(),
       });
 
       const frame = {
@@ -550,7 +554,7 @@ describe('segmenter tests', () => {
         displayWidth: 640,
         displayHeight: 480,
         timestamp: 1,
-        close: fn(),
+        close: vi.fn(),
       } as unknown as VideoFrame;
 
       const writerSink = await writerSinkPromise;
@@ -585,15 +589,15 @@ describe('segmenter tests', () => {
       'uses the expected segmentation interval when enhanced performance is $enhancePerformance',
       async ({enhancePerformance, expectedSegmentCalls, expectedPreviousMaskCalls}) => {
         const mask = {
-          getAsWebGLTexture: fn(() => {
+          getAsWebGLTexture: vi.fn(() => {
             return {} as WebGLTexture;
           }),
-          close: fn(),
+          close: vi.fn(),
         };
         const segmenter = {
-          close: fn(),
-          setOptions: fn(),
-          segmentForVideo: fn(
+          close: vi.fn(),
+          setOptions: vi.fn(),
+          segmentForVideo: vi.fn(
             (
               _source: VideoFrame,
               _timestamp: number,
@@ -609,14 +613,14 @@ describe('segmenter tests', () => {
         const {promise: writerSinkPromise, resolve: resolveWriterSink} =
           Promise.withResolvers<UnderlyingSink<VideoFrame>>();
         const readable = {
-          pipeTo: fn((writer: {sink: UnderlyingSink<VideoFrame>}) => {
+          pipeTo: vi.fn((writer: {sink: UnderlyingSink<VideoFrame>}) => {
             resolveWriterSink(writer.sink);
             return Promise.resolve();
           }),
         } as unknown as ReadableStream;
         const canvas = {
-          addEventListener: fn(),
-          removeEventListener: fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
         } as unknown as OffscreenCanvas;
 
         const options: WorkerProcessVideoTrackOptions = {
@@ -634,8 +638,8 @@ describe('segmenter tests', () => {
           readable,
           workerOptions: options,
           fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
-          onMetrics: fn(),
-          onPerformanceSample: fn(),
+          onMetrics: vi.fn(),
+          onPerformanceSample: vi.fn(),
         });
 
         const createFrame = (timestamp: number): VideoFrame => {
@@ -645,7 +649,7 @@ describe('segmenter tests', () => {
             displayWidth: 640,
             displayHeight: 480,
             timestamp,
-            close: fn(),
+            close: vi.fn(),
           } as unknown as VideoFrame;
         };
 
@@ -663,9 +667,9 @@ describe('segmenter tests', () => {
 
     it('falls back to passthrough when the first segmentation result has no masks', async () => {
       const segmenter = {
-        close: fn(),
-        setOptions: fn(),
-        segmentForVideo: fn(
+        close: vi.fn(),
+        setOptions: vi.fn(),
+        segmentForVideo: vi.fn(
           (
             _source: VideoFrame,
             _timestamp: number,
@@ -685,15 +689,15 @@ describe('segmenter tests', () => {
         Promise.withResolvers<UnderlyingSink<VideoFrame>>();
 
       const readable = {
-        pipeTo: fn(writer => {
+        pipeTo: vi.fn(writer => {
           resolveWriterSink(writer.sink);
           return Promise.resolve();
         }),
       } as unknown as ReadableStream;
 
       const canvas = {
-        addEventListener: fn(),
-        removeEventListener: fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
       } as unknown as OffscreenCanvas;
 
       await runSegmenter({
@@ -709,8 +713,8 @@ describe('segmenter tests', () => {
           wasmBinaryPath: '/mock/vision_wasm_internal.wasm',
         },
         fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
-        onMetrics: fn(),
-        onPerformanceSample: fn(),
+        onMetrics: vi.fn(),
+        onPerformanceSample: vi.fn(),
       });
 
       const frame = {
@@ -719,7 +723,7 @@ describe('segmenter tests', () => {
         displayWidth: 640,
         displayHeight: 480,
         timestamp: 1,
-        close: fn(),
+        close: vi.fn(),
       } as unknown as VideoFrame;
 
       const writerSink = await writerSinkPromise;

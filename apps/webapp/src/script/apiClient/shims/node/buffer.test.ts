@@ -18,6 +18,7 @@
  */
 
 import {bufferToString, concatToBuffer} from './buffer';
+import {describe, expect, it} from 'vitest';
 
 describe('"bufferToString"', () => {
   it('converts an ArrayBuffer to a string', () => {

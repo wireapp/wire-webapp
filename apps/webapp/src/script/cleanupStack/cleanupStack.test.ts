@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import {createCleanupStack} from './cleanupStack';
 
 describe('createCleanupStack', function () {
@@ -42,7 +42,7 @@ describe('createCleanupStack', function () {
 
   it('is idempotent when run multiple times', function () {
     const cleanupStack = createCleanupStack();
-    const cleanup = fn();
+    const cleanup = vi.fn();
 
     cleanupStack.addCleanup(cleanup);
     cleanupStack.runAllCleanups();
@@ -52,7 +52,7 @@ describe('createCleanupStack', function () {
   });
 
   it('swallows cleanup errors and still runs all cleanups', function () {
-    const onCleanupError = fn();
+    const onCleanupError = vi.fn();
     const cleanupStack = createCleanupStack({onCleanupError});
     const executionOrder: string[] = [];
 

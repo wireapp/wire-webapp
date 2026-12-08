@@ -16,18 +16,10 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
-type VitestMockingApi = typeof import('vitest').vi;
 
-const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: VitestMockingApi}).vi;
+import {vi} from 'vitest';
 
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/config');
-  jest.doMock('../../src/script/util/uuid');
-} else if (vitestMockingApi !== undefined) {
-  vitestMockingApi.doMock('../../src/script/config');
-  vitestMockingApi.doMock('../../src/script/util/uuid');
-} else {
-  throw new Error('Expected Jest or Vitest to register test module mocks');
-}
+vi.doMock('../../src/script/config');
+vi.doMock('../../src/script/util/uuid');
 
 export {};

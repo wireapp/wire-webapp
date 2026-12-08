@@ -17,7 +17,7 @@
  *
  */
 
-import {restoreAllMocks, spyOn} from '@vitest/spy';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {Configuration, Config} from '../../config';
 
@@ -26,11 +26,11 @@ import {MediaParser} from './mediaParser';
 
 describe('MediaEmbeds', () => {
   afterEach(() => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   function configureMediaEmbeds(isEnabled: boolean): void {
-    spyOn(Config, 'getConfig').mockReturnValue({
+    vi.spyOn(Config, 'getConfig').mockReturnValue({
       FEATURE: {ENABLE_MEDIA_EMBEDS: isEnabled},
     } as unknown as Configuration);
   }

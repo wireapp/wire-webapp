@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 
@@ -399,7 +399,7 @@ describe('createMeetingNotificationEventHandlers', () => {
         dismissedMeetings.push({meetingId: dismissedMeetingId, kinds});
         dismissNotificationsFromList(notifications, dismissedMeetingId, kinds);
       },
-      logger: {warn: fn()},
+      logger: {warn: vi.fn()},
     });
 
     onMeetingCancelled(meetingId);

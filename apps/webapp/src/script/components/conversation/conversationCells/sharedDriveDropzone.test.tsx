@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, type Mock} from '@vitest/spy';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import {toBeInTheDocument, toHaveAttribute} from '@testing-library/jest-dom/matchers';
 import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 
@@ -58,8 +58,8 @@ const renderDropzone = ({
   isEnabled = true,
   isFileDropAllowed = true,
   onDragStateReset,
-  onDropFiles = fn(),
-  onDropReadError = fn(),
+  onDropFiles = vi.fn(),
+  onDropReadError = vi.fn(),
 }: {
   isEnabled?: boolean;
   isFileDropAllowed?: boolean;
@@ -109,7 +109,7 @@ describe('SharedDriveDropzone', () => {
 
   it('dispatches dropped files without using the conversation attachment composer', async () => {
     const file = new File(['content'], 'document.txt', {type: 'text/plain'});
-    const onDropFiles = fn();
+    const onDropFiles = vi.fn();
     const {dropzone} = renderDropzone({onDropFiles});
 
     fireEvent.drop(dropzone, {dataTransfer: createDataTransfer([file])});
@@ -125,7 +125,7 @@ describe('SharedDriveDropzone', () => {
       new File(['second'], 'second.png', {type: 'image/png'}),
       new File(['third'], 'third.pdf', {type: 'application/pdf'}),
     ];
-    const onDropFiles = fn();
+    const onDropFiles = vi.fn();
     const {dropzone} = renderDropzone({onDropFiles});
 
     fireEvent.drop(dropzone, {dataTransfer: createDataTransfer(files)});
@@ -137,8 +137,8 @@ describe('SharedDriveDropzone', () => {
   });
 
   it('reports folder discovery failure without dispatching a partial upload', async () => {
-    const onDropFiles = fn();
-    const onDropReadError = fn();
+    const onDropFiles = vi.fn();
+    const onDropReadError = vi.fn();
     const {dropzone} = renderDropzone({onDropFiles, onDropReadError});
     const failedDirectory = {
       isDirectory: true,
@@ -184,7 +184,7 @@ describe('SharedDriveDropzone', () => {
   });
 
   it('clears the overlay when the file is released outside the dropzone', () => {
-    const onDragStateReset = fn();
+    const onDragStateReset = vi.fn();
     const {dropzone} = renderDropzone({onDragStateReset});
 
     fireEvent.dragEnter(dropzone, {dataTransfer: createDataTransfer([])});
@@ -208,7 +208,7 @@ describe('SharedDriveDropzone', () => {
 
   it('does not dispatch dropped files while direct upload is disabled', () => {
     const file = new File(['content'], 'document.txt', {type: 'text/plain'});
-    const onDropFiles = fn();
+    const onDropFiles = vi.fn();
     const {dropzone} = renderDropzone({isEnabled: false, onDropFiles});
 
     fireEvent.drop(dropzone, {dataTransfer: createDataTransfer([file])});
@@ -230,7 +230,7 @@ describe('SharedDriveDropzone', () => {
 
   it('does not dispatch dropped files for viewers', () => {
     const file = new File(['content'], 'document.txt', {type: 'text/plain'});
-    const onDropFiles = fn();
+    const onDropFiles = vi.fn();
     const {dropzone} = renderDropzone({isFileDropAllowed: false, onDropFiles});
 
     fireEvent.drop(dropzone, {dataTransfer: createDataTransfer([file])});

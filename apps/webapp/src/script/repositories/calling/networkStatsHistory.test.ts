@@ -1,6 +1,6 @@
 import {createDeterministicClock, type DeterministicClock} from '@enormora/clock/deterministic-clock';
 
-import {fn} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {NetworkStatsHistory, NETWORK_STATS_HISTORY_WINDOW_MS} from './networkStatsHistory';
 import type {ParticipantNetworkSample} from './networkStats.types';
@@ -8,19 +8,12 @@ import {Participant} from './participant';
 import {User} from '../entity/user/user';
 import {translateForTest} from '../../util/test/translateForTest';
 
-type TestTimerApi = Pick<
-  typeof jest,
-  'useFakeTimers' | 'setSystemTime' | 'useRealTimers' | 'getTimerCount' | 'advanceTimersByTime'
->;
-
-const testTimerApi = (globalThis as typeof globalThis & {readonly vi?: TestTimerApi}).vi ?? jest;
-
 const sample = (receivedAt = Date.now()): ParticipantNetworkSample => {
   return {receivedAt, quality: 1, rttMs: 20, audio: [], video: []};
 };
 
 describe('call-local network statistics history', () => {
-  const onExpiry = fn<(...invocationArguments: []) => void>();
+  const onExpiry = vi.fn<(...invocationArguments: []) => void>();
   let clock: DeterministicClock;
   let history: NetworkStatsHistory;
   beforeEach(() => {
@@ -69,11 +62,11 @@ describe('call-local network statistics history', () => {
 
 describe('participant network statistics cleanup', () => {
   beforeEach(() => {
-    testTimerApi.useFakeTimers();
-    testTimerApi.setSystemTime(1000000);
+    vi.useFakeTimers();
+    vi.setSystemTime(1000000);
   });
   afterEach(() => {
-    testTimerApi.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('clears samples and the expiry timer at call cleanup', () => {
@@ -84,13 +77,13 @@ describe('participant network statistics cleanup', () => {
     participant.releaseMediaStream(true);
     expect(participant.networkStatsHistory()).toEqual([]);
     expect(participant.networkStats()).toBeUndefined();
-    expect(testTimerApi.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('expires the latest snapshot as well as history when AVS stops delivering samples', () => {
     const participant = new Participant(new User('self', 'example.com', translateForTest), 'client');
     participant.recordNetworkStats(sample(), 10);
-    testTimerApi.advanceTimersByTime(NETWORK_STATS_HISTORY_WINDOW_MS);
+    vi.advanceTimersByTime(NETWORK_STATS_HISTORY_WINDOW_MS);
     expect(participant.networkStats()).toBeUndefined();
     expect(participant.networkStatsHistory()).toEqual([]);
     participant.clearNetworkStats();

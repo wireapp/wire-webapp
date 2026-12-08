@@ -16,24 +16,10 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 
-type VitestMockingApi = typeof import('vitest').vi;
-
-const vitestMockingApi = (globalThis as typeof globalThis & {readonly vi?: VitestMockingApi}).vi;
-
-if (typeof jest !== 'undefined') {
-  jest.doMock('../../src/script/util/modalFocusUtil', () => {
-    return {
-      captureModalFocusContext: fn(),
-    };
-  });
-} else if (vitestMockingApi !== undefined) {
-  vitestMockingApi.doMock('../../src/script/util/modalFocusUtil', () => {
-    return {
-      captureModalFocusContext: fn(),
-    };
-  });
-} else {
-  throw new Error('Expected Jest or Vitest to register choose-screen mocks');
-}
+vi.doMock('../../src/script/util/modalFocusUtil', () => {
+  return {
+    captureModalFocusContext: vi.fn(),
+  };
+});

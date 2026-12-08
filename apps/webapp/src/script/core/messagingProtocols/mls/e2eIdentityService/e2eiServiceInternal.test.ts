@@ -17,8 +17,7 @@
  *
  */
 
-import {fn, restoreAllMocks, spyOn} from '@vitest/spy';
-import type {Mock, Mocked} from '@vitest/spy';
+import {afterEach, describe, expect, it, type Mock, type Mocked, vi} from 'vitest';
 
 import {
   ConversationId,
@@ -63,8 +62,8 @@ type MockAcquisition = {
 
 const createAcquisition = (): MockAcquisition => {
   return {
-    finalize: fn(),
-    uniffiDestroy: fn(),
+    finalize: vi.fn(),
+    uniffiDestroy: vi.fn(),
   };
 };
 
@@ -73,7 +72,7 @@ const noConversations = async (): Promise<{group_id: string}[]> => {
 };
 
 const createCredentialRef = (earliestValidity: bigint): CredentialRef => {
-  return {earliestValidity: fn().mockReturnValue(earliestValidity)} as unknown as CredentialRef;
+  return {earliestValidity: vi.fn().mockReturnValue(earliestValidity)} as unknown as CredentialRef;
 };
 
 type InternalServiceTestSetup = {
@@ -86,21 +85,21 @@ type InternalServiceTestSetup = {
 
 async function buildService(dbName: string): Promise<InternalServiceTestSetup> {
   const context = {
-    addCredential: fn(),
-    conversationExists: fn(),
-    generateKeyPackage: fn(),
-    getKeyPackages: fn().mockResolvedValue([]),
-    removeKeyPackage: fn(),
-    removeKeyPackagesFor: fn(),
-    setConversationCredential: fn(),
+    addCredential: vi.fn(),
+    conversationExists: vi.fn(),
+    generateKeyPackage: vi.fn(),
+    getKeyPackages: vi.fn().mockResolvedValue([]),
+    removeKeyPackage: vi.fn(),
+    removeKeyPackagesFor: vi.fn(),
+    setConversationCredential: vi.fn(),
   } as unknown as Mocked<CoreCryptoContext>;
 
   const pkiEnvironment = {} as PkiEnvironment;
 
   const coreCrypto = {
-    findCredentials: fn().mockResolvedValue([]),
-    getPkiEnvironment: fn().mockResolvedValue(pkiEnvironment),
-    transaction: fn(async (callback: (cx: CoreCryptoContext) => Promise<unknown>) => {
+    findCredentials: vi.fn().mockResolvedValue([]),
+    getPkiEnvironment: vi.fn().mockResolvedValue(pkiEnvironment),
+    transaction: vi.fn(async (callback: (cx: CoreCryptoContext) => Promise<unknown>) => {
       return callback(context);
     }),
   } as unknown as Mocked<CoreCrypto>;
@@ -123,7 +122,7 @@ async function storePendingSnapshot(db: CoreDatabase, snapshot: Uint8Array<Array
 
 describe('E2EIServiceInternal', () => {
   afterEach(async () => {
-    restoreAllMocks();
+    vi.restoreAllMocks();
 
     const databasesToDelete = new Map<string, CoreDatabase>();
     openedCoreDatabases.forEach(database => {
@@ -156,10 +155,10 @@ describe('E2EIServiceInternal', () => {
       const credential = {} as Credential;
       const credentialRef = {} as CredentialRef;
       acquisition.finalize.mockResolvedValue(credential);
-      const fromBytes = spyOn(X509CredentialAcquisition, 'fromBytes').mockReturnValue(
-        acquisition as unknown as X509CredentialAcquisition,
-      );
-      const newFromCredentialRef = spyOn(X509CredentialAcquisition, 'newFromCredentialRef');
+      const fromBytes = vi
+        .spyOn(X509CredentialAcquisition, 'fromBytes')
+        .mockReturnValue(acquisition as unknown as X509CredentialAcquisition);
+      const newFromCredentialRef = vi.spyOn(X509CredentialAcquisition, 'newFromCredentialRef');
 
       context.addCredential.mockResolvedValue(credentialRef);
       context.generateKeyPackage.mockImplementation(async () => {
@@ -188,7 +187,7 @@ describe('E2EIServiceInternal', () => {
       const credentialRef = {} as CredentialRef;
       const acquisition = createAcquisition();
       acquisition.finalize.mockResolvedValue({} as Credential);
-      spyOn(X509CredentialAcquisition, 'fromBytes').mockReturnValue(
+      vi.spyOn(X509CredentialAcquisition, 'fromBytes').mockReturnValue(
         acquisition as unknown as X509CredentialAcquisition,
       );
 
@@ -229,7 +228,7 @@ describe('E2EIServiceInternal', () => {
       const credentialRef = {} as CredentialRef;
       const acquisition = createAcquisition();
       acquisition.finalize.mockResolvedValue({} as Credential);
-      spyOn(X509CredentialAcquisition, 'fromBytes').mockReturnValue(
+      vi.spyOn(X509CredentialAcquisition, 'fromBytes').mockReturnValue(
         acquisition as unknown as X509CredentialAcquisition,
       );
 
@@ -282,10 +281,12 @@ describe('E2EIServiceInternal', () => {
 
       const acquisition = createAcquisition();
       acquisition.finalize.mockResolvedValue({} as Credential);
-      const fromBytes = spyOn(X509CredentialAcquisition, 'fromBytes');
-      const newFromCredentialRef = spyOn(X509CredentialAcquisition, 'newFromCredentialRef').mockResolvedValue(
-        acquisition as unknown as Awaited<ReturnType<typeof X509CredentialAcquisition.newFromCredentialRef>>,
-      );
+      const fromBytes = vi.spyOn(X509CredentialAcquisition, 'fromBytes');
+      const newFromCredentialRef = vi
+        .spyOn(X509CredentialAcquisition, 'newFromCredentialRef')
+        .mockResolvedValue(
+          acquisition as unknown as Awaited<ReturnType<typeof X509CredentialAcquisition.newFromCredentialRef>>,
+        );
       const credentialRef = {} as CredentialRef;
       context.addCredential.mockResolvedValue(credentialRef);
       context.generateKeyPackage.mockResolvedValue({
@@ -323,7 +324,7 @@ describe('E2EIServiceInternal', () => {
 
       const acquisition = createAcquisition();
       acquisition.finalize.mockResolvedValue({} as Credential);
-      spyOn(X509CredentialAcquisition, 'newFromCredentialRef').mockResolvedValue(
+      vi.spyOn(X509CredentialAcquisition, 'newFromCredentialRef').mockResolvedValue(
         acquisition as unknown as Awaited<ReturnType<typeof X509CredentialAcquisition.newFromCredentialRef>>,
       );
       const newCredentialRef = createCredentialRef(500n);
