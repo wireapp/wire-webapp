@@ -320,6 +320,9 @@ const webappLegacyApplicationTestFiles = [
   'apps/webapp/src/script/repositories/connection/connectionRepository.test.ts',
   'apps/webapp/src/script/repositories/permission/permissionHandlers.test.ts',
   'apps/webapp/src/script/viewModel/callingViewModel.test.ts',
+  'apps/webapp/src/script/auth/page/entropyContainer.test.tsx',
+  'apps/webapp/src/script/auth/page/index.test.tsx',
+  'apps/webapp/src/script/auth/util/trackingUtil.test.ts',
 ];
 
 export default defineConfig({

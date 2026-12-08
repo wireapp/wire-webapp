@@ -17,7 +17,11 @@
  *
  */
 
+import '../../../../test/helper/moduleMocks/index.mocks';
+
 import {act, waitFor} from '@testing-library/react';
+import {clearAllMocks, fn, restoreAllMocks, spyOn} from '@vitest/spy';
+import type {Mock} from '@vitest/spy';
 import {Navigate} from 'react-router';
 import {Maybe, task} from 'true-myth';
 import {container} from 'tsyringe';
@@ -28,6 +32,7 @@ import {Core} from '../../service/coreSingleton';
 import {Index} from './index';
 
 import {Config} from '../../config';
+import type {Configuration} from '../../config';
 import {initialRootState} from '../module/reducer';
 import {initialAuthState} from '../module/reducer/authReducer';
 import {ROUTE} from '../route';
@@ -41,26 +46,40 @@ import {
 } from '../../page/testSupport/rootContextTestSupport';
 import {translateForTest} from '../../util/test/translateForTest';
 
-jest.mock('react-router', () => {
+type ConfigurationOverrides = Omit<Partial<Configuration>, 'FEATURE'> & {
+  readonly FEATURE: Partial<Configuration['FEATURE']>;
+};
+
+function createConfiguration(options: ConfigurationOverrides): Configuration {
+  const defaultConfiguration = Config.getConfig();
+
   return {
-    ...jest.requireActual('react-router'),
-    Navigate: jest.fn().mockImplementation(),
+    ...defaultConfiguration,
+    ...options,
+    FEATURE: {...defaultConfiguration.FEATURE, ...options.FEATURE},
   };
-});
+}
 
 describe('when visiting the index page', () => {
-  let configSpy: jest.SpyInstance;
+  let configSpy: Pick<Mock<() => ReturnType<typeof Config.getConfig>>, 'mockReturnValue'>;
 
   beforeEach(() => {
-    configSpy = jest.spyOn(Config, 'getConfig').mockReturnValue({
-      APP_BASE: 'https://app.wire.com',
-      BACKEND_NAME: 'mybrand',
-      FEATURE: {
-        ENABLE_ACCOUNT_REGISTRATION: true,
-        ENABLE_DOMAIN_DISCOVERY: false,
-        ENABLE_SSO: false,
-      },
-    } as any);
+    clearAllMocks();
+    configSpy = spyOn(Config, 'getConfig').mockReturnValue(
+      createConfiguration({
+        APP_BASE: 'https://app.wire.com',
+        BACKEND_NAME: 'mybrand',
+        FEATURE: {
+          ENABLE_ACCOUNT_REGISTRATION: true,
+          ENABLE_DOMAIN_DISCOVERY: false,
+          ENABLE_SSO: false,
+        },
+      }),
+    );
+  });
+
+  afterEach(() => {
+    restoreAllMocks();
   });
   it('shows the logo', () => {
     const {getByTestId} = mountComponent(<Index />, mockStoreFactory()(initialRootState));
@@ -77,11 +96,11 @@ describe('when visiting the index page', () => {
         ...configuration,
         FEATURE: {...configuration.FEATURE, ENABLE_AUTO_LOGIN: true},
       });
-      const getLocalClient = jest
-        .spyOn(container.resolve(Core), 'getLocalClient')
-        .mockReturnValue(task.resolve(localClient));
-      const historyPush = jest.spyOn(history, 'pushState');
-      const doInit = jest.fn().mockResolvedValue(undefined);
+      const getLocalClient = spyOn(container.resolve(Core), 'getLocalClient').mockReturnValue(
+        task.resolve(localClient),
+      );
+      const historyPush = spyOn(history, 'pushState');
+      const doInit = fn().mockResolvedValue(undefined);
       const IndexComponent = Index.WrappedComponent;
       const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
       const rootProviderWrapper = createRootProviderWrapperForTest(
@@ -140,13 +159,15 @@ describe('when visiting the index page', () => {
   it('shows the welcome text with custom backend name', () => {
     const customBackendName = 'Test';
 
-    configSpy.mockReturnValue({
-      APP_BASE: 'https://app.wire.com',
-      BACKEND_NAME: customBackendName,
-      FEATURE: {
-        ENABLE_ACCOUNT_REGISTRATION: true,
-      },
-    });
+    configSpy.mockReturnValue(
+      createConfiguration({
+        APP_BASE: 'https://app.wire.com',
+        BACKEND_NAME: customBackendName,
+        FEATURE: {
+          ENABLE_ACCOUNT_REGISTRATION: true,
+        },
+      }),
+    );
     const {getByTestId} = mountComponent(<Index />, mockStoreFactory()(initialRootState));
 
     const welcomeText = getByTestId('welcome-text');
@@ -155,7 +176,7 @@ describe('when visiting the index page', () => {
   });
 
   it('navigates to login page when clicking login button', async () => {
-    const historyPushSpy = jest.spyOn(history, 'pushState');
+    const historyPushSpy = spyOn(history, 'pushState');
 
     const {getByTestId} = mountComponent(<Index />, mockStoreFactory()(initialRootState));
 
@@ -170,15 +191,17 @@ describe('when visiting the index page', () => {
   });
 
   it('navigates to SSO login page when clicking SSO login button', async () => {
-    configSpy.mockReturnValue({
-      APP_BASE: 'https://app.wire.com',
-      FEATURE: {
-        ENABLE_DOMAIN_DISCOVERY: true,
-        ENABLE_SSO: true,
-      },
-    });
+    configSpy.mockReturnValue(
+      createConfiguration({
+        APP_BASE: 'https://app.wire.com',
+        FEATURE: {
+          ENABLE_DOMAIN_DISCOVERY: true,
+          ENABLE_SSO: true,
+        },
+      }),
+    );
 
-    const historyPushSpy = jest.spyOn(history, 'pushState');
+    const historyPushSpy = spyOn(history, 'pushState');
 
     const {getByTestId} = mountComponent(<Index />, mockStoreFactory()(initialRootState));
 
@@ -195,11 +218,13 @@ describe('when visiting the index page', () => {
 
   describe('and the account registration is disabled', () => {
     beforeEach(() => {
-      configSpy.mockReturnValue({
-        FEATURE: {
-          ENABLE_ACCOUNT_REGISTRATION: false,
-        },
-      });
+      configSpy.mockReturnValue(
+        createConfiguration({
+          FEATURE: {
+            ENABLE_ACCOUNT_REGISTRATION: false,
+          },
+        }),
+      );
     });
 
     it('does not show create account button', () => {
@@ -212,16 +237,18 @@ describe('when visiting the index page', () => {
 
   describe('and the account registration is enabled', () => {
     beforeEach(() => {
-      configSpy.mockReturnValue({
-        APP_BASE: 'https://app.wire.com',
-        FEATURE: {
-          ENABLE_ACCOUNT_REGISTRATION: true,
-        },
-      });
+      configSpy.mockReturnValue(
+        createConfiguration({
+          APP_BASE: 'https://app.wire.com',
+          FEATURE: {
+            ENABLE_ACCOUNT_REGISTRATION: true,
+          },
+        }),
+      );
     });
 
     it('show create account button and navigates to account type selection on click', async () => {
-      const historyPushSpy = jest.spyOn(history, 'pushState');
+      const historyPushSpy = spyOn(history, 'pushState');
 
       const {getByTestId} = mountComponent(<Index />, mockStoreFactory()(initialRootState));
 
@@ -243,13 +270,15 @@ describe('when visiting the index page', () => {
 
   describe('and SSO & domain discovery is disabled', () => {
     beforeEach(() => {
-      configSpy.mockReturnValue({
-        APP_BASE: 'https://app.wire.com',
-        FEATURE: {
-          ENABLE_DOMAIN_DISCOVERY: false,
-          ENABLE_SSO: false,
-        },
-      });
+      configSpy.mockReturnValue(
+        createConfiguration({
+          APP_BASE: 'https://app.wire.com',
+          FEATURE: {
+            ENABLE_DOMAIN_DISCOVERY: false,
+            ENABLE_SSO: false,
+          },
+        }),
+      );
     });
 
     it('does not show SSO login button', () => {
@@ -261,14 +290,16 @@ describe('when visiting the index page', () => {
 
   describe('and SSO, domain discovery & account registration is disabled', () => {
     beforeEach(() => {
-      configSpy.mockReturnValue({
-        APP_BASE: 'https://app.wire.com',
-        FEATURE: {
-          ENABLE_ACCOUNT_REGISTRATION: false,
-          ENABLE_DOMAIN_DISCOVERY: false,
-          ENABLE_SSO: false,
-        },
-      });
+      configSpy.mockReturnValue(
+        createConfiguration({
+          APP_BASE: 'https://app.wire.com',
+          FEATURE: {
+            ENABLE_ACCOUNT_REGISTRATION: false,
+            ENABLE_DOMAIN_DISCOVERY: false,
+            ENABLE_SSO: false,
+          },
+        }),
+      );
     });
 
     it('navigates directly to email login', async () => {
