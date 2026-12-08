@@ -283,7 +283,7 @@ describe('AssetAPI', () => {
 
       expect(bodyString).toContain('Content-Type: application/json;charset=utf-8');
       expect(bodyString).toContain('Content-Type: application/octet-stream');
-      expect(bodyString).toContain('Content-MD5:');
+      expect(bodyString).not.toContain('Content-MD5:');
       expect(bodyString).toMatch(/--Frontier.*\r\n/);
     });
 

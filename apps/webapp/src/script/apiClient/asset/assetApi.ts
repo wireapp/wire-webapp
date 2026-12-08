@@ -81,7 +81,7 @@ export class AssetAPI {
 
   constructor(
     private readonly client: HttpClient,
-    private readonly buffer: Pick<BufferPlatform, 'base64MD5FromBuffer' | 'concatToBuffer'>,
+    private readonly buffer: Pick<BufferPlatform, 'concatToBuffer'>,
   ) {
     this.logger = getLogger('@wireapp/api-client/AssetAPI');
   }
@@ -173,7 +173,6 @@ export class AssetAPI {
       `--${BOUNDARY}\r\n` +
       'Content-Type: application/octet-stream\r\n' +
       `Content-length: ${asset.length}\r\n` +
-      `Content-MD5: ${this.buffer.base64MD5FromBuffer(asset.buffer as ArrayBuffer)}\r\n` +
       '\r\n';
 
     const footer = `\r\n--${BOUNDARY}--\r\n`;
