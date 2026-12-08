@@ -250,9 +250,13 @@ describe('call header connection statistics', () => {
     const {self} = setup(window, true, false);
     await user.click(screen.getByRole('button', {name: 'Connection statistics: Good'}));
     expect(screen.getByRole('heading', {name: 'Your connection is good'})).toBeInTheDocument();
-    act(() => { self.networkStats({...sample(1240000), quality: 3}); });
+    act(() => {
+      self.networkStats({...sample(1240000), quality: 3});
+    });
     expect(screen.getByRole('button', {name: 'Connection statistics: Poor'})).toBeInTheDocument();
-    act(() => { self.networkStats(undefined); });
+    act(() => {
+      self.networkStats(undefined);
+    });
     expect(screen.getByRole('button', {name: 'Connection statistics: Unknown'})).toBeInTheDocument();
   });
 
@@ -271,7 +275,9 @@ describe('call header connection statistics', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await user.selectOptions(screen.getByRole('combobox', {name: 'Update interval'}), '5');
     expect(screen.getByRole('button', {name: 'Connection statistics: Good'})).toBeInTheDocument();
-    act(() => { self.networkStats({...sample(1240000), quality: 3}); });
+    act(() => {
+      self.networkStats({...sample(1240000), quality: 3});
+    });
     expect(screen.getByRole('button', {name: 'Connection statistics: Poor'})).toBeInTheDocument();
     act(() => {
       alice.videoState(VIDEO_STATE.SCREENSHARE);
