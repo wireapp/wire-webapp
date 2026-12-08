@@ -86,7 +86,7 @@
     "noop-esm": "1.1.0",
     "oidc-client-ts": "3.5.0",
     "opn": "6.0.0",
-    "p-map": "7.1.1",
+    "p-map": "7.1.2",
     "p-queue": "9.3.5",
     "p-timeout": "8.1.0",
     "p-wait-for": "6.0.0",
