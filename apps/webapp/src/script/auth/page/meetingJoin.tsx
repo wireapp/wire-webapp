@@ -29,7 +29,7 @@ import {MeetingLinkGate, useVerifiedMeetingLink} from './meetingLinkGate';
 import {MeetingLinkStatus} from './meetingLinkStatus';
 import {Page} from './page';
 
-import {UrlUtil} from '../../commons/util';
+import * as UrlUtil from '../../commons/util/urlUtil';
 import {Config} from '../../config';
 import {useApplicationContext} from '../../page/rootProvider';
 import {Column, Columns} from '../../uiKit/layout/column/column';

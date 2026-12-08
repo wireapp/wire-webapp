@@ -278,13 +278,13 @@ describe('scheduleMeeting', () => {
     expect(unwrapErr(result)).toBe(meetingSubmitErrors.createFailed);
   });
 
-  it('requests a password-protected conversation code after creating a meeting', async () => {
-    const {deps, requestMeetingConversationCode} = createDeps();
+  it('passes the password when creating a password-protected meeting', async () => {
+    const {deps, createMeetingMock} = createDeps();
 
     const result = await scheduleMeeting({...scheduleCommand, password: 'ValidPassword1!'}, deps);
 
     expect(result.isOk).toBe(true);
-    expect(requestMeetingConversationCode).toHaveBeenCalledWith(qualifiedConversation, 'ValidPassword1!');
+    expect(createMeetingMock).toHaveBeenCalledWith(expect.objectContaining({password: 'ValidPassword1!'}));
   });
 
   it('continues meeting setup when requesting the conversation code fails', async () => {

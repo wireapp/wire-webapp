@@ -44,7 +44,7 @@ import {
 const meetingStartTime = '2026-06-01T09:00:00.000Z';
 
 const translateForPrepTest: Translate = (key, substitutions) => {
-  return key === 'meetings.notifications.startsAt' ? `Starts at ${String(substitutions?.time)}` : key;
+  return key === 'meetings.prep.time' ? `Starts at ${String(substitutions?.start)}` : key;
 };
 const participant = new User('self-id', 'example.com', translateForPrepTest);
 participant.name('Ada');
@@ -126,6 +126,18 @@ describe('MeetingPrepSurface', () => {
     store.setAudioInputDeviceId('mic-1');
     store.setAudioOutputDeviceId('speaker-1');
     store.setVideoInputDeviceId('camera-1');
+    store.setAudioInputSupported(true);
+    store.setAudioOutputSupported(true);
+    store.setVideoInputSupported(true);
+  });
+
+  afterEach(() => {
+    act(() => {
+      const store = mediaDevicesStore.getState();
+      store.resetDevices();
+      store.resetSelections();
+      store.resetSupport();
+    });
   });
 
   it('shows the meeting title, start time, and participant name', () => {
@@ -136,13 +148,12 @@ describe('MeetingPrepSurface', () => {
     expect(screen.getByText(/Starts at /)).toBeInTheDocument();
   });
 
-  it('leaves without joining from Cancel and from close', () => {
+  it('leaves without joining from close', () => {
     const {onCancel, onJoin} = renderSurface();
 
-    fireEvent.click(screen.getByRole('button', {name: 'modalConfirmSecondary'}));
     fireEvent.click(screen.getByRole('button', {name: 'meetings.meetNowModal.closeAriaLabel'}));
 
-    expect(onCancel).toHaveBeenCalledTimes(2);
+    expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onJoin).not.toHaveBeenCalled();
   });
 
@@ -388,7 +399,7 @@ describe('MeetingPrepSurface', () => {
   it('writes the chosen microphone to the shared device store', () => {
     renderSurface();
 
-    fireEvent.click(screen.getByRole('button', {name: 'videoCallOverlayOpenMicrophoneAndSpeakerOptions'}));
+    fireEvent.click(screen.getByRole('button', {name: /meetings\.prep\.deviceMicrophone/}));
     fireEvent.click(screen.getByRole('option', {name: 'Mic 2'}));
 
     expect(mediaDevicesStore.getState().audio.input.activeId).toBe('mic-2');
@@ -397,10 +408,10 @@ describe('MeetingPrepSurface', () => {
   it('closes the device list when the pointer goes outside it', () => {
     renderSurface();
 
-    fireEvent.click(screen.getByRole('button', {name: 'videoCallOverlayOpenMicrophoneAndSpeakerOptions'}));
+    fireEvent.click(screen.getByRole('button', {name: /meetings\.prep\.deviceMicrophone/}));
     expect(screen.getByRole('option', {name: 'Mic 2'})).toBeInTheDocument();
 
-    fireEvent.pointerDown(screen.getByRole('heading', {name: 'Design review'}));
+    fireEvent.mouseDown(screen.getByRole('heading', {name: 'Design review'}));
 
     expect(screen.queryByRole('option', {name: 'Mic 2'})).not.toBeInTheDocument();
   });
@@ -408,7 +419,7 @@ describe('MeetingPrepSurface', () => {
   it('closes the microphone device list without closing the prep screen on Escape', () => {
     renderSurface();
 
-    fireEvent.click(screen.getByRole('button', {name: 'videoCallOverlayOpenMicrophoneAndSpeakerOptions'}));
+    fireEvent.click(screen.getByRole('button', {name: /meetings\.prep\.deviceMicrophone/}));
     fireEvent.keyDown(screen.getByRole('option', {name: 'Mic 1'}), {key: 'Escape'});
 
     expect(screen.getByRole('heading', {name: 'Design review'})).toBeInTheDocument();
@@ -418,7 +429,7 @@ describe('MeetingPrepSurface', () => {
   it('closes the camera device list without closing the prep screen on Escape', () => {
     renderSurface();
 
-    fireEvent.click(screen.getByRole('button', {name: 'videoCallMenuMoreCameraSettings'}));
+    fireEvent.click(screen.getByRole('button', {name: /meetings\.prep\.deviceCamera/}));
     fireEvent.keyDown(screen.getByRole('option', {name: 'Camera 1'}), {key: 'Escape'});
 
     expect(screen.getByRole('heading', {name: 'Design review'})).toBeInTheDocument();
@@ -443,8 +454,8 @@ describe('MeetingPrepSurface', () => {
     }
     const {fireAndForgetInvoker} = renderSurface({requestPreviewStream});
 
-    fireEvent.click(screen.getByRole('button', {name: 'videoCallOverlayOpenMicrophoneAndSpeakerOptions'}));
-    fireEvent.click(screen.getByRole('button', {name: 'videoCallMenuMoreCameraSettings'}));
+    fireEvent.click(screen.getByRole('button', {name: /meetings\.prep\.deviceMicrophone/}));
+    fireEvent.click(screen.getByRole('button', {name: /meetings\.prep\.deviceCamera/}));
 
     expect(screen.queryByRole('option', {name: 'Mic 2'})).not.toBeInTheDocument();
     expect(screen.getByRole('option', {name: 'Camera 1'})).toBeInTheDocument();

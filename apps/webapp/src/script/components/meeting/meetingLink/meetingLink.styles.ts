@@ -19,7 +19,7 @@
 
 import type {CSSObject} from '@emotion/react';
 
-import {COLOR_V2} from '../../../uiKit/identity/colorsV2';
+import {COLOR_V2} from '../../../uiKit/identity/colorsV2/colorsV2';
 
 export const meetingLinkModalFooterStyles: CSSObject = {
   display: 'flex',

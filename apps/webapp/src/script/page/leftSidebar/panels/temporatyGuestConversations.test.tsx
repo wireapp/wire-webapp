@@ -23,7 +23,7 @@ import ko from 'knockout';
 import {TemporaryGuestConversations} from './temporatyGuestConversations';
 
 import type {Call} from '../../../repositories/calling/call';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -33,7 +33,7 @@ import {translateForTest} from '../../../util/test/translateForTest';
 import type {CallingViewModel} from '../../../viewModel/callingViewModel';
 import type {ListViewModel} from '../../../viewModel/listViewModel';
 
-jest.mock('../../../components/calling/callingCell', () => {
+jest.mock('../../../components/calling/callingCell/callingCell', () => {
   return {
     CallingCell: ({call}: {call: Call}) => {
       return <div data-testid={`call-${call.conversation.id}`} />;

@@ -30,7 +30,7 @@ import {useApplicationContext} from '../../../../../../page/rootProvider';
 import type {Conversation} from '../../../../../../repositories/entity/conversation';
 import type {User} from '../../../../../../repositories/entity/user/user';
 import {matchQualifiedIds} from '../../../../../../util/qualifiedId';
-import {Avatar, AVATAR_SIZE, StackedAvatars} from '../../../../../avatar';
+import {StackedAvatars} from '../../../../../avatar/stackedAvatars/stackedAvatars';
 import {getEmailInviteesForDisplay} from '../../../../meetingInvitees/meetingEmailInvitees';
 import {inviteeItemStyles, inviteeTagStyles} from '../../../../meetingInvitees/meetingInvitees.styles';
 import {MeetingInviteesPopover} from '../../../../meetingInvitees/meetingInviteesPopover';
@@ -103,11 +103,10 @@ const MeetingParticipantsContent: FunctionComponent<MeetingParticipantsContentPr
         {participants.map(participant => {
           return (
             <li key={`${participant.qualifiedId.id}@${participant.qualifiedId.domain}`} css={inviteeItemStyles}>
-              <Avatar
-                participant={participant}
-                avatarSize={AVATAR_SIZE.X_SMALL}
+              <StackedAvatars
+                participants={[participant]}
                 fireAndForgetInvoker={fireAndForgetInvoker}
-                hideAvailabilityStatus
+                avatarRingColor="transparent"
               />
               <span>{participant.name()}</span>
               {isOrganizer(participant) && (

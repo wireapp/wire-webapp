@@ -17,13 +17,14 @@
  *
  */
 
-import {BackendError, BackendErrorLabel} from '../../../apiClient/http';
-import {ClientType} from '../../../apiClient/client';
+import {BackendError} from '../../../apiClient/http/backendError';
+import {BackendErrorLabel} from '../../../apiClient/http/backendErrorLabel';
+import {ClientType} from '../../../apiClient/client/clientType';
 
 import {joinLinkAction} from './joinLinkAction';
 import {conversationAction} from './conversationAction';
 import {authAction, MeetingAdmissionError} from './authAction';
-import {ConversationActionCreator} from './creator';
+import {ConversationActionCreator} from './creator/conversationActionCreator';
 
 import {mockStoreFactory} from '../../util/test/mockStoreFactory';
 import {initialRootState} from '../reducer';

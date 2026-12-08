@@ -24,9 +24,10 @@ import {isUndefined} from '@sindresorhus/is';
 
 import {meetingLinkInputStyles, meetingLinkStatusStyles} from './meetingLink.styles';
 
-import {Button, ButtonVariant, ShieldIcon} from '../../../uiKit';
+import {ShieldIcon} from '../../../uiKit/dataDisplay/icon/shieldIcon';
+import {Button, ButtonVariant} from '../../../uiKit/inputs/button/button';
 import type {Translate} from '../../../util/localizerUtil/translationTypes';
-import {CopyToClipboardButton} from '../../copyToClipboardButton';
+import {CopyToClipboardButton} from '../../copyToClipboardButton/copyToClipboardButton';
 
 type MeetingLinkProps = {
   link: string;

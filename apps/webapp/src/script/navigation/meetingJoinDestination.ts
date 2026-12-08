@@ -20,7 +20,7 @@
 import {isNullOrUndefined} from '@sindresorhus/is';
 import {z} from 'zod';
 
-import type {QualifiedId} from '../apiClient/user';
+import type {QualifiedId} from '../apiClient/user/qualifiedId';
 import type {MeetingPrepSession} from '../components/meeting/meetingPrep/useMeetingPrepModal';
 
 export type JoinLinkResult = {conversation: QualifiedId; eventTime?: string; meetingPrep?: MeetingPrepSession};

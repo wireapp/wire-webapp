@@ -22,8 +22,6 @@ import {LocalStorageActionCreator} from './creator/localStorageActionCreator';
 import {toError} from '../../../util/toError';
 import type {ThunkAction} from '../reducer';
 
-export {LocalStorageKey} from './localStorageKeys';
-
 export class LocalStorageAction {
   setLocalStorage = (key: string, value: any): ThunkAction => {
     return async (dispatch, getState, {localStorage}) => {

@@ -29,7 +29,7 @@ import {
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
 import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 
 const translateForDevicesTest: Translate = (key, substitutions) => {
   return key === 'meetings.prep.speakerTestAriaLabel' ? `Test ${String(substitutions?.device)}` : key;

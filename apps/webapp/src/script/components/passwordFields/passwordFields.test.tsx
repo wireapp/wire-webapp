@@ -27,6 +27,7 @@ import {StyledApp} from '../../uiKit/layout/styledApp/styledApp';
 import {translateForTest} from '../../util/test/translateForTest';
 
 import {PasswordFields} from './passwordFields';
+import {withTheme} from '../../auth/util/test/testUtil';
 
 expect.extend({toBeRequired, toHaveAttribute} as unknown as Parameters<typeof expect.extend>[0]);
 
@@ -95,10 +96,10 @@ describe('PasswordFields', () => {
           required={false}
           passwordValue="secret"
           passwordValueRef={{current: null}}
-          onPasswordValueChange={jest.fn()}
+          onPasswordValueChange={fn()}
           isPasswordInputMarkInvalid={false}
           passwordConfirmationValue="secret"
-          onPasswordConfirmationChange={jest.fn()}
+          onPasswordConfirmationChange={fn()}
           isPasswordConfirmationMarkInvalid={false}
         />,
       ),
@@ -127,8 +128,8 @@ describe('PasswordFields', () => {
   });
 
   it('clears each populated meeting password field independently', () => {
-    const onPasswordValueChange = jest.fn();
-    const onPasswordConfirmationChange = jest.fn();
+    const onPasswordValueChange = fn();
+    const onPasswordConfirmationChange = fn();
     render(
       withTheme(
         <PasswordFields

@@ -18,7 +18,7 @@
  */
 
 import {act, fireEvent, render, screen} from '@testing-library/react';
-import {ThemeProvider} from '../uiKit';
+import {ThemeProvider} from '../uiKit/identity/theme/theme';
 import {Maybe, task} from 'true-myth';
 import {container} from 'tsyringe';
 
@@ -29,14 +29,14 @@ import {
   type RequestMeetingPrepPreview,
 } from '../components/meeting/meetingPrep/meetingPrepTypes';
 import {useMeetingPrepModal} from '../components/meeting/meetingPrep/useMeetingPrepModal';
-import {User} from '../repositories/entity/user';
+import {User} from '../repositories/entity/user/user';
 import {MediaStreamHandler} from '../repositories/media/mediaStreamHandler';
 import {UserState} from '../repositories/user/userState';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../commons/util/testUtils';
 import type {MainViewModel} from '../viewModel/mainViewModel';
 import {translateForTest} from '../util/test/translateForTest';
 

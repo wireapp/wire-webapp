@@ -21,7 +21,6 @@ import type {ConversationJoinData} from '../../../apiClient/conversation/data/co
 import type {BackendError} from '../../../apiClient/http/backendError';
 import {AppActions} from '../action/creator/';
 import {CONVERSATION_ACTION} from '../action/creator/conversationActionCreator';
-import {JOIN_LINK_KIND} from '../../util/joinLink';
 
 export interface ConversationState {
   error: (Error & {label?: string; code?: number; message?: string}) | null;

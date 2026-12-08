@@ -19,7 +19,7 @@
 
 import {isNullOrUndefined} from '@sindresorhus/is';
 
-import {BackendErrorLabel} from '../../apiClient/http';
+import {BackendErrorLabel} from '../../apiClient/http/backendErrorLabel';
 import {QUERY_KEY} from '../route';
 
 export const JOIN_LINK_KIND = {CONVERSATION: 'conversation', MEETING: 'meeting'} as const;

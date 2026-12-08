@@ -325,5 +325,3 @@ export const generateRandomPassword = (passwordLength: number = 8): string => {
   // Return the resulting password as a string
   return password;
 };
-
-export {isValidPassword} from './passwordUtil';

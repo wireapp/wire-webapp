@@ -28,7 +28,7 @@ import {isMeetingCallInProgress} from './isMeetingCallInProgress';
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {CallState} from '../../../repositories/calling/callState';
 import {ConversationState} from '../../../repositories/conversation/conversationState';
-import type {User} from '../../../repositories/entity/user';
+import type {User} from '../../../repositories/entity/user/user';
 import {UserState} from '../../../repositories/user/userState';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
 import {matchQualifiedIds} from '../../../util/qualifiedId';

@@ -32,7 +32,7 @@ import {
   connectionStatsTextAction,
 } from './callNetworkStatsPopover.styles';
 import {createCallNetworkStatsReport, downloadCallNetworkStatsReport} from './callNetworkStatsReport';
-import {callSecurityExplainerCloseStyles} from './callSecurityLine/callSecurityLine.styles';
+import {encryptionExplainerCloseStyles as callSecurityExplainerCloseStyles} from './encryptionExplainer/encryptionExplainer.styles';
 import {NetworkQualityThresholds} from './networkQualityThresholds';
 import {
   ParticipantNetworkStats,

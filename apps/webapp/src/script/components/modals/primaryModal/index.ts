@@ -25,7 +25,6 @@ import {PrimaryModalType} from './primaryModalTypes';
 import {MeetingLink, registerMeetingLinkConfirmationHandler} from '../../meeting/meetingLink/meetingLink';
 import {meetingLinkModalFooterStyles} from '../../meeting/meetingLink/meetingLink.styles';
 
-export {removeCurrentModal, usePrimaryModalState} from './primaryModalState';
 export {PrimaryModal};
 
 const PrimaryModal = {

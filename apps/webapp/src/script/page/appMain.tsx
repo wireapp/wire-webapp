@@ -28,33 +28,34 @@ import {ErrorBoundary} from 'react-error-boundary';
 import {Maybe} from 'true-myth';
 import {container} from 'tsyringe';
 
-import {AppLock} from './appLock';
+import {AppLock} from './appLock/appLock';
 import {useE2EIFeatureConfigUpdate} from './components/featureConfigChange/featureConfigChangeHandler/features/useE2eIFeatureConfigUpdate';
-import {FeatureConfigChangeNotifier} from './components/featureConfigChange/featureConfigChangeNotifier';
+import {FeatureConfigChangeNotifier} from './components/featureConfigChange/featureConfigChangeNotifier/featureConfigChangeNotifier';
 import {ForceReloadModal} from './components/forceReloadModal/forceReloadModal';
 import {WindowTitleUpdater} from './components/windowTitleUpdater';
-import {LeftSidebar} from './leftSidebar';
+import {LeftSidebar} from './leftSidebar/leftSidebar';
 import {TeamCreationModalContainer} from './leftSidebar/panels/conversations/conversationTabs/teamCreation/teamCreationModalContainer';
 import {SidebarTabs, useSidebarStore} from './leftSidebar/panels/conversations/useSidebarStore';
-import {MainContent} from './mainContent';
-import {PanelEntity, PanelState, RightSidebar} from './rightSidebar';
+import {MainContent} from './mainContent/mainContent';
+import {PanelEntity, PanelState, RightSidebar} from './rightSidebar/rightSidebar';
 import {useAppMainState, ViewType} from './state';
 import {ContentState, useAppState} from './useAppState';
 
 import {isUUID} from '../auth/util/stringUtil';
 import {CallingContainer} from '../components/calling/callingOverlayContainer';
 import {ChooseScreen} from '../components/calling/chooseScreen';
-import {DetachedCallingCell} from '../components/calling/detachedCallingCell';
+import {DetachedCallingCell} from '../components/calling/detachedCallingCell/detachedCallingCell';
 import {ConfigToolbar} from '../components/configToolbar/configToolbar';
 import {SharedDriveUploadStatusScope} from '../components/conversation/conversationCells/sharedDriveUploadStatusContext';
-import {ErrorFallback} from '../components/errorFallback';
+import {ErrorFallback} from '../components/errorFallback/errorFallback';
 import {useMeetingPrepModal} from '../components/meeting/meetingPrep/useMeetingPrepModal';
 import {CreateConversationModal} from '../components/modals/createConversation/createConversaionModal';
 import {FileHistoryModal} from '../components/modals/fileHistoryModal/fileHistoryModal';
 import {GroupCreationModal} from '../components/modals/groupCreation/groupCreationModal';
 import {LegalHoldModal} from '../components/modals/legalHoldModal/legalHoldModal';
 import {PrimaryModal} from '../components/modals/primaryModal';
-import {showUserModal, UserModal} from '../components/modals/userModal';
+import {UserModal} from '../components/modals/userModal/userModal';
+import {showUserModal} from '../components/modals/userModal/userModal.state';
 import {Config} from '../config';
 import {
   driveBulkActionProgressFeatureToggleName,
@@ -64,16 +65,14 @@ import {useActiveWindow} from '../hooks/useActiveWindow';
 import {useInitializeRootFontSize} from '../hooks/useRootFontSize';
 import {App} from '../main/app';
 import {isMLSSupportedByEnvironment} from '../mls/isMlsSupportedByEnvironment';
-import {initialiseMLSMigrationFlow} from '../mls/mlsMigration';
-import {finaliseMigrationOfMixedConversations} from '../mls/mlsMigration/migrationFinaliser';
-import {
-  initialiseMigrationOfProteusConversations,
-  joinUnestablishedMixedConversations,
-} from '../mls/mlsMigration/migrationInitialiser';
+import {finaliseMigrationOfMixedConversations} from '../mls/mlsMigration/migrationFinaliser/migrationFinaliser';
+import {joinUnestablishedMixedConversations} from '../mls/mlsMigration/migrationInitialiser/joinUnestablishedMixedConversations/joinUnestablishedMixedConversations';
+import {initialiseMigrationOfProteusConversations} from '../mls/mlsMigration/migrationInitialiser/migrationInitialiser';
+import {initialiseMLSMigrationFlow} from '../mls/mlsMigration/mlsMigration';
 import {parsePendingMeetingPrep} from '../navigation/meetingJoinDestination';
 import {CallingViewMode, CallState, DesktopScreenShareMenu} from '../repositories/calling/callState';
 import {ConversationState} from '../repositories/conversation/conversationState';
-import {User} from '../repositories/entity/user';
+import {User} from '../repositories/entity/user/user';
 import {TeamState} from '../repositories/team/teamState';
 import {AppLockRepository} from '../repositories/user/appLockRepository';
 import {showInitialModal} from '../repositories/user/availabilityModal';

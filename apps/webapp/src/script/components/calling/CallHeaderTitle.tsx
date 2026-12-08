@@ -30,7 +30,7 @@ import {
   callHeaderTitleRootStyles,
 } from './CallHeaderTitle.styles';
 
-import type {QualifiedId} from '../../apiClient/user';
+import type {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {CloseIcon} from '../../uiKit/dataDisplay/icon/closeIcon';
 import {TriangleIcon} from '../../uiKit/dataDisplay/icon/triangleIcon';
 import {isEscapeKey} from '../../util/keyboardUtil';

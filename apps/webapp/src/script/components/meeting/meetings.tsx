@@ -29,7 +29,7 @@ import {MeetingList} from './meetingList/meetingList';
 import {useCanManageMeetings} from './meetingStore/canManageMeetingsContext';
 import {useMeetingStore} from './meetingStore/meetingStoreProvider';
 import {MeetNowModal} from './meetNowModal/meetNowModal';
-import {ScheduleMeetingModal} from './scheduleMeetingModal';
+import {ScheduleMeetingModal} from './scheduleMeetingModal/scheduleMeetingModal';
 
 import {useApplicationContext} from '../../page/rootProvider';
 import {UserState} from '../../repositories/user/userState';

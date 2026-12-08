@@ -23,8 +23,9 @@ import {isUndefined} from '@sindresorhus/is';
 import {container} from 'tsyringe';
 
 import {ScheduleMeetingForm} from './scheduleMeetingForm';
-import {scheduleMeetingModes, wasScheduleMeetingPersisted} from './scheduleMeetingTypes';
+import {wasScheduleMeetingPersisted} from './scheduleMeetingTypes';
 import {hasScheduleMeetingFormErrors} from './scheduleMeetingValidation';
+import {scheduleMeetingModes} from './scheduleMeetingValidationTypes';
 import {useScheduleMeetingModal} from './useScheduleMeetingModal';
 import {useScheduleMeetingSubmit} from './useScheduleMeetingSubmit';
 
@@ -35,7 +36,6 @@ import {CloseIcon} from '../../../uiKit/dataDisplay/icon/closeIcon';
 import {Button, ButtonVariant} from '../../../uiKit/inputs/button/button';
 import {handleEscDown} from '../../../util/keyboardUtil';
 import {ModalComponent} from '../../modals/modalComponent/modalComponent';
-import {translateMeetingPasswordError} from '../shared/validation/meetingPasswordValidation';
 import {
   bodyStyles,
   closeButtonStyles,
@@ -47,6 +47,7 @@ import {
   submitButtonStyles,
   wrapperStyles,
 } from '../shared/styles/meetingModalShell.styles';
+import {translateMeetingPasswordError} from '../shared/validation/meetingPasswordValidation';
 
 export const ScheduleMeetingModal: FunctionComponent = () => {
   const {fireAndForgetInvoker, translate, clock} = useApplicationContext();

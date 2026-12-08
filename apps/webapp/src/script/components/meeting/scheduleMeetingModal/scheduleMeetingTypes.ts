@@ -20,14 +20,6 @@
 import type {Maybe} from 'true-myth';
 
 import type {User} from '../../../repositories/entity/user/user';
-import type {MeetingPasswordErrorKey} from '../shared/validation/meetingPasswordValidation';
-
-export {emptyScheduleMeetingFormErrors, scheduleMeetingModes} from './scheduleMeetingValidationTypes';
-export type {
-  ScheduleMeetingFormErrorKey,
-  ScheduleMeetingFormErrors,
-  ScheduleMeetingMode,
-} from './scheduleMeetingValidationTypes';
 
 export type ScheduleMeetingRecurrenceOption = 'doesNotRepeat' | 'daily' | 'weekly' | 'everyTwoWeeks' | 'everyFourWeeks';
 

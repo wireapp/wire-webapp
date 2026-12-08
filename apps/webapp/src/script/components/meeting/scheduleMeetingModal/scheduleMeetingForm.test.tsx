@@ -33,7 +33,7 @@ import type {MainViewModel} from '../../../viewModel/mainViewModel';
 import {translateForTest} from '../../../util/test/translateForTest';
 
 import {ScheduleMeetingForm} from './scheduleMeetingForm';
-import {emptyScheduleMeetingFormErrors} from './scheduleMeetingTypes';
+import {emptyScheduleMeetingFormErrors} from './scheduleMeetingValidationTypes';
 
 const renderScheduleMeetingForm = ({
   end = maybe.just(new Date(2026, 8, 24, 14, 0)),

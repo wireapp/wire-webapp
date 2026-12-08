@@ -21,15 +21,14 @@ import type {Clock} from '@enormora/clock/clock';
 import {Maybe, maybe} from 'true-myth';
 import {create} from 'zustand';
 
+import {type ScheduleMeetingFormState, type ScheduleMeetingRecurrenceOption} from './scheduleMeetingTypes';
+import {getScheduleMeetingFormErrors} from './scheduleMeetingValidation';
 import {
   emptyScheduleMeetingFormErrors,
   type ScheduleMeetingFormErrors,
-  type ScheduleMeetingFormState,
   type ScheduleMeetingMode,
   scheduleMeetingModes,
-  type ScheduleMeetingRecurrenceOption,
-} from './scheduleMeetingTypes';
-import {getScheduleMeetingFormErrors} from './scheduleMeetingValidation';
+} from './scheduleMeetingValidationTypes';
 
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import type {User} from '../../../repositories/entity/user/user';

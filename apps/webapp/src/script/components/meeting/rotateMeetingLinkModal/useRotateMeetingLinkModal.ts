@@ -22,7 +22,7 @@ import {create} from 'zustand';
 
 import {registerRotateMeetingLinkHandler} from './rotateMeetingLinkController';
 
-import type {QualifiedId} from '../../../apiClient/user';
+import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {getMeetingPasswordErrors, type MeetingPasswordErrors} from '../shared/validation/meetingPasswordValidation';
 
 type RotateMeetingLinkModalState = {

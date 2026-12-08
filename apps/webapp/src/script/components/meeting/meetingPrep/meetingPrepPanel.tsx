@@ -38,7 +38,7 @@ import {getMeetingPrepStatus, getMillisecondsUntilStatusChange} from './meetingP
 
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {useApplicationContext} from '../../../page/rootProvider';
-import type {User} from '../../../repositories/entity/user';
+import type {User} from '../../../repositories/entity/user/user';
 import {Button, ButtonVariant} from '../../../uiKit/inputs/button/button';
 import {formatLocale} from '../../../util/timeUtil';
 import {EncryptedBadge} from '../../calling/encryptedBadge/encryptedBadge';

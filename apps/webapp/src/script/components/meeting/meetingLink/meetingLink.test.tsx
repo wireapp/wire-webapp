@@ -20,7 +20,7 @@
 import {render, screen} from '@testing-library/react';
 
 import en from '../../../../i18n/en-US.json';
-import {ThemeProvider} from '../../../uiKit';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
 
 import {translateForTest} from '../../../util/test/translateForTest';
 

@@ -24,11 +24,10 @@ import {type Maybe, task, type Task} from 'true-myth';
 
 import {
   type ScheduleMeetingFormState,
-  type ScheduleMeetingMode,
-  scheduleMeetingModes,
   type ScheduleMeetingSubmitResult,
   scheduleMeetingSubmitResults,
 } from './scheduleMeetingTypes';
+import {type ScheduleMeetingMode, scheduleMeetingModes} from './scheduleMeetingValidationTypes';
 import {useScheduleMeetingModal} from './useScheduleMeetingModal';
 
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';

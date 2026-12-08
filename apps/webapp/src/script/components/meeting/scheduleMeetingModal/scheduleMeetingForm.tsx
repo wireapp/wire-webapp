@@ -30,10 +30,9 @@ import {
 import {
   type ScheduleMeetingFormDisplayErrors,
   type ScheduleMeetingFormState,
-  type ScheduleMeetingMode,
-  scheduleMeetingModes,
   type ScheduleMeetingRecurrenceOption,
 } from './scheduleMeetingTypes';
+import {type ScheduleMeetingMode, scheduleMeetingModes} from './scheduleMeetingValidationTypes';
 
 import {currentLanguage} from '../../../auth/localeConfig';
 import {useApplicationContext} from '../../../page/rootProvider';

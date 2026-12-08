@@ -58,8 +58,6 @@ import type {User} from '../../../repositories/entity/user/user';
 import {useMediaDevicesStore} from '../../../repositories/media/useMediaDevicesStore';
 import {CloseIcon} from '../../../uiKit/dataDisplay/icon/closeIcon';
 import {Loading} from '../../../uiKit/dataDisplay/loading/loading';
-import {Button, ButtonVariant} from '../../../uiKit/inputs/button/button';
-import {formatLocale} from '../../../util/timeUtil';
 import {Avatar, AVATAR_SIZE} from '../../avatar/avatar';
 import {groupVideoBackgroundInitializingOverlay} from '../../calling/groupVideoGridTile.styles';
 import {useShowLoadingOverlay} from '../../calling/useShowLoadingOverlay';

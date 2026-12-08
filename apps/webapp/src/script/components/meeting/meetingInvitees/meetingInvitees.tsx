@@ -27,9 +27,10 @@ import {MeetingInviteesPopover} from './meetingInviteesPopover';
 
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {useApplicationContext} from '../../../page/rootProvider';
-import type {User} from '../../../repositories/entity/user';
+import type {User} from '../../../repositories/entity/user/user';
 import {matchQualifiedIds} from '../../../util/qualifiedId';
-import {Avatar, AVATAR_SIZE, StackedAvatars} from '../../avatar';
+import {Avatar, AVATAR_SIZE} from '../../avatar/avatar';
+import {StackedAvatars} from '../../avatar/stackedAvatars/stackedAvatars';
 
 interface MeetingInviteesProps {
   readonly invitees: readonly User[];

@@ -19,7 +19,10 @@
 
 import type {TranslationKey} from '../../../../util/localizerUtil/translationTypes';
 import type {MeetingSubmitErrors} from '../../meetingSubmitErrors';
-import {type ScheduleMeetingMode, scheduleMeetingModes} from '../../scheduleMeetingModal/scheduleMeetingTypes';
+import {
+  type ScheduleMeetingMode,
+  scheduleMeetingModes,
+} from '../../scheduleMeetingModal/scheduleMeetingValidationTypes';
 
 export type MeetingSubmitErrorTranslationKeys = {
   titleKey: TranslationKey;

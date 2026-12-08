@@ -17,7 +17,8 @@
  *
  */
 
-import {BackendError, BackendErrorLabel} from '../../apiClient/http';
+import {BackendError} from '../../apiClient/http/backendError';
+import {BackendErrorLabel} from '../../apiClient/http/backendErrorLabel';
 import {fireEvent, render, type RenderResult, waitFor} from '@testing-library/react';
 import {asyncNoop} from 'noop-esm';
 import {Provider} from 'react-redux';
@@ -30,13 +31,19 @@ import {SingleSignOnForm} from './login/singleSignOnForm';
 import {MeetingJoin} from './meetingJoin';
 import {MeetingLinkGate, MeetingLinkSession} from './meetingLinkGate';
 
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 import {Config} from '../../config';
+import {
+  createRootContextValueForTest,
+  createRootProviderWrapperForTest,
+} from '../../page/testSupport/rootContextTestSupport';
+import {translateForTest} from '../../util/test/translateForTest';
 import {actionRoot} from '../module/action';
 import {MeetingAdmissionError} from '../module/action/authAction';
 import {type AppActions} from '../module/action/creator';
 import {initialRootState, reducers, type RootState} from '../module/reducer';
 import {mockStoreFactory} from '../util/test/mockStoreFactory';
-import {mountComponent, withIntl, withTheme} from '../util/test/testUtil';
+import {mountComponent, mountComponentWithRootProvider, withIntl, withTheme} from '../util/test/testUtil';
 import {clearMeetingJoinParameters} from '../util/joinLink';
 
 const conversation = {id: 'conversation-id', domain: 'example.com'};
@@ -467,20 +474,31 @@ describe('dedicated meeting link flow', () => {
       apiClient: {backendFeatures: {version: 19}, transport: {http: {sendJSON}}},
       actions: actionRoot,
     })(initialRootState);
-    const page = mountComponent(
-      <MeetingLinkSession>
-        <MeetingLinkGate>
-          <SingleSignOnForm doLogin={doLogin} initialCode={ssoCode} />
-        </MeetingLinkGate>
-      </MeetingLinkSession>,
+    const page = mountComponentWithRootProvider({
+      component: (
+        <MeetingLinkSession>
+          <MeetingLinkGate>
+            <SingleSignOnForm doLogin={doLogin} initialCode={ssoCode} />
+          </MeetingLinkGate>
+        </MeetingLinkSession>
+      ),
+      rootProviderWrapperForTest: createRootProviderWrapperForTest(
+        createRootContextValueForTest({
+          fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+          translate: translateForTest,
+        }),
+      ),
       store,
-    );
+    });
 
     const input = await page.findByTestId('guest-link-join-password-input');
     expect(doLogin).not.toHaveBeenCalled();
     fireEvent.change(input, {target: {value: 'secret-password'}});
     fireEvent.click(page.getByTestId('guest-link-join-submit-button'));
 
+    await waitFor(() => {
+      return expect(doLogin).toHaveBeenCalledTimes(1);
+    });
     await waitFor(() => {
       return expect(finalize).toHaveBeenCalledWith(
         expect.objectContaining({password: 'secret-password', meetingLink: expect.objectContaining({key: 'key'})}),
@@ -510,15 +528,26 @@ describe('dedicated meeting link flow', () => {
       apiClient: {backendFeatures: {version: 19}, transport: {http: {sendJSON}}},
       actions: actionRoot,
     })(initialRootState);
-    const page = mountComponent(
-      <MeetingLinkSession>
-        <MeetingLinkGate>
-          <SingleSignOnForm doLogin={doLogin} initialCode={ssoCode} />
-        </MeetingLinkGate>
-      </MeetingLinkSession>,
+    const page = mountComponentWithRootProvider({
+      component: (
+        <MeetingLinkSession>
+          <MeetingLinkGate>
+            <SingleSignOnForm doLogin={doLogin} initialCode={ssoCode} />
+          </MeetingLinkGate>
+        </MeetingLinkSession>
+      ),
+      rootProviderWrapperForTest: createRootProviderWrapperForTest(
+        createRootContextValueForTest({
+          fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+          translate: translateForTest,
+        }),
+      ),
       store,
-    );
+    });
 
+    await waitFor(() => {
+      return expect(doLogin).toHaveBeenCalledTimes(1);
+    });
     const passwordInput = await page.findByTestId('guest-link-join-password-input');
     fireEvent.change(passwordInput, {target: {value: 'new-password'}});
     fireEvent.click(page.getByTestId('guest-link-join-submit-button'));

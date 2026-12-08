@@ -27,9 +27,9 @@ import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {translateForTest} from '../../../util/test/translateForTest';
 
 const meetingStartTime = '2026-06-01T09:00:00.000Z';

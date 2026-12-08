@@ -24,13 +24,15 @@ import {isEmptyString, isUndefined} from '@sindresorhus/is';
 import {RotateMeetingLinkWarningModal} from './rotateMeetingLinkWarningModal';
 import {hasRotateMeetingLinkFormErrors, useRotateMeetingLinkModal} from './useRotateMeetingLinkModal';
 
-import type {QualifiedId} from '../../../apiClient/user';
+import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {useApplicationContext} from '../../../page/rootProvider';
-import {Button, ButtonVariant, CloseIcon, ErrorMessage} from '../../../uiKit';
+import {CloseIcon} from '../../../uiKit/dataDisplay/icon/closeIcon';
+import {Button, ButtonVariant} from '../../../uiKit/inputs/button/button';
+import {ErrorMessage} from '../../../uiKit/inputs/errorMessage/errorMessage';
 import {handleEscDown} from '../../../util/keyboardUtil';
 import {getLogger} from '../../../util/logger';
 import {matchQualifiedIds} from '../../../util/qualifiedId';
-import {ModalComponent} from '../../modals/modalComponent';
+import {ModalComponent} from '../../modals/modalComponent/modalComponent';
 import {showMeetingLinkConfirmation} from '../meetingLink/meetingLink';
 import {useMeetingStore} from '../meetingStore/meetingStoreProvider';
 import {rotateMeetingLinkErrors} from '../meetingStore/rotateMeetingLinkErrors';

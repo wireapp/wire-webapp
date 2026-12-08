@@ -115,7 +115,11 @@ const createMainViewModel = ({
 const createMeetingStore = ({
   loadMeetings = vi.fn().mockResolvedValue(undefined),
   scheduleMeeting = vi.fn().mockReturnValue(
-    task.resolve({failedToAdd: [], qualifiedMeetingId: {id: 'meeting-id', domain: 'example.com'}, link: 'meeting-link'}),
+    task.resolve({
+      failedToAdd: [],
+      qualifiedMeetingId: {id: 'meeting-id', domain: 'example.com'},
+      link: 'meeting-link',
+    }),
   ),
   updateMeeting = vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
 }: Partial<
@@ -174,7 +178,11 @@ describe('useScheduleMeetingSubmit', () => {
   it('does not refresh meetings after a successful submit', async () => {
     const loadMeetings = vi.fn().mockResolvedValue(undefined);
     const scheduleMeeting = vi.fn().mockReturnValue(
-      task.resolve({failedToAdd: [], qualifiedMeetingId: {id: 'meeting-id', domain: 'example.com'}, link: 'meeting-link'}),
+      task.resolve({
+        failedToAdd: [],
+        qualifiedMeetingId: {id: 'meeting-id', domain: 'example.com'},
+        link: 'meeting-link',
+      }),
     );
     const store = createMeetingStore({loadMeetings, scheduleMeeting});
 

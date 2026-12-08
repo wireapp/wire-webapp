@@ -20,7 +20,7 @@
 import {isNullOrUndefined, isUndefined} from '@sindresorhus/is';
 import {StatusCodes} from 'http-status-codes';
 
-import {ConversationActionCreator} from './creator';
+import {ConversationActionCreator} from './creator/conversationActionCreator';
 import {LocalStorageKey} from './localStorageKeys';
 
 import {Config} from '../../../config';

@@ -19,12 +19,8 @@
 
 import type {MeetingsDataSource} from './meetingsDataSource';
 
-import type {
-  CreatedMeetingWithConversation,
-  Meeting,
-  MeetingsAPI,
-  MeetingWithConversation,
-} from '../../apiClient/meetings';
+import type {CreatedMeetingWithConversation, Meeting, MeetingWithConversation} from '../../apiClient/meetings/meeting';
+import type {MeetingsAPI} from '../../apiClient/meetings/meetingsApi';
 
 export class MeetingsApiDataSource implements MeetingsDataSource {
   constructor(private readonly meetingsApi: MeetingsAPI) {}

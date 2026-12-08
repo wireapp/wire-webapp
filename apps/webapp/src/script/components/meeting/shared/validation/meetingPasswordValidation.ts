@@ -17,9 +17,10 @@
  *
  */
 
-import {Config} from '../../../../config';
 import type {Translate} from '../../../../util/localizerUtil/translationTypes';
 import {isValidPassword} from '../../../../util/passwordUtil';
+
+const minimumPasswordLength = 8;
 
 export const meetingPasswordErrorKey = 'ValidationError.FIELD.PASSWORD.PATTERN_MISMATCH';
 export const meetingPasswordConfirmationErrorKey = 'meetings.password.mismatch';
@@ -40,9 +41,7 @@ export const translateMeetingPasswordError = (
   translate: Translate,
   error: MeetingPasswordErrorKey | undefined,
 ): string | undefined => {
-  return error === undefined
-    ? undefined
-    : translate(error, {minPasswordLength: Config.getConfig().MINIMUM_PASSWORD_LENGTH});
+  return error === undefined ? undefined : translate(error, {minPasswordLength: minimumPasswordLength});
 };
 
 export const getMeetingPasswordErrors = (

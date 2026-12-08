@@ -25,13 +25,13 @@ import type {MeetingStoreState} from '../meetingStore/createMeetingStore';
 import {MeetingStoreProvider} from '../meetingStore/meetingStoreProvider';
 import type {MeetingSeries} from '../types/meetingSeries';
 import {PrimaryModalComponent} from '../../modals/primaryModal/primaryModal';
-import {removeCurrentModal} from '../../modals/primaryModal';
+import {removeCurrentModal} from '../../modals/primaryModal/primaryModalState';
 import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {KEY} from '../../../util/keyboardUtil';
 

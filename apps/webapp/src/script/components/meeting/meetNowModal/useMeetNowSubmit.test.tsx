@@ -23,10 +23,10 @@ import type {ReactNode} from 'react';
 
 import {act, renderHook} from '@testing-library/react';
 import {task} from 'true-myth';
-import {AddUsersFailureReasons} from '../../../core/conversation';
+import {AddUsersFailureReasons} from '../../../core/conversation/conversationService/conversationService.types';
 import {createStore, type StoreApi} from 'zustand/vanilla';
 
-import {usePrimaryModalState} from '../../modals/primaryModal';
+import {usePrimaryModalState} from '../../modals/primaryModal/primaryModalState';
 
 import {useMeetingPrepModal} from '../meetingPrep/useMeetingPrepModal';
 import type {MeetingStoreState} from '../meetingStore/createMeetingStore';
@@ -221,7 +221,7 @@ describe('useMeetNowSubmit', () => {
   });
 
   it('does not open the link or prep modals when participants cannot all be added', async () => {
-    const meetNowMeeting = jest.fn().mockReturnValue(
+    const meetNowMeeting = fn().mockReturnValue(
       task.resolve({
         failedToAdd: [{users: [], backends: [], reason: AddUsersFailureReasons.UNREACHABLE_BACKENDS}],
         qualifiedConversation,

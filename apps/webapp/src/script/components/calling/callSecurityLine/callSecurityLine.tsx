@@ -47,7 +47,6 @@ import type {Participant} from '../../../repositories/calling/participant';
 import {InfoIcon} from '../../../uiKit/dataDisplay/icon/infoIcon';
 import {LockClosedIcon} from '../../../uiKit/dataDisplay/icon/lockClosedIcon';
 import {UpdateIcon} from '../../../uiKit/dataDisplay/icon/updateIcon';
-import {isEscapeKey} from '../../../util/keyboardUtil';
 import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {Duration} from '../duration';
 import {EncryptionExplainer} from '../encryptionExplainer/encryptionExplainer';

@@ -22,6 +22,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {toBeDisabled, toBeVisible, toHaveAttribute, toHaveValue} from '@testing-library/jest-dom/matchers';
 
 import {setStrings, translate} from '../../util/localizerUtil/translate';
+import {withTheme, withIntl} from '../util/test/testUtil';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,

@@ -24,9 +24,9 @@ import {isNullOrUndefined, isUndefined} from '@sindresorhus/is';
 import cx from 'classnames';
 import {container} from 'tsyringe';
 
+import {CallHeaderTitle} from './CallHeaderTitle';
 import {CallingParticipantList, ParticipantStatsRow} from './callingCell/callIngParticipantList/callingParticipantList';
 import {CallNetworkStatsPopover} from './callNetworkStatsPopover';
-import {CallHeaderTitle} from './CallHeaderTitle';
 import {CallSecurityLine} from './callSecurityLine/callSecurityLine';
 import {
   classifiedBarStyles,

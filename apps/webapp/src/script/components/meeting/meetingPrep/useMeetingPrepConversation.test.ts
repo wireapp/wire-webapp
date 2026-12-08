@@ -31,7 +31,7 @@ import {CallState} from '../../../repositories/calling/callState';
 import {Participant} from '../../../repositories/calling/participant';
 import {ConversationState} from '../../../repositories/conversation/conversationState';
 import {Conversation} from '../../../repositories/entity/conversation';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {UserState} from '../../../repositories/user/userState';
 import {translateForTest} from '../../../util/test/translateForTest';
 

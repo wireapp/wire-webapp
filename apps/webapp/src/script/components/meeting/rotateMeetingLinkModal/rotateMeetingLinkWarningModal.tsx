@@ -27,9 +27,10 @@ import {
 } from './rotateMeetingLinkWarningModal.styles';
 
 import {useApplicationContext} from '../../../page/rootProvider';
-import {Button, ButtonVariant, CloseIcon} from '../../../uiKit';
+import {CloseIcon} from '../../../uiKit/dataDisplay/icon/closeIcon';
+import {Button, ButtonVariant} from '../../../uiKit/inputs/button/button';
 import {handleEscDown} from '../../../util/keyboardUtil';
-import {ModalComponent} from '../../modals/modalComponent';
+import {ModalComponent} from '../../modals/modalComponent/modalComponent';
 import {
   bodyStyles,
   closeButtonStyles,
