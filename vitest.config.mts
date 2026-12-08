@@ -382,6 +382,7 @@ const webappLegacyApplicationTestFiles = [
   'apps/webapp/src/script/repositories/media/backgroundEffects/pipe/segmenter.test.ts',
   'apps/webapp/src/script/repositories/media/backgroundEffectsHandler.test.ts',
   'apps/webapp/src/script/components/titleBar/titleBar.test.tsx',
+  'apps/webapp/src/script/e2eIdentity/e2eIdentityEnrollment.test.ts',
 ];
 
 export default defineConfig({
