@@ -20,6 +20,7 @@
 import {useEffect, useId, useState, type ReactNode} from 'react';
 
 import {isUndefined} from '@sindresorhus/is';
+import {UNSAFE_PortalProvider} from 'react-aria';
 import {Button, Dialog, DialogTrigger, Popover} from 'react-aria-components';
 import {createPortal} from 'react-dom';
 
@@ -40,6 +41,7 @@ import {
   translateStatsLabel,
   useNetworkStatsSettings,
 } from './participantNetworkStats';
+import {useWindow} from './useWindow';
 
 import {DEFAULT_NETWORK_QUALITY_INTERVAL} from '../../repositories/calling/networkQualityInterval';
 import {
@@ -92,6 +94,7 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
   detailsContainer?: HTMLElement | null;
   detailsVisible: boolean;
 }): ReactNode => {
+  const callWindow = useWindow();
   const {networkStats, networkStatsHistory, sharesScreen} = useKoSubscribableChildren(selfParticipant, [
     'networkStats',
     'networkStatsHistory',
@@ -171,7 +174,11 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
   }, [participants, detailsOpen]);
 
   return (
-    <>
+    <UNSAFE_PortalProvider
+      getContainer={() => {
+        return callWindow.document.body;
+      }}
+    >
       <DialogTrigger
         isOpen={isOpen}
         onOpenChange={open => {
@@ -395,8 +402,8 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
               </ul>
             </div>
           </aside>,
-          detailsContainer ?? document.body,
+          detailsContainer ?? callWindow.document.body,
         )}
-    </>
+    </UNSAFE_PortalProvider>
   );
 };

@@ -1,7 +1,7 @@
 import {fn} from '@vitest/spy';
 import {useState, type ReactNode} from 'react';
 
-import {act, render, screen, within} from '@testing-library/react';
+import {act, cleanup, render, screen, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {VIDEO_STATE} from '@wireapp/avs';
 
@@ -9,6 +9,7 @@ import {CallNetworkStatsPopover} from './callNetworkStatsPopover';
 import {ParticipantStatsRow} from './callingCell/callIngParticipantList/callingParticipantList';
 import {GroupVideoGridTile} from './groupVideoGridTile';
 import {ParticipantNetworkStatsProvider} from './participantNetworkStats';
+import {WindowContextProvider} from './useWindow';
 
 import english from '../../../i18n/en-US.json';
 import {
@@ -47,7 +48,7 @@ describe('call header connection statistics', () => {
     setLocale('en');
   });
 
-  const setup = (): {self: Participant; alice: Participant; bob: Participant} => {
+  const setup = (callWindow: Window = window): {self: Participant; alice: Participant; bob: Participant} => {
     const self = person('Me', true);
     const alice = person('Alice');
     const bob = person('Bob');
@@ -93,9 +94,38 @@ describe('call header connection statistics', () => {
         </ParticipantNetworkStatsProvider>
       );
     };
-    render(<Content />, {wrapper});
+    const container = callWindow.document.createElement('div');
+    callWindow.document.body.appendChild(container);
+    render(<WindowContextProvider value={callWindow}><Content /></WindowContextProvider>, {wrapper, container});
     return {self, alice, bob};
   };
+
+  it('opens the popover and details in the detached call window', async () => {
+    const frame = document.createElement('iframe');
+    document.body.appendChild(frame);
+    const callWindow = frame.contentWindow;
+    if (!callWindow) {
+      throw new Error('Detached call window is unavailable');
+    }
+    try {
+      setup(callWindow);
+      const call = within(callWindow.document.body);
+      const user = userEvent.setup({document: callWindow.document});
+      const trigger = call.getByRole('button', {name: 'Connection statistics: Good'});
+      await user.click(trigger);
+      expect(call.getByRole('dialog', {name: 'Connection statistics'})).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      await user.keyboard('{Escape}');
+      expect(call.queryByRole('dialog')).not.toBeInTheDocument();
+      await user.click(trigger);
+      await user.click(call.getByRole('button', {name: 'Show details'}));
+      expect(call.getByRole('complementary')).toBeInTheDocument();
+      expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+    } finally {
+      cleanup();
+      frame.remove();
+    }
+  });
 
   it('keeps connection metrics above collapsible self and participant media without duplicate controls', async () => {
     const user = userEvent.setup();
