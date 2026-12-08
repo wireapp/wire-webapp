@@ -381,6 +381,7 @@ const webappLegacyApplicationTestFiles = [
   'apps/webapp/src/script/components/modals/fileHistoryModal/hooks/useFileVersions.test.ts',
   'apps/webapp/src/script/repositories/media/backgroundEffects/pipe/segmenter.test.ts',
   'apps/webapp/src/script/repositories/media/backgroundEffectsHandler.test.ts',
+  'apps/webapp/src/script/components/titleBar/titleBar.test.tsx',
 ];
 
 export default defineConfig({
