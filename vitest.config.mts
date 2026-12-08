@@ -438,6 +438,7 @@ export default defineConfig({
           environment: 'jsdom',
           globals: true,
           clearMocks: true,
+          setupFiles: ['apps/webapp/test/vitest/intersectionObserverMock.ts'],
           include: [
             `${webappSource}/auth/component/entropyCanvas.test.tsx`,
             `${webappSource}/components/cells/shareModal/cellsShareExpirationFields.test.tsx`,
