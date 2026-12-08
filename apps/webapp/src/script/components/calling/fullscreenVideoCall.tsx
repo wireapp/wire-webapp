@@ -24,7 +24,7 @@ import {isNullOrUndefined, isUndefined} from '@sindresorhus/is';
 import cx from 'classnames';
 import {container} from 'tsyringe';
 
-import {CallHeaderTitle} from './CallHeaderTitle';
+import {CallHeaderTitle} from './callHeaderTitle';
 import {CallingParticipantList, ParticipantStatsRow} from './callingCell/callIngParticipantList/callingParticipantList';
 import {CallNetworkStatsPopover} from './callNetworkStatsPopover';
 import {CallSecurityLine} from './callSecurityLine/callSecurityLine';
@@ -72,7 +72,7 @@ import {QUERY} from '../../uiKit/utils/mediaQueries';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {isDetachedCallingFeatureEnabled} from '../../util/isDetachedCallingFeatureEnabled';
 import {handleKeyDown, isTabKey, KEY} from '../../util/keyboardUtil';
-import {preventFocusOutside, downloadBlob} from '../../util/util';
+import {downloadBlob, preventFocusOutside} from '../../util/util';
 import {CallViewTab} from '../../viewModel/callingViewModel';
 import {useWarningsState} from '../../viewModel/warningsContainer/warningsState';
 import {CONFIG, TYPE} from '../../viewModel/warningsContainer/warningsTypes';

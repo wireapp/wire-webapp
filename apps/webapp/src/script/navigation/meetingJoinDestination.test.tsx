@@ -18,6 +18,7 @@
  */
 
 import {act, fireEvent, render, screen} from '@testing-library/react';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {ThemeProvider} from '../uiKit/identity/theme/theme';
 import {Maybe, task} from 'true-myth';
 import {container} from 'tsyringe';
@@ -30,6 +31,9 @@ import {
 } from '../components/meeting/meetingPrep/meetingPrepTypes';
 import {useMeetingPrepModal} from '../components/meeting/meetingPrep/useMeetingPrepModal';
 import {User} from '../repositories/entity/user/user';
+import {AssetRepository} from '../repositories/assets/assetRepository';
+import {Core} from '../service/coreSingleton';
+import {createCoreTestFixture} from '../util/test/createCoreTestFixture';
 import {MediaStreamHandler} from '../repositories/media/mediaStreamHandler';
 import {UserState} from '../repositories/user/userState';
 import {
@@ -50,29 +54,36 @@ const response = {
 };
 
 describe('meeting link post-login landing', () => {
+  beforeEach(() => {
+    container.registerInstance(Core, createCoreTestFixture({backendFeatures: {version: 19}}));
+    container.registerInstance(AssetRepository, {
+      getObjectUrl: vi.fn(),
+    } as unknown as AssetRepository);
+  });
+
   afterEach(() => {
     act(() => {
       return useMeetingPrepModal.getState().close();
     });
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     window.history.replaceState({}, '', '/');
   });
 
   it('shows guest preparation without an outer theme provider or the meetings view', () => {
     const participant = new User('guest-id', 'example.com', translateForTest);
     participant.name('Guest');
-    jest.spyOn(container.resolve(UserState), 'self').mockReturnValue(participant);
+    vi.spyOn(container.resolve(UserState), 'self').mockReturnValue(participant);
     const testContainer = container.createChildContainer();
     testContainer.registerInstance(MediaStreamHandler, {
-      requestMediaStream: jest.fn(() => {
+      requestMediaStream: vi.fn(() => {
         return new Promise<MediaStream>(() => {
           return undefined;
         });
       }),
-      releaseTracksFromStream: jest.fn(),
+      releaseTracksFromStream: vi.fn(),
     } as unknown as MediaStreamHandler);
-    jest.spyOn(container, 'resolve').mockImplementation(testContainer.resolve.bind(testContainer));
-    const loadMeetings = jest.fn();
+    vi.spyOn(container, 'resolve').mockImplementation(testContainer.resolve.bind(testContainer));
+    const loadMeetings = vi.fn();
     const mainViewModel = {
       content: {
         repositories: {meetings: {getMeetingsList: loadMeetings}, conversation: {}, calling: {}, properties: {}},
@@ -110,7 +121,7 @@ describe('meeting link post-login landing', () => {
   it('opens prep for the joined meeting without joining the call automatically', () => {
     const participant = new User('guest-id', 'example.com', translateForTest);
     participant.name('Guest');
-    const joinMeeting = jest.fn().mockResolvedValue(true);
+    const joinMeeting = vi.fn().mockResolvedValue(true);
     const pendingPreview: RequestMeetingPrepPreview = () => {
       return task.tryOrElse(
         () => {
@@ -132,7 +143,7 @@ describe('meeting link post-login landing', () => {
           brandName="Wire"
           openTroubleshooting={Maybe.nothing()}
           requestPreviewStream={pendingPreview}
-          releasePreviewStream={jest.fn()}
+          releasePreviewStream={vi.fn()}
           playSpeakerTest={() => {
             return task.resolve(undefined);
           }}
@@ -157,7 +168,7 @@ describe('meeting link post-login landing', () => {
   });
 
   it('preserves group conversation destinations without opening meeting prep', () => {
-    const open = jest.fn();
+    const open = vi.fn();
     const destination = loginJoinDestination({conversation: response.qualified_conversation});
     expect(openLoginMeetingPrep(destination, open)).toBe(false);
     expect(destination).toEqual({conversation: 'conversation-id', domain: 'example.com'});
@@ -175,7 +186,7 @@ describe('meeting link post-login landing', () => {
     startTime => {
       expect(joinedMeetingDestinationSchema.safeParse({...response, start_time: startTime}).success).toBe(false);
       const joined = joinedMeetingDestinationSchema.parse(response);
-      const open = jest.fn();
+      const open = vi.fn();
       expect(openLoginMeetingPrep({meetingPrep: {...joined.meetingPrep, meetingStartTime: startTime}}, open)).toBe(
         false,
       );

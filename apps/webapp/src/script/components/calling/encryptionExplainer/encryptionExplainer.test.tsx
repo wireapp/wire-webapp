@@ -18,13 +18,14 @@
  */
 
 import {fireEvent, render, screen} from '@testing-library/react';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 
 import {EncryptionExplainer} from './encryptionExplainer';
 
 type ExplainerProps = Parameters<typeof EncryptionExplainer>[0];
 
-const renderExplainer = (props: Partial<ExplainerProps> = {}): {onClose: jest.Mock} => {
-  const onClose = jest.fn();
+const renderExplainer = (props: Partial<ExplainerProps> = {}): {onClose: Mock} => {
+  const onClose = vi.fn();
   render(
     <EncryptionExplainer
       id="explainer"

@@ -26,9 +26,9 @@ import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {WebAppEvents} from '../../../webAppEvents';
 import {
   act,
-  cleanup,
   type ByRoleMatcher,
   type ByRoleOptions,
+  cleanup,
   type Matcher,
   type MatcherOptions,
   render,
@@ -914,7 +914,7 @@ describe('MeetingStoreRoot', () => {
   });
 
   it('loads every meeting returned by the list endpoint for a temporary guest', async () => {
-    const getMeetingsList = jest
+    const getMeetingsList = vi
       .fn()
       .mockReturnValue(
         task.resolve([

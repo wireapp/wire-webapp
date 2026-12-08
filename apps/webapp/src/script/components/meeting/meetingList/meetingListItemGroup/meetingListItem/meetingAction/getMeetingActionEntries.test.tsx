@@ -431,7 +431,7 @@ describe('getMeetingActionEntries', () => {
     ['with an existing link', 'https://wire.example/meeting-link'],
     ['without an existing link', undefined],
   ])('includes Generate new link for the organizer before the meeting starts %s', (_description, meetingLink) => {
-    const onRotateMeetingLink = jest.fn();
+    const onRotateMeetingLink = vi.fn();
     const entries = getMeetingActionEntries({
       meetingInstance: createMeetingInstance(),
       selfUser: createSelfUser(),
@@ -457,7 +457,7 @@ describe('getMeetingActionEntries', () => {
   it.each([ongoingNowMilliseconds, pastNowMilliseconds])(
     'does not include Generate new link once the meeting has started (%s)',
     nowMilliseconds => {
-      const onRotateMeetingLink = jest.fn();
+      const onRotateMeetingLink = vi.fn();
       const entries = getMeetingActionEntries({
         meetingInstance: createMeetingInstance({recurrence: 'doesNotRepeat'}),
         selfUser: createSelfUser(),
@@ -481,7 +481,7 @@ describe('getMeetingActionEntries', () => {
   );
 
   it('does not include Generate new link for a participant', () => {
-    const onRotateMeetingLink = jest.fn();
+    const onRotateMeetingLink = vi.fn();
     const entries = getMeetingActionEntries({
       meetingInstance: createMeetingInstance(),
       selfUser: createSelfUser('invitee-id'),

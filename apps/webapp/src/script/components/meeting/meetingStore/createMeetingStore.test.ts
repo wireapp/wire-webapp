@@ -143,7 +143,7 @@ describe('createMeetingStore', () => {
 
   it('updates only the cached meeting link after a successful rotation', async () => {
     const existingSeries = {...meetingSeriesEntry, link: 'https://wire.example/old-link', title: 'Keep this title'};
-    const rotateMeetingLink = jest
+    const rotateMeetingLink = vi
       .fn()
       .mockReturnValue(
         task.resolve({...apiMeeting, link: 'https://wire.example/new-link', title: 'Server title', has_password: true}),
@@ -163,7 +163,7 @@ describe('createMeetingStore', () => {
     const fetchGate = new Promise<void>(resolve => {
       finishFetch = resolve;
     });
-    const getMeeting = jest.fn().mockReturnValue(
+    const getMeeting = vi.fn().mockReturnValue(
       task.tryOrElse(
         () => {
           return new Error('fetch failed');
@@ -190,7 +190,7 @@ describe('createMeetingStore', () => {
   it('preserves the cached meeting after a failed rotation', async () => {
     const existingSeries = {...meetingSeriesEntry, link: 'https://wire.example/old-link'};
     const store = createMeetingStore(
-      createDeps({rotateMeetingLink: jest.fn().mockReturnValue(task.reject(new Error('rotation failed')))}),
+      createDeps({rotateMeetingLink: vi.fn().mockReturnValue(task.reject(new Error('rotation failed')))}),
       {meetingSeries: [existingSeries]},
     );
 
@@ -204,7 +204,7 @@ describe('createMeetingStore', () => {
     const existingSeries = {...meetingSeriesEntry, link: 'https://wire.example/old-link'};
     const store = createMeetingStore(
       createDeps({
-        rotateMeetingLink: jest.fn().mockReturnValue(task.reject({response: {status: 404}})),
+        rotateMeetingLink: vi.fn().mockReturnValue(task.reject({response: {status: 404}})),
       }),
       {meetingSeries: [existingSeries]},
     );
@@ -221,7 +221,7 @@ describe('createMeetingStore', () => {
   it('preserves the cached meeting when the rotation response is malformed', async () => {
     const existingSeries = {...meetingSeriesEntry, link: 'https://wire.example/old-link'};
     const store = createMeetingStore(
-      createDeps({rotateMeetingLink: jest.fn().mockReturnValue(task.resolve({...apiMeeting, end_time: 'invalid'}))}),
+      createDeps({rotateMeetingLink: vi.fn().mockReturnValue(task.resolve({...apiMeeting, end_time: 'invalid'}))}),
       {meetingSeries: [existingSeries]},
     );
 
@@ -397,8 +397,8 @@ describe('createMeetingStore', () => {
   });
 
   it('returns updateFailed when fetching a meeting for edit fails', async () => {
-    const getMeeting = jest.fn().mockReturnValue(task.reject(new Error('network error')));
-    const safeGetConversationById = jest.fn();
+    const getMeeting = vi.fn().mockReturnValue(task.reject(new Error('network error')));
+    const safeGetConversationById = vi.fn();
     const store = createMeetingStore(createDeps({getMeeting, safeGetConversationById}));
 
     const result = await store.getState().loadMeetingForEdit(listMeetingInstance);

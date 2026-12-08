@@ -221,7 +221,7 @@ describe('useMeetNowSubmit', () => {
   });
 
   it('does not open the link or prep modals when participants cannot all be added', async () => {
-    const meetNowMeeting = fn().mockReturnValue(
+    const meetNowMeeting = vi.fn().mockReturnValue(
       task.resolve({
         failedToAdd: [{users: [], backends: [], reason: AddUsersFailureReasons.UNREACHABLE_BACKENDS}],
         qualifiedConversation,

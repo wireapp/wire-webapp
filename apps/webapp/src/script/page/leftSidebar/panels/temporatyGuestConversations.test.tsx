@@ -18,6 +18,7 @@
  */
 
 import {act, render} from '@testing-library/react';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import ko from 'knockout';
 
 import {TemporaryGuestConversations} from './temporatyGuestConversations';
@@ -33,7 +34,7 @@ import {translateForTest} from '../../../util/test/translateForTest';
 import type {CallingViewModel} from '../../../viewModel/callingViewModel';
 import type {ListViewModel} from '../../../viewModel/listViewModel';
 
-jest.mock('../../../components/calling/callingCell/callingCell', () => {
+vi.mock('../../../components/calling/callingCell/callingCell', () => {
   return {
     CallingCell: ({call}: {call: Call}) => {
       return <div data-testid={`call-${call.conversation.id}`} />;

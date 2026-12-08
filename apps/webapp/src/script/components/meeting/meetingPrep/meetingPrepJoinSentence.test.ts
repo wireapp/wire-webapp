@@ -18,6 +18,7 @@
  */
 
 import {getMeetingPrepJoinSentenceKey} from './meetingPrepJoinSentence';
+import {describe, expect, it} from 'vitest';
 
 describe('getMeetingPrepJoinSentenceKey', () => {
   it.each([

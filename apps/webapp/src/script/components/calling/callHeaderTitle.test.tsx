@@ -18,6 +18,7 @@
  */
 
 import {type ReactElement, useState} from 'react';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import {createPortal} from 'react-dom';
 
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
@@ -36,7 +37,7 @@ import type {MeetingStoreState} from '../meeting/meetingStore/createMeetingStore
 import {MeetingStoreProvider} from '../meeting/meetingStore/meetingStoreProvider';
 import type {MeetingSeries} from '../meeting/types/meetingSeries';
 
-import {CallHeaderTitle} from './CallHeaderTitle';
+import {CallHeaderTitle} from './callHeaderTitle';
 import {CallSecurityLine} from './callSecurityLine/callSecurityLine';
 
 const conversationId = {id: 'call', domain: 'example.com'};
@@ -63,11 +64,11 @@ const wrapper = createRootProviderWrapperForTest(createRootContextValueForTest({
 const renderTitle = (
   meetings: MeetingSeries[],
   detachedDocument?: Document,
-): ReturnType<typeof render> & {store: StoreApi<MeetingStoreState>; onOpen: jest.Mock} => {
+): ReturnType<typeof render> & {store: StoreApi<MeetingStoreState>; onOpen: Mock} => {
   const store = createStore<MeetingStoreState>(() => {
     return {meetingSeries: meetings} as MeetingStoreState;
   });
-  const onOpen = jest.fn();
+  const onOpen = vi.fn();
   const title = (
     <CallHeaderTitle
       conversationId={conversationId}
@@ -104,7 +105,7 @@ describe('CallHeaderTitle', () => {
   });
 
   it('shows the matching live link and password details, then falls back if the link disappears', async () => {
-    const copy = jest.spyOn(clipboardUtil, 'copyText').mockResolvedValue();
+    const copy = vi.spyOn(clipboardUtil, 'copyText').mockResolvedValue();
     const {store, onOpen} = renderTitle([
       series('other', 'https://other.example'),
       series('call', 'https://call.example'),

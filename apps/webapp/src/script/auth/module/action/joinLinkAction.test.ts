@@ -18,6 +18,7 @@
  */
 
 import {BackendError} from '../../../apiClient/http/backendError';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import {BackendErrorLabel} from '../../../apiClient/http/backendErrorLabel';
 import {ClientType} from '../../../apiClient/client/clientType';
 
@@ -44,10 +45,10 @@ const prep = {
   qualifiedConversationId: {id: 'conversation-id', domain: 'example.com'},
 };
 const createStore = (
-  sendJSON = jest.fn().mockResolvedValue({data: metadata}),
+  sendJSON = vi.fn().mockResolvedValue({data: metadata}),
   version = 19,
-): {store: ReturnType<ReturnType<typeof mockStoreFactory>>; sendJSON: jest.Mock; setLocalStorage: jest.Mock} => {
-  const setLocalStorage = jest.fn(() => {
+): {store: ReturnType<ReturnType<typeof mockStoreFactory>>; sendJSON: Mock; setLocalStorage: Mock} => {
+  const setLocalStorage = vi.fn(() => {
     return async () => {
       return undefined;
     };
@@ -68,7 +69,7 @@ describe('Join link actions', () => {
     );
   });
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     window.history.replaceState({}, '', '/');
   });
 
@@ -97,7 +98,7 @@ describe('Join link actions', () => {
       label: 'invalid-meeting-password',
     });
     const {store, sendJSON} = createStore(
-      jest
+      vi
         .fn()
         .mockRejectedValueOnce(error)
         .mockResolvedValue({
@@ -114,7 +115,7 @@ describe('Join link actions', () => {
   it('joins the meeting and returns a qualified conversation without fabricating an event', async () => {
     const conversation = {id: 'conversation-id', domain: 'example.com'};
     const {store, sendJSON} = createStore(
-      jest.fn().mockResolvedValue({data: {...metadata, qualified_conversation: conversation}}),
+      vi.fn().mockResolvedValue({data: {...metadata, qualified_conversation: conversation}}),
     );
     await expect(
       store.dispatch(joinLinkAction.doJoinMeetingLink({...link, key: 'key/segment', code: 'code?#'}, 'secret')),
@@ -138,7 +139,7 @@ describe('Join link actions', () => {
     const error = Object.assign(new BackendError('Join failed', undefined, status), {
       label: status === 403 ? 'invalid-meeting-password' : 'meeting-not-found',
     });
-    const {store} = createStore(jest.fn().mockRejectedValue(error));
+    const {store} = createStore(vi.fn().mockRejectedValue(error));
     await expect(store.dispatch(joinLinkAction.doJoinMeetingLink(link))).rejects.toBe(error);
     expect(store.getActions()).toContainEqual(ConversationActionCreator.failedJoinConversationByCode(error));
   });
@@ -152,11 +153,11 @@ describe('Join link actions', () => {
   });
 
   it('never uses conversation endpoints for meeting checks, info or joining', async () => {
-    const check = jest.spyOn(conversationAction, 'doCheckConversationCode');
-    const info = jest.spyOn(conversationAction, 'doGetConversationInfoByCode');
-    const join = jest.spyOn(conversationAction, 'doJoinConversationByCode');
+    const check = vi.spyOn(conversationAction, 'doCheckConversationCode');
+    const info = vi.spyOn(conversationAction, 'doGetConversationInfoByCode');
+    const join = vi.spyOn(conversationAction, 'doJoinConversationByCode');
     const {store} = createStore(
-      jest.fn().mockResolvedValue({
+      vi.fn().mockResolvedValue({
         data: {...metadata, qualified_conversation: {id: 'conversation-id', domain: 'example.com'}},
       }),
     );
@@ -169,20 +170,20 @@ describe('Join link actions', () => {
 
   it('preserves group-link routing through the existing conversation actions', async () => {
     window.history.replaceState({}, '', '/auth/?join_key=group-key&join_code=group-code');
-    const check = jest.fn().mockReturnValue(async () => {
+    const check = vi.fn().mockReturnValue(async () => {
       return undefined;
     });
-    const info = jest.fn().mockReturnValue(async () => {
+    const info = vi.fn().mockReturnValue(async () => {
       return undefined;
     });
-    const join = jest.fn().mockReturnValue(async () => {
+    const join = vi.fn().mockReturnValue(async () => {
       return {
         conversation: 'group-id',
         qualified_conversation: {id: 'group-id', domain: 'example.com'},
         time: '2026-01-01T12:00:00Z',
       };
     });
-    const sendJSON = jest.fn();
+    const sendJSON = vi.fn();
     const store = mockStoreFactory({
       apiClient: {transport: {http: {sendJSON}}},
       actions: {
@@ -206,7 +207,7 @@ describe('Join link actions', () => {
 
   it('returns an absent result when a group join yields no event', async () => {
     window.history.replaceState({}, '', '/auth/?join_key=group-key&join_code=group-code');
-    const join = jest.fn().mockReturnValue(async () => {
+    const join = vi.fn().mockReturnValue(async () => {
       return undefined;
     });
     const store = mockStoreFactory({actions: {conversationAction: {doJoinConversationByCode: join}}})(initialRootState);
@@ -216,15 +217,15 @@ describe('Join link actions', () => {
 
   it('keeps SSO meeting credentials when the password is wrong and does not create a client', async () => {
     const error = Object.assign(new Error('Wrong password'), {label: 'invalid-meeting-password', code: 403});
-    const sendJSON = jest.fn().mockRejectedValue(error);
-    const initialize = jest.fn(() => {
+    const sendJSON = vi.fn().mockRejectedValue(error);
+    const initialize = vi.fn(() => {
       return async () => {
         return undefined;
       };
     });
     const store = mockStoreFactory({
       apiClient: {backendFeatures: {version: 19}, transport: {http: {sendJSON}}},
-      core: {init: jest.fn().mockResolvedValue(undefined)},
+      core: {init: vi.fn().mockResolvedValue(undefined)},
       actions: {
         clientAction: {doInitializeClient: initialize},
         selfAction: {
@@ -264,14 +265,14 @@ describe('Join link actions', () => {
 
   it('resumes meeting admission after password login without authenticating again', async () => {
     const wrongPassword = new BackendError('Wrong password', BackendErrorLabel.INVALID_MEETING_PASSWORD, 403);
-    const sendJSON = jest
+    const sendJSON = vi
       .fn()
       .mockRejectedValueOnce(wrongPassword)
       .mockResolvedValue({
         data: {...metadata, qualified_conversation: {id: 'conversation-id', domain: 'example.com'}},
       });
-    const login = jest.fn().mockResolvedValue(undefined);
-    const initializeClient = jest.fn().mockReturnValue(async () => {
+    const login = vi.fn().mockResolvedValue(undefined);
+    const initializeClient = vi.fn().mockReturnValue(async () => {
       return undefined;
     });
     const store = mockStoreFactory({

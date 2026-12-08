@@ -27,7 +27,7 @@ import {BackendErrorLabel, SyntheticErrorLabel} from '../../../apiClient/http/ba
 import type {RecursivePartial} from '../../../commons/util/typeUtil';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import {arrayLast} from 'ts-extras';
-import {describe, expect, it, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import type {APIClient} from '../../../apiClient/apiClient';
 
@@ -65,17 +65,17 @@ describe.each(['password', 'SSO'] as const)('Meeting link login with %s', mode =
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     window.history.replaceState({}, '', '/');
     window.localStorage.removeItem('LOGIN_CONVERSATION_KEY');
     window.localStorage.removeItem('__amplify__z.storage.StorageKey.AUTH.PERSIST');
   });
 
-  const createLogin = (initializeClient: () => Promise<void>): {login: () => Promise<void>; sendJSON: jest.Mock} => {
-    const sendJSON = jest.fn().mockResolvedValue({data: meeting});
+  const createLogin = (initializeClient: () => Promise<void>): {login: () => Promise<void>; sendJSON: Mock} => {
+    const sendJSON = vi.fn().mockResolvedValue({data: meeting});
     const store = mockStoreFactory({
       apiClient: {backendFeatures: {version: 19}, transport: {http: {sendJSON}}},
-      core: {login: jest.fn().mockResolvedValue(undefined), init: jest.fn().mockResolvedValue(undefined)},
+      core: {login: vi.fn().mockResolvedValue(undefined), init: vi.fn().mockResolvedValue(undefined)},
       actions: {
         ...actionRoot,
         authAction: {
@@ -134,8 +134,8 @@ describe.each(['password', 'SSO'] as const)('Meeting link login with %s', mode =
 
   it('keeps meeting credentials after client initialization fails and retries the meeting endpoint', async () => {
     const error = new Error('Client initialization failed');
-    const initializeClient = jest.fn().mockRejectedValueOnce(error).mockResolvedValueOnce(undefined);
-    const conversationJoin = jest.spyOn(conversationAction, 'doJoinConversationByCode');
+    const initializeClient = vi.fn().mockRejectedValueOnce(error).mockResolvedValueOnce(undefined);
+    const conversationJoin = vi.spyOn(conversationAction, 'doJoinConversationByCode');
     const {login, sendJSON} = createLogin(initializeClient);
 
     await expect(login()).rejects.toBe(error);
@@ -174,7 +174,7 @@ describe.each(['password', 'SSO'] as const)('Meeting link login with %s', mode =
 
   it('clears meeting credentials at the device-limit handoff and keeps the destination', async () => {
     const error = new BackendError('Device limit', BackendErrorLabel.TOO_MANY_CLIENTS, HTTP_STATUS.FORBIDDEN);
-    const {login} = createLogin(jest.fn().mockRejectedValue(error));
+    const {login} = createLogin(vi.fn().mockRejectedValue(error));
 
     await expect(login()).rejects.toBe(error);
 

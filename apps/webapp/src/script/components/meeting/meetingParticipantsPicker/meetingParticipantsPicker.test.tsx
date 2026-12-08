@@ -231,7 +231,7 @@ describe('MeetingParticipantsPicker', () => {
 
   it('validates typed and pasted emails separately from a selected Wire user', async () => {
     const user = userEvent.setup();
-    const onSubmit = jest.fn();
+    const onSubmit = vi.fn();
     const wireUser = createUser('email-owner', 'Email Owner', 'email-owner');
     wireUser.email('guest@example.com');
     render(
@@ -325,7 +325,7 @@ describe('MeetingParticipantsPicker', () => {
   });
 
   it('does not send email queries to remote people search', async () => {
-    const searchByName = jest.fn().mockResolvedValue([]);
+    const searchByName = vi.fn().mockResolvedValue([]);
     render(
       withThemeAndRootContext(<ControlledPicker initialEmails={[]} searchByName={searchByName} />, rootProviderWrapper),
     );
@@ -343,7 +343,7 @@ describe('MeetingParticipantsPicker', () => {
   });
 
   it('keeps @handle searches available on non-federated backends', async () => {
-    const searchByName = jest.fn().mockResolvedValue([]);
+    const searchByName = vi.fn().mockResolvedValue([]);
     render(
       withThemeAndRootContext(<ControlledPicker initialEmails={[]} searchByName={searchByName} />, rootProviderWrapper),
     );
@@ -356,7 +356,7 @@ describe('MeetingParticipantsPicker', () => {
   });
 
   it('remains usable when remote people search rejects a query', async () => {
-    const searchByName = jest.fn().mockRejectedValue(new Error('domain not allowed'));
+    const searchByName = vi.fn().mockRejectedValue(new Error('domain not allowed'));
     render(withThemeAndRootContext(<ControlledPicker searchByName={searchByName} />, rootProviderWrapper));
 
     fireEvent.change(getSearchInput(), {target: {value: 'unknown'}});

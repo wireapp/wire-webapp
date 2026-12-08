@@ -28,7 +28,7 @@ import {
   callHeaderPopoverStyles,
   callHeaderTitleButtonStyles,
   callHeaderTitleRootStyles,
-} from './CallHeaderTitle.styles';
+} from './callHeaderTitle.styles';
 
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {CloseIcon} from '../../uiKit/dataDisplay/icon/closeIcon';

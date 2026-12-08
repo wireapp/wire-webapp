@@ -18,7 +18,9 @@
  */
 
 import {act, fireEvent, render, screen} from '@testing-library/react';
+import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import {Maybe} from 'true-myth';
+import {container} from 'tsyringe';
 
 import {MeetingInvitees} from './meetingInvitees';
 
@@ -27,6 +29,8 @@ import {
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
 import {User} from '../../../repositories/entity/user/user';
+import {AssetRepository} from '../../../repositories/assets/assetRepository';
+import {Core} from '../../../service/coreSingleton';
 import {translateForTest} from '../../../util/test/translateForTest';
 
 const createUser = (id: string, name: string): User => {
@@ -41,8 +45,8 @@ const renderInvitees = (
   organizerId = Maybe.just({id: 'ada', domain: 'wire.test'}),
   invitedEmails: readonly string[] = [],
   users: readonly User[] = invitees,
-): {onModalKeyDown: jest.Mock} => {
-  const onModalKeyDown = jest.fn();
+): {onModalKeyDown: Mock} => {
+  const onModalKeyDown = vi.fn();
   render(
     <div onKeyDown={onModalKeyDown}>
       <MeetingInvitees invitees={users} invitedEmails={invitedEmails} organizerId={organizerId} />
@@ -58,6 +62,13 @@ const trigger = (): HTMLElement => {
 };
 
 describe('MeetingInvitees', () => {
+  beforeEach(() => {
+    container.registerInstance(Core, {} as Core);
+    container.registerInstance(AssetRepository, {
+      getObjectUrl: vi.fn(),
+    } as unknown as AssetRepository);
+  });
+
   it('labels the organizer avatar for hover in the green room', () => {
     renderInvitees();
 

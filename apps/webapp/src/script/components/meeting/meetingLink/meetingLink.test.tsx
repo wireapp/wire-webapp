@@ -18,6 +18,7 @@
  */
 
 import {render, screen} from '@testing-library/react';
+import {describe, expect, it} from 'vitest';
 
 import en from '../../../../i18n/en-US.json';
 import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
@@ -58,7 +59,7 @@ describe('MeetingLink in the confirmation modal', () => {
         return button.textContent;
       }),
     ).toEqual(['meetings.meetingLink.cancel', 'meetings.meetingLink.copyLink']);
-    expect(window.getComputedStyle(screen.getByTestId('copy-to-clipboard-icon')).fill).toBe('currentColor');
+    expect(window.getComputedStyle(screen.getByTestId('copy-to-clipboard-icon')).fill).toBe('currentcolor');
   });
 
   it('shows the correct guidance for both password states', () => {

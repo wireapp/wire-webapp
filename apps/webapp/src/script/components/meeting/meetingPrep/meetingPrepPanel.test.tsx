@@ -19,6 +19,7 @@
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {act, fireEvent, render, screen} from '@testing-library/react';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import {Maybe} from 'true-myth';
 
 import {MeetingPrepPanel} from './meetingPrepPanel';
@@ -62,7 +63,7 @@ const defaultProps: PanelProps = {
   onTestConnection: Maybe.nothing(),
   joinSentence: 'You join muted, with your camera off.',
   isJoining: false,
-  onJoin: jest.fn(),
+  onJoin: vi.fn(),
 };
 
 const renderPanel = (
@@ -161,8 +162,8 @@ describe('MeetingPrepPanel', () => {
     );
   });
 
-  const renderInsideModal = (): {onModalKeyDown: jest.Mock} => {
-    const onModalKeyDown = jest.fn();
+  const renderInsideModal = (): {onModalKeyDown: Mock} => {
+    const onModalKeyDown = vi.fn();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     const wrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({translate: translateForTest, clock}),
@@ -224,7 +225,7 @@ describe('MeetingPrepPanel', () => {
   });
 
   it('offers the connection test only when the container provides it', () => {
-    const onTestConnection = jest.fn();
+    const onTestConnection = vi.fn();
     const {update} = renderPanel(startInMilliseconds);
     expect(screen.queryByTestId('meeting-prep-test-connection')).toBeNull();
 
@@ -234,13 +235,13 @@ describe('MeetingPrepPanel', () => {
   });
 
   it('joins from the button and disables it while joining', () => {
-    const onJoin = jest.fn();
+    const onJoin = vi.fn();
     const {update} = renderPanel(startInMilliseconds, {onJoin});
     fireEvent.click(screen.getByTestId('meeting-prep-join'));
     expect(onJoin).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('meeting-prep-join-sentence')).toHaveTextContent('You join muted, with your camera off.');
 
-    update({isJoining: true, onTestConnection: Maybe.just(jest.fn())});
+    update({isJoining: true, onTestConnection: Maybe.just(vi.fn())});
     expect(screen.getByTestId('meeting-prep-join')).toBeDisabled();
     expect(screen.getByTestId('meeting-prep-test-connection')).toBeDisabled();
   });

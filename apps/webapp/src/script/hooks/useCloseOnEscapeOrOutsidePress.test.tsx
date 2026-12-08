@@ -19,6 +19,8 @@
 
 import {type ReactElement, useRef} from 'react';
 
+import {describe, expect, it, type Mock, vi} from 'vitest';
+
 import {fireEvent, render, screen} from '@testing-library/react';
 
 import {useCloseOnEscapeOrOutsidePress} from './useCloseOnEscapeOrOutsidePress';
@@ -52,10 +54,10 @@ const Overlay = ({
 
 const renderOverlay = (
   props: Partial<OverlayProps> = {},
-): {onEscape: jest.Mock; onOutsidePress: jest.Mock; onPageKeyDown: jest.Mock} => {
-  const onEscape = jest.fn();
-  const onOutsidePress = jest.fn();
-  const onPageKeyDown = jest.fn();
+): {onEscape: Mock; onOutsidePress: Mock; onPageKeyDown: Mock} => {
+  const onEscape = vi.fn();
+  const onOutsidePress = vi.fn();
+  const onPageKeyDown = vi.fn();
   render(
     <section onKeyDown={onPageKeyDown}>
       <Overlay isOpen captureEscapeWhenFocused={false} onEscape={onEscape} onOutsidePress={onOutsidePress} {...props} />

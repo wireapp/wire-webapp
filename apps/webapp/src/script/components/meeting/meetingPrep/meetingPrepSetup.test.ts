@@ -24,6 +24,7 @@ import {
   getMicrophoneHealth,
   type MicrophoneHealth,
 } from './meetingPrepSetup';
+import {describe, expect, it} from 'vitest';
 
 const statusOf = (microphone: MicrophoneHealth, camera: CameraHealth): string => {
   return getMeetingPrepSetupCallout({microphone, camera}).mapOr('none', callout => {

@@ -19,6 +19,7 @@
 
 import {clearMeetingJoinParameters, getJoinLink} from './joinLink';
 import {getSearchParams} from './urlUtil';
+import {afterEach, describe, expect, it} from 'vitest';
 
 import {buildDomainRedirectUrl} from '../page/login/util';
 import {ClientType} from '../../apiClient/client/clientType';

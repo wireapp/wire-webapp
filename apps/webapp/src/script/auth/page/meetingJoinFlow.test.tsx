@@ -18,6 +18,8 @@
  */
 
 import {BackendError} from '../../apiClient/http/backendError';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+import '../../../../test/vitest/webappLegacyBrowserMocks';
 import {BackendErrorLabel} from '../../apiClient/http/backendErrorLabel';
 import {fireEvent, render, type RenderResult, waitFor} from '@testing-library/react';
 import {asyncNoop} from 'noop-esm';
@@ -25,6 +27,7 @@ import {Provider} from 'react-redux';
 import {HashRouter} from 'react-router';
 import {applyMiddleware, combineReducers, legacy_createStore, type Reducer} from 'redux';
 import {withExtraArgument} from 'redux-thunk';
+import {container} from 'tsyringe';
 
 import {Login} from './login/login';
 import {SingleSignOnForm} from './login/singleSignOnForm';
@@ -33,6 +36,8 @@ import {MeetingLinkGate, MeetingLinkSession} from './meetingLinkGate';
 
 import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 import {Config} from '../../config';
+import {Core} from '../../service/coreSingleton';
+import {createCoreTestFixture} from '../../util/test/createCoreTestFixture';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -63,26 +68,27 @@ describe('dedicated meeting link flow', () => {
   const joinResponse = {data: {...metadata, qualified_conversation: conversation}};
 
   beforeEach(() => {
+    container.registerInstance(Core, createCoreTestFixture({backendFeatures: {version: 19}}));
     window.history.replaceState(
       {},
       '',
       '/auth/?meeting_domain=example.com&meeting_key=key&meeting_code=code#/join-meeting',
     );
     const config = Config.getConfig();
-    jest.spyOn(Config, 'getConfig').mockReturnValue({
+    vi.spyOn(Config, 'getConfig').mockReturnValue({
       ...config,
       FEATURE: {...config.FEATURE, ENABLE_EXTRA_CLIENT_ENTROPY: false, ENABLE_DOMAIN_DISCOVERY: false},
     });
-    jest.spyOn(actionRoot.authAction, 'doInit').mockReturnValue(asyncNoop);
+    vi.spyOn(actionRoot.authAction, 'doInit').mockReturnValue(asyncNoop);
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     window.history.replaceState({}, '', '/');
     window.localStorage.removeItem('LOGIN_CONVERSATION_KEY');
   });
 
-  const setup = (sendJSON: jest.Mock, isAuthenticated = false, apiVersion = 19): RenderResult => {
+  const setup = (sendJSON: Mock, isAuthenticated = false, apiVersion = 19): RenderResult => {
     const store = mockStoreFactory({
       apiClient: {backendFeatures: {version: apiVersion}, transport: {http: {sendJSON}}},
       actions: actionRoot,
@@ -96,17 +102,17 @@ describe('dedicated meeting link flow', () => {
   };
 
   const setupRestoredSession = (
-    sendJSON: jest.Mock,
+    sendJSON: Mock,
     {
       name,
       expiresAt,
-      logout = jest.fn().mockResolvedValue(undefined),
+      logout = vi.fn().mockResolvedValue(undefined),
     }: {
       name: string;
       expiresAt?: string;
-      logout?: jest.Mock;
+      logout?: Mock;
     },
-  ): {page: RenderResult; logout: jest.Mock} => {
+  ): {page: RenderResult; logout: Mock} => {
     const initialState: RootState = {
       ...initialRootState,
       authState: {...initialRootState.authState, isAuthenticated: true},
@@ -148,8 +154,8 @@ describe('dedicated meeting link flow', () => {
   };
 
   it('registers a new temporary guest and hands off the linked meeting', async () => {
-    const sendJSON = jest.fn().mockResolvedValue(joinResponse);
-    const register = jest.spyOn(actionRoot.authAction, 'doRegisterWireless').mockReturnValue(asyncNoop);
+    const sendJSON = vi.fn().mockResolvedValue(joinResponse);
+    const register = vi.spyOn(actionRoot.authAction, 'doRegisterWireless').mockReturnValue(asyncNoop);
     const page = setup(sendJSON);
     const name = await page.findByTestId('enter-name');
     expect(page.getByTestId('status-join-headline')).toHaveTextContent('Join meeting');
@@ -171,12 +177,12 @@ describe('dedicated meeting link flow', () => {
   });
 
   it('keeps the registered guest when admission requires a new password', async () => {
-    const sendJSON = jest
+    const sendJSON = vi
       .fn()
       .mockResolvedValueOnce(joinResponse)
       .mockRejectedValueOnce(new BackendError('Password required', BackendErrorLabel.INVALID_MEETING_PASSWORD, 403))
       .mockResolvedValue(joinResponse);
-    const register = jest.spyOn(actionRoot.authAction, 'doRegisterWireless').mockReturnValue(asyncNoop);
+    const register = vi.spyOn(actionRoot.authAction, 'doRegisterWireless').mockReturnValue(asyncNoop);
     const page = setup(sendJSON);
 
     fireEvent.change(await page.findByTestId('enter-name'), {target: {value: 'Guest'}});
@@ -200,10 +206,10 @@ describe('dedicated meeting link flow', () => {
   });
 
   it('keeps the existing-account warning available after meeting login', async () => {
-    jest.spyOn(actionRoot.authAction, 'doLoginAndJoin').mockReturnValue(async () => {
+    vi.spyOn(actionRoot.authAction, 'doLoginAndJoin').mockReturnValue(async () => {
       clearMeetingJoinParameters();
     });
-    const sendJSON = jest.fn().mockResolvedValue(joinResponse);
+    const sendJSON = vi.fn().mockResolvedValue(joinResponse);
     const store = mockStoreFactory({
       apiClient: {backendFeatures: {version: 19}, transport: {http: {sendJSON}}},
       actions: actionRoot,
@@ -232,8 +238,8 @@ describe('dedicated meeting link flow', () => {
   });
 
   it('waits for account confirmation before admitting an active session', async () => {
-    const sendJSON = jest.fn().mockResolvedValue(joinResponse);
-    const register = jest.spyOn(actionRoot.authAction, 'doRegisterWireless');
+    const sendJSON = vi.fn().mockResolvedValue(joinResponse);
+    const register = vi.spyOn(actionRoot.authAction, 'doRegisterWireless');
     const page = setup(sendJSON, true);
 
     const joinButton = await page.findByRole('button', {name: 'Join meeting'});
@@ -260,7 +266,7 @@ describe('dedicated meeting link flow', () => {
     {name: 'Member', expiresAt: undefined},
     {name: 'Temporary Guest', expiresAt: '2099-01-01T12:00:00Z'},
   ])('shows the account chooser and guest form for restored $name', async ({name, expiresAt}) => {
-    const sendJSON = jest.fn().mockResolvedValue(joinResponse);
+    const sendJSON = vi.fn().mockResolvedValue(joinResponse);
     const {page} = setupRestoredSession(sendJSON, {name, expiresAt});
 
     expect(await page.findByText(`You are logged in as ${name}`)).toBeInTheDocument();
@@ -284,8 +290,8 @@ describe('dedicated meeting link flow', () => {
   });
 
   it('switches to sign-in on the same page and retains the verified link', async () => {
-    const sendJSON = jest.fn().mockResolvedValue(joinResponse);
-    jest.spyOn(actionRoot.authAction, 'doRegisterWireless').mockReturnValue(asyncNoop);
+    const sendJSON = vi.fn().mockResolvedValue(joinResponse);
+    vi.spyOn(actionRoot.authAction, 'doRegisterWireless').mockReturnValue(asyncNoop);
     const {page, logout} = setupRestoredSession(sendJSON, {name: 'Member'});
 
     fireEvent.click(await page.findByTestId('go-logout'));
@@ -314,8 +320,8 @@ describe('dedicated meeting link flow', () => {
   });
 
   it('keeps the account chooser and shows the logout failure', async () => {
-    const sendJSON = jest.fn().mockResolvedValue(joinResponse);
-    const logout = jest.fn().mockRejectedValue(new Error('Logout unavailable'));
+    const sendJSON = vi.fn().mockResolvedValue(joinResponse);
+    const logout = vi.fn().mockRejectedValue(new Error('Logout unavailable'));
     const {page} = setupRestoredSession(sendJSON, {name: 'Member', logout});
 
     fireEvent.click(await page.findByTestId('go-logout'));
@@ -332,7 +338,7 @@ describe('dedicated meeting link flow', () => {
   });
 
   it('shows the account layout after password verification and uses that password for admission', async () => {
-    const sendJSON = jest
+    const sendJSON = vi
       .fn()
       .mockRejectedValueOnce(new BackendError('Password required', BackendErrorLabel.INVALID_MEETING_PASSWORD, 403))
       .mockResolvedValue(joinResponse);
@@ -361,7 +367,7 @@ describe('dedicated meeting link flow', () => {
 
   it('verifies the password before starting sign-in and passes it to the join request', async () => {
     const invalidPassword = new BackendError('Wrong password', BackendErrorLabel.INVALID_MEETING_PASSWORD, 403);
-    const sendJSON = jest
+    const sendJSON = vi
       .fn()
       .mockRejectedValueOnce(invalidPassword)
       .mockRejectedValueOnce(new BackendError('Wrong password', BackendErrorLabel.INVALID_MEETING_PASSWORD, 403))
@@ -381,7 +387,7 @@ describe('dedicated meeting link flow', () => {
     fireEvent.click(page.getByTestId('guest-link-join-submit-button'));
     fireEvent.change(await page.findByTestId('enter-name'), {target: {value: 'Guest'}});
     fireEvent.click(page.getByTestId('do-accept-terms'));
-    jest.spyOn(actionRoot.authAction, 'doRegisterWireless').mockReturnValue(asyncNoop);
+    vi.spyOn(actionRoot.authAction, 'doRegisterWireless').mockReturnValue(asyncNoop);
     fireEvent.click(page.getByTestId('do-join-as-guest'));
 
     await waitFor(() => {
@@ -399,7 +405,7 @@ describe('dedicated meeting link flow', () => {
   });
 
   it('returns to the password prompt if protection changes between validation and admission', async () => {
-    const sendJSON = jest
+    const sendJSON = vi
       .fn()
       .mockResolvedValueOnce(joinResponse)
       .mockRejectedValueOnce(new BackendError('Password required', BackendErrorLabel.INVALID_MEETING_PASSWORD, 403));
@@ -417,7 +423,7 @@ describe('dedicated meeting link flow', () => {
 
   it('shows an unavailable link before restoring the session', async () => {
     const page = setup(
-      jest.fn().mockRejectedValue(new BackendError('Not found', BackendErrorLabel.MEETING_NOT_FOUND, 404)),
+      vi.fn().mockRejectedValue(new BackendError('Not found', BackendErrorLabel.MEETING_NOT_FOUND, 404)),
     );
 
     expect(await page.findByText('Meeting not found')).toBeInTheDocument();
@@ -426,7 +432,7 @@ describe('dedicated meeting link flow', () => {
   });
 
   it('lets an active session retry after a transient admission failure', async () => {
-    const sendJSON = jest
+    const sendJSON = vi
       .fn()
       .mockResolvedValueOnce(joinResponse)
       .mockRejectedValueOnce(new Error('Network unavailable'))
@@ -449,7 +455,7 @@ describe('dedicated meeting link flow', () => {
   });
 
   it('shows the unsupported screen without sending a link check on older backends', async () => {
-    const sendJSON = jest.fn();
+    const sendJSON = vi.fn();
     const page = setup(sendJSON, false, 18);
 
     expect(await page.findByText('Meeting links are unavailable')).toBeInTheDocument();
@@ -463,10 +469,10 @@ describe('dedicated meeting link flow', () => {
       '',
       `/auth/?meeting_domain=example.com&meeting_key=key&meeting_code=code&sso_auto_login=true#/sso/${ssoCode}`,
     );
-    const doLogin = jest.fn().mockResolvedValue(undefined);
-    jest.spyOn(actionRoot.authAction, 'validateSSOCode').mockReturnValue(asyncNoop);
-    const finalize = jest.spyOn(actionRoot.authAction, 'doFinalizeSSOLogin').mockReturnValue(asyncNoop);
-    const sendJSON = jest
+    const doLogin = vi.fn().mockResolvedValue(undefined);
+    vi.spyOn(actionRoot.authAction, 'validateSSOCode').mockReturnValue(asyncNoop);
+    const finalize = vi.spyOn(actionRoot.authAction, 'doFinalizeSSOLogin').mockReturnValue(asyncNoop);
+    const sendJSON = vi
       .fn()
       .mockRejectedValueOnce(new BackendError('Password required', BackendErrorLabel.INVALID_MEETING_PASSWORD, 403))
       .mockResolvedValue(joinResponse);
@@ -515,15 +521,15 @@ describe('dedicated meeting link flow', () => {
       `/auth/?meeting_domain=example.com&meeting_key=key&meeting_code=code&sso_auto_login=true#/sso/${ssoCode}`,
     );
     const passwordError = new BackendError('Password required', BackendErrorLabel.INVALID_MEETING_PASSWORD, 403);
-    const doLogin = jest.fn().mockResolvedValue(undefined);
-    jest.spyOn(actionRoot.authAction, 'validateSSOCode').mockReturnValue(asyncNoop);
-    const finalize = jest
+    const doLogin = vi.fn().mockResolvedValue(undefined);
+    vi.spyOn(actionRoot.authAction, 'validateSSOCode').mockReturnValue(asyncNoop);
+    const finalize = vi
       .spyOn(actionRoot.authAction, 'doFinalizeSSOLogin')
       .mockReturnValueOnce(async () => {
         throw new MeetingAdmissionError(passwordError);
       })
       .mockReturnValue(asyncNoop);
-    const sendJSON = jest.fn().mockResolvedValue(joinResponse);
+    const sendJSON = vi.fn().mockResolvedValue(joinResponse);
     const store = mockStoreFactory({
       apiClient: {backendFeatures: {version: 19}, transport: {http: {sendJSON}}},
       actions: actionRoot,

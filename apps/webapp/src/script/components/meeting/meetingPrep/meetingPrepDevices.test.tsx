@@ -18,6 +18,7 @@
  */
 
 import {act, fireEvent, render, screen} from '@testing-library/react';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import {Maybe, task} from 'true-myth';
 
 import {MeetingPrepDevices} from './meetingPrepDevices';
@@ -55,19 +56,19 @@ const createProps = (overrides: Partial<DevicesProps> = {}): DevicesProps => {
     microphone: {
       devices: [mediaDevice('mic-1', 'Mic 1', 'audioinput')],
       selectedId: 'mic-1',
-      onSelect: jest.fn(),
+      onSelect: vi.fn(),
       isSelectable: true,
     },
     speaker: {
       devices: [mediaDevice('speaker-1', 'Speaker 1', 'audiooutput')],
       selectedId: 'speaker-1',
-      onSelect: jest.fn(),
+      onSelect: vi.fn(),
       isSelectable: true,
     },
     camera: {
       devices: [mediaDevice('camera-1', 'Camera 1', 'videoinput')],
       selectedId: 'camera-1',
-      onSelect: jest.fn(),
+      onSelect: vi.fn(),
       isSelectable: true,
     },
     microphoneHealth: 'off',
@@ -80,7 +81,7 @@ const createProps = (overrides: Partial<DevicesProps> = {}): DevicesProps => {
   };
 };
 
-const renderDevices = (props: DevicesProps, onModalKeyDown: jest.Mock = jest.fn()): void => {
+const renderDevices = (props: DevicesProps, onModalKeyDown: Mock = vi.fn()): void => {
   render(
     <ThemeProvider>
       <div onKeyDown={onModalKeyDown}>
@@ -116,7 +117,7 @@ describe('MeetingPrepDevices', () => {
     let finish: () => void = () => {
       return undefined;
     };
-    const playSpeakerTest = jest.fn(() => {
+    const playSpeakerTest = vi.fn(() => {
       return task.fromPromise<void, MeetingPrepSpeakerTestError>(
         new Promise<void>(resolve => {
           finish = resolve;
@@ -152,7 +153,7 @@ describe('MeetingPrepDevices', () => {
           mediaDevice('speaker-2', 'Speaker 2', 'audiooutput'),
         ],
         selectedId: 'speaker-1',
-        onSelect: jest.fn(),
+        onSelect: vi.fn(),
         isSelectable: true,
       },
     });
@@ -166,7 +167,7 @@ describe('MeetingPrepDevices', () => {
   });
 
   it('keeps Escape inside an open menu away from the modal', () => {
-    const onModalKeyDown = jest.fn();
+    const onModalKeyDown = vi.fn();
     renderDevices(createProps(), onModalKeyDown);
     const microphoneRow = screen.getByRole('button', {name: /meetings.prep.deviceMicrophone/});
 
@@ -184,7 +185,7 @@ describe('MeetingPrepDevices', () => {
         speaker: {
           devices: [mediaDevice('speaker-1', 'Speaker 1', 'audiooutput')],
           selectedId: 'speaker-1',
-          onSelect: jest.fn(),
+          onSelect: vi.fn(),
           isSelectable: false,
         },
       }),
@@ -196,7 +197,7 @@ describe('MeetingPrepDevices', () => {
 
   it('falls back to the generic device name before the browser shares labels', () => {
     renderDevices(
-      createProps({microphone: {devices: [], selectedId: 'default', onSelect: jest.fn(), isSelectable: true}}),
+      createProps({microphone: {devices: [], selectedId: 'default', onSelect: vi.fn(), isSelectable: true}}),
     );
 
     expect(screen.getByRole('button', {name: /meetings.prep.deviceMicrophone/})).toHaveTextContent(
@@ -205,7 +206,7 @@ describe('MeetingPrepDevices', () => {
   });
 
   it('keeps Escape on the open menu after a click on the row itself', () => {
-    const onModalKeyDown = jest.fn();
+    const onModalKeyDown = vi.fn();
     renderDevices(createProps(), onModalKeyDown);
     const row = screen.getByTestId('meeting-prep-camera-row');
 
@@ -236,7 +237,7 @@ describe('MeetingPrepDevices', () => {
         camera: {
           devices: [mediaDevice('camera-1', '', 'videoinput')],
           selectedId: 'camera-1',
-          onSelect: jest.fn(),
+          onSelect: vi.fn(),
           isSelectable: true,
         },
       }),

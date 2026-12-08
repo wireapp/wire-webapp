@@ -399,16 +399,16 @@ describe('ConversationRepository detached subscriptions', () => {
   });
   describe('native meeting links', () => {
     afterEach(() => {
-      jest.restoreAllMocks();
+      vi.restoreAllMocks();
     });
 
     it('routes an explicit conversation kind through the existing conversation join flow', async () => {
-      const navigate = jest.fn();
-      const showModal = jest.spyOn(PrimaryModal, 'show').mockImplementation(() => {
+      const navigate = vi.fn();
+      const showModal = vi.spyOn(PrimaryModal, 'show').mockImplementation(() => {
         return undefined;
       });
       const [repository, {conversationService}] = buildConversationRepository(translateForTest, false, navigate);
-      conversationService.getConversationJoin = jest.fn().mockResolvedValue({
+      conversationService.getConversationJoin = vi.fn().mockResolvedValue({
         id: 'conversation-id',
         name: 'Conversation',
         has_password: false,
@@ -429,8 +429,8 @@ describe('ConversationRepository detached subscriptions', () => {
     });
 
     it.each([undefined, null, ''])('rejects a missing meeting domain: %s', async domain => {
-      const navigate = jest.fn();
-      const showModal = jest.spyOn(PrimaryModal, 'show').mockImplementation(() => {
+      const navigate = vi.fn();
+      const showModal = vi.spyOn(PrimaryModal, 'show').mockImplementation(() => {
         return undefined;
       });
       const [repository] = buildConversationRepository(translateForTest, false, navigate);
@@ -453,7 +453,7 @@ describe('ConversationRepository detached subscriptions', () => {
   });
 
   it('routes native meeting events to meeting auth instead of conversation endpoints', async () => {
-    const navigate = jest.fn();
+    const navigate = vi.fn();
     const [repository] = buildConversationRepository(translateForTest, false, navigate);
     await repository['onJoinLink']({
       detail: {

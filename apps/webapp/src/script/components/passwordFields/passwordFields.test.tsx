@@ -16,7 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-import {useRef, useState, type JSX} from 'react';
+import {type JSX, useRef, useState} from 'react';
 
 import {fireEvent, render, screen} from '@testing-library/react';
 import {describe, expect, it, vi} from 'vitest';
@@ -96,10 +96,10 @@ describe('PasswordFields', () => {
           required={false}
           passwordValue="secret"
           passwordValueRef={{current: null}}
-          onPasswordValueChange={fn()}
+          onPasswordValueChange={vi.fn()}
           isPasswordInputMarkInvalid={false}
           passwordConfirmationValue="secret"
-          onPasswordConfirmationChange={fn()}
+          onPasswordConfirmationChange={vi.fn()}
           isPasswordConfirmationMarkInvalid={false}
         />,
       ),
@@ -128,8 +128,8 @@ describe('PasswordFields', () => {
   });
 
   it('clears each populated meeting password field independently', () => {
-    const onPasswordValueChange = fn();
-    const onPasswordConfirmationChange = fn();
+    const onPasswordValueChange = vi.fn();
+    const onPasswordConfirmationChange = vi.fn();
     render(
       withTheme(
         <PasswordFields

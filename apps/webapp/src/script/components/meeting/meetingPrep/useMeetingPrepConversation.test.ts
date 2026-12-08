@@ -18,6 +18,7 @@
  */
 
 import {act, renderHook} from '@testing-library/react';
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 import {CALL_TYPE, CONV_TYPE, STATE as CALL_STATE} from '@wireapp/avs';
 import {Maybe} from 'true-myth';
 import {container} from 'tsyringe';
@@ -34,6 +35,9 @@ import {Conversation} from '../../../repositories/entity/conversation';
 import {User} from '../../../repositories/entity/user/user';
 import {UserState} from '../../../repositories/user/userState';
 import {translateForTest} from '../../../util/test/translateForTest';
+import {registerCallCanvasContextForTest} from '../../../util/test/mock/callCanvas.mock';
+
+registerCallCanvasContextForTest({afterEach, beforeEach});
 
 const meetingConversationId = {id: 'meeting-conversation', domain: 'wire.test'};
 

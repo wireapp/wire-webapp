@@ -1,11 +1,3 @@
-import '../../../../test/runnerFixtures/fullscreenVideoCall.mocks';
-
-import {afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
-
-import {setStrings, setLocale, translate} from '../../util/localizerUtil/translate';
-import {observable} from 'knockout';
-import statsEnglish from '../../../i18n/en-US.json';
-import statsGerman from '../../../i18n/de-DE.json';
 /*
  * Wire
  * Copyright (C) 2019 Wire Swiss GmbH
@@ -27,6 +19,15 @@ import statsGerman from '../../../i18n/de-DE.json';
 
 import {act, cleanup, fireEvent, render} from '@testing-library/react';
 import {createStore} from 'zustand/vanilla';
+import {afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+import type {JSX} from '@emotion/react/jsx-runtime';
+
+vi.mock('../../uiKit/layout/matchMedia/matchMedia', async importOriginal => {
+  return {
+    ...(await importOriginal<typeof import('../../uiKit/layout/matchMedia/matchMedia')>()),
+    useMatchMedia: vi.fn(),
+  };
+});
 
 import {QUERY} from '../../uiKit/utils/mediaQueries';
 import {useMatchMedia} from '../../uiKit/layout/matchMedia/matchMedia';
@@ -60,6 +61,11 @@ import {KEY} from '../../util/keyboardUtil';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import {registerCallCanvasContextForTest} from '../../util/test/mock/callCanvas.mock';
 
+import {setLocale, setStrings, translate} from '../../util/localizerUtil/translate';
+import {observable} from 'knockout';
+import statsEnglish from '../../../i18n/en-US.json';
+import statsGerman from '../../../i18n/de-DE.json';
+
 const useMatchMediaMock = useMatchMedia as Mock;
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
@@ -84,7 +90,7 @@ const meetingStore = createStore<MeetingStoreState>(() => {
   };
 });
 
-const FullscreenVideoCallWithMeetingStore = (props: FullscreenVideoCallProps) => {
+const FullscreenVideoCallWithMeetingStore = (props: FullscreenVideoCallProps): JSX.Element => {
   return (
     <MeetingStoreProvider store={meetingStore}>
       <FullscreenVideoCall {...props} />
@@ -146,7 +152,9 @@ describe('connection statistics integration', () => {
 
     it('opens statistics from the header and switches between details and participants', () => {
       const props = createProps();
-      const view = render(withTheme(<FullscreenVideoCallWithMeetingStore {...props} />), {wrapper: rootProviderWrapper});
+      const view = render(withTheme(<FullscreenVideoCallWithMeetingStore {...props} />), {
+        wrapper: rootProviderWrapper,
+      });
       const stats = view.getByRole('button', {name: 'Connection statistics: Unknown'});
       fireEvent.click(stats);
       expect(stats).toHaveAttribute('aria-expanded', 'true');
@@ -177,7 +185,9 @@ describe('connection statistics integration', () => {
       });
       const props = createProps();
       Object.defineProperty(props.callingRepository, 'networkQualityIntervalSeconds', {value: observable(0)});
-      const view = render(withTheme(<FullscreenVideoCallWithMeetingStore {...props} />), {wrapper: rootProviderWrapper});
+      const view = render(withTheme(<FullscreenVideoCallWithMeetingStore {...props} />), {
+        wrapper: rootProviderWrapper,
+      });
       fireEvent.click(view.getByRole('button', {name: 'Connection statistics: Off'}));
       expect(view.getByRole('heading', {name: 'Connection statistics are off'})).toBeInTheDocument();
       fireEvent.click(view.getByRole('button', {name: 'Show details'}));
@@ -199,7 +209,9 @@ describe('connection statistics integration', () => {
 
     it('has no active speaker toggle for calls with more less than 3 participants', () => {
       const props = createProps();
-      const {queryByTestId} = render(withTheme(<FullscreenVideoCallWithMeetingStore {...props} />), {wrapper: rootProviderWrapper});
+      const {queryByTestId} = render(withTheme(<FullscreenVideoCallWithMeetingStore {...props} />), {
+        wrapper: rootProviderWrapper,
+      });
 
       expect(queryByTestId('do-call-controls-video-call-view')).toBeNull();
     });

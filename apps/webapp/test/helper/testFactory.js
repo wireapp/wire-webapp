@@ -444,9 +444,7 @@ export class TestFactory {
     this.#conversationJoinListenerDisposers.push(() => {
       window.removeEventListener(
         WebAppEvents.CONVERSATION.JOIN,
-        /** @type {EventListener} */ (
-          /** @type {unknown} */ (capturedConversationRepository['onConversationJoinRequested'])
-        ),
+        /** @type {EventListener} */ (/** @type {unknown} */ (capturedConversationRepository['onConversationJoin'])),
       );
     });
 

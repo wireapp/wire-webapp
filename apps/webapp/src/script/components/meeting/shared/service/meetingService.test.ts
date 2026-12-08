@@ -166,7 +166,6 @@ describe('scheduleMeeting', () => {
 
     const conversationRepository = {
       saveMeetingConversationFromBackend,
-      requestMeetingConversationCode,
       safeGetConversationById,
       establishMeetingConversation,
       safeAddUsers,

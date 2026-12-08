@@ -18,6 +18,7 @@
  */
 
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import {task} from 'true-myth';
 import {createStore, StoreApi} from 'zustand/vanilla';
 
@@ -68,16 +69,16 @@ const createMeetingStore = (
       meetingSeries,
       isLoading: false,
       hasLoadError: false,
-      loadMeetings: jest.fn().mockResolvedValue(undefined),
+      loadMeetings: vi.fn().mockResolvedValue(undefined),
       rotateMeetingLink,
-      scheduleMeeting: jest.fn(),
-      meetNowMeeting: jest.fn(),
-      updateMeeting: jest.fn(),
-      loadMeetingForEdit: jest.fn(),
-      deleteMeetingForMe: jest.fn(),
-      deleteMeetingForAll: jest.fn(),
-      removeMeetingByQualifiedId: jest.fn(),
-      syncMeetingByQualifiedId: jest.fn(),
+      scheduleMeeting: vi.fn(),
+      meetNowMeeting: vi.fn(),
+      updateMeeting: vi.fn(),
+      loadMeetingForEdit: vi.fn(),
+      deleteMeetingForMe: vi.fn(),
+      deleteMeetingForAll: vi.fn(),
+      removeMeetingByQualifiedId: vi.fn(),
+      syncMeetingByQualifiedId: vi.fn(),
     };
   });
 };
@@ -130,7 +131,7 @@ describe('RotateMeetingLinkModal', () => {
   });
 
   it('waits until submission to require password confirmation', () => {
-    renderModal(jest.fn().mockReturnValue(task.resolve(meeting)));
+    renderModal(vi.fn().mockReturnValue(task.resolve(meeting)));
     fireEvent.change(screen.getByLabelText('modalGuestLinkJoinLabel'), {target: {value: 'ValidPassword1!'}});
     expect(useRotateMeetingLinkModal.getState().errors.passwordConfirmation).toBeUndefined();
     fireEvent.click(screen.getByRole('button', {name: 'meetings.rotateLink.submit'}));
@@ -142,7 +143,7 @@ describe('RotateMeetingLinkModal', () => {
   });
 
   it('shows the password warning before rotating a password-protected meeting without a new password', () => {
-    const rotateMeetingLink = jest.fn().mockReturnValue(task.resolve(meeting));
+    const rotateMeetingLink = vi.fn().mockReturnValue(task.resolve(meeting));
     renderModal(rotateMeetingLink, [{...meeting, has_password: true}]);
     expect(screen.getByText('meetings.rotateLink.description')).toBeInTheDocument();
     expect(screen.queryByRole('heading', {name: 'meetings.meetingLink.title'})).not.toBeInTheDocument();
@@ -157,7 +158,7 @@ describe('RotateMeetingLinkModal', () => {
   });
 
   it('shows the password warning when the meeting is missing from the store', () => {
-    const rotateMeetingLink = jest.fn().mockReturnValue(task.resolve(meeting));
+    const rotateMeetingLink = vi.fn().mockReturnValue(task.resolve(meeting));
     renderModal(rotateMeetingLink, []);
 
     fireEvent.click(screen.getByRole('button', {name: 'meetings.rotateLink.submit'}));
@@ -167,7 +168,7 @@ describe('RotateMeetingLinkModal', () => {
   });
 
   it('keeps the rotation form open when the password warning is cancelled', async () => {
-    const rotateMeetingLink = jest.fn().mockReturnValue(task.resolve(meeting));
+    const rotateMeetingLink = vi.fn().mockReturnValue(task.resolve(meeting));
     renderModal(rotateMeetingLink, [{...meeting, has_password: true}]);
 
     fireEvent.click(screen.getByRole('button', {name: 'meetings.rotateLink.submit'}));
@@ -181,7 +182,7 @@ describe('RotateMeetingLinkModal', () => {
   });
 
   it('rotates without a password after confirming the warning', async () => {
-    const rotateMeetingLink = jest.fn().mockReturnValue(task.resolve(meeting));
+    const rotateMeetingLink = vi.fn().mockReturnValue(task.resolve(meeting));
     const {fireAndForgetInvoker} = renderModal(rotateMeetingLink, [{...meeting, has_password: true}]);
 
     fireEvent.click(screen.getByRole('button', {name: 'meetings.rotateLink.submit'}));
@@ -194,7 +195,7 @@ describe('RotateMeetingLinkModal', () => {
   });
 
   it('closes and shows the new link before the rotation modal unmounts', async () => {
-    const rotateMeetingLink = jest.fn().mockReturnValue(task.resolve(meeting));
+    const rotateMeetingLink = vi.fn().mockReturnValue(task.resolve(meeting));
     const {fireAndForgetInvoker, unmount} = renderModal(rotateMeetingLink);
     const password = screen.getByLabelText('modalGuestLinkJoinLabel');
     const passwordConfirmation = screen.getByLabelText('modalGuestLinkJoinConfirmLabel');
@@ -221,7 +222,7 @@ describe('RotateMeetingLinkModal', () => {
   });
 
   it('keeps the generation modal open after a failed rotation and allows retry', async () => {
-    const rotateMeetingLink = jest
+    const rotateMeetingLink = vi
       .fn()
       .mockReturnValueOnce(task.reject(new Error('network error')))
       .mockReturnValueOnce(task.resolve(meeting));
@@ -244,7 +245,7 @@ describe('RotateMeetingLinkModal', () => {
   });
 
   it('shows the not-found error for a 404 rotation failure', async () => {
-    const rotateMeetingLink = jest.fn().mockReturnValue(task.reject(rotateMeetingLinkErrors.notFound));
+    const rotateMeetingLink = vi.fn().mockReturnValue(task.reject(rotateMeetingLinkErrors.notFound));
     const {fireAndForgetInvoker} = renderModal(rotateMeetingLink);
 
     fireEvent.click(screen.getByRole('button', {name: 'meetings.rotateLink.submit'}));
@@ -259,7 +260,7 @@ describe('RotateMeetingLinkModal', () => {
 
   it('blocks close and Escape while rotation is submitting', async () => {
     const deferred = Promise.withResolvers<MeetingSeries>();
-    const rotateMeetingLink = jest.fn().mockReturnValue(
+    const rotateMeetingLink = vi.fn().mockReturnValue(
       task.tryOrElse(
         () => {
           return new Error('rotation failed');
@@ -287,7 +288,7 @@ describe('RotateMeetingLinkModal', () => {
   });
 
   it('starts only one rotation for immediate duplicate submissions', async () => {
-    const rotateMeetingLink = jest.fn().mockReturnValue(task.resolve(meeting));
+    const rotateMeetingLink = vi.fn().mockReturnValue(task.resolve(meeting));
     const {fireAndForgetInvoker} = renderModal(rotateMeetingLink);
     const submitButton = screen.getByRole('button', {name: 'meetings.rotateLink.submit'});
 

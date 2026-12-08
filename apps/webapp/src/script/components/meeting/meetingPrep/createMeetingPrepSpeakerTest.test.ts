@@ -18,6 +18,7 @@
  */
 
 import {createMeetingPrepSpeakerTest, MEETING_PREP_SPEAKER_TEST_SOURCE} from './createMeetingPrepSpeakerTest';
+import {describe, expect, it, vi} from 'vitest';
 import {meetingPrepSpeakerTestErrors} from './meetingPrepTypes';
 
 type FakeAudio = {
@@ -89,7 +90,7 @@ describe('createMeetingPrepSpeakerTest', () => {
   });
 
   it('plays on the default output when the browser refuses the chosen one', async () => {
-    const play = jest.fn(() => {
+    const play = vi.fn(() => {
       return Promise.resolve();
     });
     const fake = createFakeAudio({

@@ -18,6 +18,7 @@
  */
 
 import {Maybe} from 'true-myth';
+import {describe, expect, it} from 'vitest';
 
 import {
   getMeetingPrepStatus,

@@ -216,11 +216,11 @@ describe('MeetingsAPI', () => {
 
   it('posts email invitation additions and removals to their respective routes', async () => {
     using client = new APIClient({...testConfig, platform: nodePlatform});
-    jest.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
+    vi.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
       data: {supported: [MINIMUM_API_VERSION, 19], domain: 'test.zinfra.io'},
     } as never);
     await client.useVersion(MINIMUM_API_VERSION, 19);
-    const sendJSONSpy = jest.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: undefined} as never);
+    const sendJSONSpy = vi.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: undefined} as never);
     const id = {id: 'meeting-id', domain: 'example.com'};
 
     await client.api.meetings.addInvitedEmails(id, ['new@example.com']);
@@ -249,12 +249,12 @@ describe('MeetingsAPI', () => {
     [undefined, {}],
   ])('refreshes a meeting link with the requested password payload', async (password, expectedData) => {
     using client = new APIClient({...testConfig, platform: nodePlatform});
-    jest.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
+    vi.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
       data: {supported: [MINIMUM_API_VERSION, 19], domain: 'test.zinfra.io'},
     } as never);
 
     await client.useVersion(MINIMUM_API_VERSION, 19);
-    const sendJSONSpy = jest.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({
+    const sendJSONSpy = vi.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({
       data: validMeetingWithConversation,
     } as never);
 
@@ -272,12 +272,12 @@ describe('MeetingsAPI', () => {
 
   it('rejects a refresh response without a meeting link', async () => {
     using client = new APIClient({...testConfig, platform: nodePlatform});
-    jest.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
+    vi.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
       data: {supported: [MINIMUM_API_VERSION, 19], domain: 'test.zinfra.io'},
     } as never);
 
     await client.useVersion(MINIMUM_API_VERSION, 19);
-    jest.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({
+    vi.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({
       data: {...validMeetingWithConversation, link: undefined},
     } as never);
 
