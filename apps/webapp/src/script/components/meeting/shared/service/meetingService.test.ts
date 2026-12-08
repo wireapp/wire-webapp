@@ -273,6 +273,7 @@ describe('scheduleMeeting', () => {
     expect(result.isErr).toBe(true);
     expect(unwrapErr(result)).toBe(meetingSubmitErrors.createFailed);
   });
+
   it('requests a password-protected conversation code after creating a meeting', async () => {
     const {deps, requestMeetingConversationCode} = createDeps();
 
