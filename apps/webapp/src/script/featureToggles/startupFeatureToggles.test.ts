@@ -58,8 +58,14 @@ const featureToggleNamesWithDedicatedExistenceTests = [
 
 describe('startupFeatureToggles', function () {
   it('registers connection quality and keeps it disabled by default', () => {
-    expect(createStartupFeatureTogglesFromLocationSearch('').isFeatureToggleEnabled(connectionQualityFeatureToggleName)).toBe(false);
-    expect(createStartupFeatureTogglesFromLocationSearch('?enabled-features=connection-quality').isFeatureToggleEnabled(connectionQualityFeatureToggleName)).toBe(true);
+    expect(
+      createStartupFeatureTogglesFromLocationSearch('').isFeatureToggleEnabled(connectionQualityFeatureToggleName),
+    ).toBe(false);
+    expect(
+      createStartupFeatureTogglesFromLocationSearch('?enabled-features=connection-quality').isFeatureToggleEnabled(
+        connectionQualityFeatureToggleName,
+      ),
+    ).toBe(true);
     expect(previewDefaultEnabledStartupFeatureToggleNames).not.toContain(connectionQualityFeatureToggleName);
   });
   it('registers bulk download and respects explicit ON and OFF selections', () => {

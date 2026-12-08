@@ -26,8 +26,14 @@ import {translateForTest} from '../../util/test/translateForTest';
 import {ConversationState} from '../../repositories/conversation/conversationState';
 import {Conversation} from '../../repositories/entity/conversation';
 
-import {connectionQualityFeatureToggleName, sendCallLogsFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
-import {connectionQualityFeatureToggleStorageKey, createStartupFeatureTogglesFromLocationSearch} from '../../featureToggles/startupFeatureToggles';
+import {
+  connectionQualityFeatureToggleName,
+  sendCallLogsFeatureToggleName,
+} from '../../featureToggles/startupFeatureToggleNames';
+import {
+  connectionQualityFeatureToggleStorageKey,
+  createStartupFeatureTogglesFromLocationSearch,
+} from '../../featureToggles/startupFeatureToggles';
 
 import {ConfigToolbar} from './configToolbar';
 import {openDebugToolbar} from './debugToolbarEvents';
@@ -46,7 +52,9 @@ describe('ConfigToolbar', () => {
     const navigateTo = fn();
     const rootContextValue = createRootContextValueForTest({
       translate: translateForTest,
-      isFeatureToggleEnabled: () => {return enabled},
+      isFeatureToggleEnabled: () => {
+        return enabled;
+      },
     });
     const wrapper = createRootProviderWrapperForTest({
       ...rootContextValue,
@@ -58,13 +66,23 @@ describe('ConfigToolbar', () => {
       },
     });
     render(withThemeAndRootContext(<ConfigToolbar />, wrapper));
-    act(() => { openDebugToolbar(); });
+    act(() => {
+      openDebugToolbar();
+    });
     await userEvent.click(screen.getByRole('checkbox', {name: connectionQualityFeatureToggleName}));
-    expect(navigateTo).toHaveBeenCalledWith(enabled ? '/app?enabled-features=#preferences' : '/app?enabled-features=connection-quality#preferences');
+    expect(navigateTo).toHaveBeenCalledWith(
+      enabled ? '/app?enabled-features=#preferences' : '/app?enabled-features=connection-quality#preferences',
+    );
     expect(localStorage.getItem(connectionQualityFeatureToggleStorageKey)).toBe(String(!enabled));
     // A fresh start without feature URL parameters restores the user's selection.
-    expect(createStartupFeatureTogglesFromLocationSearch('').isFeatureToggleEnabled(connectionQualityFeatureToggleName)).toBe(!enabled);
-    expect(createStartupFeatureTogglesFromLocationSearch('?enabled-features=troubleshooter').isFeatureToggleEnabled(connectionQualityFeatureToggleName)).toBe(!enabled);
+    expect(
+      createStartupFeatureTogglesFromLocationSearch('').isFeatureToggleEnabled(connectionQualityFeatureToggleName),
+    ).toBe(!enabled);
+    expect(
+      createStartupFeatureTogglesFromLocationSearch('?enabled-features=troubleshooter').isFeatureToggleEnabled(
+        connectionQualityFeatureToggleName,
+      ),
+    ).toBe(!enabled);
   });
 
   it('can resume dropping MLS events after navigating away from the targeted conversation', async () => {
