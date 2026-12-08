@@ -219,7 +219,7 @@ export const createBulkRestoreController = (initialOptions: BulkRestoreOptions):
       if (!mounted || generation !== reviewGeneration || didRefresh === 'timed-out') {
         return;
       }
-      if (didRefresh) {
+      if (didRefresh === true) {
         updateSnapshot({reviewReason: null});
         options.onStatusCleared();
         options.onRestoreSettled();
