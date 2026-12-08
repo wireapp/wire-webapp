@@ -17,7 +17,7 @@
  *
  */
 
-import {render, screen, waitFor} from '@testing-library/react';
+import {act, render, screen, waitFor} from '@testing-library/react';
 
 import {withThemeAndRootContext} from '../../auth/util/test/testUtil';
 import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
@@ -86,11 +86,14 @@ describe('UserSearchableList', () => {
       username: 'selfuser',
     });
     const candidateUsers = [aliceExample, bobTest, charlieExample];
+    const remoteSearch = Promise.withResolvers<void>();
     const searchRepositoryDouble = {
       normalizeQuery: (query: string) => {
         return {query: query.trim().toLowerCase(), isHandleQuery: false};
       },
       searchByName: async () => {
+        remoteSearch.resolve();
+
         return [];
       },
       searchUserInSet: (query: string, users: User[]) => {
@@ -148,6 +151,11 @@ describe('UserSearchableList', () => {
     });
 
     rerender(withThemeAndRootContext(<UserSearchableList {...properties} filter="test" />, rootProviderWrapper));
+
+    await act(async () => {
+      await remoteSearch.promise;
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
 
     await waitFor(() => {
       expect(screen.getByText('Bob Test')).toBeInTheDocument();

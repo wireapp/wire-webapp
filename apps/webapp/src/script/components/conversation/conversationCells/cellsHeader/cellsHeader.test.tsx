@@ -17,6 +17,7 @@
  *
  */
 
+import {fn as fnForTest} from '@vitest/spy';
 import type {ReactElement} from 'react';
 
 import {act, render, screen, waitFor, type RenderResult} from '@testing-library/react';
@@ -52,26 +53,26 @@ const filter = {
   id: 'sharedViaLink' as const,
   label: 'Public links',
   isActive: false,
-  onToggle: jest.fn(),
+  onToggle: fnForTest(),
 };
 
 const defaultProperties = {
-  onRefresh: jest.fn(),
-  onRefreshAfterEmptyBinOutcome: jest.fn().mockResolvedValue(true),
-  onEmptyBinSubmitted: jest.fn(),
-  onEmptyBinInProgressChange: jest.fn(),
+  onRefresh: fnForTest(),
+  onRefreshAfterEmptyBinOutcome: fnForTest().mockResolvedValue(true),
+  onEmptyBinSubmitted: fnForTest(),
+  onEmptyBinInProgressChange: fnForTest(),
   getCurrentCellsPath: getCellsFilesPath,
   conversationName: 'Project Alpha',
   conversationQualifiedId: {id: 'conversation-id', domain: 'wire.com'},
   cellsRepository: {} as CellsRepository,
   isSearchViewOpen: true,
   isInRecycleBin: false,
-  onOpenSearchView: jest.fn(),
+  onOpenSearchView: fnForTest(),
   searchValue: '',
-  onSearchChange: jest.fn(),
-  onSearchClear: jest.fn(),
-  onUploadFiles: jest.fn(),
-  onUploadFolder: jest.fn(),
+  onSearchChange: fnForTest(),
+  onSearchClear: fnForTest(),
+  onUploadFiles: fnForTest(),
+  onUploadFolder: fnForTest(),
   isUploadFilesEnabled: false,
   filters: [filter],
   showViewerPermission: false,
@@ -152,7 +153,7 @@ describe('CellsHeader', () => {
   });
 
   it('provides a selection overlay anchor without a startup feature opt-in and keeps breadcrumbs clickable', () => {
-    const onSelectionBarAnchorChange = jest.fn();
+    const onSelectionBarAnchorChange = fnForTest();
     const {container} = renderCellsHeader({isSearchViewOpen: false, onSelectionBarAnchorChange});
 
     const anchor = onSelectionBarAnchorChange.mock.calls.find(([element]) => {
@@ -205,11 +206,11 @@ describe('CellsHeader', () => {
 
   it('reports a failed Empty Bin refresh instead of treating it as successful', async () => {
     const cellsRepository = {
-      lookupNodeByPath: jest.fn().mockResolvedValue({Type: TreeNodeType.Collection, Uuid: 'bin-root'}),
-      deleteNodes: jest.fn().mockResolvedValue({Status: 'Performed', BackgroundActions: []}),
+      lookupNodeByPath: fnForTest().mockResolvedValue({Type: TreeNodeType.Collection, Uuid: 'bin-root'}),
+      deleteNodes: fnForTest().mockResolvedValue({Status: 'Performed', BackgroundActions: []}),
     } as unknown as CellsRepository;
-    const onRefresh = jest.fn();
-    const onRefreshAfterEmptyBinOutcome = jest.fn().mockResolvedValue(false);
+    const onRefresh = fnForTest();
+    const onRefreshAfterEmptyBinOutcome = fnForTest().mockResolvedValue(false);
     renderCellsHeader({
       cellsRepository,
       getCurrentCellsPath: () => {
@@ -236,20 +237,19 @@ describe('CellsHeader', () => {
     const getCurrentCellsPath = (): string => {
       return currentPath;
     };
-    const getBackgroundActionInfo = jest
-      .fn()
+    const getBackgroundActionInfo = fnForTest()
       .mockResolvedValueOnce({Status: JobsTaskStatus.Running})
       .mockResolvedValueOnce({Status: JobsTaskStatus.Finished});
     const cellsRepository = {
-      lookupNodeByPath: jest.fn().mockResolvedValue({Type: TreeNodeType.Collection, Uuid: 'bin-root'}),
-      deleteNodes: jest.fn().mockResolvedValue({
+      lookupNodeByPath: fnForTest().mockResolvedValue({Type: TreeNodeType.Collection, Uuid: 'bin-root'}),
+      deleteNodes: fnForTest().mockResolvedValue({
         Status: 'Background',
         BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
       }),
       getBackgroundActionInfo,
     } as unknown as CellsRepository;
-    const onEmptyBinSubmitted = jest.fn();
-    const onRefreshAfterEmptyBinOutcome = jest.fn().mockResolvedValue(true);
+    const onEmptyBinSubmitted = fnForTest();
+    const onRefreshAfterEmptyBinOutcome = fnForTest().mockResolvedValue(true);
     const properties = {
       ...defaultProperties,
       cellsRepository,
@@ -364,7 +364,7 @@ describe('CellsHeader', () => {
   });
 
   it('opens the file picker from the new-item menu', async () => {
-    const onUploadFiles = jest.fn();
+    const onUploadFiles = fnForTest();
     renderCellsHeader({isSearchViewOpen: false, onUploadFiles, isUploadFilesEnabled: true});
 
     await userEvent.click(screen.getByRole('button', {name: cellsNewItemButtonLabel}));
@@ -374,7 +374,7 @@ describe('CellsHeader', () => {
   });
 
   it('opens the folder picker from the new-item menu', async () => {
-    const onUploadFolder = jest.fn();
+    const onUploadFolder = fnForTest();
     renderCellsHeader({isSearchViewOpen: false, onUploadFolder, isUploadFilesEnabled: true});
 
     await userEvent.click(screen.getByRole('button', {name: cellsNewItemButtonLabel}));

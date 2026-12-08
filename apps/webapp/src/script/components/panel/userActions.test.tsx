@@ -18,6 +18,8 @@
  */
 
 import {act, fireEvent, render, type RenderResult} from '@testing-library/react';
+import {clearAllMocks, fn, restoreAllMocks, spyOn} from '@vitest/spy';
+
 import {ConnectionStatus} from '../../apiClient/connection/connectionStatus';
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
@@ -49,10 +51,10 @@ import {ActionIdentifier, Actions, UserActions} from './userActions';
 import {SidebarTabs, useSidebarStore} from '../../page/leftSidebar/panels/conversations/useSidebarStore';
 
 const actionsViewModel = {
-  open1to1Conversation: jest.fn(),
-  getOrCreate1to1Conversation: jest.fn(),
-  sendConnectionRequest: jest.fn(),
-  saveConversation: jest.fn(),
+  open1to1Conversation: fn(),
+  getOrCreate1to1Conversation: fn(),
+  sendConnectionRequest: fn(),
+  saveConversation: fn(),
 } as unknown as ActionsViewModel;
 
 const getAllActions = (queryFunction: (id: string) => HTMLElement | null): HTMLElement[] => {
@@ -78,16 +80,27 @@ describe('UserActions', () => {
   const conversationState = container.resolve(ConversationState);
   const teamState = container.resolve(TeamState);
   const userState = container.resolve(UserState);
+  const initialTeam = teamState.team();
+  const initialSelfUser = userState.self();
+  const initialSetCurrentTab = useSidebarStore.getState().setCurrentTab;
 
-  afterEach(() => {
-    conversationState.conversations.removeAll();
+  afterEach(async () => {
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+      conversationState.conversations.removeAll();
+      teamState.team(initialTeam);
+      userState.self(initialSelfUser);
+      useSidebarStore.setState({setCurrentTab: initialSetCurrentTab});
+    });
+    restoreAllMocks();
+    clearAllMocks();
   });
 
   it('generates actions for self user profile', () => {
     const user = new User('', '', translateForTest);
     user.isMe = true;
     const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
-    jest.spyOn(conversation, 'isGroup').mockImplementation(
+    spyOn(conversation, 'isGroup').mockImplementation(
       ko.pureComputed(() => {
         return true;
       }),
@@ -153,21 +166,21 @@ describe('UserActions', () => {
     const selfUser = new User('', '', translateForTest);
     selfUser.teamId = 'teamId2';
 
-    jest.spyOn(user, 'isAvailable').mockImplementation(
+    spyOn(user, 'isAvailable').mockImplementation(
       ko.pureComputed(() => {
         return true;
       }),
     );
     const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
     conversation.connection(connection);
-    jest.spyOn(conversation, 'isGroup').mockImplementation(
+    spyOn(conversation, 'isGroup').mockImplementation(
       ko.pureComputed(() => {
         return true;
       }),
     );
-    jest
-      .spyOn(conversation, 'participating_user_ids')
-      .mockImplementation(ko.observableArray([new User('', '', translateForTest)]));
+    spyOn(conversation, 'participating_user_ids').mockImplementation(
+      ko.observableArray([new User('', '', translateForTest)]),
+    );
     user.connection()?.status(ConnectionStatus.ACCEPTED);
     connection.userId = user.qualifiedId;
 
@@ -210,7 +223,7 @@ describe('UserActions', () => {
     const selfUser = new User('', '', translateForTest);
     selfUser.teamId = 'teamId2';
 
-    jest.spyOn(user, 'isAvailable').mockImplementation(
+    spyOn(user, 'isAvailable').mockImplementation(
       ko.pureComputed(() => {
         return true;
       }),
@@ -219,9 +232,9 @@ describe('UserActions', () => {
     conversation.type(CONVERSATION_TYPE.ONE_TO_ONE);
     conversation.connection(connection);
 
-    jest
-      .spyOn(conversation, 'participating_user_ids')
-      .mockImplementation(ko.observableArray([new User('', '', translateForTest)]));
+    spyOn(conversation, 'participating_user_ids').mockImplementation(
+      ko.observableArray([new User('', '', translateForTest)]),
+    );
     user.connection()?.status(ConnectionStatus.BLOCKED);
     connection.userId = user.qualifiedId;
 
@@ -264,7 +277,7 @@ describe('UserActions', () => {
 
     userState.self(selfUser);
 
-    jest.spyOn(user, 'isAvailable').mockImplementation(
+    spyOn(user, 'isAvailable').mockImplementation(
       ko.pureComputed(() => {
         return true;
       }),
@@ -312,7 +325,7 @@ describe('UserActions', () => {
 
     userState.self(selfUser);
 
-    jest.spyOn(user, 'isAvailable').mockImplementation(
+    spyOn(user, 'isAvailable').mockImplementation(
       ko.pureComputed(() => {
         return true;
       }),
@@ -336,9 +349,9 @@ describe('UserActions', () => {
       user,
     };
 
-    jest
-      .spyOn(actionsViewModel, 'getOrCreate1to1Conversation')
-      .mockRejectedValueOnce(new ClientMLSError(ClientMLSErrorLabel.NO_KEY_PACKAGES_AVAILABLE));
+    spyOn(actionsViewModel, 'getOrCreate1to1Conversation').mockRejectedValueOnce(
+      new ClientMLSError(ClientMLSErrorLabel.NO_KEY_PACKAGES_AVAILABLE),
+    );
 
     const {getByTestId, getByText} = renderWithRootProvider(
       <>
@@ -371,13 +384,13 @@ describe('UserActions', () => {
 
     userState.self(selfUser);
 
-    jest.spyOn(user, 'isAvailable').mockImplementation(
+    spyOn(user, 'isAvailable').mockImplementation(
       ko.pureComputed(() => {
         return true;
       }),
     );
     const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
-    jest.spyOn(conversation, 'participating_user_ids').mockImplementation(ko.observableArray([user]));
+    spyOn(conversation, 'participating_user_ids').mockImplementation(ko.observableArray([user]));
 
     const one2oneConversation = new Conversation('123', 'domain', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
     one2oneConversation.type(CONVERSATION_TYPE.ONE_TO_ONE);
@@ -416,14 +429,14 @@ describe('UserActions', () => {
   it('only generates remove participant action for an unavailable user', () => {
     const user = new User('', '', translateForTest);
     const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
-    jest.spyOn(conversation, 'isGroup').mockImplementation(
+    spyOn(conversation, 'isGroup').mockImplementation(
       ko.pureComputed(() => {
         return true;
       }),
     );
-    jest
-      .spyOn(conversation, 'participating_user_ids')
-      .mockImplementation(ko.observableArray([new User('', '', translateForTest)]));
+    spyOn(conversation, 'participating_user_ids').mockImplementation(
+      ko.observableArray([new User('', '', translateForTest)]),
+    );
     user.connection()?.status(ConnectionStatus.ACCEPTED);
     const conversationRoleRepository: Partial<ConversationRoleRepository> = {
       canRemoveParticipants: () => {
@@ -454,7 +467,7 @@ describe('UserActions', () => {
     user.connection(connection);
     conversation.connection(connection);
     user.connection()?.status(ConnectionStatus.UNKNOWN);
-    jest.spyOn(user, 'isAvailable').mockImplementation(
+    spyOn(user, 'isAvailable').mockImplementation(
       ko.pureComputed(() => {
         return true;
       }),
@@ -493,7 +506,7 @@ describe('UserActions', () => {
       const user = new User('', '', translateForTest);
       user.teamId = team.id;
       user.isPendingOnboarding(true);
-      jest.spyOn(user, 'isAvailable').mockImplementation(
+      spyOn(user, 'isAvailable').mockImplementation(
         ko.pureComputed(() => {
           return true;
         }),
@@ -567,7 +580,7 @@ describe('UserActions', () => {
     user.connection(connection);
     conversation.connection(connection);
     user.connection()?.status(ConnectionStatus.UNKNOWN);
-    jest.spyOn(user, 'isAvailable').mockImplementation(
+    spyOn(user, 'isAvailable').mockImplementation(
       ko.pureComputed(() => {
         return true;
       }),
@@ -602,7 +615,7 @@ describe('UserActions', () => {
     const connection = new ConnectionEntity();
     user.connection(connection);
     user.connection()?.status(ConnectionStatus.UNKNOWN);
-    jest.spyOn(user, 'isAvailable').mockImplementation(
+    spyOn(user, 'isAvailable').mockImplementation(
       ko.pureComputed(() => {
         return true;
       }),
@@ -611,13 +624,13 @@ describe('UserActions', () => {
     const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
     const selfUser = new User('', '', translateForTest);
     const originalSetCurrentTab = useSidebarStore.getState().setCurrentTab;
-    const setCurrentTab = jest.fn();
+    const setCurrentTab = fn();
     useSidebarStore.setState({setCurrentTab});
-    jest.spyOn(actionsViewModel, 'sendConnectionRequest').mockResolvedValue({
+    const sendConnectionRequest = spyOn(actionsViewModel, 'sendConnectionRequest').mockResolvedValue({
       connectionStatus: ConnectionStatus.SENT,
       conversationId: {id: 'conversation-id', domain: ''},
     });
-    jest.spyOn(actionsViewModel, 'saveConversation').mockResolvedValue(conversation);
+    const saveConversation = spyOn(actionsViewModel, 'saveConversation').mockResolvedValue(conversation);
 
     const {getByTestId} = renderWithRootProvider(
       <UserActions
@@ -640,8 +653,8 @@ describe('UserActions', () => {
     await act(async () => {
       useSidebarStore.setState({setCurrentTab: originalSetCurrentTab});
     });
-    jest.mocked(actionsViewModel.sendConnectionRequest).mockReset();
-    jest.mocked(actionsViewModel.saveConversation).mockReset();
+    sendConnectionRequest.mockReset();
+    saveConversation.mockReset();
   });
 
   it('displays a list when multiple actions are available in user modal', () => {
@@ -651,7 +664,7 @@ describe('UserActions', () => {
     user.connection(connection);
     conversation.connection(connection);
     user.connection()?.status(ConnectionStatus.SENT);
-    jest.spyOn(user, 'isAvailable').mockImplementation(
+    spyOn(user, 'isAvailable').mockImplementation(
       ko.pureComputed(() => {
         return true;
       }),

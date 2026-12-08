@@ -75,7 +75,7 @@ describe('getScrollParent', () => {
     'returns the nearest parent with scroll overflow',
     withCleanDocumentBody(() => {
       const {scrollContainer, childElement} = appendScrollContainer();
-      scrollContainer.style.overflow = 'auto';
+      scrollContainer.style.overflowY = 'auto';
 
       expect(getScrollParent(childElement, false)).toBe(scrollContainer);
     }),
@@ -90,7 +90,7 @@ describe('getScrollParent', () => {
     'includes hidden overflow only when requested: $includeHidden',
     withCleanDocumentBodyForTestCase<ScrollParentTestCase>(testCase => {
       const {scrollContainer, childElement} = appendScrollContainer();
-      scrollContainer.style.overflow = 'hidden';
+      scrollContainer.style.overflowY = 'hidden';
 
       const expectedScrollParent =
         testCase.expectedScrollParent === 'scrollContainer' ? scrollContainer : document.body;
@@ -106,8 +106,9 @@ describe('getScrollParent', () => {
       const staticScrollContainer = document.createElement('div');
       const childElement = document.createElement('div');
 
-      outerScrollContainer.style.overflow = 'auto';
-      staticScrollContainer.style.overflow = 'auto';
+      outerScrollContainer.style.position = 'relative';
+      outerScrollContainer.style.overflowY = 'auto';
+      staticScrollContainer.style.overflowY = 'auto';
       staticScrollContainer.style.position = 'static';
       childElement.style.position = 'absolute';
 

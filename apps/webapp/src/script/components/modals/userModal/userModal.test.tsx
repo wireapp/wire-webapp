@@ -18,6 +18,8 @@
  */
 
 import {act, render, waitFor} from '@testing-library/react';
+import {fn, spyOn} from '@vitest/spy';
+
 import {ConnectionStatus} from '../../../apiClient/connection/connectionStatus';
 
 import en from '../../../../i18n/en-US.json';
@@ -47,6 +49,12 @@ describe('UserModal', () => {
   type TranslationTestFunction = () => void | Promise<void>;
   type IsolatedTranslationTestFunction = () => Promise<void>;
   const legalHoldBlockUrl = 'https://support.example/legal-hold-block';
+
+  afterEach(() => {
+    act(() => {
+      useUserModalState.getState().resetState();
+    });
+  });
 
   function withTranslationStrings(
     strings: typeof en,
@@ -79,7 +87,7 @@ describe('UserModal', () => {
           },
         },
       };
-      const configSpy = jest.spyOn(Config, 'getConfig').mockReturnValue(configWithTestValues);
+      const configSpy = spyOn(Config, 'getConfig').mockReturnValue(configWithTestValues);
 
       try {
         await testFunction();
@@ -107,7 +115,7 @@ describe('UserModal', () => {
       core: {} as Core,
       teamState: {} as TeamState,
       userRepository: {
-        refreshUser: jest.fn(async (): Promise<User> => {
+        refreshUser: fn(async (): Promise<User> => {
           return user;
         }),
       } as unknown as UserRepository,
@@ -122,8 +130,7 @@ describe('UserModal', () => {
   }
 
   it('correctly fetches user from user repository', async () => {
-    jest.useFakeTimers();
-    const refreshUser = jest.fn(async () => {
+    const refreshUser = fn(async () => {
       return new User('mock-id', 'test-domain.mock', translateForTest);
     });
 
@@ -145,8 +152,7 @@ describe('UserModal', () => {
   });
 
   it('shows user not found when user is deleted', async () => {
-    jest.useFakeTimers();
-    const refreshUser = jest.fn(async () => {
+    const refreshUser = fn(async () => {
       const user = new User('mock-id', 'test-domain.mock', translateForTest);
       user.isDeleted = true;
       return user;

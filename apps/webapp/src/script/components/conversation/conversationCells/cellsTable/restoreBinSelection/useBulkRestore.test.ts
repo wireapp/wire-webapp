@@ -18,6 +18,8 @@
  */
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
+import {fn, type Mock} from '@vitest/spy';
+
 import {createExecutingFireAndForgetInvokerForTest} from '../../../../../commons/util/testUtils';
 import {act, renderHook, waitFor} from '@testing-library/react';
 import {JobsTaskStatus, RestActionStatus} from 'cells-sdk-ts';
@@ -70,29 +72,29 @@ const parentOf = (rootParentName: string): RestoreTarget => {
 
 interface BulkRestoreTestSetup {
   readonly clock: ReturnType<typeof createDeterministicClock>;
-  readonly restoreNodes: jest.Mock;
-  readonly lookupNodeByPath: jest.Mock;
-  readonly getBackgroundActionInfo: jest.Mock;
-  readonly onRefreshAndReportSuccess: jest.Mock;
-  readonly onRestoreSettled: jest.Mock;
-  readonly onStatusChange: jest.Mock;
-  readonly onStatusCleared: jest.Mock;
-  readonly reportError: jest.Mock;
-  readonly publishStatus: jest.Mock;
+  readonly restoreNodes: Mock;
+  readonly lookupNodeByPath: Mock;
+  readonly getBackgroundActionInfo: Mock;
+  readonly onRefreshAndReportSuccess: Mock;
+  readonly onRestoreSettled: Mock;
+  readonly onStatusChange: Mock;
+  readonly onStatusCleared: Mock;
+  readonly reportError: Mock;
+  readonly publishStatus: Mock;
   readonly options: UseBulkRestoreOptions;
 }
 
 const createSetup = (): BulkRestoreTestSetup => {
   const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-  const restoreNodes = jest.fn().mockResolvedValue({Status: RestActionStatus.Performed});
-  const lookupNodeByPath = jest.fn().mockResolvedValue({Uuid: 'parent-uuid'});
-  const getBackgroundActionInfo = jest.fn().mockResolvedValue({Status: JobsTaskStatus.Finished});
-  const onRefreshAndReportSuccess = jest.fn().mockResolvedValue(true);
-  const onRestoreSettled = jest.fn();
-  const onStatusChange = jest.fn();
-  const onStatusCleared = jest.fn();
-  const reportError = jest.fn();
-  const publishStatus = jest.fn();
+  const restoreNodes = fn().mockResolvedValue({Status: RestActionStatus.Performed});
+  const lookupNodeByPath = fn().mockResolvedValue({Uuid: 'parent-uuid'});
+  const getBackgroundActionInfo = fn().mockResolvedValue({Status: JobsTaskStatus.Finished});
+  const onRefreshAndReportSuccess = fn().mockResolvedValue(true);
+  const onRestoreSettled = fn();
+  const onStatusChange = fn();
+  const onStatusCleared = fn();
+  const reportError = fn();
+  const publishStatus = fn();
   const backgroundActionController = createSharedDriveBackgroundActionController(publishStatus);
   backgroundActionController.register(restoreStatus);
   const options: UseBulkRestoreOptions = {
@@ -311,7 +313,7 @@ describe('useBulkRestore', () => {
 
   it('still reports the real outcome when the scope changed during the restore, without refreshing', async () => {
     const {onRefreshAndReportSuccess, onRestoreSettled, onStatusChange, publishStatus, options} = createSetup();
-    const isCurrentScope = jest.fn().mockReturnValueOnce(true).mockReturnValue(false);
+    const isCurrentScope = fn().mockReturnValueOnce(true).mockReturnValue(false);
     const {result} = renderHook(() => {
       return useBulkRestore({...options, isCurrentScope});
     });
