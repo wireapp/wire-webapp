@@ -34,6 +34,7 @@ import {
   pendingOnboardingStatusFeatureToggleName,
   troubleshooterFeatureToggleName,
   sendCallLogsFeatureToggleName,
+  connectionQualityFeatureToggleName,
   startupFeatureToggleNames,
   forTestsOnlyFeatureToggleName,
   previewDefaultEnabledStartupFeatureToggleNames,
@@ -52,9 +53,15 @@ const featureToggleNamesWithDedicatedExistenceTests = [
   pendingOnboardingStatusFeatureToggleName,
   troubleshooterFeatureToggleName,
   sendCallLogsFeatureToggleName,
+  connectionQualityFeatureToggleName,
 ] as const;
 
 describe('startupFeatureToggles', function () {
+  it('registers connection quality and keeps it disabled by default', () => {
+    expect(createStartupFeatureTogglesFromLocationSearch('').isFeatureToggleEnabled(connectionQualityFeatureToggleName)).toBe(false);
+    expect(createStartupFeatureTogglesFromLocationSearch('?enabled-features=connection-quality').isFeatureToggleEnabled(connectionQualityFeatureToggleName)).toBe(true);
+    expect(previewDefaultEnabledStartupFeatureToggleNames).not.toContain(connectionQualityFeatureToggleName);
+  });
   it('registers bulk download and respects explicit ON and OFF selections', () => {
     expect(allowedStartupFeatureToggleNames).toContain(driveBulkDownloadFeatureToggleName);
     expect(
@@ -302,6 +309,7 @@ describe('startupFeatureToggles', function () {
       pendingOnboardingStatusFeatureToggleName,
       troubleshooterFeatureToggleName,
       sendCallLogsFeatureToggleName,
+      connectionQualityFeatureToggleName,
     ]);
   });
 

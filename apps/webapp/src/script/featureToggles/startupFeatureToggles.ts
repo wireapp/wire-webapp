@@ -20,9 +20,32 @@
 import {Maybe} from 'true-myth';
 import {setHas} from 'ts-extras';
 
-import {StartupFeatureToggleName, startupFeatureToggleNames} from './startupFeatureToggleNames';
+import {
+  connectionQualityFeatureToggleName,
+  StartupFeatureToggleName,
+  startupFeatureToggleNames,
+} from './startupFeatureToggleNames';
+
+import {getStorage} from '../util/localStorage';
 
 export const startupFeatureToggleQueryParameterName = 'enabled-features';
+export const connectionQualityFeatureToggleStorageKey = 'calling-connection-quality-enabled';
+
+export function saveConnectionQualityFeatureToggle(enabled: boolean): void {
+  try {
+    getStorage()?.setItem(connectionQualityFeatureToggleStorageKey, String(enabled));
+  } catch {
+    // Unavailable storage must not prevent changing the feature toggle through the URL.
+  }
+}
+
+function readStoredConnectionQualityFeatureToggle(): boolean {
+  try {
+    return getStorage()?.getItem(connectionQualityFeatureToggleStorageKey) === 'true';
+  } catch {
+    return false;
+  }
+}
 
 const allowedStartupFeatureToggleNameSet = new Set<StartupFeatureToggleName>(startupFeatureToggleNames);
 
@@ -62,6 +85,10 @@ export function createStartupFeatureTogglesFromLocationSearch(locationSearch: st
   const enabledFeatureToggleNameSet = new Set<StartupFeatureToggleName>(
     readEnabledFeatureToggleNameListFromLocationSearch(locationSearch),
   );
+
+  if (readStoredConnectionQualityFeatureToggle()) {
+    enabledFeatureToggleNameSet.add(connectionQualityFeatureToggleName);
+  }
 
   return {
     isFeatureToggleEnabled(featureToggleName) {
