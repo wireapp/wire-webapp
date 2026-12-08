@@ -48,6 +48,7 @@ describe('ConfigToolbar', () => {
   });
 
   it.each([false, true])('persists connection quality when toggling from enabled=%s', async enabled => {
+    localStorage.setItem('calling-network-stats-show-on-tiles', 'true');
     localStorage.setItem(connectionQualityFeatureToggleStorageKey, String(enabled));
     const navigateTo = fn();
     const rootContextValue = createRootContextValueForTest({
@@ -74,6 +75,7 @@ describe('ConfigToolbar', () => {
       enabled ? '/app?enabled-features=#preferences' : '/app?enabled-features=connection-quality#preferences',
     );
     expect(localStorage.getItem(connectionQualityFeatureToggleStorageKey)).toBe(String(!enabled));
+    expect(localStorage.getItem('calling-network-stats-show-on-tiles')).toBe(String(!enabled));
     // A fresh start without feature URL parameters restores the user's selection.
     expect(
       createStartupFeatureTogglesFromLocationSearch('').isFeatureToggleEnabled(connectionQualityFeatureToggleName),

@@ -100,8 +100,14 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
     'networkStatsHistory',
     'sharesScreen',
   ]);
-  const {intervalSeconds, showOnTiles, onShowOnTilesChange, requestedParticipant, onParticipantRequest} =
-    useNetworkStatsSettings();
+  const {
+    connectionQualityEnabled,
+    intervalSeconds,
+    showOnTiles,
+    onShowOnTilesChange,
+    requestedParticipant,
+    onParticipantRequest,
+  } = useNetworkStatsSettings();
   const [expanded, setExpanded] = useState<T | null>(null);
   const selfDetailsId = useId();
   const [reportFailed, setReportFailed] = useState(false);
@@ -265,6 +271,7 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
                 type="button"
                 css={[connectionStatsTextAction, {marginLeft: 'auto', textAlign: 'right'}]}
                 aria-pressed={showOnTiles === true}
+                disabled={connectionQualityEnabled !== true}
                 onClick={() => {
                   onShowOnTilesChange?.(showOnTiles !== true);
                 }}

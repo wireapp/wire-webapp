@@ -41,13 +41,17 @@ import {
   NETWORK_STATS_HISTORY_WINDOW_MS,
   type NetworkStatsHistoryEntry,
 } from '../../repositories/calling/networkStatsHistory';
+import {
+  readStoredShowNetworkStatsOnTiles,
+  saveShowNetworkStatsOnTiles,
+} from '../../repositories/calling/networkStatsPreferences';
 import type {NetworkStatsViewParticipant} from '../../repositories/calling/networkStatsSource';
 import {ChevronDownIcon} from '../../uiKit/dataDisplay/icon/chevronDownIcon';
 import {translate} from '../../util/localizerUtil/translate';
 import type {TranslationKey} from '../../util/localizerUtil/translationTypes';
-import {getStorage} from '../../util/localStorage';
 
 type NetworkStatsSettings = {
+  connectionQualityEnabled?: boolean;
   intervalSeconds?: NetworkQualityInterval;
   onIntervalChange?: (interval: NetworkQualityInterval) => void;
   showOnTiles?: boolean;
@@ -56,36 +60,37 @@ type NetworkStatsSettings = {
   onParticipantRequest?: (participant: NetworkStatsViewParticipant | null) => void;
 };
 const NetworkStatsContext = createContext<NetworkStatsSettings>({intervalSeconds: DEFAULT_NETWORK_QUALITY_INTERVAL});
-const SHOW_ON_TILES_STORAGE_KEY = 'calling-network-stats-show-on-tiles';
-
-const readStoredShowOnTiles = (): boolean => {
-  try {
-    return getStorage()?.getItem(SHOW_ON_TILES_STORAGE_KEY) === 'true';
-  } catch {
-    return false;
-  }
-};
 
 export const ParticipantNetworkStatsProvider = ({
   children,
   intervalSeconds = DEFAULT_NETWORK_QUALITY_INTERVAL,
   onIntervalChange,
-}: {children: ReactNode} & Pick<NetworkStatsSettings, 'intervalSeconds' | 'onIntervalChange'>): ReactNode => {
-  const [showOnTiles, setShowOnTiles] = useState(readStoredShowOnTiles);
+  connectionQualityEnabled = false,
+}: {children: ReactNode} & Pick<
+  NetworkStatsSettings,
+  'intervalSeconds' | 'onIntervalChange' | 'connectionQualityEnabled'
+>): ReactNode => {
+  const [showOnTiles, setShowOnTiles] = useState(() => {
+    return connectionQualityEnabled && readStoredShowNetworkStatsOnTiles();
+  });
   const [requestedParticipant, setRequestedParticipant] = useState<NetworkStatsViewParticipant | null>(null);
+  useEffect(() => {
+    if (!connectionQualityEnabled) {
+      setShowOnTiles(false);
+      saveShowNetworkStatsOnTiles(false);
+    }
+  }, [connectionQualityEnabled]);
   return (
     <NetworkStatsContext.Provider
       value={{
         intervalSeconds,
+        connectionQualityEnabled,
         onIntervalChange,
-        showOnTiles,
+        showOnTiles: connectionQualityEnabled && showOnTiles,
         onShowOnTilesChange: show => {
-          setShowOnTiles(show);
-          try {
-            getStorage()?.setItem(SHOW_ON_TILES_STORAGE_KEY, String(show));
-          } catch {
-            // Blocked or full storage must not prevent toggling the tile statistics.
-          }
+          const enabled = connectionQualityEnabled && show;
+          setShowOnTiles(enabled);
+          saveShowNetworkStatsOnTiles(enabled);
         },
         requestedParticipant,
         onParticipantRequest: setRequestedParticipant,

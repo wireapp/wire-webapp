@@ -79,4 +79,5 @@ export const connectionStatsTextAction: CSSObject = {
   '&:hover': {textDecoration: 'underline'},
   '&[aria-pressed="true"]': {textDecoration: 'underline'},
   '&:focus-visible': {outline: '2px solid var(--accent-color)', outlineOffset: 3},
+  '&:disabled': {color: 'var(--gray-60)', cursor: 'default', textDecoration: 'none'},
 };

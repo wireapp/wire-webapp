@@ -1,4 +1,5 @@
 import {render, screen} from '@testing-library/react';
+import type {ReactNode} from 'react';
 
 import {NetworkStatsSignal} from './networkStatsSignal';
 import {ParticipantNetworkStatsProvider} from './participantNetworkStats';
@@ -8,6 +9,10 @@ import {receivedMediaQuality} from '../../repositories/calling/networkQualityRat
 import type {NetworkStatsHistoryEntry} from '../../repositories/calling/networkStatsHistory';
 import type {ParticipantNetworkSample} from '../../repositories/calling/networkStats.types';
 import {setLocale, setStrings} from '../../util/localizerUtil/translate';
+
+const wrapper = ({children}: {children: ReactNode}): ReactNode => {
+  return <ParticipantNetworkStatsProvider connectionQualityEnabled>{children}</ParticipantNetworkStatsProvider>;
+};
 
 const sample = (loss = 0, jitter = 5): ParticipantNetworkSample => {
   return {
@@ -56,7 +61,7 @@ describe('network statistics signal', () => {
   };
 
   it('updates the accessible indicator and shows Off rather than retained good values', () => {
-    const {rerender} = render(<NetworkStatsSignal sample={sample()} />);
+    const {rerender} = render(<NetworkStatsSignal sample={sample()} />, {wrapper});
     expect(screen.getByRole('img', {name: 'Good'})).toBeInTheDocument();
     rerender(<NetworkStatsSignal sample={sample(6)} history={confirmed(sample(6))} />);
     expect(screen.getByRole('img', {name: 'Fair'})).toBeInTheDocument();
@@ -65,10 +70,26 @@ describe('network statistics signal', () => {
     rerender(<NetworkStatsSignal />);
     expect(screen.getByRole('img', {name: 'Unknown'})).toBeInTheDocument();
     rerender(
-      <ParticipantNetworkStatsProvider intervalSeconds={0}>
+      <ParticipantNetworkStatsProvider connectionQualityEnabled intervalSeconds={0}>
         <NetworkStatsSignal sample={sample()} />
       </ParticipantNetworkStatsProvider>,
     );
     expect(screen.getByRole('img', {name: 'Off'})).toBeInTheDocument();
+  });
+
+  it('always shows green full bars when connection quality is disabled', () => {
+    const poor = sample(15, 60);
+    const {rerender} = render(
+      <ParticipantNetworkStatsProvider connectionQualityEnabled={false}>
+        <NetworkStatsSignal sample={poor} history={confirmed(poor)} />
+      </ParticipantNetworkStatsProvider>,
+    );
+    expect(screen.getByRole('img', {name: 'Good'})).toHaveStyle({color: '#27883e'});
+    rerender(
+      <ParticipantNetworkStatsProvider connectionQualityEnabled={false} intervalSeconds={0}>
+        <NetworkStatsSignal />
+      </ParticipantNetworkStatsProvider>,
+    );
+    expect(screen.getByRole('img', {name: 'Good'})).toHaveStyle({color: '#27883e'});
   });
 });

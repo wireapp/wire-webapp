@@ -26,12 +26,16 @@ import {
   startupFeatureToggleNames,
 } from './startupFeatureToggleNames';
 
+import {saveShowNetworkStatsOnTiles} from '../repositories/calling/networkStatsPreferences';
 import {getStorage} from '../util/localStorage';
 
 export const startupFeatureToggleQueryParameterName = 'enabled-features';
 export const connectionQualityFeatureToggleStorageKey = 'calling-connection-quality-enabled';
 
 export function saveConnectionQualityFeatureToggle(enabled: boolean): void {
+  if (!enabled) {
+    saveShowNetworkStatsOnTiles(false);
+  }
   try {
     getStorage()?.setItem(connectionQualityFeatureToggleStorageKey, String(enabled));
   } catch {

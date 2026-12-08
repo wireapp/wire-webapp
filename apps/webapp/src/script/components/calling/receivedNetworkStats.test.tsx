@@ -1,4 +1,5 @@
 import {act, render, screen} from '@testing-library/react';
+import type {ReactNode} from 'react';
 
 import {ReceivedNetworkStats} from './receivedNetworkStats';
 import {ParticipantNetworkStatsProvider} from './participantNetworkStats';
@@ -8,6 +9,10 @@ import {Participant} from '../../repositories/calling/participant';
 import {User} from '../../repositories/entity/user/user';
 import {setLocale, setStrings} from '../../util/localizerUtil/translate';
 import {translateForTest} from '../../util/test/translateForTest';
+
+const wrapper = ({children}: {children: ReactNode}): ReactNode => {
+  return <ParticipantNetworkStatsProvider connectionQualityEnabled>{children}</ParticipantNetworkStatsProvider>;
+};
 
 describe('compact received network statistics', () => {
   beforeAll(() => {
@@ -36,7 +41,7 @@ describe('compact received network statistics', () => {
       peer.networkStats(value);
     };
     update(sample);
-    render(<ReceivedNetworkStats participant={peer} />);
+    render(<ReceivedNetworkStats participant={peer} />, {wrapper});
     expect(screen.getByText('1.4 Mbit/s')).toBeInTheDocument();
     expect(screen.getByText(/35 ms Jitter/)).toBeInTheDocument();
     expect(screen.getByText(/12% Packet loss/)).toBeInTheDocument();
@@ -58,7 +63,7 @@ describe('compact received network statistics', () => {
 
   it('does not show stale values when measurements disappear or updates are off', () => {
     const peer = new Participant(new User('peer', 'example.com', translateForTest), 'client');
-    const {rerender} = render(<ReceivedNetworkStats participant={peer} />);
+    const {rerender} = render(<ReceivedNetworkStats participant={peer} />, {wrapper});
     expect(screen.getByText('—')).toBeInTheDocument();
     expect(screen.getByRole('img', {name: 'Unknown'})).toBeInTheDocument();
     act(() => {
@@ -71,7 +76,7 @@ describe('compact received network statistics', () => {
       });
     });
     rerender(
-      <ParticipantNetworkStatsProvider intervalSeconds={0}>
+      <ParticipantNetworkStatsProvider connectionQualityEnabled intervalSeconds={0}>
         <ReceivedNetworkStats participant={peer} />
       </ParticipantNetworkStatsProvider>,
     );
@@ -88,7 +93,7 @@ describe('compact received network statistics', () => {
       peer.networkStats(sample);
     };
     push(1000, 5);
-    render(<ReceivedNetworkStats participant={peer} />);
+    render(<ReceivedNetworkStats participant={peer} />, {wrapper});
     act(() => {
       push(2000, 60);
     });

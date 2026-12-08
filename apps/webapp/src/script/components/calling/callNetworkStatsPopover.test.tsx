@@ -51,7 +51,7 @@ describe('call header connection statistics', () => {
     setLocale('en');
   });
 
-  const setup = (callWindow: Window = window): {self: Participant; alice: Participant; bob: Participant} => {
+  const setup = (callWindow: Window = window, connectionQualityEnabled = true): {self: Participant; alice: Participant; bob: Participant} => {
     const self = person('Me', true);
     const alice = person('Alice');
     const bob = person('Bob');
@@ -65,7 +65,7 @@ describe('call header connection statistics', () => {
       const [detailsVisible, setDetailsVisible] = useState(false);
       const [interval, setInterval] = useState<NetworkQualityInterval>(10);
       return (
-        <ParticipantNetworkStatsProvider intervalSeconds={interval} onIntervalChange={setInterval}>
+        <ParticipantNetworkStatsProvider connectionQualityEnabled={connectionQualityEnabled} intervalSeconds={interval} onIntervalChange={setInterval}>
           <CallNetworkStatsPopover
             downloadReport={fn()}
             renderParticipant={(participant, expanded, onToggle) => {
@@ -107,6 +107,22 @@ describe('call header connection statistics', () => {
     );
     return {self, alice, bob};
   };
+
+  it('disables tile statistics and clears the saved selection when connection quality is disabled', async () => {
+    localStorage.setItem('calling-network-stats-show-on-tiles', 'true');
+    const user = userEvent.setup();
+    setup(window, false);
+    await user.click(screen.getByRole('button', {name: 'Connection statistics: Good'}));
+    expect(screen.getByRole('button', {name: 'Show on tiles'})).toBeDisabled();
+    expect(screen.getByRole('button', {name: 'Show on tiles'})).toHaveAttribute('aria-pressed', 'false');
+    expect(document.querySelector('[data-uie-name="tile-network-statistics"]')).toBeNull();
+    expect(localStorage.getItem('calling-network-stats-show-on-tiles')).toBe('false');
+    cleanup();
+    setup();
+    await user.click(screen.getByRole('button', {name: 'Connection statistics: Good'}));
+    expect(screen.getByRole('button', {name: 'Show on tiles'})).toBeEnabled();
+    expect(screen.getByRole('button', {name: 'Show on tiles'})).toHaveAttribute('aria-pressed', 'false');
+  });
 
   it('preserves showing and hiding tile statistics when the call view is recreated', async () => {
     const user = userEvent.setup();
