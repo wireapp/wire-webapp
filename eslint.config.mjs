@@ -155,6 +155,7 @@ const legacyRules = {
   'no-cond-assign': 'error',
   'no-const-assign': 'error',
   'no-dupe-class-members': 'error',
+  'vitest/no-alias-methods': 'error',
   'vitest/no-conditional-expect': 'warn',
   'vitest/no-disabled-tests': 'warn',
   'vitest/no-done-callback': 'warn',
