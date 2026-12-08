@@ -17,6 +17,10 @@
  *
  */
 
+import {clearAllMocks, fn, spyOn, type MockedFunction, type MockInstance} from '@vitest/spy';
+
+import '../../../../../../test/helper/moduleMocks/mlsStateHandler.mocks';
+
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
 import {CredentialType, E2eiConversationState} from '@wireapp/core-crypto';
 import {asyncNoop, noop} from 'noop-esm';
@@ -42,14 +46,6 @@ import {ConversationVerificationState} from '../../conversationVerificationState
 import {translateForTest} from '../../../../util/test/translateForTest';
 import {createCoreTestFixture} from '../../../../util/test/createCoreTestFixture';
 
-jest.mock('../../../../e2eIdentity/e2eIdentityVerification', () => {
-  return {
-    ...jest.requireActual('../../../../e2eIdentity/e2eIdentityVerification'),
-    getConversationVerificationState: jest.fn(),
-    getActiveWireIdentity: jest.fn(),
-  };
-});
-
 describe('MLSConversationVerificationStateHandler', () => {
   function getCoreServiceForTest(): NonNullable<Core['service']> {
     return requireValueForTest(core.service);
@@ -63,8 +59,8 @@ describe('MLSConversationVerificationStateHandler', () => {
     return requireValueForTest(getCoreServiceForTest().e2eIdentity);
   }
 
-  const getActiveWireIdentityMock = getActiveWireIdentity as jest.MockedFunction<typeof getActiveWireIdentity>;
-  const getConversationVerificationStateMock = getConversationVerificationState as jest.MockedFunction<
+  const getActiveWireIdentityMock = getActiveWireIdentity as MockedFunction<typeof getActiveWireIdentity>;
+  const getConversationVerificationStateMock = getConversationVerificationState as MockedFunction<
     typeof getConversationVerificationState
   >;
 
@@ -90,8 +86,8 @@ describe('MLSConversationVerificationStateHandler', () => {
 
   const conversationState = new ConversationState();
   let core: Core;
-  let getE2EIHandlerSpy: jest.SpiedFunction<typeof E2EIHandler.getInstance>;
-  const e2eiHandler = {isE2EIEnabled: jest.fn()};
+  let getE2EIHandlerSpy: MockInstance<typeof E2EIHandler.getInstance>;
+  const e2eiHandler = {isE2EIEnabled: fn()};
   const groupId = 'AAEAAKA0LuGtiU7NjqqlZIE2dQUAZWxuYS53aXJlLmxpbms=';
   const conversation = new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.MLS, translateForTest);
   conversationState.conversations.push(conversation);
@@ -102,17 +98,17 @@ describe('MLSConversationVerificationStateHandler', () => {
       get hasMLSDevice() {
         return true;
       },
-      isMLSActiveForClient: jest.fn().mockReturnValue(true),
+      isMLSActiveForClient: fn().mockReturnValue(true),
       service: {
-        mls: {conversationExists: jest.fn(), on: jest.fn()},
-        e2eIdentity: {on: jest.fn(), getAllGroupUsersIdentities: jest.fn().mockResolvedValue(new Map())},
+        mls: {conversationExists: fn(), on: fn()},
+        e2eIdentity: {on: fn(), getAllGroupUsersIdentities: fn().mockResolvedValue(new Map())},
       },
     });
     container.registerInstance(Core, core);
-    jest.clearAllMocks();
-    core.isMLSActiveForClient = jest.fn().mockReturnValue(true);
+    clearAllMocks();
+    core.isMLSActiveForClient = fn().mockReturnValue(true);
     e2eiHandler.isE2EIEnabled.mockReturnValue(true);
-    getE2EIHandlerSpy = jest.spyOn(E2EIHandler, 'getInstance').mockReturnValue(e2eiHandler as unknown as E2EIHandler);
+    getE2EIHandlerSpy = spyOn(E2EIHandler, 'getInstance').mockReturnValue(e2eiHandler as unknown as E2EIHandler);
   });
 
   afterEach(() => {
@@ -121,7 +117,7 @@ describe('MLSConversationVerificationStateHandler', () => {
   });
 
   it('should do nothing if MLS feature is not active', () => {
-    core.isMLSActiveForClient = jest.fn().mockReturnValue(false);
+    core.isMLSActiveForClient = fn().mockReturnValue(false);
 
     new MLSConversationVerificationStateHandler(noop, asyncNoop, conversationState, core);
 
@@ -129,7 +125,7 @@ describe('MLSConversationVerificationStateHandler', () => {
   });
 
   it('should do nothing if E2EI feature is not active', () => {
-    e2eiHandler.isE2EIEnabled = jest.fn().mockReturnValue(false);
+    e2eiHandler.isE2EIEnabled = fn().mockReturnValue(false);
 
     new MLSConversationVerificationStateHandler(noop, asyncNoop, conversationState, core);
 
@@ -155,7 +151,7 @@ describe('MLSConversationVerificationStateHandler', () => {
   });
 
   it('should do nothing if the user does not have an mls device', () => {
-    jest.spyOn(core, 'hasMLSDevice', 'get').mockReturnValue(false);
+    spyOn(core, 'hasMLSDevice', 'get').mockReturnValue(false);
 
     new MLSConversationVerificationStateHandler(noop, asyncNoop, conversationState, core);
 
@@ -175,14 +171,14 @@ describe('MLSConversationVerificationStateHandler', () => {
         ...createRevokedWireIdentity(),
         status: MLSStatuses.VALID,
       });
-      jest.spyOn(getE2EIServiceForTest(), 'on').mockImplementation((event, listener) => {
+      spyOn(getE2EIServiceForTest(), 'on').mockImplementation((event, listener) => {
         if (event === 'credentialsChecked') {
           triggerCredentialsChecked = listener;
         }
 
         return getE2EIServiceForTest();
       });
-      jest.spyOn(getMlsServiceForTest(), 'conversationExists').mockResolvedValue(true);
+      spyOn(getMlsServiceForTest(), 'conversationExists').mockResolvedValue(true);
       getConversationVerificationStateMock.mockResolvedValue(E2eiConversationState.NotVerified);
 
       new MLSConversationVerificationStateHandler(noop, asyncNoop, localConversationState, core);
@@ -198,10 +194,10 @@ describe('MLSConversationVerificationStateHandler', () => {
     it('triggers the revoked certificate callback when the self certificate is revoked', async () => {
       const localConversationState = new ConversationState();
       let triggerCredentialsChecked: () => void = noop;
-      const onSelfClientCertificateRevoked = jest.fn().mockResolvedValue(undefined);
+      const onSelfClientCertificateRevoked = fn().mockResolvedValue(undefined);
 
       getActiveWireIdentityMock.mockResolvedValue(createRevokedWireIdentity());
-      jest.spyOn(getE2EIServiceForTest(), 'on').mockImplementation((event, listener) => {
+      spyOn(getE2EIServiceForTest(), 'on').mockImplementation((event, listener) => {
         if (event === 'credentialsChecked') {
           triggerCredentialsChecked = listener;
         }
@@ -220,13 +216,13 @@ describe('MLSConversationVerificationStateHandler', () => {
     it('does not trigger the revoked certificate callback for a valid self certificate', async () => {
       const localConversationState = new ConversationState();
       let triggerCredentialsChecked: () => void = noop;
-      const onSelfClientCertificateRevoked = jest.fn().mockResolvedValue(undefined);
+      const onSelfClientCertificateRevoked = fn().mockResolvedValue(undefined);
 
       getActiveWireIdentityMock.mockResolvedValue({
         ...createRevokedWireIdentity(),
         status: MLSStatuses.VALID,
       });
-      jest.spyOn(getE2EIServiceForTest(), 'on').mockImplementation((event, listener) => {
+      spyOn(getE2EIServiceForTest(), 'on').mockImplementation((event, listener) => {
         if (event === 'credentialsChecked') {
           triggerCredentialsChecked = listener;
         }
@@ -247,9 +243,9 @@ describe('MLSConversationVerificationStateHandler', () => {
     it('should reset to unverified if mls group does not exist anymore', async () => {
       let triggerEpochChange: Function = noop;
       conversation.mlsVerificationState(ConversationVerificationState.VERIFIED);
-      jest.spyOn(getMlsServiceForTest(), 'conversationExists').mockResolvedValueOnce(false);
+      spyOn(getMlsServiceForTest(), 'conversationExists').mockResolvedValueOnce(false);
 
-      jest.spyOn(getMlsServiceForTest(), 'on').mockImplementation((_event, listener) => {
+      spyOn(getMlsServiceForTest(), 'on').mockImplementation((_event, listener) => {
         return (triggerEpochChange = listener) as any;
       });
 
@@ -265,10 +261,10 @@ describe('MLSConversationVerificationStateHandler', () => {
     it('should degrade conversation', async () => {
       let triggerEpochChange: Function = noop;
       conversation.mlsVerificationState(ConversationVerificationState.VERIFIED);
-      jest.spyOn(getMlsServiceForTest(), 'conversationExists').mockResolvedValueOnce(true);
+      spyOn(getMlsServiceForTest(), 'conversationExists').mockResolvedValueOnce(true);
 
       getConversationVerificationStateMock.mockResolvedValue(E2eiConversationState.NotVerified);
-      jest.spyOn(getMlsServiceForTest(), 'on').mockImplementation((_event, listener) => {
+      spyOn(getMlsServiceForTest(), 'on').mockImplementation((_event, listener) => {
         return (triggerEpochChange = listener) as any;
       });
 
@@ -285,10 +281,10 @@ describe('MLSConversationVerificationStateHandler', () => {
       let triggerEpochChange: Function = noop;
       conversation.mlsVerificationState(ConversationVerificationState.UNVERIFIED);
 
-      jest.spyOn(getMlsServiceForTest(), 'conversationExists').mockResolvedValueOnce(true);
+      spyOn(getMlsServiceForTest(), 'conversationExists').mockResolvedValueOnce(true);
 
       getConversationVerificationStateMock.mockResolvedValue(E2eiConversationState.NotVerified);
-      jest.spyOn(getMlsServiceForTest(), 'on').mockImplementation((_event, listener) => {
+      spyOn(getMlsServiceForTest(), 'on').mockImplementation((_event, listener) => {
         return (triggerEpochChange = listener) as any;
       });
 
@@ -305,10 +301,10 @@ describe('MLSConversationVerificationStateHandler', () => {
       let triggerEpochChange: Function = noop;
       conversation.mlsVerificationState(ConversationVerificationState.DEGRADED);
 
-      jest.spyOn(getMlsServiceForTest(), 'conversationExists').mockResolvedValueOnce(true);
+      spyOn(getMlsServiceForTest(), 'conversationExists').mockResolvedValueOnce(true);
 
       getConversationVerificationStateMock.mockResolvedValue(E2eiConversationState.Verified);
-      jest.spyOn(getMlsServiceForTest(), 'on').mockImplementation((_event, listener) => {
+      spyOn(getMlsServiceForTest(), 'on').mockImplementation((_event, listener) => {
         return (triggerEpochChange = listener) as any;
       });
 
@@ -324,13 +320,13 @@ describe('MLSConversationVerificationStateHandler', () => {
     it('should wait for conversation to be known', async () => {
       let triggerEpochChange: Function = noop;
 
-      jest.spyOn(getMlsServiceForTest(), 'conversationExists').mockResolvedValueOnce(true);
+      spyOn(getMlsServiceForTest(), 'conversationExists').mockResolvedValueOnce(true);
 
       const newConversation = new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.MLS, translateForTest);
       newConversation.groupId = 'AAEAAAOygT3TL0wljoaNabgK4yIAZWxuYS53aXJlLmxpbms=';
 
       getConversationVerificationStateMock.mockResolvedValue(E2eiConversationState.Verified);
-      jest.spyOn(getMlsServiceForTest(), 'on').mockImplementation((_event, listener) => {
+      spyOn(getMlsServiceForTest(), 'on').mockImplementation((_event, listener) => {
         return (triggerEpochChange = listener) as any;
       });
 

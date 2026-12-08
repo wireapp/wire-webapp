@@ -375,6 +375,8 @@ const webappLegacyApplicationTestFiles = [
   'apps/webapp/src/script/components/modals/leaveGroupAdminModal/leaveGroupAdminModal.test.tsx',
   'apps/webapp/src/script/components/modals/qualityFeedbackModal/qualityFeedbackModal.test.tsx',
   'apps/webapp/src/script/components/panel/userDetails.test.tsx',
+  'apps/webapp/src/script/repositories/conversation/conversationVerificationStateHandler/mls/mlsStateHandler.test.ts',
+  'apps/webapp/src/script/repositories/self/selfRepository.test.ts',
 ];
 
 export default defineConfig({
