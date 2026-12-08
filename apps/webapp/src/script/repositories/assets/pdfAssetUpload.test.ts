@@ -17,6 +17,7 @@
  *
  */
 
+import {fn, restoreAllMocks, spyOn, type Mock} from '@vitest/spy';
 import {waitFor} from '@testing-library/react';
 import {noop} from 'noop-esm';
 
@@ -29,10 +30,11 @@ import {nodePlatform} from '../../apiClient/shims/node/platform';
 import {RequestCancellationError} from '../../apiClient/user/userError';
 import {createCoreTestFixture} from '../../util/test/createCoreTestFixture';
 import {AssetService} from '../../core/conversation/assetService/assetService';
+import type {EncryptedAssetUploaded} from '../../core/cryptography/assetCryptography/encryptedAsset';
 import {createFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
 
 describe('encrypted PDF uploads', () => {
-  const createPreview = jest.fn<ReturnType<typeof createPdfPreview>, Parameters<typeof createPdfPreview>>();
+  const createPreview: Mock<typeof createPdfPreview> = fn<typeof createPdfPreview>();
   const file = new Blob(['%PDF'], {type: 'application/pdf'});
   const thumbnail = {blob: new Blob(['thumbnail'], {type: 'image/png'}), width: 320, height: 180};
   const options: AssetUploadOptions = {
@@ -48,16 +50,15 @@ describe('encrypted PDF uploads', () => {
     cipherText: new Uint8Array(),
   };
   const preview = {...original, key: 'thumbnail', keyBytes: new Uint8Array(32).fill(3)};
-  let uploadAsset: jest.Mock;
+  let uploadAsset: Mock<AssetService['uploadAsset']>;
   let repository: AssetRepository;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    createPreview.mockReset();
     createPreview.mockResolvedValue(thumbnail);
-    uploadAsset = jest
-      .fn()
-      .mockResolvedValueOnce({response: Promise.resolve(original), cancel: jest.fn()})
-      .mockResolvedValueOnce({response: Promise.resolve(preview), cancel: jest.fn()});
+    uploadAsset = fn<AssetService['uploadAsset']>()
+      .mockResolvedValueOnce({response: Promise.resolve(original), cancel: fn()})
+      .mockResolvedValueOnce({response: Promise.resolve(preview), cancel: fn()});
     repository = new AssetRepository(
       createCoreTestFixture({service: {asset: {uploadAsset}}}),
       undefined,
@@ -65,11 +66,15 @@ describe('encrypted PDF uploads', () => {
     );
   });
 
+  afterEach(() => {
+    restoreAllMocks();
+  });
+
   it('uploads the thumbnail through the encrypted asset service and returns its descriptor', async () => {
     const result = await repository.uploadFile(file, 'message', options, true);
 
     expect(uploadAsset).toHaveBeenCalledTimes(2);
-    expect(uploadAsset.mock.calls[1][0]).toEqual(Buffer.from('thumbnail'));
+    expect(Buffer.from(uploadAsset.mock.calls[1][0])).toEqual(Buffer.from('thumbnail'));
     expect(uploadAsset.mock.calls[1][1]).toEqual(
       expect.objectContaining({
         retention: options.retention,
@@ -98,7 +103,7 @@ describe('encrypted PDF uploads', () => {
       fireAndForgetInvoker: createFireAndForgetInvokerForTest(),
     });
     const service = new AssetService(apiClient);
-    const post = jest.spyOn(apiClient.api.asset, 'postAsset').mockImplementation(() => {
+    const post = spyOn(apiClient.api.asset, 'postAsset').mockImplementation(() => {
       return {
         cancel: noop,
         response: Promise.resolve({key: 'asset', domain: 'wire.test'}),
@@ -137,7 +142,7 @@ describe('encrypted PDF uploads', () => {
   it('sends the original when preview upload fails', async () => {
     uploadAsset
       .mockReset()
-      .mockResolvedValueOnce({response: Promise.resolve(original), cancel: jest.fn()})
+      .mockResolvedValueOnce({response: Promise.resolve(original), cancel: fn()})
       .mockRejectedValueOnce(new Error('Unavailable'));
 
     const result = await repository.uploadFile(file, 'message', options, false);
@@ -173,13 +178,13 @@ describe('encrypted PDF uploads', () => {
   });
 
   it('cancels an in-flight thumbnail upload', async () => {
-    const cancel = jest.fn();
+    const cancel = fn();
     let rejectUpload: (error: Error) => void = noop;
     uploadAsset
       .mockReset()
-      .mockResolvedValueOnce({response: Promise.resolve(original), cancel: jest.fn()})
+      .mockResolvedValueOnce({response: Promise.resolve(original), cancel: fn()})
       .mockImplementationOnce(() => {
-        const response = new Promise((_resolve, reject) => {
+        const response = new Promise<EncryptedAssetUploaded>((_resolve, reject) => {
           rejectUpload = reject;
         });
         cancel.mockImplementation(() => {
