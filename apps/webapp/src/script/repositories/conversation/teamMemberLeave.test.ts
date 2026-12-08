@@ -226,7 +226,7 @@ describe('ConversationRepository.teamMemberLeave', () => {
     [CONVERSATION_TYPE.CONNECT, CONVERSATION_PROTOCOL.PROTEUS],
   ])('preserves deleted participants in direct conversations (%s, %s)', async (type, protocol) => {
     const [conversationRepository, dependencies] = buildConversationRepository();
-    const deletedUser = generateUser();
+    const deletedUser = generateUser(undefined, {assets: []});
     deletedUser.isDeleted = true;
     const directConversation = generateConversation({
       type,
@@ -236,7 +236,7 @@ describe('ConversationRepository.teamMemberLeave', () => {
     });
     const groupConversation = generateConversation({
       name: 'Group',
-      users: [generateUser(), deletedUser],
+      users: [generateUser(undefined, {assets: []}), deletedUser],
       overwites: {team_id: 'teamB'},
     });
     dependencies.userRepository.getUserById.mockResolvedValue(deletedUser);
@@ -273,8 +273,8 @@ describe('ConversationRepository.teamMemberLeave', () => {
 
   it('injects team leave events only for eligible conversations and cleans up groups across teams', async () => {
     const [conversationRepository, dependencies] = buildConversationRepository();
-    const userA = generateUser();
-    const userB = generateUser();
+    const userA = generateUser(undefined, {assets: []});
+    const userB = generateUser(undefined, {assets: []});
 
     dependencies.userRepository.getUserById.mockResolvedValue(userB);
     dependencies.userRepository.getUsersById.mockResolvedValue([]);
@@ -299,8 +299,8 @@ describe('ConversationRepository.teamMemberLeave', () => {
 
   it("does nothing when the user doesn't participate in any conversation", async () => {
     const [conversationRepository, dependencies] = buildConversationRepository();
-    const userB = generateUser();
-    const otherUser = generateUser();
+    const userB = generateUser(undefined, {assets: []});
+    const otherUser = generateUser(undefined, {assets: []});
 
     dependencies.userRepository.getUserById.mockResolvedValue(userB);
     dependencies.userRepository.getUsersById.mockResolvedValue([]);
@@ -326,7 +326,7 @@ describe('ConversationRepository.teamMemberLeave', () => {
 
   it('gracefully handles when there are no conversations', async () => {
     const [conversationRepository, dependencies] = buildConversationRepository();
-    const userB = generateUser();
+    const userB = generateUser(undefined, {assets: []});
 
     dependencies.userRepository.getUserById.mockResolvedValue(userB);
     dependencies.userRepository.getUsersById.mockResolvedValue([]);
