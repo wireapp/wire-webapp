@@ -86,6 +86,20 @@ describe('AVS participant network samples', () => {
     expect(federatedAlice.networkStats()?.video[0].bitrate).toBe(640000);
   });
 
+  it('records microphone mute state for outgoing history without altering AVS metrics or received audio', () => {
+    const info = NetworkQualityInfoSchema.parse({...sample, rx: {
+      audio: [{...audio, trackId: 'remote-audio', userId: 'alice@example.com', clientId: 'desktop'}], video: [],
+    }});
+    updateParticipantNetworkStats(call, info, 'sft', 'sft', Date.now(), 10, true);
+    expect(self.networkStats()).toMatchObject({audioMuted: true, audio: [audio]});
+    expect(self.networkStatsHistory().at(-1)?.sample?.audioMuted).toBe(true);
+    expect(alice.networkStats()?.audioMuted).toBeUndefined();
+    expect(alice.networkStats()?.audio[0].bitrate).toBe(audio.bitrate);
+    updateParticipantNetworkStats(call, info, 'sft', 'sft', Date.now(), 10, false);
+    expect(self.networkStats()?.audioMuted).toBeUndefined();
+    expect(self.networkStats()?.audio[0].bitrate).toBe(audio.bitrate);
+  });
+
   it('does not guess identities for unlabelled or ambiguous SFT tracks and clears old RX snapshots', () => {
     const info = NetworkQualityInfoSchema.parse({
       ...sample,

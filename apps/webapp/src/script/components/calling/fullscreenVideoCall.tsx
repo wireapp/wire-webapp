@@ -401,6 +401,7 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
                   supportUrl={callEncryptionSupportUrl}
                 />
                 <CallNetworkStatsPopover
+                  isSelfAudioMuted={isMuted}
                   downloadReport={downloadBlob}
                   renderParticipant={(participant, expanded, onToggle) => {
                     return (

@@ -83,6 +83,7 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
   onDetailsOpenChange: setDetailsVisible,
   detailsContainer,
   detailsVisible: detailsOpen,
+  isSelfAudioMuted = false,
 }: {
   selfParticipant: T;
   renderParticipant: (participant: T, expanded: boolean, onToggle: () => void) => ReactNode;
@@ -93,6 +94,7 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
   onDetailsOpenChange: (open: boolean) => void;
   detailsContainer?: HTMLElement | null;
   detailsVisible: boolean;
+  isSelfAudioMuted?: boolean;
 }): ReactNode => {
   const callWindow = useWindow();
   const {networkStats, networkStatsHistory, sharesScreen} = useKoSubscribableChildren(selfParticipant, [
@@ -396,6 +398,7 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
                   history={networkStatsHistory}
                   isScreensharing={sharesScreen}
                   sections="media"
+                  isAudioMuted={isSelfAudioMuted}
                 />
               )}
             </div>
