@@ -352,6 +352,11 @@ const webappLegacyApplicationTestFiles = [
   'apps/webapp/src/script/repositories/assets/pdfAssetUpload.test.ts',
   'apps/webapp/src/script/repositories/assets/pdfPreview.test.ts',
   'apps/webapp/src/script/repositories/calling/audioSpeakerFactory.test.ts',
+  'apps/webapp/src/script/components/calling/videoControls/videoBackgroundSettings/videoBackgroundSettings.test.tsx',
+  'apps/webapp/src/script/components/conversation/useFilesUploadDropzone/useFilesUploadDropzone.test.tsx',
+  'apps/webapp/src/script/components/messagesList/message/contentMessage/asset/fileAsset/fileAsset.test.tsx',
+  'apps/webapp/src/script/components/messagesList/message/contentMessage/asset/fileAsset/pdfAssetPreview.test.tsx',
+  'apps/webapp/src/script/components/messagesList/message/contentMessage/asset/videoAsset/videoAsset.test.tsx',
 ];
 
 export default defineConfig({

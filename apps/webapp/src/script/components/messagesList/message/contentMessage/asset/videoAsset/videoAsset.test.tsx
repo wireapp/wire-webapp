@@ -17,7 +17,8 @@
  *
  */
 
-import {act, fireEvent, render, screen, waitFor, type RenderResult} from '@testing-library/react';
+import {act, cleanup, fireEvent, render, screen, waitFor, type RenderResult} from '@testing-library/react';
+import {clearAllMocks, fn, restoreAllMocks, spyOn, type Mocked} from '@vitest/spy';
 import ko from 'knockout';
 import {noop} from 'noop-esm';
 
@@ -49,15 +50,15 @@ describe('VideoAsset', () => {
   const progressObservable = ko.observable(-1);
 
   const assetRepository = {
-    getUploadProgress: jest.fn().mockReturnValue(
+    getUploadProgress: fn().mockReturnValue(
       ko.pureComputed(() => {
         return progressObservable();
       }),
     ),
-    load: jest.fn(),
-    cancelUpload: jest.fn(),
-    downloadFile: jest.fn().mockResolvedValue(undefined),
-  } as unknown as jest.Mocked<AssetRepository>;
+    load: fn(),
+    cancelUpload: fn(),
+    downloadFile: fn().mockResolvedValue(undefined),
+  } as unknown as Mocked<AssetRepository>;
 
   const teamState = {
     isFileSharingReceivingEnabled: ko.pureComputed(() => {
@@ -70,6 +71,8 @@ describe('VideoAsset', () => {
     assetDomain: 'test-domain.wire.com',
     assetToken: 'asset-token',
   });
+  const originalCreateObjectUrlDescriptor = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+  const originalRevokeObjectUrlDescriptor = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL');
 
   const createVideoMessage = (): ContentMessage => {
     const asset = new FileAsset();
@@ -95,10 +98,9 @@ describe('VideoAsset', () => {
     );
     assetRepository.load.mockReset().mockResolvedValueOnce(previewBlob).mockResolvedValueOnce(videoBlob);
 
-    jest
-      .spyOn(URL, 'createObjectURL')
-      .mockReturnValueOnce('blob:mock-preview')
-      .mockReturnValueOnce('blob:mock-video-src');
+    const createObjectUrl = fn();
+    URL.createObjectURL = createObjectUrl;
+    createObjectUrl.mockReturnValueOnce('blob:mock-preview').mockReturnValueOnce('blob:mock-video-src');
   };
 
   const renderVideoAsset = (message: ContentMessage): RenderResult => {
@@ -108,11 +110,11 @@ describe('VideoAsset', () => {
   };
 
   beforeAll(() => {
-    HTMLVideoElement.prototype.play = jest.fn().mockResolvedValue(undefined);
+    spyOn(HTMLVideoElement.prototype, 'play').mockResolvedValue(undefined);
 
     const originalCreateElement = document.createElement.bind(document);
 
-    jest.spyOn(document, 'createElement').mockImplementation((tagName: string, options?: ElementCreationOptions) => {
+    spyOn(document, 'createElement').mockImplementation((tagName: string, options?: ElementCreationOptions) => {
       const element = originalCreateElement(tagName, options);
 
       if (tagName !== 'video') {
@@ -121,7 +123,7 @@ describe('VideoAsset', () => {
 
       const videoElement = element as HTMLVideoElement;
 
-      jest.spyOn(videoElement, 'canPlayType').mockReturnValue('probably');
+      spyOn(videoElement, 'canPlayType').mockReturnValue('probably');
       Object.defineProperty(videoElement, 'videoWidth', {configurable: true, value: 640});
       Object.defineProperty(videoElement, 'videoHeight', {configurable: true, value: 480});
 
@@ -142,14 +144,34 @@ describe('VideoAsset', () => {
 
       return videoElement;
     });
-
-    jest.spyOn(URL, 'revokeObjectURL').mockReturnValue(undefined);
   });
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    if (typeof jest !== 'undefined') {
+      jest.clearAllMocks();
+    }
+    clearAllMocks();
+    URL.revokeObjectURL = fn();
     setupAssetRepository();
   });
+
+  afterEach(() => {
+    cleanup();
+
+    if (originalCreateObjectUrlDescriptor === undefined) {
+      Reflect.deleteProperty(URL, 'createObjectURL');
+    } else {
+      Object.defineProperty(URL, 'createObjectURL', originalCreateObjectUrlDescriptor);
+    }
+
+    if (originalRevokeObjectUrlDescriptor === undefined) {
+      Reflect.deleteProperty(URL, 'revokeObjectURL');
+    } else {
+      Object.defineProperty(URL, 'revokeObjectURL', originalRevokeObjectUrlDescriptor);
+    }
+  });
+
+  afterAll(restoreAllMocks);
 
   it('keeps the video blob URL alive while playback time updates trigger re-renders', async () => {
     const message = createVideoMessage();
@@ -252,11 +274,9 @@ describe('VideoAsset', () => {
         return deferredLoad;
       });
 
-    jest.mocked(URL.createObjectURL).mockReset();
-    jest
-      .mocked(URL.createObjectURL)
-      .mockReturnValueOnce('blob:mock-preview')
-      .mockReturnValueOnce('blob:mock-deferred-video');
+    const createObjectUrl = fn();
+    URL.createObjectURL = createObjectUrl;
+    createObjectUrl.mockReturnValueOnce('blob:mock-preview').mockReturnValueOnce('blob:mock-deferred-video');
 
     const message = createVideoMessage();
     const {unmount} = renderVideoAsset(message);

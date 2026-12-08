@@ -19,6 +19,8 @@
 
 import type {ReactElement} from 'react';
 
+import {createPortal} from 'react-dom';
+
 import type {ChatPdfModalProps} from './chatPdfModal';
 
 export const PdfModalTestStub = ({
@@ -39,7 +41,7 @@ export const PdfModalTestStub = ({
     return null;
   }
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       id={dialogId}
@@ -57,6 +59,7 @@ export const PdfModalTestStub = ({
       <button type="button" aria-label="Close PDF preview" onClick={onClose}>
         Close
       </button>
-    </div>
+    </div>,
+    document.body,
   );
 };
