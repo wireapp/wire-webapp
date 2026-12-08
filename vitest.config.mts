@@ -348,6 +348,7 @@ const webappLegacyApplicationTestFiles = [
   'apps/webapp/src/script/components/copyToClipboardButton/copyToClipboardButton.test.tsx',
   'apps/webapp/src/script/components/fileFullscreenModal/fileFullscreenModal.test.tsx',
   'apps/webapp/src/script/components/inputBar/useFileHandling/useFilePaste/useFilePaste.test.ts',
+  'apps/webapp/src/script/components/conversation/conversation.test.tsx',
 ];
 
 export default defineConfig({
