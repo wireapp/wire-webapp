@@ -19,7 +19,6 @@
 
 import type {FunctionComponent} from 'react';
 
-import {matchers} from '@emotion/jest';
 import {fireEvent, render} from '@testing-library/react';
 import {vi} from 'vitest';
 
@@ -27,8 +26,6 @@ import {RangeInput, RangeInputProps} from './rangeInput';
 
 import {THEME_ID} from '../../identity/theme/theme';
 import {StyledApp} from '../../layout/styledApp/styledApp';
-
-expect.extend(matchers);
 
 type DefaultRangeInputProps = RangeInputProps &
   Required<Pick<RangeInputProps, 'label' | 'minValueLabel' | 'maxValueLabel'>>;
@@ -83,12 +80,12 @@ describe('"RangeInput"', () => {
     const {getByRole, rerender} = render(<ThemedRangeInput {...getDefaultProps()} value={1} />);
     const rangeInput = getByRole('slider');
 
-    expect(rangeInput).toHaveStyleRule('background-size', '0% 100%');
+    expect(getComputedStyle(rangeInput).backgroundSize).toBe('0% 100%');
 
     rerender(<ThemedRangeInput {...getDefaultProps()} value={2} />);
-    expect(rangeInput).toHaveStyleRule('background-size', '50% 100%');
+    expect(getComputedStyle(rangeInput).backgroundSize).toBe('50% 100%');
 
     rerender(<ThemedRangeInput {...getDefaultProps()} value={3} />);
-    expect(rangeInput).toHaveStyleRule('background-size', '100% 100%');
+    expect(getComputedStyle(rangeInput).backgroundSize).toBe('100% 100%');
   });
 });

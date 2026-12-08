@@ -18,8 +18,8 @@
  */
 import {fireEvent, render, screen, type RenderResult} from '@testing-library/react';
 import {vi, type Mock} from 'vitest';
-import {matchers} from '@emotion/jest';
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
+import {getCssDeclarationForTest} from '../../../util/test/getCssDeclarationForTest';
 import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
 import {container} from 'tsyringe';
 
@@ -42,8 +42,6 @@ import {
 import type {MainViewModel} from '../../../viewModel/mainViewModel';
 
 const useJoinMeetingCallMock = useJoinMeetingCall as Mock<typeof useJoinMeetingCall>;
-
-expect.extend(matchers);
 
 const qualifiedId: QualifiedId = {id: 'meeting-id', domain: 'example.com'};
 const qualifiedConversationId: QualifiedId = {id: 'conversation-id', domain: 'example.com'};
@@ -173,10 +171,8 @@ describe('MeetingNotificationCard', () => {
     if (notification.kind === MeetingNotificationKind.ONGOING) {
       expect(card).toHaveTextContent('By creator-id');
       expect(card).toHaveTextContent(`Started at ${formatLocale(ongoingMeetingStartTime, 'p')}`);
-      expect(screen.getByText(`Started at ${formatLocale(ongoingMeetingStartTime, 'p')}`)).toHaveStyleRule(
-        'color',
-        'var(--accent-color)',
-      );
+      const startTime = screen.getByText(`Started at ${formatLocale(ongoingMeetingStartTime, 'p')}`);
+      expect(getCssDeclarationForTest({element: startTime, property: 'color'})).toBe('var(--accent-color)');
     }
 
     if (notification.kind === MeetingNotificationKind.REMINDER) {
@@ -220,10 +216,8 @@ describe('MeetingNotificationCard', () => {
         onDismiss={vi.fn()}
       />,
     );
-    expect(screen.getByText(`Started at ${formatLocale(ongoingMeetingStartTime, 'p')}`)).toHaveStyleRule(
-      'color',
-      'var(--accent-color)',
-    );
+    const startTime = screen.getByText(`Started at ${formatLocale(ongoingMeetingStartTime, 'p')}`);
+    expect(getCssDeclarationForTest({element: startTime, property: 'color'})).toBe('var(--accent-color)');
   });
 
   it('opens the prep modal when Join is clicked', () => {

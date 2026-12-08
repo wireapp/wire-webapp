@@ -323,7 +323,7 @@ function unsubscribeConversationRepositoryEventsFromPreviousTest(): void {
   conversationRepositoriesForSubscriptionCleanup.clear();
 }
 
-// eslint-disable-next-line jest/require-top-level-describe -- Release subscriptions created by any suite in this file.
+// eslint-disable-next-line vitest/require-top-level-describe -- Release subscriptions created by any suite in this file.
 afterEach(unsubscribeConversationRepositoryEventsFromPreviousTest);
 
 describe('conversation group selection', () => {
@@ -5087,5 +5087,5 @@ describe('translation migration', () => {
   });
 });
 
-// eslint-disable-next-line jest/require-top-level-describe -- Restore spies used by any suite in this file.
+// eslint-disable-next-line vitest/require-top-level-describe -- Restore spies used by any suite in this file.
 afterEach(vi.restoreAllMocks);
