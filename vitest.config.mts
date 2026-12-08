@@ -333,6 +333,11 @@ const webappLegacyApplicationTestFiles = [
   'apps/webapp/src/script/page/mainContent/panels/collection/collectionDetails.test.tsx',
   'apps/webapp/src/script/page/mainContent/panels/preferences/useCameraReloadOnCallEnd.test.ts',
   'apps/webapp/src/script/page/rightSidebar/conversationDetails/conversationDetails.test.tsx',
+  'apps/webapp/src/script/components/messagesList/message/callMessage.test.tsx',
+  'apps/webapp/src/script/components/messagesList/message/contentMessage/asset/imageAsset/imageAsset.test.tsx',
+  'apps/webapp/src/script/components/messagesList/message/contentMessage/asset/multipartAssets/multipartAssets.test.tsx',
+  'apps/webapp/src/script/components/messagesList/message/memberMessage.test.tsx',
+  'apps/webapp/src/script/components/messagesList/message/systemMessage/systemMessage.test.tsx',
 ];
 
 export default defineConfig({
