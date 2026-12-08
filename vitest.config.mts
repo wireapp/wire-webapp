@@ -385,6 +385,7 @@ const webappLegacyApplicationTestFiles = [
   'apps/webapp/src/script/e2eIdentity/e2eIdentityEnrollment.test.ts',
   'apps/webapp/src/script/repositories/conversation/conversationRepository.mlsWelcome.test.ts',
   'apps/webapp/src/script/repositories/conversation/teamMemberLeave.test.ts',
+  'apps/webapp/src/script/repositories/user/userRepository.test.ts',
 ];
 
 export default defineConfig({
