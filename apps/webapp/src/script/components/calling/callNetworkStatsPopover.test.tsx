@@ -203,25 +203,11 @@ describe('call header connection statistics', () => {
     expect(sidebar.getByText('videoCallStatsServer', {selector: 'dd'})).toBeInTheDocument();
     expect(sidebar.getByText('videoCallStatsDirect', {selector: 'dd'})).toBeInTheDocument();
     expect(sidebar.getByText('UDP', {selector: 'dd'})).toBeInTheDocument();
-    const thresholds = sidebar.getByText('troubleshooter.qualityThresholds');
-    expect(thresholds.closest('details')).not.toHaveAttribute('open');
-    await user.click(thresholds);
-    expect(thresholds.closest('details')).toHaveAttribute('open');
-    const table = within(sidebar.getByRole('table', {name: 'troubleshooter.qualityThresholds'}));
-    expect(table.getByRole('columnheader', {name: 'troubleshooter.status.good'})).toBeInTheDocument();
-    expect(table.getByRole('columnheader', {name: 'troubleshooter.qualityFair'})).toBeInTheDocument();
-    expect(table.getByRole('columnheader', {name: 'troubleshooter.qualityPoor'})).toBeInTheDocument();
-    for (const [label, values] of [
-      ['RTT · ms', ['< 150', '150–300', '> 300']],
-      ['troubleshooter.check.jitter.title · ms', ['< 30', '30–50', '> 50']],
-      ['troubleshooter.check.packetLoss.title · %', ['< 5', '5–10', '> 10']],
-    ] as const) {
-      const row = table.getByRole('rowheader', {name: label}).closest('tr');
-      expect(row?.textContent).toContain(label);
-      for (const value of values) {
-        expect(row?.textContent).toContain(value);
-      }
-    }
+    const info = sidebar.getByRole('link', {name: 'videoCallStatsInfo'});
+    expect(info).toHaveAttribute('href', 'https://support.wire.com/hc/en-us/articles/34087740781213-Check-network-quality');
+    expect(info).toHaveAttribute('target', '_blank');
+    expect(info).toHaveAttribute('rel', 'nofollow noopener noreferrer');
+    expect(sidebar.queryByRole('table')).not.toBeInTheDocument();
     expect(screen.getByRole('combobox', {name: 'videoCallStatsInterval'})).toHaveValue('10');
     expect(
       screen.queryByRole('region', {name: 'videoCallStatsMediaRegion:videoCallStatsAudio'}),

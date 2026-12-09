@@ -34,7 +34,6 @@ import {
 } from './callNetworkStatsPopover.styles';
 import {createCallNetworkStatsReport, downloadCallNetworkStatsReport} from './callNetworkStatsReport';
 import {callSecurityExplainerCloseStyles} from './callSecurityLine/callSecurityLine.styles';
-import {NetworkQualityThresholds} from './networkQualityThresholds';
 import {
   ParticipantNetworkStats,
   networkQualityStatus,
@@ -352,7 +351,14 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
               compactSettings
             />
             <div css={{padding: '0 16px 4px'}}>
-              <NetworkQualityThresholds />
+              <a
+                href="https://support.wire.com/hc/en-us/articles/34087740781213-Check-network-quality"
+                target="_blank"
+                rel="nofollow noopener noreferrer"
+                css={connectionStatsTextAction}
+              >
+                {translate('videoCallStatsInfo')}
+              </a>
             </div>
             <ParticipantNetworkStats
               name={translateStatsLabel('My connection')}

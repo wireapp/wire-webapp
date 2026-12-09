@@ -2628,6 +2628,7 @@
   "videoCallStatsHistoryLabel": "{label} history over the last five minutes",
   "videoCallStatsHistoryStart": "5 min ago",
   "videoCallStatsHistoryTitle": "{label}: last five minutes. Gaps indicate unavailable measurements.",
+  "videoCallStatsInfo": "Info",
   "videoCallStatsInterval": "Update interval",
   "videoCallStatsIntervalError": "Could not change the statistics interval.",
   "videoCallStatsIntervalHint": "Applies to all participants.",
