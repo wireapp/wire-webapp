@@ -204,7 +204,10 @@ describe('call header connection statistics', () => {
     expect(sidebar.getByText('videoCallStatsDirect', {selector: 'dd'})).toBeInTheDocument();
     expect(sidebar.getByText('UDP', {selector: 'dd'})).toBeInTheDocument();
     const info = sidebar.getByRole('link', {name: 'videoCallStatsInfo'});
-    expect(info).toHaveAttribute('href', 'https://support.wire.com/hc/en-us/articles/34087740781213-Check-network-quality');
+    expect(info).toHaveAttribute(
+      'href',
+      'https://support.wire.com/hc/en-us/articles/34087740781213-Check-network-quality',
+    );
     expect(info).toHaveAttribute('target', '_blank');
     expect(info).toHaveAttribute('rel', 'nofollow noopener noreferrer');
     expect(sidebar.queryByRole('table')).not.toBeInTheDocument();
