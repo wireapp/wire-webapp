@@ -19,6 +19,7 @@
 
 import type {CRUDEngine} from '../../storage/engine/crudEngine';
 import type {StorageErrorConstructors} from './storageErrorConstructors';
+import {expect} from 'vitest';
 
 const TABLE_NAME = 'the-simpsons';
 

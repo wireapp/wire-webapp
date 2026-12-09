@@ -19,9 +19,9 @@
 
 import {useCallback, useEffect, useState} from 'react';
 
-import {E2EIHandler, E2EIDeviceStatus} from '../e2eIdentity';
-import {CallingRepository} from '../repositories/calling/CallingRepository';
-import {NotificationRepository} from '../repositories/notification/NotificationRepository';
+import {E2EIHandler, type E2EIDeviceStatus} from '../e2eIdentity/e2eIdentityEnrollment';
+import {CallingRepository} from '../repositories/calling/callingRepository';
+import {NotificationRepository} from '../repositories/notification/notificationRepository';
 
 type AppSoftLockState = {softLockEnabled: boolean};
 

@@ -20,7 +20,9 @@
 import {useEffect, useMemo, useState, type FunctionComponent} from 'react';
 import * as React from 'react';
 
-import {QUERY, QueryKeys} from '../../utils';
+import {arrayIncludes, objectValues} from 'ts-extras';
+
+import {QUERY, QueryKeys} from '../../utils/mediaQueries';
 
 type Query = string | QueryKeys;
 
@@ -28,7 +30,7 @@ const resolveMediaQuery = (query: Query): string => {
   if (typeof query !== 'string') {
     return QUERY[query];
   }
-  return (Object.values(QueryKeys) as string[]).includes(query) ? QUERY[query as QueryKeys] : query;
+  return arrayIncludes(objectValues(QueryKeys), query) ? QUERY[query] : query;
 };
 
 export type MatchMediaProps = React.PropsWithChildren<{

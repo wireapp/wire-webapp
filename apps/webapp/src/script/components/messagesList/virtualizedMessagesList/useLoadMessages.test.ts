@@ -20,13 +20,15 @@
 import {act, renderHook} from '@testing-library/react';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import type {Virtualizer} from '@tanstack/react-virtual';
+import {describe, expect, it, type MockedFunction, vi} from 'vitest';
+
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 
-import {ConversationRepository} from '../../../repositories/conversation/ConversationRepository';
-import {Conversation} from '../../../repositories/entity/Conversation';
+import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
+import {Conversation} from '../../../repositories/entity/conversation';
 import {Message} from '../../../repositories/entity/message/message';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
@@ -43,9 +45,9 @@ type UseLoadMessagesTestSetup = {
   readonly clock: ReturnType<typeof createDeterministicClock>;
   readonly conversation: Conversation;
   readonly newestMessage: Message;
-  readonly getPrecedingMessages: jest.MockedFunction<ConversationRepository['getPrecedingMessages']>;
-  readonly getSubsequentMessages: jest.MockedFunction<ConversationRepository['getSubsequentMessages']>;
-  readonly measure: jest.MockedFunction<Virtualizer<HTMLDivElement, Element>['measure']>;
+  readonly getPrecedingMessages: MockedFunction<ConversationRepository['getPrecedingMessages']>;
+  readonly getSubsequentMessages: MockedFunction<ConversationRepository['getSubsequentMessages']>;
+  readonly measure: MockedFunction<Virtualizer<HTMLDivElement, Element>['measure']>;
   readonly fireAndForgetInvoker: ReturnType<typeof createExecutingFireAndForgetInvokerForTest>;
   readonly rerender: (options: UseLoadMessagesHookOptions) => void;
   readonly unmount: () => void;
@@ -59,22 +61,24 @@ function renderUseLoadMessagesForTest(options: Partial<UseLoadMessagesHookOption
   newestMessage.timestamp(1);
   conversation.messages_unordered([newestMessage]);
   conversation.last_event_timestamp(2);
-  const getPrecedingMessages = jest
+  const getPrecedingMessages = vi
     .fn<
-      ReturnType<ConversationRepository['getPrecedingMessages']>,
-      Parameters<ConversationRepository['getPrecedingMessages']>
+      (
+        ...invocationArguments: Parameters<ConversationRepository['getPrecedingMessages']>
+      ) => ReturnType<ConversationRepository['getPrecedingMessages']>
     >()
     .mockResolvedValue([]);
-  const getSubsequentMessages = jest
+  const getSubsequentMessages = vi
     .fn<
-      ReturnType<ConversationRepository['getSubsequentMessages']>,
-      Parameters<ConversationRepository['getSubsequentMessages']>
+      (
+        ...invocationArguments: Parameters<ConversationRepository['getSubsequentMessages']>
+      ) => ReturnType<ConversationRepository['getSubsequentMessages']>
     >()
     .mockResolvedValue([]);
   const conversationRepository = {getPrecedingMessages, getSubsequentMessages} as unknown as ConversationRepository;
   const parentElement = document.createElement('div');
   const virtualItems = [{index: 0}];
-  const measure = jest.fn<void, []>();
+  const measure = vi.fn<(...invocationArguments: []) => void>();
   const virtualizer = {
     measure,
     getVirtualItems: () => {

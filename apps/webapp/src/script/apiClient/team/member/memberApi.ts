@@ -20,19 +20,17 @@
 import axios, {AxiosHeaderValue, AxiosRequestConfig} from 'axios';
 
 import {MemberCSVResponse} from './memberCsvResponse';
+import type {MemberData} from './memberData';
+import type {Members} from './members';
 import {UpdatedMemberData} from './updatedMemberData';
 
-import {ArrayUtil} from '../../../commons/util';
-import {
-  BackendError,
-  handleProgressEvent,
-  HttpClient,
-  ProgressCallback,
-  RequestCancelable,
-  SyntheticErrorLabel,
-} from '../../http/';
-import {RequestCancellationError} from '../../user';
-import {MemberData, Members} from '../member/';
+import {chunk, flatten, removeDuplicates} from '../../../commons/util/arrayUtil';
+import {BackendError} from '../../http/backendError';
+import {SyntheticErrorLabel} from '../../http/backendErrorLabel';
+import {HttpClient} from '../../http/httpClient';
+import type {RequestCancelable} from '../../http/requestCancelable';
+import {handleProgressEvent, type ProgressCallback} from '../../http/requestProgressHandler';
+import {RequestCancellationError} from '../../user/userError';
 import {TeamAPI} from '../team/teamApi';
 
 const defaultMembersChunkSize = 1600;
@@ -129,15 +127,15 @@ export class MemberAPI {
     const {ids} = parameters;
 
     if (Boolean(ids.length)) {
-      const uniqueIds = ArrayUtil.removeDuplicates(ids);
-      const idChunks = ArrayUtil.chunk(uniqueIds, limit);
+      const uniqueIds = removeDuplicates(ids);
+      const idChunks = chunk(uniqueIds, limit);
       const resolvedTasks = await Promise.all(
         idChunks.map(async idChunk => {
           const result = await this._getMembers(teamId, {ids: idChunk});
           return result.members;
         }),
       );
-      return ArrayUtil.flatten(resolvedTasks);
+      return flatten(resolvedTasks);
     }
 
     return [];

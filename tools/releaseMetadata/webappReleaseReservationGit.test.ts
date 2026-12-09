@@ -17,7 +17,7 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {Task} from 'true-myth';
 
@@ -31,6 +31,7 @@ import {
   isWebAppReleaseCommitAncestor,
   prepareRemoteWebAppReleaseBranchCommit,
   readRemoteWebAppReleaseBranches,
+  resolveWebAppReleaseHistoryBase,
 } from './webappReleaseReservationGit.ts';
 import {prepareWebAppRelease} from './webappReleaseReservation.ts';
 import type {
@@ -40,6 +41,7 @@ import type {
 } from './webappReleaseReservation.ts';
 import {discoverStableWebAppReleases} from './webappStableReleaseGit.ts';
 import type {ExecuteWebAppReleaseGitCommand} from './webappReleaseHistoryGit.ts';
+import {describe, expect, it} from 'vitest';
 
 type TemporaryRemoteRepository = {
   readonly temporaryDirectoryPath: string;
@@ -247,12 +249,12 @@ function createReleasePreparationGitDependencies(
     });
   }
 
-  function verifyStableBaseAncestry(
+  function resolveHistoryBase(
     ancestorOptions: VerifyWebAppReleaseCommitAncestorOptions,
-  ): ReturnType<typeof isWebAppReleaseCommitAncestor> {
+  ): ReturnType<typeof resolveWebAppReleaseHistoryBase> {
     const {baseCommit, targetCommit} = ancestorOptions;
 
-    return isWebAppReleaseCommitAncestor({
+    return resolveWebAppReleaseHistoryBase({
       baseCommit,
       targetCommit,
       executeGitCommand,
@@ -263,7 +265,7 @@ function createReleasePreparationGitDependencies(
     readStableWebAppReleases,
     readRemoteReleaseBranches,
     prepareRemoteReleaseBranchCommit,
-    isCommitAncestor: verifyStableBaseAncestry,
+    resolveHistoryBase,
     planNextWebAppRelease() {
       return Task.reject(new Error('Continue must not plan a release'));
     },
@@ -288,7 +290,7 @@ describe('WebApp release reservation Git adapter', () => {
         executeGitCommand,
         remoteName: 'origin',
       });
-      assert(actualBranchesResult.isOk);
+      nodeAssert(actualBranchesResult.isOk);
       expect(actualBranchesResult.value).toEqual([]);
 
       const actualAncestorResult = await isWebAppReleaseCommitAncestor({
@@ -296,7 +298,7 @@ describe('WebApp release reservation Git adapter', () => {
         baseCommit: temporaryRepository.stableCommit,
         targetCommit: temporaryRepository.targetCommit,
       });
-      assert(actualAncestorResult.isOk);
+      nodeAssert(actualAncestorResult.isOk);
       expect(actualAncestorResult.value).toBe(true);
 
       const actualCreationResult = await createWebAppReleaseReservationBranch({
@@ -306,7 +308,7 @@ describe('WebApp release reservation Git adapter', () => {
         targetCommit: temporaryRepository.targetCommit,
       });
 
-      assert(actualCreationResult.isOk);
+      nodeAssert(actualCreationResult.isOk);
       expect(actualCreationResult.value).toBe('created');
       expect(commandHistory).toContainEqual([
         'push',
@@ -320,7 +322,7 @@ describe('WebApp release reservation Git adapter', () => {
         executeGitCommand,
         remoteName: 'origin',
       });
-      assert(actualReservedBranchesResult.isOk);
+      nodeAssert(actualReservedBranchesResult.isOk);
       expect(actualReservedBranchesResult.value).toEqual([
         {releaseBranch: 'release/1.1.0', releaseCommitSha: temporaryRepository.targetCommit},
       ]);
@@ -344,7 +346,7 @@ describe('WebApp release reservation Git adapter', () => {
         targetCommit: temporaryRepository.targetCommit,
       });
 
-      assert(actualReservationResult.isOk);
+      nodeAssert(actualReservationResult.isOk);
       expect(actualReservationResult.value).toBe('reused');
     } finally {
       rmSync(temporaryRepository.temporaryDirectoryPath, {force: true, recursive: true});
@@ -366,14 +368,14 @@ describe('WebApp release reservation Git adapter', () => {
         targetCommit: temporaryRepository.targetCommit,
       });
 
-      assert(actualReservationResult.isErr);
+      nodeAssert(actualReservationResult.isErr);
       expect(actualReservationResult.error.message).toContain('WebApp release reservation conflict');
 
       const actualRemoteBranchesResult = await readRemoteWebAppReleaseBranches({
         executeGitCommand: temporaryRepository.executeGitCommand,
         remoteName: 'origin',
       });
-      assert(actualRemoteBranchesResult.isOk);
+      nodeAssert(actualRemoteBranchesResult.isOk);
       expect(actualRemoteBranchesResult.value).toEqual([
         {releaseBranch: 'release/1.1.0', releaseCommitSha: temporaryRepository.laterCommit},
       ]);
@@ -398,14 +400,14 @@ describe('WebApp release reservation Git adapter', () => {
         targetCommit: temporaryRepository.targetCommit,
       });
 
-      assert(actualReservationResult.isErr);
+      nodeAssert(actualReservationResult.isErr);
       expect(actualReservationResult.error.message).toContain('WebApp release reservation conflict');
 
       const actualRemoteBranchesResult = await readRemoteWebAppReleaseBranches({
         executeGitCommand: temporaryRepository.executeGitCommand,
         remoteName: 'origin',
       });
-      assert(actualRemoteBranchesResult.isOk);
+      nodeAssert(actualRemoteBranchesResult.isOk);
       expect(actualRemoteBranchesResult.value).toEqual([
         {releaseBranch: 'release/1.1.0', releaseCommitSha: temporaryRepository.stableCommit},
       ]);
@@ -451,7 +453,7 @@ describe('WebApp release reservation Git adapter', () => {
       const dependencies = createReleasePreparationGitDependencies({repository: temporaryRepository});
       const actualContinuationResult = await prepareWebAppRelease({operation: 'continue'}, dependencies).toPromise();
 
-      assert(actualContinuationResult.isOk);
+      nodeAssert(actualContinuationResult.isOk);
       expect(actualContinuationResult.value).toEqual({
         operation: 'continue',
         version: '1.1.0',
@@ -528,8 +530,8 @@ describe('WebApp release reservation Git adapter', () => {
 
       const actualContinuationResult = await prepareWebAppRelease({operation: 'continue'}, dependencies).toPromise();
 
-      assert(actualContinuationResult.isErr);
-      assert(advancedCommit !== undefined);
+      nodeAssert(actualContinuationResult.isErr);
+      nodeAssert(advancedCommit !== undefined);
       expect(actualContinuationResult.error.message).toBe(
         `Unable to continue WebApp release: WebApp release branch changed during continuation: release/1.1.0 was ${discoveredCommit} when discovered, but fetch resolved ${advancedCommit}; retry continuation`,
       );

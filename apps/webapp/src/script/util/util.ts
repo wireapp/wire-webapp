@@ -17,18 +17,17 @@
  *
  */
 
-import {isNull, isNullOrUndefined, isUndefined} from '@sindresorhus/is';
+import {isNull, isNullOrUndefined} from '@sindresorhus/is';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
-import {noop} from 'noop-esm';
 
 import {isTabKey} from './keyboardUtil';
 import {getLogger} from './logger';
 
 import {Decoder} from '../commons/base64/decoder';
 import {Encoder} from '../commons/base64/encoder';
-import {Runtime} from '../commons/util/Runtime';
+import {Runtime} from '../commons/util/runtime';
 import {AuthError} from '../error/authError';
-import type {Conversation} from '../repositories/entity/Conversation';
+import type {Conversation} from '../repositories/entity/conversation';
 
 const decimalRadix = 10;
 const environmentPollingIntervalInMilliseconds = 100;
@@ -356,11 +355,6 @@ export const afterRender = (callback: TimerHandler): number => {
   });
 };
 
-/**
- * No operation
- */
-export {noop};
-
 const focusableElementsSelector =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -402,15 +396,6 @@ export const setContextMenuPosition = (event: React.KeyboardEvent): MouseEvent =
     clientX: left,
     clientY: top + height,
   });
-};
-
-const supportsSecretStorage = (): boolean => {
-  return !Runtime.isDesktopApp() || !isUndefined(window.systemCrypto);
-};
-
-// disables mls for old 'broken' desktop clients, see https://github.com/wireapp/wire-desktop/pull/6094
-export const supportsMLS = (): boolean => {
-  return supportsSecretStorage();
 };
 
 export const incomingCssClass = 'content-animation-incoming-horizontal-left';

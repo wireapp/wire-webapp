@@ -20,14 +20,14 @@
 import {useEffect, useRef, type ChangeEvent, type FormEvent, type FunctionComponent, type MouseEvent} from 'react';
 
 import type {RestPerformActionResponse} from 'cells-sdk-ts';
-import type {Result} from 'true-myth';
+import {maybe, type Maybe, type Result} from 'true-myth';
 
 import {BulkMoveDestinationSelection} from './useBulkMoveDestinationSelection';
 
 import {useApplicationContext} from '../../../../../page/rootProvider';
 import {CellsModal} from '../../common/cellsModal/cellsModal';
 import {CellsNewNodeForm} from '../../common/cellsNewNodeForm/cellsNewNodeForm';
-import type {SharedDriveMoveItem, SharedDriveMoveSummary} from '../../sharedDriveUploadStatusContext';
+import type {SharedDriveMoveItem, SharedDriveMoveSummary} from '../../sharedDriveMoveStatus';
 import {CellsFoldersListModalContent} from '../cellsTableColumns/cellsTableRowOptions/cellsMoveNodeModal/cellsFoldersListModalContent/cellsFoldersListModalContent';
 
 interface FolderCreationForm {
@@ -47,9 +47,9 @@ interface CellsBulkMovePreviewPresentationProps {
   selectedItems: readonly SharedDriveMoveItem[];
   destinationPath: string;
   onMove: () => Promise<Result<RestPerformActionResponse, unknown>>;
-  onMoveStart: (summary: SharedDriveMoveSummary) => void;
-  onMoveResult: (response: RestPerformActionResponse, summary: SharedDriveMoveSummary) => boolean;
-  onMoveError: () => void;
+  onMoveStart: (summary: SharedDriveMoveSummary) => Maybe<string>;
+  onMoveResult: (response: RestPerformActionResponse, operationId: string) => boolean;
+  onMoveError: (operationId: string) => void;
   isMoveDisabled: boolean;
   isMoveLoading: boolean;
   isBackgroundMovePending: boolean;
@@ -94,21 +94,20 @@ export const CellsBulkMovePreviewPresentation: FunctionComponent<CellsBulkMovePr
       items: selectedItems,
       destinationPath: destinationPath.length > 0 ? destinationPath : translate('cells.sharedDrive.title'),
     };
-    onMoveStart(moveSummary);
-
-    const moveResult = await onMove();
-    if (!isCurrentDialog.current) {
+    const operationId = onMoveStart(moveSummary);
+    if (maybe.isNothing(operationId)) {
       return;
     }
 
+    const moveResult = await onMove();
     if (moveResult.isErr) {
-      onMoveError();
+      onMoveError(operationId.value);
       return;
     }
 
     if (moveResult.isOk) {
-      const canCloseAfterMove = onMoveResult(moveResult.value, moveSummary);
-      if (canCloseAfterMove) {
+      const canCloseAfterMove = onMoveResult(moveResult.value, operationId.value);
+      if (canCloseAfterMove && isCurrentDialog.current) {
         onClose();
       }
     }
@@ -116,7 +115,7 @@ export const CellsBulkMovePreviewPresentation: FunctionComponent<CellsBulkMovePr
 
   return (
     <CellsModal isOpen={isOpen} onClose={onClose} size="large">
-      <CellsModal.Header>
+      <CellsModal.Header isCloseDisabled={isMoveLoading || isBackgroundMovePending}>
         {translate(
           activeModalContent === 'create' ? 'cells.moveNodeModal.createTitle' : 'cells.moveNodeModal.moveTitle',
         )}
@@ -134,7 +133,7 @@ export const CellsBulkMovePreviewPresentation: FunctionComponent<CellsBulkMovePr
             }}
           />
           <CellsModal.Actions>
-            {!isBackgroundMovePending && (
+            {!isMoveLoading && !isBackgroundMovePending && (
               <CellsModal.SecondaryButton onClick={onClose}>
                 {translate('cells.moveNodeModal.cancelButton')}
               </CellsModal.SecondaryButton>

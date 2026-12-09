@@ -17,6 +17,7 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 
@@ -47,6 +48,8 @@ const meetingSeries: MeetingSeries = {
   series_start_date: '2026-06-01T13:00:00.000Z',
   title: 'Weekly sync',
   tzid: 'Europe/Berlin',
+  has_password: false,
+  invited_emails: [],
 };
 
 describe('createMeetingNotificationEventHandlers', () => {
@@ -398,7 +401,7 @@ describe('createMeetingNotificationEventHandlers', () => {
         dismissedMeetings.push({meetingId: dismissedMeetingId, kinds});
         dismissNotificationsFromList(notifications, dismissedMeetingId, kinds);
       },
-      logger: {warn: jest.fn()},
+      logger: {warn: vi.fn()},
     });
 
     onMeetingCancelled(meetingId);

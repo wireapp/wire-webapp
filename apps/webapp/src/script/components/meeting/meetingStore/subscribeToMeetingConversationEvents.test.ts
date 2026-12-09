@@ -17,6 +17,7 @@
  *
  */
 
+import {afterEach, describe, expect, it, type Mock, vi} from 'vitest';
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {WebAppEvents} from '../../../webAppEvents';
 import {amplify} from 'amplify';
@@ -28,15 +29,15 @@ const meetingId: QualifiedId = {id: 'meeting-id', domain: 'example.com'};
 const conversationId: QualifiedId = {id: 'conversation-id', domain: 'example.com'};
 
 type MeetingLifecycleDispatcherDouble = {
-  [Key in keyof MeetingLifecycleDispatcher]: jest.Mock;
+  [Key in keyof MeetingLifecycleDispatcher]: Mock;
 };
 
 const createDispatcherDouble = (): MeetingLifecycleDispatcherDouble => {
   return {
-    enqueueInitialLoad: jest.fn(),
-    enqueueMeetingSync: jest.fn(),
-    enqueueMeetingRemoval: jest.fn(),
-    waitUntilAllSettled: jest.fn(async () => {
+    enqueueInitialLoad: vi.fn(),
+    enqueueMeetingSync: vi.fn(),
+    enqueueMeetingRemoval: vi.fn(),
+    waitUntilAllSettled: vi.fn(async () => {
       return undefined;
     }),
   };
@@ -53,7 +54,7 @@ describe('subscribeToMeetingConversationEvents', () => {
 
   it('cancels and removes the meeting when self is involuntarily removed from its MLS conversation', () => {
     const dispatcher = createDispatcherDouble();
-    const onMeetingCancelled = jest.fn();
+    const onMeetingCancelled = vi.fn();
 
     const unsubscribe = subscribeToMeetingConversationEvents({
       dispatcher,
@@ -70,6 +71,8 @@ describe('subscribeToMeetingConversationEvents', () => {
             series_start_date: '2026-06-01T10:00:00.000Z',
             title: 'Weekly sync',
             tzid: 'Europe/Berlin',
+            has_password: false,
+            invited_emails: [],
           },
         ];
       },
@@ -88,7 +91,7 @@ describe('subscribeToMeetingConversationEvents', () => {
 
   it('removes the meeting without cancelling when self initiated the leave', () => {
     const dispatcher = createDispatcherDouble();
-    const onMeetingCancelled = jest.fn();
+    const onMeetingCancelled = vi.fn();
 
     const unsubscribe = subscribeToMeetingConversationEvents({
       dispatcher,
@@ -105,6 +108,8 @@ describe('subscribeToMeetingConversationEvents', () => {
             series_start_date: '2026-06-01T10:00:00.000Z',
             title: 'Weekly sync',
             tzid: 'Europe/Berlin',
+            has_password: false,
+            invited_emails: [],
           },
         ];
       },
@@ -123,7 +128,7 @@ describe('subscribeToMeetingConversationEvents', () => {
 
   it('ignores self-removed events for conversations that are not linked to a meeting in the store', () => {
     const dispatcher = createDispatcherDouble();
-    const onMeetingCancelled = jest.fn();
+    const onMeetingCancelled = vi.fn();
 
     const unsubscribe = subscribeToMeetingConversationEvents({
       dispatcher,

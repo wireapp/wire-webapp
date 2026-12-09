@@ -17,9 +17,9 @@
  *
  */
 
-import React, {useCallback, useEffect, useRef, useState, type FunctionComponent} from 'react';
+import React, {type FunctionComponent, useCallback, useEffect, useRef, useState} from 'react';
 
-import {isError, isNonEmptyString, isUndefined} from '@sindresorhus/is';
+import {isError, isNonEmptyString, isNullOrUndefined, isUndefined} from '@sindresorhus/is';
 import {FormattedMessage} from 'react-intl';
 import {connect, useDispatch} from 'react-redux';
 import {Navigate, useNavigate} from 'react-router';
@@ -30,13 +30,12 @@ import {buildDomainRedirectUrl, handleEnterpriseLogin, handleSSOBackendError, re
 import type {DomainData} from '../../../apiClient/account/domainData';
 import {ClientType} from '../../../apiClient/client/clientType';
 import type {ConversationJoinData} from '../../../apiClient/conversation/data/conversationJoinData';
-import type {ConversationEvent} from '../../../apiClient/event/conversationEvent';
 import {BackendError} from '../../../apiClient/http/backendError';
-import {BackendErrorLabel} from '../../../apiClient/http/backendErrorLabel';
-import {UrlUtil} from '../../../commons/util';
-import {Runtime} from '../../../commons/util/Runtime';
-import {isValidEmail, PATTERN} from '../../../commons/util/ValidationUtil';
-import {Config} from '../../../Config';
+import {Runtime} from '../../../commons/util/runtime';
+import * as UrlUtil from '../../../commons/util/urlUtil';
+import {isValidEmail, PATTERN} from '../../../commons/util/validationUtil';
+import {Config} from '../../../config';
+import type {JoinLinkResult} from '../../../navigation/meetingJoinDestination';
 import {useApplicationContext} from '../../../page/rootProvider';
 import {APIClient} from '../../../service/apiClientSingleton';
 import {Loading} from '../../../uiKit/dataDisplay/loading/loading';
@@ -49,6 +48,8 @@ import {InputBlock} from '../../../uiKit/inputs/inputBlock/inputBlock';
 import {isBackendError} from '../../../util/typePredicateUtil';
 import {JoinGuestLinkPasswordModal} from '../../component/joinGuestLinkPasswordModal';
 import {actionRoot as ROOT_ACTIONS} from '../../module/action';
+import {MeetingAdmissionError} from '../../module/action/authAction';
+import {joinLinkAction} from '../../module/action/joinLinkAction';
 import {ValidationError} from '../../module/action/validationError';
 import {RootState, ThunkDispatch} from '../../module/reducer';
 import type {LoginDataState, RegistrationDataState} from '../../module/reducer/authReducer';
@@ -57,9 +58,11 @@ import * as ConversationSelector from '../../module/selector/conversationSelecto
 import {QUERY_KEY, ROUTE} from '../../route';
 import {parseError, parseValidationErrors} from '../../util/errorUtil';
 import {getEnterpriseLoginV2FF} from '../../util/helpers';
+import {getJoinLink, isJoinLinkPasswordError, JOIN_LINK_KIND, type MeetingLink} from '../../util/joinLink';
 import {logoutReasonStrings} from '../../util/logoutUtil';
 import {withOAuthQuery} from '../../util/oauthUtil';
-import {getSearchParams, SSO_CODE_PREFIX} from '../../util/urlUtil';
+import {getSearchParams, removeURLParameterFromCurrentUrl, SSO_CODE_PREFIX} from '../../util/urlUtil';
+import {useVerifiedMeetingLink} from '../meetingLinkGate';
 
 interface SingleSignOnFormProps {
   doLogin: (code: string) => Promise<void>;
@@ -70,12 +73,58 @@ type RenderStatusMessageResult = ReturnType<typeof parseError> | ReturnType<type
 
 const SSO_CODE_PREFIX_REGEX = '[wW][iI][rR][eE]-';
 
+type AutomaticLoginSubmissionState = {
+  readonly shouldAutoLogin: boolean;
+  readonly hasConsumedAutoLogin: boolean;
+  readonly isFetching: boolean;
+  readonly conversationInfoFetching: boolean;
+  readonly initialCode: string | undefined;
+  readonly codeOrMail: string;
+};
+
+function shouldSubmitAutomaticLoginRequest({
+  shouldAutoLogin,
+  hasConsumedAutoLogin,
+  isFetching,
+  conversationInfoFetching,
+  initialCode,
+  codeOrMail,
+}: AutomaticLoginSubmissionState): boolean {
+  return (
+    shouldAutoLogin &&
+    !hasConsumedAutoLogin &&
+    !isFetching &&
+    !conversationInfoFetching &&
+    isNonEmptyString(initialCode) &&
+    initialCode === codeOrMail
+  );
+}
+
+type AutomaticLoginRequestControls = {
+  readonly shouldAutoLogin: boolean;
+  readonly hasConsumedAutoLogin: React.MutableRefObject<boolean>;
+  readonly setShouldAutoLogin: React.Dispatch<React.SetStateAction<boolean>>;
+};
+
+function consumeAutomaticLoginRequest(automaticLoginRequestControls: AutomaticLoginRequestControls): void {
+  const hasAutomaticLoginRequest =
+    automaticLoginRequestControls.shouldAutoLogin || UrlUtil.hasURLParameter(QUERY_KEY.SSO_AUTO_LOGIN);
+  if (!hasAutomaticLoginRequest) {
+    return;
+  }
+
+  automaticLoginRequestControls.hasConsumedAutoLogin.current = true;
+  automaticLoginRequestControls.setShouldAutoLogin(false);
+  removeURLParameterFromCurrentUrl(QUERY_KEY.SSO_AUTO_LOGIN);
+}
+
 const SingleSignOnFormComponent: FunctionComponent<SingleSignOnFormProps & ConnectedProps & DispatchProps> = ({
   initialCode,
   isFetching,
   authError,
   conversationError,
   conversationInfo,
+  conversationHasPassword,
   conversationInfoFetching,
   resetAuthError,
   validateSSOCode,
@@ -84,7 +133,6 @@ const SingleSignOnFormComponent: FunctionComponent<SingleSignOnFormProps & Conne
   doGetDomainInfo,
   doCheckConversationCode,
   doJoinConversationByCode,
-  doGetConversationInfoByCode,
   doNavigate,
   pushAccountRegistrationData,
   pushLoginData,
@@ -92,6 +140,7 @@ const SingleSignOnFormComponent: FunctionComponent<SingleSignOnFormProps & Conne
   loginData,
 }: SingleSignOnFormProps & ConnectedProps & DispatchProps) => {
   const {fireAndForgetInvoker, translate} = useApplicationContext();
+  const verifiedMeetingLink = useVerifiedMeetingLink();
   const codeOrMailInput = useRef<HTMLInputElement>(null);
   const [codeOrMail, setCodeOrMail] = useState(account.email ?? '');
   const [disableInput, setDisableInput] = useState(false);
@@ -109,12 +158,10 @@ const SingleSignOnFormComponent: FunctionComponent<SingleSignOnFormProps & Conne
   const [isValidLink, setIsValidLink] = useState(true);
 
   const [shouldAutoLogin, setShouldAutoLogin] = useState(false);
+  const hasConsumedAutoLogin = useRef(false);
 
   const [isLinkPasswordModalOpen, setIsLinkPasswordModalOpen] = useState<boolean>(
-    conversationInfo?.has_password === true ||
-      (conversationError !== undefined &&
-        conversationError !== null &&
-        conversationError.label === BackendErrorLabel.INVALID_CONVERSATION_PASSWORD),
+    requiresPasswordModal(false, conversationHasPassword, conversationError),
   );
   const isEnterpriseLoginV2Enabled = getEnterpriseLoginV2FF();
 
@@ -124,12 +171,22 @@ const SingleSignOnFormComponent: FunctionComponent<SingleSignOnFormProps & Conne
       const strippedCode = stripPrefix(code);
       await validateSSOCode(strippedCode);
       await doLogin(strippedCode);
-      await doFinalizeSSOLogin({clientType});
+      const link = verifiedMeetingLink?.link ?? getJoinLink();
+      await doFinalizeSSOLogin(
+        link.kind === JOIN_LINK_KIND.MEETING
+          ? {
+              clientType,
+              meetingLink: link,
+              password: isUndefined(verifiedMeetingLink) ? password : verifiedMeetingLink.password,
+            }
+          : {clientType},
+      );
       const hasKeyAndCode = isNonEmptyString(conversationKey) && isNonEmptyString(conversationCode);
-      if (hasKeyAndCode) {
+      if (link.kind === JOIN_LINK_KIND.CONVERSATION && hasKeyAndCode) {
         await doJoinConversationByCode(conversationKey, conversationCode, undefined, password);
       }
 
+      verifiedMeetingLink?.clear();
       const authorizationRoute = withOAuthQuery(ROUTE.AUTHORIZE);
       navigate(authorizationRoute === ROUTE.AUTHORIZE ? ROUTE.HISTORY_INFO : authorizationRoute);
     },
@@ -143,17 +200,15 @@ const SingleSignOnFormComponent: FunctionComponent<SingleSignOnFormProps & Conne
       doLogin,
       navigate,
       validateSSOCode,
+      verifiedMeetingLink,
     ],
   );
 
   useEffect(() => {
     setIsLinkPasswordModalOpen(
-      conversationInfo?.has_password === true ||
-        (conversationError !== undefined &&
-          conversationError !== null &&
-          conversationError.label === BackendErrorLabel.INVALID_CONVERSATION_PASSWORD),
+      isUndefined(verifiedMeetingLink) && requiresPasswordModal(false, conversationHasPassword, conversationError),
     );
-  }, [conversationError, conversationInfo?.has_password]);
+  }, [conversationError, conversationHasPassword, verifiedMeetingLink]);
 
   useEffect(() => {
     const queryAutoLogin = UrlUtil.hasURLParameter(QUERY_KEY.SSO_AUTO_LOGIN);
@@ -176,11 +231,13 @@ const SingleSignOnFormComponent: FunctionComponent<SingleSignOnFormProps & Conne
     if (isNonEmptyString(queryLogoutReason)) {
       setLogoutReason(queryLogoutReason);
     }
-  }, [doCheckConversationCode, doGetConversationInfoByCode]);
+  }, []);
 
   useEffect(() => {
-    const queryConversationCode = UrlUtil.getURLParameter(QUERY_KEY.CONVERSATION_CODE);
-    const queryConversationKey = UrlUtil.getURLParameter(QUERY_KEY.CONVERSATION_KEY);
+    if (!isUndefined(verifiedMeetingLink)) {
+      return;
+    }
+    const {code: queryConversationCode, key: queryConversationKey} = getJoinLink();
 
     const keyAndCodeExistent = isNonEmptyString(queryConversationKey) && isNonEmptyString(queryConversationCode);
     if (keyAndCodeExistent) {
@@ -191,12 +248,8 @@ const SingleSignOnFormComponent: FunctionComponent<SingleSignOnFormProps & Conne
         console.warn('Invalid conversation code', error);
         setIsValidLink(false);
       });
-      doGetConversationInfoByCode(queryConversationKey, queryConversationCode).catch((error: unknown) => {
-        console.warn('Failed to fetch conversation info', error);
-        setIsValidLink(false);
-      });
     }
-  }, [doCheckConversationCode, doGetConversationInfoByCode]);
+  }, [doCheckConversationCode, verifiedMeetingLink]);
 
   useEffect(() => {
     if (isNonEmptyString(initialCode) && initialCode !== codeOrMail) {
@@ -227,13 +280,24 @@ const SingleSignOnFormComponent: FunctionComponent<SingleSignOnFormProps & Conne
       if (!isUndefined(event)) {
         event.preventDefault();
       }
-      void resetAuthError();
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await resetAuthError();
+      });
 
-      if (isFetching || codeOrMailInput.current === null) {
+      if (isFetching || isNullOrUndefined(codeOrMailInput.current)) {
         return;
       }
 
-      if (requiresPasswordModal(isLinkPasswordModalOpen, conversationInfo?.has_password ?? false, conversationError)) {
+      consumeAutomaticLoginRequest({
+        shouldAutoLogin,
+        hasConsumedAutoLogin,
+        setShouldAutoLogin,
+      });
+
+      if (
+        isUndefined(verifiedMeetingLink) &&
+        requiresPasswordModal(isLinkPasswordModalOpen, conversationHasPassword, conversationError)
+      ) {
         setIsLinkPasswordModalOpen(true);
         return;
       }
@@ -268,7 +332,7 @@ const SingleSignOnFormComponent: FunctionComponent<SingleSignOnFormProps & Conne
             // Ideal would be to abandon the HashRouter (in the near future) and use something that
             // allows us to pass search query parameters.
             // https://reacttraining.com/react-router/web/api/HashRouter
-            void doNavigate(
+            doNavigate(
               `/auth?${getSearchParams({[QUERY_KEY.DESTINATION_URL]: encodeURIComponent(redirectUrl)})}#${ROUTE.CUSTOM_ENV_REDIRECT}`,
             );
           }
@@ -277,6 +341,27 @@ const SingleSignOnFormComponent: FunctionComponent<SingleSignOnFormProps & Conne
         }
       } catch (error: unknown) {
         setIsLoading(false);
+        if (!isUndefined(verifiedMeetingLink) && error instanceof MeetingAdmissionError) {
+          const retryAdmission = async (nextPassword?: string): Promise<void> => {
+            try {
+              await doFinalizeSSOLogin({clientType, meetingLink: verifiedMeetingLink.link, password: nextPassword});
+              verifiedMeetingLink.clear();
+              const authorizationRoute = withOAuthQuery(ROUTE.AUTHORIZE);
+              navigate(authorizationRoute === ROUTE.AUTHORIZE ? ROUTE.HISTORY_INFO : authorizationRoute);
+            } catch (retryError: unknown) {
+              verifiedMeetingLink.onJoinError(
+                retryError instanceof MeetingAdmissionError ? retryError.cause : retryError,
+                retryAdmission,
+              );
+            }
+          };
+          verifiedMeetingLink.onJoinError(error.cause, retryAdmission);
+          return;
+        }
+        if (isJoinLinkPasswordError(error)) {
+          setIsLinkPasswordModalOpen(true);
+          return;
+        }
         if (isBackendError(error)) {
           handleSSOBackendError(error, {navigate, resetAuthError, setSsoError});
         }
@@ -287,10 +372,12 @@ const SingleSignOnFormComponent: FunctionComponent<SingleSignOnFormProps & Conne
       codeOrMail,
       codeOrMailInput,
       conversationError,
-      conversationInfo?.has_password,
+      conversationHasPassword,
       dispatch,
+      doFinalizeSSOLogin,
       doGetDomainInfo,
       doNavigate,
+      fireAndForgetInvoker,
       isEnterpriseLoginV2Enabled,
       isFetching,
       isLinkPasswordModalOpen,
@@ -298,14 +385,36 @@ const SingleSignOnFormComponent: FunctionComponent<SingleSignOnFormProps & Conne
       navigate,
       pushAccountRegistrationData,
       resetAuthError,
+      shouldAutoLogin,
+      verifiedMeetingLink,
     ],
   );
 
   useEffect(() => {
-    if (shouldAutoLogin && isNonEmptyString(initialCode) && initialCode === codeOrMail) {
-      void handleSubmit();
+    const isReadyToSubmit = shouldSubmitAutomaticLoginRequest({
+      shouldAutoLogin,
+      hasConsumedAutoLogin: hasConsumedAutoLogin.current,
+      isFetching,
+      conversationInfoFetching,
+      initialCode,
+      codeOrMail,
+    });
+    if (isReadyToSubmit && !isLinkPasswordModalOpen && isValidLink) {
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await handleSubmit();
+      });
     }
-  }, [codeOrMail, handleSubmit, initialCode, shouldAutoLogin]);
+  }, [
+    codeOrMail,
+    conversationInfoFetching,
+    fireAndForgetInvoker,
+    handleSubmit,
+    initialCode,
+    isFetching,
+    isLinkPasswordModalOpen,
+    isValidLink,
+    shouldAutoLogin,
+  ]);
 
   const stripPrefix = (prefixedCode: string): string => {
     return prefixedCode.trim().toLowerCase().replace(SSO_CODE_PREFIX, '');
@@ -330,13 +439,13 @@ const SingleSignOnFormComponent: FunctionComponent<SingleSignOnFormProps & Conne
   };
 
   const renderStatusMessage = (): RenderStatusMessageResult => {
-    if (validationError !== null && validationError !== undefined) {
+    if (!isNullOrUndefined(validationError)) {
       return parseValidationErrors([validationError]);
     }
-    if (authError !== null && authError !== undefined) {
+    if (!isNullOrUndefined(authError)) {
       return parseError(authError);
     }
-    if (ssoError !== null) {
+    if (!isNullOrUndefined(ssoError)) {
       return parseError(ssoError);
     }
     if (isNonEmptyString(logoutReason)) {
@@ -360,7 +469,7 @@ const SingleSignOnFormComponent: FunctionComponent<SingleSignOnFormProps & Conne
 
   return (
     <>
-      {isLinkPasswordModalOpen && (
+      {isUndefined(verifiedMeetingLink) && isLinkPasswordModalOpen && (
         <JoinGuestLinkPasswordModal
           onClose={() => {
             return setIsLinkPasswordModalOpen(false);
@@ -372,7 +481,16 @@ const SingleSignOnFormComponent: FunctionComponent<SingleSignOnFormProps & Conne
         />
       )}
       <Form style={{marginTop: 30}} data-uie-name="sso" onSubmit={handleSubmit}>
-        {!isValidLink && <Navigate to={ROUTE.CONVERSATION_JOIN_INVALID} replace />}
+        {!isValidLink && (
+          <Navigate
+            to={
+              getJoinLink().kind === JOIN_LINK_KIND.MEETING
+                ? ROUTE.MEETING_JOIN_INVALID
+                : ROUTE.CONVERSATION_JOIN_INVALID
+            }
+            replace
+          />
+        )}
         <InputBlock>
           <Input
             id={inputName}
@@ -434,17 +552,20 @@ type MapStateToPropsResult = {
   authError: Error | null;
   conversationError: (Error & {label?: string; code?: number; message?: string}) | null;
   conversationInfo: ConversationJoinData | null;
+  conversationHasPassword: boolean;
   conversationInfoFetching: boolean;
   loginData: LoginDataState;
 };
 const mapStateToProps = (state: RootState): MapStateToPropsResult => {
   return {
-    isFetching: AuthSelector.isFetching(state),
+    isFetching: AuthSelector.isFetching(state) || ConversationSelector.isFetching(state),
     account: AuthSelector.getAccount(state),
     authError: AuthSelector.getError(state),
     conversationError: ConversationSelector.getError(state),
     conversationInfo: ConversationSelector.conversationInfo(state),
-    conversationInfoFetching: ConversationSelector.conversationInfoFetching(state),
+    conversationHasPassword: ConversationSelector.hasPassword(state),
+    conversationInfoFetching:
+      ConversationSelector.conversationInfoFetching(state) || ConversationSelector.isFetching(state),
     loginData: AuthSelector.getLoginData(state),
   };
 };
@@ -452,15 +573,14 @@ const mapStateToProps = (state: RootState): MapStateToPropsResult => {
 type DispatchProps = ReturnType<typeof mapDispatchToProps>;
 type MapDispatchToPropsResult = {
   doCheckConversationCode: (key: string, code: string, uri?: string | undefined) => Promise<void>;
-  doFinalizeSSOLogin: (args_0: {clientType: ClientType}) => Promise<void>;
+  doFinalizeSSOLogin: (args: {clientType: ClientType; meetingLink?: MeetingLink; password?: string}) => Promise<void>;
   doGetDomainInfo: (domain: string) => Promise<DomainData>;
   doJoinConversationByCode: (
     key: string,
     code: string,
     uri?: string | undefined,
     password?: string | undefined,
-  ) => Promise<ConversationEvent>;
-  doGetConversationInfoByCode: (key: string, code: string) => Promise<ConversationJoinData | undefined>;
+  ) => Promise<JoinLinkResult | undefined>;
   doNavigate: (url: string) => void;
   resetAuthError: () => Promise<void>;
   validateSSOCode: (code: string) => Promise<void>;
@@ -470,10 +590,10 @@ type MapDispatchToPropsResult = {
 const mapDispatchToProps = (dispatch: ThunkDispatch): MapDispatchToPropsResult => {
   return {
     doCheckConversationCode: (...args: Parameters<typeof ROOT_ACTIONS.conversationAction.doCheckConversationCode>) => {
-      return dispatch(ROOT_ACTIONS.conversationAction.doCheckConversationCode(...args));
+      return dispatch(joinLinkAction.doCheckJoinLink(...args));
     },
-    doFinalizeSSOLogin: (...args: Parameters<typeof ROOT_ACTIONS.authAction.doFinalizeSSOLogin>) => {
-      return dispatch(ROOT_ACTIONS.authAction.doFinalizeSSOLogin(...args));
+    doFinalizeSSOLogin: args => {
+      return dispatch(ROOT_ACTIONS.authAction.doFinalizeSSOLogin(args, joinLinkAction));
     },
     doGetDomainInfo: (...args: Parameters<typeof ROOT_ACTIONS.authAction.doGetDomainInfo>) => {
       return dispatch(ROOT_ACTIONS.authAction.doGetDomainInfo(...args));
@@ -481,12 +601,7 @@ const mapDispatchToProps = (dispatch: ThunkDispatch): MapDispatchToPropsResult =
     doJoinConversationByCode: (
       ...args: Parameters<typeof ROOT_ACTIONS.conversationAction.doJoinConversationByCode>
     ) => {
-      return dispatch(ROOT_ACTIONS.conversationAction.doJoinConversationByCode(...args));
-    },
-    doGetConversationInfoByCode: (
-      ...args: Parameters<typeof ROOT_ACTIONS.conversationAction.doGetConversationInfoByCode>
-    ) => {
-      return dispatch(ROOT_ACTIONS.conversationAction.doGetConversationInfoByCode(...args));
+      return dispatch(joinLinkAction.doJoinByLink(...args));
     },
     doNavigate: (...args: Parameters<typeof ROOT_ACTIONS.navigationAction.doNavigate>) => {
       return dispatch(ROOT_ACTIONS.navigationAction.doNavigate(...args));

@@ -16,18 +16,27 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {getGrid, updateVideoGrid} from './videoGridHandler';
-import {Call} from './Call';
+import {Call} from './call';
 import {CALL_TYPE, CONV_TYPE} from '@wireapp/avs';
 import {buildMediaDevicesHandler} from '../../auth/util/test/testUtil';
-import {User} from '../entity/User';
+import {User} from '../entity/user/user';
 import {createUuid} from '../../util/uuid';
-import {Conversation} from '../entity/Conversation';
-import {Participant} from './Participant';
+import {Conversation} from '../entity/conversation';
+import {Participant} from './participant';
 import {translateForTest} from '../../util/test/translateForTest';
+import {registerCallCanvasContextForTest} from '../../util/test/mock/callCanvas.mock';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 
 describe('videoGridHandler', () => {
+  registerCallCanvasContextForTest({afterEach, beforeEach});
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   const createCall = (): Call => {
     const selfUser = new User(createUuid(), '', translateForTest);
 
@@ -68,9 +77,9 @@ describe('videoGridHandler', () => {
       const selfParticipant = createParticipant('self');
       const remoteParticipant = createParticipant('remote');
 
-      jest.spyOn(call, 'participants').mockReturnValue([selfParticipant, remoteParticipant]);
-      jest.spyOn(call, 'getRemoteParticipants').mockReturnValue([remoteParticipant]);
-      jest.spyOn(call, 'getSelfParticipant').mockReturnValue(selfParticipant);
+      vi.spyOn(call, 'participants').mockReturnValue([selfParticipant, remoteParticipant]);
+      vi.spyOn(call, 'getRemoteParticipants').mockReturnValue([remoteParticipant]);
+      vi.spyOn(call, 'getSelfParticipant').mockReturnValue(selfParticipant);
 
       expect(getGrid(call)).toEqual({
         grid: [remoteParticipant],
@@ -88,9 +97,9 @@ describe('videoGridHandler', () => {
       const page0 = [participantA];
       const page1 = [participantB];
 
-      jest.spyOn(call, 'participants').mockReturnValue([participantA, participantB, participantC]);
-      jest.spyOn(call, 'pages').mockReturnValue([page0, page1]);
-      jest.spyOn(call, 'currentPage').mockReturnValue(1);
+      vi.spyOn(call, 'participants').mockReturnValue([participantA, participantB, participantC]);
+      vi.spyOn(call, 'pages').mockReturnValue([page0, page1]);
+      vi.spyOn(call, 'currentPage').mockReturnValue(1);
 
       expect(getGrid(call)).toEqual({
         grid: page1,
@@ -105,9 +114,9 @@ describe('videoGridHandler', () => {
       const participantB = createParticipant('b');
       const participantC = createParticipant('c');
 
-      jest.spyOn(call, 'participants').mockReturnValue([participantA, participantB, participantC]);
-      jest.spyOn(call, 'pages').mockReturnValue([]);
-      jest.spyOn(call, 'currentPage').mockReturnValue(5);
+      vi.spyOn(call, 'participants').mockReturnValue([participantA, participantB, participantC]);
+      vi.spyOn(call, 'pages').mockReturnValue([]);
+      vi.spyOn(call, 'currentPage').mockReturnValue(5);
 
       expect(getGrid(call)).toEqual({
         grid: [],
@@ -120,9 +129,9 @@ describe('videoGridHandler', () => {
 
       const fallbackParticipant = createParticipant('fallback');
 
-      jest.spyOn(call, 'participants').mockReturnValue(undefined as unknown as Participant[]);
-      jest.spyOn(call, 'pages').mockReturnValue([[fallbackParticipant]]);
-      jest.spyOn(call, 'currentPage').mockReturnValue(0);
+      vi.spyOn(call, 'participants').mockReturnValue(undefined as unknown as Participant[]);
+      vi.spyOn(call, 'pages').mockReturnValue([[fallbackParticipant]]);
+      vi.spyOn(call, 'currentPage').mockReturnValue(0);
 
       expect(getGrid(call)).toEqual({
         grid: [fallbackParticipant],
@@ -133,7 +142,7 @@ describe('videoGridHandler', () => {
 
   describe('updateVideoGrid', () => {
     it('does nothing when call is undefined', () => {
-      const setGrid = jest.fn();
+      const setGrid = vi.fn();
 
       expect(() => {
         return updateVideoGrid(undefined, setGrid);
@@ -151,12 +160,12 @@ describe('videoGridHandler', () => {
 
       const grid = [participantA];
 
-      jest.spyOn(call, 'updatePages').mockImplementation(jest.fn());
-      jest.spyOn(call, 'participants').mockReturnValue([participantA, participantB, participantC]);
-      jest.spyOn(call, 'pages').mockReturnValue([grid]);
-      jest.spyOn(call, 'currentPage').mockReturnValue(0);
+      vi.spyOn(call, 'updatePages').mockImplementation(vi.fn());
+      vi.spyOn(call, 'participants').mockReturnValue([participantA, participantB, participantC]);
+      vi.spyOn(call, 'pages').mockReturnValue([grid]);
+      vi.spyOn(call, 'currentPage').mockReturnValue(0);
 
-      const setGrid = jest.fn();
+      const setGrid = vi.fn();
 
       updateVideoGrid(call, setGrid);
 

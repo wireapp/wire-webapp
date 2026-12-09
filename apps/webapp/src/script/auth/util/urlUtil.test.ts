@@ -22,10 +22,12 @@ import {createAuthRedirectPath} from './urlUtil';
 import {
   forTestsOnlyFeatureToggleName,
   minimizeSelfViewFeatureToggleName,
+  markAsUnreadFeatureToggleName,
 } from '../../featureToggles/startupFeatureToggleNames';
 import {initializeStartupFeatureToggleUrl} from '../../featureToggles/initializeStartupFeatureToggleUrl';
 import {startupFeatureToggleQueryParameterName} from '../../featureToggles/startupFeatureToggles';
 import {FORWARDED_QUERY_KEYS, QUERY_KEY} from '../route';
+import {describe, expect, it} from 'vitest';
 
 type AuthRedirectTestCase = {
   readonly authPath: string;
@@ -98,7 +100,7 @@ describe('createAuthRedirectPath', () => {
 
     initializeStartupFeatureToggleUrl({
       url: applicationUrl,
-      defaultEnabledFeatureToggleNames: [forTestsOnlyFeatureToggleName],
+      defaultEnabledFeatureToggleNames: [forTestsOnlyFeatureToggleName, markAsUnreadFeatureToggleName],
       replaceUrl(url) {
         applicationUrl = new URL(url);
       },
@@ -117,8 +119,8 @@ describe('createAuthRedirectPath', () => {
       allowedQueryParameterNames: FORWARDED_QUERY_KEYS,
     });
 
-    expect(authPath).toBe('/auth/?hl=en&enabled-features=for-tests-only');
-    expect(mainAppPath).toBe('../?hl=en&enabled-features=for-tests-only');
+    expect(authPath).toBe('/auth/?hl=en&enabled-features=for-tests-only%2Cmark-as-unread');
+    expect(mainAppPath).toBe('../?hl=en&enabled-features=for-tests-only%2Cmark-as-unread');
   });
 
   const startupFeatureToggleQueryString = new URLSearchParams({
@@ -146,6 +148,22 @@ describe('createAuthRedirectPath', () => {
     createAuthRedirectTest({
       authPath: '/auth/?enabled-features=unknown-feature#/login',
       expectedMainAppPath: '../?enabled-features=unknown-feature',
+    }),
+  );
+
+  it(
+    'preserves encoded debug namespaces on the way back to the application',
+    createAuthRedirectTest({
+      authPath: '/auth/?debugLogging=%40wireapp%2F*%2C-%40wireapp%2Fcore%2F*#/login',
+      expectedMainAppPath: '../?debugLogging=%40wireapp%2F*%2C-%40wireapp%2Fcore%2F*',
+    }),
+  );
+
+  it(
+    'forwards a legacy debug selection alongside an explicit empty debug override',
+    createAuthRedirectTest({
+      authPath: '/auth/?enableLogging=*&debugLogging=#/login',
+      expectedMainAppPath: '../?enableLogging=*&debugLogging=',
     }),
   );
 

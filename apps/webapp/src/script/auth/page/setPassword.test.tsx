@@ -17,23 +17,52 @@
  *
  */
 
-import {fireEvent, waitFor} from '@testing-library/react';
+import {fireEvent, render, waitFor, type RenderResult} from '@testing-library/react';
+import {IntlProvider} from 'react-intl';
+import {Provider} from 'react-redux';
+import {HashRouter} from 'react-router';
+
+import {RootProvider} from '../../page/rootProvider';
+import {createRootContextValueForTest, requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
+import {THEME_ID} from '../../uiKit/identity/theme/theme';
+import {StyledApp} from '../../uiKit/layout/styledApp/styledApp';
+import {registerTestIdAttributeForEachTest} from '../../util/test/registerTestIdAttributeForEachTest';
+import {translateForTest} from '../../util/test/translateForTest';
+
+import englishMessages from '../../../i18n/en-US.json';
 
 import {SetPassword} from './setPassword';
 
 import {ValidationError} from '../module/action/validationError';
 import {initialRootState} from '../module/reducer';
 import {mockStoreFactory} from '../util/test/mockStoreFactory';
-import {mountComponent} from '../util/test/testUtil';
-import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 
 const passwordInputId = 'enter-password';
 const setPasswordButtonId = 'do-set-password';
 const errorMessageId = 'error-message';
 
+function renderSetPassword(): RenderResult {
+  return render(
+    <HashRouter>
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <RootProvider value={createRootContextValueForTest({translate: translateForTest})}>
+          <Provider store={mockStoreFactory()(initialRootState)}>
+            <IntlProvider locale="en" messages={englishMessages}>
+              <SetPassword />
+            </IntlProvider>
+          </Provider>
+        </RootProvider>
+      </StyledApp>
+    </HashRouter>,
+  );
+}
+
 describe('SetPassword', () => {
+  registerTestIdAttributeForEachTest({beforeEach, afterEach, testIdAttribute: 'data-uie-name'});
+
   it('has disabled submit button as long as there is no input', () => {
-    const {getByTestId} = mountComponent(<SetPassword />, mockStoreFactory()(initialRootState));
+    const {getByTestId} = renderSetPassword();
 
     const passwordInput = getByTestId(passwordInputId);
     const setPasswordButton = getByTestId(setPasswordButtonId) as HTMLButtonElement;
@@ -45,7 +74,7 @@ describe('SetPassword', () => {
   });
 
   it('handles invalid password', async () => {
-    const {getByTestId, container} = mountComponent(<SetPassword />, mockStoreFactory()(initialRootState));
+    const {getByTestId, container} = renderSetPassword();
 
     const passwordInput = getByTestId(passwordInputId);
 

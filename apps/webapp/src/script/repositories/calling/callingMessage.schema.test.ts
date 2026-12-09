@@ -17,10 +17,11 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {parseSerializedCallingMessage} from './callingMessage.schema';
-import {CALL_MESSAGE_TYPE} from './enum/CallMessageType';
+import {CALL_MESSAGE_TYPE} from './enum/callMessageType';
+import {describe, expect, it} from 'vitest';
 
 const MAX_MESSAGE_BYTES = 1_048_576;
 
@@ -41,7 +42,7 @@ describe('parseSerializedCallingMessage', () => {
     const content = {type: CALL_MESSAGE_TYPE.SETUP, version: '4.0', negotiation: {formats: ['example']}};
     const parsed = parseSerializedCallingMessage(JSON.stringify(content));
 
-    assert(parsed.isOk);
+    nodeAssert(parsed.isOk);
     expect(parsed.value).toEqual(content);
   });
 
@@ -68,11 +69,11 @@ describe('parseSerializedCallingMessage', () => {
     const valid = parseSerializedCallingMessage(
       JSON.stringify({type: CALL_MESSAGE_TYPE.CONF_START, version: '4.0', future: accepted}),
     );
-    assert(valid.isOk);
+    nodeAssert(valid.isOk);
     const invalid = parseSerializedCallingMessage(
       JSON.stringify({type: CALL_MESSAGE_TYPE.CONF_START, version: '4.0', future: rejected}),
     );
-    assert(invalid.isErr);
+    nodeAssert(invalid.isErr);
     expect(invalid.error.reason).toBe('invalid_message');
   });
 
@@ -81,7 +82,7 @@ describe('parseSerializedCallingMessage', () => {
       '{"type":"CONFSTART","version":"4.0","future":' + '['.repeat(10_000) + '0' + ']'.repeat(10_000) + '}';
     const parsed = parseSerializedCallingMessage(serialized);
 
-    assert(parsed.isErr);
+    nodeAssert(parsed.isErr);
     expect(parsed.error.reason).toBe('invalid_message');
   });
 
@@ -90,7 +91,7 @@ describe('parseSerializedCallingMessage', () => {
       JSON.stringify({type: CALL_MESSAGE_TYPE.CANCEL, version: '3.0', resp: false, sessid: 'session', future: true}),
     );
 
-    assert(parsed.isErr);
+    nodeAssert(parsed.isErr);
     expect(parsed.error).toMatchObject({reason: 'invalid_message', type: CALL_MESSAGE_TYPE.CANCEL, version: '3.0'});
     expect(parsed.error.issueCodes).toContain('unrecognized_keys');
   });
@@ -98,14 +99,14 @@ describe('parseSerializedCallingMessage', () => {
   it('keeps the message-type allowlist for unfamiliar versions', () => {
     const parsed = parseSerializedCallingMessage(JSON.stringify({type: 'UNKNOWN', version: '4.0'}));
 
-    assert(parsed.isErr);
+    nodeAssert(parsed.isErr);
     expect(parsed.error.reason).toBe('invalid_message');
   });
 
   it.each(['3.0', '4.0'])('fully validates moderator payloads at version %s', version => {
     const parsed = parseSerializedCallingMessage(JSON.stringify({type: CALL_MESSAGE_TYPE.REMOTE_MUTE, version}));
 
-    assert(parsed.isErr);
+    nodeAssert(parsed.isErr);
     expect(parsed.error.reason).toBe('invalid_message');
   });
 
@@ -114,7 +115,7 @@ describe('parseSerializedCallingMessage', () => {
     const content = {type: CALL_MESSAGE_TYPE.REMOTE_MUTE, data: {targets: {[domain]: {user: ['client']}}}};
     const parsed = parseSerializedCallingMessage(JSON.stringify(content));
 
-    assert(parsed.isOk);
+    nodeAssert(parsed.isOk);
     expect(parsed.value).toEqual(content);
   });
 
@@ -123,7 +124,7 @@ describe('parseSerializedCallingMessage', () => {
       JSON.stringify({type: CALL_MESSAGE_TYPE.REMOTE_MUTE, data: {targets: {['a'.repeat(254)]: {user: ['client']}}}}),
     );
 
-    assert(parsed.isErr);
+    nodeAssert(parsed.isErr);
     expect(parsed.error.issueCodes).toContain('too_big');
   });
 
@@ -138,7 +139,7 @@ describe('parseSerializedCallingMessage', () => {
       }),
     );
 
-    assert(parsed.isErr);
+    nodeAssert(parsed.isErr);
     expect(parsed.error.issueCodes).toContain('too_big');
   });
 
@@ -153,7 +154,7 @@ describe('parseSerializedCallingMessage', () => {
     const serialized = JSON.stringify(envelope);
     const parsed = parseSerializedCallingMessage(serialized);
 
-    assert(parsed.isOk);
+    nodeAssert(parsed.isOk);
     expect(new TextEncoder().encode(serialized).byteLength).toBe(MAX_MESSAGE_BYTES);
   });
 
@@ -161,7 +162,7 @@ describe('parseSerializedCallingMessage', () => {
     const serialized = serializeOtherVersion('a'.repeat(MAX_MESSAGE_BYTES - serializeOtherVersion('').length + 1));
     const parsed = parseSerializedCallingMessage(serialized);
 
-    assert(parsed.isErr);
+    nodeAssert(parsed.isErr);
     expect(parsed.error.reason).toBe('oversized_message');
   });
 
@@ -170,14 +171,14 @@ describe('parseSerializedCallingMessage', () => {
     expect(serialized.length).toBeLessThan(MAX_MESSAGE_BYTES);
     const parsed = parseSerializedCallingMessage(serialized);
 
-    assert(parsed.isErr);
+    nodeAssert(parsed.isErr);
     expect(parsed.error.reason).toBe('oversized_message');
   });
 
   it('rejects malformed JSON with a diagnostic reason', () => {
     const parsed = parseSerializedCallingMessage('{');
 
-    assert(parsed.isErr);
+    nodeAssert(parsed.isErr);
     expect(parsed.error.reason).toBe('invalid_json');
   });
 
@@ -190,7 +191,7 @@ describe('parseSerializedCallingMessage', () => {
       }),
     );
 
-    assert(parsed.isErr);
+    nodeAssert(parsed.isErr);
     expect(parsed.error).toMatchObject({type: CALL_MESSAGE_TYPE.REMOTE_MUTE, version: 'unknown'});
     expect(parsed.error.issueCodes).toContain('too_big');
     expect(JSON.stringify(parsed.error)).not.toContain('private');

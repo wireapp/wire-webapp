@@ -17,6 +17,7 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
 import {container} from 'tsyringe';
 
 import {DebugUtil} from './debugUtil';
@@ -24,14 +25,15 @@ import {DebugUtil} from './debugUtil';
 import {CONVERSATION_EVENT} from '../apiClient/event/conversationEvent';
 import {CONVERSATION_PROTOCOL} from '../apiClient/team/feature/featureList.types';
 import {EVENTS} from '../core/account';
-import type {ConversationService} from '../core/conversation';
-import {NotificationService, NotificationSource} from '../core/notification';
+import type {ConversationService} from '../core/conversation/conversationService/conversationService';
+import {NotificationService} from '../core/notification/notificationService';
+import {NotificationSource} from '../core/notification/notificationSource.types';
 import {MemoryEngine} from '../core/storage/engine/memoryEngine';
-import {ConversationState} from '../repositories/conversation/ConversationState';
-import {Conversation} from '../repositories/entity/Conversation';
+import {ConversationState} from '../repositories/conversation/conversationState';
+import {Conversation} from '../repositories/entity/conversation';
 import {APIClient} from '../service/apiClientSingleton';
 import {Core} from '../service/coreSingleton';
-import type {ViewModelRepositories} from '../view_model/MainViewModel';
+import type {ViewModelRepositories} from '../viewModel/mainViewModel';
 import {translateForTest} from './test/translateForTest';
 
 describe('DebugUtil MLS event dropping', () => {
@@ -48,7 +50,7 @@ describe('DebugUtil MLS event dropping', () => {
       translateForTest,
     );
     conversation.groupId = 'group-id';
-    const handleEvent = jest.fn(async () => {
+    const handleEvent = vi.fn(async () => {
       return {status: 'unhandled' as const};
     });
     const conversationService = {handleEvent} as unknown as ConversationService;
@@ -58,7 +60,7 @@ describe('DebugUtil MLS event dropping', () => {
     core.service = {...core.service, notification} as NonNullable<Core['service']>;
     conversationState.activeConversation(conversation);
     const debug = new DebugUtil({} as ViewModelRepositories);
-    const displayedTargets = jest.fn();
+    const displayedTargets = vi.fn();
     const subscription = debug.ignoredMLSConversation.subscribe(displayedTargets);
     const event = {
       type: CONVERSATION_EVENT.MLS_WELCOME_MESSAGE as const,

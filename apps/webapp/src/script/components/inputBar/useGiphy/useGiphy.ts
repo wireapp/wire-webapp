@@ -19,11 +19,12 @@
 
 import {useCallback, useEffect, useMemo} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {amplify} from 'amplify';
 
-import {Config} from '../../../Config';
-import {MessageRepository, OutgoingQuote} from '../../../repositories/conversation/MessageRepository';
-import {Conversation} from '../../../repositories/entity/Conversation';
+import {Config} from '../../../config';
+import {MessageRepository, OutgoingQuote} from '../../../repositories/conversation/messageRepository';
+import {Conversation} from '../../../repositories/entity/conversation';
 import {WebAppEvents} from '../../../webAppEvents';
 
 interface UseGiphyProps {
@@ -34,6 +35,7 @@ interface UseGiphyProps {
   messageRepository: MessageRepository;
   conversation: Conversation;
   cancelMesssageEditing: () => void;
+  fireAndForgetInvoker: FireAndForgetInvoker;
 }
 
 type UseGiphyResult = {
@@ -49,6 +51,7 @@ export const useGiphy = ({
   messageRepository,
   conversation,
   cancelMesssageEditing,
+  fireAndForgetInvoker,
 }: UseGiphyProps): UseGiphyResult => {
   const isMessageFormatButtonsFlagEnabled = Config.getConfig().FEATURE.ENABLE_MESSAGE_FORMAT_BUTTONS;
 
@@ -65,12 +68,15 @@ export const useGiphy = ({
 
   const sendGiphy = useCallback(
     (gifUrl: string, tag: string): void => {
-      void generateQuote().then(quoteEntity => {
-        void messageRepository.sendGif(conversation, gifUrl, tag, quoteEntity);
+      fireAndForgetInvoker.fireAndForget(async () => {
+        const quoteEntity = await generateQuote();
+        fireAndForgetInvoker.fireAndForget(async () => {
+          await messageRepository.sendGif(conversation, gifUrl, tag, quoteEntity);
+        });
         cancelMesssageEditing();
       });
     },
-    [cancelMesssageEditing, conversation, generateQuote, messageRepository],
+    [cancelMesssageEditing, conversation, fireAndForgetInvoker, generateQuote, messageRepository],
   );
 
   useEffect(() => {

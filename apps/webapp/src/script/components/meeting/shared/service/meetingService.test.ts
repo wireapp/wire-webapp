@@ -18,16 +18,18 @@
  */
 
 import {createDeterministicClock, type DeterministicClock} from '@enormora/clock/deterministic-clock';
+import {describe, expect, it, type Mock, vi} from 'vitest';
+
 import {GROUP_CONVERSATION_TYPE} from '../../../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
 import {maybe, task} from 'true-myth';
 
-import type {CallingRepository} from '../../../../repositories/calling/CallingRepository';
+import type {CallingRepository} from '../../../../repositories/calling/callingRepository';
 import type {MeetingServiceDeps} from '../../meetingStore/meetingStoreDeps';
 import {meetingSubmitErrors} from '../../meetingSubmitErrors';
-import type {ConversationRepository} from '../../../../repositories/conversation/ConversationRepository';
-import {Conversation} from '../../../../repositories/entity/Conversation';
-import {User} from '../../../../repositories/entity/User';
+import type {ConversationRepository} from '../../../../repositories/conversation/conversationRepository';
+import {Conversation} from '../../../../repositories/entity/conversation';
+import {User} from '../../../../repositories/entity/user/user';
 import type {MeetingsRepository} from '../../../../repositories/meetings/meetingsRepository';
 import {translateForTest} from '../../../../util/test/translateForTest';
 import {unwrapErr} from '../../../../util/test/resultTestSupport';
@@ -50,6 +52,7 @@ const scheduleCommand: ScheduleMeetingCommand = {
   end: futureEndDate,
   recurrence: 'doesNotRepeat',
   selectedUsers: [],
+  invitedEmails: [],
 };
 
 const updateCommand = (overrides: Partial<UpdateMeetingCommand> = {}): UpdateMeetingCommand => {
@@ -65,12 +68,15 @@ const updateCommand = (overrides: Partial<UpdateMeetingCommand> = {}): UpdateMee
     originalRecurrence: 'doesNotRepeat',
     selectedUsers: [],
     originalSelectedUsers: [],
+    invitedEmails: [],
+    originalInvitedEmails: [],
     qualifiedConversation: maybe.just(qualifiedConversation),
     ...overrides,
   };
 };
 
 const meetingId = {id: 'meeting-id', domain: 'example.com'};
+const meetingLink = 'https://wire.example/meeting';
 const qualifiedConversation = {id: 'conversation-id', domain: 'example.com'};
 const groupId = 'group-id';
 
@@ -125,35 +131,37 @@ const meetingConversationResponse = {
 
 describe('scheduleMeeting', () => {
   const createDeps = ({
-    createMeetingMock = jest.fn().mockReturnValue(
+    createMeetingMock = vi.fn().mockReturnValue(
       task.resolve({
         qualified_conversation: qualifiedConversation,
         qualified_id: meetingId,
+        link: meetingLink,
+        has_password: false,
         conversation: meetingConversationResponse,
       }),
     ),
-    saveMeetingConversationFromBackend = jest.fn().mockReturnValue(task.resolve(undefined)),
-    safeGetConversationById = jest.fn().mockReturnValue(task.resolve(createConversation())),
-    establishMeetingConversation = jest.fn().mockReturnValue(task.resolve({failedToAdd: []})),
-    safeAddUsers = jest.fn().mockReturnValue(task.resolve({failedToAdd: []})),
-    requestMeetingConversationCode = jest.fn().mockReturnValue(task.resolve(undefined)),
+    saveMeetingConversationFromBackend = vi.fn().mockReturnValue(task.resolve(undefined)),
+    safeGetConversationById = vi.fn().mockReturnValue(task.resolve(createConversation())),
+    establishMeetingConversation = vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+    safeAddUsers = vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+    requestMeetingConversationCode = vi.fn().mockReturnValue(task.resolve(undefined)),
   }: {
-    createMeetingMock?: jest.Mock;
-    saveMeetingConversationFromBackend?: jest.Mock;
-    safeGetConversationById?: jest.Mock;
-    establishMeetingConversation?: jest.Mock;
-    safeAddUsers?: jest.Mock;
-    requestMeetingConversationCode?: jest.Mock;
+    createMeetingMock?: Mock;
+    saveMeetingConversationFromBackend?: Mock;
+    safeGetConversationById?: Mock;
+    establishMeetingConversation?: Mock;
+    safeAddUsers?: Mock;
+    requestMeetingConversationCode?: Mock;
   } = {}): {
     deps: MeetingServiceDeps;
-    createMeetingMock: jest.Mock;
-    establishMeetingConversation: jest.Mock;
-    saveMeetingConversationFromBackend: jest.Mock;
-    requestMeetingConversationCode: jest.Mock;
+    createMeetingMock: Mock;
+    establishMeetingConversation: Mock;
+    saveMeetingConversationFromBackend: Mock;
+    requestMeetingConversationCode: Mock;
   } => {
     const meetingsRepository = {
       createMeeting: createMeetingMock,
-      getMeetingsList: jest.fn(),
+      getMeetingsList: vi.fn(),
     } as unknown as MeetingsRepository;
 
     const conversationRepository = {
@@ -168,7 +176,7 @@ describe('scheduleMeeting', () => {
       deps: {
         meetingsRepository,
         conversationRepository,
-        callingRepository: {findCall: jest.fn(), leaveCall: jest.fn()} as unknown as CallingRepository,
+        callingRepository: {findCall: vi.fn(), leaveCall: vi.fn()} as unknown as CallingRepository,
         clock,
         deviceTimeZone,
       },
@@ -180,13 +188,7 @@ describe('scheduleMeeting', () => {
   };
 
   it('creates a meeting and establishes the MLS conversation without participants', async () => {
-    const {
-      deps,
-      createMeetingMock,
-      establishMeetingConversation,
-      saveMeetingConversationFromBackend,
-      requestMeetingConversationCode,
-    } = createDeps();
+    const {deps, createMeetingMock, establishMeetingConversation, saveMeetingConversationFromBackend} = createDeps();
 
     const result = await scheduleMeeting(scheduleCommand, deps);
 
@@ -203,11 +205,14 @@ describe('scheduleMeeting', () => {
     ).toEqual({
       failedToAdd: [],
       qualifiedMeetingId: meetingId,
+      link: meetingLink,
+      hasPassword: false,
     });
     expect(createMeetingMock).toHaveBeenCalledWith({
       title: 'Weekly sync',
       start_time: futureStartIso,
       end_time: futureEndIso,
+      type: 'scheduled',
       tzid: 'Europe/Berlin',
     });
     expect(saveMeetingConversationFromBackend).toHaveBeenCalledWith(meetingConversationResponse);
@@ -216,7 +221,6 @@ describe('scheduleMeeting', () => {
       userIdsToAdd: [],
       conversationQualifiedId: qualifiedConversation,
     });
-    expect(requestMeetingConversationCode).toHaveBeenCalledWith(qualifiedConversation, undefined);
   });
 
   it('establishes the meeting conversation with selected users on create', async () => {
@@ -242,7 +246,7 @@ describe('scheduleMeeting', () => {
 
   it('returns addParticipantsFailed when MLS establishment fails after create', async () => {
     const {deps} = createDeps({
-      establishMeetingConversation: jest.fn().mockReturnValue(task.reject(new Error('establish failed'))),
+      establishMeetingConversation: vi.fn().mockReturnValue(task.reject(new Error('establish failed'))),
     });
 
     const result = await scheduleMeeting(scheduleCommand, deps);
@@ -253,7 +257,7 @@ describe('scheduleMeeting', () => {
 
   it('returns conversationSetupFailed when saving the created conversation fails', async () => {
     const {deps} = createDeps({
-      saveMeetingConversationFromBackend: jest.fn().mockReturnValue(task.reject(new Error('save failed'))),
+      saveMeetingConversationFromBackend: vi.fn().mockReturnValue(task.reject(new Error('save failed'))),
     });
 
     const result = await scheduleMeeting(scheduleCommand, deps);
@@ -264,7 +268,7 @@ describe('scheduleMeeting', () => {
 
   it('returns createFailed when API fails', async () => {
     const {deps} = createDeps({
-      createMeetingMock: jest.fn().mockReturnValue(task.reject(new Error('network'))),
+      createMeetingMock: vi.fn().mockReturnValue(task.reject(new Error('network'))),
     });
 
     const result = await scheduleMeeting(scheduleCommand, deps);
@@ -273,20 +277,20 @@ describe('scheduleMeeting', () => {
     expect(unwrapErr(result)).toBe(meetingSubmitErrors.createFailed);
   });
 
-  it('requests a password-protected conversation code after creating a meeting', async () => {
-    const {deps, requestMeetingConversationCode} = createDeps();
+  it('passes the password when creating a password-protected meeting', async () => {
+    const {deps, createMeetingMock} = createDeps();
 
     const result = await scheduleMeeting({...scheduleCommand, password: 'ValidPassword1!'}, deps);
 
     expect(result.isOk).toBe(true);
-    expect(requestMeetingConversationCode).toHaveBeenCalledWith(qualifiedConversation, 'ValidPassword1!');
+    expect(createMeetingMock).toHaveBeenCalledWith(expect.objectContaining({password: 'ValidPassword1!'}));
   });
 
   it('continues meeting setup when requesting the conversation code fails', async () => {
-    const establishMeetingConversation = jest.fn().mockReturnValue(task.resolve({failedToAdd: []}));
+    const establishMeetingConversation = vi.fn().mockReturnValue(task.resolve({failedToAdd: []}));
     const {deps} = createDeps({
       establishMeetingConversation,
-      requestMeetingConversationCode: jest.fn().mockReturnValue(task.reject(new Error('code request failed'))),
+      requestMeetingConversationCode: vi.fn().mockReturnValue(task.reject(new Error('code request failed'))),
     });
 
     const result = await scheduleMeeting(scheduleCommand, deps);
@@ -305,34 +309,36 @@ describe('meetNowMeeting', () => {
       clock: DeterministicClock;
       deviceTimeZone: {ianaTimeZoneId: string};
     };
-    createMeetingMock: jest.Mock<any, any, any>;
-    establishMeetingConversation: jest.Mock<any, any, any>;
-    requestMeetingConversationCode: jest.Mock<any, any, any>;
+    createMeetingMock: Mock;
+    establishMeetingConversation: Mock;
+    requestMeetingConversationCode: Mock;
   };
   const createDeps = ({
-    createMeetingMock = jest.fn().mockReturnValue(
+    createMeetingMock = vi.fn().mockReturnValue(
       task.resolve({
         qualified_conversation: qualifiedConversation,
         qualified_id: meetingId,
+        link: meetingLink,
+        has_password: false,
         conversation: meetingConversationResponse,
       }),
     ),
-    saveMeetingConversationFromBackend = jest.fn().mockReturnValue(task.resolve(undefined)),
-    safeGetConversationById = jest.fn().mockReturnValue(task.resolve(createConversation())),
-    establishMeetingConversation = jest.fn().mockReturnValue(task.resolve({failedToAdd: []})),
-    safeAddUsers = jest.fn().mockReturnValue(task.resolve({failedToAdd: []})),
-    requestMeetingConversationCode = jest.fn().mockReturnValue(task.resolve(undefined)),
+    saveMeetingConversationFromBackend = vi.fn().mockReturnValue(task.resolve(undefined)),
+    safeGetConversationById = vi.fn().mockReturnValue(task.resolve(createConversation())),
+    establishMeetingConversation = vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+    safeAddUsers = vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+    requestMeetingConversationCode = vi.fn().mockReturnValue(task.resolve(undefined)),
   }: {
-    createMeetingMock?: jest.Mock;
-    saveMeetingConversationFromBackend?: jest.Mock;
-    safeGetConversationById?: jest.Mock;
-    establishMeetingConversation?: jest.Mock;
-    safeAddUsers?: jest.Mock;
-    requestMeetingConversationCode?: jest.Mock;
+    createMeetingMock?: Mock;
+    saveMeetingConversationFromBackend?: Mock;
+    safeGetConversationById?: Mock;
+    establishMeetingConversation?: Mock;
+    safeAddUsers?: Mock;
+    requestMeetingConversationCode?: Mock;
   } = {}): CreateDepsResult => {
     const meetingsRepository = {
       createMeeting: createMeetingMock,
-      getMeetingsList: jest.fn(),
+      getMeetingsList: vi.fn(),
     } as unknown as MeetingsRepository;
 
     const conversationRepository = {
@@ -347,7 +353,7 @@ describe('meetNowMeeting', () => {
       deps: {
         meetingsRepository,
         conversationRepository,
-        callingRepository: {findCall: jest.fn(), leaveCall: jest.fn()} as unknown as CallingRepository,
+        callingRepository: {findCall: vi.fn(), leaveCall: vi.fn()} as unknown as CallingRepository,
         clock,
         deviceTimeZone,
       },
@@ -382,29 +388,16 @@ describe('meetNowMeeting', () => {
       failedToAdd: [],
       qualifiedConversation,
       qualifiedMeetingId: meetingId,
+      link: meetingLink,
+      hasPassword: false,
     });
     expect(createMeetingMock).toHaveBeenCalledWith({
       title: 'Standup',
       start_time: fixedNow.toISOString(),
       end_time: new Date(fixedNow.getTime() + 60 * 60 * 1000).toISOString(),
+      type: 'immediate',
       tzid: 'Europe/Berlin',
     });
-  });
-
-  it('requests a password-protected conversation code for an instant meeting', async () => {
-    const {deps, requestMeetingConversationCode} = createDeps();
-
-    const result = await meetNowMeeting(
-      {
-        title: 'Standup',
-        selectedUsers: [],
-        password: 'ValidPassword1!',
-      },
-      deps,
-    );
-
-    expect(result.isOk).toBe(true);
-    expect(requestMeetingConversationCode).toHaveBeenCalledWith(qualifiedConversation, 'ValidPassword1!');
   });
 });
 
@@ -432,16 +425,16 @@ describe('updateMeeting', () => {
       clock: DeterministicClock;
       deviceTimeZone: {ianaTimeZoneId: string};
     };
-    updateMeetingMock: jest.Mock<any, any, any>;
-    saveMeetingConversationFromBackend: jest.Mock<any, any, any>;
-    safeGetConversationById: jest.Mock<any, any, any>;
-    renameConversation: jest.Mock<any, any, any>;
-    safeAddUsers: jest.Mock<any, any, any>;
-    safeRemoveMembers: jest.Mock<any, any, any>;
-    establishMeetingConversation: jest.Mock<any, any, any>;
+    updateMeetingMock: Mock;
+    saveMeetingConversationFromBackend: Mock;
+    safeGetConversationById: Mock;
+    renameConversation: Mock;
+    safeAddUsers: Mock;
+    safeRemoveMembers: Mock;
+    establishMeetingConversation: Mock;
   };
   const createDeps = ({
-    updateMeetingMock = jest.fn().mockReturnValue(
+    updateMeetingMock = vi.fn().mockReturnValue(
       task.resolve({
         title: 'Weekly sync',
         qualified_conversation: qualifiedConversation,
@@ -449,24 +442,24 @@ describe('updateMeeting', () => {
         conversation: meetingConversationResponse,
       }),
     ),
-    saveMeetingConversationFromBackend = jest.fn().mockReturnValue(task.resolve(undefined)),
-    safeGetConversationById = jest.fn().mockReturnValue(task.resolve(createMeetingConversation())),
-    renameConversation = jest.fn().mockResolvedValue(undefined),
-    safeAddUsers = jest.fn().mockReturnValue(task.resolve({failedToAdd: []})),
-    safeRemoveMembers = jest.fn().mockReturnValue(task.resolve(undefined)),
-    establishMeetingConversation = jest.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+    saveMeetingConversationFromBackend = vi.fn().mockReturnValue(task.resolve(undefined)),
+    safeGetConversationById = vi.fn().mockReturnValue(task.resolve(createMeetingConversation())),
+    renameConversation = vi.fn().mockResolvedValue(undefined),
+    safeAddUsers = vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+    safeRemoveMembers = vi.fn().mockReturnValue(task.resolve(undefined)),
+    establishMeetingConversation = vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
   }: {
-    updateMeetingMock?: jest.Mock;
-    saveMeetingConversationFromBackend?: jest.Mock;
-    safeGetConversationById?: jest.Mock;
-    renameConversation?: jest.Mock;
-    safeAddUsers?: jest.Mock;
-    safeRemoveMembers?: jest.Mock;
-    establishMeetingConversation?: jest.Mock;
+    updateMeetingMock?: Mock;
+    saveMeetingConversationFromBackend?: Mock;
+    safeGetConversationById?: Mock;
+    renameConversation?: Mock;
+    safeAddUsers?: Mock;
+    safeRemoveMembers?: Mock;
+    establishMeetingConversation?: Mock;
   } = {}): CreateDepsResult2 => {
     const meetingsRepository = {
       updateMeeting: updateMeetingMock,
-      getMeetingsList: jest.fn(),
+      getMeetingsList: vi.fn(),
     } as unknown as MeetingsRepository;
 
     const conversationRepository = {
@@ -482,7 +475,7 @@ describe('updateMeeting', () => {
       deps: {
         meetingsRepository,
         conversationRepository,
-        callingRepository: {findCall: jest.fn(), leaveCall: jest.fn()} as unknown as CallingRepository,
+        callingRepository: {findCall: vi.fn(), leaveCall: vi.fn()} as unknown as CallingRepository,
         clock,
         deviceTimeZone,
       },
@@ -502,7 +495,7 @@ describe('updateMeeting', () => {
     const charlie = createUser('3');
     const establishedConversation = createMeetingConversation();
     const {deps, updateMeetingMock, saveMeetingConversationFromBackend, safeRemoveMembers, safeAddUsers} = createDeps({
-      safeGetConversationById: jest.fn().mockReturnValue(task.resolve(establishedConversation)),
+      safeGetConversationById: vi.fn().mockReturnValue(task.resolve(establishedConversation)),
     });
 
     const result = await updateMeeting(
@@ -549,7 +542,7 @@ describe('updateMeeting', () => {
     const conversation = createMeetingConversation({name: 'Stale call name'});
     const participant = createUser('1');
     const {deps, updateMeetingMock, safeAddUsers, renameConversation} = createDeps({
-      safeGetConversationById: jest.fn().mockReturnValue(task.resolve(conversation)),
+      safeGetConversationById: vi.fn().mockReturnValue(task.resolve(conversation)),
     });
 
     const result = await updateMeeting(
@@ -623,7 +616,7 @@ describe('updateMeeting', () => {
   it('renames the dedicated meeting conversation when the live name differs from the title', async () => {
     const conversation = createMeetingConversation({name: 'Old title'});
     const {deps, renameConversation} = createDeps({
-      updateMeetingMock: jest.fn().mockReturnValue(
+      updateMeetingMock: vi.fn().mockReturnValue(
         task.resolve({
           title: 'New title',
           qualified_conversation: qualifiedConversation,
@@ -631,7 +624,7 @@ describe('updateMeeting', () => {
           conversation: meetingConversationResponse,
         }),
       ),
-      safeGetConversationById: jest.fn().mockReturnValue(task.resolve(conversation)),
+      safeGetConversationById: vi.fn().mockReturnValue(task.resolve(conversation)),
     });
 
     const result = await updateMeeting(updateCommand({title: 'New title'}), deps);
@@ -645,7 +638,7 @@ describe('updateMeeting', () => {
     const laterStart = new Date('2026-06-23T18:00:00.000Z');
     const laterEnd = new Date('2026-06-23T19:00:00.000Z');
     const {deps, updateMeetingMock, renameConversation} = createDeps({
-      updateMeetingMock: jest.fn().mockReturnValue(
+      updateMeetingMock: vi.fn().mockReturnValue(
         task.resolve({
           title: 'Weekly sync',
           qualified_conversation: qualifiedConversation,
@@ -653,7 +646,7 @@ describe('updateMeeting', () => {
           conversation: meetingConversationResponse,
         }),
       ),
-      safeGetConversationById: jest.fn().mockReturnValue(task.resolve(conversation)),
+      safeGetConversationById: vi.fn().mockReturnValue(task.resolve(conversation)),
     });
 
     const result = await updateMeeting(
@@ -677,7 +670,7 @@ describe('updateMeeting', () => {
   it('returns conversationRenameFailed when renaming the conversation fails after a successful update', async () => {
     const conversation = createMeetingConversation({name: 'Old title'});
     const {deps} = createDeps({
-      updateMeetingMock: jest.fn().mockReturnValue(
+      updateMeetingMock: vi.fn().mockReturnValue(
         task.resolve({
           title: 'New title',
           qualified_conversation: qualifiedConversation,
@@ -685,8 +678,8 @@ describe('updateMeeting', () => {
           conversation: meetingConversationResponse,
         }),
       ),
-      safeGetConversationById: jest.fn().mockReturnValue(task.resolve(conversation)),
-      renameConversation: jest.fn().mockRejectedValue(new Error('rename failed')),
+      safeGetConversationById: vi.fn().mockReturnValue(task.resolve(conversation)),
+      renameConversation: vi.fn().mockRejectedValue(new Error('rename failed')),
     });
 
     const result = await updateMeeting(updateCommand({title: 'New title'}), deps);
@@ -697,7 +690,7 @@ describe('updateMeeting', () => {
 
   it('returns updateFailed when updateMeeting fails', async () => {
     const {deps} = createDeps({
-      updateMeetingMock: jest.fn().mockReturnValue(task.reject(new Error('network'))),
+      updateMeetingMock: vi.fn().mockReturnValue(task.reject(new Error('network'))),
     });
 
     const result = await updateMeeting(updateCommand({title: 'New title'}), deps);
@@ -708,7 +701,7 @@ describe('updateMeeting', () => {
 
   it('returns conversationSetupFailed when saving the updated conversation fails', async () => {
     const {deps} = createDeps({
-      saveMeetingConversationFromBackend: jest.fn().mockReturnValue(task.reject(new Error('save failed'))),
+      saveMeetingConversationFromBackend: vi.fn().mockReturnValue(task.reject(new Error('save failed'))),
     });
 
     const result = await updateMeeting(updateCommand({title: 'New title'}), deps);
@@ -721,7 +714,7 @@ describe('updateMeeting', () => {
     const alice = createUser('1');
     const bob = createUser('2');
     const {deps, safeRemoveMembers} = createDeps({
-      safeRemoveMembers: jest.fn().mockReturnValue(task.reject(new Error('remove failed'))),
+      safeRemoveMembers: vi.fn().mockReturnValue(task.reject(new Error('remove failed'))),
     });
 
     const result = await updateMeeting(
@@ -742,7 +735,7 @@ describe('updateMeeting', () => {
     const alice = createUser('1');
     const charlie = createUser('3');
     const {deps, safeAddUsers} = createDeps({
-      safeAddUsers: jest.fn().mockReturnValue(task.reject(new Error('add failed'))),
+      safeAddUsers: vi.fn().mockReturnValue(task.reject(new Error('add failed'))),
     });
 
     const result = await updateMeeting(

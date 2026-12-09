@@ -21,24 +21,27 @@ import {useCallback, useRef} from 'react';
 
 import {Maybe, maybe} from 'true-myth';
 
-import {
-  useSharedDriveUploadStatus,
-  type SharedDriveBulkAction,
-  type SharedDriveMoveItem,
-  type SharedDriveMoveStatusKind,
-} from './sharedDriveUploadStatusContext';
+import type {
+  SharedDriveBulkAction,
+  SharedDriveMoveItem,
+  SharedDriveMoveStatus,
+  SharedDriveMoveStatusKind,
+} from './sharedDriveMoveStatus';
+import {useSharedDriveUploadStatus} from './sharedDriveUploadStatusContext';
 
 interface StartedStatus {
   readonly id: string;
   readonly items: readonly SharedDriveMoveItem[];
+  readonly conversationQualifiedId: string;
 }
 
 export interface BulkActionStatusReporter {
-  readonly start: (items: readonly SharedDriveMoveItem[]) => void;
+  readonly start: (items: readonly SharedDriveMoveItem[]) => SharedDriveMoveStatus;
   readonly report: (kind: SharedDriveMoveStatusKind) => void;
   readonly setReviewing: (isReviewing: boolean) => void;
   readonly clear: () => void;
   readonly isProcessing: () => boolean;
+  readonly attachReviewStatus: (status: SharedDriveMoveStatus) => void;
 }
 
 /**
@@ -48,9 +51,10 @@ export interface BulkActionStatusReporter {
  */
 export const useBulkActionStatusReporter = (
   action: SharedDriveBulkAction,
+  conversationQualifiedId: string,
   onReview?: () => void,
 ): BulkActionStatusReporter => {
-  const {updateMoveStatus, createMoveStatusId, clearMoveStatus} = useSharedDriveUploadStatus();
+  const {startMoveStatus, updateMoveStatus, createMoveStatusId, clearMoveStatus} = useSharedDriveUploadStatus();
   const onReviewRef = useRef(onReview);
   onReviewRef.current = onReview;
   const started = useRef<Maybe<StartedStatus>>(Maybe.nothing());
@@ -62,32 +66,48 @@ export const useBulkActionStatusReporter = (
     onReviewRef.current?.();
   }, []);
   const hasReview = onReview !== undefined;
+  const attachReviewStatus = useCallback(
+    (status: SharedDriveMoveStatus): void => {
+      started.current = Maybe.just({
+        id: status.id,
+        items: status.items,
+        conversationQualifiedId: status.conversationQualifiedId,
+      });
+      lastKind.current = Maybe.just(status.kind);
+      updateMoveStatus({...status, onReview: review, isReviewing: false});
+    },
+    [review, updateMoveStatus],
+  );
 
   // Stable so callers can list them as effect dependencies without re-publishing on every render.
   const start = useCallback(
-    (items: readonly SharedDriveMoveItem[]): void => {
-      const current = {id: createMoveStatusId(), items};
+    (items: readonly SharedDriveMoveItem[]): SharedDriveMoveStatus => {
+      const current = {id: createMoveStatusId(), items, conversationQualifiedId};
       started.current = Maybe.just(current);
       lastKind.current = Maybe.just('processing');
       isReviewing.current = false;
-      updateMoveStatus({
+      const status: SharedDriveMoveStatus = {
         id: current.id,
+        conversationQualifiedId: current.conversationQualifiedId,
         action,
         kind: 'processing',
         items,
         destinationPath: '',
         ...(hasReview && {onReview: review}),
-      });
+      };
+      startMoveStatus(status);
+      return status;
     },
-    [action, createMoveStatusId, hasReview, review, updateMoveStatus],
+    [action, conversationQualifiedId, createMoveStatusId, hasReview, review, startMoveStatus],
   );
   const report = useCallback(
     (kind: SharedDriveMoveStatusKind): void => {
       if (maybe.isJust(started.current)) {
-        const {id, items} = started.current.value;
+        const {id, items, conversationQualifiedId: startedConversationQualifiedId} = started.current.value;
         lastKind.current = Maybe.just(kind);
         updateMoveStatus({
           id,
+          conversationQualifiedId: startedConversationQualifiedId,
           action,
           kind,
           items,
@@ -119,5 +139,5 @@ export const useBulkActionStatusReporter = (
     return maybe.isJust(lastKind.current) && lastKind.current.value === 'processing';
   }, []);
 
-  return {start, report, setReviewing, clear, isProcessing};
+  return {start, report, setReviewing, clear, isProcessing, attachReviewStatus};
 };

@@ -18,47 +18,36 @@
  */
 
 import {renderHook, waitFor} from '@testing-library/react';
+import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
-import {CallingRepository} from '../repositories/calling/CallingRepository';
-import {NotificationRepository} from '../repositories/notification/NotificationRepository';
+import '../../../test/runnerFixtures/useAppSoftLock.mocks';
+
+import {CallingRepository} from '../repositories/calling/callingRepository';
+import {NotificationRepository} from '../repositories/notification/notificationRepository';
 
 import {useAppSoftLock} from './useAppSoftLock';
 
-import {E2EIHandler} from '../e2eIdentity';
+import {E2EIHandler} from '../e2eIdentity/e2eIdentityEnrollment';
 import {isFreshMLSSelfClient} from '../e2eIdentity/e2eIdentityVerification';
 
-const isFreshMLSSelfClientMock = isFreshMLSSelfClient as jest.MockedFn<typeof isFreshMLSSelfClient>;
-const E2EIHandlerMock = E2EIHandler as jest.Mocked<typeof E2EIHandler>;
-
-jest.mock('../e2eIdentity/e2eIdentityVerification', () => {
-  return {
-    isFreshMLSSelfClient: jest.fn(),
-  };
-});
-
-jest.mock('../e2eIdentity', () => {
-  return {
-    E2EIHandler: {
-      getInstance: jest.fn(),
-    },
-  };
-});
+const isFreshMLSSelfClientMock = isFreshMLSSelfClient as Mock<typeof isFreshMLSSelfClient>;
+const E2EIHandlerMock = E2EIHandler as unknown as {readonly getInstance: Mock<typeof E2EIHandler.getInstance>};
 
 describe('useAppSoftLock', () => {
-  const callingRepository = {setSoftLock: jest.fn()} as unknown as CallingRepository;
-  const notificationRepository = {setSoftLock: jest.fn()} as unknown as NotificationRepository;
+  const callingRepository = {setSoftLock: vi.fn()} as unknown as CallingRepository;
+  const notificationRepository = {setSoftLock: vi.fn()} as unknown as NotificationRepository;
 
   beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
   });
 
   it('should not do anything if e2ei is not enabled', () => {
     E2EIHandlerMock.getInstance.mockReturnValue({
-      isE2EIEnabled: jest.fn(() => {
+      isE2EIEnabled: vi.fn(() => {
         return false;
       }),
-      on: jest.fn(),
-      off: jest.fn(),
+      on: vi.fn(),
+      off: vi.fn(),
     } as any);
     const {result} = renderHook(() => {
       return useAppSoftLock(callingRepository, notificationRepository);
@@ -70,13 +59,13 @@ describe('useAppSoftLock', () => {
 
   it('should set soft lock to true if the user has used up the entire grace period', async () => {
     E2EIHandlerMock.getInstance.mockReturnValue({
-      isE2EIEnabled: jest.fn(() => {
+      isE2EIEnabled: vi.fn(() => {
         return true;
       }),
-      on: jest.fn((eventName, callback) => {
+      on: vi.fn((eventName, callback) => {
         return callback({status: 'locked'});
       }),
-      off: jest.fn(),
+      off: vi.fn(),
     } as any);
 
     const {result} = renderHook(() => {
@@ -93,13 +82,13 @@ describe('useAppSoftLock', () => {
   it('should set softLock if the device is a fresh new device', async () => {
     isFreshMLSSelfClientMock.mockResolvedValue(true);
     E2EIHandlerMock.getInstance.mockReturnValue({
-      isE2EIEnabled: jest.fn(() => {
+      isE2EIEnabled: vi.fn(() => {
         return true;
       }),
-      on: jest.fn((eventName, callback) => {
+      on: vi.fn((eventName, callback) => {
         return callback({status: 'valid'});
       }),
-      off: jest.fn(),
+      off: vi.fn(),
     } as any);
 
     const {result} = renderHook(() => {

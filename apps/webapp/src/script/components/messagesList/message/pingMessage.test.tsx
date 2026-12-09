@@ -17,11 +17,12 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {render} from '@testing-library/react';
 import ko from 'knockout';
 
 import {PingMessage as PingMessageEntity} from '../../../repositories/entity/message/pingMessage';
-import {ReadReceipt} from '../../../repositories/storage';
+import type {ReadReceipt} from '../../../repositories/storage/record/eventRecord';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {
   createRootContextValueForTest,
@@ -29,6 +30,7 @@ import {
 } from '../../../page/testSupport/rootContextTestSupport';
 
 import {PingMessage} from './pingMessage';
+import {registerTestIdAttributeForEachTest} from '../../../util/test/registerTestIdAttributeForEachTest';
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
@@ -49,6 +51,8 @@ const createPingMessage = (partialPingMessage: Partial<PingMessageEntity>): Ping
   return callMessage as PingMessageEntity;
 };
 
+registerTestIdAttributeForEachTest({afterEach, beforeEach, testIdAttribute: 'data-uie-name'});
+
 describe('PingMessage', () => {
   it('shows sender name and caption', async () => {
     const caption = 'caption';
@@ -58,7 +62,7 @@ describe('PingMessage', () => {
       isMessageFocused: true,
       is1to1Conversation: false,
       isLastDeliveredMessage: false,
-      onClickDetails: jest.fn(),
+      onClickDetails: vi.fn(),
       message: createPingMessage({
         caption: ko.pureComputed(() => {
           return 'caption';

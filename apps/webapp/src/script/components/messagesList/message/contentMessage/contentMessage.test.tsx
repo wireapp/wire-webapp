@@ -18,13 +18,17 @@
  */
 
 import {render, waitFor} from '@testing-library/react';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import ko from 'knockout';
 
-import {Conversation} from '../../../../repositories/entity/Conversation';
+import {Conversation} from '../../../../repositories/entity/conversation';
 import {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
+import {FileAsset as MessageFileAsset} from '../../../../repositories/entity/message/fileAsset';
+import {AssetRemoteData} from '../../../../repositories/assets/assetRemoteData';
+import {AssetTransferState} from '../../../../repositories/assets/assetTransferState';
 import {LinkPreview} from '../../../../repositories/entity/message/linkPreview';
 import {Text} from '../../../../repositories/entity/message/text';
-import {User} from '../../../../repositories/entity/User';
+import {User} from '../../../../repositories/entity/user/user';
 import {QuoteEntity} from '../../../../message/quoteEntity';
 import {
   createRootContextValueForTest,
@@ -41,6 +45,8 @@ const rootProviderWrapper = createRootProviderWrapperForTest(
 );
 
 describe('message', () => {
+  afterEach(vi.restoreAllMocks);
+
   let defaultParams: ContentMessageProps;
   const textValue = 'hello';
 
@@ -48,33 +54,33 @@ describe('message', () => {
     const message = new ContentMessage(undefined, translateForTest);
     message.user(new User(createUuid(), '', translateForTest));
     const textAsset = new Text('', textValue);
-    spyOn(textAsset, 'render').and.returnValue(`<span>${textValue}</span>`);
+    vi.spyOn(textAsset, 'render').mockReturnValue(`<span>${textValue}</span>`);
     message.assets.push(textAsset);
 
     defaultParams = {
       contextMenu: {entries: ko.observable([])},
       conversation: new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest),
-      findMessage: jest.fn(),
+      findMessage: vi.fn(),
       isFocused: true,
       isLastDeliveredMessage: false,
       hideHeader: false,
       message,
-      onClickAvatar: jest.fn(),
-      onClickButton: jest.fn(),
-      onClickCancelRequest: jest.fn(),
-      onClickImage: jest.fn(),
-      onClickInvitePeople: jest.fn(),
-      onClickMessage: jest.fn(),
-      onClickParticipants: jest.fn(),
-      onClickReaction: jest.fn(),
-      onClickReactionDetails: jest.fn(),
-      onClickDetails: jest.fn(),
-      onClickTimestamp: jest.fn(),
-      onRetry: jest.fn(),
+      onClickAvatar: vi.fn(),
+      onClickButton: vi.fn(),
+      onClickCancelRequest: vi.fn(),
+      onClickImage: vi.fn(),
+      onClickInvitePeople: vi.fn(),
+      onClickMessage: vi.fn(),
+      onClickParticipants: vi.fn(),
+      onClickReaction: vi.fn(),
+      onClickReactionDetails: vi.fn(),
+      onClickDetails: vi.fn(),
+      onClickTimestamp: vi.fn(),
+      onRetry: vi.fn(),
       selfId: {domain: '', id: createUuid()},
       isMsgElementsFocusable: true,
       isFileShareRestricted: false,
-      loadUsersByIdsFromDb: jest.fn().mockResolvedValue([]),
+      loadUsersByIdsFromDb: vi.fn().mockResolvedValue([]),
     };
   });
 
@@ -91,11 +97,54 @@ describe('message', () => {
     expect(getByText(linkPreview.title)).not.toBe(null);
   });
 
+  it('renders a quoted PDF as a compact file row when a preview is available', async () => {
+    const quotedMessage = new ContentMessage(createUuid(), translateForTest);
+    quotedMessage.user(new User(createUuid(), '', translateForTest));
+    const pdf = new MessageFileAsset();
+    pdf.file_name = 'report.pdf';
+    pdf.file_size = 1024;
+    pdf.file_type = 'application/pdf';
+    pdf.status(AssetTransferState.UPLOADED);
+    pdf.preview_resource(
+      new AssetRemoteData({
+        assetKey: 'preview',
+        assetDomain: 'wire.test',
+        otrKey: new Uint8Array(32),
+        sha256: new Uint8Array(32),
+      }),
+    );
+    quotedMessage.assets.push(pdf);
+    const message = new ContentMessage(undefined, translateForTest);
+    message.user(new User(createUuid(), '', translateForTest));
+    message.quote(new QuoteEntity({messageId: quotedMessage.id, userId: ''}));
+    const findMessage = (): Promise<ContentMessage> => {
+      return Promise.resolve(quotedMessage);
+    };
+    const wrapper = createRootProviderWrapperForTest(
+      createRootContextValueForTest({
+        translate: translateForTest,
+        isFeatureToggleEnabled: () => {
+          return true;
+        },
+      }),
+    );
+
+    const {findByText, container} = render(
+      <ContentMessageComponent {...defaultParams} message={message} findMessage={findMessage} />,
+      {wrapper},
+    );
+
+    expect(await findByText('report')).toBeInTheDocument();
+    const fileCard = container.querySelector('.message-quote .file-asset');
+    expect(fileCard).toBeInTheDocument();
+    expect(getComputedStyle(fileCard as HTMLElement).maxWidth).not.toBe('500px');
+  });
+
   it('displays a quoted message', async () => {
     const quotedMessage = new ContentMessage(createUuid(), translateForTest);
     const quoteText = 'I am a quote';
     const quoteAsset = new Text('', textValue);
-    spyOn(quoteAsset, 'render').and.returnValue(`<span>${quoteText}</span>`);
+    vi.spyOn(quoteAsset, 'render').mockReturnValue(`<span>${quoteText}</span>`);
     quotedMessage.assets.push(quoteAsset);
     const findMessage = (): Promise<ContentMessage> => {
       return Promise.resolve(quotedMessage);

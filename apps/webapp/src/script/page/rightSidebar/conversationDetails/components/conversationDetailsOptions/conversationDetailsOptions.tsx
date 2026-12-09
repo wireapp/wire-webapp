@@ -21,6 +21,7 @@ import {type ReactElement} from 'react';
 
 import {isNonEmptyString, isNullOrUndefined, isUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
+import {Maybe} from 'true-myth';
 
 import {ConversationDetailsOption} from './conversationDetailsOption';
 
@@ -30,15 +31,17 @@ import {
   CELLS_SELF_USER_DRIVE_ROLE,
   getSelfUserDriveRole,
 } from '../../../../../components/conversation/conversationCells/common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
+import {getConversationDriveRestriction} from '../../../../../components/conversation/getConversationDriveRestriction';
 import * as Icon from '../../../../../components/icon';
-import {PanelActions} from '../../../../../components/panel/panelActions';
-import {ReceiptModeToggle} from '../../../../../components/toggle/ReceiptModeToggle';
-import {ConversationRepository} from '../../../../../repositories/conversation/ConversationRepository';
-import {ConversationRoleRepository} from '../../../../../repositories/conversation/ConversationRoleRepository';
-import {supportsReadReceipts} from '../../../../../repositories/conversation/ConversationSelectors';
-import {Conversation} from '../../../../../repositories/entity/Conversation';
-import {User} from '../../../../../repositories/entity/User';
-import {TeamState} from '../../../../../repositories/team/TeamState';
+import {PanelActions} from '../../../../../components/panel/panelActions/panelActions';
+import {ReceiptModeToggle} from '../../../../../components/toggle/receiptModeToggle';
+import {driveOffboardingFeatureToggleName} from '../../../../../featureToggles/startupFeatureToggleNames';
+import {ConversationRepository} from '../../../../../repositories/conversation/conversationRepository';
+import {ConversationRoleRepository} from '../../../../../repositories/conversation/conversationRoleRepository';
+import {supportsReadReceipts} from '../../../../../repositories/conversation/conversationSelectors';
+import {Conversation} from '../../../../../repositories/entity/conversation';
+import {User} from '../../../../../repositories/entity/user/user';
+import {TeamState} from '../../../../../repositories/team/teamState';
 import {CollectionIcon} from '../../../../../uiKit/dataDisplay/icon/collectionIcon';
 import {HideIcon} from '../../../../../uiKit/dataDisplay/icon/hideIcon';
 import {HistoryIcon} from '../../../../../uiKit/dataDisplay/icon/historyIcon';
@@ -47,12 +50,12 @@ import {UnlockedIcon} from '../../../../../uiKit/dataDisplay/icon/unlockedIcon';
 import {useKoSubscribableChildren} from '../../../../../util/componentUtil';
 import {replaceReactComponents} from '../../../../../util/localizerUtil/reactLocalizerUtil';
 import {useChannelsFeatureFlag} from '../../../../../util/useChannelsFeatureFlag';
-import {ActionsViewModel} from '../../../../../view_model/ActionsViewModel';
+import {ActionsViewModel} from '../../../../../viewModel/actionsViewModel';
 import {WebAppEvents} from '../../../../../webAppEvents';
 import {useApplicationContext} from '../../../../rootProvider';
 import {PanelEntity, PanelState} from '../../../rightSidebar';
 import {getConversationActions} from '../../utils/getConversationActions';
-import {ConversationDetailsBottomActions} from '../conversationDetailsBottomActions';
+import {ConversationDetailsBottomActions} from '../conversationDetailsBottomActions/conversationDetailsBottomActions';
 
 interface ConversationDetailsOptionsProps {
   actionsViewModel: ActionsViewModel;
@@ -121,7 +124,7 @@ function ConversationDetailsOptionsContent({
   firstParticipant,
   isParticipantBlocked,
 }: ConversationDetailsOptionsContentProps): ReactElement {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, isFeatureToggleEnabled, translate} = useApplicationContext();
   const {isMutable, receiptMode, is1to1, isRequest, isSelfUserRemoved, isChannel, isGroupOrChannel, cellsState} =
     useKoSubscribableChildren(activeConversation, [
       'isMutable',
@@ -133,7 +136,8 @@ function ConversationDetailsOptionsContent({
       'isGroupOrChannel',
       'cellsState',
     ]);
-  const {isSelfDeletingMessagesEnabled, isTeam} = useKoSubscribableChildren(teamState, [
+  const {isCellsEnabled, isSelfDeletingMessagesEnabled, isTeam} = useKoSubscribableChildren(teamState, [
+    'isCellsEnabled',
     'isSelfDeletingMessagesEnabled',
     'isTeam',
   ]);
@@ -154,12 +158,25 @@ function ConversationDetailsOptionsContent({
     isTeam,
     isParticipantBlocked,
     translate,
+    fireAndForgetInvoker,
   });
 
   const isActiveGroupParticipant = isGroupOrChannel && !isSelfUserRemoved;
   const isTeamConversation = isNonEmptyString(teamId);
   const isCellsConversation = isNonEmptyString(cellsState) && cellsState !== CONVERSATION_CELLS_STATE.DISABLED;
-  const selfUserDriveRole = getSelfUserDriveRole({conversationTeamId: teamId, selfUserTeamId: selfUser.teamId});
+  const selfUserDriveRole = getSelfUserDriveRole({
+    conversationTeamId: teamId,
+    selfUserTeamId: selfUser.teamId,
+  });
+  const driveRestriction = getConversationDriveRestriction({
+    conversationTeamId: Maybe.of(teamId),
+    selfUserTeamId: Maybe.of(selfUser.teamId),
+    selfUserDriveRole,
+    cellsState,
+    isCellsEnabled: isCellsConversation,
+    isCellsEnabledForTeam: isCellsEnabled,
+    isDriveOffboardingFeatureEnabled: isFeatureToggleEnabled(driveOffboardingFeatureToggleName),
+  });
   const showOptionGuests = isActiveGroupParticipant && isTeamConversation;
   const showOptionNotificationsGroup = isMutable && isGroupOrChannel;
   const showOptionTimedMessages = isActiveGroupParticipant && isSelfDeletingMessagesEnabled;
@@ -215,7 +232,7 @@ function ConversationDetailsOptionsContent({
 
   const getSharedDriveStatusTranslationKey = ():
     'cells.sharedDriveAccess.editorAccess' | 'cells.sharedDriveAccess.viewerAccess' => {
-    return selfUserDriveRole === CELLS_SELF_USER_DRIVE_ROLE.EDITOR
+    return driveRestriction !== 'offboarding' && selfUserDriveRole === CELLS_SELF_USER_DRIVE_ROLE.EDITOR
       ? 'cells.sharedDriveAccess.editorAccess'
       : 'cells.sharedDriveAccess.viewerAccess';
   };

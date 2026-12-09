@@ -17,29 +17,45 @@
  *
  */
 
-import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react';
+import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+import {ReadableStream as NodeReadableStream} from 'node:stream/web';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+
+import {act, cleanup, fireEvent, render, screen, waitFor, within} from '@testing-library/react';
 import type {ReactElement} from 'react';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import userEvent from '@testing-library/user-event';
 import {noop} from 'noop-esm';
 
 import {BackendError} from '../../../../apiClient/http/backendError';
-import {StatusCode} from '../../../../apiClient/http';
+import {StatusCodes as StatusCode} from 'http-status-codes';
 import {ThemeProvider, themes, THEME_ID} from '../../../../uiKit/identity/theme/theme';
-import {PrimaryModalComponent} from '../../../Modals/PrimaryModal/PrimaryModal';
-import {JobsTaskStatus} from 'cells-sdk-ts';
+import {PrimaryModalComponent} from '../../../modals/primaryModal/primaryModal';
+import {JobsTaskStatus, RestActionStatus} from 'cells-sdk-ts';
 import {Maybe} from 'true-myth';
 import {CellsRepository} from '../../../../repositories/cells/cellsRepository';
-import type {Conversation} from '../../../../repositories/entity/Conversation';
+import type {Conversation} from '../../../../repositories/entity/conversation';
+import * as utilities from '../../../../util/util';
+
 import {
   createExecutingFireAndForgetInvokerForTest,
+  expectFireAndForgetInvokerErrorsForTest,
+} from '../../../../commons/util/testUtils';
+import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
+  requireValueForTest,
 } from '../../../../page/testSupport/rootContextTestSupport';
-import {driveBulkRestoreFeatureToggleName} from '../../../../featureToggles/startupFeatureToggleNames';
+import {
+  driveBulkDownloadFeatureToggleName,
+  driveBulkRestoreFeatureToggleName,
+  previewDefaultEnabledStartupFeatureToggleNames,
+} from '../../../../featureToggles/startupFeatureToggleNames';
 import {CellNode, CellNodeType} from '../../../../types/cellNode';
 import type {Translate} from '../../../../util/localizerUtil/translationTypes';
 import {translateForTest} from '../../../../util/test/translateForTest';
+import {CellsEmptyBinAction} from '../cellsHeader/cellsEmptyBinAction/cellsEmptyBinAction';
+import {styleBreakpoint} from '../common/styleBreakpoint/styleBreakpoint';
 import type {SharedDriveUploadController} from '../sharedDriveUploadController';
 import {SharedDriveUploadStatusProvider} from '../sharedDriveUploadStatusContext';
 import {SharedDriveUploadStatusPopupHost} from '../sharedDriveUploadStatusPopupHost';
@@ -51,6 +67,51 @@ import {
   CellsSelfUserDriveRoleProvider,
   CellsSelfUserDriveRole,
 } from '../common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
+
+const originalReadableStreamDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'ReadableStream');
+
+type ResponsiveMediaRuleForTest = {
+  readonly mediaRule: CSSMediaRule;
+  readonly originalMediaText: string;
+};
+
+const responsiveMediaRulesChangedForTest: ResponsiveMediaRuleForTest[] = [];
+
+function cleanupCellsTableAfterEachTest(): void {
+  cleanup();
+  for (const {mediaRule, originalMediaText} of responsiveMediaRulesChangedForTest.reverse()) {
+    mediaRule.media.mediaText = originalMediaText;
+  }
+  responsiveMediaRulesChangedForTest.length = 0;
+}
+
+function configureCellsTableDesktopMediaQueriesForTest(): void {
+  for (const styleSheet of Array.from(document.styleSheets)) {
+    for (const cssRule of Array.from(styleSheet.cssRules)) {
+      if (!(cssRule instanceof CSSMediaRule)) {
+        continue;
+      }
+
+      const originalMediaText = cssRule.media.mediaText;
+      const isCellsTableNarrowLayoutQuery = originalMediaText.includes(`max-width: ${styleBreakpoint}px`);
+      const isCellsTableWideLayoutQuery = originalMediaText.includes(`min-width: ${styleBreakpoint}px`);
+
+      if (isCellsTableNarrowLayoutQuery || isCellsTableWideLayoutQuery) {
+        responsiveMediaRulesChangedForTest.push({mediaRule: cssRule, originalMediaText});
+        cssRule.media.mediaText = isCellsTableNarrowLayoutQuery ? 'not all' : 'all';
+      }
+    }
+  }
+}
+
+const createArchiveStream = (): ReadableStream<Uint8Array> => {
+  return new NodeReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new Uint8Array([0x50, 0x4b, 0x03, 0x04]));
+      controller.close();
+    },
+  }) as unknown as ReadableStream<Uint8Array>;
+};
 
 const translateSelectionForTest: Translate = (key, substitutions) => {
   if (key === 'cells.selection.selectedCount') {
@@ -67,6 +128,24 @@ const translateSelectionForTest: Translate = (key, substitutions) => {
   }
   if (key === 'cells.selection.move') {
     return 'Move';
+  }
+  if (key === 'cells.bulkDownload.button') {
+    return 'Download';
+  }
+  if (key === 'cells.bulkDownload.starting') {
+    return 'Preparing archive…';
+  }
+  if (key === 'cells.bulkDownload.progress') {
+    return `Downloading archive · ${substitutions?.bytes} received`;
+  }
+  if (key === 'cells.bulkDownload.failed') {
+    return 'Could not download the selected items. Select Download to try again.';
+  }
+  if (key === 'cells.bulkDownload.unavailable.forbidden') {
+    return 'You do not have permission to download every selected item.';
+  }
+  if (key === 'cells.bulkDownload.unavailable.selection-unavailable') {
+    return 'Some selected items are not available here. Refresh Shared Drive and select them again.';
   }
   if (key === 'cells.options.deletePermanently') {
     return 'Delete permanently';
@@ -171,7 +250,7 @@ const translateSelectionForTest: Translate = (key, substitutions) => {
     return `to ${substitutions?.destination}`;
   }
   if (key === 'cells.bulkMove.outcomeUnresolved') {
-    return 'Move status is unresolved. Verify the Drive before trying again.';
+    return 'Unable to verify the move status. Refresh Shared Drive';
   }
   if (key === 'cells.bulkMove.requestFailed') {
     return 'The move request failed. Some items may have moved. Refresh Drive to check item locations before trying again.';
@@ -276,19 +355,23 @@ const createDataTransfer = (files: readonly File[]): DataTransfer => {
 
 const renderCellsTable = ({
   folderPath = 'conversation-id@example.com/Marketing/images',
-  onDropFilesToFolder = jest.fn(),
-  onDropReadError = jest.fn(),
-  onFolderDropTargetChange = jest.fn(),
+  onDropFilesToFolder = vi.fn(),
+  onDropReadError = vi.fn(),
+  onFolderDropTargetChange = vi.fn(),
   folderDropResetKey,
   selectionEnabled = true,
   selectionScopeKey = 'conversation:/files',
+  resetStatusOnScopeChange = false,
   isBulkRestoreEnabled = true,
+  isBulkDownloadEnabled = previewDefaultEnabledStartupFeatureToggleNames.includes(driveBulkDownloadFeatureToggleName),
   cellsRepository = {} as CellsRepository,
   initialNodes,
   selfUserDriveRole = CELLS_SELF_USER_DRIVE_ROLE.EDITOR,
-  onRefresh = jest.fn(),
-  onRefreshAndReportSuccess = jest.fn().mockResolvedValue(true),
-  onRefreshAfterBulkMoveToBinOutcome = jest.fn().mockResolvedValue(true),
+  onRefresh = vi.fn(),
+  onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true),
+  onRefreshAfterBulkMoveToBinOutcome = vi.fn().mockResolvedValue(true),
+  onRefreshAfterEmptyBinOutcome = vi.fn().mockResolvedValue(true),
+  fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest(),
   clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n}),
   random = () => {
     return 0.5;
@@ -303,12 +386,16 @@ const renderCellsTable = ({
   readonly folderDropResetKey?: number;
   readonly selectionEnabled?: boolean;
   readonly selectionScopeKey?: string;
+  readonly resetStatusOnScopeChange?: boolean;
   readonly isBulkRestoreEnabled?: boolean;
+  readonly isBulkDownloadEnabled?: boolean;
   readonly cellsRepository?: CellsRepository;
   readonly initialNodes?: CellNode[];
   readonly onRefresh?: () => void;
   readonly onRefreshAndReportSuccess?: () => Promise<boolean>;
   readonly onRefreshAfterBulkMoveToBinOutcome?: () => Promise<boolean>;
+  readonly onRefreshAfterEmptyBinOutcome?: () => Promise<boolean>;
+  readonly fireAndForgetInvoker?: FireAndForgetInvoker;
   readonly selfUserDriveRole?: CellsSelfUserDriveRole;
   readonly clock?: ReturnType<typeof createDeterministicClock>;
   readonly random?: () => number;
@@ -324,14 +411,19 @@ const renderCellsTable = ({
   rerenderWithResetKey: (resetKey: number) => void;
   rerenderWithSelectionScope: (scopeKey: string, isSelectionEnabled?: boolean) => void;
   rerenderWithNodes: (nodes: CellNode[]) => void;
+  hideTable: () => void;
+  showTable: () => void;
 } => {
   const wrapper = createRootProviderWrapperForTest(
     createRootContextValueForTest({
       translate: translateSelectionForTest,
-      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+      fireAndForgetInvoker,
       clock,
       isFeatureToggleEnabled: featureToggleName => {
-        return isBulkRestoreEnabled && featureToggleName === driveBulkRestoreFeatureToggleName;
+        return (
+          (isBulkRestoreEnabled && featureToggleName === driveBulkRestoreFeatureToggleName) ||
+          (isBulkDownloadEnabled && featureToggleName === driveBulkDownloadFeatureToggleName)
+        );
       },
     }),
   );
@@ -349,35 +441,52 @@ const renderCellsTable = ({
     scopeKey = selectionScopeKey,
     isSelectionEnabled = selectionEnabled,
     nodes = initialNodes ?? [folder, file],
+    isTableVisible = true,
   ): ReactElement => {
     return (
       <ThemeProvider theme={themes[themeId]}>
-        <SharedDriveUploadStatusProvider>
+        <SharedDriveUploadStatusProvider
+          resetOnScopeChange={resetStatusOnScopeChange ? Maybe.just(scopeKey) : Maybe.nothing()}
+        >
           <CellsSelfUserDriveRoleProvider selfUserDriveRole={selfUserDriveRole}>
-            <CellsTable
-              nodes={nodes}
-              isNodesLoading={false}
-              cellsRepository={cellsRepository}
-              conversation={{} as Conversation}
-              conversationQualifiedId={conversationQualifiedId}
-              conversationName="Conversation"
-              onRefresh={onRefresh}
-              onRefreshAndReportSuccess={onRefreshAndReportSuccess}
-              onRefreshAfterBulkMoveToBinOutcome={onRefreshAfterBulkMoveToBinOutcome}
-              onFolderDropTargetChange={onFolderDropTargetChange}
-              onDropFilesToFolder={onDropFilesToFolder}
-              onDropReadError={onDropReadError}
-              folderDropResetKey={resetKey}
-              getDirectionFor={() => {
-                return undefined;
-              }}
-              isSortingEnabled
-              onToggleSort={jest.fn()}
-              selectionEnabled={isSelectionEnabled}
-              selectionScopeKey={scopeKey}
-              selectionBarAnchor={selectionBarAnchor}
-              random={random}
-            />
+            {scopeKey === 'conversation:/bin' && (
+              <CellsEmptyBinAction
+                cellsRepository={cellsRepository}
+                conversationQualifiedId={conversationQualifiedId}
+                getCurrentCellsPath={() => {
+                  return 'recycle_bin';
+                }}
+                onRefreshAfterEmptyBinOutcome={onRefreshAfterEmptyBinOutcome}
+                onEmptyBinSubmitted={vi.fn()}
+                onInProgressChange={vi.fn()}
+              />
+            )}
+            {isTableVisible && (
+              <CellsTable
+                nodes={nodes}
+                isNodesLoading={false}
+                cellsRepository={cellsRepository}
+                conversation={{} as Conversation}
+                conversationQualifiedId={conversationQualifiedId}
+                conversationName="Conversation"
+                onRefresh={onRefresh}
+                onRefreshAndReportSuccess={onRefreshAndReportSuccess}
+                onRefreshAfterBulkMoveToBinOutcome={onRefreshAfterBulkMoveToBinOutcome}
+                onFolderDropTargetChange={onFolderDropTargetChange}
+                onDropFilesToFolder={onDropFilesToFolder}
+                onDropReadError={onDropReadError}
+                folderDropResetKey={resetKey}
+                getDirectionFor={() => {
+                  return undefined;
+                }}
+                isSortingEnabled
+                onToggleSort={vi.fn()}
+                selectionEnabled={isSelectionEnabled}
+                selectionScopeKey={scopeKey}
+                selectionBarAnchor={selectionBarAnchor}
+                random={random}
+              />
+            )}
           </CellsSelfUserDriveRoleProvider>
           <SharedDriveUploadStatusPopupHost
             controller={uploadStatusController}
@@ -385,13 +494,14 @@ const renderCellsTable = ({
             isEnabled
             isFileTabActive
           />
-          <PrimaryModalComponent translate={translateSelectionForTest} />
+          <PrimaryModalComponent translate={translateSelectionForTest} fireAndForgetInvoker={fireAndForgetInvoker} />
         </SharedDriveUploadStatusProvider>
       </ThemeProvider>
     );
   };
 
   const {rerender, unmount} = render(renderTable(), {wrapper});
+  configureCellsTableDesktopMediaQueriesForTest();
 
   return {
     file,
@@ -400,19 +510,259 @@ const renderCellsTable = ({
     onDropReadError,
     onFolderDropTargetChange,
     unmount,
+    hideTable: () => {
+      rerender(
+        renderTable(folderDropResetKey, selectionScopeKey, selectionEnabled, initialNodes ?? [folder, file], false),
+      );
+      configureCellsTableDesktopMediaQueriesForTest();
+    },
+    showTable: () => {
+      rerender(renderTable());
+      configureCellsTableDesktopMediaQueriesForTest();
+    },
     rerenderWithResetKey: (resetKey: number) => {
-      return rerender(renderTable(resetKey));
+      rerender(renderTable(resetKey));
+      configureCellsTableDesktopMediaQueriesForTest();
     },
     rerenderWithSelectionScope: (scopeKey: string, isSelectionEnabled = selectionEnabled) => {
-      return rerender(renderTable(folderDropResetKey, scopeKey, isSelectionEnabled));
+      rerender(renderTable(folderDropResetKey, scopeKey, isSelectionEnabled));
+      configureCellsTableDesktopMediaQueriesForTest();
     },
     rerenderWithNodes: (nodes: CellNode[]) => {
-      return rerender(renderTable(folderDropResetKey, selectionScopeKey, selectionEnabled, nodes));
+      rerender(renderTable(folderDropResetKey, selectionScopeKey, selectionEnabled, nodes));
+      configureCellsTableDesktopMediaQueriesForTest();
     },
   };
 };
 
 describe('CellsTable selection', () => {
+  afterEach(cleanupCellsTableAfterEachTest);
+
+  beforeAll(() => {
+    Object.defineProperty(globalThis, 'ReadableStream', {
+      configurable: true,
+      writable: true,
+      value: NodeReadableStream,
+    });
+  });
+
+  afterAll(() => {
+    if (originalReadableStreamDescriptor === undefined) {
+      Reflect.deleteProperty(globalThis, 'ReadableStream');
+      return;
+    }
+    Object.defineProperty(globalThis, 'ReadableStream', originalReadableStreamDescriptor);
+  });
+
+  it.each([true, false])('only offers Download when its feature flag is ON: %s', async isBulkDownloadEnabled => {
+    const user = userEvent.setup();
+    renderCellsTable({isBulkDownloadEnabled});
+    await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+    if (isBulkDownloadEnabled) {
+      expect(screen.getByRole('button', {name: 'Download'})).toBeEnabled();
+    } else {
+      expect(screen.queryByRole('button', {name: 'Download'})).not.toBeInTheDocument();
+    }
+  });
+
+  it('downloads selected files and folders without keeping a completion message', async () => {
+    const originalHash = window.location.hash;
+    window.location.hash = '#/conversation/conversation-id@example.com/files/team/Shared%20Drive/Reports';
+    const user = userEvent.setup();
+    const downloadSelectionArchive = vi.fn().mockImplementation(async () => {
+      return createArchiveStream();
+    });
+    const downloadBlob = vi.spyOn(utilities, 'downloadBlob').mockReturnValue(0);
+    const cellsRepository = {downloadSelectionArchive} as unknown as CellsRepository;
+    const nodes = [
+      createNode({
+        id: 'folder-id',
+        name: 'Folder',
+        path: 'team/Shared Drive/Reports/Folder',
+        type: CellNodeType.FOLDER,
+      }),
+      createNode({
+        id: 'file-id',
+        name: 'Report.pdf',
+        path: 'team/Shared Drive/Reports/Report.pdf',
+        type: CellNodeType.FILE,
+      }),
+    ];
+
+    try {
+      renderCellsTable({cellsRepository, initialNodes: nodes});
+      await user.click(screen.getByRole('checkbox', {name: 'Select Folder'}));
+      await user.click(screen.getByRole('checkbox', {name: 'Select Report.pdf'}));
+      await user.click(screen.getByRole('button', {name: 'Download'}));
+
+      await waitFor(() => {
+        expect(downloadSelectionArchive).toHaveBeenCalledWith({
+          paths: ['team/Shared Drive/Reports/Folder', 'team/Shared Drive/Reports/Report.pdf'],
+          archiveParentPath: 'team/Shared Drive/Reports',
+          abortController: expect.any(AbortController),
+        });
+      });
+      await waitFor(() => {
+        expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'bulk-download.zip', 'application/zip');
+      });
+      expect(screen.getByRole('button', {name: 'Download'})).toBeEnabled();
+      expect(screen.getAllByRole('status')).toHaveLength(1);
+      expect(screen.getByRole('status')).toHaveTextContent('2 selected');
+    } finally {
+      downloadBlob.mockRestore();
+      window.location.hash = originalHash;
+    }
+  });
+
+  it('explains and blocks download when one selected item is not permitted', async () => {
+    const user = userEvent.setup();
+    const downloadSelectionArchive = vi.fn().mockResolvedValue(createArchiveStream());
+    const nodes = [
+      createNode({id: 'allowed-file', name: 'Allowed.txt', type: CellNodeType.FILE}),
+      createNode({
+        id: 'denied-folder',
+        name: 'Restricted folder',
+        type: CellNodeType.FOLDER,
+        selfUserDriveRole: CELLS_SELF_USER_DRIVE_ROLE.VIEWER,
+      }),
+    ];
+    renderCellsTable({
+      cellsRepository: {downloadSelectionArchive} as unknown as CellsRepository,
+      initialNodes: nodes,
+    });
+
+    await user.click(screen.getByRole('checkbox', {name: 'Select Allowed.txt'}));
+    await user.click(screen.getByRole('checkbox', {name: 'Select Restricted folder'}));
+
+    expect(screen.getByText('You do not have permission to download every selected item.')).toBeInTheDocument();
+    expect(screen.getByRole('button', {name: 'Download'})).toBeDisabled();
+    expect(downloadSelectionArchive).not.toHaveBeenCalled();
+  });
+
+  it('reports byte progress and blocks another start until the archive is prepared', async () => {
+    const originalHash = window.location.hash;
+    window.location.hash = '#/conversation/conversation-id@example.com/files/team/Shared%20Drive';
+    const user = userEvent.setup();
+    let closeSource: (() => void) | undefined;
+    const stream = new NodeReadableStream<Uint8Array>(
+      {
+        start(controller) {
+          controller.enqueue(new Uint8Array([1, 2]));
+          closeSource = () => {
+            return controller.close();
+          };
+        },
+      },
+      {highWaterMark: 0},
+    ) as unknown as ReadableStream<Uint8Array>;
+    const downloadSelectionArchive = vi.fn().mockResolvedValue(stream);
+    const downloadBlob = vi.spyOn(utilities, 'downloadBlob').mockReturnValue(0);
+
+    try {
+      renderCellsTable({cellsRepository: {downloadSelectionArchive} as unknown as CellsRepository});
+      await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+      await user.click(screen.getByRole('button', {name: 'Download'}));
+
+      expect(await screen.findByText('Downloading archive · 2 B received')).toBeInTheDocument();
+      expect(screen.getByRole('button', {name: 'Download'})).toBeDisabled();
+      closeSource?.();
+      await waitFor(() => {
+        expect(downloadBlob).toHaveBeenCalledTimes(1);
+      });
+      expect(screen.queryByText('Downloading archive · 2 B received')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', {name: 'Download'})).toBeEnabled();
+      expect(downloadSelectionArchive).toHaveBeenCalledTimes(1);
+    } finally {
+      downloadBlob.mockRestore();
+      window.location.hash = originalHash;
+    }
+  });
+
+  it('ignores duplicate starts and aborts the active request when the table unmounts', async () => {
+    const originalHash = window.location.hash;
+    window.location.hash = '#/conversation/conversation-id@example.com/files/team/Shared%20Drive';
+    const user = userEvent.setup();
+    let resolveArchive: ((stream: ReadableStream<Uint8Array>) => void) | undefined;
+    const downloadSelectionArchive = vi.fn((_: Parameters<CellsRepository['downloadSelectionArchive']>[0]) => {
+      return new Promise<ReadableStream<Uint8Array>>(resolve => {
+        resolveArchive = resolve;
+      });
+    });
+    const downloadBlob = vi.spyOn(utilities, 'downloadBlob').mockReturnValue(0);
+    const table = renderCellsTable({cellsRepository: {downloadSelectionArchive} as unknown as CellsRepository});
+
+    try {
+      await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+      const downloadButton = screen.getByRole('button', {name: 'Download'});
+      await act(async () => {
+        fireEvent.click(downloadButton);
+        fireEvent.click(downloadButton);
+        await Promise.resolve();
+      });
+      await waitFor(() => {
+        expect(downloadSelectionArchive).toHaveBeenCalledTimes(1);
+      });
+      expect(
+        screen.queryByText('Could not download the selected items. Select Download to try again.'),
+      ).not.toBeInTheDocument();
+      const {abortController} = downloadSelectionArchive.mock.calls[0][0];
+
+      table.unmount();
+      expect(abortController?.signal.aborted).toBe(true);
+      await act(async () => {
+        resolveArchive?.(createArchiveStream());
+        await Promise.resolve();
+      });
+      expect(downloadBlob).not.toHaveBeenCalled();
+    } finally {
+      downloadBlob.mockRestore();
+      window.location.hash = originalHash;
+    }
+  });
+
+  it('shows a failure and keeps the selection available for an explicit retry', async () => {
+    const originalHash = window.location.hash;
+    window.location.hash = '#/conversation/conversation-id@example.com/files/team/Shared%20Drive';
+    const user = userEvent.setup();
+    const downloadSelectionArchive = vi.fn().mockRejectedValue(new Error('connection failed'));
+    renderCellsTable({cellsRepository: {downloadSelectionArchive} as unknown as CellsRepository});
+
+    await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+    try {
+      await user.click(screen.getByRole('button', {name: 'Download'}));
+
+      expect(
+        await screen.findByText('Could not download the selected items. Select Download to try again.'),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', {name: 'Download'})).toBeEnabled();
+      expect(downloadSelectionArchive).toHaveBeenCalledTimes(1);
+    } finally {
+      window.location.hash = originalHash;
+    }
+  });
+
+  it('does not offer bulk download in the Bin or search selection contexts', async () => {
+    const originalHash = window.location.hash;
+    const user = userEvent.setup();
+
+    try {
+      window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
+      const binTable = renderCellsTable({
+        selectionScopeKey: 'conversation:/bin',
+        initialNodes: [createNode({id: 'bin-file'})],
+      });
+      await user.click(screen.getByRole('checkbox', {name: 'Select Node name'}));
+      expect(screen.queryByRole('button', {name: 'Download'})).not.toBeInTheDocument();
+
+      binTable.unmount();
+      window.location.hash = '#/conversation/conversation-id@example.com/files/team/Shared%20Drive/search';
+      renderCellsTable({selectionEnabled: false});
+      expect(screen.queryByRole('button', {name: 'Download'})).not.toBeInTheDocument();
+    } finally {
+      window.location.hash = originalHash;
+    }
+  });
+
   it('hides page and row selection for a viewer', () => {
     renderCellsTable({selfUserDriveRole: CELLS_SELF_USER_DRIVE_ROLE.VIEWER});
 
@@ -426,8 +776,11 @@ describe('CellsTable selection', () => {
   it.each([THEME_ID.LIGHT, THEME_ID.DARK])('aligns page and row selection checkboxes in the %s theme', themeId => {
     renderCellsTable({themeId});
 
-    const selectionHeader = screen.getAllByRole('columnheader')[0];
-    const firstSelectionCell = screen.getAllByRole('cell')[0];
+    const selectionHeader = screen.getByRole('columnheader', {name: 'Select all items on this page'});
+    const firstFileRow = screen.getByRole('row', {name: /Marketing images/});
+    const firstSelectionCell = requireValueForTest(within(firstFileRow).getAllByRole('cell').at(0));
+    expect(firstSelectionCell).toBeVisible();
+    expect(within(firstSelectionCell).getByRole('checkbox', {name: 'Select Marketing images'})).toBeInTheDocument();
 
     expect(getComputedStyle(selectionHeader).paddingLeft).toBe(getComputedStyle(firstSelectionCell).paddingLeft);
   });
@@ -573,7 +926,7 @@ describe('CellsTable selection', () => {
 
   it('opens a captured mixed-selection confirmation and cancels without deleting', async () => {
     const user = userEvent.setup();
-    const repository = {deleteNodes: jest.fn()} as unknown as CellsRepository;
+    const repository = {deleteNodes: vi.fn()} as unknown as CellsRepository;
     renderCellsTable({cellsRepository: repository});
 
     await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
@@ -594,7 +947,7 @@ describe('CellsTable selection', () => {
 
   it('revalidates delete permission when confirming the captured selection', async () => {
     const user = userEvent.setup();
-    const deleteNodes = jest.fn();
+    const deleteNodes = vi.fn();
     const view = renderCellsTable({cellsRepository: {deleteNodes} as unknown as CellsRepository});
 
     await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
@@ -612,8 +965,8 @@ describe('CellsTable selection', () => {
 
   it('submits the captured selection once with existing non-permanent batch semantics', async () => {
     const user = userEvent.setup();
-    const deleteNodes = jest.fn().mockResolvedValue({Status: 'Performed'});
-    const onRefreshAfterBulkMoveToBinOutcome = jest.fn().mockResolvedValue(true);
+    const deleteNodes = vi.fn().mockResolvedValue({Status: 'Performed'});
+    const onRefreshAfterBulkMoveToBinOutcome = vi.fn().mockResolvedValue(true);
     const repository = {deleteNodes} as unknown as CellsRepository;
     renderCellsTable({cellsRepository: repository, onRefreshAfterBulkMoveToBinOutcome});
 
@@ -640,8 +993,8 @@ describe('CellsTable selection', () => {
     const pendingDelete = new Promise<{Status: string}>(resolve => {
       resolveDelete = resolve;
     });
-    const deleteNodes = jest.fn().mockReturnValue(pendingDelete);
-    const onRefreshAfterBulkMoveToBinOutcome = jest.fn().mockResolvedValue(true);
+    const deleteNodes = vi.fn().mockReturnValue(pendingDelete);
+    const onRefreshAfterBulkMoveToBinOutcome = vi.fn().mockResolvedValue(true);
     renderCellsTable({
       cellsRepository: {deleteNodes} as unknown as CellsRepository,
       onRefreshAfterBulkMoveToBinOutcome,
@@ -675,8 +1028,8 @@ describe('CellsTable selection', () => {
     const pendingDelete = new Promise<{Status: string}>(resolve => {
       resolveDelete = resolve;
     });
-    const deleteNodes = jest.fn().mockReturnValue(pendingDelete);
-    const onRefreshAfterBulkMoveToBinOutcome = jest.fn().mockResolvedValue(true);
+    const deleteNodes = vi.fn().mockReturnValue(pendingDelete);
+    const onRefreshAfterBulkMoveToBinOutcome = vi.fn().mockResolvedValue(true);
     const view = renderCellsTable({
       cellsRepository: {deleteNodes} as unknown as CellsRepository,
       onRefreshAfterBulkMoveToBinOutcome,
@@ -698,10 +1051,36 @@ describe('CellsTable selection', () => {
     expect(onRefreshAfterBulkMoveToBinOutcome).not.toHaveBeenCalled();
   });
 
+  it('keeps other moves locked after changing folders until Move to Bin finishes', async () => {
+    const user = userEvent.setup();
+    let resolveDelete: (response: {Status: string}) => void = () => {
+      return undefined;
+    };
+    const pendingDelete = new Promise<{Status: string}>(resolve => {
+      resolveDelete = resolve;
+    });
+    const deleteNodes = vi.fn().mockReturnValue(pendingDelete);
+    const view = renderCellsTable({cellsRepository: {deleteNodes} as unknown as CellsRepository});
+
+    await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+    await user.click(screen.getByRole('button', {name: 'Move to bin'}));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Move to Bin'}));
+    view.rerenderWithSelectionScope('conversation:/files/another-folder');
+
+    expect(screen.getByRole('checkbox', {name: 'Select Marketing images'})).toBeDisabled();
+    expect(screen.getByRole('row', {name: /Wire logs\.pdf/})).toHaveAttribute('draggable', 'false');
+    expect(deleteNodes).toHaveBeenCalledTimes(1);
+
+    resolveDelete({Status: 'Performed'});
+    await waitFor(() => {
+      expect(screen.getByRole('checkbox', {name: 'Select Marketing images'})).toBeEnabled();
+    });
+  });
+
   it('does not retry the batch mutation after a request error', async () => {
     const user = userEvent.setup();
-    const deleteNodes = jest.fn().mockRejectedValue(new Error('network unavailable'));
-    const onRefreshAfterBulkMoveToBinOutcome = jest.fn().mockResolvedValue(true);
+    const deleteNodes = vi.fn().mockRejectedValue(new Error('network unavailable'));
+    const onRefreshAfterBulkMoveToBinOutcome = vi.fn().mockResolvedValue(true);
     renderCellsTable({
       cellsRepository: {deleteNodes} as unknown as CellsRepository,
       onRefreshAfterBulkMoveToBinOutcome,
@@ -721,8 +1100,8 @@ describe('CellsTable selection', () => {
 
   it('keeps the selection locked when refreshing the action outcome fails', async () => {
     const user = userEvent.setup();
-    const deleteNodes = jest.fn().mockResolvedValue({Status: 'Performed'});
-    const onRefreshAfterBulkMoveToBinOutcome = jest.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
+    const deleteNodes = vi.fn().mockResolvedValue({Status: 'Performed'});
+    const onRefreshAfterBulkMoveToBinOutcome = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
     renderCellsTable({
       cellsRepository: {deleteNodes} as unknown as CellsRepository,
       onRefreshAfterBulkMoveToBinOutcome,
@@ -746,12 +1125,12 @@ describe('CellsTable selection', () => {
 
   it('polls delete background jobs and refreshes after they finish', async () => {
     const user = userEvent.setup();
-    const deleteNodes = jest.fn().mockResolvedValue({
+    const deleteNodes = vi.fn().mockResolvedValue({
       Status: 'Background',
       BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
     });
-    const getBackgroundActionInfo = jest.fn().mockResolvedValue({Status: 'Finished'});
-    const onRefreshAfterBulkMoveToBinOutcome = jest.fn().mockResolvedValue(true);
+    const getBackgroundActionInfo = vi.fn().mockResolvedValue({Status: 'Finished'});
+    const onRefreshAfterBulkMoveToBinOutcome = vi.fn().mockResolvedValue(true);
     renderCellsTable({
       cellsRepository: {deleteNodes, getBackgroundActionInfo} as unknown as CellsRepository,
       onRefreshAfterBulkMoveToBinOutcome,
@@ -769,20 +1148,129 @@ describe('CellsTable selection', () => {
     expect(getBackgroundActionInfo).toHaveBeenCalledWith({name: 'delete', jobUuid: 'delete-job'});
   });
 
-  it('retries failed Move to Bin status reads with jittered backoff without repeating the delete', async () => {
+  it('completes a move-to-bin job after leaving the Files table', async () => {
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const deleteNodes = jest.fn().mockResolvedValue({
+    const deleteNodes = vi.fn().mockResolvedValue({
       Status: 'Background',
       BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
     });
-    const getBackgroundActionInfo = jest
+    const getBackgroundActionInfo = vi
+      .fn()
+      .mockResolvedValueOnce({Status: 'Running'})
+      .mockResolvedValueOnce({Status: 'Finished'});
+    const onRefreshAfterBulkMoveToBinOutcome = vi.fn().mockResolvedValue(true);
+    const table = renderCellsTable({
+      cellsRepository: {deleteNodes, getBackgroundActionInfo} as unknown as CellsRepository,
+      onRefreshAfterBulkMoveToBinOutcome,
+      clock,
+    });
+
+    await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+    await user.click(screen.getByRole('button', {name: 'Move to bin'}));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Move to Bin'}));
+    await waitFor(() => {
+      expect(getBackgroundActionInfo).toHaveBeenCalledTimes(1);
+    });
+
+    table.hideTable();
+    expect(screen.getByText('Moving 1 items')).toBeInTheDocument();
+    await act(async () => {
+      clock.advanceByMilliseconds(1000);
+      await waitFor(() => {
+        expect(getBackgroundActionInfo).toHaveBeenCalledTimes(2);
+      });
+    });
+
+    expect(screen.getByText('Moved 1 items')).toBeInTheDocument();
+    expect(onRefreshAfterBulkMoveToBinOutcome).not.toHaveBeenCalled();
+    table.showTable();
+    expect(screen.getByText('Moved 1 items')).toBeInTheDocument();
+  });
+
+  it('refreshes an already open Bin when a move-to-bin job finishes', async () => {
+    const user = userEvent.setup();
+    const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
+    const deleteNodes = vi.fn().mockResolvedValue({
+      Status: 'Background',
+      BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
+    });
+    const getBackgroundActionInfo = vi
+      .fn()
+      .mockResolvedValueOnce({Status: 'Running'})
+      .mockResolvedValueOnce({Status: 'Finished'});
+    const onRefreshAfterBulkMoveToBinOutcome = vi.fn().mockResolvedValue(true);
+    const onRefreshAfterEmptyBinOutcome = vi.fn().mockResolvedValue(true);
+    const table = renderCellsTable({
+      cellsRepository: {deleteNodes, getBackgroundActionInfo} as unknown as CellsRepository,
+      onRefreshAfterBulkMoveToBinOutcome,
+      onRefreshAfterEmptyBinOutcome,
+      clock,
+    });
+
+    await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+    await user.click(screen.getByRole('button', {name: 'Move to bin'}));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Move to Bin'}));
+    await waitFor(() => {
+      expect(getBackgroundActionInfo).toHaveBeenCalledTimes(1);
+    });
+    table.rerenderWithSelectionScope('conversation:/bin');
+    expect(onRefreshAfterEmptyBinOutcome).not.toHaveBeenCalled();
+    expect(screen.getByText('Moving 1 selected items to Bin')).toBeInTheDocument();
+
+    await act(async () => {
+      clock.advanceByMilliseconds(1000);
+    });
+    await waitFor(() => {
+      expect(onRefreshAfterEmptyBinOutcome).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.queryByText('Moving 1 selected items to Bin')).not.toBeInTheDocument();
+    expect(onRefreshAfterBulkMoveToBinOutcome).not.toHaveBeenCalled();
+    expect(deleteNodes).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts move-to-bin observation when the request settles after leaving Files', async () => {
+    const user = userEvent.setup();
+    const request = Promise.withResolvers<Awaited<ReturnType<CellsRepository['deleteNodes']>>>();
+    const deleteNodes = vi.fn().mockReturnValue(request.promise);
+    const getBackgroundActionInfo = vi.fn().mockResolvedValue({Status: 'Finished'});
+    const table = renderCellsTable({
+      cellsRepository: {deleteNodes, getBackgroundActionInfo} as unknown as CellsRepository,
+    });
+
+    await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+    await user.click(screen.getByRole('button', {name: 'Move to bin'}));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Move to Bin'}));
+    table.hideTable();
+
+    await act(async () => {
+      request.resolve({
+        Status: RestActionStatus.Background,
+        BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
+      });
+      await request.promise;
+    });
+
+    await waitFor(() => {
+      expect(getBackgroundActionInfo).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByText('Moved 1 items')).toBeInTheDocument();
+  });
+
+  it('retries failed Move to Bin status reads with jittered backoff without repeating the delete', async () => {
+    const user = userEvent.setup();
+    const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
+    const deleteNodes = vi.fn().mockResolvedValue({
+      Status: 'Background',
+      BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
+    });
+    const getBackgroundActionInfo = vi
       .fn()
       .mockRejectedValueOnce(new Error('temporary status lookup failure'))
       .mockRejectedValueOnce(new Error('another status lookup failure'))
       .mockResolvedValueOnce({Status: 'Running'})
       .mockResolvedValueOnce({Status: 'Finished'});
-    const onRefreshAfterBulkMoveToBinOutcome = jest.fn().mockResolvedValue(true);
+    const onRefreshAfterBulkMoveToBinOutcome = vi.fn().mockResolvedValue(true);
     renderCellsTable({
       cellsRepository: {deleteNodes, getBackgroundActionInfo} as unknown as CellsRepository,
       onRefreshAfterBulkMoveToBinOutcome,
@@ -833,15 +1321,15 @@ describe('CellsTable selection', () => {
   it('keeps polling a running Move to Bin job after ten checks until it finishes', async () => {
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const deleteNodes = jest.fn().mockResolvedValue({
+    const deleteNodes = vi.fn().mockResolvedValue({
       Status: 'Background',
       BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
     });
-    const getBackgroundActionInfo = jest.fn().mockResolvedValue({Status: 'Finished'});
+    const getBackgroundActionInfo = vi.fn().mockResolvedValue({Status: 'Finished'});
     for (let check = 0; check < 15; check += 1) {
       getBackgroundActionInfo.mockResolvedValueOnce({Status: 'Running'});
     }
-    const onRefreshAfterBulkMoveToBinOutcome = jest.fn().mockResolvedValue(true);
+    const onRefreshAfterBulkMoveToBinOutcome = vi.fn().mockResolvedValue(true);
     renderCellsTable({
       cellsRepository: {deleteNodes, getBackgroundActionInfo} as unknown as CellsRepository,
       onRefreshAfterBulkMoveToBinOutcome,
@@ -882,12 +1370,12 @@ describe('CellsTable selection', () => {
   it('stops checking unknown Move to Bin jobs after five retries without repeating the delete', async () => {
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const deleteNodes = jest.fn().mockResolvedValue({
+    const deleteNodes = vi.fn().mockResolvedValue({
       Status: 'Background',
       BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
     });
-    const getBackgroundActionInfo = jest.fn().mockResolvedValue({Status: 'Unknown'});
-    const onRefreshAfterBulkMoveToBinOutcome = jest.fn().mockResolvedValue(false);
+    const getBackgroundActionInfo = vi.fn().mockResolvedValue({Status: 'Unknown'});
+    const onRefreshAfterBulkMoveToBinOutcome = vi.fn().mockResolvedValue(false);
     renderCellsTable({
       cellsRepository: {deleteNodes, getBackgroundActionInfo} as unknown as CellsRepository,
       onRefreshAfterBulkMoveToBinOutcome,
@@ -935,7 +1423,7 @@ describe('CellsTable selection', () => {
     'keeps the $outcome warning through failed automatic and manual refreshes',
     async ({outcome, statuses, message}) => {
       const user = userEvent.setup();
-      const deleteNodes = jest.fn();
+      const deleteNodes = vi.fn();
       if (outcome === 'request-failed') {
         deleteNodes.mockRejectedValue(new Error('request result unavailable'));
       } else {
@@ -946,11 +1434,11 @@ describe('CellsTable selection', () => {
           }),
         });
       }
-      const getBackgroundActionInfo = jest.fn();
+      const getBackgroundActionInfo = vi.fn();
       for (const status of statuses) {
         getBackgroundActionInfo.mockResolvedValueOnce({Status: status});
       }
-      const onRefreshAfterBulkMoveToBinOutcome = jest
+      const onRefreshAfterBulkMoveToBinOutcome = vi
         .fn()
         .mockResolvedValueOnce(false)
         .mockRejectedValueOnce(new Error('refresh unavailable'))
@@ -984,18 +1472,18 @@ describe('CellsTable selection', () => {
 
   it('reports a partial outcome when only some background Move to Bin jobs finish', async () => {
     const user = userEvent.setup();
-    const deleteNodes = jest.fn().mockResolvedValue({
+    const deleteNodes = vi.fn().mockResolvedValue({
       Status: 'Background',
       BackgroundActions: [
         {Name: 'delete', JobUuid: 'finished-job'},
         {Name: 'delete', JobUuid: 'failed-job'},
       ],
     });
-    const getBackgroundActionInfo = jest
+    const getBackgroundActionInfo = vi
       .fn()
       .mockResolvedValueOnce({Status: 'Finished'})
       .mockResolvedValueOnce({Status: 'Error'});
-    const onRefreshAfterBulkMoveToBinOutcome = jest.fn().mockResolvedValue(true);
+    const onRefreshAfterBulkMoveToBinOutcome = vi.fn().mockResolvedValue(true);
     renderCellsTable({
       cellsRepository: {deleteNodes, getBackgroundActionInfo} as unknown as CellsRepository,
       onRefreshAfterBulkMoveToBinOutcome,
@@ -1020,18 +1508,18 @@ describe('CellsTable selection', () => {
 
   it('keeps a failed-job outcome visible when its automatic refresh fails', async () => {
     const user = userEvent.setup();
-    const deleteNodes = jest.fn().mockResolvedValue({
+    const deleteNodes = vi.fn().mockResolvedValue({
       Status: 'Background',
       BackgroundActions: [
         {Name: 'delete', JobUuid: 'failed-job'},
         {Name: 'delete', JobUuid: 'interrupted-job'},
       ],
     });
-    const getBackgroundActionInfo = jest
+    const getBackgroundActionInfo = vi
       .fn()
       .mockResolvedValueOnce({Status: 'Error'})
       .mockResolvedValueOnce({Status: 'Interrupted'});
-    const onRefreshAfterBulkMoveToBinOutcome = jest.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const onRefreshAfterBulkMoveToBinOutcome = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     renderCellsTable({
       cellsRepository: {deleteNodes, getBackgroundActionInfo} as unknown as CellsRepository,
       onRefreshAfterBulkMoveToBinOutcome,
@@ -1118,9 +1606,9 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
-    const onRefresh = jest.fn();
+    const onRefresh = vi.fn();
     const repository = {
-      deleteNodes: jest.fn().mockResolvedValue({Status: 'Performed'}),
+      deleteNodes: vi.fn().mockResolvedValue({Status: 'Performed'}),
     } as unknown as CellsRepository;
 
     try {
@@ -1156,9 +1644,9 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
-    const onRefreshAndReportSuccess = jest.fn().mockResolvedValue(true);
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
     const repository = {
-      deleteNodes: jest.fn().mockResolvedValue({Status: 'Background'}),
+      deleteNodes: vi.fn().mockResolvedValue({Status: 'Background'}),
     } as unknown as CellsRepository;
 
     try {
@@ -1177,37 +1665,222 @@ describe('CellsTable selection', () => {
     }
   });
 
-  it('disables the action while the permanent-delete request is pending', async () => {
+  it.each([THEME_ID.LIGHT, THEME_ID.DARK])(
+    'blocks Bin selection and Restore during a permanent-delete request in %s',
+    async themeId => {
+      const originalHash = window.location.hash;
+      window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
+      const user = userEvent.setup();
+      let resolveDelete: (response: {Status: string}) => void = () => {
+        return undefined;
+      };
+      const deleteRequest = new Promise<{Status: string}>(resolve => {
+        resolveDelete = resolve;
+      });
+      const onRefresh = vi.fn();
+      const repository = {
+        deleteNodes: vi.fn().mockReturnValue(deleteRequest),
+      } as unknown as CellsRepository;
+
+      try {
+        renderCellsTable({cellsRepository: repository, onRefresh, themeId});
+        await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+        await user.click(screen.getByRole('button', {name: 'Delete permanently'}));
+        await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Delete'}));
+
+        expect(screen.getByRole('checkbox', {name: 'Select Marketing images'})).toBeChecked();
+        expect(screen.getByRole('checkbox', {name: 'Select Marketing images'})).toBeDisabled();
+        expect(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'})).toBeDisabled();
+        expect(screen.getByRole('checkbox', {name: 'Select all items on this page'})).toBeDisabled();
+        expect(screen.queryByRole('button', {name: 'Restore'})).not.toBeInTheDocument();
+        expect(repository.deleteNodes).toHaveBeenCalledTimes(1);
+
+        await act(async () => {
+          resolveDelete({Status: 'Performed'});
+          await deleteRequest;
+        });
+
+        expect(onRefresh).toHaveBeenCalledTimes(1);
+        expect(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'})).toBeEnabled();
+        expect(screen.queryByText('1 selected')).not.toBeInTheDocument();
+      } finally {
+        window.location.hash = originalHash;
+      }
+    },
+  );
+
+  it('blocks Bin selection while a permanent-delete job is reconciling', async () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
-    let resolveDelete: (response: {Status: string}) => void = () => {
-      return undefined;
-    };
-    const deleteRequest = new Promise<{Status: string}>(resolve => {
-      resolveDelete = resolve;
-    });
-    const onRefresh = jest.fn();
+    const pendingStatus = Promise.withResolvers<unknown>();
+    const getBackgroundActionInfo = vi.fn().mockReturnValue(pendingStatus.promise);
     const repository = {
-      deleteNodes: jest.fn().mockReturnValue(deleteRequest),
+      deleteNodes: vi.fn().mockResolvedValue({
+        Status: 'Background',
+        BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
+      }),
+      getBackgroundActionInfo,
     } as unknown as CellsRepository;
 
     try {
-      renderCellsTable({cellsRepository: repository, onRefresh});
+      renderCellsTable({cellsRepository: repository});
       await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
       await user.click(screen.getByRole('button', {name: 'Delete permanently'}));
       await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Delete'}));
 
-      expect(screen.getByRole('button', {name: 'Delete permanently'})).toBeDisabled();
+      await waitFor(() => {
+        expect(getBackgroundActionInfo).toHaveBeenCalledTimes(1);
+      });
+      expect(screen.getByRole('checkbox', {name: 'Select Marketing images'})).toBeChecked();
+      expect(screen.getByRole('checkbox', {name: 'Select Marketing images'})).toBeDisabled();
+      expect(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'})).toBeDisabled();
+      expect(screen.queryByRole('button', {name: 'Restore'})).not.toBeInTheDocument();
       expect(repository.deleteNodes).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        pendingStatus.resolve({Status: 'Finished'});
+        await pendingStatus.promise;
+      });
+    } finally {
+      pendingStatus.resolve({Status: 'Finished'});
+      window.location.hash = originalHash;
+    }
+  });
+
+  it('reports a permanent delete completed after leaving the Bin table', async () => {
+    const originalHash = window.location.hash;
+    window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
+    const user = userEvent.setup();
+    const request = Promise.withResolvers<Awaited<ReturnType<CellsRepository['deleteNodes']>>>();
+    const repository = {deleteNodes: vi.fn().mockReturnValue(request.promise)} as unknown as CellsRepository;
+
+    try {
+      const table = renderCellsTable({cellsRepository: repository});
+      await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+      await user.click(screen.getByRole('button', {name: 'Delete permanently'}));
+      await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Delete'}));
+      table.hideTable();
 
       await act(async () => {
-        resolveDelete({Status: 'Performed'});
-        await deleteRequest;
+        request.resolve({Status: RestActionStatus.Performed});
+        await request.promise;
       });
 
-      expect(onRefresh).toHaveBeenCalledTimes(1);
-      expect(screen.queryByRole('button', {name: 'Delete permanently'})).not.toBeInTheDocument();
+      expect(screen.getByText('cells.bulkDelete.status.deleted')).toBeInTheDocument();
+      expect(repository.deleteNodes).toHaveBeenCalledTimes(1);
+    } finally {
+      window.location.hash = originalHash;
+    }
+  });
+
+  it('continues a permanent delete job after leaving the Bin table', async () => {
+    const originalHash = window.location.hash;
+    window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
+    const user = userEvent.setup();
+    const getBackgroundActionInfo = vi
+      .fn()
+      .mockResolvedValueOnce({Status: 'Running'})
+      .mockResolvedValueOnce({Status: 'Finished'});
+    const repository = {
+      deleteNodes: vi.fn().mockResolvedValue({
+        Status: RestActionStatus.Background,
+        BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
+      }),
+      getBackgroundActionInfo,
+    } as unknown as CellsRepository;
+
+    try {
+      const table = renderCellsTable({cellsRepository: repository});
+      await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+      await user.click(screen.getByRole('button', {name: 'Delete permanently'}));
+      await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Delete'}));
+      await waitFor(() => {
+        expect(getBackgroundActionInfo).toHaveBeenCalledTimes(1);
+      });
+      table.hideTable();
+
+      await waitFor(() => {
+        expect(screen.getByText('cells.bulkDelete.status.deleted')).toBeInTheDocument();
+      });
+      expect(getBackgroundActionInfo).toHaveBeenCalledTimes(2);
+      expect(repository.deleteNodes).toHaveBeenCalledTimes(1);
+    } finally {
+      window.location.hash = originalHash;
+    }
+  });
+
+  it('reconnects permanent delete review after returning to the Bin', async () => {
+    const originalHash = window.location.hash;
+    window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
+    const user = userEvent.setup();
+    const request = Promise.withResolvers<Awaited<ReturnType<CellsRepository['deleteNodes']>>>();
+    const repository = {deleteNodes: vi.fn().mockReturnValue(request.promise)} as unknown as CellsRepository;
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
+
+    try {
+      const table = renderCellsTable({cellsRepository: repository, onRefreshAndReportSuccess});
+      await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+      await user.click(screen.getByRole('button', {name: 'Delete permanently'}));
+      await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Delete'}));
+      table.hideTable();
+
+      await act(async () => {
+        request.reject(new Error('delete outcome unknown'));
+        await request.promise.catch(() => {
+          return undefined;
+        });
+      });
+      expect(screen.queryByRole('button', {name: 'Refresh Bin'})).not.toBeInTheDocument();
+
+      table.showTable();
+      const refreshButton = await screen.findByRole('button', {name: 'Refresh Bin'});
+      expect(screen.getByRole('checkbox', {name: 'Select Marketing images'})).toBeDisabled();
+      await user.click(refreshButton);
+      await waitFor(() => {
+        expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(1);
+      });
+      table.rerenderWithNodes([]);
+      await waitFor(() => {
+        expect(screen.getByRole('checkbox', {name: 'Select all items on this page'})).toBeInTheDocument();
+      });
+      expect(repository.deleteNodes).toHaveBeenCalledTimes(1);
+    } finally {
+      window.location.hash = originalHash;
+    }
+  });
+
+  it('unlocks Bin selection after refreshing a confirmed failed delete on return', async () => {
+    const originalHash = window.location.hash;
+    window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
+    const user = userEvent.setup();
+    const request = Promise.withResolvers<Awaited<ReturnType<CellsRepository['deleteNodes']>>>();
+    const repository = {deleteNodes: vi.fn().mockReturnValue(request.promise)} as unknown as CellsRepository;
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
+
+    try {
+      const table = renderCellsTable({cellsRepository: repository, onRefreshAndReportSuccess});
+      await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+      await user.click(screen.getByRole('button', {name: 'Delete permanently'}));
+      await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Delete'}));
+      table.hideTable();
+
+      await act(async () => {
+        request.reject(new BackendError('Delete rejected', undefined, StatusCode.FORBIDDEN));
+        await request.promise.catch(() => {
+          return undefined;
+        });
+      });
+      table.showTable();
+
+      await user.click(await screen.findByRole('button', {name: 'Refresh Bin'}));
+      await waitFor(() => {
+        expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(1);
+      });
+      await waitFor(() => {
+        expect(screen.getByRole('checkbox', {name: 'Select Marketing images'})).toBeEnabled();
+      });
+      expect(screen.queryByRole('button', {name: 'Refresh Bin'})).not.toBeInTheDocument();
+      expect(repository.deleteNodes).toHaveBeenCalledTimes(1);
     } finally {
       window.location.hash = originalHash;
     }
@@ -1220,9 +1893,9 @@ describe('CellsTable selection', () => {
       window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
       const user = userEvent.setup();
       const rejectedError = new BackendError('Delete rejected', undefined, StatusCode.FORBIDDEN);
-      const onRefreshAndReportSuccess = jest.fn();
+      const onRefreshAndReportSuccess = vi.fn();
       const repository = {
-        deleteNodes: jest.fn().mockRejectedValue(rejectedError),
+        deleteNodes: vi.fn().mockRejectedValue(rejectedError),
       } as unknown as CellsRepository;
 
       try {
@@ -1249,9 +1922,9 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
-    const onRefreshAndReportSuccess = jest.fn().mockResolvedValue(true);
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
     const repository = {
-      deleteNodes: jest
+      deleteNodes: vi
         .fn()
         .mockRejectedValue(new BackendError('Request timed out', undefined, StatusCode.REQUEST_TIMEOUT)),
     } as unknown as CellsRepository;
@@ -1275,13 +1948,17 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const onRefreshAndReportSuccess = jest.fn().mockResolvedValue(true);
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
     const repository = {
-      deleteNodes: jest.fn().mockResolvedValue({
+      deleteNodes: vi.fn().mockResolvedValue({
         Status: 'Performed',
         BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job', Status: 'Running'}],
       }),
-      getBackgroundActionInfo: jest.fn().mockResolvedValue({Name: 'delete', JobUuid: 'delete-job', Status: 'Running'}),
+      getBackgroundActionInfo: vi.fn().mockResolvedValue({
+        Name: 'delete',
+        JobUuid: 'delete-job',
+        Status: 'Running',
+      }),
     } as unknown as CellsRepository;
 
     try {
@@ -1310,13 +1987,13 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const onRefreshAndReportSuccess = jest.fn().mockResolvedValue(true);
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
     const repository = {
-      deleteNodes: jest.fn().mockResolvedValue({
+      deleteNodes: vi.fn().mockResolvedValue({
         Status: 'Background',
         BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
       }),
-      getBackgroundActionInfo: jest
+      getBackgroundActionInfo: vi
         .fn()
         .mockImplementationOnce(() => {
           return firstRead ?? Promise.reject(new Error('status unavailable'));
@@ -1352,9 +2029,9 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
-    const onRefreshAndReportSuccess = jest.fn().mockResolvedValue(true);
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
     const repository = {
-      deleteNodes: jest.fn().mockRejectedValue(new Error('request failed')),
+      deleteNodes: vi.fn().mockRejectedValue(new Error('request failed')),
     } as unknown as CellsRepository;
 
     try {
@@ -1376,7 +2053,7 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin/folder-a';
     const user = userEvent.setup();
     const repository = {
-      deleteNodes: jest.fn(),
+      deleteNodes: vi.fn(),
     } as unknown as CellsRepository;
 
     try {
@@ -1411,7 +2088,7 @@ describe('CellsTable selection', () => {
     let rerenderAfterSuccessfulRefresh = (): void => {
       return undefined;
     };
-    const onRefreshAndReportSuccess = jest
+    const onRefreshAndReportSuccess = vi
       .fn()
       .mockImplementationOnce(() => {
         return new Promise<boolean>(resolve => {
@@ -1423,11 +2100,11 @@ describe('CellsTable selection', () => {
         return true;
       });
     const repository = {
-      deleteNodes: jest.fn().mockResolvedValue({
+      deleteNodes: vi.fn().mockResolvedValue({
         Status: 'Background',
         BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
       }),
-      getBackgroundActionInfo: jest
+      getBackgroundActionInfo: vi
         .fn()
         .mockResolvedValueOnce({Name: 'delete', JobUuid: 'delete-job', Status: JobsTaskStatus.Running})
         .mockResolvedValueOnce({Name: 'delete', JobUuid: 'delete-job', Status: JobsTaskStatus.Finished}),
@@ -1488,9 +2165,9 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const onRefreshAndReportSuccess = jest.fn().mockResolvedValue(true);
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
     const repository = {
-      deleteNodes: jest.fn().mockResolvedValue({Status: 'Background'}),
+      deleteNodes: vi.fn().mockResolvedValue({Status: 'Background'}),
     } as unknown as CellsRepository;
 
     try {
@@ -1558,7 +2235,7 @@ describe('CellsTable selection', () => {
       return refresh;
     };
     let view: ReturnType<typeof renderCellsTable> | undefined;
-    const onRefreshAndReportSuccess = jest
+    const onRefreshAndReportSuccess = vi
       .fn()
       .mockImplementationOnce(createPendingRefresh)
       .mockImplementationOnce(createPendingRefresh)
@@ -1570,7 +2247,7 @@ describe('CellsTable selection', () => {
         return true;
       });
     const repository = {
-      deleteNodes: jest.fn().mockResolvedValue({Status: 'Background'}),
+      deleteNodes: vi.fn().mockResolvedValue({Status: 'Background'}),
     } as unknown as CellsRepository;
 
     try {
@@ -1636,13 +2313,13 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const onRefreshAndReportSuccess = jest
+    const onRefreshAndReportSuccess = vi
       .fn()
       .mockResolvedValueOnce(false)
       .mockRejectedValueOnce(new Error('refresh failed'))
       .mockResolvedValue(false);
     const repository = {
-      deleteNodes: jest.fn().mockRejectedValue(new Error('request outcome unknown')),
+      deleteNodes: vi.fn().mockRejectedValue(new Error('request outcome unknown')),
     } as unknown as CellsRepository;
 
     try {
@@ -1681,19 +2358,18 @@ describe('CellsTable selection', () => {
   it('reports failed Bin reads while reconciling a failed delete job', async () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
-    const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const onRefreshAndReportSuccess = jest
+    const onRefreshAndReportSuccess = vi
       .fn()
       .mockResolvedValueOnce(false)
       .mockRejectedValueOnce(new Error('refresh failed'))
       .mockResolvedValue(true);
     const repository = {
-      deleteNodes: jest.fn().mockResolvedValue({
+      deleteNodes: vi.fn().mockResolvedValue({
         Status: 'Background',
         BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
       }),
-      getBackgroundActionInfo: jest.fn().mockResolvedValue({
+      getBackgroundActionInfo: vi.fn().mockResolvedValue({
         Name: 'delete',
         JobUuid: 'delete-job',
         Status: JobsTaskStatus.Error,
@@ -1702,28 +2378,53 @@ describe('CellsTable selection', () => {
 
     try {
       const view = renderCellsTable({cellsRepository: repository, onRefreshAndReportSuccess, clock});
-      await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
-      await user.click(screen.getByRole('button', {name: 'Delete permanently'}));
-      await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Delete'}));
+      fireEvent.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+      fireEvent.click(screen.getByRole('button', {name: 'Delete permanently'}));
+      const deleteButton = within(screen.getByRole('dialog')).getByRole('button', {name: 'Delete'});
+      vi.useFakeTimers();
+      try {
+        fireEvent.click(deleteButton);
+        await act(async () => {
+          await vi.runOnlyPendingTimersAsync();
+        });
+      } finally {
+        vi.useRealTimers();
+      }
 
       expect(await screen.findByText('cells.bulkDelete.status.deleting')).toBeInTheDocument();
       await waitFor(() => {
         expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(1);
       });
 
-      await act(async () => {
-        clock.advanceByMilliseconds(1000);
-        await waitFor(() => {
-          expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(2);
+      vi.useFakeTimers();
+      try {
+        act(() => {
+          clock.advanceByMilliseconds(1000);
         });
+        await act(async () => {
+          await vi.runOnlyPendingTimersAsync();
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+      await waitFor(() => {
+        expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(2);
       });
       expect(screen.getByText('cells.bulkDelete.status.deleting')).toBeInTheDocument();
 
-      await act(async () => {
-        clock.advanceByMilliseconds(1000);
-        await waitFor(() => {
-          expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(3);
+      vi.useFakeTimers();
+      try {
+        act(() => {
+          clock.advanceByMilliseconds(1000);
         });
+        await act(async () => {
+          await vi.runOnlyPendingTimersAsync();
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+      await waitFor(() => {
+        expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(3);
       });
       expect(screen.getByText('cells.bulkDelete.status.deleting')).toBeInTheDocument();
       expect(repository.deleteNodes).toHaveBeenCalledTimes(1);
@@ -1738,13 +2439,13 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const onRefreshAndReportSuccess = jest.fn().mockResolvedValue(true);
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
     const repository = {
-      deleteNodes: jest.fn().mockResolvedValue({
+      deleteNodes: vi.fn().mockResolvedValue({
         Status: 'Background',
         BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
       }),
-      getBackgroundActionInfo: jest.fn().mockResolvedValue({
+      getBackgroundActionInfo: vi.fn().mockResolvedValue({
         Name: 'delete',
         JobUuid: 'delete-job',
         Status: JobsTaskStatus.Error,
@@ -1808,27 +2509,26 @@ describe('CellsTable selection', () => {
   it('preserves a failed job outcome when another job status is unknown', async () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
-    const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const onRefreshAndReportSuccess = jest.fn().mockResolvedValue(true);
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
     const repository = {
-      deleteNodes: jest.fn().mockResolvedValue({
+      deleteNodes: vi.fn().mockResolvedValue({
         Status: 'Background',
         BackgroundActions: [
           {Name: 'delete', JobUuid: 'failed-job'},
           {Name: 'delete', JobUuid: 'unknown-job'},
         ],
       }),
-      getBackgroundActionInfo: jest.fn().mockImplementation(({jobUuid}: {jobUuid: string}) => {
+      getBackgroundActionInfo: vi.fn().mockImplementation(({jobUuid}: {jobUuid: string}) => {
         return Promise.resolve({Status: jobUuid === 'failed-job' ? JobsTaskStatus.Error : JobsTaskStatus.Unknown});
       }),
     } as unknown as CellsRepository;
 
     try {
       const view = renderCellsTable({cellsRepository: repository, onRefreshAndReportSuccess, clock});
-      await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
-      await user.click(screen.getByRole('button', {name: 'Delete permanently'}));
-      await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Delete'}));
+      fireEvent.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+      fireEvent.click(screen.getByRole('button', {name: 'Delete permanently'}));
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', {name: 'Delete'}));
 
       expect(await screen.findByText('cells.bulkDelete.status.deleting')).toBeInTheDocument();
       expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(1);
@@ -1844,7 +2544,7 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const onRefreshAndReportSuccess = jest.fn().mockResolvedValue(true);
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
     let resolveStatus: (response: {Status: typeof JobsTaskStatus.Finished}) => void = () => {
       return undefined;
     };
@@ -1852,11 +2552,11 @@ describe('CellsTable selection', () => {
       resolveStatus = resolve;
     });
     const repository = {
-      deleteNodes: jest.fn().mockResolvedValue({
+      deleteNodes: vi.fn().mockResolvedValue({
         Status: 'Background',
         BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
       }),
-      getBackgroundActionInfo: jest.fn().mockReturnValue(pendingStatus),
+      getBackgroundActionInfo: vi.fn().mockReturnValue(pendingStatus),
     } as unknown as CellsRepository;
 
     try {
@@ -1888,37 +2588,62 @@ describe('CellsTable selection', () => {
   it('stops scheduled Bin checks when selection scope changes', async () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
-    const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const onRefreshAndReportSuccess = jest.fn().mockResolvedValue(true);
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const repository = {
-      deleteNodes: jest.fn().mockResolvedValue({Status: 'Background'}),
+      deleteNodes: vi.fn().mockResolvedValue({Status: 'Background'}),
     } as unknown as CellsRepository;
+    let renderedViewForCleanup: ReturnType<typeof renderCellsTable> | undefined;
 
     try {
-      const {rerenderWithSelectionScope} = renderCellsTable({
+      const view = renderCellsTable({
         cellsRepository: repository,
         onRefreshAndReportSuccess,
+        fireAndForgetInvoker,
         clock,
       });
-      await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
-      await user.click(screen.getByRole('button', {name: 'Delete permanently'}));
-      await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Delete'}));
-      await waitFor(() => {
-        expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(1);
-      });
+      renderedViewForCleanup = view;
+      fireEvent.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+      fireEvent.click(screen.getByRole('button', {name: 'Delete permanently'}));
+      const deleteButton = within(screen.getByRole('dialog')).getByRole('button', {name: 'Delete'});
+      vi.useFakeTimers();
+      try {
+        fireEvent.click(deleteButton);
+        await act(async () => {
+          await fireAndForgetInvoker.waitUntilAllSettled();
+          await vi.runOnlyPendingTimersAsync();
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(1);
 
-      rerenderWithSelectionScope('another-bin-folder');
-      await act(async () => {
-        clock.advanceByMilliseconds(10_000);
-        await Promise.resolve();
-      });
+      vi.useFakeTimers();
+      try {
+        act(() => {
+          view.rerenderWithSelectionScope('another-bin-folder');
+          clock.advanceByMilliseconds(10_000);
+        });
+        await act(async () => {
+          await vi.runOnlyPendingTimersAsync();
+        });
+      } finally {
+        vi.useRealTimers();
+      }
 
       expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(1);
       expect(repository.deleteNodes).toHaveBeenCalledTimes(1);
       expect(screen.queryByText('cells.bulkDelete.status.deleting')).not.toBeInTheDocument();
     } finally {
-      window.location.hash = originalHash;
+      try {
+        if (renderedViewForCleanup !== undefined) {
+          renderedViewForCleanup.unmount();
+        }
+        await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker);
+      } finally {
+        window.location.hash = originalHash;
+      }
     }
   });
 
@@ -1927,9 +2652,9 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const onRefreshAndReportSuccess = jest.fn().mockResolvedValue(true);
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
     const repository = {
-      deleteNodes: jest.fn().mockResolvedValue({Status: 'Background'}),
+      deleteNodes: vi.fn().mockResolvedValue({Status: 'Background'}),
     } as unknown as CellsRepository;
 
     try {
@@ -1959,7 +2684,7 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
     const repository = {
-      deleteNodes: jest.fn(),
+      deleteNodes: vi.fn(),
     } as unknown as CellsRepository;
 
     try {
@@ -1982,7 +2707,7 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
     const repository = {
-      deleteNodes: jest.fn(),
+      deleteNodes: vi.fn(),
     } as unknown as CellsRepository;
 
     try {
@@ -2025,7 +2750,7 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web';
     const user = userEvent.setup();
     const repository = {
-      getAllNodes: jest
+      getAllNodes: vi
         .fn()
         .mockResolvedValueOnce({
           Nodes: [
@@ -2040,7 +2765,7 @@ describe('CellsTable selection', () => {
           ],
         })
         .mockResolvedValue({Nodes: []}),
-      moveNodes: jest.fn(),
+      moveNodes: vi.fn(),
     } as unknown as CellsRepository;
     renderCellsTable({cellsRepository: repository, folderPath: 'wire-cells-web/Marketing images'});
 
@@ -2101,16 +2826,16 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files';
     const user = userEvent.setup();
-    const onRefresh = jest.fn();
+    const onRefresh = vi.fn();
     const repository = {
-      getAllNodes: jest
+      getAllNodes: vi
         .fn()
         .mockResolvedValueOnce({Nodes: []})
         .mockResolvedValueOnce({
           Nodes: [{Type: 'COLLECTION', Uuid: 'reports', Path: 'conversation-id@example.com/Reports'}],
         }),
-      createFolder: jest.fn().mockResolvedValue(undefined),
-      moveNodes: jest.fn().mockResolvedValue({
+      createFolder: vi.fn().mockResolvedValue(undefined),
+      moveNodes: vi.fn().mockResolvedValue({
         Status: 'Performed',
         AffectedNodes: [{Path: 'conversation-id@example.com/Reports/Wire logs.pdf', Uuid: 'file-id'}],
       }),
@@ -2161,12 +2886,12 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/Drive';
     const user = userEvent.setup();
-    const onRefresh = jest.fn();
+    const onRefresh = vi.fn();
     const breadcrumbAnchor = document.createElement('div');
     document.body.appendChild(breadcrumbAnchor);
     const repository = {
-      getAllNodes: jest.fn().mockResolvedValue({Nodes: []}),
-      moveNodes: jest.fn().mockResolvedValue({
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockResolvedValue({
         Status: 'Performed',
         BackgroundActions: [{Name: 'move', JobUuid: 'move-job', Status: 'Finished'}],
         AffectedNodes: [{Path: 'Drive/Moved.pdf', Uuid: 'moved'}],
@@ -2223,10 +2948,10 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/Drive';
     const user = userEvent.setup();
-    const onRefreshAndReportSuccess = jest.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     const repository = {
-      getAllNodes: jest.fn().mockResolvedValue({Nodes: []}),
-      moveNodes: jest.fn().mockResolvedValue({
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockResolvedValue({
         Status: 'Performed',
         AffectedNodes: [{Path: 'Drive/Moved.pdf', Uuid: 'moved'}],
       }),
@@ -2310,11 +3035,11 @@ describe('CellsTable selection', () => {
       const originalHash = window.location.hash;
       window.location.hash = '#/conversation/conversation-id@example.com/files/Drive';
       const user = userEvent.setup();
-      const onRefresh = jest.fn();
-      const onRefreshAndReportSuccess = jest.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+      const onRefresh = vi.fn();
+      const onRefreshAndReportSuccess = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
       const repository = {
-        getAllNodes: jest.fn().mockResolvedValue({Nodes: []}),
-        moveNodes: jest.fn().mockResolvedValue({Status: 'Performed', BackgroundActions: backgroundActions}),
+        getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+        moveNodes: vi.fn().mockResolvedValue({Status: 'Performed', BackgroundActions: backgroundActions}),
       } as unknown as CellsRepository;
       renderCellsTable({
         cellsRepository: repository,
@@ -2388,11 +3113,11 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/Drive';
     const user = userEvent.setup();
-    const onRefresh = jest.fn();
+    const onRefresh = vi.fn();
     const repository = {
-      getAllNodes: jest.fn().mockResolvedValue({Nodes: []}),
-      moveNodes: jest.fn().mockResolvedValue(response),
-      getBackgroundMoveInfo: jest.fn().mockResolvedValue({Status: 'Finished', JobUuid: 'move-job', Name: 'move'}),
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockResolvedValue(response),
+      getBackgroundMoveInfo: vi.fn().mockResolvedValue({Status: 'Finished', JobUuid: 'move-job', Name: 'move'}),
     } as unknown as CellsRepository;
     const table = renderCellsTable({
       cellsRepository: repository,
@@ -2430,9 +3155,9 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files';
     const user = userEvent.setup();
     const repository = {
-      getAllNodes: jest.fn().mockResolvedValue({Nodes: []}),
-      createFolder: jest.fn().mockRejectedValue(new Error('folder creation failed')),
-      moveNodes: jest.fn(),
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      createFolder: vi.fn().mockRejectedValue(new Error('folder creation failed')),
+      moveNodes: vi.fn(),
     } as unknown as CellsRepository;
     renderCellsTable({cellsRepository: repository, initialNodes: [createNode({type: CellNodeType.FILE})]});
 
@@ -2454,9 +3179,9 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files';
     const user = userEvent.setup();
     const repository = {
-      getAllNodes: jest.fn().mockResolvedValue({Nodes: []}),
-      createFolder: jest.fn(),
-      moveNodes: jest.fn(),
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      createFolder: vi.fn(),
+      moveNodes: vi.fn(),
     } as unknown as CellsRepository;
     renderCellsTable({cellsRepository: repository, initialNodes: [createNode({type: CellNodeType.FILE})]});
 
@@ -2478,10 +3203,10 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web/Marketing images';
     const user = userEvent.setup();
-    const onRefresh = jest.fn();
+    const onRefresh = vi.fn();
     const repository = {
-      getAllNodes: jest.fn().mockResolvedValue({Nodes: []}),
-      moveNodes: jest.fn().mockResolvedValue({
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockResolvedValue({
         Status: 'Performed',
         AffectedNodes: [
           {Uuid: 'folder-id', Path: 'conversation-id@example.com/Images'},
@@ -2535,12 +3260,12 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web';
     const user = userEvent.setup();
-    const onRefresh = jest.fn();
+    const onRefresh = vi.fn();
     const backgroundResponse = {Status: 'Background', BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}]};
     const repository = {
-      getAllNodes: jest.fn().mockResolvedValue({Nodes: []}),
-      moveNodes: jest.fn().mockResolvedValue(backgroundResponse),
-      getBackgroundMoveInfo: jest.fn().mockResolvedValue({Status: 'Running'}),
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockResolvedValue(backgroundResponse),
+      getBackgroundMoveInfo: vi.fn().mockResolvedValue({Status: 'Running'}),
     } as unknown as CellsRepository;
     const {rerenderWithSelectionScope} = renderCellsTable({
       cellsRepository: repository,
@@ -2557,7 +3282,7 @@ describe('CellsTable selection', () => {
     await waitFor(() => {
       expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(1);
     });
-    expect(screen.queryByText('Move to folder')).not.toBeInTheDocument();
+    expect(screen.getByText('Move to folder')).toBeInTheDocument();
     expect(screen.getByText('Moving 1 items')).toBeInTheDocument();
     expect(repository.moveNodes).toHaveBeenCalledTimes(1);
     expect(onRefresh).not.toHaveBeenCalled();
@@ -2566,7 +3291,7 @@ describe('CellsTable selection', () => {
     rerenderWithSelectionScope('conversation:/files');
     rerenderWithSelectionScope('conversation:/files', false);
     rerenderWithSelectionScope('conversation:/files', true);
-    expect(screen.queryByText('Move to folder')).not.toBeInTheDocument();
+    expect(screen.getByText('Move to folder')).toBeInTheDocument();
     expect(screen.getByText('Moving 1 items')).toBeInTheDocument();
     expect(repository.moveNodes).toHaveBeenCalledTimes(1);
     expect(onRefresh).not.toHaveBeenCalled();
@@ -2577,10 +3302,10 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web/folder';
     const user = userEvent.setup();
-    const onRefresh = jest.fn();
+    const onRefresh = vi.fn();
     const repository = {
-      getAllNodes: jest.fn().mockResolvedValue({Nodes: []}),
-      moveNodes: jest.fn().mockResolvedValue({
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockResolvedValue({
         Status: 'Performed',
         AffectedNodes: [{Uuid: 'nested-file', Path: 'conversation-id@example.com/wire-cells-web/folder/aaaa-1.docx'}],
       }),
@@ -2621,15 +3346,15 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web/A/B';
     const user = userEvent.setup();
-    const onRefresh = jest.fn();
+    const onRefresh = vi.fn();
     const repository = {
-      getAllNodes: jest
+      getAllNodes: vi
         .fn()
         .mockResolvedValueOnce({Nodes: []})
         .mockResolvedValueOnce({
           Nodes: [{Type: 'COLLECTION', Uuid: 'folder-b', Path: 'wire-cells-web/A/B'}],
         }),
-      moveNodes: jest.fn().mockResolvedValue({
+      moveNodes: vi.fn().mockResolvedValue({
         Status: 'Performed',
         AffectedNodes: [{Uuid: 'report-file', Path: 'conversation-id@example.com/wire-cells-web/A/Report.pdf'}],
       }),
@@ -2673,7 +3398,7 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web/Marketing images';
     const user = userEvent.setup();
-    const onRefresh = jest.fn();
+    const onRefresh = vi.fn();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     const backgroundResponse = {
       Status: 'Background',
@@ -2684,9 +3409,9 @@ describe('CellsTable selection', () => {
       ],
     };
     const repository = {
-      getAllNodes: jest.fn().mockResolvedValue({Nodes: []}),
-      moveNodes: jest.fn().mockResolvedValue(backgroundResponse),
-      getBackgroundMoveInfo: jest
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockResolvedValue(backgroundResponse),
+      getBackgroundMoveInfo: vi
         .fn()
         .mockResolvedValueOnce({Status: 'Finished'})
         .mockResolvedValueOnce({Status: 'Running'})
@@ -2709,7 +3434,7 @@ describe('CellsTable selection', () => {
       expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
     });
     expect(onRefresh).not.toHaveBeenCalled();
-    expect(screen.queryByText('Move to folder')).not.toBeInTheDocument();
+    expect(screen.getByText('Move to folder')).toBeInTheDocument();
     expect(screen.getByText('Moving 1 items')).toBeInTheDocument();
     expect(repository.moveNodes).toHaveBeenCalledTimes(1);
 
@@ -2742,17 +3467,17 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web';
     const user = userEvent.setup();
-    const onRefresh = jest.fn();
+    const onRefresh = vi.fn();
     const repository = {
-      getAllNodes: jest.fn().mockResolvedValue({Nodes: []}),
-      moveNodes: jest.fn().mockResolvedValue({
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockResolvedValue({
         Status: 'Background',
         BackgroundActions: [
           {JobUuid: 'finished-job', Name: 'move'},
           {JobUuid: 'failed-job', Name: 'move'},
         ],
       }),
-      getBackgroundMoveInfo: jest
+      getBackgroundMoveInfo: vi
         .fn()
         .mockResolvedValueOnce({Status: 'Finished'})
         .mockResolvedValueOnce({Status: 'Error'}),
@@ -2791,15 +3516,15 @@ describe('CellsTable selection', () => {
       window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web';
       const user = userEvent.setup();
       const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-      const onRefresh = jest.fn();
-      const onRefreshAndReportSuccess = jest.fn().mockResolvedValue(refreshSucceeded);
+      const onRefresh = vi.fn();
+      const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(refreshSucceeded);
       const repository = {
-        getAllNodes: jest.fn().mockResolvedValue({Nodes: []}),
-        moveNodes: jest
+        getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+        moveNodes: vi
           .fn()
           .mockResolvedValueOnce({Status: 'Background', BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}]})
           .mockResolvedValueOnce({Status: 'Performed'}),
-        getBackgroundMoveInfo: jest
+        getBackgroundMoveInfo: vi
           .fn()
           .mockRejectedValueOnce(new Error('Status unavailable'))
           .mockResolvedValueOnce({Status: 'Error'}),
@@ -2868,11 +3593,12 @@ describe('CellsTable selection', () => {
     const randomSamples = [0, 1 - Number.EPSILON];
     let randomSampleIndex = 0;
     const repository = {
-      getAllNodes: jest.fn().mockResolvedValue({Nodes: []}),
-      moveNodes: jest
-        .fn()
-        .mockResolvedValue({Status: 'Background', BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}]}),
-      getBackgroundMoveInfo: jest
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockResolvedValue({
+        Status: 'Background',
+        BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}],
+      }),
+      getBackgroundMoveInfo: vi
         .fn()
         .mockResolvedValueOnce({Status: 'Unknown'})
         .mockResolvedValueOnce({Status: 'Unknown'})
@@ -2919,15 +3645,16 @@ describe('CellsTable selection', () => {
   it('keeps normal polling steady and resets the retry backoff after a known status', async () => {
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const random = jest.fn(() => {
+    const random = vi.fn(() => {
       return 0.5;
     });
     const repository = {
-      getAllNodes: jest.fn().mockResolvedValue({Nodes: []}),
-      moveNodes: jest
-        .fn()
-        .mockResolvedValue({Status: 'Background', BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}]}),
-      getBackgroundMoveInfo: jest
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockResolvedValue({
+        Status: 'Background',
+        BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}],
+      }),
+      getBackgroundMoveInfo: vi
         .fn()
         .mockResolvedValueOnce({Status: 'Unknown'})
         .mockResolvedValueOnce({Status: 'Running'})
@@ -2991,10 +3718,10 @@ describe('CellsTable selection', () => {
       path: 'wire-cells-web/Failed.pdf',
       type: CellNodeType.FILE,
     });
-    const onRefresh = jest.fn();
+    const onRefresh = vi.fn();
     const repository = {
-      getAllNodes: jest.fn().mockResolvedValue({Nodes: []}),
-      moveNodes: jest
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi
         .fn()
         .mockResolvedValueOnce({
           Status: 'Background',
@@ -3004,7 +3731,7 @@ describe('CellsTable selection', () => {
           ],
         })
         .mockResolvedValueOnce({Status: 'Performed'}),
-      getBackgroundMoveInfo: jest
+      getBackgroundMoveInfo: vi
         .fn()
         .mockResolvedValueOnce({Status: 'Finished'})
         .mockResolvedValueOnce({Status: 'Error'}),
@@ -3050,18 +3777,18 @@ describe('CellsTable selection', () => {
     window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web';
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const onRefresh = jest.fn();
-    const random = jest.fn(() => {
+    const onRefresh = vi.fn();
+    const random = vi.fn(() => {
       return 0.5;
     });
     const repository = {
-      getAllNodes: jest.fn().mockResolvedValue({Nodes: []}),
-      moveNodes: jest.fn().mockResolvedValue({
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockResolvedValue({
         Status: 'Background',
         AffectedNodes: [{Path: 'conversation-id@example.com/Marketing images', Uuid: 'folder-id'}],
         BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}],
       }),
-      getBackgroundMoveInfo: jest
+      getBackgroundMoveInfo: vi
         .fn()
         .mockResolvedValueOnce({Status: 'Unknown'})
         .mockResolvedValueOnce({Status: 'Unknown'})
@@ -3115,18 +3842,19 @@ describe('CellsTable selection', () => {
     window.location.hash = originalHash;
   });
 
-  it('closes the destination dialog while tracking a background move', async () => {
+  it('keeps the destination dialog open while tracking a background move', async () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web';
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const onRefresh = jest.fn();
+    const onRefresh = vi.fn();
     const repository = {
-      getAllNodes: jest.fn().mockResolvedValue({Nodes: []}),
-      moveNodes: jest
-        .fn()
-        .mockResolvedValue({Status: 'Background', BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}]}),
-      getBackgroundMoveInfo: jest
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockResolvedValue({
+        Status: 'Background',
+        BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}],
+      }),
+      getBackgroundMoveInfo: vi
         .fn()
         .mockResolvedValueOnce({Status: 'Running'})
         .mockResolvedValueOnce({Status: 'Finished'}),
@@ -3140,14 +3868,18 @@ describe('CellsTable selection', () => {
     await waitFor(() => {
       expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(1);
     });
-    expect(screen.queryByText('Move to folder')).not.toBeInTheDocument();
+    expect(screen.getByText('Move to folder')).toBeInTheDocument();
     expect(screen.getByText('Moving 1 items')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', {name: 'Processing'})).toBeDisabled();
+    expect(within(dialog).getByRole('button', {name: 'Processing'})).toHaveTextContent('Processing');
+    expect(within(dialog).getByRole('button', {name: 'cells.modal.closeButton'})).toBeDisabled();
+    expect(within(dialog).queryByRole('button', {name: 'cells.moveNodeModal.cancelButton'})).not.toBeInTheDocument();
 
     rerenderWithSelectionScope('conversation:/files/subfolder');
     rerenderWithSelectionScope('conversation:/files');
     rerenderWithSelectionScope('conversation:/files', false);
     rerenderWithSelectionScope('conversation:/files', true);
-    expect(screen.queryByText('Move to folder')).not.toBeInTheDocument();
+    expect(screen.getByText('Move to folder')).toBeInTheDocument();
     expect(screen.getByText('Moving 1 items')).toBeInTheDocument();
     expect(repository.moveNodes).toHaveBeenCalledTimes(1);
 
@@ -3163,16 +3895,94 @@ describe('CellsTable selection', () => {
     window.location.hash = originalHash;
   });
 
+  it.each([THEME_ID.LIGHT, THEME_ID.DARK])(
+    'finishes a background move after the Files table unmounts in %s',
+    async themeId => {
+      const originalHash = window.location.hash;
+      window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web';
+      const user = userEvent.setup();
+      const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
+      const onRefresh = vi.fn();
+      const repository = {
+        getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+        moveNodes: vi.fn().mockResolvedValue({
+          Status: 'Background',
+          BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}],
+        }),
+        getBackgroundMoveInfo: vi
+          .fn()
+          .mockResolvedValueOnce({Status: 'Running'})
+          .mockResolvedValueOnce({Status: 'Finished'}),
+      } as unknown as CellsRepository;
+      const table = renderCellsTable({cellsRepository: repository, onRefresh, clock, themeId});
+
+      await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+      await user.click(screen.getByRole('button', {name: 'Move'}));
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('button', {name: 'Move'}));
+      await waitFor(() => {
+        expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(1);
+      });
+
+      table.hideTable();
+      expect(screen.getByText('Moving 1 items')).toBeInTheDocument();
+      await act(async () => {
+        clock.advanceByMilliseconds(1000);
+        await waitFor(() => {
+          expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
+        });
+      });
+
+      expect(screen.getByText('Moved 1 items')).toBeInTheDocument();
+      expect(onRefresh).not.toHaveBeenCalled();
+      table.showTable();
+      expect(screen.getByText('Moved 1 items')).toBeInTheDocument();
+      window.location.hash = originalHash;
+    },
+  );
+
+  it('starts background observation when the move request settles after leaving Files', async () => {
+    const originalHash = window.location.hash;
+    window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web';
+    const user = userEvent.setup();
+    const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
+    const moveRequest = Promise.withResolvers<Awaited<ReturnType<CellsRepository['moveNodes']>>>();
+    const repository = {
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockReturnValue(moveRequest.promise),
+      getBackgroundMoveInfo: vi.fn().mockResolvedValue({Status: 'Finished'}),
+    } as unknown as CellsRepository;
+    const table = renderCellsTable({cellsRepository: repository, clock});
+
+    await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+    await user.click(screen.getByRole('button', {name: 'Move'}));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', {name: 'Move'}));
+    expect(screen.getByText('Moving 1 items')).toBeInTheDocument();
+
+    table.hideTable();
+    await act(async () => {
+      moveRequest.resolve({Status: 'Background', BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}]});
+      await moveRequest.promise;
+    });
+
+    await waitFor(() => {
+      expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByText('Moved 1 items')).toBeInTheDocument();
+    window.location.hash = originalHash;
+  });
+
   it.each([
     ['missing status', {}],
     ['missing job identifiers', {Status: 'Background'}],
   ])('keeps recovery guidance open for a malformed Background response with %s', async (_scenario, response) => {
     const user = userEvent.setup();
-    const onRefresh = jest.fn();
+    const onRefresh = vi.fn();
     const repository = {
-      getAllNodes: jest.fn().mockResolvedValue({Nodes: []}),
-      moveNodes: jest.fn().mockResolvedValue(response),
-      getBackgroundMoveInfo: jest.fn(),
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockResolvedValue(response),
+      getBackgroundMoveInfo: vi.fn(),
     } as unknown as CellsRepository;
     renderCellsTable({cellsRepository: repository, onRefresh});
 
@@ -3202,17 +4012,18 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web';
     const user = userEvent.setup();
-    const onRefresh = jest.fn();
+    const onRefresh = vi.fn();
     let resolveStatus: (response: {Status: string}) => void = noop;
     const pendingStatus = new Promise<{Status: string}>(resolve => {
       resolveStatus = resolve;
     });
     const repository = {
-      getAllNodes: jest.fn().mockResolvedValue({Nodes: []}),
-      moveNodes: jest
-        .fn()
-        .mockResolvedValue({Status: 'Background', BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}]}),
-      getBackgroundMoveInfo: jest.fn().mockReturnValue(pendingStatus),
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockResolvedValue({
+        Status: 'Background',
+        BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}],
+      }),
+      getBackgroundMoveInfo: vi.fn().mockReturnValue(pendingStatus),
     } as unknown as CellsRepository;
     const {unmount} = renderCellsTable({cellsRepository: repository, onRefresh});
 
@@ -3239,11 +4050,12 @@ describe('CellsTable selection', () => {
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     const repository = {
-      getAllNodes: jest.fn().mockResolvedValue({Nodes: []}),
-      moveNodes: jest
-        .fn()
-        .mockResolvedValue({Status: 'Background', BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}]}),
-      getBackgroundMoveInfo: jest.fn().mockResolvedValue({Status: 'Running'}),
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockResolvedValue({
+        Status: 'Background',
+        BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}],
+      }),
+      getBackgroundMoveInfo: vi.fn().mockResolvedValue({Status: 'Running'}),
     } as unknown as CellsRepository;
     const {unmount} = renderCellsTable({cellsRepository: repository, clock});
 
@@ -3273,8 +4085,8 @@ describe('CellsTable selection', () => {
       resolveMove = resolve;
     });
     const repository = {
-      getAllNodes: jest.fn().mockResolvedValue({Nodes: []}),
-      moveNodes: jest.fn().mockReturnValue(pendingMove),
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockReturnValue(pendingMove),
     } as unknown as CellsRepository;
     renderCellsTable({cellsRepository: repository, folderPath: 'wire-cells-web/Marketing images'});
 
@@ -3291,8 +4103,17 @@ describe('CellsTable selection', () => {
     await waitFor(() => {
       expect(repository.moveNodes).toHaveBeenCalledTimes(1);
     });
-    expect(screen.queryByText('Move to folder')).not.toBeInTheDocument();
+    expect(screen.getByText('Move to folder')).toBeInTheDocument();
     expect(screen.getByText('Moving 2 items')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', {name: 'Select Marketing images'})).toBeDisabled();
+    expect(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'})).toBeDisabled();
+    expect(screen.getByRole('checkbox', {name: 'Select all items on this page'})).toBeDisabled();
+    fireEvent.click(screen.getByRole('row', {name: /Wire logs\.pdf/}), {metaKey: true});
+    expect(screen.getByText('2 selected')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', {name: 'Processing'})).toBeDisabled();
+    expect(within(dialog).getByRole('button', {name: 'Processing'})).toHaveTextContent('Processing');
+    expect(within(dialog).getByRole('button', {name: 'cells.modal.closeButton'})).toBeDisabled();
+    expect(within(dialog).queryByRole('button', {name: 'cells.moveNodeModal.cancelButton'})).not.toBeInTheDocument();
     expect(screen.getByRole('progressbar', {name: 'Processing'})).toBeInTheDocument();
     expect(screen.queryByRole('button', {name: 'Move'})).not.toBeInTheDocument();
     expect(repository.moveNodes).toHaveBeenCalledTimes(1);
@@ -3322,9 +4143,9 @@ describe('CellsTable selection', () => {
       resolveMove = resolve;
     });
     const repository = {
-      getAllNodes: jest.fn().mockResolvedValue({Nodes: []}),
-      moveNodes: jest.fn().mockReturnValue(pendingMove),
-      getBackgroundMoveInfo: jest.fn().mockResolvedValue({Status: 'Running'}),
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockReturnValue(pendingMove),
+      getBackgroundMoveInfo: vi.fn().mockResolvedValue({Status: 'Running'}),
     } as unknown as CellsRepository;
     renderCellsTable({cellsRepository: repository, clock, folderPath: 'wire-cells-web/Marketing images'});
 
@@ -3336,7 +4157,7 @@ describe('CellsTable selection', () => {
     await waitFor(() => {
       expect(repository.moveNodes).toHaveBeenCalledTimes(1);
     });
-    expect(screen.queryByText('Move to folder')).not.toBeInTheDocument();
+    expect(screen.getByText('Move to folder')).toBeInTheDocument();
     expect(screen.getByText('Moving 1 items')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', {name: 'fileCardDefaultCloseButtonLabel'}));
@@ -3373,8 +4194,8 @@ describe('CellsTable selection', () => {
       extension: 'txt',
     });
     const repository = {
-      getAllNodes: jest.fn().mockResolvedValue({Nodes: []}),
-      moveNodes: jest.fn(),
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn(),
     } as unknown as CellsRepository;
     renderCellsTable({cellsRepository: repository, initialNodes: [folder, child]});
 
@@ -3402,8 +4223,8 @@ describe('CellsTable selection', () => {
         selfUserDriveRole: 'viewer',
       });
       const repository = {
-        getAllNodes: jest.fn().mockResolvedValue({Nodes: []}),
-        moveNodes: jest.fn(),
+        getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+        moveNodes: vi.fn(),
       } as unknown as CellsRepository;
       renderCellsTable({cellsRepository: repository, initialNodes: [folder, viewerFile]});
 
@@ -3424,14 +4245,14 @@ describe('CellsTable selection', () => {
       const originalHash = window.location.hash;
       window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web';
       const user = userEvent.setup();
-      const onRefresh = jest.fn();
+      const onRefresh = vi.fn();
       let rejectMove: (reason: unknown) => void = noop;
       const pendingMove = new Promise<object>((_, reject) => {
         rejectMove = reject;
       });
       const repository = {
-        getAllNodes: jest.fn().mockResolvedValue({Nodes: []}),
-        moveNodes: jest.fn().mockReturnValue(pendingMove),
+        getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+        moveNodes: vi.fn().mockReturnValue(pendingMove),
       } as unknown as CellsRepository;
       renderCellsTable({
         cellsRepository: repository,
@@ -3454,8 +4275,13 @@ describe('CellsTable selection', () => {
       await waitFor(() => {
         expect(repository.moveNodes).toHaveBeenCalledTimes(1);
       });
-      expect(screen.queryByText('Move to folder')).not.toBeInTheDocument();
+      expect(screen.getByText('Move to folder')).toBeInTheDocument();
       expect(screen.getByText('Moving 2 items')).toBeInTheDocument();
+      expect(screen.getByRole('checkbox', {name: 'Select Marketing images'})).toBeDisabled();
+      expect(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'})).toBeDisabled();
+      expect(within(dialog).getByRole('button', {name: 'Processing'})).toBeDisabled();
+      expect(within(dialog).getByRole('button', {name: 'Processing'})).toHaveTextContent('Processing');
+      expect(within(dialog).getByRole('button', {name: 'cells.modal.closeButton'})).toBeDisabled();
       await act(async () => {
         rejectMove(new Error('Move failed'));
       });
@@ -3499,6 +4325,8 @@ describe('CellsTable selection', () => {
 });
 
 describe('CellsTable selection keyboard access', () => {
+  afterEach(cleanupCellsTableAfterEachTest);
+
   it('toggles a named checkbox with the keyboard', async () => {
     const user = userEvent.setup();
     renderCellsTable();
@@ -3520,6 +4348,8 @@ describe('CellsTable selection keyboard access', () => {
 });
 
 describe('CellsTable selection interactions', () => {
+  afterEach(cleanupCellsTableAfterEachTest);
+
   it('preserves selection when opening a file from row options', async () => {
     const user = userEvent.setup();
     renderCellsTable();
@@ -3537,6 +4367,52 @@ describe('CellsTable selection interactions', () => {
 });
 
 describe('CellsTable selection scope', () => {
+  afterEach(cleanupCellsTableAfterEachTest);
+
+  it('resets pending move state when the folder scope changes and ignores the old response', async () => {
+    const originalHash = window.location.hash;
+    window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web';
+    const user = userEvent.setup();
+    let resolveMove: (response: object) => void = noop;
+    const pendingMove = new Promise<object>(resolve => {
+      resolveMove = resolve;
+    });
+    const repository = {
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNodes: vi.fn().mockReturnValue(pendingMove),
+    } as unknown as CellsRepository;
+    const {rerenderWithSelectionScope} = renderCellsTable({
+      cellsRepository: repository,
+      folderPath: 'wire-cells-web/Marketing images',
+      resetStatusOnScopeChange: true,
+    });
+
+    await user.click(screen.getByRole('checkbox', {name: 'Select Marketing images'}));
+    await user.click(screen.getByRole('button', {name: 'Move'}));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', {name: 'cells.breadcrumb.files'}));
+    await user.click(within(dialog).getByRole('button', {name: 'Move'}));
+    await waitFor(() => {
+      expect(repository.moveNodes).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByText('Moving 1 items')).toBeInTheDocument();
+
+    rerenderWithSelectionScope('conversation:/files/subfolder');
+    expect(screen.queryByText('Moving 1 items')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'}));
+    expect(screen.getByRole('button', {name: 'Move'})).toBeInTheDocument();
+
+    await act(async () => {
+      resolveMove({
+        Status: 'Performed',
+        AffectedNodes: [{Uuid: 'folder-id', Path: 'conversation-id@example.com/wire-cells-web/Marketing images'}],
+      });
+    });
+    expect(screen.getByRole('button', {name: 'Move'})).toBeInTheDocument();
+    expect(screen.getByText('1 selected')).toBeInTheDocument();
+    window.location.hash = originalHash;
+  });
+
   it('clears selected nodes when the folder/view scope changes', () => {
     const {rerenderWithSelectionScope} = renderCellsTable();
     const checkbox = screen.getByRole('checkbox', {name: 'Select Marketing images'});
@@ -3588,6 +4464,8 @@ const createInternalDragTransfer = (): DataTransfer => {
 };
 
 describe('CellsTable row modifier selection', () => {
+  afterEach(cleanupCellsTableAfterEachTest);
+
   it('selects files and folders with Command-click without opening them, then drags the selection', () => {
     const originalHash = window.location.hash;
     const {file} = renderCellsTable();
@@ -3642,11 +4520,109 @@ describe('CellsTable row modifier selection', () => {
   });
 });
 describe('CellsTable internal drag and drop', () => {
-  it('moves every selected item into a folder without opening the Move dialog or uploading files', async () => {
-    const moveNodes = jest
+  afterEach(cleanupCellsTableAfterEachTest);
+
+  it('offers refresh after a background drop fails in an unmounted Files table', async () => {
+    let resolveStatus: (status: object) => void = noop;
+    const pendingStatus = new Promise<object>(resolve => {
+      resolveStatus = resolve;
+    });
+    const moveNodes = vi.fn().mockResolvedValue({
+      Status: 'Background',
+      BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}],
+    });
+    const getBackgroundMoveInfo = vi.fn().mockReturnValue(pendingStatus);
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
+    const {hideTable, showTable} = renderCellsTable({
+      cellsRepository: {moveNodes, getBackgroundMoveInfo} as unknown as CellsRepository,
+      onRefreshAndReportSuccess,
+    });
+    fireEvent.click(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'}));
+    const transfer = createInternalDragTransfer();
+    fireEvent.dragStart(screen.getByRole('row', {name: /Wire logs\.pdf/}), {dataTransfer: transfer});
+    fireEvent.drop(screen.getByRole('row', {name: /Marketing images/}), {dataTransfer: transfer});
+    await waitFor(() => {
+      expect(getBackgroundMoveInfo).toHaveBeenCalledTimes(1);
+    });
+
+    hideTable();
+    showTable();
+    fireEvent.click(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'}));
+    const source = screen.getByRole('row', {name: /Wire logs\.pdf/});
+    expect(source).toHaveAttribute('draggable', 'false');
+    await act(async () => {
+      resolveStatus({Status: JobsTaskStatus.Error});
+    });
+    expect(await screen.findByRole('button', {name: 'cells.bulkMove.refreshDrive'})).toBeInTheDocument();
+    expect(moveNodes).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', {name: 'cells.bulkMove.refreshDrive'}));
+    await waitFor(() => {
+      expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('button', {name: 'cells.bulkMove.refreshDrive'})).not.toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'}));
+    expect(source).toHaveAttribute('draggable', 'true');
+  });
+
+  it('blocks another drop after the Files table remounts until the background move finishes', async () => {
+    const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
+    const moveNodes = vi
       .fn()
-      .mockResolvedValue({Status: 'Performed', AffectedNodes: [{Uuid: 'file-id'}, {Uuid: 'other-id'}]});
-    const onRefresh = jest.fn();
+      .mockResolvedValueOnce({Status: 'Background', BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}]})
+      .mockResolvedValueOnce({Status: 'Performed', AffectedNodes: [{Uuid: 'file-id'}]});
+    const getBackgroundMoveInfo = vi
+      .fn()
+      .mockResolvedValueOnce({Status: 'Running'})
+      .mockResolvedValueOnce({Status: 'Finished'});
+    const {hideTable, showTable} = renderCellsTable({
+      cellsRepository: {moveNodes, getBackgroundMoveInfo} as unknown as CellsRepository,
+      clock,
+    });
+    fireEvent.click(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'}));
+    const source = screen.getByRole('row', {name: /Wire logs\.pdf/});
+    const transfer = createInternalDragTransfer();
+    fireEvent.dragStart(source, {dataTransfer: transfer});
+    fireEvent.drop(screen.getByRole('row', {name: /Marketing images/}), {dataTransfer: transfer});
+    await waitFor(() => {
+      expect(getBackgroundMoveInfo).toHaveBeenCalledTimes(1);
+    });
+
+    hideTable();
+    showTable();
+    const remountedSource = screen.getByRole('row', {name: /Wire logs\.pdf/});
+    const remountedTarget = screen.getByRole('row', {name: /Marketing images/});
+    expect(remountedSource).toHaveAttribute('draggable', 'false');
+    expect(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'})).toBeDisabled();
+    expect(screen.getByRole('checkbox', {name: 'Select all items on this page'})).toBeDisabled();
+    expect(screen.queryByRole('button', {name: 'Move'})).not.toBeInTheDocument();
+    const secondTransfer = createInternalDragTransfer();
+    fireEvent.dragStart(remountedSource, {dataTransfer: secondTransfer});
+    fireEvent.drop(remountedTarget, {dataTransfer: secondTransfer});
+    expect(moveNodes).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      clock.advanceByMilliseconds(1000);
+      await waitFor(() => {
+        expect(getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
+      });
+    });
+    expect(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'})).toBeEnabled();
+    fireEvent.click(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'}));
+    expect(remountedSource).toHaveAttribute('draggable', 'true');
+    const thirdTransfer = createInternalDragTransfer();
+    fireEvent.dragStart(remountedSource, {dataTransfer: thirdTransfer});
+    fireEvent.drop(remountedTarget, {dataTransfer: thirdTransfer});
+    await waitFor(() => {
+      expect(moveNodes).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('moves every selected item into a folder without opening the Move dialog or uploading files', async () => {
+    const moveNodes = vi.fn().mockResolvedValue({
+      Status: 'Performed',
+      AffectedNodes: [{Uuid: 'file-id'}, {Uuid: 'other-id'}],
+    });
+    const onRefresh = vi.fn();
     const otherFolder = createNode({id: 'other-id', name: 'Other folder', path: 'conversation-id@example.com/Other'});
     const folder = createNode({id: 'target-id', name: 'Target', path: 'conversation-id@example.com/Target'});
     const file = createNode({
@@ -3685,7 +4661,7 @@ describe('CellsTable internal drag and drop', () => {
     {destination: 'itself', targetAccessibleName: /Source/},
     {destination: 'a descendant', targetAccessibleName: /Child/},
   ])('does not move a selected folder into $destination', ({targetAccessibleName}) => {
-    const moveNodes = jest.fn();
+    const moveNodes = vi.fn();
     const folder = createNode({id: 'source-id', name: 'Source', path: 'conversation-id@example.com/Source'});
     const child = createNode({id: 'child-id', name: 'Child', path: 'conversation-id@example.com/Source/Child'});
     renderCellsTable({initialNodes: [folder, child], cellsRepository: {moveNodes} as unknown as CellsRepository});
@@ -3701,7 +4677,7 @@ describe('CellsTable internal drag and drop', () => {
   });
 
   it('does not move a file into its current folder', () => {
-    const moveNodes = jest.fn();
+    const moveNodes = vi.fn();
     const file = createNode({
       id: 'file-id',
       name: 'Wire logs.pdf',
@@ -3726,7 +4702,7 @@ describe('CellsTable internal drag and drop', () => {
   });
 
   it('reports an unresolved outcome when the move request fails', async () => {
-    const moveNodes = jest.fn().mockRejectedValue(new Error('network unavailable'));
+    const moveNodes = vi.fn().mockRejectedValue(new Error('network unavailable'));
     renderCellsTable({cellsRepository: {moveNodes} as unknown as CellsRepository});
     fireEvent.click(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'}));
     const transfer = createInternalDragTransfer();
@@ -3741,11 +4717,8 @@ describe('CellsTable internal drag and drop', () => {
   });
 
   it('does not start a second move while the first request is pending', async () => {
-    const moveNodes = jest.fn().mockImplementation(() => {
-      return new Promise(() => {
-        return undefined;
-      });
-    });
+    const moveCompletion = Promise.withResolvers<unknown>();
+    const moveNodes = vi.fn().mockReturnValue(moveCompletion.promise);
     renderCellsTable({cellsRepository: {moveNodes} as unknown as CellsRepository});
     fireEvent.click(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'}));
     const transfer = createInternalDragTransfer();
@@ -3756,10 +4729,14 @@ describe('CellsTable internal drag and drop', () => {
 
     expect(moveNodes).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('row', {name: /Wire logs\.pdf/})).toHaveAttribute('draggable', 'false');
+    await act(async () => {
+      moveCompletion.resolve(undefined);
+      await moveCompletion.promise;
+    });
   });
 
   it('does not allow dragging without Move permission', () => {
-    const moveNodes = jest.fn();
+    const moveNodes = vi.fn();
     renderCellsTable({
       cellsRepository: {moveNodes} as unknown as CellsRepository,
       selfUserDriveRole: CELLS_SELF_USER_DRIVE_ROLE.VIEWER,
@@ -3774,7 +4751,7 @@ describe('CellsTable internal drag and drop', () => {
   });
 
   it('rejects a drag after the selection scope changes', () => {
-    const moveNodes = jest.fn();
+    const moveNodes = vi.fn();
     const {rerenderWithSelectionScope} = renderCellsTable({cellsRepository: {moveNodes} as unknown as CellsRepository});
     fireEvent.click(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'}));
     const transfer = createInternalDragTransfer();
@@ -3786,6 +4763,8 @@ describe('CellsTable internal drag and drop', () => {
 });
 
 describe('CellsTable folder row drop target', () => {
+  afterEach(cleanupCellsTableAfterEachTest);
+
   it('highlights a folder row and drops files into that folder path', async () => {
     const droppedFile = new File(['content'], 'document.pdf', {type: 'application/pdf'});
     const dataTransfer = createDataTransfer([droppedFile]);
@@ -3893,6 +4872,8 @@ describe('CellsTable folder row drop target', () => {
 });
 
 describe('CellsTable restoring selected Bin items', () => {
+  afterEach(cleanupCellsTableAfterEachTest);
+
   const binHash = '#/conversation/conversation-id@example.com/files/recycle_bin';
   const createBinNode = (name: string, pathInBin = name): CellNode => {
     return createNode({
@@ -3903,10 +4884,10 @@ describe('CellsTable restoring selected Bin items', () => {
       extension: 'txt',
     });
   };
-  const createRepository = (overrides: Partial<Record<keyof CellsRepository, jest.Mock>> = {}): CellsRepository => {
+  const createRepository = (overrides: Partial<Record<keyof CellsRepository, Mock>> = {}): CellsRepository => {
     return {
-      restoreNodes: jest.fn().mockResolvedValue({Status: 'Performed'}),
-      lookupNodeByPath: jest.fn().mockResolvedValue({Uuid: 'folder-uuid'}),
+      restoreNodes: vi.fn().mockResolvedValue({Status: 'Performed'}),
+      lookupNodeByPath: vi.fn().mockResolvedValue({Uuid: 'folder-uuid'}),
       ...overrides,
     } as unknown as CellsRepository;
   };
@@ -3922,36 +4903,49 @@ describe('CellsTable restoring selected Bin items', () => {
   });
 
   it('restores the confirmed top-level selection in one request and refreshes the Bin', async () => {
-    const user = userEvent.setup();
-    const onRefreshAndReportSuccess = jest.fn().mockResolvedValue(true);
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
     const repository = createRepository();
-    renderCellsTable({
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+    const view = renderCellsTable({
       cellsRepository: repository,
+      fireAndForgetInvoker,
       onRefreshAndReportSuccess,
       initialNodes: [createBinNode('a.txt'), createBinNode('b.txt')],
     });
 
-    await user.click(screen.getByRole('checkbox', {name: 'Select a.txt'}));
-    await user.click(screen.getByRole('checkbox', {name: 'Select b.txt'}));
-    await user.click(screen.getByRole('button', {name: 'Restore'}));
-    const confirmation = await screen.findByRole('dialog');
-    expect(
-      within(confirmation).getByText(
-        'The 2 items will be restored and available again to everyone in this conversation.',
-      ),
-    ).toBeInTheDocument();
-    await user.click(within(confirmation).getByRole('button', {name: 'Restore selected items'}));
+    try {
+      fireEvent.click(screen.getByRole('checkbox', {name: 'Select a.txt'}));
+      fireEvent.click(screen.getByRole('checkbox', {name: 'Select b.txt'}));
+      fireEvent.click(screen.getByRole('button', {name: 'Restore'}));
+      const confirmation = screen.getByRole('dialog');
+      expect(
+        within(confirmation).getByText(
+          'The 2 items will be restored and available again to everyone in this conversation.',
+        ),
+      ).toBeInTheDocument();
+      const confirmationButton = within(confirmation).getByRole('button', {name: 'Restore selected items'});
 
-    await waitFor(() => {
+      vi.useFakeTimers();
+      try {
+        fireEvent.click(confirmationButton);
+        await act(async () => {
+          await fireAndForgetInvoker.waitUntilAllSettled();
+        });
+        await act(async () => {
+          await vi.runOnlyPendingTimersAsync();
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+
       expect(repository.restoreNodes).toHaveBeenCalledTimes(1);
-    });
-    expect(repository.restoreNodes).toHaveBeenCalledWith({uuids: ['a.txt-id', 'b.txt-id']});
-    await waitFor(() => {
+      expect(repository.restoreNodes).toHaveBeenCalledWith({uuids: ['a.txt-id', 'b.txt-id']});
       expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(1);
-    });
-    await waitFor(() => {
       expect(screen.queryByText('2 selected')).not.toBeInTheDocument();
-    });
+    } finally {
+      view.unmount();
+      await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker);
+    }
   });
 
   it('shows restore progress in the bottom status popup and then the completed state', async () => {
@@ -3960,7 +4954,7 @@ describe('CellsTable restoring selected Bin items', () => {
       return undefined;
     };
     const repository = createRepository({
-      restoreNodes: jest.fn().mockReturnValue(
+      restoreNodes: vi.fn().mockReturnValue(
         new Promise<{Status: string}>(resolve => {
           resolveRestore = resolve;
         }),
@@ -3984,12 +4978,162 @@ describe('CellsTable restoring selected Bin items', () => {
     expect(screen.getAllByText('cells.bulkRestore.status.completed').length).toBeGreaterThan(0);
   });
 
+  it('completes a restore job after leaving the Bin table', async () => {
+    const user = userEvent.setup();
+    const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
+    const getBackgroundActionInfo = vi
+      .fn()
+      .mockResolvedValueOnce({Status: 'Running'})
+      .mockResolvedValueOnce({Status: 'Finished'});
+    const repository = createRepository({
+      restoreNodes: vi.fn().mockResolvedValue({
+        Status: 'Background',
+        BackgroundActions: [{Name: 'restore', JobUuid: 'restore-job'}],
+      }),
+      getBackgroundActionInfo,
+    });
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
+    const table = renderCellsTable({
+      cellsRepository: repository,
+      onRefreshAndReportSuccess,
+      initialNodes: [createBinNode('a.txt')],
+      clock,
+    });
+
+    await user.click(screen.getByRole('checkbox', {name: 'Select a.txt'}));
+    await user.click(screen.getByRole('button', {name: 'Restore'}));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Restore'}));
+    await waitFor(() => {
+      expect(getBackgroundActionInfo).toHaveBeenCalledTimes(1);
+    });
+    table.hideTable();
+    await act(async () => {
+      clock.advanceByMilliseconds(1000);
+      await waitFor(() => {
+        expect(getBackgroundActionInfo).toHaveBeenCalledTimes(2);
+      });
+    });
+
+    expect(screen.getByText('cells.bulkRestore.status.restored')).toBeInTheDocument();
+    expect(onRefreshAndReportSuccess).not.toHaveBeenCalled();
+  });
+
+  it('reconnects restore review after returning to the Bin', async () => {
+    const user = userEvent.setup();
+    const request = Promise.withResolvers<Awaited<ReturnType<CellsRepository['restoreNodes']>>>();
+    const repository = createRepository({restoreNodes: vi.fn().mockReturnValue(request.promise)});
+    const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
+    const table = renderCellsTable({
+      cellsRepository: repository,
+      onRefreshAndReportSuccess,
+      initialNodes: [createBinNode('a.txt')],
+    });
+
+    await user.click(screen.getByRole('checkbox', {name: 'Select a.txt'}));
+    await user.click(screen.getByRole('button', {name: 'Restore'}));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Restore'}));
+    await waitFor(() => {
+      expect(repository.restoreNodes).toHaveBeenCalledTimes(1);
+    });
+    table.hideTable();
+    await act(async () => {
+      request.reject(new Error('backend restore failure'));
+      await request.promise.catch(() => {
+        return undefined;
+      });
+    });
+
+    expect(await screen.findByText('cells.bulkRestore.status.needsReview')).toBeInTheDocument();
+    expect(screen.queryByRole('button', {name: 'Refresh Bin'})).not.toBeInTheDocument();
+
+    table.showTable();
+    const refreshButton = await screen.findByRole('button', {name: 'Refresh Bin'});
+    expect(screen.queryByRole('checkbox', {name: 'Select a.txt'})).not.toBeInTheDocument();
+    await user.click(refreshButton);
+
+    await waitFor(() => {
+      expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(1);
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('cells.bulkRestore.status.needsReview')).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('checkbox', {name: 'Select a.txt'})).toBeEnabled();
+    expect(repository.restoreNodes).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([THEME_ID.LIGHT, THEME_ID.DARK])(
+    'blocks Bin selection and permanent Delete while Restore runs in %s mode',
+    async themeId => {
+      const user = userEvent.setup();
+      const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+      const restoreRequest = Promise.withResolvers<Awaited<ReturnType<CellsRepository['restoreNodes']>>>();
+      const restoreStarted = Promise.withResolvers<void>();
+      const restoreNodes = vi.fn<CellsRepository['restoreNodes']>().mockImplementation(() => {
+        restoreStarted.resolve();
+
+        return restoreRequest.promise;
+      });
+      const deleteNodes = vi.fn();
+      const repository = createRepository({restoreNodes, deleteNodes});
+      const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
+      const table = renderCellsTable({
+        cellsRepository: repository,
+        fireAndForgetInvoker,
+        onRefreshAndReportSuccess,
+        initialNodes: [createBinNode('a.txt'), createBinNode('b.txt'), createBinNode('c.txt')],
+        themeId,
+      });
+
+      try {
+        await user.click(screen.getByRole('checkbox', {name: 'Select a.txt'}));
+        await user.click(screen.getByRole('checkbox', {name: 'Select b.txt'}));
+        await user.click(screen.getByRole('button', {name: 'Restore'}));
+        const confirmationButton = within(screen.getByRole('dialog')).getByRole('button', {
+          name: 'Restore selected items',
+        });
+        vi.useFakeTimers();
+        try {
+          fireEvent.click(confirmationButton);
+
+          expect(screen.getByRole('checkbox', {name: 'Select a.txt'})).toBeDisabled();
+          expect(screen.getByRole('checkbox', {name: 'Select b.txt'})).toBeDisabled();
+          expect(screen.getByRole('checkbox', {name: 'Select c.txt'})).toBeDisabled();
+          expect(screen.getByRole('checkbox', {name: 'Select all items on this page'})).toBeDisabled();
+          expect(screen.queryByRole('button', {name: 'Delete permanently'})).not.toBeInTheDocument();
+          expect(deleteNodes).not.toHaveBeenCalled();
+
+          await act(async () => {
+            await restoreStarted.promise;
+            restoreRequest.resolve({Status: RestActionStatus.Performed});
+            await fireAndForgetInvoker.waitUntilAllSettled();
+          });
+          await act(async () => {
+            await vi.runOnlyPendingTimersAsync();
+          });
+        } finally {
+          vi.useRealTimers();
+        }
+
+        expect(restoreNodes).toHaveBeenCalledTimes(1);
+        await waitFor(() => {
+          expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(1);
+          expect(screen.getByRole('checkbox', {name: 'Select c.txt'})).toBeEnabled();
+        });
+        expect(screen.queryByText('2 selected')).not.toBeInTheDocument();
+      } finally {
+        table.unmount();
+        restoreRequest.resolve({Status: RestActionStatus.Performed});
+        await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker);
+      }
+    },
+  );
+
   it('shows a failed restore in the popup and clears it once the Bin refresh succeeds', async () => {
     const user = userEvent.setup();
-    const repository = createRepository({restoreNodes: jest.fn().mockRejectedValue(new Error('network'))});
+    const repository = createRepository({restoreNodes: vi.fn().mockRejectedValue(new Error('network'))});
     renderCellsTable({
       cellsRepository: repository,
-      onRefreshAndReportSuccess: jest.fn().mockResolvedValue(true),
+      onRefreshAndReportSuccess: vi.fn().mockResolvedValue(true),
       initialNodes: [createBinNode('a.txt')],
     });
     await user.click(screen.getByRole('checkbox', {name: 'Select a.txt'}));
@@ -4103,7 +5247,7 @@ describe('CellsTable restoring selected Bin items', () => {
       expect(
         within(confirmation).getByText(/The folder Reports with all its files will be restored/),
       ).toBeInTheDocument();
-      await user.click(within(confirmation).getByRole('button', {name: 'Restore selected items'}));
+      fireEvent.click(within(confirmation).getByRole('button', {name: 'Restore selected items'}));
 
       await waitFor(() => {
         return expect(repository.restoreNodes).toHaveBeenCalledWith({uuids: ['standalone.txt-id', 'folder-uuid']});
@@ -4125,17 +5269,16 @@ describe('CellsTable restoring selected Bin items', () => {
   });
 
   it('keeps the selection, asks for a Bin refresh and blocks other bulk actions when the request fails', async () => {
-    const user = userEvent.setup();
-    const repository = createRepository({restoreNodes: jest.fn().mockRejectedValue(new Error('network'))});
+    const repository = createRepository({restoreNodes: vi.fn().mockRejectedValue(new Error('network'))});
     renderCellsTable({
       cellsRepository: repository,
-      onRefreshAndReportSuccess: jest.fn().mockResolvedValue(true),
+      onRefreshAndReportSuccess: vi.fn().mockResolvedValue(true),
       initialNodes: [createBinNode('a.txt')],
     });
 
-    await user.click(screen.getByRole('checkbox', {name: 'Select a.txt'}));
-    await user.click(screen.getByRole('button', {name: 'Restore'}));
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Restore'}));
+    fireEvent.click(screen.getByRole('checkbox', {name: 'Select a.txt'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Restore'}));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', {name: 'Restore'}));
 
     expect(
       await screen.findByText('Something went wrong, please try again later and refresh the list.'),

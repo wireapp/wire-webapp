@@ -17,26 +17,51 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {nodePlatform} from '../shims/node/platform';
 
+import {createFireAndForgetInvoker, type FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {ZodError} from 'zod';
 
 import {APIClient} from '../apiClient';
 import {Config, MINIMUM_API_VERSION} from '../config';
 import {MeetingRecurrenceFrequency} from './meetingRecurrence';
 
+const reportedDetachedErrors: unknown[] = [];
+const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
+  reportError(error: unknown) {
+    reportedDetachedErrors.push(error);
+  },
+});
+
 describe('MeetingsAPI', () => {
-  const testConfig: Config = {urls: {rest: 'https://test.zinfra.io', ws: '', name: 'test'}};
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(async () => {
+    await fireAndForgetInvokerForTest.waitUntilAllSettled();
+    expect(reportedDetachedErrors.splice(0)).toEqual([]);
+  });
+
+  const testConfig: Config & {readonly fireAndForgetInvoker: FireAndForgetInvoker} = {
+    urls: {rest: 'https://test.zinfra.io', ws: '', name: 'test'},
+    fireAndForgetInvoker: fireAndForgetInvokerForTest,
+  };
 
   const validMeeting = {
     created_at: '2026-06-15T09:00:00.000Z',
     updated_at: '2026-06-15T09:00:00.000Z',
     start_time: '2026-06-16T10:00:00.000Z',
     end_time: '2026-06-16T11:00:00.000Z',
+    has_password: false,
+    invited_emails: [],
     title: 'Weekly sync',
     qualified_conversation: {id: 'conversation-id', domain: 'example.com'},
     qualified_creator: {id: 'creator-id', domain: 'example.com'},
     qualified_id: {id: 'meeting-id', domain: 'example.com'},
+    link: 'https://wire.example/meeting/',
     tzid: 'Europe/Berlin',
     recurrence: {frequency: MeetingRecurrenceFrequency.WEEKLY},
   };
@@ -77,17 +102,17 @@ describe('MeetingsAPI', () => {
   it('sends meeting requests through the versioned HTTP client', async () => {
     using client = new APIClient({...testConfig, platform: nodePlatform});
 
-    jest.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
-      data: {supported: [MINIMUM_API_VERSION, 17], domain: 'test.zinfra.io'},
+    vi.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
+      data: {supported: [MINIMUM_API_VERSION, 19], domain: 'test.zinfra.io'},
     } as never);
 
-    await client.useVersion(MINIMUM_API_VERSION, 17);
+    await client.useVersion(MINIMUM_API_VERSION, 19);
 
-    const sendJSONSpy = jest.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: []} as never);
+    const sendJSONSpy = vi.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: []} as never);
 
     await client.api.meetings.getMeetingsList();
 
-    expect(client.transport.http.getBaseUrl()).toBe('https://test.zinfra.io/v17');
+    expect(client.transport.http.getBaseUrl()).toBe('https://test.zinfra.io/v19');
     expect(sendJSONSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         method: 'get',
@@ -99,13 +124,13 @@ describe('MeetingsAPI', () => {
   it('throws when meeting responses fail schema validation', async () => {
     using client = new APIClient({...testConfig, platform: nodePlatform});
 
-    jest.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
-      data: {supported: [MINIMUM_API_VERSION, 17], domain: 'test.zinfra.io'},
+    vi.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
+      data: {supported: [MINIMUM_API_VERSION, 19], domain: 'test.zinfra.io'},
     } as never);
 
-    await client.useVersion(MINIMUM_API_VERSION, 17);
+    await client.useVersion(MINIMUM_API_VERSION, 19);
 
-    jest.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: [{title: 'invalid'}]} as never);
+    vi.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: [{title: 'invalid'}]} as never);
 
     await expect(client.api.meetings.getMeetingsList()).rejects.toBeInstanceOf(ZodError);
   });
@@ -113,13 +138,13 @@ describe('MeetingsAPI', () => {
   it('returns parsed meeting responses for valid payloads', async () => {
     using client = new APIClient({...testConfig, platform: nodePlatform});
 
-    jest.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
-      data: {supported: [MINIMUM_API_VERSION, 17], domain: 'test.zinfra.io'},
+    vi.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
+      data: {supported: [MINIMUM_API_VERSION, 19], domain: 'test.zinfra.io'},
     } as never);
 
-    await client.useVersion(MINIMUM_API_VERSION, 17);
+    await client.useVersion(MINIMUM_API_VERSION, 19);
 
-    jest.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: validMeeting} as never);
+    vi.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: validMeeting} as never);
 
     const meeting = await client.api.meetings.getMeeting({id: 'meeting-id', domain: 'example.com'});
 
@@ -129,13 +154,13 @@ describe('MeetingsAPI', () => {
   it('returns parsed create meeting responses with embedded conversation', async () => {
     using client = new APIClient({...testConfig, platform: nodePlatform});
 
-    jest.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
-      data: {supported: [MINIMUM_API_VERSION, 17], domain: 'test.zinfra.io'},
+    vi.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
+      data: {supported: [MINIMUM_API_VERSION, 19], domain: 'test.zinfra.io'},
     } as never);
 
-    await client.useVersion(MINIMUM_API_VERSION, 17);
+    await client.useVersion(MINIMUM_API_VERSION, 19);
 
-    const sendJSONSpy = jest.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({
+    const sendJSONSpy = vi.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({
       data: validMeetingWithConversation,
     } as never);
 
@@ -143,6 +168,7 @@ describe('MeetingsAPI', () => {
       title: validMeeting.title,
       start_time: validMeeting.start_time,
       end_time: validMeeting.end_time,
+      type: 'scheduled',
       tzid: validMeeting.tzid,
     });
 
@@ -153,6 +179,7 @@ describe('MeetingsAPI', () => {
           title: validMeeting.title,
           start_time: validMeeting.start_time,
           end_time: validMeeting.end_time,
+          type: 'scheduled',
           tzid: validMeeting.tzid,
         },
         method: 'post',
@@ -164,13 +191,13 @@ describe('MeetingsAPI', () => {
   it('returns parsed update meeting responses with embedded conversation', async () => {
     using client = new APIClient({...testConfig, platform: nodePlatform});
 
-    jest.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
-      data: {supported: [MINIMUM_API_VERSION, 17], domain: 'test.zinfra.io'},
+    vi.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
+      data: {supported: [MINIMUM_API_VERSION, 19], domain: 'test.zinfra.io'},
     } as never);
 
-    await client.useVersion(MINIMUM_API_VERSION, 17);
+    await client.useVersion(MINIMUM_API_VERSION, 19);
 
-    jest.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: validMeetingWithConversation} as never);
+    vi.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: validMeetingWithConversation} as never);
 
     const meeting = await client.api.meetings.updateMeeting(
       {id: 'meeting-id', domain: 'example.com'},
@@ -187,16 +214,88 @@ describe('MeetingsAPI', () => {
     );
   });
 
+  it('posts email invitation additions and removals to their respective routes', async () => {
+    using client = new APIClient({...testConfig, platform: nodePlatform});
+    vi.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
+      data: {supported: [MINIMUM_API_VERSION, 19], domain: 'test.zinfra.io'},
+    } as never);
+    await client.useVersion(MINIMUM_API_VERSION, 19);
+    const sendJSONSpy = vi.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: undefined} as never);
+    const id = {id: 'meeting-id', domain: 'example.com'};
+
+    await client.api.meetings.addInvitedEmails(id, ['new@example.com']);
+    await client.api.meetings.removeInvitedEmails(id, ['old@example.com']);
+
+    expect(sendJSONSpy).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        data: {emails: ['new@example.com']},
+        method: 'post',
+        url: '/meetings/example.com/meeting-id/invitations',
+      }),
+    );
+    expect(sendJSONSpy).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        data: {emails: ['old@example.com']},
+        method: 'post',
+        url: '/meetings/example.com/meeting-id/invitations/delete',
+      }),
+    );
+  });
+
+  it.each([
+    ['secret-password', {password: 'secret-password'}],
+    [undefined, {}],
+  ])('refreshes a meeting link with the requested password payload', async (password, expectedData) => {
+    using client = new APIClient({...testConfig, platform: nodePlatform});
+    vi.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
+      data: {supported: [MINIMUM_API_VERSION, 19], domain: 'test.zinfra.io'},
+    } as never);
+
+    await client.useVersion(MINIMUM_API_VERSION, 19);
+    const sendJSONSpy = vi.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({
+      data: validMeetingWithConversation,
+    } as never);
+
+    await expect(
+      client.api.meetings.rotateMeetingLink({id: 'meeting-id', domain: 'example.com'}, password),
+    ).resolves.toEqual(validMeetingWithConversation);
+    expect(sendJSONSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expectedData,
+        method: 'post',
+        url: '/meetings/example.com/meeting-id/link/refresh',
+      }),
+    );
+  });
+
+  it('rejects a refresh response without a meeting link', async () => {
+    using client = new APIClient({...testConfig, platform: nodePlatform});
+    vi.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
+      data: {supported: [MINIMUM_API_VERSION, 19], domain: 'test.zinfra.io'},
+    } as never);
+
+    await client.useVersion(MINIMUM_API_VERSION, 19);
+    vi.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({
+      data: {...validMeetingWithConversation, link: undefined},
+    } as never);
+
+    await expect(
+      client.api.meetings.rotateMeetingLink({id: 'meeting-id', domain: 'example.com'}),
+    ).rejects.toBeInstanceOf(ZodError);
+  });
+
   it('deletes a meeting by qualified id', async () => {
     using client = new APIClient({...testConfig, platform: nodePlatform});
 
-    jest.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
-      data: {supported: [MINIMUM_API_VERSION, 17], domain: 'test.zinfra.io'},
+    vi.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
+      data: {supported: [MINIMUM_API_VERSION, 19], domain: 'test.zinfra.io'},
     } as never);
 
-    await client.useVersion(MINIMUM_API_VERSION, 17);
+    await client.useVersion(MINIMUM_API_VERSION, 19);
 
-    const sendJSONSpy = jest.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: undefined} as never);
+    const sendJSONSpy = vi.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: undefined} as never);
 
     await client.api.meetings.deleteMeeting({id: 'meeting-id', domain: 'example.com'});
 
@@ -216,6 +315,7 @@ describe('MeetingsAPI', () => {
           title: validMeeting.title,
           start_time: validMeeting.start_time,
           end_time: validMeeting.end_time,
+          type: 'scheduled',
           tzid: validMeeting.tzid,
         });
       },
@@ -252,13 +352,13 @@ describe('MeetingsAPI', () => {
   ] as const)('disables infinite network retries for %s', async (_name, callMeetingsApi, responseData) => {
     using client = new APIClient({...testConfig, platform: nodePlatform});
 
-    jest.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
-      data: {supported: [MINIMUM_API_VERSION, 17], domain: 'test.zinfra.io'},
+    vi.spyOn(client.transport.http, 'sendRequest').mockResolvedValue({
+      data: {supported: [MINIMUM_API_VERSION, 19], domain: 'test.zinfra.io'},
     } as never);
 
-    await client.useVersion(MINIMUM_API_VERSION, 17);
+    await client.useVersion(MINIMUM_API_VERSION, 19);
 
-    const sendJSONSpy = jest.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: responseData} as never);
+    const sendJSONSpy = vi.spyOn(client.transport.http, 'sendJSON').mockResolvedValue({data: responseData} as never);
 
     await callMeetingsApi(client.api.meetings);
 

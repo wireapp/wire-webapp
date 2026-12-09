@@ -22,13 +22,14 @@ import {isNan, isNonEmptyArray, isNonEmptyString, isNullOrUndefined, isUndefined
 import {isSelfAPIUser} from './userGuards';
 
 import {UserType} from '../../apiClient/user/user';
+import type {Logger} from '../../logger/logger';
 import type {ServerTimeHandler} from '../../time/serverTimeHandler';
-import {type Translate} from '../../util/localizerUtil';
-import {getLogger, Logger} from '../../util/logger';
-import '../../view_model/bindings/CommonBindings';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
+import {getLogger} from '../../util/logger';
+import '../../viewModel/bindings/commonBindings';
 import {MappedAsset, mapProfileAssets, updateUserEntityAssets} from '../assets/assetMapper';
-import {User} from '../entity/User';
-import {UserRecord} from '../storage';
+import {User} from '../entity/user/user';
+import type {UserRecord} from '../storage/record/userRecord';
 
 export class UserMapper {
   private readonly logger: Logger;
@@ -114,6 +115,7 @@ export class UserMapper {
       availability,
       app,
       assets,
+      contact_status: contactStatus,
       deleted,
       email,
       expires_at: expirationDate,
@@ -150,6 +152,10 @@ export class UserMapper {
 
     if (!isNullOrUndefined(supportedProtocols)) {
       userEntity.supportedProtocols(supportedProtocols);
+    }
+
+    if (!isNullOrUndefined(contactStatus)) {
+      userEntity.isPendingOnboarding(contactStatus.state === 'non-contactable');
     }
 
     if (isNonEmptyString(expirationDate)) {

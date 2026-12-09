@@ -20,31 +20,32 @@
 import {render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import {Maybe, maybe} from 'true-myth';
 
-import type {User} from '../../../repositories/entity/User';
+import type {User} from '../../../repositories/entity/user/user';
 import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
-import type {MainViewModel} from '../../../view_model/MainViewModel';
+import type {MainViewModel} from '../../../viewModel/mainViewModel';
 import {translateForTest} from '../../../util/test/translateForTest';
 
 import {ScheduleMeetingForm} from './scheduleMeetingForm';
-import {emptyScheduleMeetingFormErrors} from './scheduleMeetingTypes';
+import {emptyScheduleMeetingFormErrors} from './scheduleMeetingValidationTypes';
 
 const renderScheduleMeetingForm = ({
   end = maybe.just(new Date(2026, 8, 24, 14, 0)),
   mode = 'create',
-  onEndChange = jest.fn(),
-  onStartChange = jest.fn(),
+  onEndChange = vi.fn(),
+  onStartChange = vi.fn(),
   start = maybe.just(new Date(2026, 8, 24, 13, 0)),
 }: {
   end?: Maybe<Date>;
   mode?: 'create' | 'edit';
-  onEndChange?: jest.Mock;
-  onStartChange?: jest.Mock;
+  onEndChange?: Mock;
+  onStartChange?: Mock;
   start?: Maybe<Date>;
 }): void => {
   const mainViewModel = {
@@ -75,17 +76,18 @@ const renderScheduleMeetingForm = ({
           end,
           recurrence: 'doesNotRepeat',
           selectedUsers: [],
+          invitedEmails: [],
           participantsFilter: '',
           password: '',
           passwordConfirmation: '',
         }}
         errors={emptyScheduleMeetingFormErrors()}
-        onTitleChange={jest.fn()}
+        onTitleChange={vi.fn()}
         onStartChange={onStartChange}
         onEndChange={onEndChange}
-        onRecurrenceChange={jest.fn()}
-        onSelectedUsersChange={jest.fn()}
-        onParticipantsFilterChange={jest.fn()}
+        onRecurrenceChange={vi.fn()}
+        onSelectedUsersChange={vi.fn()}
+        onParticipantsFilterChange={vi.fn()}
         selfUser={{} as User}
       />,
       createRootProviderWrapperForTest(
@@ -126,17 +128,18 @@ describe('ScheduleMeetingForm', () => {
             end: maybe.nothing(),
             recurrence: 'doesNotRepeat',
             selectedUsers: [],
+            invitedEmails: [],
             participantsFilter: '',
             password: '',
             passwordConfirmation: '',
           }}
           errors={{...emptyScheduleMeetingFormErrors(), title: undefined}}
-          onTitleChange={jest.fn()}
-          onStartChange={jest.fn()}
-          onEndChange={jest.fn()}
-          onRecurrenceChange={jest.fn()}
-          onSelectedUsersChange={jest.fn()}
-          onParticipantsFilterChange={jest.fn()}
+          onTitleChange={vi.fn()}
+          onStartChange={vi.fn()}
+          onEndChange={vi.fn()}
+          onRecurrenceChange={vi.fn()}
+          onSelectedUsersChange={vi.fn()}
+          onParticipantsFilterChange={vi.fn()}
           selfUser={{} as User}
         />,
         createRootProviderWrapperForTest(
@@ -169,17 +172,18 @@ describe('ScheduleMeetingForm', () => {
             end: maybe.nothing(),
             recurrence: 'doesNotRepeat',
             selectedUsers: [],
+            invitedEmails: [],
             participantsFilter: '',
             password: '',
             passwordConfirmation: '',
           }}
           errors={{...emptyScheduleMeetingFormErrors(), title: undefined}}
-          onTitleChange={jest.fn()}
-          onStartChange={jest.fn()}
-          onEndChange={jest.fn()}
-          onRecurrenceChange={jest.fn()}
-          onSelectedUsersChange={jest.fn()}
-          onParticipantsFilterChange={jest.fn()}
+          onTitleChange={vi.fn()}
+          onStartChange={vi.fn()}
+          onEndChange={vi.fn()}
+          onRecurrenceChange={vi.fn()}
+          onSelectedUsersChange={vi.fn()}
+          onParticipantsFilterChange={vi.fn()}
           selfUser={{} as User}
         />,
         createRootProviderWrapperForTest(
@@ -220,6 +224,7 @@ describe('ScheduleMeetingForm', () => {
             end: maybe.just(new Date(2026, 5, 16, 14, 0)),
             recurrence: 'doesNotRepeat',
             selectedUsers: [],
+            invitedEmails: [],
             participantsFilter: '',
             password: '',
             passwordConfirmation: '',
@@ -228,12 +233,12 @@ describe('ScheduleMeetingForm', () => {
             ...emptyScheduleMeetingFormErrors(),
             endBeforeStart: translateForTest('meetings.scheduleModal.error.endBeforeStart'),
           }}
-          onTitleChange={jest.fn()}
-          onStartChange={jest.fn()}
-          onEndChange={jest.fn()}
-          onRecurrenceChange={jest.fn()}
-          onSelectedUsersChange={jest.fn()}
-          onParticipantsFilterChange={jest.fn()}
+          onTitleChange={vi.fn()}
+          onStartChange={vi.fn()}
+          onEndChange={vi.fn()}
+          onRecurrenceChange={vi.fn()}
+          onSelectedUsersChange={vi.fn()}
+          onParticipantsFilterChange={vi.fn()}
           selfUser={{} as User}
         />,
         createRootProviderWrapperForTest(
@@ -252,7 +257,7 @@ describe('ScheduleMeetingForm', () => {
 
   it('rounds a cleared start time up to the next available interval', async () => {
     const user = userEvent.setup();
-    const onStartChange = jest.fn();
+    const onStartChange = vi.fn();
     const mainViewModel = {
       content: {
         repositories: {
@@ -281,17 +286,18 @@ describe('ScheduleMeetingForm', () => {
             end: maybe.nothing(),
             recurrence: 'doesNotRepeat',
             selectedUsers: [],
+            invitedEmails: [],
             participantsFilter: '',
             password: '',
             passwordConfirmation: '',
           }}
           errors={emptyScheduleMeetingFormErrors()}
-          onTitleChange={jest.fn()}
+          onTitleChange={vi.fn()}
           onStartChange={onStartChange}
-          onEndChange={jest.fn()}
-          onRecurrenceChange={jest.fn()}
-          onSelectedUsersChange={jest.fn()}
-          onParticipantsFilterChange={jest.fn()}
+          onEndChange={vi.fn()}
+          onRecurrenceChange={vi.fn()}
+          onSelectedUsersChange={vi.fn()}
+          onParticipantsFilterChange={vi.fn()}
           selfUser={{} as User}
         />,
         createRootProviderWrapperForTest(
@@ -316,7 +322,7 @@ describe('ScheduleMeetingForm', () => {
 
   it('updates the start time date while preserving its time', async () => {
     const user = userEvent.setup();
-    const onStartChange = jest.fn();
+    const onStartChange = vi.fn();
     renderScheduleMeetingForm({onStartChange});
 
     await user.click(screen.getByRole('button', {name: /meetings\.scheduleModal\.openCalendarAriaLabel/}));
@@ -327,7 +333,7 @@ describe('ScheduleMeetingForm', () => {
 
   it('allows selecting a past start time while editing', async () => {
     const user = userEvent.setup();
-    const onStartChange = jest.fn();
+    const onStartChange = vi.fn();
     renderScheduleMeetingForm({
       mode: 'edit',
       onStartChange,
@@ -342,7 +348,7 @@ describe('ScheduleMeetingForm', () => {
 
   it('updates the start time while preserving its date', async () => {
     const user = userEvent.setup();
-    const onStartChange = jest.fn();
+    const onStartChange = vi.fn();
     renderScheduleMeetingForm({onStartChange});
 
     await user.click(screen.getByRole('combobox', {name: translateForTest('meetings.scheduleModal.startsLabel')}));
@@ -353,7 +359,7 @@ describe('ScheduleMeetingForm', () => {
 
   it('updates the end time while preserving the start date', async () => {
     const user = userEvent.setup();
-    const onEndChange = jest.fn();
+    const onEndChange = vi.fn();
     renderScheduleMeetingForm({onEndChange});
 
     await user.click(screen.getByRole('combobox', {name: translateForTest('meetings.scheduleModal.endsLabel')}));

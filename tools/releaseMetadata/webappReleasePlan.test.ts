@@ -17,7 +17,7 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {Maybe, Task} from 'true-myth';
 
@@ -27,6 +27,7 @@ import type {WebAppReleaseHistory} from './webappReleaseHistoryGit.ts';
 import type {WebAppReleasePlanningPullRequest} from './webappReleasePlanningGitHubClient.ts';
 import {discoverWebAppReleasePullRequests, planWebAppRelease} from './webappReleasePlan.ts';
 import type {WebAppReleasePlanDependencies} from './webappReleasePlan.ts';
+import {describe, expect, it} from 'vitest';
 
 type PullRequestFactoryOptions = {
   readonly number: number;
@@ -95,7 +96,7 @@ describe('WebApp release pull request discovery', () => {
       },
     ).toPromise();
 
-    assert(actualPullRequestsResult.isOk);
+    nodeAssert(actualPullRequestsResult.isOk);
     expect(actualPullRequestsResult.value).toEqual([pullRequest]);
   });
 
@@ -115,7 +116,7 @@ describe('WebApp release pull request discovery', () => {
       },
     ).toPromise();
 
-    assert(actualPullRequestsResult.isOk);
+    nodeAssert(actualPullRequestsResult.isOk);
     expect(actualPullRequestsResult.value).toEqual([pullRequest]);
   });
 
@@ -136,7 +137,7 @@ describe('WebApp release pull request discovery', () => {
       },
     ).toPromise();
 
-    assert(actualPullRequestsResult.isOk);
+    nodeAssert(actualPullRequestsResult.isOk);
     expect(actualPullRequestsResult.value).toEqual([mainPullRequest]);
   });
 
@@ -151,7 +152,7 @@ describe('WebApp release pull request discovery', () => {
       },
     ).toPromise();
 
-    assert(actualPullRequestsResult.isOk);
+    nodeAssert(actualPullRequestsResult.isOk);
     expect(actualPullRequestsResult.value).toEqual([pullRequest]);
   });
 
@@ -174,7 +175,7 @@ describe('WebApp release pull request discovery', () => {
       },
     ).toPromise();
 
-    assert(actualPullRequestsResult.isOk);
+    nodeAssert(actualPullRequestsResult.isOk);
     expect(actualPullRequestsResult.value).toEqual([firstPullRequest, secondPullRequest, thirdPullRequest]);
   });
 
@@ -199,7 +200,7 @@ describe('WebApp release pull request discovery', () => {
       },
     ).toPromise();
 
-    assert(actualPullRequestsResult.isOk);
+    nodeAssert(actualPullRequestsResult.isOk);
     expect(actualPullRequestsResult.value).toEqual([mainPullRequest]);
   });
 
@@ -213,7 +214,7 @@ describe('WebApp release pull request discovery', () => {
       },
     ).toPromise();
 
-    assert(actualPullRequestsResult.isErr);
+    nodeAssert(actualPullRequestsResult.isErr);
     expect(actualPullRequestsResult.error.message).toContain(firstCommit);
   });
 
@@ -234,7 +235,7 @@ describe('WebApp release pull request discovery', () => {
       },
     ).toPromise();
 
-    assert(actualPullRequestsResult.isErr);
+    nodeAssert(actualPullRequestsResult.isErr);
     expect(actualPullRequestsResult.error.message).toContain(firstCommit);
     expect(actualPullRequestsResult.error.message).toContain('No merged pull request');
   });
@@ -255,7 +256,7 @@ describe('WebApp release pull request discovery', () => {
       },
     ).toPromise();
 
-    assert(actualPullRequestsResult.isErr);
+    nodeAssert(actualPullRequestsResult.isErr);
     expect(actualPullRequestsResult.error.message).toContain(firstCommit);
     expect(actualPullRequestsResult.error.message).toContain('#113');
     expect(actualPullRequestsResult.error.message).toContain(secondCommit);
@@ -277,7 +278,7 @@ describe('WebApp release pull request discovery', () => {
       },
     ).toPromise();
 
-    assert(actualPullRequestsResult.isErr);
+    nodeAssert(actualPullRequestsResult.isErr);
     expect(actualPullRequestsResult.error.message).toContain('#118');
     expect(actualPullRequestsResult.error.message).toContain('missing merge commit SHA');
   });
@@ -300,7 +301,7 @@ describe('WebApp release pull request discovery', () => {
         },
       ).toPromise();
 
-      assert(actualPullRequestsResult.isErr);
+      nodeAssert(actualPullRequestsResult.isErr);
       expect(actualPullRequestsResult.error.message).toContain(firstCommit);
     },
   );
@@ -327,7 +328,7 @@ describe('WebApp release pull request discovery', () => {
       },
     ).toPromise();
 
-    assert(actualPullRequestsResult.isErr);
+    nodeAssert(actualPullRequestsResult.isErr);
     expect(actualPullRequestsResult.error.message).toContain(firstCommit);
     expect(actualPullRequestsResult.error.message).toContain('#114');
     expect(actualPullRequestsResult.error.message).toContain('#115');
@@ -345,7 +346,7 @@ describe('WebApp release pull request discovery', () => {
       },
     ).toPromise();
 
-    assert(actualPullRequestsResult.isErr);
+    nodeAssert(actualPullRequestsResult.isErr);
     expect(actualPullRequestsResult.error.message).toContain(firstCommit);
     expect(actualPullRequestsResult.error.message).toContain('#109');
     expect(actualPullRequestsResult.error.message).toContain('#110');
@@ -362,7 +363,7 @@ describe('WebApp release plan', () => {
     const pullRequestsByCommit = new Map(
       options.releaseImpacts.map((releaseImpact, impactIndex) => {
         const commitSha = [firstCommit, secondCommit, thirdCommit].at(impactIndex);
-        assert(commitSha !== undefined);
+        nodeAssert(commitSha !== undefined);
 
         return [commitSha, [createImpactPullRequest(120 + impactIndex, releaseImpact)]] as const;
       }),
@@ -377,7 +378,7 @@ describe('WebApp release plan', () => {
       dependencies,
     ).toPromise();
 
-    assert(actualPlanResult.isOk);
+    nodeAssert(actualPlanResult.isOk);
     expect(actualPlanResult.value.versionBump).toBe(options.expectedVersionBump);
     expect(actualPlanResult.value.nextVersion).toBe(options.expectedNextVersion);
   });
@@ -412,7 +413,7 @@ describe('WebApp release plan', () => {
       dependencies,
     ).toPromise();
 
-    assert(actualPlanResult.isOk);
+    nodeAssert(actualPlanResult.isOk);
     expect(actualPlanResult.value.nextVersion).toBe('1.0.1');
     expect(
       actualPlanResult.value.pullRequests.map(pullRequest => {
@@ -441,7 +442,7 @@ describe('WebApp release plan', () => {
       dependencies,
     ).toPromise();
 
-    assert(actualPlanResult.isOk);
+    nodeAssert(actualPlanResult.isOk);
     expect(actualPlanResult.value.versionBump).toBe(options.expectedVersionBump);
     expect(actualPlanResult.value.nextVersion).toBe(options.expectedNextVersion);
   });
@@ -479,7 +480,7 @@ describe('WebApp release plan', () => {
       dependencies,
     ).toPromise();
 
-    assert(actualPlanResult.isOk);
+    nodeAssert(actualPlanResult.isOk);
     expect(actualPlanResult.value.versionBump).toBe('major');
     expect(actualPlanResult.value.nextVersion).toBe('2.0.0');
     expect(
@@ -515,7 +516,7 @@ describe('WebApp release plan', () => {
       dependencies,
     ).toPromise();
 
-    assert(actualPlanResult.isOk);
+    nodeAssert(actualPlanResult.isOk);
     expect(actualPlanResult.value.versionBump).toBe('patch');
     expect(actualPlanResult.value.nextVersion).toBe('1.0.1');
     expect(
@@ -540,7 +541,7 @@ describe('WebApp release plan', () => {
       dependencies,
     ).toPromise();
 
-    assert(actualPlanResult.isOk);
+    nodeAssert(actualPlanResult.isOk);
     expect(actualPlanResult.value.versionBump).toBe('minor');
     expect(actualPlanResult.value.pullRequests).toHaveLength(1);
     expect(actualPlanResult.value.pullRequests.at(0)?.number).toBe(143);
@@ -557,7 +558,7 @@ describe('WebApp release plan', () => {
       dependencies,
     ).toPromise();
 
-    assert(actualPlanResult.isErr);
+    nodeAssert(actualPlanResult.isErr);
     expect(actualPlanResult.error.message).toBe('No release-impacting WebApp changes are present');
   });
 
@@ -572,7 +573,7 @@ describe('WebApp release plan', () => {
       dependencies,
     ).toPromise();
 
-    assert(actualPlanResult.isErr);
+    nodeAssert(actualPlanResult.isErr);
     expect(actualPlanResult.error.message).toContain('Pull request #131');
     expect(actualPlanResult.error.message).toContain('no release-impact label');
   });
@@ -598,7 +599,7 @@ describe('WebApp release plan', () => {
       dependencies,
     ).toPromise();
 
-    assert(actualPlanResult.isErr);
+    nodeAssert(actualPlanResult.isErr);
     expect(actualPlanResult.error.message).toContain('Pull request #132');
     expect(actualPlanResult.error.message).toContain('conflicting release-impact labels');
   });
@@ -627,7 +628,7 @@ describe('WebApp release plan', () => {
       dependencies,
     ).toPromise();
 
-    assert(actualPlanResult.isErr);
+    nodeAssert(actualPlanResult.isErr);
     expect(actualPlanResult.error.message).toContain(`Pull request #${options.number}`);
     expect(actualPlanResult.error.message).toContain(options.diagnostic);
   });

@@ -18,11 +18,13 @@
  */
 
 import {act, fireEvent, render, waitFor, screen} from '@testing-library/react';
+import {afterEach, describe, expect, it, vi} from 'vitest';
+
 import {ClientType} from '../../../apiClient/client/clientType';
 import {BackendError} from '../../../apiClient/http/backendError';
 import {BackendErrorLabel} from '../../../apiClient/http/backendErrorLabel';
-import {Runtime} from '../../../commons/util/Runtime';
-import {TypeUtil} from '../../../commons/util';
+import {Runtime} from '../../../commons/util/runtime';
+import type {RecursivePartial} from '../../../commons/util/typeUtil';
 import {StatusCodes} from 'http-status-codes';
 import {Provider} from 'react-redux';
 import {HashRouter as Router, Route, Routes} from 'react-router';
@@ -30,16 +32,27 @@ import {HashRouter as Router, Route, Routes} from 'react-router';
 import {Login} from './login';
 import * as authHelpers from '../../util/helpers';
 
-import {Config, Configuration} from '../../../Config';
+import {Config, Configuration} from '../../../config';
 import {configureStore} from '../../configureStore';
 import {actionRoot} from '../../module/action';
-import {AuthActionCreator} from '../../module/action/creator';
+import {AuthActionCreator} from '../../module/action/creator/authActionCreator';
+import {LabeledError} from '../../module/action/labeledError';
 import {initialRootState, ThunkDispatch} from '../../module/reducer';
 import {ROUTE} from '../../route';
 import {mockStoreFactory} from '../../util/test/mockStoreFactory';
-import {mountComponent, withIntl, withTheme} from '../../util/test/testUtil';
+import {mountComponent, mountComponentWithRootProvider, withIntl, withTheme} from '../../util/test/testUtil';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
+import {
+  createRootContextValueForTest,
+  createRootProviderWrapperForTest,
+} from '../../../page/testSupport/rootContextTestSupport';
+import {translateForTest} from '../../../util/test/translateForTest';
+
+const configurationSource: {readonly getConfig: () => RecursivePartial<Configuration>} = Config;
 
 describe('Login', () => {
+  afterEach(vi.restoreAllMocks);
+
   const originalUrl = window.location.href;
   afterEach(() => {
     window.history.replaceState({}, '', originalUrl);
@@ -49,16 +62,18 @@ describe('Login', () => {
     const query = '?client_id=client&scope=read%3Aself&state=a%2Bb&code_challenge=challenge&code_challenge_method=S256';
     if (isOAuth) {
       window.history.replaceState({}, '', `#${ROUTE.PASSWORD_LOGIN}${query}`);
-      spyOn(actionRoot.authAction, 'doInit').and.returnValue(() => {
+      vi.spyOn(actionRoot.authAction, 'doInit').mockReturnValue(() => {
         return Promise.reject(new Error('No existing session'));
       });
     }
-    const historyPushSpy = spyOn(history, 'pushState');
+    const historyPushSpy = vi.spyOn(history, 'pushState').mockImplementation(() => {
+      return undefined;
+    });
 
     const email = 'email@mail.com';
     const password = 'password';
 
-    spyOn(actionRoot.authAction, 'doLogin').and.returnValue(() => {
+    vi.spyOn(actionRoot.authAction, 'doLogin').mockReturnValue(() => {
       return Promise.resolve();
     });
 
@@ -87,12 +102,14 @@ describe('Login', () => {
   });
 
   it('redirects to client deletion page if max devices is reached', async () => {
-    const historyPushSpy = spyOn(history, 'pushState');
+    const historyPushSpy = vi.spyOn(history, 'pushState').mockImplementation(() => {
+      return undefined;
+    });
 
     const email = 'email@mail.com';
     const password = 'password';
 
-    spyOn(actionRoot.authAction, 'doLogin').and.returnValue(() => {
+    vi.spyOn(actionRoot.authAction, 'doLogin').mockReturnValue(() => {
       return Promise.reject(
         new BackendError('Too many clients', BackendErrorLabel.TOO_MANY_CLIENTS, StatusCodes.NOT_FOUND),
       );
@@ -119,12 +136,14 @@ describe('Login', () => {
   });
 
   it('successfully logs in with handle', async () => {
-    const historyPushSpy = spyOn(history, 'pushState');
+    const historyPushSpy = vi.spyOn(history, 'pushState').mockImplementation(() => {
+      return undefined;
+    });
 
     const handle = 'extra-long-handle-with-special-characters...';
     const password = 'password';
 
-    spyOn(actionRoot.authAction, 'doLogin').and.returnValue(() => {
+    vi.spyOn(actionRoot.authAction, 'doLogin').mockReturnValue(() => {
       return Promise.resolve();
     });
 
@@ -156,8 +175,8 @@ describe('Login', () => {
     );
     const authErrorTransitions: (Error | null)[] = [];
 
-    spyOn(Runtime, 'isDesktopApp').and.returnValue(true);
-    spyOn(actionRoot.authAction, 'doLogin').and.returnValue(async (dispatch: ThunkDispatch): Promise<void> => {
+    vi.spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
+    vi.spyOn(actionRoot.authAction, 'doLogin').mockReturnValue(async (dispatch: ThunkDispatch): Promise<void> => {
       dispatch(AuthActionCreator.startLogin());
       dispatch(AuthActionCreator.failedLogin(invalidCredentialsError));
       throw invalidCredentialsError;
@@ -188,6 +207,56 @@ describe('Login', () => {
     expect(finalAuthErrorTransition).toBe(invalidCredentialsError);
   });
 
+  it('shows the local storage error and allows the user to retry login', async () => {
+    const databaseOpenError = new LabeledError(
+      LabeledError.GENERAL_ERRORS.CORE_CRYPTO_DATABASE_OPEN,
+      new Error('Failed to open the CoreCrypto database'),
+    );
+    let loginAttempts = 0;
+    const historyPushSpy = vi.spyOn(history, 'pushState').mockImplementation(() => {
+      return undefined;
+    });
+
+    vi.spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
+    const doLogin = vi
+      .spyOn(actionRoot.authAction, 'doLogin')
+      .mockReturnValue(async (dispatch: ThunkDispatch): Promise<void> => {
+        dispatch(AuthActionCreator.startLogin());
+        loginAttempts += 1;
+        if (loginAttempts === 1) {
+          dispatch(AuthActionCreator.failedLogin(databaseOpenError));
+          throw databaseOpenError;
+        }
+        dispatch(AuthActionCreator.successfulLogin());
+      });
+
+    const {getByTestId} = render(
+      <Router>{withTheme(<Provider store={configureStore()}>{withIntl(<Login />)}</Provider>)}</Router>,
+    );
+
+    fireEvent.change(getByTestId('enter-email'), {target: {value: 'email@mail.com'}});
+    fireEvent.change(getByTestId('enter-password'), {target: {value: 'password'}});
+    fireEvent.click(getByTestId('do-sign-in'));
+
+    const errorMessage = await waitFor(() => {
+      const currentErrorMessage = getByTestId('error-message');
+      expect(currentErrorMessage).toBeVisible();
+      return currentErrorMessage;
+    });
+    expect(errorMessage).toHaveAttribute('data-uie-value', LabeledError.GENERAL_ERRORS.CORE_CRYPTO_DATABASE_OPEN);
+    expect(errorMessage).toHaveTextContent(
+      'Wire couldn’t open your local message storage. Please try logging in again.',
+    );
+    expect(getByTestId('do-sign-in')).toBeEnabled();
+
+    fireEvent.click(getByTestId('do-sign-in'));
+
+    await waitFor(() => {
+      expect(doLogin).toHaveBeenCalledTimes(2);
+      expect(historyPushSpy).toHaveBeenCalledWith(expect.any(Object), expect.any(String), `#${ROUTE.HISTORY_INFO}`);
+    });
+  });
+
   it('has disabled submit button as long as one input is empty', () => {
     const {getByTestId} = mountComponent(<Login />, mockStoreFactory()(initialRootState));
 
@@ -206,7 +275,7 @@ describe('Login', () => {
 
   describe('with account registration and SSO disabled', () => {
     it('hides the back button', () => {
-      spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
+      vi.spyOn(configurationSource, 'getConfig').mockReturnValue({
         FEATURE: {
           ENABLE_ACCOUNT_REGISTRATION: false,
           ENABLE_DOMAIN_DISCOVERY: false,
@@ -222,7 +291,7 @@ describe('Login', () => {
 
   describe('with account registration enabled', () => {
     it('shows the back button', () => {
-      spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
+      vi.spyOn(configurationSource, 'getConfig').mockReturnValue({
         FEATURE: {
           ENABLE_ACCOUNT_REGISTRATION: true,
         },
@@ -242,18 +311,27 @@ describe.each([
   const originalUrl = window.location.href;
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     window.history.replaceState({}, '', originalUrl);
   });
 
   it('routes a direct OAuth login request to the enterprise entry with its query intact', async () => {
     window.history.replaceState({}, '', `#/login/${query}`);
-    jest.spyOn(authHelpers, 'getEnterpriseLoginV2FF').mockReturnValue(true);
-    const replace = jest.spyOn(history, 'replaceState').mockReturnValue(undefined);
-    jest.spyOn(actionRoot.authAction, 'doInit').mockReturnValue(() => {
+    vi.spyOn(authHelpers, 'getEnterpriseLoginV2FF').mockReturnValue(true);
+    const replace = vi.spyOn(history, 'replaceState').mockReturnValue(undefined);
+    vi.spyOn(actionRoot.authAction, 'doInit').mockReturnValue(() => {
       return Promise.reject(new Error('No existing session'));
     });
-    mountComponent(<Login />, mockStoreFactory()(initialRootState));
+    mountComponentWithRootProvider({
+      component: <Login />,
+      rootProviderWrapperForTest: createRootProviderWrapperForTest(
+        createRootContextValueForTest({
+          fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+          translate: translateForTest,
+        }),
+      ),
+      store: mockStoreFactory()(initialRootState),
+    });
 
     await waitFor(() => {
       expect(replace).toHaveBeenCalledWith(expect.any(Object), expect.any(String), `#/sso/${query}`);
@@ -262,17 +340,26 @@ describe.each([
 
   it('preserves OAuth when an existing session reaches the device limit', async () => {
     window.history.replaceState({}, '', `#/login/${query}`);
-    jest.spyOn(authHelpers, 'getEnterpriseLoginV2FF').mockReturnValue(true);
-    jest.spyOn(actionRoot.authAction, 'doInit').mockReturnValue(() => {
+    vi.spyOn(authHelpers, 'getEnterpriseLoginV2FF').mockReturnValue(true);
+    vi.spyOn(actionRoot.authAction, 'doInit').mockReturnValue(() => {
       return Promise.resolve();
     });
-    jest.spyOn(actionRoot.clientAction, 'doInitializeClient').mockReturnValue(() => {
+    vi.spyOn(actionRoot.clientAction, 'doInitializeClient').mockReturnValue(() => {
       return Promise.reject(
         new BackendError('Too many clients', BackendErrorLabel.TOO_MANY_CLIENTS, StatusCodes.FORBIDDEN),
       );
     });
-    const push = jest.spyOn(history, 'pushState').mockReturnValue(undefined);
-    mountComponent(<Login />, mockStoreFactory()(initialRootState));
+    const push = vi.spyOn(history, 'pushState').mockReturnValue(undefined);
+    mountComponentWithRootProvider({
+      component: <Login />,
+      rootProviderWrapperForTest: createRootProviderWrapperForTest(
+        createRootContextValueForTest({
+          fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+          translate: translateForTest,
+        }),
+      ),
+      store: mockStoreFactory()(initialRootState),
+    });
 
     await waitFor(() => {
       expect(push).toHaveBeenCalledWith(expect.any(Object), expect.any(String), `#${ROUTE.CLIENTS}${query}`);
@@ -281,22 +368,30 @@ describe.each([
 
   it('keeps the password step accessible after enterprise email discovery', async () => {
     window.history.replaceState({}, '', `#${ROUTE.PASSWORD_LOGIN}${query}`);
-    jest.spyOn(authHelpers, 'getEnterpriseLoginV2FF').mockReturnValue(true);
-    const init = jest.spyOn(actionRoot.authAction, 'doInit').mockReturnValue(() => {
+    vi.spyOn(authHelpers, 'getEnterpriseLoginV2FF').mockReturnValue(true);
+    const init = vi.spyOn(actionRoot.authAction, 'doInit').mockReturnValue(() => {
       return Promise.resolve();
     });
-    const initializeClient = jest.spyOn(actionRoot.clientAction, 'doInitializeClient').mockReturnValue(() => {
+    const initializeClient = vi.spyOn(actionRoot.clientAction, 'doInitializeClient').mockReturnValue(() => {
       return Promise.reject(new Error('No existing session'));
     });
 
     await act(async () => {
-      mountComponent(
-        <Routes>
-          <Route path={`${ROUTE.LOGIN}/*`} element={<Login />} />
-          <Route path={`${ROUTE.SSO}/*`} element={<div>Unexpected SSO redirect</div>} />
-        </Routes>,
-        mockStoreFactory()(initialRootState),
-      );
+      mountComponentWithRootProvider({
+        component: (
+          <Routes>
+            <Route path={`${ROUTE.LOGIN}/*`} element={<Login />} />
+            <Route path={`${ROUTE.SSO}/*`} element={<div>Unexpected SSO redirect</div>} />
+          </Routes>
+        ),
+        rootProviderWrapperForTest: createRootProviderWrapperForTest(
+          createRootContextValueForTest({
+            fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+            translate: translateForTest,
+          }),
+        ),
+        store: mockStoreFactory()(initialRootState),
+      });
     });
 
     expect(init).toHaveBeenCalled();

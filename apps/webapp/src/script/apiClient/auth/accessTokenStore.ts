@@ -21,8 +21,10 @@ import {v4 as uuidv4} from 'uuid';
 
 import {EventEmitter} from 'events';
 
-import {getLogger, type Logger} from '../../logger/getLogger';
-import {AccessTokenData} from '../auth/';
+import type {AccessTokenData} from './accessTokenData';
+
+import {getLogger} from '../../logger/getLogger';
+import type {Logger} from '../../logger/logger';
 
 const millisecondsPerSecond = 1000;
 
@@ -79,7 +81,6 @@ export class AccessTokenStore extends EventEmitter {
 
   public getNextMarkerToken = (): string => {
     const newMarkerToken = uuidv4();
-    this.logger.info('Generated new marker token:', {newMarkerToken, previousMarkerToken: this.markerToken});
     this.markerToken = newMarkerToken;
     return this.markerToken;
   };

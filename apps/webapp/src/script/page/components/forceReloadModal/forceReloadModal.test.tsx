@@ -17,16 +17,17 @@
  *
  */
 
-import assert from 'node:assert';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+import nodeAssert from 'node:assert';
 import {ReactElement} from 'react';
 
 import {render} from '@testing-library/react';
 
-import {usePrimaryModalState} from '../../../components/Modals/PrimaryModal';
+import {usePrimaryModalState} from '../../../components/modals/primaryModal/primaryModalState';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import type {DeterministicClock} from '@enormora/clock/deterministic-clock';
-import {MainViewModel} from '../../../view_model/MainViewModel';
-import {translate} from '../../../util/localizerUtil';
+import {MainViewModel} from '../../../viewModel/mainViewModel';
+import {translate} from '../../../util/localizerUtil/translate';
 import {TIME_IN_MILLIS} from '../../../util/timeUtil';
 
 import {RootProvider} from '../../rootProvider';
@@ -102,7 +103,7 @@ describe('ForceReloadModal', () => {
   });
 
   it('does not open the modal while force reload is not required', () => {
-    render(createForceReloadModalTestElement({doesApplicationNeedForceReload: false, reloadApplication: jest.fn()}));
+    render(createForceReloadModalTestElement({doesApplicationNeedForceReload: false, reloadApplication: vi.fn()}));
 
     expect(usePrimaryModalState.getState().currentModalId).toBeNull();
     expect(usePrimaryModalState.getState().queue).toHaveLength(0);
@@ -110,7 +111,7 @@ describe('ForceReloadModal', () => {
 
   it('opens the modal when force reload becomes required', () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const reloadApplication = jest.fn();
+    const reloadApplication = vi.fn();
     const {rerender} = render(
       createForceReloadModalTestElement({
         doesApplicationNeedForceReload: false,
@@ -133,7 +134,7 @@ describe('ForceReloadModal', () => {
 
   it('does not open the modal repeatedly while force reload remains required', () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const reloadApplication = jest.fn();
+    const reloadApplication = vi.fn();
     const {rerender} = render(
       createForceReloadModalTestElement({
         doesApplicationNeedForceReload: true,
@@ -162,7 +163,7 @@ describe('ForceReloadModal', () => {
 
   it('opens the modal again after force reload status returns to false and then true', () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const reloadApplication = jest.fn();
+    const reloadApplication = vi.fn();
     const {rerender} = render(
       createForceReloadModalTestElement({
         doesApplicationNeedForceReload: false,
@@ -198,7 +199,7 @@ describe('ForceReloadModal', () => {
   });
 
   it('configures a hard-blocking modal and wires the reload action', () => {
-    const reloadApplication = jest.fn();
+    const reloadApplication = vi.fn();
 
     render(createForceReloadModalTestElement({doesApplicationNeedForceReload: true, reloadApplication}));
 
@@ -216,7 +217,7 @@ describe('ForceReloadModal', () => {
     currentModalContent.onBgClick();
     expect(usePrimaryModalState.getState().currentModalId).toBe(currentModalIdentifierBeforeBackgroundClick);
 
-    assert(currentModalContent.primaryAction?.action);
+    nodeAssert(currentModalContent.primaryAction?.action);
     currentModalContent.primaryAction.action();
 
     expect(reloadApplication).toHaveBeenCalledTimes(1);
@@ -224,7 +225,7 @@ describe('ForceReloadModal', () => {
 
   it('reloads automatically after 60 seconds when no user action is performed', () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const reloadApplication = jest.fn();
+    const reloadApplication = vi.fn();
 
     render(
       createForceReloadModalTestElement({
@@ -246,7 +247,7 @@ describe('ForceReloadModal', () => {
 
   it('cancels automatic reload if force reload requirement is removed before timeout', () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const reloadApplication = jest.fn();
+    const reloadApplication = vi.fn();
     const {rerender} = render(
       createForceReloadModalTestElement({
         doesApplicationNeedForceReload: false,
@@ -277,7 +278,7 @@ describe('ForceReloadModal', () => {
 
   it('does not trigger reload twice if the user clicks reload before timeout', () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const reloadApplication = jest.fn();
+    const reloadApplication = vi.fn();
 
     render(
       createForceReloadModalTestElement({
@@ -289,7 +290,7 @@ describe('ForceReloadModal', () => {
 
     const {currentModalContent} = usePrimaryModalState.getState();
 
-    assert(currentModalContent.primaryAction?.action);
+    nodeAssert(currentModalContent.primaryAction?.action);
     currentModalContent.primaryAction.action();
     clock.advanceByMilliseconds(forceReloadDelayInMilliseconds);
 

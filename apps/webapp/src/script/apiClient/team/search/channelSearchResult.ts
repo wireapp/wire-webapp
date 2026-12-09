@@ -17,7 +17,7 @@
  *
  */
 
-import {CONVERSATION_ACCESS} from '../../conversation';
+import {CONVERSATION_ACCESS} from '../../conversation/conversation';
 
 export interface ChannelSearchItem {
   /** The conversation ID of the channel */

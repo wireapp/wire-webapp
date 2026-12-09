@@ -17,7 +17,7 @@
  *
  */
 
-import {QualifiedId} from '../user';
+import type {QualifiedId} from '../user/qualifiedId';
 
 export enum MEETING_EVENT {
   CREATE = 'meeting.create',

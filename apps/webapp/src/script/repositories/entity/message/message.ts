@@ -18,7 +18,9 @@
  */
 
 import {isFunction, isNonEmptyArray, isNonEmptyString, isUndefined} from '@sindresorhus/is';
+import {fromUnixTime} from 'date-fns';
 import ko from 'knockout';
+import {objectHasOwn} from 'ts-extras';
 
 import type {LegalHoldStatus} from '@wireapp/protocol-messaging';
 
@@ -47,18 +49,13 @@ import {EphemeralStatusType} from '../../../message/ephemeralStatusType';
 import type {MessageCategory} from '../../../message/messageCategory';
 import {StatusType} from '../../../message/statusType';
 import {SuperType} from '../../../message/superType';
-import {type Translate, getUserName} from '../../../util/localizerUtil';
-import {
-  formatDateNumeral,
-  formatDurationCaption,
-  formatTimeShort,
-  fromUnixTime,
-  TIME_IN_MILLIS,
-} from '../../../util/timeUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
+import {getUserName} from '../../../util/localizerUtil/userName';
+import {formatDateNumeral, formatDurationCaption, formatTimeShort, TIME_IN_MILLIS} from '../../../util/timeUtil';
 import {AssetTransferState} from '../../assets/assetTransferState';
 import {AssetType} from '../../assets/assetType';
 import type {ReadReceipt} from '../../storage/record/eventRecord';
-import {User} from '../User';
+import {User} from '../user/user';
 
 export class Message {
   protected readonly translate: Translate;
@@ -230,7 +227,7 @@ export class Message {
 
   hasMultipartAsset(): this is ContentMessage {
     const contentMessageCandidate = this as unknown as {assets?: () => {type: AssetType}[]};
-    const hasAssetsFunction = Object.hasOwn(this, 'assets') && typeof contentMessageCandidate.assets === 'function';
+    const hasAssetsFunction = objectHasOwn(this, 'assets') && typeof contentMessageCandidate.assets === 'function';
     return this.isContent() && hasAssetsFunction
       ? this.assets().some(assetEntity => {
           return assetEntity.type === AssetType.MULTIPART;
@@ -266,7 +263,7 @@ export class Message {
   }
 
   isComposite(): this is CompositeMessage {
-    return this.isContent() && this.hasOwnProperty('selectedButtonId');
+    return this.isContent() && objectHasOwn(this, 'selectedButtonId');
   }
 
   /**

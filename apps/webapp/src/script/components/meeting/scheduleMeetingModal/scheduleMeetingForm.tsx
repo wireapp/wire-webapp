@@ -30,14 +30,13 @@ import {
 import {
   type ScheduleMeetingFormDisplayErrors,
   type ScheduleMeetingFormState,
-  type ScheduleMeetingMode,
-  scheduleMeetingModes,
   type ScheduleMeetingRecurrenceOption,
 } from './scheduleMeetingTypes';
+import {type ScheduleMeetingMode, scheduleMeetingModes} from './scheduleMeetingValidationTypes';
 
 import {currentLanguage} from '../../../auth/localeConfig';
 import {useApplicationContext} from '../../../page/rootProvider';
-import type {User} from '../../../repositories/entity/User';
+import type {User} from '../../../repositories/entity/user/user';
 import {CircleCloseIcon} from '../../../uiKit/dataDisplay/icon/circleCloseIcon';
 import {DatePickerField} from '../../../uiKit/inputs/datePickerField/datePickerField';
 import {combineDateAndTime, dateValueFromDate} from '../../../uiKit/inputs/dateTimePickerField/dateTimeUtils';
@@ -48,8 +47,9 @@ import {TimePickerField} from '../../../uiKit/inputs/timePickerField/timePickerF
 import {nearestTimeOptionFromDate, TIME_INTERVAL_MINUTES} from '../../../uiKit/inputs/timePickerField/timePickerUtils';
 import {getOverlayPortalContainer} from '../../../uiKit/utils/overlayPortal';
 import {getRegionalDateLocale} from '../../../util/timeUtil';
-import {MeetingParticipantsPicker} from '../meetingParticipantsPicker';
+import {MeetingParticipantsPicker} from '../meetingParticipantsPicker/meetingParticipantsPicker';
 import {MeetingLinkForm} from '../shared/meetingLinkForm/meetingLinkForm';
+import {embeddedPasswordHeadingStyles} from '../shared/meetingLinkForm/meetingLinkForm.styles';
 import {useMeetingParticipants} from '../shared/participants/useMeetingParticipants';
 import {
   scheduleMeetingFormBottomWrapperCss,
@@ -85,6 +85,7 @@ export interface ScheduleMeetingFormProps {
   onEndChange: (end: Maybe<Date>) => void;
   onRecurrenceChange: (recurrence: ScheduleMeetingRecurrenceOption) => void;
   onSelectedUsersChange: (users: User[]) => void;
+  onInvitedEmailsChange?: (emails: string[]) => void;
   onParticipantsFilterChange: (filter: string) => void;
   onPasswordChange?: (password: string) => void;
   onPasswordConfirmationChange?: (password: string) => void;
@@ -101,6 +102,7 @@ export const ScheduleMeetingForm: FunctionComponent<ScheduleMeetingFormProps> = 
   onEndChange,
   onRecurrenceChange,
   onSelectedUsersChange,
+  onInvitedEmailsChange,
   onParticipantsFilterChange,
   onPasswordChange,
   onPasswordConfirmationChange,
@@ -284,6 +286,8 @@ export const ScheduleMeetingForm: FunctionComponent<ScheduleMeetingFormProps> = 
             dataUieName="schedule-meeting-participants"
             users={users}
             selectedUsers={formState.selectedUsers}
+            invitedEmails={formState.invitedEmails}
+            onInvitedEmailsChange={onInvitedEmailsChange}
             onSelectedUsersChange={onSelectedUsersChange}
             filter={formState.participantsFilter}
             onFilterChange={onParticipantsFilterChange}
@@ -292,13 +296,14 @@ export const ScheduleMeetingForm: FunctionComponent<ScheduleMeetingFormProps> = 
             teamRepository={teamRepository}
             conversationRepository={conversationRepository}
             label={translate('meetings.scheduleModal.participantsLabel')}
-            placeholder={translate('meetings.scheduleModal.participantsPlaceholder')}
+            placeholder={translate('meetings.scheduleModal.participantsEmailPlaceholder')}
             popoverPortalContainer={portalContainer}
           />
         </div>
         {mode === scheduleMeetingModes.create && (
           <MeetingLinkForm
             translate={translate}
+            heading={<h3 css={embeddedPasswordHeadingStyles}>{translate('meetings.meetingLink.title')}</h3>}
             onGeneratePassword={password => {
               onPasswordChange?.(password);
               onPasswordConfirmationChange?.(password);

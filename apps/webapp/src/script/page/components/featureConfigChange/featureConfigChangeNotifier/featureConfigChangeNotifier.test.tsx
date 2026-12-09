@@ -18,31 +18,33 @@
  */
 
 import {act, render, waitFor} from '@testing-library/react';
-import {FEATURE_STATUS, FEATURE_KEY, FeatureList} from '../../../../apiClient/team/feature/featureList.types';
-import {Runtime} from '../../../../commons/util/Runtime';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 
-import {PrimaryModal} from '../../../../components/Modals/PrimaryModal';
+import {FEATURE_STATUS, FEATURE_KEY, FeatureList} from '../../../../apiClient/team/feature/featureList.types';
+import {Runtime} from '../../../../commons/util/runtime';
+
+import {PrimaryModal} from '../../../../components/modals/primaryModal';
 import en from '../../../../../i18n/en-US.json';
-import {TeamState} from '../../../../repositories/team/TeamState';
+import {TeamState} from '../../../../repositories/team/teamState';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../testSupport/rootContextTestSupport';
-import {setStrings, translate} from '../../../../util/localizerUtil';
+import {setStrings, translate} from '../../../../util/localizerUtil/translate';
 
 import {FeatureConfigChangeNotifier} from './featureConfigChangeNotifier';
 
 setStrings({en});
 
 describe('FeatureConfigChangeNotifier', () => {
-  const showModalSpy = jest.spyOn(PrimaryModal, 'show');
+  const showModalSpy = vi.spyOn(PrimaryModal, 'show');
   const rootProviderWrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate: translate}));
 
   beforeEach(() => {
     showModalSpy.mockClear();
     localStorage.clear();
-    jest.spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
-    jest.spyOn(Runtime, 'isWindows').mockReturnValue(true);
+    vi.spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
+    vi.spyOn(Runtime, 'isWindows').mockReturnValue(true);
   });
 
   const baseConfig: FeatureList = {

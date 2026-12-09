@@ -20,8 +20,9 @@
 import {Fragment, type FunctionComponent} from 'react';
 
 import type {JSX} from '@emotion/react/jsx-runtime';
+import {objectEntries} from 'ts-extras';
 
-import {badgesWrapper, icon} from './userStatusBadges.styles';
+import {badgesWrapper, icon, pendingOnboardingIcon} from './userStatusBadges.styles';
 
 import {RootContextValue, useApplicationContext} from '../../../../page/rootProvider';
 import {Tooltip} from '../../../../uiKit/dataDisplay/tooltip/tooltip';
@@ -32,6 +33,7 @@ type CreateBadgeToComponentMapResult = {
   readonly federated: () => JSX.Element;
   readonly external: () => JSX.Element;
   readonly verified: () => JSX.Element;
+  readonly pendingOnboarding: () => JSX.Element;
 };
 function createBadgeToComponentMap(translate: RootContextValue['translate']): CreateBadgeToComponentMapResult {
   return {
@@ -63,6 +65,19 @@ function createBadgeToComponentMap(translate: RootContextValue['translate']): Cr
         </span>
       );
     },
+    pendingOnboarding: () => {
+      const label = translate('userOnboardingPending');
+      return (
+        <Tooltip css={pendingOnboardingIcon} body={label}>
+          <Icon.PendingIcon
+            data-uie-name="status-pending-onboarding"
+            role="img"
+            aria-hidden={false}
+            aria-label={label}
+          />
+        </Tooltip>
+      );
+    },
   } as const;
 }
 
@@ -76,7 +91,7 @@ interface UserStatusBadgesProps {
 export const UserStatusBadges: FunctionComponent<UserStatusBadgesProps> = ({config}: UserStatusBadgesProps) => {
   const {translate} = useApplicationContext();
   const badgeToComponentMap = createBadgeToComponentMap(translate);
-  const badges = Object.entries(config).filter(([, shouldShow]) => {
+  const badges = objectEntries(config).filter(([, shouldShow]) => {
     return shouldShow;
   });
   const badgesCount = badges.length;
@@ -88,7 +103,7 @@ export const UserStatusBadges: FunctionComponent<UserStatusBadgesProps> = ({conf
   return (
     <div css={badgesWrapper(badgesCount)}>
       {badges.map(([badge]) => {
-        return <Fragment key={badge}>{badgeToComponentMap[badge as BadgeKey]()}</Fragment>;
+        return <Fragment key={badge}>{badgeToComponentMap[badge]()}</Fragment>;
       })}
     </div>
   );

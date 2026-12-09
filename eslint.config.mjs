@@ -10,13 +10,14 @@ import eslintConfigPrettier from 'eslint-config-prettier';
 import {createTypeScriptImportResolver} from 'eslint-import-resolver-typescript';
 import betterStyledComponentsPlugin from 'eslint-plugin-better-styled-components';
 import importPlugin, {createNodeResolver} from 'eslint-plugin-import-x';
-import jestPlugin from 'eslint-plugin-jest';
 import jsxA11yPlugin from 'eslint-plugin-jsx-a11y';
+import noBarrelFilesPlugin from 'eslint-plugin-no-barrel-files';
 import noUnsanitizedPlugin from 'eslint-plugin-no-unsanitized';
 import prettierPlugin from 'eslint-plugin-prettier';
 import reactPlugin from 'eslint-plugin-react';
 import unicornPlugin from 'eslint-plugin-unicorn';
 import unusedImportsPlugin from 'eslint-plugin-unused-imports';
+import vitestPlugin from '@vitest/eslint-plugin';
 import tsParser from '@typescript-eslint/parser';
 import reactHooksPlugin from 'eslint-plugin-react-hooks';
 import headerPlugin from '@tony.ganchev/eslint-plugin-header';
@@ -46,8 +47,6 @@ const ignores = [
   'target/',
   'config/',
   'temp/',
-  'docs/',
-  'bin/',
   '**/node_modules/',
   '**/.yalc/',
   'apps/webapp/assets/',
@@ -60,9 +59,18 @@ const ignores = [
   '**/blob-report/',
   '**/playwright/.cache/',
   'apps/webapp/resource/',
+  'apps/server/dist/',
+  'apps/server/build/',
+  'apps/server/node_modules/',
+  'apps/webapp/src/ext/',
+  'libraries/*/lib/',
+];
+
+const existingRuleFileIgnores = [
+  'docs/**',
+  'bin/**',
   '**/*.config.*',
   'apps/webapp/*.config.*',
-  '!apps/webapp/jest.config.ts',
   '!apps/webapp/playwright.config.ts',
   '!apps/webapp/playwright.rspack.config.ts',
   '!apps/webapp/rspack.config.mts',
@@ -73,17 +81,19 @@ const ignores = [
   '!apps/server/configuration/server.config.ts',
   '!**/*.config.test.*',
   '!**/*.config.spec.*',
-  'apps/server/bin/copy_server_assets.js',
-  'apps/server/dist/',
-  'apps/server/build/',
-  '**/lib/',
-  'apps/server/node_modules/',
-  'apps/webapp/src/ext/',
+  '**/lib/**',
   'apps/webapp/src/script/localization/**/webapp*.js',
-  'apps/webapp/src/worker/',
+  'apps/webapp/src/worker/**',
   'apps/webapp/src/script/components/icon.tsx',
   'apps/webapp/src/script/uiKit/emotion.d.ts',
 ];
+
+function addExistingRuleFileIgnores(configuration) {
+  return {
+    ...configuration,
+    ignores: [...existingRuleFileIgnores, ...(configuration.ignores ?? [])],
+  };
+}
 
 const productionFileIgnorePatterns = [
   'apps/webapp/test/**',
@@ -93,9 +103,7 @@ const productionFileIgnorePatterns = [
   '**/setupTests.*',
   '**/*.test.*',
   '**/*.spec.*',
-  '**/jest.setup.*',
-  'apps/webapp/.copyconfigrc.js',
-  'apps/webapp/jest.config.ts',
+  'apps/webapp/.copyconfigrc.mjs',
   'apps/webapp/playwright.config.ts',
   'apps/webapp/playwright.rspack.config.ts',
   'apps/webapp/rspack.config*.mts',
@@ -133,7 +141,7 @@ const webappImportResolvers = [
 
 const importSettings = {
   'import-x/extensions': importResolutionExtensions,
-  'import-x/external-module-folders': ['node_modules', 'node_modules/@types'],
+  'import-x/external-module-folders': ['node_modules', 'node_modules/@types', 'apps/webapp/node_modules'],
   'import-x/parsers': {
     '@typescript-eslint/parser': ['.ts', '.tsx', '.mts', '.cts'],
   },
@@ -145,14 +153,27 @@ const legacyRules = {
   curly: 'error',
   'header-tony/header': 'off',
   'no-cond-assign': 'error',
-  'no-console': [
-    'error',
-    {
-      allow: ['error', 'info', 'warn'],
-    },
-  ],
   'no-const-assign': 'error',
   'no-dupe-class-members': 'error',
+  'vitest/expect-expect': 'error',
+  'vitest/no-alias-methods': 'error',
+  'vitest/no-commented-out-tests': 'error',
+  'vitest/no-conditional-expect': 'warn',
+  'vitest/no-disabled-tests': 'warn',
+  'vitest/no-done-callback': 'warn',
+  'vitest/no-focused-tests': 'error',
+  'vitest/no-identical-title': 'warn',
+  'vitest/no-import-node-test': 'error',
+  'vitest/no-interpolation-in-snapshots': 'error',
+  'vitest/no-mocks-import': 'error',
+  'vitest/no-standalone-expect': 'error',
+  'vitest/no-unneeded-async-expect-function': 'error',
+  'vitest/prefer-called-exactly-once-with': 'error',
+  'vitest/require-local-test-context-for-concurrent-snapshots': 'error',
+  'vitest/valid-describe-callback': 'error',
+  'vitest/valid-expect': 'error',
+  'vitest/valid-expect-in-promise': 'error',
+  'vitest/valid-title': 'error',
   'no-duplicate-case': 'error',
   'no-else-return': 'error',
   'no-inner-declarations': 'error',
@@ -186,11 +207,6 @@ const legacyRules = {
   'prefer-spread': 'error',
   'prefer-template': 'error',
   'prettier/prettier': 'error',
-  'jest/no-jasmine-globals': 'error',
-  'jest/no-identical-title': 'warn',
-  'jest/no-done-callback': 'warn',
-  'jest/no-disabled-tests': 'warn',
-  'jest/no-conditional-expect': 'warn',
   'jsx-a11y/media-has-caption': 'warn',
   'jsx-a11y/no-noninteractive-tabindex': 'warn',
   'react/jsx-uses-react': 'error',
@@ -255,6 +271,7 @@ const productionPlugins = {
   'no-unsanitized': noUnsanitizedPlugin,
   prettier: prettierPlugin,
   'react-hooks': reactHooksPlugin,
+  vitest: vitestPlugin,
   unicorn: unicornPlugin,
   'unused-imports': unusedImportsPlugin,
   'header-tony': headerPlugin,
@@ -322,18 +339,41 @@ const testRestrictedSyntaxRule = [
   ...definiteAssignmentAssertionRestrictions,
 ];
 
-const jestMockRestrictionRule = [
+const vitestMockRestrictionRule = [
   'warn',
   {
-    mock: 'Do not use jest.mock() or jest.mocked(). Pass dependencies explicitly instead of intercepting modules.',
-    mocked: 'Do not use jest.mock() or jest.mocked(). Pass dependencies explicitly instead of intercepting modules.',
+    mock: 'Do not use vi.mock() or vi.mocked(). Pass dependencies explicitly instead of intercepting modules.',
+    mocked: 'Do not use vi.mock() or vi.mocked(). Pass dependencies explicitly instead of intercepting modules.',
   },
 ];
 
-const jestRecommendedProductionConfig = jestPlugin.configs['flat/recommended'];
+const testRunnerGlobalRestrictions = [
+  {message: 'Use Vitest APIs instead of Jest globals.', name: 'jest'},
+  {message: 'Use Vitest APIs instead of Jasmine globals.', name: 'jasmine'},
+  {message: 'Use Vitest test skips instead of Jasmine globals.', name: 'pending'},
+  {message: 'Use Vitest assertions instead of Jasmine globals.', name: 'fail'},
+  {message: 'Use vi.spyOn() instead of the Jasmine spyOn global.', name: 'spyOn'},
+  {message: 'Use vi.spyOn() instead of the Jasmine spyOnProperty global.', name: 'spyOnProperty'},
+  {message: 'Use Vitest async assertions instead of Jasmine globals.', name: 'expectAsync'},
+  {message: 'Do not commit focused tests.', name: 'fit'},
+  {message: 'Do not commit focused test suites.', name: 'fdescribe'},
+];
+const testRunnerGlobalRestrictionRule = [
+  'error',
+  {
+    // Cover references outside direct calls and hooks newer than the plugin's list.
+    globals: [
+      ...testRunnerGlobalRestrictions,
+      ...Object.keys(vitestPlugin.environments.env.globals),
+      'aroundAll',
+      'aroundEach',
+    ],
+    checkGlobalObject: true,
+    globalObjects: ['global'],
+  },
+];
 
 const productionConfigs = [
-  jestRecommendedProductionConfig,
   jsxA11yPlugin.flatConfigs.recommended,
   typescriptPlugin.configs['flat/eslint-recommended'],
   reactPlugin.configs.flat.recommended,
@@ -530,7 +570,13 @@ const productionConfigs = [
       '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-var-requires': 'off',
       '@typescript-eslint/no-non-null-assertion': 'error',
-      '@typescript-eslint/no-floating-promises': 'warn',
+      '@typescript-eslint/no-floating-promises': [
+        'error',
+        {
+          checkThenables: true,
+          ignoreVoid: false,
+        },
+      ],
       '@typescript-eslint/use-unknown-in-catch-callback-variable': 'error',
       '@typescript-eslint/array-type': [
         'error',
@@ -542,7 +588,6 @@ const productionConfigs = [
       'no-dupe-class-members': 'off',
       'no-unsanitized/property': 'off',
       'prefer-promise-reject-errors': 'off',
-      'jest/no-jasmine-globals': 'off',
       'jsx-a11y/media-has-caption': 'off',
       'no-empty': 'error',
     },
@@ -551,16 +596,6 @@ const productionConfigs = [
         createNodeResolver({extensions: typescriptImportResolutionExtensions}),
         importTypeScriptResolver,
       ],
-    },
-  },
-  {
-    files: ['apps/webapp/jest.config.ts'],
-    languageOptions: {
-      parserOptions: {
-        projectService: {
-          allowDefaultProject: ['apps/webapp/jest.config.ts'],
-        },
-      },
     },
   },
   {
@@ -580,7 +615,7 @@ const productionConfigs = [
       'tools/releaseSummary/**/*.ts',
       'tools/runtimeVerification/**/*.ts',
       'tools/serverPackaging/**/*.ts',
-      'tools/testReporting/**/*.ts',
+      'tools/testReporting/**/*.{ts,mts}',
     ],
     languageOptions: {
       parserOptions: {
@@ -620,6 +655,7 @@ const productionConfigs = [
     files: [
       'tools/buildArtifact/**/*.mts',
       'tools/configuration/**/*.mts',
+      'tools/dockerPublication/**/*.mts',
       'tools/runtimeVerification/**/*.mts',
       'tools/serverPackaging/**/*.mts',
     ],
@@ -712,10 +748,10 @@ const productionConfigs = [
   },
   {
     files: [
-      'apps/webapp/src/script/components/Modals/PrimaryModal/**/*.{ts,tsx}',
-      'apps/webapp/src/script/components/Modals/LeaveGroupAdminModal/**/*.{ts,tsx}',
-      'apps/webapp/src/script/components/Modals/QualityFeedbackModal/**/*.{ts,tsx}',
-      'apps/webapp/src/script/components/Modals/DetailViewModal/**/*.{ts,tsx}',
+      'apps/webapp/src/script/components/modals/primaryModal/**/*.{ts,tsx}',
+      'apps/webapp/src/script/components/modals/leaveGroupAdminModal/**/*.{ts,tsx}',
+      'apps/webapp/src/script/components/modals/qualityFeedbackModal/**/*.{ts,tsx}',
+      'apps/webapp/src/script/components/modals/detailViewModal/**/*.{ts,tsx}',
     ],
     rules: {
       'no-restricted-imports': [
@@ -750,54 +786,6 @@ const productionConfigs = [
       ],
     },
   },
-  {
-    files: [
-      'apps/webapp/src/script/components/Badge/components/VerificationBadges/VerificationBadges.tsx',
-      'apps/webapp/src/script/components/Cells/common/useCellPublicLink/useCellPublicLink.ts',
-      'apps/webapp/src/script/components/CellsGlobalView/CellsGlobalView.tsx',
-      'apps/webapp/src/script/components/CellsGlobalView/CellsHeader/CellsFilters/CellsFiltersMenu/CellsFiltersMenu.tsx',
-      'apps/webapp/src/script/components/CellsGlobalView/CellsHeader/CellsFilters/CellsFiltersMenu/useGetAllTags/useGetAllTags.ts',
-      'apps/webapp/src/script/components/CellsGlobalView/CellsTable/CellsTableColumns/CellsShareModal/CellsShareModal.tsx',
-      'apps/webapp/src/script/components/CellsGlobalView/CellsTable/CellsTableColumns/CellsTableRowOptions/CellsTableRowOptions.tsx',
-      'apps/webapp/src/script/components/CellsGlobalView/useSearchCellsNodes/useSearchCellsNodes.ts',
-      'apps/webapp/src/script/components/ConfigToolbar/ConfigToolbar.tsx',
-      'apps/webapp/src/script/components/conversation/conversation.tsx',
-      'apps/webapp/src/script/components/conversation/conversationCells/conversationCells.tsx',
-      'apps/webapp/src/script/components/conversation/conversationCells/cellsTable/cellsTableColumns/cellsNodeShareModal/cellsNodeShareModal.tsx',
-      'apps/webapp/src/script/components/conversation/conversationCells/cellsTable/cellsTableColumns/cellsTableRowOptions/cellsMoveNodeModal/cellsMoveNodeModal.tsx',
-      'apps/webapp/src/script/components/conversation/conversationCells/cellsTable/cellsTableColumns/cellsTableRowOptions/cellsMoveNodeModal/useGetCellsFolders/useGetCellsFolders.ts',
-      'apps/webapp/src/script/components/conversation/conversationCells/cellsTable/cellsTableColumns/cellsTableRowOptions/cellsTableRowOptions.tsx',
-      'apps/webapp/src/script/components/conversation/conversationCells/cellsTable/cellsTableColumns/cellsTableRowOptions/cellsTagsModal/useTagsManagement/useGetAllTags/useGetAllTags.ts',
-      'apps/webapp/src/script/components/conversation/conversationCells/cellsTable/cellsTableColumns/cellsTableRowOptions/cellsTagsModal/useTagsManagement/useTagsManagement.ts',
-      'apps/webapp/src/script/components/conversation/conversationCells/common/useGetAllTags/useGetAllTags.ts',
-      'apps/webapp/src/script/components/conversation/conversationCells/useConversationSearch/useConversationSearchFiles.ts',
-      'apps/webapp/src/script/components/conversation/conversationCells/useGetAllCellsNodes/useGetAllCellsNodes.ts',
-      'apps/webapp/src/script/components/conversation/conversationCells/useRefreshCellsState/useRefreshCellsState.ts',
-      'apps/webapp/src/script/components/FileFullscreenModal/FileEditor/FileEditor.tsx',
-      'apps/webapp/src/script/components/inputBar/InputBar.tsx',
-      'apps/webapp/src/script/components/inputBar/FilePreviews/useFilePreview/useFilePreview.ts',
-      'apps/webapp/src/script/components/inputBar/usePing/usePing.ts',
-      'apps/webapp/src/script/components/inputBar/useMessageHandling/useDraftState/useDraftState.ts',
-      'apps/webapp/src/script/components/messagesList/message/contentMessage/asset/common/useGetAssetUrl/useGetAssetUrl.ts',
-      'apps/webapp/src/script/components/messagesList/message/contentMessage/asset/multipartAssets/multipartAssets.tsx',
-      'apps/webapp/src/script/components/messagesList/message/contentMessage/asset/multipartAssets/useGetMultipartAsset/useGetMultipartAsset.ts',
-      'apps/webapp/src/script/components/messagesList/message/messageWrapper.tsx',
-      'apps/webapp/src/script/components/messagesList/virtualizedMessagesList/virtualizedMessagesList.tsx',
-      'apps/webapp/src/script/components/messagesList/virtualizedMessagesList/useLoadMessages.ts',
-      'apps/webapp/src/script/components/messagesList/utils/useLoadConversation.ts',
-      'apps/webapp/src/script/components/Modals/FileHistoryModal/FileVersionItem.tsx',
-      'apps/webapp/src/script/components/Modals/FileHistoryModal/hooks/useFileVersions.ts',
-      'apps/webapp/src/script/components/Modals/DetailViewModal/DetailViewModalFooter.tsx',
-      'apps/webapp/src/script/components/UserSearchableList/UserSearchableList.tsx',
-      'apps/webapp/src/script/components/calling/CallingCell/CallingCell.tsx',
-      'apps/webapp/src/script/components/calling/CallingOverlayContainer.tsx',
-      'apps/webapp/src/script/components/calling/FullscreenVideoCall.tsx',
-    ],
-    rules: {
-      '@typescript-eslint/no-floating-promises': 'error',
-      'no-void': 'error',
-    },
-  },
 ].map(addProductionFileIgnores);
 
 const testTypeScriptFilePatterns = [
@@ -808,7 +796,6 @@ const testTypeScriptFilePatterns = [
   'apps/**/*.spec.ts',
   'apps/**/*.spec.*.ts',
   'apps/**/setupTests.ts',
-  'apps/**/jest.setup.ts',
   'tools/**/*.test.ts',
   'tools/**/*.test.mts',
 ];
@@ -823,7 +810,6 @@ const testJavaScriptFilePatterns = [
   'apps/**/*.spec.js',
   'apps/**/*.spec.*.js',
   'apps/**/setupTests.js',
-  'apps/**/jest.setup.js',
   'apps/**/test/**/*.cjs',
   'apps/**/__mocks__/**/*.cjs',
   'apps/**/*.test.cjs',
@@ -831,7 +817,6 @@ const testJavaScriptFilePatterns = [
   'apps/**/*.spec.cjs',
   'apps/**/*.spec.*.cjs',
   'apps/**/setupTests.cjs',
-  'apps/**/jest.setup.cjs',
   'apps/**/test/**/*.mjs',
   'apps/**/__mocks__/**/*.mjs',
   'apps/**/*.test.mjs',
@@ -839,12 +824,11 @@ const testJavaScriptFilePatterns = [
   'apps/**/*.spec.mjs',
   'apps/**/*.spec.*.mjs',
   'apps/**/setupTests.mjs',
-  'apps/**/jest.setup.mjs',
 ];
 
 const testJsxFilePatterns = testJavaScriptFilePatterns.map(filePattern => filePattern.replaceAll('.js', '.jsx'));
 
-const jestTestFilePatterns = [
+const testFilePatterns = [
   ...testTypeScriptFilePatterns,
   ...testTsxFilePatterns,
   ...testJavaScriptFilePatterns,
@@ -857,12 +841,36 @@ const repositoryLinterOptions = {
   reportUnusedDisableDirectives: 'error',
 };
 
+const noEnumDeclarationsRule = {
+  meta: {
+    type: 'suggestion',
+    docs: {
+      description: 'Disallow TypeScript enum declarations',
+    },
+    messages: {
+      forbidden: 'Avoid TypeScript enums. Use a union type or an `as const` object instead.',
+    },
+    schema: [],
+  },
+  /**
+   * @param {import('eslint').Rule.RuleContext} ruleContext
+   * @returns {import('eslint').Rule.RuleListener}
+   */
+  create(ruleContext) {
+    return {
+      /** @returns {void} */
+      TSEnumDeclaration: function reportEnumDeclaration(enumDeclaration) {
+        ruleContext.report({node: enumDeclaration, messageId: 'forbidden'});
+      },
+    };
+  },
+};
+
 const testLinterOptions = {
   reportUnusedInlineConfigs: 'error',
 };
 
 const config = [
-  {ignores},
   {linterOptions: repositoryLinterOptions},
   {
     files: ['**/*.{js,jsx,cjs,mjs,ts,tsx,mts,cts}'],
@@ -871,28 +879,25 @@ const config = [
     },
     settings: importSettings,
     rules: {
+      'no-console': 'warn',
+      'no-void': 'error',
       'import/no-named-as-default-member': 'error',
       'import/no-named-as-default': 'error',
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'Object',
+          property: 'hasOwn',
+          message: 'Use objectHasOwn() from ts-extras instead.',
+        },
+        {
+          property: 'hasOwnProperty',
+          message: 'Use objectHasOwn() from ts-extras instead.',
+        },
+      ],
     },
   },
   ...productionConfigs,
-  {
-    files: ['apps/webapp/jest.config.ts'],
-    languageOptions: {
-      parser: tsParser,
-      parserOptions: {
-        project: './apps/webapp/tsconfig.eslint.json',
-        projectService: false,
-        tsconfigRootDir: repositoryRootDirectory,
-        ecmaVersion: 'latest',
-        sourceType: 'module',
-      },
-      globals: {
-        ...runtimeGlobals,
-        NodeJS: 'readonly',
-      },
-    },
-  },
   {
     files: ['apps/webapp/playwright.config.ts', 'apps/webapp/playwright.rspack.config.ts'],
     languageOptions: {
@@ -976,9 +981,9 @@ const config = [
     // These adapters intentionally consume legacy event and reaction shapes for stored-data compatibility.
     files: [
       'apps/webapp/src/script/message/messageHasher.ts',
-      'apps/webapp/src/script/repositories/conversation/EventBuilder/EventBuilder.ts',
-      'apps/webapp/src/script/repositories/conversation/EventMapper.ts',
-      'apps/webapp/src/script/repositories/event/EventService.ts',
+      'apps/webapp/src/script/repositories/conversation/eventBuilder/eventBuilder.ts',
+      'apps/webapp/src/script/repositories/conversation/eventMapper.ts',
+      'apps/webapp/src/script/repositories/event/eventService.ts',
       'apps/webapp/src/script/util/reactionUtil.ts',
     ],
     rules: {
@@ -1095,37 +1100,113 @@ const config = [
     },
   },
   {
-    files: jestTestFilePatterns,
-    ignores: ['apps/webapp/test/e2e_tests/**'],
+    files: testFilePatterns,
+    ignores: ['apps/webapp/test/e2eTests/**'],
     plugins: {
-      jest: jestPlugin,
+      vitest: vitestPlugin,
     },
     rules: {
-      'jest/require-top-level-describe': 'error',
-      'jest/consistent-test-it': [
+      'vitest/consistent-test-it': [
         'error',
         {
           fn: 'it',
           withinDescribe: 'it',
         },
       ],
-    },
-  },
-  {
-    files: ['tools/**/*.{js,jsx,ts,tsx,cjs,mjs}'],
-    plugins: {
-      jest: jestPlugin,
+      'vitest/prefer-importing-vitest-globals': 'error',
+      'vitest/require-top-level-describe': 'error',
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '@emotion/jest',
+                '@jest/**',
+                '@swc/jest',
+                'babel-jest',
+                'jest',
+                'jest-canvas-mock',
+                'jest-config',
+                'jest-environment-jsdom',
+                'jest-environment-node',
+                'jest-jasmine2',
+                'jest-mock',
+                'jest-runner',
+                'jest-runtime',
+                'jest-silent-reporter',
+                'jest-transform-stub',
+                'jest-websocket-mock',
+              ],
+              message: 'Import Vitest-compatible modules instead of Jest packages.',
+            },
+            {
+              group: ['jasmine', 'jasmine-core'],
+              message: 'Import Vitest APIs instead of Jasmine packages.',
+            },
+          ],
+        },
+      ],
     },
   },
   {
     files: ['apps/**/*.{js,jsx,ts,tsx,cjs,mjs}'],
     plugins: {
-      jest: jestPlugin,
+      vitest: vitestPlugin,
     },
     rules: {
-      'jest/no-restricted-jest-methods': jestMockRestrictionRule,
+      'vitest/no-restricted-vi-methods': vitestMockRestrictionRule,
+    },
+  },
+  {
+    files: ['**/*.{ts,tsx,mts,cts}'],
+    languageOptions: {
+      parser: tsParser,
+    },
+    plugins: {
+      wire: {
+        rules: {
+          'no-enum-declarations': noEnumDeclarationsRule,
+        },
+      },
+    },
+    rules: {
+      'wire/no-enum-declarations': 'warn',
     },
   },
 ];
 
-export default config;
+export default [
+  {ignores},
+  {
+    files: ['**/*.{ts,tsx,mts,cts}'],
+    languageOptions: {parser: tsParser},
+  },
+  ...config.map(addExistingRuleFileIgnores),
+  {
+    files: ['**/*.{js,jsx,cjs,mjs,ts,tsx,mts,cts}'],
+    ignores: [
+      'apps/webapp/playwright.config.ts',
+      'apps/webapp/playwright.rspack.config.ts',
+      'apps/webapp/test/e2eTests/**',
+    ],
+    languageOptions: {
+      globals: {
+        window: 'readonly',
+        self: 'readonly',
+        global: 'readonly',
+      },
+    },
+    rules: {
+      'no-restricted-globals': testRunnerGlobalRestrictionRule,
+    },
+  },
+  {
+    files: ['**/*.{js,jsx,cjs,mjs,ts,tsx,mts,cts}'],
+    plugins: {'no-barrel-files': noBarrelFilesPlugin},
+    rules: {
+      'no-barrel-files/no-barrel-files': 'error',
+      'no-barrel-files/prefer-source-imports': 'error',
+    },
+  },
+];

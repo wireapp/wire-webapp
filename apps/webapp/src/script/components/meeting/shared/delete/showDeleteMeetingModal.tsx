@@ -25,8 +25,8 @@ import {
 } from './showDeleteMeetingModal.styles';
 
 import {TrashIcon} from '../../../../uiKit/dataDisplay/icon/trashIcon';
-import type {Translate, TranslationKey} from '../../../../util/localizerUtil';
-import {PrimaryModal} from '../../../Modals/PrimaryModal';
+import type {Translate, TranslationKey} from '../../../../util/localizerUtil/translationTypes';
+import {PrimaryModal} from '../../../modals/primaryModal';
 
 export type DeleteMeetingModalMode = 'forAll' | 'forMe';
 
@@ -70,6 +70,7 @@ export const showDeleteMeetingModal = ({
       closeOnSecondaryAction: true,
       primaryAction: {
         action: onConfirm,
+        isDestructive: true,
         text: (
           <span css={deleteMeetingConfirmButtonContentStyles}>
             <TrashIcon width={16} height={16} css={deleteMeetingConfirmButtonIconStyles} />

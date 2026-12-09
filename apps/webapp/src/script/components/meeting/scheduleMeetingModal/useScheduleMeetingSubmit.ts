@@ -24,21 +24,21 @@ import {type Maybe, task, type Task} from 'true-myth';
 
 import {
   type ScheduleMeetingFormState,
-  type ScheduleMeetingMode,
-  scheduleMeetingModes,
   type ScheduleMeetingSubmitResult,
   scheduleMeetingSubmitResults,
 } from './scheduleMeetingTypes';
+import {type ScheduleMeetingMode, scheduleMeetingModes} from './scheduleMeetingValidationTypes';
 import {useScheduleMeetingModal} from './useScheduleMeetingModal';
 
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {useApplicationContext, useMainViewModel} from '../../../page/rootProvider';
-import type {User} from '../../../repositories/entity/User';
+import type {User} from '../../../repositories/entity/user/user';
 import {mapScheduleFormToMeetingCommand} from '../mapScheduleFormToMeetingCommand';
 import {mapScheduleFormToUpdateMeetingCommand} from '../mapScheduleFormToUpdateMeetingCommand';
+import {showMeetingLinkConfirmation} from '../meetingLink/meetingLink';
 import {useMeetingStore} from '../meetingStore/meetingStoreProvider';
 import {meetingSubmitErrors, type MeetingSubmitErrors} from '../meetingSubmitErrors';
-import type {MeetingSubmitSuccess} from '../shared/service/meetingService';
+import type {MeetingSubmitSuccess, ScheduleMeetingSuccess} from '../shared/service/meetingService';
 import {syncMeetingConversationName} from '../shared/service/syncMeetingConversationName';
 import {getScheduleMeetingSubmitErrorTranslationKeys} from '../shared/submit/meetingSubmitErrorKeys';
 import {
@@ -60,10 +60,13 @@ type SubmitMeetingParams = {
   originalEnd: Maybe<Date>;
   originalRecurrence: ScheduleMeetingFormState['recurrence'];
   originalSelectedUsers: User[];
+  originalInvitedEmails: string[];
   clock: Clock;
-  scheduleMeeting: (command: ScheduleMeetingCommand) => Task<MeetingSubmitSuccess, MeetingSubmitErrors>;
+  scheduleMeeting: (command: ScheduleMeetingCommand) => Task<ScheduleMeetingSuccess, MeetingSubmitErrors>;
   updateMeeting: (command: UpdateMeetingCommand) => Task<MeetingSubmitSuccess, MeetingSubmitErrors>;
 };
+
+type SubmitMeetingSuccess = ScheduleMeetingSuccess | MeetingSubmitSuccess;
 
 const submitMeeting = ({
   formState,
@@ -75,10 +78,11 @@ const submitMeeting = ({
   originalEnd,
   originalRecurrence,
   originalSelectedUsers,
+  originalInvitedEmails,
   clock,
   scheduleMeeting,
   updateMeeting,
-}: SubmitMeetingParams): Task<MeetingSubmitSuccess, MeetingSubmitErrors> => {
+}: SubmitMeetingParams): Task<SubmitMeetingSuccess, MeetingSubmitErrors> => {
   if (mode === scheduleMeetingModes.create) {
     const commandResult = mapScheduleFormToMeetingCommand(formState, clock);
 
@@ -106,6 +110,7 @@ const submitMeeting = ({
     originalEnd: originalEnd.value,
     originalRecurrence,
     originalSelectedUsers,
+    originalInvitedEmails,
   });
 
   if (commandResult.isErr) {
@@ -157,6 +162,9 @@ export const useScheduleMeetingSubmit = (): UseScheduleMeetingSubmitResult => {
   const originalSelectedUsers = useScheduleMeetingModal(state => {
     return state.originalSelectedUsers;
   });
+  const originalInvitedEmails = useScheduleMeetingModal(state => {
+    return state.originalInvitedEmails;
+  });
 
   const submit = useCallback(
     async (formState: ScheduleMeetingFormState): Promise<ScheduleMeetingSubmitResult> => {
@@ -172,6 +180,7 @@ export const useScheduleMeetingSubmit = (): UseScheduleMeetingSubmitResult => {
         originalEnd,
         originalRecurrence,
         originalSelectedUsers,
+        originalInvitedEmails,
         clock,
         scheduleMeeting,
         updateMeeting,
@@ -211,6 +220,18 @@ export const useScheduleMeetingSubmit = (): UseScheduleMeetingSubmitResult => {
           users: formState.selectedUsers,
           translate,
         });
+
+        setIsSubmitting(false);
+
+        return scheduleMeetingSubmitResults.setupFailed;
+      }
+
+      if (mode === scheduleMeetingModes.create && 'link' in submitResult.value) {
+        showMeetingLinkConfirmation({
+          link: submitResult.value.link,
+          hasPassword: submitResult.value.hasPassword,
+          translate,
+        });
       }
 
       setIsSubmitting(false);
@@ -227,6 +248,7 @@ export const useScheduleMeetingSubmit = (): UseScheduleMeetingSubmitResult => {
       originalStart,
       originalEnd,
       originalSelectedUsers,
+      originalInvitedEmails,
       qualifiedConversation,
       scheduleMeeting,
       translate,

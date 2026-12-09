@@ -17,8 +17,8 @@
  *
  */
 
-import type {User} from '../../../repositories/entity/User';
-import type {TranslationKey} from '../../../util/localizerUtil';
+import type {User} from '../../../repositories/entity/user/user';
+import type {TranslationKey} from '../../../util/localizerUtil/translationTypes';
 import type {MeetingPasswordErrorKey} from '../shared/validation/meetingPasswordValidation';
 
 export type MeetNowFormState = {
@@ -47,7 +47,6 @@ export const meetNowSubmitResults = {
   creationFailed: 'creationFailed',
   setupFailed: 'setupFailed',
   joined: 'joined',
-  prepOpened: 'prepOpened',
   joinBlocked: 'joinBlocked',
   joinFailed: 'joinFailed',
 } as const;

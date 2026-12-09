@@ -38,11 +38,11 @@ import {
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {useApplicationContext} from '../../../page/rootProvider';
 import {UserState} from '../../../repositories/user/userState';
-import {navigate} from '../../../router/Router';
+import {navigate} from '../../../router/router';
 import {CalendarIcon} from '../../../uiKit/dataDisplay/icon/calendarIcon';
 import {CallIcon} from '../../../uiKit/dataDisplay/icon/callIcon';
 import {Button, ButtonVariant} from '../../../uiKit/inputs/button/button';
-import type {Translate, TranslationKey} from '../../../util/localizerUtil';
+import type {Translate, TranslationKey} from '../../../util/localizerUtil/translationTypes';
 import {matchQualifiedIds} from '../../../util/qualifiedId';
 import {formatLocale, formatTimeShort} from '../../../util/timeUtil';
 import {type MeetingNotification, MeetingNotificationKind} from '../meetingNotificationStore/meetingNotificationStore';

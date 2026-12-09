@@ -17,9 +17,19 @@
  *
  */
 
-import {OAuthBody} from '../../apiClient/oauth/oAuthBody';
-import {Scope} from '../page/oAuthPermissions';
+import {arrayIncludes, objectValues} from 'ts-extras';
+
+import type {OAuthBody} from '../../apiClient/oauth/oAuthBody';
 import {QUERY_KEY} from '../route';
+
+export enum Scope {
+  WRITE_CONVERSATIONS = 'write:conversations',
+  WRITE_CONVERSATIONS_CODE = 'write:conversations_code',
+  ADMIN_MEETINGS = 'admin:meetings',
+  WRITE_MEETINGS = 'write:meetings',
+  READ_SELF = 'read:self',
+  READ_FEATURE_CONFIGS = 'read:feature_configs',
+}
 
 /**
  *  Takes the oauth parameters and returns the oauth object expected by the API.
@@ -51,8 +61,8 @@ export const withOAuthQuery = (route: string, location: Pick<Location, 'hash'> =
  */
 export const oAuthScope = (oauthBody: OAuthBody): Scope[] => {
   return oauthBody.scope.split(/\+|%20|\s/).filter(scope => {
-    return Object.values(Scope).includes(scope as Scope);
-  }) as Scope[];
+    return arrayIncludes(objectValues(Scope), scope);
+  });
 };
 
 /**

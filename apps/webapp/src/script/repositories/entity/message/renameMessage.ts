@@ -24,10 +24,10 @@ import {SystemMessage} from './systemMessage';
 
 import {CONVERSATION_EVENT} from '../../../apiClient/event/conversationEvent';
 import {SystemMessageType} from '../../../message/systemMessageType';
-import {type Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {matchQualifiedIds} from '../../../util/qualifiedId';
 import {UserState} from '../../user/userState';
-import {User} from '../User';
+import {User} from '../user/user';
 
 export class RenameMessage extends SystemMessage {
   public readonly name: string;

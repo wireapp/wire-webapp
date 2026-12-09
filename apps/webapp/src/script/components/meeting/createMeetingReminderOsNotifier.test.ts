@@ -17,17 +17,19 @@
  *
  */
 
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {isUndefined} from '@sindresorhus/is';
 
 import {createFactory} from '@enormora/objectory';
 import {Maybe, result} from 'true-myth';
+import {Availability} from '@wireapp/protocol-messaging';
 
 import type {MeetingReminderFirePayload} from './createMeetingReminderScheduler';
-import type {Translate} from '../../util/localizerUtil';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 
 import {
   systemNotificationErrorKinds,
@@ -46,7 +48,7 @@ import {
 const firstRequestOf = (requests: SystemNotificationRequest[]): SystemNotificationRequest => {
   const firstRequest = requests.at(0);
 
-  assert(!isUndefined(firstRequest), 'expected the notifier to have requested a notification');
+  nodeAssert(!isUndefined(firstRequest), 'expected the notifier to have requested a notification');
 
   return firstRequest;
 };
@@ -76,9 +78,9 @@ const formatMeetingTime = (meetingStartTime: string): string => {
 type CreateNotifierWithFakeNotificationApiResult = {
   requests: SystemNotificationRequest[];
   closedTags: string[];
-  logger: {info: jest.Mock<any, any, any>; warn: jest.Mock<any, any, any>};
-  openMeetingsList: jest.Mock<any, any, any>;
-  openMeetingPrep: jest.Mock<any, any, any>;
+  logger: {info: Mock; warn: Mock};
+  openMeetingsList: Mock;
+  openMeetingPrep: Mock;
   notifier: MeetingReminderOsNotifier;
 };
 const createNotifierWithFakeNotificationApi = (
@@ -86,12 +88,15 @@ const createNotifierWithFakeNotificationApi = (
   currentReminderPayload: CreateMeetingReminderOsNotifierDependencies['currentReminderPayload'] = payload => {
     return Maybe.just(payload);
   },
+  getAvailability: CreateMeetingReminderOsNotifierDependencies['getAvailability'] = () => {
+    return Availability.Type.AVAILABLE;
+  },
 ): CreateNotifierWithFakeNotificationApiResult => {
   const requests: SystemNotificationRequest[] = [];
   const closedTags: string[] = [];
-  const logger = {info: jest.fn(), warn: jest.fn()};
-  const openMeetingsList = jest.fn();
-  const openMeetingPrep = jest.fn();
+  const logger = {info: vi.fn(), warn: vi.fn()};
+  const openMeetingsList = vi.fn();
+  const openMeetingPrep = vi.fn();
 
   const notifier = createMeetingReminderOsNotifier({
     notificationApi: {
@@ -119,6 +124,7 @@ const createNotifierWithFakeNotificationApi = (
     openMeetingsList,
     openMeetingPrep,
     currentReminderPayload,
+    getAvailability,
     formatMeetingTime,
     translate,
     logger,
@@ -128,6 +134,20 @@ const createNotifierWithFakeNotificationApi = (
 };
 
 describe('createMeetingReminderOsNotifier', () => {
+  it('checks current availability when each reminder fires', () => {
+    let availability = Availability.Type.AWAY;
+    const {requests, notifier} = createNotifierWithFakeNotificationApi({}, undefined, () => {
+      return availability;
+    });
+
+    notifier.notify(meetingReminderFirePayloadFactory.build());
+    expect(requests).toEqual([]);
+
+    availability = Availability.Type.AVAILABLE;
+    notifier.notify(meetingReminderFirePayloadFactory.build({meetingStartTime: '2026-06-08T10:00:00.000Z'}));
+    expect(requests).toHaveLength(1);
+  });
+
   it('presents a notification requiring interaction and naming the meeting and its start time', () => {
     const {requests, notifier} = createNotifierWithFakeNotificationApi();
 

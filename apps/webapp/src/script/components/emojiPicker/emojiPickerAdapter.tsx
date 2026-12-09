@@ -21,8 +21,6 @@ import type {FunctionComponent} from 'react';
 
 import EmojiPickerReact, {EmojiClickData, EmojiStyle, SkinTones} from 'emoji-picker-react';
 
-export {SkinTones};
-
 export interface EmojiPickerSelection {
   readonly emoji: string;
   readonly activeSkinTone: string;

@@ -17,22 +17,17 @@
  *
  */
 
-import {memo, useCallback, useEffect, useRef, useState, type FunctionComponent, ReactNode} from 'react';
+import {memo, useCallback, useEffect, useRef, useState, type FunctionComponent} from 'react';
 
 import {useDebouncedCallback} from 'use-debounce';
 
 import {DeviceSelect} from './deviceSelect';
 
 import * as Icon from '../../../../../components/icon';
-import {Config} from '../../../../../Config';
-import {MediaStreamHandler} from '../../../../../repositories/media/MediaStreamHandler';
-import {MediaType} from '../../../../../repositories/media/MediaType';
-import {useMediaDevicesStore} from '../../../../../repositories/media/useMediaDevicesStore';
-import {
-  createReactTranslationMarker,
-  renderReactTranslation,
-} from '../../../../../util/localizerUtil/reactLocalizerUtil';
-import type {Translate} from '../../../../../util/localizerUtil/translationTypes';
+import {NoCameraMessage} from '../../../../../components/noCameraMessage';
+import {Config} from '../../../../../config';
+import {MediaStreamHandler} from '../../../../../repositories/media/mediaStreamHandler';
+import {MediaType} from '../../../../../repositories/media/mediaType';
 import {getLogger} from '../../../../../util/logger';
 import {useApplicationContext} from '../../../../rootProvider';
 import {PreferencesSection} from '../components/preferencesSection';
@@ -43,84 +38,25 @@ interface CameraPreferencesProps {
   hasActiveCameraStream: boolean;
   refreshStream: () => Promise<MediaStream | void>;
   streamHandler: MediaStreamHandler;
+  videoInputDevices: MediaDeviceInfo[];
+  videoInputDeviceId: string;
+  setVideoInputDeviceId: (id: string) => void;
 }
 
 const DEBOUNCE_TIMEOUT = 100;
-
-const cameraBrandNameMarker = createReactTranslationMarker('camera-brand-name');
-const cameraLineBreakMarker = createReactTranslationMarker('camera-line-break');
-const cameraFaqLinkMarker = createReactTranslationMarker('camera-faq-link');
-
-type RenderNoCameraMessageOptions = {
-  readonly brandName: string;
-  readonly translate: Translate;
-};
-
-export function renderNoCameraMessage(options: RenderNoCameraMessageOptions): ReactNode {
-  const {brandName, translate} = options;
-  const translatedText = translate(
-    'preferencesAVNoCamera',
-    {brandName: cameraBrandNameMarker.substitution},
-    {
-      '/faqLink': cameraFaqLinkMarker.end,
-      br: cameraLineBreakMarker.substitution,
-      faqLink: cameraFaqLinkMarker.start,
-    },
-  );
-
-  return (
-    <div className="preferences-av-video-disabled__info">
-      {renderReactTranslation({
-        translatedText,
-        componentReplacements: [
-          {
-            start: cameraFaqLinkMarker.start,
-            end: cameraFaqLinkMarker.end,
-            render(children): ReactNode {
-              return (
-                <a
-                  href={Config.getConfig().URL.SUPPORT.CAMERA_ACCESS_DENIED}
-                  data-uie-name="go-no-camera-faq"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {children}
-                </a>
-              );
-            },
-          },
-        ],
-        nodeReplacements: [
-          {
-            marker: cameraLineBreakMarker,
-            render(): ReactNode {
-              return <br />;
-            },
-          },
-        ],
-        valueReplacements: [{marker: cameraBrandNameMarker, runtimeText: brandName}],
-      })}
-    </div>
-  );
-}
 
 const CameraPreferencesComponent: FunctionComponent<CameraPreferencesProps> = ({
   streamHandler,
   refreshStream,
   hasActiveCameraStream,
+  videoInputDevices,
+  videoInputDeviceId,
+  setVideoInputDeviceId,
 }: CameraPreferencesProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const [isRequesting, setIsRequesting] = useState(false);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const videoElement = useRef<HTMLVideoElement>(null);
-
-  const {videoInputDevices, videoInputDeviceId, setVideoInputDeviceId} = useMediaDevicesStore(state => {
-    return {
-      videoInputDevices: state.video.input.devices,
-      videoInputDeviceId: state.video.input.activeId,
-      setVideoInputDeviceId: state.setVideoInputDeviceId,
-    };
-  });
 
   const {URL: urls, BRAND_NAME: brandName} = Config.getConfig();
 
@@ -152,7 +88,9 @@ const CameraPreferencesComponent: FunctionComponent<CameraPreferencesProps> = ({
   }, [hasActiveCameraStream, refreshStream, streamHandler]);
 
   // Debounce to handle rapid device changes (removeAllDevices + enumerateDevices)
-  const debouncedRequestStream = useDebouncedCallback(requestStream, DEBOUNCE_TIMEOUT);
+  const debouncedRequestStream = useDebouncedCallback(() => {
+    fireAndForgetInvoker.fireAndForget(requestStream);
+  }, DEBOUNCE_TIMEOUT);
 
   const cleanUpVideoSrc = (): void => {
     if (videoElement.current !== null) {
@@ -161,7 +99,7 @@ const CameraPreferencesComponent: FunctionComponent<CameraPreferencesProps> = ({
   };
 
   useEffect(() => {
-    void debouncedRequestStream();
+    debouncedRequestStream();
   }, [videoInputDeviceId, videoInputDevices.length, debouncedRequestStream]);
 
   useEffect(() => {
@@ -218,7 +156,7 @@ const CameraPreferencesComponent: FunctionComponent<CameraPreferencesProps> = ({
             <video className="preferences-av-video mirror" autoPlay playsInline muted ref={videoElement} />
           ) : (
             <div className="preferences-av-video-disabled">
-              {renderNoCameraMessage({brandName, translate})}
+              <NoCameraMessage brandName={brandName} translate={translate} />
               <button
                 type="button"
                 className="button-reset-default preferences-av-video-disabled__try-again"

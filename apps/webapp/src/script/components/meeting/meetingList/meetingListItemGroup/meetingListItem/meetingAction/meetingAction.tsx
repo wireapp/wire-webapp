@@ -17,25 +17,30 @@
  *
  */
 
-import {MouseEvent, type FunctionComponent} from 'react';
+import {type FunctionComponent, MouseEvent} from 'react';
+
+import {isNullOrUndefined} from '@sindresorhus/is';
 
 import {getMeetingActionEntries} from './getMeetingActionEntries';
 import {iconContainerStyle, iconStyles} from './meetingAction.styles';
 
 import {useApplicationContext} from '../../../../../../page/rootProvider';
-import type {User} from '../../../../../../repositories/entity/User';
+import type {User} from '../../../../../../repositories/entity/user/user';
 import {showContextMenu} from '../../../../../../ui/contextMenu';
 import {MoreIcon} from '../../../../../../uiKit/dataDisplay/icon/moreIcon';
 import {IconButton} from '../../../../../../uiKit/inputs/iconButton/iconButton';
+import {showMeetingLinkConfirmation} from '../../../../meetingLink/meetingLink';
+import {openRotateMeetingLink} from '../../../../rotateMeetingLinkModal/rotateMeetingLinkController';
 import type {MeetingInstance} from '../../../../types/meetingInstance';
 import {useDeleteMeeting} from '../../../../useDeleteMeeting';
 import {useEditMeeting} from '../../../../useEditMeeting';
 import {canDeleteMeetingForAll, canDeleteMeetingForMe} from '../../../../utils/canDeleteMeeting';
-import {canEditMeeting} from '../../../../utils/canEditMeeting';
+import {canEditMeeting, canRotateMeetingLink} from '../../../../utils/canEditMeeting';
 
 interface MeetingActionProps {
   meetingInstance: MeetingInstance;
   selfUser: User | undefined;
+  canManageMeetings: boolean;
   joinMeeting: () => void;
   isJoinDisabled: boolean;
 }
@@ -43,6 +48,7 @@ interface MeetingActionProps {
 export const MeetingAction: FunctionComponent<MeetingActionProps> = ({
   meetingInstance,
   selfUser,
+  canManageMeetings,
   joinMeeting,
   isJoinDisabled,
 }: MeetingActionProps) => {
@@ -62,6 +68,7 @@ export const MeetingAction: FunctionComponent<MeetingActionProps> = ({
       entries: getMeetingActionEntries({
         meetingInstance,
         selfUser,
+        canManageMeetings,
         nowMilliseconds,
         translate,
         onJoin: joinMeeting,
@@ -71,6 +78,22 @@ export const MeetingAction: FunctionComponent<MeetingActionProps> = ({
             fireAndForgetInvoker.fireAndForget(() => {
               return editMeeting(meetingInstance);
             });
+          }
+        },
+        meetingLink: meetingInstance.meetingSeries.link,
+        onShowMeetingLink: () => {
+          const meetingLink = meetingInstance.meetingSeries.link;
+          if (!isNullOrUndefined(meetingLink)) {
+            showMeetingLinkConfirmation({
+              link: meetingLink,
+              hasPassword: meetingInstance.meetingSeries.has_password,
+              translate,
+            });
+          }
+        },
+        onRotateMeetingLink: () => {
+          if (canRotateMeetingLink(meetingInstance, selfUser, clock.currentUnixEpochMilliseconds)) {
+            openRotateMeetingLink(meetingInstance.meetingSeries.qualified_id);
           }
         },
         onDeleteForAll: () => {

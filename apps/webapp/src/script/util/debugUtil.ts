@@ -19,7 +19,7 @@
 
 import {isNonEmptyString, isNullOrUndefined, isObject, isUndefined} from '@sindresorhus/is';
 import {Dexie} from 'dexie';
-import keyboardjs from 'keyboardjs';
+import {bind} from 'keyboardjs';
 import ko from 'knockout';
 import {$createTextNode, $getRoot, LexicalEditor} from 'lexical';
 import {noop} from 'noop-esm';
@@ -27,9 +27,9 @@ import {container} from 'tsyringe';
 
 import {AvsDebugger} from '@wireapp/avs-debugger';
 
-import {translate} from './localizerUtil';
+import {translate} from './localizerUtil/translate';
 import {getStorage} from './localStorage';
-import {getLogger, Logger} from './logger';
+import {getLogger} from './logger';
 import {TIME_IN_MILLIS} from './timeUtil';
 import {downloadBlob} from './util';
 import {createUuid} from './uuid';
@@ -50,34 +50,37 @@ import type {FeatureList} from '../apiClient/team/feature/featureList.types';
 import type {QualifiedId} from '../apiClient/user/qualifiedId';
 import {EVENTS} from '../core/account';
 import type {BaseCreateConversationResponse} from '../core/conversation/conversationService/conversationService.types';
-import {NotificationSource} from '../core/notification';
 import {DatabaseKeys} from '../core/notification/notificationDatabaseRepository';
-import {E2EIHandler} from '../e2eIdentity';
+import {NotificationSource} from '../core/notification/notificationSource.types';
+import {E2EIHandler} from '../e2eIdentity/e2eIdentityEnrollment';
 import {checkForNewVersion, createFetchLatestBuildMetadata} from '../lifecycle/newVersionHandler';
-import {CallingRepository} from '../repositories/calling/CallingRepository';
-import {CallState} from '../repositories/calling/CallState';
-import {Participant} from '../repositories/calling/Participant';
-import {ClientRepository} from '../repositories/client';
-import {ClientState} from '../repositories/client/ClientState';
+import type {Logger} from '../logger/logger';
+import {CallingRepository} from '../repositories/calling/callingRepository';
+import {CallState} from '../repositories/calling/callState';
+import {Participant} from '../repositories/calling/participant';
+import {ClientRepository} from '../repositories/client/clientRepository';
+import {ClientState} from '../repositories/client/clientState';
 import {ConnectionRepository} from '../repositories/connection/connectionRepository';
-import {ConversationRepository} from '../repositories/conversation/ConversationRepository';
-import {isMLSCapableConversation} from '../repositories/conversation/ConversationSelectors';
-import {ConversationState} from '../repositories/conversation/ConversationState';
-import type {MessageRepository} from '../repositories/conversation/MessageRepository';
-import {Conversation} from '../repositories/entity/Conversation';
-import {User} from '../repositories/entity/User';
-import {EventRepository} from '../repositories/event/EventRepository';
+import {ConversationRepository} from '../repositories/conversation/conversationRepository';
+import {isMLSCapableConversation} from '../repositories/conversation/conversationSelectors';
+import {ConversationState} from '../repositories/conversation/conversationState';
+import type {MessageRepository} from '../repositories/conversation/messageRepository';
+import {Conversation} from '../repositories/entity/conversation';
+import {User} from '../repositories/entity/user/user';
+import {EventRepository} from '../repositories/event/eventRepository';
 import {PropertiesRepository} from '../repositories/properties/propertiesRepository';
 import {PROPERTIES_TYPE} from '../repositories/properties/propertiesType';
-import {EventRecord, StorageRepository, StorageSchemata} from '../repositories/storage';
-import {TeamState} from '../repositories/team/TeamState';
+import type {EventRecord} from '../repositories/storage/record/eventRecord';
+import {StorageRepository} from '../repositories/storage/storageRepository';
+import {StorageSchemata} from '../repositories/storage/storageSchemata';
+import {TeamState} from '../repositories/team/teamState';
 import {disableForcedErrorReporting} from '../repositories/tracking/telemetry.helpers';
 import {UserRepository} from '../repositories/user/userRepository';
 import {UserState} from '../repositories/user/userState';
 import {APIClient} from '../service/apiClientSingleton';
 import {Core} from '../service/coreSingleton';
-import {ViewModelRepositories} from '../view_model/MainViewModel';
-import {Warnings} from '../view_model/WarningsContainer';
+import {ViewModelRepositories} from '../viewModel/mainViewModel';
+import {Warnings} from '../viewModel/warningsContainer';
 
 const debugDumpIndentationSpaces = 2;
 const debugFrameRectangleSizeInPixels = 10;
@@ -170,7 +173,7 @@ export class DebugUtil {
       this.ignoredMLSConversation(undefined);
     });
 
-    keyboardjs.bind(['command+shift+1', 'ctrl+shift+1'], this.toggleDebugUi);
+    bind(['command+shift+1', 'ctrl+shift+1'], this.toggleDebugUi);
 
     // If the debugger marked as active in the LocalStorage, install the Web Component
     this.setupAvsDebugger();

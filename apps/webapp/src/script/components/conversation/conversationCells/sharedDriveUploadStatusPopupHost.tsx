@@ -37,7 +37,7 @@ import {useSharedDriveUploadStatus} from './sharedDriveUploadStatusContext';
 import {SharedDriveUploadStatusPopup} from './sharedDriveUploadStatusPopup';
 
 import {useApplicationContext} from '../../../page/rootProvider';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {formatBytes} from '../../../util/util';
 
 interface SharedDriveUploadStatusPopupHostProps {
@@ -81,11 +81,11 @@ export const SharedDriveUploadStatusPopupHost: FunctionComponent<SharedDriveUplo
   isEnabled,
   isFileTabActive,
 }: SharedDriveUploadStatusPopupHostProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {
     dismissedUpload: contextDismissedUpload,
     dismissUpload: onDismissUpload,
-    moveStatus,
+    getMoveStatus,
     dismissMoveStatus,
     isProvided,
   } = useSharedDriveUploadStatus();
@@ -195,21 +195,23 @@ export const SharedDriveUploadStatusPopupHost: FunctionComponent<SharedDriveUplo
         });
       };
       pendingIds.forEach(uploadId => {
-        void Promise.resolve()
-          .then(() => {
-            return controller.cancel(uploadId);
-          })
-          .then(
-            () => {
-              return finishCancellation(uploadId);
-            },
-            () => {
-              return finishCancellation(uploadId);
-            },
-          );
+        fireAndForgetInvoker.fireAndForget(() => {
+          return Promise.resolve()
+            .then(() => {
+              return controller.cancel(uploadId);
+            })
+            .then(
+              () => {
+                return finishCancellation(uploadId);
+              },
+              () => {
+                return finishCancellation(uploadId);
+              },
+            );
+        });
       });
     },
-    [cancellableUploadIds, cancellingUploadIds, controller],
+    [cancellableUploadIds, cancellingUploadIds, controller, fireAndForgetInvoker],
   );
   const cancelAllUploads = useCallback((): void => {
     return cancelUploadIds(
@@ -259,17 +261,19 @@ export const SharedDriveUploadStatusPopupHost: FunctionComponent<SharedDriveUplo
       };
       uploadsToRetry.forEach(upload => {
         const retry = upload.action === 'publish' ? controller.retryPublish : controller.retryUpload;
-        void retry(upload.uploadId).then(
-          () => {
-            return finishRetry(upload.uploadId);
-          },
-          () => {
-            return finishRetry(upload.uploadId);
-          },
-        );
+        fireAndForgetInvoker.fireAndForget(() => {
+          return retry(upload.uploadId).then(
+            () => {
+              return finishRetry(upload.uploadId);
+            },
+            () => {
+              return finishRetry(upload.uploadId);
+            },
+          );
+        });
       });
     },
-    [controller, retryableUploads, retryingUploadIds],
+    [controller, fireAndForgetInvoker, retryableUploads, retryingUploadIds],
   );
 
   useEffect(() => {
@@ -280,6 +284,7 @@ export const SharedDriveUploadStatusPopupHost: FunctionComponent<SharedDriveUplo
     return controller.subscribe(updateStatus);
   }, [controller, conversationQualifiedId, readStatuses]);
 
+  const moveStatus = getMoveStatus(conversationQualifiedId);
   if (isFileTabActive && maybe.isJust(moveStatus)) {
     const move = moveStatus.value;
     const copy = getBulkActionStatusCopy(move.action);

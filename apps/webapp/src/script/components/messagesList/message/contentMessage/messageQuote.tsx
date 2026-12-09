@@ -26,27 +26,27 @@ import {AudioAsset} from './asset/audioAsset/audioAsset';
 import {FileAsset} from './asset/fileAsset/fileAsset';
 import {LocationAsset} from './asset/locationAsset';
 import {MultipartAssetPreview} from './asset/multipartAssetPreview';
-import {TextMessageRenderer} from './asset/textMessageRenderer';
+import {TextMessageRenderer} from './asset/textMessageRenderer/textMessageRenderer';
 import {VideoAsset} from './asset/videoAsset/videoAsset';
 
-import {MessageActions} from '..';
 import {QualifiedId} from '../../../../apiClient/user/qualifiedId';
 import {ConversationError} from '../../../../error/conversationError';
 import {QuoteEntity} from '../../../../message/quoteEntity';
 import {useApplicationContext} from '../../../../page/rootProvider';
-import type {Conversation} from '../../../../repositories/entity/Conversation';
+import type {Conversation} from '../../../../repositories/entity/conversation';
 import {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
 import {Multipart} from '../../../../repositories/entity/message/multipart';
 import {Text} from '../../../../repositories/entity/message/text';
-import {User} from '../../../../repositories/entity/User';
+import {User} from '../../../../repositories/entity/user/user';
 import {useKoSubscribableChildren} from '../../../../util/componentUtil';
 import {includesOnlyEmojis} from '../../../../util/emojiUtil';
-import {type Translate} from '../../../../util/localizerUtil';
+import type {Translate} from '../../../../util/localizerUtil/translationTypes';
 import {formatDateNumeral, formatTimeShort, isBeforeToday} from '../../../../util/timeUtil';
 import {isErrorWithType} from '../../../../util/typePredicateUtil';
 import {WebAppEvents} from '../../../../webAppEvents';
 import * as Icon from '../../../icon';
-import {AssetImage} from '../../../image';
+import {AssetImage} from '../../../image/image';
+import type {MessageActions} from '../message';
 import {useMessageFocusedTabIndex} from '../util';
 
 function createPlaceholderMessage(translate: Translate): ContentMessage {
@@ -172,7 +172,7 @@ const QuotedMessage: FC<QuotedMessageProps> = ({
     'timestamp',
   ]);
   const messageFocusedTabIndex = useMessageFocusedTabIndex(isMessageFocused);
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
 
   return (
     <>
@@ -229,6 +229,7 @@ const QuotedMessage: FC<QuotedMessageProps> = ({
                         attachmentsCountCopy={attachmentsCountCopy}
                         senderName={senderName}
                         timestamp={timestamp}
+                        translate={translate}
                       />
                     )}
                   </>
@@ -273,6 +274,7 @@ const QuotedMessage: FC<QuotedMessageProps> = ({
 
             {asset.isAudio() && (
               <AudioAsset
+                fireAndForgetInvoker={fireAndForgetInvoker}
                 message={quotedMessage}
                 className="message-quote__audio"
                 data-uie-name="media-audio-quote"
@@ -283,6 +285,7 @@ const QuotedMessage: FC<QuotedMessageProps> = ({
             {asset.isFile() && (
               <FileAsset
                 message={quotedMessage}
+                isQuote
                 // className="message-quote__file"
                 data-uie-name="media-file-quote"
                 isFocusable={isMessageFocused}

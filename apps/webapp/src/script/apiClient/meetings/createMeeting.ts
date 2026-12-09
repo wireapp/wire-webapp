@@ -19,10 +19,15 @@
 
 import {MeetingRecurrence} from './meetingRecurrence';
 
+export type MeetingType = 'immediate' | 'scheduled';
+
 export interface CreateMeeting {
   end_time: string;
+  invited_emails?: string[];
+  password?: string;
   recurrence?: MeetingRecurrence;
   start_time: string;
   title: string;
+  type: MeetingType;
   tzid: string;
 }

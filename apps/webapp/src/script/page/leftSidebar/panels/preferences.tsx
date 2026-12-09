@@ -23,15 +23,15 @@ import {amplify} from 'amplify';
 
 import {ListWrapper} from './listWrapper';
 
-import {Runtime} from '../../../commons/util/Runtime';
+import {Runtime} from '../../../commons/util/runtime';
 import * as Icon from '../../../components/icon';
-import {PrimaryModal} from '../../../components/Modals/PrimaryModal';
+import {PrimaryModal} from '../../../components/modals/primaryModal';
 import {
   ClientNotificationData,
   Notification,
   PreferenceNotificationRepository,
-} from '../../../repositories/notification/PreferenceNotificationRepository';
-import {TeamRepository} from '../../../repositories/team/TeamRepository';
+} from '../../../repositories/notification/preferenceNotificationRepository';
+import {TeamRepository} from '../../../repositories/team/teamRepository';
 import {TabIndex} from '../../../uiKit/utils/enums';
 import {canUseTroubleshooter} from '../../../util/canUseTroubleshooter';
 import {WebAppEvents} from '../../../webAppEvents';
@@ -132,19 +132,21 @@ const Preferences: FunctionComponent<PreferencesProps> = ({
   onPreferenceItemClick,
   onClose,
 }: PreferencesProps) => {
-  const {translate, isFeatureToggleEnabled} = useApplicationContext();
+  const {fireAndForgetInvoker, translate, isFeatureToggleEnabled} = useApplicationContext();
   const contentState = useAppState(state => {
     return state.contentState;
   });
 
   useEffect(() => {
     // Update local team
-    void teamRepository.getTeam();
-  }, [teamRepository]);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await teamRepository.getTeam();
+    });
+  }, [teamRepository, fireAndForgetInvoker]);
 
   useEffect(() => {
     if (NEW_DEVICE_NOTIFICATION_STATES.includes(contentState)) {
-      void preferenceNotificationRepository.getNotifications().forEach(({type, notification}) => {
+      preferenceNotificationRepository.getNotifications().forEach(({type, notification}) => {
         showNotification(type, notification, translate);
       });
     }

@@ -17,6 +17,7 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
 import {useMemo} from 'react';
 
 import {act, fireEvent, render, screen, type RenderResult} from '@testing-library/react';
@@ -34,7 +35,7 @@ import {
   createRootProviderWrapperForTest,
   requireValueForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
-import {MainViewModel} from '../../../view_model/MainViewModel';
+import {MainViewModel} from '../../../viewModel/mainViewModel';
 import {translateForTest} from '../../../util/test/translateForTest';
 
 import {isMeetingListItemLastInDay, MeetingList, type MeetingListProps} from './meetingList';
@@ -94,6 +95,8 @@ const createMeetingSeries = (start: string, end: string, title: string): Meeting
     qualified_creator: {id: 'creator-id', domain: 'example.com'},
     qualified_conversation: {id: 'conv-id', domain: 'example.com'},
     tzid: 'Europe/Berlin',
+    has_password: false,
+    invited_emails: [],
   };
 };
 
@@ -115,22 +118,23 @@ const createMeetingStoreForTest = (): StoreApi<MeetingStoreState> => {
       meetingSeries: [],
       isLoading: false,
       hasLoadError: false,
-      loadMeetings: jest.fn(),
-      scheduleMeeting: jest.fn(),
-      meetNowMeeting: jest.fn(),
-      updateMeeting: jest.fn(),
-      deleteMeetingForMe: jest.fn(),
-      deleteMeetingForAll: jest.fn(),
-      removeMeetingByQualifiedId: jest.fn(),
-      loadMeetingForEdit: jest.fn(),
-      syncMeetingByQualifiedId: jest.fn(),
+      loadMeetings: vi.fn(),
+      scheduleMeeting: vi.fn(),
+      meetNowMeeting: vi.fn(),
+      updateMeeting: vi.fn(),
+      deleteMeetingForMe: vi.fn(),
+      deleteMeetingForAll: vi.fn(),
+      removeMeetingByQualifiedId: vi.fn(),
+      loadMeetingForEdit: vi.fn(),
+      syncMeetingByQualifiedId: vi.fn(),
+      rotateMeetingLink: vi.fn(),
     };
   });
 };
 
 const renderMeetingList = (
-  props: Omit<MeetingListProps, 'useMeetingListVirtualizer' | 'selfUser' | 'onRefresh'> &
-    Partial<Pick<MeetingListProps, 'selfUser' | 'onRefresh'>>,
+  props: Omit<MeetingListProps, 'useMeetingListVirtualizer' | 'selfUser' | 'onRefresh' | 'canManageMeetings'> &
+    Partial<Pick<MeetingListProps, 'selfUser' | 'onRefresh' | 'canManageMeetings'>>,
   clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n}),
   useMeetingListVirtualizer = createUseMeetingListVirtualizerForTest(),
 ): RenderResult => {
@@ -147,8 +151,9 @@ const renderMeetingList = (
     withThemeAndRootContext(
       <MeetingStoreProvider store={meetingStore}>
         <MeetingList
+          canManageMeetings={props.canManageMeetings ?? true}
           {...props}
-          onRefresh={props.onRefresh ?? jest.fn()}
+          onRefresh={props.onRefresh ?? vi.fn()}
           selfUser={props.selfUser}
           useMeetingListVirtualizer={useMeetingListVirtualizer}
         />
@@ -159,6 +164,14 @@ const renderMeetingList = (
 };
 
 describe('MeetingList', () => {
+  it('shows the invitation empty state without meeting creation controls', () => {
+    renderMeetingList({meetingSeries: [], isLoading: false, hasLoadError: false, canManageMeetings: false});
+
+    expect(screen.getByText('meetings.noMeetingsToday')).toBeInTheDocument();
+    expect(screen.getByText('meetings.invitedMeetingsHelp')).toBeInTheDocument();
+    expect(screen.queryByTestId('schedule-meeting')).toBeNull();
+  });
+
   it('shows a loading state before the first meetings response is received', () => {
     renderMeetingList({meetingSeries: [], isLoading: true, hasLoadError: false});
 
@@ -173,7 +186,7 @@ describe('MeetingList', () => {
   });
 
   it('allows retrying after the meetings list fails to load', () => {
-    const onRefresh = jest.fn();
+    const onRefresh = vi.fn();
     renderMeetingList({meetingSeries: [], isLoading: false, hasLoadError: true, onRefresh});
 
     act(() => {

@@ -18,10 +18,10 @@
  */
 
 import {FEATURE_KEY, FeatureList} from '../../../../../apiClient/team/feature/featureList.types';
-import {Runtime} from '../../../../../commons/util/Runtime';
-import {PrimaryModal} from '../../../../../components/Modals/PrimaryModal';
-import {ModalType, getModalOptions} from '../../../../../e2eIdentity/modals';
-import type {Translate} from '../../../../../util/localizerUtil';
+import {Runtime} from '../../../../../commons/util/runtime';
+import {PrimaryModal} from '../../../../../components/modals/primaryModal';
+import {ModalType, getModalOptions} from '../../../../../e2eIdentity/modals/modals';
+import type {Translate} from '../../../../../util/localizerUtil/translationTypes';
 
 export const configureDownloadPath = (teamFeatures: FeatureList, translate: Translate): void => {
   const downloadPathNotifier =

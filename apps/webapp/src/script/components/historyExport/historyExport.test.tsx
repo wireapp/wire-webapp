@@ -19,12 +19,15 @@
 
 import {render, waitFor} from '@testing-library/react';
 
-import {PrimaryModal, removeCurrentModal} from '../Modals/PrimaryModal';
-import {ClientState} from '../../repositories/client/ClientState';
-import {User} from '../../repositories/entity/User';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
+import {PrimaryModal} from '../modals/primaryModal';
+import {removeCurrentModal} from '../modals/primaryModal/primaryModalState';
+import {ClientState} from '../../repositories/client/clientState';
+import {User} from '../../repositories/entity/user/user';
 import * as RootProvider from '../../page/rootProvider';
 import {RootContextValue} from '../../page/rootProvider';
-import {MainViewModel} from '../../view_model/MainViewModel';
+import {MainViewModel} from '../../viewModel/mainViewModel';
 
 import {HistoryExport} from './historyExport';
 import {translateForTest} from '../../util/test/translateForTest';
@@ -36,17 +39,17 @@ describe('HistoryExport', () => {
 
   afterEach(() => {
     removeCurrentModal();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('uses a stable modal id so rerenders do not queue duplicate password modals', async () => {
-    const showSpy = jest.spyOn(PrimaryModal, 'show').mockReturnValue(undefined);
+    const showSpy = vi.spyOn(PrimaryModal, 'show').mockReturnValue(undefined);
     const user = new User('', '', translateForTest);
-    const switchContent = jest.fn();
+    const switchContent = vi.fn();
     const clientState = new ClientState();
     const mainViewModel = {content: {repositories: {backup: {}}}} as unknown as MainViewModel;
 
-    jest.spyOn(RootProvider, 'useApplicationContext').mockImplementation(() => {
+    vi.spyOn(RootProvider, 'useApplicationContext').mockImplementation(() => {
       return {
         mainViewModel,
         translate: translateForTest,

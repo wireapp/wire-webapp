@@ -24,9 +24,12 @@ import {ChannelSearchResult} from './channelSearchResult';
 import {TeamSearchOptions} from './teamSearchOptions';
 import {TeamSearchResult} from './teamSearchResult';
 
-import {BackendError, HttpClient, RequestCancelable, SyntheticErrorLabel} from '../../http';
-import {RequestCancellationError} from '../../user';
-import {TeamAPI} from '../team';
+import {BackendError} from '../../http/backendError';
+import {SyntheticErrorLabel} from '../../http/backendErrorLabel';
+import {HttpClient} from '../../http/httpClient';
+import type {RequestCancelable} from '../../http/requestCancelable';
+import {RequestCancellationError} from '../../user/userError';
+import {TeamAPI} from '../team/teamApi';
 
 export class TeamSearchAPI {
   constructor(private readonly client: HttpClient) {}

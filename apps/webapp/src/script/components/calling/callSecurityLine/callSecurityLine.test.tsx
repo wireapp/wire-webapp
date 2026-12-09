@@ -25,7 +25,8 @@ import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
-import {setStrings, translate, type Translate} from '../../../util/localizerUtil';
+import {setStrings, translate} from '../../../util/localizerUtil/translate';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {translateForTest} from '../../../util/test/translateForTest';
 
 import {
@@ -36,8 +37,9 @@ import {
 } from './callSecurityLine';
 import {KEY_UPDATE_HOLD_IN_MILLISECONDS} from './keyUpdateQueue';
 
-import {Participant} from '../../../repositories/calling/Participant';
-import {User} from '../../../repositories/entity/User';
+import {Participant} from '../../../repositories/calling/participant';
+import {User} from '../../../repositories/entity/user/user';
+import {describe, expect, it} from 'vitest';
 
 const startOfCallInMilliseconds = 1_000_000;
 

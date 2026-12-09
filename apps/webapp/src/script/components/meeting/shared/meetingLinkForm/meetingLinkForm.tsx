@@ -17,33 +17,44 @@
  *
  */
 
-import type {FunctionComponent} from 'react';
+import type {FunctionComponent, ReactNode} from 'react';
 
 import {
   embeddedPasswordActionsStyles,
+  embeddedPasswordDescriptionStyles,
   embeddedPasswordSectionStyles,
   passwordFieldsStyles,
 } from './meetingLinkForm.styles';
 
-import {Config} from '../../../../Config';
-import {CopyToClipboardButton} from '../../../copyToClipboardButton';
-import {PasswordFields, type PasswordFieldsProps} from '../../../PasswordFields/PasswordFields';
-import {PasswordGeneratorButton} from '../../../PasswordGeneratorButton';
+import {Config} from '../../../../config';
+import {CopyToClipboardButton} from '../../../copyToClipboardButton/copyToClipboardButton';
+import {PasswordFields, type PasswordFieldsProps} from '../../../passwordFields/passwordFields';
+import {PasswordGeneratorButton} from '../../../passwordGeneratorButton/passwordGeneratorButton';
 
 interface MeetingLinkFormProps extends Omit<PasswordFieldsProps, 'translate'> {
   translate: PasswordFieldsProps['translate'];
   copyDisabled: boolean;
   onGeneratePassword: (password: string) => void;
+  description?: string;
+  heading?: ReactNode;
 }
 
 export const MeetingLinkForm: FunctionComponent<MeetingLinkFormProps> = ({
   translate,
   onGeneratePassword,
   copyDisabled,
+  description,
+  heading,
   ...passwordFieldsProps
 }: MeetingLinkFormProps) => {
   return (
     <div css={embeddedPasswordSectionStyles}>
+      <div>
+        {heading}
+        <p css={embeddedPasswordDescriptionStyles}>
+          {description ?? translate('meetings.meetingLinkForm.description', {brandName: Config.getConfig().BRAND_NAME})}
+        </p>
+      </div>
       <div css={embeddedPasswordActionsStyles}>
         <div>
           <PasswordGeneratorButton

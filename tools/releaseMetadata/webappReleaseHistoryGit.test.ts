@@ -17,10 +17,11 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {readWebAppReleaseHistory} from './webappReleaseHistoryGit.ts';
 import type {ExecuteWebAppReleaseGitCommand} from './webappReleaseHistoryGit.ts';
+import {describe, expect, it} from 'vitest';
 
 type FakeGitExecutionOptions = {
   readonly baseCommit: string;
@@ -97,7 +98,7 @@ describe('WebApp release Git history adapter', () => {
       {executeGitCommand: fakeGitExecution.executeGitCommand},
     ).toPromise();
 
-    assert(actualHistoryResult.isOk);
+    nodeAssert(actualHistoryResult.isOk);
     const actualHistory = actualHistoryResult.value;
     const expectedHistory = {baseCommit, targetCommit, commits: [firstCommit, secondCommit]};
     expect(actualHistory).toEqual(expectedHistory);
@@ -117,7 +118,7 @@ describe('WebApp release Git history adapter', () => {
       {executeGitCommand: fakeGitExecution.executeGitCommand},
     ).toPromise();
 
-    assert(actualHistoryResult.isOk);
+    nodeAssert(actualHistoryResult.isOk);
     expect(actualHistoryResult.value.commits).toEqual([]);
   });
 
@@ -129,7 +130,7 @@ describe('WebApp release Git history adapter', () => {
       {executeGitCommand: fakeGitExecution.executeGitCommand},
     ).toPromise();
 
-    assert(actualHistoryResult.isErr);
+    nodeAssert(actualHistoryResult.isErr);
     expect(actualHistoryResult.error.message).toContain('Invalid base commit');
     expect(fakeGitExecution.commandHistory).toEqual([]);
   });
@@ -147,7 +148,7 @@ describe('WebApp release Git history adapter', () => {
       {executeGitCommand: fakeGitExecution.executeGitCommand},
     ).toPromise();
 
-    assert(actualHistoryResult.isErr);
+    nodeAssert(actualHistoryResult.isErr);
     expect(actualHistoryResult.error.message).toContain('Unable to resolve base commit');
   });
 
@@ -164,7 +165,7 @@ describe('WebApp release Git history adapter', () => {
       {executeGitCommand: fakeGitExecution.executeGitCommand},
     ).toPromise();
 
-    assert(actualHistoryResult.isErr);
+    nodeAssert(actualHistoryResult.isErr);
     expect(actualHistoryResult.error.message).toContain('Unable to resolve target commit');
   });
 
@@ -181,7 +182,7 @@ describe('WebApp release Git history adapter', () => {
       {executeGitCommand: fakeGitExecution.executeGitCommand},
     ).toPromise();
 
-    assert(actualHistoryResult.isErr);
+    nodeAssert(actualHistoryResult.isErr);
     expect(actualHistoryResult.error.message).toBe('Base commit is not an ancestor of target commit');
   });
 
@@ -198,7 +199,7 @@ describe('WebApp release Git history adapter', () => {
       {executeGitCommand: fakeGitExecution.executeGitCommand},
     ).toPromise();
 
-    assert(actualHistoryResult.isErr);
+    nodeAssert(actualHistoryResult.isErr);
     expect(actualHistoryResult.error.message).toContain('Git command failed');
   });
 });

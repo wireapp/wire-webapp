@@ -27,12 +27,12 @@ import {container} from 'tsyringe';
 import {applockStyles} from './appLock.styles';
 
 import {SIGN_OUT_REASON} from '../../auth/signOutReason';
-import {ValidationUtil} from '../../commons/util';
+import {getNewPasswordPattern} from '../../commons/util/validationUtil';
 import * as Icon from '../../components/icon';
-import {ModalComponent} from '../../components/Modals/ModalComponent';
-import {Config} from '../../Config';
-import {ClientRepository} from '../../repositories/client';
-import {ClientState} from '../../repositories/client/ClientState';
+import {ModalComponent} from '../../components/modals/modalComponent/modalComponent';
+import {Config} from '../../config';
+import {ClientRepository} from '../../repositories/client/clientRepository';
+import {ClientState} from '../../repositories/client/clientState';
 import {AppLockRepository} from '../../repositories/user/appLockRepository';
 import {AppLockState} from '../../repositories/user/appLockState';
 import {Button, ButtonVariant} from '../../uiKit/inputs/button/button';
@@ -59,7 +59,7 @@ export enum APPLOCK_STATE {
 
 const DEFAULT_INACTIVITY_APP_LOCK_TIMEOUT_IN_SEC = 60;
 
-const passwordRegex = new RegExp(ValidationUtil.getNewPasswordPattern(Config.getConfig().NEW_PASSWORD_MINIMUM_LENGTH));
+const passwordRegex = new RegExp(getNewPasswordPattern(Config.getConfig().NEW_PASSWORD_MINIMUM_LENGTH));
 const passwordRegexDigit = /(?=.*[0-9])/;
 const passwordRegexLength = new RegExp(`^.{${Config.getConfig().NEW_PASSWORD_MINIMUM_LENGTH},}$`);
 const passwordRegexLower = /(?=.*[a-z])/;

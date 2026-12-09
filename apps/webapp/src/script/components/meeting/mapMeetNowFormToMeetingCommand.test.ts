@@ -21,6 +21,7 @@ import {MEETING_TITLE_MAX_LENGTH, meetingTitleErrorKeys} from './shared/validati
 import {unwrap, unwrapErr} from '../../util/test/resultTestSupport';
 
 import {mapMeetNowFormToMeetingCommand} from './mapMeetNowFormToMeetingCommand';
+import {describe, expect, it} from 'vitest';
 
 describe('mapMeetNowFormToMeetingCommand', () => {
   it('maps validated form state to a meeting command', () => {

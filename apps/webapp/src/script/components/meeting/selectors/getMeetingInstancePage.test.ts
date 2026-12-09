@@ -20,6 +20,7 @@
 import type {MeetingSeries} from '../types/meetingSeries';
 
 import {getMeetingInstancePage, getNextMeetingInstancePage} from './getMeetingInstancePage';
+import {describe, expect, it} from 'vitest';
 
 const createMeetingSeries = (overrides: Partial<MeetingSeries> = {}): MeetingSeries => {
   return {
@@ -33,6 +34,8 @@ const createMeetingSeries = (overrides: Partial<MeetingSeries> = {}): MeetingSer
     qualified_creator: {id: 'creator-id', domain: 'example.com'},
     title: 'Meeting',
     tzid: 'Europe/Berlin',
+    has_password: false,
+    invited_emails: [],
     ...overrides,
   };
 };

@@ -17,17 +17,32 @@
  *
  */
 
+import {afterEach, describe, expect, it, vi} from 'vitest';
+
 import {nodePlatform} from '../shims/node/platform';
 
 import {AxiosHeaders} from 'axios';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {APIClient} from '../apiClient';
 import {ClientType} from '../client/clientType';
-import {StatusCode} from '../http';
+import {StatusCodes as StatusCode} from 'http-status-codes';
+
+const reportedDetachedErrors: unknown[] = [];
+const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
+  reportError(error: unknown) {
+    reportedDetachedErrors.push(error);
+  },
+});
 
 describe('AuthAPI', () => {
+  afterEach(async () => {
+    await fireAndForgetInvokerForTest.waitUntilAllSettled();
+    expect(reportedDetachedErrors.splice(0)).toEqual([]);
+  });
+
   it('sets the client to permanent', async () => {
-    using apiClient = new APIClient({platform: nodePlatform});
+    using apiClient = new APIClient({platform: nodePlatform, fireAndForgetInvoker: fireAndForgetInvokerForTest});
 
     const data = {
       clientType: ClientType.PERMANENT,
@@ -35,7 +50,7 @@ describe('AuthAPI', () => {
       password: 'email@example.com',
     };
 
-    jest.spyOn(apiClient.transport.http, 'sendJSON').mockReturnValue(
+    vi.spyOn(apiClient.transport.http, 'sendJSON').mockReturnValue(
       Promise.resolve({
         config: {headers: new AxiosHeaders()},
         data: '',
@@ -62,7 +77,7 @@ describe('AuthAPI', () => {
   });
 
   it('sets the client to temporary', async () => {
-    using apiClient = new APIClient({platform: nodePlatform});
+    using apiClient = new APIClient({platform: nodePlatform, fireAndForgetInvoker: fireAndForgetInvokerForTest});
 
     const data = {
       clientType: ClientType.TEMPORARY,
@@ -70,7 +85,7 @@ describe('AuthAPI', () => {
       password: 'email@example.com',
     };
 
-    jest.spyOn(apiClient.transport.http, 'sendJSON').mockReturnValue(
+    vi.spyOn(apiClient.transport.http, 'sendJSON').mockReturnValue(
       Promise.resolve({
         config: {headers: new AxiosHeaders()},
         data: '',

@@ -21,12 +21,15 @@ import {useMemo, type FunctionComponent} from 'react';
 
 import {isNonEmptyString, isNullOrUndefined} from '@sindresorhus/is';
 
+import {buildMetadata, version as coreCryptoVersion} from '@wireapp/core-crypto';
+
 import {PreferencesPage} from './components/preferencesPage';
 import {PreferencesSection} from './components/preferencesSection';
+import {DownloadApplicationLogs} from './downloadApplicationLogs';
 
-import {Config} from '../../../../Config';
+import {Config} from '../../../../config';
 import {externalUrl} from '../../../../externalRoute';
-import {User} from '../../../../repositories/entity/User';
+import {User} from '../../../../repositories/entity/user/user';
 import {Link, LinkVariant} from '../../../../uiKit/typography/link/link';
 import {useApplicationContext} from '../../../rootProvider';
 
@@ -34,13 +37,16 @@ interface AboutPreferencesProps {
   selfUser: User;
 }
 
+const shortCommitLength = 7;
+
 const AboutPreferences: FunctionComponent<AboutPreferencesProps> = ({selfUser}: AboutPreferencesProps) => {
-  const {translate} = useApplicationContext();
+  const {translate, downloadApplicationLogs} = useApplicationContext();
   const config = Config.getConfig();
 
   const websiteUrl = externalUrl.website;
   const privacyPolicyUrl = externalUrl.privacyPolicy;
   const desktopConfig = Config.getDesktopConfig();
+  const coreCryptoBuild = {version: coreCryptoVersion(), commit: buildMetadata().gitSha};
 
   const termsOfUseUrl = useMemo(() => {
     if (!isNullOrUndefined(selfUser)) {
@@ -81,6 +87,7 @@ const AboutPreferences: FunctionComponent<AboutPreferencesProps> = ({selfUser}: 
           </ul>
         </PreferencesSection>
       )}
+      <DownloadApplicationLogs downloadApplicationLogs={downloadApplicationLogs} translate={translate} />
       {showWireSection && (
         <PreferencesSection title={config.BRAND_NAME}>
           <ul className="preferences-about-list">
@@ -118,6 +125,10 @@ const AboutPreferences: FunctionComponent<AboutPreferencesProps> = ({selfUser}: 
           {translate('preferencesAboutVersion', {brandName: config.BRAND_NAME, version: config.VERSION})}
         </p>
         <p className="preferences-detail">{translate('preferencesAboutAVSVersion', {version: config.AVS_VERSION})}</p>
+        <p className="preferences-detail" title={coreCryptoBuild.commit}>
+          {translate('preferencesAboutCoreCryptoVersion', {version: coreCryptoBuild.version})}
+          {isNonEmptyString(coreCryptoBuild.commit) && ` (${coreCryptoBuild.commit.slice(0, shortCommitLength)})`}
+        </p>
         <p className="preferences-detail">{translate('preferencesAboutCopyright')}</p>
       </PreferencesSection>
     </PreferencesPage>

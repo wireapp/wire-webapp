@@ -17,20 +17,22 @@
  *
  */
 
-import {useState, type FunctionComponent} from 'react';
+import {describe, expect, it, vi} from 'vitest';
+import {type FunctionComponent, useState} from 'react';
 
-import {fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {isUndefined} from '@sindresorhus/is';
 
-import {User} from '../../../repositories/entity/User';
-import type {Conversation} from '../../../repositories/entity/Conversation';
-import type {ConversationRepository} from '../../../repositories/conversation/ConversationRepository';
+import {User} from '../../../repositories/entity/user/user';
+import type {Conversation} from '../../../repositories/entity/conversation';
+import type {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
 import type {SearchRepository} from '../../../repositories/search/searchRepository';
-import type {TeamRepository} from '../../../repositories/team/TeamRepository';
-import type {TeamState} from '../../../repositories/team/TeamState';
-import type {ConversationState} from '../../../repositories/conversation/ConversationState';
+import type {TeamRepository} from '../../../repositories/team/teamRepository';
+import type {TeamState} from '../../../repositories/team/teamState';
+import type {ConversationState} from '../../../repositories/conversation/conversationState';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
@@ -138,27 +140,34 @@ const rootProviderWrapper = createRootProviderWrapperForTest(
 
 const ControlledPicker: FunctionComponent<{
   initialSelected?: User[];
+  initialEmails?: string[];
   initialFilter?: string;
   searchByName?: (query: string, teamId?: string) => Promise<User[]>;
+  searchRepository?: Pick<SearchRepository, 'normalizeQuery' | 'searchByName' | 'searchUserInSet'>;
   availableUsers?: User[];
   label?: string;
   conversationRepository?: Pick<ConversationRepository, 'getAllGroupConversations'>;
 }> = ({
   initialSelected = [],
+  initialEmails,
   initialFilter = '',
   searchByName = searchRepositoryDouble.searchByName,
+  searchRepository,
   availableUsers = users,
   label = PARTICIPANTS_LABEL,
   conversationRepository,
 }: {
   initialSelected?: User[];
+  initialEmails?: string[];
   initialFilter?: string;
   searchByName?: (query: string, teamId?: string) => Promise<User[]>;
+  searchRepository?: Pick<SearchRepository, 'normalizeQuery' | 'searchByName' | 'searchUserInSet'>;
   availableUsers?: User[];
   label?: string;
   conversationRepository?: Pick<ConversationRepository, 'getAllGroupConversations'>;
 }) => {
   const [selectedUsers, setSelectedUsers] = useState<User[]>(initialSelected);
+  const [invitedEmails, setInvitedEmails] = useState(initialEmails ?? []);
   const [filter, setFilter] = useState(initialFilter);
   const selfUser = availableUsers[0] ?? users[0];
 
@@ -169,11 +178,14 @@ const ControlledPicker: FunctionComponent<{
       label={label}
       users={availableUsers}
       selectedUsers={selectedUsers}
+      invitedEmails={isUndefined(initialEmails) ? undefined : invitedEmails}
+      onInvitedEmailsChange={isUndefined(initialEmails) ? undefined : setInvitedEmails}
       onSelectedUsersChange={setSelectedUsers}
       filter={filter}
       onFilterChange={setFilter}
+      placeholder={isUndefined(initialEmails) ? undefined : 'meetings.scheduleModal.participantsEmailPlaceholder'}
       selfUser={selfUser}
-      searchRepository={{...searchRepositoryDouble, searchByName}}
+      searchRepository={searchRepository ?? {...searchRepositoryDouble, searchByName}}
       teamRepository={teamRepositoryDouble}
       conversationRepository={conversationRepository as ConversationRepository | undefined}
       conversationState={conversationStateDouble}
@@ -187,6 +199,203 @@ const getSearchInput = (accessibleName = PARTICIPANTS_LABEL): HTMLElement => {
 };
 
 describe('MeetingParticipantsPicker', () => {
+  it('opens with a search repository whose methods are on its prototype', async () => {
+    class PrototypeSearchRepository {
+      normalizeQuery(query: string): ReturnType<SearchRepository['normalizeQuery']> {
+        return searchRepositoryDouble.normalizeQuery(query);
+      }
+
+      searchUserInSet(query: string, candidateUsers: User[]): User[] {
+        return searchRepositoryDouble.searchUserInSet(query, candidateUsers);
+      }
+
+      async searchByName(): Promise<User[]> {
+        return [];
+      }
+    }
+
+    const user = userEvent.setup();
+    render(
+      withThemeAndRootContext(
+        <ControlledPicker searchRepository={new PrototypeSearchRepository()} />,
+        rootProviderWrapper,
+      ),
+    );
+
+    await user.click(getSearchInput());
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    await user.type(getSearchInput(), 'Alice');
+    await user.click(screen.getByRole('button', {name: CONTACTS_LABEL}));
+    expect(await screen.findByText('Alice Anderson')).toBeInTheDocument();
+  });
+
+  it('validates typed and pasted emails separately from a selected Wire user', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    const wireUser = createUser('email-owner', 'Email Owner', 'email-owner');
+    wireUser.email('guest@example.com');
+    render(
+      withThemeAndRootContext(
+        <form
+          onSubmit={event => {
+            event.preventDefault();
+            onSubmit();
+          }}
+        >
+          <ControlledPicker availableUsers={[wireUser]} initialSelected={[wireUser]} initialEmails={[]} />
+          <button type="submit">Submit meeting</button>
+        </form>,
+        rootProviderWrapper,
+      ),
+    );
+
+    await user.click(getSearchInput(PARTICIPANTS_LABEL_WITH_COUNT));
+    const input = getSearchInput(PARTICIPANTS_LABEL_WITH_COUNT);
+    expect(input).toHaveAttribute('placeholder', 'meetings.scheduleModal.participantsEmailPlaceholder');
+    await user.type(input, '  guest@example.com  {Enter}');
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', {name: SELECTED_CONTACTS_LABEL})).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('guest@example.com')).toBeInTheDocument();
+    expect(screen.getByText('guest@example.com').closest('[data-uie-name="selected-search-list"]')).toHaveAttribute(
+      'data-uie-value',
+      '2',
+    );
+
+    await user.type(input, 'GUEST@example.com{Enter}');
+    expect(screen.getByRole('alert')).toHaveTextContent('meetings.scheduleModal.emailDuplicate');
+    expect(screen.getByRole('alert').parentElement).toContainElement(input);
+    expect(screen.getByRole('listbox')).not.toContainElement(screen.getByRole('alert'));
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    const pickerToggle = screen.getByRole('button', {name: PARTICIPANTS_LABEL_WITH_COUNT});
+    await user.click(pickerToggle);
+    await user.click(pickerToggle);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(input).toHaveAttribute('aria-invalid', 'false');
+    await user.clear(input);
+    await user.type(input, 'invalid@{Enter}');
+    expect(screen.getByRole('alert')).toHaveTextContent('meetings.scheduleModal.emailInvalid');
+    await user.clear(input);
+    await user.paste('second@example.com');
+    await user.keyboard('{Enter}');
+    expect(screen.getByText('second@example.com')).toBeInTheDocument();
+    await user.click(screen.getAllByRole('checkbox', {name: 'meetings.scheduleModal.emailUnselect'})[0]);
+    expect(screen.queryByText('guest@example.com')).not.toBeInTheDocument();
+    expect(screen.getByText('Email Owner')).toBeInTheDocument();
+  });
+
+  it('keeps email entry disabled in the name-only picker', async () => {
+    const user = userEvent.setup();
+    render(withThemeAndRootContext(<ControlledPicker />, rootProviderWrapper));
+
+    const input = getSearchInput();
+    await user.type(input, 'guest@example.com{Enter}');
+    expect(input).toHaveValue('guest@example.com');
+    expect(screen.queryByRole('button', {name: SELECTED_CONTACTS_LABEL})).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('shows Invite by email before No matches and adds the trimmed address when clicked', async () => {
+    const user = userEvent.setup();
+    render(withThemeAndRootContext(<ControlledPicker initialEmails={[]} />, rootProviderWrapper));
+
+    await user.click(getSearchInput());
+    fireEvent.change(getSearchInput(), {target: {value: '  guest@example.com  '}});
+
+    const inviteButton = screen.getByRole('button', {name: 'meetings.scheduleModal.inviteByEmail'});
+    const noMatches = await screen.findByText(NO_MATCHES_LABEL);
+    expect(inviteButton.compareDocumentPosition(noMatches) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    await user.click(inviteButton);
+    expect(screen.getByText('guest@example.com')).toBeInTheDocument();
+    expect(getSearchInput(PARTICIPANTS_LABEL_WITH_COUNT)).toHaveValue('');
+  });
+
+  it('does not show Invite by email for invalid text or a name-only picker', async () => {
+    const user = userEvent.setup();
+    const {unmount} = render(withThemeAndRootContext(<ControlledPicker initialEmails={[]} />, rootProviderWrapper));
+
+    await user.click(getSearchInput());
+    fireEvent.change(getSearchInput(), {target: {value: 'invalid@'}});
+    expect(screen.queryByRole('button', {name: 'meetings.scheduleModal.inviteByEmail'})).not.toBeInTheDocument();
+
+    unmount();
+    render(withThemeAndRootContext(<ControlledPicker initialFilter="guest@example.com" />, rootProviderWrapper));
+    await user.click(getSearchInput());
+    expect(screen.queryByRole('button', {name: 'meetings.scheduleModal.inviteByEmail'})).not.toBeInTheDocument();
+  });
+
+  it('does not send email queries to remote people search', async () => {
+    const searchByName = vi.fn().mockResolvedValue([]);
+    render(
+      withThemeAndRootContext(<ControlledPicker initialEmails={[]} searchByName={searchByName} />, rootProviderWrapper),
+    );
+
+    fireEvent.change(getSearchInput(), {target: {value: 'guest@test.copm'}});
+    await new Promise(resolve => {
+      setTimeout(resolve, 400);
+    });
+    expect(searchByName).not.toHaveBeenCalled();
+
+    fireEvent.change(getSearchInput(), {target: {value: 'Alice'}});
+    await waitFor(() => {
+      expect(searchByName).toHaveBeenCalledWith('Alice', undefined);
+    });
+  });
+
+  it('keeps @handle searches available on non-federated backends', async () => {
+    const searchByName = vi.fn().mockResolvedValue([]);
+    render(
+      withThemeAndRootContext(<ControlledPicker initialEmails={[]} searchByName={searchByName} />, rootProviderWrapper),
+    );
+
+    fireEvent.change(getSearchInput(), {target: {value: '@jane.doe'}});
+    await waitFor(() => {
+      expect(searchByName).toHaveBeenCalledWith('@jane.doe', undefined);
+    });
+    expect(screen.queryByRole('button', {name: 'meetings.scheduleModal.inviteByEmail'})).not.toBeInTheDocument();
+  });
+
+  it('remains usable when remote people search rejects a query', async () => {
+    const searchByName = vi.fn().mockRejectedValue(new Error('domain not allowed'));
+    render(withThemeAndRootContext(<ControlledPicker searchByName={searchByName} />, rootProviderWrapper));
+
+    fireEvent.change(getSearchInput(), {target: {value: 'unknown'}});
+    await waitFor(() => {
+      expect(searchByName).toHaveBeenCalled();
+    });
+    expect(getSearchInput()).toHaveValue('unknown');
+  });
+
+  it('opens Selected when the first invitee is an email address', async () => {
+    const user = userEvent.setup();
+    render(withThemeAndRootContext(<ControlledPicker availableUsers={[]} initialEmails={[]} />, rootProviderWrapper));
+
+    await user.type(getSearchInput(), 'first@example.com{Enter}');
+    expect(screen.getByRole('button', {name: SELECTED_CONTACTS_LABEL})).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('first@example.com')).toBeInTheDocument();
+  });
+
+  it('shows email invitees with Wire users in the selected collapsible section', async () => {
+    const user = userEvent.setup();
+    render(
+      withThemeAndRootContext(
+        <ControlledPicker initialSelected={[users[1]]} initialEmails={['guest@example.com']} />,
+        rootProviderWrapper,
+      ),
+    );
+
+    await user.click(getSearchInput(PARTICIPANTS_LABEL_WITH_COUNT));
+    const selectedToggle = screen.getByRole('button', {name: SELECTED_CONTACTS_LABEL});
+    expect(selectedToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('guest@example.com')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', {name: 'meetings.scheduleModal.emailUnselect'})).toBeChecked();
+    expect(screen.getByText('guest@example.com').closest('[data-uie-name="selected-search-list"]')).toHaveAttribute(
+      'data-uie-value',
+      '2',
+    );
+    await user.click(selectedToggle);
+    expect(screen.queryByText('guest@example.com')).not.toBeInTheDocument();
+  });
   it('renders label and search input', () => {
     render(withThemeAndRootContext(<ControlledPicker />, rootProviderWrapper));
 
@@ -290,7 +499,7 @@ describe('MeetingParticipantsPicker', () => {
   it('shows local groups and channels below contacts and filters them with the same input', async () => {
     const group = createConversation('group', 'Engineering', [users[0]]);
     const channel = createConversation('channel', 'Announcements', [users[1]], true);
-    const getAllGroupConversations = jest.fn(() => {
+    const getAllGroupConversations = vi.fn(() => {
       return [group, channel];
     });
     const user = userEvent.setup();
@@ -442,6 +651,7 @@ describe('MeetingParticipantsPicker', () => {
     );
 
     await user.click(screen.getByRole('button', {name: PARTICIPANTS_LABEL}));
+    expect(screen.getByRole('button', {name: GROUPS_AND_CHANNELS_LABEL})).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByText('Engineering')).not.toBeInTheDocument();
 
     unmount();
@@ -458,7 +668,10 @@ describe('MeetingParticipantsPicker', () => {
       ),
     );
 
-    fireEvent.change(getSearchInput(), {target: {value: 'eng'}});
+    await act(async () => {
+      fireEvent.change(getSearchInput(), {target: {value: 'eng'}});
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
     expect(screen.queryByText('Engineering')).not.toBeInTheDocument();
   });
 
@@ -467,7 +680,7 @@ describe('MeetingParticipantsPicker', () => {
     const guest = createUser('guest', 'Guest User', 'guest');
     const conversation = createConversation('group', 'Project', [selected, guest]);
     const user = userEvent.setup();
-    const getAllGroupConversations = jest.fn(() => {
+    const getAllGroupConversations = vi.fn(() => {
       return [conversation];
     });
 
@@ -492,7 +705,7 @@ describe('MeetingParticipantsPicker', () => {
     const first = createConversation('first', 'First group', [shared, onlyInFirst]);
     const second = createConversation('second', 'Second group', [shared]);
     const user = userEvent.setup();
-    const getAllGroupConversations = jest.fn(() => {
+    const getAllGroupConversations = vi.fn(() => {
       return [first, second];
     });
 
@@ -704,16 +917,27 @@ describe('MeetingParticipantsPicker', () => {
     expect(screen.getByText(PARTICIPANTS_LABEL_WITH_COUNT)).toBeInTheDocument();
   });
 
-  it('includes remote team search results when filtering', async () => {
+  it('shows eligible fetched team members only', async () => {
+    const selfUser = createUser('self', 'Self User', 'self');
+    selfUser.teamId = 'self-team';
     const remoteUser = createUser('remote-1', 'Remote Member', 'remote');
-    remoteUser.teamId = users[0].teamId;
+    remoteUser.teamId = selfUser.teamId;
+    const otherTeamUser = createUser('other-team', 'Remote Other Team', 'other-team');
+    otherTeamUser.teamId = 'other-team';
+    const guest = createUser('guest', 'Remote Guest', 'guest');
+    guest.teamId = selfUser.teamId;
+    guest.isGuest(true);
+    const service = createUser('service', 'Remote Service', 'service');
+    service.teamId = selfUser.teamId;
+    service.isService = true;
     const user = userEvent.setup();
 
     render(
       withThemeAndRootContext(
         <ControlledPicker
+          availableUsers={[selfUser]}
           searchByName={async () => {
-            return [remoteUser];
+            return [remoteUser, otherTeamUser, guest, service];
           }}
         />,
         rootProviderWrapper,
@@ -730,6 +954,9 @@ describe('MeetingParticipantsPicker', () => {
     await waitFor(() => {
       expect(screen.getByText('Remote Member')).toBeInTheDocument();
     });
+    expect(screen.queryByText('Remote Other Team')).not.toBeInTheDocument();
+    expect(screen.queryByText('Remote Guest')).not.toBeInTheDocument();
+    expect(screen.queryByText('Remote Service')).not.toBeInTheDocument();
   });
 
   it('closes the menu when clicking outside', async () => {
@@ -772,8 +999,9 @@ describe('MeetingParticipantsPicker', () => {
     );
 
     await user.click(getSearchInput());
-    await user.click(screen.getByRole('button', {name: GROUPS_AND_CHANNELS_LABEL}));
-    await user.keyboard('{Escape}');
+    const sectionToggle = screen.getByRole('button', {name: GROUPS_AND_CHANNELS_LABEL});
+    await user.click(sectionToggle);
+    fireEvent.keyDown(sectionToggle, {key: 'Escape'});
 
     await waitFor(() => {
       expect(screen.queryByTestId('dropdown-meeting-participants-picker')).not.toBeInTheDocument();
@@ -793,8 +1021,8 @@ describe('MeetingParticipantsPicker', () => {
     );
 
     const input = getSearchInput();
-    await user.click(input);
-    await user.type(input, 'alice');
+    fireEvent.click(input);
+    fireEvent.change(input, {target: {value: 'alice'}});
 
     expect(input).toHaveValue('alice');
 

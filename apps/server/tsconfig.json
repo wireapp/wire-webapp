@@ -6,14 +6,14 @@
     "noUncheckedIndexedAccess": true,
     "outDir": "dist",
     "paths": {
-      "@enormora/objectory": ["node_modules/@enormora/objectory/main.d.ts"]
+      "@enormora/objectory": ["../../node_modules/@enormora/objectory/main.d.ts"]
     },
     "removeComments": true,
     "lib": ["esnext"],
     "noEmitOnError": true,
     "rootDir": ".",
     "target": "es2017",
-    "types": ["node", "jest"]
+    "types": ["node"]
   },
   "include": ["./**/*.ts"],
   "exclude": ["node_modules", "dist", "build"]

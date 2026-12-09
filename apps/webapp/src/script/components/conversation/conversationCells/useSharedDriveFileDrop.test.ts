@@ -17,11 +17,13 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+
 import {act, renderHook} from '@testing-library/react';
 
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 
-import {Config} from '../../../Config';
+import {Config} from '../../../config';
 import {translateForTest} from '../../../util/test/translateForTest';
 
 import type {SharedDriveUploadController} from './sharedDriveUploadController';
@@ -33,14 +35,14 @@ const conversationQualifiedId = 'conversation-id@example.com';
 
 const createFireAndForgetInvoker = (): FireAndForgetInvoker => {
   return {
-    fireAndForget: jest.fn(),
-    waitUntilAllSettled: jest.fn().mockResolvedValue(undefined),
+    fireAndForget: vi.fn(),
+    waitUntilAllSettled: vi.fn().mockResolvedValue(undefined),
   };
 };
 
 const createSharedDriveUploadController = (): SharedDriveUploadController => {
   return {
-    upload: jest.fn().mockResolvedValue(undefined),
+    upload: vi.fn().mockResolvedValue(undefined),
   } as unknown as SharedDriveUploadController;
 };
 
@@ -48,7 +50,7 @@ describe('useSharedDriveFileDrop', () => {
   const defaultConfiguration = Config.getConfig();
 
   beforeEach(() => {
-    jest.spyOn(Config, 'getConfig').mockReturnValue({
+    vi.spyOn(Config, 'getConfig').mockReturnValue({
       ...defaultConfiguration,
       FEATURE: {
         ...defaultConfiguration.FEATURE,
@@ -58,14 +60,14 @@ describe('useSharedDriveFileDrop', () => {
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('rejects a dropped file that is not allowed by the restrictive upload extension config', () => {
     const fireAndForgetInvoker = createFireAndForgetInvoker();
     const sharedDriveUploadController = createSharedDriveUploadController();
-    const showFileDropzoneError = jest.fn();
-    const onRefresh = jest.fn();
+    const showFileDropzoneError = vi.fn();
+    const onRefresh = vi.fn();
     const file = new File(['content'], 'malware.exe', {type: 'application/octet-stream'});
     const {result} = renderHook(() => {
       return useSharedDriveFileDrop({
@@ -101,7 +103,7 @@ describe('useSharedDriveFileDrop', () => {
     ['archive.zip', 'application/zip'],
     ['report.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
   ])('starts upload for a dropped %s file allowed by the upload extension config', async (fileName, fileType) => {
-    jest.spyOn(Config, 'getConfig').mockReturnValue({
+    vi.spyOn(Config, 'getConfig').mockReturnValue({
       ...defaultConfiguration,
       FEATURE: {
         ...defaultConfiguration.FEATURE,
@@ -110,8 +112,8 @@ describe('useSharedDriveFileDrop', () => {
     });
     const fireAndForgetInvoker = createFireAndForgetInvoker();
     const sharedDriveUploadController = createSharedDriveUploadController();
-    const showFileDropzoneError = jest.fn();
-    const onRefresh = jest.fn();
+    const showFileDropzoneError = vi.fn();
+    const onRefresh = vi.fn();
     const file = new File(['content'], fileName, {type: fileType});
     const {result} = renderHook(() => {
       return useSharedDriveFileDrop({
@@ -133,7 +135,7 @@ describe('useSharedDriveFileDrop', () => {
 
     expect(showFileDropzoneError).not.toHaveBeenCalled();
     expect(fireAndForgetInvoker.fireAndForget).toHaveBeenCalledTimes(1);
-    const uploadAction = jest.mocked(fireAndForgetInvoker.fireAndForget).mock.calls[0][0];
+    const uploadAction = (fireAndForgetInvoker.fireAndForget as Mock).mock.calls[0][0];
     await uploadAction();
     expect(sharedDriveUploadController.upload).toHaveBeenCalledWith(
       [file],
@@ -144,7 +146,7 @@ describe('useSharedDriveFileDrop', () => {
   });
 
   it('starts upload for any dropped file when the upload extension config allows all files', async () => {
-    jest.spyOn(Config, 'getConfig').mockReturnValue({
+    vi.spyOn(Config, 'getConfig').mockReturnValue({
       ...defaultConfiguration,
       FEATURE: {
         ...defaultConfiguration.FEATURE,
@@ -153,8 +155,8 @@ describe('useSharedDriveFileDrop', () => {
     });
     const fireAndForgetInvoker = createFireAndForgetInvoker();
     const sharedDriveUploadController = createSharedDriveUploadController();
-    const showFileDropzoneError = jest.fn();
-    const onRefresh = jest.fn();
+    const showFileDropzoneError = vi.fn();
+    const onRefresh = vi.fn();
     const file = new File(['content'], 'installer.exe', {type: 'application/octet-stream'});
     const {result} = renderHook(() => {
       return useSharedDriveFileDrop({
@@ -176,7 +178,7 @@ describe('useSharedDriveFileDrop', () => {
 
     expect(showFileDropzoneError).not.toHaveBeenCalled();
     expect(fireAndForgetInvoker.fireAndForget).toHaveBeenCalledTimes(1);
-    const uploadAction = jest.mocked(fireAndForgetInvoker.fireAndForget).mock.calls[0][0];
+    const uploadAction = (fireAndForgetInvoker.fireAndForget as Mock).mock.calls[0][0];
     await uploadAction();
     expect(sharedDriveUploadController.upload).toHaveBeenCalledWith(
       [file],
@@ -189,8 +191,8 @@ describe('useSharedDriveFileDrop', () => {
   it('rejects dropped files when uploads are disabled by permissions', () => {
     const fireAndForgetInvoker = createFireAndForgetInvoker();
     const sharedDriveUploadController = createSharedDriveUploadController();
-    const showFileDropzoneError = jest.fn();
-    const onRefresh = jest.fn();
+    const showFileDropzoneError = vi.fn();
+    const onRefresh = vi.fn();
     const file = new File(['content'], 'document.pdf', {type: 'application/pdf'});
     const {result} = renderHook(() => {
       return useSharedDriveFileDrop({
@@ -222,7 +224,7 @@ describe('useSharedDriveFileDrop', () => {
   });
 
   it('starts upload at an explicit folder row target path', async () => {
-    jest.spyOn(Config, 'getConfig').mockReturnValue({
+    vi.spyOn(Config, 'getConfig').mockReturnValue({
       ...defaultConfiguration,
       FEATURE: {
         ...defaultConfiguration.FEATURE,
@@ -231,8 +233,8 @@ describe('useSharedDriveFileDrop', () => {
     });
     const fireAndForgetInvoker = createFireAndForgetInvoker();
     const sharedDriveUploadController = createSharedDriveUploadController();
-    const showFileDropzoneError = jest.fn();
-    const onRefresh = jest.fn();
+    const showFileDropzoneError = vi.fn();
+    const onRefresh = vi.fn();
     const file = new File(['content'], 'document.pdf', {type: 'application/pdf'});
     const {result} = renderHook(() => {
       return useSharedDriveFileDrop({
@@ -254,7 +256,7 @@ describe('useSharedDriveFileDrop', () => {
 
     expect(showFileDropzoneError).not.toHaveBeenCalled();
     expect(fireAndForgetInvoker.fireAndForget).toHaveBeenCalledTimes(1);
-    const uploadAction = jest.mocked(fireAndForgetInvoker.fireAndForget).mock.calls[0][0];
+    const uploadAction = (fireAndForgetInvoker.fireAndForget as Mock).mock.calls[0][0];
     await uploadAction();
     expect(sharedDriveUploadController.upload).toHaveBeenCalledWith(
       [file],

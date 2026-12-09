@@ -17,12 +17,14 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
+
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
 import {act, render, screen} from '@testing-library/react';
 
-import {Conversation} from '../../../../repositories/entity/Conversation';
+import {Conversation} from '../../../../repositories/entity/conversation';
 import {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
-import {User} from '../../../../repositories/entity/User';
+import {User} from '../../../../repositories/entity/user/user';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -64,7 +66,7 @@ describe('StatusIcon', () => {
     const mentionMessage = new ContentMessage(createUuid(), translateForTest);
     mentionMessage.user(sender);
     mentionMessage.timestamp(1);
-    jest.spyOn(mentionMessage, 'isUserMentioned').mockReturnValue(true);
+    vi.spyOn(mentionMessage, 'isUserMentioned').mockReturnValue(true);
 
     render(<StatusIcon conversation={conversation} />, {wrapper: rootProviderWrapper});
 

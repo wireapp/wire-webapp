@@ -18,6 +18,7 @@
  */
 
 import {createPartysocketCompatibleWebSocketConstructor} from './reconnectingWebsocket';
+import {describe, expect, it} from 'vitest';
 
 describe('createPartysocketCompatibleWebSocketConstructor', () => {
   it('preserves an undefined constructor so browser builds can use the global WebSocket fallback', () => {
@@ -27,27 +28,11 @@ describe('createPartysocketCompatibleWebSocketConstructor', () => {
   });
 
   it('does not wrap the browser global WebSocket constructor', () => {
-    const originalWebSocketDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'WebSocket');
+    const browserWebSocket = globalThis.WebSocket;
+    expect(browserWebSocket).toBeDefined();
 
-    class BrowserWebSocket {}
+    const constructorForPartysocket = createPartysocketCompatibleWebSocketConstructor(browserWebSocket);
 
-    Object.defineProperty(globalThis, 'WebSocket', {
-      configurable: true,
-      value: BrowserWebSocket,
-    });
-
-    try {
-      const constructorForPartysocket = createPartysocketCompatibleWebSocketConstructor(
-        BrowserWebSocket as unknown as typeof globalThis.WebSocket,
-      );
-
-      expect(constructorForPartysocket).toBe(BrowserWebSocket);
-    } finally {
-      if (originalWebSocketDescriptor) {
-        Object.defineProperty(globalThis, 'WebSocket', originalWebSocketDescriptor);
-      } else {
-        delete (globalThis as Partial<typeof globalThis>).WebSocket;
-      }
-    }
+    expect(constructorForPartysocket).toBe(browserWebSocket);
   });
 });

@@ -22,6 +22,7 @@ import {registerMarkdownShortcuts} from '@lexical/markdown';
 import {createWireLexicalEditorTestHarness} from './testSupport/createWireLexicalEditorTestHarness';
 
 import {markdownTransformers} from './utils/markdownTransformers';
+import {describe, expect, it} from 'vitest';
 
 type MarkdownShortcutCharacterizationTestCase = {
   readonly description: string;

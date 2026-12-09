@@ -17,6 +17,7 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import type {ReactNode} from 'react';
 
 import {act, renderHook} from '@testing-library/react';
@@ -29,13 +30,13 @@ import {createStore, type StoreApi} from 'zustand/vanilla';
 import type {MeetingStoreState} from '../meetingStore/createMeetingStore';
 import {MeetingStoreProvider} from '../meetingStore/meetingStoreProvider';
 import {meetingSubmitErrors} from '../meetingSubmitErrors';
-import {PrimaryModal} from '../../Modals/PrimaryModal';
-import {Conversation} from '../../../repositories/entity/Conversation';
+import {PrimaryModal} from '../../modals/primaryModal';
+import {Conversation} from '../../../repositories/entity/conversation';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
-import type {MainViewModel} from '../../../view_model/MainViewModel';
+import type {MainViewModel} from '../../../viewModel/mainViewModel';
 import {translateForTest} from '../../../util/test/translateForTest';
 
 import {useScheduleMeetingSubmit} from './useScheduleMeetingSubmit';
@@ -60,6 +61,7 @@ const formState = {
   end: maybe.just(futureEndDate),
   recurrence: 'doesNotRepeat' as const,
   selectedUsers: [],
+  invitedEmails: [],
   participantsFilter: '',
   password: '',
   passwordConfirmation: '',
@@ -71,6 +73,7 @@ const scheduleCommand = {
   end: futureEndDate,
   recurrence: 'doesNotRepeat' as const,
   selectedUsers: [],
+  invitedEmails: [],
 };
 
 const updateCommand = {
@@ -85,15 +88,17 @@ const updateCommand = {
   originalRecurrence: 'doesNotRepeat' as const,
   selectedUsers: [],
   originalSelectedUsers: [],
+  invitedEmails: [],
+  originalInvitedEmails: [],
   qualifiedConversation: maybe.just({id: 'conversation-id', domain: 'example.com'}),
 };
 
 const createMainViewModel = ({
-  renameConversation = jest.fn().mockResolvedValue(undefined),
-  safeGetConversationById = jest.fn().mockReturnValue(task.reject(new Error('unused'))),
+  renameConversation = vi.fn().mockResolvedValue(undefined),
+  safeGetConversationById = vi.fn().mockReturnValue(task.reject(new Error('unused'))),
 }: {
-  renameConversation?: jest.Mock;
-  safeGetConversationById?: jest.Mock;
+  renameConversation?: Mock;
+  safeGetConversationById?: Mock;
 } = {}): MainViewModel => {
   return {
     content: {
@@ -108,9 +113,15 @@ const createMainViewModel = ({
 };
 
 const createMeetingStore = ({
-  loadMeetings = jest.fn().mockResolvedValue(undefined),
-  scheduleMeeting = jest.fn().mockReturnValue(task.resolve({failedToAdd: []})),
-  updateMeeting = jest.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+  loadMeetings = vi.fn().mockResolvedValue(undefined),
+  scheduleMeeting = vi.fn().mockReturnValue(
+    task.resolve({
+      failedToAdd: [],
+      qualifiedMeetingId: {id: 'meeting-id', domain: 'example.com'},
+      link: 'meeting-link',
+    }),
+  ),
+  updateMeeting = vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
 }: Partial<
   Pick<MeetingStoreState, 'loadMeetings' | 'scheduleMeeting' | 'updateMeeting'>
 > = {}): StoreApi<MeetingStoreState> => {
@@ -121,13 +132,14 @@ const createMeetingStore = ({
       hasLoadError: false,
       loadMeetings,
       scheduleMeeting,
-      meetNowMeeting: jest.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+      meetNowMeeting: vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
       updateMeeting,
-      deleteMeetingForMe: jest.fn().mockReturnValue(task.resolve(undefined)),
-      deleteMeetingForAll: jest.fn().mockReturnValue(task.resolve(undefined)),
-      removeMeetingByQualifiedId: jest.fn(),
-      syncMeetingByQualifiedId: jest.fn().mockReturnValue(task.reject('meetingNotFound')),
-      loadMeetingForEdit: jest.fn().mockReturnValue(task.reject(meetingSubmitErrors.updateFailed)),
+      deleteMeetingForMe: vi.fn().mockReturnValue(task.resolve(undefined)),
+      deleteMeetingForAll: vi.fn().mockReturnValue(task.resolve(undefined)),
+      removeMeetingByQualifiedId: vi.fn(),
+      syncMeetingByQualifiedId: vi.fn().mockReturnValue(task.reject('meetingNotFound')),
+      loadMeetingForEdit: vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.updateFailed)),
+      rotateMeetingLink: vi.fn(),
     };
   });
 };
@@ -156,16 +168,22 @@ const createWrapper = (
 describe('useScheduleMeetingSubmit', () => {
   beforeEach(() => {
     useScheduleMeetingModal.getState().reset(clock);
-    jest.spyOn(PrimaryModal, 'show').mockImplementation(jest.fn());
+    vi.spyOn(PrimaryModal, 'show').mockImplementation(vi.fn());
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('does not refresh meetings after a successful submit', async () => {
-    const loadMeetings = jest.fn().mockResolvedValue(undefined);
-    const scheduleMeeting = jest.fn().mockReturnValue(task.resolve({failedToAdd: []}));
+    const loadMeetings = vi.fn().mockResolvedValue(undefined);
+    const scheduleMeeting = vi.fn().mockReturnValue(
+      task.resolve({
+        failedToAdd: [],
+        qualifiedMeetingId: {id: 'meeting-id', domain: 'example.com'},
+        link: 'meeting-link',
+      }),
+    );
     const store = createMeetingStore({loadMeetings, scheduleMeeting});
 
     const {result} = renderHook(
@@ -186,8 +204,8 @@ describe('useScheduleMeetingSubmit', () => {
   });
 
   it('returns setupFailed and refreshes meetings after a partial create failure', async () => {
-    const loadMeetings = jest.fn().mockResolvedValue(undefined);
-    const scheduleMeeting = jest.fn().mockReturnValue(task.reject(meetingSubmitErrors.addParticipantsFailed));
+    const loadMeetings = vi.fn().mockResolvedValue(undefined);
+    const scheduleMeeting = vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.addParticipantsFailed));
     const store = createMeetingStore({loadMeetings, scheduleMeeting});
 
     const {result} = renderHook(
@@ -208,8 +226,8 @@ describe('useScheduleMeetingSubmit', () => {
   });
 
   it('returns setupFailed and refreshes meetings after a partial update failure', async () => {
-    const loadMeetings = jest.fn().mockResolvedValue(undefined);
-    const updateMeeting = jest.fn().mockReturnValue(task.reject(meetingSubmitErrors.removeParticipantsFailed));
+    const loadMeetings = vi.fn().mockResolvedValue(undefined);
+    const updateMeeting = vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.removeParticipantsFailed));
     const store = createMeetingStore({loadMeetings, updateMeeting});
 
     useScheduleMeetingModal.getState().openEdit(
@@ -224,6 +242,8 @@ describe('useScheduleMeetingSubmit', () => {
         recurrence: 'doesNotRepeat',
         conversation_id: 'conversation-id',
         tzid: 'Europe/Berlin',
+        has_password: false,
+        invited_emails: [],
       },
       formState,
       {id: 'conversation-id', domain: 'example.com'},
@@ -249,8 +269,8 @@ describe('useScheduleMeetingSubmit', () => {
   });
 
   it('returns submitFailed and does not refresh meetings when create fails before server state changes', async () => {
-    const loadMeetings = jest.fn().mockResolvedValue(undefined);
-    const scheduleMeeting = jest.fn().mockReturnValue(task.reject(meetingSubmitErrors.createFailed));
+    const loadMeetings = vi.fn().mockResolvedValue(undefined);
+    const scheduleMeeting = vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.createFailed));
     const store = createMeetingStore({loadMeetings, scheduleMeeting});
 
     const {result} = renderHook(
@@ -271,7 +291,7 @@ describe('useScheduleMeetingSubmit', () => {
   });
 
   it('fails closed when original edit times are missing', async () => {
-    const updateMeeting = jest.fn().mockReturnValue(task.resolve({failedToAdd: []}));
+    const updateMeeting = vi.fn().mockReturnValue(task.resolve({failedToAdd: []}));
     const store = createMeetingStore({updateMeeting});
 
     openEditMeetingModal();
@@ -293,6 +313,30 @@ describe('useScheduleMeetingSubmit', () => {
     expect(updateMeeting).not.toHaveBeenCalled();
   });
 
+  it('keeps fetched email invitees as the original edit selection', () => {
+    const invitedEmails = ['guest@example.com'];
+    useScheduleMeetingModal.getState().openEdit(
+      {
+        title: formState.title,
+        qualified_id: {id: 'meeting-id', domain: 'example.com'},
+        qualified_creator: {id: 'creator-id', domain: 'example.com'},
+        qualified_conversation: {id: 'conversation-id', domain: 'example.com'},
+        series_start_date: '2026-06-16T10:00:00.000Z',
+        series_end_date: '2026-06-16T11:00:00.000Z',
+        duration_ms: 3_600_000,
+        recurrence: 'doesNotRepeat',
+        conversation_id: 'conversation-id',
+        tzid: 'Europe/Berlin',
+        has_password: false,
+        invited_emails: [],
+      },
+      {...formState, invitedEmails},
+      {id: 'conversation-id', domain: 'example.com'},
+      [],
+    );
+    expect(useScheduleMeetingModal.getState().originalInvitedEmails).toEqual(invitedEmails);
+  });
+
   const openEditMeetingModal = ({
     seriesStartDate = '2026-06-16T10:00:00.000Z',
     seriesEndDate = '2026-06-16T11:00:00.000Z',
@@ -312,6 +356,8 @@ describe('useScheduleMeetingSubmit', () => {
         recurrence: 'doesNotRepeat',
         conversation_id: 'conversation-id',
         tzid: 'Europe/Berlin',
+        has_password: false,
+        invited_emails: [],
       },
       formState,
       {id: 'conversation-id', domain: 'example.com'},
@@ -320,7 +366,7 @@ describe('useScheduleMeetingSubmit', () => {
   };
 
   it('snapshots original edit times from the upcoming form instance', async () => {
-    const updateMeeting = jest.fn().mockReturnValue(task.resolve({failedToAdd: []}));
+    const updateMeeting = vi.fn().mockReturnValue(task.resolve({failedToAdd: []}));
     const store = createMeetingStore({updateMeeting});
 
     openEditMeetingModal({
@@ -343,8 +389,8 @@ describe('useScheduleMeetingSubmit', () => {
   });
 
   it('shows rename retry modal and refreshes meetings when conversation rename fails after update', async () => {
-    const loadMeetings = jest.fn().mockResolvedValue(undefined);
-    const updateMeeting = jest.fn().mockReturnValue(task.reject(meetingSubmitErrors.conversationRenameFailed));
+    const loadMeetings = vi.fn().mockResolvedValue(undefined);
+    const updateMeeting = vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.conversationRenameFailed));
     const store = createMeetingStore({loadMeetings, updateMeeting});
 
     openEditMeetingModal();
@@ -379,8 +425,8 @@ describe('useScheduleMeetingSubmit', () => {
   });
 
   it('retries rename only from the confirm primary action without calling updateMeeting again', async () => {
-    const loadMeetings = jest.fn().mockResolvedValue(undefined);
-    const updateMeeting = jest.fn().mockReturnValue(task.reject(meetingSubmitErrors.conversationRenameFailed));
+    const loadMeetings = vi.fn().mockResolvedValue(undefined);
+    const updateMeeting = vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.conversationRenameFailed));
     const store = createMeetingStore({loadMeetings, updateMeeting});
 
     const conversation = new Conversation(
@@ -392,8 +438,8 @@ describe('useScheduleMeetingSubmit', () => {
     conversation.name('Stale call name');
     conversation.groupConversationType(GROUP_CONVERSATION_TYPE.MEETING);
 
-    const renameConversation = jest.fn().mockResolvedValue(undefined);
-    const safeGetConversationById = jest.fn().mockReturnValue(task.resolve(conversation));
+    const renameConversation = vi.fn().mockResolvedValue(undefined);
+    const safeGetConversationById = vi.fn().mockReturnValue(task.resolve(conversation));
     const mainViewModel = createMainViewModel({renameConversation, safeGetConversationById});
 
     openEditMeetingModal();
@@ -413,7 +459,7 @@ describe('useScheduleMeetingSubmit', () => {
 
     expect(updateMeeting).toHaveBeenCalledTimes(1);
 
-    const modalOptions = (PrimaryModal.show as jest.Mock).mock.calls[0][1];
+    const modalOptions = (PrimaryModal.show as Mock).mock.calls[0][1];
     await act(async () => {
       await modalOptions.primaryAction.action();
     });

@@ -66,10 +66,15 @@ export enum BackendErrorLabel {
   NOT_CONNECTED = 'not-connected',
   INVALID_CONVERSATION_PASSWORD = 'invalid-conversation-password',
   MLS_STALE_MESSAGE = 'mls-stale-message',
+  MLS_COMMIT_MISSING_REFERENCES = 'mls-commit-missing-references',
   MLS_GROUP_OUT_OF_SYNC = 'mls-group-out-of-sync',
   MLS_INVALID_LEAF_NODE_SIGNATURE = 'mls-invalid-leaf-node-signature',
   MLS_INVALID_LEAF_NODE_INDEX = 'mls-invalid-leaf-node-index',
   MLS_MIGRATION_CRITERIA_NOT_SATISFIED = 'mls-migration-criteria-not-satisfied',
+
+  // Meeting errors
+  INVALID_MEETING_PASSWORD = 'invalid-meeting-password',
+  MEETING_NOT_FOUND = 'meeting-not-found',
 
   // Handle errors
   HANDLE_EXISTS = 'handle-exists',

@@ -17,9 +17,12 @@
  *
  */
 
-import {ReactNode} from 'react';
+import type {ReactNode} from 'react';
 
 import {fireEvent, render} from '@testing-library/react';
+import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+
+import '../../../../../test/runnerFixtures/cellsShareModalContent.mocks';
 
 import {StyledApp} from '../../../uiKit/layout/styledApp/styledApp';
 import {THEME_ID} from '../../../uiKit/identity/theme/theme';
@@ -39,40 +42,6 @@ const withTheme = (component: ReactNode): JSX.Element => {
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
 );
-
-// Mock child components that have complex dependencies
-jest.mock('./cellsShareExpirationFields', () => {
-  return {
-    CellsShareExpirationFields: () => {
-      return <div data-uie-name="expiration-fields">Expiration Fields Mock</div>;
-    },
-  };
-});
-
-jest.mock('../../conversation/conversationCells/common/cellsTableLoader/cellsTableLoader', () => {
-  return {
-    CellsTableLoader: () => {
-      return <div data-uie-name="cells-table-loader">Loading...</div>;
-    },
-  };
-});
-
-jest.mock('../../PasswordGeneratorButton', () => {
-  return {
-    PasswordGeneratorButton: ({onGeneratePassword}: {onGeneratePassword: (password: string) => void}) => {
-      return (
-        <button
-          data-uie-name="do-generate-password"
-          onClick={() => {
-            return onGeneratePassword('generated-password');
-          }}
-        >
-          Generate Password
-        </button>
-      );
-    },
-  };
-});
 
 const defaultStyles = {
   wrapperStyles: {},
@@ -100,31 +69,31 @@ const defaultPublicLink = {
   status: 'success' as const,
   link: 'https://example.com/link',
   isEnabled: true,
-  onToggle: jest.fn(),
+  onToggle: vi.fn(),
   disabled: false,
 };
 
 const defaultPassword = {
   isEnabled: true,
-  onToggle: jest.fn(),
+  onToggle: vi.fn(),
   value: '',
-  onChange: jest.fn(),
-  onGeneratePassword: jest.fn(),
+  onChange: vi.fn(),
+  onGeneratePassword: vi.fn(),
   hasExistingPassword: false,
   isEditingPassword: false,
-  onChangePasswordClick: jest.fn(),
+  onChangePasswordClick: vi.fn(),
 };
 
 const defaultExpiration: {
   isEnabled: boolean;
-  onToggle: jest.Mock;
+  onToggle: Mock;
   dateTime: Date | null;
-  onChange: jest.Mock;
+  onChange: Mock;
 } = {
   isEnabled: false,
-  onToggle: jest.fn(),
+  onToggle: vi.fn(),
   dateTime: null,
-  onChange: jest.fn(),
+  onChange: vi.fn(),
 };
 
 const defaultProps = {
@@ -139,7 +108,7 @@ const defaultProps = {
 
 describe('CellsShareModalContent', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('password section', () => {
@@ -213,7 +182,7 @@ describe('CellsShareModalContent', () => {
     });
 
     it('should call onChangePasswordClick when Change Password button is clicked', () => {
-      const onChangePasswordClick = jest.fn();
+      const onChangePasswordClick = vi.fn();
       const props = {
         ...defaultProps,
         password: {
@@ -273,7 +242,7 @@ describe('CellsShareModalContent', () => {
     });
 
     it('should call onGeneratePassword when password generator button is clicked', () => {
-      const onGeneratePassword = jest.fn();
+      const onGeneratePassword = vi.fn();
       const props = {
         ...defaultProps,
         password: {

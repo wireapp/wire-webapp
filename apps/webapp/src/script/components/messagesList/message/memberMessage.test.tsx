@@ -17,37 +17,37 @@
  *
  */
 
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+
+import '../../../../../test/runnerFixtures/memberMessage.mocks';
+
 import {render} from '@testing-library/react';
 import {CONVERSATION_EVENT} from '../../../apiClient/event/conversationEvent';
 
 import {randomInt} from 'crypto';
 
-import {generateUser} from '../../../../../test/helper/UserGenerator';
+import {generateUser as generateUserEntity} from '../../../../../test/helper/userGenerator';
 
 import en from '../../../../i18n/en-US.json';
 import {MemberMessage as MemberMessageEntity} from '../../../repositories/entity/message/memberMessage';
-import {User} from '../../../repositories/entity/User';
+import {User} from '../../../repositories/entity/user/user';
 import {withTheme, withThemeAndRootContext} from '../../../auth/util/test/testUtil';
 import {SystemMessageType} from '../../../message/systemMessageType';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
-import {setStrings, translate} from '../../../util/localizerUtil';
+import {setStrings, translate} from '../../../util/localizerUtil/translate';
 
 import {MemberMessage} from './memberMessage';
 import {CONFIG} from './memberMessage/messageContent';
 
-jest.mock('../../avatar', () => {
-  return {
-    AVATAR_SIZE: {
-      X_LARGE: 'avatar-xl',
-    },
-    Avatar: () => {
-      return <div data-uie-name="mock-avatar" />;
-    },
-  };
-});
+function generateUser(
+  qualifiedId?: Parameters<typeof generateUserEntity>[0],
+  overrides?: Parameters<typeof generateUserEntity>[1],
+): ReturnType<typeof generateUserEntity> {
+  return generateUserEntity(qualifiedId, {assets: [], ...overrides});
+}
 
 setStrings({en});
 
@@ -104,9 +104,9 @@ const baseProps = {
   hasReadReceiptsTurnedOn: false,
   isSelfDeletingMessagesOff: false,
   isSelfTemporaryGuest: false,
-  onClickCancelRequest: jest.fn(),
-  onClickInvitePeople: jest.fn(),
-  onClickParticipants: jest.fn(),
+  onClickCancelRequest: vi.fn(),
+  onClickInvitePeople: vi.fn(),
+  onClickParticipants: vi.fn(),
   shouldShowInvitePeople: false,
   conversationName: 'group 1',
   isCellsConversation: false,
@@ -115,7 +115,7 @@ const baseProps = {
 
 describe('MemberMessage', () => {
   beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
   });
 
   it('shows connected message', async () => {

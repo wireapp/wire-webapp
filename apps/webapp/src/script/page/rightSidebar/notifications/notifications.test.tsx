@@ -18,36 +18,41 @@
  */
 
 import {render, screen, fireEvent} from '@testing-library/react';
+import {afterAll, beforeAll, describe, expect, it, type Mock, vi} from 'vitest';
 import ko from 'knockout';
 
-import {ConversationRepository} from '../../../repositories/conversation/ConversationRepository';
-import {NOTIFICATION_STATE} from '../../../repositories/conversation/NotificationSetting';
-import {Conversation} from '../../../repositories/entity/Conversation';
+import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
+import {NOTIFICATION_STATE} from '../../../repositories/conversation/notificationSetting';
+import {Conversation} from '../../../repositories/entity/conversation';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../testSupport/rootContextTestSupport';
-import {TestFactory} from '../../../../../test/helper/TestFactory';
+import {TestFactory} from '../../../../../test/helper/testFactory';
 
 import {Notifications} from './notifications';
 
-import {ViewModelRepositories} from '../../../view_model/MainViewModel';
+import {ViewModelRepositories} from '../../../viewModel/mainViewModel';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 
 const testFactory = new TestFactory();
-const rootContextValue = createRootContextValueForTest({translate: translateForTest});
+const rootContextValue = createRootContextValueForTest({
+  fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+  translate: translateForTest,
+});
 const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
 
 type GetDefaultParamsResult = {
-  onClose: jest.Mock<any, any, any>;
-  onGoBack: jest.Mock<any, any, any>;
+  onClose: Mock;
+  onGoBack: Mock;
   repositories: ViewModelRepositories;
 };
 const getDefaultParams = (): GetDefaultParamsResult => {
   return {
-    onClose: jest.fn(),
-    onGoBack: jest.fn(),
+    onClose: vi.fn(),
+    onGoBack: vi.fn(),
     repositories: {} as ViewModelRepositories,
   };
 };
@@ -74,7 +79,7 @@ describe('Notifications', () => {
   it('sets the correct new value on the ative conversation', () => {
     const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
     const conversationRepository = {
-      setNotificationState: jest.fn(),
+      setNotificationState: vi.fn(),
     } as Partial<ConversationRepository>;
     const defaultProps = getDefaultParams();
     render(

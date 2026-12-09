@@ -17,6 +17,8 @@
  */
 
 import {$convertFromMarkdownString} from '@lexical/markdown';
+import {describe, expect, it, type Mock, vi} from 'vitest';
+
 import {$createMentionNode} from './nodes/mentionNode';
 import {LexicalEditor, $createParagraphNode, $createTextNode, $getRoot, KEY_ENTER_COMMAND} from 'lexical';
 import {noop} from 'noop-esm';
@@ -25,9 +27,10 @@ import {Maybe, toolbelt, type Result} from 'true-myth';
 import {act, render} from '@testing-library/react';
 
 import {MessageContent} from '../../common/messageContent/messageContent';
-import {User} from '../../../../repositories/entity/User';
+import {User} from '../../../../repositories/entity/user/user';
 import {unwrap} from '../../../../util/test/resultTestSupport';
 import {translateForTest} from '../../../../util/test/translateForTest';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../commons/util/testUtils';
 
 import {RichTextEditor} from './richTextEditor';
 
@@ -42,9 +45,9 @@ type RichTextEditorTestOptions = {
 
 type RichTextEditorTestFixture = {
   readonly editor: LexicalEditor;
-  readonly onUpdate: jest.Mock<void, [MessageContent]>;
-  readonly onSend: jest.Mock<void, []>;
-  readonly saveDraftState: jest.Mock<void, [string, string, string | undefined]>;
+  readonly onUpdate: Mock<(...invocationArguments: [MessageContent]) => void>;
+  readonly onSend: Mock<(...invocationArguments: []) => void>;
+  readonly saveDraftState: Mock<(...invocationArguments: [string, string, string | undefined]) => void>;
 };
 
 type RichTextEditorTestFunction = () => void;
@@ -66,26 +69,26 @@ function createTestUser(userName: string): User {
 
 function withFakeTimers(testFunction: RichTextEditorTestFunction): RichTextEditorTestFunction {
   return function (): void {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
 
     try {
       testFunction();
     } finally {
-      jest.runOnlyPendingTimers();
-      jest.useRealTimers();
+      vi.runOnlyPendingTimers();
+      vi.useRealTimers();
     }
   };
 }
 
 function withAsyncFakeTimers(testFunction: AsyncRichTextEditorTestFunction): AsyncRichTextEditorTestFunction {
   return async function (): Promise<void> {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
 
     try {
       await testFunction();
     } finally {
-      jest.runOnlyPendingTimers();
-      jest.useRealTimers();
+      vi.runOnlyPendingTimers();
+      vi.useRealTimers();
     }
   };
 }
@@ -93,9 +96,9 @@ function withAsyncFakeTimers(testFunction: AsyncRichTextEditorTestFunction): Asy
 function renderRichTextEditor(
   richTextEditorTestOptions: RichTextEditorTestOptions = defaultRichTextEditorTestOptions,
 ): Result<RichTextEditorTestFixture, Error> {
-  const onUpdate = jest.fn<void, [MessageContent]>();
-  const onSend = jest.fn<void, []>();
-  const saveDraftState = jest.fn<void, [string, string, string | undefined]>();
+  const onUpdate = vi.fn<(...invocationArguments: [MessageContent]) => void>();
+  const onSend = vi.fn<(...invocationArguments: []) => void>();
+  const saveDraftState = vi.fn<(...invocationArguments: [string, string, string | undefined]) => void>();
   let capturedEditor: Maybe<LexicalEditor> = Maybe.nothing();
 
   function captureEditor(editor: LexicalEditor): void {
@@ -118,6 +121,7 @@ function renderRichTextEditor(
       loadDraftState={async () => {
         return {editorState: null};
       }}
+      fireAndForgetInvoker={createExecutingFireAndForgetInvokerForTest()}
       onUpdate={onUpdate}
       onArrowUp={noop}
       onEscape={noop}
@@ -192,7 +196,7 @@ describe('RichTextEditor', () => {
       });
 
       act(() => {
-        jest.advanceTimersByTime(800);
+        vi.advanceTimersByTime(800);
       });
 
       expect(fixture.saveDraftState).toHaveBeenLastCalledWith(
@@ -223,7 +227,7 @@ describe('RichTextEditor', () => {
       });
 
       act(() => {
-        jest.advanceTimersByTime(800);
+        vi.advanceTimersByTime(800);
       });
 
       expect(fixture.saveDraftState).toHaveBeenLastCalledWith(
@@ -256,7 +260,7 @@ describe('RichTextEditor', () => {
       });
 
       act(() => {
-        jest.advanceTimersByTime(800);
+        vi.advanceTimersByTime(800);
       });
 
       expect(fixture.saveDraftState).toHaveBeenLastCalledWith(
@@ -284,7 +288,7 @@ describe('RichTextEditor', () => {
       });
 
       await act(async () => {
-        jest.advanceTimersByTime(800);
+        vi.advanceTimersByTime(800);
         await Promise.resolve();
       });
 

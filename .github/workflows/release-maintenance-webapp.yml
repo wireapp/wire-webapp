@@ -398,16 +398,10 @@ jobs:
 
           echo "Building application source from maintenance commit ${maintenance_commit_sha}."
 
-      - name: Setup workflow tooling Node.js
-        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
+      - name: Verify Git LFS binary pointers
+        uses: $/.github/actions/verify-git-lfs-files
         with:
-          node-version-file: 'workflow-source/.nvmrc'
-          cache: 'npm'
-          cache-dependency-path: 'workflow-source/package-lock.json'
-
-      - name: Install current workflow tooling dependencies
-        working-directory: workflow-source
-        run: npm clean-install --ignore-scripts && npx just apply-patches
+          repository-directory: maintenance-source
 
       - name: Require maintenance source build script
         id: check_source_build_script
@@ -437,6 +431,17 @@ jobs:
           WIRE_WEBAPP_BUILD_COMMIT: ${{ needs.prepare_maintenance_branch.outputs.maintenance_commit_sha }}
           WIRE_WEBAPP_BUILD_VERSION: ${{ needs.select_maintenance_tag.outputs.candidate_tag }}
         run: ./tools/maintenance/build.sh
+
+      - name: Restore workflow tooling Node.js
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
+        with:
+          node-version-file: 'workflow-source/.nvmrc'
+          cache: 'npm'
+          cache-dependency-path: 'workflow-source/package-lock.json'
+
+      - name: Install current workflow tooling dependencies
+        working-directory: workflow-source
+        run: npm clean-install --ignore-scripts && npx just apply-patches
 
       - name: Validate maintenance artifact metadata
         id: validate_artifact_metadata
@@ -481,6 +486,8 @@ jobs:
             cp -R libraries/config/lib "${context_directory}/libraries/config/lib"
           fi
           cp .env.defaults "${context_directory}/.env.defaults"
+          bash "${GITHUB_WORKSPACE}/workflow-source/tools/serverPackaging/validateDistributionRuntime.sh" \
+            "${context_directory}" "${SOURCE_COMMIT_SHA}" --validate-maintenance-docker-inputs
           tar -czf "${archive_path}" -C "${context_directory}" .
 
           artifact_checksum="$(sha256sum "${ARTIFACT_PATH}" | awk '{print $1}')"
@@ -542,6 +549,7 @@ jobs:
       expectedBackendWs: wss://staging-nginz-ssl.zinfra.io/
       expectedVersion: ${{ needs.build_maintenance_artifact.outputs.artifact_version }}
       expectedCommit: ${{ needs.build_maintenance_artifact.outputs.artifact_commit }}
+      sourceCompatibilityIdentity: ${{ needs.prepare_maintenance_branch.outputs.source_production_tag }}
       grep: '@regression|@crit-flow-web'
       testinyRunName: WebApp maintenance ${{ needs.build_maintenance_artifact.outputs.artifact_version }}
     secrets:

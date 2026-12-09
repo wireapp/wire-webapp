@@ -18,16 +18,19 @@
  */
 
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
-import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
-import {task} from 'true-myth';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+import {Maybe, task} from 'true-myth';
 
+import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
 import {mediaDevicesStore} from '../../../repositories/media/useMediaDevicesStore';
-import {User} from '../../../repositories/entity/User';
+import {User} from '../../../repositories/entity/user/user';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 
 import {MeetingPrepSurface} from './meetingPrepSurface';
 import {
@@ -41,14 +44,10 @@ import {
 const meetingStartTime = '2026-06-01T09:00:00.000Z';
 
 const translateForPrepTest: Translate = (key, substitutions) => {
-  return key === 'meetings.notifications.startsAt' ? `Starts at ${String(substitutions?.time)}` : key;
+  return key === 'meetings.prep.time' ? `Starts at ${String(substitutions?.start)}` : key;
 };
 const participant = new User('self-id', 'example.com', translateForPrepTest);
 participant.name('Ada');
-
-const rootProviderWrapper = createRootProviderWrapperForTest(
-  createRootContextValueForTest({translate: translateForPrepTest}),
-);
 
 const device = (deviceId: string, label: string): MediaDeviceInfo => {
   return {deviceId, label, kind: 'audioinput', groupId: 'group'} as MediaDeviceInfo;
@@ -68,10 +67,10 @@ const pendingPreview: RequestMeetingPrepPreview = () => {
 };
 
 type RenderSurfaceResult = {
-  onCancel: (() => void) | jest.Mock<any, any, any>;
-  onPermissionDenied: ((kind: MeetingPrepDeviceKind) => void) | jest.Mock<any, any, any>;
-  onJoin:
-    jest.Mock<any, any, any> | ((choice: {cameraEnabled: boolean; microphoneEnabled: boolean}) => void | Promise<void>);
+  fireAndForgetInvoker: FireAndForgetInvoker;
+  onCancel: (() => void) | Mock;
+  onPermissionDenied: ((kind: MeetingPrepDeviceKind) => void) | Mock;
+  onJoin: Mock | ((choice: {cameraEnabled: boolean; microphoneEnabled: boolean}) => void | Promise<void>);
 };
 const renderSurface = (
   overrides: Partial<{
@@ -81,27 +80,39 @@ const renderSurface = (
     requestPreviewStream: RequestMeetingPrepPreview;
   }> = {},
 ): RenderSurfaceResult => {
-  const onCancel = overrides.onCancel ?? jest.fn();
-  const onPermissionDenied = overrides.onPermissionDenied ?? jest.fn();
-  const onJoin = overrides.onJoin ?? jest.fn();
+  const onCancel = overrides.onCancel ?? vi.fn();
+  const onPermissionDenied = overrides.onPermissionDenied ?? vi.fn();
+  const onJoin = overrides.onJoin ?? vi.fn();
+  const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+  const rootProviderWrapper = createRootProviderWrapperForTest(
+    createRootContextValueForTest({translate: translateForPrepTest, fireAndForgetInvoker}),
+  );
 
   render(
-    <ThemeProvider>
+    withThemeAndRootContext(
       <MeetingPrepSurface
+        titleId="meeting-prep"
         meetingTitle="Design review"
         meetingStartTime={meetingStartTime}
+        meetingEndTime={Maybe.nothing()}
+        isCallInProgress={false}
+        invitees={[]}
+        organizerId={Maybe.nothing()}
+        brandName="Wire"
+        onTestConnection={Maybe.nothing()}
         participant={participant}
         onCancel={onCancel}
         onPermissionDenied={onPermissionDenied}
         onJoin={onJoin}
         requestPreviewStream={overrides.requestPreviewStream ?? pendingPreview}
-        releasePreviewStream={jest.fn()}
-      />
-    </ThemeProvider>,
-    {wrapper: rootProviderWrapper},
+        releasePreviewStream={vi.fn()}
+        playSpeakerTest={vi.fn()}
+      />,
+      rootProviderWrapper,
+    ),
   );
 
-  return {onCancel, onJoin, onPermissionDenied};
+  return {fireAndForgetInvoker, onCancel, onJoin, onPermissionDenied};
 };
 
 describe('MeetingPrepSurface', () => {
@@ -115,6 +126,18 @@ describe('MeetingPrepSurface', () => {
     store.setAudioInputDeviceId('mic-1');
     store.setAudioOutputDeviceId('speaker-1');
     store.setVideoInputDeviceId('camera-1');
+    store.setAudioInputSupported(true);
+    store.setAudioOutputSupported(true);
+    store.setVideoInputSupported(true);
+  });
+
+  afterEach(() => {
+    act(() => {
+      const store = mediaDevicesStore.getState();
+      store.resetDevices();
+      store.resetSelections();
+      store.resetSupport();
+    });
   });
 
   it('shows the meeting title, start time, and participant name', () => {
@@ -125,48 +148,89 @@ describe('MeetingPrepSurface', () => {
     expect(screen.getByText(/Starts at /)).toBeInTheDocument();
   });
 
-  it('leaves without joining from Cancel and from close', () => {
+  it('leaves without joining from close', () => {
     const {onCancel, onJoin} = renderSurface();
 
-    fireEvent.click(screen.getByRole('button', {name: 'modalConfirmSecondary'}));
     fireEvent.click(screen.getByRole('button', {name: 'meetings.meetNowModal.closeAriaLabel'}));
 
-    expect(onCancel).toHaveBeenCalledTimes(2);
+    expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onJoin).not.toHaveBeenCalled();
   });
 
   it('joins with the camera and microphone toggles', async () => {
-    const {onJoin} = renderSurface();
+    const previewStream = {
+      getAudioTracks: vi.fn(() => {
+        return [];
+      }),
+      getVideoTracks: vi.fn(() => {
+        return [];
+      }),
+    } as unknown as MediaStream;
+    const requestPreviewStream: RequestMeetingPrepPreview = () => {
+      return task.tryOrElse(
+        () => {
+          return meetingPrepPreviewErrors.requestFailed;
+        },
+        () => {
+          return Promise.resolve(previewStream);
+        },
+      );
+    };
+    const {fireAndForgetInvoker, onJoin} = renderSurface({requestPreviewStream});
 
-    fireEvent.click(screen.getByRole('button', {name: 'callJoin'}));
-    expect(onJoin).toHaveBeenCalledWith({cameraEnabled: false, microphoneEnabled: false});
     await act(async () => {
-      await Promise.resolve();
+      fireEvent.click(screen.getByRole('button', {name: 'callJoin'}));
+      await fireAndForgetInvoker.waitUntilAllSettled();
     });
+    expect(onJoin).toHaveBeenCalledWith({cameraEnabled: false, microphoneEnabled: false});
 
     fireEvent.click(screen.getByRole('button', {name: 'preferencesAVCamera'}));
     fireEvent.click(screen.getByRole('button', {name: 'preferencesAVMicrophone'}));
-    fireEvent.click(screen.getByRole('button', {name: 'callJoin'}));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', {name: 'callJoin'}));
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
 
     expect(onJoin).toHaveBeenLastCalledWith({cameraEnabled: true, microphoneEnabled: true});
-    await act(async () => {
-      await Promise.resolve();
-    });
+    expect(screen.getByRole('button', {name: 'callJoin'})).toBeEnabled();
   });
 
-  it('shows the loading indicator while the camera preview is pending', () => {
-    renderSurface();
+  it('shows the loading indicator while the camera preview is pending', async () => {
+    const previewCompletion = Promise.withResolvers<MediaStream>();
+    function requestPreviewStream(): ReturnType<RequestMeetingPrepPreview> {
+      return task.tryOrElse(
+        () => {
+          return meetingPrepPreviewErrors.requestFailed;
+        },
+        () => {
+          return previewCompletion.promise;
+        },
+      );
+    }
+    const {fireAndForgetInvoker} = renderSurface({requestPreviewStream});
+    const previewStream = {
+      getVideoTracks(): MediaStreamTrack[] {
+        return [];
+      },
+    } as unknown as MediaStream;
 
-    fireEvent.click(screen.getByRole('button', {name: 'preferencesAVCamera'}));
+    try {
+      fireEvent.click(screen.getByRole('button', {name: 'preferencesAVCamera'}));
 
-    expect(screen.queryByText('callNoCameraAccess')).not.toBeInTheDocument();
-    expect(screen.getByText('Ada')).toBeInTheDocument();
-    expect(document.querySelector('[data-uie-name="background-effect-initializing"]')).toBeInTheDocument();
+      expect(screen.queryByText('callNoCameraAccess')).not.toBeInTheDocument();
+      expect(screen.getByText('Ada')).toBeInTheDocument();
+      expect(document.querySelector('[data-uie-name="background-effect-initializing"]')).toBeInTheDocument();
+    } finally {
+      await act(async () => {
+        previewCompletion.resolve(previewStream);
+        await fireAndForgetInvoker.waitUntilAllSettled();
+      });
+    }
   });
 
   it('hides the camera loading indicator after the preview video can play', async () => {
     const previewStream = {
-      getVideoTracks: jest.fn(() => {
+      getVideoTracks: vi.fn(() => {
         return [];
       }),
     } as unknown as MediaStream;
@@ -181,8 +245,11 @@ describe('MeetingPrepSurface', () => {
       );
     };
 
-    renderSurface({requestPreviewStream});
+    const {fireAndForgetInvoker} = renderSurface({requestPreviewStream});
     fireEvent.click(screen.getByRole('button', {name: 'preferencesAVCamera'}));
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
 
     const video = await waitFor(() => {
       const element = document.querySelector('video');
@@ -200,7 +267,7 @@ describe('MeetingPrepSurface', () => {
 
   it('shows the loading indicator again after toggling the camera off and on', async () => {
     const previewStream = {
-      getVideoTracks: jest.fn(() => {
+      getVideoTracks: vi.fn(() => {
         return [];
       }),
     } as unknown as MediaStream;
@@ -215,9 +282,12 @@ describe('MeetingPrepSurface', () => {
       );
     };
 
-    renderSurface({requestPreviewStream});
+    const {fireAndForgetInvoker} = renderSurface({requestPreviewStream});
     const cameraButton = screen.getByRole('button', {name: 'preferencesAVCamera'});
     fireEvent.click(cameraButton);
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
 
     const video = await waitFor(() => {
       const element = document.querySelector('video');
@@ -231,6 +301,9 @@ describe('MeetingPrepSurface', () => {
 
     fireEvent.click(cameraButton);
     fireEvent.click(cameraButton);
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
 
     expect(document.querySelector('[data-uie-name="background-effect-initializing"]')).toBeInTheDocument();
   });
@@ -248,21 +321,27 @@ describe('MeetingPrepSurface', () => {
           )
         : pendingPreview(request);
     };
-    const {onJoin} = renderSurface({requestPreviewStream});
+    const {fireAndForgetInvoker, onJoin} = renderSurface({requestPreviewStream});
 
     fireEvent.click(screen.getByRole('button', {name: 'preferencesAVCamera'}));
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
 
     await waitFor(() => {
       expect(screen.getByRole('button', {name: 'preferencesAVCamera'})).toHaveAttribute('aria-pressed', 'false');
     });
     expect(document.querySelector('[data-uie-name="background-effect-initializing"]')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', {name: 'callJoin'}));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', {name: 'callJoin'}));
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
     expect(onJoin).toHaveBeenCalledWith({cameraEnabled: false, microphoneEnabled: false});
   });
 
   it('reports a microphone permission failure after enabling the microphone', async () => {
-    const onPermissionDenied = jest.fn();
+    const onPermissionDenied = vi.fn();
     const requestPreviewStream: RequestMeetingPrepPreview = request => {
       return request.mediaKind === meetingPrepMediaKinds.audio
         ? task.tryOrElse(
@@ -276,8 +355,11 @@ describe('MeetingPrepSurface', () => {
         : pendingPreview(request);
     };
 
-    renderSurface({onPermissionDenied, requestPreviewStream});
+    const {fireAndForgetInvoker} = renderSurface({onPermissionDenied, requestPreviewStream});
     fireEvent.click(screen.getByRole('button', {name: 'preferencesAVMicrophone'}));
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
 
     await waitFor(() => {
       expect(onPermissionDenied).toHaveBeenCalledWith(meetingPrepDeviceKinds.microphone);
@@ -290,14 +372,14 @@ describe('MeetingPrepSurface', () => {
     let finishJoin: () => void = () => {
       return undefined;
     };
-    const onJoin = jest.fn(() => {
+    const onJoin = vi.fn(() => {
       return new Promise<void>(resolve => {
         finishJoin = () => {
           return resolve();
         };
       });
     });
-    renderSurface({onJoin});
+    const {fireAndForgetInvoker} = renderSurface({onJoin});
 
     const joinButton = screen.getByRole('button', {name: 'callJoin'});
     fireEvent.click(joinButton);
@@ -308,7 +390,7 @@ describe('MeetingPrepSurface', () => {
 
     await act(async () => {
       finishJoin();
-      await Promise.resolve();
+      await fireAndForgetInvoker.waitUntilAllSettled();
     });
 
     expect(joinButton).toBeEnabled();
@@ -317,7 +399,7 @@ describe('MeetingPrepSurface', () => {
   it('writes the chosen microphone to the shared device store', () => {
     renderSurface();
 
-    fireEvent.click(screen.getByRole('button', {name: 'videoCallOverlayOpenMicrophoneAndSpeakerOptions'}));
+    fireEvent.click(screen.getByRole('button', {name: /meetings\.prep\.deviceMicrophone/}));
     fireEvent.click(screen.getByRole('option', {name: 'Mic 2'}));
 
     expect(mediaDevicesStore.getState().audio.input.activeId).toBe('mic-2');
@@ -326,10 +408,10 @@ describe('MeetingPrepSurface', () => {
   it('closes the device list when the pointer goes outside it', () => {
     renderSurface();
 
-    fireEvent.click(screen.getByRole('button', {name: 'videoCallOverlayOpenMicrophoneAndSpeakerOptions'}));
+    fireEvent.click(screen.getByRole('button', {name: /meetings\.prep\.deviceMicrophone/}));
     expect(screen.getByRole('option', {name: 'Mic 2'})).toBeInTheDocument();
 
-    fireEvent.pointerDown(screen.getByRole('heading', {name: 'Design review'}));
+    fireEvent.mouseDown(screen.getByRole('heading', {name: 'Design review'}));
 
     expect(screen.queryByRole('option', {name: 'Mic 2'})).not.toBeInTheDocument();
   });
@@ -337,7 +419,7 @@ describe('MeetingPrepSurface', () => {
   it('closes the microphone device list without closing the prep screen on Escape', () => {
     renderSurface();
 
-    fireEvent.click(screen.getByRole('button', {name: 'videoCallOverlayOpenMicrophoneAndSpeakerOptions'}));
+    fireEvent.click(screen.getByRole('button', {name: /meetings\.prep\.deviceMicrophone/}));
     fireEvent.keyDown(screen.getByRole('option', {name: 'Mic 1'}), {key: 'Escape'});
 
     expect(screen.getByRole('heading', {name: 'Design review'})).toBeInTheDocument();
@@ -347,18 +429,33 @@ describe('MeetingPrepSurface', () => {
   it('closes the camera device list without closing the prep screen on Escape', () => {
     renderSurface();
 
-    fireEvent.click(screen.getByRole('button', {name: 'videoCallMenuMoreCameraSettings'}));
+    fireEvent.click(screen.getByRole('button', {name: /meetings\.prep\.deviceCamera/}));
     fireEvent.keyDown(screen.getByRole('option', {name: 'Camera 1'}), {key: 'Escape'});
 
     expect(screen.getByRole('heading', {name: 'Design review'})).toBeInTheDocument();
     expect(screen.queryByRole('option', {name: 'Camera 1'})).not.toBeInTheDocument();
   });
 
-  it('keeps only one device list open and removes the preview when the camera is off', () => {
-    renderSurface();
+  it('keeps only one device list open and removes the preview when the camera is off', async () => {
+    const previewStream = {
+      getVideoTracks: vi.fn(() => {
+        return [];
+      }),
+    } as unknown as MediaStream;
+    function requestPreviewStream(): ReturnType<RequestMeetingPrepPreview> {
+      return task.tryOrElse(
+        () => {
+          return meetingPrepPreviewErrors.requestFailed;
+        },
+        () => {
+          return Promise.resolve(previewStream);
+        },
+      );
+    }
+    const {fireAndForgetInvoker} = renderSurface({requestPreviewStream});
 
-    fireEvent.click(screen.getByRole('button', {name: 'videoCallOverlayOpenMicrophoneAndSpeakerOptions'}));
-    fireEvent.click(screen.getByRole('button', {name: 'videoCallMenuMoreCameraSettings'}));
+    fireEvent.click(screen.getByRole('button', {name: /meetings\.prep\.deviceMicrophone/}));
+    fireEvent.click(screen.getByRole('button', {name: /meetings\.prep\.deviceCamera/}));
 
     expect(screen.queryByRole('option', {name: 'Mic 2'})).not.toBeInTheDocument();
     expect(screen.getByRole('option', {name: 'Camera 1'})).toBeInTheDocument();
@@ -367,5 +464,8 @@ describe('MeetingPrepSurface', () => {
     fireEvent.click(screen.getByRole('button', {name: 'preferencesAVCamera'}));
 
     expect(screen.getByText('Ada')).toBeInTheDocument();
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
   });
 });

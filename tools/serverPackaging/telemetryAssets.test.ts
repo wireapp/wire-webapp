@@ -18,16 +18,18 @@
  */
 
 import {execFileSync} from 'node:child_process';
-import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
-
-import type {TelemetryAssetFunctions} from './telemetryAssets.ts';
-
-const {copyTelemetryAsset}: TelemetryAssetFunctions = require('./telemetryAssets.ts');
+import {pathToFileURL} from 'node:url';
+import {describe, expect, it} from 'vitest';
 
 const workspaceDirectory = path.resolve(__dirname, '../..');
-const upstreamSdkPath = require.resolve('countly-sdk-web/lib/countly.min.js');
+const nativeCompilerPath = path.join(workspaceDirectory, 'node_modules/@typescript/native-compiler/bin/tsc');
+const upstreamSdkPath = path.join(workspaceDirectory, 'node_modules/countly-sdk-web/lib/countly.min.js');
+const telemetryModuleUrl = pathToFileURL(
+  path.join(workspaceDirectory, 'tools/serverPackaging/telemetryAssets.mts'),
+).href;
 
 describe('standalone telemetry SDK', () => {
   it('loads the original SDK into window without initializing it', () => {
@@ -62,7 +64,15 @@ describe('standalone telemetry SDK', () => {
       const deployedEmbedPath = path.join(serverOutputDirectory, 'libs/wire/telemetry/embed.js');
 
       for (const buildNumber of [1, 2]) {
-        copyTelemetryAsset(serverOutputDirectory);
+        execFileSync(
+          process.execPath,
+          [
+            '--input-type=module',
+            '--eval',
+            `import {copyTelemetryAsset} from ${JSON.stringify(telemetryModuleUrl)}; copyTelemetryAsset(${JSON.stringify(serverOutputDirectory)});`,
+          ],
+          {cwd: tmpdir(), timeout: 30_000},
+        );
 
         const actualEmbed = readFileSync(deployedEmbedPath);
         expect({buildNumber, matchesUpstream: actualEmbed.equals(expectedEmbed)}).toEqual({
@@ -76,14 +86,41 @@ describe('standalone telemetry SDK', () => {
     }
   });
 
+  it('copies server assets from the script location when invoked outside the repository', () => {
+    const serverOutputDirectory = mkdtempSync(path.join(tmpdir(), 'server-native-esm-assets-'));
+    const assetCopyScriptPath = path.join(workspaceDirectory, 'apps/server/bin/copyServerAssets.mts');
+
+    try {
+      execFileSync(process.execPath, [assetCopyScriptPath, '--bundle'], {
+        cwd: tmpdir(),
+        env: {...process.env, WIRE_WEBAPP_SERVER_OUTPUT_PATH: serverOutputDirectory},
+        timeout: 30_000,
+      });
+
+      const actualCopiedResources = ['.ebextensions', 'robots', 'templates', 'certificate'].map(resourceName => {
+        return existsSync(path.join(serverOutputDirectory, resourceName));
+      });
+      const actualHasGeoIpDatabase = existsSync(path.join(serverOutputDirectory, 'dbs/GeoLite2-Country.mmdb'));
+      const actualHasTelemetryEmbed = existsSync(path.join(serverOutputDirectory, 'libs/wire/telemetry/embed.js'));
+
+      expect(actualCopiedResources.every(Boolean)).toBe(true);
+      expect(actualHasGeoIpDatabase).toBe(true);
+      expect(actualHasTelemetryEmbed).toBe(true);
+    } finally {
+      rmSync(serverOutputDirectory, {recursive: true, force: true});
+    }
+  });
+
   it('preserves event and consent types for source consumers', () => {
     const consumerDirectory = mkdtempSync(path.join(tmpdir(), 'telemetry-type-consumer-'));
     const telemetrySourcePath = path.join(workspaceDirectory, 'apps/webapp/src/script/telemetry/telemetry.ts');
+    const countlySourcePath = path.join(workspaceDirectory, 'apps/webapp/src/script/telemetry/countly.ts');
     try {
       writeFileSync(
         path.join(consumerDirectory, 'consumer.ts'),
         `
-        import {initialize, trackEvent, type TelemetryEvent, type TelemetryConsentFeatures} from ${JSON.stringify(telemetrySourcePath)};
+        import {initialize, trackEvent, type TelemetryEvent} from ${JSON.stringify(telemetrySourcePath)};
+        import type {CountlyConsentFeatures as TelemetryConsentFeatures} from ${JSON.stringify(countlySourcePath)};
         const event: TelemetryEvent<number> = {name: 'example', segmentation: {duration: 1}};
         const consent: TelemetryConsentFeatures = 'sessions';
         initialize({appVersion: 'test', provider: {apiKey: 'test', serverUrl: 'https://example.test'}});
@@ -112,7 +149,7 @@ describe('standalone telemetry SDK', () => {
           include: ['consumer.ts'],
         }),
       );
-      execFileSync(process.execPath, [require.resolve('typescript/lib/tsc.js'), '--project', consumerDirectory], {
+      execFileSync(process.execPath, [nativeCompilerPath, '--project', consumerDirectory], {
         cwd: workspaceDirectory,
         timeout: 30_000,
       });

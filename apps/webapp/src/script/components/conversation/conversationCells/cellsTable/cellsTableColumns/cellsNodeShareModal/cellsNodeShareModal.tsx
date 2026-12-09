@@ -25,12 +25,6 @@ import {isUndefined} from '@sindresorhus/is';
 import {
   inputStyles,
   inputWrapperStyles,
-  passwordContentStyles,
-  passwordInputRowStyles,
-  passwordInputLabelStyles,
-  passwordInputStyles,
-  passwordActionButtonStyles,
-  passwordCopyButtonStyles,
   labelStyles,
   loaderWrapperStyles,
   dividerStyles,
@@ -49,10 +43,18 @@ import type {RootContextValue} from '../../../../../../page/rootProvider';
 import {CellsRepository} from '../../../../../../repositories/cells/cellsRepository';
 import {createUuid} from '../../../../../../util/uuid';
 import {CellsShareModalContent} from '../../../../../cells/shareModal/cellsShareModalContent';
+import {
+  passwordContentStyles,
+  passwordInputRowStyles,
+  passwordInputLabelStyles,
+  passwordInputStyles,
+  passwordActionButtonStyles,
+  passwordCopyButtonStyles,
+} from '../../../../../cells/shareModal/cellsSharePasswordStyles';
 import {serializeShareModalInput} from '../../../../../cells/shareModal/shareModalSerializer';
 import {useCellExpirationToggle} from '../../../../../cells/shareModal/useCellExpirationToggle';
 import {useCellPasswordToggle} from '../../../../../cells/shareModal/useCellPasswordToggle';
-import {PrimaryModal} from '../../../../../Modals/PrimaryModal';
+import {PrimaryModal} from '../../../../../modals/primaryModal';
 import {useCellsStore} from '../../../common/useCellsStore/useCellsStore';
 
 interface ShareModalParams {

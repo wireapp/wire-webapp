@@ -17,38 +17,36 @@
  *
  */
 import {fireEvent, render, screen, type RenderResult} from '@testing-library/react';
+import {afterAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
+import {getCssDeclarationForTest} from '../../../util/test/getCssDeclarationForTest';
 import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
 import {container} from 'tsyringe';
 
 import en from '../../../../i18n/en-US.json';
-import {User} from '../../../repositories/entity/User';
+import {User} from '../../../repositories/entity/user/user';
 import {UserState} from '../../../repositories/user/userState';
+import '../../../../../test/runnerFixtures/meetingNotificationCard.mocks';
 import {useMeetingPrepModal} from '../meetingPrep/useMeetingPrepModal';
-import {useJoinMeetingCall} from '../useJoinMeetingCall';
+import * as joinMeetingCallModule from '../useJoinMeetingCall';
 import {MeetingNotificationCard} from './meetingNotificationCard';
 import {type MeetingNotification, MeetingNotificationKind} from '../meetingNotificationStore/meetingNotificationStore';
 import {formatLocale} from '../../../util/timeUtil';
-import {setStrings, translate, type Translate} from '../../../util/localizerUtil';
-import type {Substitutions, TranslationKey} from '../../../util/localizerUtil/translationTypes';
+import {setStrings, translate} from '../../../util/localizerUtil/translate';
+import type {Substitutions, TranslationKey, Translate} from '../../../util/localizerUtil/translationTypes';
 import type {ReactElement} from 'react';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
-import type {MainViewModel} from '../../../view_model/MainViewModel';
-
-jest.mock('../useJoinMeetingCall', () => {
-  return {
-    useJoinMeetingCall: jest.fn(),
-  };
-});
+import type {MainViewModel} from '../../../viewModel/mainViewModel';
 
 const qualifiedId: QualifiedId = {id: 'meeting-id', domain: 'example.com'};
 const qualifiedConversationId: QualifiedId = {id: 'conversation-id', domain: 'example.com'};
 const qualifiedCreator: QualifiedId = {id: 'creator-id', domain: 'example.com'};
 const meetingStartTime = '2026-06-01T09:00:00.000Z';
 const ongoingMeetingStartTime = '2026-06-01T09:50:00.000Z';
+const mockUseJoinMeetingCall = vi.spyOn(joinMeetingCallModule, 'useJoinMeetingCall');
 const specialCharacterName = `Eldon Bauch ±§!@#{}[]:"|;'\\<>?,./$%^&*()`;
 const renderedTranslations: Partial<Record<TranslationKey, (substitutions?: Substitutions) => string>> = {
   'meetings.notifications.title': substitutions => {
@@ -70,7 +68,7 @@ const translateForNotificationTest: Translate = (key, substitutions) => {
 };
 const mainViewModel = {
   content: {repositories: {conversation: {}, calling: {}}},
-  calling: {callActions: {answer: jest.fn(), startAudio: jest.fn()}},
+  calling: {callActions: {answer: vi.fn(), startAudio: vi.fn()}},
 } as unknown as MainViewModel;
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForNotificationTest, mainViewModel}),
@@ -81,10 +79,16 @@ const renderCard = (card: ReactElement): RenderResult => {
 };
 
 describe('MeetingNotificationCard', () => {
+  afterAll(() => {
+    mockUseJoinMeetingCall.mockRestore();
+  });
+
   beforeEach(() => {
+    vi.clearAllMocks();
     window.history.replaceState(null, '', '#/');
-    jest.mocked(useJoinMeetingCall).mockReturnValue({
-      joinMeeting: jest.fn(),
+    mockUseJoinMeetingCall.mockClear();
+    mockUseJoinMeetingCall.mockReturnValue({
+      joinMeeting: vi.fn(),
       isJoinDisabled: false,
       isCallActive: false,
       isCallConnecting: false,
@@ -141,7 +145,7 @@ describe('MeetingNotificationCard', () => {
   ] satisfies readonly MeetingNotification[];
 
   it.each(notifications)('renders the $kind variant', notification => {
-    renderCard(<MeetingNotificationCard {...notification} onDismiss={jest.fn()} />);
+    renderCard(<MeetingNotificationCard {...notification} onDismiss={vi.fn()} />);
 
     const card = screen.getByRole('listitem');
     expect(card).toHaveTextContent('meeting Title');
@@ -171,9 +175,8 @@ describe('MeetingNotificationCard', () => {
     if (notification.kind === MeetingNotificationKind.ONGOING) {
       expect(card).toHaveTextContent('By creator-id');
       expect(card).toHaveTextContent(`Started at ${formatLocale(ongoingMeetingStartTime, 'p')}`);
-      expect(screen.getByText(`Started at ${formatLocale(ongoingMeetingStartTime, 'p')}`)).toHaveStyle({
-        color: 'var(--accent-color)',
-      });
+      const startTime = screen.getByText(`Started at ${formatLocale(ongoingMeetingStartTime, 'p')}`);
+      expect(getCssDeclarationForTest({element: startTime, property: 'color'})).toBe('var(--accent-color)');
     }
 
     if (notification.kind === MeetingNotificationKind.REMINDER) {
@@ -197,7 +200,7 @@ describe('MeetingNotificationCard', () => {
       <MeetingNotificationCard
         {...notification}
         qualifiedCreator={{id: '', domain: 'empty-organizer-domain'}}
-        onDismiss={jest.fn()}
+        onDismiss={vi.fn()}
       />,
     );
 
@@ -214,18 +217,17 @@ describe('MeetingNotificationCard', () => {
         qualifiedConversationId={qualifiedConversationId}
         qualifiedCreator={qualifiedCreator}
         meetingStartTime={ongoingMeetingStartTime}
-        onDismiss={jest.fn()}
+        onDismiss={vi.fn()}
       />,
     );
-    expect(screen.getByText(`Started at ${formatLocale(ongoingMeetingStartTime, 'p')}`)).toHaveStyle({
-      color: 'var(--accent-color)',
-    });
+    const startTime = screen.getByText(`Started at ${formatLocale(ongoingMeetingStartTime, 'p')}`);
+    expect(getCssDeclarationForTest({element: startTime, property: 'color'})).toBe('var(--accent-color)');
   });
 
   it('opens the prep modal when Join is clicked', () => {
-    const joinMeeting = jest.fn();
-    const onDismiss = jest.fn();
-    jest.mocked(useJoinMeetingCall).mockReturnValue({
+    const joinMeeting = vi.fn();
+    const onDismiss = vi.fn();
+    mockUseJoinMeetingCall.mockReturnValue({
       joinMeeting,
       isJoinDisabled: false,
       isCallActive: false,
@@ -248,16 +250,16 @@ describe('MeetingNotificationCard', () => {
 
     fireEvent.click(screen.getByRole('button', {name: 'callJoin'}));
 
-    expect(useJoinMeetingCall).toHaveBeenCalledWith(qualifiedConversationId);
+    expect(mockUseJoinMeetingCall).toHaveBeenCalledWith(qualifiedConversationId);
     expect(joinMeeting).not.toHaveBeenCalled();
     expect(useMeetingPrepModal.getState().session.unwrapOr({meetingTitle: ''}).meetingTitle).toBe('Meeting Title');
     expect(onDismiss).not.toHaveBeenCalled();
   });
 
   it('uses the panel-closing callback once the call is active', () => {
-    const onCallJoined = jest.fn();
-    jest.mocked(useJoinMeetingCall).mockReturnValue({
-      joinMeeting: jest.fn(),
+    const onCallJoined = vi.fn();
+    mockUseJoinMeetingCall.mockReturnValue({
+      joinMeeting: vi.fn(),
       isJoinDisabled: true,
       isCallActive: true,
       isCallConnecting: false,
@@ -273,7 +275,7 @@ describe('MeetingNotificationCard', () => {
         qualifiedConversationId={qualifiedConversationId}
         qualifiedCreator={qualifiedCreator}
         meetingStartTime={ongoingMeetingStartTime}
-        onDismiss={jest.fn()}
+        onDismiss={vi.fn()}
         onCallJoined={onCallJoined}
       />,
     );
@@ -282,7 +284,7 @@ describe('MeetingNotificationCard', () => {
   });
 
   it('omits View for canceled cards and dismisses every variant', () => {
-    const onDismiss = jest.fn();
+    const onDismiss = vi.fn();
     const {rerender} = renderCard(
       <MeetingNotificationCard
         id="notification-cancelled"
@@ -329,7 +331,7 @@ describe('MeetingNotificationCard', () => {
         qualifiedConversationId={qualifiedConversationId}
         qualifiedCreator={qualifiedCreator}
         meetingStartTime={meetingStartTime}
-        onDismiss={jest.fn()}
+        onDismiss={vi.fn()}
       />,
     );
 
@@ -352,7 +354,7 @@ describe('MeetingNotificationCard', () => {
           qualifiedConversationId={qualifiedConversationId}
           qualifiedCreator={qualifiedCreator}
           meetingStartTime={meetingStartTime}
-          onDismiss={jest.fn()}
+          onDismiss={vi.fn()}
         />
       </ThemeProvider>,
       {wrapper: productionTranslateWrapper},
@@ -382,7 +384,7 @@ describe('MeetingNotificationCard', () => {
             qualifiedConversationId={qualifiedConversationId}
             qualifiedCreator={qualifiedCreator}
             meetingStartTime={meetingStartTime}
-            onDismiss={jest.fn()}
+            onDismiss={vi.fn()}
           />
         </ThemeProvider>,
         {wrapper: createRootProviderWrapperForTest(createRootContextValueForTest({translate}))},

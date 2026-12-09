@@ -26,6 +26,7 @@ import {join} from 'node:path';
 
 import {isArray, isPlainObject, isString} from '@sindresorhus/is';
 import {load} from 'js-yaml';
+import {describe, expect, it} from 'vitest';
 
 const browserEntryPaths = [
   'app.js',
@@ -110,6 +111,7 @@ describe('browser deployment ZIP verification', () => {
       throw new Error('CI workflow must define production build and package jobs');
     }
     expect(JSON.stringify(rspackJob)).not.toMatch(/apt-get|unzip|verifyBrowserArchive/);
+    expect(packageJob.needs).toBeUndefined();
     expect(packageJob.if).toBeUndefined();
     const packageCommands = packageJob.steps
       .flatMap(step => {

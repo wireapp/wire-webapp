@@ -17,7 +17,7 @@
  *
  */
 
-import {isPromise} from '@sindresorhus/is';
+import {isEmptyString, isPromise} from '@sindresorhus/is';
 import type {ErrorEvent} from 'partysocket/ws';
 import {Maybe} from 'true-myth';
 
@@ -32,18 +32,21 @@ import {
   WEBSOCKET_STATE,
 } from './reconnectingWebsocket';
 
-import {StringUtil} from '../../commons/util';
-import {getLogger, type Logger} from '../../logger/getLogger';
-import {AuthAPI, InvalidTokenError, MissingCookieAndTokenError, MissingCookieError} from '../auth/';
+import {getSafeErrorDetails} from '../../commons/util/stringUtil';
+import {getLogger} from '../../logger/getLogger';
+import type {Logger} from '../../logger/logger';
+import {AuthAPI} from '../auth/authApi';
+import {InvalidTokenError, MissingCookieAndTokenError, MissingCookieError} from '../auth/authenticationError';
 import {MINIMUM_API_VERSION} from '../config';
-import {HttpClient, NetworkError} from '../http/';
-import {Notification} from '../notification';
+import {HttpClient} from '../http/httpClient';
+import {NetworkError} from '../http/networkError';
 import {
   ConsumableNotification,
   ConsumableNotificationEvent,
   ConsumableNotificationSchema,
   ConsumableNotificationSynchronization,
 } from '../notification/consumableNotification';
+import type {Notification} from '../notification/notification';
 import type {WebSocketPlatform} from '../platform';
 
 enum TOPIC {
@@ -85,7 +88,10 @@ export class WebSocketClient extends EventEmitter {
   public client: HttpClient;
   private isSocketLocked: boolean;
   private bufferedMessages: string[];
-  private abortHandler?: AbortController;
+  private abortHandler: Maybe<AbortController> = Maybe.nothing();
+  private connectionRequest: Maybe<{readonly onConnect: Maybe<OnConnect>}> = Maybe.nothing();
+  private openConnectionContext: Maybe<WebSocketReconnectContext> = Maybe.nothing();
+  private warnedAboutMissingConsumer = false;
   private versionPrefix = '';
 
   public static readonly TOPIC = TOPIC;
@@ -126,20 +132,55 @@ export class WebSocketClient extends EventEmitter {
     }
   }
 
-  private readonly onMessage = (data: string): void => {
-    if (!Boolean(data)) {
+  private readonly onMessage = (message: string): void => {
+    if (isEmptyString(message)) {
       this.logger.warn('Received empty message from WebSocket');
       return;
     }
 
-    if (this.isLocked()) {
-      this.bufferedMessages.push(data);
-    } else {
-      const notification = this.useLegacySocket
-        ? JSON.parse(data)
-        : ConsumableNotificationSchema.parse(JSON.parse(data));
-      this.emit(WebSocketClient.TOPIC.ON_MESSAGE, notification);
+    const notificationListenerCount = this.listenerCount(TOPIC.ON_MESSAGE);
+    if (notificationListenerCount === 0) {
+      if (!this.warnedAboutMissingConsumer) {
+        this.warnedAboutMissingConsumer = true;
+        this.logger.warn('WebSocket application frame has no notification consumer', {
+          subsystem: 'websocket-lifecycle',
+          event: 'notification-consumer-missing',
+          ...this.openConnectionContext.unwrapOr({}),
+          locked: this.isLocked(),
+        });
+      }
     }
+
+    if (this.isLocked()) {
+      this.bufferedMessages.push(message);
+      return;
+    }
+    const shouldSkipDispatch = notificationListenerCount === 0;
+    if (shouldSkipDispatch) {
+      return;
+    }
+
+    let notification: Notification | ConsumableNotification;
+    try {
+      notification = this.useLegacySocket
+        ? JSON.parse(message)
+        : ConsumableNotificationSchema.parse(JSON.parse(message));
+    } catch (error: unknown) {
+      this.logger.warn('Could not parse WebSocket notification', {
+        subsystem: 'websocket-lifecycle',
+        event: 'notification-parse-failed',
+        ...this.openConnectionContext.unwrapOr({}),
+        errorName: getSafeErrorDetails(error).errorName,
+      });
+      throw error;
+    }
+    this.logger.debug('Dispatching WebSocket notification', {
+      subsystem: 'websocket-lifecycle',
+      event: 'notification-dispatch',
+      ...this.openConnectionContext.unwrapOr({}),
+      notificationListenerCount,
+    });
+    this.emit(TOPIC.ON_MESSAGE, notification);
   };
 
   private readonly onError = async (error: ErrorEvent, reconnectContext: WebSocketReconnectContext): Promise<void> => {
@@ -148,16 +189,38 @@ export class WebSocketClient extends EventEmitter {
     try {
       await this.refreshAccessToken();
     } catch (refreshError: unknown) {
-      const {errorMessage, errorName} = StringUtil.getSafeErrorDetails(refreshError);
-      this.logger.warn(
-        `[WebSocketLifecycle] event=token-refresh-failure source=socket-error attemptId=${reconnectContext.attemptId} wrapperGeneration=${reconnectContext.wrapperGeneration} fatal=${this.isInvalidSessionError(refreshError)} errorName=${errorName} errorMessage=${errorMessage}`,
-      );
+      const {errorMessage, errorName} = getSafeErrorDetails(refreshError);
+      this.logger.warn('WebSocket access token refresh failed', {
+        subsystem: 'websocket-lifecycle',
+        event: 'token-refresh-failure',
+        source: 'socket-error',
+        attemptId: reconnectContext.attemptId,
+        wrapperGeneration: reconnectContext.wrapperGeneration,
+        fatal: this.isInvalidSessionError(refreshError),
+        errorName,
+        errorMessage,
+      });
     }
   };
 
-  private readonly onReconnect = async (reconnectContext: WebSocketReconnectContext): Promise<string> => {
-    await this.waitForValidAccessTokenBeforeReconnect(reconnectContext);
+  private readonly onReconnect = async (
+    reconnectContext: WebSocketReconnectContext,
+    isCurrentAttempt: () => boolean = () => {
+      return true;
+    },
+  ): Promise<string> => {
+    function assertCurrentAttempt(): void {
+      const attemptIsObsolete = !isCurrentAttempt();
+      if (attemptIsObsolete) {
+        throw new DOMException('WebSocket attempt was cancelled', 'AbortError');
+      }
+    }
+
+    assertCurrentAttempt();
+    await this.waitForValidAccessTokenBeforeReconnect(reconnectContext, assertCurrentAttempt);
+    assertCurrentAttempt();
     await this.verifyAuthenticatedSessionBeforeReconnect(reconnectContext);
+    assertCurrentAttempt();
 
     return this.buildWebSocketUrl(reconnectContext);
   };
@@ -167,14 +230,22 @@ export class WebSocketClient extends EventEmitter {
   };
 
   private readonly onClose = (): void => {
-    this.abortHandler?.abort();
+    this.abortOpenConnection();
+    this.openConnectionContext = Maybe.nothing();
     this.bufferedMessages = [];
+    this.isSocketLocked = false;
     this.onStateChange(this.socket.getState());
   };
 
   private readonly onLongRunningRetry = (retryDetails: LongRunningRetryDetails): void => {
     this.emit(WebSocketClient.TOPIC.ON_LONG_RUNNING_RETRY, retryDetails);
   };
+
+  private abortOpenConnection(): void {
+    if (this.abortHandler.isJust) {
+      this.abortHandler.value.abort();
+    }
+  }
 
   /**
    * Attaches all listeners to the websocket and establishes the connection.
@@ -190,16 +261,41 @@ export class WebSocketClient extends EventEmitter {
    */
   public connect(clientId?: string, onConnect?: OnConnect): WebSocketClient {
     this.clientId = clientId;
+    const connectionRequest = Maybe.just({onConnect: Maybe.of(onConnect)});
+    this.connectionRequest = connectionRequest;
+    this.abortOpenConnection();
 
     this.onStateChange(WEBSOCKET_STATE.CONNECTING);
+    const requestWasReplaced = this.connectionRequest !== connectionRequest;
+    if (requestWasReplaced) {
+      return this;
+    }
     this.socket.setOnMessage(this.onMessage);
     this.socket.setOnError(this.onError);
     this.socket.setOnLongRunningRetry(this.onLongRunningRetry);
     this.socket.setOnOpen((_event, reconnectContext) => {
+      this.warnedAboutMissingConsumer = false;
+      this.abortOpenConnection();
+      const abortController = new AbortController();
+      this.abortHandler = Maybe.just(abortController);
+      // A replaced wrapper can close after the new wrapper is already active.
+      if (this.openConnectionContext.isJust) {
+        this.bufferedMessages = [];
+        this.isSocketLocked = false;
+        this.onStateChange(WEBSOCKET_STATE.CLOSED);
+      }
+      if (abortController.signal.aborted) {
+        return;
+      }
+      this.openConnectionContext = Maybe.just(reconnectContext);
       this.onOpen();
-      if (onConnect !== undefined) {
-        this.abortHandler = new AbortController();
-        void onConnect(this.abortHandler, reconnectContext);
+      if (!abortController.signal.aborted) {
+        const connect = this.connectionRequest.andThen(request => {
+          return request.onConnect;
+        });
+        if (connect.isJust) {
+          connect.value(abortController, reconnectContext);
+        }
       }
     });
     this.socket.setOnClose(this.onClose);
@@ -218,72 +314,125 @@ export class WebSocketClient extends EventEmitter {
     return this.accessTokenRefreshPromise;
   }
 
-  private async waitForValidAccessTokenBeforeReconnect(reconnectContext: WebSocketReconnectContext): Promise<void> {
+  private async waitForValidAccessTokenBeforeReconnect(
+    reconnectContext: WebSocketReconnectContext,
+    assertCurrentAttempt: () => void,
+  ): Promise<void> {
     let retryCount = 0;
     const tokenValidationStartTimestampInMilliseconds = this.wallClock.currentTimestampInMilliseconds;
     const tokenIsValid = this.client.hasValidAccessToken();
-    this.logger.debug(
-      `[WebSocketLifecycle] event=token-validation-start attemptId=${reconnectContext.attemptId} wrapperGeneration=${reconnectContext.wrapperGeneration} tokenValid=${tokenIsValid} refreshInFlight=${isPromise(this.accessTokenRefreshPromise)}`,
-    );
+    this.logger.debug('Validating access token before WebSocket reconnect', {
+      subsystem: 'websocket-lifecycle',
+      event: 'token-validation-start',
+      attemptId: reconnectContext.attemptId,
+      wrapperGeneration: reconnectContext.wrapperGeneration,
+      tokenValid: tokenIsValid,
+      refreshInFlight: isPromise(this.accessTokenRefreshPromise),
+    });
 
     if (tokenIsValid) {
-      this.logger.info(
-        `[WebSocketLifecycle] event=token-validation-success attemptId=${reconnectContext.attemptId} wrapperGeneration=${reconnectContext.wrapperGeneration} refreshed=false durationMs=0`,
-      );
+      this.logger.info('Access token is valid for WebSocket reconnect', {
+        subsystem: 'websocket-lifecycle',
+        event: 'token-validation-success',
+        attemptId: reconnectContext.attemptId,
+        wrapperGeneration: reconnectContext.wrapperGeneration,
+        refreshed: false,
+        durationMs: 0,
+      });
       return;
     }
 
     while (true) {
+      assertCurrentAttempt();
       const refreshStartTimestampInMilliseconds = this.wallClock.currentTimestampInMilliseconds;
-      this.logger.debug(
-        `[WebSocketLifecycle] event=token-refresh-start attemptId=${reconnectContext.attemptId} wrapperGeneration=${reconnectContext.wrapperGeneration} retry=${retryCount}`,
-      );
+      this.logger.debug('Refreshing access token before WebSocket reconnect', {
+        subsystem: 'websocket-lifecycle',
+        event: 'token-refresh-start',
+        attemptId: reconnectContext.attemptId,
+        wrapperGeneration: reconnectContext.wrapperGeneration,
+        retry: retryCount,
+      });
 
       try {
         await this.refreshAccessToken();
       } catch (error: unknown) {
+        assertCurrentAttempt();
         if (this.isInvalidSessionError(error)) {
-          const {errorMessage, errorName} = StringUtil.getSafeErrorDetails(error);
-          this.logger.warn(
-            `[WebSocketLifecycle] event=token-refresh-failure attemptId=${reconnectContext.attemptId} wrapperGeneration=${reconnectContext.wrapperGeneration} fatal=true errorName=${errorName} errorMessage=${errorMessage}`,
-          );
+          const {errorMessage, errorName} = getSafeErrorDetails(error);
+          this.logger.warn('WebSocket access token refresh failed', {
+            subsystem: 'websocket-lifecycle',
+            event: 'token-refresh-failure',
+            attemptId: reconnectContext.attemptId,
+            wrapperGeneration: reconnectContext.wrapperGeneration,
+            fatal: true,
+            errorName,
+            errorMessage,
+          });
           throw error;
         }
 
         retryCount += 1;
         const nextRetryDelayInMilliseconds = this.getAccessTokenRefreshRetryDelayInMilliseconds(retryCount);
-        const {errorMessage, errorName} = StringUtil.getSafeErrorDetails(error);
-        this.logger.warn(
-          `[WebSocketLifecycle] event=token-refresh-retry attemptId=${reconnectContext.attemptId} wrapperGeneration=${reconnectContext.wrapperGeneration} retry=${retryCount} nextDelayMs=${nextRetryDelayInMilliseconds} errorName=${errorName} errorMessage=${errorMessage}`,
-        );
+        const {errorMessage, errorName} = getSafeErrorDetails(error);
+        this.logger.warn('Scheduling another access token refresh before WebSocket reconnect', {
+          subsystem: 'websocket-lifecycle',
+          event: 'token-refresh-retry',
+          attemptId: reconnectContext.attemptId,
+          wrapperGeneration: reconnectContext.wrapperGeneration,
+          retry: retryCount,
+          nextDelayMs: nextRetryDelayInMilliseconds,
+          errorName,
+          errorMessage,
+        });
         await this.waitForNextAccessTokenRefreshRetry(nextRetryDelayInMilliseconds);
         continue;
       }
 
       if (this.client.hasValidAccessToken()) {
-        this.logger.info(
-          `[WebSocketLifecycle] event=token-refresh-success attemptId=${reconnectContext.attemptId} wrapperGeneration=${reconnectContext.wrapperGeneration} retry=${retryCount} durationMs=${this.wallClock.currentTimestampInMilliseconds - refreshStartTimestampInMilliseconds}`,
-        );
-        this.logger.info(
-          `[WebSocketLifecycle] event=token-validation-success attemptId=${reconnectContext.attemptId} wrapperGeneration=${reconnectContext.wrapperGeneration} refreshed=true durationMs=${this.wallClock.currentTimestampInMilliseconds - tokenValidationStartTimestampInMilliseconds}`,
-        );
+        this.logger.info('Access token refreshed for WebSocket reconnect', {
+          subsystem: 'websocket-lifecycle',
+          event: 'token-refresh-success',
+          attemptId: reconnectContext.attemptId,
+          wrapperGeneration: reconnectContext.wrapperGeneration,
+          retry: retryCount,
+          durationMs: this.wallClock.currentTimestampInMilliseconds - refreshStartTimestampInMilliseconds,
+        });
+        this.logger.info('Access token is valid for WebSocket reconnect', {
+          subsystem: 'websocket-lifecycle',
+          event: 'token-validation-success',
+          attemptId: reconnectContext.attemptId,
+          wrapperGeneration: reconnectContext.wrapperGeneration,
+          refreshed: true,
+          durationMs: this.wallClock.currentTimestampInMilliseconds - tokenValidationStartTimestampInMilliseconds,
+        });
         return;
       }
 
       retryCount += 1;
       const nextRetryDelayInMilliseconds = this.getAccessTokenRefreshRetryDelayInMilliseconds(retryCount);
-      this.logger.warn(
-        `[WebSocketLifecycle] event=token-refresh-retry attemptId=${reconnectContext.attemptId} wrapperGeneration=${reconnectContext.wrapperGeneration} retry=${retryCount} nextDelayMs=${nextRetryDelayInMilliseconds} errorName=InvalidAccessTokenState errorMessage="Token remains invalid after refresh"`,
-      );
+      this.logger.warn('Scheduling another access token refresh before WebSocket reconnect', {
+        subsystem: 'websocket-lifecycle',
+        event: 'token-refresh-retry',
+        attemptId: reconnectContext.attemptId,
+        wrapperGeneration: reconnectContext.wrapperGeneration,
+        retry: retryCount,
+        nextDelayMs: nextRetryDelayInMilliseconds,
+        errorName: 'InvalidAccessTokenState',
+        errorMessage: 'Token remains invalid after refresh',
+      });
       await this.waitForNextAccessTokenRefreshRetry(nextRetryDelayInMilliseconds);
     }
   }
 
   private async verifyAuthenticatedSessionBeforeReconnect(reconnectContext: WebSocketReconnectContext): Promise<void> {
     const preflightStartTimestampInMilliseconds = this.wallClock.currentTimestampInMilliseconds;
-    this.logger.debug(
-      `[WebSocketLifecycle] event=auth-preflight-start attemptId=${reconnectContext.attemptId} wrapperGeneration=${reconnectContext.wrapperGeneration} endpoint=cookies`,
-    );
+    this.logger.debug('WebSocket authentication preflight started', {
+      subsystem: 'websocket-lifecycle',
+      event: 'auth-preflight-start',
+      attemptId: reconnectContext.attemptId,
+      wrapperGeneration: reconnectContext.wrapperGeneration,
+      endpoint: 'cookies',
+    });
 
     try {
       await this.client.sendRequest({
@@ -291,16 +440,26 @@ export class WebSocketClient extends EventEmitter {
         url: AuthAPI.URL.COOKIES,
       });
     } catch (error: unknown) {
-      const {errorMessage, errorName} = StringUtil.getSafeErrorDetails(error);
-      this.logger.warn(
-        `[WebSocketLifecycle] event=auth-preflight-failure attemptId=${reconnectContext.attemptId} wrapperGeneration=${reconnectContext.wrapperGeneration} durationMs=${this.wallClock.currentTimestampInMilliseconds - preflightStartTimestampInMilliseconds} errorName=${errorName} errorMessage=${errorMessage}`,
-      );
+      const {errorMessage, errorName} = getSafeErrorDetails(error);
+      this.logger.warn('WebSocket authentication preflight failed', {
+        subsystem: 'websocket-lifecycle',
+        event: 'auth-preflight-failure',
+        attemptId: reconnectContext.attemptId,
+        wrapperGeneration: reconnectContext.wrapperGeneration,
+        durationMs: this.wallClock.currentTimestampInMilliseconds - preflightStartTimestampInMilliseconds,
+        errorName,
+        errorMessage,
+      });
       throw error;
     }
 
-    this.logger.info(
-      `[WebSocketLifecycle] event=auth-preflight-success attemptId=${reconnectContext.attemptId} wrapperGeneration=${reconnectContext.wrapperGeneration} durationMs=${this.wallClock.currentTimestampInMilliseconds - preflightStartTimestampInMilliseconds}`,
-    );
+    this.logger.info('WebSocket authentication preflight passed', {
+      subsystem: 'websocket-lifecycle',
+      event: 'auth-preflight-success',
+      attemptId: reconnectContext.attemptId,
+      wrapperGeneration: reconnectContext.wrapperGeneration,
+      durationMs: this.wallClock.currentTimestampInMilliseconds - preflightStartTimestampInMilliseconds,
+    });
   }
 
   private isInvalidSessionError(error: unknown): boolean {
@@ -353,8 +512,16 @@ export class WebSocketClient extends EventEmitter {
   }
 
   public disconnect(reason?: string): void {
-    if (this.socket !== undefined) {
+    this.abortOpenConnection();
+    this.abortHandler = Maybe.nothing();
+    this.connectionRequest = Maybe.nothing();
+    this.openConnectionContext = Maybe.nothing();
+    this.bufferedMessages = [];
+    this.isSocketLocked = false;
+    try {
       this.socket.disconnect(reason);
+    } finally {
+      this.onStateChange(WEBSOCKET_STATE.CLOSED);
     }
   }
 
@@ -364,12 +531,25 @@ export class WebSocketClient extends EventEmitter {
    * connecting the websocket and the unlocking the websocket will be emitted.
    */
   public readonly unlock = (): void => {
-    this.logger.info(`Unlocking WebSocket - Emitting "${this.bufferedMessages.length}" unprocessed messages`);
+    const signal = this.abortHandler.map(controller => {
+      return controller.signal;
+    });
+    const bufferedMessages = this.bufferedMessages;
+    this.bufferedMessages = [];
+    this.logger.debug('WebSocket unlocked', {
+      subsystem: 'websocket-lifecycle',
+      event: 'socket-unlocked',
+      ...this.openConnectionContext.unwrapOr({}),
+      bufferedNotificationCount: bufferedMessages.length,
+    });
     this.isSocketLocked = false;
-    for (const bufferedMessage of this.bufferedMessages) {
+    for (const bufferedMessage of bufferedMessages) {
+      const socketClosed = signal.isJust && signal.value.aborted;
+      if (socketClosed) {
+        break;
+      }
       this.onMessage(bufferedMessage);
     }
-    this.bufferedMessages = [];
   };
 
   /**
@@ -379,8 +559,15 @@ export class WebSocketClient extends EventEmitter {
    * during fetching notifications from the notification stream.
    */
   public readonly lock = (): void => {
-    this.logger.info('Locking WebSocket');
+    if (this.isSocketLocked) {
+      return;
+    }
     this.isSocketLocked = true;
+    this.logger.debug('WebSocket locked', {
+      subsystem: 'websocket-lifecycle',
+      event: 'socket-locked',
+      ...this.openConnectionContext.unwrapOr({}),
+    });
   };
 
   public isLocked(): boolean {
@@ -427,13 +614,26 @@ export class WebSocketClient extends EventEmitter {
     const accessTokenPresent = accessToken.length > 0;
     const clientPresent = this.clientId !== undefined && this.clientId.length > 0;
     if (!accessTokenPresent) {
-      this.logger.warn(
-        `[WebSocketLifecycle] event=url-created-without-access-token attemptId=${attemptId} wrapperGeneration=${wrapperGeneration} endpoint=${endpoint} clientPresent=${clientPresent} markerIncluded=${markerIncluded}`,
-      );
+      this.logger.warn('WebSocket URL created without an access token', {
+        subsystem: 'websocket-lifecycle',
+        event: 'url-created-without-access-token',
+        attemptId,
+        wrapperGeneration,
+        endpoint,
+        clientPresent,
+        markerIncluded,
+      });
     }
-    this.logger.info(
-      `[WebSocketLifecycle] event=url-created attemptId=${attemptId} wrapperGeneration=${wrapperGeneration} endpoint=${endpoint} accessTokenPresent=${accessTokenPresent} clientPresent=${clientPresent} markerIncluded=${markerIncluded}`,
-    );
+    this.logger.info('WebSocket URL created', {
+      subsystem: 'websocket-lifecycle',
+      event: 'url-created',
+      attemptId,
+      wrapperGeneration,
+      endpoint,
+      accessTokenPresent,
+      clientPresent,
+      markerIncluded,
+    });
 
     return websocketAddress;
   }

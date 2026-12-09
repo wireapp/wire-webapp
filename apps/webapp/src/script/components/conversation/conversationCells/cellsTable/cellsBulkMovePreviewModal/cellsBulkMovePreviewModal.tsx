@@ -20,6 +20,7 @@
 import {useEffect, useState, type FunctionComponent} from 'react';
 
 import type {RestPerformActionResponse} from 'cells-sdk-ts';
+import type {Maybe} from 'true-myth';
 
 import {CellsBulkMovePreviewPresentation} from './cellsBulkMovePreviewPresentation';
 import {useBulkMoveDestinationSelection} from './useBulkMoveDestinationSelection';
@@ -34,7 +35,7 @@ import {
   useCellsActionPermissions,
 } from '../../common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
 import {useCellsNewFolderForm} from '../../common/useCellsNewNodeForm/useCellsNewFolderForm';
-import type {SharedDriveMoveItem, SharedDriveMoveSummary} from '../../sharedDriveUploadStatusContext';
+import type {SharedDriveMoveItem, SharedDriveMoveSummary} from '../../sharedDriveMoveStatus';
 
 interface CellsBulkMovePreviewModalProps {
   isOpen: boolean;
@@ -45,9 +46,9 @@ interface CellsBulkMovePreviewModalProps {
   conversationName: string;
   isMoveOutcomeUnresolved: boolean;
   isMoveRequestPending: boolean;
-  onMoveStart: (summary: SharedDriveMoveSummary) => void;
-  onMoveResult: (response: RestPerformActionResponse, summary: SharedDriveMoveSummary) => boolean;
-  onMoveError: () => void;
+  onMoveStart: (summary: SharedDriveMoveSummary) => Maybe<string>;
+  onMoveResult: (response: RestPerformActionResponse, operationId: string) => boolean;
+  onMoveError: (operationId: string) => void;
   isBackgroundMovePending: boolean;
   isBackgroundMoveError: boolean;
   isBackgroundMoveRetryBlocked: boolean;

@@ -19,6 +19,7 @@
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import ko from 'knockout';
 import {container} from 'tsyringe';
 import {maybe, task} from 'true-myth';
@@ -27,13 +28,14 @@ import {createStore, type StoreApi} from 'zustand/vanilla';
 import type {MeetingStoreState} from '../meetingStore/createMeetingStore';
 import {MeetingStoreProvider} from '../meetingStore/meetingStoreProvider';
 import {meetingSubmitErrors} from '../meetingSubmitErrors';
-import {ConversationState} from '../../../repositories/conversation/ConversationState';
-import {User} from '../../../repositories/entity/User';
-import {TeamState} from '../../../repositories/team/TeamState';
+import {meetingPasswordConfirmationRequiredKey} from '../shared/validation/meetingPasswordValidation';
+import {ConversationState} from '../../../repositories/conversation/conversationState';
+import {User} from '../../../repositories/entity/user/user';
+import {TeamState} from '../../../repositories/team/teamState';
 import {UserState} from '../../../repositories/user/userState';
 import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
@@ -58,22 +60,23 @@ const createMeetingStore = (scheduleMeeting: MeetingStoreState['scheduleMeeting'
       meetingSeries: [],
       isLoading: false,
       hasLoadError: false,
-      loadMeetings: jest.fn().mockResolvedValue(undefined),
+      loadMeetings: vi.fn().mockResolvedValue(undefined),
       scheduleMeeting,
-      meetNowMeeting: jest.fn().mockReturnValue(task.reject(meetingSubmitErrors.createFailed)),
-      updateMeeting: jest.fn().mockReturnValue(task.reject(meetingSubmitErrors.updateFailed)),
-      loadMeetingForEdit: jest.fn().mockReturnValue(task.reject(meetingSubmitErrors.updateFailed)),
-      deleteMeetingForMe: jest.fn().mockReturnValue(task.resolve(undefined)),
-      deleteMeetingForAll: jest.fn().mockReturnValue(task.resolve(undefined)),
-      removeMeetingByQualifiedId: jest.fn(),
-      syncMeetingByQualifiedId: jest.fn().mockReturnValue(task.reject('meetingNotFound')),
+      meetNowMeeting: vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.createFailed)),
+      updateMeeting: vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.updateFailed)),
+      loadMeetingForEdit: vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.updateFailed)),
+      deleteMeetingForMe: vi.fn().mockReturnValue(task.resolve(undefined)),
+      deleteMeetingForAll: vi.fn().mockReturnValue(task.resolve(undefined)),
+      removeMeetingByQualifiedId: vi.fn(),
+      syncMeetingByQualifiedId: vi.fn().mockReturnValue(task.reject('meetingNotFound')),
+      rotateMeetingLink: vi.fn(),
     };
   });
 };
 
 const setupContainerMocks = (): void => {
   const selfUser = new User('self-id', 'example.com', translateForTest);
-  const conversationState = {findConversation: jest.fn().mockReturnValue(undefined)} as unknown as ConversationState;
+  const conversationState = {findConversation: vi.fn().mockReturnValue(undefined)} as unknown as ConversationState;
   const userState = {
     self: ko.observable(selfUser),
     connectedUsers: ko.pureComputed(() => {
@@ -89,7 +92,7 @@ const setupContainerMocks = (): void => {
     }),
   } as unknown as TeamState;
 
-  jest.spyOn(container, 'resolve').mockImplementation(token => {
+  vi.spyOn(container, 'resolve').mockImplementation(token => {
     if (token === ConversationState) return conversationState;
     if (token === UserState) return userState;
     if (token === TeamState) return teamState;
@@ -98,9 +101,7 @@ const setupContainerMocks = (): void => {
 };
 
 type RenderModalResult = {fireAndForgetInvoker: FireAndForgetInvoker};
-const renderModal = (
-  scheduleMeeting = jest.fn().mockReturnValue(task.resolve({failedToAdd: []})),
-): RenderModalResult => {
+const renderModal = (scheduleMeeting = vi.fn().mockReturnValue(task.resolve({failedToAdd: []}))): RenderModalResult => {
   setupContainerMocks();
   const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
   const store = createMeetingStore(scheduleMeeting);
@@ -108,7 +109,7 @@ const renderModal = (
     content: {
       repositories: {
         conversation: {
-          findConversation: jest.fn(),
+          findConversation: vi.fn(),
           getAllGroupConversations: () => {
             return [];
           },
@@ -157,12 +158,23 @@ const renderModal = (
 };
 
 describe('ScheduleMeetingModal', () => {
+  it('requires confirmation after submit and clears the error when it matches', () => {
+    useScheduleMeetingModal.getState().openCreate(clock);
+    useScheduleMeetingModal.getState().setPassword('ValidPassword1!');
+    expect(useScheduleMeetingModal.getState().errors.passwordConfirmation).toBeUndefined();
+    expect(useScheduleMeetingModal.getState().validate(clock).passwordConfirmation).toBe(
+      meetingPasswordConfirmationRequiredKey,
+    );
+    useScheduleMeetingModal.getState().setPasswordConfirmation('ValidPassword1!');
+    expect(useScheduleMeetingModal.getState().errors.passwordConfirmation).toBeUndefined();
+    useScheduleMeetingModal.getState().reset(clock);
+  });
   afterEach(() => {
     act(() => {
       useScheduleMeetingModal.getState().close();
       useScheduleMeetingModal.getState().reset(clock);
     });
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('focuses the title and closes when Escape is pressed after opening', () => {
@@ -194,7 +206,7 @@ describe('ScheduleMeetingModal', () => {
 
   it('stays open when Escape is pressed while submission is pending', async () => {
     const deferred = createDeferred<{failedToAdd: User[]}>();
-    const scheduleMeeting = jest.fn().mockReturnValue(
+    const scheduleMeeting = vi.fn().mockReturnValue(
       task.tryOrElse(
         () => {
           return meetingSubmitErrors.createFailed;

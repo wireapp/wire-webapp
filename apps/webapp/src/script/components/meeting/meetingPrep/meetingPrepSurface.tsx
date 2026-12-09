@@ -17,30 +17,28 @@
  *
  */
 
-import {type FunctionComponent, type KeyboardEvent, useEffect, useRef, useState} from 'react';
+import {type FunctionComponent, useEffect, useRef, useState} from 'react';
 
 import {JSX} from '@emotion/react/jsx-runtime';
 import {Maybe, maybe} from 'true-myth';
 
+import {MeetingPrepDevices} from './meetingPrepDevices';
+import {getMeetingPrepJoinSentenceKey} from './meetingPrepJoinSentence';
+import {MeetingPrepPanel} from './meetingPrepPanel';
+import {getCameraHealth, getMeetingPrepSetupCallout, getMicrophoneHealth} from './meetingPrepSetup';
 import {
   meetingPrepAvatarStyles,
   meetingPrepBodyStyles,
   meetingPrepCloseButtonStyles,
+  meetingPrepControlsRowStyles,
   meetingPrepControlsStyles,
   meetingPrepControlStyles,
-  meetingPrepDeviceMenuStyles,
-  meetingPrepFooterStyles,
+  meetingPrepGridStyles,
   meetingPrepHeaderStyles,
-  meetingPrepHeaderTextStyles,
-  meetingPrepMenuButtonStyles,
-  meetingPrepMeterRowStyles,
-  meetingPrepMeterStyles,
   meetingPrepNameStyles,
   meetingPrepNoCameraStyles,
   meetingPrepSelfViewStyles,
   meetingPrepSurfaceStyles,
-  meetingPrepTimeStyles,
-  meetingPrepTitleStyles,
   meetingPrepToggleStyles,
   meetingPrepVideoStyles,
 } from './meetingPrepSurface.styles';
@@ -49,55 +47,43 @@ import type {
   MeetingPrepJoinChoice,
   MeetingPrepMediaKind,
   MeetingPrepPreviewError,
+  PlayMeetingPrepSpeakerTest,
   RequestMeetingPrepPreview,
 } from './meetingPrepTypes';
 import {meetingPrepDeviceKinds, meetingPrepMediaKinds, meetingPrepPreviewErrors} from './meetingPrepTypes';
 
-import {Config} from '../../../Config';
-import {renderNoCameraMessage} from '../../../page/mainContent/panels/preferences/avPreferences/cameraPreferences';
-import {InputLevel} from '../../../page/mainContent/panels/preferences/avPreferences/inputLevel';
+import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {useApplicationContext} from '../../../page/rootProvider';
-import type {User} from '../../../repositories/entity/User';
+import type {User} from '../../../repositories/entity/user/user';
 import {useMediaDevicesStore} from '../../../repositories/media/useMediaDevicesStore';
 import {CloseIcon} from '../../../uiKit/dataDisplay/icon/closeIcon';
 import {Loading} from '../../../uiKit/dataDisplay/loading/loading';
-import {Button, ButtonVariant} from '../../../uiKit/inputs/button/button';
-import {formatLocale} from '../../../util/timeUtil';
-import {Avatar, AVATAR_SIZE} from '../../avatar';
-import {groupVideoBackgroundInitializingOverlay} from '../../calling/GroupVideoGridTile.styles';
+import {Avatar, AVATAR_SIZE} from '../../avatar/avatar';
+import {groupVideoBackgroundInitializingOverlay} from '../../calling/groupVideoGridTile.styles';
 import {useShowLoadingOverlay} from '../../calling/useShowLoadingOverlay';
-import {VideoControlsSelect} from '../../calling/VideoControls/VideoControlsSelect/VideoControlsSelect';
-import {CameraIcon, CameraOffIcon, ChevronIcon, MicOffIcon, MicOnIcon} from '../../icon';
+import {CameraIcon, CameraOffIcon, MicOffIcon, MicOnIcon} from '../../icon';
+import {NoCameraMessage} from '../../noCameraMessage';
 
 export type MeetingPrepSurfaceProps = {
-  meetingTitle: string;
-  meetingStartTime: string;
-  participant: User;
-  onCancel: () => void;
-  onPermissionDenied: (kind: MeetingPrepDeviceKind) => void;
-  onJoin: (choice: MeetingPrepJoinChoice) => void | Promise<void>;
-  requestPreviewStream: RequestMeetingPrepPreview;
-  releasePreviewStream: (stream: MediaStream) => void;
-};
-
-type DeviceOption = {
-  id: string;
-  label: string;
-};
-
-const toDeviceOptions = (devices: readonly MediaDeviceInfo[]): DeviceOption[] => {
-  return devices.map(device => {
-    return {id: device.deviceId, label: device.label};
-  });
-};
-
-const toSelectDeviceOptions = (
-  devices: readonly MediaDeviceInfo[],
-  suffix = '',
-): (DeviceOption & {value: string})[] => {
-  return toDeviceOptions(devices).map(device => {
-    return {...device, value: `${device.id}${suffix}`};
-  });
+  /** The id of the meeting title, which names the dialog around the green room. */
+  readonly titleId: string;
+  readonly meetingTitle: string;
+  readonly meetingStartTime: string;
+  readonly meetingEndTime: Maybe<string>;
+  readonly isCallInProgress: boolean;
+  readonly invitees: readonly User[];
+  readonly invitedEmails?: readonly string[];
+  readonly organizerId: Maybe<QualifiedId>;
+  readonly brandName: string;
+  readonly supportUrl?: string;
+  readonly onTestConnection: Maybe<() => void>;
+  readonly participant: User;
+  readonly onCancel: () => void;
+  readonly onPermissionDenied: (kind: MeetingPrepDeviceKind) => void;
+  readonly onJoin: (choice: MeetingPrepJoinChoice) => void | Promise<void>;
+  readonly requestPreviewStream: RequestMeetingPrepPreview;
+  readonly releasePreviewStream: (stream: MediaStream) => void;
+  readonly playSpeakerTest: PlayMeetingPrepSpeakerTest;
 };
 
 type MeetingPrepPreviewState = {
@@ -112,6 +98,7 @@ const usePreviewStream = (
   requestPreviewStream: RequestMeetingPrepPreview,
   releasePreviewStream: (stream: MediaStream) => void,
 ): MeetingPrepPreviewState => {
+  const {fireAndForgetInvoker} = useApplicationContext();
   const [stream, setStream] = useState<Maybe<MediaStream>>(Maybe.nothing());
   const [error, setError] = useState<Maybe<MeetingPrepPreviewError>>(Maybe.nothing());
 
@@ -131,19 +118,21 @@ const usePreviewStream = (
       mediaKind: channel,
     });
 
-    void pendingPreview.then(result => {
-      if (result.isErr || disposed) {
-        if (result.isErr && !disposed) {
-          setError(Maybe.just(result.error));
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await pendingPreview.then(result => {
+        if (result.isErr || disposed) {
+          if (result.isErr && !disposed) {
+            setError(Maybe.just(result.error));
+          }
+          if (result.isOk) {
+            releasePreviewStream(result.value);
+          }
+          return;
         }
-        if (result.isOk) {
-          releasePreviewStream(result.value);
-        }
-        return;
-      }
 
-      streamToRelease = result.value;
-      setStream(Maybe.just(result.value));
+        streamToRelease = result.value;
+        setStream(Maybe.just(result.value));
+      });
     });
 
     return () => {
@@ -153,34 +142,45 @@ const usePreviewStream = (
       }
       setStream(Maybe.nothing());
     };
-  }, [channel, deviceId, enabled, releasePreviewStream, requestPreviewStream]);
+  }, [channel, deviceId, enabled, fireAndForgetInvoker, releasePreviewStream, requestPreviewStream]);
 
   return {stream, error};
 };
 
 export const MeetingPrepSurface: FunctionComponent<MeetingPrepSurfaceProps> = ({
+  titleId,
   meetingTitle,
   meetingStartTime,
+  meetingEndTime,
+  isCallInProgress,
+  invitees,
+  invitedEmails = [],
+  organizerId,
+  brandName,
+  supportUrl,
+  onTestConnection,
   participant,
   onCancel,
   onPermissionDenied,
   onJoin,
   requestPreviewStream,
   releasePreviewStream,
+  playSpeakerTest,
 }: MeetingPrepSurfaceProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const [cameraEnabled, setCameraEnabled] = useState(false);
   const [microphoneEnabled, setMicrophoneEnabled] = useState(false);
-  const [microphoneMenuOpen, setMicrophoneMenuOpen] = useState(false);
-  const [cameraMenuOpen, setCameraMenuOpen] = useState(false);
-  const microphoneMenuRef = useRef<HTMLDivElement | null>(null);
-  const cameraMenuRef = useRef<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const videoElementRef = useRef<HTMLVideoElement | null>(null);
   const isJoiningRef = useRef(false);
   const reportedCameraPermissionErrorRef = useRef(false);
   const reportedMicrophonePermissionErrorRef = useRef(false);
   const [isJoining, setIsJoining] = useState(false);
+  // Kept after the failed preview clears its error, so the callout and the row can still say why the
+  // microphone is off. Cleared when the user turns it on again.
+  const [microphoneBlocked, setMicrophoneBlocked] = useState(false);
+  // Same for a camera that failed to start, until the user turns it on again or picks another camera.
+  const [cameraUnavailable, setCameraUnavailable] = useState(false);
 
   useEffect(() => {
     closeButtonRef.current?.focus();
@@ -189,23 +189,29 @@ export const MeetingPrepSurface: FunctionComponent<MeetingPrepSurfaceProps> = ({
   const {
     audioInputDevices,
     audioInputDeviceId,
+    isAudioInputSelectable,
     setAudioInputDeviceId,
     audioOutputDevices,
     audioOutputDeviceId,
+    isAudioOutputSelectable,
     setAudioOutputDeviceId,
     videoInputDevices,
     videoInputDeviceId,
+    isVideoInputSelectable,
     setVideoInputDeviceId,
   } = useMediaDevicesStore(state => {
     return {
       audioInputDevices: state.audio.input.devices,
       audioInputDeviceId: state.audio.input.activeId,
+      isAudioInputSelectable: state.audio.input.supported,
       setAudioInputDeviceId: state.setAudioInputDeviceId,
       audioOutputDevices: state.audio.output.devices,
       audioOutputDeviceId: state.audio.output.activeId,
+      isAudioOutputSelectable: state.audio.output.supported,
       setAudioOutputDeviceId: state.setAudioOutputDeviceId,
       videoInputDevices: state.video.input.devices,
       videoInputDeviceId: state.video.input.activeId,
+      isVideoInputSelectable: state.video.input.supported,
       setVideoInputDeviceId: state.setVideoInputDeviceId,
     };
   });
@@ -223,31 +229,6 @@ export const MeetingPrepSurface: FunctionComponent<MeetingPrepSurfaceProps> = ({
     requestPreviewStream,
     releasePreviewStream,
   );
-
-  useEffect(() => {
-    if (!microphoneMenuOpen && !cameraMenuOpen) {
-      return undefined;
-    }
-
-    const closeOnOutsidePointer = (event: PointerEvent): void => {
-      const target = event.target;
-      if (!(target instanceof Node)) {
-        return;
-      }
-      const insideMicrophoneMenu = microphoneMenuRef.current?.contains(target) ?? false;
-      const insideCameraMenu = cameraMenuRef.current?.contains(target) ?? false;
-      if (insideMicrophoneMenu || insideCameraMenu) {
-        return;
-      }
-      setMicrophoneMenuOpen(false);
-      setCameraMenuOpen(false);
-    };
-
-    document.addEventListener('pointerdown', closeOnOutsidePointer);
-    return () => {
-      return document.removeEventListener('pointerdown', closeOnOutsidePointer);
-    };
-  }, [cameraMenuOpen, microphoneMenuOpen]);
 
   useEffect(() => {
     const videoElement = videoElementRef.current;
@@ -270,6 +251,9 @@ export const MeetingPrepSurface: FunctionComponent<MeetingPrepSurfaceProps> = ({
 
     if (maybe.isJust(videoPreview.error)) {
       setCameraEnabled(false);
+      if (videoPreview.error.value === meetingPrepPreviewErrors.requestFailed) {
+        setCameraUnavailable(true);
+      }
       if (cameraPermissionDenied && !reportedCameraPermissionErrorRef.current) {
         reportedCameraPermissionErrorRef.current = true;
         onPermissionDenied(meetingPrepDeviceKinds.camera);
@@ -287,6 +271,7 @@ export const MeetingPrepSurface: FunctionComponent<MeetingPrepSurfaceProps> = ({
       setMicrophoneEnabled(false);
       if (microphonePermissionDenied && !reportedMicrophonePermissionErrorRef.current) {
         reportedMicrophonePermissionErrorRef.current = true;
+        setMicrophoneBlocked(true);
         onPermissionDenied(meetingPrepDeviceKinds.microphone);
       }
     }
@@ -299,9 +284,13 @@ export const MeetingPrepSurface: FunctionComponent<MeetingPrepSurfaceProps> = ({
 
     isJoiningRef.current = true;
     setIsJoining(true);
-    void Promise.resolve(onJoin({cameraEnabled, microphoneEnabled})).finally(() => {
-      isJoiningRef.current = false;
-      setIsJoining(false);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      try {
+        await onJoin({cameraEnabled, microphoneEnabled});
+      } finally {
+        isJoiningRef.current = false;
+        setIsJoining(false);
+      }
     });
   };
 
@@ -323,67 +312,16 @@ export const MeetingPrepSurface: FunctionComponent<MeetingPrepSurfaceProps> = ({
   const meterStream =
     microphoneEnabled && audioStream !== null && audioStream.getAudioTracks().length > 0 ? audioStream : null;
 
-  const audioDeviceValue = [
-    {
-      value: `${audioInputDeviceId}-input`,
-      label:
-        audioInputDevices.find(device => {
-          return device.deviceId === audioInputDeviceId;
-        })?.label ?? '',
-    },
-    {
-      value: `${audioOutputDeviceId}-output`,
-      label:
-        audioOutputDevices.find(device => {
-          return device.deviceId === audioOutputDeviceId;
-        })?.label ?? '',
-    },
-  ];
-
-  const audioDeviceOptions = [
-    {
-      label: translate('videoCallaudioInputMicrophone'),
-      options: toSelectDeviceOptions(audioInputDevices, '-input'),
-    },
-    {
-      label: translate('videoCallaudioOutputSpeaker'),
-      options: toSelectDeviceOptions(audioOutputDevices, '-output'),
-    },
-  ];
-
-  const videoDeviceValue = [
-    {
-      value: videoInputDeviceId,
-      label:
-        videoInputDevices.find(device => {
-          return device.deviceId === videoInputDeviceId;
-        })?.label ?? '',
-    },
-  ];
-
-  const videoDeviceOptions = [
-    {
-      label: translate('videoCallvideoInputCamera'),
-      options: toSelectDeviceOptions(videoInputDevices),
-    },
-  ];
-
-  const selectAudioDevice = (option: {value?: string | number} | null): void => {
-    const value = String(option?.value);
-    const deviceId = value.replace(/-(input|output)$/, '');
-    if (value.endsWith('-input')) {
-      setAudioInputDeviceId(deviceId);
-    }
-    if (value.endsWith('-output')) {
-      setAudioOutputDeviceId(deviceId);
-    }
-    setMicrophoneMenuOpen(false);
-  };
-
-  const selectVideoDevice = (option: {value?: string | number} | null): void => {
-    setVideoInputDeviceId(String(option?.value));
-    setCameraMenuOpen(false);
-  };
+  const microphoneHealth = getMicrophoneHealth({
+    isBlocked: microphoneBlocked,
+    isEnabled: microphoneEnabled,
+    hasStream: meterStream !== null,
+  });
+  const cameraHealth = getCameraHealth({
+    isUnavailable: cameraUnavailable,
+    isEnabled: cameraEnabled,
+    hasStream: maybe.isJust(videoPreview.stream),
+  });
 
   const renderCameraPreview = (): JSX.Element => {
     if (showVideo) {
@@ -402,7 +340,7 @@ export const MeetingPrepSurface: FunctionComponent<MeetingPrepSurfaceProps> = ({
     if (showCameraPermissionError) {
       return (
         <div css={meetingPrepNoCameraStyles}>
-          {renderNoCameraMessage({brandName: Config.getConfig().BRAND_NAME, translate})}
+          <NoCameraMessage brandName={brandName} translate={translate} />
         </div>
       );
     }
@@ -414,20 +352,8 @@ export const MeetingPrepSurface: FunctionComponent<MeetingPrepSurfaceProps> = ({
     );
   };
 
-  const handleKeyDownCapture = (event: KeyboardEvent<HTMLElement>): void => {
-    if (event.key === 'Escape' && (microphoneMenuOpen || cameraMenuOpen)) {
-      event.stopPropagation();
-      setMicrophoneMenuOpen(false);
-      setCameraMenuOpen(false);
-    }
-  };
-
   return (
-    <section
-      css={meetingPrepSurfaceStyles}
-      data-uie-name="meeting-prep-surface"
-      onKeyDownCapture={handleKeyDownCapture}
-    >
+    <section css={meetingPrepSurfaceStyles} data-uie-name="meeting-prep-surface">
       <header css={meetingPrepHeaderStyles}>
         <button
           type="button"
@@ -439,148 +365,124 @@ export const MeetingPrepSurface: FunctionComponent<MeetingPrepSurfaceProps> = ({
         >
           <CloseIcon aria-hidden="true" />
         </button>
-        <div css={meetingPrepHeaderTextStyles}>
-          <h2 css={meetingPrepTitleStyles}>{meetingTitle}</h2>
-          <p css={meetingPrepTimeStyles}>
-            {translate('meetings.notifications.startsAt', {time: formatLocale(meetingStartTime, 'PP, p')})}
-          </p>
-        </div>
       </header>
 
       <div css={meetingPrepBodyStyles}>
-        <div css={meetingPrepSelfViewStyles}>
-          {!cameraEnabled ? (
-            <div css={meetingPrepAvatarStyles}>
-              <Avatar participant={participant} avatarSize={AVATAR_SIZE.X_LARGE} hideAvailabilityStatus />
-            </div>
-          ) : (
-            showVideo && renderCameraPreview()
-          )}
-          {showLoadingOverlay && (
-            <div
-              aria-busy={showLoadingOverlay}
-              css={groupVideoBackgroundInitializingOverlay}
-              data-uie-name="background-effect-initializing"
-            >
-              <Loading size={32} />
-            </div>
-          )}
-          {cameraEnabled && showCameraPermissionError && renderCameraPreview()}
-          <span css={meetingPrepNameStyles}>{participant.name()}</span>
-        </div>
-        <div css={meetingPrepMeterRowStyles}>
-          <div css={meetingPrepMeterStyles}>
-            {microphoneEnabled && <InputLevel disabled={meterStream === null} mediaStream={meterStream} />}
-          </div>
-          <div css={meetingPrepControlsStyles}>
-            <div css={meetingPrepControlStyles} ref={microphoneMenuRef}>
-              <button
-                type="button"
-                css={meetingPrepToggleStyles}
-                aria-pressed={microphoneEnabled}
-                aria-label={translate('preferencesAVMicrophone')}
-                onClick={() => {
-                  return setMicrophoneEnabled(enabled => {
-                    return !enabled;
-                  });
-                }}
-              >
-                {microphoneEnabled ? <MicOnIcon /> : <MicOffIcon />}
-              </button>
-              <button
-                type="button"
-                css={meetingPrepMenuButtonStyles}
-                aria-expanded={microphoneMenuOpen}
-                aria-label={translate('videoCallOverlayOpenMicrophoneAndSpeakerOptions')}
-                onClick={() => {
-                  setCameraMenuOpen(false);
-                  setMicrophoneMenuOpen(open => {
-                    return !open;
-                  });
-                }}
-              >
-                <ChevronIcon />
-              </button>
-              {microphoneMenuOpen && (
-                <div css={meetingPrepDeviceMenuStyles}>
-                  <VideoControlsSelect
-                    value={audioDeviceValue}
-                    id="meeting-prep-audio-devices"
-                    dataUieName="meeting-prep-audio-devices"
-                    options={audioDeviceOptions}
-                    menuIsOpen
-                    overlayMenu={false}
-                    onChange={selectAudioDevice}
-                    onKeyDown={event => {
-                      if (event.key === 'Escape') {
-                        event.stopPropagation();
-                        setMicrophoneMenuOpen(false);
-                      }
-                    }}
+        <div css={meetingPrepGridStyles}>
+          <div>
+            <div css={meetingPrepSelfViewStyles}>
+              {!cameraEnabled ? (
+                <div css={meetingPrepAvatarStyles}>
+                  <Avatar
+                    participant={participant}
+                    avatarSize={AVATAR_SIZE.X_LARGE}
+                    fireAndForgetInvoker={fireAndForgetInvoker}
+                    hideAvailabilityStatus
                   />
                 </div>
+              ) : (
+                showVideo && renderCameraPreview()
               )}
-            </div>
-            <div css={meetingPrepControlStyles} ref={cameraMenuRef}>
-              <button
-                type="button"
-                css={meetingPrepToggleStyles}
-                aria-pressed={cameraEnabled}
-                aria-label={translate('preferencesAVCamera')}
-                onClick={() => {
-                  return setCameraEnabled(enabled => {
-                    return !enabled;
-                  });
-                }}
-              >
-                {cameraEnabled ? <CameraIcon /> : <CameraOffIcon />}
-              </button>
-              <button
-                type="button"
-                css={meetingPrepMenuButtonStyles}
-                aria-expanded={cameraMenuOpen}
-                aria-label={translate('videoCallMenuMoreCameraSettings')}
-                onClick={() => {
-                  setMicrophoneMenuOpen(false);
-                  setCameraMenuOpen(open => {
-                    return !open;
-                  });
-                }}
-              >
-                <ChevronIcon />
-              </button>
-              {cameraMenuOpen && (
-                <div css={meetingPrepDeviceMenuStyles}>
-                  <VideoControlsSelect
-                    value={videoDeviceValue}
-                    id="meeting-prep-video-devices"
-                    dataUieName="meeting-prep-video-devices"
-                    options={videoDeviceOptions}
-                    menuIsOpen
-                    overlayMenu={false}
-                    onChange={selectVideoDevice}
-                    onKeyDown={event => {
-                      if (event.key === 'Escape') {
-                        event.stopPropagation();
-                        setCameraMenuOpen(false);
-                      }
-                    }}
-                  />
+              {showLoadingOverlay && (
+                <div
+                  aria-busy={showLoadingOverlay}
+                  css={groupVideoBackgroundInitializingOverlay}
+                  data-uie-name="background-effect-initializing"
+                >
+                  <Loading size={32} />
                 </div>
               )}
+              {cameraEnabled && showCameraPermissionError && renderCameraPreview()}
+              <span css={meetingPrepNameStyles}>{participant.name()}</span>
+            </div>
+            <div css={meetingPrepControlsRowStyles}>
+              <div css={meetingPrepControlsStyles}>
+                <div css={meetingPrepControlStyles}>
+                  <button
+                    type="button"
+                    css={meetingPrepToggleStyles}
+                    aria-pressed={microphoneEnabled}
+                    aria-label={translate('preferencesAVMicrophone')}
+                    onClick={() => {
+                      setMicrophoneBlocked(false);
+                      setMicrophoneEnabled(enabled => {
+                        return !enabled;
+                      });
+                    }}
+                  >
+                    {microphoneEnabled ? <MicOnIcon /> : <MicOffIcon />}
+                  </button>
+                </div>
+                <div css={meetingPrepControlStyles}>
+                  <button
+                    type="button"
+                    css={meetingPrepToggleStyles}
+                    aria-pressed={cameraEnabled}
+                    aria-label={translate('preferencesAVCamera')}
+                    onClick={() => {
+                      setCameraUnavailable(false);
+                      setCameraEnabled(enabled => {
+                        return !enabled;
+                      });
+                    }}
+                  >
+                    {cameraEnabled ? <CameraIcon /> : <CameraOffIcon />}
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
+          <MeetingPrepPanel
+            titleId={titleId}
+            meetingTitle={meetingTitle}
+            meetingStartTime={meetingStartTime}
+            meetingEndTime={meetingEndTime}
+            isCallInProgress={isCallInProgress}
+            invitees={invitees}
+            invitedEmails={invitedEmails}
+            organizerId={organizerId}
+            deviceSection={
+              <MeetingPrepDevices
+                callout={getMeetingPrepSetupCallout({microphone: microphoneHealth, camera: cameraHealth})}
+                microphone={{
+                  devices: audioInputDevices,
+                  selectedId: audioInputDeviceId,
+                  onSelect: setAudioInputDeviceId,
+                  isSelectable: isAudioInputSelectable,
+                }}
+                speaker={{
+                  devices: audioOutputDevices,
+                  selectedId: audioOutputDeviceId,
+                  onSelect: setAudioOutputDeviceId,
+                  isSelectable: isAudioOutputSelectable,
+                }}
+                camera={{
+                  devices: videoInputDevices,
+                  selectedId: videoInputDeviceId,
+                  onSelect: deviceId => {
+                    // Only another camera is a new attempt; picking the failed one again changes nothing.
+                    if (deviceId !== videoInputDeviceId) {
+                      setCameraUnavailable(false);
+                    }
+                    setVideoInputDeviceId(deviceId);
+                  },
+                  isSelectable: isVideoInputSelectable,
+                }}
+                microphoneHealth={microphoneHealth}
+                cameraHealth={cameraHealth}
+                microphoneStream={microphoneHealth === 'working' ? Maybe.of(meterStream) : Maybe.nothing()}
+                playSpeakerTest={playSpeakerTest}
+              />
+            }
+            brandName={brandName}
+            supportUrl={supportUrl}
+            onTestConnection={onTestConnection}
+            joinSentence={translate(getMeetingPrepJoinSentenceKey({microphoneEnabled, cameraEnabled}))}
+            isJoining={isJoining}
+            onJoin={join}
+          />
         </div>
       </div>
-
-      <footer css={meetingPrepFooterStyles}>
-        <Button type="button" variant={ButtonVariant.TERTIARY} disabled={isJoining} onClick={onCancel}>
-          {translate('modalConfirmSecondary')}
-        </Button>
-        <Button type="button" variant={ButtonVariant.PRIMARY} disabled={isJoining} onClick={join}>
-          {translate('callJoin')}
-        </Button>
-      </footer>
     </section>
   );
 };

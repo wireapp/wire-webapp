@@ -17,12 +17,13 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
 import {Maybe} from 'true-myth';
 
 import type {ApplicationStartupReport} from './applicationStartupReport';
 import {reportApplicationStartup} from './reportApplicationStartup';
 
-import {AppInitTimingsStep} from '../telemetry/app_init/AppInitTimingsStep';
+import {AppInitTimingsStep} from '../telemetry/appInit/appInitTimingsStep';
 
 describe('reportApplicationStartup', () => {
   it('reports a failure startup result', async () => {
@@ -33,7 +34,7 @@ describe('reportApplicationStartup', () => {
       },
     };
     const logger = {
-      warn: jest.fn(),
+      warn: vi.fn(),
     };
 
     await reportApplicationStartup(
@@ -72,7 +73,7 @@ describe('reportApplicationStartup', () => {
       },
     };
     const logger = {
-      warn: jest.fn(),
+      warn: vi.fn(),
     };
 
     await expect(

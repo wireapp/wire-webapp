@@ -17,6 +17,10 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
+
+import '../../../../../../test/runnerFixtures/systemMessage.mocks';
+
 import {render, screen} from '@testing-library/react';
 
 import {MemberRoleUpdateMessage} from '../../../../repositories/entity/message/memberRoleUpdateMessage';
@@ -25,31 +29,13 @@ import {ReceiptModeUpdateMessage} from '../../../../repositories/entity/message/
 import {RenameMessage} from '../../../../repositories/entity/message/renameMessage';
 import {SystemMessage as SystemMessageEntity} from '../../../../repositories/entity/message/systemMessage';
 import {JoinedAfterMLSMigrationFinalisationMessage} from '../../../../repositories/entity/message/joinedAfterMlsMigrationFinalisationMessage';
-import type {Translate} from '../../../../util/localizerUtil';
+import type {Translate} from '../../../../util/localizerUtil/translationTypes';
 import {translateForTest} from '../../../../util/test/translateForTest';
 
 import {SystemMessage} from './systemMessage';
 import {SystemMessageBase} from './systemMessageBase';
-import {Config} from '../../../../Config';
+import {Config} from '../../../../config';
 import {withTheme} from '../../../../auth/util/test/testUtil';
-
-jest.mock('../../../icon', () => {
-  return {
-    EditIcon: () => {
-      return <span data-uie-name="editicon" className="editicon"></span>;
-    },
-    InfoIcon: () => {
-      return <span data-uie-name="infoicon" className="infoicon"></span>;
-    },
-    ReadIcon: () => {
-      return <span data-uie-name="readicon" className="readicon"></span>;
-    },
-    TimerIcon: () => {
-      return <span data-uie-name="timericon" className="timericon"></span>;
-    },
-    __esModule: true,
-  };
-});
 
 describe('SystemMessage', () => {
   it('shows edit icon for RenameMessage', async () => {
@@ -138,7 +124,7 @@ describe('SystemMessage', () => {
   it('renders the MLS caption link with an application-controlled destination', () => {
     const mlsSupportUrl = 'https://support.example/mls';
     const originalConfig = Config.getConfig();
-    const configSpy = jest.spyOn(Config, 'getConfig').mockReturnValue({
+    const configSpy = vi.spyOn(Config, 'getConfig').mockReturnValue({
       ...originalConfig,
       URL: {
         ...originalConfig.URL,

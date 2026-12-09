@@ -44,7 +44,7 @@ import {OAuthClient} from '../../apiClient/oauth/oAuthClient';
 import type {Self} from '../../apiClient/self/self';
 import type {TeamData} from '../../apiClient/team/team/teamData';
 import * as Icon from '../../components/icon';
-import {Config} from '../../Config';
+import {Config} from '../../config';
 import {useApplicationContext} from '../../page/rootProvider';
 import {AssetRemoteData} from '../../repositories/assets/assetRemoteData';
 import {AssetRepository} from '../../repositories/assets/assetRepository';
@@ -64,19 +64,10 @@ import {loadDataUrl} from '../../util/util';
 import {actionRoot} from '../module/action';
 import {RootState, ThunkDispatch} from '../module/reducer';
 import * as SelfSelector from '../module/selector/selfSelector';
-import {oAuthParams, oAuthScope, oAuthScopesToString} from '../util/oauthUtil';
+import {oAuthParams, oAuthScope, oAuthScopesToString, Scope} from '../util/oauthUtil';
 
 interface Props extends React.HTMLProps<HTMLDivElement> {
   assetRepository?: AssetRepository;
-}
-
-export enum Scope {
-  WRITE_CONVERSATIONS = 'write:conversations',
-  WRITE_CONVERSATIONS_CODE = 'write:conversations_code',
-  ADMIN_MEETINGS = 'admin:meetings',
-  WRITE_MEETINGS = 'write:meetings',
-  READ_SELF = 'read:self',
-  READ_FEATURE_CONFIGS = 'read:feature_configs',
 }
 
 const OAuthPermissionsComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> = ({

@@ -17,6 +17,8 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
+import {toBeInTheDocument} from '@testing-library/jest-dom/matchers';
 import {render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -30,11 +32,13 @@ import {THEME_ID} from '../../../uiKit/identity/theme/theme';
 import {StyledApp} from '../../../uiKit/layout/styledApp/styledApp';
 import {translateForTest} from '../../../util/test/translateForTest';
 
+expect.extend({toBeInTheDocument} as unknown as Parameters<typeof expect.extend>[0]);
+
 describe('global Files header', () => {
   it('keeps search and refresh available with bulk feature toggles enabled', async () => {
     const user = userEvent.setup();
-    const onRefresh = jest.fn();
-    const onSearch = jest.fn();
+    const onRefresh = vi.fn();
+    const onSearch = vi.fn();
     const wrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
         translate: translateForTest,
@@ -48,7 +52,7 @@ describe('global Files header', () => {
         <CellsHeader
           searchValue=""
           onSearch={onSearch}
-          onClearSearch={jest.fn()}
+          onClearSearch={vi.fn()}
           onRefresh={onRefresh}
           searchStatus="idle"
           filters={[]}

@@ -17,9 +17,10 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
 import {render} from '@testing-library/react';
 
-import {PrimaryModal} from '../Modals/PrimaryModal';
+import {PrimaryModal} from '../modals/primaryModal';
 import {translateForTest} from '../../util/test/translateForTest';
 import {
   createRootContextValueForTest,
@@ -34,11 +35,11 @@ const rootProviderWrapper = createRootProviderWrapperForTest(
 
 describe('ErrorFallback', () => {
   it('Correctly prints the error', () => {
-    const action = jest.fn();
-    jest.spyOn(PrimaryModal, 'show').mockImplementation(() => {
+    const action = vi.fn();
+    vi.spyOn(PrimaryModal, 'show').mockImplementation(() => {
       return action();
     });
-    const resetErrorBoundary = jest.fn();
+    const resetErrorBoundary = vi.fn();
 
     render(<ErrorFallback error={new Error('failed to render')} resetErrorBoundary={resetErrorBoundary} />, {
       wrapper: rootProviderWrapper,

@@ -29,13 +29,13 @@ import {useScrollMessages} from './useScrollMessages';
 
 import {useRoveFocus} from '../../../hooks/useRoveFocus';
 import {useApplicationContext} from '../../../page/rootProvider';
-import {MessageRepository} from '../../../repositories/conversation/MessageRepository';
-import {Conversation} from '../../../repositories/entity/Conversation';
+import {MessageRepository} from '../../../repositories/conversation/messageRepository';
+import {Conversation} from '../../../repositories/entity/conversation';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
-import {MarkerComponent} from '../message/marker';
+import {MarkerComponent} from '../message/marker/marker';
 import {Message} from '../message/virtualizedMessage';
 import {MessagesListParams} from '../messageList.types';
-import {UploadAssets} from '../uploadAssets';
+import {UploadAssets} from '../uploadAssets/uploadAssets';
 import {verticallyCenterMessage} from '../utils/helpers';
 import {filterMessages} from '../utils/messagesFilter';
 import {useConversationReadBoundary} from '../utils/useConversationReadBoundary';

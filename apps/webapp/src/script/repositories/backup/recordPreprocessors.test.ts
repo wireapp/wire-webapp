@@ -21,8 +21,9 @@ import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.ty
 
 import {preprocessConversations} from './recordPreprocessors';
 
-import {Conversation} from '../entity/Conversation';
+import {Conversation} from '../entity/conversation';
 import {translateForTest} from '../../util/test/translateForTest';
+import {describe, expect, it} from 'vitest';
 
 describe('preprocessConversations', () => {
   it('removes the device-local unread marker while preserving synchronized read state', () => {

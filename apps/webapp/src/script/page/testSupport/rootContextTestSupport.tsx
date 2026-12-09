@@ -21,13 +21,15 @@ import {ReactNode} from 'react';
 
 import type {Clock} from '@enormora/clock/clock';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
-import {createFireAndForgetInvoker, type FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNullOrUndefined} from '@sindresorhus/is';
 import {noop} from 'noop-esm';
+import {Maybe} from 'true-myth';
+import {vi} from 'vitest';
 
-import {StartupFeatureToggleName} from '../../featureToggles/startupFeatureToggles';
-import type {Translate} from '../../util/localizerUtil';
-import {MainViewModel} from '../../view_model/MainViewModel';
+import type {StartupFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
+import {MainViewModel} from '../../viewModel/mainViewModel';
 import {RootContextValue, RootProvider} from '../rootProvider';
 
 type CreateRootContextValueForTestParameters = {
@@ -61,19 +63,11 @@ function createMainViewModelForTest(): MainViewModel {
 
 export function createFireAndForgetInvokerForTest(): FireAndForgetInvoker {
   return {
-    fireAndForget: jest.fn(),
-    waitUntilAllSettled: jest.fn(async (): Promise<void> => {
+    fireAndForget: vi.fn(),
+    waitUntilAllSettled: vi.fn(async (): Promise<void> => {
       return undefined;
     }),
   };
-}
-
-export function createExecutingFireAndForgetInvokerForTest(): FireAndForgetInvoker {
-  return createFireAndForgetInvoker({
-    reportError() {
-      return undefined;
-    },
-  });
 }
 
 export function createRootContextValueForTest(parameters: CreateRootContextValueForTestParameters): RootContextValue {
@@ -88,6 +82,7 @@ export function createRootContextValueForTest(parameters: CreateRootContextValue
 
   return {
     doesApplicationNeedForceReload,
+    downloadApplicationLogs: Maybe.nothing(),
     fireAndForgetInvoker,
     isFeatureToggleEnabled,
     mainViewModel,

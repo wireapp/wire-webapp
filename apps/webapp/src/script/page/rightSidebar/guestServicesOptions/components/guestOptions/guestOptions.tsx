@@ -25,17 +25,17 @@ import {container} from 'tsyringe';
 
 import {CONVERSATION_CELLS_STATE} from '../../../../../apiClient/conversation/conversation';
 import * as Icon from '../../../../../components/icon';
-import {PrimaryModal} from '../../../../../components/Modals/PrimaryModal';
-import {RadioGroup} from '../../../../../components/Radio';
-import {SelectText} from '../../../../../components/SelectText';
-import {BaseToggle} from '../../../../../components/toggle/BaseToggle';
-import {Config} from '../../../../../Config';
-import {ACCESS_STATE} from '../../../../../repositories/conversation/AccessState';
-import {teamPermissionsForAccessState} from '../../../../../repositories/conversation/ConversationAccessPermission';
-import {ConversationRepository} from '../../../../../repositories/conversation/ConversationRepository';
-import {Conversation} from '../../../../../repositories/entity/Conversation';
-import {TeamRepository} from '../../../../../repositories/team/TeamRepository';
-import {TeamState} from '../../../../../repositories/team/TeamState';
+import {PrimaryModal} from '../../../../../components/modals/primaryModal';
+import {RadioGroup} from '../../../../../components/radio/radioGroup';
+import {SelectText} from '../../../../../components/selectText/selectText';
+import {BaseToggle} from '../../../../../components/toggle/baseToggle';
+import {Config} from '../../../../../config';
+import {ACCESS_STATE} from '../../../../../repositories/conversation/accessState';
+import {teamPermissionsForAccessState} from '../../../../../repositories/conversation/conversationAccessPermission';
+import {ConversationRepository} from '../../../../../repositories/conversation/conversationRepository';
+import {Conversation} from '../../../../../repositories/entity/conversation';
+import {TeamRepository} from '../../../../../repositories/team/teamRepository';
+import {TeamState} from '../../../../../repositories/team/teamState';
 import {Button, ButtonVariant} from '../../../../../uiKit/inputs/button/button';
 import {copyText} from '../../../../../util/clipboardUtil';
 import {useKoSubscribableChildren} from '../../../../../util/componentUtil';
@@ -74,7 +74,7 @@ const GuestOptions: FC<GuestOptionsProps> = ({
   teamState = container.resolve(TeamState),
 }) => {
   const [isLinkCopied, setIsLinkCopied] = useState<boolean>(false);
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const [conversationHasGuestLinkEnabled, setConversationHasGuestLinkEnabled] = useState<boolean>(false);
   const [optionPasswordSecured, setOptionPasswordSecured] = useState<PasswordPreference>(
     PasswordPreference.PASSWORD_SECURED,
@@ -282,8 +282,10 @@ const GuestOptions: FC<GuestOptionsProps> = ({
   }, [activeConversation, inTeam, isGuestLinkEnabled, teamRepository, updateCode]);
 
   useEffect(() => {
-    void initializeOptions();
-  }, [initializeOptions]);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await initializeOptions();
+    });
+  }, [initializeOptions, fireAndForgetInvoker]);
 
   const saveOptionPasswordSecured = (preference: PasswordPreference): void => {
     setOptionPasswordSecured(preference);

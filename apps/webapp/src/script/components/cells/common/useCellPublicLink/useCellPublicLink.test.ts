@@ -17,34 +17,25 @@
  *
  */
 
+import '../../../../../../test/runnerFixtures/useCellPublicLink.mocks';
+
 import {act, renderHook, waitFor} from '@testing-library/react';
+import {beforeEach, describe, expect, it, type Mocked, vi} from 'vitest';
 import {Maybe} from 'true-myth';
 
 import {CellsRepository} from '../../../../repositories/cells/cellsRepository';
 import {CELLS_SELF_USER_DRIVE_ROLE} from '../../../conversation/conversationCells/common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
-import {createExecutingFireAndForgetInvokerForTest} from '../../../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../commons/util/testUtils';
 import {CellNode, CellNodeType, type CellFile} from '../../../../types/cellNode';
 
 import {useCellPublicLink} from './useCellPublicLink';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import type {RestShareLink} from 'cells-sdk-ts';
 
-jest.mock('../../../../Config', () => {
-  return {
-    Config: {
-      getConfig: () => {
-        return {
-          CELLS_PYDIO_URL: 'https://cells.example.com',
-        };
-      },
-    },
-  };
-});
-
 describe('useCellPublicLink', () => {
-  let mockCellsRepository: jest.Mocked<CellsRepository>;
+  let mockCellsRepository: Mocked<CellsRepository>;
   let mockNode: CellNode | undefined;
-  const mockSetPublicLink = jest.fn();
+  const mockSetPublicLink = vi.fn();
   const defaultFireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
   const createMockNode = (overrides: Partial<CellNode> = {}): CellNode => {
@@ -148,14 +139,14 @@ describe('useCellPublicLink', () => {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 
     mockCellsRepository = {
-      createPublicLink: jest.fn(),
-      getPublicLink: jest.fn(),
-      deletePublicLink: jest.fn(),
-      updatePublicLink: jest.fn(),
-    } as unknown as jest.Mocked<CellsRepository>;
+      createPublicLink: vi.fn(),
+      getPublicLink: vi.fn(),
+      deletePublicLink: vi.fn(),
+      updatePublicLink: vi.fn(),
+    } as unknown as Mocked<CellsRepository>;
 
     mockNode = createMockNode();
   });

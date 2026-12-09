@@ -18,7 +18,7 @@
  */
 
 import type {TeamInvitation} from '../../../apiClient/team/invitation/teamInvitation';
-import {INVITATION_ACTION, InvitationActions} from '../action/creator/';
+import {INVITATION_ACTION, type InvitationActions} from '../action/creator/invitationActionCreator';
 
 export interface InvitationState {
   error: Error | null;

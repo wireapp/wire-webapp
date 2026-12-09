@@ -19,8 +19,8 @@
 
 import {isEmptyString, isNan, isNonEmptyString, isNullOrUndefined} from '@sindresorhus/is';
 
-import {Conversation} from '../../../../../repositories/entity/Conversation';
-import {StorageKey} from '../../../../../repositories/storage';
+import type {Conversation} from '../../../../../repositories/entity/conversation';
+import {StorageKey} from '../../../../../repositories/storage/storageKey';
 import {getLogger} from '../../../../../util/logger';
 
 const logger = getLogger('draftUtils');

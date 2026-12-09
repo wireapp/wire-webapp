@@ -21,8 +21,9 @@ import type {FunctionComponent} from 'react';
 
 import cx from 'classnames';
 
-import {Avatar, AVATAR_SIZE, GroupAvatar} from '../../../../../components/avatar';
-import {User} from '../../../../../repositories/entity/User';
+import {Avatar, AVATAR_SIZE} from '../../../../../components/avatar/avatar';
+import {GroupAvatar} from '../../../../../components/avatar/groupAvatar';
+import {User} from '../../../../../repositories/entity/user/user';
 import {TabIndex} from '../../../../../uiKit/utils/enums';
 import {handleKeyDown, KEY} from '../../../../../util/keyboardUtil';
 import {useApplicationContext} from '../../../../rootProvider';
@@ -37,7 +38,7 @@ export const ConnectionRequests: FunctionComponent<ConnectionRequestsProps> = ({
   connectionRequests,
   onConnectionRequestClick,
 }: ConnectionRequestsProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const contentState = useAppState(state => {
     return state.contentState;
   });
@@ -73,7 +74,11 @@ export const ConnectionRequests: FunctionComponent<ConnectionRequestsProps> = ({
         >
           <div className="conversation-list-cell-left">
             {connectionRequestsCount === 1 ? (
-              <Avatar participant={connectionRequests[0]} avatarSize={AVATAR_SIZE.SMALL} />
+              <Avatar
+                participant={connectionRequests[0]}
+                avatarSize={AVATAR_SIZE.SMALL}
+                fireAndForgetInvoker={fireAndForgetInvoker}
+              />
             ) : (
               <GroupAvatar />
             )}

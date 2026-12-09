@@ -22,10 +22,12 @@ import {ReactNode, ReactElement, createContext, useContext, useMemo} from 'react
 import type {Clock} from '@enormora/clock/clock';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNull} from '@sindresorhus/is';
+import type {Maybe} from 'true-myth';
 
-import {StartupFeatureToggleName} from '../featureToggles/startupFeatureToggles';
-import type {Translate} from '../util/localizerUtil';
-import {MainViewModel} from '../view_model/MainViewModel';
+import type {StartupFeatureToggleName} from '../featureToggles/startupFeatureToggleNames';
+import type {ApplicationLogDownload} from '../logger/applicationLogDownload';
+import type {Translate} from '../util/localizerUtil/translationTypes';
+import {MainViewModel} from '../viewModel/mainViewModel';
 
 export type ApplicationNavigation = {
   readonly currentPathname: string;
@@ -35,6 +37,7 @@ export type ApplicationNavigation = {
 };
 
 export type RootContextValue = {
+  readonly downloadApplicationLogs: Maybe<ApplicationLogDownload>;
   readonly fireAndForgetInvoker: FireAndForgetInvoker;
   readonly mainViewModel: MainViewModel;
   readonly clock: Clock;

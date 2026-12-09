@@ -17,19 +17,21 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
 import type {ReactElement, ReactNode} from 'react';
 
 import {act, renderHook} from '@testing-library/react';
-import {maybe, type Maybe} from 'true-myth';
+import {Maybe, maybe} from 'true-myth';
 
 import {SharedDriveUploadStatusProvider, useSharedDriveUploadStatus} from './sharedDriveUploadStatusContext';
-import type {SharedDriveMoveStatus} from './sharedDriveUploadStatusContext';
+import type {SharedDriveMoveStatus} from './sharedDriveMoveStatus';
 import {useBulkActionStatusReporter, type BulkActionStatusReporter} from './useBulkActionStatusReporter';
 
 const items = [
   {id: 'file-1', name: 'a.txt', isFolder: false},
   {id: 'folder-1', name: 'Reports', isFolder: true},
 ];
+const conversationQualifiedId = 'conversation@example.com';
 
 interface ReporterView {
   readonly reporter: BulkActionStatusReporter;
@@ -43,8 +45,8 @@ const renderReporter = (onReview?: () => void): ReturnType<typeof renderHook<Rep
   return renderHook(
     (): ReporterView => {
       return {
-        reporter: useBulkActionStatusReporter('restore', onReview),
-        shown: useSharedDriveUploadStatus().moveStatus,
+        reporter: useBulkActionStatusReporter('restore', conversationQualifiedId, onReview),
+        shown: useSharedDriveUploadStatus().getMoveStatus(conversationQualifiedId),
       };
     },
     {wrapper},
@@ -52,6 +54,96 @@ const renderReporter = (onReview?: () => void): ReturnType<typeof renderHook<Rep
 };
 
 describe('useBulkActionStatusReporter', () => {
+  it('retains a conversation status while its view unmounts and remounts', () => {
+    let isConversationMounted = true;
+    const wrapper = ({children}: {children: ReactNode}): ReactElement => {
+      return (
+        <SharedDriveUploadStatusProvider>{isConversationMounted ? children : null}</SharedDriveUploadStatusProvider>
+      );
+    };
+    const {result, rerender} = renderHook(useSharedDriveUploadStatus, {wrapper});
+    const status: SharedDriveMoveStatus = {
+      id: 'move-status',
+      conversationQualifiedId,
+      action: 'move',
+      kind: 'processing',
+      items,
+      destinationPath: 'Reports',
+    };
+
+    act(() => {
+      result.current.startMoveStatus(status);
+    });
+    isConversationMounted = false;
+    rerender();
+    isConversationMounted = true;
+    rerender();
+
+    expect(result.current.getMoveStatus(conversationQualifiedId)).toEqual(Maybe.just(status));
+  });
+
+  it('keeps status for each conversation when another conversation starts an action', () => {
+    const wrapper = ({children}: {children: ReactNode}): ReactElement => {
+      return <SharedDriveUploadStatusProvider>{children}</SharedDriveUploadStatusProvider>;
+    };
+    const {result} = renderHook(useSharedDriveUploadStatus, {wrapper});
+    const firstStatus: SharedDriveMoveStatus = {
+      id: 'first-status',
+      conversationQualifiedId,
+      action: 'move',
+      kind: 'processing',
+      items,
+      destinationPath: 'First folder',
+    };
+    const secondConversationQualifiedId = 'other@example.com';
+    const secondStatus: SharedDriveMoveStatus = {
+      ...firstStatus,
+      id: 'second-status',
+      conversationQualifiedId: secondConversationQualifiedId,
+      kind: 'completed',
+    };
+
+    act(() => {
+      result.current.startMoveStatus(firstStatus);
+      result.current.startMoveStatus(secondStatus);
+    });
+
+    expect(result.current.getMoveStatus(conversationQualifiedId)).toEqual(Maybe.just(firstStatus));
+    expect(result.current.getMoveStatus(secondConversationQualifiedId)).toEqual(Maybe.just(secondStatus));
+
+    act(() => {
+      result.current.dismissMoveStatus(firstStatus.id);
+    });
+
+    expect(maybe.isNothing(result.current.getMoveStatus(conversationQualifiedId))).toBe(true);
+    expect(result.current.getMoveStatus(secondConversationQualifiedId)).toEqual(Maybe.just(secondStatus));
+  });
+
+  it('ignores an older operation after a new one starts in the same conversation', () => {
+    const wrapper = ({children}: {children: ReactNode}): ReactElement => {
+      return <SharedDriveUploadStatusProvider>{children}</SharedDriveUploadStatusProvider>;
+    };
+    const {result} = renderHook(useSharedDriveUploadStatus, {wrapper});
+    const first: SharedDriveMoveStatus = {
+      id: 'first',
+      conversationQualifiedId,
+      action: 'move',
+      kind: 'processing',
+      items,
+      destinationPath: 'First folder',
+    };
+    const second: SharedDriveMoveStatus = {...first, id: 'second', destinationPath: 'Second folder'};
+
+    act(() => {
+      result.current.startMoveStatus(first);
+      result.current.startMoveStatus(second);
+      result.current.updateMoveStatus({...first, kind: 'completed'});
+    });
+
+    expect(result.current.getMoveStatus(conversationQualifiedId)).toEqual(Maybe.just(second));
+    expect(result.current.isMoveStatusCurrent(conversationQualifiedId, 'first')).toBe(false);
+  });
+
   it('shows nothing until an action starts', () => {
     const {result} = renderReporter();
 
@@ -130,7 +222,7 @@ describe('useBulkActionStatusReporter', () => {
   });
 
   it('attaches the review callback to the started and the reported status', () => {
-    const onReview = jest.fn();
+    const onReview = vi.fn();
     const {result} = renderReporter(onReview);
 
     act(() => {
@@ -148,8 +240,8 @@ describe('useBulkActionStatusReporter', () => {
   });
 
   it('runs the latest review callback from a status published earlier', () => {
-    const first = jest.fn();
-    const second = jest.fn();
+    const first = vi.fn();
+    const second = vi.fn();
     let current = first;
     const {result, rerender} = renderReporter(() => {
       current();
@@ -168,7 +260,7 @@ describe('useBulkActionStatusReporter', () => {
   });
 
   it('marks the shown status as reviewing while a review runs, and keeps the mark across later reports', () => {
-    const {result} = renderReporter(jest.fn());
+    const {result} = renderReporter(vi.fn());
     act(() => {
       result.current.reporter.start(items);
       result.current.reporter.report('status-unknown');
@@ -200,7 +292,7 @@ describe('useBulkActionStatusReporter', () => {
   });
 
   it('shows nothing when a review starts before any action did', () => {
-    const {result} = renderReporter(jest.fn());
+    const {result} = renderReporter(vi.fn());
 
     act(() => {
       result.current.reporter.setReviewing(true);

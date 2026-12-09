@@ -17,13 +17,14 @@
  *
  */
 
-import {isString} from '@sindresorhus/is';
+import {isNullOrUndefined, isString} from '@sindresorhus/is';
 import {StatusCodes as HTTP_STATUS, StatusCodes} from 'http-status-codes';
 import {asyncNoop} from 'noop-esm';
 
-import {AuthActionCreator} from './creator/';
+import {AuthActionCreator} from './creator/authActionCreator';
 import {LabeledError} from './labeledError';
-import {LocalStorageAction, LocalStorageKey} from './localStorageAction';
+import {LocalStorageAction} from './localStorageAction';
+import {LocalStorageKey} from './localStorageKeys';
 
 import type {DomainData} from '../../../apiClient/account/domainData';
 import type {LoginData} from '../../../apiClient/auth/loginData';
@@ -35,18 +36,48 @@ import {BackendErrorLabel, SyntheticErrorLabel} from '../../../apiClient/http/ba
 import {OAuthBody} from '../../../apiClient/oauth/oAuthBody';
 import {OAuthClient} from '../../../apiClient/oauth/oAuthClient';
 import type {TeamData} from '../../../apiClient/team/team/teamData';
-import {LowDiskSpaceError} from '../../../core/storage/engine/error';
+import {isCoreCryptoDatabaseOpenError} from '../../../core/messagingProtocols/proteus/proteusService/cryptoClient/coreCryptoWrapper/coreCryptoDatabaseOpenError';
+import {LowDiskSpaceError} from '../../../core/storage/engine/error/lowDiskSpaceError';
+import type {JoinLinkResult} from '../../../navigation/meetingJoinDestination';
 import {toError} from '../../../util/toError';
 import {isAxiosError, isBackendError} from '../../../util/typePredicateUtil';
 import {currentLanguage} from '../../localeConfig';
+import {clearMeetingJoinParameters, type MeetingLink} from '../../util/joinLink';
 import type {Api, RootState, ThunkAction, ThunkDispatch} from '../reducer';
 import type {LoginDataState, RegistrationDataState} from '../reducer/authReducer';
 
 type LoginLifecycleFunction = (dispatch: ThunkDispatch, getState: () => RootState, global: Api) => Promise<void>;
 
+export class MeetingAdmissionError extends Error {
+  constructor(
+    readonly cause: unknown,
+    readonly resume?: (password?: string) => Promise<void>,
+  ) {
+    super('Unable to join meeting', {cause});
+  }
+}
+
+export type JoinLinkActionOperations = {
+  doJoinByLink: (
+    key: string,
+    code: string,
+    uri?: string,
+    password?: string,
+  ) => ThunkAction<Promise<JoinLinkResult | undefined>>;
+  doStoreJoinDestination: (result: JoinLinkResult) => ThunkAction;
+  doJoinMeetingLink: (link: MeetingLink, password?: string) => ThunkAction<Promise<JoinLinkResult>>;
+};
+
 const isSystemKeychainAccessError = (errorCandidate: unknown): errorCandidate is Error => {
   return errorCandidate instanceof Error && errorCandidate.message.includes('cryption is not available');
 };
+
+function labelCoreCryptoDatabaseOpenError(error: unknown): unknown {
+  if (isCoreCryptoDatabaseOpenError(error)) {
+    return new LabeledError(LabeledError.GENERAL_ERRORS.CORE_CRYPTO_DATABASE_OPEN, error);
+  }
+  return error;
+}
 
 export class AuthAction {
   doLogin = (loginData: LoginData, getEntropy?: () => Promise<Uint8Array>): ThunkAction => {
@@ -63,29 +94,56 @@ export class AuthAction {
     uri?: string,
     getEntropy?: () => Promise<Uint8Array>,
     password?: string,
+    joinLinkOperations?: JoinLinkActionOperations,
+    meetingLink?: MeetingLink,
   ): ThunkAction => {
+    if (joinLinkOperations === undefined) {
+      throw new Error('Join link actions are required for login and join');
+    }
     const onBeforeLogin: LoginLifecycleFunction = async (dispatch, getState, {actions: {authAction}}) => {
       return dispatch(authAction.doSilentLogout());
     };
-    const onAfterLogin: LoginLifecycleFunction = async (
-      dispatch,
-      getState,
-      {actions: {localStorageAction, conversationAction}},
-    ) => {
-      const conversation = await dispatch(conversationAction.doJoinConversationByCode(key, code, uri, password));
-      if (conversation === undefined) {
+    let meetingPassword = password;
+    let admissionComplete = false;
+    const onAfterLogin: LoginLifecycleFunction = async dispatch => {
+      if (admissionComplete) {
         return;
       }
-      const domain = conversation?.qualified_conversation?.domain;
-      await dispatch(
-        localStorageAction.setLocalStorage(LocalStorageKey.AUTH.LOGIN_CONVERSATION_KEY, {
-          conversation: conversation.conversation,
-          domain,
-        }),
-      );
+      let result: JoinLinkResult | undefined;
+      if (!isNullOrUndefined(meetingLink)) {
+        try {
+          result = await dispatch(joinLinkOperations.doJoinMeetingLink(meetingLink, meetingPassword));
+        } catch (error: unknown) {
+          throw new MeetingAdmissionError(error);
+        }
+      } else {
+        result = await dispatch(joinLinkOperations.doJoinByLink(key, code, uri, password));
+      }
+      if (isNullOrUndefined(result)) {
+        return;
+      }
+      await dispatch(joinLinkOperations.doStoreJoinDestination(result));
+      admissionComplete = true;
     };
 
-    return this.doLoginPlain(loginData, onBeforeLogin, onAfterLogin, getEntropy);
+    return async dispatch => {
+      try {
+        await dispatch(this.doLoginPlain(loginData, onBeforeLogin, onAfterLogin, getEntropy));
+      } catch (error: unknown) {
+        if (isBackendError(error) && error.label === BackendErrorLabel.TOO_MANY_CLIENTS) {
+          clearMeetingJoinParameters();
+        }
+        if (error instanceof MeetingAdmissionError && !isNullOrUndefined(error.resume)) {
+          throw new MeetingAdmissionError(error.cause, async updatedPassword => {
+            meetingPassword = updatedPassword;
+            await error.resume?.();
+            clearMeetingJoinParameters();
+          });
+        }
+        throw error;
+      }
+      clearMeetingJoinParameters();
+    };
   };
 
   doLoginPlain = (
@@ -113,20 +171,34 @@ export class AuthAction {
           }
           entropyData = existingClientResult.value.isNothing ? await getEntropy() : undefined;
         }
-        await onAfterLogin(dispatch, getState, global);
-        await dispatch(
-          clientAction.doInitializeClient(
-            loginData.clientType,
-            isString(loginData.password) ? loginData.password : undefined,
-            loginData.verificationCode,
-            entropyData,
-          ),
-        );
-        dispatch(AuthActionCreator.successfulLogin());
+        const completeLogin = async (): Promise<void> => {
+          await onAfterLogin(dispatch, getState, global);
+          await dispatch(
+            clientAction.doInitializeClient(
+              loginData.clientType,
+              isString(loginData.password) ? loginData.password : undefined,
+              loginData.verificationCode,
+              entropyData,
+            ),
+          );
+          dispatch(AuthActionCreator.successfulLogin());
+        };
+        try {
+          await completeLogin();
+        } catch (error: unknown) {
+          if (error instanceof MeetingAdmissionError) {
+            throw new MeetingAdmissionError(error.cause, async () => {
+              dispatch(AuthActionCreator.startLogin());
+              await completeLogin();
+            });
+          }
+          throw error;
+        }
       } catch (error: unknown) {
         if (isBackendError(error) && error.label === BackendErrorLabel.TOO_MANY_CLIENTS) {
           dispatch(AuthActionCreator.successfulLogin());
         } else {
+          error = labelCoreCryptoDatabaseOpenError(error);
           if (error instanceof LowDiskSpaceError) {
             error = new LabeledError(LabeledError.GENERAL_ERRORS.LOW_DISK_SPACE, error);
           }
@@ -181,19 +253,49 @@ export class AuthAction {
     };
   };
 
-  doFinalizeSSOLogin = ({clientType}: {clientType: ClientType}): ThunkAction => {
+  doFinalizeSSOLogin = (
+    {
+      clientType,
+      meetingLink,
+      password,
+    }: {
+      clientType: ClientType;
+      meetingLink?: MeetingLink;
+      password?: string;
+    },
+    joinLinkOperations?: JoinLinkActionOperations,
+  ): ThunkAction => {
     return async (dispatch, getState, {core, actions: {clientAction, selfAction, localStorageAction}}) => {
       dispatch(AuthActionCreator.startLogin());
       try {
         await core.init(clientType);
         await this.persistClientData(clientType, dispatch, localStorageAction);
         await dispatch(selfAction.fetchSelf());
+        if (!isNullOrUndefined(meetingLink)) {
+          if (joinLinkOperations === undefined) {
+            throw new Error('Join link actions are required for SSO meeting join');
+          }
+          let result: JoinLinkResult;
+          try {
+            result = await dispatch(joinLinkOperations.doJoinMeetingLink(meetingLink, password));
+          } catch (error: unknown) {
+            throw new MeetingAdmissionError(error);
+          }
+          await dispatch(joinLinkOperations.doStoreJoinDestination(result));
+        }
         await dispatch(clientAction.doInitializeClient(clientType));
+        if (!isNullOrUndefined(meetingLink)) {
+          clearMeetingJoinParameters();
+        }
         dispatch(AuthActionCreator.successfulLogin());
       } catch (error: unknown) {
         if (isBackendError(error) && error.label === BackendErrorLabel.TOO_MANY_CLIENTS) {
+          if (!isNullOrUndefined(meetingLink)) {
+            clearMeetingJoinParameters();
+          }
           dispatch(AuthActionCreator.successfulLogin());
         } else {
+          error = labelCoreCryptoDatabaseOpenError(error);
           dispatch(AuthActionCreator.failedLogin(toError(error)));
         }
         throw error;

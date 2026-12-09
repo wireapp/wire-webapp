@@ -20,12 +20,13 @@
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {maybe} from 'true-myth';
 
-import {User} from '../../repositories/entity/User';
+import {User} from '../../repositories/entity/user/user';
 import {translateForTest} from '../../util/test/translateForTest';
 import {unwrap, unwrapErr} from '../../util/test/resultTestSupport';
 
 import {mapScheduleFormToMeetingCommand} from './mapScheduleFormToMeetingCommand';
 import type {ScheduleMeetingFormState} from './scheduleMeetingModal/scheduleMeetingTypes';
+import {describe, expect, it} from 'vitest';
 
 const fixedNow = new Date('2026-06-23T14:30:00.000Z');
 const futureStartDate = new Date('2026-06-23T16:00:00.000Z');
@@ -45,6 +46,7 @@ const baseFormState = (): ScheduleMeetingFormState => {
     end: maybe.just(futureEndDate),
     recurrence: 'weekly',
     selectedUsers: [],
+    invitedEmails: [],
     participantsFilter: 'alice',
     password: '',
     passwordConfirmation: '',
@@ -52,6 +54,15 @@ const baseFormState = (): ScheduleMeetingFormState => {
 };
 
 describe('mapScheduleFormToMeetingCommand', () => {
+  it('keeps email invitees separate from selected Wire users', () => {
+    const result = mapScheduleFormToMeetingCommand({...baseFormState(), invitedEmails: ['guest@example.com']}, clock);
+
+    expect(result.isOk).toBe(true);
+    if (result.isOk) {
+      expect(result.value.invitedEmails).toEqual(['guest@example.com']);
+      expect(result.value.selectedUsers).toEqual([]);
+    }
+  });
   it('maps validated form state to a meeting command', () => {
     const alice = createUser('1');
     const bob = createUser('2');
@@ -70,6 +81,7 @@ describe('mapScheduleFormToMeetingCommand', () => {
       end: futureEndDate,
       recurrence: 'weekly',
       selectedUsers: [alice, bob],
+      invitedEmails: [],
     });
   });
 
@@ -90,6 +102,7 @@ describe('mapScheduleFormToMeetingCommand', () => {
       end: futureEndDate,
       recurrence: 'weekly',
       selectedUsers: [],
+      invitedEmails: [],
       password: 'ValidPassword1!',
     });
   });

@@ -19,7 +19,9 @@
 
 import {
   applockRefactoredFeatureToggleName,
+  driveBulkDownloadFeatureToggleName,
   driveBulkRestoreFeatureToggleName,
+  driveBulkActionProgressFeatureToggleName,
   markAsUnreadFeatureToggleName,
   minimizeSelfViewFeatureToggleName,
   forTestsOnlyFeatureToggleName,
@@ -30,6 +32,7 @@ import {
   startupFeatureToggleNames,
   startupFeatureToggleRegistry,
 } from './startupFeatureToggleNames';
+import {describe, expect, it} from 'vitest';
 
 describe('selectDefaultEnabledStartupFeatureToggleNames', () => {
   it('enables self-view minimization by default only for the configured Wire Edge origin', () => {
@@ -75,6 +78,14 @@ describe('selectDefaultEnabledStartupFeatureToggleNames', () => {
 });
 
 describe('selectPreviewDefaultEnabledStartupFeatureToggleNames', () => {
+  it('enables Drive bulk download by default', () => {
+    expect(startupFeatureToggleRegistry).toContainEqual({
+      name: driveBulkDownloadFeatureToggleName,
+      previewDefaultEnabled: true,
+    });
+    expect(previewDefaultEnabledStartupFeatureToggleNames).toContain(driveBulkDownloadFeatureToggleName);
+  });
+
   it('enables Mark as unread by default in preview builds', () => {
     expect(startupFeatureToggleRegistry).toContainEqual({
       name: markAsUnreadFeatureToggleName,
@@ -116,7 +127,9 @@ describe('selectPreviewDefaultEnabledStartupFeatureToggleNames', () => {
     const expectedDefaultNames = selectPreviewDefaultEnabledStartupFeatureToggleNames(startupFeatureToggleRegistry);
 
     expect(previewDefaultEnabledStartupFeatureToggleNames).toEqual(expectedDefaultNames);
-    expect(startupFeatureToggleNames).toEqual(expect.arrayContaining(previewDefaultEnabledStartupFeatureToggleNames));
+    expect(startupFeatureToggleNames).toEqual(
+      expect.arrayContaining([...previewDefaultEnabledStartupFeatureToggleNames]),
+    );
   });
 
   it('keeps Drive bulk restore disabled by default in preview builds', () => {
@@ -133,6 +146,14 @@ describe('selectPreviewDefaultEnabledStartupFeatureToggleNames', () => {
       previewDefaultEnabled: false,
     });
     expect(previewDefaultEnabledStartupFeatureToggleNames).not.toContain(minimizeSelfViewFeatureToggleName);
+  });
+
+  it('enables Drive bulk action progress persistence by default in preview builds', () => {
+    expect(startupFeatureToggleRegistry).toContainEqual({
+      name: driveBulkActionProgressFeatureToggleName,
+      previewDefaultEnabled: true,
+    });
+    expect(previewDefaultEnabledStartupFeatureToggleNames).toContain(driveBulkActionProgressFeatureToggleName);
   });
 
   it('keeps the test-only flag explicitly opted out of preview defaults', () => {

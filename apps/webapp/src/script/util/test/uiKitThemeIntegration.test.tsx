@@ -19,18 +19,21 @@
 
 import type {JSX} from 'react';
 
+import '@testing-library/jest-dom/vitest';
 import {useTheme} from '@emotion/react';
 import {render, screen} from '@testing-library/react';
 
 import {THEME_ID, themes, type Theme} from '../../uiKit/identity/theme/theme';
 import {StyledApp} from '../../uiKit/layout/styledApp/styledApp';
+import {describe, expect, it} from 'vitest';
 
 function ThemeProbe(): JSX.Element {
   const theme: Theme = useTheme();
 
   return (
     <div
-      data-uie-name="theme-probe"
+      role="group"
+      aria-label="Theme probe"
       css={emotionTheme => {
         return {color: emotionTheme.general.color};
       }}
@@ -48,7 +51,7 @@ describe('UI kit source theme integration', () => {
       </StyledApp>,
     );
 
-    const themeProbe = screen.getByTestId('theme-probe');
+    const themeProbe = screen.getByRole('group', {name: 'Theme probe'});
 
     expect(themeProbe).toHaveTextContent(themeId);
     expect(themeProbe).toHaveStyle({color: themes[themeId].general.color});

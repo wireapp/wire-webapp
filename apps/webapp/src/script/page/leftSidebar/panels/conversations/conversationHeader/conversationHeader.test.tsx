@@ -17,6 +17,7 @@
  *
  */
 
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import {createRef} from 'react';
 
 import userEvent from '@testing-library/user-event';
@@ -24,7 +25,7 @@ import {act, render, screen} from '@testing-library/react';
 
 import {createDeterministicClock, type DeterministicClock} from '@enormora/clock/deterministic-clock';
 
-import {User} from '../../../../../repositories/entity/User';
+import {User} from '../../../../../repositories/entity/user/user';
 import {withThemeAndRootContext} from '../../../../../auth/util/test/testUtil';
 import {translateForTest} from '../../../../../util/test/translateForTest';
 import {
@@ -38,16 +39,16 @@ import {SidebarTabs} from '../useSidebarStore';
 
 describe('ConversationHeader', () => {
   type RenderHeaderResult = {
-    onSearchTab: jest.Mock<any, any, any>;
-    onSearchEnterClick: jest.Mock<any, any, any>;
-    onSearchChange: jest.Mock<any, any, any>;
+    onSearchTab: Mock;
+    onSearchEnterClick: Mock;
+    onSearchChange: Mock;
     clock: DeterministicClock;
   };
   const renderHeader = ({
-    onSearchTab = jest.fn(),
-    onSearchEnterClick = jest.fn(),
-    onSearchChange = jest.fn(),
-    hasSearchTabResult = jest.fn(() => {
+    onSearchTab = vi.fn(),
+    onSearchEnterClick = vi.fn(),
+    onSearchChange = vi.fn(),
+    hasSearchTabResult = vi.fn(() => {
       return true;
     }),
     searchValue = 'search',
@@ -69,8 +70,8 @@ describe('ConversationHeader', () => {
           onSearchEnterClick={onSearchEnterClick}
           onSearchTab={onSearchTab}
           hasSearchTabResult={hasSearchTabResult}
-          onBeforeSearchTab={jest.fn()}
-          jumpToRecentSearch={jest.fn()}
+          onBeforeSearchTab={vi.fn()}
+          jumpToRecentSearch={vi.fn()}
           searchInputRef={createRef()}
         />,
         wrapper,

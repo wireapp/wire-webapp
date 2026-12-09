@@ -21,6 +21,7 @@ import {isNonEmptyString} from '@sindresorhus/is';
 import express, {type Request, type Response} from 'express';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import {Maybe, maybe} from 'true-myth';
+import {arrayIncludes} from 'ts-extras';
 
 import type {BuildMetadata} from '../configuration/buildMetadata';
 import type {ServerConfig} from '../configuration/server.config';
@@ -47,9 +48,7 @@ export function createJoinConversationRedirectUrl(query: JoinRedirectQuery): May
   return Maybe.just(`/auth/?${queryParameters.toString()}#/join-conversation`);
 }
 
-export function redirectToJoinConversation(request: Request, response: Response): void {
-  const redirectUrl = createJoinConversationRedirectUrl(request.query);
-
+function sendJoinRedirect(response: Response, redirectUrl: Maybe<string>): void {
   maybe.match(
     {
       Just: url => {
@@ -63,16 +62,34 @@ export function redirectToJoinConversation(request: Request, response: Response)
   );
 }
 
+export function redirectToJoinConversation(request: Request, response: Response): void {
+  sendJoinRedirect(response, createJoinConversationRedirectUrl(request.query));
+}
+
+export function createJoinMeetingRedirectUrl(query: JoinRedirectQuery & {readonly domain?: unknown}): Maybe<string> {
+  const {key, code, domain} = query;
+  if (!isNonEmptyString(key) || !isNonEmptyString(code) || !isNonEmptyString(domain)) {
+    return Maybe.nothing();
+  }
+  const params = new URLSearchParams({meeting_domain: domain, meeting_key: key, meeting_code: code});
+  return Maybe.just(`/auth/?${params.toString()}#/join-meeting`);
+}
+
+export function redirectToJoinMeeting(request: Request, response: Response): void {
+  sendJoinRedirect(response, createJoinMeetingRedirectUrl(request.query));
+}
+
 export function RedirectRoutes(config: ServerConfig, buildMetadata: BuildMetadata): express.Router {
   const router = express.Router();
 
   router.get('/robots.txt', async (req, res) => {
-    const robotsContent = (config.ROBOTS.ALLOWED_HOSTS as readonly string[]).includes(req.hostname)
+    const robotsContent = arrayIncludes(config.ROBOTS.ALLOWED_HOSTS, req.hostname)
       ? config.ROBOTS.ALLOW
       : config.ROBOTS.DISALLOW;
     return res.contentType('text/plain; charset=UTF-8').send(robotsContent);
   });
   router.get('/join/?', redirectToJoinConversation);
+  router.get('/meeting-join/?', redirectToJoinMeeting);
   router.get('/browser/?', (req, res, next) => {
     if (config.DEVELOPMENT) {
       return next();

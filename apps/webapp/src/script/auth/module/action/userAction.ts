@@ -17,7 +17,7 @@
  *
  */
 
-import {UserActionCreator} from './creator/';
+import {UserActionCreator} from './creator/userActionCreator';
 
 import {toError} from '../../../util/toError';
 import {currentLanguage} from '../../localeConfig';

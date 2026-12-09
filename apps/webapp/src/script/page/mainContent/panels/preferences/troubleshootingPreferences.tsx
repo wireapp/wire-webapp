@@ -21,23 +21,34 @@ import {useEffect, useState, type JSX} from 'react';
 
 import {isNullOrUndefined, isUndefined} from '@sindresorhus/is';
 import {Maybe, task} from 'true-myth';
+import {isPresent, isPropertyDefined} from 'ts-extras';
 import {useStore} from 'zustand';
 
 import {PreferencesPage} from './components/preferencesPage';
 import {DiagnosticStatusIcon as StatusIcon} from './troubleshooting/diagnosticStatusIcon';
 import * as styles from './troubleshooting/troubleshooting.styles';
 
+import {NetworkQualityThresholds} from '../../../../components/calling/networkQualityThresholds';
 import * as Icon from '../../../../components/icon';
-import {Config} from '../../../../Config';
+import {Config} from '../../../../config';
+import {
+  qualityCheckIds,
+  qualityThresholds,
+  qualityTones,
+  getQualityTone,
+  type QualityCheckId,
+} from '../../../../repositories/calling/networkQualityRating';
 import {getScanResults, scanTransports} from '../../../../repositories/troubleshooter/scanResults';
 import type {
   TroubleshooterRepository,
   DiagnosticResult,
 } from '../../../../repositories/troubleshooter/troubleshooterRepository';
 import type {CheckStatus} from '../../../../repositories/troubleshooter/troubleshooterService';
-import {ChevronDownIcon, ErrorStatusIcon, SuccessStatusIcon} from '../../../../uiKit';
+import {ChevronDownIcon} from '../../../../uiKit/dataDisplay/icon/chevronDownIcon';
 import {ComputerIcon} from '../../../../uiKit/dataDisplay/icon/computerIcon';
+import {ErrorStatusIcon} from '../../../../uiKit/dataDisplay/icon/errorStatusIcon';
 import {NetworkBuildingIcon} from '../../../../uiKit/dataDisplay/icon/networkBuildingIcon';
+import {SuccessStatusIcon} from '../../../../uiKit/dataDisplay/icon/successStatusIcon';
 import {WireLogoIcon} from '../../../../uiKit/dataDisplay/icon/wireLogoIcon';
 import {Loading} from '../../../../uiKit/dataDisplay/loading/loading';
 import {Button, ButtonVariant} from '../../../../uiKit/inputs/button/button';
@@ -63,14 +74,6 @@ const statusTone = (status: CheckStatus): 'good' | 'warning' | 'bad' | 'muted' =
   return 'good';
 };
 
-const qualityCheckIds = ['roundTrip', 'jitter', 'packetLoss'] as const;
-type QualityCheckId = (typeof qualityCheckIds)[number];
-const qualityThresholds = {
-  roundTrip: {fair: 50, poorAbove: 150, unit: 'ms'},
-  jitter: {fair: 10, poorAbove: 50, unit: 'ms'},
-  packetLoss: {fair: 5, poorAbove: 10, unit: '%'},
-} as const;
-const qualityTones = ['bad', 'warning', 'good', 'muted'] as const;
 const qualityStatusLabels = {
   bad: 'troubleshooter.qualityPoor',
   warning: 'troubleshooter.qualityFair',
@@ -78,16 +81,6 @@ const qualityStatusLabels = {
   muted: 'troubleshooter.noResult',
 } as const;
 
-const getQualityTone = (id: QualityCheckId, value: number | null | undefined): (typeof qualityTones)[number] => {
-  if (isNullOrUndefined(value)) {
-    return 'muted';
-  }
-  const {fair, poorAbove} = qualityThresholds[id];
-  if (value > poorAbove) {
-    return 'bad';
-  }
-  return value >= fair ? 'warning' : 'good';
-};
 const connectionSteps = ['ice_gathering_finished', 'connected', 'media_flow', 'measurement_finished'] as const;
 const connectionRouteLabels = {
   direct: 'troubleshooter.connectionSft',
@@ -97,7 +90,7 @@ const connectionRouteLabels = {
 const connectionTones = {ok: 'good', warning: 'warning', unknown: 'muted'} as const;
 
 export const TroubleshootingPreferences = ({repository}: {repository: TroubleshooterRepository}): JSX.Element => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {BRAND_NAME: brandName, VERSION: version} = Config.getConfig();
   const state = useStore(repository.store);
   useEffect(() => {
@@ -111,9 +104,7 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
     })
     .unwrapOr(undefined);
   const {networkTone, networkRows, relayRuns, tlsRuns, stunRuns} = getScanResults(scanReport);
-  const stunErrors = stunRuns.filter(run => {
-    return run.error !== undefined;
-  });
+  const stunErrors = stunRuns.filter(isPropertyDefined('error'));
   const relayPorts = [
     ...new Set(
       relayRuns.map(run => {
@@ -165,11 +156,15 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
   };
   const runConnection = (): void => {
     setCopyState('idle');
-    void repository.testConnection();
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await repository.testConnection();
+    });
   };
   const runScan = (): void => {
     setCopyState('idle');
-    void repository.runFullScan();
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await repository.runFullScan();
+    });
   };
   const timestamp = <T,>(result: DiagnosticResult<T>, scan: boolean): string => {
     const date = new Date(result.completedAt);
@@ -194,9 +189,7 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
     jitter: measuredQuality?.jitterMs,
     packetLoss: measuredQuality?.packetLossPercent,
   };
-  const hasMeasurements = Object.values(measurements).some(value => {
-    return value !== undefined && value !== null;
-  });
+  const hasMeasurements = Object.values(measurements).some(isPresent);
   const failedStep = connectionSteps.find(step => {
     return state.connectionProgress[step]?.status === 'error';
   });
@@ -395,20 +388,7 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
                           </p>
                         )}
                         <ul css={styles.checkListStyles}>{qualityCheckIds.map(renderQualityCheck)}</ul>
-                        <details css={styles.qualityThresholdsStyles}>
-                          <summary>{translate('troubleshooter.qualityThresholds')}</summary>
-                          <ul>
-                            {qualityCheckIds.map(id => {
-                              const {fair, poorAbove, unit} = qualityThresholds[id];
-                              return (
-                                <li key={id}>
-                                  {translate(`troubleshooter.check.${id}.title`)} ·{' '}
-                                  {translate('troubleshooter.qualityThresholdRange', {fair, poorAbove, unit})}
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        </details>
+                        <NetworkQualityThresholds />
                         {hasQualityResults && <p>{translate('troubleshooter.group.quality.advice', {brandName})}</p>}
                       </div>
                     </details>
@@ -885,7 +865,7 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
                                   return (
                                     <div key={id}>
                                       <dt css={[styles.statusStyles('bad'), {gridColumn: '1 / -1'}]}>
-                                        {error?.message}
+                                        {error.message}
                                       </dt>
                                       <dd css={{gridColumn: '1 / -1'}}>
                                         {server !== undefined && (

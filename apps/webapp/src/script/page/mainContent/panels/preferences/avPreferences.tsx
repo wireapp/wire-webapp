@@ -33,17 +33,20 @@ import {useCameraReloadOnCallEnd} from './useCameraReloadOnCallEnd';
 
 import {sendCallLogsFeatureToggleName} from '../../../../featureToggles/startupFeatureToggleNames';
 import {useInitializeMediaDevices} from '../../../../hooks/useInitializeMediaDevices';
-import type {CallingRepository} from '../../../../repositories/calling/CallingRepository';
-import {MediaConstraintsHandler} from '../../../../repositories/media/MediaConstraintsHandler';
-import {MediaDevicesHandler} from '../../../../repositories/media/MediaDevicesHandler';
-import type {MediaDeviceType} from '../../../../repositories/media/MediaDeviceType';
-import {MediaStreamHandler} from '../../../../repositories/media/MediaStreamHandler';
+import type {CallingRepository} from '../../../../repositories/calling/callingRepository';
+import {MediaConstraintsHandler} from '../../../../repositories/media/mediaConstraintsHandler';
+import {MediaDevicesHandler} from '../../../../repositories/media/mediaDevicesHandler';
+import type {MediaDeviceType} from '../../../../repositories/media/mediaDeviceType';
+import {MediaStreamHandler} from '../../../../repositories/media/mediaStreamHandler';
 import type {PropertiesRepository} from '../../../../repositories/properties/propertiesRepository';
 import {useApplicationContext} from '../../../rootProvider';
 
 interface AVPreferencesProps {
   callingRepository: CallingRepository;
   propertiesRepository: PropertiesRepository;
+  videoInputDevices: MediaDeviceInfo[];
+  videoInputDeviceId: string;
+  setVideoInputDeviceId: (id: string) => void;
   deviceSupport: Pick<
     Record<MediaDeviceType, boolean>,
     MediaDeviceType.AUDIO_INPUT | MediaDeviceType.AUDIO_OUTPUT | MediaDeviceType.VIDEO_INPUT
@@ -54,13 +57,16 @@ const AVPreferencesComponent: FunctionComponent<AVPreferencesProps> = ({
   propertiesRepository,
   callingRepository,
   deviceSupport,
+  videoInputDevices,
+  videoInputDeviceId,
+  setVideoInputDeviceId,
 }: AVPreferencesProps) => {
-  const {translate, isFeatureToggleEnabled} = useApplicationContext();
+  const {fireAndForgetInvoker, translate, isFeatureToggleEnabled} = useApplicationContext();
   const devicesHandler = container.resolve(MediaDevicesHandler);
   const constraintsHandler = container.resolve(MediaConstraintsHandler);
   const streamHandler = container.resolve(MediaStreamHandler);
   const {shouldReloadCamera} = useCameraReloadOnCallEnd(callingRepository);
-  const {areMediaDevicesInitialized} = useInitializeMediaDevices(devicesHandler, streamHandler);
+  const {areMediaDevicesInitialized} = useInitializeMediaDevices({devicesHandler, fireAndForgetInvoker, streamHandler});
 
   return (
     <PreferencesPage title={translate('preferencesAV')}>
@@ -80,6 +86,7 @@ const AVPreferencesComponent: FunctionComponent<AVPreferencesProps> = ({
       )}
       {areMediaDevicesInitialized && deviceSupport.audiooutput && (
         <AudioOutPreferences
+          translate={translate}
           refreshCallOutputSpeaker={() => {
             return callingRepository.refreshAudioOutput();
           }}
@@ -88,6 +95,9 @@ const AVPreferencesComponent: FunctionComponent<AVPreferencesProps> = ({
       )}
       {areMediaDevicesInitialized && deviceSupport.videoinput && (
         <CameraPreferences
+          videoInputDevices={videoInputDevices}
+          videoInputDeviceId={videoInputDeviceId}
+          setVideoInputDeviceId={setVideoInputDeviceId}
           key={`camera-${shouldReloadCamera}`} // Force remount when call ends
           {...{streamHandler}}
           refreshStream={() => {

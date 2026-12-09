@@ -19,12 +19,12 @@
 
 import {App} from './app';
 import {QualifiedId} from './qualifiedId';
+import type {UserAsset} from './userAsset';
 
-import {AccentColor} from '../../commons/util';
-import {ServiceRef} from '../conversation/';
-import {Picture} from '../self/';
-import {CONVERSATION_PROTOCOL} from '../team';
-import {UserAsset} from '../user/';
+import type {AccentColorID} from '../../commons/util/accentColor';
+import type {ServiceRef} from '../conversation/serviceRef';
+import type {Picture} from '../self/picture';
+import {CONVERSATION_PROTOCOL} from '../team/feature/featureList.types';
 
 export enum UserType {
   REGULAR = 'regular',
@@ -32,10 +32,17 @@ export enum UserType {
   BOT = 'bot',
 }
 
+export type ContactStatusState = 'contactable' | 'non-contactable';
+
+export interface ContactStatus {
+  state: ContactStatusState;
+}
+
 export interface User {
-  accent_id?: AccentColor.AccentColorID;
+  accent_id?: AccentColorID;
   app?: App;
   assets?: UserAsset[];
+  contact_status?: ContactStatus;
   deleted?: boolean;
   email?: string;
   expires_at?: string;

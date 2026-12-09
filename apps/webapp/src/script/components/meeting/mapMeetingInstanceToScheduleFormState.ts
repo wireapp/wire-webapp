@@ -24,7 +24,7 @@ import type {ScheduleMeetingFormState} from './scheduleMeetingModal/scheduleMeet
 import {getEditAnchorMeetingInstance} from './selectors/getMeetingInstancesInRange';
 import type {MeetingInstance} from './types/meetingInstance';
 
-import type {User} from '../../repositories/entity/User';
+import type {User} from '../../repositories/entity/user/user';
 
 /**
  * Builds edit-form state from the selected list row.
@@ -37,6 +37,7 @@ export const mapMeetingInstanceToScheduleFormState = (
   meetingInstance: MeetingInstance,
   selectedUsers: User[],
   clock: Clock,
+  invitedEmails: string[] = [],
 ): ScheduleMeetingFormState => {
   const {meetingSeries} = meetingInstance;
   const anchorInstance = getEditAnchorMeetingInstance(meetingSeries, clock.currentDate);
@@ -47,6 +48,7 @@ export const mapMeetingInstanceToScheduleFormState = (
     end: maybe.just(anchorInstance.end),
     recurrence: meetingSeries.recurrence,
     selectedUsers,
+    invitedEmails,
     participantsFilter: '',
     password: '',
     passwordConfirmation: '',

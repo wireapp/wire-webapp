@@ -17,49 +17,27 @@
  *
  */
 
-import {act, render, screen, waitFor} from '@testing-library/react';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 
-import {User} from '../../repositories/entity/User';
+import '../../../../test/runnerFixtures/mainContent.mocks';
+
+import {act, render, screen} from '@testing-library/react';
+
+import {User} from '../../repositories/entity/user/user';
 import type {AppLockRepository} from '../../repositories/user/appLockRepository';
-import {ElectronDesktopCapturerSource, MediaDevicesHandler} from '../../repositories/media/MediaDevicesHandler';
-import {ContentViewModel} from '../../view_model/ContentViewModel';
+import type {ElectronDesktopCapturerSource} from '../../repositories/media/desktopCapturerSource';
+import {MediaDevicesHandler} from '../../repositories/media/mediaDevicesHandler';
+import {ContentViewModel} from '../../viewModel/contentViewModel';
 import {translateForTest} from '../../util/test/translateForTest';
 
 import {MainContent} from './mainContent';
 
 import {withTheme} from '../../auth/util/test/testUtil';
-import {MainViewModel} from '../../view_model/MainViewModel';
+import {MainViewModel} from '../../viewModel/mainViewModel';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {createRootContextValueForTest} from '../testSupport/rootContextTestSupport';
 import {RootProvider} from '../rootProvider';
 import {ContentState, useAppState} from '../useAppState';
-
-jest.mock('./panels/preferences/accountPreferences', () => {
-  return {
-    AccountPreferences: () => {
-      return <span>AccountPreferences</span>;
-    },
-    __esModule: true,
-  };
-});
-
-jest.mock('@formkit/auto-animate/react', () => {
-  return {
-    __esModule: true,
-    useAutoAnimate: jest.fn(),
-  };
-});
-
-jest.mock('react-transition-group', () => {
-  return {
-    CSSTransition: ({children}: any) => {
-      return children;
-    },
-    SwitchTransition: ({children}: any) => {
-      return children;
-    },
-  };
-});
 
 const mockDevicesHandler = {
   availableDevices: (): (MediaDeviceInfo | ElectronDesktopCapturerSource)[] => {
@@ -75,12 +53,20 @@ function isFeatureToggleDisabledForTest(): boolean {
 }
 
 describe('Preferences', () => {
+  const initialContentState = useAppState.getState().contentState;
+
+  afterEach(() => {
+    act(() => {
+      useAppState.getState().setContentState(initialContentState);
+    });
+  });
+
   const mainViewModel = {
     content: {
       repositories: {
         calling: {
-          startConnectionTest: jest.fn(),
-          startScanTest: jest.fn(),
+          startConnectionTest: vi.fn(),
+          startScanTest: vi.fn(),
         },
         media: {
           devicesHandler: mockDevicesHandler,
@@ -91,16 +77,15 @@ describe('Preferences', () => {
 
   const defaultParams = {
     appLockRepository: {} as AppLockRepository,
-    openRightSidebar: jest.fn(),
+    openRightSidebar: vi.fn(),
     selfUser: new User('selfUser', '', translateForTest),
-    reloadApp: jest.fn(),
+    reloadApp: vi.fn(),
   };
   const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
 
-  it('renders the right component according to view state', () => {
+  it('renders the right component according to view state', async () => {
     const {setContentState} = useAppState.getState();
 
-    jest.useFakeTimers();
     render(
       withTheme(
         <RootProvider
@@ -122,16 +107,9 @@ describe('Preferences', () => {
       setContentState(ContentState.PREFERENCES_ABOUT);
     });
 
-    waitFor(() => {
-      return screen.getByText('accessibility.headings.preferencesAbout');
-    });
-
-    act(() => {
-      jest.advanceTimersByTime(1000);
-    });
+    await screen.findByText('accessibility.headings.preferencesAbout');
 
     expect(screen.queryByText('AccountPreferences')).toBeNull();
     expect(screen.queryByText('accessibility.headings.preferencesAbout')).not.toBeNull();
-    jest.useRealTimers();
   });
 });

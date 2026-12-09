@@ -17,6 +17,8 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
+import {toBeInTheDocument} from '@testing-library/jest-dom/matchers';
 import {render, screen, type RenderResult} from '@testing-library/react';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {ThemeProvider} from '../../../../../../uiKit/identity/theme/theme';
@@ -27,9 +29,9 @@ import type {MeetingStoreServiceTasks} from '../../../../meetingStore/meetingSto
 import {MeetingAction} from './meetingAction';
 import type {MeetingInstance} from '../../../../types/meetingInstance';
 import type {MeetingSeries} from '../../../../types/meetingSeries';
-import type {CallingRepository} from '../../../../../../repositories/calling/CallingRepository';
-import type {ConversationRepository} from '../../../../../../repositories/conversation/ConversationRepository';
-import {User} from '../../../../../../repositories/entity/User';
+import type {CallingRepository} from '../../../../../../repositories/calling/callingRepository';
+import type {ConversationRepository} from '../../../../../../repositories/conversation/conversationRepository';
+import {User} from '../../../../../../repositories/entity/user/user';
 import type {MeetingsRepository} from '../../../../../../repositories/meetings/meetingsRepository';
 import {translateForTest} from '../../../../../../util/test/translateForTest';
 import {
@@ -50,6 +52,8 @@ const series: MeetingSeries = {
   qualified_creator: {id: 'host-id', domain: 'example.com'},
   qualified_conversation: {id: 'conversation-id', domain: 'example.com'},
   tzid: 'Europe/Berlin',
+  has_password: false,
+  invited_emails: [],
 };
 const meetingInstance: MeetingInstance = {meetingSeries: series, start, end};
 const selfUser = new User('host-id', 'example.com', translateForTest);
@@ -62,11 +66,11 @@ const createMeetingStoreForTest = (): MeetingStore => {
     clock: createDeterministicClock({initialUnixEpochMicroseconds: 0n}),
     deviceTimeZone: {ianaTimeZoneId: 'Europe/Berlin'},
     serviceTasks: {
-      scheduleMeeting: jest.fn(),
-      meetNowMeeting: jest.fn(),
-      updateMeeting: jest.fn(),
-      deleteMeetingForMe: jest.fn(),
-      deleteMeetingForAll: jest.fn(),
+      scheduleMeeting: vi.fn(),
+      meetNowMeeting: vi.fn(),
+      updateMeeting: vi.fn(),
+      deleteMeetingForMe: vi.fn(),
+      deleteMeetingForAll: vi.fn(),
     } as MeetingStoreServiceTasks,
   });
 };
@@ -80,6 +84,7 @@ const renderAction = (
     <MeetingStoreProvider store={createMeetingStoreForTest()}>
       <ThemeProvider>
         <MeetingAction
+          canManageMeetings
           meetingInstance={meetingInstance}
           selfUser={user}
           joinMeeting={() => {
@@ -99,6 +104,10 @@ const renderAction = (
     },
   );
 };
+
+expect.extend({
+  toBeInTheDocument,
+} as unknown as Parameters<typeof expect.extend>[0]);
 
 describe('MeetingAction', () => {
   it.each([

@@ -33,7 +33,7 @@ import {isNonEmptyString, isNullOrUndefined} from '@sindresorhus/is';
 import {useVirtualizer} from '@tanstack/react-virtual';
 import {useDebouncedCallback} from 'use-debounce';
 
-import {ConnectionRequests} from './connectionRequests';
+import {ConnectionRequests} from './connectionRequests/connectionRequests';
 import {
   conversationsList,
   headingTitle,
@@ -44,26 +44,25 @@ import {
 import {getConversationsToDisplay} from './helpers';
 import {useSidebarStore} from './useSidebarStore';
 
-import {TimeInMillis} from '../../../../commons/util/TimeUtil';
-import {ConversationListCell} from '../../../../components/conversationListCell';
+import {TimeInMillis} from '../../../../commons/util/timeUtil';
+import {ConversationListCell} from '../../../../components/conversationListCell/conversationListCell';
 import type {RegisterConversationElement} from '../../../../hooks/useConversationFocus';
-import {Call} from '../../../../repositories/calling/Call';
-import {CallState} from '../../../../repositories/calling/CallState';
+import {Call} from '../../../../repositories/calling/call';
+import {CallState} from '../../../../repositories/calling/callState';
 import {
   ConversationLabel,
   ConversationLabelRepository,
-} from '../../../../repositories/conversation/ConversationLabelRepository';
-import {ConversationState} from '../../../../repositories/conversation/ConversationState';
-import {Conversation} from '../../../../repositories/entity/Conversation';
-import {User} from '../../../../repositories/entity/User';
+} from '../../../../repositories/conversation/conversationLabelRepository';
+import {ConversationState} from '../../../../repositories/conversation/conversationState';
+import {Conversation, isConversationEntity} from '../../../../repositories/entity/conversation';
+import {User} from '../../../../repositories/entity/user/user';
 import {generateConversationUrl} from '../../../../router/routeGenerator';
 import {createNavigate, createNavigateKeyboard} from '../../../../router/routerBindings';
 import {WIDTH} from '../../../../uiKit/layout/sizes/sizes';
 import {useKoSubscribableChildren} from '../../../../util/componentUtil';
 import {isKeyboardEvent} from '../../../../util/keyboardUtil';
 import {matchQualifiedIds} from '../../../../util/qualifiedId';
-import {isConversationEntity} from '../../../../util/typePredicateUtil';
-import {ListViewModel} from '../../../../view_model/ListViewModel';
+import {ListViewModel} from '../../../../viewModel/listViewModel';
 import {useApplicationContext} from '../../../rootProvider';
 import {useAppMainState, ViewType} from '../../../state';
 import {ContentState} from '../../../useAppState';

@@ -18,6 +18,7 @@
  */
 
 import {isConversationFileUploadAllowed} from './isConversationFileUploadAllowed';
+import {describe, expect, it} from 'vitest';
 
 describe('isConversationFileUploadAllowed', () => {
   it('allows uploads in a regular conversation regardless of the team Cells setting', () => {

@@ -22,11 +22,11 @@ import {act, render, screen} from '@testing-library/react';
 import type {RenderResult} from '@testing-library/react';
 import type {ReactElement} from 'react';
 
-import {NOTIFICATION_STATE} from '../../../../repositories/conversation/NotificationSetting';
-import {Conversation} from '../../../../repositories/entity/Conversation';
+import {NOTIFICATION_STATE} from '../../../../repositories/conversation/notificationSetting';
+import {Conversation} from '../../../../repositories/entity/conversation';
 import {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
 import {Text} from '../../../../repositories/entity/message/text';
-import {User} from '../../../../repositories/entity/User';
+import {User} from '../../../../repositories/entity/user/user';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -35,6 +35,7 @@ import {translateForTest} from '../../../../util/test/translateForTest';
 import {createUuid} from '../../../../util/uuid';
 
 import {CellDescription} from './cellDescription';
+import {describe, expect, it} from 'vitest';
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),

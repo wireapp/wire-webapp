@@ -19,6 +19,8 @@
 
 import {render, screen} from '@testing-library/react';
 
+import {afterEach, describe, expect, it, vi} from 'vitest';
+
 import {translateForTest} from '../../../../../util/test/translateForTest';
 import {
   createRootContextValueForTest,
@@ -28,19 +30,19 @@ import {createUuid} from '../../../../../util/uuid';
 
 import {ConnectionRequests} from './connectionRequests';
 
-import {generateUser} from '../../../../../../../test/helper/UserGenerator';
+import {generateUser} from '../../../../../../../test/helper/userGenerator';
 
-const mockOnConnectionRequestClick = jest.fn();
+const mockOnConnectionRequestClick = vi.fn();
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
 );
 
 describe('ConnectionRequests', () => {
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
-  const user = generateUser({id: createUuid(), domain: 'test.wire.test'});
+  const user = generateUser({id: createUuid(), domain: 'test.wire.test'}, {assets: []});
 
   it('should display the correct text for one connection request', () => {
     render(<ConnectionRequests connectionRequests={[user]} onConnectionRequestClick={mockOnConnectionRequestClick} />, {
@@ -50,7 +52,7 @@ describe('ConnectionRequests', () => {
   });
 
   it('should display the correct text for multiple connection requests', () => {
-    const user2 = generateUser({id: createUuid(), domain: 'test.wire.test'});
+    const user2 = generateUser({id: createUuid(), domain: 'test.wire.test'}, {assets: []});
 
     render(
       <ConnectionRequests connectionRequests={[user, user2]} onConnectionRequestClick={mockOnConnectionRequestClick} />,

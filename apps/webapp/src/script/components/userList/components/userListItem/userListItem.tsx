@@ -19,18 +19,21 @@
 
 import React, {ChangeEvent, useId, type FunctionComponent} from 'react';
 
-import {UserlistMode} from '../..';
+import {isEmptyString} from '@sindresorhus/is';
+
+import {pendingOnboardingStatusFeatureToggleName} from '../../../../featureToggles/startupFeatureToggleNames';
 import {useApplicationContext} from '../../../../page/rootProvider';
-import {User} from '../../../../repositories/entity/User';
+import {User} from '../../../../repositories/entity/user/user';
 import {Checkbox, CheckboxLabel} from '../../../../uiKit/inputs/checkbox/checkbox';
 import {TabIndex} from '../../../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../../../util/componentUtil';
 import {capitalizeFirstChar} from '../../../../util/stringUtil';
-import {Avatar, AVATAR_SIZE} from '../../../avatar';
-import {UserStatusBadges} from '../../../badge';
-import {ParticipantItemContent} from '../../../participantItemContent';
+import {Avatar, AVATAR_SIZE} from '../../../avatar/avatar';
+import {UserStatusBadges} from '../../../badge/components/userStatusBadges/userStatusBadges';
 import {listItem, listWrapper} from '../../../participantItemContent/participantItem.styles';
-import {useUserName} from '../../../UserName';
+import {ParticipantItemContent} from '../../../participantItemContent/participantItemContent';
+import {useUserName} from '../../../userName/userName';
+import {UserlistMode} from '../../userList';
 
 export interface UserListItemProps {
   groupId?: string;
@@ -48,6 +51,7 @@ export interface UserListItemProps {
   onKeyDown: (user: User, event: KeyboardEvent) => void;
   user: User;
   showArrow: boolean;
+  showPendingOnboarding?: boolean;
 }
 
 export const UserListItem: FunctionComponent<UserListItemProps> = ({
@@ -61,14 +65,21 @@ export const UserListItem: FunctionComponent<UserListItemProps> = ({
   mode = UserlistMode.DEFAULT,
   noInteraction,
   noUnderline = false,
+  showPendingOnboarding = false,
   user,
   onClick,
   onKeyDown,
 }: UserListItemProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate, isFeatureToggleEnabled} = useApplicationContext();
   const checkboxId = useId();
 
-  const {isDirectGuest, expirationText} = useKoSubscribableChildren(user, ['isDirectGuest', 'expirationText']);
+  const {isDirectGuest, expirationText, isPendingOnboarding} = useKoSubscribableChildren(user, [
+    'isDirectGuest',
+    'expirationText',
+    'isPendingOnboarding',
+  ]);
+  const isPendingOnboardingShown =
+    showPendingOnboarding && isPendingOnboarding && isFeatureToggleEnabled(pendingOnboardingStatusFeatureToggleName);
 
   const {isMe: isSelf, isFederated} = user;
   const isTemporaryGuest = user.isTemporaryGuest();
@@ -93,6 +104,9 @@ export const UserListItem: FunctionComponent<UserListItemProps> = ({
     if (isTemporaryGuest) {
       return expirationText;
     }
+    if (isPendingOnboardingShown && isEmptyString(user.handle)) {
+      return translate('userOnboardingPending');
+    }
     if (!isAvailable) {
       return user.domain;
     }
@@ -104,7 +118,13 @@ export const UserListItem: FunctionComponent<UserListItemProps> = ({
 
   const participantContent = (
     <div css={listItem(noInteraction)} data-uie-name="item-user" data-uie-value={userName}>
-      <Avatar avatarSize={AVATAR_SIZE.SMALL} participant={user} aria-hidden="true" css={{margin: '0 16px'}} />
+      <Avatar
+        avatarSize={AVATAR_SIZE.SMALL}
+        participant={user}
+        fireAndForgetInvoker={fireAndForgetInvoker}
+        aria-hidden="true"
+        css={{margin: '0 16px'}}
+      />
 
       <ParticipantItemContent
         groupId={groupId}
@@ -119,6 +139,7 @@ export const UserListItem: FunctionComponent<UserListItemProps> = ({
           guest: !isOthersMode && isDirectGuest && !isFederated,
           federated: isFederated,
           external,
+          pendingOnboarding: isPendingOnboardingShown,
         }}
       />
     </div>

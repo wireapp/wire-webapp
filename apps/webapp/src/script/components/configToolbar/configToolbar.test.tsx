@@ -11,6 +11,7 @@
 import {act, render, screen} from '@testing-library/react';
 
 import userEvent from '@testing-library/user-event';
+import {describe, expect, it, vi} from 'vitest';
 import ko from 'knockout';
 import {container} from 'tsyringe';
 
@@ -22,8 +23,8 @@ import {
   createRootProviderWrapperForTest,
 } from '../../page/testSupport/rootContextTestSupport';
 import {translateForTest} from '../../util/test/translateForTest';
-import {ConversationState} from '../../repositories/conversation/ConversationState';
-import {Conversation} from '../../repositories/entity/Conversation';
+import {ConversationState} from '../../repositories/conversation/conversationState';
+import {Conversation} from '../../repositories/entity/conversation';
 
 import {sendCallLogsFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
 
@@ -42,7 +43,7 @@ describe('ConfigToolbar', () => {
     const conversation = new Conversation('mls-id', 'example.com', CONVERSATION_PROTOCOL.MLS, translateForTest);
     conversation.groupId = 'mls-group';
     const ignoredMLSConversation = ko.observable<QualifiedId>();
-    const setIgnoreIncomingMLS = jest.fn((enabled: boolean) => {
+    const setIgnoreIncomingMLS = vi.fn((enabled: boolean) => {
       ignoredMLSConversation(enabled ? conversation.qualifiedId : undefined);
     });
     window.wire = {
@@ -112,7 +113,7 @@ describe('ConfigToolbar', () => {
   });
 
   it.each([false, true])('toggles sending call logs from enabled=%s', async enabled => {
-    const navigateTo = jest.fn();
+    const navigateTo = vi.fn();
     const rootContextValue = createRootContextValueForTest({
       translate: translateForTest,
       isFeatureToggleEnabled: () => {

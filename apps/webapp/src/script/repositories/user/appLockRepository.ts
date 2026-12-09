@@ -24,8 +24,8 @@ import {container, singleton} from 'tsyringe';
 import {AppLockState} from './appLockState';
 import {UserState} from './userState';
 
-import {PrimaryModal} from '../../components/Modals/PrimaryModal';
-import type {Translate} from '../../util/localizerUtil';
+import {PrimaryModal} from '../../components/modals/primaryModal';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 
 const APP_LOCK_STORAGE = 'app_lock';
 const APP_LOCK_ENABLED_STORAGE = 'app_lock_enabled';

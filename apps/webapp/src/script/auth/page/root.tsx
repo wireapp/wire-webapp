@@ -20,12 +20,12 @@
 import {FunctionComponent, ReactNode, useEffect, useMemo} from 'react';
 
 import type {Clock} from '@enormora/clock/clock';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNonEmptyString} from '@sindresorhus/is';
 import {IntlProvider} from 'react-intl';
 import {connect} from 'react-redux';
 import {HashRouter as Router, Navigate, Route, Routes} from 'react-router';
-import {AnyAction, Dispatch} from 'redux';
+import {Maybe} from 'true-myth';
 
 import {ClientManager} from './clientManager';
 import {ConversationJoin} from './conversationJoin';
@@ -36,6 +36,8 @@ import {CustomEnvironmentRedirect} from './customEnvironmentRedirect';
 import {HistoryInfo} from './historyInfo';
 import {Login} from './login/login';
 import {SingleSignOn} from './login/singleSignOn';
+import {MeetingJoin} from './meetingJoin';
+import {MeetingLinkGate, MeetingLinkSession} from './meetingLinkGate';
 import {OAuthPermissions} from './oAuthPermissions';
 import {SetAccountType} from './setAccountType';
 import {SetEmail} from './setEmail';
@@ -47,20 +49,19 @@ import {VerifyEmailCode} from './verifyEmailCode';
 import {VerifyEmailLink} from './verifyEmailLink';
 
 import type englishMessages from '../../../i18n/en-US.json';
-import {pathWithParams} from '../../commons/util/UrlUtil';
-import {Config} from '../../Config';
-import {RootProvider} from '../../page/rootProvider';
+import {pathWithParams} from '../../commons/util/urlUtil';
+import {Config} from '../../config';
+import {RootProvider, type RootContextValue} from '../../page/rootProvider';
 import {Loading} from '../../uiKit/dataDisplay/loading/loading';
 import {THEME_ID} from '../../uiKit/identity/theme/theme';
 import {ContainerXS} from '../../uiKit/layout/container/container';
 import {StyledApp} from '../../uiKit/layout/styledApp/styledApp';
-import type {Translate} from '../../util/localizerUtil';
-import {getLogger} from '../../util/logger';
-import {MainViewModel} from '../../view_model/MainViewModel';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
+import {MainViewModel} from '../../viewModel/mainViewModel';
 import {RouteA11y} from '../component/routeA11Y';
 import {mapLanguage, normalizeLanguage} from '../localeConfig';
 import {actionRoot as ROOT_ACTIONS} from '../module/action/';
-import {bindActionCreators, RootState, type ThunkAction} from '../module/reducer';
+import type {RootState, ThunkDispatch} from '../module/reducer';
 import * as AuthSelector from '../module/selector/authSelector';
 import * as LanguageSelector from '../module/selector/languageSelector';
 import {ROUTE} from '../route';
@@ -71,17 +72,11 @@ import {Index} from './index';
 interface RootProps {
   translate: Translate;
   clock: Clock;
+  fireAndForgetInvoker: FireAndForgetInvoker;
 }
 
 type TitleProperties = {readonly title: string; readonly children: ReactNode};
 type LanguageMessages = typeof englishMessages;
-
-const fireAndForgetInvokerLogger = getLogger('FireAndForgetInvoker');
-const authFireAndForgetInvoker = createFireAndForgetInvoker({
-  reportError(error) {
-    fireAndForgetInvokerLogger.error('failed to execute fire-and-forget action', {error});
-  },
-});
 
 function createAuthMainViewModel(): MainViewModel {
   return {} as MainViewModel;
@@ -101,13 +96,15 @@ const RootComponent: FunctionComponent<RootProps & ConnectedProps & DispatchProp
   doGetSSOSettings,
   translate,
   clock,
+  fireAndForgetInvoker,
 }) => {
-  const rootContextValue = useMemo(() => {
+  const rootContextValue = useMemo<RootContextValue>(() => {
     return {
-      fireAndForgetInvoker: authFireAndForgetInvoker,
+      fireAndForgetInvoker,
       mainViewModel: createAuthMainViewModel(),
       clock,
       doesApplicationNeedForceReload: false,
+      downloadApplicationLogs: Maybe.nothing(),
       isFeatureToggleEnabled() {
         return false;
       },
@@ -127,7 +124,7 @@ const RootComponent: FunctionComponent<RootProps & ConnectedProps & DispatchProp
         },
       },
     };
-  }, [clock, translate]);
+  }, [clock, fireAndForgetInvoker, translate]);
   // Injects the helper class used by useRouteA11y so programmatic focus targets (for screen readers)
   // lose their outlines while the focus trap is active.
   useEffect(() => {
@@ -157,8 +154,8 @@ const RootComponent: FunctionComponent<RootProps & ConnectedProps & DispatchProp
   }, []);
 
   useEffect(() => {
-    void doGetSSOSettings();
-  }, [doGetSSOSettings]);
+    fireAndForgetInvoker.fireAndForget(doGetSSOSettings);
+  }, [doGetSSOSettings, fireAndForgetInvoker]);
 
   const loadLanguage = (language: string): LanguageMessages => {
     return require(`../../../i18n/${mapLanguage(language)}.json`);
@@ -242,6 +239,8 @@ const RootComponent: FunctionComponent<RootProps & ConnectedProps & DispatchProp
                 <Route path={ROUTE.CLIENTS} element={<ProtectedClientManager />} />
                 <Route path={ROUTE.CONVERSATION_JOIN_INVALID} element={<ConversationJoinInvalid />} />
                 <Route path={ROUTE.CONVERSATION_JOIN} element={<ConversationJoin />} />
+                <Route path={ROUTE.MEETING_JOIN} element={<MeetingJoin />} />
+                <Route path={ROUTE.MEETING_JOIN_INVALID} element={<ConversationJoinInvalid />} />
                 <Route path={ROUTE.HISTORY_INFO} element={<ProtectedHistoryInfo />} />
                 <Route path={`${ROUTE.AUTHORIZE}`} element={<ProtectedOAuthPermissions />} />
                 <Route path={ROUTE.CUSTOM_BACKEND} element={<CustomBackend />} />
@@ -250,7 +249,9 @@ const RootComponent: FunctionComponent<RootProps & ConnectedProps & DispatchProp
                   path={`${ROUTE.LOGIN}/*`}
                   element={
                     <Title title={`${translate('authLoginTitle')} . ${brandName}`}>
-                      <Login />
+                      <MeetingLinkGate>
+                        <Login />
+                      </MeetingLinkGate>
                     </Title>
                   }
                 />
@@ -284,7 +285,9 @@ const RootComponent: FunctionComponent<RootProps & ConnectedProps & DispatchProp
                     path=""
                     element={
                       <Title title={`${translate('authLoginTitle')} . ${brandName}`}>
-                        <SingleSignOn />
+                        <MeetingLinkGate>
+                          <SingleSignOn />
+                        </MeetingLinkGate>
                       </Title>
                     }
                   />
@@ -292,7 +295,9 @@ const RootComponent: FunctionComponent<RootProps & ConnectedProps & DispatchProp
                     path=":code"
                     element={
                       <Title title={`${translate('authSSOLoginTitle')} . ${brandName}`}>
-                        <SingleSignOn />
+                        <MeetingLinkGate>
+                          <SingleSignOn />
+                        </MeetingLinkGate>
                       </Title>
                     }
                   />
@@ -329,16 +334,23 @@ const mapStateToProps = (state: RootState): MapStateToPropsResult => {
 };
 
 type DispatchProps = ReturnType<typeof mapDispatchToProps>;
-type MapDispatchToPropsResult = {doGetSSOSettings: () => ThunkAction<Promise<void>>};
-const mapDispatchToProps = (dispatch: Dispatch<AnyAction>): MapDispatchToPropsResult => {
-  return bindActionCreators(
-    {
-      doGetSSOSettings: ROOT_ACTIONS.authAction.doGetSSOSettings,
+type MapDispatchToPropsResult = {readonly doGetSSOSettings: () => Promise<void>};
+function mapDispatchToProps(dispatch: ThunkDispatch): MapDispatchToPropsResult {
+  return {
+    doGetSSOSettings(): Promise<void> {
+      return dispatch(ROOT_ACTIONS.authAction.doGetSSOSettings());
     },
-    dispatch,
+  };
+}
+
+const ConnectedRoot = connect(mapStateToProps, mapDispatchToProps)(RootComponent);
+
+const Root: FunctionComponent<RootProps> = props => {
+  return (
+    <MeetingLinkSession>
+      <ConnectedRoot {...props} />
+    </MeetingLinkSession>
   );
 };
-
-const Root = connect(mapStateToProps, mapDispatchToProps)(RootComponent);
 
 export {Root};

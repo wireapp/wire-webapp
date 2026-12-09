@@ -36,20 +36,47 @@ import {useApplicationContext} from '../../../../../page/rootProvider';
 import type {CellsRepository} from '../../../../../repositories/cells/cellsRepository';
 import {TrashIcon} from '../../../../../uiKit/dataDisplay/icon/trashIcon';
 import {Button, ButtonVariant} from '../../../../../uiKit/inputs/button/button';
-import {
-  getCellsBackgroundActionEvidence,
-  observeCellsBackgroundActionJobs,
-} from '../../common/cellsBackgroundActionPolling/cellsBackgroundActionJobs';
+import {getCellsBackgroundActionEvidence} from '../../common/cellsBackgroundActionPolling/cellsBackgroundActionJobs';
+import type {
+  CellsBackgroundActionOutcome,
+  CellsBackgroundActionPollingPolicy,
+} from '../../common/cellsBackgroundActionPolling/cellsBackgroundActionPolling';
 import {CellsModal} from '../../common/cellsModal/cellsModal';
 import {
   CELLS_ACTION,
   useCellsActionPermissions,
 } from '../../common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
+import type {SharedDriveMoveStatus} from '../../sharedDriveMoveStatus';
+import {useSharedDriveUploadStatus} from '../../sharedDriveUploadStatusContext';
 import {useBulkActionStatusReporter} from '../../useBulkActionStatusReporter';
 
 const BACKGROUND_DELETE_STATUS_POLL_INTERVAL_MS = 1000;
 const BACKGROUND_DELETE_STATUS_RETRY_BACKOFF_FACTOR = 2;
 const MAX_BACKGROUND_DELETE_STATUS_RETRIES = 5;
+
+const BACKGROUND_DELETE_POLLING_POLICY: CellsBackgroundActionPollingPolicy = {
+  pollIntervalMs: BACKGROUND_DELETE_STATUS_POLL_INTERVAL_MS,
+  maxUnknownRetries: MAX_BACKGROUND_DELETE_STATUS_RETRIES,
+  maxPollAttempts: Maybe.nothing(),
+  getUnknownRetryDelay: retryIndex => {
+    return BACKGROUND_DELETE_STATUS_POLL_INTERVAL_MS * BACKGROUND_DELETE_STATUS_RETRY_BACKOFF_FACTOR ** retryIndex;
+  },
+};
+
+interface EmptyBinOutcomeState {
+  readonly status: EmptyBinStatus;
+  readonly requiresReview: boolean;
+  /** A terminal outcome ends the job observation; an unknown one keeps the jobs so the user can check again. */
+  readonly isTerminal: boolean;
+}
+
+const EMPTY_BIN_OUTCOME: Readonly<Record<CellsBackgroundActionOutcome, EmptyBinOutcomeState>> = {
+  'all-finished': {status: 'completed', requiresReview: false, isTerminal: true},
+  'mixed-terminal': {status: 'partial', requiresReview: true, isTerminal: true},
+  'all-failed': {status: 'failed', requiresReview: true, isTerminal: true},
+  'status-unknown': {status: 'unknown', requiresReview: true, isTerminal: false},
+  'check-limit': {status: 'unknown', requiresReview: true, isTerminal: false},
+};
 
 interface CellsEmptyBinActionProps {
   cellsRepository: CellsRepository;
@@ -68,7 +95,7 @@ export const CellsEmptyBinAction: FunctionComponent<CellsEmptyBinActionProps> = 
   onEmptyBinSubmitted,
   onInProgressChange,
 }: CellsEmptyBinActionProps) => {
-  const {clock, translate} = useApplicationContext();
+  const {clock, fireAndForgetInvoker, translate} = useApplicationContext();
   const canPerformCellsAction = useCellsActionPermissions();
   const [isConfirmationOpen, setIsConfirmationOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -76,9 +103,21 @@ export const CellsEmptyBinAction: FunctionComponent<CellsEmptyBinActionProps> = 
   const [requiresReview, setRequiresReview] = useState(false);
   const [refreshFailed, setRefreshFailed] = useState(false);
   const [backgroundJobUuids, setBackgroundJobUuids] = useState<string[]>([]);
+  const backgroundStatus = useRef<Maybe<SharedDriveMoveStatus>>(Maybe.nothing());
+  const hasDeleteRequestStarted = useRef(false);
   const requestPending = useRef(false);
   const isMounted = useRef(false);
-  const statusReporter = useBulkActionStatusReporter('emptyBin');
+  const {
+    observeBackgroundAction,
+    setMoveJobUuids,
+    pendingEmptyBinRefreshes,
+    requestEmptyBinRefresh,
+    consumeEmptyBinRefresh,
+  } = useSharedDriveUploadStatus();
+  const statusReporter = useBulkActionStatusReporter(
+    'emptyBin',
+    `${conversationQualifiedId.id}@${conversationQualifiedId.domain}`,
+  );
 
   const currentCellsPath = getCurrentCellsPath();
   const isAtBinRoot = isEmptyBinRootPath(currentCellsPath);
@@ -124,7 +163,7 @@ export const CellsEmptyBinAction: FunctionComponent<CellsEmptyBinActionProps> = 
   useEffect(() => {
     return () => {
       // Leaving while the outcome is unknown must not leave the popup stuck on progress.
-      if (isStatusProcessing()) {
+      if (isStatusProcessing() && !hasDeleteRequestStarted.current) {
         reportStatus('status-unknown');
       }
     };
@@ -159,67 +198,61 @@ export const CellsEmptyBinAction: FunctionComponent<CellsEmptyBinActionProps> = 
   }, [isSameBinView, onRefreshAfterEmptyBinOutcome]);
 
   useEffect(() => {
-    if (status !== 'processing' || backgroundJobUuids.length === 0) {
-      return undefined;
+    if (isAtBinRoot && pendingEmptyBinRefreshes.has(scopeKey)) {
+      consumeEmptyBinRefresh(scopeKey);
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await refreshAfterOutcome();
+      });
     }
-
-    return observeCellsBackgroundActionJobs({
-      cellsRepository,
-      actionName: 'delete',
-      jobUuids: backgroundJobUuids,
-      clock,
-      pollingPolicy: {
-        pollIntervalMs: BACKGROUND_DELETE_STATUS_POLL_INTERVAL_MS,
-        maxUnknownRetries: MAX_BACKGROUND_DELETE_STATUS_RETRIES,
-        maxPollAttempts: Maybe.nothing(),
-        getUnknownRetryDelay: retryIndex => {
-          return (
-            BACKGROUND_DELETE_STATUS_POLL_INTERVAL_MS * BACKGROUND_DELETE_STATUS_RETRY_BACKOFF_FACTOR ** retryIndex
-          );
-        },
-      },
-      isCurrent: isCurrentScope,
-      onOutcome: outcome => {
-        if (outcome === 'all-finished') {
-          setBackgroundJobUuids([]);
-          setStatus('completed');
-          setRequiresReview(false);
-          void refreshAfterOutcome();
-          return;
-        }
-
-        if (outcome === 'mixed-terminal') {
-          setBackgroundJobUuids([]);
-          setStatus('partial');
-          setRequiresReview(true);
-          void refreshAfterOutcome();
-          return;
-        }
-
-        if (outcome === 'all-failed') {
-          setBackgroundJobUuids([]);
-          setStatus('failed');
-          setRequiresReview(true);
-          void refreshAfterOutcome();
-          return;
-        }
-
-        setStatus('unknown');
-        setRequiresReview(true);
-        void refreshAfterOutcome();
-      },
-    });
   }, [
-    backgroundJobUuids,
-    canEmptyBin,
-    cellsRepository,
-    clock,
-    currentCellsPath,
-    isCurrentScope,
+    consumeEmptyBinRefresh,
+    isAtBinRoot,
+    pendingEmptyBinRefreshes,
     refreshAfterOutcome,
     scopeKey,
-    status,
+    fireAndForgetInvoker,
   ]);
+
+  const refreshOrDeferUntilBackInBin = (): void => {
+    if (isSameBinView()) {
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await refreshAfterOutcome();
+      });
+    } else {
+      requestEmptyBinRefresh(initialScopeKey);
+    }
+  };
+
+  const handleBackgroundOutcome = (outcome: CellsBackgroundActionOutcome): void => {
+    const {status: nextStatus, requiresReview: needsReview, isTerminal} = EMPTY_BIN_OUTCOME[outcome];
+    if (!isMounted.current || currentScopeKey.current !== initialScopeKey) {
+      requestEmptyBinRefresh(initialScopeKey);
+      return;
+    }
+    if (isTerminal) {
+      setBackgroundJobUuids([]);
+    }
+    setStatus(nextStatus);
+    setRequiresReview(needsReview);
+    refreshOrDeferUntilBackInBin();
+  };
+
+  const observeDeleteJobs = (jobUuids: readonly string[]): void => {
+    if (maybe.isNothing(backgroundStatus.current)) {
+      return;
+    }
+    setMoveJobUuids(backgroundStatus.current.value.id, jobUuids);
+    observeBackgroundAction({
+      cellsRepository,
+      actionName: 'delete',
+      fireAndForgetInvoker,
+      status: backgroundStatus.current.value,
+      jobUuids,
+      clock,
+      pollingPolicy: BACKGROUND_DELETE_POLLING_POLICY,
+      onOutcome: handleBackgroundOutcome,
+    });
+  };
 
   if (!canEmptyBin) {
     return null;
@@ -238,9 +271,10 @@ export const CellsEmptyBinAction: FunctionComponent<CellsEmptyBinActionProps> = 
     }
 
     requestPending.current = true;
+    hasDeleteRequestStarted.current = false;
     setIsSubmitting(true);
     setIsConfirmationOpen(false);
-    statusReporter.start([]);
+    backgroundStatus.current = Maybe.just(statusReporter.start([]));
     setStatus('submitting');
     setRefreshFailed(false);
 
@@ -256,14 +290,15 @@ export const CellsEmptyBinAction: FunctionComponent<CellsEmptyBinActionProps> = 
 
           onEmptyBinSubmitted();
           deleteRequestStarted = true;
+          hasDeleteRequestStarted.current = true;
         },
       });
-      if (!isSameBinView()) {
-        return;
-      }
-
       const actionEvidence = getCellsBackgroundActionEvidence(response, 'delete');
       if (actionEvidence.hasCompleted) {
+        statusReporter.report('completed');
+        if (!isSameBinView()) {
+          return;
+        }
         setStatus('completed');
         setRequiresReview(false);
         await refreshAfterOutcome();
@@ -271,15 +306,24 @@ export const CellsEmptyBinAction: FunctionComponent<CellsEmptyBinActionProps> = 
       }
 
       if (actionEvidence.jobUuids.length > 0) {
+        observeDeleteJobs(actionEvidence.jobUuids);
+        if (!isSameBinView()) {
+          return;
+        }
         setBackgroundJobUuids([...actionEvidence.jobUuids]);
         setStatus('processing');
         return;
       }
 
+      statusReporter.report('status-unknown');
+      if (!isSameBinView()) {
+        return;
+      }
       setStatus('unknown');
       setRequiresReview(true);
       await refreshAfterOutcome();
     } catch {
+      statusReporter.report(deleteRequestStarted ? 'status-unknown' : 'request-failed');
       if (!isSameBinView()) {
         return;
       }
@@ -313,6 +357,8 @@ export const CellsEmptyBinAction: FunctionComponent<CellsEmptyBinActionProps> = 
     }
 
     setStatus('processing');
+    statusReporter.report('processing');
+    observeDeleteJobs(backgroundJobUuids);
   };
 
   const statusMessage = status === 'idle' ? '' : translate(`cells.emptyBin.status.${status}`);
@@ -349,7 +395,9 @@ export const CellsEmptyBinAction: FunctionComponent<CellsEmptyBinActionProps> = 
               variant={ButtonVariant.TERTIARY}
               type="button"
               onClick={() => {
-                return void handleReview();
+                fireAndForgetInvoker.fireAndForget(async () => {
+                  await handleReview();
+                });
               }}
             >
               {translate('cells.emptyBin.refreshBin')}
@@ -369,7 +417,9 @@ export const CellsEmptyBinAction: FunctionComponent<CellsEmptyBinActionProps> = 
           </CellsModal.SecondaryButton>
           <CellsModal.PrimaryButton
             onClick={() => {
-              return void handleConfirm();
+              fireAndForgetInvoker.fireAndForget(async () => {
+                await handleConfirm();
+              });
             }}
             isDisabled={isSubmitting}
             isDestructive

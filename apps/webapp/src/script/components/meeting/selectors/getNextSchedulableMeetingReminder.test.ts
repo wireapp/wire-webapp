@@ -17,7 +17,7 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {maybe} from 'true-myth';
 
@@ -25,6 +25,7 @@ import type {MeetingSeries} from '../types/meetingSeries';
 import {TIME_IN_MILLIS} from '../../../util/timeUtil';
 
 import {getNextSchedulableMeetingReminder} from './getNextSchedulableMeetingReminder';
+import {describe, expect, it} from 'vitest';
 
 const reminderOffsetMs = TIME_IN_MILLIS.MINUTE * 10;
 
@@ -40,6 +41,8 @@ const createMeetingSeries = (overrides: Partial<MeetingSeries> = {}): MeetingSer
     qualified_creator: {id: 'creator-id', domain: 'example.com'},
     title: 'Weekly sync',
     tzid: 'UTC',
+    has_password: false,
+    invited_emails: [],
     ...overrides,
   };
 };
@@ -51,7 +54,7 @@ describe('getNextSchedulableMeetingReminder', () => {
 
     const reminder = getNextSchedulableMeetingReminder(meeting, nowMs);
 
-    assert(maybe.isJust(reminder));
+    nodeAssert(maybe.isJust(reminder));
     expect(reminder.value.occurrenceStart.toISOString()).toBe('2026-06-01T10:00:00.000Z');
     expect(reminder.value.fireAt).toBe(Date.parse('2026-06-01T10:00:00.000Z') - reminderOffsetMs);
   });
@@ -82,7 +85,7 @@ describe('getNextSchedulableMeetingReminder', () => {
 
     const reminder = getNextSchedulableMeetingReminder(meeting, nowMs);
 
-    assert(maybe.isJust(reminder));
+    nodeAssert(maybe.isJust(reminder));
     expect(reminder.value.fireAt).toBe(nowMs);
   });
 
@@ -95,9 +98,24 @@ describe('getNextSchedulableMeetingReminder', () => {
 
     const reminder = getNextSchedulableMeetingReminder(meeting, Date.parse('2026-06-08T09:00:00.000Z'));
 
-    assert(maybe.isJust(reminder));
+    nodeAssert(maybe.isJust(reminder));
     expect(reminder.value.occurrenceStart.toISOString()).toBe('2026-06-08T10:00:00.000Z');
     expect(reminder.value.fireAt).toBe(Date.parse('2026-06-08T09:50:00.000Z'));
+  });
+
+  it('schedules an older weekly series across a daylight saving time change', () => {
+    const meeting = createMeetingSeries({
+      recurrence: 'weekly',
+      series_start_date: '2026-09-01T08:00:00.000Z',
+      series_end_date: '2026-09-01T09:00:00.000Z',
+      tzid: 'Europe/Berlin',
+    });
+
+    const reminder = getNextSchedulableMeetingReminder(meeting, Date.parse('2026-11-24T08:00:00.000Z'));
+
+    nodeAssert(maybe.isJust(reminder));
+    expect(reminder.value.occurrenceStart.toISOString()).toBe('2026-11-24T09:00:00.000Z');
+    expect(reminder.value.fireAt).toBe(Date.parse('2026-11-24T08:50:00.000Z'));
   });
 
   it('skips a fired occurrence and schedules the following recurring start', () => {
@@ -116,7 +134,7 @@ describe('getNextSchedulableMeetingReminder', () => {
       },
     );
 
-    assert(maybe.isJust(reminder));
+    nodeAssert(maybe.isJust(reminder));
     expect(reminder.value.occurrenceStart.toISOString()).toBe('2026-06-08T10:00:00.000Z');
   });
 
@@ -129,7 +147,7 @@ describe('getNextSchedulableMeetingReminder', () => {
 
     const reminder = getNextSchedulableMeetingReminder(meeting, Date.parse('2026-06-01T09:51:00.000Z'));
 
-    assert(maybe.isJust(reminder));
+    nodeAssert(maybe.isJust(reminder));
     expect(reminder.value.occurrenceStart.toISOString()).toBe('2026-06-08T10:00:00.000Z');
   });
 

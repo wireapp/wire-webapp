@@ -19,7 +19,8 @@
 
 import {SSOSignature} from './ssoSignature';
 
-import {ManagedSource, User} from '../user/';
+import {ManagedSource} from '../user/managedSource';
+import type {User} from '../user/user';
 
 export interface Self extends User {
   locale: string;

@@ -17,11 +17,12 @@
  *
  */
 
-import {UserActionCreator} from './creator';
+import {UserActionCreator} from './creator/userActionCreator';
 
 import {mockStoreFactory} from '../../util/test/mockStoreFactory';
 
 import {actionRoot} from '.';
+import {describe, expect, it} from 'vitest';
 
 describe('UserAction', () => {
   it('requests activation code', async () => {

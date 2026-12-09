@@ -17,6 +17,8 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import {STATE as CALL_STATE, CALL_TYPE, CONV_TYPE} from '@wireapp/avs';
@@ -26,12 +28,13 @@ import {task} from 'true-myth';
 import {buildMediaDevicesHandler, createConversation, createSelfParticipant} from '../../auth/util/test/testUtil';
 import {joinMeetingCall, joinMeetingCallErrors, type JoinMeetingCallDeps} from './joinMeetingCall';
 import {unwrapErr} from '../../util/test/resultTestSupport';
-import {Call} from '../../repositories/calling/Call';
-import type {Conversation} from '../../repositories/entity/Conversation';
-import type {ConversationRepository} from '../../repositories/conversation/ConversationRepository';
-import type {ConversationState} from '../../repositories/conversation/ConversationState';
-import type {CallingRepository} from '../../repositories/calling/CallingRepository';
-import type {CallingViewModel} from '../../view_model/CallingViewModel';
+import {registerCallCanvasContextForTest} from '../../util/test/mock/callCanvas.mock';
+import {Call} from '../../repositories/calling/call';
+import type {Conversation} from '../../repositories/entity/conversation';
+import type {ConversationRepository} from '../../repositories/conversation/conversationRepository';
+import type {ConversationState} from '../../repositories/conversation/conversationState';
+import type {CallingRepository} from '../../repositories/calling/callingRepository';
+import type {CallingViewModel} from '../../viewModel/callingViewModel';
 
 const qualifiedConversationId = {domain: 'example.com', id: 'meeting-conversation-id'};
 const media = {cameraEnabled: true, microphoneEnabled: false};
@@ -100,9 +103,11 @@ const createDeps = (overrides: Partial<JoinMeetingCallDeps> = {}): JoinMeetingCa
 };
 
 describe('joinMeetingCall', () => {
+  registerCallCanvasContextForTest({afterEach, beforeEach});
+
   it('starts an outgoing call when the meeting conversation is found locally and no incoming call exists', async () => {
-    const startAudio = jest.fn().mockResolvedValue(true);
-    const answer = jest.fn().mockResolvedValue(true);
+    const startAudio = vi.fn().mockResolvedValue(true);
+    const answer = vi.fn().mockResolvedValue(true);
     const deps = createDeps({
       callingViewModel: {
         callActions: {answer, startAudio},
@@ -118,8 +123,8 @@ describe('joinMeetingCall', () => {
 
   it('ensures the MLS group exists locally before starting the call', async () => {
     const conversation = createMeetingConversation();
-    const startAudio = jest.fn().mockResolvedValue(true);
-    const safeEnsureConversationExists = jest.fn(() => {
+    const startAudio = vi.fn().mockResolvedValue(true);
+    const safeEnsureConversationExists = vi.fn(() => {
       return task.resolve(undefined);
     });
 
@@ -136,7 +141,7 @@ describe('joinMeetingCall', () => {
         safeEnsureConversationExists,
       } as unknown as ConversationRepository,
       callingViewModel: {
-        callActions: {answer: jest.fn(), startAudio},
+        callActions: {answer: vi.fn(), startAudio},
       } as unknown as CallingViewModel,
     });
 
@@ -152,7 +157,7 @@ describe('joinMeetingCall', () => {
 
   it('returns joinFailed when ensuring the MLS group fails', async () => {
     const conversation = createMeetingConversation();
-    const startAudio = jest.fn().mockResolvedValue(true);
+    const startAudio = vi.fn().mockResolvedValue(true);
 
     const deps = createDeps({
       conversationState: {
@@ -169,7 +174,7 @@ describe('joinMeetingCall', () => {
         },
       } as unknown as ConversationRepository,
       callingViewModel: {
-        callActions: {answer: jest.fn(), startAudio},
+        callActions: {answer: vi.fn(), startAudio},
       } as unknown as CallingViewModel,
     });
 
@@ -183,8 +188,8 @@ describe('joinMeetingCall', () => {
   it('answers an incoming call when one exists in the meeting conversation', async () => {
     const conversation = createMeetingConversation();
     const incomingCall = createIncomingCall(conversation);
-    const startAudio = jest.fn().mockResolvedValue(true);
-    const answer = jest.fn().mockResolvedValue(true);
+    const startAudio = vi.fn().mockResolvedValue(true);
+    const answer = vi.fn().mockResolvedValue(true);
 
     const deps = createDeps({
       conversationState: {
@@ -211,14 +216,14 @@ describe('joinMeetingCall', () => {
 
   it('fetches the conversation when it is not available locally', async () => {
     const conversation = createMeetingConversation();
-    const startAudio = jest.fn().mockResolvedValue(true);
-    const findConversation = jest.fn(() => {
+    const startAudio = vi.fn().mockResolvedValue(true);
+    const findConversation = vi.fn(() => {
       return undefined;
     });
-    const safeGetConversationById = jest.fn(() => {
+    const safeGetConversationById = vi.fn(() => {
       return task.resolve(conversation);
     });
-    const safeEnsureConversationExists = jest.fn(() => {
+    const safeEnsureConversationExists = vi.fn(() => {
       return task.resolve(undefined);
     });
 
@@ -231,7 +236,7 @@ describe('joinMeetingCall', () => {
         safeEnsureConversationExists,
       } as unknown as ConversationRepository,
       callingViewModel: {
-        callActions: {answer: jest.fn(), startAudio},
+        callActions: {answer: vi.fn(), startAudio},
       } as unknown as CallingViewModel,
     });
 
@@ -271,8 +276,8 @@ describe('joinMeetingCall', () => {
     const deps = createDeps({
       callingViewModel: {
         callActions: {
-          answer: jest.fn(),
-          startAudio: jest.fn().mockResolvedValue(false),
+          answer: vi.fn(),
+          startAudio: vi.fn().mockResolvedValue(false),
         },
       } as unknown as CallingViewModel,
     });
@@ -286,8 +291,8 @@ describe('joinMeetingCall', () => {
     const deps = createDeps({
       callingViewModel: {
         callActions: {
-          answer: jest.fn(),
-          startAudio: jest.fn(async () => {
+          answer: vi.fn(),
+          startAudio: vi.fn(async () => {
             throw new Error('start failed');
           }),
         },
@@ -312,10 +317,10 @@ describe('joinMeetingCall', () => {
       } as unknown as CallingRepository,
       callingViewModel: {
         callActions: {
-          answer: jest.fn(async () => {
+          answer: vi.fn(async () => {
             throw new Error('answer failed');
           }),
-          startAudio: jest.fn(),
+          startAudio: vi.fn(),
         },
       } as unknown as CallingViewModel,
     });

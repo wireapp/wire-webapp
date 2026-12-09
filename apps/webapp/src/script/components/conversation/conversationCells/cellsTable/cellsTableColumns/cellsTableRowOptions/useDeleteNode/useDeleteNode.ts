@@ -19,7 +19,7 @@
 
 import {QualifiedId} from '../../../../../../../apiClient/user/qualifiedId';
 import {CellsRepository} from '../../../../../../../repositories/cells/cellsRepository';
-import {useAppNotification} from '../../../../../../appNotification';
+import {useAppNotification} from '../../../../../../appNotification/appNotification';
 import {useCellsStore} from '../../../../common/useCellsStore/useCellsStore';
 
 interface UseDeleteNodeProps {

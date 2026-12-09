@@ -17,13 +17,17 @@
  *
  */
 
-import {User} from '../entity/User';
-import type {SelfService} from '../self/SelfService';
+import {objectHasOwn} from 'ts-extras';
+import {createFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
+
+import {User} from '../entity/user/user';
+import type {SelfService} from '../self/selfService';
 import type {APIClient} from '../../service/apiClientSingleton';
 import {translateForTest} from '../../util/test/translateForTest';
 
 import {PropertiesRepository} from './propertiesRepository';
 import {PropertiesService} from './propertiesService';
+import {describe, expect, it} from 'vitest';
 
 function createPropertiesRepository(webappProperty: unknown): PropertiesRepository {
   const apiClient = {
@@ -36,7 +40,12 @@ function createPropertiesRepository(webappProperty: unknown): PropertiesReposito
     },
   } as APIClient;
 
-  return new PropertiesRepository(new PropertiesService(apiClient), {} as SelfService, translateForTest);
+  return new PropertiesRepository(
+    new PropertiesService(apiClient),
+    {} as SelfService,
+    translateForTest,
+    createFireAndForgetInvokerForTest(),
+  );
 }
 
 function withPrototypePollutionCleanup<TestCase>(
@@ -77,7 +86,7 @@ describe('PropertiesRepository persisted webapp settings', function () {
 
       expect(({} as Record<string, unknown>).prototypePollutionTestValue).toBeUndefined();
       expect(propertiesRepository.properties).toEqual(expectedProperties);
-      expect(Object.hasOwn(propertiesRepository.properties, forbiddenKey)).toBe(false);
+      expect(objectHasOwn(propertiesRepository.properties, forbiddenKey)).toBe(false);
       expect(Object.getPrototypeOf(propertiesRepository.properties)).toBe(Object.prototype);
     }),
   );
@@ -97,7 +106,7 @@ describe('PropertiesRepository persisted webapp settings', function () {
 
       expect(({} as Record<string, unknown>).prototypePollutionTestValue).toBeUndefined();
       expect(propertiesRepository.properties).toEqual(expectedProperties);
-      expect(Object.hasOwn(propertiesRepository.properties.settings.privacy, forbiddenKey)).toBe(false);
+      expect(objectHasOwn(propertiesRepository.properties.settings.privacy, forbiddenKey)).toBe(false);
     }),
   );
 
