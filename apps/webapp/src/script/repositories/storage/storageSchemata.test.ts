@@ -354,7 +354,9 @@ describe('storage schema version twenty-two', () => {
       const stores = [StorageSchemata.OBJECT_STORE.EVENTS, StorageSchemata.OBJECT_STORE.CONVERSATION_EVENTS];
 
       try {
-        for (const {version, schema} of StorageSchemata.SCHEMATA.filter(schema => {return schema.version <= 21})) {
+        for (const {version, schema} of StorageSchemata.SCHEMATA.filter(schema => {
+          return schema.version <= 21;
+        })) {
           oldDatabase.version(version).stores(schema);
           upgradedDatabase.version(version).stores(schema);
         }
@@ -384,8 +386,24 @@ describe('storage schema version twenty-two', () => {
 
         for (const store of stores) {
           const events = await upgradedDatabase.table(store).toArray();
-          expect(events.map(event => {return event.id}).toSorted()).toEqual(retainedEvents.map(event => {return event.id}).toSorted());
-          expect(events.find(event => {return event.id === 'message'})?.data).toEqual({content: 'Hello'});
+          expect(
+            events
+              .map(event => {
+                return event.id;
+              })
+              .toSorted(),
+          ).toEqual(
+            retainedEvents
+              .map(event => {
+                return event.id;
+              })
+              .toSorted(),
+          );
+          expect(
+            events.find(event => {
+              return event.id === 'message';
+            })?.data,
+          ).toEqual({content: 'Hello'});
         }
         expect(await upgradedDatabase.table(StorageSchemata.OBJECT_STORE.CONVERSATIONS).get(conversation.id)).toEqual(
           conversation,
