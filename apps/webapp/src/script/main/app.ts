@@ -55,7 +55,7 @@ import {AuthError} from '../error/authError';
 import {BaseError} from '../error/baseError';
 import {CLIENT_ERROR_TYPE} from '../error/clientError';
 import {TeamError} from '../error/teamError';
-import {pendingOfflineMessagesFeatureToggleName} from '../featureToggles/startupFeatureToggleNames';
+import {isPendingOfflineMessagesEnabled} from '../featureToggles/pendingOfflineMessagesToggle';
 import {createStartupFeatureTogglesFromLocationSearch} from '../featureToggles/startupFeatureToggles';
 import {
   createNewVersionPollingCallback,
@@ -343,7 +343,10 @@ export class App {
     );
 
     const startupFeatureToggles = createStartupFeatureTogglesFromLocationSearch(window.location.search);
-    const isOutboxEnabled = startupFeatureToggles.isFeatureToggleEnabled(pendingOfflineMessagesFeatureToggleName);
+    const isOutboxEnabled = isPendingOfflineMessagesEnabled({
+      override: this.config.FEATURE.PENDING_OFFLINE_MESSAGES_TOGGLE_OVERRIDE,
+      startupFeatureToggles,
+    });
     Conversation.keepUnsentMessagesLast = isOutboxEnabled;
     this.outbox = isOutboxEnabled
       ? createApplicationOutbox({storageService: this.service.storage, serverTimeHandler})
