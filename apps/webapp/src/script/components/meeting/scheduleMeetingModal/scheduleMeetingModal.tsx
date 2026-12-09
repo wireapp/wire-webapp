@@ -56,6 +56,7 @@ export const ScheduleMeetingModal: FunctionComponent = () => {
     isOpen,
     mode,
     formState,
+    originalInvitedEmails,
     errors,
     close,
     reset,
@@ -115,9 +116,13 @@ export const ScheduleMeetingModal: FunctionComponent = () => {
 
     fireAndForgetInvoker.fireAndForget(async (): Promise<void> => {
       const submitResult = await submit(
-        !isMeetingsPremiumEnabled && mode === scheduleMeetingModes.create
-          ? {...formState, password: '', passwordConfirmation: ''}
-          : formState,
+        isMeetingsPremiumEnabled
+          ? formState
+          : {
+              ...formState,
+              invitedEmails: mode === scheduleMeetingModes.edit ? originalInvitedEmails : [],
+              ...(mode === scheduleMeetingModes.create ? {password: '', passwordConfirmation: ''} : {}),
+            },
       );
       if (wasScheduleMeetingPersisted(submitResult)) {
         handleClose();

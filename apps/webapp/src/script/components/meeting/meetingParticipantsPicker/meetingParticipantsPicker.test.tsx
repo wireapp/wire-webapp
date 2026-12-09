@@ -17,12 +17,13 @@
  *
  */
 
-import {describe, expect, it, vi} from 'vitest';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {type FunctionComponent, useState} from 'react';
 
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {isUndefined} from '@sindresorhus/is';
+import {container} from 'tsyringe';
 
 import {User} from '../../../repositories/entity/user/user';
 import type {Conversation} from '../../../repositories/entity/conversation';
@@ -30,6 +31,8 @@ import type {ConversationRepository} from '../../../repositories/conversation/co
 import type {SearchRepository} from '../../../repositories/search/searchRepository';
 import type {TeamRepository} from '../../../repositories/team/teamRepository';
 import type {TeamState} from '../../../repositories/team/teamState';
+import {TeamState as TeamStateClass} from '../../../repositories/team/teamState';
+import {FEATURE_STATUS} from '../../../apiClient/team/feature/featureList.types';
 import type {ConversationState} from '../../../repositories/conversation/conversationState';
 import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
@@ -199,6 +202,10 @@ const getSearchInput = (accessibleName = PARTICIPANTS_LABEL): HTMLElement => {
 };
 
 describe('MeetingParticipantsPicker', () => {
+  beforeEach(() => {
+    container.resolve(TeamStateClass).teamFeatures({meetingsPremium: {status: FEATURE_STATUS.ENABLED}});
+  });
+
   it('opens with a search repository whose methods are on its prototype', async () => {
     class PrototypeSearchRepository {
       normalizeQuery(query: string): ReturnType<SearchRepository['normalizeQuery']> {
@@ -395,6 +402,31 @@ describe('MeetingParticipantsPicker', () => {
     );
     await user.click(selectedToggle);
     expect(screen.queryByText('guest@example.com')).not.toBeInTheDocument();
+  });
+
+  it('hides selected emails and clears email validation after premium is disabled', async () => {
+    const user = userEvent.setup();
+    render(
+      withThemeAndRootContext(
+        <ControlledPicker initialSelected={[users[1]]} initialEmails={['guest@example.com']} />,
+        rootProviderWrapper,
+      ),
+    );
+
+    await user.click(getSearchInput(PARTICIPANTS_LABEL_WITH_COUNT));
+    expect(screen.getByText('guest@example.com')).toBeInTheDocument();
+    await user.type(getSearchInput(PARTICIPANTS_LABEL_WITH_COUNT), 'invalid@{Enter}');
+    expect(screen.getByRole('alert')).toHaveTextContent('meetings.scheduleModal.emailInvalid');
+
+    act(() => {
+      container.resolve(TeamStateClass).teamFeatures({meetingsPremium: {status: FEATURE_STATUS.DISABLED}});
+    });
+
+    const input = getSearchInput(PARTICIPANTS_LABEL_WITH_COUNT);
+    expect(screen.queryByText('guest@example.com')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(input).toHaveAttribute('aria-invalid', 'false');
+    expect(screen.queryByRole('button', {name: 'meetings.scheduleModal.inviteByEmail'})).not.toBeInTheDocument();
   });
   it('renders label and search input', () => {
     render(withThemeAndRootContext(<ControlledPicker />, rootProviderWrapper));

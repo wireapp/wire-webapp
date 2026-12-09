@@ -298,7 +298,11 @@ export const ScheduleMeetingForm: FunctionComponent<ScheduleMeetingFormProps> = 
             teamRepository={teamRepository}
             conversationRepository={conversationRepository}
             label={translate('meetings.scheduleModal.participantsLabel')}
-            placeholder={translate('meetings.scheduleModal.participantsEmailPlaceholder')}
+            placeholder={translate(
+              isMeetingsPremiumEnabled
+                ? 'meetings.scheduleModal.participantsEmailPlaceholder'
+                : 'meetings.scheduleModal.participantsPlaceholder',
+            )}
             popoverPortalContainer={portalContainer}
           />
         </div>
