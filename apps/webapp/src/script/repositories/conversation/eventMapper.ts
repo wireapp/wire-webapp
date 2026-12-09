@@ -40,7 +40,6 @@ import {
   CONVERSATION_EVENT,
   ConversationAdminlessDeleteReminderEvent,
   ConversationEvent,
-  ConversationProtocolUpdateEvent,
 } from '../../apiClient/event/conversationEvent';
 import {ConversationError} from '../../error/conversationError';
 import {isContentMessage} from '../../guards/message';
@@ -89,9 +88,7 @@ import {MissedMessage} from '../entity/message/missedMessage';
 import {MLSConversationRecoveredMessage} from '../entity/message/mlsConversationRecoveredMessage';
 import {MLSMigrationFinalisationOngoingCallMessage} from '../entity/message/mlsMigrationFinalisationOngoingCallMessage';
 import {Multipart} from '../entity/message/multipart';
-import {OneToOneMigratedToMlsMessage} from '../entity/message/oneToOneMigratedToMlsMessage';
 import {PingMessage} from '../entity/message/pingMessage';
-import {ProtocolUpdateMessage} from '../entity/message/protocolUpdateMessage';
 import {ReceiptModeUpdateMessage} from '../entity/message/receiptModeUpdateMessage';
 import {RenameMessage} from '../entity/message/renameMessage';
 import {createSessionResetMessage} from '../entity/message/sessionResetMessage';
@@ -335,10 +332,10 @@ export class EventMapper {
         break;
       }
 
-      case CONVERSATION_EVENT.PROTOCOL_UPDATE: {
-        messageEntity = this._mapEventProtocolUpdate(event);
-        break;
-      }
+      // Older backups may still contain migration notices. They no longer have a timeline representation.
+      case CONVERSATION_EVENT.PROTOCOL_UPDATE:
+      case ClientEvent.CONVERSATION.ONE2ONE_MIGRATED_TO_MLS:
+        return undefined;
 
       case CONVERSATION_EVENT.ADMINLESS_DELETE_REMINDER:
       case CONVERSATION_EVENT.SYSTEM_ADMINLESS_DELETE_REMINDER: {
@@ -442,11 +439,6 @@ export class EventMapper {
 
       case ClientEvent.CONVERSATION.ONE2ONE_CREATION: {
         messageEntity = this._mapEvent1to1Creation(event);
-        break;
-      }
-
-      case ClientEvent.CONVERSATION.ONE2ONE_MIGRATED_TO_MLS: {
-        messageEntity = this._mapEventOneToOneMigratedToMls();
         break;
       }
 
@@ -836,24 +828,10 @@ export class EventMapper {
   }
 
   /**
-   * Maps 1:1 conversation migrated to mls event to message entity.
-   */
-  private _mapEventOneToOneMigratedToMls(): OneToOneMigratedToMlsMessage {
-    return new OneToOneMigratedToMlsMessage(this.translate);
-  }
-
-  /**
    * Maps JSON data of `conversation.knock` message into message entity.
    */
   private _mapEventPing(): PingMessage {
     return new PingMessage(this.translate);
-  }
-
-  /**
-   * Maps JSON data of `conversation.protocol-update` message into message entity.
-   */
-  private _mapEventProtocolUpdate(event: ConversationProtocolUpdateEvent): ProtocolUpdateMessage {
-    return new ProtocolUpdateMessage(event.data.protocol, this.translate);
   }
 
   /**

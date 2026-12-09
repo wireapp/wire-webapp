@@ -1397,7 +1397,7 @@ describe('ConversationRepository', () => {
         proteus1to1Conversation.qualifiedId,
       );
       expect(getCoreConversationServiceForTest().establishMLS1to1Conversation).toHaveBeenCalled();
-      expect(conversationRepository['eventRepository'].injectEvent).toHaveBeenCalled();
+      expect(conversationRepository['eventRepository'].injectEvent).not.toHaveBeenCalled();
       expect(conversationRepository['conversationState'].conversations()).not.toEqual(
         expect.arrayContaining([proteus1to1Conversation]),
       );
@@ -4475,32 +4475,39 @@ describe('ConversationRepository', () => {
   });
 
   describe('updateConversationProtocol', () => {
-    it('preserves receipt mode when another client starts migration', async () => {
-      const conversation = _generateConversation({type: CONVERSATION_TYPE.REGULAR});
-      conversation.receiptMode(RECEIPT_MODE.ON);
-      const repository = await exposeConversationRepositoryForTest(testFactory);
-      vi.spyOn(repository['conversationService'], 'saveConversationStateInDb').mockResolvedValue(conversation);
-      vi.spyOn(repository['conversationService'], 'getConversationById').mockResolvedValue(
-        generateAPIConversation({protocol: CONVERSATION_PROTOCOL.MIXED}),
-      );
-      const eventHandler = repository as unknown as {
-        addEventToConversation: ConversationRepository['addEventToConversation'];
-      };
-      vi.spyOn(eventHandler, 'addEventToConversation').mockResolvedValue({
-        conversationEntity: conversation,
-        messageEntity: new Message('protocol-update', undefined, translateForTest),
-      });
-      const event = {
-        data: {protocol: CONVERSATION_PROTOCOL.MIXED},
-        qualified_conversation: conversation.qualifiedId,
-        time: '2020-10-13T14:00:00.000Z',
-        type: CONVERSATION_EVENT.PROTOCOL_UPDATE,
-      } as ConversationProtocolUpdateEvent;
+    it.each([CONVERSATION_PROTOCOL.MIXED, CONVERSATION_PROTOCOL.MLS])(
+      'refreshes protocol %s without adding a migration notice',
+      async protocol => {
+        const conversation = _generateConversation({type: CONVERSATION_TYPE.REGULAR});
+        conversation.receiptMode(RECEIPT_MODE.ON);
+        const repository = await exposeConversationRepositoryForTest(testFactory);
+        vi.spyOn(repository['conversationService'], 'saveConversationStateInDb').mockResolvedValue(conversation);
+        vi.spyOn(repository['conversationService'], 'getConversationById').mockResolvedValue(
+          generateAPIConversation({protocol, overwites: {receipt_mode: RECEIPT_MODE.ON}}),
+        );
+        const eventHandler = repository as unknown as {
+          addEventToConversation: ConversationRepository['addEventToConversation'];
+        };
+        const addEvent = vi.spyOn(eventHandler, 'addEventToConversation').mockResolvedValue({
+          conversationEntity: conversation,
+          messageEntity: new Message('protocol-update', undefined, translateForTest),
+        });
+        const event = {
+          data: {protocol},
+          qualified_conversation: conversation.qualifiedId,
+          time: '2020-10-13T14:00:00.000Z',
+          type: CONVERSATION_EVENT.PROTOCOL_UPDATE,
+        } as ConversationProtocolUpdateEvent;
 
-      await repository['onProtocolUpdate'](conversation, event);
+        await repository['onProtocolUpdate'](conversation, event);
 
-      expect(conversation.receiptMode()).toBe(RECEIPT_MODE.ON);
-    });
+        expect(conversation.receiptMode()).toBe(
+          protocol === CONVERSATION_PROTOCOL.MLS ? RECEIPT_MODE.OFF : RECEIPT_MODE.ON,
+        );
+        expect(conversation.protocol).toBe(protocol);
+        expect(addEvent).not.toHaveBeenCalled();
+      },
+    );
 
     it.each([
       [CONVERSATION_PROTOCOL.MIXED, RECEIPT_MODE.ON],
