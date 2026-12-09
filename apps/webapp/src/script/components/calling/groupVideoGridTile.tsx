@@ -32,9 +32,9 @@ import {
   groupVideoPauseOverlayLabel,
   groupVideoTileWrapper,
 } from './groupVideoGridTile.styles';
-import {SelfPreviewControls} from './selfPreviewControls';
 import {useNetworkStatsSettings} from './participantNetworkStats';
 import {ReceivedNetworkStats} from './receivedNetworkStats';
+import {SelfPreviewControls} from './selfPreviewControls';
 import {useShowLoadingOverlay} from './useShowLoadingOverlay';
 import {Video} from './video';
 
