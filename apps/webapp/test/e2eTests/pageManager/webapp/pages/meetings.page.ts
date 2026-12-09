@@ -23,7 +23,6 @@ import {ConfirmModal} from '../modals/confirm.modal';
 import {
   createEndedMeetingWindow,
   createOngoingMeetingWindow,
-  formatMeetingDateIso,
   formatMeetingTimeLabel,
 } from '../../../utils/meetingTime.util';
 import type {Request} from 'playwright-core';
@@ -74,7 +73,7 @@ export class MeetingsPage {
     this.emptyMeetingsTitle = this.emptyMeetingsList.locator('p').nth(0);
     this.emptyMeetingsDescription = this.emptyMeetingsList.locator('p').nth(1);
     this.emptyScheduleMeetingButton = this.emptyMeetingsList.getByRole('button', {
-      name: 'Schedule Meeting',
+      name: 'Schedule meeting',
       exact: true,
     });
     this.emptyMeetNowButton = this.emptyMeetingsList.getByRole('button', {name: 'Meet Now', exact: true});
@@ -105,6 +104,7 @@ export class MeetingsPage {
   }
 
   async openScheduleMeetingModal(): Promise<void> {
+    await this.dismissBlockingModals();
     if (await this.emptyMeetingsList.isVisible()) {
       await this.emptyMeetingsList.getByTestId('schedule-meeting').click();
       return;
@@ -192,6 +192,7 @@ export class MeetingsPage {
     // Preserve the requested date and time.
     await this.scheduleMeetingSubmitButton.click();
     await expect(this.scheduleMeetingModal).toBeHidden({timeout: MEETINGS_LIST_TIMEOUT_MS});
+    await this.dismissBlockingModals();
   }
 
   async readMeetingTimeline(
@@ -610,6 +611,14 @@ export class MeetingsPage {
   }
 
   async dismissBlockingModals(): Promise<void> {
+    const meetingLinkConfirmation = this.page.getByTestId('modal-template-confirm').filter({
+      has: this.page.getByRole('heading', {name: 'Meeting link', exact: true}),
+    });
+    if (await meetingLinkConfirmation.isVisible()) {
+      await meetingLinkConfirmation.getByRole('button', {name: 'Close'}).click();
+      await expect(meetingLinkConfirmation).toBeHidden();
+    }
+
     const acknowledgeModal = this.page.getByTestId('modal-template-acknowledge');
     if (await acknowledgeModal.isVisible()) {
       await acknowledgeModal.getByTestId('do-action').click();
@@ -868,12 +877,23 @@ export class MeetingsPage {
   }
 
   async expectEditPrefillDateIsToday(): Promise<void> {
-    const today = formatMeetingDateIso(new Date());
+    const today = await this.page.evaluate(() => {
+      const currentDate = new Date();
+      const year = currentDate.getFullYear();
+      const month = `${currentDate.getMonth() + 1}`.padStart(2, '0');
+      const day = `${currentDate.getDate()}`.padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    });
     await expect(this.startDateInput()).toHaveValue(today);
   }
 
   async configureOngoingMeetingTimes(): Promise<void> {
-    const {start, end} = createOngoingMeetingWindow();
+    const now = new Date(
+      await this.page.evaluate(() => {
+        return Date.now();
+      }),
+    );
+    const {start, end} = createOngoingMeetingWindow(now);
     await this.setMeetingTimes(start, end);
   }
 
