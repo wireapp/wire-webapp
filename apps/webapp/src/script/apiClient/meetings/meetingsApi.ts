@@ -17,11 +17,18 @@
  *
  */
 
+import {isNullOrUndefined} from '@sindresorhus/is';
 import {AxiosRequestConfig} from 'axios';
 
 import {CreateMeeting} from './createMeeting';
-import {Meeting, MeetingWithConversation} from './meeting';
-import {meetingSchema, meetingWithConversationSchema, meetingsListResponseSchema} from './meetingSchema';
+import {CreatedMeetingWithConversation, Meeting, MeetingWithConversation} from './meeting';
+import {
+  createdMeetingWithConversationSchema,
+  meetingSchema,
+  meetingsListResponseSchema,
+  meetingWithConversationSchema,
+  refreshMeetingLinkResponseSchema,
+} from './meetingSchema';
 import {UpdateMeeting} from './updateMeeting';
 
 import {HttpClient} from '../http/httpClient';
@@ -50,8 +57,16 @@ export class MeetingsAPI {
     return meetingSchema.parse(data);
   }
 
+  private parseCreatedMeetingWithConversationResponse(data: unknown): CreatedMeetingWithConversation {
+    return createdMeetingWithConversationSchema.parse(data);
+  }
+
   private parseMeetingWithConversationResponse(data: unknown): MeetingWithConversation {
     return meetingWithConversationSchema.parse(data);
+  }
+
+  private parseRefreshMeetingLinkResponse(data: unknown): MeetingWithConversation {
+    return refreshMeetingLinkResponseSchema.parse(data);
   }
 
   private parseMeetingsListResponse(data: unknown): Meeting[] {
@@ -61,7 +76,7 @@ export class MeetingsAPI {
   /**
    * Create a new meeting.
    */
-  public async createMeeting(newMeeting: CreateMeeting): Promise<MeetingWithConversation> {
+  public async createMeeting(newMeeting: CreateMeeting): Promise<CreatedMeetingWithConversation> {
     const config: AxiosRequestConfig = {
       data: newMeeting,
       method: 'post',
@@ -69,13 +84,13 @@ export class MeetingsAPI {
       ...disableInfiniteNetworkRetries,
     };
 
-    const response = await this.client.sendJSON<MeetingWithConversation>(config);
-    return this.parseMeetingWithConversationResponse(response.data);
+    const response = await this.client.sendJSON<CreatedMeetingWithConversation>(config);
+    return this.parseCreatedMeetingWithConversationResponse(response.data);
   }
 
   /**
    * List all meetings for the authenticated user.
-   * @see https://staging-nginz-https.zinfra.io/v17/api/swagger-ui/#/default/get_meetings_list
+   * @see https://staging-nginz-https.zinfra.io/v19/api/swagger-ui/#/default/get_meetings_list
    */
   public async getMeetingsList(): Promise<Meeting[]> {
     const config: AxiosRequestConfig = {
@@ -128,5 +143,36 @@ export class MeetingsAPI {
 
     const response = await this.client.sendJSON<MeetingWithConversation>(config);
     return this.parseMeetingWithConversationResponse(response.data);
+  }
+
+  public async addInvitedEmails(meetingId: QualifiedId, emails: string[]): Promise<void> {
+    await this.client.sendJSON<void>({
+      data: {emails},
+      method: 'post',
+      url: `${this.generateMeetingUrl(meetingId)}/invitations`,
+      ...disableInfiniteNetworkRetries,
+    });
+  }
+
+  public async removeInvitedEmails(meetingId: QualifiedId, emails: string[]): Promise<void> {
+    await this.client.sendJSON<void>({
+      data: {emails},
+      method: 'post',
+      url: `${this.generateMeetingUrl(meetingId)}/invitations/delete`,
+      ...disableInfiniteNetworkRetries,
+    });
+  }
+
+  /** Generate a new guest link for an existing meeting. */
+  public async rotateMeetingLink(meetingId: QualifiedId, password?: string): Promise<MeetingWithConversation> {
+    const config: AxiosRequestConfig = {
+      data: isNullOrUndefined(password) ? {} : {password},
+      method: 'post',
+      url: `${this.generateMeetingUrl(meetingId)}/link/refresh`,
+      ...disableInfiniteNetworkRetries,
+    };
+
+    const response = await this.client.sendJSON<MeetingWithConversation>(config);
+    return this.parseRefreshMeetingLinkResponse(response.data);
   }
 }

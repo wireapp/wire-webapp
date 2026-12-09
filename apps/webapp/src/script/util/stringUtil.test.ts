@@ -17,7 +17,8 @@
  *
  */
 
-import {generateRandomPassword, isValidPassword} from './stringUtil';
+import {generateRandomPassword} from './stringUtil';
+import {isValidPassword} from './passwordUtil';
 import {describe, expect, it} from 'vitest';
 
 describe('generateRandomPassword', () => {

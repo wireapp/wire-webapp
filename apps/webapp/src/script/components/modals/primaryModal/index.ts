@@ -17,8 +17,13 @@
  *
  */
 
-import {addNewModalToQueue, replaceCurrentModal, showNextModalInQueue} from './primaryModalState';
+import {createElement} from 'react';
+
+import {addNewModalToQueue, removeCurrentModal, replaceCurrentModal, showNextModalInQueue} from './primaryModalState';
 import {PrimaryModalType} from './primaryModalTypes';
+
+import {MeetingLink, registerMeetingLinkConfirmationHandler} from '../../meeting/meetingLink/meetingLink';
+import {meetingLinkModalFooterStyles} from '../../meeting/meetingLink/meetingLink.styles';
 
 export {PrimaryModal};
 
@@ -30,3 +35,28 @@ const PrimaryModal = {
   replace: replaceCurrentModal,
   type: PrimaryModalType,
 };
+
+registerMeetingLinkConfirmationHandler(({link, hasPassword, translate, onClosed}) => {
+  PrimaryModal.show(
+    PrimaryModal.type.CONFIRM,
+    {
+      close: onClosed,
+      confirmCancelBtnLabel: '',
+      hideSecondary: true,
+      text: {
+        closeBtnLabel: translate('meetings.meetingLink.close'),
+        message: createElement(MeetingLink, {
+          link,
+          hasPassword,
+          translate,
+          footerStyles: meetingLinkModalFooterStyles,
+          showCancel: true,
+          onClose: removeCurrentModal,
+        }),
+        title: translate('meetings.meetingLink.title'),
+      },
+    },
+    undefined,
+    translate,
+  );
+});

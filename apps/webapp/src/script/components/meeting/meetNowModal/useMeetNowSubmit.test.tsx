@@ -23,7 +23,10 @@ import type {ReactNode} from 'react';
 
 import {act, renderHook} from '@testing-library/react';
 import {task} from 'true-myth';
+import {AddUsersFailureReasons} from '../../../core/conversation/conversationService/conversationService.types';
 import {createStore, type StoreApi} from 'zustand/vanilla';
+
+import {usePrimaryModalState} from '../../modals/primaryModal/primaryModalState';
 
 import {useMeetingPrepModal} from '../meetingPrep/useMeetingPrepModal';
 import type {MeetingStoreState} from '../meetingStore/createMeetingStore';
@@ -120,6 +123,7 @@ const createMeetingStore = ({
       deleteMeetingForAll: vi.fn().mockReturnValue(task.resolve(undefined)),
       removeMeetingByQualifiedId: vi.fn(),
       syncMeetingByQualifiedId: vi.fn().mockReturnValue(task.reject('meetingNotFound')),
+      rotateMeetingLink: vi.fn(),
     };
   });
 };
@@ -161,6 +165,8 @@ describe('useMeetNowSubmit', () => {
         failedToAdd: [],
         qualifiedConversation,
         qualifiedMeetingId: {id: 'meeting-id', domain: 'example.com'},
+        link: 'meeting-link',
+        hasPassword: false,
       }),
     );
     const store = createMeetingStore({loadMeetings, meetNowMeeting});
@@ -180,11 +186,12 @@ describe('useMeetNowSubmit', () => {
       submitResult = await result.current.submit(formState);
     });
 
-    expect(submitResult).toBe(meetNowSubmitResults.prepOpened);
+    expect(submitResult).toBe(meetNowSubmitResults.joined);
     expect(meetNowMeeting).toHaveBeenCalledWith(meetNowCommand);
     expect(loadMeetings).not.toHaveBeenCalled();
     expect(startAudio).not.toHaveBeenCalled();
     expect(useMeetingPrepModal.getState().session.isJust).toBe(true);
+    expect(usePrimaryModalState.getState().currentModalContent.titleText).not.toBe('meetings.meetingLink.title');
   });
 
   it('returns creationFailed when meeting creation fails', async () => {
@@ -211,6 +218,36 @@ describe('useMeetNowSubmit', () => {
     expect(wasMeetNowMeetingCreated(submitResult)).toBe(false);
     expect(loadMeetings).not.toHaveBeenCalled();
     expect(startAudio).not.toHaveBeenCalled();
+  });
+
+  it('does not open the link or prep modals when participants cannot all be added', async () => {
+    const meetNowMeeting = vi.fn().mockReturnValue(
+      task.resolve({
+        failedToAdd: [{users: [], backends: [], reason: AddUsersFailureReasons.UNREACHABLE_BACKENDS}],
+        qualifiedConversation,
+        qualifiedMeetingId: {id: 'meeting-id', domain: 'example.com'},
+        link: 'meeting-link',
+        hasPassword: false,
+      }),
+    );
+    const store = createMeetingStore({meetNowMeeting});
+    const {mainViewModel} = createJoinTestMocks();
+
+    const {result} = renderHook(
+      () => {
+        return useMeetNowSubmit();
+      },
+      {wrapper: createWrapper(store, mainViewModel)},
+    );
+
+    let submitResult: MeetNowSubmitResult = meetNowSubmitResults.joined;
+    await act(async () => {
+      submitResult = await result.current.submit(formState);
+    });
+
+    expect(submitResult).toBe(meetNowSubmitResults.setupFailed);
+    expect(useMeetingPrepModal.getState().session.isNothing).toBe(true);
+    expect(usePrimaryModalState.getState().currentModalContent.titleText).not.toBe('meetings.meetingLink.title');
   });
 
   it('returns setupFailed and refreshes meetings after a partial create failure', async () => {

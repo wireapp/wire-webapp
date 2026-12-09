@@ -44,7 +44,7 @@ import {Config} from '../../../config';
 import {ErrorMessage} from '../../../uiKit/inputs/errorMessage/errorMessage';
 import {isEnterKey, isEscapeKey} from '../../../util/keyboardUtil';
 import type {Translate} from '../../../util/localizerUtil/translationTypes';
-import {isValidPassword} from '../../../util/stringUtil';
+import {isValidPassword} from '../../../util/passwordUtil';
 import {CopyToClipboardButton} from '../../copyToClipboardButton/copyToClipboardButton';
 import {FadingScrollbar} from '../../fadingScrollbar/fadingScrollbar';
 

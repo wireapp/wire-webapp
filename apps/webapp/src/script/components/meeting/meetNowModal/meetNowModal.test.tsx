@@ -51,6 +51,7 @@ import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 const qualifiedConversation = {id: 'conversation-id', domain: 'example.com'};
 const qualifiedMeetingId = {id: 'meeting-id', domain: 'example.com'};
+const meetingLink = 'https://wire.example/meeting';
 
 type CreateDeferredMeetNowMeetingResult = {
   meetNowMeeting: Mock;
@@ -73,7 +74,13 @@ function createDeferredMeetNowMeeting(): CreateDeferredMeetNowMeetingResult {
       );
     }),
     resolveMeetNowMeeting: (
-      value: CreateMeetingSuccess = {failedToAdd: [], qualifiedConversation, qualifiedMeetingId},
+      value: CreateMeetingSuccess = {
+        failedToAdd: [],
+        qualifiedConversation,
+        qualifiedMeetingId,
+        link: meetingLink,
+        hasPassword: false,
+      },
     ) => {
       if (deferredMeeting === undefined) {
         throw new Error('Expected the meeting submission to have started');
@@ -143,6 +150,7 @@ const createMeetingStore = (meetNowMeeting: MeetingStoreState['meetNowMeeting'])
       scheduleMeeting: vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
       meetNowMeeting,
       updateMeeting: vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+      rotateMeetingLink: vi.fn(),
       loadMeetingForEdit: vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.updateFailed)),
       deleteMeetingForMe: vi.fn().mockReturnValue(task.resolve(undefined)),
       deleteMeetingForAll: vi.fn().mockReturnValue(task.resolve(undefined)),

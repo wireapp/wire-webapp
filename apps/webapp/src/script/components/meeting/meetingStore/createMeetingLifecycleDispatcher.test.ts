@@ -45,6 +45,8 @@ const meetingSeries: MeetingSeries = {
   qualified_creator: {id: 'creator-id', domain: 'example.com'},
   recurrence: 'doesNotRepeat',
   tzid: 'Europe/Berlin',
+  has_password: false,
+  invited_emails: [],
 };
 
 type Deferred = {

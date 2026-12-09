@@ -24,10 +24,13 @@ import {QualifiedId} from '../user/qualifiedId';
 
 export interface Meeting {
   created_at: string;
+  invited_emails: string[];
   end_time: string;
+  has_password: boolean;
   qualified_conversation: QualifiedId;
   qualified_creator: QualifiedId;
   qualified_id: QualifiedId;
+  link?: string;
   recurrence?: MeetingRecurrence;
   start_time: string;
   title: string;
@@ -37,4 +40,8 @@ export interface Meeting {
 
 export interface MeetingWithConversation extends Meeting {
   conversation: ValidatedMeetingConversation;
+}
+
+export interface CreatedMeetingWithConversation extends MeetingWithConversation {
+  link: string;
 }

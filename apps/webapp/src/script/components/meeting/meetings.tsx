@@ -17,7 +17,7 @@
  *
  */
 
-import {useCallback, useEffect, useRef, type FunctionComponent} from 'react';
+import {type FunctionComponent, useCallback, useEffect, useRef} from 'react';
 
 import {container} from 'tsyringe';
 
@@ -26,6 +26,7 @@ import {MeetingCallingView} from './meetingCallingView/meetingCallingView';
 import {meetingsContentWrapperStyles} from './meetingCallingView/meetingCallingView.styles';
 import {MeetingHeader} from './meetingHeader/meetingHeader';
 import {MeetingList} from './meetingList/meetingList';
+import {useCanManageMeetings} from './meetingStore/canManageMeetingsContext';
 import {useMeetingStore} from './meetingStore/meetingStoreProvider';
 import {MeetNowModal} from './meetNowModal/meetNowModal';
 import {ScheduleMeetingModal} from './scheduleMeetingModal/scheduleMeetingModal';
@@ -49,6 +50,8 @@ export const Meetings: FunctionComponent = () => {
     return state.loadMeetings;
   });
   const selfUser = container.resolve(UserState).self();
+  const teamCanManageMeetings = useCanManageMeetings();
+  const canManageMeetings = teamCanManageMeetings && !selfUser.isTemporaryGuest();
 
   const refreshMeetings = useCallback(() => {
     return fireAndForgetInvoker.fireAndForget(loadMeetings);
@@ -60,7 +63,7 @@ export const Meetings: FunctionComponent = () => {
 
   return (
     <div css={meetingsContentWrapperStyles}>
-      <MeetingHeader />
+      <MeetingHeader showActions={canManageMeetings} />
       <div css={contentStyles} ref={scrollContainerRef}>
         <MeetingList
           meetingSeries={meetingSeries}
@@ -69,11 +72,12 @@ export const Meetings: FunctionComponent = () => {
           onRefresh={refreshMeetings}
           scrollElementRef={scrollContainerRef}
           selfUser={selfUser}
+          canManageMeetings={canManageMeetings}
         />
       </div>
       <MeetingCallingView />
-      <ScheduleMeetingModal />
-      <MeetNowModal />
+      {canManageMeetings && <ScheduleMeetingModal />}
+      {canManageMeetings && <MeetNowModal />}
     </div>
   );
 };

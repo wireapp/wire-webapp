@@ -23,8 +23,9 @@ import {isUndefined} from '@sindresorhus/is';
 import {container} from 'tsyringe';
 
 import {ScheduleMeetingForm} from './scheduleMeetingForm';
-import {scheduleMeetingModes, wasScheduleMeetingPersisted} from './scheduleMeetingTypes';
+import {wasScheduleMeetingPersisted} from './scheduleMeetingTypes';
 import {hasScheduleMeetingFormErrors} from './scheduleMeetingValidation';
+import {scheduleMeetingModes} from './scheduleMeetingValidationTypes';
 import {useScheduleMeetingModal} from './useScheduleMeetingModal';
 import {useScheduleMeetingSubmit} from './useScheduleMeetingSubmit';
 
@@ -46,6 +47,7 @@ import {
   submitButtonStyles,
   wrapperStyles,
 } from '../shared/styles/meetingModalShell.styles';
+import {translateMeetingPasswordError} from '../shared/validation/meetingPasswordValidation';
 
 export const ScheduleMeetingModal: FunctionComponent = () => {
   const {fireAndForgetInvoker, translate, clock} = useApplicationContext();
@@ -61,6 +63,7 @@ export const ScheduleMeetingModal: FunctionComponent = () => {
     setEnd,
     setRecurrence,
     setSelectedUsers,
+    setInvitedEmails,
     setParticipantsFilter,
     setPassword,
     setPasswordConfirmation,
@@ -77,10 +80,8 @@ export const ScheduleMeetingModal: FunctionComponent = () => {
       startInPast: isUndefined(errors.startInPast) ? undefined : translate(errors.startInPast),
       endInPast: isUndefined(errors.endInPast) ? undefined : translate(errors.endInPast),
       endBeforeStart: isUndefined(errors.endBeforeStart) ? undefined : translate(errors.endBeforeStart),
-      password: isUndefined(errors.password) ? undefined : translate(errors.password),
-      passwordConfirmation: isUndefined(errors.passwordConfirmation)
-        ? undefined
-        : translate(errors.passwordConfirmation),
+      password: translateMeetingPasswordError(translate, errors.password),
+      passwordConfirmation: translateMeetingPasswordError(translate, errors.passwordConfirmation),
     };
   }, [errors, translate]);
 
@@ -156,6 +157,7 @@ export const ScheduleMeetingModal: FunctionComponent = () => {
             onEndChange={setEnd}
             onRecurrenceChange={setRecurrence}
             onSelectedUsersChange={setSelectedUsers}
+            onInvitedEmailsChange={setInvitedEmails}
             onParticipantsFilterChange={setParticipantsFilter}
             onPasswordChange={setPassword}
             onPasswordConfirmationChange={setPasswordConfirmation}

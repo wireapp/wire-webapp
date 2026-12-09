@@ -18,9 +18,11 @@
  */
 
 import {describe, expect, it, vi} from 'vitest';
+import {maybe as Maybe, type Maybe as MaybeType} from 'true-myth';
+
 import type {MeetingInstance} from '../../../../types/meetingInstance';
 import type {MeetingSeries} from '../../../../types/meetingSeries';
-import {getMeetingActionEntries} from './getMeetingActionEntries';
+import {getMeetingActionEntries as getMeetingActionEntriesImpl} from './getMeetingActionEntries';
 import {MEETING_ACTION_TRANSLATION_KEYS} from './meetingActionTranslationKeys';
 import {User} from '../../../../../../repositories/entity/user/user';
 import {translateForTest} from '../../../../../../util/test/translateForTest';
@@ -42,6 +44,8 @@ const createSeries = (overrides: Partial<MeetingSeries> = {}): MeetingSeries => 
     qualified_creator: {id: 'host-id', domain: 'example.com'},
     qualified_conversation: {id: 'conv-id', domain: 'example.com'},
     tzid: 'Europe/Berlin',
+    has_password: false,
+    invited_emails: [],
     ...overrides,
   };
 };
@@ -68,6 +72,15 @@ const translate = (key: string): string => {
 
 const noop = (): undefined => {
   return undefined;
+};
+
+const getMeetingActionEntries = (
+  params: Omit<Parameters<typeof getMeetingActionEntriesImpl>[0], 'onRotateMeetingLink' | 'canManageMeetings'> & {
+    onRotateMeetingLink?: () => void;
+    canManageMeetings?: boolean;
+  },
+): ContextMenuEntry[] => {
+  return getMeetingActionEntriesImpl({onRotateMeetingLink: noop, canManageMeetings: true, ...params});
 };
 
 const getEditEntryLabel = (entries: ReturnType<typeof getMeetingActionEntries>): ContextMenuEntry | undefined => {
@@ -98,6 +111,14 @@ const getJoinEntry = (entries: ReturnType<typeof getMeetingActionEntries>): Cont
   });
 };
 
+const getShowMeetingLinkEntry = (
+  entries: ReturnType<typeof getMeetingActionEntries>,
+): MaybeType<ReturnType<typeof getMeetingActionEntries>[number]> => {
+  return Maybe.find(entry => {
+    return entry.label === MEETING_ACTION_TRANSLATION_KEYS.showMeetingLink;
+  }, entries);
+};
+
 const getEntryLabels = (entries: ReturnType<typeof getMeetingActionEntries>): (string | undefined)[] => {
   return entries.map(entry => {
     return entry.label;
@@ -114,6 +135,7 @@ describe('getMeetingActionEntries', () => {
       onJoin: noop,
       isJoinDisabled: false,
       onEdit: vi.fn(),
+      onShowMeetingLink: noop,
       onDeleteForAll: noop,
       onDeleteForMe: noop,
     });
@@ -121,6 +143,7 @@ describe('getMeetingActionEntries', () => {
     expect(getEntryLabels(entries)).toEqual([
       MEETING_ACTION_TRANSLATION_KEYS.joinNow,
       MEETING_ACTION_TRANSLATION_KEYS.editMeeting,
+      MEETING_ACTION_TRANSLATION_KEYS.rotateMeetingLink,
       MEETING_ACTION_TRANSLATION_KEYS.deleteMeetingForAll,
     ]);
     expect(getEntryLabels(entries)).not.toContain('meetings.action.startMeeting');
@@ -138,6 +161,7 @@ describe('getMeetingActionEntries', () => {
         onJoin,
         isJoinDisabled: false,
         onEdit: noop,
+        onShowMeetingLink: noop,
         onDeleteForAll: noop,
         onDeleteForMe: noop,
       });
@@ -158,6 +182,7 @@ describe('getMeetingActionEntries', () => {
       translate,
       onJoin: noop,
       onEdit: vi.fn(),
+      onShowMeetingLink: noop,
       onDeleteForAll: noop,
       onDeleteForMe: noop,
     });
@@ -173,6 +198,7 @@ describe('getMeetingActionEntries', () => {
       translate,
       onJoin: noop,
       onEdit: vi.fn(),
+      onShowMeetingLink: noop,
       onDeleteForAll: noop,
       onDeleteForMe: noop,
     });
@@ -188,6 +214,7 @@ describe('getMeetingActionEntries', () => {
       translate,
       onJoin: noop,
       onEdit: vi.fn(),
+      onShowMeetingLink: noop,
       onDeleteForAll: noop,
       onDeleteForMe: noop,
     });
@@ -203,6 +230,7 @@ describe('getMeetingActionEntries', () => {
       translate,
       onJoin: noop,
       onEdit: vi.fn(),
+      onShowMeetingLink: noop,
       onDeleteForAll: noop,
       onDeleteForMe: noop,
     });
@@ -226,6 +254,7 @@ describe('getMeetingActionEntries', () => {
       translate,
       onJoin: noop,
       onEdit: vi.fn(),
+      onShowMeetingLink: noop,
       onDeleteForAll: noop,
       onDeleteForMe: noop,
     });
@@ -241,6 +270,7 @@ describe('getMeetingActionEntries', () => {
       translate,
       onJoin: noop,
       onEdit: vi.fn(),
+      onShowMeetingLink: noop,
       onDeleteForAll: noop,
       onDeleteForMe: noop,
     });
@@ -257,6 +287,7 @@ describe('getMeetingActionEntries', () => {
       translate,
       onJoin: noop,
       onEdit: vi.fn(),
+      onShowMeetingLink: noop,
       onDeleteForAll: noop,
       onDeleteForMe: noop,
     });
@@ -273,6 +304,7 @@ describe('getMeetingActionEntries', () => {
       translate,
       onJoin: noop,
       onEdit: vi.fn(),
+      onShowMeetingLink: noop,
       onDeleteForAll: noop,
       onDeleteForMe: noop,
     });
@@ -289,6 +321,7 @@ describe('getMeetingActionEntries', () => {
       translate,
       onJoin: noop,
       onEdit: vi.fn(),
+      onShowMeetingLink: noop,
       onDeleteForAll: noop,
       onDeleteForMe: noop,
     });
@@ -305,6 +338,7 @@ describe('getMeetingActionEntries', () => {
       translate,
       onJoin: noop,
       onEdit: vi.fn(),
+      onShowMeetingLink: noop,
       onDeleteForAll: noop,
       onDeleteForMe: noop,
     });
@@ -322,6 +356,7 @@ describe('getMeetingActionEntries', () => {
       translate,
       onJoin: noop,
       onEdit: vi.fn(),
+      onShowMeetingLink: noop,
       onDeleteForAll: noop,
       onDeleteForMe: noop,
     });
@@ -340,6 +375,7 @@ describe('getMeetingActionEntries', () => {
       onJoin: noop,
       isJoinDisabled: true,
       onEdit: noop,
+      onShowMeetingLink: noop,
       onDeleteForAll: noop,
       onDeleteForMe: noop,
     });
@@ -347,5 +383,124 @@ describe('getMeetingActionEntries', () => {
     const joinEntry = getJoinEntry(entries);
     expect(joinEntry).toBeDefined();
     expect(joinEntry?.isDisabled).toBe(true);
+  });
+
+  it('includes Show meeting link when a meeting link is available', () => {
+    const onShowMeetingLink = vi.fn();
+    const entries = getMeetingActionEntries({
+      meetingInstance: createMeetingInstance(),
+      selfUser: createSelfUser(),
+      nowMilliseconds: futureNowMilliseconds,
+      translate,
+      onJoin: noop,
+      onEdit: noop,
+      onShowMeetingLink,
+      meetingLink: 'https://wire.example/meeting-link',
+      onDeleteForAll: noop,
+      onDeleteForMe: noop,
+    });
+
+    const showMeetingLinkEntry = getShowMeetingLinkEntry(entries);
+    expect(showMeetingLinkEntry.isJust).toBe(true);
+    showMeetingLinkEntry.match({
+      Just: entry => {
+        entry.click?.();
+      },
+      Nothing: noop,
+    });
+    expect(onShowMeetingLink).toHaveBeenCalledTimes(1);
+  });
+
+  it('omits Show meeting link when a meeting link is not available', () => {
+    const entries = getMeetingActionEntries({
+      meetingInstance: createMeetingInstance(),
+      selfUser: createSelfUser(),
+      nowMilliseconds: futureNowMilliseconds,
+      translate,
+      onJoin: noop,
+      onEdit: noop,
+      onShowMeetingLink: noop,
+      onDeleteForAll: noop,
+      onDeleteForMe: noop,
+    });
+
+    expect(getShowMeetingLinkEntry(entries).isNothing).toBe(true);
+  });
+
+  it.each([
+    ['with an existing link', 'https://wire.example/meeting-link'],
+    ['without an existing link', undefined],
+  ])('includes Generate new link for the organizer before the meeting starts %s', (_description, meetingLink) => {
+    const onRotateMeetingLink = vi.fn();
+    const entries = getMeetingActionEntries({
+      meetingInstance: createMeetingInstance(),
+      selfUser: createSelfUser(),
+      nowMilliseconds: futureNowMilliseconds,
+      translate,
+      onJoin: noop,
+      onEdit: noop,
+      onShowMeetingLink: noop,
+      onRotateMeetingLink,
+      meetingLink,
+      onDeleteForAll: noop,
+      onDeleteForMe: noop,
+    });
+
+    const rotateEntry = entries.find(entry => {
+      return entry.label === MEETING_ACTION_TRANSLATION_KEYS.rotateMeetingLink;
+    });
+    expect(rotateEntry).toBeDefined();
+    rotateEntry?.click?.();
+    expect(onRotateMeetingLink).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([ongoingNowMilliseconds, pastNowMilliseconds])(
+    'does not include Generate new link once the meeting has started (%s)',
+    nowMilliseconds => {
+      const onRotateMeetingLink = vi.fn();
+      const entries = getMeetingActionEntries({
+        meetingInstance: createMeetingInstance({recurrence: 'doesNotRepeat'}),
+        selfUser: createSelfUser(),
+        nowMilliseconds,
+        translate,
+        onJoin: noop,
+        onEdit: noop,
+        onShowMeetingLink: noop,
+        onRotateMeetingLink,
+        onDeleteForAll: noop,
+        onDeleteForMe: noop,
+      });
+
+      expect(
+        entries.some(entry => {
+          return entry.label === MEETING_ACTION_TRANSLATION_KEYS.rotateMeetingLink;
+        }),
+      ).toBe(false);
+      expect(onRotateMeetingLink).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not include Generate new link for a participant', () => {
+    const onRotateMeetingLink = vi.fn();
+    const entries = getMeetingActionEntries({
+      meetingInstance: createMeetingInstance(),
+      selfUser: createSelfUser('invitee-id'),
+      nowMilliseconds: futureNowMilliseconds,
+      translate,
+      onJoin: noop,
+      onEdit: noop,
+      onShowMeetingLink: noop,
+      onRotateMeetingLink,
+      meetingLink: undefined,
+      onDeleteForAll: noop,
+      onDeleteForMe: noop,
+    });
+
+    expect(
+      entries.some(entry => {
+        return entry.label === MEETING_ACTION_TRANSLATION_KEYS.rotateMeetingLink;
+      }),
+    ).toBe(false);
+    expect(onRotateMeetingLink).not.toHaveBeenCalled();
   });
 });

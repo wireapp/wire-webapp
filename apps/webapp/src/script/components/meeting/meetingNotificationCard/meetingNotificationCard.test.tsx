@@ -17,7 +17,7 @@
  *
  */
 import {fireEvent, render, screen, type RenderResult} from '@testing-library/react';
-import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+import {afterAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {getCssDeclarationForTest} from '../../../util/test/getCssDeclarationForTest';
 import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
@@ -28,7 +28,7 @@ import {User} from '../../../repositories/entity/user/user';
 import {UserState} from '../../../repositories/user/userState';
 import '../../../../../test/runnerFixtures/meetingNotificationCard.mocks';
 import {useMeetingPrepModal} from '../meetingPrep/useMeetingPrepModal';
-import {useJoinMeetingCall} from '../useJoinMeetingCall';
+import * as joinMeetingCallModule from '../useJoinMeetingCall';
 import {MeetingNotificationCard} from './meetingNotificationCard';
 import {type MeetingNotification, MeetingNotificationKind} from '../meetingNotificationStore/meetingNotificationStore';
 import {formatLocale} from '../../../util/timeUtil';
@@ -41,13 +41,12 @@ import {
 } from '../../../page/testSupport/rootContextTestSupport';
 import type {MainViewModel} from '../../../viewModel/mainViewModel';
 
-const useJoinMeetingCallMock = useJoinMeetingCall as Mock<typeof useJoinMeetingCall>;
-
 const qualifiedId: QualifiedId = {id: 'meeting-id', domain: 'example.com'};
 const qualifiedConversationId: QualifiedId = {id: 'conversation-id', domain: 'example.com'};
 const qualifiedCreator: QualifiedId = {id: 'creator-id', domain: 'example.com'};
 const meetingStartTime = '2026-06-01T09:00:00.000Z';
 const ongoingMeetingStartTime = '2026-06-01T09:50:00.000Z';
+const mockUseJoinMeetingCall = vi.spyOn(joinMeetingCallModule, 'useJoinMeetingCall');
 const specialCharacterName = `Eldon Bauch ±§!@#{}[]:"|;'\\<>?,./$%^&*()`;
 const renderedTranslations: Partial<Record<TranslationKey, (substitutions?: Substitutions) => string>> = {
   'meetings.notifications.title': substitutions => {
@@ -80,10 +79,15 @@ const renderCard = (card: ReactElement): RenderResult => {
 };
 
 describe('MeetingNotificationCard', () => {
+  afterAll(() => {
+    mockUseJoinMeetingCall.mockRestore();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     window.history.replaceState(null, '', '#/');
-    useJoinMeetingCallMock.mockReturnValue({
+    mockUseJoinMeetingCall.mockClear();
+    mockUseJoinMeetingCall.mockReturnValue({
       joinMeeting: vi.fn(),
       isJoinDisabled: false,
       isCallActive: false,
@@ -223,7 +227,7 @@ describe('MeetingNotificationCard', () => {
   it('opens the prep modal when Join is clicked', () => {
     const joinMeeting = vi.fn();
     const onDismiss = vi.fn();
-    useJoinMeetingCallMock.mockReturnValue({
+    mockUseJoinMeetingCall.mockReturnValue({
       joinMeeting,
       isJoinDisabled: false,
       isCallActive: false,
@@ -246,7 +250,7 @@ describe('MeetingNotificationCard', () => {
 
     fireEvent.click(screen.getByRole('button', {name: 'callJoin'}));
 
-    expect(useJoinMeetingCallMock).toHaveBeenCalledWith(qualifiedConversationId);
+    expect(mockUseJoinMeetingCall).toHaveBeenCalledWith(qualifiedConversationId);
     expect(joinMeeting).not.toHaveBeenCalled();
     expect(useMeetingPrepModal.getState().session.unwrapOr({meetingTitle: ''}).meetingTitle).toBe('Meeting Title');
     expect(onDismiss).not.toHaveBeenCalled();
@@ -254,7 +258,7 @@ describe('MeetingNotificationCard', () => {
 
   it('uses the panel-closing callback once the call is active', () => {
     const onCallJoined = vi.fn();
-    useJoinMeetingCallMock.mockReturnValue({
+    mockUseJoinMeetingCall.mockReturnValue({
       joinMeeting: vi.fn(),
       isJoinDisabled: true,
       isCallActive: true,

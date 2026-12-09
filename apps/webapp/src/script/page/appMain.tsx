@@ -17,11 +17,11 @@
  *
  */
 
-import {useEffect, useLayoutEffect, useMemo, type FunctionComponent} from 'react';
+import {type FunctionComponent, useEffect, useLayoutEffect, useMemo} from 'react';
 
 import type {Clock} from '@enormora/clock/clock';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
-import {isNonEmptyString, isNullOrUndefined, isTruthy} from '@sindresorhus/is';
+import {isNonEmptyString, isNullOrUndefined, isTruthy, isUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 import cx from 'classnames';
 import {ErrorBoundary} from 'react-error-boundary';
@@ -37,7 +37,7 @@ import {LeftSidebar} from './leftSidebar/leftSidebar';
 import {TeamCreationModalContainer} from './leftSidebar/panels/conversations/conversationTabs/teamCreation/teamCreationModalContainer';
 import {SidebarTabs, useSidebarStore} from './leftSidebar/panels/conversations/useSidebarStore';
 import {MainContent} from './mainContent/mainContent';
-import {type PanelEntity, PanelState, RightSidebar} from './rightSidebar/rightSidebar';
+import {PanelEntity, PanelState, RightSidebar} from './rightSidebar/rightSidebar';
 import {useAppMainState, ViewType} from './state';
 import {ContentState, useAppState} from './useAppState';
 
@@ -48,6 +48,7 @@ import {DetachedCallingCell} from '../components/calling/detachedCallingCell/det
 import {ConfigToolbar} from '../components/configToolbar/configToolbar';
 import {SharedDriveUploadStatusScope} from '../components/conversation/conversationCells/sharedDriveUploadStatusContext';
 import {ErrorFallback} from '../components/errorFallback/errorFallback';
+import {useMeetingPrepModal} from '../components/meeting/meetingPrep/useMeetingPrepModal';
 import {CreateConversationModal} from '../components/modals/createConversation/createConversaionModal';
 import {FileHistoryModal} from '../components/modals/fileHistoryModal/fileHistoryModal';
 import {GroupCreationModal} from '../components/modals/groupCreation/groupCreationModal';
@@ -68,6 +69,7 @@ import {finaliseMigrationOfMixedConversations} from '../mls/mlsMigration/migrati
 import {joinUnestablishedMixedConversations} from '../mls/mlsMigration/migrationInitialiser/joinUnestablishedMixedConversations/joinUnestablishedMixedConversations';
 import {initialiseMigrationOfProteusConversations} from '../mls/mlsMigration/migrationInitialiser/migrationInitialiser';
 import {initialiseMLSMigrationFlow} from '../mls/mlsMigration/mlsMigration';
+import {parsePendingMeetingPrep} from '../navigation/meetingJoinDestination';
 import {CallingViewMode, CallState, DesktopScreenShareMenu} from '../repositories/calling/callState';
 import {ConversationState} from '../repositories/conversation/conversationState';
 import {User} from '../repositories/entity/user/user';
@@ -82,7 +84,7 @@ import {THEME_ID} from '../uiKit/identity/theme/theme';
 import {useMatchMedia} from '../uiKit/layout/matchMedia/matchMedia';
 import {StyledApp} from '../uiKit/layout/styledApp/styledApp';
 import {QUERY} from '../uiKit/utils/mediaQueries';
-import {canUseMeetings} from '../util/canUseMeetings';
+import {canViewMeetings} from '../util/canUseMeetings';
 import {canUseTroubleshooter} from '../util/canUseTroubleshooter';
 import {useKoSubscribableChildren} from '../util/componentUtil';
 import {isDetachedCallingFeatureEnabled} from '../util/isDetachedCallingFeatureEnabled';
@@ -193,6 +195,37 @@ export const AppMain: FunctionComponent<AppMainProps> = (properties: AppMainProp
   const isMobileCentralColumnView = currentView == ViewType.MOBILE_CENTRAL_COLUMN;
 
   const initializeApp = async (): Promise<void> => {
+    const redirect = localStorage.getItem(App.LOCAL_STORAGE_LOGIN_REDIRECT_KEY);
+    if (isNonEmptyString(redirect)) {
+      localStorage.removeItem(App.LOCAL_STORAGE_LOGIN_REDIRECT_KEY);
+      window.location.replace(redirect);
+      return;
+    }
+    const conversationRedirect = localStorage.getItem(App.LOCAL_STORAGE_LOGIN_CONVERSATION_KEY);
+    let destination: unknown;
+    try {
+      destination = isNonEmptyString(conversationRedirect) ? JSON.parse(conversationRedirect)?.data : undefined;
+    } catch {
+      destination = undefined;
+    }
+    const pendingMeetingPrep = parsePendingMeetingPrep(destination);
+    const hasPendingMeetingJoin = !isUndefined(pendingMeetingPrep) && canViewMeetings(core.backendFeatures.version);
+    const conversationDestination =
+      typeof destination === 'object' &&
+      destination !== null &&
+      'conversation' in destination &&
+      typeof destination.conversation === 'string' &&
+      isNonEmptyString(destination.conversation)
+        ? {
+            conversation: destination.conversation,
+            domain: 'domain' in destination && typeof destination.domain === 'string' ? destination.domain : '',
+          }
+        : undefined;
+
+    if (isNonEmptyString(conversationRedirect)) {
+      localStorage.removeItem(App.LOCAL_STORAGE_LOGIN_CONVERSATION_KEY);
+    }
+
     const showMostRecentConversation = (): void => {
       const isShowingConversation = useAppState.getState().isShowingConversation();
       if (!isShowingConversation) {
@@ -282,6 +315,17 @@ export const AppMain: FunctionComponent<AppMainProps> = (properties: AppMainProp
       });
     };
 
+    if (hasPendingMeetingJoin) {
+      window.history.replaceState(window.history.state, '', '#/meetings');
+    } else if (!isUndefined(conversationDestination)) {
+      const {conversation, domain} = conversationDestination;
+      window.history.replaceState(
+        window.history.state,
+        '',
+        `#/conversation/${conversation}${isTruthy(domain) ? `/${domain}` : ''}`,
+      );
+    }
+
     configureRouterClock(clock);
     const routeDefinitions = {
       '/': showMostRecentConversation,
@@ -312,12 +356,7 @@ export const AppMain: FunctionComponent<AppMainProps> = (properties: AppMainProp
         return mainView.list.openPreferencesOptions();
       },
       '/meetings': () => {
-        return canUseMeetings({
-          isTeamMeetingsFeatureEnabled: teamState.isMeetingsEnabled(),
-          apiVersion: core.backendFeatures.version,
-        })
-          ? mainView.list.openMeetingsList()
-          : navigate('/');
+        return canViewMeetings(core.backendFeatures.version) ? mainView.list.openMeetingsList() : navigate('/');
       },
       '/user/:userId/:domain': showUserProfile,
       '/user/:domain/:userId': showUserProfile,
@@ -325,19 +364,8 @@ export const AppMain: FunctionComponent<AppMainProps> = (properties: AppMainProp
     };
     configureRoutes({routeDefinitions, fireAndForgetInvoker});
 
-    const redirect = localStorage.getItem(App.LOCAL_STORAGE_LOGIN_REDIRECT_KEY);
-
-    if (isNonEmptyString(redirect)) {
-      localStorage.removeItem(App.LOCAL_STORAGE_LOGIN_REDIRECT_KEY);
-      window.location.replace(redirect);
-    }
-
-    const conversationRedirect = localStorage.getItem(App.LOCAL_STORAGE_LOGIN_CONVERSATION_KEY);
-
-    if (isNonEmptyString(conversationRedirect)) {
-      const {conversation, domain} = JSON.parse(conversationRedirect)?.data;
-      localStorage.removeItem(App.LOCAL_STORAGE_LOGIN_CONVERSATION_KEY);
-      window.location.replace(`#/conversation/${conversation}${isTruthy(domain) ? `/${domain}` : ''}`);
+    if (hasPendingMeetingJoin && !isUndefined(pendingMeetingPrep)) {
+      useMeetingPrepModal.getState().open(pendingMeetingPrep);
     }
 
     repositories.properties.checkTelemetrySharingPermission();

@@ -28,6 +28,7 @@ import {createStore, type StoreApi} from 'zustand/vanilla';
 import type {MeetingStoreState} from '../meetingStore/createMeetingStore';
 import {MeetingStoreProvider} from '../meetingStore/meetingStoreProvider';
 import {meetingSubmitErrors} from '../meetingSubmitErrors';
+import {meetingPasswordConfirmationRequiredKey} from '../shared/validation/meetingPasswordValidation';
 import {ConversationState} from '../../../repositories/conversation/conversationState';
 import {User} from '../../../repositories/entity/user/user';
 import {TeamState} from '../../../repositories/team/teamState';
@@ -68,6 +69,7 @@ const createMeetingStore = (scheduleMeeting: MeetingStoreState['scheduleMeeting'
       deleteMeetingForAll: vi.fn().mockReturnValue(task.resolve(undefined)),
       removeMeetingByQualifiedId: vi.fn(),
       syncMeetingByQualifiedId: vi.fn().mockReturnValue(task.reject('meetingNotFound')),
+      rotateMeetingLink: vi.fn(),
     };
   });
 };
@@ -156,6 +158,17 @@ const renderModal = (scheduleMeeting = vi.fn().mockReturnValue(task.resolve({fai
 };
 
 describe('ScheduleMeetingModal', () => {
+  it('requires confirmation after submit and clears the error when it matches', () => {
+    useScheduleMeetingModal.getState().openCreate(clock);
+    useScheduleMeetingModal.getState().setPassword('ValidPassword1!');
+    expect(useScheduleMeetingModal.getState().errors.passwordConfirmation).toBeUndefined();
+    expect(useScheduleMeetingModal.getState().validate(clock).passwordConfirmation).toBe(
+      meetingPasswordConfirmationRequiredKey,
+    );
+    useScheduleMeetingModal.getState().setPasswordConfirmation('ValidPassword1!');
+    expect(useScheduleMeetingModal.getState().errors.passwordConfirmation).toBeUndefined();
+    useScheduleMeetingModal.getState().reset(clock);
+  });
   afterEach(() => {
     act(() => {
       useScheduleMeetingModal.getState().close();

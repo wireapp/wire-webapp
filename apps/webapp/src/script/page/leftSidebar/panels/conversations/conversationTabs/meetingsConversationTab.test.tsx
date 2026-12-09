@@ -44,6 +44,7 @@ describe('MeetingsConversationTab', () => {
         loadMeetings,
         scheduleMeeting: vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
         meetNowMeeting: vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+        rotateMeetingLink: vi.fn(),
         updateMeeting: vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
         deleteMeetingForMe: vi.fn().mockReturnValue(task.resolve(undefined)),
         deleteMeetingForAll: vi.fn().mockReturnValue(task.resolve(undefined)),
