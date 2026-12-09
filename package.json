@@ -28,7 +28,7 @@
     "@tanstack/react-virtual": "3.14.32",
     "@wireapp/avs": "10.6.19",
     "@wireapp/avs-debugger": "0.0.7",
-    "@wireapp/core-crypto": "11.0.6",
+    "@wireapp/core-crypto": "11.0.5",
     "@wireapp/cryptobox": "12.8.0",
     "@wireapp/kalium-backup": "0.0.4",
     "@wireapp/protocol-messaging": "1.66.0",
