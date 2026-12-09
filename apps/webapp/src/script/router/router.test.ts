@@ -17,8 +17,10 @@
  *
  */
 
-import {afterEach, describe, expect, it, vi} from 'vitest';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+import {createClock} from '@enormora/clock/clock';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
+import {isNull} from '@sindresorhus/is';
 import {waitFor} from '@testing-library/react';
 
 import {SidebarTabs, useSidebarStore} from '../page/leftSidebar/panels/conversations/useSidebarStore';
@@ -34,8 +36,35 @@ function configureTestRoutes(routeDefinitions: Parameters<typeof configureRoutes
 }
 
 describe('Router', () => {
-  afterEach(() => {
-    window.history.replaceState(null, '', '#');
+  beforeEach(() => {
+    const addEventListenerSpy = vi.spyOn(window, 'addEventListener');
+    const originalSidebarTab = useSidebarStore.getState().currentTab;
+    const originalSidebarStorage = localStorage.getItem('sidebar-store');
+    const originalHistoryState = window.history.state;
+    const originalUrl = window.location.href;
+
+    useSidebarStore.getState().setCurrentTab(SidebarTabs.RECENT);
+
+    return () => {
+      addEventListenerSpy.mock.calls.forEach(listenerRegistration => {
+        const [eventName, listener] = listenerRegistration;
+        if (eventName === 'hashchange') {
+          window.removeEventListener('hashchange', listener);
+        }
+      });
+      addEventListenerSpy.mockRestore();
+
+      configureRouterClock(createClock());
+      useSidebarStore.getState().setCurrentTab(originalSidebarTab);
+
+      if (isNull(originalSidebarStorage)) {
+        localStorage.removeItem('sidebar-store');
+      } else {
+        localStorage.setItem('sidebar-store', originalSidebarStorage);
+      }
+
+      window.history.replaceState(originalHistoryState, '', originalUrl);
+    };
   });
 
   describe('configureRoutes', () => {
