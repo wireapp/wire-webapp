@@ -20,7 +20,6 @@
 import {JSX} from 'react';
 
 import type {CSSObject} from '@emotion/react';
-import {isUndefined} from '@sindresorhus/is';
 
 import {meetingLinkInputStyles, meetingLinkStatusStyles} from './meetingLink.styles';
 
@@ -38,14 +37,6 @@ type MeetingLinkProps = {
   showCancel?: boolean;
   onClose?: () => void;
 };
-
-export type ShowMeetingLinkConfirmationParams = {
-  link: string;
-  hasPassword: boolean;
-  translate: Translate;
-  onClosed?: () => void;
-};
-
 export type MeetingLinkConfirmationSession = {
   link: string;
   hasPassword: boolean;
@@ -101,19 +92,4 @@ export const MeetingLink = ({
       </footer>
     </>
   );
-};
-
-let showMeetingLinkConfirmationHandler: ((params: ShowMeetingLinkConfirmationParams) => void) | undefined;
-
-export const registerMeetingLinkConfirmationHandler = (
-  handler: (params: ShowMeetingLinkConfirmationParams) => void,
-): void => {
-  showMeetingLinkConfirmationHandler = handler;
-};
-
-export const showMeetingLinkConfirmation = (params: ShowMeetingLinkConfirmationParams): void => {
-  if (isUndefined(showMeetingLinkConfirmationHandler)) {
-    throw new Error('Meeting link confirmation has not been initialized');
-  }
-  showMeetingLinkConfirmationHandler(params);
 };

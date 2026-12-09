@@ -29,7 +29,8 @@ import type {User} from '../../../../../../repositories/entity/user/user';
 import {showContextMenu} from '../../../../../../ui/contextMenu';
 import {MoreIcon} from '../../../../../../uiKit/dataDisplay/icon/moreIcon';
 import {IconButton} from '../../../../../../uiKit/inputs/iconButton/iconButton';
-import {showMeetingLinkConfirmation} from '../../../../meetingLink/meetingLink';
+import {useMeetingsPremiumFeatureFlag} from '../../../../../../util/useMeetingsPremiumFeatureFlag';
+import {showMeetingLinkConfirmation} from '../../../../meetingLink/meetingLinkConfirmation';
 import {openRotateMeetingLink} from '../../../../rotateMeetingLinkModal/rotateMeetingLinkController';
 import type {MeetingInstance} from '../../../../types/meetingInstance';
 import {useDeleteMeeting} from '../../../../useDeleteMeeting';
@@ -53,6 +54,7 @@ export const MeetingAction: FunctionComponent<MeetingActionProps> = ({
   isJoinDisabled,
 }: MeetingActionProps) => {
   const {translate, clock, fireAndForgetInvoker} = useApplicationContext();
+  const isMeetingsPremiumEnabled = useMeetingsPremiumFeatureFlag();
   const {editMeeting} = useEditMeeting();
   const {openDeleteMeetingModal} = useDeleteMeeting();
 
@@ -69,6 +71,7 @@ export const MeetingAction: FunctionComponent<MeetingActionProps> = ({
         meetingInstance,
         selfUser,
         canManageMeetings,
+        isMeetingsPremiumEnabled,
         nowMilliseconds,
         translate,
         onJoin: joinMeeting,

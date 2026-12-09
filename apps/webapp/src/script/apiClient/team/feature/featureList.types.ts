@@ -91,6 +91,7 @@ export enum FEATURE_KEY {
   VIDEO_CALLING = 'videoCalling',
   PREVENT_ADMIN_LESS_GROUPS = 'preventAdminlessGroups',
   MEETINGS = 'meetings',
+  MEETINGS_PREMIUM = 'meetingsPremium',
 }
 
 export enum FEATURE_LOCK_STATUS {
@@ -173,6 +174,7 @@ export type FeatureList = {
   [FEATURE_KEY.VIDEO_CALLING]?: FeatureVideoCalling;
   [FEATURE_KEY.PREVENT_ADMIN_LESS_GROUPS]?: FeaturePreventAdminLessGroups;
   [FEATURE_KEY.MEETINGS]?: FeatureMeeting;
+  [FEATURE_KEY.MEETINGS_PREMIUM]?: FeatureMeeting;
   // Allow additional unknown features from newer API versions (matches Zod schema .passthrough())
   [key: string]: unknown;
 };

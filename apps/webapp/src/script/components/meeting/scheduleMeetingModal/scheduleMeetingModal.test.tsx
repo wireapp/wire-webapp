@@ -22,6 +22,7 @@ import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import ko from 'knockout';
 import {container} from 'tsyringe';
+import {noop} from 'noop-esm';
 import {maybe, task} from 'true-myth';
 import {createStore, type StoreApi} from 'zustand/vanilla';
 
@@ -32,6 +33,7 @@ import {meetingPasswordConfirmationRequiredKey} from '../shared/validation/meeti
 import {ConversationState} from '../../../repositories/conversation/conversationState';
 import {User} from '../../../repositories/entity/user/user';
 import {TeamState} from '../../../repositories/team/teamState';
+import {teamStateToken} from '../../../repositories/team/teamStateToken';
 import {UserState} from '../../../repositories/user/userState';
 import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
 import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
@@ -74,7 +76,8 @@ const createMeetingStore = (scheduleMeeting: MeetingStoreState['scheduleMeeting'
   });
 };
 
-const setupContainerMocks = (): void => {
+let setMeetingsPremiumEnabled: (enabled: boolean) => void = noop;
+const setupContainerMocks = (isPremiumEnabled = false): void => {
   const selfUser = new User('self-id', 'example.com', translateForTest);
   const conversationState = {findConversation: vi.fn().mockReturnValue(undefined)} as unknown as ConversationState;
   const userState = {
@@ -83,6 +86,8 @@ const setupContainerMocks = (): void => {
       return [] as User[];
     }),
   } as unknown as UserState;
+  const meetingsPremiumEnabled = ko.observable(isPremiumEnabled);
+  setMeetingsPremiumEnabled = meetingsPremiumEnabled;
   const teamState = {
     isTeam: ko.pureComputed(() => {
       return false;
@@ -90,19 +95,23 @@ const setupContainerMocks = (): void => {
     teamUsers: ko.pureComputed(() => {
       return [] as User[];
     }),
+    isMeetingsPremiumEnabled: meetingsPremiumEnabled,
   } as unknown as TeamState;
 
   vi.spyOn(container, 'resolve').mockImplementation(token => {
     if (token === ConversationState) return conversationState;
     if (token === UserState) return userState;
-    if (token === TeamState) return teamState;
+    if (token === TeamState || token === teamStateToken) return teamState;
     throw new Error(`Unexpected container token: ${String(token)}`);
   });
 };
 
 type RenderModalResult = {fireAndForgetInvoker: FireAndForgetInvoker};
-const renderModal = (scheduleMeeting = vi.fn().mockReturnValue(task.resolve({failedToAdd: []}))): RenderModalResult => {
-  setupContainerMocks();
+const renderModal = (
+  scheduleMeeting = vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+  isPremiumEnabled = false,
+): RenderModalResult => {
+  setupContainerMocks(isPremiumEnabled);
   const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
   const store = createMeetingStore(scheduleMeeting);
   const mainViewModel = {
@@ -237,5 +246,41 @@ describe('ScheduleMeetingModal', () => {
     await act(async () => {
       await fireAndForgetInvoker.waitUntilAllSettled();
     });
+  });
+
+  it('completes scheduling when premium is disabled before a generated link returns', async () => {
+    const deferred = createDeferred<{failedToAdd: User[]; link: string; hasPassword: boolean}>();
+    const scheduleMeeting = vi.fn().mockReturnValue(
+      task.tryOrElse(
+        () => {
+          return meetingSubmitErrors.createFailed;
+        },
+        () => {
+          return deferred.promise;
+        },
+      ),
+    );
+    const {fireAndForgetInvoker} = renderModal(scheduleMeeting, true);
+
+    act(() => {
+      useScheduleMeetingModal.getState().setTitle('Standup');
+      useScheduleMeetingModal.getState().setStart(maybe.just(new Date('2026-08-13T10:00:00Z')));
+      useScheduleMeetingModal.getState().setEnd(maybe.just(new Date('2026-08-13T11:00:00Z')));
+    });
+    fireEvent.click(screen.getByRole('button', {name: 'meetings.action.scheduleMeeting'}));
+
+    await waitFor(() => {
+      expect(scheduleMeeting).toHaveBeenCalledTimes(1);
+    });
+    act(() => {
+      setMeetingsPremiumEnabled(false);
+    });
+
+    deferred.resolve({failedToAdd: [], link: 'https://wire.example/meeting', hasPassword: false});
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
+
+    expect(useScheduleMeetingModal.getState().isOpen).toBe(false);
   });
 });

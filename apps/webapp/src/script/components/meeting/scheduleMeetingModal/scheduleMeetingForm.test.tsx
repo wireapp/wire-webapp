@@ -31,6 +31,9 @@ import {
 } from '../../../page/testSupport/rootContextTestSupport';
 import type {MainViewModel} from '../../../viewModel/mainViewModel';
 import {translateForTest} from '../../../util/test/translateForTest';
+import {FEATURE_STATUS} from '../../../apiClient/team/feature/featureList.types';
+import {TeamState} from '../../../repositories/team/teamState';
+import {container} from 'tsyringe';
 
 import {ScheduleMeetingForm} from './scheduleMeetingForm';
 import {emptyScheduleMeetingFormErrors} from './scheduleMeetingValidationTypes';
@@ -102,6 +105,18 @@ const renderScheduleMeetingForm = ({
 };
 
 describe('ScheduleMeetingForm', () => {
+  it('shows the password form only when meetingsPremium is enabled', () => {
+    container.resolve(TeamState).teamFeatures({meetingsPremium: {status: FEATURE_STATUS.DISABLED}});
+    renderScheduleMeetingForm({});
+    expect(screen.queryByText('meetings.meetingLink.title')).toBeNull();
+  });
+
+  it('shows the password form when meetingsPremium is enabled', () => {
+    container.resolve(TeamState).teamFeatures({meetingsPremium: {status: FEATURE_STATUS.ENABLED}});
+    renderScheduleMeetingForm({});
+    expect(screen.getByText('meetings.meetingLink.title')).toBeInTheDocument();
+  });
+
   it('disables browser autocomplete for the meeting title', () => {
     const mainViewModel = {
       content: {

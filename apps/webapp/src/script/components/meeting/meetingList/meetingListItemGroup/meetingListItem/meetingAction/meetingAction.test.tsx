@@ -17,7 +17,9 @@
  *
  */
 
-import {describe, expect, it, vi} from 'vitest';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+import ko from 'knockout';
+import {container} from 'tsyringe';
 import {toBeInTheDocument} from '@testing-library/jest-dom/matchers';
 import {render, screen, type RenderResult} from '@testing-library/react';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
@@ -27,6 +29,7 @@ import {MeetingStoreProvider} from '../../../../meetingStore/meetingStoreProvide
 import {createMeetingStore, type MeetingStore} from '../../../../meetingStore/createMeetingStore';
 import type {MeetingStoreServiceTasks} from '../../../../meetingStore/meetingStoreDeps';
 import {MeetingAction} from './meetingAction';
+import {teamStateToken} from '../../../../../../repositories/team/teamStateToken';
 import type {MeetingInstance} from '../../../../types/meetingInstance';
 import type {MeetingSeries} from '../../../../types/meetingSeries';
 import type {CallingRepository} from '../../../../../../repositories/calling/callingRepository';
@@ -110,6 +113,14 @@ expect.extend({
 } as unknown as Parameters<typeof expect.extend>[0]);
 
 describe('MeetingAction', () => {
+  beforeEach(() => {
+    container.registerInstance(teamStateToken, {
+      isMeetingsPremiumEnabled: ko.pureComputed(() => {
+        return true;
+      }),
+    });
+  });
+
   it.each([
     ['upcoming', '2026-06-15T13:00:00.000Z'],
     ['ongoing', '2026-06-15T14:30:00.000Z'],

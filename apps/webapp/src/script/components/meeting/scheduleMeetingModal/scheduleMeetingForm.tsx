@@ -47,6 +47,7 @@ import {TimePickerField} from '../../../uiKit/inputs/timePickerField/timePickerF
 import {nearestTimeOptionFromDate, TIME_INTERVAL_MINUTES} from '../../../uiKit/inputs/timePickerField/timePickerUtils';
 import {getOverlayPortalContainer} from '../../../uiKit/utils/overlayPortal';
 import {getRegionalDateLocale} from '../../../util/timeUtil';
+import {useMeetingsPremiumFeatureFlag} from '../../../util/useMeetingsPremiumFeatureFlag';
 import {MeetingParticipantsPicker} from '../meetingParticipantsPicker/meetingParticipantsPicker';
 import {MeetingLinkForm} from '../shared/meetingLinkForm/meetingLinkForm';
 import {embeddedPasswordHeadingStyles} from '../shared/meetingLinkForm/meetingLinkForm.styles';
@@ -112,6 +113,7 @@ export const ScheduleMeetingForm: FunctionComponent<ScheduleMeetingFormProps> = 
   const passwordInputRef = useRef<HTMLInputElement>(null);
   const {mainViewModel, translate, clock} = useApplicationContext();
   const {users} = useMeetingParticipants();
+  const isMeetingsPremiumEnabled = useMeetingsPremiumFeatureFlag();
   const portalContainer = getOverlayPortalContainer();
   const regionalLocale = getRegionalDateLocale();
 
@@ -300,7 +302,7 @@ export const ScheduleMeetingForm: FunctionComponent<ScheduleMeetingFormProps> = 
             popoverPortalContainer={portalContainer}
           />
         </div>
-        {mode === scheduleMeetingModes.create && (
+        {mode === scheduleMeetingModes.create && isMeetingsPremiumEnabled && (
           <MeetingLinkForm
             translate={translate}
             heading={<h3 css={embeddedPasswordHeadingStyles}>{translate('meetings.meetingLink.title')}</h3>}
