@@ -50,7 +50,6 @@ import {ConversationDatabaseData, ConversationMapper, SelfStatusUpdateDatabaseDa
 import {ConversationRoleRepository} from './conversationRoleRepository';
 import {
   isBackendProteus1to1Conversation,
-  isConnectionRequestConversation,
   isMixedConversation,
   isMLSCapableConversation,
   isMLSConversation,
@@ -225,7 +224,7 @@ type OneToOneProtocolSupport = {
   isMLSSupportedByTheOtherUser: boolean;
   isProteusSupportedByTheOtherUser: boolean;
 };
-type OneToOneMigrationResult = {shouldOpenMLS1to1Conversation: boolean; shouldInjectMigrationMessage: boolean};
+type OneToOneMigrationResult = {shouldOpenMLS1to1Conversation: boolean};
 type ConversationMuteStateData = {otr_muted_ref: string; otr_muted_status: number};
 type ConversationMuteStateEvent = {data: ConversationMuteStateData; from: string};
 type IncomingEvent = ConversationEvent | ClientConversationEvent;
@@ -2149,7 +2148,7 @@ export class ConversationRepository {
         await this.blacklistConversation(conversationId);
       }
 
-      return {shouldOpenMLS1to1Conversation: false, shouldInjectMigrationMessage: false};
+      return {shouldOpenMLS1to1Conversation: false};
     }
 
     this.logger.info(`Replacing proteus 1:1 conversation(s) with mls 1:1 conversation ${mlsConversation.id}`);
@@ -2209,8 +2208,6 @@ export class ConversationRepository {
       return this.conversationState.isActiveConversation(conversation);
     });
 
-    const wasProteusConnectionIncomingRequest = proteusConversations.some(isConnectionRequestConversation);
-
     await Promise.allSettled(
       proteusConversations.map(async proteusConversation => {
         this.logger.debug(`Deleting proteus 1:1 conversation ${proteusConversation.id}`);
@@ -2224,9 +2221,6 @@ export class ConversationRepository {
 
     return {
       shouldOpenMLS1to1Conversation,
-      // Because of the current architecture and the fact that we present a connection request as a conversation of connect type,
-      // we don't want to inject conversation migrated event if the only proteus 1:1 conversation we had was a connection request.
-      shouldInjectMigrationMessage: !wasProteusConnectionIncomingRequest,
     };
   };
 
@@ -2345,10 +2339,7 @@ export class ConversationRepository {
     }
 
     // If proteus 1:1 conversation with the same user is known, we have to make sure it is replaced with mls 1:1 conversation.
-    const {shouldOpenMLS1to1Conversation, shouldInjectMigrationMessage} = await this.migrateProteus1to1MLS(
-      otherUserId,
-      mlsConversation,
-    );
+    const {shouldOpenMLS1to1Conversation} = await this.migrateProteus1to1MLS(otherUserId, mlsConversation);
 
     // If mls is not supported by the other user we do not establish the group yet.
     if (!isMLSSupportedByTheOtherUser) {
@@ -2413,10 +2404,6 @@ export class ConversationRepository {
     this.initiatingMlsConversationQualifiedIds = this.initiatingMlsConversationQualifiedIds.filter(qualifiedId => {
       return matchQualifiedIds(qualifiedId, mlsConversation.qualifiedId);
     });
-
-    if (shouldInjectMigrationMessage) {
-      await this.inject1to1MigratedToMLS(initialisedMLSConversation);
-    }
 
     return initialisedMLSConversation;
   };
@@ -3491,16 +3478,10 @@ export class ConversationRepository {
     return undefined;
   }
 
-  private readonly inject1to1MigratedToMLS = async (conversation: Conversation): Promise<void> => {
-    const currentTimestamp = this.serverTimeHandler.toServerTimestamp();
-    const protocolUpdateEvent = EventBuilder.build1to1MigratedToMLS(conversation, currentTimestamp);
-    await this.eventRepository.injectEvent(protocolUpdateEvent);
-  };
-
   /**
    * Update conversation protocol
    * This will update the protocol of the conversation and refetch the conversation to get all new fields (groupId, ciphersuite, epoch and new protocol)
-   * If protocol was updated successfully, conversation protocol update system message will be injected
+   * Protocol update events refresh encryption state without creating a timeline message.
    *
    * @param conversationId id of the conversation
    * @param protocol new conversation protocol
@@ -4415,7 +4396,6 @@ export class ConversationRepository {
       case ClientEvent.CONVERSATION.E2EI_VERIFICATION:
       case ClientEvent.CONVERSATION.VOICE_CHANNEL_ACTIVATE:
       case ClientEvent.CONVERSATION.VOICE_CHANNEL_DEACTIVATE:
-      case ClientEvent.CONVERSATION.ONE2ONE_MIGRATED_TO_MLS:
         return this.addEventToConversation(conversationEntity, eventJson);
     }
   }
@@ -5148,7 +5128,6 @@ export class ConversationRepository {
     eventJson: ConversationProtocolUpdateEvent,
   ): Promise<void> {
     const updatedConversation = await this.refreshConversationProtocolProperties(conversation);
-    await this.addEventToConversation(updatedConversation, eventJson);
 
     if (eventJson.data.protocol === CONVERSATION_PROTOCOL.MLS) {
       await this.handleConversationProtocolUpdatedToMLS(updatedConversation);

@@ -23,7 +23,6 @@ import {arrayIncludes} from 'ts-extras';
 import {CONVERSATION_EVENT} from '../../../apiClient/event/conversationEvent';
 import {isMemberMessage} from '../../../guards/message';
 import {Message as MessageEntity} from '../../../repositories/entity/message/message';
-import {ProtocolUpdateMessage} from '../../../repositories/entity/message/protocolUpdateMessage';
 import {SystemMessage} from '../../../repositories/entity/message/systemMessage';
 import {ClientEvent} from '../../../repositories/event/client';
 
@@ -66,7 +65,7 @@ const filterDuplicatedSystemMessages = (messages: MessageEntity[]): MessageEntit
     }
 
     if (currentMessage.isSystem()) {
-      const systemMessagesToFilter = [CONVERSATION_EVENT.RENAME, CONVERSATION_EVENT.PROTOCOL_UPDATE];
+      const systemMessagesToFilter = [CONVERSATION_EVENT.RENAME];
       if (arrayIncludes(systemMessagesToFilter, currentMessage.type)) {
         const uniqUpdateMessages = uniqMessages.filter((message): message is SystemMessage => {
           return message.isSystem() && arrayIncludes(systemMessagesToFilter, message.type);
@@ -78,14 +77,6 @@ const filterDuplicatedSystemMessages = (messages: MessageEntity[]): MessageEntit
           if (prevMessage.isConversationRename() && currentMessage.isConversationRename()) {
             // for rename messages, only name changes are relevant, caption stays the same
             if (prevMessage.name === currentMessage.name) {
-              return uniqMessages;
-            }
-            return [...uniqMessages, currentMessage];
-          }
-
-          if (prevMessage instanceof ProtocolUpdateMessage && currentMessage instanceof ProtocolUpdateMessage) {
-            // for protocol update messages, only protocol changes are relevant
-            if (prevMessage.protocol === currentMessage.protocol) {
               return uniqMessages;
             }
             return [...uniqMessages, currentMessage];
