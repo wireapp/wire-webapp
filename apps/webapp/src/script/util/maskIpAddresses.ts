@@ -58,7 +58,11 @@ export const maskIpAddresses = (text: string): string => {
   return maskedIpv6.replace(/(?<![\w.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?!\w|\.\d)/g, (address: string) => {
     const octets = address.split('.');
     const maximumOctet = 255;
-    if (octets.some(octet => Number(octet) > maximumOctet)) {
+    if (
+      octets.some(octet => {
+        return Number(octet) > maximumOctet;
+      })
+    ) {
       return address;
     }
     const visibleOctets = 2;

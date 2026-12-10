@@ -271,8 +271,10 @@ export const networkResultAddressesStyles: CSSObject = {
   lineHeight: '16px',
 };
 
-export const statusStyles = (_: 'good' | 'warning' | 'bad' | 'muted'): CSSObject => {
-  return {color: 'var(--main-color)', fontWeight: 600, flexShrink: 0};
+export const statusStyles: CSSObject = {
+  color: 'var(--main-color)',
+  fontWeight: 600,
+  flexShrink: 0,
 };
 
 export const statusIconToneStyles = (status: 'good' | 'warning' | 'bad' | 'muted'): CSSObject => {

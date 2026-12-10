@@ -28,8 +28,8 @@ import {PreferencesPage} from './components/preferencesPage';
 import {DiagnosticStatusIcon as StatusIcon} from './troubleshooting/diagnosticStatusIcon';
 import * as styles from './troubleshooting/troubleshooting.styles';
 
-import {Config} from '../../../../config';
 import {Runtime} from '../../../../commons/util/runtime';
+import {Config} from '../../../../config';
 import {
   qualityCheckIds,
   qualityThresholds,
@@ -39,9 +39,8 @@ import {
 } from '../../../../repositories/calling/networkQualityRating';
 import {getScanResults, scanTransports} from '../../../../repositories/troubleshooter/scanResults';
 import type {TroubleshooterRepository} from '../../../../repositories/troubleshooter/troubleshooterRepository';
-import type {CheckStatus} from '../../../../repositories/troubleshooter/troubleshooterService';
-import {ChevronDownIcon} from '../../../../uiKit/dataDisplay/icon/chevronDownIcon';
 import {CheckIcon} from '../../../../uiKit/dataDisplay/icon/checkIcon';
+import {ChevronDownIcon} from '../../../../uiKit/dataDisplay/icon/chevronDownIcon';
 import {ComputerIcon} from '../../../../uiKit/dataDisplay/icon/computerIcon';
 import {ErrorStatusIcon} from '../../../../uiKit/dataDisplay/icon/errorStatusIcon';
 import {NetworkBuildingIcon} from '../../../../uiKit/dataDisplay/icon/networkBuildingIcon';
@@ -57,18 +56,6 @@ import {useApplicationContext} from '../../../rootProvider';
 const TURN_TLS_PORT = 5349;
 const FUTURE_TURN_TLS_PORT = 443;
 const directCallMarker = createReactTranslationMarker('troubleshooter-direct-call');
-const statusTone = (status: CheckStatus): 'good' | 'warning' | 'bad' | 'muted' => {
-  if (status === 'blocked') {
-    return 'bad';
-  }
-  if (status === 'relay') {
-    return 'warning';
-  }
-  if (status === 'unavailable') {
-    return 'muted';
-  }
-  return 'good';
-};
 
 const qualityStatusLabels = {
   bad: 'troubleshooter.qualityPoor',
@@ -123,8 +110,6 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
   const tlsFound = tlsRuns.some(run => {
     return run.hasRelay;
   });
-  const tlsMissingTone = tlsRuns.length > 0 ? 'bad' : 'muted';
-  const tlsTone = tlsFound ? 'good' : tlsMissingTone;
   const networkStatusKeys = {
     good: 'troubleshooter.status.good',
     warning: 'troubleshooter.status.partial',
@@ -132,12 +117,10 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
     muted: 'troubleshooter.noResult',
   } as const;
   const relayStatus = hasRelay ? 'relay' : 'unknown';
-  const relayTone = hasRelay ? 'warning' : 'muted';
   const hasPublicAddress = networkRows.some(row => {
     return row.publicFound;
   });
   const reachabilityStatus = hasPublicAddress ? 'reachable' : relayStatus;
-  const reachabilityTone = hasPublicAddress ? 'good' : relayTone;
   const isExternalReachabilityUnsupported =
     Runtime.isChrome() || Runtime.isEdge() || Runtime.isOpera() || Runtime.isElectron();
   let externalReachabilityLabel:
@@ -221,11 +204,6 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
       }),
     );
     const measurement = measurements[id];
-    const tone = check
-      .map(value => {
-        return statusTone(value.status);
-      })
-      .unwrapOr(getQualityTone(id, measurement));
     const value = check
       .map(value => {
         return value.value !== '' ? value.value : translate(`troubleshooter.status.${value.status}`);
@@ -241,7 +219,7 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
           <strong>{translate(`troubleshooter.check.${id}.title`, {brandName})}</strong>
           <small>{translate(`troubleshooter.check.${id}.description`)}</small>
         </div>
-        <span css={styles.statusStyles(tone)}>{value}</span>
+        <span css={styles.statusStyles}>{value}</span>
       </li>
     );
   };
@@ -288,7 +266,7 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
               </ol>
               {!isUndefined(failedStep) && (
                 <small>
-                  <span css={failedStep === 'connected' ? styles.statusStyles('bad') : undefined}>
+                  <span css={failedStep === 'connected' ? styles.statusStyles : undefined}>
                     {translate(
                       state.connectionProgress.connected?.status === 'ok'
                         ? 'troubleshooter.connectionSucceeded'
@@ -356,9 +334,7 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
                           <strong>{translate('troubleshooter.group.quality.title')}</strong>
                           <small>{translate('troubleshooter.group.quality.subtitle')}</small>
                         </div>
-                        <span css={styles.statusStyles(qualityTone)}>
-                          {translate(qualityStatusLabels[qualityTone])}
-                        </span>
+                        <span css={styles.statusStyles}>{translate(qualityStatusLabels[qualityTone])}</span>
                         <span css={styles.networkResultChevronStyles} aria-hidden="true">
                           <ChevronDownIcon width={12} height={12} />
                         </span>
@@ -452,7 +428,7 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
                         <strong>{translate('troubleshooter.group.network.title')}</strong>
                         <small>UDP · TCP · TLS · IPv4 · IPv6</small>
                       </div>
-                      <span css={styles.statusStyles(networkTone)}>{translate(networkStatusKeys[networkTone])}</span>
+                      <span css={styles.statusStyles}>{translate(networkStatusKeys[networkTone])}</span>
                       <span css={styles.networkResultChevronStyles} aria-hidden="true">
                         <ChevronDownIcon width={12} height={12} />
                       </span>
@@ -467,7 +443,7 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
                               <details>
                                 <summary>
                                   <strong>{translate(`troubleshooter.check.${row.id}.title`)}</strong>
-                                  <span css={styles.statusStyles(row.tone)}>
+                                  <span css={styles.statusStyles}>
                                     {row.status === 'partial'
                                       ? translate('troubleshooter.status.partial')
                                       : translate(`troubleshooter.networkPreview.${row.status}`)}
@@ -565,7 +541,7 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
                               <details>
                                 <summary>
                                   <strong>{translate('troubleshooter.check.tls.title')}</strong>
-                                  <span css={styles.statusStyles(tlsTone)}>
+                                  <span css={styles.statusStyles}>
                                     {translate(
                                       tlsFound
                                         ? 'troubleshooter.networkPreview.found'
@@ -588,11 +564,7 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
                                     return (
                                       <section key={port}>
                                         <div css={styles.tlsPortHeadingStyles}>
-                                          <span
-                                            css={
-                                              tests.length > 0 && !portFound ? styles.statusStyles('bad') : undefined
-                                            }
-                                          >
+                                          <span css={tests.length > 0 && !portFound ? styles.statusStyles : undefined}>
                                             {translate('troubleshooter.networkPreview.tlsPort', {port})}
                                           </span>
                                           {tests.length > 0 && renderNetworkResult(portFound)}
@@ -648,12 +620,12 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
                                                       messages.map(message => {
                                                         return (
                                                           <small key={message}>
-                                                            <span css={styles.statusStyles('bad')}>{message}</span>
+                                                            <span css={styles.statusStyles}>{message}</span>
                                                           </small>
                                                         );
                                                       })}
                                                   </dt>
-                                                  <dd css={styles.statusStyles(found ? 'good' : 'bad')}>
+                                                  <dd css={styles.statusStyles}>
                                                     {translate(
                                                       found
                                                         ? 'troubleshooter.reachabilityPreview.connected'
@@ -685,7 +657,7 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
                         <strong>{translate('troubleshooter.group.reachability.title', {brandName})}</strong>
                         <small>{translate('troubleshooter.reachabilityPreview.subtitle')}</small>
                       </div>
-                      <span css={styles.statusStyles(reachabilityTone)}>
+                      <span css={styles.statusStyles}>
                         {translate(`troubleshooter.reachabilityPreview.${reachabilityStatus}`)}
                       </span>
                       <span css={styles.networkResultChevronStyles} aria-hidden="true">
@@ -701,7 +673,7 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
                                 <strong>{translate('troubleshooter.check.turn.title', {brandName})}</strong>
                                 <small>{translate('troubleshooter.check.turn.description')}</small>
                               </div>
-                              <span css={styles.statusStyles(hasRelay ? 'good' : 'muted')}>
+                              <span css={styles.statusStyles}>
                                 {translate(
                                   hasRelay ? 'troubleshooter.reachabilityPreview.connected' : 'troubleshooter.noResult',
                                 )}
@@ -741,7 +713,7 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
                                               )}
                                             </dt>
                                             <dd>
-                                              <span css={styles.statusStyles('good')}>
+                                              <span css={styles.statusStyles}>
                                                 {translate('troubleshooter.reachabilityPreview.connected')}
                                               </span>
                                             </dd>
@@ -762,9 +734,7 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
                                 <strong>{translate('troubleshooter.reachabilityPreview.incoming')}</strong>
                                 <small>{translate('troubleshooter.check.incoming.description')}</small>
                               </div>
-                              <span css={styles.statusStyles(hasPublicAddress ? 'good' : 'bad')}>
-                                {translate(externalReachabilityLabel)}
-                              </span>
+                              <span css={styles.statusStyles}>{translate(externalReachabilityLabel)}</span>
                               <span css={styles.networkResultChevronStyles} aria-hidden="true">
                                 <ChevronDownIcon width={12} height={12} />
                               </span>
@@ -790,7 +760,7 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
                                         )}
                                       </dt>
                                       <dd>
-                                        <span css={styles.statusStyles('good')}>
+                                        <span css={styles.statusStyles}>
                                           {translate('troubleshooter.reachabilityPreview.reachable')}
                                         </span>
                                       </dd>
@@ -830,9 +800,7 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
                                   {stunErrors.map(({id, server, error, protocol}) => {
                                     return (
                                       <div key={id}>
-                                        <dt css={[styles.statusStyles('bad'), {gridColumn: '1 / -1'}]}>
-                                          {error.message}
-                                        </dt>
+                                        <dt css={[styles.statusStyles, {gridColumn: '1 / -1'}]}>{error.message}</dt>
                                         <dd css={{gridColumn: '1 / -1'}}>
                                           {server !== undefined && (
                                             <small>
