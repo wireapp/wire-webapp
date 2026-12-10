@@ -27,7 +27,6 @@ export const driveBulkActionProgressFeatureToggleName = 'drive-bulk-action-progr
 export const driveOffboardingFeatureToggleName = 'drive-offboarding';
 export const markAsUnreadFeatureToggleName = 'mark-as-unread';
 export const pendingOnboardingStatusFeatureToggleName = 'pending-onboarding-status';
-export const troubleshooterFeatureToggleName = 'troubleshooter';
 
 export const sendCallLogsFeatureToggleName = 'send-call-logs';
 export const connectionQualityFeatureToggleName = 'connection-quality';
@@ -43,7 +42,6 @@ export const startupFeatureToggleRegistry = [
   {name: driveOffboardingFeatureToggleName, previewDefaultEnabled: true},
   {name: markAsUnreadFeatureToggleName, previewDefaultEnabled: true},
   {name: pendingOnboardingStatusFeatureToggleName, previewDefaultEnabled: true},
-  {name: troubleshooterFeatureToggleName, previewDefaultEnabled: false},
   {name: sendCallLogsFeatureToggleName, previewDefaultEnabled: false},
   {name: connectionQualityFeatureToggleName, previewDefaultEnabled: false},
 ] as const;

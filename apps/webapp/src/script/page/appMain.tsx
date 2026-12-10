@@ -85,7 +85,6 @@ import {useMatchMedia} from '../uiKit/layout/matchMedia/matchMedia';
 import {StyledApp} from '../uiKit/layout/styledApp/styledApp';
 import {QUERY} from '../uiKit/utils/mediaQueries';
 import {canViewMeetings} from '../util/canUseMeetings';
-import {canUseTroubleshooter} from '../util/canUseTroubleshooter';
 import {useKoSubscribableChildren} from '../util/componentUtil';
 import {isDetachedCallingFeatureEnabled} from '../util/isDetachedCallingFeatureEnabled';
 import {MainViewModel} from '../viewModel/mainViewModel';
@@ -345,9 +344,7 @@ export const AppMain: FunctionComponent<AppMainProps> = (properties: AppMainProp
         return mainView.list.openPreferencesAudioVideo();
       },
       '/preferences/troubleshooting': () => {
-        return canUseTroubleshooter(isFeatureToggleEnabled)
-          ? mainView.list.openPreferences(ContentState.PREFERENCES_TROUBLESHOOTING)
-          : navigate('/');
+        return mainView.list.openPreferences(ContentState.PREFERENCES_TROUBLESHOOTING);
       },
       '/preferences/devices': () => {
         return mainView.list.openPreferencesDevices();
