@@ -278,9 +278,13 @@ export const networkResultAddressesStyles: CSSObject = {
   lineHeight: '16px',
 };
 
-export const statusStyles = (status: 'good' | 'warning' | 'bad' | 'muted'): CSSObject => {
+export const statusStyles = (_: 'good' | 'warning' | 'bad' | 'muted'): CSSObject => {
+  return {color: 'var(--main-color)', fontWeight: 600, flexShrink: 0};
+};
+
+export const statusIconToneStyles = (status: 'good' | 'warning' | 'bad' | 'muted'): CSSObject => {
   const colors = {good: '#238636', warning: '#b36b08', bad: '#c52238', muted: 'var(--main-color)'};
-  return {color: colors[status], fontWeight: 600, flexShrink: 0};
+  return {color: colors[status]};
 };
 
 export const statusIconStyles: CSSObject = {
