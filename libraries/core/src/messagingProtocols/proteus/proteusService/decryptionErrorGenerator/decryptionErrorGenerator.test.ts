@@ -17,13 +17,53 @@
  *
  */
 
-import {generateDecryptionError} from './decryptionErrorGenerator';
+import {generateDecryptionError, ProteusErrors} from './decryptionErrorGenerator';
+
+import {ErrorType, ProteusErrorType} from '@wireapp/core-crypto';
 
 import {DecryptionError} from '../../../../errors/decryptionError';
 
 const basePayload = {userId: {id: 'user1', domain: 'domain'}, clientId: 'client1'};
 
+const createStructuredProteusError = (errorCode?: unknown, nested = false) =>
+  Object.assign(new Error('proteus decryption error'), {
+    name: 'ProteusErrorOther',
+    errorStack: [],
+    type: ErrorType.Proteus,
+    context: {
+      type: ProteusErrorType.Other,
+      ...(nested ? {context: {errorCode}} : {errorCode}),
+    },
+  });
+
 describe('generateDecryptionError', () => {
+  it.each([212, 406])('preserves structured CoreCrypto Proteus error code %s', errorCode => {
+    const coreCryptoError = createStructuredProteusError(errorCode);
+
+    const error = generateDecryptionError(basePayload, coreCryptoError);
+
+    expect(error).toBeInstanceOf(DecryptionError);
+    expect(error.code).toBe(errorCode);
+  });
+
+  it.each([212, 406])(
+    'preserves nested CoreCrypto Proteus error code %s for compatibility with the declared shape',
+    errorCode => {
+      const error = generateDecryptionError(basePayload, createStructuredProteusError(errorCode, true));
+      expect(error.code).toBe(errorCode);
+    },
+  );
+
+  it.each([undefined, null, '212'])('falls back to the unknown code for an invalid runtime error code %s', code => {
+    const error = generateDecryptionError(basePayload, createStructuredProteusError(code));
+    expect(error.code).toBe(ProteusErrors.Unknown);
+  });
+
+  it('falls back to the unknown code when the nested context has no error code', () => {
+    const error = generateDecryptionError(basePayload, createStructuredProteusError(undefined, true));
+    expect(error.code).toBe(ProteusErrors.Unknown);
+  });
+
   it.each([Math.floor(Math.random() * 100), 0])('handles coreCrypto error', proteusErrorCode => {
     const coreCryptoError = {proteusErrorCode, message: 'decryption error'};
     const error = generateDecryptionError(basePayload, coreCryptoError);
