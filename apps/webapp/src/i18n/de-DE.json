@@ -2677,7 +2677,7 @@
   "videoCallStatsDirect": "Direkt",
   "videoCallStatsTurnRelay": "TURN-Relay",
   "videoCallStatsPeer": "Teilnehmer",
-  "videoCallStatsInfo": "Info",
+  "videoCallStatsInfo": "Erfahre mehr über deine Netzwerkqualität",
   "videoCallStatsInterval": "Aktualisierungsintervall",
   "videoCallStatsIntervalHint": "Gilt für alle Teilnehmer.",
   "videoCallStatsQuality": "Verbindungsqualität",
