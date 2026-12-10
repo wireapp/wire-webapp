@@ -17,6 +17,8 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
+
 import {createOutboxTestKit, parseTestPayload, type OutboxTestKit, type TestKind} from './testing/createOutboxTestKit';
 
 import {SCHEMA_VERSION} from './operationRules';

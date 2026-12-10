@@ -17,6 +17,7 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
 import {KyInstance} from 'ky';
 
 import {
@@ -29,12 +30,12 @@ import {runClientVersionCheck} from './runClientVersionCheck';
 describe('runClientVersionCheck', () => {
   it('requests the client version check route', async () => {
     const clientAssetVersion = 'main-aaaaaaa';
-    const setDoesApplicationNeedForceReload = jest.fn();
+    const setDoesApplicationNeedForceReload = vi.fn();
     const kyInstance = {
-      get: jest.fn(() => {
+      get: vi.fn(() => {
         return Promise.resolve({
           status: successfulClientVersionCheckHttpStatusCode,
-          json: jest.fn(),
+          json: vi.fn(),
         } as unknown as Response);
       }),
     } as unknown as KyInstance;
@@ -53,12 +54,12 @@ describe('runClientVersionCheck', () => {
   });
 
   it('sets force reload status to true when backend requires upgrade', async () => {
-    const setDoesApplicationNeedForceReload = jest.fn();
+    const setDoesApplicationNeedForceReload = vi.fn();
     const kyInstance = {
-      get: jest.fn(() => {
+      get: vi.fn(() => {
         return Promise.resolve({
           status: upgradeRequiredHttpStatusCode,
-          json: jest.fn(() => {
+          json: vi.fn(() => {
             return Promise.resolve({action: reloadClientVersionCheckAction});
           }),
         } as unknown as Response);

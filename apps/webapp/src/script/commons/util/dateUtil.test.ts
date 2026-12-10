@@ -18,6 +18,7 @@
  */
 
 import {isoFormat} from './dateUtil';
+import {describe, expect, it} from 'vitest';
 
 /**
  * @testEnvironment node

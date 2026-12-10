@@ -26,7 +26,7 @@ import {CallingViewMode, CallState} from '../../../../repositories/calling/callS
 import {EventName} from '../../../../repositories/tracking/eventName';
 import {KEY} from '../../../../util/keyboardUtil';
 import {WebAppEvents} from '../../../../webAppEvents';
-import {useAppNotification} from '../../../appNotification';
+import {useAppNotification} from '../../../appNotification/appNotification';
 import {MicOnIcon} from '../../../icon';
 
 interface UsePressSpaceToUnmuteParams {

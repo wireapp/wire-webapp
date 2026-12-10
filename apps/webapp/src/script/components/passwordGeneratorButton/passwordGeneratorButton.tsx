@@ -20,7 +20,7 @@
 import type {FunctionComponent} from 'react';
 
 import {Button, ButtonVariant} from '../../uiKit/inputs/button/button';
-import {Translate} from '../../util/localizerUtil';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 import {generateRandomPassword} from '../../util/stringUtil';
 import * as Icon from '../icon';
 

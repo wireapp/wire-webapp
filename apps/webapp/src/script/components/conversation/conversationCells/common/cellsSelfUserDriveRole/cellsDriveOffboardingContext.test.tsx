@@ -26,6 +26,7 @@ import {
   useCellsActionPermissions,
   useCellsSelfUserDriveRole,
 } from './cellsSelfUserDriveRoleContext';
+import {describe, expect, it} from 'vitest';
 
 describe('Drive offboarding permissions', () => {
   it('preserves editor identity while blocking file actions and restores actions when enabled', () => {

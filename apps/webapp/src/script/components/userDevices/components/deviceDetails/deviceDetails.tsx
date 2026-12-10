@@ -24,22 +24,23 @@ import cx from 'classnames';
 import {container} from 'tsyringe';
 
 import {Config} from '../../../../config';
-import {WireIdentity} from '../../../../e2eIdentity';
+import type {WireIdentity} from '../../../../e2eIdentity/e2eIdentityVerification';
+import type {Logger} from '../../../../logger/logger';
 import {MotionDuration} from '../../../../motion/motionDuration';
 import {FormattedId} from '../../../../page/mainContent/panels/preferences/devicesPreferences/components/formattedId';
-import {MLSDeviceDetails} from '../../../../page/mainContent/panels/preferences/devicesPreferences/components/mlsDeviceDetails';
+import {MLSDeviceDetails} from '../../../../page/mainContent/panels/preferences/devicesPreferences/components/mlsDeviceDetails/mlsDeviceDetails';
 import {useApplicationContext} from '../../../../page/rootProvider';
-import type {ClientRepository, ClientEntity} from '../../../../repositories/client';
+import type {ClientEntity} from '../../../../repositories/client/clientEntity';
+import type {ClientRepository} from '../../../../repositories/client/clientRepository';
 import {isMLSConversation} from '../../../../repositories/conversation/conversationSelectors';
 import {ConversationState} from '../../../../repositories/conversation/conversationState';
 import type {MessageRepository} from '../../../../repositories/conversation/messageRepository';
 import type {CryptographyRepository} from '../../../../repositories/cryptography/cryptographyRepository';
-import type {User} from '../../../../repositories/entity/user';
+import type {User} from '../../../../repositories/entity/user/user';
 import {Button, ButtonVariant} from '../../../../uiKit/inputs/button/button';
 import {useKoSubscribableChildren} from '../../../../util/componentUtil';
 import {createReactTranslationMarker, renderReactTranslation} from '../../../../util/localizerUtil/reactLocalizerUtil';
 import type {Translate} from '../../../../util/localizerUtil/translationTypes';
-import type {Logger} from '../../../../util/logger';
 import {splitFingerprint} from '../../../../util/stringUtil';
 import {toError} from '../../../../util/toError';
 

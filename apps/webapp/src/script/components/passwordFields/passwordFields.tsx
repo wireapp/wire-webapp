@@ -17,15 +17,15 @@
  *
  */
 
-import type {FunctionComponent} from 'react';
+import {useRef, type FunctionComponent} from 'react';
 
-import {errorMessageStyles} from './passwordFields.styles';
+import {clearButtonStyles, errorMessageStyles, passwordInputStyles} from './passwordFields.styles';
 
-import {ValidationUtil} from '../../commons/util';
+import {getNewPasswordPattern} from '../../commons/util/validationUtil';
 import {Config} from '../../config';
 import {ErrorMessage} from '../../uiKit/inputs/errorMessage/errorMessage';
 import {Input} from '../../uiKit/inputs/input/input';
-import type {Translate} from '../../util/localizerUtil';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 
 export interface PasswordFieldsProps {
   readonly translate: Translate;
@@ -54,6 +54,26 @@ export const PasswordFields: FunctionComponent<PasswordFieldsProps> = ({
   onPasswordConfirmationChange,
   isPasswordConfirmationMarkInvalid,
 }: PasswordFieldsProps) => {
+  const confirmationRef = useRef<HTMLInputElement>(null);
+  const clearButton = (
+    value: string,
+    onClear: () => void,
+    input: React.RefObject<HTMLInputElement | null>,
+  ): React.ReactNode => {
+    return value.length > 0 ? (
+      <button
+        type="button"
+        aria-label={translate('password.clear')}
+        onClick={() => {
+          onClear();
+          input.current?.focus();
+        }}
+        css={clearButtonStyles}
+      >
+        ×
+      </button>
+    ) : null;
+  };
   return (
     <>
       <Input
@@ -70,13 +90,21 @@ export const PasswordFields: FunctionComponent<PasswordFieldsProps> = ({
         type="password"
         showTogglePasswordLabel={translate('showTogglePasswordLabel')}
         hideTogglePasswordLabel={translate('hideTogglePasswordLabel')}
-        autoComplete="off"
+        autoComplete="new-password"
         value={passwordValue}
+        inputCSS={passwordInputStyles}
+        endContent={clearButton(
+          passwordValue,
+          () => {
+            return onPasswordValueChange('');
+          },
+          passwordValueRef,
+        )}
         ref={passwordValueRef}
         onChange={event => {
           return onPasswordValueChange(event.currentTarget.value);
         }}
-        pattern={ValidationUtil.getNewPasswordPattern(Config.getConfig().NEW_PASSWORD_MINIMUM_LENGTH)}
+        pattern={getNewPasswordPattern(Config.getConfig().NEW_PASSWORD_MINIMUM_LENGTH)}
         markInvalid={isPasswordInputMarkInvalid}
         error={
           isPasswordInputMarkInvalid ? (
@@ -95,8 +123,17 @@ export const PasswordFields: FunctionComponent<PasswordFieldsProps> = ({
         showTogglePasswordLabel={translate('showTogglePasswordLabel')}
         hideTogglePasswordLabel={translate('hideTogglePasswordLabel')}
         id="modal_pswd_confirmation"
-        autoComplete="off"
+        autoComplete="new-password"
         value={passwordConfirmationValue}
+        inputCSS={passwordInputStyles}
+        endContent={clearButton(
+          passwordConfirmationValue,
+          () => {
+            return onPasswordConfirmationChange('');
+          },
+          confirmationRef,
+        )}
+        ref={confirmationRef}
         onChange={event => {
           return onPasswordConfirmationChange(event.currentTarget.value);
         }}

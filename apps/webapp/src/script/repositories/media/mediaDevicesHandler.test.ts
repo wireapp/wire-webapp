@@ -17,17 +17,16 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+
 import {MediaDeviceType} from './mediaDeviceType';
 import {MediaDevicesHandler} from './mediaDevicesHandler';
 import {isUndefined} from '@sindresorhus/is';
-import {
-  createExecutingFireAndForgetInvokerForTest,
-  requireValueForTest,
-} from '../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
+import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
 import {mediaDevicesStore} from './useMediaDevicesStore';
 import {loadValue, storeValue} from '../../util/storageUtil';
 
-/* npx jest --config apps/webapp/jest.config.ts --runTestsByPath src/script/repositories/media/mediaDevicesHandler.test.ts */
 describe('MediaDevicesHandler', () => {
   /**
    * Test data from a real-world scenario:
@@ -155,7 +154,15 @@ describe('MediaDevicesHandler', () => {
     ],
   };
 
-  let enumerateDevicesSpy: jasmine.Spy;
+  let enumerateDevicesSpy: Mock;
+  let fireAndForgetInvoker: ReturnType<typeof createExecutingFireAndForgetInvokerForTest>;
+  let mediaDevicesApi: MediaDevices;
+  let originalDeviceChangeHandlerDescriptor: PropertyDescriptor | undefined;
+  let originalEnumerateDevicesDescriptor: PropertyDescriptor | undefined;
+  let originalGetUserMediaDescriptor: PropertyDescriptor | undefined;
+  let createdMediaDevicesProperty: boolean;
+  let replacedEnumerateDevicesValue: boolean;
+  let unsubscribeStoreSubscriptions: Array<() => void>;
 
   beforeEach(() => {
     localStorage.clear();
@@ -163,15 +170,91 @@ describe('MediaDevicesHandler', () => {
     store.resetDevices();
     store.resetSelections();
 
-    enumerateDevicesSpy = spyOn(window.navigator.mediaDevices, 'enumerateDevices');
+    fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+    unsubscribeStoreSubscriptions = [];
+    const originalSubscribe = mediaDevicesStore.subscribe.bind(mediaDevicesStore);
+    vi.spyOn(mediaDevicesStore, 'subscribe').mockImplementation(listener => {
+      const unsubscribe = originalSubscribe(listener);
+      unsubscribeStoreSubscriptions.push(unsubscribe);
+
+      return unsubscribe;
+    });
+    createdMediaDevicesProperty = false;
+    replacedEnumerateDevicesValue = false;
+    originalDeviceChangeHandlerDescriptor = undefined;
+    originalEnumerateDevicesDescriptor = undefined;
+    originalGetUserMediaDescriptor = undefined;
+    const existingMediaDevices = navigator.mediaDevices;
+    if (existingMediaDevices === undefined) {
+      mediaDevicesApi = {
+        enumerateDevices: vi.fn<MediaDevices['enumerateDevices']>(),
+        getUserMedia: vi.fn<MediaDevices['getUserMedia']>(),
+        ondevicechange: null,
+      } as unknown as MediaDevices;
+      Object.defineProperty(navigator, 'mediaDevices', {
+        configurable: true,
+        value: mediaDevicesApi,
+      });
+      createdMediaDevicesProperty = true;
+      enumerateDevicesSpy = mediaDevicesApi.enumerateDevices as Mock;
+    } else {
+      mediaDevicesApi = existingMediaDevices;
+      originalEnumerateDevicesDescriptor = Object.getOwnPropertyDescriptor(mediaDevicesApi, 'enumerateDevices');
+      originalGetUserMediaDescriptor = Object.getOwnPropertyDescriptor(mediaDevicesApi, 'getUserMedia');
+      if (!('getUserMedia' in mediaDevicesApi)) {
+        Object.defineProperty(mediaDevicesApi, 'getUserMedia', {
+          configurable: true,
+          writable: true,
+          value: vi.fn<MediaDevices['getUserMedia']>(),
+        });
+      }
+      if (originalEnumerateDevicesDescriptor?.configurable === true && 'value' in originalEnumerateDevicesDescriptor) {
+        enumerateDevicesSpy = vi.fn<MediaDevices['enumerateDevices']>();
+        Object.defineProperty(mediaDevicesApi, 'enumerateDevices', {
+          configurable: originalEnumerateDevicesDescriptor.configurable,
+          enumerable: originalEnumerateDevicesDescriptor.enumerable,
+          writable: originalEnumerateDevicesDescriptor.writable,
+          value: enumerateDevicesSpy,
+        });
+        replacedEnumerateDevicesValue = true;
+      } else {
+        enumerateDevicesSpy = vi.spyOn(mediaDevicesApi, 'enumerateDevices') as Mock;
+      }
+    }
+    enumerateDevicesSpy.mockClear();
+    originalDeviceChangeHandlerDescriptor = Object.getOwnPropertyDescriptor(mediaDevicesApi, 'ondevicechange');
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await fireAndForgetInvoker.waitUntilAllSettled();
+    unsubscribeStoreSubscriptions.forEach(unsubscribe => {
+      unsubscribe();
+    });
+    vi.restoreAllMocks();
+
+    if (originalDeviceChangeHandlerDescriptor === undefined) {
+      Reflect.deleteProperty(mediaDevicesApi, 'ondevicechange');
+    } else {
+      Object.defineProperty(mediaDevicesApi, 'ondevicechange', originalDeviceChangeHandlerDescriptor);
+    }
+    if (replacedEnumerateDevicesValue && originalEnumerateDevicesDescriptor !== undefined) {
+      Object.defineProperty(mediaDevicesApi, 'enumerateDevices', originalEnumerateDevicesDescriptor);
+    }
+    if (originalGetUserMediaDescriptor === undefined && 'getUserMedia' in mediaDevicesApi) {
+      Reflect.deleteProperty(mediaDevicesApi, 'getUserMedia');
+    } else if (originalGetUserMediaDescriptor !== undefined) {
+      Object.defineProperty(mediaDevicesApi, 'getUserMedia', originalGetUserMediaDescriptor);
+    }
+
+    if (createdMediaDevicesProperty) {
+      Reflect.deleteProperty(navigator, 'mediaDevices');
+    }
+
     localStorage.clear();
   });
   describe('refreshMediaDevices', () => {
     it('does not filter duplicate microphones', async () => {
-      enumerateDevicesSpy.and.returnValue(
+      enumerateDevicesSpy.mockReturnValue(
         Promise.resolve([
           {
             deviceId: 'default',
@@ -194,17 +277,16 @@ describe('MediaDevicesHandler', () => {
         ]),
       );
 
-      const devicesHandler = new MediaDevicesHandler(createExecutingFireAndForgetInvokerForTest());
+      const devicesHandler = new MediaDevicesHandler(fireAndForgetInvoker);
       await devicesHandler.initializeMediaDevices(true);
+      await fireAndForgetInvoker.waitUntilAllSettled();
 
-      setTimeout(() => {
-        const audioInputDevices = mediaDevicesStore.getState().audio.output.devices;
-        expect(audioInputDevices.length).toBe(3);
-      });
+      const audioInputDevices = mediaDevicesStore.getState().audio.input.devices;
+      expect(audioInputDevices.length).toBe(3);
     });
 
     it('does not filter duplicate speakers', async () => {
-      enumerateDevicesSpy.and.returnValue(
+      enumerateDevicesSpy.mockReturnValue(
         Promise.resolve([
           ...realWorldTestSetup.cameras,
           ...realWorldTestSetup.microphones,
@@ -212,7 +294,7 @@ describe('MediaDevicesHandler', () => {
         ]),
       );
 
-      const devicesHandler = new MediaDevicesHandler(createExecutingFireAndForgetInvokerForTest());
+      const devicesHandler = new MediaDevicesHandler(fireAndForgetInvoker);
       await devicesHandler.initializeMediaDevices(true);
 
       const {
@@ -235,7 +317,7 @@ describe('MediaDevicesHandler', () => {
 
   describe('initializeMediaDevices', () => {
     it('loads available devices and listens to input devices changes', async () => {
-      enumerateDevicesSpy.and.returnValue(
+      enumerateDevicesSpy.mockReturnValue(
         Promise.resolve([
           ...fakeWorldTestSetup.cameras,
           ...fakeWorldTestSetup.microphones,
@@ -243,10 +325,11 @@ describe('MediaDevicesHandler', () => {
         ]),
       );
 
-      const devicesHandler = new MediaDevicesHandler(createExecutingFireAndForgetInvokerForTest());
+      const devicesHandler = new MediaDevicesHandler(fireAndForgetInvoker);
       await devicesHandler.initializeMediaDevices(true);
+      await fireAndForgetInvoker.waitUntilAllSettled();
 
-      expect(enumerateDevicesSpy.calls.count()).toBe(2);
+      expect(enumerateDevicesSpy).toHaveBeenCalledTimes(2);
 
       let {
         video: {
@@ -259,23 +342,16 @@ describe('MediaDevicesHandler', () => {
       expect(videoInputDevices).toEqual(fakeWorldTestSetup.cameras);
       expect(audioOutputDevices).toEqual(fakeWorldTestSetup.speakers);
 
-      const newCameras = [{deviceId: 'newcamera', kind: MediaDeviceType.VIDEO_INPUT}];
-      enumerateDevicesSpy.and.returnValue(Promise.resolve(newCameras));
-      requireValueForTest(navigator.mediaDevices).ondevicechange?.(Event.prototype);
+      const newCameras = [{deviceId: 'newcamera', kind: MediaDeviceType.VIDEO_INPUT, label: 'New camera'}];
+      enumerateDevicesSpy.mockReturnValue(Promise.resolve(newCameras));
+      const deviceChangeHandler = requireValueForTest(navigator.mediaDevices.ondevicechange);
+      deviceChangeHandler.call(navigator.mediaDevices, new Event('devicechange'));
+      await fireAndForgetInvoker.waitUntilAllSettled();
 
       expect(enumerateDevicesSpy).toHaveBeenCalledTimes(3);
-      setTimeout(() => {
-        const {
-          video: {
-            input: {devices: videoInputDevices},
-          },
-          audio: {
-            output: {devices: audioOutputDevices},
-          },
-        } = mediaDevicesStore.getState();
-        expect(videoInputDevices).toEqual(newCameras);
-        expect(audioOutputDevices).toEqual([]);
-      });
+      const refreshedMediaDevices = mediaDevicesStore.getState();
+      expect(refreshedMediaDevices.video.input.devices).toEqual(newCameras);
+      expect(refreshedMediaDevices.audio.output.devices).toEqual([]);
     });
   });
 
@@ -284,7 +360,7 @@ describe('MediaDevicesHandler', () => {
       const preferredMicrophoneId = 'mic2';
       storeValue(MediaDeviceType.AUDIO_INPUT, preferredMicrophoneId);
       storeValue(`${MediaDeviceType.AUDIO_INPUT}-fave`, [preferredMicrophoneId]);
-      enumerateDevicesSpy.and.returnValue(
+      enumerateDevicesSpy.mockReturnValue(
         Promise.resolve([
           ...fakeWorldTestSetup.cameras,
           ...fakeWorldTestSetup.microphones,
@@ -292,7 +368,7 @@ describe('MediaDevicesHandler', () => {
         ]),
       );
 
-      const devicesHandler = new MediaDevicesHandler(createExecutingFireAndForgetInvokerForTest());
+      const devicesHandler = new MediaDevicesHandler(fireAndForgetInvoker);
       await devicesHandler.initializeMediaDevices(true);
 
       const audioInputState = mediaDevicesStore.getState().audio.input;
@@ -322,9 +398,9 @@ describe('MediaDevicesHandler', () => {
       const initialEnumeration = new Promise<typeof initiallyAvailableDevices>(resolve => {
         completeInitialEnumeration = resolve;
       });
-      enumerateDevicesSpy.and.returnValue(initialEnumeration);
+      enumerateDevicesSpy.mockReturnValue(initialEnumeration);
 
-      const devicesHandler = new MediaDevicesHandler(createExecutingFireAndForgetInvokerForTest());
+      const devicesHandler = new MediaDevicesHandler(fireAndForgetInvoker);
       if (isUndefined(completeInitialEnumeration)) {
         throw new Error('Expected the initial media-device enumeration to be pending');
       }
@@ -337,7 +413,7 @@ describe('MediaDevicesHandler', () => {
       expect(loadValue(MediaDeviceType.AUDIO_INPUT)).toBe(preferredMicrophoneId);
       expect(loadValue<string[]>(`${MediaDeviceType.AUDIO_INPUT}-fave`)).toEqual([preferredMicrophoneId]);
 
-      enumerateDevicesSpy.and.returnValue(Promise.resolve(allDevices));
+      enumerateDevicesSpy.mockReturnValue(Promise.resolve(allDevices));
       await devicesHandler.refreshMediaDevices(false);
 
       audioInputState = mediaDevicesStore.getState().audio.input;
@@ -352,7 +428,7 @@ describe('MediaDevicesHandler', () => {
       const defaultMicrophoneId = 'mic1';
       storeValue(MediaDeviceType.AUDIO_INPUT, preferredMicrophoneId);
       storeValue(`${MediaDeviceType.AUDIO_INPUT}-fave`, [preferredMicrophoneId]);
-      enumerateDevicesSpy.and.returnValue(
+      enumerateDevicesSpy.mockReturnValue(
         Promise.resolve([
           ...fakeWorldTestSetup.cameras,
           ...fakeWorldTestSetup.microphones,
@@ -360,10 +436,10 @@ describe('MediaDevicesHandler', () => {
         ]),
       );
 
-      const devicesHandler = new MediaDevicesHandler(createExecutingFireAndForgetInvokerForTest());
+      const devicesHandler = new MediaDevicesHandler(fireAndForgetInvoker);
       await devicesHandler.initializeMediaDevices(true);
 
-      enumerateDevicesSpy.and.returnValue(
+      enumerateDevicesSpy.mockReturnValue(
         Promise.resolve([
           ...fakeWorldTestSetup.cameras,
           ...fakeWorldTestSetup.microphones.filter(device => {
@@ -380,7 +456,7 @@ describe('MediaDevicesHandler', () => {
       expect(loadValue(MediaDeviceType.AUDIO_INPUT)).toBe(preferredMicrophoneId);
       expect(loadValue<string[]>(`${MediaDeviceType.AUDIO_INPUT}-fave`)).toEqual([preferredMicrophoneId]);
 
-      enumerateDevicesSpy.and.returnValue(
+      enumerateDevicesSpy.mockReturnValue(
         Promise.resolve([
           ...fakeWorldTestSetup.cameras,
           ...fakeWorldTestSetup.microphones,
@@ -401,7 +477,7 @@ describe('MediaDevicesHandler', () => {
       const defaultMicrophoneId = 'default';
       storeValue(MediaDeviceType.AUDIO_INPUT, preferredMicrophoneId);
       storeValue(`${MediaDeviceType.AUDIO_INPUT}-fave`, [preferredMicrophoneId]);
-      enumerateDevicesSpy.and.returnValue(
+      enumerateDevicesSpy.mockReturnValue(
         Promise.resolve([
           ...fakeWorldTestSetup.cameras,
           ...fakeWorldTestSetup.microphones,
@@ -409,10 +485,10 @@ describe('MediaDevicesHandler', () => {
         ]),
       );
 
-      const devicesHandler = new MediaDevicesHandler(createExecutingFireAndForgetInvokerForTest());
+      const devicesHandler = new MediaDevicesHandler(fireAndForgetInvoker);
       await devicesHandler.initializeMediaDevices(true);
 
-      enumerateDevicesSpy.and.returnValue(
+      enumerateDevicesSpy.mockReturnValue(
         Promise.resolve([
           ...fakeWorldTestSetup.cameras,
           ...fakeWorldTestSetup.microphones.filter(device => {
@@ -445,7 +521,7 @@ describe('MediaDevicesHandler', () => {
 
   describe('currentAvailableDeviceId', () => {
     it('only exposes available device', async () => {
-      enumerateDevicesSpy.and.returnValue(
+      enumerateDevicesSpy.mockReturnValue(
         Promise.resolve([
           ...fakeWorldTestSetup.cameras,
           ...fakeWorldTestSetup.microphones,
@@ -453,7 +529,7 @@ describe('MediaDevicesHandler', () => {
         ]),
       );
 
-      const devicesHandler = new MediaDevicesHandler(createExecutingFireAndForgetInvokerForTest());
+      const devicesHandler = new MediaDevicesHandler(fireAndForgetInvoker);
       await devicesHandler.initializeMediaDevices(true);
 
       const store = mediaDevicesStore.getState();

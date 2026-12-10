@@ -17,13 +17,12 @@
  *
  */
 
-import {RECEIPT_MODE} from './data';
+import type {ConversationMembers} from './conversationMembers';
+import {RECEIPT_MODE} from './data/conversationReceiptModeUpdateData';
 
-import {MLSPublicKeyRecord} from '../client';
-import {CONVERSATION_PROTOCOL} from '../team';
-import {QualifiedId} from '../user';
-
-import {ConversationMembers} from './';
+import type {MLSPublicKeyRecord} from '../client/clientApi';
+import {CONVERSATION_PROTOCOL} from '../team/feature/featureList.types';
+import type {QualifiedId} from '../user/qualifiedId';
 
 /* eslint-disable @typescript-eslint/no-magic-numbers -- Conversation types define backend wire values inline. */
 export enum CONVERSATION_TYPE {

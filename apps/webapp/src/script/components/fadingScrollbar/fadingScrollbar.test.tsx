@@ -17,23 +17,34 @@
  *
  */
 
-import {fireEvent, render, act} from '@testing-library/react';
+import {act, cleanup, fireEvent, render} from '@testing-library/react';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {noop} from 'noop-esm';
+
+import {registerTestIdAttributeForEachTest} from '../../util/test/registerTestIdAttributeForEachTest';
 
 import {FadingScrollbar, parseColor} from './fadingScrollbar';
 
-jest.useFakeTimers();
+registerTestIdAttributeForEachTest({beforeEach, afterEach, testIdAttribute: 'data-uie-name'});
 
 describe('FadingScrollbar', () => {
-  let step: () => void = noop;
+  let step: FrameRequestCallback = noop;
+
   beforeEach(() => {
-    jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb: any) => {
-      return (step = cb);
+    vi.useFakeTimers();
+    step = noop;
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(frameCallback => {
+      step = frameCallback;
+
+      return 0;
     });
   });
 
   afterEach(() => {
-    jest.clearAllTimers();
+    cleanup();
+    vi.restoreAllMocks();
+    vi.clearAllTimers();
+    vi.useRealTimers();
   });
 
   const getAlpha = (element: HTMLElement): number => {
@@ -57,20 +68,20 @@ describe('FadingScrollbar', () => {
     // Run fade in animation
     for (let i = 0; i < 20; i++) {
       act(() => {
-        step();
+        step(0);
       });
     }
     expect(getAlpha(scrollingElement)).toBeGreaterThanOrEqual(1);
 
     // Fast forward past the debounce time
     act(() => {
-      jest.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
     });
 
     // Run fade out animation
     for (let i = 0; i < 20; i++) {
       act(() => {
-        step();
+        step(0);
       });
     }
     expect(getAlpha(scrollingElement)).toBeLessThanOrEqual(0);
@@ -93,7 +104,7 @@ describe('FadingScrollbar', () => {
 
     for (let i = 0; i < 20; i++) {
       act(() => {
-        step();
+        step(0);
       });
     }
     expect(getAlpha(scrollingElement)).toBeLessThanOrEqual(0);

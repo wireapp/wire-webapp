@@ -18,9 +18,10 @@
  */
 
 import type {Self} from '../../../apiClient/self/self';
+import {describe, expect, it, vi} from 'vitest';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 
-import {SelfActionCreator} from './creator/';
+import {SelfActionCreator} from './creator/selfActionCreator';
 import {toError} from '../../../util/toError';
 
 import {mockStoreFactory} from '../../util/test/mockStoreFactory';
@@ -33,8 +34,10 @@ describe('SelfAction', () => {
     const team = {teams: [{id: 'team'}]};
     const expectedSelfUser = {assets: [], id: 'selfUserId'} as unknown as Self;
     const spies = {
-      doCheckPasswordState: jasmine.createSpy().and.returnValue(() => {
-        return Promise.resolve();
+      doCheckPasswordState: vi.fn(() => {
+        return () => {
+          return Promise.resolve();
+        };
       }),
     };
     const mockedActions = {
@@ -72,7 +75,7 @@ describe('SelfAction', () => {
       SelfActionCreator.successfulFetchSelf(expectedSelfUser),
     ]);
 
-    expect(spies.doCheckPasswordState.calls.count()).toEqual(1);
+    expect(spies.doCheckPasswordState).toHaveBeenCalledTimes(1);
   });
 
   it('handles failed self user fetch', async () => {
@@ -159,16 +162,11 @@ describe('SelfAction', () => {
     const store = mockStoreFactory({
       apiClient: mockedApiClient,
     })({});
-    try {
-      await store.dispatch(actionRoot.selfAction.doCheckPasswordState());
-      fail();
-    } catch {
-      // TODO: Check for thrown error with jest error helpers (`await expect(Promise).rejects.toThrow()`)
-      expect(store.getActions()).toEqual([
-        SelfActionCreator.startSetPasswordState(),
-        SelfActionCreator.failedSetPasswordState(expectedError),
-      ]);
-    }
+    await expect(store.dispatch(actionRoot.selfAction.doCheckPasswordState())).rejects.toBe(error);
+    expect(store.getActions()).toEqual([
+      SelfActionCreator.startSetPasswordState(),
+      SelfActionCreator.failedSetPasswordState(expectedError),
+    ]);
   });
 
   it('can set the self email', async () => {

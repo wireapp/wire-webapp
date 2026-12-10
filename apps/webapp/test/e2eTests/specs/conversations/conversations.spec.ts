@@ -19,7 +19,8 @@
 
 import {User} from '../../data/user';
 import {PageManager} from '../../pageManager';
-import {test, expect, withLogin, Team, LOGIN_TIMEOUT} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test, withLogin, Team, LOGIN_TIMEOUT} from '../../test.fixtures';
 import {interceptNotifications} from '../../utils/mockNotifications.util';
 import {connectWithUser, createGroup, sendConnectionRequest} from '../../utils/userActions';
 

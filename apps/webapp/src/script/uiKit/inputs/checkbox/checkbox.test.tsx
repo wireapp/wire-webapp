@@ -17,13 +17,14 @@
  *
  */
 
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 import {fireEvent, render, screen} from '@testing-library/react';
 
 import {Checkbox} from './checkbox';
 
-import {THEME_ID} from '../../identity';
-import {StyledApp} from '../../layout';
+import {THEME_ID} from '../../identity/theme/theme';
+import {StyledApp} from '../../layout/styledApp/styledApp';
+import {describe, expect, it} from 'vitest';
 
 type ComputedDimensions = {
   readonly width: string;

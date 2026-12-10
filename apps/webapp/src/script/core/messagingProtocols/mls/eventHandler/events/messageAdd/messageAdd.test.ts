@@ -17,8 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
-import type {Mocked} from '@vitest/spy';
+import {afterEach, describe, expect, it, type Mocked, vi} from 'vitest';
 
 import {CONVERSATION_EVENT, ConversationMLSMessageAddEvent} from '../../../../../../apiClient/event/conversationEvent';
 import {task} from 'true-myth';
@@ -33,7 +32,7 @@ import {
 import {GenericMessage} from '@wireapp/protocol-messaging';
 
 import {handleMLSMessageAdd} from './messageAdd';
-import {pauseProposalProcessing, resumeProposalProcessing} from './incomingProposalsQueue';
+import {pauseProposalProcessing, resumeProposalProcessing} from './incomingProposalsQueue/incomingProposalsQueue';
 
 import {MLSService} from '../../../mlsService/mlsService';
 import {createMLSClientId} from '../../../utils/mlsId';
@@ -75,11 +74,11 @@ const createEvent = (sender = {id: senderUserId, domain: 'example.com'}): Conver
 
 const createMLSService = (decryptedMessage: DecryptedMessage): Mocked<MLSService> => {
   return {
-    decryptMessage: fn().mockResolvedValue(decryptedMessage),
-    getSafeEpoch: fn(() => {
+    decryptMessage: vi.fn().mockResolvedValue(decryptedMessage),
+    getSafeEpoch: vi.fn(() => {
       return task.resolve(1);
     }),
-    handlePendingProposals: fn().mockResolvedValue(undefined),
+    handlePendingProposals: vi.fn().mockResolvedValue(undefined),
   } as unknown as Mocked<MLSService>;
 };
 

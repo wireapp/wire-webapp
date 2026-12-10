@@ -23,7 +23,7 @@ import {Message} from './message';
 
 import {CALL_MESSAGE_TYPE} from '../../../message/callMessageType';
 import {SuperType} from '../../../message/superType';
-import {type Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import type {TERMINATION_REASON} from '../../calling/enum/terminationReason';
 
 export class CallMessage extends Message {

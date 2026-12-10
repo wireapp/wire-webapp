@@ -26,6 +26,7 @@ import {
 import {getConversationCellsNodesForTeamAccess} from './getConversationCellsNodesForTeamAccess';
 
 import {CellNode, CellNodeType} from '../../../../types/cellNode';
+import {describe, expect, it} from 'vitest';
 
 const editorNode: CellNode = {
   id: 'file-id',

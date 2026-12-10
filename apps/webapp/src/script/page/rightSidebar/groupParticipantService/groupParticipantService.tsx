@@ -22,12 +22,12 @@ import {FC, useEffect} from 'react';
 import {isNullOrUndefined} from '@sindresorhus/is';
 import {isDefined} from 'ts-extras';
 
-import {FadingScrollbar} from '../../../components/fadingScrollbar';
+import {FadingScrollbar} from '../../../components/fadingScrollbar/fadingScrollbar';
 import * as Icon from '../../../components/icon';
 import {ServiceDetails} from '../../../components/panel/serviceDetails';
 import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
 import {Conversation} from '../../../repositories/entity/conversation';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {IntegrationRepository} from '../../../repositories/integration/integrationRepository';
 import {ServiceEntity} from '../../../repositories/integration/serviceEntity';
 import {TeamRepository} from '../../../repositories/team/teamRepository';
@@ -37,7 +37,7 @@ import {useKoSubscribableChildren} from '../../../util/componentUtil';
 import {handleKeyDown, KEY} from '../../../util/keyboardUtil';
 import {ActionsViewModel} from '../../../viewModel/actionsViewModel';
 import {useApplicationContext} from '../../rootProvider';
-import {PanelHeader} from '../panelHeader';
+import {PanelHeader} from '../panelHeader/panelHeader';
 
 interface GroupParticipantServiceProps {
   activeConversation: Conversation;

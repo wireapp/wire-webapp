@@ -38,7 +38,7 @@ import {CallMessage} from './message/callMessage';
 import type {ContentMessage} from './message/contentMessage';
 import type {Message} from './message/message';
 import {PingMessage} from './message/pingMessage';
-import type {User} from './user';
+import type {User} from './user/user';
 
 import {
   CONVERSATION_ACCESS_ROLE,
@@ -58,14 +58,15 @@ import {useLegalHoldModalState} from '../../components/modals/legalHoldModal/leg
 import {Config} from '../../config';
 import {ConversationError} from '../../error/conversationError';
 import {isContentMessage, isDeleteMessage} from '../../guards/message';
+import type {Logger} from '../../logger/logger';
 import {StatusType} from '../../message/statusType';
 import {ContentState, useAppState} from '../../page/useAppState';
-import type {Translate} from '../../util/localizerUtil';
-import {getLogger, Logger} from '../../util/logger';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
+import {getLogger} from '../../util/logger';
 import {matchQualifiedIds} from '../../util/qualifiedId';
 import {truncate} from '../../util/stringUtil';
 import {WebAppEvents} from '../../webAppEvents';
-import {ClientRepository} from '../client';
+import {ClientRepository} from '../client/clientRepository';
 import {ConnectionEntity} from '../connection/connectionEntity';
 import {ACCESS_STATE} from '../conversation/accessState';
 import {ConversationRepository, CONVERSATION_READONLY_STATE} from '../conversation/conversationRepository';
@@ -1351,4 +1352,8 @@ export class Conversation {
       group_conv_type: this.groupConversationType(),
     };
   }
+}
+
+export function isConversationEntity(conversationCandidate: unknown): conversationCandidate is Conversation {
+  return conversationCandidate instanceof Conversation;
 }

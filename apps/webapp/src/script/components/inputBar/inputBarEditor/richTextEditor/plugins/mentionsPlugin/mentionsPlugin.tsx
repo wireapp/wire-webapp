@@ -29,8 +29,8 @@ import * as ReactDOM from 'react-dom';
 
 import {MentionSuggestionsItem} from './mentionSuggestionsItem';
 
-import {User} from '../../../../../../repositories/entity/user';
-import {FadingScrollbar} from '../../../../../fadingScrollbar';
+import {User} from '../../../../../../repositories/entity/user/user';
+import {FadingScrollbar} from '../../../../../fadingScrollbar/fadingScrollbar';
 import {IgnoreOutsideClickWrapper} from '../../../../util/clickHandlers';
 import {$createMentionNode} from '../../nodes/mentionNode';
 import {getSelectionInfo} from '../../utils/getSelectionInfo';

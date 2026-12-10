@@ -21,6 +21,7 @@ import ko from 'knockout';
 
 import {Call} from './call';
 import {CallState} from './callState';
+import {describe, expect, it} from 'vitest';
 
 function createCallWithReason(reason: number | undefined): Call {
   return {

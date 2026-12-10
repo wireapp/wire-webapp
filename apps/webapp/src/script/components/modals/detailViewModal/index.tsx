@@ -36,14 +36,14 @@ import {MessageRepository} from '../../../repositories/conversation/messageRepos
 import {Conversation} from '../../../repositories/entity/conversation';
 import {ContentMessage} from '../../../repositories/entity/message/contentMessage';
 import {MediumImage} from '../../../repositories/entity/message/mediumImage';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {handleKeyDown, KEY} from '../../../util/keyboardUtil';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {renderElement} from '../../../util/renderElement';
 import {preventFocusOutside} from '../../../util/util';
 import {waitFor} from '../../../util/waitFor';
 import {WebAppEvents} from '../../../webAppEvents';
-import {ZoomableImage} from '../../zoomableImage';
+import {ZoomableImage} from '../../zoomableImage/zoomableImage';
 
 const detailModalScrollDelayInMilliseconds = 150;
 

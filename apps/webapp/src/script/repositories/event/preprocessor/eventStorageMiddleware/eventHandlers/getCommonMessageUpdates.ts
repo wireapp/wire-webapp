@@ -21,12 +21,12 @@ import {isTruthy} from '@sindresorhus/is';
 
 import {EditableEvent} from './editedEventHandler';
 
-import {
+import type {
   CompositeMessageAddEvent,
   MessageAddEvent,
   MultipartMessageAddEvent,
-} from '../../../../conversation/eventBuilder';
-import {StoredEvent} from '../../../../storage';
+} from '../../../../conversation/eventBuilder/eventBuilder';
+import type {StoredEvent} from '../../../../storage/record/eventRecord';
 
 function isCompositeEvent(event: EditableEvent): event is CompositeMessageAddEvent {
   return 'items' in event.data && Array.isArray(event.data.items);

@@ -18,7 +18,6 @@ ls:
     .test.ts: camelCase
   apps/webapp/src/style/fonts:
     .md: regex:README
-  # Jest's manual mock directories and filenames follow the mocked module names.
   apps/webapp/test/{api,apiClient,commons,e2eTests,helper,integration,rspackSmoke,uiKit,unitTests}/**:
     .dir: camelCase
     .ts: camelCase
@@ -28,9 +27,6 @@ ls:
     .*.tsx: camelCase
     .js: camelCase
     .*.js: camelCase
-  apps/webapp/test/core/{jest.config.js,jest.setup.ts}:
-    .config.js: camelCase
-    .setup.ts: camelCase
   apps/webapp/bin/**:
     .dir: camelCase
     .js: camelCase
@@ -53,8 +49,6 @@ ls:
     .*.*.ts: camelCase
     .mts: camelCase
     .*.mts: camelCase
-  apps/server/jest.config.js:
-    .config.js: camelCase
   apps/server/{bin,configuration,http,routes,util}/**:
     .dir: camelCase
     .ts: camelCase

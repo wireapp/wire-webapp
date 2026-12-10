@@ -19,6 +19,8 @@
 
 import {fireEvent, render, screen} from '@testing-library/react';
 
+import {describe, expect, it, type Mock, vi} from 'vitest';
+
 import {translateForTest} from '../../../util/test/translateForTest';
 import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
 import {
@@ -30,12 +32,12 @@ import {MeetingMultiActionButton, MeetingMultiActionButtonProps} from './meeting
 
 type CreateTestPropsResult = {
   props: MeetingMultiActionButtonProps;
-  handleMeetNow: jest.Mock<any, any, any>;
-  handleScheduleMeeting: jest.Mock<any, any, any>;
+  handleMeetNow: Mock;
+  handleScheduleMeeting: Mock;
 };
 const createTestProps = (): CreateTestPropsResult => {
-  const handleMeetNow = jest.fn();
-  const handleScheduleMeeting = jest.fn();
+  const handleMeetNow = vi.fn();
+  const handleScheduleMeeting = vi.fn();
 
   const props: MeetingMultiActionButtonProps = {
     useMeetingActionsHook: () => {

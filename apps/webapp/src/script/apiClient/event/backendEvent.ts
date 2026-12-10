@@ -17,14 +17,12 @@
  *
  */
 
-import {CONVERSATION_EVENT} from './conversationEvent';
-import {FEDERATION_EVENT} from './federationEvent';
-import {MEETING_EVENT} from './meetingEvent';
-import {TEAM_EVENT} from './teamEvent';
-import {USER_EVENT} from './userEvent';
+import {CONVERSATION_EVENT, type ConversationEvent} from './conversationEvent';
+import {FEDERATION_EVENT, type FederationEvent} from './federationEvent';
+import {MEETING_EVENT, type MeetingEvent} from './meetingEvent';
+import {TEAM_EVENT, type TeamEvent} from './teamEvent';
+import {USER_EVENT, type UserEvent} from './userEvent';
 import {USER_GROUP_EVENT, UserGroupEvent} from './userGroupEvent';
-
-import {ConversationEvent, MeetingEvent, TeamEvent, UserEvent, FederationEvent} from '.';
 
 export type BackendEvent = ConversationEvent | MeetingEvent | UserEvent | TeamEvent | FederationEvent | UserGroupEvent;
 export type BackendEventType =

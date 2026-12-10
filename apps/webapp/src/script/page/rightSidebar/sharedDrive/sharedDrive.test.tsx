@@ -19,15 +19,15 @@
 
 import {render} from '@testing-library/react';
 
+import {describe, expect, it, vi} from 'vitest';
+
 import {SharedDrive} from './sharedDrive';
 
 import {CONVERSATION_CELLS_STATE} from '../../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 import {UserType} from '../../../apiClient/user/user';
-import {driveOffboardingFeatureToggleName} from '../../../featureToggles/startupFeatureToggleNames';
-
 import {Conversation} from '../../../repositories/entity/conversation';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {
   createRootContextValueForTest,
@@ -36,14 +36,6 @@ import {
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
-);
-const offboardingRootProviderWrapper = createRootProviderWrapperForTest(
-  createRootContextValueForTest({
-    isFeatureToggleEnabled: name => {
-      return name === driveOffboardingFeatureToggleName;
-    },
-    translate: translateForTest,
-  }),
 );
 
 const createUser = ({id, name, teamId}: {id: string; name: string; teamId: string}): User => {
@@ -65,7 +57,7 @@ describe('SharedDrive', () => {
     conversation.participating_user_ets([editor, viewer]);
 
     const {getAllByText, getByTestId, getByText} = render(
-      <SharedDrive activeConversation={conversation} onBack={jest.fn()} onClose={jest.fn()} />,
+      <SharedDrive activeConversation={conversation} onBack={vi.fn()} onClose={vi.fn()} />,
       {wrapper: rootProviderWrapper},
     );
 
@@ -79,32 +71,19 @@ describe('SharedDrive', () => {
     expect(getByText('Viewer user')).toBeInTheDocument();
   });
 
-  it('keeps actual participant roles when the offboarding flag is enabled', () => {
+  it('keeps actual participant roles for an existing Drive', () => {
     const conversation = new Conversation('conversation-id', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
     conversation.cellsState(CONVERSATION_CELLS_STATE.READY);
     conversation.teamId = 'conversation-team';
     conversation.selfUser(createUser({id: 'self-user', name: 'Self user', teamId: 'conversation-team'}));
 
-    const view = render(<SharedDrive activeConversation={conversation} onBack={jest.fn()} onClose={jest.fn()} />, {
-      wrapper: offboardingRootProviderWrapper,
+    const view = render(<SharedDrive activeConversation={conversation} onBack={vi.fn()} onClose={vi.fn()} />, {
+      wrapper: rootProviderWrapper,
     });
 
     expect(view.getByText('Self user')).toBeInTheDocument();
     expect(view.getByText('cells.sharedDriveAccess.role.editor')).toBeInTheDocument();
     expect(view.queryByText('cells.sharedDriveAccess.role.viewer')).not.toBeInTheDocument();
-  });
-
-  it('keeps the existing participant role when offboarding is off', () => {
-    const conversation = new Conversation('conversation-id', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
-    conversation.cellsState(CONVERSATION_CELLS_STATE.READY);
-    conversation.teamId = 'conversation-team';
-    conversation.selfUser(createUser({id: 'self-user', name: 'Self user', teamId: 'conversation-team'}));
-
-    const view = render(<SharedDrive activeConversation={conversation} onBack={jest.fn()} onClose={jest.fn()} />, {
-      wrapper: rootProviderWrapper,
-    });
-
-    expect(view.getByText('cells.sharedDriveAccess.role.editor')).toBeInTheDocument();
   });
 
   it('shows another team’s editors as editors when the signed-in user is a viewer', () => {
@@ -114,8 +93,8 @@ describe('SharedDrive', () => {
     conversation.selfUser(createUser({id: 'self-user', name: 'Self user', teamId: 'team-a'}));
     conversation.participating_user_ets([createUser({id: 'editor', name: 'Team B editor', teamId: 'team-b'})]);
 
-    const view = render(<SharedDrive activeConversation={conversation} onBack={jest.fn()} onClose={jest.fn()} />, {
-      wrapper: offboardingRootProviderWrapper,
+    const view = render(<SharedDrive activeConversation={conversation} onBack={vi.fn()} onClose={vi.fn()} />, {
+      wrapper: rootProviderWrapper,
     });
 
     expect(view.getByText('cells.sharedDriveAccess.role.editor')).toBeInTheDocument();
@@ -128,10 +107,9 @@ describe('SharedDrive', () => {
     participant.username('long-participant-handle');
     conversation.participating_user_ets([participant]);
 
-    const {getByText} = render(
-      <SharedDrive activeConversation={conversation} onBack={jest.fn()} onClose={jest.fn()} />,
-      {wrapper: rootProviderWrapper},
-    );
+    const {getByText} = render(<SharedDrive activeConversation={conversation} onBack={vi.fn()} onClose={vi.fn()} />, {
+      wrapper: rootProviderWrapper,
+    });
 
     expect(getByText('@long-participant-handle')).toHaveAttribute('title', '@long-participant-handle');
   });
@@ -147,10 +125,9 @@ describe('SharedDrive', () => {
     service.type = UserType.BOT;
     conversation.participating_user_ets([app, service]);
 
-    const {queryByText} = render(
-      <SharedDrive activeConversation={conversation} onBack={jest.fn()} onClose={jest.fn()} />,
-      {wrapper: rootProviderWrapper},
-    );
+    const {queryByText} = render(<SharedDrive activeConversation={conversation} onBack={vi.fn()} onClose={vi.fn()} />, {
+      wrapper: rootProviderWrapper,
+    });
 
     expect(queryByText('App')).not.toBeInTheDocument();
     expect(queryByText('Service')).not.toBeInTheDocument();

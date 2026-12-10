@@ -19,16 +19,18 @@
 
 import {isUndefined} from '@sindresorhus/is';
 
+import {CPBLogger, peekCrossPlatformData} from './cpb.helper';
 import {CPBackupImporter, BackupImportResult, BackupQualifiedId} from './cpb.library';
 import {ImportHistoryToDatabaseParams} from './cpb.types';
-import {mapConversationRecord, mapUserRecord} from './importMappers';
+import {mapConversationRecord} from './importMappers/mapConversationRecord';
 import {mapEventRecord} from './importMappers/mapEventRecord';
+import {mapUserRecord} from './importMappers/mapUserRecord';
 
-import {ConversationRecord, EventRecord, UserRecord} from '../../storage';
+import type {ConversationRecord} from '../../storage/record/conversationRecord';
+import type {EventRecord} from '../../storage/record/eventRecord';
+import type {UserRecord} from '../../storage/record/userRecord';
 import {FileDescriptor, Filename} from '../backup.types';
 import {DifferentAccountError, IncompatibleBackupError, IncompatibleBackupFormatError, InvalidPassword} from '../error';
-
-import {CPBLogger, peekCrossPlatformData} from '.';
 
 /**
  * Imports the history from a Multi-Platform backup to the Database

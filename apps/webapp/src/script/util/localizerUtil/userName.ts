@@ -22,7 +22,7 @@ import {escape} from 'underscore';
 import {Declension} from './localizerUtil.types';
 import type {Translate} from './translationTypes';
 
-import type {User} from '../../repositories/entity/user';
+import type {User} from '../../repositories/entity/user/user';
 import {sortUsersByPriority} from '../stringUtil';
 
 const finalNamePairCount = 2;

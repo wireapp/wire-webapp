@@ -21,8 +21,8 @@ import type {FunctionComponent} from 'react';
 
 import {wrapperStyles, countStyles, listStyles, listItemStyles} from './badgesWithTooltip.styles';
 
-import {Badge} from '../badge';
-import {Tooltip} from '../tooltip';
+import {Badge} from '../badge/badge';
+import {Tooltip} from '../tooltip/tooltip';
 
 type BadgesWithTooltipProps = {items: string[]};
 

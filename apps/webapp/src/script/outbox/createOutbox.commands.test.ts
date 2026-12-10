@@ -17,6 +17,8 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
+
 import {createOutboxTestKit, type OutboxTestKit, type TestKind} from './testing/createOutboxTestKit';
 import type {OperationState} from './types';
 

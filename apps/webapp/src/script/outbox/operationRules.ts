@@ -20,6 +20,7 @@
 import {noop} from 'noop-esm';
 import {match} from 'ts-pattern';
 
+import {operationSnapshotSchema} from './operationSchema';
 import {isInState} from './tagged';
 import type {
   AttemptOutcome,
@@ -305,7 +306,7 @@ export function versionOperationData(
   };
 }
 
-/** A stored snapshot is usable when its schema and kind are known, its operation hasn't ended and its payload parses */
+/** A stored snapshot is usable when its schema and kind are known, its shape is valid, its operation hasn't ended and its payload parses */
 export function parseStoredSnapshot(
   snapshot: OperationSnapshot,
   kinds: ReadonlyMap<string, ResolvedKind>,
@@ -313,12 +314,15 @@ export function parseStoredSnapshot(
   | Outcome<'snapshot-usable', {snapshot: OperationSnapshot}>
   | Outcome<
       'snapshot-unusable',
-      {reason: 'schema-unknown' | 'kind-not-registered' | 'operation-ended' | 'payload-invalid'}
+      {reason: 'schema-unknown' | 'snapshot-malformed' | 'kind-not-registered' | 'operation-ended' | 'payload-invalid'}
     > {
-  const kind = kinds.get(snapshot.kind);
   if (snapshot.schemaVersion !== SCHEMA_VERSION) {
     return {outcome: 'snapshot-unusable', reason: 'schema-unknown'};
   }
+  if (!operationSnapshotSchema.safeParse(snapshot).success) {
+    return {outcome: 'snapshot-unusable', reason: 'snapshot-malformed'};
+  }
+  const kind = kinds.get(snapshot.kind);
   if (kind === undefined) {
     return {outcome: 'snapshot-unusable', reason: 'kind-not-registered'};
   }

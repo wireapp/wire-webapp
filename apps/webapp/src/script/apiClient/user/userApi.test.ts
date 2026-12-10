@@ -24,6 +24,7 @@ import {VerificationActionType} from '../auth/verificationActionType';
 import type {HttpClient} from '../http/httpClient';
 
 import {UserAPI} from './userApi';
+import {describe, expect, it} from 'vitest';
 
 describe('UserAPI', () => {
   it('opts out of incremental retry backoff when generating a verification code', async () => {

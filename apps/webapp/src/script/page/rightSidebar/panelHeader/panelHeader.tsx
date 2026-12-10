@@ -21,11 +21,11 @@ import {FC, useEffect, useRef} from 'react';
 
 import {isNonEmptyString} from '@sindresorhus/is';
 import cx from 'classnames';
+import {noop} from 'noop-esm';
 
-import {DraggableClickWrapper} from '../../../components/draggableClickWrapper';
+import {DraggableClickWrapper} from '../../../components/draggableClickWrapper/draggableClickWrapper';
 import * as Icon from '../../../components/icon';
 import {TabIndex} from '../../../uiKit/utils/enums';
-import {noop} from '../../../util/util';
 import {useApplicationContext} from '../../rootProvider';
 
 interface PanelHeaderProps {

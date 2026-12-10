@@ -21,7 +21,7 @@ import type {FunctionComponent} from 'react';
 
 import {SVGIcon, SVGIconProps} from './svgIcon';
 
-import {Theme} from '../../identity';
+import type {Theme} from '../../identity/theme/theme';
 
 export const CertificateExpiredIcon: FunctionComponent<SVGIconProps> = props => {
   return (

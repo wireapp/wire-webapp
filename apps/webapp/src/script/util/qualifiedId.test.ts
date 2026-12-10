@@ -18,6 +18,7 @@
  */
 
 import {matchQualifiedIds} from './qualifiedId';
+import {describe, expect, it} from 'vitest';
 
 describe('QualifiedId util', () => {
   describe('matchQualifiedIds', () => {

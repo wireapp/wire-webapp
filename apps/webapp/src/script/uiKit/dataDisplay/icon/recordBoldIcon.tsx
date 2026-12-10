@@ -21,7 +21,7 @@ import type {FunctionComponent} from 'react';
 
 import {SVGIcon, SVGIconProps} from './svgIcon';
 
-import {COLOR} from '../../identity';
+import {COLOR} from '../../identity/colors/colors';
 
 export const RecordBoldIcon: FunctionComponent<SVGIconProps> = ({color = COLOR.TEXT, ...props}) => {
   return (

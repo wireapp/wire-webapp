@@ -17,7 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
+import {vi} from 'vitest';
 import {asyncNoop, noop} from 'noop-esm';
 
 export interface CommitBundle {}
@@ -83,7 +83,7 @@ export enum HttpMethod {
 }
 
 export class CoreCrypto {
-  proteusInit = fn();
+  proteusInit = vi.fn();
   getPkiEnvironment = async (): Promise<PkiEnvironment | undefined> => {
     return undefined;
   };
@@ -91,18 +91,18 @@ export class CoreCrypto {
   findCredentials = async (): Promise<CredentialRef[]> => {
     return [];
   };
-  proteusNewPrekey = fn(() => {
+  proteusNewPrekey = vi.fn(() => {
     return Uint8Array.from([]);
   });
-  getRemoteFingerprint = fn();
-  getLocalFingerprint = fn();
-  proteusSessionExists = fn();
-  proteusSessionFromPrekey = fn();
-  proteusFingerprintRemote = fn();
-  proteusEncryptBatched = fn();
-  proteusSessionSave = fn();
-  proteusDecrypt = fn().mockResolvedValue(Uint8Array.from([]));
-  proteusSessionFromMessage = fn().mockResolvedValue(Uint8Array.from([]));
+  getRemoteFingerprint = vi.fn();
+  getLocalFingerprint = vi.fn();
+  proteusSessionExists = vi.fn();
+  proteusSessionFromPrekey = vi.fn();
+  proteusFingerprintRemote = vi.fn();
+  proteusEncryptBatched = vi.fn();
+  proteusSessionSave = vi.fn();
+  proteusDecrypt = vi.fn().mockResolvedValue(Uint8Array.from([]));
+  proteusSessionFromMessage = vi.fn().mockResolvedValue(Uint8Array.from([]));
 
   static deferredInit(): CoreCrypto {
     return new CoreCrypto();

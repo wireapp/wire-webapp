@@ -19,18 +19,16 @@
 
 import {useEffect, useState} from 'react';
 
+import {fromUnixTime, isToday, isYesterday, isThisYear} from 'date-fns';
+
 import {
   TIME_IN_MILLIS,
-  fromUnixTime,
   isYoungerThan1Hour,
-  isToday,
-  isYesterday,
   formatTimeShort,
   isYoungerThan7Days,
   fromNowLocale,
   formatLocale,
   formatDayMonth,
-  isThisYear,
   isYoungerThanMinute,
 } from '../util/timeUtil';
 

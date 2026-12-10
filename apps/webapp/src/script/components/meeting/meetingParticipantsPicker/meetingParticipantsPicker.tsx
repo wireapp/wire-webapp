@@ -17,9 +17,9 @@
  *
  */
 
-import {useId, type FunctionComponent} from 'react';
+import {type FunctionComponent, useId} from 'react';
 
-import {isNonEmptyString} from '@sindresorhus/is';
+import {isNonEmptyString, isUndefined} from '@sindresorhus/is';
 import {Button, Popover} from 'react-aria-components';
 
 import {formatParticipantsFieldLabel} from './formatParticipantsFieldLabel';
@@ -29,21 +29,26 @@ import {
   chevronIconStyles,
   controlStyles,
   dialogStyles,
+  emailErrorStyles,
+  inviteByEmailActionStyles,
   listContainerStyles,
   popoverOverlayStyles,
   popoverStyles,
   searchIconStyles,
   searchInputStyles,
+  triggerWrapperStyles,
   valueContainerStyles,
   wrapperStyles,
 } from './meetingParticipantsPicker.styles';
 import {isAllowedMeetingParticipant} from './participantPickerUtils';
+import {SelectedEmailInvitee} from './selectedEmailInvitee';
+import {useMeetingEmailInvitees} from './useMeetingEmailInvitees';
 import {useMeetingParticipantsPicker} from './useMeetingParticipantsPicker';
 
 import {useApplicationContext} from '../../../page/rootProvider';
 import type {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
 import type {ConversationState} from '../../../repositories/conversation/conversationState';
-import type {User} from '../../../repositories/entity/user';
+import type {User} from '../../../repositories/entity/user/user';
 import type {SearchRepository} from '../../../repositories/search/searchRepository';
 import type {TeamRepository} from '../../../repositories/team/teamRepository';
 import type {TeamState} from '../../../repositories/team/teamState';
@@ -51,13 +56,17 @@ import {ChevronDownIcon} from '../../../uiKit/dataDisplay/icon/chevronDownIcon';
 import {SearchIcon} from '../../../uiKit/dataDisplay/icon/searchIcon';
 import {InputLabel} from '../../../uiKit/inputs/inputLabel/inputLabel';
 import {getOverlayPortalContainer} from '../../../uiKit/utils/overlayPortal';
-import {UserSearchableList} from '../../userSearchableList';
+import {useMeetingsPremiumFeatureFlag} from '../../../util/useMeetingsPremiumFeatureFlag';
+import {isValidEmail} from '../../../util/validationUtil';
+import {UserSearchableList} from '../../userSearchableList/userSearchableList';
 
 export interface MeetingParticipantsPickerProps {
   id: string;
   dataUieName?: string;
   users: User[];
   selectedUsers: User[];
+  invitedEmails?: string[];
+  onInvitedEmailsChange?: (emails: string[]) => void;
   onSelectedUsersChange: (users: User[]) => void;
   filter: string;
   onFilterChange: (filter: string) => void;
@@ -72,7 +81,6 @@ export interface MeetingParticipantsPickerProps {
   disabled?: boolean;
   markInvalid?: boolean;
   required?: boolean;
-  noUnderline?: boolean;
   popoverPortalContainer?: HTMLElement;
 }
 
@@ -81,6 +89,8 @@ export const MeetingParticipantsPicker: FunctionComponent<MeetingParticipantsPic
   dataUieName,
   users,
   selectedUsers,
+  invitedEmails,
+  onInvitedEmailsChange,
   onSelectedUsersChange,
   filter,
   onFilterChange,
@@ -95,16 +105,21 @@ export const MeetingParticipantsPicker: FunctionComponent<MeetingParticipantsPic
   disabled = false,
   markInvalid = false,
   required = false,
-  noUnderline = false,
   popoverPortalContainer,
 }: MeetingParticipantsPickerProps) => {
   const {translate} = useApplicationContext();
+  const isEmailInvitesEnabled = useMeetingsPremiumFeatureFlag();
   const listboxId = useId();
+  const emailErrorId = useId();
   const portalContainer = popoverPortalContainer ?? getOverlayPortalContainer();
   const allowedUsers = users.filter(isAllowedMeetingParticipant);
 
   const fieldLabel = isNonEmptyString(label)
-    ? formatParticipantsFieldLabel(label, selectedUsers.length, translate)
+    ? formatParticipantsFieldLabel(
+        label,
+        selectedUsers.length + (isEmailInvitesEnabled ? (invitedEmails?.length ?? 0) : 0),
+        translate,
+      )
     : undefined;
   const searchPlaceholder = placeholder ?? translate('meetings.scheduleModal.participantsPlaceholder');
   const showPlaceholder = filter.length === 0;
@@ -129,6 +144,16 @@ export const MeetingParticipantsPicker: FunctionComponent<MeetingParticipantsPic
     onFilterChange,
     conversationRepository,
   });
+  const {emailError, clearEmailError, handleEmailKeyDown, selectEmail, removeEmail} = useMeetingEmailInvitees({
+    invitedEmails: isEmailInvitesEnabled ? invitedEmails : undefined,
+    onInvitedEmailsChange: isEmailInvitesEnabled ? onInvitedEmailsChange : undefined,
+    onFilterChange,
+    isOpen,
+    isEmailInvitesEnabled,
+  });
+  const selectedEmailItems = (isEmailInvitesEnabled ? (invitedEmails ?? []) : []).map(email => {
+    return <SelectedEmailInvitee key={email} email={email} onRemove={removeEmail} translate={translate} />;
+  });
 
   return (
     <div css={wrapperStyles} data-uie-name={dataUieName}>
@@ -138,54 +163,73 @@ export const MeetingParticipantsPicker: FunctionComponent<MeetingParticipantsPic
         </InputLabel>
       )}
 
-      <div
-        ref={triggerRef}
-        css={controlStyles({isDisabled: disabled, isOpen, markInvalid})}
-        data-uie-name={isNonEmptyString(dataUieName) ? `${dataUieName}-control` : undefined}
-        data-disabled={disabled || undefined}
-        aria-expanded={isOpen}
-        aria-haspopup="listbox"
-        aria-controls={isOpen ? listboxId : undefined}
-      >
-        <div css={valueContainerStyles}>
-          <SearchIcon aria-hidden="true" css={searchIconStyles} />
-          <input
-            id={id}
-            css={searchInputStyles}
-            type="text"
-            role="combobox"
-            aria-autocomplete="list"
-            aria-expanded={isOpen}
-            aria-controls={isOpen ? listboxId : undefined}
-            value={filter}
-            disabled={disabled}
-            placeholder={showPlaceholder ? searchPlaceholder : ''}
-            aria-label={isNonEmptyString(fieldLabel) ? undefined : searchPlaceholder}
-            data-uie-name={isNonEmptyString(dataUieName) ? `${dataUieName}-input` : undefined}
-            onChange={event => {
-              onFilterChange(event.target.value);
-              if (!isOpen) {
-                handleOpenChange(true);
-              }
-            }}
-            onFocus={() => {
-              if (!disabled && !isOpen) {
-                handleOpenChange(true);
-              }
-            }}
-          />
-        </div>
-        <Button
-          css={chevronButtonStyles}
-          isDisabled={disabled}
-          aria-label={fieldLabel ?? searchPlaceholder}
-          data-uie-name={isNonEmptyString(dataUieName) ? `${dataUieName}-toggle` : undefined}
-          onPress={() => {
-            return handleOpenChange(!isOpen);
-          }}
+      <div ref={triggerRef} css={triggerWrapperStyles}>
+        <div
+          css={controlStyles({
+            isDisabled: disabled,
+            isOpen,
+            markInvalid: markInvalid || (isEmailInvitesEnabled && emailError.isJust),
+          })}
+          data-uie-name={isNonEmptyString(dataUieName) ? `${dataUieName}-control` : undefined}
+          data-disabled={disabled || undefined}
+          aria-expanded={isOpen}
+          aria-haspopup="listbox"
+          aria-controls={isOpen ? listboxId : undefined}
         >
-          <ChevronDownIcon aria-hidden="true" width={16} height={16} css={chevronIconStyles(isOpen)} />
-        </Button>
+          <div css={valueContainerStyles}>
+            <SearchIcon aria-hidden="true" css={searchIconStyles} />
+            <input
+              id={id}
+              css={searchInputStyles}
+              type="text"
+              autoComplete="off"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={isOpen}
+              aria-controls={isOpen ? listboxId : undefined}
+              aria-invalid={isEmailInvitesEnabled && emailError.isJust}
+              aria-describedby={isEmailInvitesEnabled && emailError.isJust ? emailErrorId : undefined}
+              value={filter}
+              disabled={disabled}
+              placeholder={showPlaceholder ? searchPlaceholder : ''}
+              aria-label={isNonEmptyString(fieldLabel) ? undefined : searchPlaceholder}
+              data-uie-name={isNonEmptyString(dataUieName) ? `${dataUieName}-input` : undefined}
+              onChange={event => {
+                onFilterChange(event.target.value);
+                clearEmailError();
+                if (!isOpen) {
+                  handleOpenChange(true);
+                }
+              }}
+              onKeyDown={handleEmailKeyDown}
+              onFocus={() => {
+                if (!disabled && !isOpen) {
+                  handleOpenChange(true);
+                }
+              }}
+            />
+          </div>
+          <Button
+            css={chevronButtonStyles}
+            isDisabled={disabled}
+            aria-label={fieldLabel ?? searchPlaceholder}
+            data-uie-name={isNonEmptyString(dataUieName) ? `${dataUieName}-toggle` : undefined}
+            onPress={() => {
+              return handleOpenChange(!isOpen);
+            }}
+          >
+            <ChevronDownIcon aria-hidden="true" width={16} height={16} css={chevronIconStyles(isOpen)} />
+          </Button>
+        </div>
+        {isEmailInvitesEnabled && emailError.isJust && (
+          <div id={emailErrorId} role="alert" css={emailErrorStyles}>
+            {translate(
+              emailError.value === 'invalid'
+                ? 'meetings.scheduleModal.emailInvalid'
+                : 'meetings.scheduleModal.emailDuplicate',
+            )}
+          </div>
+        )}
       </div>
 
       <Popover
@@ -212,20 +256,35 @@ export const MeetingParticipantsPicker: FunctionComponent<MeetingParticipantsPic
             role="listbox"
             aria-multiselectable="true"
           >
+            {isEmailInvitesEnabled && !isUndefined(onInvitedEmailsChange) && isValidEmail(filter.trim()) && (
+              <button
+                type="button"
+                css={inviteByEmailActionStyles}
+                data-uie-name="invite-by-email"
+                onClick={() => {
+                  return selectEmail(filter);
+                }}
+              >
+                {translate('meetings.scheduleModal.inviteByEmail')}
+              </button>
+            )}
             <UserSearchableList
               selfUser={selfUser}
               users={allowedUsers}
               filter={filter}
               selected={selectedUsers}
+              selectedExtraItems={selectedEmailItems}
               isSelectable
               onUpdateSelectedUsers={handleSelectedUsersChange}
               searchRepository={searchRepository}
+              isAllowedRemoteUser={isAllowedMeetingParticipant}
               teamRepository={teamRepository}
               conversationRepository={conversationRepository}
               conversationState={conversationState}
               teamState={teamState}
-              noUnderline={noUnderline}
-              allowRemoteSearch
+              allowRemoteSearch={
+                !isEmailInvitesEnabled || isUndefined(onInvitedEmailsChange) || !isValidEmail(filter.trim())
+              }
               filterRemoteTeamUsers
               showAllProvidedUsers
               hideEmptyState={matchingConversations.length > 0}
@@ -241,7 +300,6 @@ export const MeetingParticipantsPicker: FunctionComponent<MeetingParticipantsPic
               onSelectConversation={handleSelectConversation}
               isOpen={isConversationsOpen}
               onOpenChange={setIsConversationsOpen}
-              noUnderline={noUnderline}
               dataUieName={isNonEmptyString(dataUieName) ? `${dataUieName}-conversation-dropdown` : undefined}
             />
           </div>

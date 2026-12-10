@@ -22,7 +22,8 @@ import {getVideoFilePath, getAudioFilePath, getTextFilePath, isAssetDownloaded} 
 import {getImageFilePath, getLocalQRCodeValue} from '../../utils/sendImage.util';
 import {createGroup} from '../../utils/userActions';
 
-import {test, expect, withLogin} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test, withLogin} from '../../test.fixtures';
 
 const conversationName = 'Critical Group';
 const messageText = 'Hello, this is a test message!';

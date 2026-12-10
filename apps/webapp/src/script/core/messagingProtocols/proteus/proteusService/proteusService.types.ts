@@ -22,7 +22,11 @@ import {NewConversation} from '../../../../apiClient/conversation/newConversatio
 import {QualifiedUserClients} from '../../../../apiClient/conversation/qualifiedUserClients';
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
 import {QualifiedId} from '../../../../apiClient/user/qualifiedId';
-import {AddUsersParams, MessageSendingOptions, SendCommonParams} from '../../../conversation';
+import type {
+  AddUsersParams,
+  MessageSendingOptions,
+  SendCommonParams,
+} from '../../../conversation/conversationService/conversationService.types';
 
 export interface NewClient {
   clientId: string;

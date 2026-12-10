@@ -21,7 +21,7 @@ import {task, type Task} from 'true-myth';
 
 import {meetNowSubmitResults, type MeetNowFormState, type MeetNowSubmitResult} from './meetNowTypes';
 
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {mapMeetNowFormToMeetingCommand} from '../mapMeetNowFormToMeetingCommand';
 import type {MeetingPrepSession} from '../meetingPrep/useMeetingPrepModal';
 import {meetingSubmitErrors, type MeetingSubmitErrors} from '../meetingSubmitErrors';
@@ -80,6 +80,8 @@ export const submitMeetNow = async ({
       users: formState.selectedUsers,
       translate,
     });
+
+    return meetNowSubmitResults.setupFailed;
   }
 
   openMeetingPrep({
@@ -89,5 +91,5 @@ export const submitMeetNow = async ({
     qualifiedConversationId: submitResult.value.qualifiedConversation,
   });
 
-  return meetNowSubmitResults.prepOpened;
+  return meetNowSubmitResults.joined;
 };

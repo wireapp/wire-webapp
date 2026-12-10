@@ -30,9 +30,9 @@ import {useMessageActionsState} from './messageActions/messageActions.state';
 import {MessageReactionsList} from './messageActions/messageReactions/messageReactionsList';
 import {MessageHeader} from './messageHeader';
 import {Quote} from './messageQuote';
-import {CompleteFailureToSendWarning, PartialFailureToSendWarning} from './warnings';
+import {CompleteFailureToSendWarning} from './warnings/completeFailureToSend/completeFailureToSend';
+import {PartialFailureToSendWarning} from './warnings/partialFailureToSend/partialFailureToSend';
 
-import {MessageActions} from '..';
 import {QualifiedId} from '../../../../apiClient/user/qualifiedId';
 import {useClickOutside} from '../../../../hooks/useClickOutside';
 import {createRelativeTimestampFormatter, useRelativeTimestamp} from '../../../../hooks/useRelativeTimestamp';
@@ -43,15 +43,16 @@ import {Conversation} from '../../../../repositories/entity/conversation';
 import {CompositeMessage} from '../../../../repositories/entity/message/compositeMessage';
 import {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
 import type {FileAsset as FileAssetType} from '../../../../repositories/entity/message/fileAsset';
-import type {User} from '../../../../repositories/entity/user';
+import type {User} from '../../../../repositories/entity/user/user';
 import {ContextMenuEntry} from '../../../../ui/contextMenu';
 import {OutlineCheck} from '../../../../uiKit/dataDisplay/icon/outlineCheck';
 import {useKoSubscribableChildren} from '../../../../util/componentUtil';
 import {getMessageAriaLabel} from '../../../../util/conversationMessages';
 import {FileFullscreenModalSourceConversationProvider} from '../../../fileFullscreenModal/fileFullscreenModalSourceConversationContext';
 import {EphemeralTimer} from '../ephemeralTimer';
+import type {MessageActions} from '../message';
 import {MessageTime} from '../messageTime';
-import {ReadIndicator} from '../readIndicator';
+import {ReadIndicator} from '../readIndicator/readIndicator';
 import {useMessageFocusedTabIndex} from '../util';
 
 export interface ContentMessageProps extends Omit<MessageActions, 'onClickResetSession'> {

@@ -18,6 +18,7 @@
  */
 
 import {formatDate} from './timeUtil';
+import {describe, expect, it} from 'vitest';
 
 describe('TimeUtil', () => {
   it('formats the time correctly', () => {

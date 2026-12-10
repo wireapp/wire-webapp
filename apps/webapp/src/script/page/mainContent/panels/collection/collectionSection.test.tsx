@@ -19,6 +19,8 @@
 
 import {fireEvent, render} from '@testing-library/react';
 
+import {describe, expect, it, type Mock, vi} from 'vitest';
+
 import {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
 import {
   createRootContextValueForTest,
@@ -42,7 +44,7 @@ type GetDefaultPropsResult = {
   label: string;
   limit: number;
   messages: ContentMessage[];
-  onSelect: jest.Mock<any, any, any>;
+  onSelect: Mock;
   uieName: string;
 };
 const getDefaultProps = (limit: number): GetDefaultPropsResult => {
@@ -50,7 +52,7 @@ const getDefaultProps = (limit: number): GetDefaultPropsResult => {
     label: 'cool collection',
     limit,
     messages,
-    onSelect: jest.fn(),
+    onSelect: vi.fn(),
     uieName: 'cool-collection',
   };
 };

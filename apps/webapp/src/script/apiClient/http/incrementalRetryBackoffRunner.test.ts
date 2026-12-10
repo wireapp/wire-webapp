@@ -17,8 +17,7 @@
  *
  */
 
-import {clearAllMocks, fn} from '@vitest/spy';
-import type {Mock} from '@vitest/spy';
+import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {Maybe} from 'true-myth';
 
@@ -38,7 +37,7 @@ type IncrementalRetryBackoffRunnerDependenciesForTest = {
 };
 
 function createIncrementalRetryBackoffRunnerDependenciesForTest(): IncrementalRetryBackoffRunnerDependenciesForTest {
-  const waitForDurationInMilliseconds = fn<WaitForDurationFunction>().mockResolvedValue(undefined);
+  const waitForDurationInMilliseconds = vi.fn<WaitForDurationFunction>().mockResolvedValue(undefined);
 
   return {
     abortableWait: {
@@ -50,7 +49,7 @@ function createIncrementalRetryBackoffRunnerDependenciesForTest(): IncrementalRe
 
 describe('IncrementalRetryBackoffRunner', () => {
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('returns immediately when the first request attempt succeeds', async () => {
@@ -64,7 +63,7 @@ describe('IncrementalRetryBackoffRunner', () => {
       incrementalRetryBackoffPolicy,
     });
     let incrementalRetryBackoffState = incrementalRetryBackoffPolicy.createInitialIncrementalRetryBackoffState();
-    const runRequestAttempt = fn(async () => {
+    const runRequestAttempt = vi.fn(async () => {
       return 'response';
     });
 
@@ -104,7 +103,8 @@ describe('IncrementalRetryBackoffRunner', () => {
       incrementalRetryBackoffPolicy,
     });
     let incrementalRetryBackoffState = incrementalRetryBackoffPolicy.createInitialIncrementalRetryBackoffState();
-    const runRequestAttempt = fn<() => Promise<string>>()
+    const runRequestAttempt = vi
+      .fn<() => Promise<string>>()
       .mockRejectedValueOnce({statusCode: 500})
       .mockResolvedValueOnce('response');
 
@@ -144,7 +144,8 @@ describe('IncrementalRetryBackoffRunner', () => {
       incrementalRetryBackoffPolicy,
     });
     let incrementalRetryBackoffState = incrementalRetryBackoffPolicy.createInitialIncrementalRetryBackoffState();
-    const runRequestAttempt = fn<() => Promise<string>>()
+    const runRequestAttempt = vi
+      .fn<() => Promise<string>>()
       .mockRejectedValueOnce({statusCode: 500})
       .mockRejectedValueOnce({statusCode: 500})
       .mockResolvedValueOnce('response');
@@ -190,7 +191,7 @@ describe('IncrementalRetryBackoffRunner', () => {
     });
     let incrementalRetryBackoffState = incrementalRetryBackoffPolicy.createInitialIncrementalRetryBackoffState();
     const nonRetryableError = {statusCode};
-    const runRequestAttempt = fn<() => Promise<string>>().mockRejectedValue(nonRetryableError);
+    const runRequestAttempt = vi.fn<() => Promise<string>>().mockRejectedValue(nonRetryableError);
 
     await expect(
       incrementalRetryBackoffRunner.runWithIncrementalRetryBackoff({
@@ -218,7 +219,7 @@ describe('IncrementalRetryBackoffRunner', () => {
   });
 
   it('retries immediately when the retry backoff is reset while waiting', async () => {
-    const waitForDurationInMilliseconds = fn<WaitForDurationFunction>();
+    const waitForDurationInMilliseconds = vi.fn<WaitForDurationFunction>();
     const incrementalRetryBackoffPolicy = createIncrementalRetryBackoffPolicy();
     const incrementalRetryBackoffRunner = createIncrementalRetryBackoffRunner({
       abortableWait: {
@@ -232,7 +233,8 @@ describe('IncrementalRetryBackoffRunner', () => {
     let incrementalRetryBackoffState = incrementalRetryBackoffPolicy.createInitialIncrementalRetryBackoffState();
     let retryBackoffResetCount = 0;
     const resetAbortController = new AbortController();
-    const runRequestAttempt = fn<() => Promise<string>>()
+    const runRequestAttempt = vi
+      .fn<() => Promise<string>>()
       .mockRejectedValueOnce({statusCode: 500})
       .mockResolvedValueOnce('response');
 
@@ -268,7 +270,7 @@ describe('IncrementalRetryBackoffRunner', () => {
   });
 
   it('rethrows the wait error when the request is aborted while waiting', async () => {
-    const waitForDurationInMilliseconds = fn<WaitForDurationFunction>();
+    const waitForDurationInMilliseconds = vi.fn<WaitForDurationFunction>();
     const incrementalRetryBackoffPolicy = createIncrementalRetryBackoffPolicy();
     const incrementalRetryBackoffRunner = createIncrementalRetryBackoffRunner({
       abortableWait: {
@@ -281,7 +283,7 @@ describe('IncrementalRetryBackoffRunner', () => {
     });
     let incrementalRetryBackoffState = incrementalRetryBackoffPolicy.createInitialIncrementalRetryBackoffState();
     const requestAbortController = new AbortController();
-    const runRequestAttempt = fn<() => Promise<string>>().mockRejectedValueOnce({statusCode: 500});
+    const runRequestAttempt = vi.fn<() => Promise<string>>().mockRejectedValueOnce({statusCode: 500});
 
     waitForDurationInMilliseconds.mockImplementationOnce(async (_durationInMilliseconds, abortSignal) => {
       requestAbortController.abort();

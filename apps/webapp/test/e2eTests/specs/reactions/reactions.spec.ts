@@ -20,7 +20,8 @@
 import {Page} from 'playwright/test';
 import {getRequiredUserId, User} from '../../data/user';
 import {PageManager} from '../../pageManager';
-import {test, expect, withLogin} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test, withLogin} from '../../test.fixtures';
 import {getAudioFilePath, getTextFilePath, getVideoFilePath, shareAssetHelper} from '../../utils/asset.util';
 import {getImageFilePath} from '../../utils/sendImage.util';
 import {connectWithUser} from '../../utils/userActions';

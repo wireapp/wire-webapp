@@ -20,14 +20,15 @@
 import {useState, useEffect, useRef} from 'react';
 import type {FunctionComponent, RefObject} from 'react';
 
+import {SkinTones} from 'emoji-picker-react';
 import {createPortal} from 'react-dom';
 
-import {EmojiPickerAdapter, SkinTones} from './emojiPickerAdapter';
+import {EmojiPickerAdapter} from './emojiPickerAdapter';
 import type {EmojiPickerSelection} from './emojiPickerAdapter';
 
 import {useClickOutside} from '../../hooks/useClickOutside';
 import {isEnterKey, isEscapeKey} from '../../util/keyboardUtil';
-import type {Translate} from '../../util/localizerUtil';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 import {IgnoreOutsideClickWrapper} from '../inputBar/util/clickHandlers';
 
 interface EmojiPickerProperties {

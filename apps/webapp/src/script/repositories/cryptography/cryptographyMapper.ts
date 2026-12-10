@@ -48,6 +48,7 @@ import {
   InCallEmoji,
   InCallHandRaise,
   ButtonAction,
+  IMultipart as MultiPartContent,
 } from '@wireapp/protocol-messaging';
 
 import {PROTO_MESSAGE_TYPE} from './protoMessageType';
@@ -58,12 +59,12 @@ import {
   CONVERSATION_EVENT,
 } from '../../apiClient/event/conversationEvent';
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
-import {GenericMessageType} from '../../core/conversation';
-import {MultiPartContent} from '../../core/conversation/content';
+import {GenericMessageType} from '../../core/conversation/genericMessageType';
 import {CryptographyError} from '../../error/cryptographyError';
+import type {Logger} from '../../logger/logger';
 import {StatusType} from '../../message/statusType';
 import {Core} from '../../service/coreSingleton';
-import {getLogger, Logger} from '../../util/logger';
+import {getLogger} from '../../util/logger';
 import {TIME_IN_MILLIS} from '../../util/timeUtil';
 import {toError} from '../../util/toError';
 import {base64ToArray, arrayToBase64} from '../../util/util';
@@ -71,7 +72,7 @@ import {AssetTransferState} from '../assets/assetTransferState';
 import {parseSerializedCallingMessage} from '../calling/callingMessage.schema';
 import {CALL_MESSAGE_TYPE} from '../calling/enum/callMessageType';
 import {ConversationEphemeralHandler} from '../conversation/conversationEphemeralHandler';
-import type {MessageAddEvent} from '../conversation/eventBuilder';
+import type {MessageAddEvent} from '../conversation/eventBuilder/eventBuilder';
 import type {CallingEvent} from '../event/callingEvent';
 import {ClientEvent} from '../event/client';
 

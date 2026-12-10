@@ -18,14 +18,7 @@
  */
 
 import {createFireAndForgetInvoker, type FireAndForgetInvoker} from '@enormora/fire-and-forget';
-
-declare const jest: {
-  advanceTimersByTime: (time: number) => void;
-  requireActual: <T>(moduleName: string) => T;
-};
-
-declare const afterEach: (callback: () => Promise<void>) => void;
-declare const expect: (actualValue: unknown) => {toEqual: (expectedValue: unknown) => void};
+import {afterEach, expect} from 'vitest';
 
 type ExecutingInvokerWithReportedErrors = {
   readonly invoker: FireAndForgetInvoker;
@@ -102,11 +95,3 @@ export function createExecutingFireAndForgetInvokerForTest(): FireAndForgetInvok
 
   return executingInvoker;
 }
-
-export const advanceJestTimersWithPromise = async (time: number): Promise<void> => {
-  jest.advanceTimersByTime(time);
-  const timers = jest.requireActual<{setImmediate: (callback: () => void) => void}>('timers');
-  return new Promise<void>(resolve => {
-    timers.setImmediate(resolve);
-  });
-};

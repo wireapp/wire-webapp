@@ -22,8 +22,8 @@ import ko from 'knockout';
 import {Message} from './message';
 
 import {SuperType} from '../../../message/superType';
-import {type Translate} from '../../../util/localizerUtil';
-import {ReactionMap} from '../../storage';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
+import type {ReactionMap} from '../../storage/record/eventRecord';
 
 const pingAnimationDurationInMilliseconds = 2000;
 

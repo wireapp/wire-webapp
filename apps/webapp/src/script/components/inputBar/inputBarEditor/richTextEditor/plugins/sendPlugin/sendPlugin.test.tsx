@@ -16,6 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import {RichTextPlugin} from '@lexical/react/LexicalRichTextPlugin';
 import {ContentEditable} from '@lexical/react/LexicalContentEditable';
 import {LexicalComposer} from '@lexical/react/LexicalComposer';
@@ -38,7 +39,7 @@ type EditorCapturePluginProps = {
 
 type SendPluginTestFixture = {
   readonly editor: LexicalEditor;
-  readonly onSend: jest.Mock<void, []>;
+  readonly onSend: Mock<(...mockArguments: []) => void>;
 };
 
 type SendPluginTestFunction = () => void;
@@ -96,7 +97,7 @@ function withDefaultFeatureConfiguration(testFunction: SendPluginTestFunction): 
 }
 
 function renderSendPlugin(): Result<SendPluginTestFixture, Error> {
-  const onSend = jest.fn<void, []>();
+  const onSend = vi.fn<(...mockArguments: []) => void>();
   let capturedEditor: Maybe<LexicalEditor> = Maybe.nothing();
 
   function captureEditor(editor: LexicalEditor): void {

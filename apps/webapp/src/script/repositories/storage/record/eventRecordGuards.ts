@@ -21,7 +21,7 @@ import {isTruthy} from '@sindresorhus/is';
 
 import {EventRecord} from './eventRecord';
 
-import {MessageAddEvent, MultipartMessageAddEvent} from '../../conversation/eventBuilder';
+import type {MessageAddEvent, MultipartMessageAddEvent} from '../../conversation/eventBuilder/eventBuilder';
 import {ClientEvent} from '../../event/client';
 
 /**

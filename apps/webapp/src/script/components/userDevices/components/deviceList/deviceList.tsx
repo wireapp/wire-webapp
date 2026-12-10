@@ -22,12 +22,12 @@ import type {FunctionComponent} from 'react';
 import cx from 'classnames';
 
 import {Config} from '../../../../config';
-import {WireIdentity} from '../../../../e2eIdentity';
+import type {WireIdentity} from '../../../../e2eIdentity/e2eIdentityVerification';
 import {useApplicationContext} from '../../../../page/rootProvider';
 import type {ClientEntity} from '../../../../repositories/client/clientEntity';
-import type {User} from '../../../../repositories/entity/user';
+import type {User} from '../../../../repositories/entity/user/user';
 import {useKoSubscribableChildren} from '../../../../util/componentUtil';
-import {DeviceCard} from '../deviceCard';
+import {DeviceCard} from '../deviceCard/deviceCard';
 
 interface DeviceListProps {
   clickOnDevice: (client: ClientEntity) => void;

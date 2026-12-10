@@ -17,7 +17,7 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {
   maintenanceLineKeyFromTag,
@@ -26,6 +26,7 @@ import {
   validateMaintenanceWireBuildsBranch,
   validateMaintenanceWireBuildsMetadata,
 } from './maintenanceRelease';
+import {describe, expect, it} from 'vitest';
 
 const maintenanceTag = 'v1.1.0-airgap-a-maintenance.1';
 const distributionArtifactName = `maintenance-distribution-${maintenanceTag}-2`;
@@ -55,7 +56,7 @@ describe('maintenance release decisions', () => {
     branchName => {
       const actualCustomerBranch = validateMaintenanceWireBuildsBranch(branchName);
 
-      assert(actualCustomerBranch.isOk);
+      nodeAssert(actualCustomerBranch.isOk);
       expect(actualCustomerBranch.value).toBe(branchName);
     },
   );
@@ -64,8 +65,8 @@ describe('maintenance release decisions', () => {
     const actualMainBranch = validateMaintenanceWireBuildsBranch('main');
     const actualDevelopmentBranch = validateMaintenanceWireBuildsBranch('dev');
 
-    assert(actualMainBranch.isErr);
-    assert(actualDevelopmentBranch.isErr);
+    nodeAssert(actualMainBranch.isErr);
+    nodeAssert(actualDevelopmentBranch.isErr);
   });
 
   it('accepts compatible legacy S3 WebApp metadata without modifying the build definition', () => {
@@ -84,7 +85,7 @@ describe('maintenance release decisions', () => {
     const expectedBuildJson = structuredClone(legacyBuildJson);
     const actualValidation = validateMaintenanceWireBuildsMetadata(legacyBuildJson);
 
-    assert(actualValidation.isOk);
+    nodeAssert(actualValidation.isOk);
     expect(legacyBuildJson).toEqual(expectedBuildJson);
   });
 
@@ -104,7 +105,7 @@ describe('maintenance release decisions', () => {
     const expectedBuildJson = structuredClone(ociBuildJson);
     const actualValidation = validateMaintenanceWireBuildsMetadata(ociBuildJson);
 
-    assert(actualValidation.isErr);
+    nodeAssert(actualValidation.isErr);
     expect(actualValidation.error.message).toContain('must use the legacy S3 Helm repository');
     expect(ociBuildJson).toEqual(expectedBuildJson);
   });
@@ -122,7 +123,7 @@ describe('maintenance release decisions', () => {
     };
     const actualValidation = validateMaintenanceWireBuildsMetadata(digestBuildJson);
 
-    assert(actualValidation.isErr);
+    nodeAssert(actualValidation.isErr);
     expect(actualValidation.error.message).toContain('digest metadata cannot be replaced');
   });
 
@@ -136,7 +137,7 @@ describe('maintenance release decisions', () => {
     const expectedBuildJson = structuredClone(invalidVersionBuildJson);
     const actualValidation = validateMaintenanceWireBuildsMetadata(invalidVersionBuildJson);
 
-    assert(actualValidation.isErr);
+    nodeAssert(actualValidation.isErr);
     expect(actualValidation.error.message).toContain('must be a SemVer version');
     expect(invalidVersionBuildJson).toEqual(expectedBuildJson);
   });
@@ -147,21 +148,21 @@ describe('maintenance release decisions', () => {
       helmCharts: {backend: {repo: 'https://charts.example.invalid/backend', version: '3.2.1'}},
     });
 
-    assert(actualValidation.isErr);
+    nodeAssert(actualValidation.isErr);
     expect(actualValidation.error.message).toContain('must contain a WebApp Helm chart entry');
   });
 
   it('extracts the existing maintenance line key from an immutable tag', () => {
     const actualLineKey = maintenanceLineKeyFromTag(maintenanceTag);
 
-    assert(actualLineKey.isOk);
+    nodeAssert(actualLineKey.isOk);
     expect(actualLineKey.value).toBe('v1.1.0-airgap-a');
   });
 
   it('accepts a distribution artifact name scoped to the tag and workflow attempt', () => {
     const actualArtifactName = validateMaintenanceDistributionArtifactName(distributionArtifactName, maintenanceTag);
 
-    assert(actualArtifactName.isOk);
+    nodeAssert(actualArtifactName.isOk);
     expect(actualArtifactName.value).toBe(distributionArtifactName);
   });
 
@@ -175,8 +176,8 @@ describe('maintenance release decisions', () => {
       maintenanceTag,
     );
 
-    assert(actualDifferentTag.isErr);
-    assert(actualMissingAttempt.isErr);
+    nodeAssert(actualDifferentTag.isErr);
+    nodeAssert(actualMissingAttempt.isErr);
   });
 
   it('validates a recovered distribution artifact against its immutable tag and checksums', () => {
@@ -191,7 +192,7 @@ describe('maintenance release decisions', () => {
       expectedDockerContextArchiveChecksum: dockerContextArchiveChecksum,
     });
 
-    assert(actualManifest.isOk);
+    nodeAssert(actualManifest.isOk);
     expect(actualManifest.value.maintenanceLineKey).toBe('v1.1.0-airgap-a');
   });
 
@@ -226,7 +227,7 @@ describe('maintenance release decisions', () => {
       expectedDockerContextArchiveChecksum: dockerContextArchiveChecksum,
     });
 
-    assert(actualManifest.isErr);
+    nodeAssert(actualManifest.isErr);
   });
 
   it('rejects a non-numeric source workflow run ID even when manifest and request match', () => {
@@ -245,6 +246,6 @@ describe('maintenance release decisions', () => {
       expectedDockerContextArchiveChecksum: dockerContextArchiveChecksum,
     });
 
-    assert(actualManifest.isErr);
+    nodeAssert(actualManifest.isErr);
   });
 });

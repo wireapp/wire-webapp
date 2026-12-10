@@ -23,18 +23,17 @@ import {AssetUploadData, PostAssetsResponseSchema} from './assetApi.schema';
 import {AssetRetentionPolicy} from './assetRetentionPolicy';
 import {isValidToken, isValidUUID} from './assetUtil';
 
-import {getLogger, type Logger} from '../../logger/getLogger';
-import {
-  BackendError,
-  handleProgressEvent,
-  HttpClient,
-  ProgressCallback,
-  RequestCancelable,
-  SyntheticErrorLabel,
-} from '../http/';
+import {getLogger} from '../../logger/getLogger';
+import type {Logger} from '../../logger/logger';
+import {BackendError} from '../http/backendError';
+import {SyntheticErrorLabel} from '../http/backendErrorLabel';
+import {HttpClient} from '../http/httpClient';
+import type {RequestCancelable} from '../http/requestCancelable';
+import {handleProgressEvent, type ProgressCallback} from '../http/requestProgressHandler';
 import type {BufferPlatform} from '../platform';
 import {unsafeAlphanumeric} from '../shims/node/random';
-import {QualifiedId, RequestCancellationError} from '../user';
+import type {QualifiedId} from '../user/qualifiedId';
+import {RequestCancellationError} from '../user/userError';
 
 export interface CipherOptions {
   /** Set a custom algorithm for encryption */
@@ -82,7 +81,7 @@ export class AssetAPI {
 
   constructor(
     private readonly client: HttpClient,
-    private readonly buffer: Pick<BufferPlatform, 'base64MD5FromBuffer' | 'concatToBuffer'>,
+    private readonly buffer: Pick<BufferPlatform, 'concatToBuffer'>,
   ) {
     this.logger = getLogger('@wireapp/api-client/AssetAPI');
   }
@@ -174,7 +173,6 @@ export class AssetAPI {
       `--${BOUNDARY}\r\n` +
       'Content-Type: application/octet-stream\r\n' +
       `Content-length: ${asset.length}\r\n` +
-      `Content-MD5: ${this.buffer.base64MD5FromBuffer(asset.buffer as ArrayBuffer)}\r\n` +
       '\r\n';
 
     const footer = `\r\n--${BOUNDARY}--\r\n`;

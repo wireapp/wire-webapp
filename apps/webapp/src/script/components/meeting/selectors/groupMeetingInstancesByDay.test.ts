@@ -21,6 +21,7 @@ import type {MeetingInstance} from '../types/meetingInstance';
 import type {MeetingSeries} from '../types/meetingSeries';
 
 import {groupMeetingInstancesByDay} from './groupMeetingInstancesByDay';
+import {describe, expect, it} from 'vitest';
 
 const createMeetingSeries = (title: string): MeetingSeries => {
   return {
@@ -33,7 +34,10 @@ const createMeetingSeries = (title: string): MeetingSeries => {
     qualified_id: {id: title, domain: 'example.com'},
     qualified_creator: {id: 'creator-id', domain: 'example.com'},
     title,
+    type: 'scheduled',
     tzid: 'Europe/Berlin',
+    has_password: false,
+    invited_emails: [],
   };
 };
 

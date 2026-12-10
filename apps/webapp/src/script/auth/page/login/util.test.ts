@@ -22,18 +22,34 @@ import {ClientType} from '../../../apiClient/client/clientType';
 import {BackendError} from '../../../apiClient/http/backendError';
 import {BackendErrorLabel, SyntheticErrorLabel} from '../../../apiClient/http/backendErrorLabel';
 import {StatusCodes} from 'http-status-codes';
-import {Dispatch} from 'redux';
+import type {Dispatch, UnknownAction} from 'redux';
 
-import {APIClient} from '../../../service/apiClientSingleton';
-import {createExecutingFireAndForgetInvokerForTest} from '../../../page/testSupport/rootContextTestSupport';
-import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {actionRoot as ROOT_ACTIONS} from '../../module/action';
 import {ROUTE} from '../../route';
 
 import {buildDomainRedirectUrl, handleEnterpriseLogin, handleSSOBackendError, requiresPasswordModal} from './util';
 
+import type {APIClient} from '../../../service/apiClientSingleton';
+
 describe('Login util', () => {
+  let originalUrl = window.location.href;
+  let originalHistoryState: unknown = window.history.state;
+
+  beforeEach(() => {
+    originalUrl = window.location.href;
+    originalHistoryState = window.history.state;
+  });
+
+  afterEach(() => {
+    try {
+      window.history.replaceState(originalHistoryState, '', originalUrl);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   describe('requiresPasswordModal', () => {
     it('returns true if modal is closed and conversation has password', () => {
       expect(requiresPasswordModal(false, true, null)).toBe(true);
@@ -77,27 +93,25 @@ describe('Login util', () => {
 
   describe('handleSSOBackendError', () => {
     it.each([false, true])('preserves the request at the device limit (OAuth: %s)', isOAuth => {
-      const originalUrl = window.location.href;
       const query = '?client_id=test-client&scope=read%3Aself&state=encoded%2Bstate&code_challenge=challenge';
       window.history.replaceState({}, '', `#/sso${isOAuth ? query : ''}`);
-      const navigate = jest.fn();
-      const resetAuthError = jest.fn();
-      const setSsoError = jest.fn();
+      const navigate = vi.fn<(route: string) => void>();
+      const resetAuthError = vi.fn<() => void>();
+      const setSsoError = vi.fn<(error: BackendError) => void>();
 
       const error = new BackendError('Too many clients', BackendErrorLabel.TOO_MANY_CLIENTS, StatusCodes.NOT_FOUND);
 
       handleSSOBackendError(error, {navigate, resetAuthError, setSsoError});
 
       expect(resetAuthError).toHaveBeenCalledTimes(1);
-      window.history.replaceState({}, '', originalUrl);
       expect(navigate).toHaveBeenCalledWith(`${ROUTE.CLIENTS}${isOAuth ? query : ''}`);
       expect(setSsoError).not.toHaveBeenCalled();
     });
 
     it('sets SSO error for custom backend not found', () => {
-      const navigate = jest.fn();
-      const resetAuthError = jest.fn();
-      const setSsoError = jest.fn();
+      const navigate = vi.fn<(route: string) => void>();
+      const resetAuthError = vi.fn<() => void>();
+      const setSsoError = vi.fn<(error: BackendError) => void>();
 
       const error = new BackendError(
         'Custom backend not found',
@@ -113,9 +127,9 @@ describe('Login util', () => {
     });
 
     it('does not set error or navigate for ignored errors', () => {
-      const navigate = jest.fn();
-      const resetAuthError = jest.fn();
-      const setSsoError = jest.fn();
+      const navigate = vi.fn<(route: string) => void>();
+      const resetAuthError = vi.fn<() => void>();
+      const setSsoError = vi.fn<(error: BackendError) => void>();
 
       const error = new BackendError('User cancelled', SyntheticErrorLabel.SSO_USER_CANCELLED_ERROR, StatusCodes.OK);
 
@@ -127,10 +141,10 @@ describe('Login util', () => {
     });
 
     it('sets SSO error and logs unknown errors', () => {
-      const navigate = jest.fn();
-      const resetAuthError = jest.fn();
-      const setSsoError = jest.fn();
-      jest.spyOn(console, 'warn').mockReturnValue(undefined);
+      const navigate = vi.fn<(route: string) => void>();
+      const resetAuthError = vi.fn<() => void>();
+      const setSsoError = vi.fn<(error: BackendError) => void>();
+      vi.spyOn(console, 'warn').mockReturnValue(undefined);
 
       const error = new BackendError('Unknown backend issue', BackendErrorLabel.SSO_FORBIDDEN, StatusCodes.FORBIDDEN);
 
@@ -144,33 +158,39 @@ describe('Login util', () => {
   });
 
   describe('handleEnterpriseLogin', () => {
-    const originalUrl = window.location.href;
-    afterEach(() => {
-      window.history.replaceState({}, '', originalUrl);
-    });
     const email = 'someone@example.com';
     const password = 'secret-password';
 
     let dispatch: Dispatch;
-    let dispatchSpy: jest.Mock;
-    let navigate: jest.MockedFunction<(route: string) => void>;
-    let loginWithSSO: jest.MockedFunction<(code: string, password?: string) => Promise<void>>;
+    let dispatchSpy: Mock<(action: UnknownAction) => void>;
+    let navigate: Mock<(route: string) => void>;
+    let loginWithSSO: Mock<(code: string, password?: string) => Promise<void>>;
+    let getSSOCodeByEmail: Mock<APIClient['api']['account']['getSSOCodeByEmail']>;
+    let getDomainRegistration: Mock<APIClient['api']['account']['getDomainRegistration']>;
     let apiClient: APIClient;
 
-    afterEach(() => {
-      apiClient.dispose();
-    });
-
     beforeEach(() => {
-      dispatchSpy = jest.fn();
-      dispatch = dispatchSpy;
-      navigate = jest.fn();
-      loginWithSSO = jest.fn().mockResolvedValue(undefined);
-      apiClient = new APIClient({
-        clock: createDeterministicClock({initialUnixEpochMicroseconds: 0n}),
-        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
-      });
-      jest.spyOn(ROOT_ACTIONS.authAction, 'pushAccountRegistrationData').mockImplementation(() => {
+      dispatchSpy = vi.fn<(action: UnknownAction) => void>();
+      function recordDispatchedAction<ActionType extends UnknownAction>(action: ActionType): ActionType {
+        dispatchSpy(action);
+
+        return action;
+      }
+
+      dispatch = recordDispatchedAction;
+      navigate = vi.fn<(route: string) => void>();
+      loginWithSSO = vi.fn<(code: string, password?: string) => Promise<void>>().mockResolvedValue(undefined);
+      getSSOCodeByEmail = vi.fn<APIClient['api']['account']['getSSOCodeByEmail']>();
+      getDomainRegistration = vi.fn<APIClient['api']['account']['getDomainRegistration']>();
+      apiClient = {
+        api: {
+          account: {
+            getSSOCodeByEmail,
+            getDomainRegistration,
+          },
+        },
+      } as unknown as APIClient;
+      vi.spyOn(ROOT_ACTIONS.authAction, 'pushAccountRegistrationData').mockImplementation(() => {
         return () => {
           return Promise.resolve();
         };
@@ -178,12 +198,18 @@ describe('Login util', () => {
     });
 
     it('dispatches registration data and navigates to login for no registration redirects', async () => {
-      jest
-        .spyOn(apiClient.api.account, 'getDomainRegistration')
-        .mockResolvedValue({domain_redirect: DomainRedirect.NO_REGISTRATION, due_to_existing_account: true});
+      getSSOCodeByEmail.mockResolvedValue({sso_code: null});
+      getDomainRegistration.mockResolvedValue({
+        domain_redirect: DomainRedirect.NO_REGISTRATION,
+        due_to_existing_account: true,
+      });
 
       await handleEnterpriseLogin({email, password, loginWithSSO, dispatch, navigate, apiClient});
 
+      expect(getSSOCodeByEmail).toHaveBeenCalledTimes(1);
+      expect(getSSOCodeByEmail).toHaveBeenCalledWith(email);
+      expect(getDomainRegistration).toHaveBeenCalledTimes(1);
+      expect(getDomainRegistration).toHaveBeenCalledWith(email);
       expect(ROOT_ACTIONS.authAction.pushAccountRegistrationData).toHaveBeenCalledWith({
         accountCreationEnabled: false,
         shouldDisplayWarning: true,
@@ -197,31 +223,37 @@ describe('Login util', () => {
       const query =
         '?client_id=client&redirect_uri=https%3A%2F%2Fexample.com%2Fcallback&scope=read%3Aself&state=a%2Bb%26c&response_type=code&code_challenge=challenge&code_challenge_method=S256';
       window.history.replaceState({}, '', `#/sso${query}`);
-      jest.spyOn(apiClient.api.account, 'getSSOCodeByEmail').mockResolvedValue({sso_code: null});
-      jest
-        .spyOn(apiClient.api.account, 'getDomainRegistration')
-        .mockResolvedValue({domain_redirect: DomainRedirect.NONE});
+      getSSOCodeByEmail.mockResolvedValue({sso_code: null});
+      getDomainRegistration.mockResolvedValue({domain_redirect: DomainRedirect.NONE});
 
       await handleEnterpriseLogin({email, password, loginWithSSO, dispatch, navigate, apiClient});
 
+      expect(getSSOCodeByEmail).toHaveBeenCalledTimes(1);
+      expect(getSSOCodeByEmail).toHaveBeenCalledWith(email);
+      expect(getDomainRegistration).toHaveBeenCalledTimes(1);
+      expect(getDomainRegistration).toHaveBeenCalledWith(email);
       expect(navigate).toHaveBeenCalledWith(`${ROUTE.PASSWORD_LOGIN}${query}`);
       expect(loginWithSSO).not.toHaveBeenCalled();
     });
 
     it('calls SSO login for SSO redirects', async () => {
-      jest
-        .spyOn(apiClient.api.account, 'getDomainRegistration')
-        .mockResolvedValue({domain_redirect: DomainRedirect.SSO, sso_code: 'wire-sso-code'});
+      getSSOCodeByEmail.mockResolvedValue({sso_code: null});
+      getDomainRegistration.mockResolvedValue({domain_redirect: DomainRedirect.SSO, sso_code: 'wire-sso-code'});
 
       await handleEnterpriseLogin({email, password, loginWithSSO, dispatch, navigate, apiClient});
 
+      expect(getSSOCodeByEmail).toHaveBeenCalledTimes(1);
+      expect(getSSOCodeByEmail).toHaveBeenCalledWith(email);
+      expect(getDomainRegistration).toHaveBeenCalledTimes(1);
+      expect(getDomainRegistration).toHaveBeenCalledWith(email);
       expect(loginWithSSO).toHaveBeenCalledWith('wire-sso-code', password);
       expect(dispatchSpy).not.toHaveBeenCalled();
       expect(navigate).not.toHaveBeenCalled();
     });
 
     it('dispatches backend URL and navigates to custom backend route for backend redirects', async () => {
-      jest.spyOn(apiClient.api.account, 'getDomainRegistration').mockResolvedValue({
+      getSSOCodeByEmail.mockResolvedValue({sso_code: null});
+      getDomainRegistration.mockResolvedValue({
         domain_redirect: DomainRedirect.BACKEND,
         backend: {
           config_url: 'https://backend.example/config.json',
@@ -231,6 +263,10 @@ describe('Login util', () => {
 
       await handleEnterpriseLogin({email, password, loginWithSSO, dispatch, navigate, apiClient});
 
+      expect(getSSOCodeByEmail).toHaveBeenCalledTimes(1);
+      expect(getSSOCodeByEmail).toHaveBeenCalledWith(email);
+      expect(getDomainRegistration).toHaveBeenCalledTimes(1);
+      expect(getDomainRegistration).toHaveBeenCalledWith(email);
       expect(ROOT_ACTIONS.authAction.pushAccountRegistrationData).toHaveBeenCalledWith({
         customBackendURL: 'https://backend.example/auth',
       });

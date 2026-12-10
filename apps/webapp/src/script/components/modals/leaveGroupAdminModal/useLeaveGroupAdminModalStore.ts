@@ -20,7 +20,7 @@
 import {create} from 'zustand';
 
 import type {Conversation} from '../../../repositories/entity/conversation';
-import type {User} from '../../../repositories/entity/user';
+import type {User} from '../../../repositories/entity/user/user';
 
 export type LeaveGroupAdminModalParams = {
   conversation: Conversation;

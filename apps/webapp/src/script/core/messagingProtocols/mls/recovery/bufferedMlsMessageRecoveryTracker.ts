@@ -17,10 +17,10 @@
  *
  */
 
-import {TimeUtil} from '../../../../commons/util';
+import {TimeInMillis} from '../../../../commons/util/timeUtil';
 import {getLogger} from '../../../../logger/getLogger';
 
-export const DEFAULT_BUFFERED_MLS_MESSAGE_RECOVERY_THRESHOLD_MS = TimeUtil.TimeInMillis.MINUTE;
+export const DEFAULT_BUFFERED_MLS_MESSAGE_RECOVERY_THRESHOLD_MS = TimeInMillis.MINUTE;
 
 type TimestampRange = {
   earliest: number;

@@ -21,7 +21,8 @@ import {container} from 'tsyringe';
 
 import {StorageService} from './storageService';
 
-import {Logger, getLogger} from '../../util/logger';
+import type {Logger} from '../../logger/logger';
+import {getLogger} from '../../util/logger';
 
 export class StorageRepository {
   private readonly logger: Logger;
