@@ -1296,7 +1296,7 @@ export class App {
           action: () => {
             this.refresh();
           },
-          text: this.translate('mlsWasEnabledReload'),
+          text: this.translate('unknownApplicationErrorReload'),
         },
         text: {
           title: this.translate('unknownApplicationErrorTitle'),
