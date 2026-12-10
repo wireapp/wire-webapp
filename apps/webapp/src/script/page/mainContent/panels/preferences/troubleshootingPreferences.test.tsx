@@ -37,6 +37,7 @@ import {
   type TroubleshooterService,
 } from '../../../../repositories/troubleshooter/troubleshooterService';
 import {Config} from '../../../../config';
+import {Runtime} from '../../../../commons/util/runtime';
 import {createExecutingFireAndForgetInvokerForTest} from '../../../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
@@ -74,12 +75,32 @@ const setup = (
 
 describe('TroubleshootingPreferences', () => {
   beforeEach(() => {
+    vi.spyOn(Runtime, 'isChrome').mockReturnValue(false);
+    vi.spyOn(Runtime, 'isEdge').mockReturnValue(false);
+    vi.spyOn(Runtime, 'isOpera').mockReturnValue(false);
+    vi.spyOn(Runtime, 'isElectron').mockReturnValue(false);
     const config = Config.getConfig();
     vi.spyOn(Config, 'getConfig').mockReturnValue({...config, BRAND_NAME: 'Wire', VERSION: 'test-version'});
   });
   afterEach(() => {
     vi.restoreAllMocks();
   });
+
+  it.each(['isChrome', 'isEdge', 'isOpera', 'isElectron'] as const)(
+    'shows a neutral unsupported check for %s',
+    async browserCheck => {
+      vi.spyOn(Runtime, browserCheck).mockReturnValue(true);
+      const {clock} = setup();
+      fireEvent.click(screen.getByRole('button', {name: 'troubleshooter.runScan'}));
+      await act(async () => {
+        clock.advanceByMilliseconds(MOCK_SCAN_DELAY_MILLISECONDS);
+      });
+      const incoming = screen.getByText('troubleshooter.reachabilityPreview.incoming').closest('details');
+      expect(incoming).toHaveTextContent('troubleshooter.reachabilityPreview.notSupported');
+      expect(incoming).toHaveTextContent('troubleshooter.reachabilityPreview.unsupportedExplanation');
+      expect(incoming).not.toHaveTextContent('troubleshooter.reachabilityPreview.notReachable');
+    },
+  );
 
   it('keeps the failed AVS step visible and enables retry', async () => {
     const pending = Promise.withResolvers<ConnectionTestResult>();
@@ -266,87 +287,111 @@ describe('TroubleshootingPreferences', () => {
     expect(screen.queryByText('troubleshooter.status.allowed')).not.toBeInTheDocument();
   });
 
-  it('shows local addresses and a TCP relay without treating the relay address as public', () => {
-    const {repository} = setup();
-    const serverUrl = 'turn:relay.example.invalid:3478?transport=tcp';
-    act(() => {
-      repository.store.setState({
-        scan: Maybe.just({
-          completedAt: 0,
-          durationMilliseconds: 180,
-          data: {
-            checks: [],
-            report: {
-              schemaVersion: 1,
-              runs: [
-                {
-                  serverUrl,
-                  requestedTransport: 'tcp',
-                  status: 'complete',
-                  gatheringDurationMs: 180,
-                  localCandidates: [
-                    {id: 'host', type: 'host', ip: '192.0.2.1', port: 9, protocol: 'tcp', serverUrl: null},
-                    {
-                      id: 'mdns',
-                      type: 'host',
-                      ip: null,
-                      hostname: 'device.local',
-                      port: 12345,
-                      protocol: 'udp',
-                      serverUrl: null,
-                    },
-                    {
-                      id: 'relay',
-                      type: 'relay',
-                      ip: '203.0.113.1',
-                      port: 50000,
-                      protocol: 'udp',
-                      serverUrl: 'turns:relay.example.invalid:3478?transport=tcp',
-                    },
-                  ],
-                  errors: [{url: 'stun:relay.example.invalid:3478', code: 1, message: 'Unauthorized'}],
-                },
-                {
-                  serverUrl: 'turns:relay.example.invalid:5349?transport=tcp',
-                  requestedTransport: 'tcp',
-                  status: 'complete',
-                  gatheringDurationMs: 96,
-                  localCandidates: [],
-                  errors: [
-                    {url: 'turns:relay.example.invalid:5349?transport=tcp', code: 701, message: ''},
-                    {url: 'turns:other-relay.example.invalid:5349?transport=tcp', code: 701, message: ''},
-                  ],
-                },
-                {
-                  serverUrl: 'turns:relay.example.invalid:5349?transport=tcp',
-                  requestedTransport: 'tcp',
-                  status: 'complete',
-                  gatheringDurationMs: 98,
-                  localCandidates: [],
-                  errors: [{url: null, code: 701, message: ''}],
-                },
-              ],
+  it.each(['Firefox', 'Chrome', 'Electron'] as const)(
+    'shows STUN diagnostics appropriately in %s without treating relay addresses as public',
+    browser => {
+      vi.spyOn(Runtime, 'isFirefox').mockReturnValue(browser === 'Firefox');
+      vi.spyOn(Runtime, 'isChrome').mockReturnValue(browser === 'Chrome');
+      vi.spyOn(Runtime, 'isElectron').mockReturnValue(browser === 'Electron');
+      const {repository} = setup();
+      const serverUrl = 'turn:relay.example.invalid:3478?transport=tcp';
+      act(() => {
+        repository.store.setState({
+          scan: Maybe.just({
+            completedAt: 0,
+            durationMilliseconds: 180,
+            data: {
+              checks: [],
+              report: {
+                schemaVersion: 1,
+                runs: [
+                  {
+                    serverUrl,
+                    requestedTransport: 'tcp',
+                    status: 'complete',
+                    gatheringDurationMs: 180,
+                    localCandidates: [
+                      {id: 'host', type: 'host', ip: '192.0.2.1', port: 9, protocol: 'tcp', serverUrl: null},
+                      {
+                        id: 'mdns',
+                        type: 'host',
+                        ip: null,
+                        hostname: 'device.local',
+                        port: 12345,
+                        protocol: 'udp',
+                        serverUrl: null,
+                      },
+                      {
+                        id: 'relay',
+                        type: 'relay',
+                        ip: '203.0.113.1',
+                        port: 50000,
+                        protocol: 'udp',
+                        serverUrl: 'turns:relay.example.invalid:3478?transport=tcp',
+                      },
+                    ],
+                    errors: [{url: 'stun:relay.example.invalid:3478', code: 1, message: 'Unauthorized'}],
+                  },
+                  {
+                    serverUrl: 'turns:relay.example.invalid:5349?transport=tcp',
+                    requestedTransport: 'tcp',
+                    status: 'complete',
+                    gatheringDurationMs: 96,
+                    localCandidates: [],
+                    errors: [
+                      {url: 'turns:relay.example.invalid:5349?transport=tcp', code: 701, message: ''},
+                      {url: 'turns:other-relay.example.invalid:5349?transport=tcp', code: 701, message: ''},
+                    ],
+                  },
+                  {
+                    serverUrl: 'turns:relay.example.invalid:5349?transport=tcp',
+                    requestedTransport: 'tcp',
+                    status: 'complete',
+                    gatheringDurationMs: 98,
+                    localCandidates: [],
+                    errors: [{url: null, code: 701, message: ''}],
+                  },
+                ],
+              },
             },
-          },
-        }),
+          }),
+        });
       });
-    });
-    expect(screen.getByText('192.0.2.1')).toBeInTheDocument();
-    expect(screen.getAllByText('device.local (mDNS)')).toHaveLength(2);
-    expect(screen.getAllByText('troubleshooter.networkPreview.mdnsAddressFamily')).toHaveLength(2);
-    expect(screen.getByText('troubleshooter.check.udp.title').closest('details')?.querySelector('ul')).toBeNull();
-    expect(screen.getByText('troubleshooter.check.tcp.title').closest('details')?.querySelector('ul')).toBeNull();
-    expect(screen.getAllByText('relay.example.invalid')).toHaveLength(2);
-    expect(screen.getByText('troubleshooter.reachabilityPreview.endpoint')).toBeInTheDocument();
-    expect(screen.getByText('troubleshooter.check.tls.title').closest('summary')).toHaveTextContent(
-      'troubleshooter.networkPreview.notFound',
-    );
-    expect(screen.getByText('troubleshooter.networkPreview.tlsErrorCode')).toBeInTheDocument();
-    expect(screen.getByText('troubleshooter.networkPreview.tlsComingSoon')).toBeInTheDocument();
-    expect(screen.getByText('Unauthorized').closest('details')?.querySelector('h4')).toBeNull();
-    expect(screen.getByText('troubleshooter.reachabilityPreview.relay')).toBeInTheDocument();
-    expect(screen.getByText('troubleshooter.reachabilityPreview.notReachable')).toBeInTheDocument();
-    expect(screen.queryByText('troubleshooter.reachabilityPreview.stunPublicEndpoint')).not.toBeInTheDocument();
-    expect(JSON.parse(repository.getReport('test-version')).simulated).toBe(false);
-  });
+      expect(screen.getByText('192.0.2.1')).toBeInTheDocument();
+      expect(screen.getAllByText('device.local (mDNS)')).toHaveLength(2);
+      expect(screen.getAllByText('troubleshooter.networkPreview.mdnsAddressFamily')).toHaveLength(2);
+      expect(screen.getByText('troubleshooter.check.udp.title').closest('details')?.querySelector('ul')).toBeNull();
+      expect(screen.getByText('troubleshooter.check.tcp.title').closest('details')?.querySelector('ul')).toBeNull();
+      expect(screen.getAllByText('relay.example.invalid')).toHaveLength(2);
+      expect(screen.getByText('troubleshooter.reachabilityPreview.endpoint')).toBeInTheDocument();
+      expect(screen.getByText('troubleshooter.check.tls.title').closest('summary')).toHaveTextContent(
+        'troubleshooter.networkPreview.notFound',
+      );
+      expect(screen.getByText('troubleshooter.networkPreview.tlsErrorCode')).toBeInTheDocument();
+      expect(screen.getByText('troubleshooter.networkPreview.tlsComingSoon')).toBeInTheDocument();
+      expect(screen.getByText('Unauthorized').closest('details')?.querySelector('h4')).toBeNull();
+      expect(screen.getByText('troubleshooter.reachabilityPreview.relay')).toBeInTheDocument();
+      for (const label of ['troubleshooter.group.reachability.title', 'troubleshooter.reachabilityPreview.incoming']) {
+        const summary = screen.getByText(label).closest('summary');
+        if (summary) {
+          fireEvent.click(summary);
+        }
+      }
+      if (browser === 'Firefox') {
+        expect(screen.getByText('troubleshooter.reachabilityPreview.notReachable')).toBeInTheDocument();
+        expect(screen.getByText('Unauthorized')).toBeVisible();
+        expect(screen.queryByText('troubleshooter.reachabilityPreview.unsupportedExplanation')).not.toBeInTheDocument();
+      } else {
+        expect(screen.getByText('troubleshooter.reachabilityPreview.notSupported')).toBeInTheDocument();
+        expect(screen.getByText('Unauthorized')).not.toBeVisible();
+        const technicalDetails = screen.getByText('troubleshooter.reachabilityPreview.technicalDetails');
+        expect(technicalDetails.closest('details')).not.toHaveAttribute('open');
+        fireEvent.click(technicalDetails);
+        expect(screen.getByText('Unauthorized')).toBeVisible();
+      }
+      expect(repository.getReport('test-version')).toContain('Unauthorized');
+      expect(screen.queryByText('troubleshooter.reachabilityPreview.stunPublicEndpoint')).not.toBeInTheDocument();
+      expect(JSON.parse(repository.getReport('test-version')).simulated).toBe(false);
+    },
+  );
 });

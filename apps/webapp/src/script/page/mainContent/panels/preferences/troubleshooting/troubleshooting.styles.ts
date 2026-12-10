@@ -312,3 +312,14 @@ export const copyResultsFeedbackStyles: CSSObject = {
   alignItems: 'center',
   gap: '6px',
 };
+
+export const stunTechnicalDetailsStyles: CSSObject = {
+  '> summary': {display: 'block', padding: '8px 12px', fontSize: '12px'},
+  '> summary[hidden]': {display: 'none'},
+};
+
+export const unsupportedReachabilityStyles: CSSObject = {
+  borderTop: '1px solid var(--separator-color)',
+  padding: '8px 12px',
+  '> p': {margin: 0, fontSize: '13px', lineHeight: '20px'},
+};

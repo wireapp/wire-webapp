@@ -29,6 +29,7 @@ import {DiagnosticStatusIcon as StatusIcon} from './troubleshooting/diagnosticSt
 import * as styles from './troubleshooting/troubleshooting.styles';
 
 import {Config} from '../../../../config';
+import {Runtime} from '../../../../commons/util/runtime';
 import {
   qualityCheckIds,
   qualityThresholds,
@@ -137,6 +138,17 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
   });
   const reachabilityStatus = hasPublicAddress ? 'reachable' : relayStatus;
   const reachabilityTone = hasPublicAddress ? 'good' : relayTone;
+  const isExternalReachabilityUnsupported =
+    Runtime.isChrome() || Runtime.isEdge() || Runtime.isOpera() || Runtime.isElectron();
+  let externalReachabilityLabel:
+    | 'troubleshooter.reachabilityPreview.reachable'
+    | 'troubleshooter.reachabilityPreview.notReachable'
+    | 'troubleshooter.reachabilityPreview.notSupported' = hasPublicAddress
+    ? 'troubleshooter.reachabilityPreview.reachable'
+    : 'troubleshooter.reachabilityPreview.notReachable';
+  if (isExternalReachabilityUnsupported) {
+    externalReachabilityLabel = 'troubleshooter.reachabilityPreview.notSupported';
+  }
   const renderNetworkResult = (found: boolean): JSX.Element => {
     const ResultIcon = found ? SuccessStatusIcon : ErrorStatusIcon;
     return (
@@ -751,16 +763,17 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
                                 <small>{translate('troubleshooter.check.incoming.description')}</small>
                               </div>
                               <span css={styles.statusStyles(hasPublicAddress ? 'good' : 'bad')}>
-                                {translate(
-                                  hasPublicAddress
-                                    ? 'troubleshooter.reachabilityPreview.reachable'
-                                    : 'troubleshooter.reachabilityPreview.notReachable',
-                                )}
+                                {translate(externalReachabilityLabel)}
                               </span>
                               <span css={styles.networkResultChevronStyles} aria-hidden="true">
                                 <ChevronDownIcon width={12} height={12} />
                               </span>
                             </summary>
+                            {isExternalReachabilityUnsupported && (
+                              <div css={styles.unsupportedReachabilityStyles}>
+                                <p>{translate('troubleshooter.reachabilityPreview.unsupportedExplanation')}</p>
+                              </div>
+                            )}
                             {scanTransports.map(transport => {
                               const protocol = transport.toUpperCase();
                               const endpoints = stunRuns.flatMap(
@@ -806,32 +819,42 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
                               );
                             })}
                             {stunErrors.length > 0 && (
-                              <dl css={styles.networkResultStyles}>
-                                {stunErrors.map(({id, server, error, protocol}) => {
-                                  return (
-                                    <div key={id}>
-                                      <dt css={[styles.statusStyles('bad'), {gridColumn: '1 / -1'}]}>
-                                        {error.message}
-                                      </dt>
-                                      <dd css={{gridColumn: '1 / -1'}}>
-                                        {server !== undefined && (
-                                          <small>
-                                            {translate('troubleshooter.reachabilityPreview.stunServer', {
-                                              server: server.address,
-                                              port: server.port,
-                                            })}
-                                            {protocol !== undefined && ` · ${protocol.toUpperCase()}`}
-                                          </small>
-                                        )}
-                                      </dd>
-                                    </div>
-                                  );
-                                })}
-                              </dl>
+                              <details
+                                open={isExternalReachabilityUnsupported ? undefined : true}
+                                css={styles.stunTechnicalDetailsStyles}
+                              >
+                                <summary hidden={!isExternalReachabilityUnsupported}>
+                                  {translate('troubleshooter.reachabilityPreview.technicalDetails')}
+                                </summary>
+                                <dl css={styles.networkResultStyles}>
+                                  {stunErrors.map(({id, server, error, protocol}) => {
+                                    return (
+                                      <div key={id}>
+                                        <dt css={[styles.statusStyles('bad'), {gridColumn: '1 / -1'}]}>
+                                          {error.message}
+                                        </dt>
+                                        <dd css={{gridColumn: '1 / -1'}}>
+                                          {server !== undefined && (
+                                            <small>
+                                              {translate('troubleshooter.reachabilityPreview.stunServer', {
+                                                server: server.address,
+                                                port: server.port,
+                                              })}
+                                              {protocol !== undefined && ` · ${protocol.toUpperCase()}`}
+                                            </small>
+                                          )}
+                                        </dd>
+                                      </div>
+                                    );
+                                  })}
+                                </dl>
+                              </details>
                             )}
-                            <small css={styles.stunNoteStyles}>
-                              {translate('troubleshooter.reachabilityPreview.stunNote')}
-                            </small>
+                            {!isExternalReachabilityUnsupported && (
+                              <small css={styles.stunNoteStyles}>
+                                {translate('troubleshooter.reachabilityPreview.stunNote')}
+                              </small>
+                            )}
                           </details>
                         </li>
                       </ul>
