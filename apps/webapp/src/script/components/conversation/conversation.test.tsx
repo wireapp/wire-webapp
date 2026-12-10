@@ -34,7 +34,6 @@ import {CONVERSATION_CELLS_STATE} from '../../apiClient/conversation/conversatio
 import {CONVERSATION_PROTOCOL, FEATURE_STATUS} from '../../apiClient/team/feature/featureList.types';
 import {withThemeAndRootContext} from '../../auth/util/test/testUtil';
 import {Config} from '../../config';
-import {driveOffboardingFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
 import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
@@ -64,7 +63,6 @@ const messagesUrl = `#/conversation/${conversationId}/${conversationDomain}`;
 type RenderConversationOptions = {
   readonly selfUserTeamId?: string;
   readonly isCellsEnabledForTeam?: boolean;
-  readonly isOffboardingFlagEnabled?: boolean;
 };
 
 const TestConversationCells: typeof ConversationCells = memo(
@@ -180,7 +178,7 @@ describe('Conversation', () => {
     cellsState: CONVERSATION_CELLS_STATE,
     options: RenderConversationOptions = {},
   ): Promise<RenderResult> {
-    const {selfUserTeamId = 'team', isCellsEnabledForTeam = false, isOffboardingFlagEnabled = true} = options;
+    const {selfUserTeamId = 'team', isCellsEnabledForTeam = false} = options;
     const teamState = new TeamState();
     teamState.teamFeatures({cells: {status: isCellsEnabledForTeam ? FEATURE_STATUS.ENABLED : FEATURE_STATUS.DISABLED}});
     const selfUser = new User('self-user', conversationDomain, translateForTest);
@@ -191,9 +189,6 @@ describe('Conversation', () => {
     const rootProviderWrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
         fireAndForgetInvoker: attachedWork,
-        isFeatureToggleEnabled: featureToggleName => {
-          return isOffboardingFlagEnabled && featureToggleName === driveOffboardingFeatureToggleName;
-        },
         mainViewModel,
         translate: translateForTest,
       }),
@@ -346,11 +341,8 @@ describe('Conversation', () => {
     expect(view.queryByTestId('drive-offboarding-banner')).not.toBeInTheDocument();
   });
 
-  it.each([
-    {isCellsEnabledForTeam: true, isOffboardingFlagEnabled: true},
-    {isCellsEnabledForTeam: false, isOffboardingFlagEnabled: false},
-  ])('preserves existing behavior outside offboarding: %o', async options => {
-    const view = await renderConversation(CONVERSATION_CELLS_STATE.READY, options);
+  it('preserves existing behavior when team Cells is enabled', async () => {
+    const view = await renderConversation(CONVERSATION_CELLS_STATE.READY, {isCellsEnabledForTeam: true});
     expect(await view.findByTestId('input-message')).toBeVisible();
     expect(view.queryByTestId('drive-offboarding-banner')).not.toBeInTheDocument();
     expect(view.queryByTestId('drive-offboarding-hint')).not.toBeInTheDocument();

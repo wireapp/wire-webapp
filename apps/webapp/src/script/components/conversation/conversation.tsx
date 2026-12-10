@@ -62,10 +62,7 @@ import {parseAccountDeepLink} from './utils/parseAccountDeepLink';
 import {CONVERSATION_CELLS_STATE} from '../../apiClient/conversation/conversation';
 import {Config} from '../../config';
 import {UserError} from '../../error/userError';
-import {
-  driveBulkActionProgressFeatureToggleName,
-  driveOffboardingFeatureToggleName,
-} from '../../featureToggles/startupFeatureToggleNames';
+import {driveBulkActionProgressFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
 import {isMouseRightClickEvent, isAuxRightClickEvent} from '../../guards/mouse';
 import {isServiceEntity} from '../../guards/service';
 import {MotionDuration} from '../../motion/motionDuration';
@@ -752,7 +749,6 @@ export function ConversationContent({
     cellsState,
     isCellsEnabled,
     isCellsEnabledForTeam,
-    isDriveOffboardingFeatureEnabled: isFeatureToggleEnabled(driveOffboardingFeatureToggleName),
   });
   const isDriveOffboardingEnabled = driveRestriction === 'offboarding';
   const showViewerPermission = driveRestriction === 'viewer';

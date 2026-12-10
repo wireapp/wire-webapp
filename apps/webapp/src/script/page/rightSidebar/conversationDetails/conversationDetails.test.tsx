@@ -31,8 +31,6 @@ import {
 } from '../../../apiClient/team/feature/featureList.types';
 import {UserType} from '../../../apiClient/user/user';
 import {Config} from '../../../config';
-import {driveOffboardingFeatureToggleName} from '../../../featureToggles/startupFeatureToggleNames';
-
 import {CellsRepository} from '../../../repositories/cells/cellsRepository';
 import {ConnectionEntity} from '../../../repositories/connection/connectionEntity';
 import {ConnectionRepository} from '../../../repositories/connection/connectionRepository';
@@ -72,22 +70,6 @@ let conversationRepository: ConversationRepository;
 let searchRepository: SearchRepository;
 const rootContextValue = createRootContextValueForTest({translate: translateForTest});
 const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
-const sharedDriveFeatureRootProviderWrapper = createRootProviderWrapperForTest(
-  createRootContextValueForTest({
-    isFeatureToggleEnabled: name => {
-      return name === driveOffboardingFeatureToggleName;
-    },
-    translate: translateForTest,
-  }),
-);
-const viewerPermissionRootProviderWrapper = createRootProviderWrapperForTest(
-  createRootContextValueForTest({
-    isFeatureToggleEnabled: () => {
-      return true;
-    },
-    translate: translateForTest,
-  }),
-);
 
 type GetDefaultParamsResult = {
   actionsViewModel: ActionsViewModel;
@@ -219,7 +201,7 @@ describe('ConversationDetails', () => {
           selfUser={defaultProps.selfUser}
           togglePanel={togglePanel}
         />,
-        viewerPermissionRootProviderWrapper,
+        rootProviderWrapper,
       ),
     );
 
@@ -242,7 +224,7 @@ describe('ConversationDetails', () => {
     const view = render(
       withThemeAndRootContext(
         <ConversationDetails {...props} activeConversation={conversation} togglePanel={togglePanel} />,
-        sharedDriveFeatureRootProviderWrapper,
+        rootProviderWrapper,
       ),
     );
 
@@ -261,21 +243,21 @@ describe('ConversationDetails', () => {
     const view = render(
       withThemeAndRootContext(
         <ConversationDetails {...props} activeConversation={conversation} />,
-        sharedDriveFeatureRootProviderWrapper,
+        rootProviderWrapper,
       ),
     );
 
     expect(view.queryByTestId('go-shared-drive')).not.toBeInTheDocument();
   });
 
-  it('keeps Shared Drive visible with existing access when offboarding is off', () => {
+  it('keeps Shared Drive visible with editor access when team Cells is enabled', () => {
     enableCellsEnvironmentForTest();
     const conversation = new Conversation('conversation-id', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
     conversation.cellsState(CONVERSATION_CELLS_STATE.READY);
     conversation.teamId = 'conversation-team';
     const props = getDefaultParams();
     props.selfUser.teamId = 'conversation-team';
-    props.teamState.teamFeatures({cells: {status: FEATURE_STATUS.DISABLED}} as FeatureList);
+    props.teamState.teamFeatures({cells: {status: FEATURE_STATUS.ENABLED}} as FeatureList);
 
     const view = render(
       withThemeAndRootContext(

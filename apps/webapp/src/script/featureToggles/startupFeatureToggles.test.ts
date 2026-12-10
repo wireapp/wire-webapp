@@ -29,7 +29,6 @@ import {
   driveBulkDownloadFeatureToggleName,
   driveBulkRestoreFeatureToggleName,
   driveBulkActionProgressFeatureToggleName,
-  driveOffboardingFeatureToggleName,
   markAsUnreadFeatureToggleName,
   pendingOnboardingStatusFeatureToggleName,
   troubleshooterFeatureToggleName,
@@ -49,7 +48,6 @@ const featureToggleNamesWithDedicatedExistenceTests = [
   driveBulkDownloadFeatureToggleName,
   driveBulkRestoreFeatureToggleName,
   driveBulkActionProgressFeatureToggleName,
-  driveOffboardingFeatureToggleName,
   markAsUnreadFeatureToggleName,
   pendingOnboardingStatusFeatureToggleName,
   troubleshooterFeatureToggleName,
@@ -89,17 +87,6 @@ describe('startupFeatureToggles', function () {
 
     expect(startupFeatureToggles.enabledFeatureToggleNames).toEqual([markAsUnreadFeatureToggleName]);
     expect(previewDefaultEnabledStartupFeatureToggleNames).not.toContain('persistent-browser-logs');
-  });
-
-  it('keeps existing Shared Drives behind explicit opt-in when team Cells is disabled', () => {
-    const disabled = createStartupFeatureTogglesFromLocationSearch('');
-    const enabled = createStartupFeatureTogglesFromLocationSearch(
-      `?enabled-features=${driveOffboardingFeatureToggleName}`,
-    );
-
-    expect(disabled.isFeatureToggleEnabled(driveOffboardingFeatureToggleName)).toBe(false);
-    expect(previewDefaultEnabledStartupFeatureToggleNames).toContain(driveOffboardingFeatureToggleName);
-    expect(enabled.isFeatureToggleEnabled(driveOffboardingFeatureToggleName)).toBe(true);
   });
 
   it('keeps persistent browser logs disabled for release and preview builds and preserves explicit opt-in alongside other toggles', () => {
@@ -311,7 +298,6 @@ describe('startupFeatureToggles', function () {
       driveBulkDownloadFeatureToggleName,
       driveBulkRestoreFeatureToggleName,
       driveBulkActionProgressFeatureToggleName,
-      driveOffboardingFeatureToggleName,
       markAsUnreadFeatureToggleName,
       pendingOnboardingStatusFeatureToggleName,
       troubleshooterFeatureToggleName,
