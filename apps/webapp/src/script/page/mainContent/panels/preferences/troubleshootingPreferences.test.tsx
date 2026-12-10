@@ -183,6 +183,11 @@ describe('TroubleshootingPreferences', () => {
     }
     expect(quality?.closest('details')).toHaveAttribute('open');
     expect(screen.getByText('42 ms')).toBeVisible();
+    const info = screen.getByRole('link', {name: 'videoCallStatsInfo'});
+    expect(info).toHaveAttribute('href', 'https://support.wire.com/hc/en-us/articles/34087740781213-Check-network-quality');
+    expect(info).toHaveAttribute('target', '_blank');
+    expect(info).toHaveAttribute('rel', 'nofollow noopener noreferrer');
+    expect(screen.queryByText('troubleshooter.qualityThresholds')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', {name: 'troubleshooter.runScan'}));
     await act(async () => {
       clock.advanceByMilliseconds(MOCK_SCAN_DELAY_MILLISECONDS);

@@ -291,3 +291,9 @@ export const statusIconStyles: CSSObject = {
   height: '20px',
   lineHeight: '20px',
 };
+
+export const networkQualityInfoLinkStyles: CSSObject = {
+  display: 'inline-block',
+  color: 'var(--accent-color)',
+  textDecoration: 'underline',
+};

@@ -28,7 +28,6 @@ import {PreferencesPage} from './components/preferencesPage';
 import {DiagnosticStatusIcon as StatusIcon} from './troubleshooting/diagnosticStatusIcon';
 import * as styles from './troubleshooting/troubleshooting.styles';
 
-import {NetworkQualityThresholds} from '../../../../components/calling/networkQualityThresholds';
 import * as Icon from '../../../../components/icon';
 import {Config} from '../../../../config';
 import {
@@ -388,7 +387,14 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
                           </p>
                         )}
                         <ul css={styles.checkListStyles}>{qualityCheckIds.map(renderQualityCheck)}</ul>
-                        <NetworkQualityThresholds />
+                        <a
+                          href="https://support.wire.com/hc/en-us/articles/34087740781213-Check-network-quality"
+                          target="_blank"
+                          rel="nofollow noopener noreferrer"
+                          css={styles.networkQualityInfoLinkStyles}
+                        >
+                          {translate('videoCallStatsInfo')}
+                        </a>
                         {hasQualityResults && <p>{translate('troubleshooter.group.quality.advice', {brandName})}</p>}
                       </div>
                     </details>
