@@ -2162,9 +2162,9 @@ export class MessageRepository {
       .with(
         {outcome: 'operation-found', operation: {state: 'dead-lettered', payload: {type: 'text'}}},
         ({operation}) => {
-          return this.isUnconfirmed(operation)
-            ? {...operation.payload, mayBeDelivered: true as const}
-            : operation.payload;
+          // A failed message is only edited locally, so the text and mentions shown are the ones to send
+          const shown = {...operation.payload, text: textMessage, mentions: this.toStoredMentions(mentions)};
+          return this.isUnconfirmed(operation) ? {...shown, mayBeDelivered: true as const} : shown;
         },
       )
       .otherwise((): OutboxTextPayload => {
@@ -2415,24 +2415,17 @@ export class MessageRepository {
    * first attempt deletes.
    */
   private async enqueueAsset(conversation: Conversation, file: Blob, asImage: boolean): Promise<void> {
-    let metaData: FileMetaDataContent;
-    try {
-      metaData = await this.buildFileMetaData(file, asImage);
-    } catch (error: unknown) {
-      this.logger.error('Error while building metadata for asset', {error});
-      return;
-    }
-    const message = this.wrapInTimer(MessageBuilder.buildFileMetaDataMessage({metaData}), this.timerOf(conversation));
+    // Queued before anything awaits, so that a message sent after it can't take its place in the lane
     const payload: AssetMessagePayload = {
       type: 'asset',
       conversationId: conversation.qualifiedId,
-      messageId: message.messageId,
+      messageId: MessageBuilder.createId(),
       asImage,
       userRequestedTimerMillis: conversation.userRequestedMessageTimer(),
     };
     const enqueued = this.enqueueAssetOperation(payload);
     // Tracked before the enqueue settles, so that the first attempt waits until the asset is shown with its bytes.
-    await this.trackShowing(payload.messageId, this.showNewAsset(conversation, message, file, enqueued));
+    await this.trackShowing(payload.messageId, this.showNewAsset(conversation, payload, file, enqueued));
   }
 
   private enqueueAssetOperation(payload: AssetMessagePayload): Promise<EnqueueOutcome<MessagePayload>> {
@@ -2447,11 +2440,27 @@ export class MessageRepository {
 
   private async showNewAsset(
     conversation: Conversation,
-    message: GenericMessage,
+    payload: AssetMessagePayload,
     file: Blob,
     enqueued: Promise<EnqueueOutcome<MessagePayload>>,
   ): Promise<void> {
     const isAccepted = this.isAccepted(await enqueued);
+    let metaData: FileMetaDataContent;
+    try {
+      metaData = await this.buildFileMetaData(file, payload.asImage);
+    } catch (error: unknown) {
+      this.logger.error('Error while building metadata for asset', {error});
+      // Nothing was shown, so the operation goes too
+      const deleteResult = await this.activeOutbox.delete(payload.messageId);
+      this.logger.info('The outbox answered deleting an asset whose metadata could not be built', {
+        outcome: deleteResult.outcome,
+      });
+      return;
+    }
+    const message = this.wrapInTimer(
+      MessageBuilder.buildFileMetaDataMessage({metaData}, payload.messageId),
+      this.timerOf(conversation),
+    );
     await this.injectOptimisticMessage(message, conversation);
     const isKept = await this.keepFileOnMessage(conversation, message.messageId, file);
     if (!isAccepted || !isKept) {
@@ -2657,12 +2666,14 @@ export class MessageRepository {
 
   /** Nothing of a receipt is shown, so a receipt the outbox refuses is lost. */
   private async enqueueReceipt(payload: OutboxReceiptPayload): Promise<void> {
-    const outcome = await this.outboxKinds.receipt.enqueue({
-      payload,
-      correlationKey: receiptCorrelationKey(payload),
-      laneKey: laneOfReceipts(payload),
-    });
-    this.isAccepted(outcome);
+    const enqueueReceiptRequest = async (): Promise<EnqueueOutcome<unknown>> => {
+      return this.outboxKinds.receipt.enqueue({
+        payload,
+        correlationKey: receiptCorrelationKey(payload),
+        laneKey: laneOfReceipts(payload),
+      });
+    };
+    this.isAccepted(await this.enqueueAgainIfAttemptEnded(enqueueReceiptRequest, enqueueReceiptRequest));
   }
 
   private readonly attemptReceiptOperation = async (
@@ -3391,7 +3402,9 @@ export class MessageRepository {
     enqueueAgain: () => Promise<EnqueueOutcome<unknown>>,
   ): Promise<EnqueueOutcome<unknown>> {
     const enqueueResult = await enqueue();
-    return enqueueResult.outcome === 'operation-succeeded' ? enqueueAgain() : enqueueResult;
+    const hasAttemptEnded =
+      enqueueResult.outcome === 'operation-succeeded' || enqueueResult.outcome === 'operation-deleted';
+    return hasAttemptEnded ? enqueueAgain() : enqueueResult;
   }
 
   /** `undefined` once the message went through, or when it never was in the outbox */

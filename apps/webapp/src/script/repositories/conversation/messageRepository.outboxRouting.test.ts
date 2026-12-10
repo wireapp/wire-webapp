@@ -23,13 +23,16 @@ import {noop} from 'noop-esm';
 import ko from 'knockout';
 import {container} from 'tsyringe';
 
+import {BackendError} from '../../apiClient/http/backendError';
+import {BackendErrorLabel} from '../../apiClient/http/backendErrorLabel';
 import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 
-import {Confirmation} from '@wireapp/protocol-messaging';
+import {Confirmation, type GenericMessage} from '@wireapp/protocol-messaging';
 
 import {CONVERSATION_PROTOCOL, FEATURE_STATUS, type FeatureList} from '../../apiClient/team/feature/featureList.types';
 import {MessageTimer} from '../../core/conversation/messageTimer/messageTimer';
 import {QuoteEntity} from '../../message/quoteEntity';
+import {MentionEntity} from '../../message/mentionEntity';
 import {StatusType} from '../../message/statusType';
 import type {OperationSnapshot, Outbox} from '../../outbox/types';
 import type {FakeClock} from '../../outbox/testing/createFakeClock';
@@ -119,6 +122,16 @@ function onlySnapshot(store: InMemoryOutboxStore): OperationSnapshot {
 
 function messageIdOf(snapshot: OperationSnapshot): string {
   return (snapshot.payload as {messageId: string}).messageId;
+}
+
+/** The payload types of the operations in the lane, in lane order */
+function lanePayloadTypes({outbox}: Parts, laneKey: string): string[] {
+  const lane = outbox.lane(laneKey);
+  return lane.outcome === 'lane-found'
+    ? lane.lane.operations.map(({payload}) => {
+        return (payload as {type: string}).type;
+      })
+    : [];
 }
 
 /** The only record the event storage has */
@@ -306,7 +319,7 @@ describe('MessageRepository routing sends through the outbox', () => {
         type: 'text' as const,
         conversationId: CONVERSATION_ID,
         messageId: 'message-1',
-        text: 'stored text',
+        text: 'hello',
         mentions: [],
       };
 
@@ -357,6 +370,27 @@ describe('MessageRepository routing sends through the outbox', () => {
             queuedSeq: 7,
             expiry: {state: 'expires-at', serverTime: parts.clock.getServerTime() + TIME_IN_MILLIS.WEEK},
             payload: {...failedPayload, mayBeDelivered: true},
+          }),
+        );
+      });
+
+      it('sends the text and mentions shown when the failed message was edited, and keeps the rest it stored', async () => {
+        seedDeadLetter(0, {...failedPayload, quote: {messageId: 'quoted', userId: 'quoted-user'}});
+        await startWithFailedMessage();
+        const mention = new MentionEntity(0, 7, 'mentioned-user', 'wire.test');
+
+        await parts.repository.retryTextMessage({
+          conversation: parts.conversation,
+          textMessage: '@edited text',
+          mentions: [mention],
+          messageId: 'message-1',
+        });
+
+        expect(onlySnapshot(parts.store).payload).toEqual(
+          expect.objectContaining({
+            text: '@edited text',
+            mentions: [expect.objectContaining({userId: 'mentioned-user', startIndex: 0, length: 7})],
+            quote: {messageId: 'quoted', userId: 'quoted-user'},
           }),
         );
       });
@@ -455,6 +489,29 @@ describe('MessageRepository routing sends through the outbox', () => {
       expect(parts.order).toEqual(['append:operation-queued', 'inject', 'updateEvent']);
       expect(parts.records.get(messageIdOf(snapshot))?.fileData).toBe(file);
       expect(parts.send).not.toHaveBeenCalled();
+    });
+
+    it('keeps its place ahead of a text sent while its metadata is still being read', async () => {
+      await startOutbox(parts);
+      const metadata = Promise.withResolvers<unknown>();
+      const repository = parts.repository as unknown as {buildFileMetaData: (...args: unknown[]) => Promise<unknown>};
+      const buildFileMetaData = repository.buildFileMetaData.bind(repository);
+      vi.spyOn(repository, 'buildFileMetaData').mockImplementation(async (...args) => {
+        await metadata.promise;
+        return buildFileMetaData(...args);
+      });
+
+      parts.repository.uploadFiles(parts.conversation, [file], false);
+      await parts.repository.sendTextWithLinkPreview({
+        conversation: parts.conversation,
+        textMessage: 'hi',
+        mentions: [],
+      });
+      metadata.resolve(undefined);
+      await parts.clock.settle();
+      await parts.clock.settle();
+
+      expect(lanePayloadTypes(parts, MESSAGES_LANE)).toEqual(['asset', 'text']);
     });
 
     it('shows the asset as failed with its bytes kept when the outbox refuses it', async () => {
@@ -940,6 +997,49 @@ describe('MessageRepository routing sends through the outbox', () => {
       );
       expect(removeRead).toHaveBeenCalledTimes(2);
       expect(parts.injectEvent).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      {
+        name: 'succeeded',
+        finish: (resolve: (result: unknown) => void) => {
+          return resolve(sentResult());
+        },
+      },
+      {
+        name: 'was rejected for good',
+        finish: (_resolve: unknown, reject: (error: unknown) => void) => {
+          return reject(new BackendError('no', BackendErrorLabel.CLIENT_ERROR, 400));
+        },
+      },
+    ])('sends a newer last read that came while the older one was being sent, which $name', async ({finish}) => {
+      await startOutbox(parts);
+      let finishSending: () => void = noop;
+      parts.send.mockImplementationOnce(async () => {
+        return new Promise((resolve, reject) => {
+          finishSending = () => {
+            finish(resolve, reject);
+          };
+        });
+      });
+      parts.send.mockResolvedValue(sentResult());
+      parts.conversation.last_read_timestamp(1000);
+      await parts.repository.markAsRead(parts.conversation);
+      parts.outbox.resume();
+      await parts.clock.settle();
+      expect(parts.send).toHaveBeenCalledTimes(1);
+
+      parts.conversation.last_read_timestamp(2000);
+      const newerRead = parts.repository.markAsRead(parts.conversation);
+      await parts.clock.settle();
+      finishSending();
+      await newerRead;
+      await parts.clock.settle();
+
+      const lastReadTimestamps = parts.send.mock.calls.map(([{payload}]) => {
+        return (payload as GenericMessage).lastRead?.lastReadTimestamp?.toString();
+      });
+      expect(lastReadTimestamps).toEqual(['1000', '2000']);
     });
 
     it('updates the cleared timestamp of the conversation and queues the cleared timestamp', async () => {
