@@ -17,6 +17,8 @@
  *
  */
 
+import {beforeEach, describe, expect, it} from 'vitest';
+
 import {correlated, createOutboxTestKit, createStoredSnapshot, type OutboxTestKit} from './testing/createOutboxTestKit';
 import type {OperationSnapshot} from './types';
 
@@ -293,9 +295,7 @@ describe('createOutbox loading', () => {
       const malformed: Record<string, unknown> = {...createStoredSnapshot({kind: testKind.kind.name, id: 'malformed'})};
       delete malformed.lane;
       kit.store.seed(malformed as unknown as OperationSnapshot);
-      kit.store.seed(
-        createStoredSnapshot({kind: testKind.kind.name, id: 'usable', correlation: correlated('usable')}),
-      );
+      kit.store.seed(createStoredSnapshot({kind: testKind.kind.name, id: 'usable', correlation: correlated('usable')}));
 
       await kit.start();
 

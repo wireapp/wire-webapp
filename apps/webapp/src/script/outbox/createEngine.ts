@@ -133,8 +133,9 @@ const isAttemptAnswer = isMatching({
   outcome: P.union('attempt-succeeded', 'attempt-failed', 'attempt-held', 'attempt-dead-lettered', 'attempt-deleted'),
 });
 
+/** IndexedDB rejects with a `DOMException`, which not every environment makes an `Error` */
 function errorNameOf(error: unknown): string {
-  return error instanceof Error ? error.name : 'UnknownError';
+  return error instanceof Error || error instanceof DOMException ? error.name : 'UnknownError';
 }
 
 function parsePayload(

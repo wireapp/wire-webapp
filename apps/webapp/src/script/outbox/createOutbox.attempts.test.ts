@@ -17,6 +17,8 @@
  *
  */
 
+import {beforeEach, describe, expect, it} from 'vitest';
+
 import {correlated, createOutboxTestKit, createStoredSnapshot, type OutboxTestKit} from './testing/createOutboxTestKit';
 import type {DelayedCall} from './testing/createInMemoryOutboxStore';
 import type {AttemptOutcome} from './types';
