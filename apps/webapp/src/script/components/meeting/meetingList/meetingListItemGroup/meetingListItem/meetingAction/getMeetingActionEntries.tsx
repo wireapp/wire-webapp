@@ -42,6 +42,7 @@ type GetMeetingActionEntriesParams = {
   meetingInstance: MeetingInstance;
   selfUser: User;
   canManageMeetings: boolean;
+  isMeetingsPremiumEnabled: boolean;
   nowMilliseconds: number;
   translate: Translate;
   onJoin: () => void;
@@ -58,6 +59,7 @@ export const getMeetingActionEntries = ({
   meetingInstance,
   selfUser,
   canManageMeetings,
+  isMeetingsPremiumEnabled,
   nowMilliseconds,
   translate,
   onJoin,
@@ -130,8 +132,10 @@ export const getMeetingActionEntries = ({
   return [
     joinEntry,
     ...(canManageMeetings && canEditMeeting(meetingInstance, selfUser, nowMilliseconds) ? [editEntry] : []),
-    ...(canManageMeetings && !isNullOrUndefined(meetingLink) ? [copyMeetingLinkEntry] : []),
-    ...(canManageMeetings && canRotateMeetingLink(meetingInstance, selfUser, nowMilliseconds)
+    ...(canManageMeetings && isMeetingsPremiumEnabled && !isNullOrUndefined(meetingLink) ? [copyMeetingLinkEntry] : []),
+    ...(canManageMeetings &&
+    isMeetingsPremiumEnabled &&
+    canRotateMeetingLink(meetingInstance, selfUser, nowMilliseconds)
       ? [rotateMeetingLinkEntry]
       : []),
     ...(showDeleteForAll ? [deleteForAllEntry] : []),

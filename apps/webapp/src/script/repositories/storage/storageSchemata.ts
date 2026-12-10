@@ -485,6 +485,17 @@ export class StorageSchemata {
         schema: {},
         version: 21,
       },
+      {
+        schema: {},
+        upgrade: async (transaction: Transaction): Promise<void> => {
+          // Keep the historical event names here so backup imports also remove these notices.
+          const removedTypes = ['conversation.protocol-update', 'conversation.one2one-migrated-to-mls'];
+          for (const store of [StorageSchemata.OBJECT_STORE.EVENTS, StorageSchemata.OBJECT_STORE.CONVERSATION_EVENTS]) {
+            await transaction.table(store).where('type').anyOf(removedTypes).delete();
+          }
+        },
+        version: 22,
+      },
     ];
   }
 }

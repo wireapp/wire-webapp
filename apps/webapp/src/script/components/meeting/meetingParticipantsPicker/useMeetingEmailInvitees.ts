@@ -31,6 +31,7 @@ interface UseMeetingEmailInviteesOptions {
   onInvitedEmailsChange?: (emails: string[]) => void;
   onFilterChange: (filter: string) => void;
   isOpen: boolean;
+  isEmailInvitesEnabled: boolean;
 }
 
 interface UseMeetingEmailInviteesResult {
@@ -46,14 +47,15 @@ export const useMeetingEmailInvitees = ({
   onInvitedEmailsChange,
   onFilterChange,
   isOpen,
+  isEmailInvitesEnabled,
 }: UseMeetingEmailInviteesOptions): UseMeetingEmailInviteesResult => {
   const [emailError, setEmailError] = useState<Maybe<MeetingEmailError>>(Maybe.nothing());
 
   useEffect(() => {
-    if (!isOpen) {
+    if (!isOpen || !isEmailInvitesEnabled) {
       setEmailError(Maybe.nothing());
     }
-  }, [isOpen]);
+  }, [isOpen, isEmailInvitesEnabled]);
 
   const selectEmail = (value: string): void => {
     if (isUndefined(onInvitedEmailsChange)) {

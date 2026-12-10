@@ -31,6 +31,7 @@ export const troubleshooterFeatureToggleName = 'troubleshooter';
 
 export const sendCallLogsFeatureToggleName = 'send-call-logs';
 export const minimizeSelfViewFeatureToggleName = 'minimize-self-view';
+export const connectionQualityFeatureToggleName = 'connection-quality';
 
 export const startupFeatureToggleRegistry = [
   {name: applockRefactoredFeatureToggleName, previewDefaultEnabled: false},
@@ -46,6 +47,7 @@ export const startupFeatureToggleRegistry = [
   {name: troubleshooterFeatureToggleName, previewDefaultEnabled: false},
   {name: sendCallLogsFeatureToggleName, previewDefaultEnabled: false},
   {name: minimizeSelfViewFeatureToggleName, previewDefaultEnabled: false},
+  {name: connectionQualityFeatureToggleName, previewDefaultEnabled: false},
 ] as const;
 
 export type StartupFeatureToggleName = (typeof startupFeatureToggleRegistry)[number]['name'];

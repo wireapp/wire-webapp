@@ -19,6 +19,21 @@
 
 import type {CSSObject} from '@emotion/react';
 
+export const connectionStatsCloseButton: CSSObject = {
+  display: 'inline-flex',
+  width: 24,
+  height: 24,
+  alignItems: 'center',
+  justifyContent: 'center',
+  padding: 0,
+  border: 'none',
+  margin: '-2px -4px 0 0',
+  background: 'transparent',
+  borderRadius: 6,
+  cursor: 'pointer',
+  '&:focus-visible': {outline: '2px solid var(--accent-color)'},
+};
+
 export const connectionStatsTrigger: CSSObject = {
   display: 'inline-flex',
   alignItems: 'center',
@@ -68,6 +83,19 @@ export const connectionStatsDetailsButton: CSSObject = {
   '&:focus-visible': {outline: '2px solid var(--accent-color)', outlineOffset: 2},
 };
 
+export const connectionStatsFooter: CSSObject = {
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: 8,
+  padding: '8px 16px 16px',
+};
+
+export const connectionStatsReportButton: CSSObject = {
+  ...connectionStatsDetailsButton,
+  width: 'auto',
+  justifyContent: 'center',
+};
+
 export const connectionStatsTextAction: CSSObject = {
   border: 0,
   padding: '8px 0',
@@ -79,4 +107,20 @@ export const connectionStatsTextAction: CSSObject = {
   '&:hover': {textDecoration: 'underline'},
   '&[aria-pressed="true"]': {textDecoration: 'underline'},
   '&:focus-visible': {outline: '2px solid var(--accent-color)', outlineOffset: 3},
+  '&:disabled': {color: 'var(--gray-60)', cursor: 'default', textDecoration: 'none'},
+};
+
+export const connectionStatsTilesAction: CSSObject = {
+  ...connectionStatsTextAction,
+  marginLeft: 'auto',
+  textAlign: 'right',
+};
+
+export const connectionStatsReportError: CSSObject = {
+  width: '100%',
+  margin: 0,
+};
+
+export const connectionStatsInfoWrapper: CSSObject = {
+  padding: '0 16px 4px',
 };

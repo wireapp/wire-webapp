@@ -1,6 +1,6 @@
 /*
  * Wire
- * Copyright (C) 2023 Wire Swiss GmbH
+ * Copyright (C) 2026 Wire Swiss GmbH
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -17,16 +17,22 @@
  *
  */
 
-import {SystemMessage} from './systemMessage';
+import {getStorage} from '../../util/localStorage';
 
-import {SystemMessageType} from '../../../message/systemMessageType';
-import type {Translate} from '../../../util/localizerUtil/translationTypes';
+const SHOW_ON_TILES_STORAGE_KEY = 'calling-network-stats-show-on-tiles';
 
-export class OneToOneMigratedToMlsMessage extends SystemMessage {
-  constructor(translate: Translate) {
-    super(translate);
-    this.system_message_type = SystemMessageType.ONE2ONE_MIGRATED_TO_MLS;
-    this.caption = this.translate('conversationProtocolUpdatedToMLS');
-    this.affect_order(false);
+export const readStoredShowNetworkStatsOnTiles = (): boolean => {
+  try {
+    return getStorage()?.getItem(SHOW_ON_TILES_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
   }
-}
+};
+
+export const saveShowNetworkStatsOnTiles = (show: boolean): void => {
+  try {
+    getStorage()?.setItem(SHOW_ON_TILES_STORAGE_KEY, String(show));
+  } catch {
+    // Blocked or full storage must not prevent toggling the tile statistics.
+  }
+};

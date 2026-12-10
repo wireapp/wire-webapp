@@ -17,7 +17,7 @@
  *
  */
 
-import {useMemo, type FunctionComponent} from 'react';
+import {useEffect, useMemo, type FunctionComponent} from 'react';
 
 import {isUndefined} from '@sindresorhus/is';
 import {container} from 'tsyringe';
@@ -35,6 +35,7 @@ import {CalendarIcon} from '../../../uiKit/dataDisplay/icon/calendarIcon';
 import {CloseIcon} from '../../../uiKit/dataDisplay/icon/closeIcon';
 import {Button, ButtonVariant} from '../../../uiKit/inputs/button/button';
 import {handleEscDown} from '../../../util/keyboardUtil';
+import {useMeetingsPremiumFeatureFlag} from '../../../util/useMeetingsPremiumFeatureFlag';
 import {ModalComponent} from '../../modals/modalComponent/modalComponent';
 import {
   bodyStyles,
@@ -55,6 +56,7 @@ export const ScheduleMeetingModal: FunctionComponent = () => {
     isOpen,
     mode,
     formState,
+    originalInvitedEmails,
     errors,
     close,
     reset,
@@ -71,7 +73,15 @@ export const ScheduleMeetingModal: FunctionComponent = () => {
   } = useScheduleMeetingModal();
 
   const {isSubmitting, submit} = useScheduleMeetingSubmit();
+  const isMeetingsPremiumEnabled = useMeetingsPremiumFeatureFlag();
   const selfUser = container.resolve(UserState).self();
+
+  useEffect(() => {
+    if (!isMeetingsPremiumEnabled && mode === scheduleMeetingModes.create) {
+      setPassword('');
+      setPasswordConfirmation('');
+    }
+  }, [isMeetingsPremiumEnabled, mode, setPassword, setPasswordConfirmation]);
 
   const displayErrors = useMemo(() => {
     return {
@@ -95,13 +105,25 @@ export const ScheduleMeetingModal: FunctionComponent = () => {
   };
 
   const handleSubmit = (): void => {
+    if (!isMeetingsPremiumEnabled && mode === scheduleMeetingModes.create) {
+      setPassword('');
+      setPasswordConfirmation('');
+    }
     const validationErrors = validate(clock);
     if (hasScheduleMeetingFormErrors(validationErrors)) {
       return;
     }
 
     fireAndForgetInvoker.fireAndForget(async (): Promise<void> => {
-      const submitResult = await submit(formState);
+      const submitResult = await submit(
+        isMeetingsPremiumEnabled
+          ? formState
+          : {
+              ...formState,
+              invitedEmails: mode === scheduleMeetingModes.edit ? originalInvitedEmails : [],
+              ...(mode === scheduleMeetingModes.create ? {password: '', passwordConfirmation: ''} : {}),
+            },
+      );
       if (wasScheduleMeetingPersisted(submitResult)) {
         handleClose();
       }

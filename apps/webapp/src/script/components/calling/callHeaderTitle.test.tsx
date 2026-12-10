@@ -32,6 +32,9 @@ import {
   createRootProviderWrapperForTest,
 } from '../../page/testSupport/rootContextTestSupport';
 import {translateForTest} from '../../util/test/translateForTest';
+import {FEATURE_STATUS} from '../../apiClient/team/feature/featureList.types';
+import {TeamState} from '../../repositories/team/teamState';
+import {container} from 'tsyringe';
 import * as clipboardUtil from '../../util/clipboardUtil';
 import type {MeetingStoreState} from '../meeting/meetingStore/createMeetingStore';
 import {MeetingStoreProvider} from '../meeting/meetingStore/meetingStoreProvider';
@@ -48,6 +51,7 @@ const series = (id: string, link?: string, hasPassword = false): MeetingSeries =
     qualified_creator: {id: 'creator', domain: 'example.com'},
     conversation_id: id,
     title: 'Meeting',
+    type: 'scheduled',
     link,
     has_password: hasPassword,
     invited_emails: [],
@@ -64,7 +68,11 @@ const wrapper = createRootProviderWrapperForTest(createRootContextValueForTest({
 const renderTitle = (
   meetings: MeetingSeries[],
   detachedDocument?: Document,
+  isMeetingsPremiumEnabled = true,
 ): ReturnType<typeof render> & {store: StoreApi<MeetingStoreState>; onOpen: Mock} => {
+  container.resolve(TeamState).teamFeatures({
+    meetingsPremium: {status: isMeetingsPremiumEnabled ? FEATURE_STATUS.ENABLED : FEATURE_STATUS.DISABLED},
+  });
   const store = createStore<MeetingStoreState>(() => {
     return {meetingSeries: meetings} as MeetingStoreState;
   });
@@ -86,6 +94,13 @@ const renderTitle = (
 };
 
 describe('CallHeaderTitle', () => {
+  it('hides meeting links when meetingsPremium is disabled', () => {
+    renderTitle([series('call', 'https://call.example')], undefined, false);
+
+    expect(screen.queryByTestId('call-meeting-link-trigger')).toBeNull();
+    expect(screen.getByText('Call title')).toBeInTheDocument();
+  });
+
   it('shows a plain title without a matching meeting link', () => {
     const {store} = renderTitle([series('other', 'https://other.example'), series('call')]);
     expect(screen.queryByTestId('call-meeting-link-trigger')).toBeNull();

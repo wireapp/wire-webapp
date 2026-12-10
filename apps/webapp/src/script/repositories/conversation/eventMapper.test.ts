@@ -90,21 +90,28 @@ describe('Event Mapper', () => {
       });
     });
 
+    it.each([
+      {type: CONVERSATION_EVENT.PROTOCOL_UPDATE, data: {protocol: CONVERSATION_PROTOCOL.MIXED}},
+      {type: CONVERSATION_EVENT.PROTOCOL_UPDATE, data: {protocol: CONVERSATION_PROTOCOL.MLS}},
+      {type: CONVERSATION.ONE2ONE_MIGRATED_TO_MLS, id: 'notice-id', data: undefined},
+    ] as const)('does not map removed migration notice $type $data', event => {
+      expect(
+        eventMapper.mapJsonEvent(
+          {
+            ...event,
+            conversation: conversation.id,
+            from: 'self',
+            time: new Date().toISOString(),
+          },
+          conversation,
+        ),
+      ).toBeUndefined();
+    });
+
     describe.each([false, true])('migration notices with archived=%s', archived => {
       it.each([
-        {
-          name: 'migration start',
-          type: CONVERSATION_EVENT.PROTOCOL_UPDATE,
-          data: {protocol: CONVERSATION_PROTOCOL.MIXED},
-        },
-        {
-          name: 'migration completion',
-          type: CONVERSATION_EVENT.PROTOCOL_UPDATE,
-          data: {protocol: CONVERSATION_PROTOCOL.MLS},
-        },
         {name: 'joining after migration', type: CONVERSATION.JOINED_AFTER_MLS_MIGRATION},
         {name: 'migration during a call', type: CONVERSATION.MLS_MIGRATION_ONGOING_CALL},
-        {name: '1:1 migration', type: CONVERSATION.ONE2ONE_MIGRATED_TO_MLS, data: undefined},
       ] as const)('preserves chat order for $name, including after reload', migrationEvent => {
         const previousActivity = Date.parse('2026-11-01T10:00:00.000Z');
         const migrationTime = previousActivity + 2000;

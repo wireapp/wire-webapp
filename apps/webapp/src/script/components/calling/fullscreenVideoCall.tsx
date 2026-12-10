@@ -47,7 +47,10 @@ import {VideoControls} from './videoControls/videoControls';
 
 import {DefaultConversationRoleName} from '../../apiClient/conversation/conversationRole';
 import {Config} from '../../config';
-import {minimizeSelfViewFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
+import {
+  connectionQualityFeatureToggleName,
+  minimizeSelfViewFeatureToggleName,
+} from '../../featureToggles/startupFeatureToggleNames';
 import {useActiveWindowMatchMedia} from '../../hooks/useActiveWindowMatchMedia';
 import {useToggleState} from '../../hooks/useToggleState';
 import {useApplicationContext} from '../../page/rootProvider';
@@ -421,6 +424,7 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
                   }}
                 />
                 <CallNetworkStatsPopover
+                  isSelfAudioMuted={isMuted}
                   downloadReport={downloadBlob}
                   renderParticipant={(participant, expanded, onToggle) => {
                     return (
@@ -751,11 +755,13 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
 };
 
 const FullscreenVideoCall: FunctionComponent<FullscreenVideoCallProps> = props => {
+  const {isFeatureToggleEnabled} = useApplicationContext();
   const {networkQualityIntervalSeconds} = useKoSubscribableChildren(props.callingRepository, [
     'networkQualityIntervalSeconds',
   ]);
   return (
     <ParticipantNetworkStatsProvider
+      connectionQualityEnabled={isFeatureToggleEnabled(connectionQualityFeatureToggleName)}
       intervalSeconds={networkQualityIntervalSeconds}
       onIntervalChange={interval => {
         props.callingRepository.setNetworkQualityIntervalSeconds(interval);

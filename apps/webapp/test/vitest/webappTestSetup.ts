@@ -21,7 +21,12 @@ import 'core-js/full/reflect';
 import '@testing-library/jest-dom/vitest';
 
 import {configure} from '@testing-library/react';
+import {container} from 'tsyringe';
+
+import {teamStateToken} from '../../src/script/repositories/team/teamStateToken';
 import './browserTestSetup';
 import '../../src/script/util/test/mock/wireEnvMock';
 
 configure({testIdAttribute: 'data-uie-name'});
+const {TeamState} = await import('../../src/script/repositories/team/teamState');
+container.register(teamStateToken, {useToken: TeamState});

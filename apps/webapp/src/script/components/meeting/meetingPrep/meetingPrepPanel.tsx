@@ -41,6 +41,7 @@ import {useApplicationContext} from '../../../page/rootProvider';
 import type {User} from '../../../repositories/entity/user/user';
 import {Button, ButtonVariant} from '../../../uiKit/inputs/button/button';
 import {formatLocale} from '../../../util/timeUtil';
+import {useMeetingsPremiumFeatureFlag} from '../../../util/useMeetingsPremiumFeatureFlag';
 import {EncryptedBadge} from '../../calling/encryptedBadge/encryptedBadge';
 import {NetworkIcon} from '../../icon';
 import {getEmailInviteesForDisplay} from '../meetingInvitees/meetingEmailInvitees';
@@ -90,6 +91,7 @@ export const MeetingPrepPanel = ({
   onJoin,
 }: MeetingPrepPanelProps): ReactElement => {
   const {translate, clock} = useApplicationContext();
+  const isMeetingsPremiumEnabled = useMeetingsPremiumFeatureFlag();
   const [nowInMilliseconds, setNowInMilliseconds] = useState(() => {
     return clock.currentUnixEpochMilliseconds;
   });
@@ -163,7 +165,8 @@ export const MeetingPrepPanel = ({
       </div>
 
       {invitees.length > 0 &&
-        (invitees.length >= MINIMUM_INVITEES_SHOWN || getEmailInviteesForDisplay(invitedEmails).length > 0) && (
+        (invitees.length >= MINIMUM_INVITEES_SHOWN ||
+          (isMeetingsPremiumEnabled && getEmailInviteesForDisplay(invitedEmails).length > 0)) && (
           <MeetingInvitees invitees={invitees} invitedEmails={invitedEmails} organizerId={organizerId} />
         )}
 

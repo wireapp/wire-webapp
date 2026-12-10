@@ -35,6 +35,7 @@ import {
 
 import {useCloseOnEscapeOrOutsidePress} from '../../../hooks/useCloseOnEscapeOrOutsidePress';
 import {CloseIcon} from '../../../uiKit/dataDisplay/icon/closeIcon';
+import {useMeetingsPremiumFeatureFlag} from '../../../util/useMeetingsPremiumFeatureFlag';
 
 interface MeetingInviteesPopoverProps {
   title: string;
@@ -51,6 +52,7 @@ export const MeetingInviteesPopover = ({
   children,
   emailSection,
 }: MeetingInviteesPopoverProps): ReactElement => {
+  const isMeetingsPremiumEnabled = useMeetingsPremiumFeatureFlag();
   const [isOpen, setIsOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -108,7 +110,7 @@ export const MeetingInviteesPopover = ({
           <ul css={inviteeItemsStyles} aria-labelledby={`${listId}-title`}>
             {children}
           </ul>
-          {!isUndefined(emailSection) && (
+          {isMeetingsPremiumEnabled && !isUndefined(emailSection) && (
             <>
               <h3 id={`${listId}-email-title`} css={inviteesEmailTitleStyles}>
                 {emailSection.title}

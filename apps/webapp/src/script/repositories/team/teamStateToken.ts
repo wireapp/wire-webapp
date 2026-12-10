@@ -1,6 +1,6 @@
 /*
  * Wire
- * Copyright (C) 2023 Wire Swiss GmbH
+ * Copyright (C) 2026 Wire Swiss GmbH
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -17,19 +17,4 @@
  *
  */
 
-import {SystemMessage} from './systemMessage';
-
-import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
-import {SystemMessageType} from '../../../message/systemMessageType';
-import type {Translate} from '../../../util/localizerUtil/translationTypes';
-
-export class ProtocolUpdateMessage extends SystemMessage {
-  constructor(
-    public protocol: CONVERSATION_PROTOCOL.MIXED | CONVERSATION_PROTOCOL.MLS,
-    translate: Translate,
-  ) {
-    super(translate);
-    this.system_message_type = SystemMessageType.CONVERSATION_PROTOCOL_UPDATE;
-    this.affect_order(false);
-  }
-}
+export const teamStateToken = Symbol('TeamState');

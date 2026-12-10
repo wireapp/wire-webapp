@@ -17,7 +17,7 @@
  *
  */
 
-import {type FormEvent, useMemo, useRef, type FunctionComponent} from 'react';
+import {type FormEvent, useEffect, useMemo, useRef, type FunctionComponent} from 'react';
 
 import {isUndefined} from '@sindresorhus/is';
 import {container} from 'tsyringe';
@@ -34,6 +34,7 @@ import {CallIcon} from '../../../uiKit/dataDisplay/icon/callIcon';
 import {CloseIcon} from '../../../uiKit/dataDisplay/icon/closeIcon';
 import {Button, ButtonVariant} from '../../../uiKit/inputs/button/button';
 import {handleEscDown} from '../../../util/keyboardUtil';
+import {useMeetingsPremiumFeatureFlag} from '../../../util/useMeetingsPremiumFeatureFlag';
 import {ModalComponent} from '../../modals/modalComponent/modalComponent';
 import {
   bodyStyles,
@@ -64,8 +65,16 @@ export const MeetNowModal: FunctionComponent = () => {
     validate,
   } = useMeetNowModal();
   const {isSubmitting, submit} = useMeetNowSubmit();
+  const isMeetingsPremiumEnabled = useMeetingsPremiumFeatureFlag();
   const selfUser = container.resolve(UserState).self();
   const submitGenerationRef = useRef(0);
+
+  useEffect(() => {
+    if (!isMeetingsPremiumEnabled) {
+      setPassword('');
+      setPasswordConfirmation('');
+    }
+  }, [isMeetingsPremiumEnabled, setPassword, setPasswordConfirmation]);
 
   const titleError = useMemo(() => {
     return isUndefined(errors.title) ? undefined : translate(errors.title);
@@ -94,6 +103,10 @@ export const MeetNowModal: FunctionComponent = () => {
   const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
 
+    if (!isMeetingsPremiumEnabled) {
+      setPassword('');
+      setPasswordConfirmation('');
+    }
     const validationErrors = validate();
     if (hasMeetNowFormErrors(validationErrors)) {
       return;
@@ -102,7 +115,9 @@ export const MeetNowModal: FunctionComponent = () => {
     const submitGeneration = submitGenerationRef.current;
 
     fireAndForgetInvoker.fireAndForget(async (): Promise<void> => {
-      const submitResult = await submit(formState);
+      const submitResult = await submit(
+        isMeetingsPremiumEnabled ? formState : {...formState, password: '', passwordConfirmation: ''},
+      );
 
       if (submitGeneration !== submitGenerationRef.current) {
         return;

@@ -40,6 +40,7 @@ const createSeries = (overrides: Partial<MeetingSeries> = {}): MeetingSeries => 
     recurrence: 'weekly',
     conversation_id: 'conv-id',
     title: 'Weekly sync',
+    type: 'scheduled',
     qualified_id: {id: 'meeting-id', domain: 'example.com'},
     qualified_creator: {id: 'host-id', domain: 'example.com'},
     qualified_conversation: {id: 'conv-id', domain: 'example.com'},
@@ -75,12 +76,21 @@ const noop = (): undefined => {
 };
 
 const getMeetingActionEntries = (
-  params: Omit<Parameters<typeof getMeetingActionEntriesImpl>[0], 'onRotateMeetingLink' | 'canManageMeetings'> & {
+  params: Omit<
+    Parameters<typeof getMeetingActionEntriesImpl>[0],
+    'onRotateMeetingLink' | 'canManageMeetings' | 'isMeetingsPremiumEnabled'
+  > & {
     onRotateMeetingLink?: () => void;
     canManageMeetings?: boolean;
+    isMeetingsPremiumEnabled?: boolean;
   },
 ): ContextMenuEntry[] => {
-  return getMeetingActionEntriesImpl({onRotateMeetingLink: noop, canManageMeetings: true, ...params});
+  return getMeetingActionEntriesImpl({
+    ...params,
+    onRotateMeetingLink: params.onRotateMeetingLink ?? noop,
+    canManageMeetings: params.canManageMeetings ?? true,
+    isMeetingsPremiumEnabled: params.isMeetingsPremiumEnabled ?? true,
+  });
 };
 
 const getEditEntryLabel = (entries: ReturnType<typeof getMeetingActionEntries>): ContextMenuEntry | undefined => {
@@ -425,6 +435,30 @@ describe('getMeetingActionEntries', () => {
     });
 
     expect(getShowMeetingLinkEntry(entries).isNothing).toBe(true);
+  });
+
+  it('omits meeting link actions when meetingsPremium is disabled', () => {
+    const entries = getMeetingActionEntries({
+      meetingInstance: createMeetingInstance(),
+      selfUser: createSelfUser(),
+      nowMilliseconds: futureNowMilliseconds,
+      translate,
+      onJoin: noop,
+      onEdit: noop,
+      onShowMeetingLink: noop,
+      onRotateMeetingLink: noop,
+      meetingLink: 'https://wire.example/meeting-link',
+      isMeetingsPremiumEnabled: false,
+      onDeleteForAll: noop,
+      onDeleteForMe: noop,
+    });
+
+    expect(getShowMeetingLinkEntry(entries).isNothing).toBe(true);
+    expect(
+      entries.some(entry => {
+        return entry.label === MEETING_ACTION_TRANSLATION_KEYS.rotateMeetingLink;
+      }),
+    ).toBe(false);
   });
 
   it.each([

@@ -35,7 +35,7 @@ import {useApplicationContext, useMainViewModel} from '../../../page/rootProvide
 import type {User} from '../../../repositories/entity/user/user';
 import {mapScheduleFormToMeetingCommand} from '../mapScheduleFormToMeetingCommand';
 import {mapScheduleFormToUpdateMeetingCommand} from '../mapScheduleFormToUpdateMeetingCommand';
-import {showMeetingLinkConfirmation} from '../meetingLink/meetingLink';
+import {showMeetingLinkConfirmation} from '../meetingLink/meetingLinkConfirmation';
 import {useMeetingStore} from '../meetingStore/meetingStoreProvider';
 import {meetingSubmitErrors, type MeetingSubmitErrors} from '../meetingSubmitErrors';
 import type {MeetingSubmitSuccess, ScheduleMeetingSuccess} from '../shared/service/meetingService';

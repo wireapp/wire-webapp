@@ -21,6 +21,7 @@ import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import {describe, expect, it, type Mock, vi} from 'vitest';
 import {Maybe} from 'true-myth';
+import {container} from 'tsyringe';
 
 import {MeetingPrepPanel} from './meetingPrepPanel';
 
@@ -29,6 +30,8 @@ import {
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
 import {User} from '../../../repositories/entity/user/user';
+import {TeamState} from '../../../repositories/team/teamState';
+import {FEATURE_STATUS} from '../../../apiClient/team/feature/featureList.types';
 import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
 import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {translateForTest} from '../../../util/test/translateForTest';
@@ -210,6 +213,7 @@ describe('MeetingPrepPanel', () => {
   });
 
   it('shows the invitees only when someone else is invited', () => {
+    container.resolve(TeamState).teamFeatures({meetingsPremium: {status: FEATURE_STATUS.ENABLED}});
     const {update} = renderPanel(startInMilliseconds);
     expect(screen.getByTestId('meeting-invitees')).toHaveAttribute('aria-label', 'meetings.prep.inviteesTitle');
 
@@ -222,6 +226,21 @@ describe('MeetingPrepPanel', () => {
 
     update({invitees: []});
     expect(screen.queryByTestId('meeting-invitees')).toBeNull();
+  });
+
+  it('hides the invitees trigger when it would only expose disabled email invitations', () => {
+    container.resolve(TeamState).teamFeatures({meetingsPremium: {status: FEATURE_STATUS.ENABLED}});
+    renderPanel(startInMilliseconds, {
+      invitees: [createUser('ada', 'Ada')],
+      invitedEmails: ['guest@example.com'],
+    });
+    expect(screen.getByTestId('meeting-invitees')).toBeInTheDocument();
+
+    act(() => {
+      container.resolve(TeamState).teamFeatures({meetingsPremium: {status: FEATURE_STATUS.DISABLED}});
+    });
+
+    expect(screen.queryByTestId('meeting-invitees')).not.toBeInTheDocument();
   });
 
   it('offers the connection test only when the container provides it', () => {

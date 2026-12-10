@@ -56,6 +56,7 @@ import {ChevronDownIcon} from '../../../uiKit/dataDisplay/icon/chevronDownIcon';
 import {SearchIcon} from '../../../uiKit/dataDisplay/icon/searchIcon';
 import {InputLabel} from '../../../uiKit/inputs/inputLabel/inputLabel';
 import {getOverlayPortalContainer} from '../../../uiKit/utils/overlayPortal';
+import {useMeetingsPremiumFeatureFlag} from '../../../util/useMeetingsPremiumFeatureFlag';
 import {isValidEmail} from '../../../util/validationUtil';
 import {UserSearchableList} from '../../userSearchableList/userSearchableList';
 
@@ -107,13 +108,18 @@ export const MeetingParticipantsPicker: FunctionComponent<MeetingParticipantsPic
   popoverPortalContainer,
 }: MeetingParticipantsPickerProps) => {
   const {translate} = useApplicationContext();
+  const isEmailInvitesEnabled = useMeetingsPremiumFeatureFlag();
   const listboxId = useId();
   const emailErrorId = useId();
   const portalContainer = popoverPortalContainer ?? getOverlayPortalContainer();
   const allowedUsers = users.filter(isAllowedMeetingParticipant);
 
   const fieldLabel = isNonEmptyString(label)
-    ? formatParticipantsFieldLabel(label, selectedUsers.length + (invitedEmails?.length ?? 0), translate)
+    ? formatParticipantsFieldLabel(
+        label,
+        selectedUsers.length + (isEmailInvitesEnabled ? (invitedEmails?.length ?? 0) : 0),
+        translate,
+      )
     : undefined;
   const searchPlaceholder = placeholder ?? translate('meetings.scheduleModal.participantsPlaceholder');
   const showPlaceholder = filter.length === 0;
@@ -139,12 +145,13 @@ export const MeetingParticipantsPicker: FunctionComponent<MeetingParticipantsPic
     conversationRepository,
   });
   const {emailError, clearEmailError, handleEmailKeyDown, selectEmail, removeEmail} = useMeetingEmailInvitees({
-    invitedEmails,
-    onInvitedEmailsChange,
+    invitedEmails: isEmailInvitesEnabled ? invitedEmails : undefined,
+    onInvitedEmailsChange: isEmailInvitesEnabled ? onInvitedEmailsChange : undefined,
     onFilterChange,
     isOpen,
+    isEmailInvitesEnabled,
   });
-  const selectedEmailItems = (invitedEmails ?? []).map(email => {
+  const selectedEmailItems = (isEmailInvitesEnabled ? (invitedEmails ?? []) : []).map(email => {
     return <SelectedEmailInvitee key={email} email={email} onRemove={removeEmail} translate={translate} />;
   });
 
@@ -158,7 +165,11 @@ export const MeetingParticipantsPicker: FunctionComponent<MeetingParticipantsPic
 
       <div ref={triggerRef} css={triggerWrapperStyles}>
         <div
-          css={controlStyles({isDisabled: disabled, isOpen, markInvalid: markInvalid || emailError.isJust})}
+          css={controlStyles({
+            isDisabled: disabled,
+            isOpen,
+            markInvalid: markInvalid || (isEmailInvitesEnabled && emailError.isJust),
+          })}
           data-uie-name={isNonEmptyString(dataUieName) ? `${dataUieName}-control` : undefined}
           data-disabled={disabled || undefined}
           aria-expanded={isOpen}
@@ -171,12 +182,13 @@ export const MeetingParticipantsPicker: FunctionComponent<MeetingParticipantsPic
               id={id}
               css={searchInputStyles}
               type="text"
+              autoComplete="off"
               role="combobox"
               aria-autocomplete="list"
               aria-expanded={isOpen}
               aria-controls={isOpen ? listboxId : undefined}
-              aria-invalid={emailError.isJust}
-              aria-describedby={emailError.isJust ? emailErrorId : undefined}
+              aria-invalid={isEmailInvitesEnabled && emailError.isJust}
+              aria-describedby={isEmailInvitesEnabled && emailError.isJust ? emailErrorId : undefined}
               value={filter}
               disabled={disabled}
               placeholder={showPlaceholder ? searchPlaceholder : ''}
@@ -209,7 +221,7 @@ export const MeetingParticipantsPicker: FunctionComponent<MeetingParticipantsPic
             <ChevronDownIcon aria-hidden="true" width={16} height={16} css={chevronIconStyles(isOpen)} />
           </Button>
         </div>
-        {emailError.isJust && (
+        {isEmailInvitesEnabled && emailError.isJust && (
           <div id={emailErrorId} role="alert" css={emailErrorStyles}>
             {translate(
               emailError.value === 'invalid'
@@ -244,7 +256,7 @@ export const MeetingParticipantsPicker: FunctionComponent<MeetingParticipantsPic
             role="listbox"
             aria-multiselectable="true"
           >
-            {!isUndefined(onInvitedEmailsChange) && isValidEmail(filter.trim()) && (
+            {isEmailInvitesEnabled && !isUndefined(onInvitedEmailsChange) && isValidEmail(filter.trim()) && (
               <button
                 type="button"
                 css={inviteByEmailActionStyles}
@@ -270,7 +282,9 @@ export const MeetingParticipantsPicker: FunctionComponent<MeetingParticipantsPic
               conversationRepository={conversationRepository}
               conversationState={conversationState}
               teamState={teamState}
-              allowRemoteSearch={isUndefined(onInvitedEmailsChange) || !isValidEmail(filter.trim())}
+              allowRemoteSearch={
+                !isEmailInvitesEnabled || isUndefined(onInvitedEmailsChange) || !isValidEmail(filter.trim())
+              }
               filterRemoteTeamUsers
               showAllProvidedUsers
               hideEmptyState={matchingConversations.length > 0}

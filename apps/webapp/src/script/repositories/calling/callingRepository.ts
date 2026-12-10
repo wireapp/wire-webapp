@@ -934,6 +934,7 @@ export class CallingRepository {
       clientId,
       this.clock.currentUnixEpochMilliseconds,
       this.networkQualityIntervalSeconds(),
+      call.muteState() !== MuteState.NOT_MUTED,
     );
     if (quality === UNKNOWN_NETWORK_QUALITY) {
       return;

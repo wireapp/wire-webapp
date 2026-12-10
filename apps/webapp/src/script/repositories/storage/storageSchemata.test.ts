@@ -327,3 +327,91 @@ describe('historical storage schema version seven', () => {
     }
   });
 });
+
+describe('storage schema version twenty-two', () => {
+  it.each(['database upgrade', 'backup import'] as const)(
+    'deletes stored migration notices during %s and preserves actionable warnings and conversation state',
+    async mode => {
+      const indexedDBFactory = new IDBFactory();
+      const databaseName = `schema-twenty-two-${mode}`;
+      const oldDatabase = new Dexie(databaseName, {indexedDB: indexedDBFactory, IDBKeyRange});
+      const upgradedDatabase = new Dexie(databaseName, {indexedDB: indexedDBFactory, IDBKeyRange});
+      const migration = getStorageSchemaForVersion(22);
+      const upgrade = migration.upgrade;
+      assertNotNullOrUndefined(upgrade);
+      const removedEvents = [
+        {id: 'mixed', type: 'conversation.protocol-update', data: {protocol: 'mixed'}},
+        {id: 'mls', type: 'conversation.protocol-update', data: {protocol: 'mls'}},
+        {id: 'one-to-one', type: 'conversation.one2one-migrated-to-mls'},
+      ];
+      const retainedEvents = [
+        {id: 'message', type: 'conversation.message-add', data: {content: 'Hello'}},
+        {id: 'missed-migration', type: 'conversation.joined-after-mls-migration'},
+        {id: 'ongoing-call', type: 'conversation.mls-migration-ongoing-call'},
+        {id: 'recovery', type: 'conversation.mls-conversation-recovered'},
+      ];
+      const conversation = {id: 'conversation-id', last_event_timestamp: 123, archived_state: true};
+      const stores = [StorageSchemata.OBJECT_STORE.EVENTS, StorageSchemata.OBJECT_STORE.CONVERSATION_EVENTS];
+
+      try {
+        for (const {version, schema} of StorageSchemata.SCHEMATA.filter(schema => {
+          return schema.version <= 21;
+        })) {
+          oldDatabase.version(version).stores(schema);
+          upgradedDatabase.version(version).stores(schema);
+        }
+        await oldDatabase.open();
+        for (const store of stores) {
+          for (const event of [...retainedEvents, ...removedEvents]) {
+            const record = {...event, conversation: conversation.id, time: '2026-11-01T10:00:00.000Z'};
+            if (store === StorageSchemata.OBJECT_STORE.EVENTS) {
+              await oldDatabase.table(store).add(record);
+            } else {
+              await oldDatabase.table(store).put(record, event.id);
+            }
+          }
+        }
+        await oldDatabase.table(StorageSchemata.OBJECT_STORE.CONVERSATIONS).put(conversation, conversation.id);
+        oldDatabase.close();
+
+        if (mode === 'database upgrade') {
+          upgradedDatabase.version(22).stores(migration.schema).upgrade(upgrade);
+        }
+        await upgradedDatabase.open();
+        if (mode === 'backup import') {
+          await upgradedDatabase.transaction('rw', upgradedDatabase.tables, upgrade);
+        }
+        // Re-running the cleanup after a backup import is safe.
+        await upgradedDatabase.transaction('rw', upgradedDatabase.tables, upgrade);
+
+        for (const store of stores) {
+          const events = await upgradedDatabase.table(store).toArray();
+          expect(
+            events
+              .map(event => {
+                return event.id;
+              })
+              .toSorted(),
+          ).toEqual(
+            retainedEvents
+              .map(event => {
+                return event.id;
+              })
+              .toSorted(),
+          );
+          expect(
+            events.find(event => {
+              return event.id === 'message';
+            })?.data,
+          ).toEqual({content: 'Hello'});
+        }
+        expect(await upgradedDatabase.table(StorageSchemata.OBJECT_STORE.CONVERSATIONS).get(conversation.id)).toEqual(
+          conversation,
+        );
+      } finally {
+        oldDatabase.close();
+        await upgradedDatabase.delete();
+      }
+    },
+  );
+});

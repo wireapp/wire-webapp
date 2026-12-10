@@ -65,6 +65,7 @@ export const mapApiMeetingToSeries = (apiMeeting: ApiMeeting): Result<MeetingSer
     invited_emails: apiMeeting.invited_emails,
     ...(!isUndefined(apiMeeting.link) && {link: apiMeeting.link}),
     title: apiMeeting.title,
+    type: apiMeeting.type,
     tzid: apiMeeting.tzid,
   });
 };

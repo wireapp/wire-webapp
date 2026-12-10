@@ -36,6 +36,7 @@ import {TriangleIcon} from '../../uiKit/dataDisplay/icon/triangleIcon';
 import {isEscapeKey} from '../../util/keyboardUtil';
 import type {Translate} from '../../util/localizerUtil/translationTypes';
 import {matchQualifiedIds} from '../../util/qualifiedId';
+import {useMeetingsPremiumFeatureFlag} from '../../util/useMeetingsPremiumFeatureFlag';
 import {MeetingLink} from '../meeting/meetingLink/meetingLink';
 import {useMeetingLinks} from '../meeting/meetingStore/meetingLinkContext';
 
@@ -55,6 +56,7 @@ export const CallHeaderTitle = ({
   translate,
 }: CallHeaderTitleProps): ReactElement => {
   const meetingSeries = useMeetingLinks();
+  const isMeetingsPremiumEnabled = useMeetingsPremiumFeatureFlag();
   const meeting = meetingSeries.find(series => {
     return matchQualifiedIds(series.qualified_conversation, conversationId);
   });
@@ -63,7 +65,7 @@ export const CallHeaderTitle = ({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverId = useId();
   const link = meeting?.link;
-  const hasLink = !isUndefined(link) && link.length > 0;
+  const hasLink = isMeetingsPremiumEnabled && !isUndefined(link) && link.length > 0;
 
   useEffect(() => {
     setIsOpen(false);

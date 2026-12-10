@@ -16,6 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '../../../../test/runnerFixtures/fullscreenVideoCall.mocks';
 
 import {act, cleanup, fireEvent, render} from '@testing-library/react';
 import {createStore} from 'zustand/vanilla';
@@ -65,8 +66,6 @@ import {registerCallCanvasContextForTest} from '../../util/test/mock/callCanvas.
 
 import {setLocale, setStrings, translate} from '../../util/localizerUtil/translate';
 import {observable} from 'knockout';
-import statsEnglish from '../../../i18n/en-US.json';
-import statsGerman from '../../../i18n/de-DE.json';
 
 const useMatchMediaMock = useMatchMedia as Mock;
 
@@ -160,15 +159,15 @@ describe('connection statistics integration', () => {
       const view = render(withTheme(<FullscreenVideoCallWithMeetingStore {...props} />), {
         wrapper: rootProviderWrapper,
       });
-      const stats = view.getByRole('button', {name: 'Connection statistics: Unknown'});
+      const stats = view.getByRole('button', {name: 'videoCallStatsTitle: videoCallStatsGood'});
       fireEvent.click(stats);
       expect(stats).toHaveAttribute('aria-expanded', 'true');
-      expect(view.getByRole('dialog', {name: 'Connection statistics'})).toBeInTheDocument();
-      fireEvent.click(view.getByRole('button', {name: 'Show details'}));
+      expect(view.getByRole('dialog', {name: 'videoCallStatsTitle'})).toBeInTheDocument();
+      fireEvent.click(view.getByRole('button', {name: 'redirectShowDetails'}));
       expect(stats).toHaveAttribute('aria-expanded', 'false');
       expect(view.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(view.getByRole('complementary', {name: 'Connection statistics'})).toBeInTheDocument();
-      expect(view.getByRole('combobox', {name: 'Update interval'})).toHaveValue('10');
+      expect(view.getByRole('complementary', {name: 'videoCallStatsTitle'})).toBeInTheDocument();
+      expect(view.getByRole('combobox', {name: 'videoCallStatsInterval'})).toHaveValue('10');
       expect(view.container.querySelector('.call-ui__participant-list__wrapper')).toBeNull();
       const participants = view.getByTestId('do-toggle-call-participants-list');
       fireEvent.click(participants);
@@ -179,8 +178,8 @@ describe('connection statistics integration', () => {
       expect(participants).toHaveAttribute('aria-checked', 'false');
       expect(stats).toHaveAttribute('aria-expanded', 'true');
       expect(view.container.querySelector('.call-ui__participant-list__wrapper')).toBeNull();
-      fireEvent.click(view.getByRole('button', {name: 'Show details'}));
-      fireEvent.click(view.getByRole('button', {name: 'Close'}));
+      fireEvent.click(view.getByRole('button', {name: 'redirectShowDetails'}));
+      fireEvent.click(view.getByRole('button', {name: 'modalCloseButton'}));
       expect(view.queryByRole('complementary')).not.toBeInTheDocument();
     });
 
@@ -193,14 +192,14 @@ describe('connection statistics integration', () => {
       const view = render(withTheme(<FullscreenVideoCallWithMeetingStore {...props} />), {
         wrapper: rootProviderWrapper,
       });
-      fireEvent.click(view.getByRole('button', {name: 'Connection statistics: Off'}));
-      expect(view.getByRole('heading', {name: 'Connection statistics are off'})).toBeInTheDocument();
-      fireEvent.click(view.getByRole('button', {name: 'Show details'}));
+      fireEvent.click(view.getByRole('button', {name: 'videoCallStatsTitle: videoCallStatsOff'}));
+      expect(view.getByRole('heading', {name: 'videoCallStatsConnectionOffTitle'})).toBeInTheDocument();
+      fireEvent.click(view.getByRole('button', {name: 'redirectShowDetails'}));
       expect(view.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(view.getByRole('complementary', {name: 'Connection statistics'})).toBeInTheDocument();
-      expect(view.getByRole('heading', {name: 'Your connection stats'})).toBeInTheDocument();
-      expect(view.getByRole('combobox', {name: 'Update interval'})).toHaveValue('0');
-      fireEvent.click(view.getByRole('button', {name: 'Close'}));
+      expect(view.getByRole('complementary', {name: 'videoCallStatsTitle'})).toBeInTheDocument();
+      expect(view.getByRole('heading', {name: 'videoCallStatsYourConnectionStats'})).toBeInTheDocument();
+      expect(view.getByRole('combobox', {name: 'videoCallStatsInterval'})).toHaveValue('0');
+      fireEvent.click(view.getByRole('button', {name: 'modalCloseButton'}));
       expect(view.queryByRole('complementary')).not.toBeInTheDocument();
     });
 
@@ -317,9 +316,9 @@ describe('connection statistics integration', () => {
         callViewToggleButton.click();
       });
 
-      expect(getByText(statsEnglish.videoCallOverlayViewModeLabel)).toBeDefined();
+      expect(getByText('videoCallOverlayViewModeLabel')).toBeDefined();
 
-      const viewModeAllSpeakersOption = getByText(statsEnglish.videoCallOverlayViewModeSpeakers);
+      const viewModeAllSpeakersOption = getByText('videoCallOverlayViewModeSpeakers');
       act(() => {
         viewModeAllSpeakersOption.click();
       });
@@ -382,9 +381,9 @@ describe('connection statistics integration', () => {
     });
   });
 
-  // Use real locale strings for the statistics UI assertions.
+  // Keep UI assertions independent of translated copy.
   beforeAll(() => {
-    setStrings({en: statsEnglish, de: statsGerman});
+    setStrings({});
     setLocale('en');
   });
 });
