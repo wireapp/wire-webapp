@@ -26,8 +26,6 @@ import {SharedDrive} from './sharedDrive';
 import {CONVERSATION_CELLS_STATE} from '../../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 import {UserType} from '../../../apiClient/user/user';
-import {driveOffboardingFeatureToggleName} from '../../../featureToggles/startupFeatureToggleNames';
-
 import {Conversation} from '../../../repositories/entity/conversation';
 import {User} from '../../../repositories/entity/user/user';
 import {translateForTest} from '../../../util/test/translateForTest';
@@ -38,14 +36,6 @@ import {
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
-);
-const offboardingRootProviderWrapper = createRootProviderWrapperForTest(
-  createRootContextValueForTest({
-    isFeatureToggleEnabled: name => {
-      return name === driveOffboardingFeatureToggleName;
-    },
-    translate: translateForTest,
-  }),
 );
 
 const createUser = ({id, name, teamId}: {id: string; name: string; teamId: string}): User => {
@@ -81,22 +71,7 @@ describe('SharedDrive', () => {
     expect(getByText('Viewer user')).toBeInTheDocument();
   });
 
-  it('keeps actual participant roles when the offboarding flag is enabled', () => {
-    const conversation = new Conversation('conversation-id', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
-    conversation.cellsState(CONVERSATION_CELLS_STATE.READY);
-    conversation.teamId = 'conversation-team';
-    conversation.selfUser(createUser({id: 'self-user', name: 'Self user', teamId: 'conversation-team'}));
-
-    const view = render(<SharedDrive activeConversation={conversation} onBack={vi.fn()} onClose={vi.fn()} />, {
-      wrapper: offboardingRootProviderWrapper,
-    });
-
-    expect(view.getByText('Self user')).toBeInTheDocument();
-    expect(view.getByText('cells.sharedDriveAccess.role.editor')).toBeInTheDocument();
-    expect(view.queryByText('cells.sharedDriveAccess.role.viewer')).not.toBeInTheDocument();
-  });
-
-  it('keeps the existing participant role when offboarding is off', () => {
+  it('keeps actual participant roles for an existing Drive', () => {
     const conversation = new Conversation('conversation-id', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
     conversation.cellsState(CONVERSATION_CELLS_STATE.READY);
     conversation.teamId = 'conversation-team';
@@ -106,7 +81,9 @@ describe('SharedDrive', () => {
       wrapper: rootProviderWrapper,
     });
 
+    expect(view.getByText('Self user')).toBeInTheDocument();
     expect(view.getByText('cells.sharedDriveAccess.role.editor')).toBeInTheDocument();
+    expect(view.queryByText('cells.sharedDriveAccess.role.viewer')).not.toBeInTheDocument();
   });
 
   it('shows another team’s editors as editors when the signed-in user is a viewer', () => {
@@ -117,7 +94,7 @@ describe('SharedDrive', () => {
     conversation.participating_user_ets([createUser({id: 'editor', name: 'Team B editor', teamId: 'team-b'})]);
 
     const view = render(<SharedDrive activeConversation={conversation} onBack={vi.fn()} onClose={vi.fn()} />, {
-      wrapper: offboardingRootProviderWrapper,
+      wrapper: rootProviderWrapper,
     });
 
     expect(view.getByText('cells.sharedDriveAccess.role.editor')).toBeInTheDocument();

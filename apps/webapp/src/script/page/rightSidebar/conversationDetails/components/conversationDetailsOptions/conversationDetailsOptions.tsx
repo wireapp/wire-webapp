@@ -35,7 +35,6 @@ import {getConversationDriveRestriction} from '../../../../../components/convers
 import * as Icon from '../../../../../components/icon';
 import {PanelActions} from '../../../../../components/panel/panelActions/panelActions';
 import {ReceiptModeToggle} from '../../../../../components/toggle/receiptModeToggle';
-import {driveOffboardingFeatureToggleName} from '../../../../../featureToggles/startupFeatureToggleNames';
 import {ConversationRepository} from '../../../../../repositories/conversation/conversationRepository';
 import {ConversationRoleRepository} from '../../../../../repositories/conversation/conversationRoleRepository';
 import {supportsReadReceipts} from '../../../../../repositories/conversation/conversationSelectors';
@@ -124,7 +123,7 @@ function ConversationDetailsOptionsContent({
   firstParticipant,
   isParticipantBlocked,
 }: ConversationDetailsOptionsContentProps): ReactElement {
-  const {fireAndForgetInvoker, isFeatureToggleEnabled, translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {isMutable, receiptMode, is1to1, isRequest, isSelfUserRemoved, isChannel, isGroupOrChannel, cellsState} =
     useKoSubscribableChildren(activeConversation, [
       'isMutable',
@@ -175,7 +174,6 @@ function ConversationDetailsOptionsContent({
     cellsState,
     isCellsEnabled: isCellsConversation,
     isCellsEnabledForTeam: isCellsEnabled,
-    isDriveOffboardingFeatureEnabled: isFeatureToggleEnabled(driveOffboardingFeatureToggleName),
   });
   const showOptionGuests = isActiveGroupParticipant && isTeamConversation;
   const showOptionNotificationsGroup = isMutable && isGroupOrChannel;
