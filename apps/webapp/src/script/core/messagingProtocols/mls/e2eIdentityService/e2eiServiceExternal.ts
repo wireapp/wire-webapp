@@ -18,7 +18,7 @@
  */
 
 import axios from 'axios';
-import {result, task, type Maybe, type Result, type Task} from 'true-myth';
+import {Maybe, result, task, type Result, type Task} from 'true-myth';
 
 import {
   ConversationId,
@@ -46,7 +46,7 @@ import {Decoder} from '../../../../commons/base64/decoder';
 import {TypedEventEmitter} from '../../../../commons/typedEventEmitter/typedEventEmitter';
 import {TimeInMillis} from '../../../../commons/util/timeUtil';
 import {getLogger} from '../../../../logger/getLogger';
-import {treatRemovedClientAsAbsent} from '../../../client/clientRemovedError';
+import {ClientRemovedError} from '../../../client/clientRemovedError';
 import {CoreDatabase} from '../../../storage/coreDb';
 import {parseFullQualifiedClientId} from '../../../util/fullyQualifiedClientIdUtils';
 import {StringifiedQualifiedId, stringifyQualifiedId} from '../../../util/qualifiedIdUtil';
@@ -297,7 +297,13 @@ export class E2EIServiceExternal extends TypedEventEmitter<Events> {
   public isFreshMLSSelfClient(): Task<boolean, Error> {
     return this.localClientLoader
       .loadClient()
-      .orElse(treatRemovedClientAsAbsent<RegisteredClient>)
+      .orElse(error => {
+        if (error instanceof ClientRemovedError) {
+          return result.ok(Maybe.nothing());
+        }
+
+        return result.err(error);
+      })
       .map(client => {
         return client.isNothing || !this.mlsService.isInitializedMLSClient(client.value);
       });

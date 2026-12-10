@@ -27,6 +27,7 @@ import {BackendErrorLabel} from '../../apiClient/http/backendErrorLabel';
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import {Maybe} from 'true-myth';
+import {ZodError} from 'zod';
 
 import {Runtime} from '../../commons/util/runtime';
 import {PrimaryModal} from '../../components/modals/primaryModal';
@@ -188,24 +189,13 @@ describe('ClientRepository', () => {
       ['a 404 backend error', new BackendError('Not found', BackendErrorLabel.NOT_FOUND, HTTP_STATUS.NOT_FOUND)],
       ['a 500 backend error', new BackendError('Server error', BackendErrorLabel.SERVER_ERROR, 500)],
       ['a network error', new Error('Network Error')],
+      ['a malformed client list', new ZodError([])],
     ])('rethrows %s from the client list request', async (_, requestError) => {
       const clientService = testFactory.client_repository.clientService;
       vi.spyOn(clientService, 'loadClientFromDb').mockResolvedValue(clientPayloadDatabase);
       vi.spyOn(clientService, 'getClients').mockRejectedValue(requestError);
 
       await expect(testFactory.client_repository.getValidLocalClient()).rejects.toBe(requestError);
-    });
-
-    it('rejects with REQUEST_FAILURE if the client list response is not an array', async () => {
-      const clientService = testFactory.client_repository.clientService;
-      vi.spyOn(clientService, 'loadClientFromDb').mockResolvedValue(clientPayloadDatabase);
-      vi.spyOn(clientService, 'getClients').mockResolvedValue(
-        '<html>Maintenance</html>' as unknown as RegisteredClient[],
-      );
-
-      await expect(testFactory.client_repository.getValidLocalClient()).rejects.toMatchObject({
-        type: ClientError.TYPE.REQUEST_FAILURE,
-      });
     });
 
     it('rejects with DATABASE_FAILURE if the local client cannot be read', async () => {

@@ -33,7 +33,7 @@ import {container} from 'tsyringe';
 import {refreshApplication} from './applicationRefresh';
 import {startGuestCleanup} from './guestCleanup';
 import {loadAuthenticatedSelfUser} from './loadAuthenticatedSelfUser';
-import {loadLocalClient} from './loadLocalClient';
+import {isRetryableClientStartupFailure, loadLocalClient} from './loadLocalClient';
 import {reportStartupFailure} from './reportStartupFailure';
 
 import '../../style/default.less';
@@ -53,8 +53,8 @@ import {E2EIHandler} from '../e2eIdentity/e2eIdentityEnrollment';
 import {getModalOptions, ModalType} from '../e2eIdentity/modals/modals';
 import {AccessTokenError} from '../error/accessTokenError';
 import {AuthError} from '../error/authError';
-import {BaseError} from '../error/baseError';
-import {CLIENT_ERROR_TYPE} from '../error/clientError';
+import {BASE_ERROR_TYPE, BaseError} from '../error/baseError';
+import {CLIENT_ERROR_TYPE, ClientError} from '../error/clientError';
 import {TeamError} from '../error/teamError';
 import {
   createNewVersionPollingCallback,
@@ -668,8 +668,10 @@ export class App {
           }),
         );
       } catch (error: unknown) {
-        console.warn('Failed to initialize client', {error});
-        this.showForceLogoutModal(SIGN_OUT_REASON.APP_INIT);
+        this.logger.error('Failed to initialize client', {error});
+        const clientError = new ClientError(BASE_ERROR_TYPE.UNKNOWN, 'Failed to initialize the local client');
+        clientError.cause = error;
+        throw clientError;
       }
 
       subscribeToMLSKeyPackageUpdates({
@@ -1072,6 +1074,11 @@ export class App {
     }
 
     if (navigator.onLine) {
+      if (isRetryableClientStartupFailure(error)) {
+        this.showStartupFailureModal();
+        return;
+      }
+
       const isReload = this._isReload();
       switch (type) {
         case CLIENT_ERROR_TYPE.NO_VALID_CLIENT: {
@@ -1276,6 +1283,29 @@ export class App {
     );
 
     PrimaryModal.show(modalType, modalOptions, undefined, this.translate);
+  };
+
+  private readonly showStartupFailureModal = (): void => {
+    PrimaryModal.show(
+      PrimaryModal.type.ACKNOWLEDGE,
+      {
+        hideCloseBtn: true,
+        preventClose: true,
+        hideSecondary: true,
+        primaryAction: {
+          action: () => {
+            this.refresh();
+          },
+          text: this.translate('mlsWasEnabledReload'),
+        },
+        text: {
+          title: this.translate('unknownApplicationErrorTitle'),
+          message: this.translate('authErrorMisc'),
+        },
+      },
+      undefined,
+      this.translate,
+    );
   };
 
   // Todo: Move this to a separate hook or service

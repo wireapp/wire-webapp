@@ -33,7 +33,7 @@ import {BASE_ERROR_TYPE} from '../error/baseError';
 import {CLIENT_ERROR_TYPE, ClientError} from '../error/clientError';
 import type {Logger} from '../logger/logger';
 
-import {loadLocalClient} from './loadLocalClient';
+import {isRetryableClientStartupFailure, loadLocalClient} from './loadLocalClient';
 
 function createLogger(): Logger {
   return {error: vi.fn(), warn: vi.fn()} as unknown as Logger;
@@ -89,4 +89,20 @@ describe('loadLocalClient', () => {
     }
     expect(logger.error).toHaveBeenCalledWith('Failed to load the local client', {error: originalError});
   });
+});
+
+describe('isRetryableClientStartupFailure', () => {
+  it.each([CLIENT_ERROR_TYPE.REQUEST_FAILURE, CLIENT_ERROR_TYPE.DATABASE_FAILURE, BASE_ERROR_TYPE.UNKNOWN])(
+    'is true for a client error of type %s',
+    errorType => {
+      expect(isRetryableClientStartupFailure(new ClientError(errorType, 'Failed'))).toBe(true);
+    },
+  );
+
+  it.each([CLIENT_ERROR_TYPE.NO_VALID_CLIENT, CLIENT_ERROR_TYPE.CLIENT_NOT_SET, CLIENT_ERROR_TYPE.TOO_MANY_CLIENTS])(
+    'is false for a client error of type %s',
+    errorType => {
+      expect(isRetryableClientStartupFailure(new ClientError(errorType, 'Failed'))).toBe(false);
+    },
+  );
 });

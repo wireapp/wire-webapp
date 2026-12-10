@@ -21,7 +21,7 @@ import {isNonEmptyString, isNullOrUndefined, isTruthy, isUndefined} from '@sindr
 import {amplify} from 'amplify';
 import ko from 'knockout';
 import murmurhash from 'murmurhash';
-import {Maybe} from 'true-myth';
+import {Maybe, maybe} from 'true-myth';
 import {container} from 'tsyringe';
 
 import {ClientEntity} from './clientEntity';
@@ -147,20 +147,16 @@ export class ClientRepository {
    * Any other failure is rethrown as is.
    */
   private async getClientByIdFromBackend(clientId: string): Promise<RegisteredClient> {
-    const clients: unknown = await this.clientService.getClients();
-    if (!Array.isArray(clients)) {
-      throw new ClientError(ClientError.TYPE.REQUEST_FAILURE, ClientError.MESSAGE.REQUEST_FAILURE);
-    }
-
-    const client = (clients as RegisteredClient[]).find(({id}) => {
+    const clients = await this.clientService.getClients();
+    const client = maybe.find(({id}) => {
       return id === clientId;
-    });
-    if (client === undefined) {
+    }, clients);
+    if (client.isNothing) {
       this.logger.warn('Local client no longer exists on the backend');
       throw new ClientError(ClientError.TYPE.NO_VALID_CLIENT, ClientError.MESSAGE.NO_VALID_CLIENT);
     }
 
-    return client;
+    return client.value;
   }
 
   /**

@@ -22,6 +22,7 @@ import {afterEach, describe, expect, it, type Mock, vi} from 'vitest';
 import {AxiosError, AxiosResponse} from 'axios';
 import {deleteDB, openDB} from 'idb';
 import {Maybe, result} from 'true-myth';
+import {ZodError} from 'zod';
 
 import type {APIClient} from '../../apiClient/apiClient';
 import {ClientType} from '../../apiClient/client/clientType';
@@ -192,9 +193,9 @@ describe('ClientService.loadClient', () => {
     );
   });
 
-  it('returns Err and keeps local data when the client list response is not an array', async () => {
+  it('returns Err and keeps local data when the client list response is malformed', async () => {
     const {clientService, getClients, proteusService, storeEngine} = await setup();
-    getClients.mockResolvedValue('<html>Maintenance</html>' as unknown as RegisteredClient[]);
+    getClients.mockRejectedValue(new ZodError([]));
     const clearTables = vi.spyOn(storeEngine, 'clearTables');
 
     const loadResult = await clientService.loadClient();

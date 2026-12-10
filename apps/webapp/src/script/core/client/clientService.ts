@@ -19,7 +19,7 @@
 
 import type {Clock} from '@enormora/clock/clock';
 import {isError, isUndefined} from '@sindresorhus/is';
-import {Maybe, task, type Task} from 'true-myth';
+import {Maybe, maybe, result, task, type Task} from 'true-myth';
 
 import {ClientBackendRepository} from './clientBackendRepository';
 import {ClientDatabaseRepository} from './clientDatabaseRepository';
@@ -117,10 +117,10 @@ export class ClientService {
       })
       .orElse(error => {
         if (error instanceof RecordNotFoundError) {
-          return task.resolve(Maybe.nothing<MetaClient>());
+          return result.ok(Maybe.nothing<MetaClient>());
         }
 
-        return task.reject(error);
+        return result.err(error);
       });
   }
 
@@ -144,15 +144,11 @@ export class ClientService {
           return isError(error) ? error : new Error('Failed to load the local client', {cause: error});
         },
         async () => {
-          const remoteClients: unknown = await this.apiClient.api.client.getClients();
-          if (!Array.isArray(remoteClients)) {
-            throw new Error('The client list response is not an array');
-          }
-
-          const remoteClient = (remoteClients as RegisteredClient[]).find(client => {
+          const remoteClients = await this.backend.getClients();
+          const remoteClient = maybe.find(client => {
             return client.id === loadedClient.value.id;
-          });
-          if (remoteClient === undefined) {
+          }, remoteClients);
+          if (remoteClient.isNothing) {
             if (this.storeEngine !== undefined) {
               const shouldDeleteWholeDatabase = loadedClient.value.type === ClientType.TEMPORARY;
               await this.proteusService.wipe();
@@ -168,7 +164,7 @@ export class ClientService {
             throw new ClientRemovedError(loadedClient.value.id);
           }
 
-          return Maybe.just(await this.database.updateLocalClient(remoteClient));
+          return Maybe.just(await this.database.updateLocalClient(remoteClient.value));
         },
       );
     });

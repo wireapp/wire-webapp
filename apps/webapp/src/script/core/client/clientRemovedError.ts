@@ -17,22 +17,10 @@
  *
  */
 
-import {Maybe, task, type Task} from 'true-myth';
-
 /** The backend's list of self clients was fetched and does not contain the local client. */
 export class ClientRemovedError extends Error {
   constructor(public readonly clientId: string) {
     super(`Client "${clientId}" no longer exists on the backend`);
     this.name = 'ClientRemovedError';
-    Object.setPrototypeOf(this, new.target.prototype);
   }
-}
-
-/** For callers where a removed client, whose identity is already wiped, means the same as no local client. */
-export function treatRemovedClientAsAbsent<T extends object>(error: Error): Task<Maybe<T>, Error> {
-  if (error instanceof ClientRemovedError) {
-    return task.resolve(Maybe.nothing<T>());
-  }
-
-  return task.reject(error);
 }
