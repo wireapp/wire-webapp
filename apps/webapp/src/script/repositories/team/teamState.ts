@@ -73,6 +73,7 @@ export class TeamState {
   readonly selfRole: ko.PureComputed<Role | undefined>;
   readonly isCellsEnabled: ko.PureComputed<boolean>;
   readonly isMeetingsEnabled: ko.PureComputed<boolean>;
+  readonly isMeetingsPremiumEnabled: ko.PureComputed<boolean>;
   readonly isAuditLogEnabled: ko.PureComputed<boolean>;
   readonly isAppsEnabled: ko.PureComputed<boolean>;
 
@@ -187,6 +188,10 @@ export class TeamState {
 
     this.isMeetingsEnabled = ko.pureComputed(() => {
       return this.teamFeatures()?.meetings?.status === FEATURE_STATUS.ENABLED;
+    });
+
+    this.isMeetingsPremiumEnabled = ko.pureComputed(() => {
+      return this.teamFeatures()?.meetingsPremium?.status === FEATURE_STATUS.ENABLED;
     });
 
     this.isAppsEnabled = ko.pureComputed(() => {

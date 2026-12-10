@@ -19,7 +19,7 @@
 
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import type {QualifiedId} from '../../../../../../apiClient/user/qualifiedId';
-import {CONVERSATION_PROTOCOL} from '../../../../../../apiClient/team/feature/featureList.types';
+import {CONVERSATION_PROTOCOL, FEATURE_STATUS} from '../../../../../../apiClient/team/feature/featureList.types';
 import {ThemeProvider} from '../../../../../../uiKit/identity/theme/theme';
 import {container} from 'tsyringe';
 
@@ -27,6 +27,7 @@ import {User} from '../../../../../../repositories/entity/user/user';
 import {Conversation} from '../../../../../../repositories/entity/conversation';
 import {ConversationState} from '../../../../../../repositories/conversation/conversationState';
 import {UserState} from '../../../../../../repositories/user/userState';
+import {TeamState} from '../../../../../../repositories/team/teamState';
 import {setStrings, translate} from '../../../../../../util/localizerUtil/translate';
 import en from '../../../../../../../i18n/en-US.json';
 import {
@@ -44,6 +45,7 @@ const specialCharacterName = `Eldon Bauch ±§!@#{}[]:"|;'\\<>?,./$%^&*()`;
 
 describe('MeetingParticipants', () => {
   it('opens the complete invitee list from the meeting row and closes it with Escape', () => {
+    container.resolve(TeamState).teamFeatures({meetingsPremium: {status: FEATURE_STATUS.ENABLED}});
     setStrings({en});
     const userState = container.resolve(UserState);
     const conversationState = container.resolve(ConversationState);

@@ -18,7 +18,7 @@
  */
 
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
-import {render, fireEvent, act} from '@testing-library/react';
+import {render, fireEvent, act, waitFor} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {toBeChecked, toHaveTextContent} from '@testing-library/jest-dom/matchers';
 
@@ -32,6 +32,14 @@ import {PrimaryModalType} from './primaryModalTypes';
 import {PrimaryModal} from '.';
 import {removeCurrentModal, usePrimaryModalState} from './primaryModalState';
 import {translateForTest} from '../../../util/test/translateForTest';
+import {
+  showMeetingLinkConfirmation,
+  MEETING_LINK_CONFIRMATION_MODAL_ID,
+} from '../../meeting/meetingLink/meetingLinkConfirmation';
+import {MeetingLinkConfirmationFeatureGuard} from '../../meeting/meetingLink/meetingLinkConfirmationFeatureGuard';
+import {FEATURE_STATUS} from '../../../apiClient/team/feature/featureList.types';
+import {TeamState} from '../../../repositories/team/teamState';
+import {container} from 'tsyringe';
 
 expect.extend({toBeChecked, toHaveTextContent} as unknown as Parameters<typeof expect.extend>[0]);
 
@@ -40,6 +48,8 @@ let fireAndForgetInvoker: ReturnType<typeof createExecutingFireAndForgetInvokerF
 describe('PrimaryModal', () => {
   beforeEach(() => {
     removeCurrentModal();
+    usePrimaryModalState.setState({queue: []});
+    container.resolve(TeamState).teamFeatures({meetingsPremium: {status: FEATURE_STATUS.ENABLED}});
     fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
   });
 
@@ -81,6 +91,70 @@ describe('PrimaryModal', () => {
     expect(close).not.toHaveBeenCalled();
     fireEvent.keyDown(document, {key: 'Escape'});
     expect(usePrimaryModalState.getState().currentModalId).toBeNull();
+  });
+
+  it('closes an active meeting link confirmation when meetingsPremium is disabled', async () => {
+    render(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <>
+          <PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />
+          <MeetingLinkConfirmationFeatureGuard />
+        </>
+      </StyledApp>,
+    );
+
+    act(() => {
+      showMeetingLinkConfirmation({
+        link: 'https://wire.example/meeting',
+        hasPassword: false,
+        translate: translateForTest,
+      });
+    });
+    expect(usePrimaryModalState.getState().currentModalId).toBe(MEETING_LINK_CONFIRMATION_MODAL_ID);
+
+    act(() => {
+      container.resolve(TeamState).teamFeatures({meetingsPremium: {status: FEATURE_STATUS.DISABLED}});
+    });
+
+    await waitFor(() => {
+      expect(usePrimaryModalState.getState().currentModalId).toBeNull();
+    });
+  });
+
+  it('removes a queued meeting link confirmation when meetingsPremium is disabled', async () => {
+    render(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <>
+          <PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />
+          <MeetingLinkConfirmationFeatureGuard />
+        </>
+      </StyledApp>,
+    );
+    act(() => {
+      PrimaryModal.show(PrimaryModal.type.CONFIRM, {text: {title: 'Other modal'}}, 'other-modal', translateForTest);
+      showMeetingLinkConfirmation({
+        link: 'https://wire.example/meeting',
+        hasPassword: false,
+        translate: translateForTest,
+      });
+    });
+    expect(
+      usePrimaryModalState.getState().queue.some(item => {
+        return item.id === MEETING_LINK_CONFIRMATION_MODAL_ID;
+      }),
+    ).toBe(true);
+
+    act(() => {
+      container.resolve(TeamState).teamFeatures({meetingsPremium: {status: FEATURE_STATUS.DISABLED}});
+    });
+
+    await waitFor(() => {
+      expect(
+        usePrimaryModalState.getState().queue.some(item => {
+          return item.id === MEETING_LINK_CONFIRMATION_MODAL_ID;
+        }),
+      ).toBe(false);
+    });
   });
 
   it('places an optional force choice after the actions and submits the selected value', async () => {

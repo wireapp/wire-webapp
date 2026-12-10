@@ -40,6 +40,9 @@ import {RotateMeetingLinkModal} from './rotateMeetingLinkModal';
 import {useRotateMeetingLinkModal} from './useRotateMeetingLinkModal';
 import {rotateMeetingLinkErrors} from '../meetingStore/rotateMeetingLinkErrors';
 import {meetingPasswordConfirmationRequiredKey} from '../shared/validation/meetingPasswordValidation';
+import {FEATURE_STATUS} from '../../../apiClient/team/feature/featureList.types';
+import {TeamState} from '../../../repositories/team/teamState';
+import {container} from 'tsyringe';
 
 const meetingId = {id: 'meeting-id', domain: 'example.com'};
 const rotatedLink = 'https://wire.example/new-link';
@@ -90,6 +93,7 @@ const renderModal = (
   fireAndForgetInvoker: ReturnType<typeof createExecutingFireAndForgetInvokerForTest>;
   unmount: ReturnType<typeof render>['unmount'];
 } => {
+  container.resolve(TeamState).teamFeatures({meetingsPremium: {status: FEATURE_STATUS.ENABLED}});
   const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
   const store = createMeetingStore(rotateMeetingLink, meetingSeries);
 

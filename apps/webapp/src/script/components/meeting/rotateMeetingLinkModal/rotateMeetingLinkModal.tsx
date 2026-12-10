@@ -17,7 +17,7 @@
  *
  */
 
-import {type FormEvent, JSX, useCallback, useRef} from 'react';
+import {type FormEvent, JSX, useCallback, useEffect, useRef} from 'react';
 
 import {isEmptyString, isUndefined} from '@sindresorhus/is';
 
@@ -32,8 +32,12 @@ import {ErrorMessage} from '../../../uiKit/inputs/errorMessage/errorMessage';
 import {handleEscDown} from '../../../util/keyboardUtil';
 import {getLogger} from '../../../util/logger';
 import {matchQualifiedIds} from '../../../util/qualifiedId';
+import {
+  isMeetingsPremiumFeatureEnabled,
+  useMeetingsPremiumFeatureFlag,
+} from '../../../util/useMeetingsPremiumFeatureFlag';
 import {ModalComponent} from '../../modals/modalComponent/modalComponent';
-import {showMeetingLinkConfirmation} from '../meetingLink/meetingLink';
+import {showMeetingLinkConfirmation} from '../meetingLink/meetingLinkConfirmation';
 import {useMeetingStore} from '../meetingStore/meetingStoreProvider';
 import {rotateMeetingLinkErrors} from '../meetingStore/rotateMeetingLinkErrors';
 import {MeetingLinkForm} from '../shared/meetingLinkForm/meetingLinkForm';
@@ -54,10 +58,12 @@ const logger = getLogger('RotateMeetingLinkModal');
 
 export const RotateMeetingLinkModal = (): JSX.Element => {
   const {translate, fireAndForgetInvoker} = useApplicationContext();
+  const isMeetingsPremiumEnabled = useMeetingsPremiumFeatureFlag();
   const rotateMeetingLink = useMeetingStore(state => {
     return state.rotateMeetingLink;
   });
   const state = useRotateMeetingLinkModal();
+  const reset = state.reset;
   const existingMeeting = useMeetingStore(currentState => {
     return currentState.meetingSeries.find(meeting => {
       return !isUndefined(state.meetingId) && matchQualifiedIds(meeting.qualified_id, state.meetingId);
@@ -65,6 +71,12 @@ export const RotateMeetingLinkModal = (): JSX.Element => {
   });
   const passwordInputRef = useRef<HTMLInputElement>(null);
   const submissionInProgressRef = useRef(false);
+
+  useEffect(() => {
+    if (!isMeetingsPremiumEnabled) {
+      reset();
+    }
+  }, [isMeetingsPremiumEnabled, reset]);
 
   const handleClose = (): void => {
     if (state.isSubmitting || submissionInProgressRef.current) {
@@ -79,6 +91,11 @@ export const RotateMeetingLinkModal = (): JSX.Element => {
       submissionInProgressRef.current = true;
       state.startSubmitting();
       fireAndForgetInvoker.fireAndForget(async () => {
+        if (!isMeetingsPremiumFeatureEnabled()) {
+          submissionInProgressRef.current = false;
+          state.reset();
+          return;
+        }
         const result = await rotateMeetingLink(meetingId, password);
         result.match({
           Ok: meeting => {
@@ -86,7 +103,7 @@ export const RotateMeetingLinkModal = (): JSX.Element => {
             submissionInProgressRef.current = false;
             state.close();
             state.reset();
-            if (!isUndefined(link)) {
+            if (isMeetingsPremiumFeatureEnabled() && !isUndefined(link)) {
               showMeetingLinkConfirmation({link, hasPassword: meeting.has_password, translate});
             }
           },
@@ -106,6 +123,10 @@ export const RotateMeetingLinkModal = (): JSX.Element => {
   );
 
   const handleWarningConfirm = (): void => {
+    if (!isMeetingsPremiumFeatureEnabled()) {
+      state.reset();
+      return;
+    }
     const meetingId = state.confirmWarning();
     if (!isUndefined(meetingId)) {
       rotate(meetingId);
@@ -113,6 +134,10 @@ export const RotateMeetingLinkModal = (): JSX.Element => {
   };
 
   const handleRotate = (): void => {
+    if (!isMeetingsPremiumFeatureEnabled()) {
+      state.reset();
+      return;
+    }
     const errors = state.validate();
     const meetingId = state.meetingId;
     // State controls the rendered UI; the ref closes the same-tick/stale-closure double-submit race before React re-renders.
@@ -146,7 +171,7 @@ export const RotateMeetingLinkModal = (): JSX.Element => {
       id="rotate-meeting-link-modal"
       data-uie-name="rotate-meeting-link-modal"
       wrapperCSS={{...modalWrapperStyles, ...narrowModalWrapperStyles}}
-      isShown={state.isOpen}
+      isShown={isMeetingsPremiumEnabled && state.isOpen}
       onKeyDown={event => {
         return handleEscDown(event, handleClose);
       }}

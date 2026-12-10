@@ -63,6 +63,13 @@ const LATE_MEETING_SCENARIOS = [
   },
 ] as const;
 
+const createOngoingMeetingTestTime = (): Date => {
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  tomorrow.setHours(12, 5, 0, 0);
+  return tomorrow;
+};
+
 test.describe('Meetings', () => {
   test.describe('Meeting List', () => {
     test(
@@ -674,7 +681,10 @@ test.describe('Meetings', () => {
 
         await expect(meetings.meetingParticipantsInput()).toBeVisible();
         await expect(meetings.meetingParticipantsInput()).toHaveValue('');
-        await expect(meetings.meetingParticipantsInput()).toHaveAttribute('placeholder', 'Search by name');
+        await expect(meetings.meetingParticipantsInput()).toHaveAttribute(
+          'placeholder',
+          'Search by name or enter email',
+        );
 
         await expect(meetings.meetingDatePart('year')).toHaveAttribute('aria-valuenow', details.year);
         await expect(meetings.meetingDatePart('month')).toHaveAttribute('aria-valuenow', details.month);
@@ -1080,7 +1090,7 @@ test.describe('Meetings', () => {
       const [ownerPage] = await loginMeetingsUsers(createPage, [owner, member]);
       const meetings = PageManager.from(ownerPage).webapp.pages.meetings();
 
-      await meetings.openMeetingsTab();
+      await meetings.openMeetingsAt(createOngoingMeetingTestTime());
       await meetings.scheduleMeeting(DAILY_ONGOING_TITLE, [member.fullName], {recurrence: 'Daily'});
       await meetings.waitForMeetingInList(DAILY_ONGOING_TITLE, 2);
 
@@ -1106,7 +1116,7 @@ test.describe('Meetings', () => {
       const [ownerPage] = await loginMeetingsUsers(createPage, [owner, member]);
       const meetings = PageManager.from(ownerPage).webapp.pages.meetings();
 
-      await meetings.openMeetingsTab();
+      await meetings.openMeetingsAt(createOngoingMeetingTestTime());
       await meetings.scheduleMeeting(SINGLE_ONGOING_TITLE, [member.fullName]);
       await meetings.waitForMeetingInList(SINGLE_ONGOING_TITLE);
 
@@ -1122,13 +1132,14 @@ test.describe('Meetings', () => {
     }) => {
       const {owner, members} = await createMeetingsTeam(createUser, createTeam, 1);
       const member = members[0];
-      const {start} = createOngoingMeetingWindow();
-      expect(meetingWindowWithinPastEditPeriod(start)).toBe(true);
+      const testTime = createOngoingMeetingTestTime();
+      const {start} = createOngoingMeetingWindow(testTime);
+      expect(meetingWindowWithinPastEditPeriod(start, testTime)).toBe(true);
 
       const [ownerPage] = await loginMeetingsUsers(createPage, [owner, member]);
       const meetings = PageManager.from(ownerPage).webapp.pages.meetings();
 
-      await meetings.openMeetingsTab();
+      await meetings.openMeetingsAt(testTime);
       await meetings.scheduleMeeting(DAILY_ONGOING_TITLE, [member.fullName], {recurrence: 'Daily'});
       await meetings.waitForMeetingInList(DAILY_ONGOING_TITLE);
 

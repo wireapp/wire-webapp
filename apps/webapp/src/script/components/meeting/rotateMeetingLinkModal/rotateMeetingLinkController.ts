@@ -18,6 +18,7 @@
  */
 
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
+import {isMeetingsPremiumFeatureEnabled} from '../../../util/useMeetingsPremiumFeatureFlag';
 
 let openHandler: ((meetingId: QualifiedId) => void) | undefined;
 
@@ -26,6 +27,9 @@ export const registerRotateMeetingLinkHandler = (handler: (meetingId: QualifiedI
 };
 
 export const openRotateMeetingLink = (meetingId: QualifiedId): void => {
+  if (!isMeetingsPremiumFeatureEnabled()) {
+    return;
+  }
   if (openHandler === undefined) {
     throw new Error('Rotate meeting link modal has not been initialized');
   }

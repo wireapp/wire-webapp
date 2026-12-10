@@ -48,6 +48,7 @@ type PrimaryModalState = {
   existsInQueue: (modalItem: QueuedModalItem) => boolean;
   addToQueue: (modalItem: QueuedModalItem) => void;
   removeFirstItemInQueue: () => void;
+  removeModalFromQueue: (modalId: string) => void;
   replaceInQueue: (modalItem: QueuedModalItem) => void;
   updateCurrentModalId: (nextCurrentModalId: string | null) => void;
   updateErrorMessage: (nextErrorMessage: string | null) => void;
@@ -92,6 +93,16 @@ const usePrimaryModalState = create<PrimaryModalState>((set, get) => {
     removeFirstItemInQueue: () => {
       return set(state => {
         return {...state, queue: state.queue.slice(1)};
+      });
+    },
+    removeModalFromQueue: modalId => {
+      return set(state => {
+        return {
+          ...state,
+          queue: state.queue.filter(queueItem => {
+            return queueItem.id !== modalId;
+          }),
+        };
       });
     },
     replaceInQueue: (modalItem: QueuedModalItem) => {
@@ -338,11 +349,20 @@ const removeCurrentModal = (): void => {
   updateCurrentModalId(null);
 };
 
+const removeModalById = (modalId: string): void => {
+  const {currentModalId, removeModalFromQueue} = usePrimaryModalState.getState();
+  removeModalFromQueue(modalId);
+  if (currentModalId === modalId) {
+    removeCurrentModal();
+  }
+};
+
 export {
   usePrimaryModalState,
   defaultContent,
   addNewModalToQueue,
   showNextModalInQueue,
   removeCurrentModal,
+  removeModalById,
   replaceCurrentModal,
 };

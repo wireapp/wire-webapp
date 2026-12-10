@@ -21,6 +21,8 @@ import {act, fireEvent, render, screen} from '@testing-library/react';
 import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import {Maybe} from 'true-myth';
 import {container} from 'tsyringe';
+import {FEATURE_STATUS} from '../../../apiClient/team/feature/featureList.types';
+import {TeamState} from '../../../repositories/team/teamState';
 
 import {MeetingInvitees} from './meetingInvitees';
 
@@ -63,6 +65,7 @@ const trigger = (): HTMLElement => {
 
 describe('MeetingInvitees', () => {
   beforeEach(() => {
+    container.resolve(TeamState).teamFeatures({meetingsPremium: {status: FEATURE_STATUS.ENABLED}});
     container.registerInstance(Core, {} as Core);
     container.registerInstance(AssetRepository, {
       getObjectUrl: vi.fn(),
@@ -115,6 +118,19 @@ describe('MeetingInvitees', () => {
     expect(list).toHaveTextContent('Guest');
     expect(screen.getAllByText('guest@example.com')).toHaveLength(1);
     expect(list).toHaveTextContent('other@example.com');
+  });
+
+  it('hides email invitations when premium is disabled', () => {
+    renderInvitees(Maybe.nothing(), ['guest@example.com']);
+    fireEvent.click(trigger());
+    expect(screen.getByRole('region')).toHaveTextContent('guest@example.com');
+
+    act(() => {
+      container.resolve(TeamState).teamFeatures({meetingsPremium: {status: FEATURE_STATUS.DISABLED}});
+    });
+
+    expect(screen.getByRole('region')).not.toHaveTextContent('guest@example.com');
+    expect(screen.queryByRole('heading', {name: 'meetings.prep.emailInviteesTitle'})).not.toBeInTheDocument();
   });
 
   it('closes on Escape without reaching the modal, and gives focus back to the row', () => {
