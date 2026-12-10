@@ -19,6 +19,7 @@
 
 import {ClientClassification, ClientType} from '@wireapp/api-client/lib/client/';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
+import {ZodError} from 'zod';
 
 import {Runtime} from '@wireapp/commons';
 
@@ -136,14 +137,13 @@ describe('ClientRepository', () => {
       await expect(testFactory.client_repository.getValidLocalClient()).rejects.toBe(backendError);
     });
 
-    it('rejects without NO_VALID_CLIENT if the backend does not return a list', async () => {
+    it('rethrows a malformed client list without treating the client as removed', async () => {
       const clientService = testFactory.client_repository.clientService;
       spyOn(clientService, 'loadClientFromDb').and.returnValue(Promise.resolve(clientPayloadDatabase));
-      spyOn(clientService, 'getClients').and.returnValue(Promise.resolve({} as any));
+      const malformedListError = new ZodError([]);
+      spyOn(clientService, 'getClients').and.callFake(() => Promise.reject(malformedListError));
 
-      await expect(testFactory.client_repository.getValidLocalClient()).rejects.toMatchObject({
-        type: ClientError.TYPE.REQUEST_FAILURE,
-      });
+      await expect(testFactory.client_repository.getValidLocalClient()).rejects.toBe(malformedListError);
     });
 
     it('rejects without NO_VALID_CLIENT if no client is found locally', async () => {

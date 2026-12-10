@@ -130,10 +130,6 @@ export class ClientRepository {
    */
   private async getClientByIdFromBackend(clientId: string): Promise<RegisteredClient> {
     const clients = await this.clientService.getClients();
-    if (!Array.isArray(clients)) {
-      throw new ClientError(ClientError.TYPE.REQUEST_FAILURE, ClientError.MESSAGE.REQUEST_FAILURE);
-    }
-
     const client = clients.find(({id}) => id === clientId);
     if (!client) {
       this.logger.warn(`Local client no longer exists on the backend`);

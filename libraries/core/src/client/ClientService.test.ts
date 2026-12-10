@@ -19,6 +19,7 @@
 
 import {ClientClassification, ClientType, RegisteredClient} from '@wireapp/api-client/lib/client/';
 import {AxiosError, AxiosResponse} from 'axios';
+import {ZodError} from 'zod';
 
 import {APIClient} from '@wireapp/api-client';
 import {CRUDEngine} from '@wireapp/store-engine';
@@ -113,11 +114,12 @@ describe('ClientService', () => {
       expect(clearTables).not.toHaveBeenCalled();
     });
 
-    it('throws without wiping if the backend does not return a list', async () => {
+    it('rethrows a malformed client list without wiping', async () => {
       await storeLocalClient();
-      getClients.mockResolvedValue({});
+      const malformedListError = new ZodError([]);
+      getClients.mockRejectedValue(malformedListError);
 
-      await expect(clientService.loadClient()).rejects.not.toBeInstanceOf(ClientRemovedError);
+      await expect(clientService.loadClient()).rejects.toBe(malformedListError);
       expect(wipe).not.toHaveBeenCalled();
     });
 

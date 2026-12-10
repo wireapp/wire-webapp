@@ -126,11 +126,7 @@ export class ClientService {
       return undefined;
     }
 
-    const remoteClients = await this.apiClient.api.client.getClients();
-    if (!Array.isArray(remoteClients)) {
-      throw new Error('Listing the self clients returned an unexpected response');
-    }
-
+    const remoteClients = await this.backend.getClients();
     const remoteClient = remoteClients.find(({id}) => id === loadedClient.id);
     if (!remoteClient) {
       await this.wipeRemovedClient(loadedClient);

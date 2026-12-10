@@ -22,6 +22,5 @@ export class ClientRemovedError extends Error {
   constructor(public readonly clientId: string) {
     super(`Client "${clientId}" no longer exists on the backend`);
     this.name = 'ClientRemovedError';
-    Object.setPrototypeOf(this, new.target.prototype);
   }
 }
