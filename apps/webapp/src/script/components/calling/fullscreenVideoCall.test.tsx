@@ -64,8 +64,6 @@ import {registerCallCanvasContextForTest} from '../../util/test/mock/callCanvas.
 
 import {setLocale, setStrings, translate} from '../../util/localizerUtil/translate';
 import {observable} from 'knockout';
-import statsEnglish from '../../../i18n/en-US.json';
-import statsGerman from '../../../i18n/de-DE.json';
 
 const useMatchMediaMock = useMatchMedia as Mock;
 
