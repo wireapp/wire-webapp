@@ -58,6 +58,7 @@ const meeting: MeetingSeries = {
   qualified_creator: {id: 'creator-id', domain: 'example.com'},
   link: rotatedLink,
   title: 'Weekly sync',
+  type: 'scheduled',
   tzid: 'Europe/Berlin',
   has_password: false,
   invited_emails: [],

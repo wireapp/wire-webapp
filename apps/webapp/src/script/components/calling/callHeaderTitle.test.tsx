@@ -51,6 +51,7 @@ const series = (id: string, link?: string, hasPassword = false): MeetingSeries =
     qualified_creator: {id: 'creator', domain: 'example.com'},
     conversation_id: id,
     title: 'Meeting',
+    type: 'scheduled',
     link,
     has_password: hasPassword,
     invited_emails: [],

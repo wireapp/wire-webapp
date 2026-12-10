@@ -17,6 +17,7 @@
  *
  */
 
+import type {MeetingType} from './createMeeting';
 import {MeetingRecurrence} from './meetingRecurrence';
 
 import type {ValidatedMeetingConversation} from '../conversation/conversationSchema';
@@ -34,6 +35,7 @@ export interface Meeting {
   recurrence?: MeetingRecurrence;
   start_time: string;
   title: string;
+  type: MeetingType;
   tzid: string;
   updated_at: string;
 }

@@ -58,6 +58,7 @@ describe('MeetingsAPI', () => {
     has_password: false,
     invited_emails: [],
     title: 'Weekly sync',
+    type: 'scheduled',
     qualified_conversation: {id: 'conversation-id', domain: 'example.com'},
     qualified_creator: {id: 'creator-id', domain: 'example.com'},
     qualified_id: {id: 'meeting-id', domain: 'example.com'},

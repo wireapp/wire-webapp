@@ -51,6 +51,7 @@ const series: MeetingSeries = {
   recurrence: 'doesNotRepeat',
   conversation_id: 'conversation-id',
   title: 'Meeting',
+  type: 'scheduled',
   qualified_id: {id: 'meeting-id', domain: 'example.com'},
   qualified_creator: {id: 'host-id', domain: 'example.com'},
   qualified_conversation: {id: 'conversation-id', domain: 'example.com'},
