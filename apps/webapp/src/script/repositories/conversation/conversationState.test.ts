@@ -29,6 +29,7 @@ import {UserState} from '../user/userState';
 
 import {ConversationState} from './conversationState';
 import {translateForTest} from '../../util/test/translateForTest';
+import {describe, expect, it} from 'vitest';
 
 function createConversationState(): ConversationState {
   return new ConversationState(new UserState(), new TeamState());

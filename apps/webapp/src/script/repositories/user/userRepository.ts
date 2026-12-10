@@ -52,34 +52,35 @@ import type {User as APIClientUser} from '../../apiClient/user/user';
 import {UserAsset as APIClientUserAsset, UserAssetType as APIClientUserAssetType} from '../../apiClient/user/userAsset';
 import {SIGN_OUT_REASON} from '../../auth/signOutReason';
 import {TypedEventEmitter} from '../../commons/typedEventEmitter/typedEventEmitter';
-import {type AccentColor} from '../../commons/util';
+import type {AccentColorID} from '../../commons/util/accentColor';
 import {useLegalHoldModalState} from '../../components/modals/legalHoldModal/legalHoldModal.state';
 import {Config} from '../../config';
 import {UserError} from '../../error/userError';
+import type {Logger} from '../../logger/logger';
 import type {ServerTimeHandler} from '../../time/serverTimeHandler';
 import {chunk, partition} from '../../util/arrayUtil';
-import {type Translate} from '../../util/localizerUtil';
-import {getLogger, Logger} from '../../util/logger';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
+import {getLogger} from '../../util/logger';
 import {matchQualifiedIds} from '../../util/qualifiedId';
 import {fixWebsocketString} from '../../util/stringUtil';
 import {toError} from '../../util/toError';
 import {isAxiosError, isBackendError, isErrorWithCode, isErrorWithType} from '../../util/typePredicateUtil';
 import {WebAppEvents} from '../../webAppEvents';
 import {AssetRepository} from '../assets/assetRepository';
-import type {ClientRepository, QualifiedUserClientEntityMap} from '../client';
 import {ClientEntity} from '../client/clientEntity';
 import {ClientMapper} from '../client/clientMapper';
+import type {ClientRepository, QualifiedUserClientEntityMap} from '../client/clientRepository';
 import type {ConnectionEntity} from '../connection/connectionEntity';
 import {flattenUserClientsQualifiedIds} from '../conversation/userClientsUtils';
 import {Conversation} from '../entity/conversation';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {USER} from '../event/client';
 import {EventRepository} from '../event/eventRepository';
 import type {EventSource} from '../event/eventSource';
 import type {PropertiesRepository} from '../properties/propertiesRepository';
 import {PROPERTIES_TYPE} from '../properties/propertiesType';
 import type {SelfService} from '../self/selfService';
-import {UserRecord} from '../storage';
+import type {UserRecord} from '../storage/record/userRecord';
 import {TeamState} from '../team/teamState';
 
 const connectionUpdateDebounceInMilliseconds = 100;
@@ -1065,7 +1066,7 @@ export class UserRepository extends TypedEventEmitter<Events> {
   /**
    * Change the accent color.
    */
-  async changeAccentColor(accentId: AccentColor.AccentColorID): Promise<User> {
+  async changeAccentColor(accentId: AccentColorID): Promise<User> {
     await this.selfService.putSelf({accent_id: accentId} as any);
     return this.updateUser(this.userState.self().qualifiedId, {accent_id: accentId});
   }

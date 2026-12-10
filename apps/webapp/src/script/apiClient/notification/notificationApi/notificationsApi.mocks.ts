@@ -21,8 +21,8 @@ import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {NotificationAPI} from './notificationApi';
 
-import {AccessTokenStore} from '../../auth';
-import {HttpClient} from '../../http';
+import {AccessTokenStore} from '../../auth/accessTokenStore';
+import {HttpClient} from '../../http/httpClient';
 import {nodePlatform} from '../../shims/node/platform';
 
 const reportedDetachedErrors: unknown[] = [];

@@ -17,21 +17,28 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import type {Table} from 'dexie';
 
 import {createDexieOutboxStore} from './createDexieOutboxStore';
 
-import {createOutbox, type OperationSnapshot, type Outbox} from '../../outbox';
+import {createOutbox} from '../../outbox/createOutbox';
+import type {OperationSnapshot, Outbox} from '../../outbox/types';
 import {getLogger} from '../../util/logger';
 
 /** Structural, so that this module doesn't pull the storage service and its imports into a cycle */
 type ApplicationOutboxDependencies = {
   storageService: {db?: {outbox: Table<OperationSnapshot, number>}};
   serverTimeHandler: {toServerTimestamp: () => number};
+  fireAndForgetInvoker: FireAndForgetInvoker;
 };
 
 /** The outbox over the app's database and server time. Starting it needs the database to be open. */
-export function createApplicationOutbox({storageService, serverTimeHandler}: ApplicationOutboxDependencies): Outbox {
+export function createApplicationOutbox({
+  storageService,
+  serverTimeHandler,
+  fireAndForgetInvoker,
+}: ApplicationOutboxDependencies): Outbox {
   const store = createDexieOutboxStore(() => {
     if (storageService.db === undefined) {
       throw new Error('The database is not open');
@@ -60,5 +67,6 @@ export function createApplicationOutbox({storageService, serverTimeHandler}: App
       return crypto.randomUUID();
     },
     logger: getLogger('Outbox'),
+    fireAndForgetInvoker,
   });
 }

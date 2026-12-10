@@ -17,7 +17,10 @@
  *
  */
 
-import {BackendError, BackendErrorLabel, StatusCode} from '../http';
+import {StatusCodes as StatusCode} from 'http-status-codes';
+
+import {BackendError} from '../http/backendError';
+import {BackendErrorLabel} from '../http/backendErrorLabel';
 
 export class ConnectionError extends BackendError {
   constructor(message: string, label: BackendErrorLabel, code: StatusCode) {

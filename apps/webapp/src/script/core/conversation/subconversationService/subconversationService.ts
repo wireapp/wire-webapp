@@ -31,8 +31,8 @@ import {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {TypedEventEmitter} from '../../../commons/typedEventEmitter/typedEventEmitter';
 import {TimeInMillis} from '../../../commons/util/timeUtil';
 import {getLogger} from '../../../logger/getLogger';
-import {MLSService, MLSServiceEvents} from '../../messagingProtocols/mls';
 import {isMLSStaleMessageError} from '../../messagingProtocols/mls/mlsService/coreCryptoMlsError';
+import {MLSService, MLSServiceEvents} from '../../messagingProtocols/mls/mlsService/mlsService';
 import {CoreDatabase} from '../../storage/coreDb';
 import {constructFullyQualifiedClientId} from '../../util/fullyQualifiedClientIdUtils';
 

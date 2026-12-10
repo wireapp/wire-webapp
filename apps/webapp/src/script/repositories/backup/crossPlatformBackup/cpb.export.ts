@@ -21,6 +21,14 @@ import {isNonEmptyString, isTruthy} from '@sindresorhus/is';
 
 import {buildMetaData} from './assetMetadata';
 import {
+  CPBLogger,
+  exportTable,
+  isAssetAddEvent,
+  isLocationAddEvent,
+  isMessageAddEvent,
+  isSupportedEventType,
+} from './cpb.helper';
+import {
   CPBackupExporter,
   BackupQualifiedId,
   BackupUser,
@@ -39,11 +47,11 @@ import {
   UserTableEntrySchema,
 } from './data.schema';
 
-import {ConversationRecord, UserRecord, EventRecord} from '../../storage';
+import type {ConversationRecord} from '../../storage/record/conversationRecord';
+import type {EventRecord} from '../../storage/record/eventRecord';
+import type {UserRecord} from '../../storage/record/userRecord';
 import {CancelError, ExportError} from '../error';
 import {preprocessConversations, preprocessUsers, preprocessEvents} from '../recordPreprocessors';
-
-import {CPBLogger, exportTable, isAssetAddEvent, isLocationAddEvent, isMessageAddEvent, isSupportedEventType} from '.';
 
 const PROGRESSION_STEP = 10;
 const PROGRESSION_COMPLETE = 100;

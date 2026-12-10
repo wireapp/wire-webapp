@@ -18,6 +18,7 @@
  */
 
 import {fireEvent, render, screen} from '@testing-library/react';
+import {describe, expect, it, vi} from 'vitest';
 
 import type {Conversation} from '../../../repositories/entity/conversation';
 import {
@@ -57,7 +58,7 @@ describe('MeetingConversationsSearchableList', () => {
       createConversation('group', 'Project group'),
       createConversation('channel', 'Project channel', true),
     ];
-    const onSelectConversation = jest.fn();
+    const onSelectConversation = vi.fn();
 
     render(
       withThemeAndRootContext(
@@ -67,8 +68,7 @@ describe('MeetingConversationsSearchableList', () => {
           selectedConversationIds={new Set(['example.com-group'])}
           onSelectConversation={onSelectConversation}
           isOpen
-          onOpenChange={jest.fn()}
-          noUnderline={false}
+          onOpenChange={vi.fn()}
         />,
         rootProviderWrapper,
       ),
@@ -85,7 +85,7 @@ describe('MeetingConversationsSearchableList', () => {
   });
 
   it('collapses and expands the list without changing the selection handler', () => {
-    const onOpenChange = jest.fn();
+    const onOpenChange = vi.fn();
 
     render(
       withThemeAndRootContext(
@@ -93,10 +93,9 @@ describe('MeetingConversationsSearchableList', () => {
           id="participants"
           conversations={[createConversation('group', 'Project group')]}
           selectedConversationIds={new Set()}
-          onSelectConversation={jest.fn()}
+          onSelectConversation={vi.fn()}
           isOpen
           onOpenChange={onOpenChange}
-          noUnderline={false}
         />,
         rootProviderWrapper,
       ),
@@ -113,10 +112,9 @@ describe('MeetingConversationsSearchableList', () => {
           id="participants"
           conversations={[]}
           selectedConversationIds={new Set()}
-          onSelectConversation={jest.fn()}
+          onSelectConversation={vi.fn()}
           isOpen
-          onOpenChange={jest.fn()}
-          noUnderline={false}
+          onOpenChange={vi.fn()}
         />,
         rootProviderWrapper,
       ),

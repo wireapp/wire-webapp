@@ -19,23 +19,25 @@
 
 import {act, renderHook} from '@testing-library/react';
 
+import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+
 import {backgroundEffectsStore} from '../../repositories/media/useBackgroundEffectsStore';
 
 import {useShowLoadingOverlay} from './useShowLoadingOverlay';
 
 const createMediaStream = (): MediaStream => {
   return {
-    getVideoTracks: jest.fn(() => {
+    getVideoTracks: vi.fn(() => {
       return [];
     }),
   } as unknown as MediaStream;
 };
 
-type CreateProcessedVideoStreamResult = {stream: MediaStream; release: jest.Mock<any, any, any>};
+type CreateProcessedVideoStreamResult = {stream: MediaStream; release: Mock};
 const createProcessedVideoStream = (stream: MediaStream): CreateProcessedVideoStreamResult => {
   return {
     stream,
-    release: jest.fn(),
+    release: vi.fn(),
   };
 };
 

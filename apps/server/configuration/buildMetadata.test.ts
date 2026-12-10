@@ -27,6 +27,7 @@ import {
   resolveAssetVersion,
   resolveBuildVersion,
 } from './buildMetadata';
+import {describe, expect, it} from 'vitest';
 
 describe('build metadata', () => {
   it('preserves an explicit release identifier', () => {

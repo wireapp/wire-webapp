@@ -17,7 +17,7 @@
  *
  */
 
-import {spyOn} from '@vitest/spy';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {nodePlatform} from '../../shims/node/platform';
 
@@ -28,8 +28,8 @@ import {randomUUID} from 'crypto';
 
 import {ConversationAPI} from './conversationApi';
 
-import {AccessTokenStore} from '../../auth';
-import {HttpClient} from '../../http';
+import {AccessTokenStore} from '../../auth/accessTokenStore';
+import {HttpClient} from '../../http/httpClient';
 
 const reportedDetachedErrors: unknown[] = [];
 const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
@@ -59,7 +59,7 @@ function createConversationApiWithClientForTest(): {client: HttpClient; conversa
     fireAndForgetInvoker: fireAndForgetInvokerForTest,
   });
 
-  spyOn(client, 'sendJSON').mockImplementation(() => {
+  vi.spyOn(client, 'sendJSON').mockImplementation(() => {
     return Promise.resolve<AxiosResponse>({
       status: 200,
       data: {},
@@ -92,8 +92,8 @@ describe('ConversationAPI', () => {
     it('returns a full list of conversations', async () => {
       const conversationApi = createConversationApiForTest();
       const allIds = Array.from({length: 10}, generateQualifiedId);
-      spyOn(conversationApi, 'getQualifiedConversationIds').mockResolvedValueOnce(allIds);
-      spyOn(conversationApi, 'getConversationsByQualifiedIds');
+      vi.spyOn(conversationApi, 'getQualifiedConversationIds').mockResolvedValueOnce(allIds);
+      vi.spyOn(conversationApi, 'getConversationsByQualifiedIds');
 
       await conversationApi.getConversationList();
 
@@ -105,8 +105,8 @@ describe('ConversationAPI', () => {
       const idsToSkip = [generateQualifiedId(), generateQualifiedId()];
       const ids = Array.from({length: 10}, generateQualifiedId);
       const allIds = [...idsToSkip, ...ids];
-      spyOn(conversationApi, 'getQualifiedConversationIds').mockResolvedValueOnce(allIds);
-      spyOn(conversationApi, 'getConversationsByQualifiedIds');
+      vi.spyOn(conversationApi, 'getQualifiedConversationIds').mockResolvedValueOnce(allIds);
+      vi.spyOn(conversationApi, 'getConversationsByQualifiedIds');
 
       await conversationApi.getConversationList(idsToSkip);
 

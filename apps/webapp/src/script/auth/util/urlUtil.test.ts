@@ -26,6 +26,7 @@ import {
 import {initializeStartupFeatureToggleUrl} from '../../featureToggles/initializeStartupFeatureToggleUrl';
 import {startupFeatureToggleQueryParameterName} from '../../featureToggles/startupFeatureToggles';
 import {FORWARDED_QUERY_KEYS, QUERY_KEY} from '../route';
+import {describe, expect, it} from 'vitest';
 
 type AuthRedirectTestCase = {
   readonly authPath: string;

@@ -28,8 +28,8 @@ import {
   VerifyDomainRedirectConfig,
 } from './ssoApi.types';
 
-import {HttpClient} from '../../http';
-import {TeamAPI} from '../team';
+import {HttpClient} from '../../http/httpClient';
+import {TeamAPI} from '../team/teamApi';
 
 export class SSOAPI {
   constructor(private readonly client: HttpClient) {}

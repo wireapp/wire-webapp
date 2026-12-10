@@ -27,14 +27,14 @@ import {headerIconBadge, headerLabelBadge, headerIconSizeM, headerIconSizeS} fro
 import {useApplicationContext} from '../../../../page/rootProvider';
 import {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
 import {DeleteMessage} from '../../../../repositories/entity/message/deleteMessage';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {ServiceEntity} from '../../../../repositories/integration/serviceEntity';
 import {Tooltip} from '../../../../uiKit/dataDisplay/tooltip/tooltip';
 import {useKoSubscribableChildren} from '../../../../util/componentUtil';
-import {AVATAR_SIZE, Avatar} from '../../../avatar';
-import {UserBlockedBadge} from '../../../badge';
+import {AVATAR_SIZE, Avatar} from '../../../avatar/avatar';
+import {UserBlockedBadge} from '../../../badge/components/userBlockedBadge/userBlockedBadge';
 import * as Icon from '../../../icon';
-import {UserName} from '../../../userName';
+import {UserName} from '../../../userName/userName';
 
 type MessageHeaderParams = {
   message: ContentMessage | DeleteMessage;

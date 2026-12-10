@@ -22,9 +22,9 @@ import type {FunctionComponent} from 'react';
 import {CSSObject} from '@emotion/react';
 
 import {SVGIcon, SVGIconProps} from '../../dataDisplay/icon/svgIcon';
-import {COLOR} from '../colors';
+import {COLOR} from '../colors/colors';
 import {defaultTransition} from '../motions/motions';
-import {Theme} from '../theme';
+import type {Theme} from '../theme/theme';
 
 const logoHoverShade = 0.06;
 

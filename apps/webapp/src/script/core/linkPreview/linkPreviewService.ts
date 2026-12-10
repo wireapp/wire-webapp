@@ -18,8 +18,8 @@
  */
 
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
-import {AssetService} from '../conversation';
-import {LinkPreviewContent, LinkPreviewUploadedContent} from '../conversation/content';
+import {AssetService} from '../conversation/assetService/assetService';
+import type {LinkPreviewContent, LinkPreviewUploadedContent} from '../conversation/content/linkPreviewContent';
 
 export class LinkPreviewService {
   constructor(private readonly assetService: AssetService) {}

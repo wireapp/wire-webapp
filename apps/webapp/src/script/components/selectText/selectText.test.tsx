@@ -17,16 +17,11 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
 import {act, render} from '@testing-library/react';
+import {noop} from 'noop-esm';
 
 import {SelectText} from './selectText';
-
-const selectionMock = window.getSelection() || ({} as Selection);
-selectionMock.removeAllRanges = jest.fn();
-selectionMock.addRange = jest.fn();
-window.getSelection = jest.fn(() => {
-  return selectionMock;
-});
 
 describe('SelectText', () => {
   it('displays the given text', () => {
@@ -40,15 +35,28 @@ describe('SelectText', () => {
   it('selects the whole text when clicked', () => {
     const text = 'please copy this';
 
-    const {getByTestId} = render(<SelectText text={text} />);
+    const {getByRole} = render(<SelectText text={text} />);
 
-    const textField = getByTestId('select-text');
+    const textField = getByRole('button');
+    const selection = window.getSelection();
 
-    act(() => {
-      textField.click();
-    });
+    if (selection === null) {
+      throw new Error('The browser did not provide a text selection');
+    }
 
-    expect(selectionMock.removeAllRanges).toHaveBeenCalled();
-    expect(selectionMock.addRange).toHaveBeenCalled();
+    const removeAllRangesSpy = vi.spyOn(selection, 'removeAllRanges').mockImplementation(noop);
+    const addRangeSpy = vi.spyOn(selection, 'addRange').mockImplementation(noop);
+
+    try {
+      act(() => {
+        textField.click();
+      });
+
+      expect(removeAllRangesSpy).toHaveBeenCalled();
+      expect(addRangeSpy).toHaveBeenCalled();
+    } finally {
+      addRangeSpy.mockRestore();
+      removeAllRangesSpy.mockRestore();
+    }
   });
 });

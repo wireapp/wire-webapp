@@ -25,9 +25,9 @@ import {Message} from './message';
 
 import {SuperType} from '../../../message/superType';
 import {VerificationMessageType} from '../../../message/verificationMessageType';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {matchQualifiedIds} from '../../../util/qualifiedId';
-import type {User} from '../user';
+import type {User} from '../user/user';
 
 export class VerificationMessage extends Message {
   public readonly userEntities: ko.ObservableArray<User>;

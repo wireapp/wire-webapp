@@ -17,6 +17,8 @@
  *
  */
 
+import {beforeEach, describe, expect, it} from 'vitest';
+
 import {isInState} from './tagged';
 import {createOutboxTestKit, createStoredSnapshot, type OutboxTestKit} from './testing/createOutboxTestKit';
 

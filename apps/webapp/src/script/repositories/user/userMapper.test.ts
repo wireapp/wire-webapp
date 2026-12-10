@@ -17,19 +17,21 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {UserAsset, UserAssetType} from '../../apiClient/user/userAsset';
 
 import {Availability} from '@wireapp/protocol-messaging';
 
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {ACCENT_ID} from '../../config';
 import {serverTimeHandler} from '../../time/serverTimeHandler';
 import {entities, payload} from '../../../../test/api/payloads';
-import {translate} from '../../util/localizerUtil';
+import {translate} from '../../util/localizerUtil/translate';
 import {createUuid} from '../../util/uuid';
 
 import {UserMapper} from './userMapper';
-import type {UserRecord} from '../storage';
+import type {UserRecord} from '../storage/record/userRecord';
 import {translateForTest} from '../../util/test/translateForTest';
 
 describe('User Mapper', () => {
@@ -39,6 +41,10 @@ describe('User Mapper', () => {
 
   beforeEach(() => {
     self_user_payload = JSON.parse(JSON.stringify(payload.self.get));
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   describe('mapUserFromJson', () => {
@@ -208,19 +214,24 @@ describe('User Mapper', () => {
       userEntity.id = entities.user.john_doe.id;
       const expirationDate = new Date('2018-10-16T09:16:41.294Z');
       const adjustedExpirationDate = new Date('2018-10-16T09:16:59.294Z');
+      const originalTimeOffset = serverTimeHandler.timeOffset();
 
-      spyOn(mapper['serverTimeHandler'], 'toLocalTimestamp').and.returnValue(adjustedExpirationDate.getTime());
-      spyOn(userEntity, 'setGuestExpiration').and.callFake(timestamp => {
+      vi.spyOn(mapper['serverTimeHandler'], 'toLocalTimestamp').mockReturnValue(adjustedExpirationDate.getTime());
+      vi.spyOn(userEntity, 'setGuestExpiration').mockImplementation(timestamp => {
         expect(timestamp).toEqual(adjustedExpirationDate.getTime());
       });
 
-      const data = {expires_at: expirationDate.toISOString(), id: userEntity.id};
-      mapper.updateUserFromObject(userEntity, data, '');
+      try {
+        const data = {expires_at: expirationDate.toISOString(), id: userEntity.id};
+        mapper.updateUserFromObject(userEntity, data, '');
 
-      expect(mapper['serverTimeHandler'].toLocalTimestamp).not.toHaveBeenCalledWith();
-      mapper['serverTimeHandler'].timeOffset(10);
+        expect(mapper['serverTimeHandler'].toLocalTimestamp).not.toHaveBeenCalledWith();
+        mapper['serverTimeHandler'].timeOffset(10);
 
-      expect(mapper['serverTimeHandler'].toLocalTimestamp).toHaveBeenCalledWith(expirationDate.getTime());
+        expect(mapper['serverTimeHandler'].toLocalTimestamp).toHaveBeenCalledWith(expirationDate.getTime());
+      } finally {
+        mapper['serverTimeHandler'].timeOffset(originalTimeOffset);
+      }
     });
 
     it('cannot update the user name of a wrong user', () => {
@@ -244,9 +255,17 @@ describe('User Mapper', () => {
       expect(user.availability()).toBe(to);
     });
 
-    it('can update user with assets', () => {
+    it('can update user with assets', async () => {
       const user_et = new User('', '', translateForTest);
       user_et.id = entities.user.john_doe.id;
+      const previewPictureResourceUpdate = Promise.withResolvers<void>();
+      const mediumPictureResourceUpdate = Promise.withResolvers<void>();
+      const previewPictureSubscription = user_et.previewPictureResource.subscribe(() => {
+        previewPictureResourceUpdate.resolve();
+      });
+      const mediumPictureSubscription = user_et.mediumPictureResource.subscribe(() => {
+        mediumPictureResourceUpdate.resolve();
+      });
       const data = {
         assets: [
           {key: createUuid(), size: UserAssetType.PREVIEW, type: 'image' as UserAsset['type']},
@@ -255,10 +274,17 @@ describe('User Mapper', () => {
         id: entities.user.john_doe.id,
         name: entities.user.jane_roe.name,
       };
-      const updated_user_et = mapper.updateUserFromObject(user_et, data, '');
 
-      expect(updated_user_et.previewPictureResource()).toBeDefined();
-      expect(updated_user_et.mediumPictureResource()).toBeDefined();
+      try {
+        const updated_user_et = mapper.updateUserFromObject(user_et, data, '');
+
+        expect(updated_user_et.previewPictureResource()).toBeDefined();
+        expect(updated_user_et.mediumPictureResource()).toBeDefined();
+        await Promise.all([previewPictureResourceUpdate.promise, mediumPictureResourceUpdate.promise]);
+      } finally {
+        previewPictureSubscription.dispose();
+        mediumPictureSubscription.dispose();
+      }
     });
   });
 });

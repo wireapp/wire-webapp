@@ -17,6 +17,7 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 
 import type {MeetingSeries} from './types/meetingSeries';
@@ -35,7 +36,10 @@ const createMeetingSeries = (overrides: Partial<MeetingSeries> = {}): MeetingSer
     qualified_id: {id: 'meeting-id', domain: 'example.com'},
     qualified_creator: {id: 'creator-id', domain: 'example.com'},
     title: 'Weekly sync',
+    type: 'scheduled',
     tzid: 'UTC',
+    has_password: false,
+    invited_emails: [],
     ...overrides,
   };
 };
@@ -69,7 +73,7 @@ describe('createMeetingReminderScheduler', () => {
     const clock = createDeterministicClock({
       initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-01T10:00:00.000Z')) * 1_000n,
     });
-    const onReminder = jest.fn();
+    const onReminder = vi.fn();
     const scheduler = createMeetingReminderScheduler({clock, onReminder});
 
     scheduler.sync([
@@ -88,13 +92,58 @@ describe('createMeetingReminderScheduler', () => {
     const clock = createDeterministicClock({
       initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-01T09:51:00.000Z')) * 1_000n,
     });
-    const onReminder = jest.fn();
+    const onReminder = vi.fn();
     const scheduler = createMeetingReminderScheduler({clock, onReminder});
 
     scheduler.sync([createMeetingSeries()]);
+    scheduler.reconcile([createMeetingSeries()]);
     clock.advanceByMilliseconds(TIME_IN_MILLIS.MINUTE * 9);
 
     expect(onReminder).not.toHaveBeenCalled();
+    scheduler.stop();
+  });
+
+  it('reconciles a reminder missed before the app recovered', () => {
+    const clock = createDeterministicClock({
+      initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-01T09:49:00.000Z')) * 1_000n,
+    });
+    const reminders: string[] = [];
+    const scheduler = createMeetingReminderScheduler({
+      clock,
+      onReminder: reminder => {
+        reminders.push(reminder.meetingStartTime);
+      },
+    });
+    const meeting = createMeetingSeries();
+
+    scheduler.sync([meeting]);
+    clock.setCurrentUnixEpochMicroseconds(BigInt(Date.parse('2026-06-01T09:55:00.000Z')) * 1_000n);
+    scheduler.reconcile([meeting]);
+    scheduler.reconcile([meeting]);
+
+    expect(reminders).toEqual(['2026-06-01T10:00:00.000Z']);
+    scheduler.stop();
+  });
+
+  it('keeps the current pending occurrence when syncing after its reminder time', () => {
+    const clock = createDeterministicClock({
+      initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-01T09:49:00.000Z')) * 1_000n,
+    });
+    const reminders: string[] = [];
+    const scheduler = createMeetingReminderScheduler({
+      clock,
+      onReminder: reminder => {
+        reminders.push(reminder.meetingStartTime);
+      },
+    });
+    const meeting = createMeetingSeries({recurrence: 'daily'});
+
+    scheduler.sync([meeting]);
+    clock.setCurrentUnixEpochMicroseconds(BigInt(Date.parse('2026-06-01T09:55:00.000Z')) * 1_000n);
+    scheduler.sync([meeting]);
+    scheduler.reconcile([meeting]);
+
+    expect(reminders).toEqual(['2026-06-01T10:00:00.000Z']);
     scheduler.stop();
   });
 
@@ -130,7 +179,7 @@ describe('createMeetingReminderScheduler', () => {
     const clock = createDeterministicClock({
       initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-01T09:49:00.000Z')) * 1_000n,
     });
-    const onReminder = jest.fn();
+    const onReminder = vi.fn();
     const scheduler = createMeetingReminderScheduler({clock, onReminder});
 
     scheduler.sync([createMeetingSeries()]);
@@ -145,7 +194,7 @@ describe('createMeetingReminderScheduler', () => {
     const clock = createDeterministicClock({
       initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-01T09:49:00.000Z')) * 1_000n,
     });
-    const onReminder = jest.fn();
+    const onReminder = vi.fn();
     const scheduler = createMeetingReminderScheduler({clock, onReminder});
     const meeting = createMeetingSeries();
 
@@ -183,7 +232,7 @@ describe('createMeetingReminderScheduler', () => {
     const clock = createDeterministicClock({
       initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-01T09:49:00.000Z')) * 1_000n,
     });
-    const onReminder = jest.fn();
+    const onReminder = vi.fn();
     const scheduler = createMeetingReminderScheduler({clock, onReminder});
 
     scheduler.sync([createMeetingSeries()]);
@@ -197,7 +246,7 @@ describe('createMeetingReminderScheduler', () => {
     const clock = createDeterministicClock({
       initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-01T09:49:00.000Z')) * 1_000n,
     });
-    const onReminder = jest.fn();
+    const onReminder = vi.fn();
     const scheduler = createMeetingReminderScheduler({clock, onReminder});
 
     scheduler.sync([createMeetingSeries()]);
@@ -238,7 +287,7 @@ describe('createMeetingReminderScheduler', () => {
     const clock = createDeterministicClock({
       initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-01T10:00:00.000Z')) * 1_000n,
     });
-    const onReminder = jest.fn();
+    const onReminder = vi.fn();
     const scheduler = createMeetingReminderScheduler({clock, onReminder});
 
     scheduler.sync([

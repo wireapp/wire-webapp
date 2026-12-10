@@ -17,12 +17,11 @@
  *
  */
 
-import {clearAllMocks, fn} from '@vitest/spy';
-import type {Mock} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {nodePlatform} from '../shims/node/platform';
 
-import assert from 'assert';
+import nodeAssert from 'assert';
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNullOrUndefined} from '@sindresorhus/is';
 import nock from 'nock';
@@ -31,9 +30,11 @@ import {AxiosHeaders, AxiosResponse} from 'axios';
 import {BackendErrorLabel} from './backendErrorLabel';
 import {HttpClient} from './httpClient';
 
-import {AccessTokenStore, AuthAPI} from '../auth';
+import {AccessTokenStore} from '../auth/accessTokenStore';
+import {AuthAPI} from '../auth/authApi';
 
-import {BackendError, StatusCode} from '.';
+import {BackendError} from './backendError';
+import {StatusCodes as StatusCode} from 'http-status-codes';
 
 type ClearTimeoutMock = Mock<(timeoutIdentifier: ReturnType<typeof globalThis.setTimeout>) => void>;
 type SetTimeoutMock = Mock<
@@ -55,13 +56,13 @@ const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
 
 function createHttpClientDependenciesForTest(): HttpClientDependenciesForTest {
   const observedDelayInMilliseconds: number[] = [];
-  const setTimeout = fn((handler: () => void, delayInMilliseconds: number) => {
+  const setTimeout = vi.fn((handler: () => void, delayInMilliseconds: number) => {
     observedDelayInMilliseconds.push(delayInMilliseconds);
     handler();
 
     return 1 as unknown as ReturnType<typeof globalThis.setTimeout>;
   });
-  const clearTimeout = fn();
+  const clearTimeout = vi.fn();
 
   return {
     clearTimeout,
@@ -86,7 +87,7 @@ function createAxiosResponseForTest<ResponseValue>(data: ResponseValue): AxiosRe
 
 describe('HttpClient', () => {
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
 
     if (!nock.isActive()) {
       nock.activate();
@@ -232,7 +233,8 @@ describe('HttpClient', () => {
         });
         const response = createAxiosResponseForTest({ok: true});
 
-        client._sendRequest = fn()
+        client._sendRequest = vi
+          .fn()
           .mockRejectedValueOnce(createRetryableBackendError(retryableStatusCode))
           .mockResolvedValueOnce(response);
 
@@ -253,7 +255,7 @@ describe('HttpClient', () => {
       });
       const tooManyRequestsError = createRetryableBackendError(StatusCode.TOO_MANY_REQUESTS);
 
-      client._sendRequest = fn().mockRejectedValueOnce(tooManyRequestsError);
+      client._sendRequest = vi.fn().mockRejectedValueOnce(tooManyRequestsError);
 
       await expect(
         client.sendRequest(
@@ -278,7 +280,8 @@ describe('HttpClient', () => {
       });
       const response = createAxiosResponseForTest({ok: true});
 
-      client._sendRequest = fn()
+      client._sendRequest = vi
+        .fn()
         .mockRejectedValueOnce(createRetryableBackendError(StatusCode.INTERNAL_SERVER_ERROR))
         .mockResolvedValueOnce(response);
 
@@ -302,7 +305,7 @@ describe('HttpClient', () => {
         StatusCode.SERVICE_UNAVAILABLE,
       );
 
-      client._sendRequest = fn().mockRejectedValueOnce(serviceUnavailableError);
+      client._sendRequest = vi.fn().mockRejectedValueOnce(serviceUnavailableError);
 
       await expect(client.sendRequest({method: 'GET', url: '/conversations'})).rejects.toBe(serviceUnavailableError);
       expect(client._sendRequest).toHaveBeenCalledTimes(1);
@@ -318,7 +321,7 @@ describe('HttpClient', () => {
       });
       const nonRetryableBackendError = new BackendError('Bad request', undefined, StatusCode.BAD_REQUEST);
 
-      client._sendRequest = fn().mockRejectedValueOnce(nonRetryableBackendError);
+      client._sendRequest = vi.fn().mockRejectedValueOnce(nonRetryableBackendError);
 
       await expect(client.sendRequest({method: 'GET', url: '/conversations'})).rejects.toBe(nonRetryableBackendError);
       expect(client._sendRequest).toHaveBeenCalledTimes(1);
@@ -334,7 +337,8 @@ describe('HttpClient', () => {
       });
       const response = createAxiosResponseForTest({ok: true});
 
-      client._sendRequest = fn()
+      client._sendRequest = vi
+        .fn()
         .mockRejectedValueOnce(createRetryableBackendError(StatusCode.INTERNAL_SERVER_ERROR))
         .mockResolvedValueOnce(response)
         .mockRejectedValueOnce(createRetryableBackendError(StatusCode.INTERNAL_SERVER_ERROR))
@@ -359,11 +363,11 @@ describe('HttpClient', () => {
       const waitWasScheduled = new Promise<void>(resolve => {
         resolveWaitWasScheduled = resolve;
       });
-      const clearTimeout = fn();
-      const setTimeout = fn((handler: () => void, delayInMilliseconds: number) => {
+      const clearTimeout = vi.fn();
+      const setTimeout = vi.fn((handler: () => void, delayInMilliseconds: number) => {
         scheduledTimeoutHandler = handler;
         observedDelayInMilliseconds.push(delayInMilliseconds);
-        assert(resolveWaitWasScheduled !== undefined);
+        nodeAssert(resolveWaitWasScheduled !== undefined);
         resolveWaitWasScheduled();
 
         return 1 as unknown as ReturnType<typeof globalThis.setTimeout>;
@@ -378,7 +382,8 @@ describe('HttpClient', () => {
       });
       const response = createAxiosResponseForTest({ok: true});
 
-      client._sendRequest = fn()
+      client._sendRequest = vi
+        .fn()
         .mockRejectedValueOnce(createRetryableBackendError(StatusCode.INTERNAL_SERVER_ERROR))
         .mockResolvedValueOnce(response);
 
@@ -387,7 +392,7 @@ describe('HttpClient', () => {
 
       expect(client._sendRequest).toHaveBeenCalledTimes(1);
       expect(setTimeout).toHaveBeenCalledTimes(1);
-      assert(scheduledTimeoutHandler !== undefined);
+      nodeAssert(scheduledTimeoutHandler !== undefined);
 
       client.resetRetryBackoff();
 
@@ -405,11 +410,11 @@ describe('HttpClient', () => {
         resolveWaitWasScheduled = resolve;
       });
       const abortController = new AbortController();
-      const clearTimeout = fn();
-      const setTimeout = fn((handler: () => void, delayInMilliseconds: number) => {
+      const clearTimeout = vi.fn();
+      const setTimeout = vi.fn((handler: () => void, delayInMilliseconds: number) => {
         scheduledTimeoutHandler = handler;
         observedDelayInMilliseconds.push(delayInMilliseconds);
-        assert(resolveWaitWasScheduled !== undefined);
+        nodeAssert(resolveWaitWasScheduled !== undefined);
         resolveWaitWasScheduled();
 
         return 1 as unknown as ReturnType<typeof globalThis.setTimeout>;
@@ -423,14 +428,16 @@ describe('HttpClient', () => {
         },
       });
 
-      client._sendRequest = fn().mockRejectedValueOnce(createRetryableBackendError(StatusCode.INTERNAL_SERVER_ERROR));
+      client._sendRequest = vi
+        .fn()
+        .mockRejectedValueOnce(createRetryableBackendError(StatusCode.INTERNAL_SERVER_ERROR));
 
       const responsePromise = client.sendRequest({method: 'GET', url: '/conversations'}, false, abortController.signal);
       await waitWasScheduled;
 
       expect(client._sendRequest).toHaveBeenCalledTimes(1);
       expect(setTimeout).toHaveBeenCalledTimes(1);
-      assert(scheduledTimeoutHandler !== undefined);
+      nodeAssert(scheduledTimeoutHandler !== undefined);
 
       abortController.abort();
 

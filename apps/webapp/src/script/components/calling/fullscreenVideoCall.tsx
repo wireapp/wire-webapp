@@ -20,11 +20,13 @@
 import {ChangeEvent, type FunctionComponent, useEffect, useRef, useState} from 'react';
 
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
-import {isNullOrUndefined} from '@sindresorhus/is';
+import {isNullOrUndefined, isUndefined} from '@sindresorhus/is';
 import cx from 'classnames';
 import {container} from 'tsyringe';
 
-import {CallingParticipantList} from './callingCell/callIngParticipantList';
+import {CallHeaderTitle} from './callHeaderTitle';
+import {CallingParticipantList, ParticipantStatsRow} from './callingCell/callIngParticipantList/callingParticipantList';
+import {CallNetworkStatsPopover} from './callNetworkStatsPopover';
 import {CallSecurityLine} from './callSecurityLine/callSecurityLine';
 import {
   classifiedBarStyles,
@@ -37,6 +39,7 @@ import {
 } from './fullscreenVideoCall.styles';
 import {GroupVideoGrid} from './groupVideoGrid';
 import {Pagination} from './pagination/pagination';
+import {ParticipantNetworkStatsProvider} from './participantNetworkStats';
 import {useCallAlertState} from './useCallAlertState';
 import {VideoBackgroundPerformancePanel} from './videoControls/videoBackgroundPerformancePanel/videoBackgroundPerformancePanel';
 import {VideoBackgroundSettings} from './videoControls/videoBackgroundSettings/videoBackgroundSettings';
@@ -44,6 +47,7 @@ import {VideoControls} from './videoControls/videoControls';
 
 import {DefaultConversationRoleName} from '../../apiClient/conversation/conversationRole';
 import {Config} from '../../config';
+import {connectionQualityFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
 import {useActiveWindowMatchMedia} from '../../hooks/useActiveWindowMatchMedia';
 import {useToggleState} from '../../hooks/useToggleState';
 import {useApplicationContext} from '../../page/rootProvider';
@@ -53,7 +57,7 @@ import {CallingViewMode, CallState, MuteState} from '../../repositories/calling/
 import {Participant} from '../../repositories/calling/participant';
 import type {Grid} from '../../repositories/calling/videoGridHandler';
 import type {Conversation} from '../../repositories/entity/conversation';
-import {detectCapabilities} from '../../repositories/media/backgroundEffects';
+import {detectCapabilities} from '../../repositories/media/backgroundEffects/helper/capability';
 import {MediaDevicesHandler} from '../../repositories/media/mediaDevicesHandler';
 import {BackgroundEffectsQuality, useBackgroundEffectsStore} from '../../repositories/media/useBackgroundEffectsStore';
 import type {BackgroundEffectSelection} from '../../repositories/media/videoBackgroundEffects';
@@ -69,7 +73,7 @@ import {QUERY} from '../../uiKit/utils/mediaQueries';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {isDetachedCallingFeatureEnabled} from '../../util/isDetachedCallingFeatureEnabled';
 import {handleKeyDown, isTabKey, KEY} from '../../util/keyboardUtil';
-import {preventFocusOutside} from '../../util/util';
+import {downloadBlob, preventFocusOutside} from '../../util/util';
 import {CallViewTab} from '../../viewModel/callingViewModel';
 import {useWarningsState} from '../../viewModel/warningsContainer/warningsState';
 import {CONFIG, TYPE} from '../../viewModel/warningsContainer/warningsTypes';
@@ -77,7 +81,7 @@ import {WebAppEvents} from '../../webAppEvents';
 import {useAppNotification} from '../appNotification/appNotification';
 import {ConversationClassifiedBar} from '../classifiedBar/classifiedBar';
 import * as Icon from '../icon';
-import {ModalComponent} from '../modals/modalComponent';
+import {ModalComponent} from '../modals/modalComponent/modalComponent';
 
 export interface FullscreenVideoCallProps {
   activeCallViewTab: string;
@@ -112,7 +116,7 @@ export interface FullscreenVideoCallProps {
 
 const LOCAL_STORAGE_KEY_FOR_SCREEN_SHARING_CONFIRM_MODAL = 'DO_NOT_ASK_AGAIN_FOR_SCREEN_SHARING_CONFIRM_MODAL';
 
-const FullscreenVideoCall: FunctionComponent<FullscreenVideoCallProps> = ({
+const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = ({
   call,
   canShareScreen,
   conversation,
@@ -143,6 +147,8 @@ const FullscreenVideoCall: FunctionComponent<FullscreenVideoCallProps> = ({
 }: FullscreenVideoCallProps) => {
   const {translate} = useApplicationContext();
   const [isConfirmCloseModalOpen, setIsConfirmCloseModalOpen] = useState<boolean>(false);
+  const [closeMeetingLinkSignal, setCloseMeetingLinkSignal] = useState(0);
+  const [closeSecurityExplainerSignal, setCloseSecurityExplainerSignal] = useState(0);
   const selfParticipant = call.getSelfParticipant();
   const {sharesCamera: selfSharesCamera} = useKoSubscribableChildren(selfParticipant, ['sharesCamera']);
 
@@ -202,11 +208,38 @@ const FullscreenVideoCall: FunctionComponent<FullscreenVideoCallProps> = ({
   };
 
   const [isParticipantsListOpen, toggleParticipantsList] = useToggleState(false);
+  const [isStatsDetailsOpen, setStatsDetailsOpen] = useState(false);
+  const [statsContainer, setStatsContainer] = useState<HTMLDivElement | null>(null);
+  const [isConnectionStatsOpen, setIsConnectionStatsOpen] = useState(false);
+  const onConnectionStatsOpenChange = (open: boolean): void => {
+    setIsConnectionStatsOpen(open);
+    if (!open) {
+      return;
+    }
+    setStatsDetailsOpen(false);
+    if (isParticipantsListOpen) {
+      toggleParticipantsList();
+    }
+    setIsBackgroundSidebarOpen(false);
+  };
+  const toggleParticipantSidebar = (): void => {
+    setStatsDetailsOpen(false);
+    setIsConnectionStatsOpen(false);
+    setIsBackgroundSidebarOpen(false);
+    toggleParticipantsList();
+  };
   const [isBackgroundSidebarOpen, setIsBackgroundSidebarOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
 
   const backgroundSidebarHandler = (newValue: boolean): void => {
     setIsBackgroundSidebarOpen(newValue);
+    if (newValue) {
+      setStatsDetailsOpen(false);
+      setIsConnectionStatsOpen(false);
+      if (isParticipantsListOpen) {
+        toggleParticipantsList();
+      }
+    }
 
     if (isBackgroundSidebarOpen && !newValue) {
       wrapperRef.current?.focus();
@@ -356,15 +389,70 @@ const FullscreenVideoCall: FunctionComponent<FullscreenVideoCallProps> = ({
                 return clearShowAlert();
               }}
             >
-              <h2 className="video-remote-title">{conversationName}</h2>
+              <CallHeaderTitle
+                conversationId={conversation.qualifiedId}
+                title={conversationName}
+                translate={translate}
+                closeSignal={closeMeetingLinkSignal}
+                onOpen={() => {
+                  setCloseSecurityExplainerSignal(signal => {
+                    return signal + 1;
+                  });
+                }}
+              />
 
-              <div data-uie-name="video-timer" className="video-timer label-xs">
+              <div
+                data-uie-name="video-timer"
+                className="video-timer label-xs"
+                css={{display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 6}}
+              >
                 <CallSecurityLine
                   callConnectionState={callConnectionState}
                   participants={participants}
                   startedAt={startedAt}
                   brandName={brandName}
                   supportUrl={callEncryptionSupportUrl}
+                  closeSignal={closeSecurityExplainerSignal}
+                  onExplainerOpen={() => {
+                    setCloseMeetingLinkSignal(signal => {
+                      return signal + 1;
+                    });
+                  }}
+                />
+                <CallNetworkStatsPopover
+                  isSelfAudioMuted={isMuted}
+                  downloadReport={downloadBlob}
+                  renderParticipant={(participant, expanded, onToggle) => {
+                    return (
+                      <ParticipantStatsRow
+                        participant={participant}
+                        isSelfVerified={selfUser?.is_verified()}
+                        expanded={expanded}
+                        onToggle={onToggle}
+                      />
+                    );
+                  }}
+                  detailsContainer={statsContainer}
+                  detailsVisible={isStatsDetailsOpen}
+                  onDetailsOpenChange={open => {
+                    setStatsDetailsOpen(open);
+                    if (open) {
+                      setIsConnectionStatsOpen(false);
+                      setIsBackgroundSidebarOpen(false);
+                      if (isParticipantsListOpen) {
+                        toggleParticipantsList();
+                      }
+                    }
+                  }}
+                  selfParticipant={selfParticipant}
+                  participants={[
+                    selfParticipant,
+                    ...participants.filter(participant => {
+                      return participant !== selfParticipant;
+                    }),
+                  ]}
+                  isOpen={isConnectionStatsOpen}
+                  onOpenChange={onConnectionStatsOpenChange}
                 />
               </div>
             </div>
@@ -439,7 +527,7 @@ const FullscreenVideoCall: FunctionComponent<FullscreenVideoCallProps> = ({
               return setMaximizedParticipant(call, participant);
             }}
           />
-          {classifiedDomains !== undefined && (
+          {!isUndefined(classifiedDomains) && (
             <ConversationClassifiedBar
               conversation={conversation}
               classifiedDomains={classifiedDomains}
@@ -458,7 +546,7 @@ const FullscreenVideoCall: FunctionComponent<FullscreenVideoCallProps> = ({
               isModerator={isModerator}
               isSelfVerified={selfUser?.is_verified()}
               showParticipants={true}
-              onClose={toggleParticipantsList}
+              onClose={toggleParticipantSidebar}
             />
           )}
           {isMobile && isBackgroundSidebarOpen && (
@@ -516,7 +604,7 @@ const FullscreenVideoCall: FunctionComponent<FullscreenVideoCallProps> = ({
               propertiesRepository={propertiesRepository}
               isMuted={isMuted}
               isParticipantsListOpen={isParticipantsListOpen}
-              toggleParticipantsList={toggleParticipantsList}
+              toggleParticipantsList={toggleParticipantSidebar}
               canShareScreen={canShareScreen}
               conversation={conversation}
               mediaDevicesHandler={mediaDevicesHandler}
@@ -541,6 +629,15 @@ const FullscreenVideoCall: FunctionComponent<FullscreenVideoCallProps> = ({
           </>
         )}
       </div>
+      <div
+        ref={setStatsContainer}
+        css={{
+          display: isStatsDetailsOpen ? 'flex' : 'none',
+          minHeight: 0,
+          flexShrink: 0,
+          ...(isMobile && {position: 'absolute', inset: 0, zIndex: 2, '& > aside': {width: '100%'}}),
+        }}
+      />
       {!isMobile && isParticipantsListOpen && (
         <CallingParticipantList
           handRaisedParticipants={handRaisedParticipants}
@@ -550,7 +647,7 @@ const FullscreenVideoCall: FunctionComponent<FullscreenVideoCallProps> = ({
           isModerator={isModerator}
           isSelfVerified={selfUser?.is_verified()}
           showParticipants={true}
-          onClose={toggleParticipantsList}
+          onClose={toggleParticipantSidebar}
         />
       )}
       {!isMobile && isBackgroundSidebarOpen && (
@@ -649,6 +746,24 @@ const FullscreenVideoCall: FunctionComponent<FullscreenVideoCallProps> = ({
       </ModalComponent>
       <VideoBackgroundPerformancePanel backgroundEffectsHandler={backgroundEffectsHandler} />
     </div>
+  );
+};
+
+const FullscreenVideoCall: FunctionComponent<FullscreenVideoCallProps> = props => {
+  const {isFeatureToggleEnabled} = useApplicationContext();
+  const {networkQualityIntervalSeconds} = useKoSubscribableChildren(props.callingRepository, [
+    'networkQualityIntervalSeconds',
+  ]);
+  return (
+    <ParticipantNetworkStatsProvider
+      connectionQualityEnabled={isFeatureToggleEnabled(connectionQualityFeatureToggleName)}
+      intervalSeconds={networkQualityIntervalSeconds}
+      onIntervalChange={interval => {
+        props.callingRepository.setNetworkQualityIntervalSeconds(interval);
+      }}
+    >
+      <FullscreenVideoCallContent {...props} />
+    </ParticipantNetworkStatsProvider>
   );
 };
 

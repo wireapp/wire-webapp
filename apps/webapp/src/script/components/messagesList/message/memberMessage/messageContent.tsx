@@ -28,10 +28,11 @@ import {Config} from '../../../../config';
 import {SystemMessageType} from '../../../../message/systemMessageType';
 import {useApplicationContext, type RootContextValue} from '../../../../page/rootProvider';
 import {MemberMessage as MemberMessageEntity} from '../../../../repositories/entity/message/memberMessage';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {ClientEvent} from '../../../../repositories/event/client';
-import {Declension, joinNames} from '../../../../util/localizerUtil';
+import {Declension} from '../../../../util/localizerUtil/localizerUtil.types';
 import {createReactTranslationMarker, replaceReactComponents} from '../../../../util/localizerUtil/reactLocalizerUtil';
+import {joinNames} from '../../../../util/localizerUtil/userName';
 import {matchQualifiedIds} from '../../../../util/qualifiedId';
 
 export const CONFIG = {

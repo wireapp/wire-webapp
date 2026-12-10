@@ -30,18 +30,6 @@ import type {
 import {streamBrowserLogFiles} from './streamBrowserLogFiles';
 import {withBrowserLogExportDestination} from './withBrowserLogExportDestination';
 
-export type {
-  BrowserLogArchive,
-  BrowserLogArchiveEntry,
-  BrowserLogArchiveOptions,
-  BrowserLogExportDirectory,
-  BrowserLogExportFailure,
-  BrowserLogExportFile,
-  BrowserLogExportSummary,
-} from './browserLogExportTypes';
-export {maximumBrowserLogExportFiles} from './browserLogExportPolicy';
-export {browserLogExportChunkBytes} from './streamBrowserLogFiles';
-
 type ExportBrowserLogsOptions = {
   readonly getDirectory: () => Promise<BrowserLogExportDirectory>;
   readonly createArchive: (options: BrowserLogArchiveOptions) => BrowserLogArchive;

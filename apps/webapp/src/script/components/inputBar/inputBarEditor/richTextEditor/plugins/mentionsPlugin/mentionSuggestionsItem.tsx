@@ -22,11 +22,11 @@ import React, {forwardRef} from 'react';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import cx from 'classnames';
 
-import {User} from '../../../../../../repositories/entity/user';
+import {User} from '../../../../../../repositories/entity/user/user';
 import {TabIndex} from '../../../../../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../../../../../util/componentUtil';
 import {handleKeyDown, KEY} from '../../../../../../util/keyboardUtil';
-import {Avatar, AVATAR_SIZE} from '../../../../../avatar';
+import {Avatar, AVATAR_SIZE} from '../../../../../avatar/avatar';
 import * as Icon from '../../../../../icon';
 
 type MentionSuggestionsItemProps = {

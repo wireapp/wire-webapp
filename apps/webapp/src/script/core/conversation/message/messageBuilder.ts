@@ -43,6 +43,7 @@ import {
   Cleared,
   ICalling,
   InCallHandRaise,
+  IMultipart as MultiPartContent,
 } from '@wireapp/protocol-messaging';
 
 import {MessageToProtoMapper} from './messageToProtoMapper';
@@ -67,7 +68,7 @@ import {
 
 import {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {AssetTransferState} from '../assetTransferState';
-import {MultiPartContent, TextContent} from '../content';
+import type {TextContent} from '../content/textContent';
 import {GenericMessageType} from '../genericMessageType';
 
 export function createId(): string {

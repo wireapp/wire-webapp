@@ -22,7 +22,7 @@ import {nodePlatform} from '../../../apiClient/shims/node/platform';
 import {MessageSendingStatus} from '../../../apiClient/conversation/messageSendingStatus';
 import {OTRRecipients, QualifiedOTRRecipients} from '../../../apiClient/conversation/otrRecipients';
 import {QualifiedUserClients} from '../../../apiClient/conversation/qualifiedUserClients';
-import {fn, spyOn} from '@vitest/spy';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import {StatusCodes} from 'http-status-codes';
 import {v4 as uuidv4} from 'uuid';
 
@@ -32,7 +32,7 @@ import {GenericMessage, Text} from '@wireapp/protocol-messaging';
 import {MessageService} from './messageService';
 import {createExecutingFireAndForgetInvokerForTest as createExecutingFireAndForgetInvokerForCoreTest} from '../../../commons/util/testUtils';
 
-import type {ProteusService} from '../../messagingProtocols/proteus';
+import type {ProteusService} from '../../messagingProtocols/proteus/proteusService/proteusService';
 import {
   buildProteusService,
   cleanupProteusServiceMocks,
@@ -103,7 +103,7 @@ const buildMessageService = async (): Promise<
   apiClients.push(apiClient);
   const [proteusService] = await buildProteusService();
   const messageService = new MessageService(apiClient, proteusService);
-  spyOn(proteusService, 'encrypt').mockImplementation(fakeEncrypt as any);
+  vi.spyOn(proteusService, 'encrypt').mockImplementation(fakeEncrypt as any);
 
   return [messageService, {apiClient, proteusService}] as const;
 };
@@ -143,7 +143,7 @@ describe('MessageService', () => {
     it('sends a message and forwards backend response', async () => {
       const [messageService, {apiClient}] = await buildMessageService();
 
-      spyOn(apiClient.api.conversation, 'postOTRMessage').mockResolvedValue(baseMessageSendingStatus);
+      vi.spyOn(apiClient.api.conversation, 'postOTRMessage').mockResolvedValue(baseMessageSendingStatus);
       const recipients = generateQualifiedRecipients([user1, user2]);
 
       const result = await messageService.sendMessage('senderclientid', recipients, new Uint8Array(), {
@@ -157,7 +157,9 @@ describe('MessageService', () => {
       const [messageService, {apiClient}] = await buildMessageService();
 
       const message = 'Lorem ipsum dolor sit amet';
-      spyOn(apiClient.api.conversation, 'postOTRMessage').mockReturnValue(Promise.resolve({} as MessageSendingStatus));
+      vi.spyOn(apiClient.api.conversation, 'postOTRMessage').mockReturnValue(
+        Promise.resolve({} as MessageSendingStatus),
+      );
 
       await messageService.sendMessage(clientId, generateRecipients(generateUsers(3, 3)), createMessage(message), {
         conversationId,
@@ -217,7 +219,7 @@ describe('MessageService', () => {
       const [messageService, {apiClient}] = await buildMessageService();
 
       const message = 'Lorem ipsum dolor sit amet';
-      spyOn(apiClient.api.broadcast, 'postBroadcastMessage').mockReturnValue(
+      vi.spyOn(apiClient.api.broadcast, 'postBroadcastMessage').mockReturnValue(
         Promise.resolve({} as MessageSendingStatus),
       );
 
@@ -242,7 +244,7 @@ describe('MessageService', () => {
           ...baseClientMismatch,
           missing: {[user1.domain]: {[user1.id]: ['client']}},
         };
-        spyOn(apiClient.api.conversation, 'postOTRMessage').mockImplementation(() => {
+        vi.spyOn(apiClient.api.conversation, 'postOTRMessage').mockImplementation(() => {
           spyCounter++;
           if (spyCounter === 1) {
             const error = new Error();
@@ -254,7 +256,7 @@ describe('MessageService', () => {
           }
           return Promise.resolve(baseClientMismatch);
         });
-        spyOn(apiClient.api.user, 'postMultiPreKeyBundles').mockReturnValue(
+        vi.spyOn(apiClient.api.user, 'postMultiPreKeyBundles').mockReturnValue(
           Promise.resolve({qualified_user_client_prekeys: {}}),
         );
 
@@ -276,7 +278,7 @@ describe('MessageService', () => {
           deleted: {[user1.domain]: {[user1.id]: [user1.clients[0]]}},
           missing: {[user2.domain]: {[user2.id]: ['client22']}},
         };
-        spyOn(apiClient.api.conversation, 'postOTRMessage').mockImplementation(() => {
+        vi.spyOn(apiClient.api.conversation, 'postOTRMessage').mockImplementation(() => {
           spyCounter++;
           if (spyCounter === 1) {
             const error = new Error();
@@ -288,7 +290,7 @@ describe('MessageService', () => {
           }
           return Promise.resolve(baseClientMismatch);
         });
-        spyOn(apiClient.api.user, 'postMultiPreKeyBundles').mockReturnValue(
+        vi.spyOn(apiClient.api.user, 'postMultiPreKeyBundles').mockReturnValue(
           Promise.resolve({qualified_user_client_prekeys: {}}),
         );
 
@@ -304,10 +306,10 @@ describe('MessageService', () => {
       it('continues message sending if onClientMismatch returns true', async () => {
         const [messageService, {apiClient}] = await buildMessageService();
 
-        const onClientMismatch = fn().mockReturnValue(Promise.resolve(true));
+        const onClientMismatch = vi.fn().mockReturnValue(Promise.resolve(true));
         const clientMismatch = {...baseClientMismatch, missing: {[user2.domain]: {[user2.id]: ['client22']}}};
         let spyCounter = 0;
-        spyOn(apiClient.api.conversation, 'postOTRMessage').mockImplementation(() => {
+        vi.spyOn(apiClient.api.conversation, 'postOTRMessage').mockImplementation(() => {
           spyCounter++;
           if (spyCounter === 1) {
             const error = new Error();
@@ -319,7 +321,7 @@ describe('MessageService', () => {
           }
           return Promise.resolve(baseClientMismatch);
         });
-        spyOn(apiClient.api.user, 'postMultiPreKeyBundles').mockReturnValue(
+        vi.spyOn(apiClient.api.user, 'postMultiPreKeyBundles').mockReturnValue(
           Promise.resolve({qualified_user_client_prekeys: {}}),
         );
 
@@ -337,9 +339,9 @@ describe('MessageService', () => {
       it('stops message sending if onClientMismatch returns false', async () => {
         const [messageService, {apiClient}] = await buildMessageService();
 
-        const onClientMismatch = fn().mockReturnValue(Promise.resolve(false));
+        const onClientMismatch = vi.fn().mockReturnValue(Promise.resolve(false));
         const clientMismatch = {...baseMessageSendingStatus, missing: {[user2.id]: ['client22']}};
-        spyOn(apiClient.api.conversation, 'postOTRMessage').mockImplementation(() => {
+        vi.spyOn(apiClient.api.conversation, 'postOTRMessage').mockImplementation(() => {
           const error = new Error();
           (error as any).response = {
             status: StatusCodes.PRECONDITION_FAILED,
@@ -347,7 +349,7 @@ describe('MessageService', () => {
           };
           return Promise.reject(error);
         });
-        spyOn(apiClient.api.user, 'postMultiPreKeyBundles').mockReturnValue(
+        vi.spyOn(apiClient.api.user, 'postMultiPreKeyBundles').mockReturnValue(
           Promise.resolve({qualified_user_client_prekeys: {}}),
         );
 
@@ -373,7 +375,7 @@ describe('MessageService', () => {
           deleted: {[user1.domain]: {[user1.id]: [user1.clients[0]]}},
           missing: {'2.wire.test': {[user2.id]: ['client22']}},
         };
-        spyOn(apiClient.api.conversation, 'postOTRMessage').mockImplementation(() => {
+        vi.spyOn(apiClient.api.conversation, 'postOTRMessage').mockImplementation(() => {
           spyCounter++;
           if (spyCounter === 1) {
             const error = new Error();
@@ -385,7 +387,7 @@ describe('MessageService', () => {
           }
           return Promise.resolve(baseMessageSendingStatus);
         });
-        spyOn(apiClient.api.user, 'postMultiPreKeyBundles').mockReturnValue(
+        vi.spyOn(apiClient.api.user, 'postMultiPreKeyBundles').mockReturnValue(
           Promise.resolve({qualified_user_client_prekeys: {}}),
         );
 
@@ -401,10 +403,10 @@ describe('MessageService', () => {
       it('continues message sending if onClientMismatch returns true', async () => {
         const [messageService, {apiClient}] = await buildMessageService();
 
-        const onClientMismatch = fn().mockReturnValue(true);
+        const onClientMismatch = vi.fn().mockReturnValue(true);
         const clientMismatch = {...baseMessageSendingStatus, missing: {'2.wire.test': {[user2.id]: ['client22']}}};
         let spyCounter = 0;
-        spyOn(apiClient.api.conversation, 'postOTRMessage').mockImplementation(() => {
+        vi.spyOn(apiClient.api.conversation, 'postOTRMessage').mockImplementation(() => {
           spyCounter++;
           if (spyCounter === 1) {
             const error = new Error();
@@ -416,7 +418,7 @@ describe('MessageService', () => {
           }
           return Promise.resolve(baseMessageSendingStatus);
         });
-        spyOn(apiClient.api.user, 'postMultiPreKeyBundles').mockReturnValue(
+        vi.spyOn(apiClient.api.user, 'postMultiPreKeyBundles').mockReturnValue(
           Promise.resolve({qualified_user_client_prekeys: {}}),
         );
 
@@ -434,18 +436,18 @@ describe('MessageService', () => {
       it('warns the consumer if they try to send a message to a deleted client', async () => {
         const [messageService, {apiClient, proteusService}] = await buildMessageService();
 
-        const onClientMismatch = fn().mockReturnValue(true);
+        const onClientMismatch = vi.fn().mockReturnValue(true);
         const recipients = generateQualifiedRecipients([user1, user2]);
         const unknowns = {
           [user1.domain]: {
             [user1.id]: [user1.clients[0]],
           },
         };
-        spyOn(proteusService, 'encrypt').mockResolvedValue({
+        vi.spyOn(proteusService, 'encrypt').mockResolvedValue({
           payloads: {},
           unknowns,
         });
-        spyOn(apiClient.api.conversation, 'postOTRMessage').mockResolvedValue(baseMessageSendingStatus);
+        vi.spyOn(apiClient.api.conversation, 'postOTRMessage').mockResolvedValue(baseMessageSendingStatus);
 
         const result = await messageService.sendMessage('senderclientid', recipients, new Uint8Array(), {
           reportMissing: true,
@@ -459,9 +461,9 @@ describe('MessageService', () => {
       it('stops message sending if onClientMismatch returns false', async () => {
         const [messageService, {apiClient}] = await buildMessageService();
 
-        const onClientMismatch = fn().mockReturnValue(false);
+        const onClientMismatch = vi.fn().mockReturnValue(false);
         const clientMismatch = {...baseMessageSendingStatus, missing: {'2.wire.test': {[user2.id]: ['client22']}}};
-        spyOn(apiClient.api.conversation, 'postOTRMessage').mockImplementation(() => {
+        vi.spyOn(apiClient.api.conversation, 'postOTRMessage').mockImplementation(() => {
           const error = new Error();
           (error as any).response = {
             status: StatusCodes.PRECONDITION_FAILED,
@@ -469,7 +471,7 @@ describe('MessageService', () => {
           };
           return Promise.reject(error);
         });
-        spyOn(apiClient.api.user, 'postMultiPreKeyBundles').mockReturnValue(
+        vi.spyOn(apiClient.api.user, 'postMultiPreKeyBundles').mockReturnValue(
           Promise.resolve({qualified_user_client_prekeys: {}}),
         );
 

@@ -22,7 +22,8 @@ import {isNonEmptyString, isUndefined} from '@sindresorhus/is';
 import {Result} from 'true-myth';
 
 import type {CellsRepository} from '../../../repositories/cells/cellsRepository';
-import type {UploadSource, UploadState} from '../../../repositories/cells/upload';
+import type {UploadSource} from '../../../repositories/cells/upload/identity';
+import type {UploadState} from '../../../repositories/cells/upload/lifecycle';
 import type {CellsUploadManager} from '../../../repositories/cells/upload/manager';
 
 export type SharedDriveUploadController = {

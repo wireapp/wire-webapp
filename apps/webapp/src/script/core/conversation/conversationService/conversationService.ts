@@ -31,7 +31,9 @@ import {
   ProteusCreateConversationResponse,
   SendMlsMessageParams,
   SendResult,
+  type RemoveUsersParams,
 } from './conversationService.types';
+import {getConversationQualifiedMembers} from './utility/getConversationQualifiedMembers';
 
 import {APIClient} from '../../../apiClient/apiClient';
 import {
@@ -63,31 +65,34 @@ import {Decoder} from '../../../commons/base64/decoder';
 import {TypedEventEmitter} from '../../../commons/typedEventEmitter/typedEventEmitter';
 import {XOR} from '../../../commons/util/typeUtil';
 import {getLogger} from '../../../logger/getLogger';
-import {MessageTimer, MessageSendingState, RemoveUsersParams} from '../../conversation/';
-import {MLSService, MLSServiceEvents} from '../../messagingProtocols/mls';
 import {isMlsConversationNotFoundError} from '../../messagingProtocols/mls/mlsService/coreCryptoMlsError';
+import {MLSService, MLSServiceEvents} from '../../messagingProtocols/mls/mlsService/mlsService';
+import {MlsBufferedMessageRecoveryRequiredError} from '../../messagingProtocols/mls/recovery/mlsBufferedMessageRecoveryRequiredError';
+import {MlsEpochRecoveryDeferredError} from '../../messagingProtocols/mls/recovery/mlsEpochRecoveryDeferredError';
+import {createDefaultMlsErrorMapper} from '../../messagingProtocols/mls/recovery/mlsErrorMapper';
 import {
-  MlsRecoveryOrchestrator,
-  MlsEpochRecoveryTrigger,
-  MlsEpochRecoveryDeferredError,
-  MlsBufferedMessageRecoveryRequiredError,
   MlsRecoveryOrchestratorImpl,
   OperationName,
-  createDefaultMlsErrorMapper,
   minimalDefaultPolicies,
-} from '../../messagingProtocols/mls/recovery';
-import type {OrchestratorDeps} from '../../messagingProtocols/mls/recovery';
-import {getConversationQualifiedMembers, ProteusService} from '../../messagingProtocols/proteus';
+} from '../../messagingProtocols/mls/recovery/mlsRecoveryOrchestrator';
+import type {
+  OrchestratorDeps,
+  MlsRecoveryOrchestrator,
+  MlsEpochRecoveryTrigger,
+} from '../../messagingProtocols/mls/recovery/mlsRecoveryOrchestrator';
+import {ProteusService} from '../../messagingProtocols/proteus/proteusService/proteusService';
 import {
   AddUsersToProteusConversationParams,
   SendProteusMessageParams,
 } from '../../messagingProtocols/proteus/proteusService/proteusService.types';
-import {HandledEventPayload, HandledEventResult} from '../../notification';
+import type {HandledEventPayload, HandledEventResult} from '../../notification/notificationService';
 import {CoreDatabase} from '../../storage/coreDb';
-import {isMLSConversation} from '../../util';
 import {mapQualifiedUserClientIdsToFullyQualifiedClientIds} from '../../util/fullyQualifiedClientIdUtils';
 import {stringifyQualifiedId} from '../../util/qualifiedIdUtil';
+import {isMLSConversation} from '../../util/typePredicateUtil';
+import {MessageSendingState} from '../message/message.types';
 import {isSendingMessage, sendMessage} from '../message/messageSender';
+import {MessageTimer} from '../messageTimer/messageTimer';
 import {SubconversationService} from '../subconversationService/subconversationService';
 
 type DeferredEpochRecoveryEntry = {

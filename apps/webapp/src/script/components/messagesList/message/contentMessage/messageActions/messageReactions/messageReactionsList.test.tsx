@@ -17,65 +17,83 @@
  *
  */
 
-import {act, fireEvent, render, waitFor, within} from '@testing-library/react';
+import {act, fireEvent, render, waitFor, within, type RenderResult} from '@testing-library/react';
+import type {ReactNode} from 'react';
+import {describe, expect, it, vi} from 'vitest';
 
-import {User} from '../../../../../../repositories/entity/user';
-import {ReactionMap} from '../../../../../../repositories/storage';
-import {withThemeAndRootContext} from '../../../../../../auth/util/test/testUtil';
+import {User} from '../../../../../../repositories/entity/user/user';
+import type {ReactionMap} from '../../../../../../repositories/storage/record/eventRecord';
+import {StyledApp} from '../../../../../../uiKit/layout/styledApp/styledApp';
+import {THEME_ID} from '../../../../../../uiKit/identity/theme/theme';
 import {generateQualifiedId} from '../../../../../../../../test/helper/userGenerator';
-import type {Translate} from '../../../../../../util/localizerUtil';
+import type {Translate} from '../../../../../../util/localizerUtil/translationTypes';
 import {translateForTest} from '../../../../../../util/test/translateForTest';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../../../page/testSupport/rootContextTestSupport';
 
-import {MessageReactionsList, MessageReactionsListProps} from './messageReactionsList';
+import {MessageReactionsList, type MessageReactionsListProps} from './messageReactionsList';
 
-const user1 = new User('', '', translateForTest);
-const user2 = new User('', '', translateForTest);
-const user3 = new User('', '', translateForTest);
-user1.name('User One');
-user2.name('User Two');
-user3.name('User Three');
-const reactions: ReactionMap = [
-  ['😇', [user1.qualifiedId, user2.qualifiedId, user3.qualifiedId]],
-  ['😊', [user1.qualifiedId, user2.qualifiedId]],
-  ['👍', [user2.qualifiedId]],
-  ['😉', [user2.qualifiedId]],
-];
-const fireAndForgetInvokerForTest = createExecutingFireAndForgetInvokerForTest();
-
-const defaultProps: MessageReactionsListProps = {
-  fireAndForgetInvoker: fireAndForgetInvokerForTest,
-  translate: translateForTest,
-  reactions: reactions,
-  handleReactionClick: jest.fn(),
-  onTooltipReactionCountClick: jest.fn(),
-  isMessageFocused: false,
-  onLastReactionKeyEvent: jest.fn(),
-  isRemovedFromConversation: false,
-  selfUserId: generateQualifiedId(),
-  users: [user1, user2, user3],
-  loadUsersByIdsFromDb: jest.fn().mockResolvedValue([]),
+type MessageReactionsTestFixture = {
+  readonly defaultProps: MessageReactionsListProps;
+  readonly fireAndForgetInvoker: ReturnType<typeof createExecutingFireAndForgetInvokerForTest>;
+  readonly users: readonly [User, User, User];
 };
 
-const rootProviderWrapper = createRootProviderWrapperForTest(
-  createRootContextValueForTest({
+function createMessageReactionsTestFixture(): MessageReactionsTestFixture {
+  const firstUser = new User('', '', translateForTest);
+  const secondUser = new User('', '', translateForTest);
+  const thirdUser = new User('', '', translateForTest);
+  firstUser.name('User One');
+  secondUser.name('User Two');
+  thirdUser.name('User Three');
+  const users: readonly [User, User, User] = [firstUser, secondUser, thirdUser];
+  const reactions: ReactionMap = [
+    ['😇', [firstUser.qualifiedId, secondUser.qualifiedId, thirdUser.qualifiedId]],
+    ['😊', [firstUser.qualifiedId, secondUser.qualifiedId]],
+    ['👍', [secondUser.qualifiedId]],
+    ['😉', [secondUser.qualifiedId]],
+  ];
+  const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+  const defaultProps: MessageReactionsListProps = {
+    fireAndForgetInvoker,
     translate: translateForTest,
-    fireAndForgetInvoker: fireAndForgetInvokerForTest,
-  }),
-);
+    reactions,
+    handleReactionClick: vi.fn(),
+    onTooltipReactionCountClick: vi.fn(),
+    isMessageFocused: false,
+    onLastReactionKeyEvent: vi.fn(),
+    isRemovedFromConversation: false,
+    selfUserId: generateQualifiedId(),
+    users: [...users],
+    loadUsersByIdsFromDb: vi.fn().mockResolvedValue([]),
+  };
+
+  return {defaultProps, fireAndForgetInvoker, users};
+}
+
+function renderMessageReactionsList(
+  component: ReactNode,
+  fireAndForgetInvoker: MessageReactionsListProps['fireAndForgetInvoker'],
+): RenderResult {
+  const rootProviderWrapper = createRootProviderWrapperForTest(
+    createRootContextValueForTest({
+      translate: translateForTest,
+      fireAndForgetInvoker,
+    }),
+  );
+
+  return render(<StyledApp themeId={THEME_ID.DEFAULT}>{rootProviderWrapper({children: component})}</StyledApp>);
+}
 
 describe('MessageReactionsList', () => {
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
   it('renders a button for each reaction and user count', () => {
-    const {getAllByTitle} = render(
-      withThemeAndRootContext(<MessageReactionsList {...defaultProps} />, rootProviderWrapper),
+    const {defaultProps, fireAndForgetInvoker} = createMessageReactionsTestFixture();
+    const {getAllByTitle} = renderMessageReactionsList(
+      <MessageReactionsList {...defaultProps} />,
+      fireAndForgetInvoker,
     );
 
     const winkButton = getAllByTitle('wink');
@@ -102,25 +120,27 @@ describe('MessageReactionsList', () => {
   });
 
   it('counts reactions from users who are no longer conversation members', () => {
+    const {defaultProps, fireAndForgetInvoker, users} = createMessageReactionsTestFixture();
+    const [firstUser, secondUser, thirdUser] = users;
     const departedUserId = generateQualifiedId();
     const reactionsWithDepartedUser: ReactionMap = [
-      ['❤️', [user1.qualifiedId, user2.qualifiedId, user3.qualifiedId, departedUserId]],
+      ['❤️', [firstUser.qualifiedId, secondUser.qualifiedId, thirdUser.qualifiedId, departedUserId]],
     ];
 
-    const {getByTitle} = render(
-      withThemeAndRootContext(
-        <MessageReactionsList {...defaultProps} reactions={reactionsWithDepartedUser} />,
-        rootProviderWrapper,
-      ),
+    const {getByTitle} = renderMessageReactionsList(
+      <MessageReactionsList {...defaultProps} reactions={reactionsWithDepartedUser} />,
+      fireAndForgetInvoker,
     );
 
     expect(within(getByTitle('heart')).getByText('4')).toBeDefined();
   });
 
   it('loads missing reactor names from the local database when the tooltip is opened', async () => {
+    const {defaultProps, fireAndForgetInvoker, users} = createMessageReactionsTestFixture();
+    const [firstUser] = users;
     const departedUser = new User('departed-user', 'test.wire.link', translateForTest);
     departedUser.name('Former Member');
-    const loadUsersByIdsFromDb = jest.fn().mockResolvedValue([departedUser]);
+    const loadUsersByIdsFromDb = vi.fn().mockResolvedValue([departedUser]);
     const translate: Translate = (identifier, substitutions): string => {
       if (identifier === 'conversationLikesCaptionPlural') {
         return `${substitutions?.firstUser}, ${substitutions?.secondUser}`;
@@ -128,21 +148,19 @@ describe('MessageReactionsList', () => {
 
       return translateForTest(identifier);
     };
-    const reactionsWithDepartedUser: ReactionMap = [['❤️', [departedUser.qualifiedId, user1.qualifiedId]]];
+    const reactionsWithDepartedUser: ReactionMap = [['❤️', [departedUser.qualifiedId, firstUser.qualifiedId]]];
 
-    const {getByTitle} = render(
-      withThemeAndRootContext(
-        <div id="wire-app">
-          <MessageReactionsList
-            {...defaultProps}
-            translate={translate}
-            reactions={reactionsWithDepartedUser}
-            users={[user1]}
-            loadUsersByIdsFromDb={loadUsersByIdsFromDb}
-          />
-        </div>,
-        rootProviderWrapper,
-      ),
+    const {getByTitle} = renderMessageReactionsList(
+      <div id="wire-app">
+        <MessageReactionsList
+          {...defaultProps}
+          translate={translate}
+          reactions={reactionsWithDepartedUser}
+          users={[firstUser]}
+          loadUsersByIdsFromDb={loadUsersByIdsFromDb}
+        />
+      </div>,
+      fireAndForgetInvoker,
     );
 
     expect(loadUsersByIdsFromDb).not.toHaveBeenCalled();
@@ -152,18 +170,22 @@ describe('MessageReactionsList', () => {
       return expect(loadUsersByIdsFromDb).toHaveBeenCalledWith([departedUser.qualifiedId]);
     });
     await waitFor(() => {
-      return expect(within(document.body).getByRole('tooltip')).toHaveTextContent('Former Member');
+      expect(within(document.body).getByRole('tooltip').textContent).toContain('Former Member');
+    });
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
     });
   });
 
   it('loads only the first two missing reactor names in stored reaction order', async () => {
+    const {defaultProps, fireAndForgetInvoker} = createMessageReactionsTestFixture();
     const firstDepartedUser = new User('first-departed-user', 'test.wire.link', translateForTest);
     const secondDepartedUser = new User('second-departed-user', 'test.wire.link', translateForTest);
     const thirdDepartedUser = new User('third-departed-user', 'test.wire.link', translateForTest);
     firstDepartedUser.name('First Former Member');
     secondDepartedUser.name('Second Former Member');
     thirdDepartedUser.name('Third Former Member');
-    const loadUsersByIdsFromDb = jest.fn().mockResolvedValue([secondDepartedUser, firstDepartedUser]);
+    const loadUsersByIdsFromDb = vi.fn().mockResolvedValue([secondDepartedUser, firstDepartedUser]);
     const translate: Translate = (identifier, substitutions): string => {
       if (identifier === 'conversationLikesCaptionPluralMoreThan2') {
         return String(substitutions?.userNames ?? '');
@@ -175,19 +197,17 @@ describe('MessageReactionsList', () => {
       ['❤️', [secondDepartedUser.qualifiedId, firstDepartedUser.qualifiedId, thirdDepartedUser.qualifiedId]],
     ];
 
-    const {getByTitle} = render(
-      withThemeAndRootContext(
-        <div id="wire-app">
-          <MessageReactionsList
-            {...defaultProps}
-            translate={translate}
-            reactions={reactionsWithThreeDepartedUsers}
-            users={[]}
-            loadUsersByIdsFromDb={loadUsersByIdsFromDb}
-          />
-        </div>,
-        rootProviderWrapper,
-      ),
+    const {getByTitle} = renderMessageReactionsList(
+      <div id="wire-app">
+        <MessageReactionsList
+          {...defaultProps}
+          translate={translate}
+          reactions={reactionsWithThreeDepartedUsers}
+          users={[]}
+          loadUsersByIdsFromDb={loadUsersByIdsFromDb}
+        />
+      </div>,
+      fireAndForgetInvoker,
     );
 
     fireEvent.mouseEnter(getByTitle('heart'));
@@ -199,45 +219,20 @@ describe('MessageReactionsList', () => {
       ]);
     });
     await waitFor(() => {
-      expect(within(document.body).getByRole('tooltip')).toHaveTextContent('Second Former Member, First Former Member');
+      expect(within(document.body).getByRole('tooltip').textContent).toContain(
+        'Second Former Member, First Former Member',
+      );
+    });
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
     });
   });
 
   it('does not repeat a local lookup after successfully resolving tooltip names', async () => {
+    const {defaultProps, fireAndForgetInvoker} = createMessageReactionsTestFixture();
     const departedUser = new User('departed-user', 'test.wire.link', translateForTest);
     departedUser.name('Former Member');
-    const loadUsersByIdsFromDb = jest.fn().mockResolvedValue([departedUser]);
-    const reactionsWithDepartedUser: ReactionMap = [['❤️', [departedUser.qualifiedId]]];
-    const {getByTitle} = render(
-      withThemeAndRootContext(
-        <div id="wire-app">
-          <MessageReactionsList
-            {...defaultProps}
-            reactions={reactionsWithDepartedUser}
-            users={[]}
-            loadUsersByIdsFromDb={loadUsersByIdsFromDb}
-          />
-        </div>,
-        rootProviderWrapper,
-      ),
-    );
-
-    fireEvent.focus(getByTitle('heart'));
-    fireEvent.mouseEnter(getByTitle('heart'));
-
-    await waitFor(() => {
-      return expect(loadUsersByIdsFromDb).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  it('allows a later tooltip interaction to retry a failed local lookup', async () => {
-    const departedUser = new User('departed-user', 'test.wire.link', translateForTest);
-    departedUser.name('Former Member');
-    let rejectFirstLookup: ((error: Error) => void) | undefined;
-    const firstLookup = new Promise<User[]>((_, reject): void => {
-      rejectFirstLookup = reject;
-    });
-    const loadUsersByIdsFromDb = jest.fn().mockReturnValueOnce(firstLookup).mockResolvedValueOnce([departedUser]);
+    const loadUsersByIdsFromDb = vi.fn().mockResolvedValue([departedUser]);
     const translate: Translate = (identifier, substitutions): string => {
       if (identifier === 'conversationLikesCaptionSingular') {
         return String(substitutions?.userName ?? '');
@@ -246,54 +241,120 @@ describe('MessageReactionsList', () => {
       return translateForTest(identifier);
     };
     const reactionsWithDepartedUser: ReactionMap = [['❤️', [departedUser.qualifiedId]]];
-    const {getByTitle} = render(
-      withThemeAndRootContext(
-        <div id="wire-app">
-          <MessageReactionsList
-            {...defaultProps}
-            translate={translate}
-            reactions={reactionsWithDepartedUser}
-            users={[]}
-            loadUsersByIdsFromDb={loadUsersByIdsFromDb}
-          />
-        </div>,
-        rootProviderWrapper,
-      ),
+    const {getByTitle} = renderMessageReactionsList(
+      <div id="wire-app">
+        <MessageReactionsList
+          {...defaultProps}
+          translate={translate}
+          reactions={reactionsWithDepartedUser}
+          users={[]}
+          loadUsersByIdsFromDb={loadUsersByIdsFromDb}
+        />
+      </div>,
+      fireAndForgetInvoker,
     );
 
-    fireEvent.focus(getByTitle('heart'));
+    const reactionButton = getByTitle('heart');
+    fireEvent.focus(reactionButton);
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
     await waitFor(() => {
-      return expect(loadUsersByIdsFromDb).toHaveBeenCalledTimes(1);
+      expect(within(document.body).getByRole('tooltip').textContent).toContain('Former Member');
     });
 
-    const rejectLookup = rejectFirstLookup;
-    if (typeof rejectLookup !== 'function') {
-      throw new Error('The first lookup rejector was not initialized');
-    }
+    fireEvent.blur(reactionButton);
+    fireEvent.focus(reactionButton);
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
 
-    await act(async (): Promise<void> => {
-      rejectLookup(new Error('IndexedDB unavailable'));
-      try {
-        await firstLookup;
-      } catch {
-        // The rejected lookup is expected; the component handles the failure.
+    expect(loadUsersByIdsFromDb).toHaveBeenCalledTimes(1);
+  });
+
+  it('allows a later tooltip interaction to retry a failed local lookup', async () => {
+    const {defaultProps, fireAndForgetInvoker} = createMessageReactionsTestFixture();
+    const departedUser = new User('departed-user', 'test.wire.link', translateForTest);
+    departedUser.name('Former Member');
+    let firstLookupWasRejected = false;
+    let rejectFirstLookup: ((error: Error) => void) | undefined;
+    const firstLookup = new Promise<User[]>((_, reject): void => {
+      rejectFirstLookup = error => {
+        firstLookupWasRejected = true;
+        reject(error);
+      };
+    });
+    const loadUsersByIdsFromDb = vi.fn().mockReturnValueOnce(firstLookup).mockResolvedValueOnce([departedUser]);
+    const translate: Translate = (identifier, substitutions): string => {
+      if (identifier === 'conversationLikesCaptionSingular') {
+        return String(substitutions?.userName ?? '');
       }
-    });
 
-    fireEvent.mouseEnter(getByTitle('heart'));
+      return translateForTest(identifier);
+    };
+    const reactionsWithDepartedUser: ReactionMap = [['❤️', [departedUser.qualifiedId]]];
+    const {getByTitle} = renderMessageReactionsList(
+      <div id="wire-app">
+        <MessageReactionsList
+          {...defaultProps}
+          translate={translate}
+          reactions={reactionsWithDepartedUser}
+          users={[]}
+          loadUsersByIdsFromDb={loadUsersByIdsFromDb}
+        />
+      </div>,
+      fireAndForgetInvoker,
+    );
 
-    await waitFor(() => {
-      return expect(loadUsersByIdsFromDb).toHaveBeenCalledTimes(2);
-    });
-    await waitFor(() => {
-      return expect(within(document.body).getByRole('tooltip')).toHaveTextContent('Former Member');
-    });
+    try {
+      fireEvent.focus(getByTitle('heart'));
+      await waitFor(() => {
+        return expect(loadUsersByIdsFromDb).toHaveBeenCalledTimes(1);
+      });
+
+      const rejectLookup = rejectFirstLookup;
+      if (typeof rejectLookup !== 'function') {
+        throw new Error('The first lookup rejector was not initialized');
+      }
+
+      await act(async (): Promise<void> => {
+        rejectLookup(new Error('IndexedDB unavailable'));
+        try {
+          await firstLookup;
+        } catch {
+          // The rejected lookup is expected and the component handles the failure.
+        }
+        await fireAndForgetInvoker.waitUntilAllSettled();
+      });
+
+      fireEvent.mouseEnter(getByTitle('heart'));
+      await act(async () => {
+        await fireAndForgetInvoker.waitUntilAllSettled();
+      });
+
+      await waitFor(() => {
+        expect(within(document.body).getByRole('tooltip').textContent).toContain('Former Member');
+      });
+      expect(loadUsersByIdsFromDb).toHaveBeenCalledTimes(2);
+    } finally {
+      const rejectLookup = rejectFirstLookup;
+      if (firstLookupWasRejected === false && typeof rejectLookup === 'function') {
+        rejectLookup(new Error('IndexedDB unavailable'));
+      }
+      await act(async (): Promise<void> => {
+        try {
+          await firstLookup;
+        } catch {
+          // The rejected lookup is expected and the component handles the failure.
+        }
+        await fireAndForgetInvoker.waitUntilAllSettled();
+      });
+    }
   });
 
   it('handles click on reaction button', () => {
-    const {getByTitle} = render(
-      withThemeAndRootContext(<MessageReactionsList {...defaultProps} />, rootProviderWrapper),
-    );
+    const {defaultProps, fireAndForgetInvoker} = createMessageReactionsTestFixture();
+    const {getByTitle} = renderMessageReactionsList(<MessageReactionsList {...defaultProps} />, fireAndForgetInvoker);
 
     fireEvent.click(getByTitle('+1'));
     const {handleReactionClick} = defaultProps;

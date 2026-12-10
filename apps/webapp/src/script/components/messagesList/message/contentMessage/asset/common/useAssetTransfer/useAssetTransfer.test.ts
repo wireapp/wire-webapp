@@ -18,6 +18,7 @@
  */
 
 import {act, renderHook, waitFor} from '@testing-library/react';
+import {beforeAll, beforeEach, describe, expect, it, type Mocked, vi} from 'vitest';
 import ko from 'knockout';
 
 import {AssetRemoteData} from '../../../../../../../repositories/assets/assetRemoteData';
@@ -31,15 +32,15 @@ import {createUuid} from '../../../../../../../util/uuid';
 import {useAssetTransfer} from './useAssetTransfer';
 
 const assetRepository = {
-  getUploadProgress: jest.fn().mockReturnValue(
+  getUploadProgress: vi.fn().mockReturnValue(
     ko.pureComputed(() => {
       return 0;
     }),
   ),
-  load: jest.fn().mockResolvedValue(new Blob([], {type: 'image/png'})),
-  cancelUpload: jest.fn(),
-  downloadFile: jest.fn().mockResolvedValue(undefined),
-} as unknown as jest.Mocked<AssetRepository>;
+  load: vi.fn().mockResolvedValue(new Blob([], {type: 'image/png'})),
+  cancelUpload: vi.fn(),
+  downloadFile: vi.fn().mockResolvedValue(undefined),
+} as unknown as Mocked<AssetRepository>;
 
 describe('useAssetTransfer', () => {
   const message = new ContentMessage(createUuid(), translateForTest);
@@ -50,7 +51,7 @@ describe('useAssetTransfer', () => {
   });
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     assetRepository.getUploadProgress.mockReturnValue(
       ko.pureComputed(() => {
         return 0;
@@ -61,8 +62,8 @@ describe('useAssetTransfer', () => {
 
   describe('getAssetUrl', () => {
     beforeAll(() => {
-      jest.spyOn(window.URL, 'createObjectURL').mockReturnValue('assetUrl');
-      jest.spyOn(window.URL, 'revokeObjectURL').mockReturnValue(undefined);
+      vi.spyOn(window.URL, 'createObjectURL').mockReturnValue('assetUrl');
+      vi.spyOn(window.URL, 'revokeObjectURL').mockReturnValue(undefined);
     });
 
     it('should return the asset url', async () => {
@@ -141,15 +142,15 @@ describe('useAssetTransfer', () => {
 
     it('should return a new getAssetUrl reference when assetRepository changes', () => {
       const otherAssetRepository = {
-        getUploadProgress: jest.fn().mockReturnValue(
+        getUploadProgress: vi.fn().mockReturnValue(
           ko.pureComputed(() => {
             return 0;
           }),
         ),
-        load: jest.fn().mockResolvedValue(new Blob([], {type: 'image/png'})),
-        cancelUpload: jest.fn(),
-        downloadFile: jest.fn().mockResolvedValue(undefined),
-      } as unknown as jest.Mocked<AssetRepository>;
+        load: vi.fn().mockResolvedValue(new Blob([], {type: 'image/png'})),
+        cancelUpload: vi.fn(),
+        downloadFile: vi.fn().mockResolvedValue(undefined),
+      } as unknown as Mocked<AssetRepository>;
 
       const {result, rerender} = renderHook(
         ({repository}) => {
@@ -271,7 +272,7 @@ describe('useAssetTransfer', () => {
     it('should indicate uploaded state', () => {
       const fileAsset = new FileAsset();
       fileAsset.status(AssetTransferState.UPLOADED);
-      jest.spyOn(message, 'getFirstAsset').mockReturnValue(fileAsset);
+      vi.spyOn(message, 'getFirstAsset').mockReturnValue(fileAsset);
       assetRepository.getUploadProgress.mockReturnValue(
         ko.pureComputed(() => {
           return -1;
@@ -289,7 +290,7 @@ describe('useAssetTransfer', () => {
     it('should indicate downloading state', () => {
       const fileAsset = new FileAsset();
       fileAsset.status(AssetTransferState.DOWNLOADING);
-      jest.spyOn(message, 'getFirstAsset').mockReturnValue(fileAsset);
+      vi.spyOn(message, 'getFirstAsset').mockReturnValue(fileAsset);
       assetRepository.getUploadProgress.mockReturnValue(
         ko.pureComputed(() => {
           return -1;
@@ -307,7 +308,7 @@ describe('useAssetTransfer', () => {
     it('should indicate pending upload state', () => {
       const fileAsset = new FileAsset();
       fileAsset.status(AssetTransferState.UPLOAD_PENDING);
-      jest.spyOn(message, 'getFirstAsset').mockReturnValue(fileAsset);
+      vi.spyOn(message, 'getFirstAsset').mockReturnValue(fileAsset);
       assetRepository.getUploadProgress.mockReturnValue(
         ko.pureComputed(() => {
           return -1;

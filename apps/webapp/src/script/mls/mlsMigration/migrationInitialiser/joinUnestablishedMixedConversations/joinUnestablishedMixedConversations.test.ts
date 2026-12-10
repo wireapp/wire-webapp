@@ -17,19 +17,21 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+
 import {CONVERSATION_TYPE} from '../../../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
 import {result, task} from 'true-myth';
 
 import {MixedConversation} from '../../../../repositories/conversation/conversationSelectors';
 import {Conversation} from '../../../../repositories/entity/conversation';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {Core} from '../../../../service/coreSingleton';
 import {requireValueForTest} from '../../../../page/testSupport/rootContextTestSupport';
 import {TestFactory} from '../../../../../../test/helper/testFactory';
 import {createUuid} from '../../../../util/uuid';
 
-import {joinUnestablishedMixedConversations} from '.';
+import {joinUnestablishedMixedConversations} from './joinUnestablishedMixedConversations';
 import {translateForTest} from '../../../../util/test/translateForTest';
 import {container} from 'tsyringe';
 import {createCoreTestFixture} from '../../../../util/test/createCoreTestFixture';
@@ -60,11 +62,11 @@ describe('joinUnestablishedMixedConversations', () => {
       createCoreTestFixture({
         backendFeatures: {isFederated: false},
         service: {
-          mls: {getSafeEpoch: jest.fn()},
+          mls: {getSafeEpoch: vi.fn()},
           conversation: {
-            mlsGroupExistsLocally: jest.fn(),
-            joinByExternalCommit: jest.fn(),
-            tryEstablishingMLSGroup: jest.fn(),
+            mlsGroupExistsLocally: vi.fn(),
+            joinByExternalCommit: vi.fn(),
+            tryEstablishingMLSGroup: vi.fn(),
           },
         },
       }),
@@ -72,7 +74,7 @@ describe('joinUnestablishedMixedConversations', () => {
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     container.clearInstances();
   });
 
@@ -88,23 +90,21 @@ describe('joinUnestablishedMixedConversations', () => {
     // Use the exact same core instance the repository was constructed with to avoid mismatched spies
     const repositoryCore = (mockedConversationRepository as any).core as Core; // core is a private ctor arg
 
-    jest.spyOn(getConversationServiceForTest(repositoryCore), 'mlsGroupExistsLocally').mockImplementation(groupId => {
+    vi.spyOn(getConversationServiceForTest(repositoryCore), 'mlsGroupExistsLocally').mockImplementation(groupId => {
       return Promise.resolve(!groupId.includes('unestablished'));
     });
 
-    (repositoryCore.service?.mls as unknown as {getSafeEpoch: jest.Mock}).getSafeEpoch = jest
+    (repositoryCore.service?.mls as unknown as {getSafeEpoch: Mock}).getSafeEpoch = vi
       .fn()
       .mockResolvedValue(task.fromResult(result.ok(1)));
 
     // Spy on joinByExternalCommit of the repository's core instance
-    const joinSpy = jest.spyOn(getConversationServiceForTest(repositoryCore), 'joinByExternalCommit');
-    jest
-      .spyOn(
-        (mockedConversationRepository as unknown as {conversationService: {getSafeConversationById: jest.Mock}})
-          .conversationService,
-        'getSafeConversationById',
-      )
-      .mockReturnValue(task.fromResult(result.ok({epoch: 1})));
+    const joinSpy = vi.spyOn(getConversationServiceForTest(repositoryCore), 'joinByExternalCommit');
+    vi.spyOn(
+      (mockedConversationRepository as unknown as {conversationService: {getSafeConversationById: Mock}})
+        .conversationService,
+      'getSafeConversationById',
+    ).mockReturnValue(task.fromResult(result.ok({epoch: 1})));
 
     await joinUnestablishedMixedConversations(
       [mixedConversation1, mixedConversation2, mixedConversation3, mixedConversation4],
@@ -129,10 +129,10 @@ describe('joinUnestablishedMixedConversations', () => {
     const selfUser = new User(createUuid(), 'domain', translateForTest);
     const mockedConversationRepository = await testFactory.exposeConversationActors();
     const repositoryCore = (mockedConversationRepository as any).core as Core;
-    jest.spyOn(getConversationServiceForTest(repositoryCore), 'mlsGroupExistsLocally').mockImplementation(groupId => {
+    vi.spyOn(getConversationServiceForTest(repositoryCore), 'mlsGroupExistsLocally').mockImplementation(groupId => {
       return Promise.resolve(!groupId.includes('unestablished'));
     });
-    jest.spyOn(mockedConversationRepository, 'tryEstablishingMLSGroup');
+    vi.spyOn(mockedConversationRepository, 'tryEstablishingMLSGroup');
 
     await joinUnestablishedMixedConversations(
       [mixedConversation1, mixedConversation2, mixedConversation3, mixedConversation4],

@@ -17,26 +17,28 @@
  *
  */
 
-import React from 'react';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
-import {act, renderHook} from '@testing-library/react';
+import {createElement, type ReactElement} from 'react';
+
+import {act, render, renderHook} from '@testing-library/react';
 import {noop} from 'noop-esm';
 
 import {useElementSize} from './useElementSize';
 
 describe('useElementSize', () => {
-  let mockObserve: jest.Mock;
-  let mockDisconnect: jest.Mock;
+  let mockObserve: Mock;
+  let mockDisconnect: Mock;
   let observerCallback: ResizeObserverCallback;
   let mockObserverInstance: ResizeObserver;
-  let mockRef: {current: HTMLElement | null};
+  let originalResizeObserverDescriptor: PropertyDescriptor | undefined;
 
   beforeEach(() => {
-    mockObserve = jest.fn();
-    mockDisconnect = jest.fn();
+    mockObserve = vi.fn();
+    mockDisconnect = vi.fn();
     observerCallback = noop;
-    mockRef = {current: null};
 
+    originalResizeObserverDescriptor = Object.getOwnPropertyDescriptor(window, 'ResizeObserver');
     window.ResizeObserver = class MockResizeObserver implements ResizeObserver {
       constructor(callback: ResizeObserverCallback) {
         observerCallback = callback;
@@ -44,15 +46,51 @@ describe('useElementSize', () => {
       }
       observe = mockObserve;
       disconnect = mockDisconnect;
-      unobserve = jest.fn();
+      unobserve = vi.fn();
     } as unknown as typeof window.ResizeObserver;
-
-    jest.spyOn(React, 'useRef').mockReturnValue(mockRef);
   });
 
   afterEach(() => {
-    jest.resetAllMocks();
+    vi.restoreAllMocks();
+
+    if (originalResizeObserverDescriptor === undefined) {
+      Reflect.deleteProperty(window, 'ResizeObserver');
+
+      return;
+    }
+
+    Object.defineProperty(window, 'ResizeObserver', originalResizeObserverDescriptor);
   });
+
+  type RenderedElementSizeHook = {
+    readonly result: {readonly current: ReturnType<typeof useElementSize>};
+    readonly unmount: () => void;
+  };
+
+  function renderElementSizeHook(): RenderedElementSizeHook {
+    let currentResult: ReturnType<typeof useElementSize> | undefined;
+
+    function ElementSizeTestHarness(): ReactElement {
+      currentResult = useElementSize();
+
+      return createElement('div', {ref: currentResult.ref});
+    }
+
+    const renderedElement = render(createElement(ElementSizeTestHarness));
+
+    return {
+      result: {
+        get current(): ReturnType<typeof useElementSize> {
+          if (currentResult === undefined) {
+            throw new Error('Expected the element-size hook to render');
+          }
+
+          return currentResult;
+        },
+      },
+      unmount: renderedElement.unmount,
+    };
+  }
 
   it('initializes with zero dimensions', () => {
     const {result} = renderHook(() => {
@@ -63,12 +101,7 @@ describe('useElementSize', () => {
   });
 
   it('updates dimensions when resize is observed', () => {
-    const divElement = document.createElement('div');
-    mockRef.current = divElement;
-
-    const {result} = renderHook(() => {
-      return useElementSize();
-    });
+    const {result} = renderElementSizeHook();
 
     act(() => {
       observerCallback(
@@ -86,12 +119,7 @@ describe('useElementSize', () => {
   });
 
   it('disconnects observer on unmount', () => {
-    const divElement = document.createElement('div');
-    mockRef.current = divElement;
-
-    const {unmount} = renderHook(() => {
-      return useElementSize();
-    });
+    const {unmount} = renderElementSizeHook();
 
     unmount();
 
@@ -108,12 +136,7 @@ describe('useElementSize', () => {
   });
 
   it('handles invalid entries array', () => {
-    const {result} = renderHook(() => {
-      return useElementSize();
-    });
-    const divElement = document.createElement('div');
-    const refObj = {current: divElement};
-    Object.defineProperty(result.current, 'ref', {value: refObj});
+    const {result} = renderElementSizeHook();
 
     const initialWidth = result.current.width;
     const initialHeight = result.current.height;
@@ -127,14 +150,7 @@ describe('useElementSize', () => {
   });
 
   it('handles empty entries array', () => {
-    const {result, rerender} = renderHook(() => {
-      return useElementSize();
-    });
-    const divElement = document.createElement('div');
-    const refObj = {current: divElement};
-    Object.defineProperty(result.current, 'ref', {value: refObj});
-
-    rerender();
+    const {result} = renderElementSizeHook();
 
     const initialWidth = result.current.width;
     const initialHeight = result.current.height;
@@ -148,12 +164,7 @@ describe('useElementSize', () => {
   });
 
   it('handles multiple resize observations', () => {
-    const divElement = document.createElement('div');
-    mockRef.current = divElement;
-
-    const {result} = renderHook(() => {
-      return useElementSize();
-    });
+    const {result} = renderElementSizeHook();
 
     act(() => {
       observerCallback(
@@ -185,12 +196,23 @@ describe('useElementSize', () => {
   });
 
   it('works with different HTML element types', () => {
-    const canvasElement = document.createElement('canvas');
-    mockRef.current = canvasElement;
+    let canvasResult: ReturnType<typeof useElementSize<HTMLCanvasElement>> | undefined;
 
-    const {result} = renderHook(() => {
-      return useElementSize<HTMLCanvasElement>();
-    });
+    function CanvasSizeTestHarness(): ReactElement {
+      canvasResult = useElementSize<HTMLCanvasElement>();
+
+      return createElement('canvas', {ref: canvasResult.ref});
+    }
+
+    render(createElement(CanvasSizeTestHarness));
+
+    if (canvasResult === undefined) {
+      throw new Error('Expected the canvas-size hook to render');
+    }
+    const canvasElement = canvasResult.ref.current;
+    if (canvasElement === null) {
+      throw new Error('Expected the canvas element to be attached to the hook ref');
+    }
 
     act(() => {
       observerCallback(
@@ -203,20 +225,17 @@ describe('useElementSize', () => {
       );
     });
 
-    expect(result.current.ref.current).toBe(canvasElement);
-    expect(result.current.width).toBe(100);
-    expect(result.current.height).toBe(200);
+    if (canvasResult === undefined) {
+      throw new Error('Expected the canvas-size hook to render after resizing');
+    }
+
+    expect(canvasResult.ref.current).toBe(canvasElement);
+    expect(canvasResult.width).toBe(100);
+    expect(canvasResult.height).toBe(200);
   });
 
   it('maintains previous dimensions when entries array is invalid', () => {
-    const {result, rerender} = renderHook(() => {
-      return useElementSize();
-    });
-    const divElement = document.createElement('div');
-    const refObj = {current: divElement};
-    Object.defineProperty(result.current, 'ref', {value: refObj});
-
-    rerender();
+    const {result} = renderElementSizeHook();
 
     const initialWidth = result.current.width;
     const initialHeight = result.current.height;

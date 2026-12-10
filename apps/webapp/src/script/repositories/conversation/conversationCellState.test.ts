@@ -17,6 +17,8 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
+
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 
@@ -25,8 +27,8 @@ import {CallMessage} from '../entity/message/callMessage';
 import {ContentMessage} from '../entity/message/contentMessage';
 import {PingMessage} from '../entity/message/pingMessage';
 import {Text} from '../entity/message/text';
-import {User} from '../entity/user';
-import {translate} from '../../util/localizerUtil';
+import {User} from '../entity/user/user';
+import {translate} from '../../util/localizerUtil/translate';
 import {translateForTest} from '../../util/test/translateForTest';
 import {createUuid} from '../../util/uuid';
 
@@ -96,7 +98,7 @@ describe('ConversationCellState', () => {
     const callMessage = new CallMessage(CALL_MESSAGE_TYPE.ACTIVATED, undefined, 0, translateForTest);
 
     const mention = new ContentMessage(undefined, translateForTest);
-    jest.spyOn(mention, 'isUserMentioned').mockReturnValue(true);
+    vi.spyOn(mention, 'isUserMentioned').mockReturnValue(true);
 
     const tests = [
       {
@@ -177,7 +179,7 @@ describe('ConversationCellState', () => {
     });
 
     it('uses the injected translate function for generated summary copy', () => {
-      const translate = jest.fn((translationKey: string) => {
+      const translate = vi.fn((translationKey: string) => {
         return `translated:${translationKey}`;
       });
 

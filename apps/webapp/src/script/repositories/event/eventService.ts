@@ -30,13 +30,16 @@ import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {BaseError, BASE_ERROR_TYPE} from '../../error/baseError';
 import {ConversationError} from '../../error/conversationError';
 import {StorageError} from '../../error/storageError';
+import type {Logger} from '../../logger/logger';
 import {categoryFromEvent} from '../../message/messageCategorization';
 import {MessageCategory} from '../../message/messageCategory';
-import {getLogger, Logger} from '../../util/logger';
+import {getLogger} from '../../util/logger';
 import {toError} from '../../util/toError';
 import {AssetTransferState} from '../assets/assetTransferState';
-import {StorageService, DatabaseListenerCallback, LegacyEventRecord, EventRecord, hasQuoteForMessage} from '../storage';
+import type {LegacyEventRecord, EventRecord} from '../storage/record/eventRecord';
+import {hasQuoteForMessage} from '../storage/record/eventRecordGuards';
 import {StorageSchemata} from '../storage/storageSchemata';
+import {StorageService, type DatabaseListenerCallback} from '../storage/storageService';
 
 type Includes = {includeFrom: boolean; includeTo: boolean};
 type DexieCollection = Dexie.Collection<any, any>;

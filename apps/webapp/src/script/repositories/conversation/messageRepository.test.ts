@@ -17,15 +17,17 @@
  *
  */
 
+import {afterEach, describe, expect, it, type Mock, vi} from 'vitest';
+
 import {ConnectionStatus} from '../../apiClient/connection/connectionStatus';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
-import {MessageSendingState} from '../../core/conversation';
+import {MessageSendingState} from '../../core/conversation/message/message.types';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 
-import {Account} from '../../core';
+import {Account} from '../../core/account';
 import {Confirmation, GenericMessage, LegalHoldStatus} from '@wireapp/protocol-messaging';
 import {WebAppEvents} from '../../webAppEvents';
 
@@ -42,13 +44,13 @@ import {CompositeMessage} from '../entity/message/compositeMessage';
 import {ContentMessage} from '../entity/message/contentMessage';
 import {Message} from '../entity/message/message';
 import {Text} from '../entity/message/text';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {EventRepository} from '../event/eventRepository';
 import {ClientEvent} from '../event/client';
 import {RECEIPT_MODE} from '../../apiClient/conversation/data/conversationReceiptModeUpdateData';
 import {EventService} from '../event/eventService';
 import {PropertiesRepository} from '../properties/propertiesRepository';
-import {ReactionMap} from '../storage';
+import type {ReactionMap} from '../storage/record/eventRecord';
 import {TeamState} from '../team/teamState';
 import {UserRepository} from '../user/userRepository';
 import {UserState} from '../user/userState';
@@ -57,12 +59,12 @@ import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport
 import {createCoreTestFixture} from '../../util/test/createCoreTestFixture';
 import {MessageTimer} from '../../core/conversation/messageTimer/messageTimer';
 import {generateQualifiedId} from '../../../../test/helper/userGenerator';
-import type {Translate} from '../../util/localizerUtil';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 import {translateForTest} from '../../util/test/translateForTest';
 import {
   createExecutingFireAndForgetInvokerForTest,
   expectFireAndForgetInvokerErrorsForTest,
-} from '../../page/testSupport/rootContextTestSupport';
+} from '../../commons/util/testUtils';
 import {createUuid} from '../../util/uuid';
 
 import {ConversationRepository} from './conversationRepository';
@@ -92,6 +94,7 @@ type MessageRepositoryDependencies = {
   propertiesRepository: PropertiesRepository;
   serverTimeHandler: ServerTimeHandler;
   translate: Translate;
+  audioRepository: AudioRepository;
   userRepository: UserRepository;
   userState: UserState;
   conversationState: ConversationState;
@@ -103,6 +106,27 @@ type MessageRepositoryPrivateMethodsForTest = {
   updateMessageAsFailed: () => Promise<void>;
   updateMessageAsSent: () => Promise<void>;
 };
+
+const messageRepositoriesForSubscriptionCleanup = new Set<MessageRepository>();
+const audioRepositoriesForSubscriptionCleanup = new Set<AudioRepository>();
+
+function disposeMessageRepositorySubscriptionsForTest(): void {
+  messageRepositoriesForSubscriptionCleanup.forEach(messageRepository => {
+    amplify.unsubscribe(
+      WebAppEvents.EVENT.NOTIFICATION_HANDLING_STATE,
+      messageRepository['setNotificationHandlingState'],
+    );
+    amplify.unsubscribe(WebAppEvents.USER.SET_AVAILABILITY, messageRepository['sendAvailabilityStatus']);
+  });
+  messageRepositoriesForSubscriptionCleanup.clear();
+
+  audioRepositoriesForSubscriptionCleanup.forEach(audioRepository => {
+    amplify.unsubscribe(WebAppEvents.EVENT.NOTIFICATION_HANDLING_STATE, audioRepository['setMutedState']);
+    amplify.unsubscribe(WebAppEvents.PROPERTIES.UPDATED, audioRepository['updatedProperties']);
+    amplify.unsubscribe(WebAppEvents.PROPERTIES.UPDATE.SOUND_ALERTS, audioRepository['setAudioPreference']);
+  });
+  audioRepositoriesForSubscriptionCleanup.clear();
+}
 
 function getConversationServiceForTest(core: Account): NonNullable<NonNullable<Account['service']>['conversation']> {
   const service = requireValueForTest(core.service);
@@ -118,7 +142,7 @@ async function buildMessageRepository(
   const clientState = new ClientState();
   clientState.currentClient = new ClientEntity(true, '');
   const core = createCoreTestFixture({
-    service: {conversation: {send: jest.fn(), messageTimer: new MessageTimer()}},
+    service: {conversation: {send: vi.fn(), messageTimer: new MessageTimer()}},
   });
 
   const teamState = new TeamState();
@@ -128,7 +152,7 @@ async function buildMessageRepository(
   const selfConversation = new Conversation(selfUser.id, '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
   selfConversation.selfUser(selfUser);
   conversationState.conversations([selfConversation]);
-  const conversationRepository = {checkMessageTimer: jest.fn()} as unknown as ConversationRepository;
+  const conversationRepository = {checkMessageTimer: vi.fn()} as unknown as ConversationRepository;
   const dependencies = {
     conversationRepository: () => {
       return conversationRepository;
@@ -138,8 +162,8 @@ async function buildMessageRepository(
     propertiesRepository: new PropertiesRepository({} as any, {} as any, translate, fireAndForgetInvoker),
     serverTimeHandler: serverTimeHandler,
     userRepository: {
-      findUserById: jest.fn(),
-      assignAllClients: jest.fn().mockResolvedValue(true),
+      findUserById: vi.fn(),
+      assignAllClients: vi.fn().mockResolvedValue(true),
     } as unknown as UserRepository,
     assetRepository: {} as AssetRepository,
     audioRepository: new AudioRepository(),
@@ -155,11 +179,18 @@ async function buildMessageRepository(
 
   const deps = Object.values(dependencies) as ConstructorParameters<typeof MessageRepository>;
   const messageRepository = new MessageRepository(...deps);
-  jest.spyOn(messageRepository as any, 'updateMessageAsSent').mockReturnValue(undefined);
+  messageRepositoriesForSubscriptionCleanup.add(messageRepository);
+  audioRepositoriesForSubscriptionCleanup.add(dependencies.audioRepository);
+  vi.spyOn(messageRepository as any, 'updateMessageAsSent').mockReturnValue(undefined);
   return [messageRepository, dependencies];
 }
 
 describe('MessageRepository', () => {
+  afterEach(() => {
+    disposeMessageRepositorySubscriptionsForTest();
+    vi.restoreAllMocks();
+  });
+
   const generateConversation = (
     conversation_type = CONVERSATION_TYPE.REGULAR,
     connection_status = ConnectionStatus.ACCEPTED,
@@ -193,7 +224,7 @@ describe('MessageRepository', () => {
         string,
         (...values: unknown[]) => Promise<unknown>
       >;
-      const uploadFile = jest.spyOn(uploadFileTarget, 'uploadFile').mockRejectedValue(uploadError);
+      const uploadFile = vi.spyOn(uploadFileTarget, 'uploadFile').mockRejectedValue(uploadError);
       const conversation = generateConversation();
 
       const returnValue = messageRepository.uploadFiles(conversation, [new Blob(['first']), new Blob(['second'])]);
@@ -207,13 +238,34 @@ describe('MessageRepository', () => {
 
   describe('read receipts after migration', () => {
     it.each([
+      [CONVERSATION_PROTOCOL.PROTEUS, true],
+      [CONVERSATION_PROTOCOL.MIXED, true],
+      [CONVERSATION_PROTOCOL.MLS, true],
+    ])('requests read receipts for one-to-one pings with protocol %s: %s', async (protocol, expected) => {
+      const [messageRepository, {core, eventRepository, propertiesRepository}] =
+        await buildMessageRepository(translateForTest);
+      propertiesRepository.receiptMode(RECEIPT_MODE.ON);
+      const send = vi.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
+      vi.spyOn(eventRepository, 'injectEvent').mockResolvedValue(undefined);
+      const conversation = generateConversation(CONVERSATION_TYPE.ONE_TO_ONE);
+      ConversationMapper.updateProperties(conversation, {protocol});
+
+      await messageRepository.sendPing(conversation);
+
+      const [sendOptions] = requireValueForTest(send.mock.calls.at(0));
+      expect(sendOptions.payload.knock?.expectsReadConfirmation).toBe(expected);
+    });
+
+    it.each([
       [CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_TYPE.REGULAR, true],
-      [CONVERSATION_PROTOCOL.MIXED, CONVERSATION_TYPE.REGULAR, false],
+      [CONVERSATION_PROTOCOL.MIXED, CONVERSATION_TYPE.REGULAR, true],
       [CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.REGULAR, false],
       [CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.ONE_TO_ONE, true],
+      [CONVERSATION_PROTOCOL.MIXED, CONVERSATION_TYPE.ONE_TO_ONE, true],
+      [CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_TYPE.ONE_TO_ONE, true],
     ])('checks the current protocol %s and conversation type %s before sending', async (protocol, type, shouldSend) => {
       const [messageRepository] = await buildMessageRepository(translateForTest);
-      const send = jest
+      const send = vi
         .spyOn(messageRepository as unknown as MessageRepositoryPrivateMethodsForTest, 'sendAndInjectMessage')
         .mockResolvedValue(successPayload);
       const conversation = generateConversation(type);
@@ -248,10 +300,10 @@ describe('MessageRepository', () => {
         const [messageRepository, {core, conversationState}] = await buildMessageRepository(translateForTest);
         const selfConversation = requireValueForTest(conversationState.conversations().at(0));
         selfConversation.type(CONVERSATION_TYPE.SELF);
-        const send = jest.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
+        const send = vi.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
         const conversation = generateConversation();
-        jest.spyOn(conversation, 'getLastKnownTimestamp').mockReturnValue(lastKnownTimestamp);
-        const setTimestamp = jest.spyOn(conversation, 'setTimestamp').mockReturnValue(clearedTimestamp);
+        vi.spyOn(conversation, 'getLastKnownTimestamp').mockReturnValue(lastKnownTimestamp);
+        const setTimestamp = vi.spyOn(conversation, 'setTimestamp').mockReturnValue(clearedTimestamp);
 
         await messageRepository.updateClearedTimestamp(conversation);
 
@@ -275,10 +327,10 @@ describe('MessageRepository', () => {
     ])('preserves timer truthiness for $timerMilliseconds milliseconds', async options => {
       const {timerMilliseconds, wrapsInEphemeral} = options;
       const [messageRepository, {core, eventRepository}] = await buildMessageRepository(translateForTest);
-      const send = jest.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
-      jest.spyOn(eventRepository, 'injectEvent').mockResolvedValue(undefined);
+      const send = vi.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
+      vi.spyOn(eventRepository, 'injectEvent').mockResolvedValue(undefined);
       const conversation = generateConversation();
-      jest.spyOn(conversation, 'messageTimer').mockReturnValue(timerMilliseconds);
+      vi.spyOn(conversation, 'messageTimer').mockReturnValue(timerMilliseconds);
 
       await messageRepository.sendPing(conversation);
 
@@ -292,8 +344,8 @@ describe('MessageRepository', () => {
 
     it('sends a ping', async () => {
       const [messageRepository, {core, eventRepository}] = await buildMessageRepository(translateForTest);
-      jest.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
-      jest.spyOn(eventRepository, 'injectEvent').mockResolvedValue(undefined);
+      vi.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
+      vi.spyOn(eventRepository, 'injectEvent').mockResolvedValue(undefined);
       const conversation = generateConversation();
 
       await messageRepository.sendPing(conversation);
@@ -516,7 +568,7 @@ describe('MessageRepository', () => {
         return `translated:${translationKey}`;
       }) as Translate;
       const [messageRepository] = await buildMessageRepository(translate);
-      const showModalSpy = jest.spyOn(PrimaryModal, 'show').mockImplementation(() => {
+      const showModalSpy = vi.spyOn(PrimaryModal, 'show').mockImplementation(() => {
         return undefined;
       });
       const conversation = generateConversation();
@@ -549,8 +601,8 @@ describe('MessageRepository', () => {
   describe('sendMessageEdit', () => {
     it('sends an edit message if original message exists', async () => {
       const [messageRepository, {core, eventRepository}] = await buildMessageRepository(translateForTest);
-      jest.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
-      jest.spyOn(eventRepository, 'injectEvent').mockResolvedValue(undefined);
+      vi.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
+      vi.spyOn(eventRepository, 'injectEvent').mockResolvedValue(undefined);
 
       const originalMessage = new ContentMessage(createUuid(), translateForTest);
       originalMessage.assets.push(new Text(createUuid(), 'old text'));
@@ -577,8 +629,8 @@ describe('MessageRepository', () => {
       const {Multipart} = await import('../entity/message/multipart');
 
       const [messageRepository, {core, eventRepository}] = await buildMessageRepository(translateForTest);
-      jest.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
-      jest.spyOn(eventRepository, 'injectEvent').mockResolvedValue(undefined);
+      vi.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
+      vi.spyOn(eventRepository, 'injectEvent').mockResolvedValue(undefined);
 
       const originalMessage = new ContentMessage(createUuid(), translateForTest);
       const attachments = [{cellAsset: {uuid: 'test-cell-id', contentType: 'application/vnd.wire-cells'}}];
@@ -612,8 +664,8 @@ describe('MessageRepository', () => {
       const {Multipart} = await import('../entity/message/multipart');
 
       const [messageRepository, {core, eventRepository}] = await buildMessageRepository(translateForTest);
-      jest.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
-      jest.spyOn(eventRepository, 'injectEvent').mockResolvedValue(undefined);
+      vi.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
+      vi.spyOn(eventRepository, 'injectEvent').mockResolvedValue(undefined);
 
       const cellId1 = 'cell-uuid-1';
       const cellId2 = 'cell-uuid-2';
@@ -631,7 +683,7 @@ describe('MessageRepository', () => {
 
       await messageRepository.sendMessageEdit(conversation, 'edited text', originalMessage, []);
 
-      const sendCall = (getConversationServiceForTest(core).send as jest.Mock).mock.calls[0][0];
+      const sendCall = (getConversationServiceForTest(core).send as Mock).mock.calls[0][0];
       expect(sendCall.payload.edited.multipart.text).toEqual(expect.objectContaining({content: 'edited text'}));
       expect(sendCall.payload.edited.multipart.attachments).toHaveLength(2);
       expect(sendCall.payload.edited.multipart.attachments).toEqual(
@@ -650,8 +702,8 @@ describe('MessageRepository', () => {
       const {Multipart} = await import('../entity/message/multipart');
 
       const [messageRepository, {core, eventRepository}] = await buildMessageRepository(translateForTest);
-      jest.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
-      jest.spyOn(eventRepository, 'injectEvent').mockResolvedValue(undefined);
+      vi.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
+      vi.spyOn(eventRepository, 'injectEvent').mockResolvedValue(undefined);
 
       const originalMessage = new ContentMessage(createUuid(), translateForTest);
       const multipartAsset = new Multipart({id: createUuid(), text: 'original text', attachments: []});
@@ -683,8 +735,8 @@ describe('MessageRepository', () => {
       const {Multipart} = await import('../entity/message/multipart');
 
       const [messageRepository, {core, eventRepository}] = await buildMessageRepository(translateForTest);
-      jest.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
-      jest.spyOn(eventRepository, 'injectEvent').mockResolvedValue(undefined);
+      vi.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
+      vi.spyOn(eventRepository, 'injectEvent').mockResolvedValue(undefined);
 
       const cellId = 'valid-cell-id';
       const attachments = [
@@ -703,7 +755,7 @@ describe('MessageRepository', () => {
 
       await messageRepository.sendMessageEdit(conversation, 'edited text', originalMessage, []);
 
-      const sendCall = (getConversationServiceForTest(core).send as jest.Mock).mock.calls[0][0];
+      const sendCall = (getConversationServiceForTest(core).send as Mock).mock.calls[0][0];
       const resultAttachments = sendCall.payload.edited.multipart.attachments;
 
       // Should have 2 valid attachments (null and undefined filtered out)
@@ -726,12 +778,12 @@ describe('MessageRepository', () => {
     it('when the message is sent, then should send without targeted parameters and update local state of button', async () => {
       // given
       const [messageRepository, {core, eventRepository}] = await buildMessageRepository(translateForTest);
-      jest.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
-      jest.spyOn(eventRepository, 'injectEvent').mockResolvedValue(undefined);
+      vi.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
+      vi.spyOn(eventRepository, 'injectEvent').mockResolvedValue(undefined);
 
       // Spy on the internal method that sendButtonAction actually calls
       const messageRepositoryPrivateMethods = messageRepository as unknown as MessageRepositoryPrivateMethodsForTest;
-      const sendAndInjectMessageSpy = jest
+      const sendAndInjectMessageSpy = vi
         .spyOn(messageRepositoryPrivateMethods, 'sendAndInjectMessage')
         .mockResolvedValue(undefined);
 
@@ -739,12 +791,12 @@ describe('MessageRepository', () => {
       const mockMessageEntity = new CompositeMessage(createUuid(), translateForTest);
       mockMessageEntity.primary_key = 'test-primary-key';
 
-      const getMessageInConversationIdSpy = jest
+      const getMessageInConversationIdSpy = vi
         .spyOn(messageRepository as any, 'getMessageInConversationById')
         .mockResolvedValue(mockMessageEntity);
 
       // Mock the eventService.updateEventSequentially method
-      const updateEventSequentiallySpy = jest
+      const updateEventSequentiallySpy = vi
         .spyOn(eventRepository.eventService, 'updateEventSequentially')
         .mockResolvedValue(1);
 
@@ -761,7 +813,7 @@ describe('MessageRepository', () => {
 
       // Mock getSelectionChange to return changes (simulating that button selection creates changes)
       const mockChanges = {selected_button_id: buttonId, version: 1};
-      jest.spyOn(originalMessage, 'getSelectionChange').mockReturnValue(mockChanges);
+      vi.spyOn(originalMessage, 'getSelectionChange').mockReturnValue(mockChanges);
 
       const conversation = generateConversation();
       conversation.addMessage(originalMessage);
@@ -796,12 +848,12 @@ describe('MessageRepository', () => {
     it('when no changes are returned, then no update should be called', async () => {
       // given
       const [messageRepository, {core, eventRepository}] = await buildMessageRepository(translateForTest);
-      jest.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
-      jest.spyOn(eventRepository, 'injectEvent').mockResolvedValue(undefined);
+      vi.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
+      vi.spyOn(eventRepository, 'injectEvent').mockResolvedValue(undefined);
 
       // Spy on the internal method that sendButtonAction actually calls
       const messageRepositoryPrivateMethods = messageRepository as unknown as MessageRepositoryPrivateMethodsForTest;
-      const sendAndInjectMessageSpy = jest
+      const sendAndInjectMessageSpy = vi
         .spyOn(messageRepositoryPrivateMethods, 'sendAndInjectMessage')
         .mockResolvedValue(undefined);
 
@@ -809,10 +861,10 @@ describe('MessageRepository', () => {
       const mockMessageEntity = new CompositeMessage(createUuid(), translateForTest);
       mockMessageEntity.primary_key = 'test-primary-key';
 
-      jest.spyOn(messageRepository as any, 'getMessageInConversationById').mockResolvedValue(mockMessageEntity);
+      vi.spyOn(messageRepository as any, 'getMessageInConversationById').mockResolvedValue(mockMessageEntity);
 
       // Mock the eventService.updateEventSequentially method
-      const updateEventSequentiallySpy = jest
+      const updateEventSequentiallySpy = vi
         .spyOn(eventRepository.eventService, 'updateEventSequentially')
         .mockResolvedValue(1);
 
@@ -828,7 +880,7 @@ describe('MessageRepository', () => {
       originalMessage.assets.push(...theNewButton);
 
       // Mock getSelectionChange to return false (no changes)
-      jest.spyOn(originalMessage, 'getSelectionChange').mockReturnValue(false);
+      vi.spyOn(originalMessage, 'getSelectionChange').mockReturnValue(false);
 
       const conversation = generateConversation();
       conversation.addMessage(originalMessage);
@@ -846,9 +898,9 @@ describe('MessageRepository', () => {
     it('sends a text message', async () => {
       const [messageRepository, {eventRepository, core, propertiesRepository}] =
         await buildMessageRepository(translateForTest);
-      spyOn(propertiesRepository, 'getPreference').and.returnValue(false);
-      jest.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
-      spyOn(eventRepository, 'injectEvent').and.returnValue(Promise.resolve());
+      vi.spyOn(propertiesRepository, 'getPreference').mockReturnValue(false);
+      vi.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
+      vi.spyOn(eventRepository, 'injectEvent').mockReturnValue(Promise.resolve());
       const conversation = generateConversation();
       await messageRepository.sendTextWithLinkPreview({conversation, textMessage: 'hello there', mentions: []});
       expect(getConversationServiceForTest(core).send).toHaveBeenCalledWith({
@@ -864,9 +916,9 @@ describe('MessageRepository', () => {
     it('does not wait for an added message when an existing message id is provided', async () => {
       const [messageRepository, {clientState, propertiesRepository}] = await buildMessageRepository(translateForTest);
       clientState.currentClient = new ClientEntity(true, '', 'test-client-id');
-      spyOn(propertiesRepository, 'getPreference').and.returnValue(false);
+      vi.spyOn(propertiesRepository, 'getPreference').mockReturnValue(false);
       const messageRepositoryPrivateMethods = messageRepository as unknown as MessageRepositoryPrivateMethodsForTest;
-      const sendAndInjectMessageSpy = jest
+      const sendAndInjectMessageSpy = vi
         .spyOn(messageRepositoryPrivateMethods, 'sendAndInjectMessage')
         .mockResolvedValue(successPayload);
       const conversation = generateConversation();
@@ -883,12 +935,12 @@ describe('MessageRepository', () => {
 
     it('does not create a message-added waiter when there is no current client id', async () => {
       const [messageRepository, {clientState, propertiesRepository}] = await buildMessageRepository(translateForTest);
-      spyOn(propertiesRepository, 'getPreference').and.returnValue(false);
+      vi.spyOn(propertiesRepository, 'getPreference').mockReturnValue(false);
       clientState.currentClient = undefined;
-      const subscribeSpy = jest.spyOn(amplify, 'subscribe');
-      const unsubscribeSpy = jest.spyOn(amplify, 'unsubscribe');
+      const subscribeSpy = vi.spyOn(amplify, 'subscribe');
+      const unsubscribeSpy = vi.spyOn(amplify, 'unsubscribe');
       const messageRepositoryPrivateMethods = messageRepository as unknown as MessageRepositoryPrivateMethodsForTest;
-      const sendAndInjectMessageSpy = jest
+      const sendAndInjectMessageSpy = vi
         .spyOn(messageRepositoryPrivateMethods, 'sendAndInjectMessage')
         .mockResolvedValue(successPayload);
       const conversation = generateConversation();
@@ -904,12 +956,12 @@ describe('MessageRepository', () => {
       const [messageRepository, {clientState, eventRepository, propertiesRepository}] =
         await buildMessageRepository(translateForTest);
       clientState.currentClient = new ClientEntity(true, '', 'test-client-id');
-      spyOn(propertiesRepository, 'getPreference').and.returnValue(false);
-      const subscribeSpy = jest.spyOn(amplify, 'subscribe');
-      const unsubscribeSpy = jest.spyOn(amplify, 'unsubscribe');
-      const updateEventSpy = jest.spyOn(eventRepository.eventService, 'updateEvent');
+      vi.spyOn(propertiesRepository, 'getPreference').mockReturnValue(false);
+      const subscribeSpy = vi.spyOn(amplify, 'subscribe');
+      const unsubscribeSpy = vi.spyOn(amplify, 'unsubscribe');
+      const updateEventSpy = vi.spyOn(eventRepository.eventService, 'updateEvent');
       const messageRepositoryPrivateMethods = messageRepository as unknown as MessageRepositoryPrivateMethodsForTest;
-      const sendAndInjectMessageSpy = jest
+      const sendAndInjectMessageSpy = vi
         .spyOn(messageRepositoryPrivateMethods, 'sendAndInjectMessage')
         .mockResolvedValue(successPayload);
       const conversation = generateConversation();
@@ -940,10 +992,10 @@ describe('MessageRepository', () => {
       const [messageRepository, {clientState, conversationRepository, propertiesRepository}] =
         await buildMessageRepository(translateForTest);
       clientState.currentClient = new ClientEntity(true, '', 'test-client-id');
-      spyOn(propertiesRepository, 'getPreference').and.returnValue(false);
-      const unsubscribeSpy = jest.spyOn(amplify, 'unsubscribe');
+      vi.spyOn(propertiesRepository, 'getPreference').mockReturnValue(false);
+      const unsubscribeSpy = vi.spyOn(amplify, 'unsubscribe');
       const messageRepositoryPrivateMethods = messageRepository as unknown as MessageRepositoryPrivateMethodsForTest;
-      const sendAndInjectMessageSpy = jest
+      const sendAndInjectMessageSpy = vi
         .spyOn(messageRepositoryPrivateMethods, 'sendAndInjectMessage')
         .mockResolvedValue(successPayload);
       const conversation = generateConversation();
@@ -960,10 +1012,10 @@ describe('MessageRepository', () => {
       addedMessageEntity.conversation_id = conversation.id;
       addedMessageEntity.status(StatusType.DELIVERED);
       conversation.addMessage(addedMessageEntity);
-      const timestampSpy = jest.spyOn(addedMessageEntity, 'timestamp');
-      const updateTimestampServerSpy = jest.spyOn(conversation, 'updateTimestampServer');
-      const updateTimestampsSpy = jest.spyOn(conversation, 'updateTimestamps');
-      const checkMessageTimerSpy = jest.spyOn(conversationRepository(), 'checkMessageTimer');
+      const timestampSpy = vi.spyOn(addedMessageEntity, 'timestamp');
+      const updateTimestampServerSpy = vi.spyOn(conversation, 'updateTimestampServer');
+      const updateTimestampsSpy = vi.spyOn(conversation, 'updateTimestamps');
+      const checkMessageTimerSpy = vi.spyOn(conversationRepository(), 'checkMessageTimer');
 
       await sendPromise;
 
@@ -978,10 +1030,10 @@ describe('MessageRepository', () => {
     it('removes the listener when sending is canceled', async () => {
       const [messageRepository, {clientState, propertiesRepository}] = await buildMessageRepository(translateForTest);
       clientState.currentClient = new ClientEntity(true, '', 'test-client-id');
-      spyOn(propertiesRepository, 'getPreference').and.returnValue(false);
-      const unsubscribeSpy = jest.spyOn(amplify, 'unsubscribe');
+      vi.spyOn(propertiesRepository, 'getPreference').mockReturnValue(false);
+      const unsubscribeSpy = vi.spyOn(amplify, 'unsubscribe');
       const messageRepositoryPrivateMethods = messageRepository as unknown as MessageRepositoryPrivateMethodsForTest;
-      jest.spyOn(messageRepositoryPrivateMethods, 'sendAndInjectMessage').mockResolvedValue({
+      vi.spyOn(messageRepositoryPrivateMethods, 'sendAndInjectMessage').mockResolvedValue({
         ...successPayload,
         state: MessageSendingState.CANCELED,
       });
@@ -996,12 +1048,12 @@ describe('MessageRepository', () => {
       const [messageRepository, {clientState, core, eventRepository, propertiesRepository}] =
         await buildMessageRepository(translateForTest);
       clientState.currentClient = new ClientEntity(true, '', 'test-client-id');
-      spyOn(propertiesRepository, 'getPreference').and.returnValue(false);
-      jest.spyOn(getConversationServiceForTest(core), 'send').mockRejectedValue(new Error('backend send failed'));
-      jest.spyOn(eventRepository, 'injectEvent').mockResolvedValue(undefined);
+      vi.spyOn(propertiesRepository, 'getPreference').mockReturnValue(false);
+      vi.spyOn(getConversationServiceForTest(core), 'send').mockRejectedValue(new Error('backend send failed'));
+      vi.spyOn(eventRepository, 'injectEvent').mockResolvedValue(undefined);
       const messageRepositoryPrivateMethods = messageRepository as unknown as MessageRepositoryPrivateMethodsForTest;
-      jest.spyOn(messageRepositoryPrivateMethods, 'updateMessageAsFailed').mockResolvedValue(undefined);
-      const unsubscribeSpy = jest.spyOn(amplify, 'unsubscribe');
+      vi.spyOn(messageRepositoryPrivateMethods, 'updateMessageAsFailed').mockResolvedValue(undefined);
+      const unsubscribeSpy = vi.spyOn(amplify, 'unsubscribe');
       const conversation = generateConversation();
 
       await messageRepository.sendTextWithLinkPreview({
@@ -1016,11 +1068,11 @@ describe('MessageRepository', () => {
     it('removes the listener when sending throws', async () => {
       const [messageRepository, {clientState, propertiesRepository}] = await buildMessageRepository(translateForTest);
       clientState.currentClient = new ClientEntity(true, '', 'test-client-id');
-      spyOn(propertiesRepository, 'getPreference').and.returnValue(false);
-      const unsubscribeSpy = jest.spyOn(amplify, 'unsubscribe');
+      vi.spyOn(propertiesRepository, 'getPreference').mockReturnValue(false);
+      const unsubscribeSpy = vi.spyOn(amplify, 'unsubscribe');
       const messageRepositoryPrivateMethods = messageRepository as unknown as MessageRepositoryPrivateMethodsForTest;
       const expectedError = new Error('injection failed');
-      jest.spyOn(messageRepositoryPrivateMethods, 'sendAndInjectMessage').mockRejectedValue(expectedError);
+      vi.spyOn(messageRepositoryPrivateMethods, 'sendAndInjectMessage').mockRejectedValue(expectedError);
       const conversation = generateConversation();
       let actualError: unknown;
 
@@ -1037,9 +1089,9 @@ describe('MessageRepository', () => {
     it('ignores added messages from another conversation or with another message id', async () => {
       const [messageRepository, {clientState, propertiesRepository}] = await buildMessageRepository(translateForTest);
       clientState.currentClient = new ClientEntity(true, '', 'test-client-id');
-      spyOn(propertiesRepository, 'getPreference').and.returnValue(false);
+      vi.spyOn(propertiesRepository, 'getPreference').mockReturnValue(false);
       const messageRepositoryPrivateMethods = messageRepository as unknown as MessageRepositoryPrivateMethodsForTest;
-      const sendAndInjectMessageSpy = jest
+      const sendAndInjectMessageSpy = vi
         .spyOn(messageRepositoryPrivateMethods, 'sendAndInjectMessage')
         .mockResolvedValue(successPayload);
       const conversation = generateConversation();
@@ -1082,8 +1134,8 @@ describe('MessageRepository', () => {
       msgToDelete.user(sender);
       conversation.addMessage(msgToDelete);
       const [messageRepository, {core}] = await buildMessageRepository(translateForTest);
-      spyOn(getConversationServiceForTest(core), 'send').and.returnValue(
-        Promise.resolve({state: MessageSendingState.OUTGOING_SENT, sentAt: new Date().toISOString()}),
+      vi.spyOn(getConversationServiceForTest(core), 'send').mockReturnValue(
+        Promise.resolve({id: createUuid(), state: MessageSendingState.OUTGOING_SENT, sentAt: new Date().toISOString()}),
       );
 
       await expect(messageRepository.deleteMessageForEveryone(conversation, msgToDelete)).rejects.toMatchObject({
@@ -1101,8 +1153,8 @@ describe('MessageRepository', () => {
       conversation.addMessage(messageToDelete);
 
       const [messageRepository, {core, eventRepository}] = await buildMessageRepository(translateForTest);
-      jest.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
-      spyOn(eventRepository.eventService, 'deleteEvent').and.returnValue(Promise.resolve());
+      vi.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
+      vi.spyOn(eventRepository.eventService, 'deleteEvent').mockResolvedValue(1);
 
       await messageRepository.deleteMessageForEveryone(conversation, messageToDelete);
       expect(getConversationServiceForTest(core).send).toHaveBeenCalledWith(
@@ -1123,9 +1175,9 @@ describe('MessageRepository', () => {
       conversation.addMessage(messageToDelete);
 
       const [messageRepository, {core, eventRepository}] = await buildMessageRepository(translateForTest);
-      jest.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
-      spyOn(eventRepository.eventService, 'deleteEvent').and.returnValue(Promise.resolve());
-      spyOn(messageRepository, 'deleteMessageById');
+      vi.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
+      vi.spyOn(eventRepository.eventService, 'deleteEvent').mockResolvedValue(1);
+      vi.spyOn(messageRepository, 'deleteMessageById').mockResolvedValue(1);
 
       await messageRepository.deleteMessageForEveryone(conversation, messageToDelete);
 
@@ -1136,9 +1188,9 @@ describe('MessageRepository', () => {
   describe('resetSession', () => {
     it('resets the session with another device', async () => {
       const [messageRepository, {cryptographyRepository, core}] = await buildMessageRepository(translateForTest);
-      jest.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
-      jest.spyOn(cryptographyRepository, 'getRemoteFingerprint').mockResolvedValue('first');
-      spyOn(cryptographyRepository, 'deleteSession');
+      vi.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
+      vi.spyOn(cryptographyRepository, 'getRemoteFingerprint').mockResolvedValue('first');
+      vi.spyOn(cryptographyRepository, 'deleteSession').mockResolvedValue(undefined);
       const conversation = generateConversation();
 
       const userId = {domain: 'domain1', id: 'user1'};
@@ -1158,15 +1210,14 @@ describe('MessageRepository', () => {
       device.meta.isVerified(true);
       user.devices([device]);
 
-      jest.spyOn(userRepository, 'findUserById').mockReturnValue(user);
+      vi.spyOn(userRepository, 'findUserById').mockReturnValue(user);
 
-      jest.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
-      jest
-        .spyOn(cryptographyRepository, 'getRemoteFingerprint')
+      vi.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
+      vi.spyOn(cryptographyRepository, 'getRemoteFingerprint')
         .mockResolvedValueOnce('first')
         .mockResolvedValue('second');
 
-      spyOn(cryptographyRepository, 'deleteSession');
+      vi.spyOn(cryptographyRepository, 'deleteSession').mockResolvedValue(undefined);
       const conversation = generateConversation();
 
       const userId = {domain: 'domain1', id: 'user1'};

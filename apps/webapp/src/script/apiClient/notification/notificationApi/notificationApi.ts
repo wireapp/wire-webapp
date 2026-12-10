@@ -18,9 +18,13 @@
  */
 
 import axios, {AxiosRequestConfig} from 'axios';
+import {StatusCodes as StatusCode} from 'http-status-codes';
 
-import {Notification, NotificationList} from '..';
-import {BackendError, BackendErrorLabel, HttpClient, StatusCode} from '../../http';
+import {BackendError} from '../../http/backendError';
+import {BackendErrorLabel} from '../../http/backendErrorLabel';
+import {HttpClient} from '../../http/httpClient';
+import type {Notification} from '../notification';
+import type {NotificationList} from '../notificationList';
 
 export const NOTIFICATION_SIZE_MAXIMUM = 10000;
 

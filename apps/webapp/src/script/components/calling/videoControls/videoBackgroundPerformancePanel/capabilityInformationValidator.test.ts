@@ -2,6 +2,7 @@ import {Maybe} from 'true-myth';
 import {areCapabilityInfosEqual} from './capabilityInformationValidator';
 import {createFactory} from '@enormora/objectory';
 import {CapabilityInfo} from '../../../../repositories/media/backgroundEffects/backgroundEffectsWorkerTypes';
+import {describe, expect, it} from 'vitest';
 
 const capabilityInfoFactory = createFactory<CapabilityInfo>(() => {
   return {

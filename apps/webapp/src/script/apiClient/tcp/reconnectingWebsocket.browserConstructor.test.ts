@@ -18,6 +18,7 @@
  */
 
 import {createPartysocketCompatibleWebSocketConstructor} from './reconnectingWebsocket';
+import {describe, expect, it} from 'vitest';
 
 describe('createPartysocketCompatibleWebSocketConstructor', () => {
   it('preserves an undefined constructor so browser builds can use the global WebSocket fallback', () => {

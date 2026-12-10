@@ -20,7 +20,7 @@
 import {Message} from './message';
 
 import {SuperType} from '../../../message/superType';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 
 export class DeleteMessage extends Message {
   public deleted_timestamp: null | number;

@@ -18,6 +18,7 @@
  */
 
 import {MessageTimer} from './messageTimer';
+import {describe, expect, it} from 'vitest';
 
 describe('TimerService', () => {
   describe('"getMessageTimer"', () => {

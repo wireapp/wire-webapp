@@ -25,9 +25,11 @@ import {CSSObject} from '@emotion/react';
 import {MENU_LINK_CLASSNAME} from './menuLink';
 import {MenuSubLink} from './menuSubLink';
 
-import {COLOR, Opacity, Slide, YAxisMovement, Theme} from '../../identity';
+import {Opacity, Slide, YAxisMovement} from '../../identity/animation/animation';
+import {COLOR} from '../../identity/colors/colors';
 import {DURATION} from '../../identity/motions/motions';
-import {QUERY} from '../../utils';
+import type {Theme} from '../../identity/theme/theme';
+import {QUERY} from '../../utils/mediaQueries';
 
 const submenuBackgroundTint = 0.16;
 

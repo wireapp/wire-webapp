@@ -18,6 +18,7 @@
  */
 
 import * as ValidationUtil from './validationUtil';
+import {describe, expect, it} from 'vitest';
 
 /**
  * @testEnvironment node

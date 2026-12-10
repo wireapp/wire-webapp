@@ -24,11 +24,13 @@ import {CSSObject} from '@emotion/react';
 import {isNonEmptyString} from '@sindresorhus/is';
 import type {Property} from 'csstype';
 
-import {ErrorIcon, HideIcon, ShowIcon} from '../../dataDisplay/icon';
-import {Theme} from '../../identity/theme';
-import {TextProps} from '../../typography';
+import {ErrorIcon} from '../../dataDisplay/icon/errorIcon';
+import {HideIcon} from '../../dataDisplay/icon/hideIcon';
+import {ShowIcon} from '../../dataDisplay/icon/showIcon';
+import type {Theme} from '../../identity/theme/theme';
+import type {TextProps} from '../../typography/text/text';
 import {filterProps} from '../../utils/util';
-import {InputLabel} from '../inputLabel';
+import {InputLabel} from '../inputLabel/inputLabel';
 
 export interface InputProps<T = HTMLInputElement> extends TextProps<T> {
   label?: string;

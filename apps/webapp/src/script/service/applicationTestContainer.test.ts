@@ -19,7 +19,7 @@
 
 import 'core-js/full/reflect';
 
-import {spyOn} from '@vitest/spy';
+import {afterAll, describe, expect, it, vi} from 'vitest';
 import {container} from 'tsyringe';
 
 import {
@@ -57,7 +57,7 @@ describe('application test container', () => {
   it('recreates singleton services after clearing instances and injects the replacement API client', async () => {
     const originalApiClient = applicationContainer.resolve(APIClient);
     const originalCore = applicationContainer.resolve(Core);
-    const originalWebSocketListenerCount = spyOn(originalApiClient.transport.ws, 'listenerCount').mockReturnValue(0);
+    const originalWebSocketListenerCount = vi.spyOn(originalApiClient.transport.ws, 'listenerCount').mockReturnValue(0);
 
     expect(applicationContainer.resolve(APIClient)).toBe(originalApiClient);
     expect(applicationContainer.resolve(Core)).toBe(originalCore);
@@ -69,9 +69,9 @@ describe('application test container', () => {
 
     const replacementApiClient = applicationContainer.resolve(APIClient);
     const replacementCore = applicationContainer.resolve(Core);
-    const replacementWebSocketListenerCount = spyOn(replacementApiClient.transport.ws, 'listenerCount').mockReturnValue(
-      0,
-    );
+    const replacementWebSocketListenerCount = vi
+      .spyOn(replacementApiClient.transport.ws, 'listenerCount')
+      .mockReturnValue(0);
 
     try {
       expect(replacementApiClient).not.toBe(originalApiClient);

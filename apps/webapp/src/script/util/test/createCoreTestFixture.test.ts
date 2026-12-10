@@ -17,9 +17,8 @@
  *
  */
 
-import {Account} from '../../core';
-import {Account as AccountImplementation} from '../../core/account';
-import {fn, isMockFunction, spyOn} from '@vitest/spy';
+import {Account as AccountImplementation, Account} from '../../core/account';
+import {describe, expect, it, vi} from 'vitest';
 
 import {createCoreTestFixture} from './createCoreTestFixture';
 import type {CoreTestDependencies} from './createCoreTestFixture';
@@ -32,12 +31,12 @@ type ConversationSend = (...conversationSendArguments: unknown[]) => ReturnType<
 describe('explicit core test fixtures', () => {
   it('loads the real Account through the core entry', () => {
     expect(Account).toBe(AccountImplementation);
-    expect(isMockFunction(Account)).toBe(false);
+    expect(vi.isMockFunction(Account)).toBe(false);
     expect(Object.getOwnPropertyDescriptor(Account.prototype, 'clientId')?.get).toBeDefined();
   });
 
   it('supplies only the requested dependencies without initializing services', () => {
-    const send = fn<ConversationSend>();
+    const send = vi.fn<ConversationSend>();
     const fixture = createCoreTestFixture({service: {conversation: {send}}});
 
     expect(fixture.service.conversation.send).toBe(send);
@@ -47,8 +46,8 @@ describe('explicit core test fixtures', () => {
   });
 
   it('keeps independently constructed service stubs isolated', () => {
-    const first = createCoreTestFixture({service: {conversation: {send: fn<ConversationSend>()}}});
-    const second = createCoreTestFixture({service: {conversation: {send: fn<ConversationSend>()}}});
+    const first = createCoreTestFixture({service: {conversation: {send: vi.fn<ConversationSend>()}}});
+    const second = createCoreTestFixture({service: {conversation: {send: vi.fn<ConversationSend>()}}});
 
     first.service.conversation.send();
 
@@ -62,7 +61,7 @@ describe('explicit core test fixtures', () => {
         return true;
       },
     });
-    const hasDevice = spyOn(fixture, 'hasMLSDevice', 'get').mockReturnValue(false);
+    const hasDevice = vi.spyOn(fixture, 'hasMLSDevice', 'get').mockReturnValue(false);
 
     expect(fixture.hasMLSDevice).toBe(false);
 

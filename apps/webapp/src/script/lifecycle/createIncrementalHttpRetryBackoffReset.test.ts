@@ -17,7 +17,8 @@
  *
  */
 
-import assert from 'assert';
+import {describe, expect, it, type Mock, vi} from 'vitest';
+import nodeAssert from 'assert';
 
 import {APIClient} from '../service/apiClientSingleton';
 import {createIncrementalHttpRetryBackoffReset} from './createIncrementalHttpRetryBackoffReset';
@@ -27,31 +28,31 @@ type ListenerMap = Map<string, () => void>;
 type ConfigureIncrementalHttpRetryBackoffResetDependenciesForTest = {
   readonly applicationSignalListeners: ListenerMap;
   readonly apiClient: APIClient;
-  readonly resetIncrementalRetryBackoff: jest.Mock<void, []>;
+  readonly resetIncrementalRetryBackoff: Mock<(...mockArguments: []) => void>;
   readonly runtimeSignalListeners: ListenerMap;
-  readonly subscribeToApplicationSignal: jest.Mock<void, ['visibilitychange', () => void]>;
-  readonly subscribeToRuntimeSignal: jest.Mock<void, ['focus' | 'online' | 'unload', () => void]>;
-  readonly unsubscribeFromApplicationSignal: jest.Mock<void, ['visibilitychange', () => void]>;
-  readonly unsubscribeFromRuntimeSignal: jest.Mock<void, ['focus' | 'online', () => void]>;
+  readonly subscribeToApplicationSignal: Mock<(...mockArguments: ['visibilitychange', () => void]) => void>;
+  readonly subscribeToRuntimeSignal: Mock<(...mockArguments: ['focus' | 'online' | 'unload', () => void]) => void>;
+  readonly unsubscribeFromApplicationSignal: Mock<(...mockArguments: ['visibilitychange', () => void]) => void>;
+  readonly unsubscribeFromRuntimeSignal: Mock<(...mockArguments: ['focus' | 'online', () => void]) => void>;
 };
 
 function createConfigureIncrementalHttpRetryBackoffResetDependenciesForTest(): ConfigureIncrementalHttpRetryBackoffResetDependenciesForTest {
   const applicationSignalListeners: ListenerMap = new Map();
   const runtimeSignalListeners: ListenerMap = new Map();
-  const resetIncrementalRetryBackoff = jest.fn();
+  const resetIncrementalRetryBackoff = vi.fn();
   const apiClient = {
     resetIncrementalRetryBackoff,
   } as unknown as APIClient;
-  const subscribeToApplicationSignal = jest.fn((signalName: 'visibilitychange', listener: () => void) => {
+  const subscribeToApplicationSignal = vi.fn((signalName: 'visibilitychange', listener: () => void) => {
     applicationSignalListeners.set(signalName, listener);
   });
-  const unsubscribeFromApplicationSignal = jest.fn((signalName: 'visibilitychange', _: () => void) => {
+  const unsubscribeFromApplicationSignal = vi.fn((signalName: 'visibilitychange', _: () => void) => {
     applicationSignalListeners.delete(signalName);
   });
-  const subscribeToRuntimeSignal = jest.fn((signalName: 'focus' | 'online' | 'unload', listener: () => void) => {
+  const subscribeToRuntimeSignal = vi.fn((signalName: 'focus' | 'online' | 'unload', listener: () => void) => {
     runtimeSignalListeners.set(signalName, listener);
   });
-  const unsubscribeFromRuntimeSignal = jest.fn((signalName: 'focus' | 'online', _: () => void) => {
+  const unsubscribeFromRuntimeSignal = vi.fn((signalName: 'focus' | 'online', _: () => void) => {
     runtimeSignalListeners.delete(signalName);
   });
 
@@ -91,8 +92,8 @@ describe('createIncrementalHttpRetryBackoffReset', () => {
     const visibilityChangeListener = dependenciesForTest.applicationSignalListeners.get('visibilitychange');
     const onlineListener = dependenciesForTest.runtimeSignalListeners.get('online');
 
-    assert(visibilityChangeListener !== undefined);
-    assert(onlineListener !== undefined);
+    nodeAssert(visibilityChangeListener !== undefined);
+    nodeAssert(onlineListener !== undefined);
 
     visibilityChangeListener();
     expect(dependenciesForTest.resetIncrementalRetryBackoff).not.toHaveBeenCalled();
@@ -129,7 +130,7 @@ describe('createIncrementalHttpRetryBackoffReset', () => {
 
     const focusListener = dependenciesForTest.runtimeSignalListeners.get('focus');
 
-    assert(focusListener !== undefined);
+    nodeAssert(focusListener !== undefined);
 
     focusListener();
 

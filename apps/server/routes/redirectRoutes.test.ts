@@ -2,7 +2,13 @@ import {type Request, type Response} from 'express';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import {Maybe} from 'true-myth';
 
-import {createJoinConversationRedirectUrl, redirectToJoinConversation} from './redirectRoutes';
+import {
+  createJoinConversationRedirectUrl,
+  createJoinMeetingRedirectUrl,
+  redirectToJoinConversation,
+  redirectToJoinMeeting,
+} from './redirectRoutes';
+import {describe, expect, it} from 'vitest';
 
 type JoinRedirectResponse = {
   readonly response: Response;
@@ -110,5 +116,46 @@ describe('RedirectRoutes join redirect', () => {
       },
     ]);
     expect(sentStatusCodes).toStrictEqual([]);
+  });
+});
+
+describe('meeting join redirect', () => {
+  it('preserves meeting credentials and password in the existing auth join flow', () => {
+    const value = createJoinMeetingRedirectUrl({
+      domain: 'example.com',
+      key: 'key&other=unsafe',
+      code: 'code#fragment',
+    }).unwrapOr('');
+    const url = new URL(value, 'https://app.example.com');
+    expect(url.pathname).toBe('/auth/');
+    expect(url.hash).toBe('#/join-meeting');
+    expect(url.searchParams.get('meeting_domain')).toBe('example.com');
+    expect(url.searchParams.get('meeting_key')).toBe('key&other=unsafe');
+    expect(url.searchParams.get('meeting_code')).toBe('code#fragment');
+    expect(url.searchParams.get('join_key')).toBeNull();
+    expect(url.searchParams.get('other')).toBeNull();
+  });
+  it.each([
+    {key: 'key', code: 'code'},
+    {domain: 'example.com', code: 'code'},
+    {domain: 'example.com', key: 'key'},
+    {domain: ['a', 'b'], key: 'key', code: 'code'},
+    {domain: 'example.com', key: {}, code: 'code'},
+    {domain: 'example.com', key: 'key', code: ['a', 'b']},
+  ])('rejects malformed meeting queries: %j', query => {
+    const {response, sentStatusCodes, redirectCalls} = createJoinRedirectResponse();
+    redirectToJoinMeeting(createJoinRedirectRequest(query), response);
+    expect(sentStatusCodes).toStrictEqual([HTTP_STATUS.BAD_REQUEST]);
+    expect(redirectCalls).toStrictEqual([]);
+  });
+  it('redirects valid meeting URLs with HTTP 302', () => {
+    const {response, redirectCalls} = createJoinRedirectResponse();
+    redirectToJoinMeeting(createJoinRedirectRequest({domain: 'example.com', key: 'key', code: 'code'}), response);
+    expect(redirectCalls).toStrictEqual([
+      {
+        statusCode: HTTP_STATUS.MOVED_TEMPORARILY,
+        url: '/auth/?meeting_domain=example.com&meeting_key=key&meeting_code=code#/join-meeting',
+      },
+    ]);
   });
 });

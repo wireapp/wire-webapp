@@ -18,6 +18,8 @@
  */
 
 import {act, render} from '@testing-library/react';
+import {describe, expect, it, vi} from 'vitest';
+
 import {FEATURE_STATUS} from '../../apiClient/team/feature/featureList.types';
 import {amplify} from 'amplify';
 import ko from 'knockout';
@@ -25,7 +27,7 @@ import ko from 'knockout';
 import {WebAppEvents} from '../../webAppEvents';
 
 import en from '../../../i18n/en-US.json';
-import type {ClientRepository} from '../../repositories/client';
+import type {ClientRepository} from '../../repositories/client/clientRepository';
 import {User} from '../../repositories/entity/user/user';
 import {TeamState} from '../../repositories/team/teamState';
 import {AppLockCrypto, AppLockRepository} from '../../repositories/user/appLockRepository';
@@ -33,7 +35,7 @@ import {AppLockState} from '../../repositories/user/appLockState';
 import {UserState} from '../../repositories/user/userState';
 import {withTheme, withThemeAndRootContext} from '../../auth/util/test/testUtil';
 import {createRootContextValueForTest, createRootProviderWrapperForTest} from '../testSupport/rootContextTestSupport';
-import {setStrings, translate} from '../../util/localizerUtil';
+import {setStrings, translate} from '../../util/localizerUtil/translate';
 import {translateForTest} from '../../util/test/translateForTest';
 import {createUuid} from '../../util/uuid';
 
@@ -82,7 +84,7 @@ const createTeamState = ({
   status?: string;
 } = {}): TeamState => {
   const teamState = new TeamState();
-  jest.spyOn(teamState, 'isTeam').mockImplementation(
+  vi.spyOn(teamState, 'isTeam').mockImplementation(
     ko.pureComputed(() => {
       return true;
     }),
@@ -96,7 +98,7 @@ const createTeamState = ({
       status,
     },
   };
-  jest.spyOn(teamState, 'teamFeatures').mockImplementation(ko.observable(teamFeatures));
+  vi.spyOn(teamState, 'teamFeatures').mockImplementation(ko.observable(teamFeatures));
   return teamState;
 };
 
@@ -212,7 +214,7 @@ describe('AppLock', () => {
       const appLockRepository = createAppLockRepository(appLockState);
       appLockState.hasPassphrase(true);
       appLockState.isActivatedInPreferences(true);
-      jest.spyOn(document, 'querySelector').mockReturnValue(document.createElement('div'));
+      vi.spyOn(document, 'querySelector').mockReturnValue(document.createElement('div'));
 
       const props = {
         appLockRepository,
@@ -231,7 +233,7 @@ describe('AppLock', () => {
       const appLockRepository = createAppLockRepository(appLockState);
       appLockState.hasPassphrase(false);
       appLockState.isActivatedInPreferences(true);
-      jest.spyOn(document, 'querySelector').mockReturnValue(document.createElement('div'));
+      vi.spyOn(document, 'querySelector').mockReturnValue(document.createElement('div'));
 
       const props = {
         appLockRepository,
@@ -253,7 +255,7 @@ describe('AppLock', () => {
       const appLockState = createAppLockState(createTeamState({enforceAppLock: true, status: 'enabled'}));
       const appLockRepository = createAppLockRepository(appLockState);
       appLockState.hasPassphrase(false);
-      jest.spyOn(document, 'querySelector').mockReturnValue(document.createElement('div'));
+      vi.spyOn(document, 'querySelector').mockReturnValue(document.createElement('div'));
 
       const props = {
         appLockRepository,
@@ -277,7 +279,7 @@ describe('AppLock', () => {
     const appLockRepository = createAppLockRepository(appLockState);
     appLockState.hasPassphrase(true);
     appLockState.isActivatedInPreferences(true);
-    jest.spyOn(document, 'querySelector').mockReturnValue(document.createElement('div'));
+    vi.spyOn(document, 'querySelector').mockReturnValue(document.createElement('div'));
 
     const props = {
       appLockRepository,

@@ -28,7 +28,7 @@ import {useApplicationContext} from '../../page/rootProvider';
 import {ContentState} from '../../page/useAppState';
 import {CancelError} from '../../repositories/backup/error';
 import {ClientState} from '../../repositories/client/clientState';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {EventName} from '../../repositories/tracking/eventName';
 import {Segmentation} from '../../repositories/tracking/segmentation';
 import {Button, ButtonVariant} from '../../uiKit/inputs/button/button';

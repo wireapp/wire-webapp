@@ -18,9 +18,10 @@
  */
 
 import {isNullOrUndefined, isUndefined} from '@sindresorhus/is';
+import {isSameDay, fromUnixTime} from 'date-fns';
 
 import {Message} from '../../../repositories/entity/message/message';
-import {isSameDay, fromUnixTime, TIME_IN_MILLIS} from '../../../util/timeUtil';
+import {TIME_IN_MILLIS} from '../../../util/timeUtil';
 
 const groupedMessageIntervalInSeconds = 30;
 

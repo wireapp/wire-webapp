@@ -18,21 +18,21 @@
  */
 
 import {createDeterministicClock, type DeterministicClock} from '@enormora/clock/deterministic-clock';
-import {clearAllMocks, fn, restoreAllMocks, spyOn} from '@vitest/spy';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {nodePlatform} from '../../../apiClient/shims/node/platform';
 
 import {Subconversation, SUBCONVERSATION_ID} from '../../../apiClient/conversation/subconversation';
 import {BackendError} from '../../../apiClient/http/backendError';
 import {BackendErrorLabel} from '../../../apiClient/http/backendErrorLabel';
-import {StatusCode} from '../../../apiClient/http';
+import {StatusCodes as StatusCode} from 'http-status-codes';
 import {QualifiedId} from '../../../apiClient/user/qualifiedId';
 
 import {APIClient} from '../../../apiClient/apiClient';
 
 import {SubconversationService} from './subconversationService';
 
-import {MLSService, MLSServiceEvents} from '../../messagingProtocols/mls';
+import {MLSService, MLSServiceEvents} from '../../messagingProtocols/mls/mlsService/mlsService';
 import {CoreDatabase, deleteDB, openDB} from '../../storage/coreDb';
 import {constructFullyQualifiedClientId} from '../../util/fullyQualifiedClientIdUtils';
 import {createExecutingFireAndForgetInvokerForTest as createExecutingFireAndForgetInvokerForCoreTest} from '../../../commons/util/testUtils';
@@ -105,18 +105,18 @@ const buildSubconversationService = async (
   apiClient.backendFeatures.isFederated = isFederated;
 
   const mlsService = {
-    conversationExists: fn(),
-    wipeConversation: fn(),
-    registerConversation: fn(),
-    getEpoch: fn(),
-    joinByExternalCommit: fn(),
-    getGroupIdFromConversationId: fn(),
-    exportSecretKey: fn(),
-    getClientIds: fn(),
-    renewKeyMaterial: fn(),
-    on: fn(),
-    off: fn(),
-    removeClientsFromConversation: fn(),
+    conversationExists: vi.fn(),
+    wipeConversation: vi.fn(),
+    registerConversation: vi.fn(),
+    getEpoch: vi.fn(),
+    joinByExternalCommit: vi.fn(),
+    getGroupIdFromConversationId: vi.fn(),
+    exportSecretKey: vi.fn(),
+    getClientIds: vi.fn(),
+    renewKeyMaterial: vi.fn(),
+    on: vi.fn(),
+    off: vi.fn(),
+    removeClientsFromConversation: vi.fn(),
   } as unknown as MLSService;
 
   const coreDatabase = await openDB('core-test-db');
@@ -150,8 +150,8 @@ describe('SubconversationService', () => {
 
   describe('joinConferenceSubconversation', () => {
     afterEach(() => {
-      restoreAllMocks();
-      clearAllMocks();
+      vi.restoreAllMocks();
+      vi.clearAllMocks();
     });
 
     it('wipes group locally (if it exists) before registering a group if remote epoch is equal 0', async () => {
@@ -169,8 +169,8 @@ describe('SubconversationService', () => {
         subconversationId: SUBCONVERSATION_ID.CONFERENCE,
       });
 
-      spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce(subconversationResponse);
-      spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(true);
+      vi.spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce(subconversationResponse);
+      vi.spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(true);
 
       await subconversationService.joinConferenceSubconversation(parentConversationId, parentGroupId);
 
@@ -193,8 +193,8 @@ describe('SubconversationService', () => {
         subconversationId: SUBCONVERSATION_ID.CONFERENCE,
       });
 
-      spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce(subconversationResponse);
-      spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(false);
+      vi.spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce(subconversationResponse);
+      vi.spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(false);
 
       await subconversationService.joinConferenceSubconversation(parentConversationId, parentGroupId);
 
@@ -214,7 +214,7 @@ describe('SubconversationService', () => {
       const currentUnixEpochMicroseconds = BigInt(Date.parse(currentTimeISO)) * 1_000n;
       clock.setCurrentUnixEpochMicroseconds(currentUnixEpochMicroseconds);
 
-      spyOn(apiClient.api.conversation, 'deleteSubconversation').mockResolvedValueOnce();
+      vi.spyOn(apiClient.api.conversation, 'deleteSubconversation').mockResolvedValueOnce();
 
       // epoch time is older than 24h
       const epochTimestamp = '2023-10-23T11:00:00.000Z';
@@ -227,7 +227,7 @@ describe('SubconversationService', () => {
         subconversationId: SUBCONVERSATION_ID.CONFERENCE,
       });
 
-      spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce(subconversationResponse);
+      vi.spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce(subconversationResponse);
 
       // After deletion, epoch is 0
       const subconversationEpochAfterDeletion = 0;
@@ -239,7 +239,7 @@ describe('SubconversationService', () => {
         subconversationId: SUBCONVERSATION_ID.CONFERENCE,
       });
 
-      spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce(subconversationResponse2);
+      vi.spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce(subconversationResponse2);
 
       await subconversationService.joinConferenceSubconversation(parentConversationId, parentGroupId);
 
@@ -268,7 +268,7 @@ describe('SubconversationService', () => {
       const currentUnixEpochMicroseconds = BigInt(Date.parse(currentTimeISO)) * 1_000n;
       clock.setCurrentUnixEpochMicroseconds(currentUnixEpochMicroseconds);
 
-      spyOn(apiClient.api.conversation, 'deleteSubconversation').mockResolvedValueOnce();
+      vi.spyOn(apiClient.api.conversation, 'deleteSubconversation').mockResolvedValueOnce();
 
       // epoch time is younger than 24h
       const epochTimestamp = '2023-10-23T13:00:00.000Z';
@@ -281,7 +281,7 @@ describe('SubconversationService', () => {
         subconversationId: SUBCONVERSATION_ID.CONFERENCE,
       });
 
-      spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce(subconversationResponse);
+      vi.spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce(subconversationResponse);
 
       await subconversationService.joinConferenceSubconversation(parentConversationId, parentGroupId);
 
@@ -306,10 +306,10 @@ describe('SubconversationService', () => {
         subconversationId: SUBCONVERSATION_ID.CONFERENCE,
       });
 
-      spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValue(subconversationResponse);
-      spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(false);
+      vi.spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValue(subconversationResponse);
+      vi.spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(false);
 
-      spyOn(mlsService, 'registerConversation').mockRejectedValueOnce(
+      vi.spyOn(mlsService, 'registerConversation').mockRejectedValueOnce(
         new BackendError('', BackendErrorLabel.MLS_STALE_MESSAGE, StatusCode.CONFLICT),
       );
 
@@ -345,14 +345,14 @@ describe('SubconversationService', () => {
         subconversationId: SUBCONVERSATION_ID.CONFERENCE,
       });
 
-      spyOn(apiClient.api.conversation, 'getSubconversation')
+      vi.spyOn(apiClient.api.conversation, 'getSubconversation')
         .mockResolvedValueOnce(notEstablishedYet)
         .mockResolvedValueOnce(establishedByOtherClient);
-      spyOn(mlsService, 'conversationExists').mockResolvedValue(false);
+      vi.spyOn(mlsService, 'conversationExists').mockResolvedValue(false);
 
       // The rejected commit has to surface here, otherwise the join is considered successful while
       // this client stays behind the group's epoch and can never decrypt any media
-      spyOn(mlsService, 'registerConversation').mockRejectedValueOnce(
+      vi.spyOn(mlsService, 'registerConversation').mockRejectedValueOnce(
         new BackendError('', BackendErrorLabel.MLS_STALE_MESSAGE, StatusCode.CONFLICT),
       );
 
@@ -363,7 +363,7 @@ describe('SubconversationService', () => {
     });
 
     it('retries stale external commits with bounded jittered backoff', async () => {
-      const random = fn<() => number>().mockReturnValueOnce(0).mockReturnValueOnce(1);
+      const random = vi.fn<() => number>().mockReturnValueOnce(0).mockReturnValueOnce(1);
       const [subconversationService, {apiClient, mlsService, clock}] = await buildSubconversationService(false, random);
       const parentConversationId = {id: 'parentConversationId', domain: 'domain'};
       const parentGroupId = 'parentGroupId';
@@ -375,9 +375,10 @@ describe('SubconversationService', () => {
       });
       const staleMessage = new BackendError('', BackendErrorLabel.MLS_STALE_MESSAGE, StatusCode.CONFLICT);
 
-      const timeoutSpy = spyOn(clock, 'setTimeout');
-      spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValue(subconversationResponse);
-      const joinSpy = spyOn(mlsService, 'joinByExternalCommit')
+      const timeoutSpy = vi.spyOn(clock, 'setTimeout');
+      vi.spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValue(subconversationResponse);
+      const joinSpy = vi
+        .spyOn(mlsService, 'joinByExternalCommit')
         .mockRejectedValueOnce(staleMessage)
         .mockRejectedValueOnce(staleMessage)
         .mockRejectedValueOnce(staleMessage);
@@ -413,7 +414,7 @@ describe('SubconversationService', () => {
       const parentConversationId = {id: 'parentConversationId', domain: 'domain'};
       const staleMessage = new BackendError('', BackendErrorLabel.MLS_STALE_MESSAGE, StatusCode.CONFLICT);
 
-      spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValue(
+      vi.spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValue(
         getSubconversationResponse({
           epoch: 1,
           epochTimestamp: clock.currentDate.toISOString(),
@@ -421,7 +422,7 @@ describe('SubconversationService', () => {
           groupId: 'subconversationGroupId',
         }),
       );
-      const joinSpy = spyOn(mlsService, 'joinByExternalCommit').mockRejectedValue(staleMessage);
+      const joinSpy = vi.spyOn(mlsService, 'joinByExternalCommit').mockRejectedValue(staleMessage);
 
       const join = subconversationService.joinConferenceSubconversation(parentConversationId, 'parentGroupId');
       const rejection = expect(join).rejects.toBe(staleMessage);
@@ -442,7 +443,7 @@ describe('SubconversationService', () => {
       const [subconversationService, {apiClient, mlsService, clock}] = await buildSubconversationService();
       const parentConversationId = {id: 'parentConversationId', domain: 'domain'};
       const staleMessage = new BackendError('', BackendErrorLabel.MLS_STALE_MESSAGE, StatusCode.CONFLICT);
-      spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValue(
+      vi.spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValue(
         getSubconversationResponse({
           epoch: 1,
           epochTimestamp: clock.currentDate.toISOString(),
@@ -450,13 +451,13 @@ describe('SubconversationService', () => {
           groupId: 'subconversationGroupId',
         }),
       );
-      const joinSpy = spyOn(mlsService, 'joinByExternalCommit').mockRejectedValue(staleMessage);
+      const joinSpy = vi.spyOn(mlsService, 'joinByExternalCommit').mockRejectedValue(staleMessage);
 
       const subscription = subconversationService.subscribeToEpochUpdates(
         parentConversationId,
         'parentGroupId',
-        fn(),
-        fn(),
+        vi.fn(),
+        vi.fn(),
       );
       const rejection = expect(subscription).rejects.toMatchObject({name: 'AbortError'});
       await waitForAsyncWork(() => {
@@ -485,11 +486,11 @@ describe('SubconversationService', () => {
         subconversationId: SUBCONVERSATION_ID.CONFERENCE,
       });
 
-      spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce(subconversationResponse);
-      spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(false);
+      vi.spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce(subconversationResponse);
+      vi.spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(false);
 
       const updatedEpoch = 1n;
-      spyOn(mlsService, 'getEpoch').mockResolvedValueOnce(updatedEpoch);
+      vi.spyOn(mlsService, 'getEpoch').mockResolvedValueOnce(updatedEpoch);
 
       const response = await subconversationService.joinConferenceSubconversation(parentConversationId, parentGroupId);
 
@@ -522,7 +523,7 @@ describe('SubconversationService', () => {
         subconversationGroupId,
       );
 
-      spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(false);
+      vi.spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(false);
 
       await subconversationService.leaveConferenceSubconversation(parentConversationId);
       const groupId = await subconversationService.getSubconversationGroupId(
@@ -546,8 +547,8 @@ describe('SubconversationService', () => {
         subconversationGroupId,
       );
 
-      spyOn(apiClient.api.conversation, 'deleteSubconversationSelf');
-      spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(true);
+      vi.spyOn(apiClient.api.conversation, 'deleteSubconversationSelf');
+      vi.spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(true);
 
       await subconversationService.leaveConferenceSubconversation(parentConversationId);
       const groupId = await subconversationService.getSubconversationGroupId(
@@ -585,7 +586,7 @@ describe('SubconversationService', () => {
       const parentConversationId = {id: 'parentConversationId', domain: 'domain'};
       const parentConversationGroupId = 'parentConversationGroupId';
 
-      spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(false);
+      vi.spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(false);
 
       const response = await subconversationService.getSubconversationEpochInfo(
         parentConversationId,
@@ -602,13 +603,13 @@ describe('SubconversationService', () => {
       const parentConversationGroupId = 'parentConversationGroupId';
       const subconversationGroupId = 'subconversationGroupId';
 
-      spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(true);
+      vi.spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(true);
 
       const mockedEpoch = 2n;
-      spyOn(mlsService, 'getEpoch').mockResolvedValueOnce(mockedEpoch);
+      vi.spyOn(mlsService, 'getEpoch').mockResolvedValueOnce(mockedEpoch);
 
       const mockedSecretKey = 'mockedSecretKey';
-      spyOn(mlsService, 'exportSecretKey').mockResolvedValueOnce(mockedSecretKey);
+      vi.spyOn(mlsService, 'exportSecretKey').mockResolvedValueOnce(mockedSecretKey);
 
       await subconversationService.saveSubconversationGroupId(
         parentConversationId,
@@ -631,7 +632,7 @@ describe('SubconversationService', () => {
         {userId: 'userId2', clientId: 'clientId2', domain: 'domain'},
       ];
 
-      spyOn(mlsService, 'getClientIds').mockImplementation(async groupId => {
+      vi.spyOn(mlsService, 'getClientIds').mockImplementation(async groupId => {
         if (groupId === parentConversationGroupId) {
           return parentConversationMemberIds;
         }
@@ -677,12 +678,12 @@ describe('SubconversationService', () => {
       );
 
       const mockedEpochInfo = {epoch: Number(mockedInitialEpoch), keyLength: 32, members: [], secretKey: ''};
-      spyOn(subconversationService, 'getSubconversationEpochInfo').mockResolvedValueOnce(mockedEpochInfo);
-      spyOn(subconversationService, 'joinConferenceSubconversation').mockResolvedValue({
+      vi.spyOn(subconversationService, 'getSubconversationEpochInfo').mockResolvedValueOnce(mockedEpochInfo);
+      vi.spyOn(subconversationService, 'joinConferenceSubconversation').mockResolvedValue({
         epoch: Number(mockedInitialEpoch),
         groupId: subconversationGroupId,
       });
-      spyOn(mlsService, 'getEpoch').mockResolvedValue(mockedInitialEpoch);
+      vi.spyOn(mlsService, 'getEpoch').mockResolvedValue(mockedInitialEpoch);
 
       const findConversationByGroupId = (groupId: string): QualifiedId | undefined => {
         if (groupId === parentConversationGroupId) {
@@ -692,7 +693,7 @@ describe('SubconversationService', () => {
         return undefined;
       };
 
-      const onEpochUpdateCallback = fn();
+      const onEpochUpdateCallback = vi.fn();
 
       const unsubscribe = await subconversationService.subscribeToEpochUpdates(
         parentConversationId,
@@ -741,7 +742,7 @@ describe('SubconversationService', () => {
         subconversationGroupId,
       );
 
-      spyOn(mlsService, 'conversationExists').mockResolvedValue(false);
+      vi.spyOn(mlsService, 'conversationExists').mockResolvedValue(false);
 
       const user = {id: 'userId', domain: 'domain'};
       const clientId = 'clientId';
@@ -764,7 +765,7 @@ describe('SubconversationService', () => {
         subconversationGroupId,
       );
 
-      spyOn(mlsService, 'conversationExists').mockResolvedValue(true);
+      vi.spyOn(mlsService, 'conversationExists').mockResolvedValue(true);
 
       const subconversationMemberIds: {
         userId: string;
@@ -775,7 +776,7 @@ describe('SubconversationService', () => {
         {userId: 'userId2', clientId: 'clientId2', domain: 'domain2'},
       ];
 
-      spyOn(mlsService, 'getClientIds').mockResolvedValueOnce(subconversationMemberIds);
+      vi.spyOn(mlsService, 'getClientIds').mockResolvedValueOnce(subconversationMemberIds);
 
       const user = {id: 'userId3', domain: 'domain3'};
       const clientId = 'clientId3';
@@ -798,7 +799,7 @@ describe('SubconversationService', () => {
         subconversationGroupId,
       );
 
-      spyOn(mlsService, 'conversationExists').mockResolvedValue(true);
+      vi.spyOn(mlsService, 'conversationExists').mockResolvedValue(true);
 
       const user = {id: 'userId3', domain: 'domain3'};
       const clientId = 'clientId3';
@@ -814,7 +815,7 @@ describe('SubconversationService', () => {
         {userId: clientToRemove.user.id, clientId: clientToRemove.clientId, domain: clientToRemove.user.domain},
       ];
 
-      spyOn(mlsService, 'getClientIds').mockResolvedValueOnce(subconversationMemberIds);
+      vi.spyOn(mlsService, 'getClientIds').mockResolvedValueOnce(subconversationMemberIds);
 
       await subconversationService.removeClientFromConferenceSubconversation(parentConversationId, clientToRemove);
 

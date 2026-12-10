@@ -27,6 +27,7 @@ import {
   flatten,
   partition,
 } from '../../../src/script/util/arrayUtil';
+import {describe, expect, it} from 'vitest';
 
 describe('ArrayUtil', () => {
   describe('chunk', () => {

@@ -27,6 +27,7 @@ import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport
 import {createCoreTestFixture} from '../../util/test/createCoreTestFixture';
 import {translateForTest} from '../../util/test/translateForTest';
 import {createMessageAddEvent} from '../../../../test/helper/eventGenerator';
+import {describe, expect, it} from 'vitest';
 
 describe('PDF preview message mapping', () => {
   it('restores independent preview encryption data through protobuf and event mapping', async () => {

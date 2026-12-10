@@ -36,7 +36,7 @@ import {MessageRepository, type OutgoingQuote} from '../../../repositories/conve
 import {Conversation} from '../../../repositories/entity/conversation';
 import {ContentMessage} from '../../../repositories/entity/message/contentMessage';
 import {EventRepository} from '../../../repositories/event/eventRepository';
-import {StorageRepository} from '../../../repositories/storage';
+import {StorageRepository} from '../../../repositories/storage/storageRepository';
 import {WebAppEvents} from '../../../webAppEvents';
 import type {DraftState} from '../common/draftState/draftState';
 import {MessageContent} from '../common/messageContent/messageContent';

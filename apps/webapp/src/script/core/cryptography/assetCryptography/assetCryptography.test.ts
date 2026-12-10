@@ -22,6 +22,7 @@ import {isBuffer} from '@sindresorhus/is';
 import {decryptAsset, encryptAsset} from './assetCryptography';
 import {crypto as browserCrypto} from './crypto.browser';
 import {crypto as nodeCrypto} from './crypto.node';
+import {describe, expect, it} from 'vitest';
 
 describe.each([
   ['browser', browserCrypto],

@@ -37,7 +37,7 @@ import {useSharedDriveUploadStatus} from './sharedDriveUploadStatusContext';
 import {SharedDriveUploadStatusPopup} from './sharedDriveUploadStatusPopup';
 
 import {useApplicationContext} from '../../../page/rootProvider';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {formatBytes} from '../../../util/util';
 
 interface SharedDriveUploadStatusPopupHostProps {

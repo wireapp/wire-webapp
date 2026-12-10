@@ -18,7 +18,7 @@
  */
 
 import {FEATURE_KEY, FeatureList} from '../../../../../apiClient/team/feature/featureList.types';
-import {supportsMLS} from '../../../../../util/util';
+import {supportsMLS} from '../../../../../browser/supportsMls';
 
 export const getMLSConfig = (config: FeatureList): FeatureList[FEATURE_KEY.MLS] | undefined => {
   if (!supportsMLS()) {

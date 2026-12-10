@@ -18,6 +18,7 @@
  */
 
 import {RestNodeSchema} from './cellsApi.schema';
+import {describe, expect, it} from 'vitest';
 
 describe('RestNodeSchema', () => {
   it('validates recursively nested activity objects', () => {

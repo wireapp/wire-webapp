@@ -33,6 +33,7 @@ import {
 } from '../../../src/script/util/stringUtil';
 
 import {lorem_ipsum} from '../../api/payloads';
+import {describe, expect, it, test} from 'vitest';
 
 describe('StringUtil', () => {
   describe('compareTransliteration', () => {

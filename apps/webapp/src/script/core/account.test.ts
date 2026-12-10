@@ -19,7 +19,7 @@
 
 import {nodePlatform} from '../apiClient/shims/node/platform';
 
-import {fn, spyOn, type Mock} from '@vitest/spy';
+import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import {AuthAPI} from '../apiClient/auth/authApi';
 import {isNullOrUndefined, isPlainObject} from '@sindresorhus/is';
 import {deleteDB} from 'idb';
@@ -46,15 +46,16 @@ import nock from 'nock';
 import {v4 as uuidv4} from 'uuid';
 
 import {APIClient} from '../apiClient/apiClient';
-import {AccentColor, ValidationUtil} from '../commons/util';
+import {AccentColorID} from '../commons/util/accentColor';
+import {isUUIDv4} from '../commons/util/validationUtil';
 import {GenericMessage, Text} from '@wireapp/protocol-messaging';
 
 import {Account, EVENTS} from './account';
 import {Maybe, result, task} from 'true-myth';
 import type {MetaClient} from './client/clientService';
 import {ConnectionState} from './connectionState/connectionState';
-import type {MLSService} from './messagingProtocols/mls';
-import {NotificationSource} from './notification';
+import type {MLSService} from './messagingProtocols/mls/mlsService/mlsService';
+import {NotificationSource} from './notification/notificationSource.types';
 import {createExecutingFireAndForgetInvokerForTest as createExecutingFireAndForgetInvokerForCoreTest} from '../commons/util/testUtils';
 import {createWebSocketServerFixture, type WebSocketServerFixture} from '../../../test/core/fixtures/webSocketServer';
 import type {EncryptedStore} from './secretStore/encryptedStore';
@@ -91,7 +92,7 @@ function createAccountForTest(apiClient: APIClient): Account {
     nbPrekeys: 100,
   });
 
-  spyOn(apiClient, 'logout').mockResolvedValue(undefined);
+  vi.spyOn(apiClient, 'logout').mockResolvedValue(undefined);
   accounts.push(account);
   accountStorageHandlesByAccount.set(account, []);
   account.on(EVENTS.SERVICES_CHANGED, () => {
@@ -128,8 +129,8 @@ async function initializeAccountServicesForTest(account: Account): Promise<void>
   });
 
   const conversationService = getAccountServiceForTest(account).conversation;
-  spyOn(conversationService, 'handleEvent').mockResolvedValue({status: 'unhandled'});
-  spyOn(conversationService, 'runDeferredEpochRecovery').mockResolvedValue(undefined);
+  vi.spyOn(conversationService, 'handleEvent').mockResolvedValue({status: 'unhandled'});
+  vi.spyOn(conversationService, 'runDeferredEpochRecovery').mockResolvedValue(undefined);
 }
 
 async function createAccount(): Promise<{account: Account; apiClient: APIClient}> {
@@ -197,7 +198,7 @@ describe('Account', () => {
       'preserves the client lookup outcome %s',
       async localClient => {
         const {account} = await createAccount();
-        spyOn(getAccountServiceForTest(account).client, 'loadClient').mockReturnValue(task.resolve(localClient));
+        vi.spyOn(getAccountServiceForTest(account).client, 'loadClient').mockReturnValue(task.resolve(localClient));
 
         await expect(account.getLocalClient()).resolves.toEqual(result.ok(localClient));
       },
@@ -206,7 +207,7 @@ describe('Account', () => {
     it('preserves a failed client lookup', async () => {
       const {account} = await createAccount();
       const lookupError = new Error('Database unavailable');
-      spyOn(getAccountServiceForTest(account).client, 'loadClient').mockReturnValue(task.reject(lookupError));
+      vi.spyOn(getAccountServiceForTest(account).client, 'loadClient').mockReturnValue(task.reject(lookupError));
 
       await expect(account.getLocalClient()).resolves.toEqual(result.err(lookupError));
     });
@@ -248,7 +249,7 @@ describe('Account', () => {
   });
 
   // Fix for node 16, crypto.subtle.decrypt has a type problem
-  const cryptoDecryptSpy = spyOn(global.crypto.subtle, 'decrypt').mockResolvedValue(new Uint8Array(32).buffer);
+  const cryptoDecryptSpy = vi.spyOn(global.crypto.subtle, 'decrypt').mockResolvedValue(new Uint8Array(32).buffer);
 
   afterAll(() => {
     cryptoDecryptSpy.mockRestore();
@@ -358,7 +359,7 @@ describe('Account', () => {
           domain: 'example.com',
           id: '024174ec-c098-4104-9424-3849804acb78',
         },
-        accent_id: AccentColor.AccentColorID.BRIGHT_ORANGE,
+        accent_id: AccentColorID.BRIGHT_ORANGE,
         picture: [],
         name: 'Example User',
         id: '024174ec-c098-4104-9424-3849804acb78',
@@ -437,7 +438,7 @@ describe('Account', () => {
         password: 'my-secret',
       });
 
-      expect(ValidationUtil.isUUIDv4(userId)).toBe(true);
+      expect(isUUIDv4(userId)).toBe(true);
       expect(clientType).toBe(ClientType.TEMPORARY);
     });
 
@@ -489,7 +490,7 @@ describe('Account', () => {
           payload: [{}] as BackendEvent[],
         };
       });
-      spyOn(dependencies.apiClient.api.notification, 'getAllNotifications').mockResolvedValue({notifications});
+      vi.spyOn(dependencies.apiClient.api.notification, 'getAllNotifications').mockResolvedValue({notifications});
     };
 
     const callWhen = (desiredState: ConnectionState, callback: () => void, count: number = Infinity) => {
@@ -524,12 +525,12 @@ describe('Account', () => {
         password: 'my-secret',
       });
       account['currentClient'] = currentClient;
-      spyOn(getAccountServiceForTest(dependencies.account).notification, 'handleNotification').mockImplementation(
+      vi.spyOn(getAccountServiceForTest(dependencies.account).notification, 'handleNotification').mockImplementation(
         notif => {
           return notif.payload as any;
         },
       );
-      spyOn(
+      vi.spyOn(
         getAccountServiceForTest(dependencies.account).notification['database'],
         'getLastNotificationId',
       ).mockResolvedValue('0');
@@ -537,9 +538,9 @@ describe('Account', () => {
       await account.useAPIVersion(MINIMUM_API_VERSION, MINIMUM_API_VERSION);
 
       const websocketServerAddress = `${getWebSocketServerForTest().url}/v${MINIMUM_API_VERSION}/events?access_token=${accessTokenData.access_token}&marker=${markerId}`;
-      spyOn(dependencies.apiClient.transport.ws, 'buildWebSocketUrl').mockReturnValue(websocketServerAddress);
-      spyOn(dependencies.apiClient.transport.http, 'sendRequest').mockResolvedValue({} as never);
-      spyOn(dependencies.account, 'getNotificationEventTime').mockReturnValue('2025-10-01T00:00:00Z');
+      vi.spyOn(dependencies.apiClient.transport.ws, 'buildWebSocketUrl').mockReturnValue(websocketServerAddress);
+      vi.spyOn(dependencies.apiClient.transport.http, 'sendRequest').mockResolvedValue({} as never);
+      vi.spyOn(dependencies.account, 'getNotificationEventTime').mockReturnValue('2025-10-01T00:00:00Z');
     }
 
     afterEach(async () => {
@@ -556,16 +557,16 @@ describe('Account', () => {
       it('delivers notifications when the previous disconnect callback is called again during setup', async () => {
         const {account, apiClient} = dependencies;
         const websocket = apiClient.transport.ws;
-        const connect = spyOn(apiClient, 'connect').mockReturnValue(websocket);
+        const connect = vi.spyOn(apiClient, 'connect').mockReturnValue(websocket);
         const clientService = getAccountServiceForTest(account).client;
-        const updateCapabilities = spyOn(clientService, 'putClientCapabilities').mockResolvedValue(undefined);
+        const updateCapabilities = vi.spyOn(clientService, 'putClientCapabilities').mockResolvedValue(undefined);
         const disconnectPrevious = await account.listen({useLegacy: true});
         disconnectPrevious();
 
         const pendingCapabilities = Promise.withResolvers<void>();
         updateCapabilities.mockReturnValueOnce(pendingCapabilities.promise);
         const live = Promise.withResolvers<void>();
-        const delivered = fn();
+        const delivered = vi.fn();
         const pendingConnection = account.listen({
           useLegacy: true,
           onConnectionStateChanged: callWhen(ConnectionState.LIVE, live.resolve),
@@ -607,10 +608,10 @@ describe('Account', () => {
         const websocket = apiClient.transport.ws;
         const messageListenerCountBeforeFailures = websocket.listenerCount(WebSocketClient.TOPIC.ON_MESSAGE);
         const stateListenerCountBeforeFailures = websocket.listenerCount(WebSocketClient.TOPIC.ON_STATE_CHANGE);
-        spyOn(apiClient, 'connect').mockReturnValue(websocket);
-        const updateCapabilities = spyOn(getAccountServiceForTest(account).client, 'putClientCapabilities');
-        const failedAttemptStates = fn();
-        const successfulAttemptStates = fn();
+        vi.spyOn(apiClient, 'connect').mockReturnValue(websocket);
+        const updateCapabilities = vi.spyOn(getAccountServiceForTest(account).client, 'putClientCapabilities');
+        const failedAttemptStates = vi.fn();
+        const successfulAttemptStates = vi.fn();
         const networkError = new Error('Network Error');
 
         for (let failure = 0; failure < 17; failure += 1) {
@@ -636,20 +637,20 @@ describe('Account', () => {
       it('lets a new cycle start while an offline cycle still awaits capabilities', async () => {
         const {account, apiClient} = dependencies;
         const websocket = apiClient.transport.ws;
-        const connect = spyOn(apiClient, 'connect').mockReturnValue(websocket);
+        const connect = vi.spyOn(apiClient, 'connect').mockReturnValue(websocket);
         const pendingCapabilities = Promise.withResolvers<void>();
-        spyOn(getAccountServiceForTest(account).client, 'putClientCapabilities')
+        vi.spyOn(getAccountServiceForTest(account).client, 'putClientCapabilities')
           .mockReturnValueOnce(pendingCapabilities.promise)
           .mockResolvedValue(undefined);
         const offlineCycle = new AbortController();
-        const offlineStates = fn();
+        const offlineStates = vi.fn();
         const pendingConnection = account.listen({
           useLegacy: true,
           onConnectionStateChanged: offlineStates,
           connectionCycle: {signal: offlineCycle.signal, connectCycleId: 1},
         });
         offlineCycle.abort('offline');
-        const activeStates = fn();
+        const activeStates = vi.fn();
         const disconnect = await account.listen({useLegacy: true, onConnectionStateChanged: activeStates});
 
         pendingCapabilities.resolve();
@@ -666,10 +667,10 @@ describe('Account', () => {
       it('delivers each legacy catch-up before buffered frames across consecutive socket opens', async () => {
         const {account, apiClient} = dependencies;
         const websocket = apiClient.transport.ws;
-        const connect = spyOn(apiClient, 'connect').mockReturnValue(websocket);
+        const connect = vi.spyOn(apiClient, 'connect').mockReturnValue(websocket);
         const accountServices = getAccountServiceForTest(account);
-        const readStream = spyOn(accountServices.notification, 'legacyProcessNotificationStream');
-        const onEvent = fn();
+        const readStream = vi.spyOn(accountServices.notification, 'legacyProcessNotificationStream');
+        const onEvent = vi.fn();
         let live = Promise.withResolvers<void>();
         const disconnect = await account.listen({
           useLegacy: true,
@@ -725,7 +726,7 @@ describe('Account', () => {
           websocket.emit(WebSocketClient.TOPIC.ON_STATE_CHANGE, WEBSOCKET_STATE.CLOSED);
         }
 
-        const globalRetryListener = fn();
+        const globalRetryListener = vi.fn();
         websocket.on(WebSocketClient.TOPIC.ON_LONG_RUNNING_RETRY, globalRetryListener);
         await account.logout();
         disconnect();
@@ -738,12 +739,12 @@ describe('Account', () => {
       it('ignores late catch-up results after the socket opens again', async () => {
         const {account, apiClient} = dependencies;
         const websocket = apiClient.transport.ws;
-        const unlock = spyOn(websocket, 'unlock');
-        const connect = spyOn(apiClient, 'connect').mockReturnValue(websocket);
+        const unlock = vi.spyOn(websocket, 'unlock');
+        const connect = vi.spyOn(apiClient, 'connect').mockReturnValue(websocket);
         const pendingCatchUp = Promise.withResolvers<{total: number; success: number; error: number}>();
         const live = Promise.withResolvers<void>();
-        const onLive = fn(live.resolve);
-        spyOn(getAccountServiceForTest(account).notification, 'legacyProcessNotificationStream')
+        const onLive = vi.fn(live.resolve);
+        vi.spyOn(getAccountServiceForTest(account).notification, 'legacyProcessNotificationStream')
           .mockReturnValueOnce(pendingCatchUp.promise)
           .mockResolvedValue({total: 0, success: 0, error: 0});
         const disconnect = await account.listen({
@@ -782,11 +783,11 @@ describe('Account', () => {
       it('delivers and acknowledges consumable notifications in order before going LIVE', async () => {
         const {account, apiClient} = dependencies;
         const websocket = apiClient.transport.ws;
-        const connect = spyOn(apiClient, 'connect').mockReturnValue(websocket);
-        spyOn(account, 'getClientCapabilities').mockReturnValue([ClientCapability.CONSUMABLE_NOTIFICATIONS]);
-        const delivered = fn();
-        const acknowledgeEvent = spyOn(websocket, 'acknowledgeNotification');
-        const acknowledgeMarker = spyOn(websocket, 'acknowledgeConsumableNotificationSynchronization');
+        const connect = vi.spyOn(apiClient, 'connect').mockReturnValue(websocket);
+        vi.spyOn(account, 'getClientCapabilities').mockReturnValue([ClientCapability.CONSUMABLE_NOTIFICATIONS]);
+        const delivered = vi.fn();
+        const acknowledgeEvent = vi.spyOn(websocket, 'acknowledgeNotification');
+        const acknowledgeMarker = vi.spyOn(websocket, 'acknowledgeConsumableNotificationSynchronization');
         const marker = apiClient.transport.http.accessTokenStore.getNextMarkerToken();
         const live = Promise.withResolvers<void>();
         const disconnect = await account.listen({
@@ -834,12 +835,12 @@ describe('Account', () => {
       it('does not acknowledge an in-flight consumable delivery on a replacement socket', async () => {
         const {account, apiClient} = dependencies;
         const websocket = apiClient.transport.ws;
-        const connect = spyOn(apiClient, 'connect').mockReturnValue(websocket);
-        spyOn(account, 'getClientCapabilities').mockReturnValue([ClientCapability.CONSUMABLE_NOTIFICATIONS]);
-        const acknowledge = spyOn(websocket, 'acknowledgeNotification');
+        const connect = vi.spyOn(apiClient, 'connect').mockReturnValue(websocket);
+        vi.spyOn(account, 'getClientCapabilities').mockReturnValue([ClientCapability.CONSUMABLE_NOTIFICATIONS]);
+        const acknowledge = vi.spyOn(websocket, 'acknowledgeNotification');
         const deliveryStarted = Promise.withResolvers<void>();
         const finishDelivery = Promise.withResolvers<void>();
-        const onEvent = fn().mockImplementationOnce(async () => {
+        const onEvent = vi.fn().mockImplementationOnce(async () => {
           deliveryStarted.resolve();
           await finishDelivery.promise;
         });
@@ -888,16 +889,16 @@ describe('Account', () => {
       it('replays the final legacy catch-up if the consumable socket closes before opening', async () => {
         const {account, apiClient} = dependencies;
         const websocket = apiClient.transport.ws;
-        const connect = spyOn(apiClient, 'connect').mockReturnValue(websocket);
-        spyOn(account, 'getClientCapabilities').mockReturnValue([]);
-        const delivered = fn();
+        const connect = vi.spyOn(apiClient, 'connect').mockReturnValue(websocket);
+        vi.spyOn(account, 'getClientCapabilities').mockReturnValue([]);
+        const delivered = vi.fn();
         const live = Promise.withResolvers<void>();
         const streamEvent: BackendEvent = {
           type: USER_EVENT.DELETE,
           id: 'example-user',
           qualified_id: {id: 'example-user', domain: 'example.com'},
         };
-        spyOn(getAccountServiceForTest(account).notification, 'legacyProcessNotificationStream').mockImplementation(
+        vi.spyOn(getAccountServiceForTest(account).notification, 'legacyProcessNotificationStream').mockImplementation(
           async handleNotification => {
             await handleNotification({id: uuidv4(), payload: [streamEvent]}, NotificationSource.NOTIFICATION_STREAM, {
               done: 1,
@@ -932,14 +933,14 @@ describe('Account', () => {
       });
 
       it('connects to websocket after the notification stream has been processed', async () => {
-        spyOn(dependencies.account, 'getClientCapabilities').mockReturnValue([
+        vi.spyOn(dependencies.account, 'getClientCapabilities').mockReturnValue([
           ClientCapability.LEGAL_HOLD_IMPLICIT_CONSENT,
         ]);
 
         return new Promise<void>(async resolve => {
           const nbNotifications = 10;
-          const onNotificationStreamProgress = fn();
-          const onEvent = fn();
+          const onNotificationStreamProgress = vi.fn();
+          const onEvent = vi.fn();
           mockNotifications(nbNotifications);
           await dependencies.account.listen({
             useLegacy: false,
@@ -950,7 +951,7 @@ describe('Account', () => {
               expect(onEvent).not.toHaveBeenCalledWith(expect.any(Object), NotificationSource.WEBSOCKET);
               onEvent.mockReset();
               await getWebSocketServerForTest().connected;
-              spyOn(
+              vi.spyOn(
                 getAccountServiceForTest(dependencies.account).notification as any,
                 'handleNotification',
               ).mockReturnValue([{event: {testData: 1}}]);
@@ -981,7 +982,7 @@ describe('Account', () => {
         await new Promise<void>(async resolve => {
           mockNotifications(10);
 
-          const onConnectionStateChanged = fn().mockImplementation((state: ConnectionState) => {
+          const onConnectionStateChanged = vi.fn().mockImplementation((state: ConnectionState) => {
             switch (state) {
               case ConnectionState.LIVE:
                 break;
@@ -1019,7 +1020,7 @@ describe('Account', () => {
         await new Promise<void>(async resolve => {
           mockNotifications(10);
 
-          const onConnectionStateChanged = fn().mockImplementation((state: ConnectionState) => {
+          const onConnectionStateChanged = vi.fn().mockImplementation((state: ConnectionState) => {
             switch (state) {
               case ConnectionState.LIVE:
                 break;
@@ -1049,8 +1050,8 @@ describe('Account', () => {
       it('processes notification stream upon connection', async () => {
         return new Promise<void>(async resolve => {
           const nbNotifications = 10;
-          const onNotificationStreamProgress = fn();
-          const onEvent = fn();
+          const onNotificationStreamProgress = vi.fn();
+          const onEvent = vi.fn();
           mockNotifications(nbNotifications);
           await dependencies.account.listen({
             useLegacy: false,
@@ -1067,17 +1068,17 @@ describe('Account', () => {
       });
 
       it('does stop processing messages if websocket connection is aborted', async () => {
-        spyOn(dependencies.account, 'getClientCapabilities').mockReturnValue([
+        vi.spyOn(dependencies.account, 'getClientCapabilities').mockReturnValue([
           ClientCapability.LEGAL_HOLD_IMPLICIT_CONSENT,
           ClientCapability.CONSUMABLE_NOTIFICATIONS,
         ]);
         const nbNotifications = 10;
-        const onNotificationStreamProgress = fn();
+        const onNotificationStreamProgress = vi.fn();
         const allNotificationsReceived = Promise.withResolvers<void>();
         const connectionConnecting = Promise.withResolvers<void>();
         const connectionClosed = Promise.withResolvers<void>();
         const secondNotificationCompleted = Promise.withResolvers<void>();
-        const receivedWebSocketNotifications = fn();
+        const receivedWebSocketNotifications = vi.fn();
         dependencies.apiClient.transport.ws.on(WebSocketClient.TOPIC.ON_MESSAGE, receivedWebSocketNotifications);
         receivedWebSocketNotifications.mockImplementation(() => {
           if (receivedWebSocketNotifications.mock.calls.length === nbNotifications) {
@@ -1085,7 +1086,8 @@ describe('Account', () => {
           }
         });
 
-        const onEvent = fn()
+        const onEvent = vi
+          .fn()
           .mockReturnValueOnce(undefined)
           .mockImplementationOnce(async () => {
             await allNotificationsReceived.promise;
@@ -1138,12 +1140,12 @@ describe('Account', () => {
 
       it('emits CLOSED without unlocking websocket when legacy notification catch-up fails after websocket open', async () => {
         const catchUpError = new Error('Legacy catch-up failed');
-        spyOn(
+        vi.spyOn(
           getAccountServiceForTest(dependencies.account).notification,
           'legacyProcessNotificationStream',
         ).mockRejectedValue(catchUpError);
-        const unlock = spyOn(dependencies.apiClient.transport.ws, 'unlock');
-        const onConnectionStateChanged = fn<(connectionState: ConnectionState) => void>();
+        const unlock = vi.spyOn(dependencies.apiClient.transport.ws, 'unlock');
+        const onConnectionStateChanged = vi.fn<(connectionState: ConnectionState) => void>();
 
         const disconnect = await dependencies.account.listen({
           useLegacy: true,
@@ -1180,10 +1182,10 @@ describe('Account', () => {
         const {account, apiClient} = dependencies;
         const websocket = apiClient.transport.ws;
         mockNotifications(0);
-        spyOn(account, 'getClientCapabilities').mockReturnValue([ClientCapability.CONSUMABLE_NOTIFICATIONS]);
+        vi.spyOn(account, 'getClientCapabilities').mockReturnValue([ClientCapability.CONSUMABLE_NOTIFICATIONS]);
         const live = Promise.withResolvers<void>();
         const received = Promise.withResolvers<void>();
-        const onEvent = fn(async () => {
+        const onEvent = vi.fn(async () => {
           received.resolve();
         });
         const disconnect = await account.listen({
@@ -1229,7 +1231,7 @@ describe('Account', () => {
     const buildMlsServiceStub = (): MlsServiceStub => {
       return {
         isEnabled: true,
-        initialisePendingProposalsTasks: fn<() => Promise<void>>().mockResolvedValue(undefined),
+        initialisePendingProposalsTasks: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
       };
     };
 
@@ -1245,17 +1247,17 @@ describe('Account', () => {
       account.service.mls = mlsService as unknown as MLSService;
 
       // Drain the legacy notification stream synchronously with no notifications.
-      spyOn(account.service.notification, 'legacyProcessNotificationStream').mockResolvedValue({
+      vi.spyOn(account.service.notification, 'legacyProcessNotificationStream').mockResolvedValue({
         total: 0,
         error: 0,
         success: 0,
       });
 
       // Avoid touching the websocket transport during the test.
-      spyOn(apiClient.transport.ws, 'lock').mockImplementation(() => {
+      vi.spyOn(apiClient.transport.ws, 'lock').mockImplementation(() => {
         return undefined;
       });
-      spyOn(apiClient.transport.ws, 'unlock').mockImplementation(() => {
+      vi.spyOn(apiClient.transport.ws, 'unlock').mockImplementation(() => {
         return undefined;
       });
 
@@ -1277,11 +1279,11 @@ describe('Account', () => {
       const mlsService = buildMlsServiceStub();
       const {account} = await setup(mlsService);
 
-      const onConnectionStateChanged = fn<(connectionState: ConnectionState) => void>();
+      const onConnectionStateChanged = vi.fn<(connectionState: ConnectionState) => void>();
 
       const processStream = account['createLegacyNotificationStreamProcessor']({
-        handleLegacyNotification: fn().mockResolvedValue(undefined),
-        handleMissedNotifications: fn().mockResolvedValue(undefined),
+        handleLegacyNotification: vi.fn().mockResolvedValue(undefined),
+        handleMissedNotifications: vi.fn().mockResolvedValue(undefined),
         onConnectionStateChanged,
       });
 
@@ -1305,7 +1307,7 @@ describe('Account', () => {
       const mlsService = buildMlsServiceStub();
       const {account} = await setup(mlsService);
 
-      const onConnectionStateChanged = fn<(connectionState: ConnectionState) => void>();
+      const onConnectionStateChanged = vi.fn<(connectionState: ConnectionState) => void>();
       const liveTransitionCount = (): number => {
         return onConnectionStateChanged.mock.calls.filter(([state]) => {
           return state === ConnectionState.LIVE;
@@ -1313,8 +1315,8 @@ describe('Account', () => {
       };
 
       const processStream = account['createLegacyNotificationStreamProcessor']({
-        handleLegacyNotification: fn().mockResolvedValue(undefined),
-        handleMissedNotifications: fn().mockResolvedValue(undefined),
+        handleLegacyNotification: vi.fn().mockResolvedValue(undefined),
+        handleMissedNotifications: vi.fn().mockResolvedValue(undefined),
         onConnectionStateChanged,
       });
 
@@ -1335,11 +1337,11 @@ describe('Account', () => {
       const mlsService: MlsServiceStub = {...buildMlsServiceStub(), isEnabled: false};
       const {account} = await setup(mlsService);
 
-      const onConnectionStateChanged = fn<(connectionState: ConnectionState) => void>();
+      const onConnectionStateChanged = vi.fn<(connectionState: ConnectionState) => void>();
 
       const processStream = account['createLegacyNotificationStreamProcessor']({
-        handleLegacyNotification: fn().mockResolvedValue(undefined),
-        handleMissedNotifications: fn().mockResolvedValue(undefined),
+        handleLegacyNotification: vi.fn().mockResolvedValue(undefined),
+        handleMissedNotifications: vi.fn().mockResolvedValue(undefined),
         onConnectionStateChanged,
       });
 

@@ -20,6 +20,7 @@
 import {renderHook, act} from '@testing-library/react';
 
 import {useFileHistoryModal} from './useFileHistoryModal';
+import {describe, expect, it} from 'vitest';
 
 describe('useFileHistoryModal', () => {
   it('should initialize with closed state', () => {

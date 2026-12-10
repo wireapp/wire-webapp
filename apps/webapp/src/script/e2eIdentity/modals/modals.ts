@@ -21,15 +21,14 @@ import {isUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 
 import {PrimaryModal} from '../../components/modals/primaryModal';
-import {
-  ModalOptions,
+import type {
   PrimaryModalTranslatedComponent,
   PrimaryModalTranslatedTranslation,
   PrimaryModalTranslatedValue,
-  PrimaryModalType,
-} from '../../components/modals/primaryModal/primaryModalTypes';
+} from '../../components/modals/primaryModal/primaryModalTranslatedMessage';
+import {ModalOptions, PrimaryModalType} from '../../components/modals/primaryModal/primaryModalTypes';
 import {Config} from '../../config';
-import type {Translate, TranslationKey} from '../../util/localizerUtil';
+import type {Translate, TranslationKey} from '../../util/localizerUtil/translationTypes';
 import {WebAppEvents} from '../../webAppEvents';
 
 const hideSecondaryBtn = {hideSecondary: true};

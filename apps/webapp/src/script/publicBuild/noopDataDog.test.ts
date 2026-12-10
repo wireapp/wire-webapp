@@ -20,6 +20,7 @@
 import {initializeDataDog, isDataDogEnabled} from './noopDataDog';
 import {datadogLogs} from './noopDataDogBrowserLogs';
 import {datadogRum} from './noopDataDogBrowserRum';
+import {describe, expect, it} from 'vitest';
 
 describe('public build DataDog no-ops', (): void => {
   it('keeps DataDog disabled', (): void => {

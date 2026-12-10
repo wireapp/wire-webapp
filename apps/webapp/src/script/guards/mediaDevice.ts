@@ -17,7 +17,7 @@
  *
  */
 
-import {ElectronDesktopCapturerSource} from '../repositories/media/mediaDevicesHandler';
+import type {ElectronDesktopCapturerSource} from '../repositories/media/desktopCapturerSource';
 
 export const isMediaDevice = (
   device: MediaDeviceInfo | ElectronDesktopCapturerSource | undefined,

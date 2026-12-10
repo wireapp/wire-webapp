@@ -22,9 +22,10 @@ import {type FunctionComponent} from 'react';
 
 import {CSSObject} from '@emotion/react';
 
-import {Theme} from '../../identity';
 import {COLOR_V2} from '../../identity/colorsV2/colorsV2';
-import {filterProps, media, QueryKeys} from '../../utils';
+import type {Theme} from '../../identity/theme/theme';
+import {media, QueryKeys} from '../../utils/mediaQueries';
+import {filterProps} from '../../utils/util';
 
 export interface MenuOpenButtonProps<T = HTMLDivElement> extends React.HTMLProps<T> {
   open?: boolean;

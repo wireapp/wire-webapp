@@ -17,6 +17,8 @@
  *
  */
 
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {Runtime} from '../../../src/script/commons/util/runtime';
 
 import {Shortcut} from '../../../src/script/ui/shortcut';
@@ -28,18 +30,18 @@ describe('Shortcut', () => {
   describe('getShortcut', () => {
     describe('webapp', () => {
       beforeEach(() => {
-        spyOn(Runtime, 'isDesktopApp').and.returnValue(false);
+        vi.spyOn(Runtime, 'isDesktopApp').mockReturnValue(false);
       });
 
       it('can get shortcut for mac', () => {
-        spyOn(Runtime, 'isMacOS').and.returnValue(true);
+        vi.spyOn(Runtime, 'isMacOS').mockReturnValue(true);
         const mac_shortcut = Shortcut.getShortcut(ShortcutType.ADD_PEOPLE);
 
         expect(mac_shortcut).toBe(map[ShortcutType.ADD_PEOPLE].shortcut.webapp.macos);
       });
 
       it('can get shortcut for pc', () => {
-        spyOn(Runtime, 'isMacOS').and.returnValue(false);
+        vi.spyOn(Runtime, 'isMacOS').mockReturnValue(false);
         const pc_shortcut = Shortcut.getShortcut(ShortcutType.ADD_PEOPLE);
 
         expect(pc_shortcut).toBe(map[ShortcutType.ADD_PEOPLE].shortcut.webapp.pc);
@@ -48,18 +50,18 @@ describe('Shortcut', () => {
 
     describe('electron', () => {
       beforeEach(() => {
-        spyOn(Runtime, 'isDesktopApp').and.returnValue(true);
+        vi.spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
       });
 
       it('can get shortcut for electron mac', () => {
-        spyOn(Runtime, 'isMacOS').and.returnValue(true);
+        vi.spyOn(Runtime, 'isMacOS').mockReturnValue(true);
         const mac_shortcut = Shortcut.getShortcut(ShortcutType.ADD_PEOPLE);
 
         expect(mac_shortcut).toBe(map[ShortcutType.ADD_PEOPLE].shortcut.electron.macos);
       });
 
       it('can get shortcut for electron pc', () => {
-        spyOn(Runtime, 'isMacOS').and.returnValue(false);
+        vi.spyOn(Runtime, 'isMacOS').mockReturnValue(false);
         const pc_shortcut = Shortcut.getShortcut(ShortcutType.ADD_PEOPLE);
 
         expect(pc_shortcut).toBe(map[ShortcutType.ADD_PEOPLE].shortcut.electron.pc);
@@ -70,18 +72,18 @@ describe('Shortcut', () => {
   describe('getShortcutTooltip', () => {
     describe('webapp', () => {
       beforeEach(() => {
-        spyOn(Runtime, 'isDesktopApp').and.returnValue(false);
+        vi.spyOn(Runtime, 'isDesktopApp').mockReturnValue(false);
       });
 
       it('can create a beautified tooltip for webapp mac', () => {
-        spyOn(Runtime, 'isMacOS').and.returnValue(true);
+        vi.spyOn(Runtime, 'isMacOS').mockReturnValue(true);
         const mac_shortcut = Shortcut.getShortcutTooltip(ShortcutType.ADD_PEOPLE);
 
         expect(mac_shortcut).toBe('⌘⇧K');
       });
 
       it('can create a beautified tooltip for webapp pc', () => {
-        spyOn(Runtime, 'isMacOS').and.returnValue(false);
+        vi.spyOn(Runtime, 'isMacOS').mockReturnValue(false);
         const pc_shortcut = Shortcut.getShortcutTooltip(ShortcutType.ADD_PEOPLE);
 
         expect(pc_shortcut).toBe('Ctrl + Shift + K');
@@ -90,18 +92,18 @@ describe('Shortcut', () => {
 
     describe('electron', () => {
       beforeEach(() => {
-        spyOn(Runtime, 'isDesktopApp').and.returnValue(true);
+        vi.spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
       });
 
       it('can create a beautified tooltip for webapp mac', () => {
-        spyOn(Runtime, 'isMacOS').and.returnValue(true);
+        vi.spyOn(Runtime, 'isMacOS').mockReturnValue(true);
         const mac_shortcut = Shortcut.getShortcutTooltip(ShortcutType.ADD_PEOPLE);
 
         expect(mac_shortcut).toBe('⌘⇧K');
       });
 
       it('can create a beautified tooltip for webapp pc', () => {
-        spyOn(Runtime, 'isMacOS').and.returnValue(false);
+        vi.spyOn(Runtime, 'isMacOS').mockReturnValue(false);
         const pc_shortcut = Shortcut.getShortcutTooltip(ShortcutType.ADD_PEOPLE);
 
         expect(pc_shortcut).toBe('Ctrl + Shift + K');

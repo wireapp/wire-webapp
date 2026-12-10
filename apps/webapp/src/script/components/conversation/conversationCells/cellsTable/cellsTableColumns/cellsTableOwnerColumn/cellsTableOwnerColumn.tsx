@@ -24,9 +24,9 @@ import {isNull} from '@sindresorhus/is';
 
 import {avatarWrapperStyles, textStyles, wrapperStyles} from './cellsTableOwnerColumn.styles';
 
-import {User} from '../../../../../../repositories/entity/user';
-import {Avatar, AVATAR_SIZE} from '../../../../../avatar';
-import {showUserModal} from '../../../../../modals/userModal';
+import {User} from '../../../../../../repositories/entity/user/user';
+import {Avatar, AVATAR_SIZE} from '../../../../../avatar/avatar';
+import {showUserModal} from '../../../../../modals/userModal/userModal.state';
 
 interface CellsTableOwnerColumnProps {
   fireAndForgetInvoker: FireAndForgetInvoker;

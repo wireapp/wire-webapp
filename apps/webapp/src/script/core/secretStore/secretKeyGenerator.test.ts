@@ -19,6 +19,7 @@
 
 import {EncryptedStore, createCustomEncryptedStore, createEncryptedStore} from './encryptedStore';
 import {generateSecretKey} from './secretKeyGenerator';
+import {afterEach, describe, expect, it} from 'vitest';
 
 const customCrypto = {
   encrypt: async (value: Uint8Array) => {

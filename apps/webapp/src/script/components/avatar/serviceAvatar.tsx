@@ -22,6 +22,7 @@ import React from 'react';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import ko from 'knockout';
 
+import {AVATAR_SIZE} from './avatar';
 import {AvatarBackground} from './avatarBackground';
 import {AvatarBorder} from './avatarBorder';
 import {AvatarImage} from './avatarImage';
@@ -30,8 +31,6 @@ import {AvatarWrapper} from './avatarWrapper';
 import {ServiceEntity} from '../../repositories/integration/serviceEntity';
 import {CSS_FILL_PARENT} from '../../util/cssMixin';
 import * as Icon from '../icon';
-
-import {AVATAR_SIZE} from '.';
 
 interface ServiceAvatarProps extends React.HTMLProps<HTMLDivElement> {
   avatarSize: AVATAR_SIZE;

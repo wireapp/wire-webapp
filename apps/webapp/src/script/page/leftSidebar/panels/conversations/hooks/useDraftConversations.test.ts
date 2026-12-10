@@ -20,76 +20,69 @@
 import {act, renderHook, waitFor} from '@testing-library/react';
 import {amplify} from 'amplify';
 
-import {StorageKey} from '../../../../../repositories/storage';
-import {generateConversation} from '../../../../../../../test/helper/conversationGenerator';
+import {DRAFT_STATE_CHANGED_EVENT} from '../../../../../components/inputBar/common/draftState/draftState';
+import type {Conversation} from '../../../../../repositories/entity/conversation';
+import {StorageKey} from '../../../../../repositories/storage/storageKey';
 
 import {useDraftConversations} from './useDraftConversations';
-
-jest.mock('amplify');
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 
 describe('useDraftConversations', () => {
-  beforeEach(() => {
-    jest.useFakeTimers();
-    Storage.prototype.getItem = jest.fn();
-    (amplify.subscribe as jest.Mock).mockImplementation(() => {
-      return undefined;
-    });
-    (amplify.unsubscribe as jest.Mock).mockImplementation(() => {
-      return undefined;
-    });
-  });
+  const draftConversation = {id: 'draft-conversation'} as Conversation;
+  const otherConversation = {id: 'other-conversation'} as Conversation;
+  const draftKey = `__amplify__${StorageKey.CONVERSATION.INPUT}|${draftConversation.id}`;
+  let originalDraft: string | null;
 
   afterEach(() => {
-    jest.runOnlyPendingTimers();
-    jest.useRealTimers();
-    jest.clearAllMocks();
+    if (originalDraft === null) {
+      localStorage.removeItem(draftKey);
+
+      return;
+    }
+
+    localStorage.setItem(draftKey, originalDraft);
+  });
+
+  beforeEach(() => {
+    originalDraft = localStorage.getItem(draftKey);
+    localStorage.removeItem(draftKey);
   });
 
   it('returns conversations with drafts on initial check', async () => {
-    const draftConversation = generateConversation({name: 'Draft'});
-    const otherConversation = generateConversation({name: 'Other'});
-    const draftKey = `__amplify__${StorageKey.CONVERSATION.INPUT}|${draftConversation.id}`;
     const draftData = JSON.stringify({data: {plainMessage: 'Hello'}});
+    localStorage.setItem(draftKey, draftData);
 
-    (localStorage.getItem as jest.Mock).mockImplementation(key => {
-      return key === draftKey ? draftData : null;
-    });
-
-    const {result} = renderHook(() => {
+    const {result, unmount} = renderHook(() => {
       return useDraftConversations([draftConversation, otherConversation]);
     });
 
-    await waitFor(() => {
-      return expect(result.current).toEqual([draftConversation]);
-    });
+    try {
+      await waitFor(() => {
+        expect(result.current).toEqual([draftConversation]);
+      });
+    } finally {
+      unmount();
+    }
   });
 
   it('updates when a draft change event is published', async () => {
-    const draftConversation = generateConversation({name: 'Draft'});
-    const draftKey = `__amplify__${StorageKey.CONVERSATION.INPUT}|${draftConversation.id}`;
-
-    (localStorage.getItem as jest.Mock).mockImplementation(() => {
-      return null;
-    });
-
-    const {result} = renderHook(() => {
+    const {result, unmount} = renderHook(() => {
       return useDraftConversations([draftConversation]);
     });
 
-    const subscribeCall = (amplify.subscribe as jest.Mock).mock.calls[0];
-    const handleDraftChange = subscribeCall[1];
-
-    (localStorage.getItem as jest.Mock).mockImplementation(key => {
-      return key === draftKey ? JSON.stringify({data: {plainMessage: 'Later'}}) : null;
-    });
-
-    act(() => {
-      handleDraftChange();
-      jest.advanceTimersByTime(250);
-    });
-
-    await waitFor(() => {
-      return expect(result.current).toEqual([draftConversation]);
-    });
+    try {
+      await waitFor(() => {
+        expect(result.current).toEqual([]);
+      });
+      localStorage.setItem(draftKey, JSON.stringify({data: {plainMessage: 'Later'}}));
+      act(() => {
+        amplify.publish(DRAFT_STATE_CHANGED_EVENT, draftConversation.id);
+      });
+      await waitFor(() => {
+        expect(result.current).toEqual([draftConversation]);
+      });
+    } finally {
+      unmount();
+    }
   });
 });

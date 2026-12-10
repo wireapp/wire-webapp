@@ -20,29 +20,34 @@
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import axios, {AxiosError, AxiosHeaders, AxiosInstance, AxiosRequestConfig, AxiosResponse} from 'axios';
 import axiosRetry, {isNetworkOrIdempotentRequestError, exponentialDelay} from 'axios-retry';
+import {StatusCodes as StatusCode} from 'http-status-codes';
 import {gzip} from 'pako';
 import {Maybe} from 'true-myth';
 
 import {EventEmitter} from 'events';
 
 import {createAbortableWait} from './abortableWait';
+import {BackendError} from './backendError';
+import {mapBackendError} from './backendErrorMapper';
+import {ConnectionState} from './connectionState';
+import {ContentType} from './contentType';
 import {createIncrementalRetryBackoffPolicy, IncrementalRetryBackoffState} from './incrementalRetryBackoff';
 import {createIncrementalRetryBackoffRunner} from './incrementalRetryBackoffRunner';
 import {PriorityQueue} from './priorityQueue/priorityQueue';
 
-import {TimeUtil} from '../../commons/util';
-import {getLogger, type Logger} from '../../logger/getLogger';
+import {TimeInMillis} from '../../commons/util/timeUtil';
+import {getLogger} from '../../logger/getLogger';
+import type {Logger} from '../../logger/logger';
+import type {AccessTokenData} from '../auth/accessTokenData';
+import {AccessTokenStore} from '../auth/accessTokenStore';
+import {AuthAPI} from '../auth/authApi';
 import {
-  AccessTokenData,
-  AccessTokenStore,
-  AuthAPI,
   InvalidTokenError,
   MissingCookieAndTokenError,
   MissingCookieError,
   TokenExpiredError,
-} from '../auth/';
+} from '../auth/authenticationError';
 import {Config} from '../config';
-import {BackendError, ConnectionState, ContentType, StatusCode, mapBackendError} from '../http/';
 import type {CookiePlatform} from '../platform';
 
 const unauthorizedStatusCode = 401;
@@ -85,7 +90,7 @@ export interface HttpClient {
 }
 
 const FILE_SIZE_100_MB = 104857600;
-const longRunningRetryThresholdInMilliseconds = TimeUtil.TimeInMillis.MINUTE;
+const longRunningRetryThresholdInMilliseconds = TimeInMillis.MINUTE;
 
 export class HttpClient extends EventEmitter {
   public readonly client: AxiosInstance;
@@ -161,7 +166,7 @@ export class HttpClient extends EventEmitter {
     this.requestQueue = new PriorityQueue({
       fireAndForgetInvoker: httpClientConfiguration.fireAndForgetInvoker,
       maxRetries: 0,
-      retryDelay: TimeUtil.TimeInMillis.SECOND,
+      retryDelay: TimeInMillis.SECOND,
     });
   }
 

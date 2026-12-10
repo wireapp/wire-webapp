@@ -17,9 +17,12 @@
  *
  */
 
-import {applyEncryptionMiddleware, NON_INDEXED_FIELDS} from 'dexie-encrypted';
+import {NON_INDEXED_FIELDS} from 'dexie-encrypted';
+import {decryptWithNacl, encryptWithNacl} from 'dexie-encrypted/dist/encryptionMethods.js';
+import {installHooks} from 'dexie-encrypted/dist/installHooks.js';
 import {Dexie, Table} from 'dexie';
-import {v4 as uuidv4} from 'uuid';
+import {IDBFactory, IDBKeyRange} from 'fake-indexeddb';
+import {describe, expect, it} from 'vitest';
 
 type EncryptedEvent = {
   readonly id?: number;
@@ -32,17 +35,24 @@ type EncryptedEventDatabase = Dexie & {
 
 describe('dexie-encrypted cursor patch', () => {
   it('decrypts records returned through Dexie cursor iteration', async () => {
-    const databaseName = `dexie-encrypted-cursor-${uuidv4()}`;
-    const database = new Dexie(databaseName) as EncryptedEventDatabase;
+    const databaseName = 'dexie-encrypted-cursor-test';
+    const indexedDBFactory = new IDBFactory();
+    const database = new Dexie(databaseName, {indexedDB: indexedDBFactory, IDBKeyRange}) as EncryptedEventDatabase;
     const encryptionKey = new Uint8Array(32).fill(7);
     const encryptionConfig = {events: NON_INDEXED_FIELDS};
 
-    applyEncryptionMiddleware(database, encryptionKey, encryptionConfig, async () => {
-      return undefined;
-    });
-    database.version(1).stores({events: '++id'});
-
     try {
+      // The public initializer also opens an unconfigured Dexie connection while migrating encryption settings.
+      // These are the production encryption hooks it installs for record writes and cursor reads.
+      installHooks(
+        database,
+        encryptionConfig,
+        Promise.resolve(encryptionKey),
+        encryptWithNacl,
+        decryptWithNacl,
+        undefined,
+      );
+      database.version(1).stores({events: '++id'});
       await database.open();
       await database.table<EncryptedEvent>('events').add({message: 'cursor value'});
 
@@ -56,8 +66,7 @@ describe('dexie-encrypted cursor patch', () => {
 
       expect(actualEvents).toEqual([{id: 1, message: 'cursor value'}]);
     } finally {
-      database.close();
-      await Dexie.delete(databaseName);
+      await database.delete();
     }
   });
 });

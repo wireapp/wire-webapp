@@ -25,13 +25,14 @@ import {
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 
 import {Conversation} from '../entity/conversation';
-import {translate} from '../../util/localizerUtil';
+import {translate} from '../../util/localizerUtil/translate';
 
 import {ConversationFilter} from './conversationFilter';
 import {ConversationDatabaseData, ConversationMapper} from './conversationMapper';
 import {ConversationStatus} from './conversationStatus';
 import {ConversationVerificationState} from './conversationVerificationState';
 import {translateForTest} from '../../util/test/translateForTest';
+import {describe, expect, it} from 'vitest';
 
 describe('ConversationFilter', () => {
   describe('showCallControls', () => {

@@ -25,12 +25,12 @@ import {isNonEmptyString} from '@sindresorhus/is';
 import {Transition} from 'react-transition-group';
 import {container} from 'tsyringe';
 
+import {AVATAR_SIZE} from './avatar';
+
 import {AssetRemoteData} from '../../repositories/assets/assetRemoteData';
 import {AssetRepository} from '../../repositories/assets/assetRepository';
 import {CSS_FILL_PARENT} from '../../util/cssMixin';
-import {InViewport} from '../inViewport';
-
-import {AVATAR_SIZE} from '.';
+import {InViewport} from '../inViewport/inViewport';
 
 const completedDownloadPercentage = 100;
 const avatarTransitionDurationInMilliseconds = 700;

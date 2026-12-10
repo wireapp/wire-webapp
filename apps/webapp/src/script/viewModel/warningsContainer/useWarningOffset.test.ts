@@ -22,6 +22,7 @@ import {cleanup, renderHook} from '@testing-library/react';
 import {useWarningsState} from './warningsState';
 import {TYPE} from './warningsTypes';
 import {useWarningOffset} from './useWarningOffset';
+import {afterEach, describe, expect, it} from 'vitest';
 
 describe('useWarningOffset', () => {
   afterEach(() => {

@@ -18,45 +18,24 @@
  */
 
 import {renderHook} from '@testing-library/react';
+import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
-import {useAppNotification} from '../../../appNotification';
+import '../../../../../../test/runnerFixtures/usePressSpaceToUnmute.mocks';
+
+import {useAppNotification} from '../../../appNotification/appNotification';
+import {useActiveWindowState} from '../../../../hooks/useActiveWindow';
 import {useKeyPressAndHold} from '../../../../hooks/useKeyPressAndHold/useKeyPressAndHold';
 import {CallingViewMode, CallState} from '../../../../repositories/calling/callState';
 
 import {usePressSpaceToUnmute} from './usePressSpaceToUnmute';
 
-jest.mock('../../../../hooks/useKeyPressAndHold/useKeyPressAndHold', () => {
-  return {
-    useKeyPressAndHold: jest.fn(),
-  };
-});
-
-jest.mock('../../../appNotification', () => {
-  return {
-    useAppNotification: jest.fn(),
-  };
-});
-
-jest.mock('../../../../hooks/useActiveWindow', () => {
-  return {
-    useActiveWindowState: {
-      getState: jest.fn().mockReturnValue({
-        activeWindow: {
-          addEventListener: jest.fn(),
-          removeEventListener: jest.fn(),
-        } as unknown as Window,
-      }),
-    },
-  };
-});
-
 describe('usePressSpaceToUnmute', () => {
   const notificationMessage = 'videoCallParticipantPressSpaceToUnmuteNotification';
-  const mockToggleMute = jest.fn();
-  const mockIsMuted = jest.fn();
+  const mockToggleMute = vi.fn();
+  const mockIsMuted = vi.fn();
   const mockMicOnNotification = {
-    show: jest.fn(),
-    close: jest.fn(),
+    show: vi.fn(),
+    close: vi.fn(),
   };
 
   const defaultCallState = {
@@ -72,9 +51,9 @@ describe('usePressSpaceToUnmute', () => {
   } as unknown as CallState;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 
-    (useAppNotification as jest.Mock).mockReturnValue(mockMicOnNotification);
+    (useAppNotification as Mock).mockReturnValue(mockMicOnNotification);
   });
 
   it("doesn't set up key press handler when not enabled", () => {
@@ -137,7 +116,7 @@ describe('usePressSpaceToUnmute', () => {
       });
     });
 
-    const onHoldCallback = (useKeyPressAndHold as jest.Mock).mock.calls[0][0].onHold;
+    const onHoldCallback = (useKeyPressAndHold as Mock).mock.calls[0][0].onHold;
 
     onHoldCallback();
 
@@ -159,7 +138,7 @@ describe('usePressSpaceToUnmute', () => {
       });
     });
 
-    const onHoldCallback = (useKeyPressAndHold as jest.Mock).mock.calls[0][0].onHold;
+    const onHoldCallback = (useKeyPressAndHold as Mock).mock.calls[0][0].onHold;
 
     onHoldCallback();
 
@@ -181,7 +160,7 @@ describe('usePressSpaceToUnmute', () => {
       });
     });
 
-    const onReleaseCallback = (useKeyPressAndHold as jest.Mock).mock.calls[0][0].onRelease;
+    const onReleaseCallback = (useKeyPressAndHold as Mock).mock.calls[0][0].onRelease;
 
     onReleaseCallback();
 
@@ -190,7 +169,7 @@ describe('usePressSpaceToUnmute', () => {
   });
 
   it('works with detached window view', () => {
-    const mockActiveWindow = typeof window !== 'undefined' ? window : {};
+    const mockActiveWindow = window;
 
     const detachedCallState = {
       ...defaultCallState,
@@ -202,9 +181,9 @@ describe('usePressSpaceToUnmute', () => {
       },
     } as unknown as CallState;
 
-    jest
-      .spyOn(require('../../../../hooks/useActiveWindow').useActiveWindowState, 'getState')
-      .mockReturnValue({activeWindow: mockActiveWindow});
+    const activeWindowState = useActiveWindowState.getState();
+    const getActiveWindowStateMock = useActiveWindowState.getState as Mock<typeof useActiveWindowState.getState>;
+    getActiveWindowStateMock.mockReturnValueOnce({...activeWindowState, activeWindow: mockActiveWindow});
 
     renderHook(() => {
       return usePressSpaceToUnmute({

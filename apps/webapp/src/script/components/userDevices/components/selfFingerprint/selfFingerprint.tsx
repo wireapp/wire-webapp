@@ -30,7 +30,7 @@ import {ClientState} from '../../../../repositories/client/clientState';
 import type {CryptographyRepository} from '../../../../repositories/cryptography/cryptographyRepository';
 import {splitFingerprint} from '../../../../util/stringUtil';
 import {WebAppEvents} from '../../../../webAppEvents';
-import {DeviceCard} from '../deviceCard';
+import {DeviceCard} from '../deviceCard/deviceCard';
 
 interface SelfFingerprintProps {
   clientState?: ClientState;

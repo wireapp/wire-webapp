@@ -28,6 +28,10 @@ import {
 
 import {LocationAsset} from './locationAsset';
 import {translateForTest} from '../../../../../util/test/translateForTest';
+import {registerTestIdAttributeForEachTest} from '../../../../../util/test/registerTestIdAttributeForEachTest';
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
+
+registerTestIdAttributeForEachTest({afterEach, beforeEach, testIdAttribute: 'data-uie-name'});
 
 describe('LocationAsset', () => {
   const rootProviderWrapper = createRootProviderWrapperForTest(

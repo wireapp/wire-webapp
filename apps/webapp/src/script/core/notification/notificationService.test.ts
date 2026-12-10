@@ -17,7 +17,7 @@
  *
  */
 
-import {fn, spyOn} from '@vitest/spy';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {nodePlatform} from '../../apiClient/shims/node/platform';
 
@@ -28,9 +28,10 @@ import {BackendEvent} from '../../apiClient/event/backendEvent';
 import {CONVERSATION_EVENT} from '../../apiClient/event/conversationEvent';
 import {MemoryEngine} from '../storage/engine/memoryEngine';
 
-import {ConversationService} from '../conversation';
+import {ConversationService} from '../conversation/conversationService/conversationService';
 
-import {HandledEventPayload, HandledEventResult, NotificationService, NotificationSource} from '.';
+import {type HandledEventPayload, type HandledEventResult, NotificationService} from './notificationService';
+import {NotificationSource} from './notificationSource.types';
 import {createExecutingFireAndForgetInvokerForTest as createExecutingFireAndForgetInvokerForCoreTest} from '../../commons/util/testUtils';
 
 const BASE_URL = 'mock-backend.wire.com';
@@ -72,7 +73,7 @@ describe('NotificationService', () => {
       const notificationService = new NotificationService(apiClient, storeEngine, mockedConversationService);
 
       const serviceBoundary = notificationService as unknown as NotificationServiceTestBoundary;
-      spyOn(serviceBoundary, 'handleEvent').mockImplementation(() => {
+      vi.spyOn(serviceBoundary, 'handleEvent').mockImplementation(() => {
         throw new Error('Test error');
       });
 
@@ -107,7 +108,7 @@ describe('NotificationService', () => {
           fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
         });
         apiClients.push(apiClient);
-        const handleEvent = fn(async (event: BackendEvent): Promise<HandledEventResult> => {
+        const handleEvent = vi.fn(async (event: BackendEvent): Promise<HandledEventResult> => {
           return {status: 'handled', payload: {event}};
         });
         const conversationService = {handleEvent} as unknown as ConversationService;
@@ -179,7 +180,7 @@ describe('NotificationService', () => {
       const payload = {event: {type: 'single'}} as unknown as HandledEventPayload;
 
       const serviceBoundary = notificationService as unknown as NotificationServiceTestBoundary;
-      spyOn(serviceBoundary, 'handleEvent').mockResolvedValue({status: 'handled', payload});
+      vi.spyOn(serviceBoundary, 'handleEvent').mockResolvedValue({status: 'handled', payload});
 
       const notification = {payload: [{}], transient: true} as unknown as Notification;
       const handledNotifications = notificationService.handleNotification(
@@ -206,7 +207,7 @@ describe('NotificationService', () => {
       const secondPayload = {event: {type: 'second'}} as unknown as HandledEventPayload;
 
       const serviceBoundary = notificationService as unknown as NotificationServiceTestBoundary;
-      spyOn(serviceBoundary, 'handleEvent').mockResolvedValue({
+      vi.spyOn(serviceBoundary, 'handleEvent').mockResolvedValue({
         status: 'handled',
         payload: [firstPayload, secondPayload],
       });
@@ -235,8 +236,8 @@ describe('NotificationService', () => {
       const notificationService = new NotificationService(apiClient, storeEngine, mockedConversationService);
 
       const serviceBoundary = notificationService as unknown as NotificationServiceTestBoundary;
-      spyOn(serviceBoundary, 'handleEvent').mockResolvedValue({status: 'ignored'});
-      const setLastNotificationId = spyOn(serviceBoundary, 'setLastNotificationId').mockResolvedValue('');
+      vi.spyOn(serviceBoundary, 'handleEvent').mockResolvedValue({status: 'ignored'});
+      const setLastNotificationId = vi.spyOn(serviceBoundary, 'setLastNotificationId').mockResolvedValue('');
 
       const notification = {
         payload: [{}],
@@ -267,8 +268,8 @@ describe('NotificationService', () => {
       const notificationService = new NotificationService(apiClient, storeEngine, mockedConversationService);
 
       const serviceBoundary = notificationService as unknown as NotificationServiceTestBoundary;
-      spyOn(serviceBoundary, 'handleEvent').mockResolvedValue({status: 'ignored'});
-      const setLastNotificationId = spyOn(serviceBoundary, 'setLastNotificationId').mockResolvedValue('');
+      vi.spyOn(serviceBoundary, 'handleEvent').mockResolvedValue({status: 'ignored'});
+      const setLastNotificationId = vi.spyOn(serviceBoundary, 'setLastNotificationId').mockResolvedValue('');
 
       const notification = {
         payload: [{}],
@@ -301,10 +302,10 @@ describe('NotificationService', () => {
         recordError(notificationError.error);
       });
 
-      spyOn(serviceBoundary, 'handleEvent').mockImplementation(() => {
+      vi.spyOn(serviceBoundary, 'handleEvent').mockImplementation(() => {
         throw new Error('Test error');
       });
-      const setLastNotificationId = spyOn(serviceBoundary, 'setLastNotificationId').mockResolvedValue('');
+      const setLastNotificationId = vi.spyOn(serviceBoundary, 'setLastNotificationId').mockResolvedValue('');
 
       const notification = {
         payload: [{}],

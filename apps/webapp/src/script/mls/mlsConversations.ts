@@ -22,7 +22,8 @@ import {Maybe, task} from 'true-myth';
 import {match, P} from 'ts-pattern';
 
 import {QualifiedId} from '../apiClient/user/qualifiedId';
-import {Account, MLSService} from '../core';
+import {Account} from '../core/account';
+import {MLSService} from '../core/messagingProtocols/mls/mlsService/mlsService';
 import {ConversationRepository} from '../repositories/conversation/conversationRepository';
 import {
   isMLSCapableConversation,
@@ -35,7 +36,7 @@ import {
 import {ConversationService} from '../repositories/conversation/conversationService';
 import {ConversationState} from '../repositories/conversation/conversationState';
 import {Conversation} from '../repositories/entity/conversation';
-import {User} from '../repositories/entity/user';
+import {User} from '../repositories/entity/user/user';
 import {UserState} from '../repositories/user/userState';
 import {getLogger} from '../util/logger';
 import {matchQualifiedIds} from '../util/qualifiedId';

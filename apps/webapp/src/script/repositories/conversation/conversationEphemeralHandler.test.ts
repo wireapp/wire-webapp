@@ -17,9 +17,11 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
+
 import {ContentMessage} from '../entity/message/contentMessage';
 import {Text} from '../entity/message/text';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import type {EventService} from '../event/eventService';
 import {translateForTest} from '../../util/test/translateForTest';
 
@@ -38,7 +40,7 @@ describe('ConversationEphemeralHandler', () => {
     const {expiration, isRetained, isTracked} = options;
     const message = new ContentMessage('timed-message', translateForTest);
     message.ephemeral_expires(expiration);
-    const onMessageTimeout = jest.fn();
+    const onMessageTimeout = vi.fn();
     const ephemeralHandler = new ConversationEphemeralHandler(
       {} as EventService,
       {onMessageTimeout},
@@ -64,7 +66,7 @@ describe('ConversationEphemeralHandler', () => {
     message.user(selfUser);
     message.assets([new Text('text-asset', 'Test Message')]);
     message.ephemeral_expires('0');
-    const onMessageTimeout = jest.fn();
+    const onMessageTimeout = vi.fn();
     const ephemeralHandler = new ConversationEphemeralHandler(
       {} as EventService,
       {onMessageTimeout},

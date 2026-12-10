@@ -18,6 +18,7 @@
  */
 
 import {createFireAndForgetInvoker, type FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import {amplify} from 'amplify';
 
 import {BackendError} from '../../apiClient/http/backendError';
@@ -27,7 +28,7 @@ import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.ty
 import {MessageSendingState} from '../../core/conversation';
 import {MessageTimer} from '../../core/conversation/messageTimer/messageTimer';
 import {StatusType} from '../../message/statusType';
-import type {AttemptOutcome, Kind, Outbox} from '../../outbox';
+import type {AttemptOutcome, Kind, Outbox} from '../../outbox/types';
 import {serverTimeHandler} from '../../time/serverTimeHandler';
 import {createCoreTestFixture} from '../../util/test/createCoreTestFixture';
 import {translateForTest} from '../../util/test/translateForTest';
@@ -38,7 +39,7 @@ import {ClientEntity} from '../client/clientEntity';
 import {ClientState} from '../client/clientState';
 import {CryptographyRepository} from '../cryptography/cryptographyRepository';
 import {Conversation} from '../entity/conversation';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {EventRepository} from '../event/eventRepository';
 import {EventService} from '../event/eventService';
 import {NOTIFICATION_HANDLING_STATE} from '../event/notificationHandlingState';

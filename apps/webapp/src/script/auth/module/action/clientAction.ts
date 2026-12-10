@@ -19,14 +19,14 @@
 
 import {isNonEmptyString} from '@sindresorhus/is';
 
-import {ClientActionCreator} from './creator/';
+import {ClientActionCreator} from './creator/clientActionCreator';
 
 import {ClientClassification} from '../../../apiClient/client/clientClassification';
 import {ClientType} from '../../../apiClient/client/clientType';
 import {RegisteredClient} from '../../../apiClient/client/registeredClient';
 import {FEATURE_KEY, FEATURE_STATUS} from '../../../apiClient/team/feature/featureList.types';
 import {Runtime} from '../../../commons/util/runtime';
-import {ClientInfo} from '../../../core/client';
+import type {ClientInfo} from '../../../core/client/clientInfo';
 import {getClientMLSConfig} from '../../../repositories/client/clientMlsConfig';
 import {toError} from '../../../util/toError';
 import * as StringUtil from '../../util/stringUtil';
