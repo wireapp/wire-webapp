@@ -184,7 +184,10 @@ describe('TroubleshootingPreferences', () => {
     expect(quality?.closest('details')).toHaveAttribute('open');
     expect(screen.getByText('42 ms')).toBeVisible();
     const info = screen.getByRole('link', {name: 'videoCallStatsInfo'});
-    expect(info).toHaveAttribute('href', 'https://support.wire.com/hc/en-us/articles/34087740781213-Check-network-quality');
+    expect(info).toHaveAttribute(
+      'href',
+      'https://support.wire.com/hc/en-us/articles/34087740781213-Check-network-quality',
+    );
     expect(info).toHaveAttribute('target', '_blank');
     expect(info).toHaveAttribute('rel', 'nofollow noopener noreferrer');
     expect(screen.queryByText('troubleshooter.qualityThresholds')).not.toBeInTheDocument();
@@ -240,6 +243,11 @@ describe('TroubleshootingPreferences', () => {
     expect(screen.getByText('troubleshooter.copied')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', {name: 'troubleshooter.saveReport'}));
     expect(saved).toHaveBeenCalledWith(expect.any(Blob), 'troubleshooting-report.json');
+    fireEvent.click(screen.getByRole('button', {name: 'troubleshooter.testAgain'}));
+    expect(screen.queryByText('troubleshooter.copied')).not.toBeInTheDocument();
+    await act(async () => {
+      clock.advanceByMilliseconds(MOCK_CONNECTION_DELAY_MILLISECONDS);
+    });
   });
 
   it('shows missing checks as neutral results instead of hiding them', () => {

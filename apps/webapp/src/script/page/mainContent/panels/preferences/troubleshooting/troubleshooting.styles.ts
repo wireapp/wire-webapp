@@ -37,7 +37,7 @@ export const sectionHeaderStyles: CSSObject = {
   flexWrap: 'wrap',
   gap: '8px',
 };
-export const mutedStyles: CSSObject = {fontSize: '12px', lineHeight: '18px', color: 'var(--text-input-placeholder)'};
+export const mutedStyles: CSSObject = {fontSize: '12px', lineHeight: '18px', color: 'var(--main-color)'};
 export const actionsStyles: CSSObject = {
   display: 'flex',
   flexWrap: 'wrap',
@@ -54,7 +54,7 @@ export const routeStyles: CSSObject = {
   '> div': {textAlign: 'center', minWidth: 0},
   '> span': {marginBlockStart: '23px'},
   strong: {display: 'block', marginTop: '8px', fontSize: '13px'},
-  small: {display: 'block', fontSize: '11px', lineHeight: '16px', color: 'var(--text-input-placeholder)'},
+  small: {display: 'block', fontSize: '11px', lineHeight: '16px', color: 'var(--main-color)'},
   '@media (max-width: 540px)': {gridTemplateColumns: '1fr 16px 1fr 16px 1fr', gap: '4px', padding: '16px 8px'},
 };
 export const routeIconStyles: CSSObject = {
@@ -93,7 +93,7 @@ export const connectionProgressStyles: CSSObject = {
   li: {display: 'flex', alignItems: 'flex-start', gap: '8px', paddingBlock: '4px'},
   'li > div': {flex: 1, overflowWrap: 'anywhere'},
   'li > span': {flexShrink: 0},
-  small: {display: 'block', color: 'var(--text-input-placeholder)'},
+  small: {display: 'block', color: 'var(--main-color)'},
   '[aria-current="step"]': {fontWeight: 600},
 };
 
@@ -130,7 +130,7 @@ export const scanStyles: CSSObject = {
     '&::-webkit-details-marker': {display: 'none'},
     '> div': {flex: 1, minWidth: 0},
     strong: {display: 'block', fontWeight: 500},
-    small: {display: 'block', fontSize: '11px', lineHeight: '16px', color: 'var(--text-input-placeholder)'},
+    small: {display: 'block', fontSize: '11px', lineHeight: '16px', color: 'var(--main-color)'},
     '> span:nth-of-type(2)': {fontSize: '12px', whiteSpace: 'nowrap'},
     '> span:last-child': {
       flexShrink: 0,
@@ -156,7 +156,7 @@ export const checkListStyles: CSSObject = {
   '> li': {display: 'flex', alignItems: 'flex-start', gap: '8px', padding: '7px 0'},
   'li > div': {flex: 1},
   strong: {display: 'block', fontWeight: 500},
-  small: {display: 'block', fontSize: '11px', lineHeight: '16px', color: 'var(--text-input-placeholder)'},
+  small: {display: 'block', fontSize: '11px', lineHeight: '16px', color: 'var(--main-color)'},
   'li > span:last-child': {fontSize: '12px'},
   'body.theme-dark &': {backgroundColor: 'var(--gray-80)'},
 };
@@ -165,7 +165,7 @@ export const networkQualityNoteStyles: CSSObject = {
   margin: '8px 0 0',
   fontSize: '11px',
   lineHeight: '16px',
-  color: 'var(--text-input-placeholder)',
+  color: 'var(--main-color)',
 };
 
 export const networkResultListStyles: CSSObject = {
@@ -192,7 +192,7 @@ export const networkResultListStyles: CSSObject = {
   },
   'summary > span:nth-child(3)': {fontSize: '12px', textAlign: 'end'},
   'summary strong': {fontWeight: 500},
-  'summary small': {display: 'block', fontSize: '11px', lineHeight: '16px', color: 'var(--text-input-placeholder)'},
+  'summary small': {display: 'block', fontSize: '11px', lineHeight: '16px', color: 'var(--main-color)'},
   'details[open] > summary > span:last-child svg': {transform: 'rotate(180deg)'},
 };
 
@@ -228,7 +228,7 @@ export const networkResultStyles: CSSObject = {
     paddingInlineEnd: '44px',
   },
   dd: {margin: 0, overflowWrap: 'anywhere'},
-  small: {display: 'block', fontSize: '11px', lineHeight: '16px', color: 'var(--text-input-placeholder)'},
+  small: {display: 'block', fontSize: '11px', lineHeight: '16px', color: 'var(--main-color)'},
   'dd:nth-child(2)': {textAlign: 'end'},
   ul: {margin: 0, paddingInlineStart: '12px', listStyle: 'disc'},
 };
@@ -256,7 +256,7 @@ export const tlsServerListStyles: CSSObject = {
     paddingBlock: '4px',
   },
   dt: {overflowWrap: 'anywhere'},
-  code: {color: 'var(--text-input-placeholder)'},
+  code: {color: 'var(--main-color)'},
 };
 
 export const relayResultStyles: CSSObject = {
@@ -273,13 +273,13 @@ export const stunNoteStyles: CSSObject = {
 export const networkResultAddressesStyles: CSSObject = {
   gridColumn: '1 / -1',
   paddingInlineStart: '8px',
-  color: 'var(--text-input-placeholder)',
+  color: 'var(--main-color)',
   fontSize: '11px',
   lineHeight: '16px',
 };
 
 export const statusStyles = (status: 'good' | 'warning' | 'bad' | 'muted'): CSSObject => {
-  const colors = {good: '#238636', warning: '#b36b08', bad: '#c52238', muted: 'var(--text-input-placeholder)'};
+  const colors = {good: '#238636', warning: '#b36b08', bad: '#c52238', muted: 'var(--main-color)'};
   return {color: colors[status], fontWeight: 600, flexShrink: 0};
 };
 
@@ -296,4 +296,16 @@ export const networkQualityInfoLinkStyles: CSSObject = {
   display: 'inline-block',
   color: 'var(--accent-color)',
   textDecoration: 'underline',
+};
+
+export const copyResultsLinkStyles: CSSObject = {
+  border: 0,
+  padding: '8px',
+  background: 'transparent',
+  color: 'var(--accent-color)',
+  font: 'inherit',
+  textDecoration: 'underline',
+  cursor: 'pointer',
+  '&:focus-visible': {outline: '2px solid var(--accent-color)', outlineOffset: 2},
+  '&:disabled': {color: 'var(--text-input-placeholder)', cursor: 'default'},
 };

@@ -28,7 +28,6 @@ import {PreferencesPage} from './components/preferencesPage';
 import {DiagnosticStatusIcon as StatusIcon} from './troubleshooting/diagnosticStatusIcon';
 import * as styles from './troubleshooting/troubleshooting.styles';
 
-import * as Icon from '../../../../components/icon';
 import {Config} from '../../../../config';
 import {
   qualityCheckIds,
@@ -419,13 +418,12 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
             .unwrapOr(<></>)}
           <div css={styles.actionsStyles}>
             <Button type="button" variant={ButtonVariant.PRIMARY} disabled={busy} onClick={runConnection}>
-              <span aria-hidden="true">{state.connection.isJust ? '↻' : '▶'}&nbsp; </span>
               {translate(state.connection.isJust ? 'troubleshooter.testAgain' : 'troubleshooter.testConnection')}
             </Button>
             {(state.connection.isJust || state.scan.isJust) && (
-              <Button
+              <button
                 type="button"
-                variant={ButtonVariant.SECONDARY}
+                css={styles.copyResultsLinkStyles}
                 disabled={busy}
                 onClick={async () => {
                   const copied = await task.tryOrElse(
@@ -439,9 +437,8 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
                   setCopyState(copied.isOk ? 'copied' : 'error');
                 }}
               >
-                <Icon.CopyIcon />
-                &nbsp;{translate('troubleshooter.copyResults')}
-              </Button>
+                {translate('troubleshooter.copyResults')}
+              </button>
             )}
           </div>
           <div role="status" aria-live="polite">
@@ -903,7 +900,6 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
             .unwrapOr(<></>)}
           <div css={styles.actionsStyles}>
             <Button type="button" variant={ButtonVariant.SECONDARY} disabled={busy} onClick={runScan}>
-              <span aria-hidden="true">⌕&nbsp;</span>
               {translate(state.scan.isJust ? 'troubleshooter.scanAgain' : 'troubleshooter.runScan')}
             </Button>
           </div>

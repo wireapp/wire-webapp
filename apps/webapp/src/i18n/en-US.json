@@ -2482,7 +2482,7 @@
   "troubleshooter.connectionViaRelay": "Connected to {brandName} Relay",
   "troubleshooter.copied": "Results copied.",
   "troubleshooter.copyError": "Could not copy the report. Please save it instead.",
-  "troubleshooter.copyResults": "Copy results for IT",
+  "troubleshooter.copyResults": "Copy results",
   "troubleshooter.devicesOk": "Mic and camera OK",
   "troubleshooter.fastRouteBlocked": "Blocks the fast route",
   "troubleshooter.group.network.advice": "For your IT team: allow UDP traffic to {brandName}’s calling servers.",
