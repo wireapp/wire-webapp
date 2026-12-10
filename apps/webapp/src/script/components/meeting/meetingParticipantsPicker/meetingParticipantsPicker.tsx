@@ -182,6 +182,7 @@ export const MeetingParticipantsPicker: FunctionComponent<MeetingParticipantsPic
               id={id}
               css={searchInputStyles}
               type="text"
+              autoComplete="off"
               role="combobox"
               aria-autocomplete="list"
               aria-expanded={isOpen}

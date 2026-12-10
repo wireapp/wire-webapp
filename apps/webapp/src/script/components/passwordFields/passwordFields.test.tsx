@@ -59,6 +59,8 @@ describe('PasswordFields', () => {
     expect(confirmationInput).toBeRequired();
     expect(passwordInput).toHaveAttribute('type', 'password');
     expect(confirmationInput).toHaveAttribute('type', 'password');
+    expect(passwordInput).toHaveAttribute('autocomplete', 'new-password');
+    expect(confirmationInput).toHaveAttribute('autocomplete', 'new-password');
 
     fireEvent.change(passwordInput, {target: {value: 'ValidPassword1!'}});
     fireEvent.change(confirmationInput, {target: {value: 'ValidPassword1!'}});
