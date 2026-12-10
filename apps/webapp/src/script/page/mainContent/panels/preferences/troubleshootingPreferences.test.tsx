@@ -241,6 +241,10 @@ describe('TroubleshootingPreferences', () => {
     });
     expect(JSON.parse(copied.mock.calls[0][0])).toMatchObject({simulated: true, version: 'test-version'});
     expect(screen.getByText('troubleshooter.copied')).toBeInTheDocument();
+    expect(screen.getByText('troubleshooter.copied').parentElement).toBe(
+      screen.getByRole('button', {name: 'troubleshooter.copyResults'}).parentElement,
+    );
+    expect(screen.getByText('troubleshooter.copied').querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     fireEvent.click(screen.getByRole('button', {name: 'troubleshooter.saveReport'}));
     expect(saved).toHaveBeenCalledWith(expect.any(Blob), 'troubleshooting-report.json');
     fireEvent.click(screen.getByRole('button', {name: 'troubleshooter.testAgain'}));

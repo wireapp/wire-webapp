@@ -43,6 +43,7 @@ import type {
 } from '../../../../repositories/troubleshooter/troubleshooterRepository';
 import type {CheckStatus} from '../../../../repositories/troubleshooter/troubleshooterService';
 import {ChevronDownIcon} from '../../../../uiKit/dataDisplay/icon/chevronDownIcon';
+import {CheckIcon} from '../../../../uiKit/dataDisplay/icon/checkIcon';
 import {ComputerIcon} from '../../../../uiKit/dataDisplay/icon/computerIcon';
 import {ErrorStatusIcon} from '../../../../uiKit/dataDisplay/icon/errorStatusIcon';
 import {NetworkBuildingIcon} from '../../../../uiKit/dataDisplay/icon/networkBuildingIcon';
@@ -235,7 +236,6 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
       );
     return (
       <li key={id}>
-        <StatusIcon tone={tone} />
         <div>
           <strong>{translate(`troubleshooter.check.${id}.title`, {brandName})}</strong>
           <small>{translate(`troubleshooter.check.${id}.description`)}</small>
@@ -362,7 +362,6 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
                     </div>
                     <details css={styles.connectionQualityStyles}>
                       <summary>
-                        <StatusIcon tone={qualityTone} />
                         <div>
                           <strong>{translate('troubleshooter.group.quality.title')}</strong>
                           <small>{translate('troubleshooter.group.quality.subtitle')}</small>
@@ -400,7 +399,6 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
                   </div>
                   {viaRelay && (
                     <div css={styles.warningStyles}>
-                      <StatusIcon tone="warning" />
                       <div>
                         <strong>{translate('troubleshooter.warningTitle')}</strong>
                         <p>
@@ -440,10 +438,15 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
                 {translate('troubleshooter.copyResults')}
               </button>
             )}
-          </div>
-          <div role="status" aria-live="polite">
-            {copyState === 'copied' && translate('troubleshooter.copied')}
-            {copyState === 'error' && translate('troubleshooter.copyError')}
+            <span role="status" aria-live="polite" css={styles.copyResultsFeedbackStyles}>
+              {copyState === 'copied' && (
+                <>
+                  <CheckIcon width={12} height={12} color="var(--success-color)" aria-hidden="true" />
+                  {translate('troubleshooter.copied')}
+                </>
+              )}
+              {copyState === 'error' && translate('troubleshooter.copyError')}
+            </span>
           </div>
         </section>
         <section aria-labelledby="full-scan-title">
@@ -466,7 +469,6 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
                 <div key="scan-results" css={styles.scanStyles}>
                   <details>
                     <summary>
-                      <StatusIcon tone={networkTone} />
                       <div>
                         <strong>{translate('troubleshooter.group.network.title')}</strong>
                         <small>UDP · TCP · TLS · IPv4 · IPv6</small>
@@ -485,7 +487,6 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
                             <li key={row.id}>
                               <details>
                                 <summary>
-                                  <StatusIcon tone={row.tone} />
                                   <strong>{translate(`troubleshooter.check.${row.id}.title`)}</strong>
                                   <span css={styles.statusStyles(row.tone)}>
                                     {row.status === 'partial'
@@ -584,7 +585,6 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
                             <li key="tls">
                               <details>
                                 <summary>
-                                  <StatusIcon tone={tlsTone} />
                                   <strong>{translate('troubleshooter.check.tls.title')}</strong>
                                   <span css={styles.statusStyles(tlsTone)}>
                                     {translate(
@@ -702,7 +702,6 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
                   </details>
                   <details>
                     <summary>
-                      <StatusIcon tone={reachabilityTone} />
                       <div>
                         <strong>{translate('troubleshooter.group.reachability.title', {brandName})}</strong>
                         <small>{translate('troubleshooter.reachabilityPreview.subtitle')}</small>
@@ -719,7 +718,6 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
                         <li>
                           <details>
                             <summary>
-                              <StatusIcon tone="muted" />
                               <div>
                                 <strong>{translate('troubleshooter.check.sft.title', {brandName})}</strong>
                                 <small>{translate('troubleshooter.check.sft.description')}</small>
@@ -740,7 +738,6 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
                         <li>
                           <details>
                             <summary>
-                              <StatusIcon tone={hasRelay ? 'good' : 'muted'} />
                               <div>
                                 <strong>{translate('troubleshooter.check.turn.title', {brandName})}</strong>
                                 <small>{translate('troubleshooter.check.turn.description')}</small>
@@ -802,7 +799,6 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
                         <li>
                           <details>
                             <summary>
-                              <StatusIcon tone={hasPublicAddress ? 'good' : 'bad'} />
                               <div>
                                 <strong>{translate('troubleshooter.reachabilityPreview.incoming')}</strong>
                                 <small>{translate('troubleshooter.check.incoming.description')}</small>

@@ -131,7 +131,7 @@ export const scanStyles: CSSObject = {
     '> div': {flex: 1, minWidth: 0},
     strong: {display: 'block', fontWeight: 500},
     small: {display: 'block', fontSize: '11px', lineHeight: '16px', color: 'var(--main-color)'},
-    '> span:nth-of-type(2)': {fontSize: '12px', whiteSpace: 'nowrap'},
+    '> span:first-of-type': {fontSize: '12px', whiteSpace: 'nowrap'},
     '> span:last-child': {
       flexShrink: 0,
       backgroundColor: 'var(--gray-20)',
@@ -141,7 +141,7 @@ export const scanStyles: CSSObject = {
   '> details[open] > summary > span:last-child svg': {transform: 'rotate(180deg)'},
 };
 export const scanBodyStyles: CSSObject = {
-  padding: '0 16px 16px 44px',
+  padding: '0 16px 16px',
   fontSize: '13px',
   lineHeight: '20px',
   '> p:last-child': {fontSize: '12px', margin: '12px 0 0'},
@@ -182,7 +182,7 @@ export const networkResultListStyles: CSSObject = {
   },
   summary: {
     display: 'grid',
-    gridTemplateColumns: '20px minmax(0, 1fr) auto 24px',
+    gridTemplateColumns: 'minmax(0, 1fr) auto 24px',
     alignItems: 'center',
     gap: '8px',
     padding: '10px 12px',
@@ -190,7 +190,7 @@ export const networkResultListStyles: CSSObject = {
     listStyle: 'none',
     '&::-webkit-details-marker': {display: 'none'},
   },
-  'summary > span:nth-child(3)': {fontSize: '12px', textAlign: 'end'},
+  'summary > span:nth-child(2)': {fontSize: '12px', textAlign: 'end'},
   'summary strong': {fontWeight: 500},
   'summary small': {display: 'block', fontSize: '11px', lineHeight: '16px', color: 'var(--main-color)'},
   'details[open] > summary > span:last-child svg': {transform: 'rotate(180deg)'},
@@ -215,7 +215,7 @@ export const networkResultStyles: CSSObject = {
   gap: '8px',
   margin: 0,
   borderTop: '1px solid var(--separator-color)',
-  padding: '8px 44px 10px 40px',
+  padding: '8px 44px 10px 12px',
   '> div': {
     display: 'grid',
     gridTemplateColumns: 'minmax(0, 1fr) auto',
@@ -235,7 +235,7 @@ export const networkResultStyles: CSSObject = {
 
 export const relayResultGroupStyles: CSSObject = {
   borderTop: '1px solid var(--separator-color)',
-  '> h4': {margin: 0, padding: '8px 44px 0 40px', fontSize: 'inherit', fontWeight: 600},
+  '> h4': {margin: 0, padding: '8px 44px 0 12px', fontSize: 'inherit', fontWeight: 600},
 };
 
 export const tlsPortHeadingStyles: CSSObject = {
@@ -308,4 +308,10 @@ export const copyResultsLinkStyles: CSSObject = {
   cursor: 'pointer',
   '&:focus-visible': {outline: '2px solid var(--accent-color)', outlineOffset: 2},
   '&:disabled': {color: 'var(--text-input-placeholder)', cursor: 'default'},
+};
+
+export const copyResultsFeedbackStyles: CSSObject = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '6px',
 };

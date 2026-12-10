@@ -2409,7 +2409,7 @@
   "troubleshooter.connectionTimeout": "The audio connection could not be established in time.",
   "troubleshooter.connectionTitle": "Connection test",
   "troubleshooter.connectionViaRelay": "Connected to {brandName} Relay",
-  "troubleshooter.copied": "Results copied.",
+  "troubleshooter.copied": "Results copied",
   "troubleshooter.copyError": "Could not copy the report. Please save it instead.",
   "troubleshooter.copyResults": "Copy results",
   "troubleshooter.devicesOk": "Mic and camera OK",
