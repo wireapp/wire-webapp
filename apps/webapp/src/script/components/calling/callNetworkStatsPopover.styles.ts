@@ -19,6 +19,21 @@
 
 import type {CSSObject} from '@emotion/react';
 
+export const connectionStatsCloseButton: CSSObject = {
+  display: 'inline-flex',
+  width: 24,
+  height: 24,
+  alignItems: 'center',
+  justifyContent: 'center',
+  padding: 0,
+  border: 'none',
+  margin: '-2px -4px 0 0',
+  background: 'transparent',
+  borderRadius: 6,
+  cursor: 'pointer',
+  '&:focus-visible': {outline: '2px solid var(--accent-color)'},
+};
+
 export const connectionStatsTrigger: CSSObject = {
   display: 'inline-flex',
   alignItems: 'center',

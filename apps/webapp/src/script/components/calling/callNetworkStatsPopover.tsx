@@ -35,9 +35,9 @@ import {
   connectionStatsTilesAction,
   connectionStatsReportError,
   connectionStatsInfoWrapper,
+  connectionStatsCloseButton,
 } from './callNetworkStatsPopover.styles';
 import {createCallNetworkStatsReport, downloadCallNetworkStatsReport} from './callNetworkStatsReport';
-import {callSecurityExplainerCloseStyles} from './callSecurityLine/callSecurityLine.styles';
 import {
   ParticipantNetworkStats,
   networkQualityStatus,
@@ -246,7 +246,7 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
                   {translate(description.body)}
                 </p>
               </div>
-              <Button slot="close" aria-label={translate('modalCloseButton')} css={callSecurityExplainerCloseStyles}>
+              <Button slot="close" aria-label={translate('modalCloseButton')} css={connectionStatsCloseButton}>
                 <CloseIcon width={12} height={12} color="var(--foreground-fade-56)" aria-hidden="true" />
               </Button>
             </header>
@@ -340,7 +340,7 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
               <button
                 type="button"
                 aria-label={translate('modalCloseButton')}
-                css={callSecurityExplainerCloseStyles}
+                css={connectionStatsCloseButton}
                 onClick={() => {
                   return setDetailsVisible(false);
                 }}
