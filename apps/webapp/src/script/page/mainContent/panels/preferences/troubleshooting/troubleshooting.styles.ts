@@ -30,13 +30,6 @@ export const pageStyles: CSSObject = {
   p: {margin: '0 0 16px'},
   button: {borderRadius: '12px'},
 };
-export const sectionHeaderStyles: CSSObject = {
-  display: 'flex',
-  justifyContent: 'space-between',
-  alignItems: 'baseline',
-  flexWrap: 'wrap',
-  gap: '8px',
-};
 export const mutedStyles: CSSObject = {fontSize: '12px', lineHeight: '18px', color: 'var(--main-color)'};
 export const actionsStyles: CSSObject = {
   display: 'flex',

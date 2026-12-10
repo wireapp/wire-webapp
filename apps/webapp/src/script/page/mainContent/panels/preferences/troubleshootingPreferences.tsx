@@ -37,10 +37,7 @@ import {
   type QualityCheckId,
 } from '../../../../repositories/calling/networkQualityRating';
 import {getScanResults, scanTransports} from '../../../../repositories/troubleshooter/scanResults';
-import type {
-  TroubleshooterRepository,
-  DiagnosticResult,
-} from '../../../../repositories/troubleshooter/troubleshooterRepository';
+import type {TroubleshooterRepository} from '../../../../repositories/troubleshooter/troubleshooterRepository';
 import type {CheckStatus} from '../../../../repositories/troubleshooter/troubleshooterService';
 import {ChevronDownIcon} from '../../../../uiKit/dataDisplay/icon/chevronDownIcon';
 import {CheckIcon} from '../../../../uiKit/dataDisplay/icon/checkIcon';
@@ -56,7 +53,6 @@ import {createReactTranslationMarker, renderReactTranslation} from '../../../../
 import {downloadBlob} from '../../../../util/util';
 import {useApplicationContext} from '../../../rootProvider';
 
-const MILLISECONDS_PER_SECOND = 1_000;
 const TURN_TLS_PORT = 5349;
 const FUTURE_TURN_TLS_PORT = 443;
 const directCallMarker = createReactTranslationMarker('troubleshooter-direct-call');
@@ -165,13 +161,6 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
       await repository.runFullScan();
     });
   };
-  const timestamp = <T,>(result: DiagnosticResult<T>, scan: boolean): string => {
-    const date = new Date(result.completedAt);
-    return translate(scan ? 'troubleshooter.scanTime' : 'troubleshooter.connectionTime', {
-      time: date.toLocaleString(),
-      seconds: Math.round(result.durationMilliseconds / MILLISECONDS_PER_SECOND),
-    });
-  };
   const qualityChecks =
     state.connection
       .andThen(result => {
@@ -248,18 +237,7 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
     <PreferencesPage title={translate('preferencesTroubleshooting')}>
       <div css={styles.pageStyles}>
         <section aria-labelledby="connection-test-title">
-          <div css={styles.sectionHeaderStyles}>
-            <h3 id="connection-test-title">{translate('troubleshooter.connectionTitle')}</h3>
-            {state.connection
-              .map(result => {
-                return (
-                  <span key="connection-time" css={styles.mutedStyles}>
-                    {timestamp(result, false)}
-                  </span>
-                );
-              })
-              .unwrapOr(<></>)}
-          </div>
+          <h3 id="connection-test-title">{translate('troubleshooter.connectionTitle')}</h3>
           <p>{translate('troubleshooter.connectionDescription', {brandName})}</p>
           {(state.running === 'connection' || !isUndefined(failedStep)) && (
             <div css={styles.connectionProgressStyles} aria-live="polite">
@@ -450,18 +428,7 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
           </div>
         </section>
         <section aria-labelledby="full-scan-title">
-          <div css={styles.sectionHeaderStyles}>
-            <h3 id="full-scan-title">{translate('troubleshooter.scanTitle')}</h3>
-            {state.scan
-              .map(result => {
-                return (
-                  <span key="scan-time" css={styles.mutedStyles}>
-                    {timestamp(result, true)}
-                  </span>
-                );
-              })
-              .unwrapOr(<></>)}
-          </div>
+          <h3 id="full-scan-title">{translate('troubleshooter.scanTitle')}</h3>
           <p>{translate('troubleshooter.scanDescription', {brandName})}</p>
           {state.scan
             .map(() => {
