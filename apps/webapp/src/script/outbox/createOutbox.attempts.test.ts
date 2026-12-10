@@ -18,6 +18,7 @@
  */
 
 import {correlated, createOutboxTestKit, createStoredSnapshot, type OutboxTestKit} from './testing/createOutboxTestKit';
+import type {DelayedCall} from './testing/createInMemoryOutboxStore';
 import type {AttemptOutcome} from './types';
 
 describe('createOutbox attempts', () => {
@@ -508,6 +509,82 @@ describe('createOutbox attempts', () => {
       await kit.start();
 
       expect(testKind.lastAttempt().operation).toMatchObject({id: 'stored-operation', attempts: 2});
+    });
+  });
+
+  describe('a pause or a stop while the start of an attempt is stored', () => {
+    function delayAttemptStart(): DelayedCall {
+      return kit.store.delay(call => {
+        return call.method === 'append' && call.snapshot.trigger === 'attempt-started';
+      });
+    }
+
+    it('does not run the attempt after a pause, and queues the operation again', async () => {
+      const testKind = await kit.startKind();
+      const attemptStart = delayAttemptStart();
+      const enqueuing = testKind.handle.enqueue({correlationKey: 'key', payload: {text: 'hello'}});
+      await attemptStart.reached;
+
+      kit.outbox.pause();
+      attemptStart.release();
+      await enqueuing;
+      await kit.clock.settle();
+
+      expect(testKind.attempts).toHaveLength(0);
+      expect(kit.triggersOf('operation-1')).toEqual(['operation-queued', 'attempt-started', 'attempt-interrupted']);
+      expect(testKind.stateOf('key')).toBe('queued');
+    });
+
+    it('runs the attempt once resumed after such a pause', async () => {
+      const testKind = await kit.startKind();
+      const attemptStart = delayAttemptStart();
+      const enqueuing = testKind.handle.enqueue({correlationKey: 'key', payload: {text: 'hello'}});
+      await attemptStart.reached;
+      kit.outbox.pause();
+      attemptStart.release();
+      await enqueuing;
+      await kit.clock.settle();
+
+      kit.outbox.resume();
+      await kit.clock.settle();
+
+      expect(testKind.attemptedTexts()).toEqual(['hello']);
+      expect(testKind.lastAttempt().signal.aborted).toBe(false);
+    });
+
+    it('runs the attempt when the outbox was resumed again before the start was stored', async () => {
+      const testKind = await kit.startKind();
+      const attemptStart = delayAttemptStart();
+      const enqueuing = testKind.handle.enqueue({correlationKey: 'key', payload: {text: 'hello'}});
+      await attemptStart.reached;
+
+      kit.outbox.pause();
+      kit.outbox.resume();
+      attemptStart.release();
+      await enqueuing;
+      await kit.clock.settle();
+
+      expect(testKind.attemptedTexts()).toEqual(['hello']);
+      expect(kit.triggersOf('operation-1')).toEqual(['operation-queued', 'attempt-started']);
+    });
+
+    it('does not run the attempt after a stop, and leaves it stored for the next start to retry once', async () => {
+      const testKind = await kit.startKind();
+      const attemptStart = delayAttemptStart();
+      const enqueuing = testKind.handle.enqueue({correlationKey: 'key', payload: {text: 'hello'}});
+      await attemptStart.reached;
+
+      const stopping = kit.outbox.stop();
+      attemptStart.release();
+      await Promise.all([enqueuing, stopping]);
+      await kit.clock.settle();
+
+      expect(testKind.attempts).toHaveLength(0);
+      expect(kit.store.history('operation-1').at(-1)).toMatchObject({state: 'in-progress', trigger: 'attempt-started'});
+
+      await kit.start();
+
+      expect(testKind.attemptedTexts()).toEqual(['hello']);
     });
   });
 });

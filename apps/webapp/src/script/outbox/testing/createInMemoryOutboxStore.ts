@@ -41,9 +41,15 @@ export type InMemoryOutboxStore = OutboxStore & {
   quarantine: (count: number) => void;
   /** Makes every call of the method reject, until `undefined` clears it */
   rejectWith: (method: StoreMethod, error: Error | undefined) => void;
+  /** Holds the next matching call until `release`; `reached` resolves once the call was made */
+  delay: (matches: (call: StoreCall) => boolean) => DelayedCall;
   /** Every call, in the order it was made, whether it was answered or not */
   calls: StoreCall[];
 };
+
+export type DelayedCall = {reached: Promise<void>; release: () => void};
+
+type Delay = {matches: (call: StoreCall) => boolean; reached: () => void; released: Promise<void>};
 
 const failure: StorageFailed = {outcome: 'storage-failed', errorName: 'TestFailure'};
 
@@ -55,6 +61,20 @@ export function createInMemoryOutboxStore(): InMemoryOutboxStore {
   let isFull = false;
   let quarantinedCount = 0;
   const calls: StoreCall[] = [];
+  let delays: Delay[] = [];
+
+  async function waitIfDelayed(call: StoreCall): Promise<void> {
+    const index = delays.findIndex(({matches}) => {
+      return matches(call);
+    });
+    if (index === -1) {
+      return;
+    }
+    const delay = delays[index];
+    delays = delays.toSpliced(index, 1);
+    delay.reached();
+    await delay.released;
+  }
 
   /** Records the call, then rejects or fails it if the test says so */
   function recordCall(call: StoreCall): StorageFailed | undefined {
@@ -78,6 +98,7 @@ export function createInMemoryOutboxStore(): InMemoryOutboxStore {
 
   return {
     async loadLatest() {
+      await waitIfDelayed({method: 'loadLatest'});
       return (
         recordCall({method: 'loadLatest'}) ?? {
           outcome: 'snapshots-loaded',
@@ -89,6 +110,7 @@ export function createInMemoryOutboxStore(): InMemoryOutboxStore {
       );
     },
     async append(snapshot) {
+      await waitIfDelayed({method: 'append', snapshot});
       const failed = recordCall({method: 'append', snapshot});
       if (failed !== undefined) {
         return failed;
@@ -100,6 +122,7 @@ export function createInMemoryOutboxStore(): InMemoryOutboxStore {
       return {outcome: 'snapshot-appended'};
     },
     async remove(operationIds) {
+      await waitIfDelayed({method: 'remove', operationIds});
       const failed = recordCall({method: 'remove', operationIds});
       if (failed !== undefined) {
         return failed;
@@ -139,6 +162,12 @@ export function createInMemoryOutboxStore(): InMemoryOutboxStore {
       } else {
         rejections.delete(method);
       }
+    },
+    delay(matches) {
+      const reached = Promise.withResolvers<void>();
+      const released = Promise.withResolvers<void>();
+      delays.push({matches, reached: reached.resolve, released: released.promise});
+      return {reached: reached.promise, release: released.resolve};
     },
     calls,
   };

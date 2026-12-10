@@ -18,6 +18,7 @@
  */
 
 import {correlated, createOutboxTestKit, createStoredSnapshot, type OutboxTestKit} from './testing/createOutboxTestKit';
+import type {OperationSnapshot} from './types';
 
 describe('createOutbox loading', () => {
   let kit: OutboxTestKit;
@@ -226,6 +227,80 @@ describe('createOutbox loading', () => {
 
       expect(kit.outbox.findByCorrelationKey('bad')).toEqual({outcome: 'operation-not-found'});
       expect(kit.store.operationIds()).toEqual([]);
+    });
+
+    it.each<[string, (snapshot: Record<string, unknown>) => void]>([
+      [
+        'without a lane',
+        snapshot => {
+          delete snapshot.lane;
+        },
+      ],
+      [
+        'without an expiry',
+        snapshot => {
+          delete snapshot.expiry;
+        },
+      ],
+      [
+        'without a cascade',
+        snapshot => {
+          delete snapshot.cascade;
+        },
+      ],
+      [
+        'without limits',
+        snapshot => {
+          delete snapshot.limits;
+        },
+      ],
+      [
+        'with a lane that has no key',
+        snapshot => {
+          snapshot.lane = {state: 'in-lane'};
+        },
+      ],
+      [
+        'with an unknown state',
+        snapshot => {
+          snapshot.state = 'sending';
+        },
+      ],
+      [
+        'with a sequence that is not a number',
+        snapshot => {
+          snapshot.seq = '1';
+        },
+      ],
+    ])('deletes an operation whose newest snapshot is malformed: %s', async (_, malform) => {
+      const {kind} = kit.registerKind();
+      const snapshot: Record<string, unknown> = {
+        ...createStoredSnapshot({kind: kind.name, id: 'malformed', correlation: correlated('malformed')}),
+      };
+      malform(snapshot);
+      kit.store.seed(snapshot as unknown as OperationSnapshot);
+
+      expect(await kit.outbox.start()).toEqual({outcome: 'outbox-started'});
+      expect(kit.outbox.findByCorrelationKey('malformed')).toEqual({outcome: 'operation-not-found'});
+      expect(kit.store.operationIds()).toEqual([]);
+      expect(kit.logger.entriesOf('Snapshot unusable')).toEqual([
+        {level: 'warn', message: 'Snapshot unusable', attributes: {reason: 'snapshot-malformed'}},
+      ]);
+    });
+
+    it('runs the usable operations next to a malformed one', async () => {
+      const testKind = kit.registerKind();
+      const malformed: Record<string, unknown> = {...createStoredSnapshot({kind: testKind.kind.name, id: 'malformed'})};
+      delete malformed.lane;
+      kit.store.seed(malformed as unknown as OperationSnapshot);
+      kit.store.seed(
+        createStoredSnapshot({kind: testKind.kind.name, id: 'usable', correlation: correlated('usable')}),
+      );
+
+      await kit.start();
+
+      expect(testKind.attemptedTexts()).toEqual(['stored']);
+      expect(kit.store.operationIds()).toEqual(['usable']);
     });
 
     it.each(['succeeded', 'deleted'] as const)(

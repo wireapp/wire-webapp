@@ -158,7 +158,7 @@ export function createEngine(
   dependencies: OutboxDependencies,
   reportStopped: () => void,
 ): Engine {
-  const {store, clock, random, createId, logger} = dependencies;
+  const {store, clock, random, createId, logger, fireAndForgetInvoker} = dependencies;
   const configuration = resolveConfiguration(dependencies.configuration);
 
   // State
@@ -492,7 +492,9 @@ export function createEngine(
       return;
     }
     pass = {state: 'queued'};
-    void serialized(runPass);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      return serialized(runPass);
+    });
   }
 
   /**
@@ -580,6 +582,13 @@ export function createEngine(
       return startResult;
     }
     const started = startResult.operation;
+    // A pause or stop during the save above had no attempt to abort
+    if (isInState('closed')(queue)) {
+      return startResult;
+    }
+    if (!isInState('running')(run)) {
+      return commit(started, started, 'attempt-interrupted');
+    }
     const controller = new AbortController();
     const {attemptTimeout} = started.limits;
     const timeout: Timer = isInState('times-out-after')(attemptTimeout)
@@ -589,7 +598,9 @@ export function createEngine(
         }, attemptTimeout.milliseconds)
       : {state: 'disarmed'};
     attempts.set(started.id, {operationId: started.id, controller, timeout, result: {state: 'running'}, parked: []});
-    void runAttempt(started, controller);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      return runAttempt(started, controller);
+    });
     return startResult;
   }
 
@@ -689,6 +700,9 @@ export function createEngine(
       if (isOutcome('storage-failed')(loadResult)) {
         return loadResult;
       }
+      if (isInState('closed')(queue)) {
+        return {outcome: 'outbox-not-started'};
+      }
       const usable: OperationSnapshot[] = [];
       const unusableIds: string[] = [];
       for (const snapshot of loadResult.operations) {
@@ -707,6 +721,9 @@ export function createEngine(
         if (isOutcome('storage-failed')(removeResult)) {
           return removeResult;
         }
+        if (isInState('closed')(queue)) {
+          return {outcome: 'outbox-not-started'};
+        }
       }
       for (const snapshot of usable) {
         operations.set(snapshot.id, snapshot);
@@ -720,11 +737,17 @@ export function createEngine(
         if (isStorageProblem(interruptResult)) {
           return interruptResult;
         }
+        if (isInState('closed')(queue)) {
+          return {outcome: 'outbox-not-started'};
+        }
       }
       for (const {id} of usable.filter(isCascadePending)) {
         const followResult = await followLane(id);
         if (isStorageProblem(followResult)) {
           return followResult;
+        }
+        if (isInState('closed')(queue)) {
+          return {outcome: 'outbox-not-started'};
         }
       }
       const quarantinedCount = loadResult.quarantinedCount + unusableIds.length;

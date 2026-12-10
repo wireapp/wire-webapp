@@ -17,6 +17,8 @@
  *
  */
 
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
+
 import {createFakeClock, type FakeClock} from './createFakeClock';
 import {createInMemoryOutboxStore, type InMemoryOutboxStore} from './createInMemoryOutboxStore';
 
@@ -125,6 +127,11 @@ export function createTestDependencies(configuration: OutboxConfiguration = {}):
         return `operation-${idCount}`;
       },
       logger,
+      fireAndForgetInvoker: createFireAndForgetInvoker({
+        reportError: error => {
+          logger.error('Fire-and-forget threw', {error});
+        },
+      }),
       configuration,
     },
     store,
