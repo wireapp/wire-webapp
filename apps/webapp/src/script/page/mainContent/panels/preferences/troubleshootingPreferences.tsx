@@ -686,26 +686,6 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
                           <details>
                             <summary>
                               <div>
-                                <strong>{translate('troubleshooter.check.sft.title', {brandName})}</strong>
-                                <small>{translate('troubleshooter.check.sft.description')}</small>
-                              </div>
-                              <span css={styles.statusStyles('muted')}>
-                                {translate('troubleshooter.reachabilityPreview.notTested')}
-                              </span>
-                              <span css={styles.networkResultChevronStyles} aria-hidden="true">
-                                <ChevronDownIcon width={12} height={12} />
-                              </span>
-                            </summary>
-                            <div css={styles.networkResultStyles}>
-                              <p>{translate('troubleshooter.reachabilityPreview.connectionHint')}</p>
-                              <a href="#connection-test-title">{translate('troubleshooter.connectionTitle')}</a>
-                            </div>
-                          </details>
-                        </li>
-                        <li>
-                          <details>
-                            <summary>
-                              <div>
                                 <strong>{translate('troubleshooter.check.turn.title', {brandName})}</strong>
                                 <small>{translate('troubleshooter.check.turn.description')}</small>
                               </div>

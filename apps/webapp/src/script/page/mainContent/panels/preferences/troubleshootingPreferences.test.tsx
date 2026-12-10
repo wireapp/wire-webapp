@@ -260,9 +260,8 @@ describe('TroubleshootingPreferences', () => {
       repository.store.setState({scan: Maybe.just({data: {checks: []}, completedAt: 0, durationMilliseconds: 0})});
     });
     expect(screen.getByText('troubleshooter.reachabilityPreview.unknown')).toBeInTheDocument();
-    expect(screen.getByText('troubleshooter.check.sft.title').closest('li')).toHaveTextContent(
-      'troubleshooter.reachabilityPreview.notTested',
-    );
+    expect(screen.queryByText('troubleshooter.check.sft.title')).not.toBeInTheDocument();
+    expect(screen.queryByText('troubleshooter.reachabilityPreview.notTested')).not.toBeInTheDocument();
     expect(screen.queryByText('troubleshooter.status.good')).not.toBeInTheDocument();
     expect(screen.queryByText('troubleshooter.status.allowed')).not.toBeInTheDocument();
   });
