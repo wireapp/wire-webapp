@@ -75,6 +75,12 @@ export const connectionStatsFooter: CSSObject = {
   padding: '8px 16px 16px',
 };
 
+export const connectionStatsReportButton: CSSObject = {
+  ...connectionStatsDetailsButton,
+  width: 'auto',
+  justifyContent: 'center',
+};
+
 export const connectionStatsTextAction: CSSObject = {
   border: 0,
   padding: '8px 0',
@@ -87,4 +93,19 @@ export const connectionStatsTextAction: CSSObject = {
   '&[aria-pressed="true"]': {textDecoration: 'underline'},
   '&:focus-visible': {outline: '2px solid var(--accent-color)', outlineOffset: 3},
   '&:disabled': {color: 'var(--gray-60)', cursor: 'default', textDecoration: 'none'},
+};
+
+export const connectionStatsTilesAction: CSSObject = {
+  ...connectionStatsTextAction,
+  marginLeft: 'auto',
+  textAlign: 'right',
+};
+
+export const connectionStatsReportError: CSSObject = {
+  width: '100%',
+  margin: 0,
+};
+
+export const connectionStatsInfoWrapper: CSSObject = {
+  padding: '0 16px 4px',
 };

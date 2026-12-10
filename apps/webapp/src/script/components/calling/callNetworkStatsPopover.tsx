@@ -29,9 +29,12 @@ import {QUALITY} from '@wireapp/avs';
 import {
   connectionStatsTrigger,
   connectionStatsPopover,
-  connectionStatsDetailsButton,
+  connectionStatsReportButton,
   connectionStatsTextAction,
   connectionStatsFooter,
+  connectionStatsTilesAction,
+  connectionStatsReportError,
+  connectionStatsInfoWrapper,
 } from './callNetworkStatsPopover.styles';
 import {createCallNetworkStatsReport, downloadCallNetworkStatsReport} from './callNetworkStatsReport';
 import {callSecurityExplainerCloseStyles} from './callSecurityLine/callSecurityLine.styles';
@@ -271,7 +274,7 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
               <footer css={connectionStatsFooter}>
                 <button
                   type="button"
-                  css={[connectionStatsDetailsButton, {width: 'auto', justifyContent: 'center'}]}
+                  css={connectionStatsReportButton}
                   onClick={() => {
                     try {
                       downloadCallNetworkStatsReport(
@@ -292,7 +295,7 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
                 </button>
                 <button
                   type="button"
-                  css={[connectionStatsTextAction, {marginLeft: 'auto', textAlign: 'right'}]}
+                  css={connectionStatsTilesAction}
                   aria-pressed={showOnTiles === true}
                   onClick={() => {
                     onShowOnTilesChange?.(showOnTiles !== true);
@@ -301,7 +304,7 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
                   {translate(showOnTiles === true ? 'videoCallStatsHideOnTiles' : 'videoCallStatsShowOnTiles')}
                 </button>
                 {reportFailed && (
-                  <p role="alert" css={{width: '100%', margin: 0}}>
+                  <p role="alert" css={connectionStatsReportError}>
                     {translate('videoCallStatsReportError')}
                   </p>
                 )}
@@ -351,7 +354,7 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
               sections="settings"
               compactSettings
             />
-            <div css={{padding: '0 16px 4px'}}>
+            <div css={connectionStatsInfoWrapper}>
               <a
                 href="https://support.wire.com/hc/en-us/articles/34087740781213-Check-network-quality"
                 target="_blank"
