@@ -21,12 +21,16 @@
 
 import {Context} from '@wireapp/api-client/lib/auth';
 import {ClientClassification, ClientType} from '@wireapp/api-client/lib/client/';
+import {BackendError} from '@wireapp/api-client/lib/http';
 import {FEATURE_KEY, FEATURE_STATUS, FeatureList} from '@wireapp/api-client/lib/team';
 import {QualifiedId} from '@wireapp/api-client/lib/user';
 import {EVENTS as CoreEvents} from '@wireapp/core/lib/Account';
+import {ClientRemovedError} from '@wireapp/core/lib/client';
 import {MLSServiceEvents} from '@wireapp/core/lib/messagingProtocols/mls';
+import {LowDiskSpaceError} from '@wireapp/store-engine/lib/engine/error';
 import {amplify} from 'amplify';
 import 'core-js/full/reflect';
+import {Dexie} from 'dexie';
 import platform from 'platform';
 import {pdfjs} from 'react-pdf';
 import {container} from 'tsyringe';
@@ -90,6 +94,7 @@ import {Environment} from 'Util/Environment';
 import {t} from 'Util/LocalizerUtil';
 import {getLogger, Logger} from 'Util/Logger';
 import {durationFrom, formatCoarseDuration, TIME_IN_MILLIS} from 'Util/TimeUtil';
+import {isAxiosError} from 'Util/TypePredicateUtil';
 import {AppInitializationStep, checkIndexedDb, InitializationEventLogger} from 'Util/util';
 
 import '../../style/default.less';
@@ -99,7 +104,7 @@ import {E2EIHandler} from '../E2EIdentity';
 import {getModalOptions, ModalType} from '../E2EIdentity/Modals';
 import {AccessTokenError} from '../error/AccessTokenError';
 import {AuthError} from '../error/AuthError';
-import {BaseError} from '../error/BaseError';
+import {BASE_ERROR_TYPE, BaseError} from '../error/BaseError';
 import {CLIENT_ERROR_TYPE, ClientError} from '../error/ClientError';
 import {TeamError} from '../error/TeamError';
 import {startNewVersionPolling} from '../lifecycle/newVersionHandler';
@@ -443,10 +448,7 @@ export class App {
 
       await this.initiateSelfUser(selfUser);
       eventLogger.log(AppInitializationStep.UserInitialize);
-      const localClient = await this.core.getLocalClient();
-      if (!localClient) {
-        throw new ClientError(CLIENT_ERROR_TYPE.NO_VALID_CLIENT, 'Client has been deleted on backend');
-      }
+      const localClient = await this.loadLocalClient();
 
       let teamFeatures: FeatureList = {};
       let teamMembers: QualifiedId[] = [];
@@ -463,8 +465,10 @@ export class App {
       try {
         await this.core.initClient(localClient, getClientMLSConfig(teamFeatures));
       } catch (error) {
-        console.warn('Failed to initialize client', {error});
-        this.showForceLogoutModal(SIGN_OUT_REASON.CLIENT_REMOVED);
+        this.logger.error('Failed to initialize client', {error});
+        const clientError = new ClientError(BASE_ERROR_TYPE.UNKNOWN, 'Failed to initialize the local client');
+        clientError.cause = error;
+        throw clientError;
       }
 
       const e2eiHandler = await configureE2EI(teamFeatures);
@@ -681,13 +685,21 @@ export class App {
     }
 
     if (navigator.onLine === true) {
+      const isRetryableClientStartupFailure =
+        error instanceof ClientError &&
+        (type === CLIENT_ERROR_TYPE.REQUEST_FAILURE ||
+          type === CLIENT_ERROR_TYPE.DATABASE_FAILURE ||
+          type === BASE_ERROR_TYPE.UNKNOWN);
+      if (isRetryableClientStartupFailure) {
+        this.showStartupFailureModal();
+        return;
+      }
+
       const isReload = this._isReload();
       switch (type) {
         case CLIENT_ERROR_TYPE.NO_VALID_CLIENT: {
           this.logger.warn(`Redirecting to login: ${message}`, error);
-          return isReload
-            ? this.repository.lifeCycle.redirectToLogin(SIGN_OUT_REASON.SESSION_EXPIRED)
-            : this.repository.lifeCycle.logout(SIGN_OUT_REASON.CLIENT_REMOVED, true);
+          return this.repository.lifeCycle.logout(SIGN_OUT_REASON.CLIENT_REMOVED, true);
         }
         case AccessTokenError.TYPE.NOT_FOUND_IN_CACHE:
         case AccessTokenError.TYPE.RETRIES_EXCEEDED:
@@ -746,6 +758,44 @@ export class App {
     selfUser.localClient = await clientRepository.getValidLocalClient();
     await this.repository.client.getClientsForSelf();
     return selfUser.localClient;
+  }
+
+  /**
+   * `NO_VALID_CLIENT` makes the app wipe all local data, so it is only used when the backend confirmed the removal of the
+   * client. A missing local record is `CLIENT_NOT_SET`, and every other failure keeps its cause, so neither can be
+   * reported as a removed client.
+   */
+  private async loadLocalClient() {
+    let localClient;
+    try {
+      localClient = await this.core.getLocalClient();
+    } catch (error) {
+      if (error instanceof ClientRemovedError) {
+        this.logger.warn('The local client was removed on the backend', {error});
+        throw new ClientError(CLIENT_ERROR_TYPE.NO_VALID_CLIENT, 'Client has been deleted on backend');
+      }
+
+      this.logger.error('Failed to load the local client', {error});
+      let errorType: CLIENT_ERROR_TYPE | BASE_ERROR_TYPE = BASE_ERROR_TYPE.UNKNOWN;
+      if (error instanceof BackendError || isAxiosError(error)) {
+        errorType = CLIENT_ERROR_TYPE.REQUEST_FAILURE;
+      } else if (
+        error instanceof Dexie.DexieError ||
+        error instanceof DOMException ||
+        error instanceof LowDiskSpaceError
+      ) {
+        errorType = CLIENT_ERROR_TYPE.DATABASE_FAILURE;
+      }
+      const clientError = new ClientError(errorType, 'Failed to load the local client');
+      clientError.cause = error;
+      throw clientError;
+    }
+
+    if (!localClient) {
+      throw new ClientError(CLIENT_ERROR_TYPE.CLIENT_NOT_SET, 'No local client found in database');
+    }
+
+    return localClient;
   }
 
   /**
@@ -853,6 +903,24 @@ export class App {
     });
 
     PrimaryModal.show(modalType, modalOptions);
+  };
+
+  private readonly showStartupFailureModal = (): void => {
+    PrimaryModal.show(PrimaryModal.type.ACKNOWLEDGE, {
+      hideCloseBtn: true,
+      preventClose: true,
+      hideSecondary: true,
+      primaryAction: {
+        action: () => {
+          this.refresh();
+        },
+        text: t('unknownApplicationErrorReload'),
+      },
+      text: {
+        title: t('unknownApplicationErrorTitle'),
+        message: t('authErrorMisc'),
+      },
+    });
   };
 
   // Todo: Move this to a separate hook or service

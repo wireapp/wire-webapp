@@ -17,6 +17,8 @@
  *
  */
 
+import {ZodError} from 'zod';
+
 import {HttpClient} from '../http';
 import {ClientAPI} from './ClientAPI';
 
@@ -44,4 +46,46 @@ describe('client capability updates before WebSocket connection', () => {
       expect(sendJSON).toHaveBeenCalledWith({data: update, method: 'put', url: '/clients/test-client'});
     },
   );
+});
+
+function createClientAPI(responseData: unknown): ClientAPI {
+  const httpClient = {sendJSON: jest.fn().mockResolvedValue({data: responseData})} as unknown as HttpClient;
+  return new ClientAPI(httpClient);
+}
+
+const minimalClient = {id: 'client-a', type: 'permanent', time: '2026-12-01T10:00:00.000Z'};
+
+const fullClient = {
+  ...minimalClient,
+  class: 'desktop',
+  capabilities: ['legalhold-implicit-consent', 'consumable-notifications'],
+  cookie: 'webapp@1@permanent@1',
+  label: 'macOS 15',
+  model: 'Wire macOS',
+  last_active: '2026-12-10T08:00:00Z',
+  mls_public_keys: {ed25519: 'cHVibGljLWtleQ=='},
+};
+
+describe('ClientAPI', () => {
+  describe('getClients', () => {
+    it.each([
+      ['a client with all fields', [fullClient]],
+      ['a client with only the required fields', [minimalClient]],
+      ['a legal hold device', [{...minimalClient, type: 'legalhold', class: 'legalhold'}]],
+      ['a client with a field the schema does not know', [{...minimalClient, new_backend_field: true}]],
+      ['an empty list, which means the local client was removed', []],
+    ])('returns the response for %s', async (_, clients) => {
+      await expect(createClientAPI(clients).getClients()).resolves.toBe(clients);
+    });
+
+    it.each([
+      ['a non-array response', '<html>Maintenance</html>'],
+      ['an empty object entry', [{}]],
+      ['an error entry', [{error: 'Unavailable'}]],
+      ['an entry with an empty id', [{...minimalClient, id: ''}]],
+      ['an unknown client type', [{...minimalClient, type: 'robot'}]],
+    ])('rejects %s', async (_, responseData) => {
+      await expect(createClientAPI(responseData).getClients()).rejects.toBeInstanceOf(ZodError);
+    });
+  });
 });
