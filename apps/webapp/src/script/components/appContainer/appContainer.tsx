@@ -60,6 +60,7 @@ import {TIME_IN_MILLIS} from '../../util/timeUtil';
 import {MainViewModel} from '../../viewModel/mainViewModel';
 import {WebAppEvents} from '../../webAppEvents';
 import {AppLoader} from '../appLoader/appLoader';
+import {MeetingLinkConfirmationFeatureGuard} from '../meeting/meetingLink/meetingLinkConfirmationFeatureGuard';
 import {MeetingStoreRoot} from '../meeting/meetingStore/meetingStoreRoot';
 import {LeaveGroupAdminModal} from '../modals/leaveGroupAdminModal/leaveGroupAdminModal';
 import {PrimaryModalComponent} from '../modals/primaryModal/primaryModal';
@@ -262,6 +263,7 @@ export const AppContainer: FunctionComponent<AppProps> = (properties: AppProps) 
       </AppLoader>
 
       <StyledApp themeId={themeId} css={{backgroundColor: 'unset', height: '100%'}}>
+        <MeetingLinkConfirmationFeatureGuard />
         <PrimaryModalComponent translate={translate} fireAndForgetInvoker={fireAndForgetInvoker} />
         <LeaveGroupAdminModal translate={translate} fireAndForgetInvoker={fireAndForgetInvoker} />
         <QualityFeedbackModal callingRepository={app.repository.calling} translate={translate} />

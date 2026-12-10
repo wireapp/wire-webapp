@@ -40,7 +40,10 @@ const createMeetingSeries = (overrides: Partial<MeetingSeries> = {}): MeetingSer
     qualified_id: {id: 'meeting-id', domain: 'example.com'},
     qualified_creator: {id: 'creator-id', domain: 'example.com'},
     title: 'Weekly sync',
+    type: 'scheduled',
     tzid: 'UTC',
+    has_password: false,
+    invited_emails: [],
     ...overrides,
   };
 };

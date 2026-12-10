@@ -17,7 +17,18 @@
  *
  */
 
-import {FC, FormEvent, MouseEvent, useState, useRef, ChangeEvent, useEffect, useMemo, useCallback} from 'react';
+import {
+  FC,
+  FormEvent,
+  MouseEvent,
+  useState,
+  useRef,
+  ChangeEvent,
+  useEffect,
+  useMemo,
+  useCallback,
+  createElement,
+} from 'react';
 
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isFunction, isNullOrUndefined} from '@sindresorhus/is';
@@ -35,7 +46,13 @@ import {PrimaryModalButtons} from './primaryModalButtons/primaryModalButtons';
 import {PrimaryModalHeader} from './primaryModalHeader/primaryModalHeader';
 import {PrimaryModalLoading} from './primaryModalLoading/primaryModalLoading';
 import {PrimaryModalShell} from './primaryModalShell/primaryModalShell';
-import {usePrimaryModalState, showNextModalInQueue, defaultContent, removeCurrentModal} from './primaryModalState';
+import {
+  usePrimaryModalState,
+  showNextModalInQueue,
+  defaultContent,
+  removeCurrentModal,
+  addNewModalToQueue,
+} from './primaryModalState';
 import {ButtonAction, PrimaryModalType} from './primaryModalTypes';
 import {SecondaryButton} from './secondaryButton/secondaryButton';
 
@@ -44,9 +61,40 @@ import {Config} from '../../../config';
 import {ErrorMessage} from '../../../uiKit/inputs/errorMessage/errorMessage';
 import {isEnterKey, isEscapeKey} from '../../../util/keyboardUtil';
 import type {Translate} from '../../../util/localizerUtil/translationTypes';
-import {isValidPassword} from '../../../util/stringUtil';
+import {isValidPassword} from '../../../util/passwordUtil';
 import {CopyToClipboardButton} from '../../copyToClipboardButton/copyToClipboardButton';
 import {FadingScrollbar} from '../../fadingScrollbar/fadingScrollbar';
+import {MeetingLink} from '../../meeting/meetingLink/meetingLink';
+import {meetingLinkModalFooterStyles} from '../../meeting/meetingLink/meetingLink.styles';
+import {
+  MEETING_LINK_CONFIRMATION_MODAL_ID,
+  registerMeetingLinkConfirmationHandler,
+} from '../../meeting/meetingLink/meetingLinkConfirmation';
+
+registerMeetingLinkConfirmationHandler(({link, hasPassword, translate, onClosed}) => {
+  addNewModalToQueue(
+    PrimaryModalType.CONFIRM,
+    {
+      close: onClosed,
+      confirmCancelBtnLabel: '',
+      hideSecondary: true,
+      text: {
+        closeBtnLabel: translate('meetings.meetingLink.close'),
+        message: createElement(MeetingLink, {
+          link,
+          hasPassword,
+          translate,
+          footerStyles: meetingLinkModalFooterStyles,
+          showCancel: true,
+          onClose: removeCurrentModal,
+        }),
+        title: translate('meetings.meetingLink.title'),
+      },
+    },
+    MEETING_LINK_CONFIRMATION_MODAL_ID,
+    translate,
+  );
+});
 
 interface PrimaryModalComponentProps {
   readonly translate: Translate;

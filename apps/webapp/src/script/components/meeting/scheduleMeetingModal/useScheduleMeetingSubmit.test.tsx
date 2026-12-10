@@ -61,6 +61,7 @@ const formState = {
   end: maybe.just(futureEndDate),
   recurrence: 'doesNotRepeat' as const,
   selectedUsers: [],
+  invitedEmails: [],
   participantsFilter: '',
   password: '',
   passwordConfirmation: '',
@@ -72,6 +73,7 @@ const scheduleCommand = {
   end: futureEndDate,
   recurrence: 'doesNotRepeat' as const,
   selectedUsers: [],
+  invitedEmails: [],
 };
 
 const updateCommand = {
@@ -86,6 +88,8 @@ const updateCommand = {
   originalRecurrence: 'doesNotRepeat' as const,
   selectedUsers: [],
   originalSelectedUsers: [],
+  invitedEmails: [],
+  originalInvitedEmails: [],
   qualifiedConversation: maybe.just({id: 'conversation-id', domain: 'example.com'}),
 };
 
@@ -110,7 +114,13 @@ const createMainViewModel = ({
 
 const createMeetingStore = ({
   loadMeetings = vi.fn().mockResolvedValue(undefined),
-  scheduleMeeting = vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+  scheduleMeeting = vi.fn().mockReturnValue(
+    task.resolve({
+      failedToAdd: [],
+      qualifiedMeetingId: {id: 'meeting-id', domain: 'example.com'},
+      link: 'meeting-link',
+    }),
+  ),
   updateMeeting = vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
 }: Partial<
   Pick<MeetingStoreState, 'loadMeetings' | 'scheduleMeeting' | 'updateMeeting'>
@@ -129,6 +139,7 @@ const createMeetingStore = ({
       removeMeetingByQualifiedId: vi.fn(),
       syncMeetingByQualifiedId: vi.fn().mockReturnValue(task.reject('meetingNotFound')),
       loadMeetingForEdit: vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.updateFailed)),
+      rotateMeetingLink: vi.fn(),
     };
   });
 };
@@ -166,7 +177,13 @@ describe('useScheduleMeetingSubmit', () => {
 
   it('does not refresh meetings after a successful submit', async () => {
     const loadMeetings = vi.fn().mockResolvedValue(undefined);
-    const scheduleMeeting = vi.fn().mockReturnValue(task.resolve({failedToAdd: []}));
+    const scheduleMeeting = vi.fn().mockReturnValue(
+      task.resolve({
+        failedToAdd: [],
+        qualifiedMeetingId: {id: 'meeting-id', domain: 'example.com'},
+        link: 'meeting-link',
+      }),
+    );
     const store = createMeetingStore({loadMeetings, scheduleMeeting});
 
     const {result} = renderHook(
@@ -224,7 +241,10 @@ describe('useScheduleMeetingSubmit', () => {
         duration_ms: 3_600_000,
         recurrence: 'doesNotRepeat',
         conversation_id: 'conversation-id',
+        type: 'scheduled',
         tzid: 'Europe/Berlin',
+        has_password: false,
+        invited_emails: [],
       },
       formState,
       {id: 'conversation-id', domain: 'example.com'},
@@ -248,6 +268,53 @@ describe('useScheduleMeetingSubmit', () => {
     expect(updateMeeting).toHaveBeenCalledWith(updateCommand);
     expect(loadMeetings).toHaveBeenCalledTimes(1);
   });
+
+  it.each([meetingSubmitErrors.removeParticipantsFailed, meetingSubmitErrors.emailRemovedButUpdateFailed])(
+    'returns setupFailed and refreshes meetings after %s',
+    async error => {
+      const loadMeetings = vi.fn().mockResolvedValue(undefined);
+      const updateMeeting = vi.fn().mockReturnValue(task.reject(error));
+      const store = createMeetingStore({loadMeetings, updateMeeting});
+
+      useScheduleMeetingModal.getState().openEdit(
+        {
+          title: formState.title,
+          qualified_id: {id: 'meeting-id', domain: 'example.com'},
+          qualified_creator: {id: 'creator-id', domain: 'example.com'},
+          qualified_conversation: {id: 'conversation-id', domain: 'example.com'},
+          series_start_date: '2026-06-16T10:00:00.000Z',
+          series_end_date: '2026-06-16T11:00:00.000Z',
+          duration_ms: 3_600_000,
+          recurrence: 'doesNotRepeat',
+          conversation_id: 'conversation-id',
+          type: 'scheduled',
+          tzid: 'Europe/Berlin',
+          has_password: false,
+          invited_emails: [],
+        },
+        formState,
+        {id: 'conversation-id', domain: 'example.com'},
+        [],
+      );
+
+      const {result} = renderHook(
+        () => {
+          return useScheduleMeetingSubmit();
+        },
+        {wrapper: createWrapper(store)},
+      );
+
+      let submitResult: ScheduleMeetingSubmitResult = scheduleMeetingSubmitResults.submitFailed;
+      await act(async () => {
+        submitResult = await result.current.submit(formState);
+      });
+
+      expect(submitResult).toBe(scheduleMeetingSubmitResults.setupFailed);
+      expect(wasScheduleMeetingPersisted(submitResult)).toBe(true);
+      expect(updateMeeting).toHaveBeenCalledWith(updateCommand);
+      expect(loadMeetings).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('returns submitFailed and does not refresh meetings when create fails before server state changes', async () => {
     const loadMeetings = vi.fn().mockResolvedValue(undefined);
@@ -294,6 +361,31 @@ describe('useScheduleMeetingSubmit', () => {
     expect(updateMeeting).not.toHaveBeenCalled();
   });
 
+  it('keeps fetched email invitees as the original edit selection', () => {
+    const invitedEmails = ['guest@example.com'];
+    useScheduleMeetingModal.getState().openEdit(
+      {
+        title: formState.title,
+        qualified_id: {id: 'meeting-id', domain: 'example.com'},
+        qualified_creator: {id: 'creator-id', domain: 'example.com'},
+        qualified_conversation: {id: 'conversation-id', domain: 'example.com'},
+        series_start_date: '2026-06-16T10:00:00.000Z',
+        series_end_date: '2026-06-16T11:00:00.000Z',
+        duration_ms: 3_600_000,
+        recurrence: 'doesNotRepeat',
+        conversation_id: 'conversation-id',
+        type: 'scheduled',
+        tzid: 'Europe/Berlin',
+        has_password: false,
+        invited_emails: [],
+      },
+      {...formState, invitedEmails},
+      {id: 'conversation-id', domain: 'example.com'},
+      [],
+    );
+    expect(useScheduleMeetingModal.getState().originalInvitedEmails).toEqual(invitedEmails);
+  });
+
   const openEditMeetingModal = ({
     seriesStartDate = '2026-06-16T10:00:00.000Z',
     seriesEndDate = '2026-06-16T11:00:00.000Z',
@@ -312,7 +404,10 @@ describe('useScheduleMeetingSubmit', () => {
         duration_ms: 3_600_000,
         recurrence: 'doesNotRepeat',
         conversation_id: 'conversation-id',
+        type: 'scheduled',
         tzid: 'Europe/Berlin',
+        has_password: false,
+        invited_emails: [],
       },
       formState,
       {id: 'conversation-id', domain: 'example.com'},

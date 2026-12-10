@@ -30,7 +30,12 @@ import {
 import type {ValidatedMeetingConversation} from '../conversation/conversationSchema';
 import {CONVERSATION_PROTOCOL} from '../team/feature/featureList.types';
 import {MeetingRecurrenceFrequency} from './meetingRecurrence';
-import {meetingSchema, meetingWithConversationSchema, meetingsListResponseSchema} from './meetingSchema';
+import {
+  createdMeetingWithConversationSchema,
+  meetingSchema,
+  meetingWithConversationSchema,
+  meetingsListResponseSchema,
+} from './meetingSchema';
 import {describe, expect, it} from 'vitest';
 
 describe('meetingSchema', () => {
@@ -39,10 +44,14 @@ describe('meetingSchema', () => {
     updated_at: '2026-06-15T09:00:00.000Z',
     start_time: '2026-06-16T10:00:00.000Z',
     end_time: '2026-06-16T11:00:00.000Z',
+    has_password: false,
+    invited_emails: [],
     title: 'Weekly sync',
+    type: 'scheduled',
     qualified_conversation: {id: 'conversation-id', domain: 'example.com'},
     qualified_creator: {id: 'creator-id', domain: 'example.com'},
     qualified_id: {id: 'meeting-id', domain: 'example.com'},
+    link: 'https://wire.example/meeting/abc',
     tzid: 'Europe/Berlin',
   };
 
@@ -107,6 +116,12 @@ describe('meetingSchema', () => {
 
   it('accepts meeting create/update payloads with embedded conversation', () => {
     expect(meetingWithConversationSchema.safeParse(validMeetingWithConversation).success).toBe(true);
+  });
+
+  it('requires a link on meeting responses with an embedded conversation', () => {
+    const {link: _link, ...meetingWithoutLink} = validMeetingWithConversation;
+
+    expect(createdMeetingWithConversationSchema.safeParse(meetingWithoutLink).success).toBe(false);
   });
 
   it('accepts null add_permission on embedded meeting conversations', () => {
@@ -255,7 +270,7 @@ describe('meetingSchema', () => {
     expect(actualResult.success).toBe(false);
   });
 
-  it('accepts optional recurrence and strips unknown backend fields', () => {
+  it('accepts recurrence and invited emails', () => {
     const result = meetingSchema.safeParse({
       ...validMeeting,
       recurrence: {frequency: MeetingRecurrenceFrequency.WEEKLY, interval: 2},
@@ -271,14 +286,16 @@ describe('meetingSchema', () => {
     expect(result.data).toEqual({
       ...validMeeting,
       recurrence: {frequency: MeetingRecurrenceFrequency.WEEKLY, interval: 2},
+      invited_emails: ['guest@example.com'],
     });
-    expect(result.data).not.toHaveProperty('invited_emails');
   });
 
   it('rejects meetings missing required fields', () => {
     const {title, ...meetingWithoutTitle} = validMeeting;
+    const {invited_emails, ...meetingWithoutInvitedEmails} = validMeeting;
 
     expect(meetingSchema.safeParse(meetingWithoutTitle).success).toBe(false);
+    expect(meetingSchema.safeParse(meetingWithoutInvitedEmails).success).toBe(false);
   });
 
   it('rejects invalid datetime fields', () => {
@@ -289,6 +306,19 @@ describe('meetingSchema', () => {
         recurrence: {frequency: MeetingRecurrenceFrequency.WEEKLY, until: 'foo'},
       }).success,
     ).toBe(false);
+  });
+
+  it('keeps the meeting list loadable when a stored address contains an ampersand', () => {
+    const meetings = [
+      {...validMeeting, invited_emails: ['a&b@example.com']},
+      {...validMeeting, title: 'Second meeting'},
+    ];
+    const result = meetingsListResponseSchema.safeParse(meetings);
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data).toHaveLength(2);
+      expect(result.data[0].invited_emails).toEqual(['a&b@example.com']);
+    }
   });
 
   it('validates meetings list responses', () => {

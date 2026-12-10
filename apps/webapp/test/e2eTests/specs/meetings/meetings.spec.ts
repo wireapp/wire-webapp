@@ -63,6 +63,13 @@ const LATE_MEETING_SCENARIOS = [
   },
 ] as const;
 
+const createOngoingMeetingTestTime = (): Date => {
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  tomorrow.setHours(12, 5, 0, 0);
+  return tomorrow;
+};
+
 test.describe('Meetings', () => {
   test.describe('Meeting List', () => {
     test(
@@ -629,7 +636,11 @@ test.describe('Meetings', () => {
   });
 
   test.describe('Schedule', () => {
-    test('creates a password-protected meeting join link', async ({createUser, createTeam, createPage}) => {
+    test('sends the meeting type and password when creating a meeting link', async ({
+      createUser,
+      createTeam,
+      createPage,
+    }) => {
       const {owner} = await createMeetingsTeam(createUser, createTeam, 0);
       const [ownerPage] = await loginMeetingsUsers(createPage, [owner]);
       const meetings = PageManager.from(ownerPage).webapp.pages.meetings();
@@ -639,9 +650,9 @@ test.describe('Meetings', () => {
       await meetings.fillMeetingTitle('Password-protected meeting');
       await meetings.fillScheduleMeetingPassword('MeetingSecret1!');
 
-      const requestPromise = meetings.conversationCodeRequest();
+      const requestPromise = meetings.meetingCreateRequest();
       await meetings.submitScheduleMeetingModal();
-      await meetings.assertConversationCodeRequest(requestPromise, 'MeetingSecret1!');
+      await meetings.assertMeetingCreateRequest(requestPromise, 'MeetingSecret1!');
     });
 
     test(
@@ -670,7 +681,10 @@ test.describe('Meetings', () => {
 
         await expect(meetings.meetingParticipantsInput()).toBeVisible();
         await expect(meetings.meetingParticipantsInput()).toHaveValue('');
-        await expect(meetings.meetingParticipantsInput()).toHaveAttribute('placeholder', 'Search by name');
+        await expect(meetings.meetingParticipantsInput()).toHaveAttribute(
+          'placeholder',
+          'Search by name or enter email',
+        );
 
         await expect(meetings.meetingDatePart('year')).toHaveAttribute('aria-valuenow', details.year);
         await expect(meetings.meetingDatePart('month')).toHaveAttribute('aria-valuenow', details.month);
@@ -1076,7 +1090,7 @@ test.describe('Meetings', () => {
       const [ownerPage] = await loginMeetingsUsers(createPage, [owner, member]);
       const meetings = PageManager.from(ownerPage).webapp.pages.meetings();
 
-      await meetings.openMeetingsTab();
+      await meetings.openMeetingsAt(createOngoingMeetingTestTime());
       await meetings.scheduleMeeting(DAILY_ONGOING_TITLE, [member.fullName], {recurrence: 'Daily'});
       await meetings.waitForMeetingInList(DAILY_ONGOING_TITLE, 2);
 
@@ -1102,7 +1116,7 @@ test.describe('Meetings', () => {
       const [ownerPage] = await loginMeetingsUsers(createPage, [owner, member]);
       const meetings = PageManager.from(ownerPage).webapp.pages.meetings();
 
-      await meetings.openMeetingsTab();
+      await meetings.openMeetingsAt(createOngoingMeetingTestTime());
       await meetings.scheduleMeeting(SINGLE_ONGOING_TITLE, [member.fullName]);
       await meetings.waitForMeetingInList(SINGLE_ONGOING_TITLE);
 
@@ -1118,13 +1132,14 @@ test.describe('Meetings', () => {
     }) => {
       const {owner, members} = await createMeetingsTeam(createUser, createTeam, 1);
       const member = members[0];
-      const {start} = createOngoingMeetingWindow();
-      expect(meetingWindowWithinPastEditPeriod(start)).toBe(true);
+      const testTime = createOngoingMeetingTestTime();
+      const {start} = createOngoingMeetingWindow(testTime);
+      expect(meetingWindowWithinPastEditPeriod(start, testTime)).toBe(true);
 
       const [ownerPage] = await loginMeetingsUsers(createPage, [owner, member]);
       const meetings = PageManager.from(ownerPage).webapp.pages.meetings();
 
-      await meetings.openMeetingsTab();
+      await meetings.openMeetingsAt(testTime);
       await meetings.scheduleMeeting(DAILY_ONGOING_TITLE, [member.fullName], {recurrence: 'Daily'});
       await meetings.waitForMeetingInList(DAILY_ONGOING_TITLE);
 

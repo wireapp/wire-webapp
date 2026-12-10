@@ -68,22 +68,22 @@ import {ConversationStatus} from './conversationStatus';
 import {ConversationVerificationState} from './conversationVerificationState';
 import {MLSConversationVerificationStateHandler} from './conversationVerificationStateHandler/mls/mlsStateHandler';
 import {ProteusConversationVerificationStateHandler} from './conversationVerificationStateHandler/proteus/proteusStateHandler';
-import type {
+import {
   OnConversationE2EIVerificationStateChange,
   OnConversationVerificationStateChange,
 } from './conversationVerificationStateHandler/shared/changeHandler';
 import {
-  type AssetAddEvent,
-  type ButtonActionConfirmationEvent,
-  type ButtonActionEvent,
-  type ClientConversationEvent,
-  type DeleteEvent,
+  AssetAddEvent,
+  ButtonActionConfirmationEvent,
+  ButtonActionEvent,
+  ClientConversationEvent,
+  DeleteEvent,
   EventBuilder,
-  type GroupCreationEvent,
-  type MemberLeaveEvent,
-  type MessageHiddenEvent,
-  type OneToOneCreationEvent,
-  type TeamMemberLeaveEvent,
+  GroupCreationEvent,
+  MemberLeaveEvent,
+  MessageHiddenEvent,
+  OneToOneCreationEvent,
+  TeamMemberLeaveEvent,
 } from './eventBuilder/eventBuilder';
 import {EventMapper} from './eventMapper';
 import {isSelfInitiatedConversationLeave} from './isSelfInitiatedConversationLeave';
@@ -132,7 +132,7 @@ import {useTypingIndicatorState} from '../../components/inputBar/typingIndicator
 import {PrimaryModal} from '../../components/modals/primaryModal';
 import {Config} from '../../config';
 import {Account} from '../../core/account';
-import type {
+import {
   AddUsersFailure,
   BaseCreateConversationResponse,
 } from '../../core/conversation/conversationService/conversationService.types';
@@ -146,6 +146,8 @@ import type {Logger} from '../../logger/logger';
 import {MessageCategory} from '../../message/messageCategory';
 import {SystemMessageType} from '../../message/systemMessageType';
 import {ensureMLSGroupIsEstablished} from '../../mls/mlsConversations';
+import {replaceBrowserLocation} from '../../navigation/browserLocation';
+import {meetingJoinPath} from '../../navigation/meetingJoin';
 import {Core} from '../../service/coreSingleton';
 import {ServerTimeHandler} from '../../time/serverTimeHandler';
 import {getNextItem} from '../../util/arrayUtil';
@@ -180,7 +182,7 @@ import {EventSource} from '../event/eventSource';
 import {NOTIFICATION_HANDLING_STATE} from '../event/notificationHandlingState';
 import {PropertiesRepository} from '../properties/propertiesRepository';
 import {SelfRepository} from '../self/selfRepository';
-import type {ConversationRecord} from '../storage/record/conversationRecord';
+import {ConversationRecord} from '../storage/record/conversationRecord';
 import type {EventRecord, WithSender} from '../storage/record/eventRecord';
 import {TeamRepository} from '../team/teamRepository';
 import {TeamState} from '../team/teamState';
@@ -328,11 +330,11 @@ export class ConversationRepository {
     });
   };
 
-  private readonly onConversationJoinRequested = (
-    ...eventArguments: Parameters<ConversationRepository['onConversationJoin']>
+  private readonly onJoinLinkRequested = (
+    ...eventArguments: Parameters<ConversationRepository['onJoinLink']>
   ): void => {
     this.fireAndForgetInvoker.fireAndForget(async () => {
-      await this.onConversationJoin(...eventArguments);
+      await this.onJoinLink(...eventArguments);
     });
   };
 
@@ -401,6 +403,7 @@ export class ConversationRepository {
     private readonly conversationState = container.resolve(ConversationState),
     private readonly connectionState = container.resolve(ConnectionState),
     private readonly core = container.resolve(Core),
+    private readonly navigateToMeetingJoin = replaceBrowserLocation,
   ) {
     this.eventService = eventRepository.eventService;
     // we register a client mismatch handler agains the message repository so that we can react to missing members
@@ -587,7 +590,7 @@ export class ConversationRepository {
     this.eventService.addEventUpdatedListener(this.onLocalMessageUpdated);
     this.eventService.addEventDeletedListener(this.deleteLocalMessageEntity);
 
-    window.addEventListener<any>(WebAppEvents.CONVERSATION.JOIN, this.onConversationJoinRequested);
+    window.addEventListener<any>(WebAppEvents.CONVERSATION.JOIN, this.onJoinLinkRequested);
 
     this.selfRepository.on('selfSupportedProtocolsUpdated', this.onSelfSupportedProtocolsUpdated);
     this.userRepository.on('supportedProtocolsUpdated', this.onUserSupportedProtocolsRefreshRequested);
@@ -1631,17 +1634,6 @@ export class ConversationRepository {
     );
   }
 
-  requestMeetingConversationCode(conversationId: QualifiedId, password?: string): Task<void, unknown> {
-    return task.tryOrElse(
-      error => {
-        return error;
-      },
-      async () => {
-        await this.conversationService.postConversationCode(conversationId.id, password);
-      },
-    );
-  }
-
   /**
    * Get all group conversations from the self user's team in the local state.
    * Conversations are excluded when the self user has no non-empty team ID.
@@ -1902,6 +1894,21 @@ export class ConversationRepository {
       throw error;
     }
   }
+
+  private readonly onJoinLink = async (event: {
+    detail: {code: string; key: string; domain?: string | null; kind?: 'conversation' | 'meeting'};
+  }): Promise<void> => {
+    if (event.detail.kind === 'meeting') {
+      const path = meetingJoinPath({...event.detail, domain: event.detail.domain ?? ''});
+      if (path.isNothing) {
+        this.showModal(this.translate('meetingJoin.invalidDescription'), this.translate('meetingJoin.invalidHeadline'));
+        return;
+      }
+      this.navigateToMeetingJoin(path.value);
+      return;
+    }
+    return this.onConversationJoin(event);
+  };
 
   /**
    * Starts the join public conversation flow.
