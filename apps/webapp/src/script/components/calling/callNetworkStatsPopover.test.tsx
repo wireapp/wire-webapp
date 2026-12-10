@@ -90,6 +90,11 @@ describe('call header connection statistics', () => {
             onOpenChange={setOpen}
           />
           <GroupVideoGridTile
+            isSelfPreviewMinimized={false}
+            allowSelfPreviewMinimize={false}
+            minimizeSelfPreviewLabel="Minimize self-video preview"
+            restoreSelfPreviewLabel="Restore self-video preview"
+            onToggleSelfPreviewMinimized={vi.fn()}
             participant={alice}
             selfParticipant={self}
             participantCount={3}
@@ -98,6 +103,11 @@ describe('call header connection statistics', () => {
             onTileDoubleClick={vi.fn()}
           />
           <GroupVideoGridTile
+            isSelfPreviewMinimized={false}
+            allowSelfPreviewMinimize={false}
+            minimizeSelfPreviewLabel="Minimize self-video preview"
+            restoreSelfPreviewLabel="Restore self-video preview"
+            onToggleSelfPreviewMinimized={vi.fn()}
             participant={self}
             selfParticipant={self}
             participantCount={3}

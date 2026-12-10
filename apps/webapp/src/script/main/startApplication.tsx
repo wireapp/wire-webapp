@@ -51,7 +51,10 @@ import {initializeRuntimeErrorDiagnostics} from '../browser/initializeRuntimeErr
 import {renderWithCoreCryptoSupport} from '../browser/renderWithCoreCryptoSupport';
 import {Config} from '../config';
 import {initializeStartupFeatureToggleUrl} from '../featureToggles/initializeStartupFeatureToggleUrl';
-import {StartupFeatureToggleName} from '../featureToggles/startupFeatureToggleNames';
+import {
+  selectDefaultEnabledStartupFeatureToggleNames,
+  StartupFeatureToggleName,
+} from '../featureToggles/startupFeatureToggleNames';
 import {createStartupFeatureTogglesFromLocationSearch} from '../featureToggles/startupFeatureToggles';
 import {createBrowserLogDownload} from '../logger/createBrowserLogDownload';
 import {selectApplicationLogDownload} from '../logger/selectApplicationLogDownload';
@@ -85,9 +88,13 @@ export async function startApplication(options: StartApplicationOptions): Promis
   container.register(teamStateToken, {useToken: TeamState});
   container.registerInstance<ChatPdfModalComponent>(ChatPdfModalToken, FileFullscreenModal);
 
+  const config = Config.getConfig();
   initializeStartupFeatureToggleUrl({
     url: new URL(window.location.href),
-    defaultEnabledFeatureToggleNames,
+    defaultEnabledFeatureToggleNames: selectDefaultEnabledStartupFeatureToggleNames({
+      appBaseUrl: config.APP_BASE,
+      defaultEnabledFeatureToggleNames,
+    }),
     replaceUrl(url) {
       window.history.replaceState(window.history.state, '', url);
     },
@@ -95,7 +102,6 @@ export async function startApplication(options: StartApplicationOptions): Promis
 
   const clock = createClock();
   const applicationBootstrapStartedAtMonotonicMicroseconds = clock.currentMonotonicMicroseconds;
-  const config = Config.getConfig();
   const startupFeatureToggles = createStartupFeatureTogglesFromLocationSearch(window.location.search);
   const isElectron = Runtime.isElectron();
   const isDesktopApp = Runtime.isDesktopApp();
