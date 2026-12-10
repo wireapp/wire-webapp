@@ -17,7 +17,7 @@
  *
  */
 
-import {afterEach, describe, expect, it, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {nodePlatform} from '../../shims/node/platform';
 
@@ -142,7 +142,7 @@ describe('ConversationAPI', () => {
         'sendProtocolMls',
       ],
     ] as const)('keeps the default retries for %s messages', async (_protocol, post, method) => {
-      const send = spyOn(client, method).mockResolvedValue({data: {}} as AxiosResponse);
+      const send = vi.spyOn(client, method).mockResolvedValue({data: {}} as AxiosResponse);
 
       await post();
 
@@ -167,7 +167,7 @@ describe('ConversationAPI', () => {
         'sendProtocolMls',
       ],
     ] as const)('makes a single attempt for fail-fast %s messages', async (_protocol, post, method) => {
-      const send = spyOn(client, method).mockResolvedValue({data: {}} as AxiosResponse);
+      const send = vi.spyOn(client, method).mockResolvedValue({data: {}} as AxiosResponse);
 
       await post();
 

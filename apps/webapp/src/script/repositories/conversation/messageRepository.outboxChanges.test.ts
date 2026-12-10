@@ -17,11 +17,12 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 import {amplify} from 'amplify';
 
 import {NetworkError} from '../../apiClient/http/networkError';
 import {StatusType} from '../../message/statusType';
-import {type OperationSnapshot, type Outbox} from '../../outbox';
+import type {OperationSnapshot, Outbox} from '../../outbox/types';
 import type {FakeClock} from '../../outbox/testing/createFakeClock';
 import type {InMemoryOutboxStore} from '../../outbox/testing/createInMemoryOutboxStore';
 import {createStoredSnapshot} from '../../outbox/testing/createOutboxTestKit';
@@ -30,7 +31,7 @@ import {TIME_IN_MILLIS} from '../../util/timeUtil';
 import {WebAppEvents} from '../../webAppEvents';
 import {ContentMessage} from '../entity/message/contentMessage';
 import {Text as TextAsset} from '../entity/message/text';
-import {StorageKey} from '../storage';
+import {StorageKey} from '../storage/storageKey';
 
 import {
   createOutboxRepository,

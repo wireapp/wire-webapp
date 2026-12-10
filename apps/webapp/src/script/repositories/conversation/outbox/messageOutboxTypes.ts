@@ -20,9 +20,9 @@
 import {z} from 'zod';
 
 import {Confirmation} from '@wireapp/protocol-messaging';
+import type {IMultipart as MultiPartContent} from '@wireapp/protocol-messaging';
 
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
-import type {MultiPartContent} from '../../../core/conversation/content';
 
 // The kind names, payloads, correlation keys and lanes are stored with every operation. Changing their format
 // would leave the operations stored by an earlier version unreadable or unmatched.

@@ -175,9 +175,9 @@ describe('MessageService', () => {
 
     it('asks the API for a single attempt when sending fail-fast', async () => {
       const [messageService, {apiClient}] = await buildMessageService();
-      jest
-        .spyOn(apiClient.api.conversation, 'postOTRMessage')
-        .mockReturnValue(Promise.resolve({} as MessageSendingStatus));
+      vi.spyOn(apiClient.api.conversation, 'postOTRMessage').mockReturnValue(
+        Promise.resolve({} as MessageSendingStatus),
+      );
 
       await messageService.sendMessage(clientId, generateRecipients(generateUsers(1, 1)), createMessage('hi'), {
         conversationId,
@@ -195,9 +195,9 @@ describe('MessageService', () => {
 
     it('passes the abort signal of the send on to the API', async () => {
       const [messageService, {apiClient}] = await buildMessageService();
-      jest
-        .spyOn(apiClient.api.conversation, 'postOTRMessage')
-        .mockReturnValue(Promise.resolve({} as MessageSendingStatus));
+      vi.spyOn(apiClient.api.conversation, 'postOTRMessage').mockReturnValue(
+        Promise.resolve({} as MessageSendingStatus),
+      );
       const abortSignal = new AbortController().signal;
 
       await messageService.sendMessage(clientId, generateRecipients(generateUsers(1, 1)), createMessage('hi'), {

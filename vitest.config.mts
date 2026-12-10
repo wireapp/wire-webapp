@@ -231,7 +231,7 @@ const webappLegacyApplicationTestFiles = [
   'apps/webapp/src/script/repositories/event/eventRepository.test.ts',
   'apps/webapp/src/script/repositories/user/userRepository.test.ts',
   'apps/webapp/src/script/repositories/conversation/messageRepository.test.ts',
-  'apps/webapp/src/script/repositories/conversation/messageRepository.outbox.test.ts',
+  `${webappSource}/repositories/conversation/messageRepository.outbox*.test.ts`,
   'apps/webapp/src/script/components/conversation/conversationCells/cellsTable/cellsTable.test.tsx',
   'apps/webapp/src/script/repositories/backup/backupRepository.test.ts',
   `${webappSource}/components/calling/callingCell/**/${testFilePattern}`,

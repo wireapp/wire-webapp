@@ -113,7 +113,14 @@ import {hashEvent} from '../../message/hashEvent';
 import {MentionEntity} from '../../message/mentionEntity';
 import {QuoteEntity} from '../../message/quoteEntity';
 import {StatusType} from '../../message/statusType';
-import type {AttemptOutcome, EnqueueOutcome, KindHandle, OperationView, Outbox, RegisterOutcome} from '../../outbox/types';
+import type {
+  AttemptOutcome,
+  EnqueueOutcome,
+  KindHandle,
+  OperationView,
+  Outbox,
+  RegisterOutcome,
+} from '../../outbox/types';
 import {Core} from '../../service/coreSingleton';
 import {ServerTimeHandler} from '../../time/serverTimeHandler';
 import {

@@ -17,7 +17,7 @@
  *
  */
 
-import {afterEach, describe, expect, it, type Mock, vi} from 'vitest';
+import {afterEach, describe, expect, it, type Mock, type MockInstance, vi} from 'vitest';
 
 import {ConnectionStatus} from '../../apiClient/connection/connectionStatus';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
@@ -361,12 +361,12 @@ describe('MessageRepository', () => {
 
     it('keeps the default retries when the outbox is off', async () => {
       const [messageRepository, {core, eventRepository}] = await buildMessageRepository(translateForTest);
-      jest.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
-      jest.spyOn(eventRepository, 'injectEvent').mockResolvedValue(undefined);
+      vi.spyOn(getConversationServiceForTest(core), 'send').mockResolvedValue(successPayload);
+      vi.spyOn(eventRepository, 'injectEvent').mockResolvedValue(undefined);
 
       await messageRepository.sendPing(generateConversation());
 
-      const [sendParams] = jest.mocked(getConversationServiceForTest(core).send).mock.calls[0];
+      const [sendParams] = vi.mocked(getConversationServiceForTest(core).send).mock.calls[0];
       expect(sendParams.failFast).toBeUndefined();
     });
   });
@@ -388,12 +388,12 @@ describe('MessageRepository', () => {
     type SendAndInjectSetup = {
       privateMethods: SendAndInjectPrivateMethodsForTest;
       clientState: ClientState;
-      generateRecipients: jest.SpyInstance;
+      generateRecipients: MockInstance;
       calls: string[];
-      send: jest.SpyInstance;
-      injectEvent: jest.SpyInstance;
-      requestPermission: jest.SpyInstance;
-      updateMessageAsFailed: jest.SpyInstance;
+      send: MockInstance;
+      injectEvent: MockInstance;
+      requestPermission: MockInstance;
+      updateMessageAsFailed: MockInstance;
       conversation: Conversation;
     };
 
@@ -407,27 +407,27 @@ describe('MessageRepository', () => {
       const privateMethods = messageRepository as unknown as SendAndInjectPrivateMethodsForTest;
       const calls: string[] = [];
       const conversationService = getConversationServiceForTest(core);
-      jest.spyOn(conversationService.messageTimer, 'setConversationLevelTimer').mockImplementation(() => {
+      vi.spyOn(conversationService.messageTimer, 'setConversationLevelTimer').mockImplementation(() => {
         calls.push('timer');
       });
-      const generateRecipients = jest.spyOn(privateMethods, 'generateRecipients').mockImplementation(async () => {
+      const generateRecipients = vi.spyOn(privateMethods, 'generateRecipients').mockImplementation(async () => {
         calls.push('recipients');
         return {};
       });
-      const send = jest.spyOn(conversationService, 'send').mockImplementation(async () => {
+      const send = vi.spyOn(conversationService, 'send').mockImplementation(async () => {
         calls.push('send');
         return successPayload;
       });
-      const injectEvent = jest.spyOn(eventRepository, 'injectEvent').mockImplementation(async () => {
+      const injectEvent = vi.spyOn(eventRepository, 'injectEvent').mockImplementation(async () => {
         calls.push('inject');
       });
-      const requestPermission = jest
+      const requestPermission = vi
         .spyOn(messageRepository, 'requestUserSendingPermission')
         .mockImplementation(async () => {
           calls.push('prompt');
           return true;
         });
-      const updateMessageAsFailed = jest.spyOn(privateMethods, 'updateMessageAsFailed').mockResolvedValue(undefined);
+      const updateMessageAsFailed = vi.spyOn(privateMethods, 'updateMessageAsFailed').mockResolvedValue(undefined);
       return {
         privateMethods,
         clientState,
@@ -525,7 +525,7 @@ describe('MessageRepository', () => {
 
       it('marks the message as sent once the backend accepted it', async () => {
         const {privateMethods, conversation} = await setup();
-        const updateMessageAsSent = jest.spyOn(privateMethods as any, 'updateMessageAsSent');
+        const updateMessageAsSent = vi.spyOn(privateMethods as any, 'updateMessageAsSent');
         const message = buildKnock();
 
         await privateMethods.sendMessageToBackend(message, conversation);
