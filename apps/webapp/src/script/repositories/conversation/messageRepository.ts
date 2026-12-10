@@ -85,6 +85,7 @@ import type {Logger} from '../../logger/logger';
 import {MentionEntity} from '../../message/mentionEntity';
 import {QuoteEntity} from '../../message/quoteEntity';
 import {StatusType} from '../../message/statusType';
+import type {Outbox} from '../../outbox/types';
 import {Core} from '../../service/coreSingleton';
 import {ServerTimeHandler} from '../../time/serverTimeHandler';
 import {
@@ -224,6 +225,7 @@ export class MessageRepository {
     private readonly audioRepository: AudioRepository,
     private readonly translate: Translate,
     private readonly fireAndForgetInvoker: FireAndForgetInvoker,
+    private readonly outbox: Outbox | undefined,
     private readonly userState = container.resolve(UserState),
     private readonly clientState = container.resolve(ClientState),
     private readonly conversationState = container.resolve(ConversationState),
@@ -284,6 +286,12 @@ export class MessageRepository {
 
     if (this.isBlockingNotificationHandling !== updatedHandlingState) {
       this.isBlockingNotificationHandling = updatedHandlingState;
+    }
+
+    if (handlingState === NOTIFICATION_HANDLING_STATE.WEB_SOCKET) {
+      this.outbox?.resume();
+    } else {
+      this.outbox?.pause();
     }
   };
 

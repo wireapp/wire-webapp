@@ -29,6 +29,7 @@ export const pendingOnboardingStatusFeatureToggleName = 'pending-onboarding-stat
 export const troubleshooterFeatureToggleName = 'troubleshooter';
 
 export const sendCallLogsFeatureToggleName = 'send-call-logs';
+export const pendingOfflineMessagesFeatureToggleName = 'pending-offline-messages';
 export const connectionQualityFeatureToggleName = 'connection-quality';
 
 export const startupFeatureToggleRegistry = [
@@ -43,6 +44,7 @@ export const startupFeatureToggleRegistry = [
   {name: pendingOnboardingStatusFeatureToggleName, previewDefaultEnabled: true},
   {name: troubleshooterFeatureToggleName, previewDefaultEnabled: false},
   {name: sendCallLogsFeatureToggleName, previewDefaultEnabled: false},
+  {name: pendingOfflineMessagesFeatureToggleName, previewDefaultEnabled: false},
   {name: connectionQualityFeatureToggleName, previewDefaultEnabled: false},
 ] as const;
 

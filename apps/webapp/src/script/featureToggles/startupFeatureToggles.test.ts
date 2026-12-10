@@ -33,6 +33,7 @@ import {
   pendingOnboardingStatusFeatureToggleName,
   troubleshooterFeatureToggleName,
   sendCallLogsFeatureToggleName,
+  pendingOfflineMessagesFeatureToggleName,
   connectionQualityFeatureToggleName,
   startupFeatureToggleNames,
   forTestsOnlyFeatureToggleName,
@@ -52,6 +53,7 @@ const featureToggleNamesWithDedicatedExistenceTests = [
   pendingOnboardingStatusFeatureToggleName,
   troubleshooterFeatureToggleName,
   sendCallLogsFeatureToggleName,
+  pendingOfflineMessagesFeatureToggleName,
   connectionQualityFeatureToggleName,
 ] as const;
 
@@ -98,6 +100,15 @@ describe('startupFeatureToggles', function () {
     expect(disabled.enabledFeatureToggleNames).toEqual([]);
     expect(enabled.enabledFeatureToggleNames).toEqual([markAsUnreadFeatureToggleName]);
     expect(previewDefaultEnabledStartupFeatureToggleNames).not.toContain('persistent-browser-logs');
+  });
+
+  it('keeps the outbox disabled by default and allows explicit opt-in', () => {
+    const disabled = createStartupFeatureTogglesFromLocationSearch('');
+    const enabled = createStartupFeatureTogglesFromLocationSearch('?enabled-features=pending-offline-messages');
+
+    expect(disabled.isFeatureToggleEnabled(pendingOfflineMessagesFeatureToggleName)).toBe(false);
+    expect(enabled.isFeatureToggleEnabled(pendingOfflineMessagesFeatureToggleName)).toBe(true);
+    expect(previewDefaultEnabledStartupFeatureToggleNames).not.toContain(pendingOfflineMessagesFeatureToggleName);
   });
 
   it('keeps Mark as unread disabled by default for release builds and allows explicit opt-in', () => {
@@ -302,6 +313,7 @@ describe('startupFeatureToggles', function () {
       pendingOnboardingStatusFeatureToggleName,
       troubleshooterFeatureToggleName,
       sendCallLogsFeatureToggleName,
+      pendingOfflineMessagesFeatureToggleName,
       connectionQualityFeatureToggleName,
     ]);
   });

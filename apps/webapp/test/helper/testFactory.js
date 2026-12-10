@@ -411,6 +411,7 @@ export class TestFactory {
         new AudioRepository(),
         translate,
         this.#fireAndForgetInvoker,
+        undefined,
         userRepository['userState'],
         clientState,
       );
