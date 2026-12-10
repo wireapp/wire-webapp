@@ -30,7 +30,7 @@ import {ClientError} from '../../error/clientError';
 import {externalUrl} from '../../externalRoute';
 import type {Logger} from '../../logger/logger';
 import {replaceBrowserLocation} from '../../navigation/browserLocation';
-import type {Outbox} from '../../outbox';
+import type {Outbox} from '../../outbox/types';
 import type {Core} from '../../service/coreSingleton';
 import {getLogger} from '../../util/logger';
 import {includesString} from '../../util/stringUtil';

@@ -85,7 +85,7 @@ import type {Logger} from '../../logger/logger';
 import {MentionEntity} from '../../message/mentionEntity';
 import {QuoteEntity} from '../../message/quoteEntity';
 import {StatusType} from '../../message/statusType';
-import type {Outbox} from '../../outbox';
+import type {Outbox} from '../../outbox/types';
 import {Core} from '../../service/coreSingleton';
 import {ServerTimeHandler} from '../../time/serverTimeHandler';
 import {

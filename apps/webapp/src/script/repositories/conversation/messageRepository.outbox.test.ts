@@ -17,12 +17,13 @@
  *
  */
 
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import {amplify} from 'amplify';
 
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import {MessageTimer} from '../../core/conversation/messageTimer/messageTimer';
-import type {Outbox} from '../../outbox';
-import {createExecutingFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
+import type {Outbox} from '../../outbox/types';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 import {serverTimeHandler} from '../../time/serverTimeHandler';
 import {createCoreTestFixture} from '../../util/test/createCoreTestFixture';
 import {translateForTest} from '../../util/test/translateForTest';
@@ -33,7 +34,7 @@ import {ClientEntity} from '../client/clientEntity';
 import {ClientState} from '../client/clientState';
 import {CryptographyRepository} from '../cryptography/cryptographyRepository';
 import {Conversation} from '../entity/conversation';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {EventRepository} from '../event/eventRepository';
 import {EventService} from '../event/eventService';
 import {NOTIFICATION_HANDLING_STATE} from '../event/notificationHandlingState';
@@ -77,12 +78,12 @@ function buildMessageRepository(outbox?: Outbox): MessageRepository {
     clientState,
     conversationState,
     new TeamState(),
-    createCoreTestFixture({service: {conversation: {send: jest.fn(), messageTimer: new MessageTimer()}}}),
+    createCoreTestFixture({service: {conversation: {send: vi.fn(), messageTimer: new MessageTimer()}}}),
   );
 }
 
 function createOutboxSpy(): Pick<Outbox, 'pause' | 'resume'> & Outbox {
-  return {pause: jest.fn(), resume: jest.fn()} as unknown as Pick<Outbox, 'pause' | 'resume'> & Outbox;
+  return {pause: vi.fn(), resume: vi.fn()} as unknown as Pick<Outbox, 'pause' | 'resume'> & Outbox;
 }
 
 describe('MessageRepository outbox lifecycle', () => {

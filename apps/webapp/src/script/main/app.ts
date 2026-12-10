@@ -75,7 +75,7 @@ import {joinConversationsAfterMigrationFinalisation} from '../mls/mlsMigration/m
 import type {ApplicationObservability} from '../observability/applicationObservability';
 import type {ApplicationStartupReport} from '../observability/applicationStartupReport';
 import {reportApplicationStartup} from '../observability/reportApplicationStartup';
-import type {Outbox} from '../outbox';
+import type {Outbox} from '../outbox/types';
 import {configureDownloadPath} from '../page/components/featureConfigChange/featureConfigChangeHandler/features/downloadPath';
 import {configureE2EI} from '../page/components/featureConfigChange/featureConfigChangeHandler/features/e2eIdentity';
 import {AssetRepository} from '../repositories/assets/assetRepository';
@@ -370,7 +370,11 @@ export class App {
 
     const startupFeatureToggles = createStartupFeatureTogglesFromLocationSearch(window.location.search);
     this.outbox = startupFeatureToggles.isFeatureToggleEnabled(pendingOfflineMessagesFeatureToggleName)
-      ? createApplicationOutbox({storageService: this.service.storage, serverTimeHandler})
+      ? createApplicationOutbox({
+          storageService: this.service.storage,
+          serverTimeHandler,
+          fireAndForgetInvoker: this.fireAndForgetInvoker,
+        })
       : undefined;
 
     repositories.message = new MessageRepository(

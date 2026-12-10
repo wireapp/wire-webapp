@@ -42,7 +42,7 @@ import {BaseError} from '../../error/baseError';
 import {ClientError} from '../../error/clientError';
 import {externalUrl} from '../../externalRoute';
 import * as browserLocationModule from '../../navigation/browserLocation';
-import type {Outbox} from '../../outbox';
+import type {Outbox} from '../../outbox/types';
 import {translateForTest} from '../../util/test/translateForTest';
 
 const createMockDependencies = (): LifeCycleDependencies => {
@@ -365,10 +365,10 @@ describe('LifeCycleRepository', () => {
 
     it('should stop the outbox after the websocket disconnects', async () => {
       const calls: string[] = [];
-      (mockDependencies.eventRepository.disconnectWebSocket as jest.Mock).mockImplementation(() => {
+      (mockDependencies.eventRepository.disconnectWebSocket as Mock).mockImplementation(() => {
         calls.push('disconnectWebSocket');
       });
-      const stop = jest.fn().mockImplementation(async () => {
+      const stop = vi.fn().mockImplementation(async () => {
         calls.push('stop');
       });
       mockDependencies.outbox = {stop} as unknown as Outbox;

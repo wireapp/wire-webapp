@@ -17,25 +17,32 @@
  *
  */
 
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import type {Table} from 'dexie';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 
-import type {OperationSnapshot} from '../../outbox';
+import type {OperationSnapshot} from '../../outbox/types';
 
 import {createApplicationOutbox} from './createApplicationOutbox';
 
-function createDatabaseDouble(): {table: {toArray: jest.Mock}; db: {outbox: Table<OperationSnapshot, number>}} {
+function createDatabaseDouble(): {table: {toArray: Mock}; db: {outbox: Table<OperationSnapshot, number>}} {
   const table = {
-    toArray: jest.fn().mockResolvedValue([]),
+    toArray: vi.fn().mockResolvedValue([]),
   };
   return {table, db: {outbox: table as unknown as Table<OperationSnapshot, number>}};
 }
 
 describe('createApplicationOutbox', () => {
-  const serverTimeHandler = {toServerTimestamp: jest.fn().mockReturnValue(5000)};
+  const serverTimeHandler = {toServerTimestamp: vi.fn().mockReturnValue(5000)};
+  const fireAndForgetInvoker = createFireAndForgetInvoker({
+    reportError: error => {
+      throw error;
+    },
+  });
 
   it('starts the outbox over the database table', async () => {
     const {table, db} = createDatabaseDouble();
-    const outbox = createApplicationOutbox({storageService: {db}, serverTimeHandler});
+    const outbox = createApplicationOutbox({storageService: {db}, serverTimeHandler, fireAndForgetInvoker});
 
     expect(outbox.isStarted()).toBe(false);
 
@@ -47,7 +54,7 @@ describe('createApplicationOutbox', () => {
 
   it('stops the outbox', async () => {
     const {db} = createDatabaseDouble();
-    const outbox = createApplicationOutbox({storageService: {db}, serverTimeHandler});
+    const outbox = createApplicationOutbox({storageService: {db}, serverTimeHandler, fireAndForgetInvoker});
     await outbox.start();
 
     await outbox.stop();
@@ -56,7 +63,7 @@ describe('createApplicationOutbox', () => {
   });
 
   it('answers storage-failed and stays unstarted while the database is not open', async () => {
-    const outbox = createApplicationOutbox({storageService: {db: undefined}, serverTimeHandler});
+    const outbox = createApplicationOutbox({storageService: {db: undefined}, serverTimeHandler, fireAndForgetInvoker});
 
     expect(await outbox.start()).toEqual({outcome: 'storage-failed', errorName: 'Error'});
     expect(outbox.isStarted()).toBe(false);
