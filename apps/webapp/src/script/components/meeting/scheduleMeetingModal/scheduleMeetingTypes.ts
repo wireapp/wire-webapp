@@ -19,15 +19,7 @@
 
 import type {Maybe} from 'true-myth';
 
-import type {User} from '../../../repositories/entity/user';
-import type {MeetingPasswordErrorKey} from '../shared/validation/meetingPasswordValidation';
-
-export const scheduleMeetingModes = {
-  create: 'create',
-  edit: 'edit',
-} as const;
-
-export type ScheduleMeetingMode = (typeof scheduleMeetingModes)[keyof typeof scheduleMeetingModes];
+import type {User} from '../../../repositories/entity/user/user';
 
 export type ScheduleMeetingRecurrenceOption = 'doesNotRepeat' | 'daily' | 'weekly' | 'everyTwoWeeks' | 'everyFourWeeks';
 
@@ -37,40 +29,11 @@ export interface ScheduleMeetingFormState {
   end: Maybe<Date>;
   recurrence: ScheduleMeetingRecurrenceOption;
   selectedUsers: User[];
+  invitedEmails: string[];
   participantsFilter: string;
   password: string;
   passwordConfirmation: string;
 }
-
-export type ScheduleMeetingFormErrorKey =
-  | 'meetings.scheduleModal.error.titleRequired'
-  | 'meetings.scheduleModal.error.titleTooLong'
-  | 'meetings.scheduleModal.error.missingTimes'
-  | 'meetings.scheduleModal.error.endBeforeStart'
-  | 'meetings.schedule.errors.startInPast'
-  | 'meetings.schedule.errors.endInPast';
-
-export interface ScheduleMeetingFormErrors {
-  title: ScheduleMeetingFormErrorKey | undefined;
-  missingTimes: ScheduleMeetingFormErrorKey | undefined;
-  startInPast: ScheduleMeetingFormErrorKey | undefined;
-  endInPast: ScheduleMeetingFormErrorKey | undefined;
-  endBeforeStart: ScheduleMeetingFormErrorKey | undefined;
-  password: MeetingPasswordErrorKey | undefined;
-  passwordConfirmation: MeetingPasswordErrorKey | undefined;
-}
-
-export const emptyScheduleMeetingFormErrors = (): ScheduleMeetingFormErrors => {
-  return {
-    title: undefined,
-    missingTimes: undefined,
-    startInPast: undefined,
-    endInPast: undefined,
-    endBeforeStart: undefined,
-    password: undefined,
-    passwordConfirmation: undefined,
-  };
-};
 
 export interface ScheduleMeetingFormDisplayErrors {
   title: string | undefined;

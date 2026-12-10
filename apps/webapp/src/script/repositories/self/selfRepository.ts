@@ -33,12 +33,14 @@ import {
 } from '../../apiClient/team/feature/featureList.types';
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {TypedEventEmitter} from '../../commons/typedEventEmitter/typedEventEmitter';
+import type {Logger} from '../../logger/logger';
 import {Core} from '../../service/coreSingleton';
-import {Logger, getLogger} from '../../util/logger';
+import {getLogger} from '../../util/logger';
 import {TIME_IN_MILLIS} from '../../util/timeUtil';
 import {WebAppEvents} from '../../webAppEvents';
-import {ClientEntity, ClientRepository} from '../client';
-import type {User as UserEntity} from '../entity/user';
+import {ClientEntity} from '../client/clientEntity';
+import {ClientRepository} from '../client/clientRepository';
+import type {User as UserEntity} from '../entity/user/user';
 import {EventSource} from '../event/eventSource';
 import {
   FeatureUpdateType,

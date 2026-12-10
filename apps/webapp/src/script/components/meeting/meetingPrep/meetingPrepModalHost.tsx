@@ -19,14 +19,32 @@
 
 import {type FunctionComponent, useMemo} from 'react';
 
+import {Maybe} from 'true-myth';
 import {container} from 'tsyringe';
 
 import {createMeetingPrepPreview} from './createMeetingPrepPreview';
+import {createMeetingPrepSpeakerTest} from './createMeetingPrepSpeakerTest';
 import {MeetingPrepModal} from './meetingPrepModal';
+import {useMeetingPrepConversation} from './useMeetingPrepConversation';
 import {useMeetingPrepJoin} from './useMeetingPrepJoin';
+import {useMeetingPrepModal} from './useMeetingPrepModal';
 
+import {Config} from '../../../config';
+import {troubleshooterFeatureToggleName} from '../../../featureToggles/startupFeatureToggleNames';
+import {useApplicationContext} from '../../../page/rootProvider';
 import {MediaStreamHandler} from '../../../repositories/media/mediaStreamHandler';
 import {UserState} from '../../../repositories/user/userState';
+import {navigate} from '../../../router/router';
+import {matchQualifiedIds} from '../../../util/qualifiedId';
+import {useMeetingStore} from '../meetingStore/meetingStoreProvider';
+
+const openTroubleshooting = (): void => {
+  navigate('/preferences/troubleshooting');
+};
+
+const playSpeakerTest = createMeetingPrepSpeakerTest(source => {
+  return new Audio(source);
+});
 
 export const MeetingPrepModalHost: FunctionComponent = () => {
   const participant = container.resolve(UserState).self();
@@ -34,12 +52,40 @@ export const MeetingPrepModalHost: FunctionComponent = () => {
     return createMeetingPrepPreview(container.resolve(MediaStreamHandler));
   }, []);
   const joinMeeting = useMeetingPrepJoin();
+  const {isFeatureToggleEnabled} = useApplicationContext();
+  const {BRAND_NAME: brandName, URL: configUrls} = Config.getConfig();
+  const session = useMeetingPrepModal(state => {
+    return state.session;
+  });
+  const meetingSeries = useMeetingStore(state => {
+    return state.meetingSeries.find(series => {
+      return session.mapOr(false, ({qualifiedMeetingId}) => {
+        return matchQualifiedIds(series.qualified_id, qualifiedMeetingId);
+      });
+    });
+  });
+  // Memoised on the stored session, so the conversation subscriptions do not restart on every render.
+  const qualifiedConversationId = useMemo(() => {
+    return session.map(({qualifiedConversationId: conversationId}) => {
+      return conversationId;
+    });
+  }, [session]);
+  const {isCallInProgress, invitees} = useMeetingPrepConversation(qualifiedConversationId);
 
   return (
     <MeetingPrepModal
       participant={participant}
+      isCallInProgress={isCallInProgress}
+      invitees={invitees}
+      invitedEmails={participant.isTemporaryGuest() ? [] : (meetingSeries?.invited_emails ?? [])}
+      brandName={brandName}
+      supportUrl={configUrls.SUPPORT.CALL_ENCRYPTION}
+      openTroubleshooting={
+        isFeatureToggleEnabled(troubleshooterFeatureToggleName) ? Maybe.just(openTroubleshooting) : Maybe.nothing()
+      }
       requestPreviewStream={preview.requestPreviewStream}
       releasePreviewStream={preview.releasePreviewStream}
+      playSpeakerTest={playSpeakerTest}
       joinMeeting={joinMeeting}
     />
   );

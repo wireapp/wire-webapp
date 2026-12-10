@@ -20,6 +20,7 @@
 import {result} from 'true-myth';
 
 import {releaseCoreCryptoHandles} from './coreCryptoHandleLifecycle';
+import {describe, expect, it} from 'vitest';
 
 describe('releaseCoreCryptoHandles', () => {
   it('releases PKI, CoreCrypto, and Database handles before reopening', () => {

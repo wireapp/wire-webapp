@@ -22,7 +22,7 @@ import type {FunctionComponent} from 'react';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isOddInteger} from '@sindresorhus/is';
 
-import {Avatar, AVATAR_SIZE} from '../../../../../components/avatar';
+import {Avatar, AVATAR_SIZE} from '../../../../../components/avatar/avatar';
 import type {ContentMessage} from '../../../../../repositories/entity/message/contentMessage';
 import type {Text} from '../../../../../repositories/entity/message/text';
 import {TabIndex} from '../../../../../uiKit/utils/enums';

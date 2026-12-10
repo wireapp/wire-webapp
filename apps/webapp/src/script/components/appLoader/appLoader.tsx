@@ -23,7 +23,7 @@ import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {styles} from './appLoader.styles';
 
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {LoadingBar} from '../loadingBar/loadingBar';
 
 interface AppLoaderProps {

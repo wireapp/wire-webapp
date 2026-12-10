@@ -17,18 +17,19 @@
  *
  */
 
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import {createElement, type ReactElement, type ReactNode} from 'react';
 
 import {act, renderHook} from '@testing-library/react';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
-import {createExecutingFireAndForgetInvokerForTest} from '../../../../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../commons/util/testUtils';
 import {RestActionStatus} from 'cells-sdk-ts';
 import {Maybe} from 'true-myth';
 
 import {createBulkRestoreController, type BulkRestoreOptions} from './bulkRestoreController';
 import type {RestoreTarget} from './resolveRestoreTargets';
 
-import type {SharedDriveMoveStatus} from '../../sharedDriveUploadStatusContext';
+import type {SharedDriveMoveStatus} from '../../sharedDriveMoveStatus';
 import {SharedDriveUploadStatusProvider, useSharedDriveUploadStatus} from '../../sharedDriveUploadStatusContext';
 import {CellNodeType} from '../../../../../types/cellNode';
 
@@ -65,18 +66,18 @@ const createOptions = (
   restoreNodes: BulkRestoreOptions['cellsRepository']['restoreNodes'],
 ): {
   options: BulkRestoreOptions;
-  onStatusChange: jest.Mock;
-  onRefreshAndReportSuccess: jest.Mock;
-  publishStatus: jest.Mock;
+  onStatusChange: Mock;
+  onRefreshAndReportSuccess: Mock;
+  publishStatus: Mock;
 } => {
-  const onStatusChange = jest.fn();
-  const onRefreshAndReportSuccess = jest.fn().mockResolvedValue(true);
-  const publishStatus = jest.fn();
+  const onStatusChange = vi.fn();
+  const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
+  const publishStatus = vi.fn();
   const options: BulkRestoreOptions = {
     cellsRepository: {
       restoreNodes,
-      lookupNodeByPath: jest.fn(),
-      getBackgroundActionInfo: jest.fn(),
+      lookupNodeByPath: vi.fn(),
+      getBackgroundActionInfo: vi.fn(),
     },
     fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
     clock: createDeterministicClock({initialUnixEpochMicroseconds: 0n}),
@@ -88,11 +89,11 @@ const createOptions = (
       return true;
     },
     onRefreshAndReportSuccess,
-    onRestoreSettled: jest.fn(),
+    onRestoreSettled: vi.fn(),
     onStatusChange,
-    onStatusCleared: jest.fn(),
-    reportError: jest.fn(),
-    observeBackgroundAction: jest.fn(),
+    onStatusCleared: vi.fn(),
+    reportError: vi.fn(),
+    observeBackgroundAction: vi.fn(),
     publishStatus,
   };
   return {options, onStatusChange, onRefreshAndReportSuccess, publishStatus};
@@ -101,9 +102,9 @@ const createOptions = (
 describe('createBulkRestoreController', () => {
   it('removes the departed view review callback when publishing a detached failure', async () => {
     const request = Promise.withResolvers<Awaited<ReturnType<BulkRestoreOptions['cellsRepository']['restoreNodes']>>>();
-    const {options, publishStatus} = createOptions(jest.fn().mockReturnValue(request.promise));
+    const {options, publishStatus} = createOptions(vi.fn().mockReturnValue(request.promise));
     const controller = createBulkRestoreController(options);
-    const restoring = controller.restore([target], 'bin-scope', {...status, onReview: jest.fn(), isReviewing: true});
+    const restoring = controller.restore([target], 'bin-scope', {...status, onReview: vi.fn(), isReviewing: true});
 
     controller.dispose();
     request.reject(new Error('backend restore failure'));
@@ -122,7 +123,7 @@ describe('createBulkRestoreController', () => {
     const refreshStarted = Promise.withResolvers<void>();
     const requestB =
       Promise.withResolvers<Awaited<ReturnType<BulkRestoreOptions['cellsRepository']['restoreNodes']>>>();
-    const restoreNodes = jest
+    const restoreNodes = vi
       .fn()
       .mockResolvedValueOnce({Status: RestActionStatus.Performed})
       .mockReturnValueOnce(requestB.promise);
@@ -170,7 +171,7 @@ describe('createBulkRestoreController', () => {
   });
 
   it('resumes a detached review and clears it after a successful refresh', async () => {
-    const {options, onRefreshAndReportSuccess} = createOptions(jest.fn());
+    const {options, onRefreshAndReportSuccess} = createOptions(vi.fn());
     const controller = createBulkRestoreController(options);
 
     controller.resumeReview('refresh-failed');
@@ -186,7 +187,7 @@ describe('createBulkRestoreController', () => {
 
   it('publishes state changes to subscribers while a restore completes', async () => {
     const request = Promise.withResolvers<Awaited<ReturnType<BulkRestoreOptions['cellsRepository']['restoreNodes']>>>();
-    const {options, onStatusChange} = createOptions(jest.fn().mockReturnValue(request.promise));
+    const {options, onStatusChange} = createOptions(vi.fn().mockReturnValue(request.promise));
     const controller = createBulkRestoreController(options);
     const snapshots: boolean[] = [];
     controller.subscribe(() => {
@@ -204,9 +205,7 @@ describe('createBulkRestoreController', () => {
 
   it('publishes a late request result after the view disposes', async () => {
     const request = Promise.withResolvers<Awaited<ReturnType<BulkRestoreOptions['cellsRepository']['restoreNodes']>>>();
-    const {options, onRefreshAndReportSuccess, publishStatus} = createOptions(
-      jest.fn().mockReturnValue(request.promise),
-    );
+    const {options, onRefreshAndReportSuccess, publishStatus} = createOptions(vi.fn().mockReturnValue(request.promise));
     const controller = createBulkRestoreController(options);
 
     const restoring = controller.restore([target], 'bin-scope', status);
@@ -227,7 +226,7 @@ describe('createBulkRestoreController', () => {
       const refresh = Promise.withResolvers<boolean>();
       const refreshStarted = Promise.withResolvers<void>();
       const {options, onRefreshAndReportSuccess, publishStatus} = createOptions(
-        jest.fn().mockResolvedValue({Status: RestActionStatus.Performed}),
+        vi.fn().mockResolvedValue({Status: RestActionStatus.Performed}),
       );
       onRefreshAndReportSuccess.mockImplementation(() => {
         refreshStarted.resolve();

@@ -61,10 +61,12 @@ import {createFetchLatestBuildMetadata} from '../lifecycle/newVersionHandler';
 import {retireLegacyServiceWorker} from '../lifecycle/retireLegacyServiceWorker';
 import {createApplicationObservabilityFromConfig} from '../observability/createApplicationObservabilityFromConfig';
 import {doSimpleRedirect} from '../repositories/lifeCycleRepository/lifeCycleRepository';
-import {StorageKey} from '../repositories/storage';
+import {TeamState} from '../repositories/team/teamState';
+import {teamStateToken} from '../repositories/team/teamStateToken';
+import {StorageKey} from '../repositories/storage/storageKey';
 import {APIClient} from '../service/apiClientSingleton';
 import {Core} from '../service/coreSingleton';
-import {translate} from '../util/localizerUtil';
+import {translate} from '../util/localizerUtil/translate';
 import {getStorage} from '../util/localStorage';
 import {getLogger} from '../util/logger';
 import {initializeLogging, type StartupLoggingOptions} from '../logger/initializeLogging';
@@ -80,6 +82,7 @@ type StartApplicationOptions = {
 
 export async function startApplication(options: StartApplicationOptions): Promise<void> {
   const {defaultEnabledFeatureToggleNames, support, logging} = options;
+  container.register(teamStateToken, {useToken: TeamState});
   container.registerInstance<ChatPdfModalComponent>(ChatPdfModalToken, FileFullscreenModal);
 
   initializeStartupFeatureToggleUrl({

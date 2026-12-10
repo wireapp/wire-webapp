@@ -17,8 +17,8 @@
  *
  */
 
+import {startupFeatureToggleNames as allowedStartupFeatureToggleNames} from './startupFeatureToggleNames';
 import {
-  allowedStartupFeatureToggleNames,
   createStartupFeatureTogglesFromLocationSearch,
   startupFeatureToggleQueryParameterName,
 } from './startupFeatureToggles';
@@ -29,16 +29,16 @@ import {
   driveBulkDownloadFeatureToggleName,
   driveBulkRestoreFeatureToggleName,
   driveBulkActionProgressFeatureToggleName,
-  driveOffboardingFeatureToggleName,
   markAsUnreadFeatureToggleName,
   pendingOnboardingStatusFeatureToggleName,
   troubleshooterFeatureToggleName,
   sendCallLogsFeatureToggleName,
-  e2ePdfPreviewFeatureToggleName,
+  connectionQualityFeatureToggleName,
   startupFeatureToggleNames,
   forTestsOnlyFeatureToggleName,
   previewDefaultEnabledStartupFeatureToggleNames,
 } from './startupFeatureToggleNames';
+import {describe, expect, it} from 'vitest';
 
 const featureToggleNamesWithDedicatedExistenceTests = [
   applockRefactoredFeatureToggleName,
@@ -48,15 +48,25 @@ const featureToggleNamesWithDedicatedExistenceTests = [
   driveBulkDownloadFeatureToggleName,
   driveBulkRestoreFeatureToggleName,
   driveBulkActionProgressFeatureToggleName,
-  driveOffboardingFeatureToggleName,
   markAsUnreadFeatureToggleName,
   pendingOnboardingStatusFeatureToggleName,
   troubleshooterFeatureToggleName,
   sendCallLogsFeatureToggleName,
-  e2ePdfPreviewFeatureToggleName,
+  connectionQualityFeatureToggleName,
 ] as const;
 
 describe('startupFeatureToggles', function () {
+  it('registers connection quality and keeps it disabled by default', () => {
+    expect(
+      createStartupFeatureTogglesFromLocationSearch('').isFeatureToggleEnabled(connectionQualityFeatureToggleName),
+    ).toBe(false);
+    expect(
+      createStartupFeatureTogglesFromLocationSearch('?enabled-features=connection-quality').isFeatureToggleEnabled(
+        connectionQualityFeatureToggleName,
+      ),
+    ).toBe(true);
+    expect(previewDefaultEnabledStartupFeatureToggleNames).not.toContain(connectionQualityFeatureToggleName);
+  });
   it('registers bulk download and respects explicit ON and OFF selections', () => {
     expect(allowedStartupFeatureToggleNames).toContain(driveBulkDownloadFeatureToggleName);
     expect(
@@ -79,17 +89,6 @@ describe('startupFeatureToggles', function () {
     expect(previewDefaultEnabledStartupFeatureToggleNames).not.toContain('persistent-browser-logs');
   });
 
-  it('keeps existing Shared Drives behind explicit opt-in when team Cells is disabled', () => {
-    const disabled = createStartupFeatureTogglesFromLocationSearch('');
-    const enabled = createStartupFeatureTogglesFromLocationSearch(
-      `?enabled-features=${driveOffboardingFeatureToggleName}`,
-    );
-
-    expect(disabled.isFeatureToggleEnabled(driveOffboardingFeatureToggleName)).toBe(false);
-    expect(previewDefaultEnabledStartupFeatureToggleNames).toContain(driveOffboardingFeatureToggleName);
-    expect(enabled.isFeatureToggleEnabled(driveOffboardingFeatureToggleName)).toBe(true);
-  });
-
   it('keeps persistent browser logs disabled for release and preview builds and preserves explicit opt-in alongside other toggles', () => {
     const disabled = createStartupFeatureTogglesFromLocationSearch('');
     const enabled = createStartupFeatureTogglesFromLocationSearch(
@@ -99,14 +98,6 @@ describe('startupFeatureToggles', function () {
     expect(disabled.enabledFeatureToggleNames).toEqual([]);
     expect(enabled.enabledFeatureToggleNames).toEqual([markAsUnreadFeatureToggleName]);
     expect(previewDefaultEnabledStartupFeatureToggleNames).not.toContain('persistent-browser-logs');
-  });
-  it('keeps encrypted PDF previews disabled for release builds and allows explicit opt-in', () => {
-    const disabled = createStartupFeatureTogglesFromLocationSearch('');
-    const enabled = createStartupFeatureTogglesFromLocationSearch('?enabled-features=e2e-pdf-preview');
-
-    expect(disabled.isFeatureToggleEnabled(e2ePdfPreviewFeatureToggleName)).toBe(false);
-    expect(enabled.isFeatureToggleEnabled(e2ePdfPreviewFeatureToggleName)).toBe(true);
-    expect(enabled.enabledFeatureToggleNames).toEqual([e2ePdfPreviewFeatureToggleName]);
   });
 
   it('keeps Mark as unread disabled by default for release builds and allows explicit opt-in', () => {
@@ -307,12 +298,11 @@ describe('startupFeatureToggles', function () {
       driveBulkDownloadFeatureToggleName,
       driveBulkRestoreFeatureToggleName,
       driveBulkActionProgressFeatureToggleName,
-      driveOffboardingFeatureToggleName,
       markAsUnreadFeatureToggleName,
       pendingOnboardingStatusFeatureToggleName,
       troubleshooterFeatureToggleName,
       sendCallLogsFeatureToggleName,
-      e2ePdfPreviewFeatureToggleName,
+      connectionQualityFeatureToggleName,
     ]);
   });
 

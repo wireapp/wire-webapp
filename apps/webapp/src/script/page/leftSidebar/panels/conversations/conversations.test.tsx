@@ -17,10 +17,11 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import React from 'react';
 
 import userEvent from '@testing-library/user-event';
-import {act, render, waitFor} from '@testing-library/react';
+import {act, cleanup, fireEvent, render, waitFor} from '@testing-library/react';
 import {observable} from 'knockout';
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
@@ -33,7 +34,7 @@ import {WebAppEvents} from '../../../../webAppEvents';
 import {CallState} from '../../../../repositories/calling/callState';
 import {ConversationRepository} from '../../../../repositories/conversation/conversationRepository';
 import {Conversation} from '../../../../repositories/entity/conversation';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {ConversationState} from '../../../../repositories/conversation/conversationState';
 import {SearchRepository} from '../../../../repositories/search/searchRepository';
 import {UserRepository} from '../../../../repositories/user/userRepository';
@@ -41,12 +42,13 @@ import {withTheme, withThemeAndRootContext} from '../../../../auth/util/test/tes
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
+  requireValueForTest,
 } from '../../../testSupport/rootContextTestSupport';
 import {ContentState, ListState, useAppState} from '../../../useAppState';
 import * as Router from '../../../../router/router';
 import {TestFactory} from '../../../../../../test/helper/testFactory';
 
-import {Conversations, shouldClearDeepLinkForTab} from './';
+import {Conversations, shouldClearDeepLinkForTab} from './conversations';
 import {SidebarTabs, useSidebarStore} from './useSidebarStore';
 import {translateForTest} from '../../../../util/test/translateForTest';
 
@@ -64,36 +66,58 @@ const create1to1Conversation = (userName: string): Conversation => {
 
 const defaultParams: Omit<ConversationsProps, 'conversationRepository' | 'searchRepository'> = {
   listViewModel: {
-    switchList: jest.fn(),
-    openPreferences: jest.fn(),
+    switchList: vi.fn(),
+    openPreferences: vi.fn(),
     mainViewModel: {actions: {}},
     contentViewModel: {
-      loadPreviousContent: jest.fn(),
-      switchContent: jest.fn(),
+      loadPreviousContent: vi.fn(),
+      switchContent: vi.fn(),
     },
   } as unknown as ConversationsProps['listViewModel'],
   preferenceNotificationRepository: {
     notifications: observable([]),
   } as unknown as ConversationsProps['preferenceNotificationRepository'],
   propertiesRepository: {
-    getPreference: jest.fn(),
-    savePreference: jest.fn(),
+    getPreference: vi.fn(),
+    savePreference: vi.fn(),
   } as unknown as ConversationsProps['propertiesRepository'],
   selfUser: new User('', '', translateForTest),
   integrationRepository: {integrations: observable([])} as unknown as ConversationsProps['integrationRepository'],
-  teamRepository: {getTeam: jest.fn()} as unknown as ConversationsProps['teamRepository'],
+  teamRepository: {getTeam: vi.fn()} as unknown as ConversationsProps['teamRepository'],
   userRepository: {
     users: observable([]),
-    getUsersById: jest.fn().mockResolvedValue([]),
+    getUsersById: vi.fn().mockResolvedValue([]),
   } as unknown as ConversationsProps['userRepository'],
   isConversationListCollapseEnabled: false,
 };
 
 describe('Conversations', () => {
   let testFactory: TestFactory;
+  const initialAppState = useAppState.getState();
+  const initialSidebarState = useSidebarStore.getState();
+  const htmlElementProperties = ['scrollTo', 'clientHeight', 'clientWidth', 'offsetHeight', 'offsetWidth'].map(key => {
+    return {
+      key,
+      descriptor: Object.getOwnPropertyDescriptor(window.HTMLElement.prototype, key),
+    };
+  });
+  const initialGetBoundingClientRect = window.Element.prototype.getBoundingClientRect;
 
   afterEach(() => {
+    cleanup();
     testFactory.dispose();
+    vi.restoreAllMocks();
+    useAppState.setState(initialAppState, true);
+    useSidebarStore.setState(initialSidebarState, true);
+    window.Element.prototype.getBoundingClientRect = initialGetBoundingClientRect;
+    for (const {key, descriptor} of htmlElementProperties) {
+      if (descriptor === undefined) {
+        Reflect.deleteProperty(window.HTMLElement.prototype, key);
+        continue;
+      }
+
+      Object.defineProperty(window.HTMLElement.prototype, key, descriptor);
+    }
   });
 
   let conversationRepository: ConversationRepository;
@@ -102,8 +126,12 @@ describe('Conversations', () => {
   beforeEach(async () => {
     testFactory = new TestFactory();
     conversationRepository = await testFactory.exposeConversationActors();
-    searchRepository = new SearchRepository({} as UserRepository);
-    window.Element.prototype.getBoundingClientRect = jest.fn().mockReturnValue({height: 1000, width: 1000});
+    searchRepository = new SearchRepository({} as UserRepository, {
+      getTeamSupportedProtocols: () => {
+        return [];
+      },
+    });
+    window.Element.prototype.getBoundingClientRect = vi.fn().mockReturnValue({height: 1000, width: 1000});
     Object.defineProperty(window.HTMLElement.prototype, 'clientHeight', {configurable: true, value: 1000});
     Object.defineProperty(window.HTMLElement.prototype, 'clientWidth', {configurable: true, value: 1000});
     Object.defineProperty(window.HTMLElement.prototype, 'offsetHeight', {configurable: true, value: 1000});
@@ -117,8 +145,8 @@ describe('Conversations', () => {
     const conversationState = new ConversationState();
     conversationState.conversations([firstConversation, secondConversation]);
     const callState = {activeCalls: observable([]), joinableCalls: observable([])} as unknown as CallState;
-    window.HTMLElement.prototype.scrollTo = jest.fn();
-    const navigate = jest.spyOn(Router, 'navigate').mockImplementation(() => {
+    window.HTMLElement.prototype.scrollTo = vi.fn();
+    const navigate = vi.spyOn(Router, 'navigate').mockImplementation(() => {
       return undefined;
     });
     const {container, getByRole} = render(
@@ -172,10 +200,19 @@ describe('Conversations', () => {
     expect(searchInput).toHaveFocus();
     await user.tab();
     expect(firstResult).toHaveFocus();
-    await user.keyboard('{ArrowDown}{Enter}');
-
-    expect(navigate).toHaveBeenCalledWith(expect.any(String));
-    navigate.mockRestore();
+    await user.keyboard('{ArrowDown}');
+    expect(secondResult).toHaveFocus();
+    vi.useFakeTimers();
+    try {
+      fireEvent.keyDown(requireValueForTest<HTMLElement>(secondResult ?? undefined), {key: 'Enter'});
+      expect(navigate).toHaveBeenCalledWith(expect.any(String));
+      act(() => {
+        vi.runOnlyPendingTimers();
+      });
+    } finally {
+      vi.useRealTimers();
+      navigate.mockRestore();
+    }
   });
 
   it('keeps search focus when the query changes to another value with the same result', async () => {
@@ -183,7 +220,7 @@ describe('Conversations', () => {
     const conversation = create1to1Conversation('Alice');
     conversationState.conversations([conversation]);
     const callState = {activeCalls: observable([]), joinableCalls: observable([])} as unknown as CallState;
-    window.HTMLElement.prototype.scrollTo = jest.fn();
+    window.HTMLElement.prototype.scrollTo = vi.fn();
     const {container, getByRole} = render(
       withTheme(
         <Conversations
@@ -226,8 +263,8 @@ describe('Conversations', () => {
     const wallClock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     const rootContext = createRootContextValueForTest({translate: translateForTest, clock: wallClock});
     const rootWrapper = createRootProviderWrapperForTest(rootContext);
-    const lookupGroups = jest.spyOn(conversationRepository, 'getGroupsByName').mockReturnValue([]);
-    window.HTMLElement.prototype.scrollTo = jest.fn();
+    const lookupGroups = vi.spyOn(conversationRepository, 'getGroupsByName').mockReturnValue([]);
+    window.HTMLElement.prototype.scrollTo = vi.fn();
 
     const {getByRole, queryByText, unmount} = render(
       withThemeAndRootContext(
@@ -291,11 +328,11 @@ describe('Conversations', () => {
     const callState = {activeCalls: observable([]), joinableCalls: observable([])} as unknown as CallState;
     const wallClock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     const rootContext = createRootContextValueForTest({translate: translateForTest, clock: wallClock});
-    const navigate = jest.spyOn(Router, 'navigate').mockImplementation(() => {
+    const navigate = vi.spyOn(Router, 'navigate').mockImplementation(() => {
       return undefined;
     });
-    window.HTMLElement.prototype.scrollTo = jest.fn();
-    window.HTMLElement.prototype.scrollIntoView = jest.fn();
+    window.HTMLElement.prototype.scrollTo = vi.fn();
+    window.HTMLElement.prototype.scrollIntoView = vi.fn();
 
     const {getByRole} = render(
       withThemeAndRootContext(
@@ -333,8 +370,8 @@ describe('Conversations', () => {
     const callState = {activeCalls: observable([]), joinableCalls: observable([])} as unknown as CallState;
     const wallClock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     const rootContext = createRootContextValueForTest({translate: translateForTest, clock: wallClock});
-    window.HTMLElement.prototype.scrollTo = jest.fn();
-    window.HTMLElement.prototype.scrollIntoView = jest.fn();
+    window.HTMLElement.prototype.scrollTo = vi.fn();
+    window.HTMLElement.prototype.scrollIntoView = vi.fn();
 
     const {container, getByRole} = render(
       withThemeAndRootContext(
@@ -366,8 +403,8 @@ describe('Conversations', () => {
     const callState = {activeCalls: observable([]), joinableCalls: observable([])} as unknown as CallState;
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     const rootContext = createRootContextValueForTest({translate: translateForTest, clock});
-    const lookupGroups = jest.spyOn(conversationRepository, 'getGroupsByName').mockReturnValue([]);
-    window.HTMLElement.prototype.scrollTo = jest.fn();
+    const lookupGroups = vi.spyOn(conversationRepository, 'getGroupsByName').mockReturnValue([]);
+    window.HTMLElement.prototype.scrollTo = vi.fn();
 
     const {getByRole} = render(
       withThemeAndRootContext(
@@ -404,8 +441,8 @@ describe('Conversations', () => {
     const callState = {activeCalls: observable([]), joinableCalls: observable([])} as unknown as CallState;
     const wallClock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     const rootContext = createRootContextValueForTest({translate: translateForTest, clock: wallClock});
-    const lookupGroups = jest.spyOn(conversationRepository, 'getGroupsByName').mockReturnValue([]);
-    window.HTMLElement.prototype.scrollTo = jest.fn();
+    const lookupGroups = vi.spyOn(conversationRepository, 'getGroupsByName').mockReturnValue([]);
+    window.HTMLElement.prototype.scrollTo = vi.fn();
 
     const {getByRole, getByTitle} = render(
       withThemeAndRootContext(
@@ -422,7 +459,7 @@ describe('Conversations', () => {
     const user = userEvent.setup();
 
     await user.type(getByRole('textbox'), 'Alice');
-    await user.click(getByTitle('conversationLabelFavorites'));
+    fireEvent.click(getByTitle('conversationLabelFavorites'));
     act(() => {
       return wallClock.advanceByMilliseconds(200);
     });
@@ -437,7 +474,7 @@ describe('Conversations', () => {
     const secondConversation = create1to1Conversation('Alina');
     conversationState.conversations([firstConversation, secondConversation]);
     const callState = {activeCalls: observable([]), joinableCalls: observable([])} as unknown as CallState;
-    window.HTMLElement.prototype.scrollTo = jest.fn();
+    window.HTMLElement.prototype.scrollTo = vi.fn();
     const {container, getByRole, unmount} = render(
       withTheme(
         <Conversations
@@ -491,7 +528,7 @@ describe('Conversations', () => {
     const secondConversation = create1to1Conversation('Alina');
     conversationState.conversations([firstConversation, secondConversation]);
     const callState = {activeCalls: observable([]), joinableCalls: observable([])} as unknown as CallState;
-    window.HTMLElement.prototype.scrollTo = jest.fn();
+    window.HTMLElement.prototype.scrollTo = vi.fn();
     const {container, getByRole, getByTitle} = render(
       withTheme(
         <Conversations
@@ -535,7 +572,7 @@ describe('Conversations', () => {
     const conversationState = new ConversationState();
     conversationState.conversations([create1to1Conversation('Alice')]);
     const callState = {activeCalls: observable([]), joinableCalls: observable([])} as unknown as CallState;
-    window.HTMLElement.prototype.scrollTo = jest.fn();
+    window.HTMLElement.prototype.scrollTo = vi.fn();
     const {getByRole} = render(
       withTheme(
         <Conversations
@@ -570,11 +607,61 @@ describe('Conversations', () => {
       ),
     );
     const openPrefButton = getByTitle('preferencesHeadline');
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(openPrefButton);
+      expect(defaultParams.listViewModel.openPreferences).toHaveBeenCalledWith(ContentState.PREFERENCES_ACCOUNT);
+      act(() => {
+        vi.runOnlyPendingTimers();
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('returns a temporary guest to Meetings when closing settings opened from Meetings', () => {
+    const selfUser = new User('guest-id', 'example.com', translateForTest);
+    selfUser.isTemporaryGuest(true);
+    const openMeetingsList = vi.fn();
+    const listViewModel = {
+      ...defaultParams.listViewModel,
+      openMeetingsList,
+      switchList: vi.fn(),
+    } as unknown as ConversationsProps['listViewModel'];
+    useAppState.setState({
+      listState: ListState.PREFERENCES,
+      contentState: ContentState.PREFERENCES_ACCOUNT,
+      previousContentState: ContentState.MEETINGS,
+    });
+    useSidebarStore.setState({currentTab: SidebarTabs.PREFERENCES});
+
+    const {getByTestId} = render(
+      withTheme(
+        <Conversations
+          {...defaultParams}
+          selfUser={selfUser}
+          listViewModel={listViewModel}
+          preferenceNotificationRepository={
+            {
+              notifications: observable([]),
+              getNotifications: () => {
+                return [];
+              },
+            } as unknown as ConversationsProps['preferenceNotificationRepository']
+          }
+          searchRepository={searchRepository}
+          conversationRepository={conversationRepository}
+        />,
+      ),
+    );
+
+    useAppState.setState({previousContentState: ContentState.PREFERENCES_AV});
     act(() => {
-      openPrefButton.click();
+      getByTestId('do-close-preferences').click();
     });
 
-    expect(defaultParams.listViewModel.openPreferences).toHaveBeenCalledWith(ContentState.PREFERENCES_ACCOUNT);
+    expect(openMeetingsList).toHaveBeenCalledTimes(1);
+    expect(listViewModel.switchList).not.toHaveBeenCalledWith(ListState.CONVERSATIONS, true);
   });
 
   it.each([SidebarTabs.RECENT, SidebarTabs.CELLS, SidebarTabs.CONNECT])(
@@ -590,7 +677,7 @@ describe('Conversations', () => {
 
   it('clears the deep link when switching from preferences to a conversation tab', () => {
     useAppState.setState({listState: ListState.PREFERENCES});
-    const setHistoryParam = jest.spyOn(Router, 'setHistoryParam');
+    const setHistoryParam = vi.spyOn(Router, 'setHistoryParam');
     const {getByTitle} = render(
       withTheme(
         <Conversations
@@ -611,7 +698,7 @@ describe('Conversations', () => {
   it('preserves the conversation deep link when switching between conversation list tabs', () => {
     useAppState.setState({listState: ListState.CONVERSATIONS});
     useSidebarStore.setState({currentTab: SidebarTabs.RECENT});
-    const setHistoryParam = jest.spyOn(Router, 'setHistoryParam');
+    const setHistoryParam = vi.spyOn(Router, 'setHistoryParam');
     setHistoryParam.mockClear();
     const {getByTitle} = render(
       withTheme(
@@ -631,7 +718,7 @@ describe('Conversations', () => {
   });
 
   it('keeps Connect selected on the first click when a conversation is shown', () => {
-    const switchList = defaultParams.listViewModel.switchList as jest.Mock;
+    const switchList = defaultParams.listViewModel.switchList as Mock;
     const {getByTitle} = render(
       withTheme(
         <Conversations
@@ -659,7 +746,7 @@ describe('Conversations', () => {
     fromTab => {
       useSidebarStore.getState().setCurrentTab(fromTab);
 
-      const switchList = defaultParams.listViewModel.switchList as jest.Mock;
+      const switchList = defaultParams.listViewModel.switchList as Mock;
       const {getByTitle} = render(
         withTheme(
           <Conversations

@@ -17,8 +17,8 @@
  *
  */
 
-import {CryptoClient} from './cryptoClient';
 import {CoreCryptoWrapper} from './cryptoClient/coreCryptoWrapper/coreCryptoWrapper';
+import type {CryptoClient} from './cryptoClient/cryptoClient.types';
 import {ProteusService} from './proteusService';
 
 import {APIClient} from '../../../../apiClient/apiClient';

@@ -43,14 +43,14 @@ import {BlockquotePlugin} from './plugins/blockquotePlugin/blockquotePlugin';
 import {CodeHighlightPlugin} from './plugins/codeHighlightPlugin/codeHighlightPlugin';
 import {DraftStatePlugin} from './plugins/draftStatePlugin/draftStatePlugin';
 import {EditedMessagePlugin} from './plugins/editedMessagePlugin/editedMessagePlugin';
-import {EmojiPickerPlugin} from './plugins/emojiPickerPlugin';
+import {EmojiPickerPlugin} from './plugins/emojiPickerPlugin/emojiPickerPlugin';
 import {GlobalEventsPlugin} from './plugins/globalEventsPlugin/globalEventsPlugin';
 import {HistoryPlugin} from './plugins/historyPlugin/historyPlugin';
-import {ReplaceEmojiPlugin} from './plugins/inlineEmojiReplacementPlugin';
+import {ReplaceEmojiPlugin} from './plugins/inlineEmojiReplacementPlugin/inlineEmojiReplacementPlugin';
 import {LinkPlugin} from './plugins/linkPlugin/linkPlugin';
 import {ListItemTabIndentationPlugin} from './plugins/listIndentationPlugin/listIndentationPlugin';
 import {ListMaxIndentLevelPlugin} from './plugins/listMaxIndentLevelPlugin/listMaxIndentLevelPlugin';
-import {MentionsPlugin} from './plugins/mentionsPlugin';
+import {MentionsPlugin} from './plugins/mentionsPlugin/mentionsPlugin';
 import {PastePlugin} from './plugins/pastePlugin/pastePlugin';
 import {PlainTextPastePlugin} from './plugins/plainTextPastePlugin/plainTextPastePlugin';
 import {ReplaceCarriageReturnPlugin} from './plugins/replaceCarriageReturnPlugin/replaceCarriageReturnPlugin';
@@ -61,7 +61,7 @@ import {getRawMessageText, transformMessage} from './utils/transformMessage';
 import {useEditorDraftState} from './utils/useEditorDraftState';
 
 import {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {DraftState} from '../../common/draftState/draftState';
 import {MessageContent} from '../../common/messageContent/messageContent';
 

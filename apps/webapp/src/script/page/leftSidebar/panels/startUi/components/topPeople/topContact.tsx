@@ -22,8 +22,8 @@ import React, {useEffect, useState, type FunctionComponent} from 'react';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {ConnectionStatus} from '../../../../../../apiClient/connection/connectionStatus';
-import {Avatar, AVATAR_SIZE} from '../../../../../../components/avatar';
-import {User} from '../../../../../../repositories/entity/user';
+import {Avatar, AVATAR_SIZE} from '../../../../../../components/avatar/avatar';
+import {User} from '../../../../../../repositories/entity/user/user';
 import {TabIndex} from '../../../../../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../../../../../util/componentUtil';
 import {handleKeyDown, KEY} from '../../../../../../util/keyboardUtil';

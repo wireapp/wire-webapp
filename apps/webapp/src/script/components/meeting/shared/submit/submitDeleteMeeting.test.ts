@@ -17,13 +17,15 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+
 import {task} from 'true-myth';
 
 import {meetingSubmitErrors} from '../../meetingSubmitErrors';
 import type {MeetingInstance} from '../../types/meetingInstance';
 import type {MeetingSeries} from '../../types/meetingSeries';
 import {PrimaryModal} from '../../../modals/primaryModal';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {translateForTest} from '../../../../util/test/translateForTest';
 
 import {
@@ -31,7 +33,7 @@ import {
   resetInFlightDeleteMeetingsForTest,
   submitDeleteMeeting,
 } from './submitDeleteMeeting';
-import type {Translate} from '../../../../util/localizerUtil';
+import type {Translate} from '../../../../util/localizerUtil/translationTypes';
 
 const meetingId = {id: 'meeting-id', domain: 'example.com'};
 
@@ -43,10 +45,13 @@ const createSeries = (overrides: Partial<MeetingSeries> = {}): MeetingSeries => 
     recurrence: 'weekly',
     conversation_id: 'conv-id',
     title: 'Weekly sync',
+    type: 'scheduled',
     qualified_id: meetingId,
     qualified_creator: {id: 'host-id', domain: 'example.com'},
     qualified_conversation: {id: 'conv-id', domain: 'example.com'},
     tzid: 'Europe/Berlin',
+    has_password: false,
+    invited_emails: [],
     ...overrides,
   };
 };
@@ -68,16 +73,16 @@ const createSelfUser = (id = 'host-id'): User => {
 };
 
 describe('submitDeleteMeeting', () => {
-  let primaryModalShow: jest.Mock;
+  let primaryModalShow: Mock;
 
   beforeEach(() => {
     resetInFlightDeleteMeetingsForTest();
-    primaryModalShow = jest.fn();
-    jest.spyOn(PrimaryModal, 'show').mockImplementation(primaryModalShow);
+    primaryModalShow = vi.fn();
+    vi.spyOn(PrimaryModal, 'show').mockImplementation(primaryModalShow);
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     resetInFlightDeleteMeetingsForTest();
   });
 
@@ -86,17 +91,17 @@ describe('submitDeleteMeeting', () => {
     mode: 'forAll';
     selfUser: User | undefined;
     translate: (translationKey: Parameters<Translate>[0]) => string;
-    deleteMeetingForMe: jest.Mock<any, any, any>;
-    deleteMeetingForAll: jest.Mock<any, any, any>;
-    removeMeetingByQualifiedId: jest.Mock<any, any, any>;
-    loadMeetings: jest.Mock<any, any, any>;
+    deleteMeetingForMe: Mock;
+    deleteMeetingForAll: Mock;
+    removeMeetingByQualifiedId: Mock;
+    loadMeetings: Mock;
   };
   const createSubmitDeps = (
     overrides: {
-      deleteMeetingForAll?: jest.Mock;
-      deleteMeetingForMe?: jest.Mock;
-      removeMeetingByQualifiedId?: jest.Mock;
-      loadMeetings?: jest.Mock;
+      deleteMeetingForAll?: Mock;
+      deleteMeetingForMe?: Mock;
+      removeMeetingByQualifiedId?: Mock;
+      loadMeetings?: Mock;
       selfUser?: User | undefined;
     } = {},
   ): CreateSubmitDepsResult => {
@@ -105,16 +110,16 @@ describe('submitDeleteMeeting', () => {
       mode: 'forAll' as const,
       selfUser: 'selfUser' in overrides ? overrides.selfUser : createSelfUser(),
       translate: translateForTest,
-      deleteMeetingForMe: overrides.deleteMeetingForMe ?? jest.fn().mockReturnValue(task.resolve(undefined)),
-      deleteMeetingForAll: overrides.deleteMeetingForAll ?? jest.fn().mockReturnValue(task.resolve(undefined)),
-      removeMeetingByQualifiedId: overrides.removeMeetingByQualifiedId ?? jest.fn(),
-      loadMeetings: overrides.loadMeetings ?? jest.fn().mockResolvedValue(undefined),
+      deleteMeetingForMe: overrides.deleteMeetingForMe ?? vi.fn().mockReturnValue(task.resolve(undefined)),
+      deleteMeetingForAll: overrides.deleteMeetingForAll ?? vi.fn().mockReturnValue(task.resolve(undefined)),
+      removeMeetingByQualifiedId: overrides.removeMeetingByQualifiedId ?? vi.fn(),
+      loadMeetings: overrides.loadMeetings ?? vi.fn().mockResolvedValue(undefined),
     };
   };
 
   it('removes the meeting from the store after a successful delete for all', async () => {
-    const removeMeetingByQualifiedId = jest.fn();
-    const deleteMeetingForAll = jest.fn().mockReturnValue(task.resolve(undefined));
+    const removeMeetingByQualifiedId = vi.fn();
+    const deleteMeetingForAll = vi.fn().mockReturnValue(task.resolve(undefined));
 
     const result = await submitDeleteMeeting(
       createSubmitDeps({
@@ -130,11 +135,11 @@ describe('submitDeleteMeeting', () => {
   });
 
   it('removes the meeting and shows cleanup error when delete succeeded but local cleanup failed', async () => {
-    const removeMeetingByQualifiedId = jest.fn();
-    const deleteMeetingForAll = jest
+    const removeMeetingByQualifiedId = vi.fn();
+    const deleteMeetingForAll = vi
       .fn()
       .mockReturnValue(task.reject(meetingSubmitErrors.deleteSucceededButLocalCleanupFailed));
-    const loadMeetings = jest.fn().mockResolvedValue(undefined);
+    const loadMeetings = vi.fn().mockResolvedValue(undefined);
 
     const result = await submitDeleteMeeting(
       createSubmitDeps({
@@ -161,9 +166,9 @@ describe('submitDeleteMeeting', () => {
   });
 
   it('keeps the meeting and does not refresh when delete fails before server deletion', async () => {
-    const removeMeetingByQualifiedId = jest.fn();
-    const deleteMeetingForAll = jest.fn().mockReturnValue(task.reject(meetingSubmitErrors.deleteFailed));
-    const loadMeetings = jest.fn().mockResolvedValue(undefined);
+    const removeMeetingByQualifiedId = vi.fn();
+    const deleteMeetingForAll = vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.deleteFailed));
+    const loadMeetings = vi.fn().mockResolvedValue(undefined);
 
     const result = await submitDeleteMeeting(
       createSubmitDeps({
@@ -180,7 +185,7 @@ describe('submitDeleteMeeting', () => {
   });
 
   it('shows feedback when selfUser is missing', async () => {
-    const deleteMeetingForAll = jest.fn().mockReturnValue(task.resolve(undefined));
+    const deleteMeetingForAll = vi.fn().mockReturnValue(task.resolve(undefined));
 
     const result = await submitDeleteMeeting(
       createSubmitDeps({
@@ -206,17 +211,20 @@ describe('submitDeleteMeeting', () => {
 
   it('shows feedback when a second submit for the same meeting is already in flight', async () => {
     const {promise: deleteGate, resolve: releaseDelete} = Promise.withResolvers<void>();
-    const deleteMeetingForAll = jest.fn().mockReturnValue(
-      task.tryOrElse(
-        () => {
-          return meetingSubmitErrors.deleteFailed;
-        },
-        async () => {
-          await deleteGate;
-        },
-      ),
-    );
-    const removeMeetingByQualifiedId = jest.fn();
+    const deleteMeetingForAll = vi
+      .fn()
+      .mockReturnValueOnce(
+        task.tryOrElse(
+          () => {
+            return meetingSubmitErrors.deleteFailed;
+          },
+          async () => {
+            await deleteGate;
+          },
+        ),
+      )
+      .mockReturnValue(task.resolve(undefined));
+    const removeMeetingByQualifiedId = vi.fn();
 
     const deps = createSubmitDeps({
       deleteMeetingForAll,
@@ -224,30 +232,34 @@ describe('submitDeleteMeeting', () => {
     });
 
     const firstSubmit = submitDeleteMeeting(deps);
-    const secondSubmit = submitDeleteMeeting(deps);
+    try {
+      const secondSubmit = submitDeleteMeeting(deps);
 
-    expect(await secondSubmit).toBe(deleteMeetingSubmitResults.alreadyInFlight);
-    expect(deleteMeetingForAll).toHaveBeenCalledTimes(1);
-    expect(primaryModalShow).toHaveBeenCalledWith(
-      PrimaryModal.type.ACKNOWLEDGE,
-      expect.objectContaining({
-        text: expect.objectContaining({
-          title: translateForTest('meetings.deleteModal.error.alreadyInFlightTitle'),
-          message: translateForTest('meetings.deleteModal.error.alreadyInFlight'),
+      expect(await secondSubmit).toBe(deleteMeetingSubmitResults.alreadyInFlight);
+      expect(deleteMeetingForAll).toHaveBeenCalledTimes(1);
+      expect(primaryModalShow).toHaveBeenCalledWith(
+        PrimaryModal.type.ACKNOWLEDGE,
+        expect.objectContaining({
+          text: expect.objectContaining({
+            title: translateForTest('meetings.deleteModal.error.alreadyInFlightTitle'),
+            message: translateForTest('meetings.deleteModal.error.alreadyInFlight'),
+          }),
         }),
-      }),
-      undefined,
-      translateForTest,
-    );
+        undefined,
+        translateForTest,
+      );
+    } finally {
+      releaseDelete();
+      await firstSubmit;
+    }
 
-    releaseDelete();
     expect(await firstSubmit).toBe(deleteMeetingSubmitResults.succeeded);
     expect(removeMeetingByQualifiedId).toHaveBeenCalledWith(meetingId);
   });
 
   it('removes the meeting from the store after a successful delete for me', async () => {
-    const removeMeetingByQualifiedId = jest.fn();
-    const deleteMeetingForMe = jest.fn().mockReturnValue(task.resolve(undefined));
+    const removeMeetingByQualifiedId = vi.fn();
+    const deleteMeetingForMe = vi.fn().mockReturnValue(task.resolve(undefined));
     const invitee = createSelfUser('invitee-id');
 
     const result = await submitDeleteMeeting({
@@ -265,8 +277,8 @@ describe('submitDeleteMeeting', () => {
   });
 
   it('keeps the meeting in the store when delete for me fails to leave the conversation', async () => {
-    const removeMeetingByQualifiedId = jest.fn();
-    const deleteMeetingForMe = jest.fn().mockReturnValue(task.reject(meetingSubmitErrors.leaveConversationFailed));
+    const removeMeetingByQualifiedId = vi.fn();
+    const deleteMeetingForMe = vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.leaveConversationFailed));
     const invitee = createSelfUser('invitee-id');
 
     const result = await submitDeleteMeeting({

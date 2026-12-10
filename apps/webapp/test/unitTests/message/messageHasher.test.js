@@ -20,6 +20,7 @@
 import {ClientEvent} from '../../../src/script/repositories/event/client';
 import {MessageHasher} from '../../../src/script/message/messageHasher';
 import {bytesToHex} from '../../../src/script/util/stringUtil';
+import {describe, expect, it} from 'vitest';
 
 describe('MessageHasher', () => {
   describe('hashEvent', () => {

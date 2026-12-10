@@ -20,6 +20,7 @@
 import {render, screen, waitFor} from '@testing-library/react';
 
 import {Opacity} from './animation';
+import {describe, expect, it} from 'vitest';
 
 describe('animation', () => {
   it('applies transition classes to its owned DOM node under React 19', async function (): Promise<void> {

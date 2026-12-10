@@ -20,6 +20,7 @@
 import {Maybe} from 'true-myth';
 
 import {createBulkJobPollingPolicy} from './createBulkJobPollingPolicy';
+import {describe, expect, it} from 'vitest';
 
 describe('createBulkJobPollingPolicy', () => {
   it('polls every second, retries unknown reads five times and never stops on its own', () => {

@@ -22,11 +22,11 @@ import type {FunctionComponent} from 'react';
 import {isNonEmptyArray} from '@sindresorhus/is';
 
 import * as Icon from '../../../../../components/icon';
-import {ServiceList} from '../../../../../components/serviceList';
-import {UserList} from '../../../../../components/userList';
+import {ServiceList} from '../../../../../components/serviceList/serviceList';
+import {UserList} from '../../../../../components/userList/userList';
 import {ConversationRepository} from '../../../../../repositories/conversation/conversationRepository';
 import {Conversation} from '../../../../../repositories/entity/conversation';
-import {User} from '../../../../../repositories/entity/user';
+import {User} from '../../../../../repositories/entity/user/user';
 import {ServiceEntity} from '../../../../../repositories/integration/serviceEntity';
 import {useApplicationContext} from '../../../../rootProvider';
 

@@ -21,7 +21,7 @@ import {MetaClient} from './clientService';
 
 import {RegisteredClient} from '../../apiClient/client/registeredClient';
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
-import {constructSessionId} from '../messagingProtocols/proteus/utility/sessionHandler';
+import {constructSessionId} from '../messagingProtocols/proteus/utility/sessionHandler/sessionHandler';
 import type {CRUDEngine} from '../storage/engine/crudEngine';
 
 export enum DatabaseStores {

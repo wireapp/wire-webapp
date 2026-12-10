@@ -46,9 +46,10 @@ import {Node, NodeVersions, RestNodeSchema, RestNodeVersionsSchema} from './cell
 import {CellsStorage} from './cellsStorage/cellsStorage';
 import {S3Service} from './cellsStorage/s3Service';
 
-import {getLogger, type Logger} from '../../logger/getLogger';
-import {AccessTokenStore} from '../auth';
-import {HttpClient} from '../http';
+import {getLogger} from '../../logger/getLogger';
+import type {Logger} from '../../logger/logger';
+import {AccessTokenStore} from '../auth/accessTokenStore';
+import {HttpClient} from '../http/httpClient';
 import type {CookiePlatform} from '../platform';
 
 export type SortDirection = 'asc' | 'desc';

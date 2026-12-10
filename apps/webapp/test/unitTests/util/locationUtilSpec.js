@@ -18,6 +18,7 @@
  */
 
 import {getMapsUrl} from '../../../src/script/util/locationUtil';
+import {describe, expect, it} from 'vitest';
 
 describe('LocationUtil', () => {
   describe('getMapsUrl', () => {

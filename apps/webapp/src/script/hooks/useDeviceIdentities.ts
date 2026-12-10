@@ -26,7 +26,9 @@ import {container} from 'tsyringe';
 
 import {QualifiedId} from '../apiClient/user/qualifiedId';
 import {stringifyQualifiedId} from '../core/util/qualifiedIdUtil';
-import {E2EIHandler, getUsersIdentities, MLSStatuses, WireIdentity} from '../e2eIdentity';
+import {E2EIHandler} from '../e2eIdentity/e2eIdentityEnrollment';
+import {getUsersIdentities, type WireIdentity} from '../e2eIdentity/e2eIdentityVerification';
+import {MLSStatuses} from '../e2eIdentity/mlsStatus';
 import {Core} from '../service/coreSingleton';
 
 type UserIdentityState = {

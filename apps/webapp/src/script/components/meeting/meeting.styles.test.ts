@@ -19,6 +19,7 @@
 
 import {contentStyles} from './meeting.styles';
 import {meetingsContentWrapperStyles} from './meetingCallingView/meetingCallingView.styles';
+import {describe, expect, it} from 'vitest';
 
 describe('meeting layout styles', () => {
   it('sizes the meeting list from the available parent height', () => {

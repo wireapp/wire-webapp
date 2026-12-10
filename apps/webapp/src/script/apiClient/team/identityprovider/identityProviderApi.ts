@@ -22,7 +22,7 @@ import {AxiosRequestConfig} from 'axios';
 import {IdentityProvider} from './identityProvider';
 import {IdentityProviders} from './identityProviders';
 
-import {HttpClient} from '../../http';
+import {HttpClient} from '../../http/httpClient';
 
 export class IdentityProviderAPI {
   constructor(private readonly client: HttpClient) {}

@@ -17,6 +17,7 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
 import {renderHook, act} from '@testing-library/react';
 import {Virtualizer} from '@tanstack/react-virtual';
 
@@ -55,7 +56,7 @@ describe('useScrollMessages', () => {
     const scrollElement = {
       clientHeight: 500,
     } as HTMLDivElement;
-    const scrollToIndex = jest.fn();
+    const scrollToIndex = vi.fn();
     const virtualizer = {
       getTotalSize: () => {
         return 1000;
@@ -84,7 +85,7 @@ describe('useScrollMessages', () => {
     let animationFrameCallback: FrameRequestCallback = () => {
       return 0;
     };
-    jest.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {
       animationFrameCallback = callback;
       return 1;
     });
@@ -92,7 +93,7 @@ describe('useScrollMessages', () => {
     const scrollElement = {
       clientHeight: 500,
     } as HTMLDivElement;
-    const scrollToIndex = jest.fn();
+    const scrollToIndex = vi.fn();
     const virtualizer = {
       getTotalSize: () => {
         return 1000;

@@ -17,6 +17,8 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+
 import {
   DEFAULT_TABS,
   FILTER_TABS,
@@ -32,13 +34,23 @@ import {
 
 describe('useSidebarStore', () => {
   beforeEach(() => {
-    Storage.prototype.getItem = jest.fn();
-    Storage.prototype.setItem = jest.fn();
-    Storage.prototype.removeItem = jest.fn();
+    vi.spyOn(Storage.prototype, 'getItem').mockReturnValue(null);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      return undefined;
+    });
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      return undefined;
+    });
     useSidebarStore.setState({
       currentTab: SidebarTabs.RECENT,
+      conversationListStatus: ConversationListStatus.EXPANDED,
+      status: SidebarStatus.OPEN,
       visibleTabs: DEFAULT_TABS,
     });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('keeps RECENT visible even when toggled', () => {
@@ -69,7 +81,7 @@ describe('useSidebarStore', () => {
   });
 
   it('persists conversation list collapse preference', () => {
-    const setItem = jest.mocked(Storage.prototype.setItem);
+    const setItem = Storage.prototype.setItem as Mock;
     setItem.mockClear();
 
     useSidebarStore.getState().setConversationListStatus(ConversationListStatus.COLLAPSED);

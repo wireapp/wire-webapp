@@ -22,7 +22,7 @@ import {useCallback, useState} from 'react';
 import {isNonEmptyString} from '@sindresorhus/is';
 
 import {CellsRepository} from '../../../../../repositories/cells/cellsRepository';
-import {useAppNotification} from '../../../../appNotification';
+import {useAppNotification} from '../../../../appNotification/appNotification';
 import {FileWithPreview} from '../../../../conversation/useFilesUploadState/useFilesUploadState';
 
 type SendFilesStatus = 'idle' | 'loading' | 'success' | 'error';

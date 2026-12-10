@@ -22,7 +22,7 @@ import {Message} from './message';
 import {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {E2EIVerificationMessageType} from '../../../message/e2eiVerificationMessageType';
 import {SuperType} from '../../../message/superType';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 
 export class E2EIVerificationMessage extends Message {
   public messageType: E2EIVerificationMessageType;

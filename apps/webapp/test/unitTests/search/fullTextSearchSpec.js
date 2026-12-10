@@ -18,6 +18,7 @@
  */
 
 import {search} from '../../../src/script/repositories/search/fullTextSearch';
+import {describe, expect, it} from 'vitest';
 
 describe('FullTextSearch', () => {
   describe('search', () => {

@@ -35,14 +35,20 @@ import {arrayIncludes} from 'ts-extras';
 import {container} from 'tsyringe';
 import {partition} from 'underscore';
 
-import {Asset, Availability, Confirmation, GenericMessage} from '@wireapp/protocol-messaging';
+import {
+  Asset,
+  Availability,
+  Confirmation,
+  GenericMessage,
+  IMultipart as MultiPartContent,
+} from '@wireapp/protocol-messaging';
 
 import {findDeletedClients} from './clientMismatchUtil';
 import {ConversationRepository} from './conversationRepository';
 import {isMLSConversation, supportsReadReceipts} from './conversationSelectors';
 import {ConversationState} from './conversationState';
 import {ConversationVerificationState} from './conversationVerificationState';
-import {EventBuilder} from './eventBuilder';
+import {EventBuilder} from './eventBuilder/eventBuilder';
 import {EventMapper} from './eventMapper';
 import {getLinkPreviewFromString} from './linkPreviews';
 
@@ -53,31 +59,29 @@ import {BackendErrorLabel} from '../../apiClient/http/backendErrorLabel';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {RequestCancellationError} from '../../apiClient/user/userError';
+import {supportsMLS} from '../../browser/supportsMls';
 import {PrimaryModal} from '../../components/modals/primaryModal';
 import {Config} from '../../config';
+import type {EditedTextContent} from '../../core/conversation/content/editedTextContent';
+import type {FileMetaDataContent} from '../../core/conversation/content/fileContent';
+import type {LinkPreviewContent, LinkPreviewUploadedContent} from '../../core/conversation/content/linkPreviewContent';
+import type {TextContent} from '../../core/conversation/content/textContent';
+import type {ConversationService} from '../../core/conversation/conversationService/conversationService';
 import {
-  GenericMessageType,
-  InCallEmojiType,
-  MessageSendingState,
   MessageTargetMode,
-  ReactionType,
-  SendResult,
-  type ConversationService,
-} from '../../core/conversation';
-import {
-  EditedTextContent,
-  FileMetaDataContent,
-  LinkPreviewContent,
-  LinkPreviewUploadedContent,
-  MultiPartContent,
-  TextContent,
-} from '../../core/conversation/content';
+  type SendResult,
+} from '../../core/conversation/conversationService/conversationService.types';
+import {GenericMessageType} from '../../core/conversation/genericMessageType';
+import type {InCallEmojiType} from '../../core/conversation/inCallEmojiType';
+import {MessageSendingState} from '../../core/conversation/message/message.types';
 import * as MessageBuilder from '../../core/conversation/message/messageBuilder';
 import {OtrMessage} from '../../core/conversation/message/otrMessage';
 import {TextContentBuilder} from '../../core/conversation/message/textContentBuilder';
-import {isQualifiedUserClients} from '../../core/util';
+import type {ReactionType} from '../../core/conversation/reactionType';
+import {isQualifiedUserClients} from '../../core/util/typePredicateUtil';
 import {ConversationError} from '../../error/conversationError';
 import {showLegalHoldWarningModal} from '../../legalHold/legalHoldWarning';
+import type {Logger} from '../../logger/logger';
 import {MentionEntity} from '../../message/mentionEntity';
 import {QuoteEntity} from '../../message/quoteEntity';
 import {StatusType} from '../../message/statusType';
@@ -88,8 +92,10 @@ import {
   clearLinkPreviewSendingState,
   shouldSendLinkPreviewForMessage,
 } from '../../util/linkPreviewSender';
-import {type Translate, Declension, joinNames} from '../../util/localizerUtil';
-import {getLogger, Logger} from '../../util/logger';
+import {Declension} from '../../util/localizerUtil/localizerUtil.types';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
+import {joinNames} from '../../util/localizerUtil/userName';
+import {getLogger} from '../../util/logger';
 import {isMarkdownText} from '../../util/markdownUtil';
 import {areMentionsDifferent, isTextDifferent} from '../../util/messageComparator';
 import {roundLogarithmic} from '../../util/numberUtil';
@@ -97,7 +103,7 @@ import {matchQualifiedIds} from '../../util/qualifiedId';
 import {capitalizeFirstChar} from '../../util/stringUtil';
 import {TIME_IN_MILLIS} from '../../util/timeUtil';
 import {isBackendError, isErrorWithCode} from '../../util/typePredicateUtil';
-import {loadUrlBlob, supportsMLS} from '../../util/util';
+import {loadUrlBlob} from '../../util/util';
 import {createUuid} from '../../util/uuid';
 import {WebAppEvents} from '../../webAppEvents';
 import {buildMetadata, ImageMetadata, isAudio, isImage, isVideo} from '../assets/assetMetaDataBuilder';
@@ -113,14 +119,14 @@ import {CompositeMessage} from '../entity/message/compositeMessage';
 import {ContentMessage} from '../entity/message/contentMessage';
 import {FileAsset} from '../entity/message/fileAsset';
 import {Message} from '../entity/message/message';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {EventRepository} from '../event/eventRepository';
 import {EventService, type IdentifiedUpdatePayload} from '../event/eventService';
 import {EventTypeHandling} from '../event/eventTypeHandling';
 import {NOTIFICATION_HANDLING_STATE} from '../event/notificationHandlingState';
 import {PropertiesRepository} from '../properties/propertiesRepository';
 import {PROPERTIES_TYPE} from '../properties/propertiesType';
-import type {EventRecord, ReactionMap} from '../storage';
+import type {EventRecord, ReactionMap} from '../storage/record/eventRecord';
 import {TeamState} from '../team/teamState';
 import {UserType} from '../tracking/attribute';
 import {EventName} from '../tracking/eventName';
@@ -141,7 +147,7 @@ export interface MessageSendingOptions {
 }
 
 type AddedMessageWaiter = {
-  readonly messagePromise: Promise<Message>;
+  readonly messagePromise: Promise<Message | undefined>;
   readonly dispose: () => void;
 };
 
@@ -331,26 +337,26 @@ export class MessageRepository {
   }
 
   private createAddedMessageWaiter(conversation: Conversation, messageId: string): AddedMessageWaiter {
-    let resolveMessage: ((messageEntity: Message) => void) | undefined;
+    let resolveMessage: ((messageEntity: Message | undefined) => void) | undefined;
     let isDisposed = false;
 
-    const messagePromise = new Promise<Message>((resolve): void => {
+    const messagePromise = new Promise<Message | undefined>((resolve): void => {
       resolveMessage = resolve;
     });
 
-    function dispose(): void {
+    function dispose(messageEntity?: Message): void {
       if (!isDisposed) {
         isDisposed = true;
         amplify.unsubscribe(WebAppEvents.CONVERSATION.MESSAGE.ADDED, onMessageAdded);
+        resolveMessage?.(messageEntity);
       }
     }
 
     function onMessageAdded(messageEntity: Message): void {
       const isMatchingMessage = messageEntity.id === messageId && messageEntity.conversation_id === conversation.id;
 
-      if (isMatchingMessage && !isUndefined(resolveMessage)) {
-        dispose();
-        resolveMessage(messageEntity);
+      if (isMatchingMessage) {
+        dispose(messageEntity);
       }
     }
 
@@ -371,7 +377,7 @@ export class MessageRepository {
 
       if (sendResult.state === MessageSendingState.OUTGOING_SENT) {
         const messageEntity = await addedMessageWaiter.messagePromise;
-        if (messageEntity.status() === StatusType.SENDING) {
+        if (messageEntity?.status() === StatusType.SENDING) {
           const updatedStatus = messageEntity.readReceipts().length > 0 ? StatusType.SEEN : StatusType.SENT;
           messageEntity.status(updatedStatus);
 

@@ -33,8 +33,8 @@ import {QualifiedUserClients} from '../../../apiClient/conversation/qualifiedUse
 import {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {QualifiedUserPreKeyBundleMap} from '../../../apiClient/user/userPreKeyBundleMap';
 import {uuidToBytes} from '../../../commons/util/stringUtil';
-import type {EncryptionResult, ProteusService} from '../../messagingProtocols/proteus';
-import {isQualifiedIdArray} from '../../util';
+import type {EncryptionResult, ProteusService} from '../../messagingProtocols/proteus/proteusService/proteusService';
+import {isQualifiedIdArray} from '../../util/typePredicateUtil';
 
 const clientIdentifierRadix = 16;
 

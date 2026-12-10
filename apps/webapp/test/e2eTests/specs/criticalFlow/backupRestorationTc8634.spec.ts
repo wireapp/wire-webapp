@@ -20,7 +20,8 @@
 import {connectWithUser, createAndSaveBackup, createGroup, loginUser, logOutUser} from '../../utils/userActions';
 
 import {User} from '../../data/user';
-import {test, expect, withLogin, LOGIN_TIMEOUT} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test, withLogin, LOGIN_TIMEOUT} from '../../test.fixtures';
 import {PageManager} from '../../pageManager';
 
 const groupName = 'Critical Group';

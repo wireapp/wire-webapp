@@ -28,7 +28,6 @@ import {NoCameraMessage} from '../../../../../components/noCameraMessage';
 import {Config} from '../../../../../config';
 import {MediaStreamHandler} from '../../../../../repositories/media/mediaStreamHandler';
 import {MediaType} from '../../../../../repositories/media/mediaType';
-import {useMediaDevicesStore} from '../../../../../repositories/media/useMediaDevicesStore';
 import {getLogger} from '../../../../../util/logger';
 import {useApplicationContext} from '../../../../rootProvider';
 import {PreferencesSection} from '../components/preferencesSection';
@@ -39,6 +38,9 @@ interface CameraPreferencesProps {
   hasActiveCameraStream: boolean;
   refreshStream: () => Promise<MediaStream | void>;
   streamHandler: MediaStreamHandler;
+  videoInputDevices: MediaDeviceInfo[];
+  videoInputDeviceId: string;
+  setVideoInputDeviceId: (id: string) => void;
 }
 
 const DEBOUNCE_TIMEOUT = 100;
@@ -47,19 +49,14 @@ const CameraPreferencesComponent: FunctionComponent<CameraPreferencesProps> = ({
   streamHandler,
   refreshStream,
   hasActiveCameraStream,
+  videoInputDevices,
+  videoInputDeviceId,
+  setVideoInputDeviceId,
 }: CameraPreferencesProps) => {
   const {fireAndForgetInvoker, translate} = useApplicationContext();
   const [isRequesting, setIsRequesting] = useState(false);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const videoElement = useRef<HTMLVideoElement>(null);
-
-  const {videoInputDevices, videoInputDeviceId, setVideoInputDeviceId} = useMediaDevicesStore(state => {
-    return {
-      videoInputDevices: state.video.input.devices,
-      videoInputDeviceId: state.video.input.activeId,
-      setVideoInputDeviceId: state.setVideoInputDeviceId,
-    };
-  });
 
   const {URL: urls, BRAND_NAME: brandName} = Config.getConfig();
 

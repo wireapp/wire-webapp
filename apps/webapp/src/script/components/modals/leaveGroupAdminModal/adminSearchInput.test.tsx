@@ -19,8 +19,10 @@
 
 import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 
-import {User} from '../../../repositories/entity/user';
-import {createExecutingFireAndForgetInvokerForTest} from '../../../page/testSupport/rootContextTestSupport';
+import {describe, expect, it, vi} from 'vitest';
+
+import {User} from '../../../repositories/entity/user/user';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
 import {translateForTest} from '../../../util/test/translateForTest';
 
@@ -39,8 +41,8 @@ describe('AdminSearchInput', () => {
           clearContent={false}
           eligibleUsers={[eligibleUser]}
           selectedUser={null}
-          onClearContentChange={jest.fn()}
-          onUserSelect={jest.fn()}
+          onClearContentChange={vi.fn()}
+          onUserSelect={vi.fn()}
         />
       </ThemeProvider>,
     );

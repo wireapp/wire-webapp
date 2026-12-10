@@ -26,7 +26,7 @@ import {TYPE} from './warningsTypes';
 import {PrimaryModal} from '../../components/modals/primaryModal';
 import {Config} from '../../config';
 import {AppPermissionState} from '../../repositories/notification/appPermissionState';
-import type {Substitutions, TranslationKey} from '../../util/localizerUtil';
+import type {Substitutions, TranslationKey} from '../../util/localizerUtil/translationTypes';
 import {safeWindowOpen} from '../../util/sanitizationUtil';
 import {WebAppEvents} from '../../webAppEvents';
 

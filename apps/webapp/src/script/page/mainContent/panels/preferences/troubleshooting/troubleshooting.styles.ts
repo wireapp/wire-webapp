@@ -98,14 +98,6 @@ export const connectionProgressStyles: CSSObject = {
 };
 
 export const connectionQualityStyles: CSSObject = {borderTop: '1px solid var(--separator-color)'};
-export const qualityThresholdsStyles: CSSObject = {
-  marginTop: '8px',
-  fontSize: '11px',
-  lineHeight: '16px',
-  color: 'var(--text-input-placeholder)',
-  summary: {cursor: 'pointer'},
-  ul: {margin: '4px 0 0', paddingInlineStart: '16px'},
-};
 
 export const routeLineStyles: CSSObject = {borderTop: '2px solid #238636', width: '100%'};
 export const relayLineStyles: CSSObject = {borderTop: '2px dashed #c67a17', width: '100%'};

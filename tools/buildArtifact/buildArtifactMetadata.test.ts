@@ -17,9 +17,10 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {validateBuildArtifactMetadata} from './buildArtifactMetadata';
+import {describe, expect, it} from 'vitest';
 
 const mainBuildMetadata = {
   version: 'main-025edc6',
@@ -47,7 +48,7 @@ describe('build artifact metadata validation', () => {
       metadata: mainBuildMetadata,
     });
 
-    assert(validationResult.isOk);
+    nodeAssert(validationResult.isOk);
     expect(validationResult.value).toStrictEqual(mainBuildMetadata);
   });
 

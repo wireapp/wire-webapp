@@ -30,6 +30,8 @@ import {
 } from '../../../page/testSupport/rootContextTestSupport';
 
 import {CallTimeoutMessage} from './callTimeoutMessage';
+import {registerTestIdAttributeForEachTest} from '../../../util/test/registerTestIdAttributeForEachTest';
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
@@ -53,6 +55,8 @@ const createCallTimeoutMessage = (
   };
   return callMessage as CallTimeoutMessageEntity;
 };
+
+registerTestIdAttributeForEachTest({afterEach, beforeEach, testIdAttribute: 'data-uie-name'});
 
 describe('CallTimeoutMessage', () => {
   it('shows that nobody joined', async () => {

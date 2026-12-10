@@ -21,10 +21,11 @@ import {RestNode} from 'cells-sdk-ts';
 
 import {CELLS_SELF_USER_DRIVE_ROLE} from '../../../conversation/conversationCells/common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
 import {Conversation} from '../../../../repositories/entity/conversation';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {translateForTest} from '../../../../util/test/translateForTest';
 
 import {transformCellsNodes} from './transformCellsNodes';
+import {describe, expect, it} from 'vitest';
 
 const createStubNode = (properties: Partial<RestNode> = {}): RestNode => {
   return {

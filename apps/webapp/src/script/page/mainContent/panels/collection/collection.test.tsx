@@ -17,6 +17,10 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
+import '../../../../../../test/runnerFixtures/collection.mocks';
+
 import {fireEvent, render, waitFor, act} from '@testing-library/react';
 import {noop} from 'noop-esm';
 import {container} from 'tsyringe';
@@ -29,15 +33,17 @@ import {FileAsset} from '../../../../repositories/entity/message/fileAsset';
 import {LinkPreview} from '../../../../repositories/entity/message/linkPreview';
 import {MediumImage} from '../../../../repositories/entity/message/mediumImage';
 import {Text} from '../../../../repositories/entity/message/text';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {withThemeAndRootContext} from '../../../../auth/util/test/testUtil';
 import {MessageCategory} from '../../../../message/messageCategory';
 import {
   createRootContextValueForTest,
-  createExecutingFireAndForgetInvokerForTest,
-  expectFireAndForgetInvokerErrorsForTest,
   createRootProviderWrapperForTest,
 } from '../../../testSupport/rootContextTestSupport';
+import {
+  createExecutingFireAndForgetInvokerForTest,
+  expectFireAndForgetInvokerErrorsForTest,
+} from '../../../../commons/util/testUtils';
 import {translateForTest} from '../../../../util/test/translateForTest';
 import {createUuid} from '../../../../util/uuid';
 
@@ -46,24 +52,10 @@ import {FullSearch} from './fullSearch';
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
 import {CONVERSATION_CELLS_STATE} from '../../../../apiClient/conversation/conversation';
 import {Config} from '../../../../config';
-import {driveOffboardingFeatureToggleName} from '../../../../featureToggles/startupFeatureToggleNames';
 
-jest.mock('./collectionDetails', () => {
-  return {
-    CollectionDetails: () => {
-      return <div>CollectionDetails</div>;
-    },
-    __esModule: true,
-  };
-});
-jest.mock('./collectionItem', () => {
-  return {
-    CollectionItem: () => {
-      return <div>CollectionItem</div>;
-    },
-    __esModule: true,
-  };
-});
+function useFakeSearchTimers(): void {
+  vi.useFakeTimers({toFake: ['Date', 'setTimeout', 'clearTimeout']});
+}
 
 const createImageMessage = (timestamp: number = Date.now()): ContentMessage => {
   const message = new ContentMessage(createUuid(), translateForTest);
@@ -120,15 +112,15 @@ describe('Collection', () => {
   const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
   const messages = [createImageMessage(), createLinkMessage(), createAudioMessage(), createFileMessage()];
   const mockConversationRepository = {
-    getEventsForCategory: jest.fn().mockResolvedValue(messages),
-    searchInConversation: jest.fn().mockResolvedValue({messageEntities: [createLinkMessage()], query: 'term'}),
+    getEventsForCategory: vi.fn().mockResolvedValue(messages),
+    searchInConversation: vi.fn().mockResolvedValue({messageEntities: [createLinkMessage()], query: 'term'}),
   };
   const mockAssetRepository = container.resolve(AssetRepository);
   const mockMessageRepository = {} as MessageRepository;
   const mockSelfUser = new User(createUuid(), '', translateForTest);
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     conversation.cellsState(CONVERSATION_CELLS_STATE.DISABLED);
     mockConversationRepository.getEventsForCategory.mockResolvedValue(messages);
     mockConversationRepository.searchInConversation.mockResolvedValue({
@@ -138,24 +130,14 @@ describe('Collection', () => {
   });
 
   afterEach(() => {
-    jest.useRealTimers();
-    jest.restoreAllMocks();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
-  it.each([false, true])('shows an existing Shared Drive with offboarding flag %s', async isEnabled => {
+  it('shows an existing Shared Drive', async () => {
     const config = Config.getConfig();
-    jest.spyOn(Config, 'getConfig').mockReturnValue({...config, FEATURE: {...config.FEATURE, ENABLE_CELLS: true}});
+    vi.spyOn(Config, 'getConfig').mockReturnValue({...config, FEATURE: {...config.FEATURE, ENABLE_CELLS: true}});
     conversation.cellsState(CONVERSATION_CELLS_STATE.READY);
-    const wrapper = createRootProviderWrapperForTest(
-      createRootContextValueForTest({
-        fireAndForgetInvoker,
-        translate: translateForTest,
-        isFeatureToggleEnabled: name => {
-          return name === driveOffboardingFeatureToggleName && isEnabled;
-        },
-      }),
-    );
-
     const view = render(
       withThemeAndRootContext(
         <Collection
@@ -165,7 +147,7 @@ describe('Collection', () => {
           messageRepository={mockMessageRepository}
           selfUser={mockSelfUser}
         />,
-        wrapper,
+        rootProviderWrapper,
       ),
     );
 
@@ -180,7 +162,7 @@ describe('Collection', () => {
 
   it('omits Shared Drive when conversation Cells is disabled', async () => {
     const config = Config.getConfig();
-    jest.spyOn(Config, 'getConfig').mockReturnValue({...config, FEATURE: {...config.FEATURE, ENABLE_CELLS: true}});
+    vi.spyOn(Config, 'getConfig').mockReturnValue({...config, FEATURE: {...config.FEATURE, ENABLE_CELLS: true}});
     const view = render(
       withThemeAndRootContext(
         <Collection
@@ -262,7 +244,6 @@ describe('Collection', () => {
   });
 
   it('should display search results when term is typed', async () => {
-    jest.useFakeTimers();
     const {getAllByText, queryByText, getByTestId} = render(
       withThemeAndRootContext(
         <Collection
@@ -282,15 +263,16 @@ describe('Collection', () => {
     await waitFor(() => {
       return getAllByText('CollectionItem');
     });
+    useFakeSearchTimers();
     await act(async () => {
       const input = getByTestId('full-search-header-input');
       fireEvent.change(input, {target: {value: 'term'}});
-      jest.advanceTimersByTime(499);
+      vi.advanceTimersByTime(499);
     });
     expect(mockConversationRepository.searchInConversation).not.toHaveBeenCalled();
 
     await act(async () => {
-      jest.advanceTimersByTime(1);
+      vi.advanceTimersByTime(1);
       await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker);
     });
     expect(mockConversationRepository.searchInConversation).toHaveBeenCalledWith(
@@ -303,8 +285,6 @@ describe('Collection', () => {
   });
 
   it('hides collection content immediately when the parent search term changes', async () => {
-    jest.useFakeTimers();
-
     const {getAllByText, getByTestId, queryByText} = render(
       withThemeAndRootContext(
         <Collection
@@ -322,6 +302,7 @@ describe('Collection', () => {
       return getAllByText('CollectionItem');
     });
     const input = getByTestId('full-search-header-input');
+    useFakeSearchTimers();
 
     await act(async () => {
       fireEvent.change(input, {target: {value: 'term'}});
@@ -341,13 +322,13 @@ describe('FullSearch', () => {
   );
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('calls change immediately with the normalized query and debounces the search provider', async () => {
-    jest.useFakeTimers();
-    const change = jest.fn();
-    const searchProvider = jest.fn().mockResolvedValue({
+    useFakeSearchTimers();
+    const change = vi.fn();
+    const searchProvider = vi.fn().mockResolvedValue({
       messageEntities: [createTextMessage('term result')],
       query: 'term',
     });
@@ -358,24 +339,22 @@ describe('FullSearch', () => {
 
     await act(async () => {
       fireEvent.change(getByTestId('full-search-header-input'), {target: {value: ' term '}});
-      jest.advanceTimersByTime(499);
+      vi.advanceTimersByTime(499);
     });
 
     expect(change).toHaveBeenCalledWith('term');
     expect(searchProvider).not.toHaveBeenCalled();
 
     await act(async () => {
-      jest.advanceTimersByTime(1);
+      vi.advanceTimersByTime(1);
     });
 
-    await waitFor(() => {
-      return expect(searchProvider).toHaveBeenCalledWith('term', expect.any(AbortSignal));
-    });
+    expect(searchProvider).toHaveBeenCalledWith('term', expect.any(AbortSignal));
   });
 
   it('clears no-results state immediately when the input is cleared', async () => {
-    jest.useFakeTimers();
-    const searchProvider = jest.fn().mockResolvedValue({messageEntities: [], query: 'term'});
+    useFakeSearchTimers();
+    const searchProvider = vi.fn().mockResolvedValue({messageEntities: [], query: 'term'});
 
     const {getByTestId, getByText, queryByText} = render(
       withThemeAndRootContext(<FullSearch searchProvider={searchProvider} />, rootProviderWrapper),
@@ -383,12 +362,10 @@ describe('FullSearch', () => {
 
     await act(async () => {
       fireEvent.change(getByTestId('full-search-header-input'), {target: {value: 'term'}});
-      jest.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
     });
 
-    await waitFor(() => {
-      return getByText('fullsearchNoResults');
-    });
+    expect(getByText('fullsearchNoResults')).toBeInTheDocument();
 
     await act(async () => {
       fireEvent.change(getByTestId('full-search-header-input'), {target: {value: ''}});
@@ -398,10 +375,10 @@ describe('FullSearch', () => {
   });
 
   it('ignores slow stale search results so the latest query wins', async () => {
-    jest.useFakeTimers();
+    useFakeSearchTimers();
     let resolveFirstSearch: (value: {messageEntities: ContentMessage[]; query: string}) => void = noop;
     let resolveSecondSearch: (value: {messageEntities: ContentMessage[]; query: string}) => void = noop;
-    const searchProvider = jest.fn((query: string) => {
+    const searchProvider = vi.fn((query: string) => {
       if (query === 'term') {
         return new Promise<{messageEntities: ContentMessage[]; query: string}>(resolve => {
           resolveFirstSearch = resolve;
@@ -421,29 +398,23 @@ describe('FullSearch', () => {
     try {
       await act(async () => {
         fireEvent.change(input, {target: {value: 'term'}});
-        jest.advanceTimersByTime(500);
+        vi.advanceTimersByTime(500);
       });
-      await waitFor(() => {
-        return expect(searchProvider).toHaveBeenCalledTimes(1);
-      });
+      expect(searchProvider).toHaveBeenCalledTimes(1);
 
       await act(async () => {
         fireEvent.change(input, {target: {value: 'terms'}});
-        jest.advanceTimersByTime(500);
+        vi.advanceTimersByTime(500);
       });
-      await waitFor(() => {
-        return expect(searchProvider).toHaveBeenCalledTimes(2);
-      });
+      expect(searchProvider).toHaveBeenCalledTimes(2);
       expect(searchProvider).toHaveBeenLastCalledWith('terms', expect.any(AbortSignal));
 
       await act(async () => {
         resolveSecondSearch({messageEntities: [createTextMessage('latest terms result')], query: 'terms'});
       });
-      await waitFor(() => {
-        expect(renderedContainer.querySelector('[data-uie-name="full-search-item-text"]')?.textContent).toBe(
-          'latest terms result',
-        );
-      });
+      expect(renderedContainer.querySelector('[data-uie-name="full-search-item-text"]')?.textContent).toBe(
+        'latest terms result',
+      );
 
       await act(async () => {
         resolveFirstSearch({messageEntities: [createTextMessage('stale term result')], query: 'term'});

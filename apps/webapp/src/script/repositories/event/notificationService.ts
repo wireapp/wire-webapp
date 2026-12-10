@@ -23,7 +23,8 @@ import {container} from 'tsyringe';
 import type {NotificationList} from '../../apiClient/notification/notificationList';
 import {DatabaseKeys} from '../../core/notification/notificationDatabaseRepository';
 import {APIClient} from '../../service/apiClientSingleton';
-import {StorageSchemata, StorageService} from '../storage/';
+import {StorageSchemata} from '../storage/storageSchemata';
+import {StorageService} from '../storage/storageService';
 
 const notificationPageSize = 100;
 type NotificationServiceConfig = {

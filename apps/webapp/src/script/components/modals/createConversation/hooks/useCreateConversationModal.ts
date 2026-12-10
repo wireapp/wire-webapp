@@ -20,7 +20,7 @@
 import {create} from 'zustand';
 
 import {ADD_PERMISSION} from '../../../../apiClient/conversation/conversation';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {
   ConversationAccess,
   ChatHistory,

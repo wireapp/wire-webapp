@@ -18,7 +18,7 @@
 
 import {$createParagraphNode, $createTextNode, $getRoot} from 'lexical';
 
-import {User} from '../../../../../repositories/entity/user';
+import {User} from '../../../../../repositories/entity/user/user';
 import {translateForTest} from '../../../../../util/test/translateForTest';
 
 import {
@@ -28,6 +28,7 @@ import {
 import {$createMentionNode} from '../nodes/mentionNode';
 
 import {parseMentions} from './parseMentions';
+import {describe, expect, it} from 'vitest';
 
 type CreateTestUserOptions = {
   readonly userId: string;

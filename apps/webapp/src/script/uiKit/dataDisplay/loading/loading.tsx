@@ -23,7 +23,7 @@ import {type FunctionComponent} from 'react';
 import {keyframes} from '@emotion/react';
 import {isUndefined} from '@sindresorhus/is';
 
-import {COLOR} from '../../identity';
+import {COLOR} from '../../identity/colors/colors';
 import {ANIMATION, DURATION} from '../../identity/motions/motions';
 
 const loadingTrackOpacity = 0.08;

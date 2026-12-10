@@ -22,7 +22,7 @@ import {FC} from 'react';
 import {isNan, isNonEmptyArray, isNullOrUndefined} from '@sindresorhus/is';
 
 import {ConversationRepository} from '../../../../../repositories/conversation/conversationRepository';
-import {User} from '../../../../../repositories/entity/user';
+import {User} from '../../../../../repositories/entity/user/user';
 import {ServiceEntity} from '../../../../../repositories/integration/serviceEntity';
 import {useApplicationContext} from '../../../../rootProvider';
 

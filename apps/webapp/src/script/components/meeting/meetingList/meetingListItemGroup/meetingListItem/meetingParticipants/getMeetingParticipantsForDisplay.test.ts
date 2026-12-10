@@ -17,10 +17,11 @@
  *
  */
 
-import {User} from '../../../../../../repositories/entity/user';
+import {User} from '../../../../../../repositories/entity/user/user';
 import {translateForTest} from '../../../../../../util/test/translateForTest';
 
 import {getMeetingParticipantsForDisplay} from './getMeetingParticipantsForDisplay';
+import {describe, expect, it} from 'vitest';
 
 const createUser = (id: string, name: string): User => {
   const user = new User(id, 'example.com', translateForTest);

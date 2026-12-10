@@ -17,9 +17,9 @@
  *
  */
 
-import {CryptoClient, InitialPrekeys} from './cryptoClient';
+import type {CryptoClient, InitialPrekeys} from './cryptoClient/cryptoClient.types';
 import {cryptoMigrationStore} from './cryptoMigrationStateStore';
-import {generateDecryptionError} from './decryptionErrorGenerator';
+import {generateDecryptionError} from './decryptionErrorGenerator/decryptionErrorGenerator';
 import {deleteIdentity} from './identityClearer';
 import type {
   AddUsersToProteusConversationParams,
@@ -45,16 +45,16 @@ import type {QualifiedUserPreKeyBundleMap} from '../../../../apiClient/user/user
 import {getLogger} from '../../../../logger/getLogger';
 import {
   AddUsersFailureReasons,
-  ProteusCreateConversationResponse,
-  MessageSendingState,
-  SendResult,
-  ProteusAddUsersResponse,
-} from '../../../conversation';
+  type ProteusCreateConversationResponse,
+  type SendResult,
+  type ProteusAddUsersResponse,
+} from '../../../conversation/conversationService/conversationService.types';
+import {MessageSendingState} from '../../../conversation/message/message.types';
 import {MessageService} from '../../../conversation/message/messageService';
-import {NonFederatingBackendsError} from '../../../errors';
-import {HandledEventPayload} from '../../../notification';
+import {NonFederatingBackendsError} from '../../../errors/federatedBackendsError';
+import type {HandledEventPayload} from '../../../notification/notificationService';
 import type {CRUDEngine} from '../../../storage/engine/crudEngine';
-import {handleOtrMessageAdd} from '../eventHandler/events';
+import {handleOtrMessageAdd} from '../eventHandler/events/otrMessageAdd/otrMessageAdd';
 import {getGenericMessageParams} from '../utility/getGenericMessageParams';
 import {isClearFromMismatch} from '../utility/isClearFromMismatch';
 import {
@@ -63,7 +63,7 @@ import {
   deleteSession,
   initSession,
   initSessions,
-} from '../utility/sessionHandler';
+} from '../utility/sessionHandler/sessionHandler';
 
 export type EncryptionResult = {
   /** the encrypted payloads for the clients that have a valid sessions */

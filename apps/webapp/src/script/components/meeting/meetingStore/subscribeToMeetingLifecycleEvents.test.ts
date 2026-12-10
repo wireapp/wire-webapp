@@ -17,6 +17,7 @@
  *
  */
 
+import {afterEach, describe, expect, it, type Mock, vi} from 'vitest';
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {WebAppEvents} from '../../../webAppEvents';
 import {amplify} from 'amplify';
@@ -29,15 +30,15 @@ const selfUserId: QualifiedId = {id: 'self-user-id', domain: 'example.com'};
 const otherUserId: QualifiedId = {id: 'other-user-id', domain: 'example.com'};
 
 type MeetingLifecycleDispatcherDouble = {
-  [Key in keyof MeetingLifecycleDispatcher]: jest.Mock;
+  [Key in keyof MeetingLifecycleDispatcher]: Mock;
 };
 
 const createDispatcherDouble = (): MeetingLifecycleDispatcherDouble => {
   return {
-    enqueueInitialLoad: jest.fn(),
-    enqueueMeetingSync: jest.fn(),
-    enqueueMeetingRemoval: jest.fn(),
-    waitUntilAllSettled: jest.fn(async () => {
+    enqueueInitialLoad: vi.fn(),
+    enqueueMeetingSync: vi.fn(),
+    enqueueMeetingRemoval: vi.fn(),
+    waitUntilAllSettled: vi.fn(async () => {
       return undefined;
     }),
   };
@@ -47,15 +48,15 @@ describe('subscribeToMeetingLifecycleEvents', () => {
   const activeUnsubscribeCallbacks: (() => void)[] = [];
 
   type SubscribeResult = {
-    notifyMeetingChange: jest.Mock<any, any, any>;
-    notifyUpdate: jest.Mock<any, any, any>;
-    onMeetingCancelled: jest.Mock<any, any, any>;
+    notifyMeetingChange: Mock;
+    notifyUpdate: Mock;
+    onMeetingCancelled: Mock;
     unsubscribe: () => void;
   };
   const subscribe = (dispatcher: MeetingLifecycleDispatcherDouble): SubscribeResult => {
-    const notifyMeetingChange = jest.fn();
-    const notifyUpdate = jest.fn();
-    const onMeetingCancelled = jest.fn();
+    const notifyMeetingChange = vi.fn();
+    const notifyUpdate = vi.fn();
+    const onMeetingCancelled = vi.fn();
     const unsubscribe = subscribeToMeetingLifecycleEvents({
       dispatcher,
       getSelfUserQualifiedId: () => {

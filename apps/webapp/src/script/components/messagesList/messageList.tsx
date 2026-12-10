@@ -24,10 +24,10 @@ import {isNonEmptyString, isNullOrUndefined, isNumber, isUndefined} from '@sindr
 import cx from 'classnames';
 
 import {JumpToLastMessageButton} from './jumpToLastMessageButton';
-import {Message, MessageActions} from './message';
-import {MarkerComponent} from './message/marker';
+import {MarkerComponent} from './message/marker/marker';
+import {Message, type MessageActions} from './message/message';
 import {ScrollToElement} from './message/types';
-import {UploadAssets} from './uploadAssets';
+import {UploadAssets} from './uploadAssets/uploadAssets';
 import {filterMessages} from './utils/messagesFilter';
 import {groupMessagesBySenderAndTime, isMarker} from './utils/messagesGroup';
 import {updateScroll, FocusedElement} from './utils/scrollUpdater';
@@ -42,7 +42,7 @@ import {ContentMessage} from '../../repositories/entity/message/contentMessage';
 import {DecryptErrorMessage} from '../../repositories/entity/message/decryptErrorMessage';
 import {MemberMessage} from '../../repositories/entity/message/memberMessage';
 import {Message as MessageEntity} from '../../repositories/entity/message/message';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {ServiceEntity} from '../../repositories/integration/serviceEntity';
 import type {UserRepository} from '../../repositories/user/userRepository';
 import {TabIndex} from '../../uiKit/utils/enums';
@@ -50,7 +50,7 @@ import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {isLastReceivedMessage} from '../../util/conversationMessages';
 import {onHitTopOrBottom} from '../../util/dom/onHitTopOrBottom';
 import {useResizeObserver} from '../../util/dom/resizeObserver';
-import {FadingScrollbar} from '../fadingScrollbar';
+import {FadingScrollbar} from '../fadingScrollbar/fadingScrollbar';
 
 const messageScrollDelayInMilliseconds = 10;
 const messageFocusDelayInMilliseconds = 1000;

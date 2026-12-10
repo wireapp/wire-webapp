@@ -17,6 +17,8 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {BrowserPermissionStatus} from './browserPermissionStatus';
 import {
   arePermissionsGranted,
@@ -36,18 +38,29 @@ type MockPermissionStatus = {state: BrowserPermissionStatus; onchange: (() => vo
 
 describe('Permission Handlers', () => {
   // Test utilities and constants
-  const DEFAULT_TIMEOUT = 10;
   const ALL_PERMISSION_TYPES = Object.values(PermissionType);
+  const originalNavigatorDescriptor = Object.getOwnPropertyDescriptor(window, 'navigator');
+  const originalPermissionsQueryDescriptor = Object.getOwnPropertyDescriptor(navigator.permissions, 'query');
+
+  const makePermissionsApiUnavailable = (): void => {
+    const navigatorWithoutPermissions = Object.create(navigator) as Navigator;
+    Object.defineProperty(navigatorWithoutPermissions, 'permissions', {configurable: true, value: undefined});
+    Object.defineProperty(window, 'navigator', {configurable: true, value: navigatorWithoutPermissions});
+  };
+
+  const restoreNavigator = (): void => {
+    if (originalNavigatorDescriptor === undefined) {
+      Reflect.deleteProperty(window, 'navigator');
+
+      return;
+    }
+
+    Object.defineProperty(window, 'navigator', originalNavigatorDescriptor);
+  };
 
   const resetPermissionsToDefault = (): void => {
     ALL_PERMISSION_TYPES.forEach(type => {
       permissionsStore.getState().setPermissionState(type, BrowserPermissionStatus.PROMPT);
-    });
-  };
-
-  const waitForAsync = (ms = DEFAULT_TIMEOUT): Promise<unknown> => {
-    return new Promise(resolve => {
-      return setTimeout(resolve, ms);
     });
   };
 
@@ -58,12 +71,28 @@ describe('Permission Handlers', () => {
     };
   };
 
-  const mockNavigatorPermissions = (queryResponse: any): jasmine.Spy => {
-    return spyOn(navigator.permissions, 'query').and.returnValue(queryResponse);
+  const mockNavigatorPermissions = (queryResponse: Promise<MockPermissionStatus>): void => {
+    const query = vi.fn<Permissions['query']>().mockReturnValue(queryResponse as Promise<PermissionStatus>);
+    Object.defineProperty(navigator.permissions, 'query', {configurable: true, value: query});
+  };
+
+  const restoreNavigatorPermissionsQuery = (): void => {
+    if (originalPermissionsQueryDescriptor === undefined) {
+      Reflect.deleteProperty(navigator.permissions, 'query');
+
+      return;
+    }
+
+    Object.defineProperty(navigator.permissions, 'query', originalPermissionsQueryDescriptor);
   };
 
   beforeEach(() => {
     resetPermissionsToDefault();
+  });
+
+  afterEach(() => {
+    restoreNavigator();
+    restoreNavigatorPermissionsQuery();
   });
 
   describe('getPermissionState', () => {
@@ -158,7 +187,7 @@ describe('Permission Handlers', () => {
 
   describe('queryBrowserPermission', () => {
     it('should return null when Permissions API is not available', async () => {
-      spyOn(navigator, 'permissions').and.returnValue(undefined as any);
+      makePermissionsApiUnavailable();
 
       const result = await queryBrowserPermission(PermissionType.CAMERA);
 
@@ -185,9 +214,9 @@ describe('Permission Handlers', () => {
 
   describe('setupPermissionListener', () => {
     it('should return null when Permissions API is not available', async () => {
-      spyOn(navigator, 'permissions').and.returnValue(undefined as any);
+      makePermissionsApiUnavailable();
 
-      const result = await setupPermissionListener(PermissionType.CAMERA, jest.fn());
+      const result = await setupPermissionListener(PermissionType.CAMERA, vi.fn());
 
       expect(result).toBeNull();
     });
@@ -195,7 +224,7 @@ describe('Permission Handlers', () => {
     it('should setup listener and call callback on state change', async () => {
       const mockStatus = createMockPermissionStatus(BrowserPermissionStatus.GRANTED);
       mockNavigatorPermissions(Promise.resolve(mockStatus));
-      const callback = jest.fn();
+      const callback = vi.fn();
 
       const result = await setupPermissionListener(PermissionType.CAMERA, callback);
 
@@ -211,7 +240,7 @@ describe('Permission Handlers', () => {
     it('should return null when setup fails', async () => {
       mockNavigatorPermissions(Promise.reject(new Error('Not supported')));
 
-      const result = await setupPermissionListener(PermissionType.CAMERA, jest.fn());
+      const result = await setupPermissionListener(PermissionType.CAMERA, vi.fn());
 
       expect(result).toBeNull();
     });
@@ -219,10 +248,9 @@ describe('Permission Handlers', () => {
 
   describe('initializePermissions', () => {
     it('should keep default PROMPT values when Permissions API is not available', async () => {
-      spyOn(navigator, 'permissions').and.returnValue(undefined as any);
+      makePermissionsApiUnavailable();
 
       await initializePermissions();
-      await waitForAsync();
 
       ALL_PERMISSION_TYPES.forEach(permissionType => {
         expect(getPermissionState(permissionType)).toBe(BrowserPermissionStatus.PROMPT);
@@ -304,7 +332,6 @@ describe('Permission Handlers', () => {
       mockNavigatorPermissions(Promise.resolve(mockStatus));
 
       await initializePermissions();
-      await waitForAsync();
 
       expect(getPermissionState(PermissionType.NOTIFICATIONS)).toBe(BrowserPermissionStatus.GRANTED);
 
@@ -319,7 +346,6 @@ describe('Permission Handlers', () => {
       mockNavigatorPermissions(Promise.reject(new Error('Not supported')));
 
       await initializePermissions();
-      await waitForAsync();
 
       ALL_PERMISSION_TYPES.forEach(permissionType => {
         expect(getPermissionState(permissionType)).toBe(BrowserPermissionStatus.PROMPT);

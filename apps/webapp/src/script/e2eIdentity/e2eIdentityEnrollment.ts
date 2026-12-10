@@ -24,25 +24,28 @@ import {amplify} from 'amplify';
 import {SigninResponse} from 'oidc-client-ts';
 import {container} from 'tsyringe';
 
-import {
-  hasActiveCertificate,
-  getActiveWireIdentity,
-  isFreshMLSSelfClient,
-  MLSStatuses,
-} from './e2eIdentityVerification';
+import {CredentialType} from '@wireapp/core-crypto';
+
+import {hasActiveCertificate, getActiveWireIdentity, isFreshMLSSelfClient} from './e2eIdentityVerification';
 import {getEnrollmentStore} from './enrollment.store';
-import {getEnrollmentTimer, getRemainingGracePeriodDelay, hasGracePeriodStartedForSelfClient} from './enrollmentTimer';
-import {getModalOptions, ModalType} from './modals';
-import {OIDCService} from './oidcService';
+import {
+  getEnrollmentTimer,
+  getRemainingGracePeriodDelay,
+  hasGracePeriodStartedForSelfClient,
+} from './enrollmentTimer/enrollmentTimer';
+import {MLSStatuses} from './mlsStatus';
+import {getModalOptions, ModalType} from './modals/modals';
+import {OIDCService} from './oidcService/oidcService';
 import {OIDCServiceStore} from './oidcService/oidcServiceStorage';
 
 import {TypedEventEmitter} from '../commons/typedEventEmitter/typedEventEmitter';
-import {PrimaryModal, removeCurrentModal} from '../components/modals/primaryModal';
-import {CredentialType, type E2EIServiceExternal} from '../core/messagingProtocols/mls';
-import {LowPrecisionTaskScheduler} from '../core/util/lowPrecisionTaskScheduler';
+import {PrimaryModal} from '../components/modals/primaryModal';
+import {removeCurrentModal} from '../components/modals/primaryModal/primaryModalState';
+import type {E2EIServiceExternal} from '../core/messagingProtocols/mls/e2eIdentityService/e2eiServiceExternal';
+import {LowPrecisionTaskScheduler} from '../core/util/lowPrecisionTaskScheduler/lowPrecisionTaskScheduler';
 import {UserState} from '../repositories/user/userState';
 import {Core} from '../service/coreSingleton';
-import {translate} from '../util/localizerUtil';
+import {translate} from '../util/localizerUtil/translate';
 import {getLogger} from '../util/logger';
 import {formatDelayTime, TIME_IN_MILLIS} from '../util/timeUtil';
 import {removeUrlParameters} from '../util/urlUtil';

@@ -17,8 +17,9 @@
  *
  */
 
-import {ConnectionStatus} from '../connection/';
-import {QualifiedId} from '../user';
+import {ConnectionStatus} from './connectionStatus';
+
+import type {QualifiedId} from '../user/qualifiedId';
 
 export interface Connection {
   conversation: string;

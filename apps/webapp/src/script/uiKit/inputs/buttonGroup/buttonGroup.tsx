@@ -22,8 +22,8 @@ import {ButtonHTMLAttributes, forwardRef, ReactNode, type JSX} from 'react';
 import {CSSObject} from '@emotion/react';
 import {isNullOrUndefined} from '@sindresorhus/is';
 
-import {Theme} from '../../identity/theme';
-import {Button, ButtonProps, ButtonVariant} from '../button';
+import type {Theme} from '../../identity/theme/theme';
+import {Button, type ButtonProps, ButtonVariant} from '../button/button';
 import {buttonStyle} from '../button/button.styles';
 
 const buttonGroupStyle: (theme: Theme) => CSSObject = () => {

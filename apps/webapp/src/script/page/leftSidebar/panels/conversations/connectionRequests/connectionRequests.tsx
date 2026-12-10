@@ -21,8 +21,9 @@ import type {FunctionComponent} from 'react';
 
 import cx from 'classnames';
 
-import {Avatar, AVATAR_SIZE, GroupAvatar} from '../../../../../components/avatar';
-import {User} from '../../../../../repositories/entity/user';
+import {Avatar, AVATAR_SIZE} from '../../../../../components/avatar/avatar';
+import {GroupAvatar} from '../../../../../components/avatar/groupAvatar';
+import {User} from '../../../../../repositories/entity/user/user';
 import {TabIndex} from '../../../../../uiKit/utils/enums';
 import {handleKeyDown, KEY} from '../../../../../util/keyboardUtil';
 import {useApplicationContext} from '../../../../rootProvider';

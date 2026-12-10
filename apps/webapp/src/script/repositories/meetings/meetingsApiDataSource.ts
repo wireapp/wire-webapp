@@ -19,13 +19,21 @@
 
 import type {MeetingsDataSource} from './meetingsDataSource';
 
-import type {Meeting, MeetingWithConversation} from '../../apiClient/meetings/meeting';
+import type {CreatedMeetingWithConversation, Meeting, MeetingWithConversation} from '../../apiClient/meetings/meeting';
 import type {MeetingsAPI} from '../../apiClient/meetings/meetingsApi';
 
 export class MeetingsApiDataSource implements MeetingsDataSource {
   constructor(private readonly meetingsApi: MeetingsAPI) {}
 
-  createMeeting(...args: Parameters<MeetingsDataSource['createMeeting']>): Promise<MeetingWithConversation> {
+  addInvitedEmails(...args: Parameters<MeetingsDataSource['addInvitedEmails']>): Promise<void> {
+    return this.meetingsApi.addInvitedEmails(...args);
+  }
+
+  removeInvitedEmails(...args: Parameters<MeetingsDataSource['removeInvitedEmails']>): Promise<void> {
+    return this.meetingsApi.removeInvitedEmails(...args);
+  }
+
+  createMeeting(...args: Parameters<MeetingsDataSource['createMeeting']>): Promise<CreatedMeetingWithConversation> {
     return this.meetingsApi.createMeeting(...args);
   }
 
@@ -43,5 +51,9 @@ export class MeetingsApiDataSource implements MeetingsDataSource {
 
   updateMeeting(...args: Parameters<MeetingsDataSource['updateMeeting']>): Promise<MeetingWithConversation> {
     return this.meetingsApi.updateMeeting(...args);
+  }
+
+  rotateMeetingLink(...args: Parameters<MeetingsDataSource['rotateMeetingLink']>): Promise<MeetingWithConversation> {
+    return this.meetingsApi.rotateMeetingLink(...args);
   }
 }

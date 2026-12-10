@@ -21,12 +21,12 @@ import {amplify} from 'amplify';
 
 import {useLegalHoldModalState} from '../components/modals/legalHoldModal/legalHoldModal.state';
 import {PrimaryModal} from '../components/modals/primaryModal';
-import type {PrimaryModalTranslatedMessage} from '../components/modals/primaryModal/primaryModalTypes';
+import type {PrimaryModalTranslatedMessage} from '../components/modals/primaryModal/primaryModalTranslatedMessage';
 import {ConversationError} from '../error/conversationError';
 import {OPEN_CONVERSATION_DETAILS} from '../page/rightSidebar/rightSidebar';
 import {ConversationVerificationState} from '../repositories/conversation/conversationVerificationState';
 import type {Conversation} from '../repositories/entity/conversation';
-import type {Translate} from '../util/localizerUtil';
+import type {Translate} from '../util/localizerUtil/translationTypes';
 
 export const showLegalHoldWarningModal = (
   conversationEntity: Conversation,

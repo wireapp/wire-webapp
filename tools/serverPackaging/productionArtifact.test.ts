@@ -21,6 +21,7 @@ import {execFileSync} from 'node:child_process';
 import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
+import {describe, expect, it} from 'vitest';
 
 describe('production server artifact', () => {
   it('assembles browser-only output without requiring a server build', () => {

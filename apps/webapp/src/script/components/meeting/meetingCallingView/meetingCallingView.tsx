@@ -27,7 +27,7 @@ import {useApplicationContext, useMainViewModel} from '../../../page/rootProvide
 import {CallState} from '../../../repositories/calling/callState';
 import {TeamState} from '../../../repositories/team/teamState';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
-import {CallingCell} from '../../calling/callingCell';
+import {CallingCell} from '../../calling/callingCell/callingCell';
 import {useMeetingNotificationStore} from '../meetingNotificationStore/meetingNotificationStore';
 
 export const MeetingCallingView: FunctionComponent = () => {

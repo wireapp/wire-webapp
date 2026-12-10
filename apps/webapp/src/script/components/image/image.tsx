@@ -29,14 +29,15 @@ import {failedWrapperStyles, getImageStyle, getWrapperStyles} from './image.styl
 import {RestrictedImage} from './restrictedImage';
 
 import {Config} from '../../config';
+import type {Logger} from '../../logger/logger';
 import {useApplicationContext} from '../../page/rootProvider';
 import {AssetRemoteData} from '../../repositories/assets/assetRemoteData';
 import {MediumImage} from '../../repositories/entity/message/mediumImage';
 import {TeamState} from '../../repositories/team/teamState';
 import {Button, ButtonVariant} from '../../uiKit/inputs/button/button';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
-import {getLogger, Logger} from '../../util/logger';
-import {InViewport} from '../inViewport';
+import {getLogger} from '../../util/logger';
+import {InViewport} from '../inViewport/inViewport';
 import {
   AssetUrl,
   useAssetTransfer,

@@ -17,6 +17,8 @@
  *
  */
 
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {
   ADD_PERMISSION,
   CONVERSATION_ACCESS_ROLE,
@@ -40,7 +42,7 @@ import ko from 'knockout';
 import {Conversation} from '../entity/conversation';
 import {ContentMessage} from '../entity/message/contentMessage';
 import {BaseError} from '../../error/baseError';
-import {translate} from '../../util/localizerUtil';
+import {translate} from '../../util/localizerUtil/translate';
 import {createUuid} from '../../util/uuid';
 
 import {ACCESS_STATE} from './accessState';
@@ -331,7 +333,7 @@ describe('ConversationMapper', () => {
       );
       conversation.teamId = 'team-id';
       conversation.participating_user_ids([{id: 'other-user', domain: 'test-domain'}]);
-      const groupChanges = jest.fn();
+      const groupChanges = vi.fn();
       const subscription = conversation.isGroup.subscribe(groupChanges);
 
       try {
@@ -831,16 +833,19 @@ describe('ConversationMapper', () => {
       };
 
       const remoteSelf = getRemoteSelf();
-      remoteData.members = {...remoteData.members, self: {...remoteSelf, ...selfUpdate}};
+      const remoteDataWithNewerSelf = {
+        ...remoteData,
+        members: {...remoteData.members, self: {...remoteSelf, ...selfUpdate}},
+      };
 
       const [merged_conversation] = ConversationMapper.mergeConversations(
         [localData] as ConversationDatabaseData[],
-        {found: [remoteData]} as RemoteConversations,
+        {found: [remoteDataWithNewerSelf]} as RemoteConversations,
       );
 
       expect(merged_conversation.creator).toBe(remoteData.creator);
       expect(merged_conversation.name).toBe(remoteData.name);
-      expect(merged_conversation.others[0]).toBe(remoteData.members.others[0].id);
+      expect(merged_conversation.others[0]).toBe(remoteDataWithNewerSelf.members.others[0].id);
       expect(merged_conversation.type).toBe(remoteData.type);
 
       expect(merged_conversation.cleared_timestamp).toBe(localData.cleared_timestamp);
@@ -853,7 +858,7 @@ describe('ConversationMapper', () => {
       expect(merged_conversation.verification_state).toBe(localData.verification_state);
 
       // remote one is newer
-      const updatedRemoteSelf = getRemoteSelf();
+      const updatedRemoteSelf = remoteDataWithNewerSelf.members.self;
       assertNotNullOrUndefined(updatedRemoteSelf.otr_archived_ref);
       const expectedArchivedTimestamp = new Date(updatedRemoteSelf.otr_archived_ref).getTime();
 
@@ -881,10 +886,13 @@ describe('ConversationMapper', () => {
         {id: 'd270c7b4-6492-4953-b1bf-be817fe665b2', status: 0},
       ];
 
-      remoteData.members.others = remoteData.members.others.concat(othersUpdate);
+      const remoteDataWithAdditionalMembers = {
+        ...remoteData,
+        members: {...remoteData.members, others: [...remoteData.members.others, ...othersUpdate]},
+      };
 
       const [merged_conversation] = ConversationMapper.mergeConversations([], {
-        found: [remoteData],
+        found: [remoteDataWithAdditionalMembers],
       } as RemoteConversations);
 
       expect(merged_conversation.others.length).toBe(3);
@@ -1099,7 +1107,7 @@ describe('ConversationMapper', () => {
 
     it('maps roles properly for personal group conversation', () => {
       const conversationEntity = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
-      jest.spyOn(conversationEntity, 'isGroup').mockImplementationOnce(
+      vi.spyOn(conversationEntity, 'isGroup').mockImplementationOnce(
         ko.pureComputed(() => {
           return true;
         }),
@@ -1111,7 +1119,7 @@ describe('ConversationMapper', () => {
 
     it('maps roles properly for personal one2one conversation', () => {
       const conversationEntity = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
-      jest.spyOn(conversationEntity, 'isGroup').mockImplementationOnce(
+      vi.spyOn(conversationEntity, 'isGroup').mockImplementationOnce(
         ko.pureComputed(() => {
           return false;
         }),

@@ -19,7 +19,7 @@
 
 import {z} from 'zod';
 
-import {BackendEvent} from '../event';
+import type {BackendEvent} from '../event/backendEvent';
 
 /**
  * Enum of all possible consumable notification types received via WebSocket.

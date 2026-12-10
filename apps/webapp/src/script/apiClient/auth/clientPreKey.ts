@@ -17,7 +17,7 @@
  *
  */
 
-import {PreKey} from '../auth/';
+import type {PreKey} from './preKey';
 
 export interface ClientPreKey {
   /** The client ID */

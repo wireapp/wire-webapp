@@ -50,7 +50,6 @@ import {ConversationDatabaseData, ConversationMapper, SelfStatusUpdateDatabaseDa
 import {ConversationRoleRepository} from './conversationRoleRepository';
 import {
   isBackendProteus1to1Conversation,
-  isConnectionRequestConversation,
   isMixedConversation,
   isMLSCapableConversation,
   isMLSConversation,
@@ -66,14 +65,12 @@ import {ConversationState} from './conversationState';
 import {ConversationStateHandler} from './conversationStateHandler';
 import {ConversationStatus} from './conversationStatus';
 import {ConversationVerificationState} from './conversationVerificationState';
-import {
-  MLSConversationVerificationStateHandler,
-  ProteusConversationVerificationStateHandler,
-} from './conversationVerificationStateHandler';
+import {MLSConversationVerificationStateHandler} from './conversationVerificationStateHandler/mls/mlsStateHandler';
+import {ProteusConversationVerificationStateHandler} from './conversationVerificationStateHandler/proteus/proteusStateHandler';
 import {
   OnConversationE2EIVerificationStateChange,
   OnConversationVerificationStateChange,
-} from './conversationVerificationStateHandler/shared';
+} from './conversationVerificationStateHandler/shared/changeHandler';
 import {
   AssetAddEvent,
   ButtonActionConfirmationEvent,
@@ -86,7 +83,7 @@ import {
   MessageHiddenEvent,
   OneToOneCreationEvent,
   TeamMemberLeaveEvent,
-} from './eventBuilder';
+} from './eventBuilder/eventBuilder';
 import {EventMapper} from './eventMapper';
 import {isSelfInitiatedConversationLeave} from './isSelfInitiatedConversationLeave';
 import {MessageRepository} from './messageRepository';
@@ -129,26 +126,33 @@ import type {BackendError} from '../../apiClient/http/backendError';
 import {BackendErrorLabel} from '../../apiClient/http/backendErrorLabel';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';
-import {TYPING_TIMEOUT, useTypingIndicatorState} from '../../components/inputBar/typingIndicator';
+import {TYPING_TIMEOUT} from '../../components/inputBar/typingIndicator';
+import {useTypingIndicatorState} from '../../components/inputBar/typingIndicator/useTypingIndicatorState/useTypingIndicatorState';
 import {PrimaryModal} from '../../components/modals/primaryModal';
 import {Config} from '../../config';
-import {Account} from '../../core';
-import {AddUsersFailure, BaseCreateConversationResponse} from '../../core/conversation';
-import {ClientMLSError, ClientMLSErrorLabel} from '../../core/messagingProtocols/mls';
+import {Account} from '../../core/account';
+import {
+  AddUsersFailure,
+  BaseCreateConversationResponse,
+} from '../../core/conversation/conversationService/conversationService.types';
+import {ClientMLSError, ClientMLSErrorLabel} from '../../core/messagingProtocols/mls/mlsService/clientMlsError';
 import {BASE_ERROR_TYPE, BaseError} from '../../error/baseError';
 import {ConversationError} from '../../error/conversationError';
 import {isMemberMessage} from '../../guards/message';
 import * as LegalHoldEvaluator from '../../legalHold/legalHoldEvaluator';
 import type {MappedEvent} from '../../legalHold/legalHoldEvaluator';
+import type {Logger} from '../../logger/logger';
 import {MessageCategory} from '../../message/messageCategory';
 import {SystemMessageType} from '../../message/systemMessageType';
-import {ensureMLSGroupIsEstablished} from '../../mls';
+import {ensureMLSGroupIsEstablished} from '../../mls/mlsConversations';
+import {replaceBrowserLocation} from '../../navigation/browserLocation';
+import {meetingJoinPath} from '../../navigation/meetingJoin';
 import {Core} from '../../service/coreSingleton';
 import {ServerTimeHandler} from '../../time/serverTimeHandler';
 import {getNextItem} from '../../util/arrayUtil';
 import {allowsAllFiles, getFileExtensionOrName, isAllowedFile} from '../../util/fileTypeUtil';
-import {type Translate} from '../../util/localizerUtil';
-import {getLogger, Logger} from '../../util/logger';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
+import {getLogger} from '../../util/logger';
 import {matchQualifiedIds} from '../../util/qualifiedId';
 import {removeClientFromUserClientMap} from '../../util/removeClientFromUserClientMap';
 import {compareTransliteration, sortByPriority, sortUsersByPriority, startsWith} from '../../util/stringUtil';
@@ -169,7 +173,7 @@ import {DeleteConversationMessage} from '../entity/message/deleteConversationMes
 import {FileAsset} from '../entity/message/fileAsset';
 import {MemberMessage} from '../entity/message/memberMessage';
 import {Message} from '../entity/message/message';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {ClientEvent, CONVERSATION as CLIENT_CONVERSATION_EVENT} from '../event/client';
 import {EventRepository} from '../event/eventRepository';
 import {EventService} from '../event/eventService';
@@ -177,8 +181,8 @@ import {EventSource} from '../event/eventSource';
 import {NOTIFICATION_HANDLING_STATE} from '../event/notificationHandlingState';
 import {PropertiesRepository} from '../properties/propertiesRepository';
 import {SelfRepository} from '../self/selfRepository';
-import {ConversationRecord} from '../storage';
-import type {EventRecord, WithSender} from '../storage';
+import {ConversationRecord} from '../storage/record/conversationRecord';
+import type {EventRecord, WithSender} from '../storage/record/eventRecord';
 import {TeamRepository} from '../team/teamRepository';
 import {TeamState} from '../team/teamState';
 import {UserFilter} from '../user/userFilter';
@@ -220,7 +224,7 @@ type OneToOneProtocolSupport = {
   isMLSSupportedByTheOtherUser: boolean;
   isProteusSupportedByTheOtherUser: boolean;
 };
-type OneToOneMigrationResult = {shouldOpenMLS1to1Conversation: boolean; shouldInjectMigrationMessage: boolean};
+type OneToOneMigrationResult = {shouldOpenMLS1to1Conversation: boolean};
 type ConversationMuteStateData = {otr_muted_ref: string; otr_muted_status: number};
 type ConversationMuteStateEvent = {data: ConversationMuteStateData; from: string};
 type IncomingEvent = ConversationEvent | ClientConversationEvent;
@@ -325,11 +329,11 @@ export class ConversationRepository {
     });
   };
 
-  private readonly onConversationJoinRequested = (
-    ...eventArguments: Parameters<ConversationRepository['onConversationJoin']>
+  private readonly onJoinLinkRequested = (
+    ...eventArguments: Parameters<ConversationRepository['onJoinLink']>
   ): void => {
     this.fireAndForgetInvoker.fireAndForget(async () => {
-      await this.onConversationJoin(...eventArguments);
+      await this.onJoinLink(...eventArguments);
     });
   };
 
@@ -398,6 +402,7 @@ export class ConversationRepository {
     private readonly conversationState = container.resolve(ConversationState),
     private readonly connectionState = container.resolve(ConnectionState),
     private readonly core = container.resolve(Core),
+    private readonly navigateToMeetingJoin = replaceBrowserLocation,
   ) {
     this.eventService = eventRepository.eventService;
     // we register a client mismatch handler agains the message repository so that we can react to missing members
@@ -584,7 +589,7 @@ export class ConversationRepository {
     this.eventService.addEventUpdatedListener(this.onLocalMessageUpdated);
     this.eventService.addEventDeletedListener(this.deleteLocalMessageEntity);
 
-    window.addEventListener<any>(WebAppEvents.CONVERSATION.JOIN, this.onConversationJoinRequested);
+    window.addEventListener<any>(WebAppEvents.CONVERSATION.JOIN, this.onJoinLinkRequested);
 
     this.selfRepository.on('selfSupportedProtocolsUpdated', this.onSelfSupportedProtocolsUpdated);
     this.userRepository.on('supportedProtocolsUpdated', this.onUserSupportedProtocolsRefreshRequested);
@@ -1628,17 +1633,6 @@ export class ConversationRepository {
     );
   }
 
-  requestMeetingConversationCode(conversationId: QualifiedId, password?: string): Task<void, unknown> {
-    return task.tryOrElse(
-      error => {
-        return error;
-      },
-      async () => {
-        await this.conversationService.postConversationCode(conversationId.id, password);
-      },
-    );
-  }
-
   /**
    * Get all group conversations from the self user's team in the local state.
    * Conversations are excluded when the self user has no non-empty team ID.
@@ -1900,6 +1894,21 @@ export class ConversationRepository {
     }
   }
 
+  private readonly onJoinLink = async (event: {
+    detail: {code: string; key: string; domain?: string | null; kind?: 'conversation' | 'meeting'};
+  }): Promise<void> => {
+    if (event.detail.kind === 'meeting') {
+      const path = meetingJoinPath({...event.detail, domain: event.detail.domain ?? ''});
+      if (path.isNothing) {
+        this.showModal(this.translate('meetingJoin.invalidDescription'), this.translate('meetingJoin.invalidHeadline'));
+        return;
+      }
+      this.navigateToMeetingJoin(path.value);
+      return;
+    }
+    return this.onConversationJoin(event);
+  };
+
   /**
    * Starts the join public conversation flow.
    * Opens conversation directly when it is already known.
@@ -2139,7 +2148,7 @@ export class ConversationRepository {
         await this.blacklistConversation(conversationId);
       }
 
-      return {shouldOpenMLS1to1Conversation: false, shouldInjectMigrationMessage: false};
+      return {shouldOpenMLS1to1Conversation: false};
     }
 
     this.logger.info(`Replacing proteus 1:1 conversation(s) with mls 1:1 conversation ${mlsConversation.id}`);
@@ -2199,8 +2208,6 @@ export class ConversationRepository {
       return this.conversationState.isActiveConversation(conversation);
     });
 
-    const wasProteusConnectionIncomingRequest = proteusConversations.some(isConnectionRequestConversation);
-
     await Promise.allSettled(
       proteusConversations.map(async proteusConversation => {
         this.logger.debug(`Deleting proteus 1:1 conversation ${proteusConversation.id}`);
@@ -2214,9 +2221,6 @@ export class ConversationRepository {
 
     return {
       shouldOpenMLS1to1Conversation,
-      // Because of the current architecture and the fact that we present a connection request as a conversation of connect type,
-      // we don't want to inject conversation migrated event if the only proteus 1:1 conversation we had was a connection request.
-      shouldInjectMigrationMessage: !wasProteusConnectionIncomingRequest,
     };
   };
 
@@ -2335,10 +2339,7 @@ export class ConversationRepository {
     }
 
     // If proteus 1:1 conversation with the same user is known, we have to make sure it is replaced with mls 1:1 conversation.
-    const {shouldOpenMLS1to1Conversation, shouldInjectMigrationMessage} = await this.migrateProteus1to1MLS(
-      otherUserId,
-      mlsConversation,
-    );
+    const {shouldOpenMLS1to1Conversation} = await this.migrateProteus1to1MLS(otherUserId, mlsConversation);
 
     // If mls is not supported by the other user we do not establish the group yet.
     if (!isMLSSupportedByTheOtherUser) {
@@ -2403,10 +2404,6 @@ export class ConversationRepository {
     this.initiatingMlsConversationQualifiedIds = this.initiatingMlsConversationQualifiedIds.filter(qualifiedId => {
       return matchQualifiedIds(qualifiedId, mlsConversation.qualifiedId);
     });
-
-    if (shouldInjectMigrationMessage) {
-      await this.inject1to1MigratedToMLS(initialisedMLSConversation);
-    }
 
     return initialisedMLSConversation;
   };
@@ -3481,16 +3478,10 @@ export class ConversationRepository {
     return undefined;
   }
 
-  private readonly inject1to1MigratedToMLS = async (conversation: Conversation): Promise<void> => {
-    const currentTimestamp = this.serverTimeHandler.toServerTimestamp();
-    const protocolUpdateEvent = EventBuilder.build1to1MigratedToMLS(conversation, currentTimestamp);
-    await this.eventRepository.injectEvent(protocolUpdateEvent);
-  };
-
   /**
    * Update conversation protocol
    * This will update the protocol of the conversation and refetch the conversation to get all new fields (groupId, ciphersuite, epoch and new protocol)
-   * If protocol was updated successfully, conversation protocol update system message will be injected
+   * Protocol update events refresh encryption state without creating a timeline message.
    *
    * @param conversationId id of the conversation
    * @param protocol new conversation protocol
@@ -4405,7 +4396,6 @@ export class ConversationRepository {
       case ClientEvent.CONVERSATION.E2EI_VERIFICATION:
       case ClientEvent.CONVERSATION.VOICE_CHANNEL_ACTIVATE:
       case ClientEvent.CONVERSATION.VOICE_CHANNEL_DEACTIVATE:
-      case ClientEvent.CONVERSATION.ONE2ONE_MIGRATED_TO_MLS:
         return this.addEventToConversation(conversationEntity, eventJson);
     }
   }
@@ -5138,7 +5128,6 @@ export class ConversationRepository {
     eventJson: ConversationProtocolUpdateEvent,
   ): Promise<void> {
     const updatedConversation = await this.refreshConversationProtocolProperties(conversation);
-    await this.addEventToConversation(updatedConversation, eventJson);
 
     if (eventJson.data.protocol === CONVERSATION_PROTOCOL.MLS) {
       await this.handleConversationProtocolUpdatedToMLS(updatedConversation);

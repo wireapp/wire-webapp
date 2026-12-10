@@ -18,16 +18,30 @@
  */
 
 import {noop} from 'noop-esm';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {overlayedObserver} from './overlayedObserver';
 
 describe('overlayedObserver', () => {
+  let originalElementFromPointDescriptor: PropertyDescriptor | undefined;
+
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
+    originalElementFromPointDescriptor = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    document.querySelectorAll('div').forEach(element => {
+      overlayedObserver.removeElement(element);
+    });
+    document.body.replaceChildren();
+    if (originalElementFromPointDescriptor !== undefined) {
+      Object.defineProperty(document, 'elementFromPoint', originalElementFromPointDescriptor);
+    } else {
+      Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+    vi.clearAllTimers();
+    vi.useRealTimers();
   });
 
   describe('addElement', () => {
@@ -35,7 +49,7 @@ describe('overlayedObserver', () => {
       const callbackSpy = {
         onVisible: noop,
       };
-      spyOn(callbackSpy, 'onVisible');
+      vi.spyOn(callbackSpy, 'onVisible');
 
       const element = document.createElement('div');
       element.style.height = '10px';
@@ -53,7 +67,7 @@ describe('overlayedObserver', () => {
       const callbackSpy = {
         onVisible: noop,
       };
-      spyOn(callbackSpy, 'onVisible');
+      vi.spyOn(callbackSpy, 'onVisible');
 
       const overlay = document.createElement('div');
       overlay.style.position = 'absolute';
@@ -83,7 +97,7 @@ describe('overlayedObserver', () => {
       const callbackSpy = {
         onVisible: noop,
       };
-      spyOn(callbackSpy, 'onVisible');
+      vi.spyOn(callbackSpy, 'onVisible');
 
       const overlay = document.createElement('div');
       overlay.style.position = 'absolute';
@@ -111,7 +125,7 @@ describe('overlayedObserver', () => {
       document.elementFromPoint = () => {
         return element;
       };
-      jest.advanceTimersByTime(301);
+      vi.advanceTimersByTime(301);
 
       expect(callbackSpy.onVisible).toHaveBeenCalled();
     });
@@ -121,10 +135,10 @@ describe('overlayedObserver', () => {
     it('registers the element before reporting its initial visibility', () => {
       const element = document.createElement('div');
       const originalElementFromPoint = document.elementFromPoint;
-      const elementFromPoint = jest.fn(() => {
+      const elementFromPoint = vi.fn(() => {
         return element;
       });
-      const onChange = jest.fn(() => {
+      const onChange = vi.fn(() => {
         return overlayedObserver.removeElement(element);
       });
 
@@ -134,9 +148,9 @@ describe('overlayedObserver', () => {
         overlayedObserver.trackElement(element, onChange);
 
         expect(onChange).toHaveBeenCalledWith(true);
-        expect(jest.getTimerCount()).toBe(0);
+        expect(vi.getTimerCount()).toBe(0);
 
-        jest.advanceTimersByTime(301);
+        vi.advanceTimersByTime(301);
 
         expect(elementFromPoint).toHaveBeenCalledTimes(1);
       } finally {
@@ -149,7 +163,7 @@ describe('overlayedObserver', () => {
       const callbackSpy = {
         onChange: noop,
       };
-      spyOn(callbackSpy, 'onChange');
+      vi.spyOn(callbackSpy, 'onChange');
 
       const element = document.createElement('div');
       element.style.height = '10px';
@@ -176,7 +190,7 @@ describe('overlayedObserver', () => {
         document.elementFromPoint = () => {
           return overlay;
         };
-        jest.advanceTimersByTime(301);
+        vi.advanceTimersByTime(301);
 
         expect(callbackSpy.onChange).toHaveBeenNthCalledWith(2, false);
 
@@ -184,7 +198,7 @@ describe('overlayedObserver', () => {
         document.elementFromPoint = () => {
           return element;
         };
-        jest.advanceTimersByTime(301);
+        vi.advanceTimersByTime(301);
 
         expect(callbackSpy.onChange).toHaveBeenNthCalledWith(3, true);
       } finally {

@@ -22,7 +22,8 @@ import {Maybe} from 'true-myth';
 
 import {AppInitTimingsStep} from './appInitTimingsStep';
 
-import {Logger, getLogger} from '../../util/logger';
+import type {Logger} from '../../logger/logger';
+import {getLogger} from '../../util/logger';
 import {TIME_IN_MILLIS} from '../../util/timeUtil';
 
 type AppTimings = Partial<Record<AppInitTimingsStep, number>>;

@@ -22,10 +22,10 @@ import * as React from 'react';
 import {CSSObject} from '@emotion/react';
 
 import {SVGIconProps} from '../../dataDisplay/icon/svgIcon';
-import {COLOR} from '../../identity';
-import {Theme} from '../../identity/theme';
-import {childrenWithDefaultProps} from '../../utils';
-import {ButtonProps, filterButtonProps} from '../button';
+import {COLOR} from '../../identity/colors/colors';
+import type {Theme} from '../../identity/theme/theme';
+import {childrenWithDefaultProps} from '../../utils/childrenWithDefaultProps';
+import {type ButtonProps, filterButtonProps} from '../button/button';
 import {buttonStyle} from '../button/button.styles';
 
 export interface RoundIconButtonProps<T = HTMLButtonElement> extends ButtonProps<T> {}

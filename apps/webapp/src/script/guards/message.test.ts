@@ -18,6 +18,7 @@
  */
 
 import {isContentMessage, isDeleteMessage, isMemberMessage, isReadableMessage} from './message';
+import {describe, expect, it} from 'vitest';
 
 describe('message guards', () => {
   it.each([undefined, null, false, 0, Number.NaN, ''])('preserves the falsy operand %s', messageCandidate => {

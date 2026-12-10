@@ -27,14 +27,14 @@ import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {UserType} from '../../apiClient/user/user';
 import {useApplicationContext} from '../../page/rootProvider';
 import {ConversationState} from '../../repositories/conversation/conversationState';
-import type {User} from '../../repositories/entity/user';
+import type {User} from '../../repositories/entity/user/user';
 import type {SearchRepository} from '../../repositories/search/searchRepository';
 import type {TeamRepository} from '../../repositories/team/teamRepository';
 import {TeamState} from '../../repositories/team/teamState';
 import {partition} from '../../util/arrayUtil';
 import {matchQualifiedIds} from '../../util/qualifiedId';
 import {sortByPriority} from '../../util/stringUtil';
-import {UserList} from '../userList';
+import {UserList} from '../userList/userList';
 
 export type UserListProps = Omit<React.ComponentProps<typeof UserList>, 'conversationState' | 'teamState'> & {
   conversationState?: Pick<ConversationState, 'hasConversationWith'>;
@@ -54,6 +54,8 @@ export type UserListProps = Omit<React.ComponentProps<typeof UserList>, 'convers
   excludeUsers?: QualifiedId[];
   /** will do an extra request to the server when user types in (otherwise will only lookup given local users) */
   allowRemoteSearch?: boolean;
+  /** Exclude users returned by the server before adding them to the list. */
+  isAllowedRemoteUser?: (user: User) => boolean;
   filterRemoteTeamUsers?: boolean;
   /** When true, show every user from `users` after local search — skip conversation/connection visibility gate. */
   showAllProvidedUsers?: boolean;
@@ -76,6 +78,7 @@ export const UserSearchableList: FunctionComponent<UserListProps> = ({
   highlightedUsers,
   selected: selectedUsers,
   allowRemoteSearch,
+  isAllowedRemoteUser,
   selfUser,
   users,
   teamState = container.resolve(TeamState),
@@ -114,10 +117,19 @@ export const UserSearchableList: FunctionComponent<UserListProps> = ({
    * This is needed for large teams (>= 2000 members)
    */
   const fetchMembersFromBackend = useDebouncedCallback(async (query: string, ignoreMembers: User[]) => {
-    const resultUsers = await searchRepository.searchByName(query, selfUser.teamId);
+    if (currentFilter.current !== query) {
+      return;
+    }
+    let resultUsers: User[];
+    try {
+      resultUsers = await searchRepository.searchByName(query, selfUser.teamId);
+    } catch {
+      // A rejected lookup should leave the picker usable.
+      return;
+    }
     const selfTeamId = selfUser.teamId;
     const foundMembers = resultUsers.filter(user => {
-      return user.teamId === selfTeamId;
+      return user.teamId === selfTeamId && (isAllowedRemoteUser?.(user) ?? true);
     });
     const ignoreIds = ignoreMembers.map(member => {
       return member.id;
@@ -137,6 +149,12 @@ export const UserSearchableList: FunctionComponent<UserListProps> = ({
       setRemoteTeamMembers(nextRemoteTeamMembers);
     }
   }, SEARCH_MEMBERS_DEBOUNCE_MILLISECONDS);
+
+  useEffect(() => {
+    if (allowRemoteSearch !== true) {
+      fetchMembersFromBackend.cancel();
+    }
+  }, [allowRemoteSearch, fetchMembersFromBackend]);
 
   // Filter all list items if a filter is provided
 
@@ -231,7 +249,10 @@ export const UserSearchableList: FunctionComponent<UserListProps> = ({
       }) !== true && user.type === UserType.REGULAR
     );
   });
-  const isEmptyUserList = userList.length === 0 && (filteredSelectedUsers?.length ?? 0) === 0;
+  const isEmptyUserList =
+    userList.length === 0 &&
+    (filteredSelectedUsers?.length ?? 0) === 0 &&
+    (userListProps.selectedExtraItems?.length ?? 0) === 0;
   const isSearching = isNonEmptyString(filter);
   const noResultsDataUieName = !isSearching ? 'status-all-added' : 'status-no-matches';
   const noResultsTranslationText = !isSearching ? 'searchListEveryoneParticipates' : 'searchListNoMatches';

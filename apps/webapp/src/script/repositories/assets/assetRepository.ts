@@ -37,18 +37,17 @@ import type {AssetResponse} from '../../apiClient/asset/assetApi';
 import {AssetRetentionPolicy} from '../../apiClient/asset/assetRetentionPolicy';
 import type {RequestCancelable} from '../../apiClient/http/requestCancelable';
 import {RequestCancellationError} from '../../apiClient/user/userError';
-import type {AssetService} from '../../core/conversation';
-import type {EncryptedAssetUploaded} from '../../core/cryptography';
-import {e2ePdfPreviewFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
-import {createStartupFeatureTogglesFromLocationSearch} from '../../featureToggles/startupFeatureToggles';
+import type {AssetService} from '../../core/conversation/assetService/assetService';
+import type {EncryptedAssetUploaded} from '../../core/cryptography/assetCryptography/encryptedAsset';
+import type {Logger} from '../../logger/logger';
 import {Core} from '../../service/coreSingleton';
 import {stripImageExifData} from '../../util/imageUtil';
-import {getLogger, Logger} from '../../util/logger';
+import {getLogger} from '../../util/logger';
 import {downloadBlob, loadFileBuffer, loadImage} from '../../util/util';
 import {WebWorker} from '../../util/worker';
 import {Conversation} from '../entity/conversation';
 import {FileAsset} from '../entity/message/fileAsset';
-import type {User} from '../entity/user';
+import type {User} from '../entity/user/user';
 import {TeamState} from '../team/teamState';
 
 const percentageScale = 100;
@@ -84,7 +83,6 @@ export class AssetRepository {
     private readonly core = container.resolve(Core),
     private readonly teamState = container.resolve(TeamState),
     private readonly createPreview = createPdfPreview,
-    private readonly featureToggles = createStartupFeatureTogglesFromLocationSearch(globalThis.location.search),
   ) {
     this.logger = getLogger('AssetRepository');
   }
@@ -339,10 +337,6 @@ export class AssetRepository {
       const response = await upload(Buffer.from(bytes), assetOptions, fraction => {
         progressObservable(fraction * percentageScale);
       });
-      if (!this.featureToggles.isFeatureToggleEnabled(e2ePdfPreviewFeatureToggleName)) {
-        return response;
-      }
-
       let preview: Asset.IPreview | undefined;
       try {
         const thumbnail = await this.createPreview(file, controller.signal);

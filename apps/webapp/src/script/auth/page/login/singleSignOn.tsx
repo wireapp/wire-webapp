@@ -24,7 +24,7 @@ import {amplify} from 'amplify';
 import {StatusCodes as HTTP_STATUS, StatusCodes} from 'http-status-codes';
 import {connect} from 'react-redux';
 import {useParams} from 'react-router';
-import {AnyAction, Dispatch} from 'redux';
+import {bindActionCreators, type AnyAction, type Dispatch} from 'redux';
 
 import {SingleSignOnForm} from './singleSignOnForm';
 
@@ -48,7 +48,7 @@ import {getLogger} from '../../../util/logger';
 import {WebAppEvents} from '../../../webAppEvents';
 import {AppAlreadyOpen} from '../../component/appAlreadyOpen';
 import {BackButton} from '../../component/backButton';
-import {RootState, bindActionCreators} from '../../module/reducer';
+import {RootState} from '../../module/reducer';
 import * as AuthSelector from '../../module/selector/authSelector';
 import {srOnlyStyle} from '../../util/a11Y';
 import {getEnterpriseLoginV2FF} from '../../util/helpers';

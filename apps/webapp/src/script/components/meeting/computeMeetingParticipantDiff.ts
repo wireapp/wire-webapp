@@ -18,7 +18,7 @@
  */
 
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {matchQualifiedIds} from '../../util/qualifiedId';
 
 export const computeParticipantDiff = (

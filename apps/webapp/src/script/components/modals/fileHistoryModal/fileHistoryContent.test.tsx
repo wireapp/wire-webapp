@@ -17,12 +17,15 @@
  *
  */
 
+import '@testing-library/jest-dom/vitest';
+import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+
 import {render, screen, fireEvent, waitFor} from '@testing-library/react';
 import {StyledApp} from '../../../uiKit/layout/styledApp/styledApp';
 import {THEME_ID} from '../../../uiKit/identity/theme/theme';
 
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
@@ -34,11 +37,9 @@ import {translateForTest} from '../../../util/test/translateForTest';
 type RenderFileHistoryContent = (fileVersions: Record<string, FileVersion[]>) => ReturnType<typeof render>;
 
 describe('FileHistoryContent', () => {
-  const mockHandleDownload = jest.fn().mockResolvedValue(undefined);
-  const mockHandleRestore = jest.fn();
-  const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
-  const rootContextValue = createRootContextValueForTest({fireAndForgetInvoker, translate: translateForTest});
-  const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
+  let mockHandleDownload: Mock;
+  let mockHandleRestore: Mock;
+  let rootProviderWrapper: ReturnType<typeof createRootProviderWrapperForTest>;
 
   const mockFileVersions: Record<string, FileVersion[]> = {
     '8 Dec 2023': [
@@ -69,7 +70,11 @@ describe('FileHistoryContent', () => {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    mockHandleDownload = vi.fn().mockResolvedValue(undefined);
+    mockHandleRestore = vi.fn();
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+    const rootContextValue = createRootContextValueForTest({fireAndForgetInvoker, translate: translateForTest});
+    rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
   });
 
   const renderFileHistoryContent: RenderFileHistoryContent = fileVersions => {

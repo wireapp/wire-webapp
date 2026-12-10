@@ -17,8 +17,10 @@
  *
  */
 
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {CONVERSATION_EVENT} from '../../apiClient/event/conversationEvent';
-import {GenericMessageType} from '../../core/conversation';
+import {GenericMessageType} from '../../core/conversation/genericMessageType';
 import {isObject} from 'underscore';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
 import Long from 'long';
@@ -118,7 +120,7 @@ describe('CryptographyMapper', () => {
   const coreMock = {
     service: {
       asset: {
-        decryptAsset: jest.fn(payload => {
+        decryptAsset: vi.fn(payload => {
           return Promise.resolve(payload.cipherText);
         }),
       },
@@ -740,20 +742,11 @@ describe('CryptographyMapper', () => {
       });
     });
 
-    it('rejects with an error if no generic message is provided', done => {
-      mapper
-        .mapGenericMessage(undefined as any, {id: 'ABC'} as any)
-        .then(() => {
-          done.fail('Expected the mapper to reject without a generic message');
-        })
-        .catch((error: unknown) => {
-          if (!(error instanceof CryptographyError)) {
-            throw error;
-          }
+    it('rejects with an error if no generic message is provided', async () => {
+      const mappingResult = mapper.mapGenericMessage(undefined as any, {id: 'ABC'} as any);
 
-          expect(error.type).toBe(CryptographyError.TYPE.NO_GENERIC_MESSAGE);
-          done();
-        });
+      await expect(mappingResult).rejects.toBeInstanceOf(CryptographyError);
+      await expect(mappingResult).rejects.toHaveProperty('type', CryptographyError.TYPE.NO_GENERIC_MESSAGE);
     });
 
     it('can map a text wrapped inside an external message', async () => {

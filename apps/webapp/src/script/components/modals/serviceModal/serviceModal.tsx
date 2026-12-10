@@ -25,12 +25,12 @@ import {SidebarTabs, useSidebarStore} from '../../../page/leftSidebar/panels/con
 import {IntegrationRepository} from '../../../repositories/integration/integrationRepository';
 import {ServiceEntity} from '../../../repositories/integration/serviceEntity';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
-import {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {renderElement} from '../../../util/renderElement';
 import {ActionsViewModel} from '../../../viewModel/actionsViewModel';
-import {Avatar, AVATAR_SIZE} from '../../avatar';
+import {Avatar, AVATAR_SIZE} from '../../avatar/avatar';
 import * as Icon from '../../icon';
-import {ModalComponent} from '../modalComponent';
+import {ModalComponent} from '../modalComponent/modalComponent';
 
 interface ServiceModalProps {
   translate: Translate;

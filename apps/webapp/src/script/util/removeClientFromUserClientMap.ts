@@ -21,7 +21,7 @@ import {isNonEmptyString} from '@sindresorhus/is';
 
 import type {QualifiedUserClients} from '../apiClient/conversation/qualifiedUserClients';
 import type {UserClients} from '../apiClient/conversation/userClients';
-import {isQualifiedUserClients} from '../core/util';
+import {isQualifiedUserClients} from '../core/util/typePredicateUtil';
 
 export const removeClientFromUserClientMap = (
   userMap: QualifiedUserClients | UserClients,

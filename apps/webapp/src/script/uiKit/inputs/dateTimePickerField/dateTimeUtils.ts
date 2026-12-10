@@ -19,7 +19,7 @@
 
 import {DateValue, getLocalTimeZone, today} from '@internationalized/date';
 
-import {Option} from '../select';
+import type {Option} from '../select/select';
 import {nearestTimeOptionFromDate, parseTimeLabel, timeOptionFromDate} from '../timePickerField/timePickerUtils';
 
 type DateTimeSelection = {

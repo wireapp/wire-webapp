@@ -29,7 +29,7 @@ import {BackendErrorLabel, SyntheticErrorLabel} from '../../apiClient/http/backe
 import {ConsentType} from '../../apiClient/self/consentType';
 import {Runtime} from '../../commons/util/runtime';
 import {useApplicationContext} from '../../page/rootProvider';
-import {StorageKey} from '../../repositories/storage';
+import {StorageKey} from '../../repositories/storage/storageKey';
 import {navigate} from '../../router/router';
 import {Button} from '../../uiKit/inputs/button/button';
 import {Form} from '../../uiKit/inputs/form/form';

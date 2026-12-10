@@ -20,6 +20,7 @@
 import {MeetingRecurrenceFrequency} from '../../apiClient/meetings/meetingRecurrence';
 
 import {mapScheduleCommandToCreateMeeting} from './mapScheduleCommandToCreateMeeting';
+import {describe, expect, it} from 'vitest';
 
 const futureStartDate = new Date('2026-06-23T16:00:00.000Z');
 const futureEndDate = new Date('2026-06-23T17:00:00.000Z');
@@ -27,6 +28,21 @@ const futureStartIso = futureStartDate.toISOString();
 const futureEndIso = futureEndDate.toISOString();
 
 describe('mapScheduleCommandToCreateMeeting', () => {
+  it('includes selected email invitees in the create payload', () => {
+    const result = mapScheduleCommandToCreateMeeting(
+      {
+        title: 'Weekly sync',
+        start: futureStartDate,
+        end: futureEndDate,
+        recurrence: 'weekly',
+        selectedUsers: [],
+        invitedEmails: ['guest@example.com'],
+      },
+      {ianaTimeZoneId: 'Europe/Berlin'},
+    );
+
+    expect(result.invited_emails).toEqual(['guest@example.com']);
+  });
   it('maps title, times, recurrence, and device tzid', () => {
     const result = mapScheduleCommandToCreateMeeting(
       {
@@ -35,10 +51,12 @@ describe('mapScheduleCommandToCreateMeeting', () => {
         end: futureEndDate,
         recurrence: 'weekly',
         selectedUsers: [],
+        invitedEmails: [],
       },
       {ianaTimeZoneId: 'Pacific/Auckland'},
     );
 
+    expect(result).not.toHaveProperty('invited_emails');
     expect(result).toEqual({
       title: 'Weekly sync',
       start_time: futureStartIso,
@@ -47,5 +65,35 @@ describe('mapScheduleCommandToCreateMeeting', () => {
       type: 'scheduled',
       tzid: 'Pacific/Auckland',
     });
+  });
+
+  it('includes a non-empty password and omits whitespace-only passwords', () => {
+    const withPassword = mapScheduleCommandToCreateMeeting(
+      {
+        title: 'Weekly sync',
+        start: futureStartDate,
+        end: futureEndDate,
+        recurrence: 'weekly',
+        selectedUsers: [],
+        invitedEmails: [],
+        password: 'secret',
+      },
+      {ianaTimeZoneId: 'Pacific/Auckland'},
+    );
+    const withoutPassword = mapScheduleCommandToCreateMeeting(
+      {
+        title: 'Weekly sync',
+        start: futureStartDate,
+        end: futureEndDate,
+        recurrence: 'weekly',
+        selectedUsers: [],
+        invitedEmails: [],
+        password: '  ',
+      },
+      {ianaTimeZoneId: 'Pacific/Auckland'},
+    );
+
+    expect(withPassword.password).toBe('secret');
+    expect(withoutPassword).not.toHaveProperty('password');
   });
 });

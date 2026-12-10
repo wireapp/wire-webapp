@@ -37,22 +37,22 @@ import {
 } from './sharedDrive.styles';
 
 import {UserType} from '../../../apiClient/user/user';
-import {Avatar, AVATAR_SIZE} from '../../../components/avatar';
+import {Avatar, AVATAR_SIZE} from '../../../components/avatar/avatar';
 import {
   CELLS_SELF_USER_DRIVE_ROLE,
   getSelfUserDriveRole,
 } from '../../../components/conversation/conversationCells/common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
-import {FadingScrollbar} from '../../../components/fadingScrollbar';
+import {FadingScrollbar} from '../../../components/fadingScrollbar/fadingScrollbar';
 import * as Icon from '../../../components/icon';
-import {ParticipantItemContent} from '../../../components/participantItemContent';
+import {ParticipantItemContent} from '../../../components/participantItemContent/participantItemContent';
 import {BaseToggle} from '../../../components/toggle/baseToggle';
 import type {Conversation} from '../../../repositories/entity/conversation';
-import type {User} from '../../../repositories/entity/user';
+import type {User} from '../../../repositories/entity/user/user';
 import {TabIndex} from '../../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
 import {capitalizeFirstChar, sortUsersByPriority} from '../../../util/stringUtil';
 import {useApplicationContext} from '../../rootProvider';
-import {PanelHeader} from '../panelHeader';
+import {PanelHeader} from '../panelHeader/panelHeader';
 
 interface SharedDriveProps {
   activeConversation: Conversation;
