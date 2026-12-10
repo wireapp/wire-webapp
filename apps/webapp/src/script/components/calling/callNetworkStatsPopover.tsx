@@ -31,6 +31,7 @@ import {
   connectionStatsPopover,
   connectionStatsDetailsButton,
   connectionStatsTextAction,
+  connectionStatsFooter,
 } from './callNetworkStatsPopover.styles';
 import {createCallNetworkStatsReport, downloadCallNetworkStatsReport} from './callNetworkStatsReport';
 import {callSecurityExplainerCloseStyles} from './callSecurityLine/callSecurityLine.styles';
@@ -267,7 +268,7 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
               </button>
             </div>
             {connectionQualityEnabled === true && (
-              <footer css={{display: 'flex', flexWrap: 'wrap', gap: 8, padding: '8px 16px 16px'}}>
+              <footer css={connectionStatsFooter}>
                 <button
                   type="button"
                   css={[connectionStatsDetailsButton, {width: 'auto', justifyContent: 'center'}]}

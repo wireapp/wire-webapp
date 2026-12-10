@@ -68,6 +68,13 @@ export const connectionStatsDetailsButton: CSSObject = {
   '&:focus-visible': {outline: '2px solid var(--accent-color)', outlineOffset: 2},
 };
 
+export const connectionStatsFooter: CSSObject = {
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: 8,
+  padding: '8px 16px 16px',
+};
+
 export const connectionStatsTextAction: CSSObject = {
   border: 0,
   padding: '8px 0',
