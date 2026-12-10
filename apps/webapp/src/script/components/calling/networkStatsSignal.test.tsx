@@ -1,14 +1,18 @@
 import {render, screen} from '@testing-library/react';
+import type {ReactNode} from 'react';
 
 import {NetworkStatsSignal} from './networkStatsSignal';
 import {ParticipantNetworkStatsProvider} from './participantNetworkStats';
 
-import english from '../../../i18n/en-US.json';
 import {receivedMediaQuality} from '../../repositories/calling/networkQualityRating';
 import type {NetworkStatsHistoryEntry} from '../../repositories/calling/networkStatsHistory';
 import type {ParticipantNetworkSample} from '../../repositories/calling/networkStats.types';
 import {setLocale, setStrings} from '../../util/localizerUtil/translate';
 import {beforeAll, describe, expect, it} from 'vitest';
+
+const wrapper = ({children}: {children: ReactNode}): ReactNode => {
+  return <ParticipantNetworkStatsProvider connectionQualityEnabled>{children}</ParticipantNetworkStatsProvider>;
+};
 
 const sample = (loss = 0, jitter = 5): ParticipantNetworkSample => {
   return {
@@ -22,7 +26,7 @@ const sample = (loss = 0, jitter = 5): ParticipantNetworkSample => {
 
 describe('network statistics signal', () => {
   beforeAll(() => {
-    setStrings({en: english});
+    setStrings({});
     setLocale('en');
   });
 
@@ -57,19 +61,35 @@ describe('network statistics signal', () => {
   };
 
   it('updates the accessible indicator and shows Off rather than retained good values', () => {
-    const {rerender} = render(<NetworkStatsSignal sample={sample()} />);
-    expect(screen.getByRole('img', {name: 'Good'})).toBeInTheDocument();
+    const {rerender} = render(<NetworkStatsSignal sample={sample()} />, {wrapper});
+    expect(screen.getByRole('img', {name: 'videoCallStatsGood'})).toBeInTheDocument();
     rerender(<NetworkStatsSignal sample={sample(6)} history={confirmed(sample(6))} />);
-    expect(screen.getByRole('img', {name: 'Fair'})).toBeInTheDocument();
+    expect(screen.getByRole('img', {name: 'videoCallStatsFair'})).toBeInTheDocument();
     rerender(<NetworkStatsSignal sample={sample(11)} history={confirmed(sample(11))} />);
-    expect(screen.getByRole('img', {name: 'Poor'})).toBeInTheDocument();
+    expect(screen.getByRole('img', {name: 'videoCallStatsPoor'})).toBeInTheDocument();
     rerender(<NetworkStatsSignal />);
-    expect(screen.getByRole('img', {name: 'Unknown'})).toBeInTheDocument();
+    expect(screen.getByRole('img', {name: 'videoCallStatsUnknown'})).toBeInTheDocument();
     rerender(
-      <ParticipantNetworkStatsProvider intervalSeconds={0}>
+      <ParticipantNetworkStatsProvider connectionQualityEnabled intervalSeconds={0}>
         <NetworkStatsSignal sample={sample()} />
       </ParticipantNetworkStatsProvider>,
     );
-    expect(screen.getByRole('img', {name: 'Off'})).toBeInTheDocument();
+    expect(screen.getByRole('img', {name: 'videoCallStatsOff'})).toBeInTheDocument();
+  });
+
+  it('always shows green full bars when connection quality is disabled', () => {
+    const poor = sample(15, 60);
+    const {rerender} = render(
+      <ParticipantNetworkStatsProvider connectionQualityEnabled={false}>
+        <NetworkStatsSignal sample={poor} history={confirmed(poor)} />
+      </ParticipantNetworkStatsProvider>,
+    );
+    expect(screen.getByRole('img', {name: 'videoCallStatsGood'})).toHaveStyle({color: '#27883e'});
+    rerender(
+      <ParticipantNetworkStatsProvider connectionQualityEnabled={false} intervalSeconds={0}>
+        <NetworkStatsSignal />
+      </ParticipantNetworkStatsProvider>,
+    );
+    expect(screen.getByRole('img', {name: 'videoCallStatsGood'})).toHaveStyle({color: '#27883e'});
   });
 });

@@ -41,12 +41,17 @@ import {
   NETWORK_STATS_HISTORY_WINDOW_MS,
   type NetworkStatsHistoryEntry,
 } from '../../repositories/calling/networkStatsHistory';
+import {
+  readStoredShowNetworkStatsOnTiles,
+  saveShowNetworkStatsOnTiles,
+} from '../../repositories/calling/networkStatsPreferences';
 import type {NetworkStatsViewParticipant} from '../../repositories/calling/networkStatsSource';
 import {ChevronDownIcon} from '../../uiKit/dataDisplay/icon/chevronDownIcon';
 import {translate} from '../../util/localizerUtil/translate';
 import type {TranslationKey} from '../../util/localizerUtil/translationTypes';
 
 type NetworkStatsSettings = {
+  connectionQualityEnabled?: boolean;
   intervalSeconds?: NetworkQualityInterval;
   onIntervalChange?: (interval: NetworkQualityInterval) => void;
   showOnTiles?: boolean;
@@ -60,16 +65,33 @@ export const ParticipantNetworkStatsProvider = ({
   children,
   intervalSeconds = DEFAULT_NETWORK_QUALITY_INTERVAL,
   onIntervalChange,
-}: {children: ReactNode} & Pick<NetworkStatsSettings, 'intervalSeconds' | 'onIntervalChange'>): ReactNode => {
-  const [showOnTiles, setShowOnTiles] = useState(false);
+  connectionQualityEnabled = false,
+}: {children: ReactNode} & Pick<
+  NetworkStatsSettings,
+  'intervalSeconds' | 'onIntervalChange' | 'connectionQualityEnabled'
+>): ReactNode => {
+  const [showOnTiles, setShowOnTiles] = useState(() => {
+    return connectionQualityEnabled && readStoredShowNetworkStatsOnTiles();
+  });
   const [requestedParticipant, setRequestedParticipant] = useState<NetworkStatsViewParticipant | null>(null);
+  useEffect(() => {
+    if (!connectionQualityEnabled) {
+      setShowOnTiles(false);
+      saveShowNetworkStatsOnTiles(false);
+    }
+  }, [connectionQualityEnabled]);
   return (
     <NetworkStatsContext.Provider
       value={{
         intervalSeconds,
+        connectionQualityEnabled,
         onIntervalChange,
-        showOnTiles,
-        onShowOnTilesChange: setShowOnTiles,
+        showOnTiles: connectionQualityEnabled && showOnTiles,
+        onShowOnTilesChange: show => {
+          const enabled = connectionQualityEnabled && show;
+          setShowOnTiles(enabled);
+          saveShowNetworkStatsOnTiles(enabled);
+        },
         requestedParticipant,
         onParticipantRequest: setRequestedParticipant,
       }}
@@ -198,6 +220,7 @@ const MediaStats = ({
   showCharts,
   now,
   isScreensharing = false,
+  isMuted = false,
 }: {
   label: 'Audio' | 'Video';
   tracks: (NetworkAudioMetrics | NetworkVideoMetrics)[];
@@ -205,16 +228,18 @@ const MediaStats = ({
   showCharts: boolean;
   now: number;
   isScreensharing?: boolean;
+  isMuted?: boolean;
 }): ReactNode => {
   const mediaTitle = translateStatsLabel(label === 'Video' && isScreensharing ? 'Video (Screenshare)' : label);
   const kind = label === 'Video' ? 'video' : 'audio';
-  const current = summarizeNetworkMedia(tracks, kind);
+  const current = isMuted ? undefined : summarizeNetworkMedia(tracks, kind);
   const hasHistory =
     showCharts &&
     history.some(entry => {
       return (
         entry.receivedAt > now - NETWORK_STATS_HISTORY_WINDOW_MS &&
         !isUndefined(entry.sample) &&
+        !(kind === 'audio' && entry.sample.audioMuted === true) &&
         !isUndefined(summarizeNetworkMedia(entry.sample[kind], kind))
       );
     });
@@ -230,8 +255,9 @@ const MediaStats = ({
   }
   const track = current?.metrics;
   const video = !isUndefined(track) && 'width' in track ? track : undefined;
+  const bandwidth = isMuted ? 0 : track?.bitrate;
   const rows: [string, string][] = [
-    ['Bandwidth', isUndefined(track) ? '' : formatNetworkBitrate(track.bitrate)],
+    ['Bandwidth', isUndefined(bandwidth) ? '' : formatNetworkBitrate(bandwidth)],
     ['Jitter', isUndefined(track) ? '' : metric(track.jitter, ' ms')],
     ['Packet loss', isUndefined(track) ? '' : metric(track.loss, '%')],
   ];
@@ -279,6 +305,9 @@ const MediaStats = ({
           label={`${translateStatsLabel(label)} ${translateStatsLabel(title)}`}
           format={format}
           select={sample => {
+            if (kind === 'audio' && sample.audioMuted === true) {
+              return field === 'bitrate' ? 0 : undefined;
+            }
             return summarizeNetworkMedia(sample[kind], kind)?.metrics[field];
           }}
           sourceKey={sample => {
@@ -320,6 +349,7 @@ export const ParticipantNetworkStats = ({
   sections = 'all',
   connectionSummary = false,
   compactSettings = false,
+  isAudioMuted = false,
 }: {
   name: string;
   isSelf: boolean;
@@ -329,6 +359,7 @@ export const ParticipantNetworkStats = ({
   sample?: ParticipantNetworkSample;
   history?: NetworkStatsHistoryEntry[];
   isScreensharing?: boolean;
+  isAudioMuted?: boolean;
 }): ReactNode => {
   const shared = useContext(NetworkStatsContext);
   const intervalSeconds = shared?.intervalSeconds ?? DEFAULT_NETWORK_QUALITY_INTERVAL;
@@ -353,6 +384,10 @@ export const ParticipantNetworkStats = ({
     ((sample.quality !== null && !isUndefined(qualityLabels[sample.quality])) ||
       (sample.rttMs !== null && Number.isFinite(sample.rttMs) && sample.rttMs > 0));
   const quality = sample?.quality;
+  const audioHistory =
+    isSelf && isAudioMuted && !isOff && !isUndefined(sample)
+      ? [...history, {receivedAt: now, intervalSeconds, sample: {...sample, receivedAt: now, audioMuted: true}}]
+      : history;
   const {label: qualityLabel, color: qualityColor} = networkQualityStatus(quality);
   const connection = sample?.connection;
   const connectedTo = isUndefined(sample?.peer) ? '—' : {Server: 'Server', User: 'Peer', Unknown: '—'}[sample.peer];
@@ -507,7 +542,14 @@ export const ParticipantNetworkStats = ({
       )}
       {sections !== 'connection' && sections !== 'settings' && (
         <>
-          <MediaStats label="Audio" tracks={sample?.audio ?? []} history={history} showCharts={!isOff} now={now} />
+          <MediaStats
+            label="Audio"
+            tracks={sample?.audio ?? []}
+            history={audioHistory}
+            showCharts={!isOff}
+            now={now}
+            isMuted={isSelf && (isAudioMuted || sample?.audioMuted === true)}
+          />
           <MediaStats
             label="Video"
             tracks={sample?.video ?? []}

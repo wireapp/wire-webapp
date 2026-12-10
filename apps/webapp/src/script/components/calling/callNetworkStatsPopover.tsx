@@ -20,6 +20,7 @@
 import {useEffect, useId, useState, type ReactNode} from 'react';
 
 import {isUndefined} from '@sindresorhus/is';
+import {UNSAFE_PortalProvider} from 'react-aria';
 import {Button, Dialog, DialogTrigger, Popover} from 'react-aria-components';
 import {createPortal} from 'react-dom';
 
@@ -28,18 +29,22 @@ import {QUALITY} from '@wireapp/avs';
 import {
   connectionStatsTrigger,
   connectionStatsPopover,
-  connectionStatsDetailsButton,
+  connectionStatsReportButton,
   connectionStatsTextAction,
+  connectionStatsFooter,
+  connectionStatsTilesAction,
+  connectionStatsReportError,
+  connectionStatsInfoWrapper,
+  connectionStatsCloseButton,
 } from './callNetworkStatsPopover.styles';
 import {createCallNetworkStatsReport, downloadCallNetworkStatsReport} from './callNetworkStatsReport';
-import {encryptionExplainerCloseStyles as callSecurityExplainerCloseStyles} from './encryptionExplainer/encryptionExplainer.styles';
-import {NetworkQualityThresholds} from './networkQualityThresholds';
 import {
   ParticipantNetworkStats,
   networkQualityStatus,
   translateStatsLabel,
   useNetworkStatsSettings,
 } from './participantNetworkStats';
+import {useWindow} from './useWindow';
 
 import {DEFAULT_NETWORK_QUALITY_INTERVAL} from '../../repositories/calling/networkQualityInterval';
 import {
@@ -81,6 +86,7 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
   onDetailsOpenChange: setDetailsVisible,
   detailsContainer,
   detailsVisible: detailsOpen,
+  isSelfAudioMuted = false,
 }: {
   selfParticipant: T;
   renderParticipant: (participant: T, expanded: boolean, onToggle: () => void) => ReactNode;
@@ -91,20 +97,44 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
   onDetailsOpenChange: (open: boolean) => void;
   detailsContainer?: HTMLElement | null;
   detailsVisible: boolean;
+  isSelfAudioMuted?: boolean;
 }): ReactNode => {
+  const callWindow = useWindow();
   const {networkStats, networkStatsHistory, sharesScreen} = useKoSubscribableChildren(selfParticipant, [
     'networkStats',
     'networkStatsHistory',
     'sharesScreen',
   ]);
-  const {intervalSeconds, showOnTiles, onShowOnTilesChange, requestedParticipant, onParticipantRequest} =
-    useNetworkStatsSettings();
+  const {
+    connectionQualityEnabled,
+    intervalSeconds,
+    showOnTiles,
+    onShowOnTilesChange,
+    requestedParticipant,
+    onParticipantRequest,
+  } = useNetworkStatsSettings();
   const [expanded, setExpanded] = useState<T | null>(null);
   const selfDetailsId = useId();
   const [reportFailed, setReportFailed] = useState(false);
   const [, refreshOrder] = useState(0);
-  const status = networkQualityStatus(intervalSeconds === 0 ? null : networkStats?.quality);
-  const statusLabel = translateStatsLabel(intervalSeconds === 0 ? 'Off' : status.label);
+  const hasValidQuality =
+    !isUndefined(networkStats) && networkStats.quality !== null && !isUndefined(descriptions[networkStats.quality]);
+  const [hasReceivedSample, setHasReceivedSample] = useState(hasValidQuality);
+  const [sampleBeforePause, setSampleBeforePause] = useState<typeof networkStats>();
+  useEffect(() => {
+    if (intervalSeconds === 0) {
+      setHasReceivedSample(false);
+      setSampleBeforePause(networkStats);
+    } else if (hasValidQuality && networkStats !== sampleBeforePause) {
+      setHasReceivedSample(true);
+    }
+  }, [intervalSeconds, networkStats, sampleBeforePause, hasValidQuality]);
+  const displayedQuality = hasReceivedSample ? networkStats?.quality : QUALITY.NORMAL;
+  const status = networkQualityStatus(intervalSeconds === 0 ? null : displayedQuality);
+  let statusLabel = status.label === 'Unknown' ? '' : translateStatsLabel(status.label);
+  if (intervalSeconds === 0) {
+    statusLabel = translateStatsLabel('Off');
+  }
   const description =
     intervalSeconds === 0
       ? ({title: 'videoCallStatsConnectionOffTitle', body: 'videoCallStatsConnectionOffBody'} as const)
@@ -118,7 +148,7 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
   const signalLevel =
     intervalSeconds === 0
       ? SIGNAL_STRENGTH_LEVELS.none
-      : (levels[networkStats?.quality ?? 0] ?? SIGNAL_STRENGTH_LEVELS.none);
+      : (levels[displayedQuality ?? 0] ?? SIGNAL_STRENGTH_LEVELS.none);
   const peers = participants.filter(participant => {
     const sample = participant.networkStats();
     return (
@@ -171,7 +201,11 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
   }, [participants, detailsOpen]);
 
   return (
-    <>
+    <UNSAFE_PortalProvider
+      getContainer={() => {
+        return callWindow.document.body;
+      }}
+    >
       <DialogTrigger
         isOpen={isOpen}
         onOpenChange={open => {
@@ -183,11 +217,15 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
       >
         <Button
           css={connectionStatsTrigger}
-          aria-label={`${translateStatsLabel('Connection statistics')}: ${statusLabel}`}
+          aria-label={
+            statusLabel !== ''
+              ? `${translateStatsLabel('Connection statistics')}: ${statusLabel}`
+              : translateStatsLabel('Connection statistics')
+          }
           data-uie-name="call-connection-quality"
         >
           <SignalStrengthIcon width={14} height={14} level={signalLevel} color={status.color} />
-          <span>{statusLabel}</span>
+          {statusLabel !== '' && <span>{statusLabel}</span>}
         </Button>
         <Popover css={connectionStatsPopover} placement="bottom" offset={8} isNonModal>
           <Dialog aria-label={translateStatsLabel('Connection statistics')} css={{outline: 'none'}}>
@@ -208,7 +246,7 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
                   {translate(description.body)}
                 </p>
               </div>
-              <Button slot="close" aria-label={translate('modalCloseButton')} css={callSecurityExplainerCloseStyles}>
+              <Button slot="close" aria-label={translate('modalCloseButton')} css={connectionStatsCloseButton}>
                 <CloseIcon width={12} height={12} color="var(--foreground-fade-56)" aria-hidden="true" />
               </Button>
             </header>
@@ -232,44 +270,46 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
                 {translate('redirectShowDetails')}
               </button>
             </div>
-            <footer css={{display: 'flex', flexWrap: 'wrap', gap: 8, padding: '8px 16px 16px'}}>
-              <button
-                type="button"
-                css={[connectionStatsDetailsButton, {width: 'auto', justifyContent: 'center'}]}
-                onClick={() => {
-                  try {
-                    downloadCallNetworkStatsReport(
-                      createCallNetworkStatsReport({
-                        participants,
-                        selfParticipant,
-                        intervalSeconds: intervalSeconds ?? DEFAULT_NETWORK_QUALITY_INTERVAL,
-                      }),
-                      downloadReport,
-                    );
-                    setReportFailed(false);
-                  } catch {
-                    setReportFailed(true);
-                  }
-                }}
-              >
-                {translate('videoCallStatsReport')}
-              </button>
-              <button
-                type="button"
-                css={[connectionStatsTextAction, {marginLeft: 'auto', textAlign: 'right'}]}
-                aria-pressed={showOnTiles === true}
-                onClick={() => {
-                  onShowOnTilesChange?.(showOnTiles !== true);
-                }}
-              >
-                {translate(showOnTiles === true ? 'videoCallStatsHideOnTiles' : 'videoCallStatsShowOnTiles')}
-              </button>
-              {reportFailed && (
-                <p role="alert" css={{width: '100%', margin: 0}}>
-                  {translate('videoCallStatsReportError')}
-                </p>
-              )}
-            </footer>
+            {connectionQualityEnabled === true && (
+              <footer css={connectionStatsFooter}>
+                <button
+                  type="button"
+                  css={connectionStatsReportButton}
+                  onClick={() => {
+                    try {
+                      downloadCallNetworkStatsReport(
+                        createCallNetworkStatsReport({
+                          participants,
+                          selfParticipant,
+                          intervalSeconds: intervalSeconds ?? DEFAULT_NETWORK_QUALITY_INTERVAL,
+                        }),
+                        downloadReport,
+                      );
+                      setReportFailed(false);
+                    } catch {
+                      setReportFailed(true);
+                    }
+                  }}
+                >
+                  {translate('videoCallStatsReport')}
+                </button>
+                <button
+                  type="button"
+                  css={connectionStatsTilesAction}
+                  aria-pressed={showOnTiles === true}
+                  onClick={() => {
+                    onShowOnTilesChange?.(showOnTiles !== true);
+                  }}
+                >
+                  {translate(showOnTiles === true ? 'videoCallStatsHideOnTiles' : 'videoCallStatsShowOnTiles')}
+                </button>
+                {reportFailed && (
+                  <p role="alert" css={connectionStatsReportError}>
+                    {translate('videoCallStatsReportError')}
+                  </p>
+                )}
+              </footer>
+            )}
           </Dialog>
         </Popover>
       </DialogTrigger>
@@ -300,7 +340,7 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
               <button
                 type="button"
                 aria-label={translate('modalCloseButton')}
-                css={callSecurityExplainerCloseStyles}
+                css={connectionStatsCloseButton}
                 onClick={() => {
                   return setDetailsVisible(false);
                 }}
@@ -314,8 +354,15 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
               sections="settings"
               compactSettings
             />
-            <div css={{padding: '0 16px 4px'}}>
-              <NetworkQualityThresholds />
+            <div css={connectionStatsInfoWrapper}>
+              <a
+                href="https://support.wire.com/hc/en-us/articles/34087740781213-Check-network-quality"
+                target="_blank"
+                rel="nofollow noopener noreferrer"
+                css={connectionStatsTextAction}
+              >
+                {translate('videoCallStatsInfo')}
+              </a>
             </div>
             <ParticipantNetworkStats
               name={translateStatsLabel('My connection')}
@@ -370,6 +417,7 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
                   history={networkStatsHistory}
                   isScreensharing={sharesScreen}
                   sections="media"
+                  isAudioMuted={isSelfAudioMuted}
                 />
               )}
             </div>
@@ -395,8 +443,8 @@ export const CallNetworkStatsPopover = <T extends NetworkStatsViewParticipant>({
               </ul>
             </div>
           </aside>,
-          detailsContainer ?? document.body,
+          detailsContainer ?? callWindow.document.body,
         )}
-    </>
+    </UNSAFE_PortalProvider>
   );
 };
