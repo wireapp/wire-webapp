@@ -28,26 +28,7 @@ import {
   MOCK_SCAN_DELAY_MILLISECONDS,
 } from './troubleshooterService';
 
-import {maskIpAddresses} from '../../util/maskIpAddresses';
-
 describe('troubleshooterRepository', () => {
-  it.each([
-    ['192.168.178.33', '192.168.xxx.xx'],
-    ['10.0.1.255:3478', '10.0.x.xxx:3478'],
-    ['Address 192.168.178.33.', 'Address 192.168.xxx.xx.'],
-    ['turn:192.168.178.33:3478?transport=udp', 'turn:192.168.xxx.xx:3478?transport=udp'],
-    ['2001:db8:abcd:1234:5678:9abc:def0:1234', '2001:db8:abcd:xxxx:xxxx:xxxx:xxxx:xxxx'],
-    ['2001:db8:abcd::1234', '2001:db8:abcd::xxxx'],
-    ['2001:db8::abcd:1234', '2001:db8::xxxx:xxxx'],
-    ['[fe80::1234%en0]:3478', '[fe80::xxxx%en0]:3478'],
-    ['https://[2001:db8:abcd::1234]:443/', 'https://[2001:db8:abcd::xxxx]:443/'],
-    ['::1', '::x'],
-    ['::ffff:192.168.178.33', '::xxxx:xxxx:xxxx'],
-    ['256.1.2.3 server.example.com 12:34:56 1.2.3', '256.1.2.3 server.example.com 12:34:56 1.2.3'],
-  ])('masks addresses in %s', (input, expected) => {
-    expect(maskIpAddresses(input)).toBe(expected);
-  });
-
   it('masks nested report strings without changing stored measurements or numeric ports', () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     const repository = createTroubleshooterRepository(createMockTroubleshooterService(clock), clock);

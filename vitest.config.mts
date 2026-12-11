@@ -256,6 +256,7 @@ const nodeWebappTestFiles = [
   `${webappSource}/components/conversation/conversationCells/common/useCellsNewNodeForm/cellsNodeFormUtils.test.ts`,
   `${webappSource}/repositories/client/clientMapper.test.ts`,
   `${webappSource}/util/typePredicateUtil.test.ts`,
+  `${webappSource}/util/maskIpAddresses.test.ts`,
   `${webappSource}/repositories/troubleshooter/troubleshooterRepository.test.ts`,
   `${webappSource}/service/dexieEncryptedCursor.test.ts`,
   `${webappSource}/components/conversation/conversationCells/sharedDriveDrop.test.ts`,
