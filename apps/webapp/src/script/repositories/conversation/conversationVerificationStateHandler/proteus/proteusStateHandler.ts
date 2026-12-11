@@ -22,20 +22,21 @@ import {amplify} from 'amplify';
 import {container} from 'tsyringe';
 
 import type {QualifiedId} from '../../../../apiClient/user/qualifiedId';
+import type {Logger} from '../../../../logger/logger';
 import {VerificationMessageType} from '../../../../message/verificationMessageType';
-import {getLogger, Logger} from '../../../../util/logger';
+import {getLogger} from '../../../../util/logger';
 import {WebAppEvents} from '../../../../webAppEvents';
 import {Conversation} from '../../../entity/conversation';
 import {UserState} from '../../../user/userState';
 import {isMixedConversation, isProteusConversation} from '../../conversationSelectors';
 import {ConversationState} from '../../conversationState';
 import {ConversationVerificationState} from '../../conversationVerificationState';
+import type {OnConversationVerificationStateChange} from '../shared/changeHandler';
 import {
   getActiveConversationsWithUsers,
   attemptChangeToVerified,
   attemptChangeToDegraded,
-  OnConversationVerificationStateChange,
-} from '../shared';
+} from '../shared/conversation';
 
 export class ProteusConversationVerificationStateHandler {
   private readonly logger: Logger;

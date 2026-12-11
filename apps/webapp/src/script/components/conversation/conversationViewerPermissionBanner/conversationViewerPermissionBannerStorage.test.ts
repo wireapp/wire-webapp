@@ -17,6 +17,8 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
+
 import {
   dismissConversationViewerPermissionBanner,
   getSessionStorage,
@@ -29,8 +31,8 @@ const dismissalKey = `conversation-viewer-permission-banner-dismissed:${conversa
 describe('conversationViewerPermissionBannerStorage', () => {
   it('reads whether the banner was dismissed', () => {
     const storage: Pick<Storage, 'getItem' | 'setItem'> = {
-      getItem: jest.fn().mockReturnValue('true'),
-      setItem: jest.fn(),
+      getItem: vi.fn().mockReturnValue('true'),
+      setItem: vi.fn(),
     };
 
     expect(isConversationViewerPermissionBannerDismissed(storage, conversationId)).toBe(true);
@@ -40,10 +42,10 @@ describe('conversationViewerPermissionBannerStorage', () => {
 
   it('keeps the banner visible when storage is unavailable or reading fails', () => {
     const unavailableStorage: Pick<Storage, 'getItem' | 'setItem'> = {
-      getItem: jest.fn(() => {
+      getItem: vi.fn(() => {
         throw new Error('storage blocked');
       }),
-      setItem: jest.fn(),
+      setItem: vi.fn(),
     };
 
     expect(isConversationViewerPermissionBannerDismissed(undefined, conversationId)).toBe(false);
@@ -51,7 +53,7 @@ describe('conversationViewerPermissionBannerStorage', () => {
   });
 
   it('safely returns no storage when accessing sessionStorage throws', () => {
-    const sessionStorageGetter = jest.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
+    const sessionStorageGetter = vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
       throw new Error('storage blocked');
     });
 
@@ -62,8 +64,8 @@ describe('conversationViewerPermissionBannerStorage', () => {
 
   it('writes the dismissal and ignores storage write failures', () => {
     const storage: Pick<Storage, 'getItem' | 'setItem'> = {
-      getItem: jest.fn(),
-      setItem: jest.fn(),
+      getItem: vi.fn(),
+      setItem: vi.fn(),
     };
 
     dismissConversationViewerPermissionBanner(storage, conversationId);
@@ -71,8 +73,8 @@ describe('conversationViewerPermissionBannerStorage', () => {
     expect(storage.setItem).toHaveBeenCalledWith(dismissalKey, 'true');
 
     const unavailableStorage: Pick<Storage, 'getItem' | 'setItem'> = {
-      getItem: jest.fn(),
-      setItem: jest.fn(() => {
+      getItem: vi.fn(),
+      setItem: vi.fn(() => {
         throw new Error('storage blocked');
       }),
     };

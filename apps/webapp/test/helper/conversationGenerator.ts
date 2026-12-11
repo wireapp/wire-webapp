@@ -28,7 +28,7 @@ import {Member} from '../../src/script/apiClient/conversation/member';
 import {RECEIPT_MODE} from '../../src/script/apiClient/conversation/data/conversationReceiptModeUpdateData';
 import {CONVERSATION_PROTOCOL} from '../../src/script/apiClient/team/feature/featureList.types';
 import {QualifiedId} from '../../src/script/apiClient/user/qualifiedId';
-import {LegalHoldStatus} from '../../src/script/core/conversation/content';
+import {LegalHoldStatus} from '@wireapp/protocol-messaging';
 import {ConnectionEntity} from '../../src/script/repositories/connection/connectionEntity';
 import {
   ConversationDatabaseData,
@@ -37,8 +37,8 @@ import {
 import {ConversationStatus} from '../../src/script/repositories/conversation/conversationStatus';
 import {ConversationVerificationState} from '../../src/script/repositories/conversation/conversationVerificationState';
 import {Conversation} from '../../src/script/repositories/entity/conversation';
-import {User} from '../../src/script/repositories/entity/user';
-import {translate} from '../../src/script/util/localizerUtil';
+import {User} from '../../src/script/repositories/entity/user/user';
+import {translate} from '../../src/script/util/localizerUtil/translate';
 import {createUuid} from '../../src/script/util/uuid';
 
 interface GenerateAPIConversationParams {

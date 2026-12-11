@@ -32,7 +32,7 @@ import {
   BaseSelection,
 } from 'lexical';
 
-import {User} from '../../../../../../repositories/entity/user';
+import {User} from '../../../../../../repositories/entity/user/user';
 import {$createMentionNode} from '../../nodes/mentionNode';
 
 interface PastePluginProps {

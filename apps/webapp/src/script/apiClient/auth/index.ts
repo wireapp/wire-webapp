@@ -20,17 +20,3 @@
 export const AUTH_ACCESS_TOKEN_KEY = 'access-token';
 export const AUTH_COOKIE_KEY = 'cookie';
 export const AUTH_TABLE_NAME = 'authentication';
-
-export * from './accessTokenData';
-export * from './accessTokenStore';
-export * from './authApi';
-export * from './authenticationError';
-export * from './clientPreKey';
-export * from './context';
-export * from './cookie';
-export * from './cookieStore';
-export * from './loginCodeResponse';
-export * from './loginData';
-export * from './preKey';
-export * from './preKeyBundle';
-export * from './registerData';

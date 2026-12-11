@@ -23,15 +23,15 @@ import {isEmptyArray, isNonEmptyArray, isNonEmptyString} from '@sindresorhus/is'
 import cx from 'classnames';
 
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
-import {FadingScrollbar} from '../../../components/fadingScrollbar';
+import {FadingScrollbar} from '../../../components/fadingScrollbar/fadingScrollbar';
 import * as Icon from '../../../components/icon';
-import {SearchInput} from '../../../components/searchInput';
+import {SearchInput} from '../../../components/searchInput/searchInput';
 import {ServiceList} from '../../../components/serviceList/serviceList';
-import {UserSearchableList} from '../../../components/userSearchableList';
+import {UserSearchableList} from '../../../components/userSearchableList/userSearchableList';
 import {getManageServicesUrl} from '../../../externalRoute';
 import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
 import {Conversation} from '../../../repositories/entity/conversation';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {IntegrationRepository} from '../../../repositories/integration/integrationRepository';
 import {ServiceEntity} from '../../../repositories/integration/serviceEntity';
 import {SearchRepository} from '../../../repositories/search/searchRepository';
@@ -48,7 +48,7 @@ import {getLogger} from '../../../util/logger';
 import {safeWindowOpen} from '../../../util/sanitizationUtil';
 import {compareTransliteration, sortByPriority, sortUsersByPriority} from '../../../util/stringUtil';
 import {useApplicationContext} from '../../rootProvider';
-import {PanelHeader} from '../panelHeader';
+import {PanelHeader} from '../panelHeader/panelHeader';
 import {PanelEntity, PanelState} from '../rightSidebar';
 
 const ENABLE_ADD_ACTIONS_LENGTH = 0;
@@ -87,7 +87,7 @@ const AddParticipants: FC<AddParticipantsProps> = ({
   userState,
   selfUser,
 }) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {
     firstUserEntity,
     inTeam,
@@ -133,16 +133,20 @@ const AddParticipants: FC<AddParticipantsProps> = ({
 
     const abortController = new AbortController();
 
-    void teamRepository.loadTeamAppsAndCollaborators(teamId, abortController).catch((error: unknown) => {
-      if (!abortController.signal.aborted) {
-        logger.error('Failed to load team apps and collaborators', {error});
+    fireAndForgetInvoker.fireAndForget(async () => {
+      try {
+        await teamRepository.loadTeamAppsAndCollaborators(teamId, abortController);
+      } catch (error: unknown) {
+        if (!abortController.signal.aborted) {
+          logger.error('Failed to load team apps and collaborators', {error});
+        }
       }
     });
 
     return () => {
       abortController.abort();
     };
-  }, [isTeam, teamId, teamRepository]);
+  }, [fireAndForgetInvoker, isTeam, teamId, teamRepository]);
 
   const baseContacts = useMemo(() => {
     if (isTeam) {

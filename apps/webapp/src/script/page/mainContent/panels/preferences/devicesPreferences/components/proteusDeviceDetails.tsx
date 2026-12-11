@@ -22,7 +22,7 @@ import {useId, type FunctionComponent} from 'react';
 import {type DeviceProps} from './detailedDevice';
 import {FormattedId} from './formattedId';
 
-import {VerificationBadges} from '../../../../../../components/badge';
+import {VerificationBadges} from '../../../../../../components/badge/components/verificationBadges/verificationBadges';
 import {splitFingerprint} from '../../../../../../util/stringUtil';
 import {formatTimestamp} from '../../../../../../util/timeUtil';
 import {useApplicationContext} from '../../../../../rootProvider';

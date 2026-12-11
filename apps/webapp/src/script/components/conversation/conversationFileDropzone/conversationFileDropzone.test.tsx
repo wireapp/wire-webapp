@@ -17,6 +17,8 @@
  *
  */
 
+import {describe, expect, it, type Mock, vi} from 'vitest';
+import {toBeInTheDocument} from '@testing-library/jest-dom/matchers';
 import {fireEvent, render, screen} from '@testing-library/react';
 
 import {StyledApp} from '../../../uiKit/layout/styledApp/styledApp';
@@ -36,19 +38,19 @@ const rootProviderWrapper = createRootProviderWrapperForTest(
 
 type RenderConversationFileDropzoneResult = {
   conversation: Element;
-  onDragEnter: jest.Mock<any, any, any>;
-  onFileDropped: jest.Mock<any, any, any>;
+  onDragEnter: Mock;
+  onFileDropped: Mock;
 };
 const renderConversationFileDropzone = ({
   isCellsEnabled = true,
   isConversationFileDropzoneEnabled = true,
-  onDragEnter = jest.fn(),
-  onFileDropped = jest.fn(),
+  onDragEnter = vi.fn(),
+  onFileDropped = vi.fn(),
 }: {
   isCellsEnabled?: boolean;
   isConversationFileDropzoneEnabled?: boolean;
-  onDragEnter?: jest.Mock;
-  onFileDropped?: jest.Mock;
+  onDragEnter?: Mock;
+  onFileDropped?: Mock;
 } = {}): RenderConversationFileDropzoneResult => {
   const result = render(
     <StyledApp themeId={THEME_ID.DEFAULT}>
@@ -77,9 +79,13 @@ const renderConversationFileDropzone = ({
   return {conversation, onDragEnter, onFileDropped};
 };
 
+expect.extend({
+  toBeInTheDocument,
+} as unknown as Parameters<typeof expect.extend>[0]);
+
 describe('ConversationFileDropzone', () => {
   it('mounts the conversation upload dropzone while Cells conversation view handles file drops', () => {
-    const onDragEnter = jest.fn();
+    const onDragEnter = vi.fn();
     const {conversation} = renderConversationFileDropzone({onDragEnter});
 
     fireEvent.dragEnter(conversation);
@@ -89,7 +95,7 @@ describe('ConversationFileDropzone', () => {
   });
 
   it('does not mount the conversation upload dropzone while Shared Drive handles file drops', () => {
-    const onDragEnter = jest.fn();
+    const onDragEnter = vi.fn();
     const {conversation} = renderConversationFileDropzone({
       isConversationFileDropzoneEnabled: false,
       onDragEnter,
@@ -102,7 +108,7 @@ describe('ConversationFileDropzone', () => {
   });
 
   it('uses the legacy drop file area when Cells is disabled', () => {
-    const onDragEnter = jest.fn();
+    const onDragEnter = vi.fn();
     const {conversation} = renderConversationFileDropzone({
       isCellsEnabled: false,
       onDragEnter,

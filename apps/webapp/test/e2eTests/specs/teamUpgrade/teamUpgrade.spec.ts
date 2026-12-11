@@ -17,7 +17,8 @@
  *
  */
 
-import {test, expect} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test} from '../../test.fixtures';
 
 test('I want to upgrade team to paid', {tag: ['@TC-11757', '@regression']}, async ({createUser, createTeam, api}) => {
   const userB = await createUser();

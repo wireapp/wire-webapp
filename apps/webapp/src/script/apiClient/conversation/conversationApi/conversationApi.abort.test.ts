@@ -17,14 +17,16 @@
  *
  */
 
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {nodePlatform} from '../../shims/node/platform';
 
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {AxiosResponse, CanceledError, InternalAxiosRequestConfig} from 'axios';
 
 import {ConversationAPI} from './conversationApi';
 
-import {AccessTokenStore} from '../../auth';
-import {HttpClient} from '../../http';
+import {AccessTokenStore} from '../../auth/accessTokenStore';
+import {HttpClient} from '../../http/httpClient';
 
 const domain = 'https://test.zinfra.io';
 const testConfig = {urls: {rest: domain, ws: '', name: 'test'}};
@@ -74,7 +76,10 @@ describe('ConversationAPI message posts with an abort signal', () => {
   let conversationApi: ConversationAPI;
 
   beforeEach(() => {
-    const client = new HttpClient(testConfig, accessTokenStore, {cookie: nodePlatform.cookie});
+    const client = new HttpClient(testConfig, accessTokenStore, {
+      cookie: nodePlatform.cookie,
+      fireAndForgetInvoker: createFireAndForgetInvoker({reportError: vi.fn()}),
+    });
     held = holdRequests(client);
     conversationApi = new ConversationAPI(client, {
       domain,

@@ -20,7 +20,6 @@
 import {addNewModalToQueue, replaceCurrentModal, showNextModalInQueue} from './primaryModalState';
 import {PrimaryModalType} from './primaryModalTypes';
 
-export {removeCurrentModal, usePrimaryModalState} from './primaryModalState';
 export {PrimaryModal};
 
 const PrimaryModal = {

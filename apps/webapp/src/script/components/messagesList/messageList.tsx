@@ -19,14 +19,15 @@
 
 import React, {FC, Fragment, ReactElement, useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNonEmptyString, isNullOrUndefined, isNumber, isUndefined} from '@sindresorhus/is';
 import cx from 'classnames';
 
 import {JumpToLastMessageButton} from './jumpToLastMessageButton';
-import {Message, MessageActions} from './message';
-import {MarkerComponent} from './message/marker';
+import {MarkerComponent} from './message/marker/marker';
+import {Message, type MessageActions} from './message/message';
 import {ScrollToElement} from './message/types';
-import {UploadAssets} from './uploadAssets';
+import {UploadAssets} from './uploadAssets/uploadAssets';
 import {filterMessages} from './utils/messagesFilter';
 import {groupMessagesBySenderAndTime, isMarker} from './utils/messagesGroup';
 import {updateScroll, FocusedElement} from './utils/scrollUpdater';
@@ -42,7 +43,7 @@ import {ContentMessage} from '../../repositories/entity/message/contentMessage';
 import {DecryptErrorMessage} from '../../repositories/entity/message/decryptErrorMessage';
 import {MemberMessage} from '../../repositories/entity/message/memberMessage';
 import {Message as MessageEntity} from '../../repositories/entity/message/message';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {ServiceEntity} from '../../repositories/integration/serviceEntity';
 import type {UserRepository} from '../../repositories/user/userRepository';
 import {TabIndex} from '../../uiKit/utils/enums';
@@ -50,13 +51,14 @@ import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {isLastReceivedMessage} from '../../util/conversationMessages';
 import {onHitTopOrBottom} from '../../util/dom/onHitTopOrBottom';
 import {useResizeObserver} from '../../util/dom/resizeObserver';
-import {FadingScrollbar} from '../fadingScrollbar';
+import {FadingScrollbar} from '../fadingScrollbar/fadingScrollbar';
 
 const messageScrollDelayInMilliseconds = 10;
 const messageFocusDelayInMilliseconds = 1000;
 const messageHighlightDurationInMilliseconds = 5000;
 
 interface MessagesListParams {
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
   assetRepository: AssetRepository;
   cancelConnectionRequest: (message: MemberMessage) => void;
   conversation: Conversation;
@@ -90,6 +92,7 @@ interface MessagesListParams {
 }
 
 export const MessagesList: FC<MessagesListParams> = ({
+  fireAndForgetInvoker,
   assetRepository,
   conversation,
   cancelPendingReadReceiptsForConversation,
@@ -220,7 +223,9 @@ export const MessagesList: FC<MessagesListParams> = ({
     if (!isNullOrUndefined(lastMessage)) {
       if (!isLastReceivedMessage(lastMessage, conversation)) {
         // if the last loaded message is not the last of the conversation, we load the subsequent messages
-        conversationRepository.getSubsequentMessages(conversation, lastMessage);
+        fireAndForgetInvoker.fireAndForget(async () => {
+          await conversationRepository.getSubsequentMessages(conversation, lastMessage);
+        });
       }
     }
   };
@@ -228,21 +233,24 @@ export const MessagesList: FC<MessagesListParams> = ({
   useEffect(() => {
     onLoading(true);
     setLoaded(false);
-    loadConversation(conversation, conversation.initialMessage()).then(() => {
-      setTimeout(() => {
-        setLoaded(true);
-        onLoading(false);
-        // if new conversation is loaded but there are unread messages, previous conversation
-        // last message visibility might not be cleaned as this conversation last message is not loaded yet
-        if (!conversation.hasLastReceivedMessageLoaded()) {
-          conversation.isLastMessageVisible(false);
-        }
-      }, messageScrollDelayInMilliseconds);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await loadConversation(conversation, conversation.initialMessage()).then(() => {
+        setTimeout(() => {
+          setLoaded(true);
+          onLoading(false);
+          // if new conversation is loaded but there are unread messages, previous conversation
+          // last message visibility might not be cleaned as this conversation last message is not loaded yet
+          if (!conversation.hasLastReceivedMessageLoaded()) {
+            conversation.isLastMessageVisible(false);
+          }
+        }, messageScrollDelayInMilliseconds);
+      });
     });
+
     return () => {
       return conversation.release();
     };
-  }, [conversation]);
+  }, [conversation, fireAndForgetInvoker]);
 
   useLayoutEffect(() => {
     if (loaded && !isNullOrUndefined(messageListRef.current)) {
@@ -304,7 +312,9 @@ export const MessagesList: FC<MessagesListParams> = ({
       if (!conversation.hasLastReceivedMessageLoaded()) {
         updateConversationLastRead(conversation);
         conversation.release();
-        loadConversation(conversation);
+        fireAndForgetInvoker.fireAndForget(async () => {
+          await loadConversation(conversation);
+        });
       } else {
         // we just need to scroll down
         messageListRef.current?.scrollTo?.({behavior: 'smooth', top: messageListRef.current.scrollHeight});
@@ -403,7 +413,9 @@ export const MessagesList: FC<MessagesListParams> = ({
                           messageId,
                         );
                         conversation.removeMessages();
-                        void conversationRepository.getMessagesWithOffset(conversation, messageEntity);
+                        fireAndForgetInvoker.fireAndForget(async () => {
+                          await conversationRepository.getMessagesWithOffset(conversation, messageEntity);
+                        });
                         setLoaded(true); // unblock automatic scroll triggers
                       }
                     }}

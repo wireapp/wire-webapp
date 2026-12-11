@@ -17,11 +17,14 @@
  *
  */
 
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {act, renderHook} from '@testing-library/react';
 import {amplify} from 'amplify';
 
 import {useMessageEditing} from './useMessageEditing';
 
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../commons/util/testUtils';
 import {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
 import {translateForTest} from '../../../../util/test/translateForTest';
 import {WebAppEvents} from '../../../../webAppEvents';
@@ -29,9 +32,10 @@ import {WebAppEvents} from '../../../../webAppEvents';
 describe('useMessageEditing', () => {
   const message = new ContentMessage('message-1', translateForTest);
   const messageRepository = {
-    startEditing: jest.fn().mockResolvedValue(undefined),
-    stopEditing: jest.fn().mockResolvedValue(undefined),
+    startEditing: vi.fn().mockResolvedValue(undefined),
+    stopEditing: vi.fn().mockResolvedValue(undefined),
   };
+  const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
   beforeEach(() => {
     messageRepository.startEditing.mockClear();
@@ -40,7 +44,7 @@ describe('useMessageEditing', () => {
 
   it('starts editing on the edit event, and tells the message repository', () => {
     const {result} = renderHook(() => {
-      return useMessageEditing({messageRepository});
+      return useMessageEditing({messageRepository, fireAndForgetInvoker});
     });
 
     act(() => {
@@ -53,9 +57,9 @@ describe('useMessageEditing', () => {
   });
 
   it('tells the message repository when the edit is cancelled, and stops editing', () => {
-    const callback = jest.fn();
+    const callback = vi.fn();
     const {result} = renderHook(() => {
-      return useMessageEditing({messageRepository});
+      return useMessageEditing({messageRepository, fireAndForgetInvoker});
     });
     act(() => {
       result.current.editMessage(message);

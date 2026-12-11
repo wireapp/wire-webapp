@@ -17,6 +17,7 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {type BuildMetadata} from '../../../../server/configuration/buildMetadata';
 import {task, type Task} from 'true-myth';
@@ -50,7 +51,7 @@ function createCheckOptions(overrides: Partial<CheckForNewVersionOptions> = {}):
     localAssetVersion: mainBuildMetadata.assetVersion,
     isOnline: reportBrowserOnlineStatus,
     fetchLatestBuildMetadata: fetchMainBuildMetadata,
-    onNewVersionAvailable: jest.fn(),
+    onNewVersionAvailable: vi.fn(),
     ...overrides,
   };
 }
@@ -73,7 +74,7 @@ describe('checkForNewVersion', () => {
       return task.resolve(mainBuildMetadata);
     }
 
-    const onNewVersionAvailable = jest.fn();
+    const onNewVersionAvailable = vi.fn();
     const checkOptions = createCheckOptions({
       isOnline() {
         return false;
@@ -89,7 +90,7 @@ describe('checkForNewVersion', () => {
   });
 
   it('does not invoke the callback for the same asset version', async function (): Promise<void> {
-    const onNewVersionAvailable = jest.fn();
+    const onNewVersionAvailable = vi.fn();
 
     await checkForNewVersion(createCheckOptions({onNewVersionAvailable}));
 
@@ -102,7 +103,7 @@ describe('checkForNewVersion', () => {
       assetVersion: 'main-bbbbbbb',
       commit: 'bbbbbbb1234567890',
     };
-    const onNewVersionAvailable = jest.fn();
+    const onNewVersionAvailable = vi.fn();
     function fetchLatestBuildMetadata(): Task<BuildMetadata, Error> {
       return task.resolve(serverBuildMetadata);
     }
@@ -124,7 +125,7 @@ describe('checkForNewVersion', () => {
       assetVersion: 'main-1111111',
       commit: '11111111234567890',
     };
-    const onNewVersionAvailable = jest.fn();
+    const onNewVersionAvailable = vi.fn();
     function fetchLatestBuildMetadata(): Task<BuildMetadata, Error> {
       return task.resolve(serverBuildMetadata);
     }
@@ -147,7 +148,7 @@ describe('checkForNewVersion', () => {
       commit: 'bbbbbbb1234567890',
       builtAt: '2026-08-03T11:00:00.000Z',
     };
-    const onNewVersionAvailable = jest.fn();
+    const onNewVersionAvailable = vi.fn();
     function fetchLatestBuildMetadata(): Task<BuildMetadata, Error> {
       return task.resolve(serverBuildMetadata);
     }
@@ -168,7 +169,7 @@ describe('checkForNewVersion', () => {
       ...mainBuildMetadata,
       builtAt: '2026-08-03T11:00:00.000Z',
     };
-    const onNewVersionAvailable = jest.fn();
+    const onNewVersionAvailable = vi.fn();
     function fetchLatestBuildMetadata(): Task<BuildMetadata, Error> {
       return task.resolve(serverBuildMetadata);
     }
@@ -185,7 +186,7 @@ describe('checkForNewVersion', () => {
 
   it('handles an expected request failure without rejecting', async function (): Promise<void> {
     const requestFailure = new Error('network failure');
-    const onNewVersionAvailable = jest.fn();
+    const onNewVersionAvailable = vi.fn();
     function fetchLatestBuildMetadata(): Task<BuildMetadata, Error> {
       return task.reject(requestFailure);
     }
@@ -207,7 +208,7 @@ describe('checkForNewVersion', () => {
         return createResponseWithBody({version: 'main'});
       },
     });
-    const onNewVersionAvailable = jest.fn();
+    const onNewVersionAvailable = vi.fn();
 
     await expect(
       checkForNewVersion(
@@ -225,7 +226,7 @@ describe('startNewVersionPolling', () => {
   it('performs the first check after one complete interval', function (): void {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     const pollingIntervalMilliseconds = 1_234;
-    const runUpdateCheck = jest.fn();
+    const runUpdateCheck = vi.fn();
     const cleanupNewVersionPolling = startNewVersionPolling({
       clock,
       pollingIntervalMilliseconds,
@@ -244,7 +245,7 @@ describe('startNewVersionPolling', () => {
   it('runs once per completed interval', function (): void {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     const pollingIntervalMilliseconds = 567;
-    const runUpdateCheck = jest.fn();
+    const runUpdateCheck = vi.fn();
     const cleanupNewVersionPolling = startNewVersionPolling({
       clock,
       pollingIntervalMilliseconds,
@@ -260,7 +261,7 @@ describe('startNewVersionPolling', () => {
   it('stops running checks after cleanup', function (): void {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     const pollingIntervalMilliseconds = 567;
-    const runUpdateCheck = jest.fn();
+    const runUpdateCheck = vi.fn();
     const cleanupNewVersionPolling = startNewVersionPolling({
       clock,
       pollingIntervalMilliseconds,
@@ -276,8 +277,8 @@ describe('startNewVersionPolling', () => {
 
   it('keeps independent polling instances separate', function (): void {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const firstPollingCallback = jest.fn();
-    const secondPollingCallback = jest.fn();
+    const firstPollingCallback = vi.fn();
+    const secondPollingCallback = vi.fn();
     const firstCleanup = startNewVersionPolling({
       clock,
       pollingIntervalMilliseconds: 100,
@@ -309,7 +310,7 @@ describe('new version polling composition', () => {
       commit: 'bbbbbbb1234567890',
     };
     const pendingAsynchronousOperations: Promise<unknown>[] = [];
-    const onNewVersionAvailable = jest.fn();
+    const onNewVersionAvailable = vi.fn();
 
     function invokeAsynchronously(asyncOperation: () => Promise<unknown>): void {
       pendingAsynchronousOperations.push(asyncOperation());

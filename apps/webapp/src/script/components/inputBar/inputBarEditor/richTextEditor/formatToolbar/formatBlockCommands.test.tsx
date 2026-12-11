@@ -28,6 +28,7 @@ import {editorConfig} from '../editorConfig';
 import {markdownTransformers} from '../utils/markdownTransformers';
 import {useBlockquoteState} from './useBlockquoteState/useBlockquoteState';
 import {useCodeBlockState} from './useCodeBlockState/useCodeBlockState';
+import {describe, expect, it} from 'vitest';
 
 type LexicalComposerTestWrapperProps = {
   readonly children: ReactNode;

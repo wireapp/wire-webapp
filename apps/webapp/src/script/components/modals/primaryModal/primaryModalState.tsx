@@ -19,6 +19,7 @@
 
 import {isNonEmptyString, isNullOrUndefined} from '@sindresorhus/is';
 import {isValid} from 'date-fns';
+import {noop} from 'noop-esm';
 import {escape} from 'underscore';
 import {create} from 'zustand';
 
@@ -30,14 +31,13 @@ import {
   PrimaryModalType,
   QueuedModalItem,
   Text,
-  type Translate,
 } from './primaryModalTypes';
 
 import {Config} from '../../../config';
 import {ClientNotificationData} from '../../../repositories/notification/preferenceNotificationRepository';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {getLogger} from '../../../util/logger';
 import {formatLocale} from '../../../util/timeUtil';
-import {noop} from '../../../util/util';
 import {createUuid} from '../../../util/uuid';
 
 type PrimaryModalState = {
@@ -48,6 +48,7 @@ type PrimaryModalState = {
   existsInQueue: (modalItem: QueuedModalItem) => boolean;
   addToQueue: (modalItem: QueuedModalItem) => void;
   removeFirstItemInQueue: () => void;
+  removeModalFromQueue: (modalId: string) => void;
   replaceInQueue: (modalItem: QueuedModalItem) => void;
   updateCurrentModalId: (nextCurrentModalId: string | null) => void;
   updateErrorMessage: (nextErrorMessage: string | null) => void;
@@ -92,6 +93,16 @@ const usePrimaryModalState = create<PrimaryModalState>((set, get) => {
     removeFirstItemInQueue: () => {
       return set(state => {
         return {...state, queue: state.queue.slice(1)};
+      });
+    },
+    removeModalFromQueue: modalId => {
+      return set(state => {
+        return {
+          ...state,
+          queue: state.queue.filter(queueItem => {
+            return queueItem.id !== modalId;
+          }),
+        };
       });
     },
     replaceInQueue: (modalItem: QueuedModalItem) => {
@@ -338,11 +349,20 @@ const removeCurrentModal = (): void => {
   updateCurrentModalId(null);
 };
 
+const removeModalById = (modalId: string): void => {
+  const {currentModalId, removeModalFromQueue} = usePrimaryModalState.getState();
+  removeModalFromQueue(modalId);
+  if (currentModalId === modalId) {
+    removeCurrentModal();
+  }
+};
+
 export {
   usePrimaryModalState,
   defaultContent,
   addNewModalToQueue,
   showNextModalInQueue,
   removeCurrentModal,
+  removeModalById,
   replaceCurrentModal,
 };

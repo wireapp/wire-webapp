@@ -19,9 +19,9 @@
 
 import {Message} from './message';
 
-import {ProteusErrors} from '../../../core/messagingProtocols/proteus';
+import {ProteusErrors} from '../../../core/messagingProtocols/proteus/proteusService/decryptionErrorGenerator/decryptionErrorGenerator';
 import {SuperType} from '../../../message/superType';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 
 const decryptionErrorCodeUpperBound = 300;
 const minimumDecryptionErrorCode = 200;

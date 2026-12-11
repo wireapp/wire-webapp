@@ -22,11 +22,11 @@ import * as React from 'react';
 
 import {CSSObject} from '@emotion/react';
 import {isNonEmptyString} from '@sindresorhus/is';
+import {noop} from 'noop-esm';
 
-import {COLOR_V2} from '../../identity';
-import {Theme} from '../../identity/theme';
-import {noop} from '../../utils/util';
-import {InputProps, inputStyle} from '../input';
+import {COLOR_V2} from '../../identity/colorsV2/colorsV2';
+import type {Theme} from '../../identity/theme/theme';
+import {type InputProps, inputStyle} from '../input/input';
 
 const CodeInputWrapper: FunctionComponent<React.HTMLProps<HTMLDivElement>> = props => {
   return (

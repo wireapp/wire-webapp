@@ -19,10 +19,10 @@
 
 import {create} from 'zustand';
 
-import {PanelEntity, PanelState} from './rightSidebar';
+import {type PanelEntity, PanelState} from './rightSidebar/rightSidebar';
 
 import {Message} from '../repositories/entity/message/message';
-import {User} from '../repositories/entity/user';
+import {User} from '../repositories/entity/user/user';
 
 export enum ViewType {
   MOBILE_CENTRAL_COLUMN = 0,

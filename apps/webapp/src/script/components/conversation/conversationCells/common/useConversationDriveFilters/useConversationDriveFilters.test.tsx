@@ -21,6 +21,7 @@ import {renderHook} from '@testing-library/react';
 
 import type {CellsRepository} from '../../../../../repositories/cells/cellsRepository';
 import type {ConversationRepository} from '../../../../../repositories/conversation/conversationRepository';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -30,6 +31,7 @@ import {translateForTest} from '../../../../../util/test/translateForTest';
 import type {FilterConfig, PopoverFilterConfig} from '../cellsFiltersBar/filterConfig';
 
 import {useConversationDriveFilters} from './useConversationDriveFilters';
+import {describe, expect, it} from 'vitest';
 
 const expectedFileTypeFilterItemIds = [
   'pdfs',
@@ -54,12 +56,18 @@ const conversationRepository = {
     return [];
   },
 } as unknown as ConversationRepository;
+const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
 describe('useConversationDriveFilters', () => {
   it('exposes file type filter items in the required display order', () => {
     const {result} = renderHook(
       () => {
-        return useConversationDriveFilters({cellsRepository, conversationRepository, translate: translateForTest});
+        return useConversationDriveFilters({
+          cellsRepository,
+          conversationRepository,
+          fireAndForgetInvoker,
+          translate: translateForTest,
+        });
       },
       {
         wrapper: createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateForTest})),

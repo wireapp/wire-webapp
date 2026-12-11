@@ -17,12 +17,13 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {Maybe, Task} from 'true-myth';
 
 import {ensureProductionGitHubRelease} from './ensureProductionGitHubRelease.ts';
 import type {GitHubGeneratedReleaseNotes, GitHubReleaseClient, GitHubReleaseRecord} from './githubReleaseClient.ts';
+import {describe, expect, it} from 'vitest';
 
 type FakeGitHubReleaseClientOptions = {
   readonly existingRelease: Maybe<GitHubReleaseRecord>;
@@ -96,7 +97,7 @@ describe('ensureProductionGitHubRelease', () => {
       {githubReleaseClient: fakeGitHubReleaseClient.githubReleaseClient},
     ).toPromise();
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(actualResult.value).toEqual({
       action: 'created',
       state: 'draft',
@@ -130,7 +131,7 @@ describe('ensureProductionGitHubRelease', () => {
       {githubReleaseClient: fakeGitHubReleaseClient.githubReleaseClient},
     ).toPromise();
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(fakeGitHubReleaseClient.generateReleaseNotesOptions).toEqual([
       {
         productionTagName: 'v1.11.0',
@@ -151,7 +152,7 @@ describe('ensureProductionGitHubRelease', () => {
       {githubReleaseClient: fakeGitHubReleaseClient.githubReleaseClient},
     ).toPromise();
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(actualResult.value).toEqual({
       action: 'already_draft',
       state: 'draft',
@@ -175,7 +176,7 @@ describe('ensureProductionGitHubRelease', () => {
       {githubReleaseClient: fakeGitHubReleaseClient.githubReleaseClient},
     ).toPromise();
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(actualResult.value.action).toBe('already_published');
     expect(actualResult.value.state).toBe('published');
     expect(fakeGitHubReleaseClient.listTagNamesCallCount).toHaveLength(0);
@@ -194,7 +195,7 @@ describe('ensureProductionGitHubRelease', () => {
       {githubReleaseClient: fakeGitHubReleaseClient.githubReleaseClient},
     ).toPromise();
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(fakeGitHubReleaseClient.generateReleaseNotesOptions).toHaveLength(0);
     expect(fakeGitHubReleaseClient.createDraftReleaseOptions).toEqual([
       {
@@ -215,7 +216,7 @@ describe('ensureProductionGitHubRelease', () => {
       {githubReleaseClient: fakeGitHubReleaseClient.githubReleaseClient},
     ).toPromise();
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toBe('Invalid stable WebApp Production tag: v1.1.0-beta.1');
     expect(fakeGitHubReleaseClient.findReleaseTagNames).toHaveLength(0);
     expect(fakeGitHubReleaseClient.listTagNamesCallCount).toHaveLength(0);
@@ -234,7 +235,7 @@ describe('ensureProductionGitHubRelease', () => {
       {githubReleaseClient: fakeGitHubReleaseClient.githubReleaseClient},
     ).toPromise();
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(fakeGitHubReleaseClient.findReleaseTagNames).toHaveLength(0);
     expect(fakeGitHubReleaseClient.listTagNamesCallCount).toHaveLength(0);
   });

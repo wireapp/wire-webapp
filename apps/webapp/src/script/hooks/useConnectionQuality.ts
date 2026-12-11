@@ -22,7 +22,7 @@ import {useEffect, useState} from 'react';
 import {isNull} from '@sindresorhus/is';
 import {noop} from 'noop-esm';
 
-import {getConnectionQualityHander} from '../util/connectionQualityHandler';
+import {getConnectionQualityHander} from '../util/connectionQualityHandler/connectionQualityHandler';
 
 type ConnectionQualityState = {isSlow: boolean};
 

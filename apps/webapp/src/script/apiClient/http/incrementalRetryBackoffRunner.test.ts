@@ -17,6 +17,8 @@
  *
  */
 
+import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+
 import {Maybe} from 'true-myth';
 
 import {AbortableWait} from './abortableWait';
@@ -27,15 +29,15 @@ type RetryableError = {
   readonly statusCode: number;
 };
 
+type WaitForDurationFunction = (delayInMilliseconds: number, abortSignal: Maybe<AbortSignal>) => Promise<void>;
+
 type IncrementalRetryBackoffRunnerDependenciesForTest = {
   readonly abortableWait: AbortableWait;
-  readonly waitForDurationInMilliseconds: jest.Mock<Promise<void>, [number, Maybe<AbortSignal>]>;
+  readonly waitForDurationInMilliseconds: Mock<WaitForDurationFunction>;
 };
 
 function createIncrementalRetryBackoffRunnerDependenciesForTest(): IncrementalRetryBackoffRunnerDependenciesForTest {
-  const waitForDurationInMilliseconds = jest
-    .fn<Promise<void>, [number, Maybe<AbortSignal>]>()
-    .mockResolvedValue(undefined);
+  const waitForDurationInMilliseconds = vi.fn<WaitForDurationFunction>().mockResolvedValue(undefined);
 
   return {
     abortableWait: {
@@ -46,6 +48,10 @@ function createIncrementalRetryBackoffRunnerDependenciesForTest(): IncrementalRe
 }
 
 describe('IncrementalRetryBackoffRunner', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   it('returns immediately when the first request attempt succeeds', async () => {
     const {abortableWait, waitForDurationInMilliseconds} = createIncrementalRetryBackoffRunnerDependenciesForTest();
     const incrementalRetryBackoffPolicy = createIncrementalRetryBackoffPolicy();
@@ -57,7 +63,7 @@ describe('IncrementalRetryBackoffRunner', () => {
       incrementalRetryBackoffPolicy,
     });
     let incrementalRetryBackoffState = incrementalRetryBackoffPolicy.createInitialIncrementalRetryBackoffState();
-    const runRequestAttempt = jest.fn(async () => {
+    const runRequestAttempt = vi.fn(async () => {
       return 'response';
     });
 
@@ -97,8 +103,8 @@ describe('IncrementalRetryBackoffRunner', () => {
       incrementalRetryBackoffPolicy,
     });
     let incrementalRetryBackoffState = incrementalRetryBackoffPolicy.createInitialIncrementalRetryBackoffState();
-    const runRequestAttempt = jest
-      .fn<Promise<string>, []>()
+    const runRequestAttempt = vi
+      .fn<() => Promise<string>>()
       .mockRejectedValueOnce({statusCode: 500})
       .mockResolvedValueOnce('response');
 
@@ -138,8 +144,8 @@ describe('IncrementalRetryBackoffRunner', () => {
       incrementalRetryBackoffPolicy,
     });
     let incrementalRetryBackoffState = incrementalRetryBackoffPolicy.createInitialIncrementalRetryBackoffState();
-    const runRequestAttempt = jest
-      .fn<Promise<string>, []>()
+    const runRequestAttempt = vi
+      .fn<() => Promise<string>>()
       .mockRejectedValueOnce({statusCode: 500})
       .mockRejectedValueOnce({statusCode: 500})
       .mockResolvedValueOnce('response');
@@ -185,7 +191,7 @@ describe('IncrementalRetryBackoffRunner', () => {
     });
     let incrementalRetryBackoffState = incrementalRetryBackoffPolicy.createInitialIncrementalRetryBackoffState();
     const nonRetryableError = {statusCode};
-    const runRequestAttempt = jest.fn<Promise<string>, []>().mockRejectedValue(nonRetryableError);
+    const runRequestAttempt = vi.fn<() => Promise<string>>().mockRejectedValue(nonRetryableError);
 
     await expect(
       incrementalRetryBackoffRunner.runWithIncrementalRetryBackoff({
@@ -213,7 +219,7 @@ describe('IncrementalRetryBackoffRunner', () => {
   });
 
   it('retries immediately when the retry backoff is reset while waiting', async () => {
-    const waitForDurationInMilliseconds = jest.fn<Promise<void>, [number, Maybe<AbortSignal>]>();
+    const waitForDurationInMilliseconds = vi.fn<WaitForDurationFunction>();
     const incrementalRetryBackoffPolicy = createIncrementalRetryBackoffPolicy();
     const incrementalRetryBackoffRunner = createIncrementalRetryBackoffRunner({
       abortableWait: {
@@ -227,8 +233,8 @@ describe('IncrementalRetryBackoffRunner', () => {
     let incrementalRetryBackoffState = incrementalRetryBackoffPolicy.createInitialIncrementalRetryBackoffState();
     let retryBackoffResetCount = 0;
     const resetAbortController = new AbortController();
-    const runRequestAttempt = jest
-      .fn<Promise<string>, []>()
+    const runRequestAttempt = vi
+      .fn<() => Promise<string>>()
       .mockRejectedValueOnce({statusCode: 500})
       .mockResolvedValueOnce('response');
 
@@ -264,7 +270,7 @@ describe('IncrementalRetryBackoffRunner', () => {
   });
 
   it('rethrows the wait error when the request is aborted while waiting', async () => {
-    const waitForDurationInMilliseconds = jest.fn<Promise<void>, [number, Maybe<AbortSignal>]>();
+    const waitForDurationInMilliseconds = vi.fn<WaitForDurationFunction>();
     const incrementalRetryBackoffPolicy = createIncrementalRetryBackoffPolicy();
     const incrementalRetryBackoffRunner = createIncrementalRetryBackoffRunner({
       abortableWait: {
@@ -277,7 +283,7 @@ describe('IncrementalRetryBackoffRunner', () => {
     });
     let incrementalRetryBackoffState = incrementalRetryBackoffPolicy.createInitialIncrementalRetryBackoffState();
     const requestAbortController = new AbortController();
-    const runRequestAttempt = jest.fn<Promise<string>, []>().mockRejectedValueOnce({statusCode: 500});
+    const runRequestAttempt = vi.fn<() => Promise<string>>().mockRejectedValueOnce({statusCode: 500});
 
     waitForDurationInMilliseconds.mockImplementationOnce(async (_durationInMilliseconds, abortSignal) => {
       requestAbortController.abort();

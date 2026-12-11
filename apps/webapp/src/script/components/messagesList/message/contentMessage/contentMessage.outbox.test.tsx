@@ -17,6 +17,8 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
 import type {FunctionComponent, ReactNode} from 'react';
 
 import {act, fireEvent, render} from '@testing-library/react';
@@ -32,10 +34,10 @@ import {
 import {Conversation} from '../../../../repositories/entity/conversation';
 import {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
 import {Text} from '../../../../repositories/entity/message/text';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {THEME_ID} from '../../../../uiKit/identity/theme/theme';
 import {StyledApp} from '../../../../uiKit/layout/styledApp/styledApp';
-import type {Translate} from '../../../../util/localizerUtil';
+import type {Translate} from '../../../../util/localizerUtil/translationTypes';
 import {translateForTest} from '../../../../util/test/translateForTest';
 import {createUuid} from '../../../../util/uuid';
 import {useNoInternetState} from '../../../../viewModel/warningsContainer/noInternetState';
@@ -72,34 +74,34 @@ describe.each([THEME_ID.LIGHT, THEME_ID.DARK])('content message with the outbox 
     message = new ContentMessage(createUuid(), translateForTest);
     message.user(new User(createUuid(), '', translateForTest));
     const textAsset = new Text('', 'hello');
-    jest.spyOn(textAsset, 'render').mockReturnValue('<span>hello</span>');
+    vi.spyOn(textAsset, 'render').mockReturnValue('<span>hello</span>');
     message.assets.push(textAsset);
     message.timestamp(Date.now());
 
     params = {
       contextMenu: {entries: ko.observable([])},
       conversation: new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest),
-      findMessage: jest.fn(),
+      findMessage: vi.fn(),
       isFocused: true,
       isLastDeliveredMessage: false,
       hideHeader: false,
       message,
-      onClickAvatar: jest.fn(),
-      onClickButton: jest.fn(),
-      onClickCancelRequest: jest.fn(),
-      onClickImage: jest.fn(),
-      onClickInvitePeople: jest.fn(),
-      onClickMessage: jest.fn(),
-      onClickParticipants: jest.fn(),
-      onClickReaction: jest.fn(),
-      onClickReactionDetails: jest.fn(),
-      onClickDetails: jest.fn(),
-      onClickTimestamp: jest.fn(),
-      onRetry: jest.fn(),
+      onClickAvatar: vi.fn(),
+      onClickButton: vi.fn(),
+      onClickCancelRequest: vi.fn(),
+      onClickImage: vi.fn(),
+      onClickInvitePeople: vi.fn(),
+      onClickMessage: vi.fn(),
+      onClickParticipants: vi.fn(),
+      onClickReaction: vi.fn(),
+      onClickReactionDetails: vi.fn(),
+      onClickDetails: vi.fn(),
+      onClickTimestamp: vi.fn(),
+      onRetry: vi.fn(),
       selfId: {domain: '', id: createUuid()},
       isMsgElementsFocusable: true,
       isFileShareRestricted: false,
-      loadUsersByIdsFromDb: jest.fn().mockResolvedValue([]),
+      loadUsersByIdsFromDb: vi.fn().mockResolvedValue([]),
     };
     message.outboxState('pending');
   });
@@ -246,11 +248,11 @@ describe.each([THEME_ID.LIGHT, THEME_ID.DARK])('content message with the outbox 
     const DECEMBER = 11;
 
     beforeEach(() => {
-      jest.useFakeTimers({now: at(NOVEMBER, 17, 10, 30)});
+      vi.useFakeTimers({now: at(NOVEMBER, 17, 10, 30)});
     });
 
     afterEach(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     it('shows only the time when it was written the day it was sent', () => {
@@ -266,7 +268,7 @@ describe.each([THEME_ID.LIGHT, THEME_ID.DARK])('content message with the outbox 
     });
 
     it('shows a clock time even when the sent time is relative', () => {
-      jest.setSystemTime(at(NOVEMBER, 17, 10, 5));
+      vi.setSystemTime(at(NOVEMBER, 17, 10, 5));
       sentAndWritten(at(NOVEMBER, 17, 10, 0), at(NOVEMBER, 16, 9, 30));
 
       const {getByText} = renderWithTime();
@@ -276,7 +278,7 @@ describe.each([THEME_ID.LIGHT, THEME_ID.DARK])('content message with the outbox 
     });
 
     it('shows a clock time when the message was sent yesterday', () => {
-      jest.setSystemTime(at(NOVEMBER, 18, 12, 0));
+      vi.setSystemTime(at(NOVEMBER, 18, 12, 0));
       sentAndWritten(at(NOVEMBER, 17, 10, 0), at(NOVEMBER, 16, 9, 30));
 
       const {getByText} = renderWithTime();
@@ -286,7 +288,7 @@ describe.each([THEME_ID.LIGHT, THEME_ID.DARK])('content message with the outbox 
     });
 
     it('shows the year when it was written in another year than this one', () => {
-      jest.setSystemTime(at(0, 1, 0, 30, 2027));
+      vi.setSystemTime(at(0, 1, 0, 30, 2027));
       sentAndWritten(at(0, 1, 0, 10, 2027), at(DECEMBER, 31, 23, 30));
 
       expect(renderWithTime().getByText('outboxWrittenTimeAt Dec 31 2026, 11:30 PM')).toBeInTheDocument();

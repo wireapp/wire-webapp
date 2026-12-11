@@ -25,6 +25,7 @@ import {
 import {createUuid} from '../../../../../util/uuid';
 
 import {handleReactionEvent} from './reactionEventHandler';
+import {describe, expect, it} from 'vitest';
 
 describe('reactionEventHandler', () => {
   it('throws an error if the target message does not exist', async () => {

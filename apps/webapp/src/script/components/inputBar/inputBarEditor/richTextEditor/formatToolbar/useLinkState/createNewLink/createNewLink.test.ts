@@ -17,10 +17,11 @@
  */
 
 import {$createParagraphNode, $createTextNode, $getRoot, $getSelection, $isRangeSelection} from 'lexical';
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {createWireLexicalEditorTestHarness} from '../../../testSupport/createWireLexicalEditorTestHarness';
 import {createNewLink} from './createNewLink';
+import {describe, expect, it} from 'vitest';
 
 type CreateLinkTestCase = {
   readonly description: string;
@@ -73,7 +74,7 @@ function createLinkFromSelection(createLinkTestCase: CreateLinkTestCase): string
       selectedTextNode.select(0, createLinkTestCase.selectedText.length);
 
       const selection = $getSelection();
-      assert($isRangeSelection(selection));
+      nodeAssert($isRangeSelection(selection));
       createNewLink({
         selection,
         url: createLinkTestCase.linkUrl,

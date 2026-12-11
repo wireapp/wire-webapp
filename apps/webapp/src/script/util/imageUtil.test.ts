@@ -17,7 +17,10 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {Maybe} from 'true-myth';
+import {noop} from 'noop-esm';
 
 import {getBestPreviewSource, imageHasExifData, isPreviewableImage, stripImageExifData} from './imageUtil';
 
@@ -31,55 +34,118 @@ const jpegWithoutExif = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 
 
 const nonJpeg = new Blob([new Uint8Array([0x00, 0x00, 0x00, 0x00])], {type: 'application/octet-stream'});
 
-URL.createObjectURL = jest.fn(() => {
-  return 'mocked-url';
-});
-URL.revokeObjectURL = jest.fn();
+const originalCreateObjectURLDescriptor = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+const originalRevokeObjectURLDescriptor = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL');
+const originalImageDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'Image');
+const originalCreateElementDescriptor = Object.getOwnPropertyDescriptor(document, 'createElement');
 
 describe('imageUtil', () => {
   let mockCanvas: HTMLCanvasElement;
   let mockContext: CanvasRenderingContext2D;
+  let shouldFailImageLoad: boolean;
+
+  function imageForTest(): HTMLImageElement {
+    let image: HTMLImageElement;
+    image = {
+      width: 100,
+      height: 100,
+      onload: null,
+      onerror: null,
+      set src(value: string) {
+        if (value !== 'mocked-url') {
+          return;
+        }
+
+        queueMicrotask(() => {
+          dispatchImageLoad(image);
+        });
+      },
+    } as unknown as HTMLImageElement;
+
+    return image;
+  }
+
+  function dispatchImageLoad(image: HTMLImageElement): void {
+    if (shouldFailImageLoad) {
+      image.onerror?.call(image, new ErrorEvent('error'));
+
+      return;
+    }
+
+    image.onload?.call(image, new Event('load'));
+  }
 
   beforeEach(() => {
-    global.Image = jest.fn(() => {
-      return {
-        onload: jest.fn(),
-        onerror: jest.fn(),
-        set src(value: string) {
-          if (value === 'mocked-url') {
-            setTimeout(() => {
-              return this.onload(new Event('load'));
-            }, 10);
-          }
-        },
-      };
-    }) as jest.Mock;
+    shouldFailImageLoad = false;
+    Object.defineProperty(URL, 'createObjectURL', {
+      ...(originalCreateObjectURLDescriptor ?? {configurable: true, writable: true}),
+      value: vi.fn(() => {
+        return 'mocked-url';
+      }),
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      ...(originalRevokeObjectURLDescriptor ?? {configurable: true, writable: true}),
+      value: vi.fn(noop),
+    });
+    Object.defineProperty(globalThis, 'Image', {
+      configurable: true,
+      writable: true,
+      value: imageForTest,
+    });
 
     mockContext = {
-      drawImage: jest.fn(),
+      drawImage: vi.fn(),
     } as unknown as CanvasRenderingContext2D;
 
     mockCanvas = {
       width: 0,
       height: 0,
-      getContext: jest.fn(() => {
+      getContext: vi.fn(() => {
         return mockContext;
       }),
-      toBlob: jest.fn((callback: (blob: Blob | null) => void) => {
+      toBlob: vi.fn((callback: (blob: Blob | null) => void) => {
         callback(new Blob(['mocked-data'], {type: 'image/png'}));
       }),
     } as unknown as HTMLCanvasElement;
 
-    jest.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
-      if (tagName === 'canvas') {
-        return mockCanvas;
-      }
-      return null as unknown as HTMLElement;
+    Object.defineProperty(document, 'createElement', {
+      ...(originalCreateElementDescriptor ?? {configurable: true, writable: true}),
+      value: vi.fn((tagName: string) => {
+        if (tagName === 'canvas') {
+          return mockCanvas;
+        }
+
+        return null as unknown as HTMLElement;
+      }),
     });
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.restoreAllMocks();
+
+    if (originalCreateObjectURLDescriptor === undefined) {
+      Reflect.deleteProperty(URL, 'createObjectURL');
+    } else {
+      Object.defineProperty(URL, 'createObjectURL', originalCreateObjectURLDescriptor);
+    }
+
+    if (originalRevokeObjectURLDescriptor === undefined) {
+      Reflect.deleteProperty(URL, 'revokeObjectURL');
+    } else {
+      Object.defineProperty(URL, 'revokeObjectURL', originalRevokeObjectURLDescriptor);
+    }
+
+    if (originalCreateElementDescriptor === undefined) {
+      Reflect.deleteProperty(document, 'createElement');
+    } else {
+      Object.defineProperty(document, 'createElement', originalCreateElementDescriptor);
+    }
+
+    if (originalImageDescriptor === undefined) {
+      Reflect.deleteProperty(globalThis, 'Image');
+    } else {
+      Object.defineProperty(globalThis, 'Image', originalImageDescriptor);
+    }
   });
 
   describe('imageHasExifData', () => {
@@ -111,19 +177,7 @@ describe('imageUtil', () => {
     });
 
     it('throws an error if the image fails to load', async () => {
-      global.Image = jest.fn(() => {
-        return {
-          onload: jest.fn(),
-          onerror: jest.fn(),
-          set src(value: string) {
-            if (value === 'mocked-url') {
-              setTimeout(() => {
-                return this.onerror?.(new ErrorEvent('error'));
-              }, 10);
-            }
-          },
-        };
-      }) as jest.Mock;
+      shouldFailImageLoad = true;
 
       const inputBlob = new Blob(['dummy-image'], {type: 'image/png'});
 

@@ -17,12 +17,11 @@
  *
  */
 
-import {isArray, isObject, isString} from '@sindresorhus/is';
+import {isArray, isError, isObject, isString} from '@sindresorhus/is';
 
 import {spawn} from 'node:child_process';
-import {existsSync} from 'node:fs';
 import {mkdir, writeFile} from 'node:fs/promises';
-import {basename, join, relative, sep} from 'node:path';
+import {join} from 'node:path';
 import process from 'node:process';
 
 const defaultReportsDirectory = 'target/unit-test-reports';
@@ -30,13 +29,10 @@ const defaultCombinedReportFile = 'target/unit-tests.log';
 const manifestJsonIndentationSpaces = 2;
 
 export type TestableProject = {
-  readonly jestConfigFile: string;
   readonly name: string;
-  readonly root: string;
-  readonly type: 'app' | 'tool';
 };
 
-export type JestTestCommand = {
+export type VitestCommand = {
   readonly command: string;
   readonly commandArguments: readonly string[];
 };
@@ -51,7 +47,7 @@ export type ReportSettings = {
 };
 
 export type ProjectTestResult = {
-  readonly command: JestTestCommand;
+  readonly command: VitestCommand;
   readonly exitCode: number;
   readonly output: string;
   readonly project: TestableProject;
@@ -76,6 +72,7 @@ export type UnitTestReportManifest = {
 type CommandExecutionResult = {
   readonly exitCode: number;
   readonly output: string;
+  readonly standardOutput: string;
 };
 
 type RunCommand = (
@@ -92,116 +89,63 @@ export function createReportFileName(projectName: string, commitSha: string): st
   return `unit-tests-${sanitizeProjectNameForFileName(projectName)}-${commitSha}.log`;
 }
 
-export function createJestConfigCommand(): JestTestCommand {
+export function createVitestProjectListCommand(): VitestCommand {
   return {
     command: 'npx',
-    commandArguments: ['jest', '--config', './jest.config.js', '--showConfig'],
+    commandArguments: ['vitest', 'list', '--config', './vitest.config.mts', '--filesOnly', '--json'],
   };
 }
 
-type FindJestConfigFileOptions = {
-  readonly projectRoot: string;
-  readonly workspaceRoot: string;
-  readonly projectSourceDirectories: readonly string[];
-};
+export function findTestableProjects(vitestListOutput: string): readonly TestableProject[] {
+  let parsedVitestList: unknown;
 
-function findJestConfigFile(options: FindJestConfigFileOptions): string {
-  const {projectRoot, workspaceRoot, projectSourceDirectories} = options;
-  const projectDirectory = join(workspaceRoot, projectRoot);
-  const dedicatedConfigFiles = projectSourceDirectories
-    .filter((sourceDirectory): boolean => {
-      return sourceDirectory !== projectDirectory;
+  try {
+    parsedVitestList = JSON.parse(vitestListOutput);
+  } catch {
+    throw new Error('Vitest did not return valid project list JSON');
+  }
+
+  if (!isArray(parsedVitestList)) {
+    throw new Error('Vitest project list output is invalid');
+  }
+
+  const projectNames = parsedVitestList.map((projectFile): string => {
+    if (!isObject(projectFile)) {
+      throw new Error('Vitest project list entry is invalid');
+    }
+
+    const projectName = (projectFile as Record<string, unknown>)['projectName'];
+    if (!isString(projectName) || projectName.length === 0) {
+      throw new Error('Vitest project list entry is missing its project name');
+    }
+
+    return projectName;
+  });
+
+  return Array.from(new Set(projectNames))
+    .toSorted((leftProjectName, rightProjectName): number => {
+      return leftProjectName.localeCompare(rightProjectName);
     })
-    .map((sourceDirectory): string => {
-      return join(projectDirectory, 'test', basename(sourceDirectory), 'jest.config.js');
+    .map((projectName): TestableProject => {
+      return {name: projectName};
     });
-  const candidateConfigFiles =
-    projectRoot === '.'
-      ? [join(workspaceRoot, 'tools/jest.config.js')]
-      : [...dedicatedConfigFiles, join(projectDirectory, 'jest.config.js'), join(projectDirectory, 'jest.config.ts')];
-
-  for (const candidateConfigFile of candidateConfigFiles) {
-    if (existsSync(candidateConfigFile)) {
-      return relative(workspaceRoot, candidateConfigFile);
-    }
-  }
-
-  throw new Error(`Jest configuration not found for project root: ${projectRoot}`);
 }
 
-export function findTestableProjects(jestConfigOutput: string, workspaceRoot: string): readonly TestableProject[] {
-  const jsonStartIndex = jestConfigOutput.indexOf('{');
-
-  if (jsonStartIndex === -1) {
-    throw new Error('Jest did not return project configuration JSON');
-  }
-
-  const parsedJestConfiguration: unknown = JSON.parse(jestConfigOutput.slice(jsonStartIndex));
-
-  if (!isObject(parsedJestConfiguration)) {
-    throw new Error('Jest project configuration output is invalid');
-  }
-
-  const jestConfigurationRecord = parsedJestConfiguration as Record<string, unknown>;
-  const projectConfigurations = jestConfigurationRecord['configs'];
-
-  if (!isArray(projectConfigurations)) {
-    throw new Error('Jest project configuration output is invalid');
-  }
-
-  const testableProjects = projectConfigurations.map((projectConfiguration): TestableProject => {
-    if (!isObject(projectConfiguration)) {
-      throw new Error('Jest project configuration is invalid');
-    }
-
-    const projectConfigurationRecord = projectConfiguration as Record<string, unknown>;
-    const rootDirectory = projectConfigurationRecord['rootDir'];
-
-    if (!isString(rootDirectory)) {
-      throw new Error('Jest project configuration is missing its root directory');
-    }
-
-    const projectRoot = relative(workspaceRoot, rootDirectory).split(sep).join('/') || '.';
-    const projectRoots = projectConfigurationRecord['roots'];
-    const projectSourceDirectories = isArray(projectRoots) ? projectRoots.filter(isString) : [];
-    const displayName = projectConfigurationRecord['displayName'];
-    const displayNameRecord = isObject(displayName) ? (displayName as Record<string, unknown>) : undefined;
-    const projectDisplayName = displayNameRecord?.['name'];
-    const projectName = isString(projectDisplayName) ? projectDisplayName : basename(projectRoot);
-    let projectType: TestableProject['type'];
-
-    if (projectRoot.startsWith('apps/')) {
-      projectType = 'app';
-    } else {
-      projectType = 'tool';
-    }
-
-    return {
-      jestConfigFile: findJestConfigFile({projectRoot, workspaceRoot, projectSourceDirectories}),
-      name: projectName,
-      root: projectRoot,
-      type: projectType,
-    };
-  });
-
-  return testableProjects.toSorted((leftProject, rightProject): number => {
-    return leftProject.name.localeCompare(rightProject.name);
-  });
-}
-
-export async function discoverTestableProjects(): Promise<readonly TestableProject[]> {
-  const jestConfigCommand = createJestConfigCommand();
-  const commandResult = await runCommandAndCaptureOutput(
-    jestConfigCommand.command,
-    jestConfigCommand.commandArguments,
+export async function discoverTestableProjects(
+  runCommand: RunCommand = runCommandAndCaptureOutput,
+): Promise<readonly TestableProject[]> {
+  const vitestProjectListCommand = createVitestProjectListCommand();
+  const commandResult = await runCommand(
+    vitestProjectListCommand.command,
+    vitestProjectListCommand.commandArguments,
     process.cwd(),
   );
 
   if (commandResult.exitCode !== 0) {
-    throw new Error('Failed to discover Jest projects');
+    throw new Error('Failed to discover Vitest projects');
   }
 
-  return findTestableProjects(commandResult.output, process.cwd());
+  return findTestableProjects(commandResult.standardOutput);
 }
 
 function readRequiredEnvironmentValue(name: string): string {
@@ -225,8 +169,8 @@ function readReportSettings(): ReportSettings {
   };
 }
 
-export function createCommandText(jestTestCommand: JestTestCommand): string {
-  return [jestTestCommand.command, ...jestTestCommand.commandArguments].join(' ');
+export function createCommandText(vitestCommand: VitestCommand): string {
+  return [vitestCommand.command, ...vitestCommand.commandArguments].join(' ');
 }
 
 export function createProjectReport(projectTestResult: ProjectTestResult, reportSettings: ReportSettings): string {
@@ -235,8 +179,6 @@ export function createProjectReport(projectTestResult: ProjectTestResult, report
   return [
     '===== REPORT METADATA =====',
     `PROJECT = ${projectTestResult.project.name}`,
-    `PROJECT ROOT = ${projectTestResult.project.root}`,
-    `PROJECT TYPE = ${projectTestResult.project.type ?? 'unknown'}`,
     `BRANCH = ${reportSettings.branchName}`,
     `COMMIT SHA = ${reportSettings.commitSha}`,
     `TEST RUN DATE = ${reportSettings.runDate}`,
@@ -295,20 +237,10 @@ function sortProjectTestResults(projectTestResults: readonly ProjectTestResult[]
   });
 }
 
-export function createJestTestCommand(testableProject: TestableProject): JestTestCommand {
-  const coverageArguments = testableProject.type === 'tool' ? [] : ['--coverage'];
-
+export function createVitestTestCommand(testableProject: TestableProject): VitestCommand {
   return {
     command: 'npx',
-    commandArguments: [
-      'jest',
-      '--config',
-      testableProject.jestConfigFile,
-      '--ci',
-      '--verbose',
-      '--maxWorkers=2',
-      ...coverageArguments,
-    ],
+    commandArguments: ['just', 'test', '--project', testableProject.name, '--reporter=verbose'],
   };
 }
 
@@ -320,16 +252,16 @@ export async function runProjectTestReports(
   const projectTestResults: ProjectTestResult[] = [];
 
   for (const testableProject of testableProjects) {
-    const jestTestCommand = createJestTestCommand(testableProject);
-    console.info(`\n==> ${createCommandText(jestTestCommand)}`);
+    const vitestTestCommand = createVitestTestCommand(testableProject);
+    console.info(`\n==> ${createCommandText(vitestTestCommand)}`);
     const commandExecutionResult = await runCommand(
-      jestTestCommand.command,
-      jestTestCommand.commandArguments,
+      vitestTestCommand.command,
+      vitestTestCommand.commandArguments,
       reportSettings.workspaceRoot,
     );
 
     projectTestResults.push({
-      command: jestTestCommand,
+      command: vitestTestCommand,
       exitCode: commandExecutionResult.exitCode,
       output: commandExecutionResult.output,
       project: testableProject,
@@ -370,6 +302,7 @@ function runCommandAndCaptureOutput(
   return new Promise((resolveCommand): void => {
     let commandHasFailedToStart = false;
     let commandOutput = '';
+    let commandStandardOutput = '';
     const childProcess = spawn(command, commandArguments, {
       cwd: workspaceRoot,
       env: process.env,
@@ -378,7 +311,9 @@ function runCommandAndCaptureOutput(
 
     childProcess.stdout.on('data', (outputChunk: Buffer): void => {
       process.stdout.write(outputChunk);
-      commandOutput += outputChunk.toString();
+      const standardOutputChunk = outputChunk.toString();
+      commandStandardOutput += standardOutputChunk;
+      commandOutput += standardOutputChunk;
     });
 
     childProcess.stderr.on('data', (outputChunk: Buffer): void => {
@@ -391,24 +326,28 @@ function runCommandAndCaptureOutput(
       const errorMessage = `Failed to start command: ${error.message}\n`;
       process.stderr.write(errorMessage);
       commandOutput += errorMessage;
-      resolveCommand({exitCode: 1, output: commandOutput});
+      resolveCommand({exitCode: 1, output: commandOutput, standardOutput: commandStandardOutput});
     });
 
     childProcess.on('close', (exitCode: number | null): void => {
       if (!commandHasFailedToStart) {
-        resolveCommand({exitCode: exitCode ?? 1, output: commandOutput});
+        resolveCommand({
+          exitCode: exitCode ?? 1,
+          output: commandOutput,
+          standardOutput: commandStandardOutput,
+        });
       }
     });
   });
 }
 
-async function main(): Promise<void> {
+export async function generateUnitTestReports(): Promise<void> {
   try {
     const reportSettings = readReportSettings();
     const testableProjects = await discoverTestableProjects();
 
     if (testableProjects.length === 0) {
-      throw new Error('No Jest projects found');
+      throw new Error('No Vitest projects found');
     }
 
     if (process.argv.includes('--list-projects')) {
@@ -438,11 +377,7 @@ async function main(): Promise<void> {
       process.exitCode = 1;
     }
   } catch (error: unknown) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(isError(error) ? error.message : String(error));
     process.exitCode = 1;
   }
-}
-
-if (require.main === module) {
-  void main();
 }

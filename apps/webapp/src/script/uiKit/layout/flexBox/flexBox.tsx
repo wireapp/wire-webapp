@@ -22,7 +22,7 @@ import * as React from 'react';
 import {CSSObject} from '@emotion/react';
 import type {Property} from 'csstype';
 
-import {filterProps} from '../../utils';
+import {filterProps} from '../../utils/util';
 
 export interface FlexBoxProps<T = HTMLDivElement> extends React.PropsWithRef<React.HTMLProps<T>> {
   align?: string;

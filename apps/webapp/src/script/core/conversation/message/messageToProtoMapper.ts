@@ -21,7 +21,9 @@ import {isNullOrUndefined} from '@sindresorhus/is';
 
 import {Article, Asset, LinkPreview, Mention, Quote, Text, Tweet} from '@wireapp/protocol-messaging';
 
-import {EditedTextContent, LinkPreviewUploadedContent, TextContent} from '../content';
+import type {EditedTextContent} from '../content/editedTextContent';
+import type {LinkPreviewUploadedContent} from '../content/linkPreviewContent';
+import type {TextContent} from '../content/textContent';
 import {GenericMessageType} from '../genericMessageType';
 
 export class MessageToProtoMapper {

@@ -27,7 +27,7 @@ import {
   validateSharedDriveUploadFiles,
 } from './sharedDriveUploadValidation';
 
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 
 export type SharedDriveDropRejectionReason = SharedDriveUploadRejectionReason | 'readFailed';
 export type SharedDriveDropRejection =

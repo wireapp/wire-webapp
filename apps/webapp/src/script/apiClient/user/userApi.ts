@@ -19,34 +19,37 @@
 
 import Axios, {AxiosRequestConfig} from 'axios';
 
+import type {Activate} from './activate';
+import type {ActivationResponse} from './activationResponse';
+import type {CheckHandles} from './checkHandles';
+import type {CompletePasswordReset} from './completePasswordReset';
+import type {HandleInfo} from './handleInfo';
+import type {LimitedQualifiedUserIdList} from './limitedQualifiedUserIdList';
+import type {NewPasswordReset} from './newPasswordReset';
+import type {QualifiedHandle} from './qualifiedHandle';
+import type {QualifiedId} from './qualifiedId';
 import {RichInfo} from './richInfo';
 import {RTCConfiguration} from './rtcConfiguration';
+import type {SearchResult} from './searchResult';
+import type {SendActivationCode} from './sendActivationCode';
+import type {User} from './user';
 import {RequestCancellationError} from './userError';
 import {QualifiedUserPreKeyBundleMap} from './userPreKeyBundleMap';
+import type {VerifyDelete} from './verifyDelete';
 
-import {ArrayUtil} from '../../commons/util';
+import {chunk, flatten, removeDuplicates} from '../../commons/util/arrayUtil';
 import {BackendFeatures} from '../apiClient';
-import {ClientPreKey, PreKeyBundle} from '../auth/';
+import type {ClientPreKey} from '../auth/clientPreKey';
+import type {PreKeyBundle} from '../auth/preKeyBundle';
 import {VerificationActionType} from '../auth/verificationActionType';
-import {PublicClient, QualifiedPublicClients} from '../client/';
-import {QualifiedUserClients} from '../conversation/';
-import {BackendError, BackendErrorLabel, HttpClient, RequestCancelable, SyntheticErrorLabel} from '../http/';
-import {CONVERSATION_PROTOCOL} from '../team';
-import {
-  Activate,
-  ActivationResponse,
-  CheckHandles,
-  CompletePasswordReset,
-  HandleInfo,
-  LimitedQualifiedUserIdList,
-  NewPasswordReset,
-  QualifiedHandle,
-  QualifiedId,
-  SearchResult,
-  SendActivationCode,
-  User,
-  VerifyDelete,
-} from '../user/';
+import type {PublicClient} from '../client/publicClient';
+import type {QualifiedPublicClients} from '../client/qualifiedPublicClients';
+import type {QualifiedUserClients} from '../conversation/qualifiedUserClients';
+import {BackendError} from '../http/backendError';
+import {BackendErrorLabel, SyntheticErrorLabel} from '../http/backendErrorLabel';
+import {HttpClient} from '../http/httpClient';
+import type {RequestCancelable} from '../http/requestCancelable';
+import {CONVERSATION_PROTOCOL} from '../team/feature/featureList.types';
 
 const defaultUsersChunkSize = 50;
 const defaultUsersPrekeyBundleChunkSize = 128;
@@ -393,25 +396,25 @@ export class UserAPI {
     };
 
     if ('handles' in parameters && Boolean(parameters.handles.length)) {
-      const uniqueHandles = ArrayUtil.removeDuplicates(parameters.handles);
-      const handleChunks = ArrayUtil.chunk(uniqueHandles, limit);
+      const uniqueHandles = removeDuplicates(parameters.handles);
+      const handleChunks = chunk(uniqueHandles, limit);
       const resolvedTasks = await Promise.all(
         handleChunks.map(handleChunk => {
           return fetchUsers({handles: handleChunk});
         }),
       );
-      return ArrayUtil.flatten(resolvedTasks);
+      return flatten(resolvedTasks);
     }
 
     if ('ids' in parameters && Boolean(parameters.ids.length)) {
-      const uniqueIds = ArrayUtil.removeDuplicates(parameters.ids);
-      const idChunks = ArrayUtil.chunk(uniqueIds, limit);
+      const uniqueIds = removeDuplicates(parameters.ids);
+      const idChunks = chunk(uniqueIds, limit);
       const resolvedTasks = await Promise.all(
         idChunks.map(idChunk => {
           return fetchUsers({ids: idChunk});
         }),
       );
-      return ArrayUtil.flatten(resolvedTasks);
+      return flatten(resolvedTasks);
     }
 
     return [];
@@ -669,7 +672,7 @@ export class UserAPI {
       [] as {userId: QualifiedId; clients: string[]}[],
     );
 
-    const chunksPromises = ArrayUtil.chunk(flattenUsers, limit)
+    const chunksPromises = chunk(flattenUsers, limit)
       .map(chunk => {
         return chunk.reduce<QualifiedUserClients>((chunkedMap, {userId, clients}) => {
           return {

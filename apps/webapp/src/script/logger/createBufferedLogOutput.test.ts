@@ -17,6 +17,7 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 
 import {createBufferedLogOutput} from './createBufferedLogOutput';
@@ -60,7 +61,7 @@ describe('buffered log output', () => {
 
   it('batches ordered, unchanged sanitized records and flushes on the clock', async () => {
     const clock = createTestClock();
-    const append = jest.fn<Promise<void>, [readonly string[]]>();
+    const append = vi.fn<(...mockArguments: [readonly string[]]) => Promise<void>>();
     const output = createBufferedLogOutput({
       clock,
       append,
@@ -82,7 +83,7 @@ describe('buffered log output', () => {
   });
 
   it('flushes explicitly and limits each batch to whole records that fit a file', async () => {
-    const append = jest.fn<Promise<void>, [readonly string[]]>();
+    const append = vi.fn<(...mockArguments: [readonly string[]]) => Promise<void>>();
     const output = createBufferedLogOutput({
       clock: createTestClock(),
       append,
@@ -99,7 +100,7 @@ describe('buffered log output', () => {
   });
 
   it('drops oldest queued records on overflow, counting UTF-8 bytes including newlines', async () => {
-    const append = jest.fn<Promise<void>, [readonly string[]]>();
+    const append = vi.fn<(...mockArguments: [readonly string[]]) => Promise<void>>();
     const output = createBufferedLogOutput({
       clock: createTestClock(),
       append,
@@ -145,7 +146,7 @@ describe('buffered log output', () => {
   });
 
   it('drops oversized and multi-line entries without truncating or splitting a record', async () => {
-    const append = jest.fn<Promise<void>, [readonly string[]]>();
+    const append = vi.fn<(...mockArguments: [readonly string[]]) => Promise<void>>();
     const output = createBufferedLogOutput({
       clock: createTestClock(),
       append,
@@ -197,7 +198,7 @@ describe('buffered log output', () => {
 
   it('initializes without logs, disposes with a final flush and cancels its timer', async () => {
     const clock = createTestClock();
-    const append = jest.fn<Promise<void>, [readonly string[]]>();
+    const append = vi.fn<(...mockArguments: [readonly string[]]) => Promise<void>>();
     const output = createBufferedLogOutput({
       clock,
       append,

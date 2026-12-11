@@ -17,6 +17,8 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {act, fireEvent, render} from '@testing-library/react';
 
 import {pendingOfflineMessagesFeatureToggleName} from '../../../../featureToggles/startupFeatureToggleNames';
@@ -24,7 +26,7 @@ import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../page/testSupport/rootContextTestSupport';
-import {setStrings, translate} from '../../../../util/localizerUtil';
+import {setStrings, translate} from '../../../../util/localizerUtil/translate';
 import {useWarningsState} from '../../../../viewModel/warningsContainer/warningsState';
 import {TYPE} from '../../../../viewModel/warningsContainer/warningsTypes';
 import en from '../../../../../i18n/en-US.json';
@@ -55,7 +57,7 @@ describe('GiphyButton', () => {
   });
 
   it('opens the picker online', () => {
-    const onGifClick = jest.fn();
+    const onGifClick = vi.fn();
     const {getByRole} = render(<GiphyButton onGifClick={onGifClick} />, {wrapper: createWrapper(true)});
 
     fireEvent.click(getByRole('button', {name: 'Gif'}));
@@ -67,7 +69,7 @@ describe('GiphyButton', () => {
     act(() => {
       useWarningsState.setState({warnings: [TYPE.NO_INTERNET]});
     });
-    const onGifClick = jest.fn();
+    const onGifClick = vi.fn();
     const {getByRole} = render(<GiphyButton onGifClick={onGifClick} />, {wrapper: createWrapper(true)});
 
     const button = getByRole('button', {name: 'Gif, not available offline'});
@@ -85,7 +87,7 @@ describe('GiphyButton', () => {
     act(() => {
       useWarningsState.setState({warnings: [TYPE.NO_INTERNET]});
     });
-    const onGifClick = jest.fn();
+    const onGifClick = vi.fn();
     const {getByRole} = render(<GiphyButton onGifClick={onGifClick} />, {wrapper: createWrapper(false)});
 
     const button = getByRole('button', {name: 'Gif'});

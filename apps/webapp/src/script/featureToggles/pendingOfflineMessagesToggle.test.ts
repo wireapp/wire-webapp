@@ -17,6 +17,8 @@
  *
  */
 
+import {describe, expect, it} from 'vitest';
+
 import {isPendingOfflineMessagesEnabled, type StartupFeatureToggleOverride} from './pendingOfflineMessagesToggle';
 import {createStartupFeatureTogglesFromLocationSearch} from './startupFeatureToggles';
 

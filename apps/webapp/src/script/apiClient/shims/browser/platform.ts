@@ -17,14 +17,14 @@
  *
  */
 
-import {base64MD5FromBuffer, bufferToString, concatToBuffer} from './buffer';
+import {bufferToString, concatToBuffer} from './buffer';
 import {retrieveCookie, sendRequestWithCookie} from './cookie';
 import {WebSocketBrowser} from './websocket';
 
 import type {ApiClientPlatform} from '../../platform';
 
 export const browserPlatform: ApiClientPlatform = {
-  buffer: {base64MD5FromBuffer, bufferToString, concatToBuffer},
+  buffer: {bufferToString, concatToBuffer},
   cookie: {retrieveCookie, sendRequestWithCookie},
   websocket: {WebSocket: WebSocketBrowser, bufferToString},
 };

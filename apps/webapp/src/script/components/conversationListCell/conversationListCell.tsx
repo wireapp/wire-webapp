@@ -30,9 +30,10 @@ import React, {
 import {CSSObject} from '@emotion/react';
 import {isNullOrUndefined, isNumber, isUndefined} from '@sindresorhus/is';
 import cx from 'classnames';
+import {noop} from 'noop-esm';
 
-import {CellDescription} from './components/cellDescription';
-import {StatusIcon} from './components/statusIcon';
+import {CellDescription} from './components/cellDescription/cellDescription';
+import {StatusIcon} from './components/statusIcon/statusIcon';
 
 import {CONVERSATION_ACCESS} from '../../apiClient/conversation/conversation';
 import {useConversationCall} from '../../hooks/useConversationCall';
@@ -45,10 +46,12 @@ import {TabIndex} from '../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {isKey, isOneOfKeys, KEY} from '../../util/keyboardUtil';
 import {useChannelsFeatureFlag} from '../../util/useChannelsFeatureFlag';
-import {noop, setContextMenuPosition} from '../../util/util';
-import {Avatar, AVATAR_SIZE, GroupAvatar, ChannelAvatar} from '../avatar';
-import {UserBlockedBadge} from '../badge';
-import {UserInfo} from '../userInfo';
+import {setContextMenuPosition} from '../../util/util';
+import {Avatar, AVATAR_SIZE} from '../avatar/avatar';
+import {ChannelAvatar} from '../avatar/channelAvatar';
+import {GroupAvatar} from '../avatar/groupAvatar';
+import {UserBlockedBadge} from '../badge/components/userBlockedBadge/userBlockedBadge';
+import {UserInfo} from '../userInfo/userInfo';
 
 interface ConversationListCellProps {
   conversation: Conversation;
@@ -84,7 +87,7 @@ export const ConversationListCell: FunctionComponent<ConversationListCellProps> 
   resetConversationFocus,
   registerConversationElement,
 }: ConversationListCellProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {
     isGroup,
     is1to1,
@@ -290,7 +293,9 @@ export const ConversationListCell: FunctionComponent<ConversationListCellProps> 
 
           {isGroup && <GroupAvatar conversationID={conversation.id} className="conversation-list-cell-avatar-arrow" />}
 
-          {!isGroupOrChannel && users.length > 0 && <Avatar participant={users[0]} avatarSize={AVATAR_SIZE.SMALL} />}
+          {!isGroupOrChannel && users.length > 0 && (
+            <Avatar participant={users[0]} avatarSize={AVATAR_SIZE.SMALL} fireAndForgetInvoker={fireAndForgetInvoker} />
+          )}
         </div>
 
         <div className="conversation-list-cell-center">

@@ -19,12 +19,15 @@
 
 import {FC, ReactNode, useEffect, useRef, useState} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+
 import {styles} from './appLoader.styles';
 
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {LoadingBar} from '../loadingBar/loadingBar';
 
 interface AppLoaderProps {
+  fireAndForgetInvoker: FireAndForgetInvoker;
   init: (onProgress: (message?: string) => void) => Promise<User | undefined>;
   children: (selfUser: User) => ReactNode;
 }
@@ -37,7 +40,7 @@ const defaultLoadingState: LoadingProgress = {
   message: '',
 };
 
-export const AppLoader: FC<AppLoaderProps> = ({init, children}) => {
+export const AppLoader: FC<AppLoaderProps> = ({fireAndForgetInvoker, init, children}) => {
   const [loadingState, setLoadingState] = useState<LoadingProgress>(defaultLoadingState);
   const [selfUser, setSelfUser] = useState<User>();
   const isFirstRender = useRef(true);
@@ -48,14 +51,16 @@ export const AppLoader: FC<AppLoaderProps> = ({init, children}) => {
     }
     isFirstRender.current = false;
 
-    init(message => {
-      setLoadingState(previousState => {
-        return {message: message ?? previousState?.message ?? ''};
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await init(message => {
+        setLoadingState(previousState => {
+          return {message: message ?? previousState?.message ?? ''};
+        });
+      }).then(user => {
+        return setSelfUser(user);
       });
-    }).then(user => {
-      return setSelfUser(user);
     });
-  }, []);
+  }, [fireAndForgetInvoker, init]);
 
   if (selfUser !== undefined) {
     return children(selfUser);

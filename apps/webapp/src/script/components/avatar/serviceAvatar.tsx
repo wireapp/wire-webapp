@@ -19,8 +19,10 @@
 
 import React from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import ko from 'knockout';
 
+import {AVATAR_SIZE} from './avatar';
 import {AvatarBackground} from './avatarBackground';
 import {AvatarBorder} from './avatarBorder';
 import {AvatarImage} from './avatarImage';
@@ -30,15 +32,20 @@ import {ServiceEntity} from '../../repositories/integration/serviceEntity';
 import {CSS_FILL_PARENT} from '../../util/cssMixin';
 import * as Icon from '../icon';
 
-import {AVATAR_SIZE} from '.';
-
 interface ServiceAvatarProps extends React.HTMLProps<HTMLDivElement> {
   avatarSize: AVATAR_SIZE;
+  fireAndForgetInvoker: FireAndForgetInvoker;
   onClick?: (event: React.MouseEvent<HTMLDivElement, MouseEvent>) => void;
   participant: ServiceEntity;
 }
 
-const ServiceAvatar: React.FunctionComponent<ServiceAvatarProps> = ({participant, avatarSize, onClick, ...props}) => {
+const ServiceAvatar: React.FunctionComponent<ServiceAvatarProps> = ({
+  participant,
+  avatarSize,
+  fireAndForgetInvoker,
+  onClick,
+  ...props
+}) => {
   return (
     <AvatarWrapper
       color="#fff"
@@ -72,6 +79,7 @@ const ServiceAvatar: React.FunctionComponent<ServiceAvatarProps> = ({participant
       <AvatarImage
         avatarSize={avatarSize}
         avatarAlt={ko.unwrap(participant.name)}
+        fireAndForgetInvoker={fireAndForgetInvoker}
         borderRadius="20%"
         mediumPicture={participant.mediumPictureResource()}
         previewPicture={participant.previewPictureResource()}

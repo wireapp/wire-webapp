@@ -19,9 +19,10 @@
 
 import type {FunctionComponent} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isOddInteger} from '@sindresorhus/is';
 
-import {Avatar, AVATAR_SIZE} from '../../../../../components/avatar';
+import {Avatar, AVATAR_SIZE} from '../../../../../components/avatar/avatar';
 import type {ContentMessage} from '../../../../../repositories/entity/message/contentMessage';
 import type {Text} from '../../../../../repositories/entity/message/text';
 import {TabIndex} from '../../../../../uiKit/utils/enums';
@@ -31,12 +32,14 @@ import {formatDateShort} from '../../../../../util/timeUtil';
 
 interface FullSearchItemProps {
   formatText: (text: string) => {matches: number; parts: string[]};
+  fireAndForgetInvoker: FireAndForgetInvoker;
   message: ContentMessage;
   onClick: () => void;
 }
 
 const FullSearchItem: FunctionComponent<FullSearchItemProps> = ({
   message,
+  fireAndForgetInvoker,
   onClick,
   formatText,
 }: FullSearchItemProps) => {
@@ -60,7 +63,7 @@ const FullSearchItem: FunctionComponent<FullSearchItemProps> = ({
       data-uie-name="full-search-item"
     >
       <div className="full-search__item__avatar">
-        <Avatar participant={user} avatarSize={AVATAR_SIZE.X_SMALL} />
+        <Avatar participant={user} avatarSize={AVATAR_SIZE.X_SMALL} fireAndForgetInvoker={fireAndForgetInvoker} />
       </div>
       <div className="full-search__item__content">
         <div className="full-search__item__content__text ellipsis" data-uie-name="full-search-item-text">

@@ -17,16 +17,20 @@
  *
  */
 
+import {toBeDisabled, toHaveAttribute, toHaveFocus} from '@testing-library/jest-dom/matchers';
 import {fireEvent, render} from '@testing-library/react';
 import type {ComponentProps} from 'react';
 import ko from 'knockout';
 
 import {CompositeMessage} from '../../../../../../repositories/entity/message/compositeMessage';
+import {StyledApp} from '../../../../../../uiKit/layout/styledApp/styledApp';
+import {THEME_ID} from '../../../../../../uiKit/identity/theme/theme';
 
 import {MessageButton} from './messageButton';
 import {requireValueForTest} from '../../../../../../page/testSupport/rootContextTestSupport';
+import {describe, expect, it, vi} from 'vitest';
 
-import {withTheme} from '../../../../../../auth/util/test/testUtil';
+expect.extend({toBeDisabled, toHaveAttribute, toHaveFocus} as unknown as Parameters<typeof expect.extend>[0]);
 
 describe('MessageButton', () => {
   it('shows error message', async () => {
@@ -45,7 +49,11 @@ describe('MessageButton', () => {
       message: message as CompositeMessage,
     };
 
-    const {queryByText} = render(withTheme(<MessageButton {...props} />));
+    const {queryByText} = render(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <MessageButton {...props} />
+      </StyledApp>,
+    );
     expect(queryByText(messageError)).not.toBeNull();
   });
 
@@ -64,9 +72,13 @@ describe('MessageButton', () => {
       message: message as CompositeMessage,
     };
 
-    const {queryByTestId, container} = render(withTheme(<MessageButton {...props} />));
+    const {container} = render(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <MessageButton {...props} />
+      </StyledApp>,
+    );
 
-    expect(queryByTestId('message-button-error')).toBeNull();
+    expect(container.querySelector('[data-uie-name="message-button-error"]')).toBeNull();
 
     const selectedButton = container.querySelector(`button[data-uie-uid="${messageId}"]`);
     expect(selectedButton).not.toBeNull();
@@ -89,9 +101,11 @@ describe('MessageButton', () => {
     };
 
     it('stays focusable, explains why and ignores clicks', () => {
-      const onClick = jest.fn();
+      const onClick = vi.fn();
       const {getByRole} = render(
-        withTheme(<MessageButton {...createProps(onClick)} getOfflineLabel={getOfflineLabel} />),
+        <StyledApp themeId={THEME_ID.DEFAULT}>
+          <MessageButton {...createProps(onClick)} getOfflineLabel={getOfflineLabel} />
+        </StyledApp>,
       );
 
       const button = getByRole('button', {name: 'Option, not available offline'});
@@ -105,8 +119,12 @@ describe('MessageButton', () => {
     });
 
     it('does not change without an offline label', () => {
-      const onClick = jest.fn();
-      const {getByRole} = render(withTheme(<MessageButton {...createProps(onClick)} />));
+      const onClick = vi.fn();
+      const {getByRole} = render(
+        <StyledApp themeId={THEME_ID.DEFAULT}>
+          <MessageButton {...createProps(onClick)} />
+        </StyledApp>,
+      );
 
       const button = getByRole('button', {name: 'Option'});
       fireEvent.click(button);

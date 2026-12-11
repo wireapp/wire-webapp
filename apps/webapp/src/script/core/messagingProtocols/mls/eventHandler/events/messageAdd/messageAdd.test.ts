@@ -17,6 +17,8 @@
  *
  */
 
+import {afterEach, describe, expect, it, type Mocked, vi} from 'vitest';
+
 import {CONVERSATION_EVENT, ConversationMLSMessageAddEvent} from '../../../../../../apiClient/event/conversationEvent';
 import {task} from 'true-myth';
 
@@ -30,7 +32,7 @@ import {
 import {GenericMessage} from '@wireapp/protocol-messaging';
 
 import {handleMLSMessageAdd} from './messageAdd';
-import {pauseProposalProcessing, resumeProposalProcessing} from './incomingProposalsQueue';
+import {pauseProposalProcessing, resumeProposalProcessing} from './incomingProposalsQueue/incomingProposalsQueue';
 
 import {MLSService} from '../../../mlsService/mlsService';
 import {createMLSClientId} from '../../../utils/mlsId';
@@ -70,14 +72,14 @@ const createEvent = (sender = {id: senderUserId, domain: 'example.com'}): Conver
   };
 };
 
-const createMLSService = (decryptedMessage: DecryptedMessage): jest.Mocked<MLSService> => {
+const createMLSService = (decryptedMessage: DecryptedMessage): Mocked<MLSService> => {
   return {
-    decryptMessage: jest.fn().mockResolvedValue(decryptedMessage),
-    getSafeEpoch: jest.fn(() => {
+    decryptMessage: vi.fn().mockResolvedValue(decryptedMessage),
+    getSafeEpoch: vi.fn(() => {
       return task.resolve(1);
     }),
-    handlePendingProposals: jest.fn().mockResolvedValue(undefined),
-  } as unknown as jest.Mocked<MLSService>;
+    handlePendingProposals: vi.fn().mockResolvedValue(undefined),
+  } as unknown as Mocked<MLSService>;
 };
 
 describe('handleMLSMessageAdd', () => {

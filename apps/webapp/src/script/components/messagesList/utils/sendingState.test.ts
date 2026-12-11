@@ -17,9 +17,11 @@
  *
  */
 
+import {describe, expect, it} from 'vitest';
+
 import {StatusType} from '../../../message/statusType';
 import {ContentMessage} from '../../../repositories/entity/message/contentMessage';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {translateForTest} from '../../../util/test/translateForTest';
 
 import {findFirstOutgoingMessage, startsSendingStateGroup} from './sendingState';

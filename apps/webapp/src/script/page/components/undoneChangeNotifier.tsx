@@ -19,7 +19,7 @@
 
 import {useEffect, type FunctionComponent} from 'react';
 
-import {useAppNotification} from '../../components/appNotification';
+import {useAppNotification} from '../../components/appNotification/appNotification';
 
 type UndoneChangeNotifierProps = {
   readonly messageRepository: {

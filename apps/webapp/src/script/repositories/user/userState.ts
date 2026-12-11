@@ -20,10 +20,10 @@
 import ko from 'knockout';
 import {singleton} from 'tsyringe';
 
-import {translate} from '../../util/localizerUtil';
+import {translate} from '../../util/localizerUtil/translate';
 import {sortUsersByPriority} from '../../util/stringUtil';
 import {TIME_IN_MILLIS} from '../../util/timeUtil';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 
 @singleton()
 export class UserState {

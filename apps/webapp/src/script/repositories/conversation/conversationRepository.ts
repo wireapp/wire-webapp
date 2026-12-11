@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {
   isEmptyArray,
   isEmptyString,
@@ -49,7 +50,6 @@ import {ConversationDatabaseData, ConversationMapper, SelfStatusUpdateDatabaseDa
 import {ConversationRoleRepository} from './conversationRoleRepository';
 import {
   isBackendProteus1to1Conversation,
-  isConnectionRequestConversation,
   isMixedConversation,
   isMLSCapableConversation,
   isMLSConversation,
@@ -65,14 +65,12 @@ import {ConversationState} from './conversationState';
 import {ConversationStateHandler} from './conversationStateHandler';
 import {ConversationStatus} from './conversationStatus';
 import {ConversationVerificationState} from './conversationVerificationState';
-import {
-  MLSConversationVerificationStateHandler,
-  ProteusConversationVerificationStateHandler,
-} from './conversationVerificationStateHandler';
+import {MLSConversationVerificationStateHandler} from './conversationVerificationStateHandler/mls/mlsStateHandler';
+import {ProteusConversationVerificationStateHandler} from './conversationVerificationStateHandler/proteus/proteusStateHandler';
 import {
   OnConversationE2EIVerificationStateChange,
   OnConversationVerificationStateChange,
-} from './conversationVerificationStateHandler/shared';
+} from './conversationVerificationStateHandler/shared/changeHandler';
 import {
   AssetAddEvent,
   ButtonActionConfirmationEvent,
@@ -85,7 +83,7 @@ import {
   MessageHiddenEvent,
   OneToOneCreationEvent,
   TeamMemberLeaveEvent,
-} from './eventBuilder';
+} from './eventBuilder/eventBuilder';
 import {EventMapper} from './eventMapper';
 import {isSelfInitiatedConversationLeave} from './isSelfInitiatedConversationLeave';
 import {MessageRepository} from './messageRepository';
@@ -128,26 +126,33 @@ import type {BackendError} from '../../apiClient/http/backendError';
 import {BackendErrorLabel} from '../../apiClient/http/backendErrorLabel';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';
-import {TYPING_TIMEOUT, useTypingIndicatorState} from '../../components/inputBar/typingIndicator';
+import {TYPING_TIMEOUT} from '../../components/inputBar/typingIndicator';
+import {useTypingIndicatorState} from '../../components/inputBar/typingIndicator/useTypingIndicatorState/useTypingIndicatorState';
 import {PrimaryModal} from '../../components/modals/primaryModal';
 import {Config} from '../../config';
-import {Account} from '../../core';
-import {AddUsersFailure, BaseCreateConversationResponse} from '../../core/conversation';
-import {ClientMLSError, ClientMLSErrorLabel} from '../../core/messagingProtocols/mls';
+import {Account} from '../../core/account';
+import {
+  AddUsersFailure,
+  BaseCreateConversationResponse,
+} from '../../core/conversation/conversationService/conversationService.types';
+import {ClientMLSError, ClientMLSErrorLabel} from '../../core/messagingProtocols/mls/mlsService/clientMlsError';
 import {BASE_ERROR_TYPE, BaseError} from '../../error/baseError';
 import {ConversationError} from '../../error/conversationError';
 import {isMemberMessage} from '../../guards/message';
 import * as LegalHoldEvaluator from '../../legalHold/legalHoldEvaluator';
 import type {MappedEvent} from '../../legalHold/legalHoldEvaluator';
+import type {Logger} from '../../logger/logger';
 import {MessageCategory} from '../../message/messageCategory';
 import {SystemMessageType} from '../../message/systemMessageType';
-import {ensureMLSGroupIsEstablished, initMLSGroupConversation} from '../../mls';
+import {ensureMLSGroupIsEstablished} from '../../mls/mlsConversations';
+import {replaceBrowserLocation} from '../../navigation/browserLocation';
+import {meetingJoinPath} from '../../navigation/meetingJoin';
 import {Core} from '../../service/coreSingleton';
 import {ServerTimeHandler} from '../../time/serverTimeHandler';
 import {getNextItem} from '../../util/arrayUtil';
 import {allowsAllFiles, getFileExtensionOrName, isAllowedFile} from '../../util/fileTypeUtil';
-import {type Translate} from '../../util/localizerUtil';
-import {getLogger, Logger} from '../../util/logger';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
+import {getLogger} from '../../util/logger';
 import {matchQualifiedIds} from '../../util/qualifiedId';
 import {removeClientFromUserClientMap} from '../../util/removeClientFromUserClientMap';
 import {compareTransliteration, sortByPriority, sortUsersByPriority, startsWith} from '../../util/stringUtil';
@@ -168,7 +173,7 @@ import {DeleteConversationMessage} from '../entity/message/deleteConversationMes
 import {FileAsset} from '../entity/message/fileAsset';
 import {MemberMessage} from '../entity/message/memberMessage';
 import {Message} from '../entity/message/message';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {ClientEvent, CONVERSATION as CLIENT_CONVERSATION_EVENT} from '../event/client';
 import {EventRepository} from '../event/eventRepository';
 import {EventService} from '../event/eventService';
@@ -176,8 +181,8 @@ import {EventSource} from '../event/eventSource';
 import {NOTIFICATION_HANDLING_STATE} from '../event/notificationHandlingState';
 import {PropertiesRepository} from '../properties/propertiesRepository';
 import {SelfRepository} from '../self/selfRepository';
-import {ConversationRecord} from '../storage';
-import type {EventRecord, WithSender} from '../storage';
+import {ConversationRecord} from '../storage/record/conversationRecord';
+import type {EventRecord, WithSender} from '../storage/record/eventRecord';
 import {TeamRepository} from '../team/teamRepository';
 import {TeamState} from '../team/teamState';
 import {UserFilter} from '../user/userFilter';
@@ -219,10 +224,13 @@ type OneToOneProtocolSupport = {
   isMLSSupportedByTheOtherUser: boolean;
   isProteusSupportedByTheOtherUser: boolean;
 };
-type OneToOneMigrationResult = {shouldOpenMLS1to1Conversation: boolean; shouldInjectMigrationMessage: boolean};
+type OneToOneMigrationResult = {shouldOpenMLS1to1Conversation: boolean};
 type ConversationMuteStateData = {otr_muted_ref: string; otr_muted_status: number};
 type ConversationMuteStateEvent = {data: ConversationMuteStateData; from: string};
 type IncomingEvent = ConversationEvent | ClientConversationEvent;
+type MlsEventDistributedListenerArguments = Parameters<
+  Parameters<ConversationService['addMLSEventDistributedListener']>[0]
+>;
 type InitializedCoreServices = NonNullable<Core['service']>;
 type ConversationRepositoryConfig = {
   CONFIRMATION_THRESHOLD: TIME_IN_MILLIS;
@@ -263,6 +271,94 @@ export class ConversationRepository {
   private mlsConversationVerificationStateHandler?: MLSConversationVerificationStateHandler;
   private initiatingMlsConversationQualifiedIds: QualifiedId[] = [];
 
+  private readonly onConversationDeleteRequested = (conversationId: QualifiedId, skipNotification?: boolean): void => {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.deleteConversationLocally(conversationId, isUndefined(skipNotification) ? false : skipNotification);
+    });
+  };
+
+  private readonly onBackendConversationEvent = (
+    ...eventArguments: Parameters<ConversationRepository['onConversationEvent']>
+  ): void => {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.onConversationEvent(...eventArguments);
+    });
+  };
+
+  private readonly onConnectionMapped = (
+    ...eventArguments: Parameters<ConversationRepository['mapConnection']>
+  ): void => {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.mapConnection(...eventArguments);
+    });
+  };
+
+  private readonly onConversationStatePersistRequested = (conversation: Conversation): void => {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.saveConversationStateInDb(conversation);
+    });
+  };
+
+  private readonly onTeamMemberLeave = (
+    ...eventArguments: Parameters<ConversationRepository['teamMemberLeave']>
+  ): void => {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.teamMemberLeave(...eventArguments);
+    });
+  };
+
+  private readonly onUserUnblocked = (...eventArguments: Parameters<ConversationRepository['onUnblockUser']>): void => {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.onUnblockUser(...eventArguments);
+    });
+  };
+
+  private readonly onLegalHoldMessageInjectionRequested = (
+    ...eventArguments: Parameters<ConversationRepository['injectLegalHoldMessage']>
+  ): void => {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.injectLegalHoldMessage(...eventArguments);
+    });
+  };
+
+  private readonly onLocalMessageUpdated = (
+    ...eventArguments: Parameters<ConversationRepository['updateLocalMessageEntity']>
+  ): void => {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.updateLocalMessageEntity(...eventArguments);
+    });
+  };
+
+  private readonly onJoinLinkRequested = (
+    ...eventArguments: Parameters<ConversationRepository['onJoinLink']>
+  ): void => {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.onJoinLink(...eventArguments);
+    });
+  };
+
+  private readonly onSelfSupportedProtocolsUpdated = (): void => {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.initAllLocal1To1Conversations();
+    });
+  };
+
+  private readonly onUserSupportedProtocolsRefreshRequested = (
+    ...eventArguments: Parameters<ConversationRepository['onUserSupportedProtocolsUpdated']>
+  ): void => {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.onUserSupportedProtocolsUpdated(...eventArguments);
+    });
+  };
+
+  private readonly onDistributedMlsEvents = (...eventArguments: MlsEventDistributedListenerArguments): void => {
+    const [events] = eventArguments;
+
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.onMLSEventDistributed(events);
+    });
+  };
+
   private get coreServices(): InitializedCoreServices {
     const coreServices = this.core.service;
     if (isUndefined(coreServices)) {
@@ -300,11 +396,13 @@ export class ConversationRepository {
     private readonly serverTimeHandler: ServerTimeHandler,
     private readonly translate: Translate,
     private readonly options: ConversationRepositoryOptions,
+    private readonly fireAndForgetInvoker: FireAndForgetInvoker,
     private readonly userState = container.resolve(UserState),
     private readonly teamState = container.resolve(TeamState),
     private readonly conversationState = container.resolve(ConversationState),
     private readonly connectionState = container.resolve(ConnectionState),
     private readonly core = container.resolve(Core),
+    private readonly navigateToMeetingJoin = replaceBrowserLocation,
   ) {
     this.eventService = eventRepository.eventService;
     // we register a client mismatch handler agains the message repository so that we can react to missing members
@@ -428,15 +526,18 @@ export class ConversationRepository {
     this.initSubscriptions();
 
     this.stateHandler = new ConversationStateHandler(this.conversationService, this.translate);
-    this.ephemeralHandler = new ConversationEphemeralHandler(this.eventService, {
-      onMessageTimeout: this.handleMessageExpiration,
-    });
+    this.ephemeralHandler = new ConversationEphemeralHandler(
+      this.eventService,
+      {onMessageTimeout: this.handleMessageExpiration},
+      this.fireAndForgetInvoker,
+    );
 
     this.conversationLabelRepository = new ConversationLabelRepository(
       this.conversationState.conversations,
       this.conversationState.visibleConversations,
       propertyRepository.propertiesService,
       this.translate,
+      this.fireAndForgetInvoker,
     );
 
     this.conversationRoleRepository = new ConversationRoleRepository(this.teamRepository, this.conversationService);
@@ -469,27 +570,29 @@ export class ConversationRepository {
   };
 
   checkMessageTimer(messageEntity: ContentMessage): void {
-    this.ephemeralHandler.checkMessageTimer(messageEntity, this.serverTimeHandler.getTimeOffset());
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.ephemeralHandler.checkMessageTimer(messageEntity, this.serverTimeHandler.getTimeOffset());
+    });
   }
 
   private initSubscriptions(): void {
-    amplify.subscribe(WebAppEvents.CONVERSATION.DELETE, this.deleteConversationLocally);
-    amplify.subscribe(WebAppEvents.CONVERSATION.EVENT_FROM_BACKEND, this.onConversationEvent);
-    amplify.subscribe(WebAppEvents.CONVERSATION.MAP_CONNECTION, this.mapConnection);
+    amplify.subscribe(WebAppEvents.CONVERSATION.DELETE, this.onConversationDeleteRequested);
+    amplify.subscribe(WebAppEvents.CONVERSATION.EVENT_FROM_BACKEND, this.onBackendConversationEvent);
+    amplify.subscribe(WebAppEvents.CONVERSATION.MAP_CONNECTION, this.onConnectionMapped);
     amplify.subscribe(WebAppEvents.CONVERSATION.MISSED_EVENTS, this.onMissedEvents);
-    amplify.subscribe(WebAppEvents.CONVERSATION.PERSIST_STATE, this.saveConversationStateInDb);
+    amplify.subscribe(WebAppEvents.CONVERSATION.PERSIST_STATE, this.onConversationStatePersistRequested);
     amplify.subscribe(WebAppEvents.EVENT.NOTIFICATION_HANDLING_STATE, this.setNotificationHandlingState);
-    amplify.subscribe(WebAppEvents.TEAM.MEMBER_LEAVE, this.teamMemberLeave);
-    amplify.subscribe(WebAppEvents.USER.UNBLOCKED, this.onUnblockUser);
-    amplify.subscribe(WebAppEvents.CONVERSATION.INJECT_LEGAL_HOLD_MESSAGE, this.injectLegalHoldMessage);
+    amplify.subscribe(WebAppEvents.TEAM.MEMBER_LEAVE, this.onTeamMemberLeave);
+    amplify.subscribe(WebAppEvents.USER.UNBLOCKED, this.onUserUnblocked);
+    amplify.subscribe(WebAppEvents.CONVERSATION.INJECT_LEGAL_HOLD_MESSAGE, this.onLegalHoldMessageInjectionRequested);
 
-    this.eventService.addEventUpdatedListener(this.updateLocalMessageEntity);
+    this.eventService.addEventUpdatedListener(this.onLocalMessageUpdated);
     this.eventService.addEventDeletedListener(this.deleteLocalMessageEntity);
 
-    window.addEventListener<any>(WebAppEvents.CONVERSATION.JOIN, this.onConversationJoin);
+    window.addEventListener<any>(WebAppEvents.CONVERSATION.JOIN, this.onJoinLinkRequested);
 
-    this.selfRepository.on('selfSupportedProtocolsUpdated', this.initAllLocal1To1Conversations);
-    this.userRepository.on('supportedProtocolsUpdated', this.onUserSupportedProtocolsUpdated);
+    this.selfRepository.on('selfSupportedProtocolsUpdated', this.onSelfSupportedProtocolsUpdated);
+    this.userRepository.on('supportedProtocolsUpdated', this.onUserSupportedProtocolsRefreshRequested);
   }
 
   public initMLSConversationRecoveredListener(): void {
@@ -497,7 +600,7 @@ export class ConversationRepository {
   }
 
   public initMLSEventDistributedListener(): void {
-    return this.conversationService.addMLSEventDistributedListener(this.onMLSEventDistributed);
+    return this.conversationService.addMLSEventDistributedListener(this.onDistributedMlsEvents);
   }
 
   private readonly updateLocalMessageEntity = async ({
@@ -675,11 +778,12 @@ export class ConversationRepository {
     if (isEmptyArray(unavailableUsers)) {
       return;
     }
-    await this.userRepository.refreshUsers(
+    const userUpdates = await this.userRepository.refreshUsers(
       unavailableUsers.map(user => {
         return user.qualifiedId;
       }),
     );
+    this.observeUserUpdates(userUpdates);
   }
 
   private async refreshAllConversationsUnavailableParticipants(): Promise<void> {
@@ -692,11 +796,20 @@ export class ConversationRepository {
     if (isEmptyArray(allUnavailableUsers)) {
       return;
     }
-    await this.userRepository.refreshUsers(
+    const userUpdates = await this.userRepository.refreshUsers(
       allUnavailableUsers.map(user => {
         return user.qualifiedId;
       }),
     );
+    this.observeUserUpdates(userUpdates);
+  }
+
+  private observeUserUpdates(userUpdates: readonly Promise<User>[]): void {
+    for (const userUpdate of userUpdates) {
+      this.fireAndForgetInvoker.fireAndForget(() => {
+        return userUpdate;
+      });
+    }
   }
 
   /**
@@ -749,9 +862,12 @@ export class ConversationRepository {
       return conversationEntity;
     } catch (originalError: unknown) {
       if (isError(originalError)) {
-        const code = typeof originalError === 'object' && 'code' in originalError ? originalError.code : null;
         this.logger.error(originalError.message);
-        if (code === HTTP_STATUS.NOT_FOUND) {
+        if (
+          isBackendError(originalError) &&
+          originalError.code === HTTP_STATUS.NOT_FOUND &&
+          originalError.label === BackendErrorLabel.NO_CONVERSATION
+        ) {
           await this.deleteConversationLocally(qualifiedId, false);
         }
         const error = new ConversationError(
@@ -1080,7 +1196,9 @@ export class ConversationRepository {
     const handledConversationData = conversationEntities.map(conversationEntity => {
       return conversationEntity.serialize();
     });
-    this.conversationService.saveConversationsInDb(handledConversationData);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.conversationService.saveConversationsInDb(handledConversationData);
+    });
     return conversationEntities;
   }
 
@@ -1131,7 +1249,9 @@ export class ConversationRepository {
         const wrongMessageTypeForConversation = groupCreationMessageIn1to1 || one2oneConnectionMessageInGroupLike;
 
         if (wrongMessageTypeForConversation) {
-          this.messageRepository.deleteMessage(conversationEntity, firstMessage);
+          this.fireAndForgetInvoker.fireAndForget(async () => {
+            await this.messageRepository.deleteMessage(conversationEntity, firstMessage);
+          });
           conversationEntity.hasCreationMessage = false;
         } else {
           conversationEntity.hasCreationMessage = true;
@@ -1513,17 +1633,6 @@ export class ConversationRepository {
     );
   }
 
-  requestMeetingConversationCode(conversationId: QualifiedId, password?: string): Task<void, unknown> {
-    return task.tryOrElse(
-      error => {
-        return error;
-      },
-      async () => {
-        await this.conversationService.postConversationCode(conversationId.id, password);
-      },
-    );
-  }
-
   /**
    * Get all group conversations from the self user's team in the local state.
    * Conversations are excluded when the self user has no non-empty team ID.
@@ -1596,7 +1705,9 @@ export class ConversationRepository {
         return sortByPriority(conversationA.display_name(), conversationB.display_name(), query);
       })
       .map(conversationEntity => {
-        this.updateParticipatingUserEntities(conversationEntity);
+        this.fireAndForgetInvoker.fireAndForget(async () => {
+          await this.updateParticipatingUserEntities(conversationEntity);
+        });
         return conversationEntity;
       });
   }
@@ -1782,6 +1893,21 @@ export class ConversationRepository {
       throw error;
     }
   }
+
+  private readonly onJoinLink = async (event: {
+    detail: {code: string; key: string; domain?: string | null; kind?: 'conversation' | 'meeting'};
+  }): Promise<void> => {
+    if (event.detail.kind === 'meeting') {
+      const path = meetingJoinPath({...event.detail, domain: event.detail.domain ?? ''});
+      if (path.isNothing) {
+        this.showModal(this.translate('meetingJoin.invalidDescription'), this.translate('meetingJoin.invalidHeadline'));
+        return;
+      }
+      this.navigateToMeetingJoin(path.value);
+      return;
+    }
+    return this.onConversationJoin(event);
+  };
 
   /**
    * Starts the join public conversation flow.
@@ -2022,7 +2148,7 @@ export class ConversationRepository {
         await this.blacklistConversation(conversationId);
       }
 
-      return {shouldOpenMLS1to1Conversation: false, shouldInjectMigrationMessage: false};
+      return {shouldOpenMLS1to1Conversation: false};
     }
 
     this.logger.info(`Replacing proteus 1:1 conversation(s) with mls 1:1 conversation ${mlsConversation.id}`);
@@ -2082,8 +2208,6 @@ export class ConversationRepository {
       return this.conversationState.isActiveConversation(conversation);
     });
 
-    const wasProteusConnectionIncomingRequest = proteusConversations.some(isConnectionRequestConversation);
-
     await Promise.allSettled(
       proteusConversations.map(async proteusConversation => {
         this.logger.debug(`Deleting proteus 1:1 conversation ${proteusConversation.id}`);
@@ -2097,9 +2221,6 @@ export class ConversationRepository {
 
     return {
       shouldOpenMLS1to1Conversation,
-      // Because of the current architecture and the fact that we present a connection request as a conversation of connect type,
-      // we don't want to inject conversation migrated event if the only proteus 1:1 conversation we had was a connection request.
-      shouldInjectMigrationMessage: !wasProteusConnectionIncomingRequest,
     };
   };
 
@@ -2218,10 +2339,7 @@ export class ConversationRepository {
     }
 
     // If proteus 1:1 conversation with the same user is known, we have to make sure it is replaced with mls 1:1 conversation.
-    const {shouldOpenMLS1to1Conversation, shouldInjectMigrationMessage} = await this.migrateProteus1to1MLS(
-      otherUserId,
-      mlsConversation,
-    );
+    const {shouldOpenMLS1to1Conversation} = await this.migrateProteus1to1MLS(otherUserId, mlsConversation);
 
     // If mls is not supported by the other user we do not establish the group yet.
     if (!isMLSSupportedByTheOtherUser) {
@@ -2286,10 +2404,6 @@ export class ConversationRepository {
     this.initiatingMlsConversationQualifiedIds = this.initiatingMlsConversationQualifiedIds.filter(qualifiedId => {
       return matchQualifiedIds(qualifiedId, mlsConversation.qualifiedId);
     });
-
-    if (shouldInjectMigrationMessage) {
-      await this.inject1to1MigratedToMLS(initialisedMLSConversation);
-    }
 
     return initialisedMLSConversation;
   };
@@ -3144,7 +3258,9 @@ export class ConversationRepository {
   ): void {
     switch (error.label) {
       case BackendErrorLabel.NOT_CONNECTED: {
-        this.handleUsersNotConnected(userIds);
+        this.fireAndForgetInvoker.fireAndForget(async () => {
+          await this.handleUsersNotConnected(userIds);
+        });
         break;
       }
 
@@ -3334,7 +3450,9 @@ export class ConversationRepository {
         ? hasResponse
         : EventBuilder.buildMemberLeave(conversationEntity, [user], selfUser.id, currentTimestamp);
 
-      this.eventRepository.injectEvent(event, EventRepository.SOURCE.BACKEND_RESPONSE);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.eventRepository.injectEvent(event, EventRepository.SOURCE.BACKEND_RESPONSE);
+      });
       return event;
     });
   }
@@ -3352,22 +3470,18 @@ export class ConversationRepository {
   ): Promise<ConversationRenameEvent | undefined> {
     const response = await this.conversationService.updateConversationName(conversationEntity.qualifiedId, name);
     if (!isNullOrUndefined(response)) {
-      this.eventRepository.injectEvent(response, EventRepository.SOURCE.BACKEND_RESPONSE);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.eventRepository.injectEvent(response, EventRepository.SOURCE.BACKEND_RESPONSE);
+      });
       return response;
     }
     return undefined;
   }
 
-  private readonly inject1to1MigratedToMLS = async (conversation: Conversation): Promise<void> => {
-    const currentTimestamp = this.serverTimeHandler.toServerTimestamp();
-    const protocolUpdateEvent = EventBuilder.build1to1MigratedToMLS(conversation, currentTimestamp);
-    await this.eventRepository.injectEvent(protocolUpdateEvent);
-  };
-
   /**
    * Update conversation protocol
    * This will update the protocol of the conversation and refetch the conversation to get all new fields (groupId, ciphersuite, epoch and new protocol)
-   * If protocol was updated successfully, conversation protocol update system message will be injected
+   * Protocol update events refresh encryption state without creating a timeline message.
    *
    * @param conversationId id of the conversation
    * @param protocol new conversation protocol
@@ -3454,7 +3568,9 @@ export class ConversationRepository {
       messageTimer,
     );
     if (!isNullOrUndefined(response)) {
-      this.eventRepository.injectEvent(response, EventRepository.SOURCE.BACKEND_RESPONSE);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.eventRepository.injectEvent(response, EventRepository.SOURCE.BACKEND_RESPONSE);
+      });
     }
     return response;
   }
@@ -3468,7 +3584,9 @@ export class ConversationRepository {
       receiptMode,
     );
     if (!isNullOrUndefined(response)) {
-      this.eventRepository.injectEvent(response, EventRepository.SOURCE.BACKEND_RESPONSE);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.eventRepository.injectEvent(response, EventRepository.SOURCE.BACKEND_RESPONSE);
+      });
     }
     return response;
   }
@@ -3479,7 +3597,9 @@ export class ConversationRepository {
   ): Promise<ConversationAddPermissionUpdateEvent> {
     const response = await this.conversationService.putAddPermission(conversationId, addPermission);
     if (!isNullOrUndefined(response)) {
-      this.eventRepository.injectEvent(response, EventRepository.SOURCE.BACKEND_RESPONSE);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.eventRepository.injectEvent(response, EventRepository.SOURCE.BACKEND_RESPONSE);
+      });
     }
     return response;
   }
@@ -3579,7 +3699,9 @@ export class ConversationRepository {
       }
 
       const response = {data: payload, from: selfUser.id};
-      this.onMemberUpdate(conversationEntity, response);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.onMemberUpdate(conversationEntity, response);
+      });
 
       const {otr_muted_ref: mutedRef, otr_muted_status: mutedStatus} = payload;
       const logMessage = `Changed notification state of conversation to '${mutedStatus}' on '${mutedRef}'`;
@@ -3628,7 +3750,9 @@ export class ConversationRepository {
         BaseError.MESSAGE.MISSING_PARAMETER,
       );
     }
-    this.logTypingFailure(coreService.conversation.sendTypingStart(conversationEntity.qualifiedId));
+    this.sendTypingBestEffort(async () => {
+      await coreService.conversation.sendTypingStart(conversationEntity.qualifiedId);
+    });
   }
 
   public async sendTypingStop(conversationEntity: Conversation): Promise<void> {
@@ -3639,13 +3763,19 @@ export class ConversationRepository {
         BaseError.MESSAGE.MISSING_PARAMETER,
       );
     }
-    this.logTypingFailure(coreService.conversation.sendTypingStop(conversationEntity.qualifiedId));
+    this.sendTypingBestEffort(async () => {
+      await coreService.conversation.sendTypingStop(conversationEntity.qualifiedId);
+    });
   }
 
-  /** Typing is best effort: a failing request (offline, removed from the conversation) must not surface as an uncaught error. */
-  private logTypingFailure(request: Promise<void>): void {
-    request.catch((error: unknown) => {
-      this.logger.warn(`Failed to send typing notification: ${toError(error).message}`, {error});
+  /** Typing is best effort: a failing request (offline, removed from the conversation) is only logged. */
+  private sendTypingBestEffort(send: () => Promise<void>): void {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      try {
+        await send();
+      } catch (error: unknown) {
+        this.logger.warn(`Failed to send typing notification: ${toError(error).message}`, {error});
+      }
     });
   }
 
@@ -3703,7 +3833,9 @@ export class ConversationRepository {
       data: payload,
       from: selfUser.id,
     };
-    this.onMemberUpdate(conversationEntity, response);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.onMemberUpdate(conversationEntity, response);
+    });
   }
 
   private handleTooManyMembersError(participants = ConversationRepository.CONFIG.GROUP.MAX_SIZE): void {
@@ -3904,12 +4036,12 @@ export class ConversationRepository {
     }
 
     const {conversation, qualified_conversation, data: eventData, type} = eventJson;
-    const dataConversationId: string | undefined = (eventData as any)?.conversationId;
-    // data.conversationId is always the conversationId that should be read first. If not found we can fallback to qualified_conversation or conversation
-    const conversationId: QualifiedId =
-      dataConversationId !== undefined
-        ? {domain: '', id: dataConversationId}
-        : (qualified_conversation ?? {domain: '', id: conversation});
+    // Read/clear sync messages target a different conversation than their self-conversation envelope.
+    const syncConversationId =
+      type === CONVERSATION_EVENT.MEMBER_UPDATE
+        ? (eventData as {qualifiedConversationId?: QualifiedId}).qualifiedConversationId
+        : undefined;
+    const conversationId: QualifiedId = syncConversationId ?? qualified_conversation ?? {domain: '', id: conversation};
 
     const inSelfConversation = this.conversationState.isSelfConversation(conversationId);
     if (inSelfConversation) {
@@ -4275,7 +4407,6 @@ export class ConversationRepository {
       case ClientEvent.CONVERSATION.E2EI_VERIFICATION:
       case ClientEvent.CONVERSATION.VOICE_CHANNEL_ACTIVATE:
       case ClientEvent.CONVERSATION.VOICE_CHANNEL_DEACTIVATE:
-      case ClientEvent.CONVERSATION.ONE2ONE_MIGRATED_TO_MLS:
         return this.addEventToConversation(conversationEntity, eventJson);
     }
   }
@@ -4335,7 +4466,13 @@ export class ConversationRepository {
         const isRemoteEvent = eventFromStream || eventFromWebSocket;
 
         if (isRemoteEvent) {
-          this.messageRepository.sendConfirmationStatus(conversationEntity, messageEntity, Confirmation.Type.DELIVERED);
+          this.fireAndForgetInvoker.fireAndForget(async () => {
+            await this.messageRepository.sendConfirmationStatus(
+              conversationEntity,
+              messageEntity,
+              Confirmation.Type.DELIVERED,
+            );
+          });
         }
 
         if (!eventFromStream) {
@@ -4360,8 +4497,11 @@ export class ConversationRepository {
       })
       .forEach(conversationEntity => {
         const currentTimestamp = this.serverTimeHandler.toServerTimestamp();
-        const missed_event = EventBuilder.buildMissed(conversationEntity, currentTimestamp);
-        this.eventRepository.injectEvent(missed_event);
+        const missedEvent = EventBuilder.buildMissed(conversationEntity, currentTimestamp);
+        const injectedEvent = this.eventRepository.injectEvent(missedEvent);
+        this.fireAndForgetInvoker.fireAndForget(() => {
+          return injectedEvent;
+        });
       });
   };
 
@@ -4371,7 +4511,9 @@ export class ConversationRepository {
       conversation,
       currentTimestamp,
     );
-    return void this.eventRepository.injectEvent(joinedAfterMLSMigrationFinalisationEvent);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.eventRepository.injectEvent(joinedAfterMLSMigrationFinalisationEvent);
+    });
   };
 
   private readonly injectMLSMigrationFinalisationOngoingCallMessage = (conversation: Conversation): void => {
@@ -4381,7 +4523,9 @@ export class ConversationRepository {
       currentTimestamp,
     );
 
-    return void this.eventRepository.injectEvent(mlsMigrationFinalisationOngoingCallEvent);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.eventRepository.injectEvent(mlsMigrationFinalisationOngoingCallEvent);
+    });
   };
 
   /**
@@ -4401,7 +4545,9 @@ export class ConversationRepository {
     const event = EventBuilder.buildMLSConversationRecovered(conversation, currentTimestamp);
 
     this.logger.info('Injecting MLS conversation recovered system message', {conversationId});
-    void this.eventRepository.injectEvent(event);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.eventRepository.injectEvent(event);
+    });
   };
 
   /**
@@ -4507,30 +4653,6 @@ export class ConversationRepository {
     const updatedMessageEntity = await this.updateMessageUserEntities(messageEntity);
     if (!isNullOrUndefined(conversationEntity) && !isNullOrUndefined(updatedMessageEntity)) {
       conversationEntity.addMessage(updatedMessageEntity);
-    }
-
-    /**
-     * if user joins a mls conversation using a guest link they do not receive a welcome message
-     * and we only receive the group creation event instead
-     * In this case we need to establish the mls group conversation
-     */
-    const isMLSConversation = isMLSCapableConversation(conversationEntity);
-
-    if (isMLSConversation) {
-      const isAlreadyEstablished = await this.conversationService.isMLSGroupEstablishedLocally(
-        conversationEntity.groupId,
-      );
-
-      const selfUser = this.userState.self();
-
-      if (isNullOrUndefined(selfUser?.qualifiedId)) {
-        throw new Error('Self user qualified ID is not defined');
-      }
-
-      // If the group is not established yet, we need to establish it
-      if (!isAlreadyEstablished) {
-        await initMLSGroupConversation(conversationEntity, this, {core: this.core});
-      }
     }
 
     return {conversationEntity, messageEntity: updatedMessageEntity};
@@ -4924,11 +5046,11 @@ export class ConversationRepository {
       if (!isFromSelf) {
         throw new ConversationError(ConversationError.TYPE.WRONG_USER, ConversationError.MESSAGE.WRONG_USER);
       }
-      const conversationEntity = await this.getConversationById({domain: '', id: eventData.conversation_id});
+      const conversationEntity = await this.getConversationById(eventData.qualifiedConversationId);
       return await this.messageRepository.deleteMessageById(conversationEntity, eventData.message_id);
     } catch (error: unknown) {
       this.logger.warn(
-        `Failed to delete message '${eventData.message_id}' for conversation '${eventData.conversation_id}'`,
+        `Failed to delete message '${eventData.message_id}' for conversation '${eventData.qualifiedConversationId.id}'`,
         {error},
       );
       throw error;
@@ -5017,7 +5139,6 @@ export class ConversationRepository {
     eventJson: ConversationProtocolUpdateEvent,
   ): Promise<void> {
     const updatedConversation = await this.refreshConversationProtocolProperties(conversation);
-    await this.addEventToConversation(updatedConversation, eventJson);
 
     if (eventJson.data.protocol === CONVERSATION_PROTOCOL.MLS) {
       await this.handleConversationProtocolUpdatedToMLS(updatedConversation);
@@ -5189,24 +5310,26 @@ export class ConversationRepository {
     const shouldDeleteMessage = !messageEntity.user().isMe || messageEntity.isPing();
     if (shouldDeleteMessage) {
       // TODO(federation) map domain
-      this.getConversationById({domain: '', id: messageEntity.conversation_id}).then(conversationEntity => {
-        const isPingFromSelf = messageEntity.user().isMe && messageEntity.isPing();
-        const deleteForSelf = isPingFromSelf || conversationEntity.isSelfUserRemoved();
-        if (deleteForSelf) {
-          return this.messageRepository.deleteMessage(conversationEntity, messageEntity);
-        }
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.getConversationById({domain: '', id: messageEntity.conversation_id}).then(conversationEntity => {
+          const isPingFromSelf = messageEntity.user().isMe && messageEntity.isPing();
+          const deleteForSelf = isPingFromSelf || conversationEntity.isSelfUserRemoved();
+          if (deleteForSelf) {
+            return this.messageRepository.deleteMessage(conversationEntity, messageEntity);
+          }
 
-        const selfUser = this.userState.self();
-        if (selfUser === undefined) {
-          throw new Error('Self user is not available');
-        }
+          const selfUser = this.userState.self();
+          if (selfUser === undefined) {
+            throw new Error('Self user is not available');
+          }
 
-        const userIds = conversationEntity.isGroupOrChannel()
-          ? [selfUser.qualifiedId, {domain: messageEntity.fromDomain ?? '', id: messageEntity.from}]
-          : undefined;
-        return this.messageRepository.deleteMessageForEveryone(conversationEntity, messageEntity, {
-          optimisticRemoval: true,
-          targetedUsers: userIds,
+          const userIds = conversationEntity.isGroupOrChannel()
+            ? [selfUser.qualifiedId, {domain: messageEntity.fromDomain ?? '', id: messageEntity.from}]
+            : undefined;
+          return this.messageRepository.deleteMessageForEveryone(conversationEntity, messageEntity, {
+            optimisticRemoval: true,
+            targetedUsers: userIds,
+          });
         });
       });
     }
@@ -5305,6 +5428,7 @@ export class ConversationRepository {
     {prepend = true, offline}: {prepend?: boolean; offline?: boolean} = {},
   ): Promise<ContentMessage[]> {
     const validatedMessages = await this.validateMessages(events, conversationEntity, {offline});
+    this.messageRepository.showOutboxStateOf(validatedMessages);
     if (prepend && isNonEmptyArray(conversationEntity.messages())) {
       conversationEntity.prependMessages(validatedMessages);
     } else {
@@ -5389,7 +5513,9 @@ export class ConversationRepository {
    */
   public addDeleteMessage(conversation: Conversation, messageId: string, time: string, messageEntity: Message): void {
     const deleteEvent = EventBuilder.buildDelete(conversation, messageId, time, messageEntity);
-    this.eventRepository.injectEvent(deleteEvent);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.eventRepository.injectEvent(deleteEvent);
+    });
   }
 
   //##############################################################################
@@ -5413,9 +5539,11 @@ export class ConversationRepository {
   }
 
   public async cleanupEphemeralMessages(): Promise<void> {
-    this.conversationState.conversations().forEach(async conversationEntity => {
-      const messages = (await this.eventService.loadEphemeralEvents(conversationEntity.id)) as EventRecord[];
-      this.validateMessages(messages, conversationEntity);
+    this.conversationState.conversations().forEach(conversationEntity => {
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        const messages = (await this.eventService.loadEphemeralEvents(conversationEntity.id)) as EventRecord[];
+        await this.validateMessages(messages, conversationEntity);
+      });
     });
   }
 }

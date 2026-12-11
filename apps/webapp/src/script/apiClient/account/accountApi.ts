@@ -18,6 +18,7 @@
  */
 
 import {AxiosRequestConfig} from 'axios';
+import {StatusCodes as StatusCode} from 'http-status-codes';
 
 import {CustomBackendNotFoundError} from './accountError';
 import {BackendConfigData} from './backendConfigData';
@@ -27,7 +28,9 @@ import {DomainRedirect, DomainRedirectPayload} from './domainRedirect';
 import {PostSSOCodeByEmailSchema, SSOCode} from './ssoCode';
 import {SSOSettings} from './ssoSettings';
 
-import {HttpClient, BackendErrorLabel, BackendError, StatusCode} from '../http';
+import {BackendError} from '../http/backendError';
+import {BackendErrorLabel} from '../http/backendErrorLabel';
+import {HttpClient} from '../http/httpClient';
 
 export class AccountAPI {
   constructor(private readonly client: HttpClient) {}

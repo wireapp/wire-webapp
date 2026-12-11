@@ -18,6 +18,7 @@
 
 import {createWireLexicalEditorTestHarness} from '../testSupport/createWireLexicalEditorTestHarness';
 import {getRawMessageText, transformMessage} from './transformMessage';
+import {describe, expect, it} from 'vitest';
 
 type MessageTransformationTestCase = {
   readonly description: string;

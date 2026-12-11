@@ -17,6 +17,8 @@
  *
  */
 
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+
 import type {ComponentProps} from 'react';
 
 import {render, waitFor} from '@testing-library/react';
@@ -24,6 +26,7 @@ import ko from 'knockout';
 import {noop} from 'noop-esm';
 
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 import {pendingOfflineMessagesFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
 import {StatusType} from '../../message/statusType';
 import {
@@ -36,7 +39,7 @@ import {MessageRepository} from '../../repositories/conversation/messageReposito
 import {Conversation} from '../../repositories/entity/conversation';
 import {ContentMessage} from '../../repositories/entity/message/contentMessage';
 import {Text} from '../../repositories/entity/message/text';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {THEME_ID} from '../../uiKit/identity/theme/theme';
 import {StyledApp} from '../../uiKit/layout/styledApp/styledApp';
 import {translateForTest} from '../../util/test/translateForTest';
@@ -58,12 +61,12 @@ function createMessageListProperties(): ComponentProps<typeof MessagesList> {
       uploadProgressQueue: ko.observableArray([]),
     } as unknown as AssetRepository,
     conversationRepository: {
-      updateParticipatingUserEntities: jest.fn().mockResolvedValue(undefined),
-      getPrecedingMessages: jest.fn().mockResolvedValue([]),
-      expectReadReceipt: jest.fn().mockReturnValue(false),
+      updateParticipatingUserEntities: vi.fn().mockResolvedValue(undefined),
+      getPrecedingMessages: vi.fn().mockResolvedValue([]),
+      expectReadReceipt: vi.fn().mockReturnValue(false),
     } as unknown as ConversationRepository,
     messageRepository: {
-      getOutboxState: jest.fn().mockReturnValue('pending'),
+      getOutboxState: vi.fn().mockReturnValue('pending'),
     } as unknown as MessageRepository,
     selfUser,
     cancelPendingReadReceiptsForConversation: noop,
@@ -73,7 +76,7 @@ function createMessageListProperties(): ComponentProps<typeof MessagesList> {
       return undefined;
     },
     invitePeople: noop,
-    loadUsersByIdsFromDb: jest.fn(),
+    loadUsersByIdsFromDb: vi.fn(),
     messageActions: {deleteMessage: noop, deleteMessageEveryone: noop},
     onClickMessage: noop,
     onLoading: noop,
@@ -87,6 +90,7 @@ function createMessageListProperties(): ComponentProps<typeof MessagesList> {
     updateConversationLastRead: noop,
     isOutboxEnabled: true,
     offlineNotice: null,
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
   };
 }
 
@@ -97,7 +101,7 @@ function createMessage(id: string, status: StatusType, index: number, sender: Us
   message.from = sender.id;
   message.user(sender);
   const text = new Text('', id);
-  jest.spyOn(text, 'render').mockReturnValue(`<span>${id}</span>`);
+  vi.spyOn(text, 'render').mockReturnValue(`<span>${id}</span>`);
   message.assets.push(text);
   return message;
 }

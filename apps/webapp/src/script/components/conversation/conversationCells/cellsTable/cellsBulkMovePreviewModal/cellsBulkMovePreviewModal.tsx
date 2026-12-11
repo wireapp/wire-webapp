@@ -35,7 +35,7 @@ import {
   useCellsActionPermissions,
 } from '../../common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
 import {useCellsNewFolderForm} from '../../common/useCellsNewNodeForm/useCellsNewFolderForm';
-import type {SharedDriveMoveItem, SharedDriveMoveSummary} from '../../sharedDriveUploadStatusContext';
+import type {SharedDriveMoveItem, SharedDriveMoveSummary} from '../../sharedDriveMoveStatus';
 
 interface CellsBulkMovePreviewModalProps {
   isOpen: boolean;

@@ -17,6 +17,8 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
+import {toBeInTheDocument, toHaveTextContent} from '@testing-library/jest-dom/matchers';
 import {queryByRole, render} from '@testing-library/react';
 import {ServicesOptions} from './servicesOptions';
 import {TeamState} from '../../../../../repositories/team/teamState';
@@ -39,6 +41,11 @@ type TestData = {
 
 const rootContextValue = createRootContextValueForTest({translate: translateForTest});
 const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
+
+expect.extend({
+  toBeInTheDocument,
+  toHaveTextContent,
+} as unknown as Parameters<typeof expect.extend>[0]);
 
 describe('serviceOptions', () => {
   it.each<TestData>([
@@ -124,7 +131,7 @@ describe('serviceOptions', () => {
       const {container} = render(
         <ServicesOptions
           activeConversation={mockConversation as Conversation}
-          toggleAccessState={jest.fn()}
+          toggleAccessState={vi.fn()}
           teamState={mockTeamState as TeamState}
         />,
         {wrapper: rootProviderWrapper},

@@ -22,6 +22,7 @@ import {StatusType} from '../../../../../message/statusType';
 import {createMessageAddEvent, toSavedEvent} from '../../../../../../../test/helper/eventGenerator';
 
 import {getCommonMessageUpdates} from './getCommonMessageUpdates';
+import {describe, expect, it} from 'vitest';
 
 describe('getCommonMessageUpdates', () => {
   it.each([undefined, []])('preserves receipt presence semantics for %p', readReceipts => {

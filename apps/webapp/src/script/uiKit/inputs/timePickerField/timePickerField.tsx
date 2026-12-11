@@ -32,9 +32,9 @@ import {
 } from './timePickerField.styles';
 import {buildTimeOptions, filterTimeOptionsAfter} from './timePickerUtils';
 
-import {Theme} from '../../identity/theme';
-import {InputLabel} from '../inputLabel';
-import {Option, Select} from '../select';
+import type {Theme} from '../../identity/theme/theme';
+import {InputLabel} from '../inputLabel/inputLabel';
+import {type Option, Select} from '../select/select';
 
 export interface TimePickerFieldProps {
   /** Controlled time value using the shared Select `Option` type (15-minute intervals). */

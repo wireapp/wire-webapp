@@ -24,7 +24,7 @@ import {EventValidation} from './eventValidation';
 
 import {CONVERSATION_EVENT} from '../../apiClient/event/conversationEvent';
 import {USER_EVENT} from '../../apiClient/event/userEvent';
-import {isOutdatedNotificationStreamEvent} from '../../core/notification';
+import {isOutdatedNotificationStreamEvent} from '../../core/notification/outdatedNotificationStreamEventTypes';
 
 export function validateEvent(
   event: {time: string; type: CONVERSATION_EVENT | USER_EVENT},

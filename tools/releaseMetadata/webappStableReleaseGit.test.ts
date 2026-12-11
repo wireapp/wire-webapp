@@ -17,7 +17,7 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {execFileSync} from 'node:child_process';
 import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
@@ -28,6 +28,7 @@ import {discoverStableWebAppReleases, selectLatestStableWebAppRelease} from './w
 import type {StableWebAppRelease} from './webappStableReleaseGit.ts';
 import type {ExecuteWebAppReleaseGitCommand} from './webappReleaseHistoryGit.ts';
 import {validateWebAppVersion} from './webappVersion.ts';
+import {describe, expect, it} from 'vitest';
 
 type TemporaryGitRepository = {
   readonly directoryPath: string;
@@ -98,7 +99,7 @@ function createAnnotatedTag(options: GitTagOptions): void {
 
 function createStableRelease(options: CreateStableReleaseOptions): StableWebAppRelease {
   const versionResult = validateWebAppVersion(options.version);
-  assert(versionResult.isOk);
+  nodeAssert(versionResult.isOk);
 
   return Object.freeze({version: versionResult.value, tagName: options.tagName, commitSha: options.commitSha});
 }
@@ -120,7 +121,7 @@ describe('WebApp stable release Git discovery', () => {
         executeGitCommand: temporaryRepository.executeGitCommand,
       });
 
-      assert(actualReleasesResult.isOk);
+      nodeAssert(actualReleasesResult.isOk);
       expect(actualReleasesResult.value).toEqual([
         createStableRelease({version: '0.2.0', tagName: 'v0.2.0', commitSha: oldStableCommit}),
         createStableRelease({version: '1.0.0', tagName: 'v1.0.0', commitSha: bootstrapCommit}),
@@ -149,11 +150,11 @@ describe('WebApp stable release Git discovery', () => {
       const stableReleasesResult = await discoverStableWebAppReleases({
         executeGitCommand: temporaryRepository.executeGitCommand,
       });
-      assert(stableReleasesResult.isOk);
+      nodeAssert(stableReleasesResult.isOk);
 
       const actualLatestReleaseResult = selectLatestStableWebAppRelease({stableReleases: stableReleasesResult.value});
 
-      assert(actualLatestReleaseResult.isOk);
+      nodeAssert(actualLatestReleaseResult.isOk);
       expect(actualLatestReleaseResult.value).toEqual(
         createStableRelease({version: '1.10.0', tagName: 'v1.10.0', commitSha}),
       );
@@ -173,7 +174,7 @@ describe('WebApp stable release Git discovery', () => {
         executeGitCommand: temporaryRepository.executeGitCommand,
       });
 
-      assert(actualReleasesResult.isErr);
+      nodeAssert(actualReleasesResult.isErr);
       expect(actualReleasesResult.error.message).toBe('Stable WebApp tag must be annotated: v1.0.0');
     } finally {
       rmSync(temporaryRepository.directoryPath, {force: true, recursive: true});
@@ -191,7 +192,7 @@ describe('WebApp stable release Git discovery', () => {
         executeGitCommand: temporaryRepository.executeGitCommand,
       });
 
-      assert(actualReleasesResult.isErr);
+      nodeAssert(actualReleasesResult.isErr);
       expect(actualReleasesResult.error.message).toContain('Malformed WebApp SemVer tag');
     } finally {
       rmSync(temporaryRepository.directoryPath, {force: true, recursive: true});
@@ -201,7 +202,7 @@ describe('WebApp stable release Git discovery', () => {
   it('reports an explicit error when no stable WebApp tag exists', () => {
     const actualLatestReleaseResult = selectLatestStableWebAppRelease({stableReleases: []});
 
-    assert(actualLatestReleaseResult.isErr);
+    nodeAssert(actualLatestReleaseResult.isErr);
     expect(actualLatestReleaseResult.error.message).toContain('No stable WebApp SemVer tag exists');
   });
 });

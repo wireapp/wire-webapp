@@ -17,7 +17,7 @@
  *
  */
 
-import {type Translate} from '../../util/localizerUtil';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 
 export const NOTIFICATION_STATE = {
   EVERYTHING: 0b00,

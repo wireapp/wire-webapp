@@ -17,8 +17,9 @@
  *
  */
 
-import {validateBuildMetadataResponse, validateRuntimeResponses} from './validateRuntimeResponses';
+import {validateBuildMetadataResponse, validateRuntimeResponses} from './validateRuntimeResponses.ts';
 import type {BuildMetadata} from '../../apps/server/configuration/buildMetadata.ts';
+import {describe, expect, it} from 'vitest';
 
 const mainBuildMetadata: BuildMetadata = {
   version: 'main-bdb93c9',

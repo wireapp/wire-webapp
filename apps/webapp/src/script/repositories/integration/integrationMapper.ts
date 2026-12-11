@@ -24,7 +24,7 @@ import {ServiceData, ServiceEntity} from './serviceEntity';
 
 import {UserType} from '../../apiClient/user/user';
 import {mapProfileAssets, updateUserEntityAssets} from '../assets/assetMapper';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 
 export const IntegrationMapper = {
   mapProviderFromObject: (providerData: ProviderData, providerEntity = new ProviderEntity()) => {

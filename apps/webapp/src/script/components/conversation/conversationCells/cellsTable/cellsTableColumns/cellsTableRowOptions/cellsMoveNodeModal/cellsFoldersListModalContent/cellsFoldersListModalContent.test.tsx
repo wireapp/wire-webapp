@@ -17,6 +17,8 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
+import {toBeDisabled, toBeInTheDocument, toHaveAttribute, toHaveTextContent} from '@testing-library/jest-dom/matchers';
 import {fireEvent, render, screen, type RenderResult} from '@testing-library/react';
 
 import {StyledApp} from '../../../../../../../../uiKit/layout/styledApp/styledApp';
@@ -52,8 +54,8 @@ const renderContent = (
           status,
           shouldShowLoadingSpinner,
           currentPath: 'wire-cells-web',
-          handlePathChange: jest.fn(),
-          onChangeModalContent: jest.fn(),
+          handlePathChange: vi.fn(),
+          onChangeModalContent: vi.fn(),
           ...destinationSelection,
         }}
       />
@@ -61,6 +63,13 @@ const renderContent = (
     {wrapper},
   );
 };
+
+expect.extend({
+  toBeDisabled,
+  toBeInTheDocument,
+  toHaveAttribute,
+  toHaveTextContent,
+} as unknown as Parameters<typeof expect.extend>[0]);
 
 describe('CellsFoldersListModalContent', () => {
   it('shows the loading spinner while folders are loading', () => {
@@ -102,7 +111,7 @@ describe('CellsFoldersListModalContent', () => {
   });
 
   it('supports destination selection while keeping source and current folders disabled', () => {
-    const onSelectDestination = jest.fn();
+    const onSelectDestination = vi.fn();
     renderContent(
       'success',
       [

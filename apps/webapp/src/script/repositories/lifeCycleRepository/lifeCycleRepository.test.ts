@@ -17,17 +17,18 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, type Mock, type MockInstance, vi} from 'vitest';
 import {amplify} from 'amplify';
 import {Maybe} from 'true-myth';
 
 import {WebAppEvents} from '../../webAppEvents';
 
-import {useTypingIndicatorState} from '../../components/inputBar/typingIndicator';
+import {useTypingIndicatorState} from '../../components/inputBar/typingIndicator/useTypingIndicatorState/useTypingIndicatorState';
 import {CacheRepository} from '../cache/cacheRepository';
 import {ClientRepository} from '../client/clientRepository';
 import type {ConversationRepository} from '../conversation/conversationRepository';
 import type {Conversation} from '../entity/conversation';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import type {EventRepository} from '../event/eventRepository';
 import {StorageKey} from '../storage/storageKey';
 import type {StorageRepository} from '../storage/storageRepository';
@@ -41,33 +42,33 @@ import {BaseError} from '../../error/baseError';
 import {ClientError} from '../../error/clientError';
 import {externalUrl} from '../../externalRoute';
 import * as browserLocationModule from '../../navigation/browserLocation';
-import type {Outbox} from '../../outbox';
+import type {Outbox} from '../../outbox/types';
 import {translateForTest} from '../../util/test/translateForTest';
 
 const createMockDependencies = (): LifeCycleDependencies => {
   return {
-    cleanupAccountLogs: jest.fn(),
+    cleanupAccountLogs: vi.fn(),
     clientRepository: {
-      isCurrentClientPermanent: jest.fn(),
-      constructCookieLabelKey: jest.fn(),
+      isCurrentClientPermanent: vi.fn(),
+      constructCookieLabelKey: vi.fn(),
     } as unknown as ClientRepository,
     conversationRepository: {
-      getActiveConversation: jest.fn(),
-      sendTypingStop: jest.fn(),
+      getActiveConversation: vi.fn(),
+      sendTypingStop: vi.fn(),
     } as unknown as ConversationRepository,
     eventRepository: {
-      disconnectWebSocket: jest.fn(),
+      disconnectWebSocket: vi.fn(),
     } as unknown as EventRepository,
     storageRepository: {
-      deleteDatabase: jest.fn(),
+      deleteDatabase: vi.fn(),
     } as unknown as StorageRepository,
     userRepository: {
       userState: {
-        self: jest.fn(),
+        self: vi.fn(),
       },
     } as unknown as UserRepository,
     core: {
-      logout: jest.fn(),
+      logout: vi.fn(),
     } as any,
   };
 };
@@ -77,11 +78,19 @@ describe('LifeCycleRepository', () => {
   let mockDependencies: LifeCycleDependencies;
   let mockUser: any;
   let mockConversation: Partial<Conversation>;
-  let replaceLocationMock: jest.SpiedFunction<typeof browserLocationModule.replaceBrowserLocation>;
+  let replaceLocationMock: MockInstance<typeof browserLocationModule.replaceBrowserLocation>;
 
   const originalNavigator = window.navigator;
   const originalLocalStorage = window.localStorage;
   const originalAmplifyStore = amplify.store;
+  const originalAmplifyPublish = amplify.publish;
+  const originalWebsiteUrl = externalUrl.website;
+  const originalTypingIndicatorGetState = useTypingIndicatorState.getState;
+  const originalStorageMethods = {
+    clear: Storage.prototype.clear,
+    getItem: Storage.prototype.getItem,
+    setItem: Storage.prototype.setItem,
+  };
   const setWindowLocation = (url: string): void => {
     window.history.replaceState({}, '', url);
   };
@@ -91,8 +100,8 @@ describe('LifeCycleRepository', () => {
     lifeCycleRepository = new LifeCycleRepository(mockDependencies);
 
     mockUser = {
-      email: jest.fn().mockReturnValue('test@example.com'),
-      isTemporaryGuest: jest.fn().mockReturnValue(false),
+      email: vi.fn().mockReturnValue('test@example.com'),
+      isTemporaryGuest: vi.fn().mockReturnValue(false),
     };
 
     mockConversation = {
@@ -100,7 +109,7 @@ describe('LifeCycleRepository', () => {
     };
 
     setWindowLocation('/?param=value#/test');
-    replaceLocationMock = jest.spyOn(browserLocationModule, 'replaceBrowserLocation').mockImplementation(() => {
+    replaceLocationMock = vi.spyOn(browserLocationModule, 'replaceBrowserLocation').mockImplementation(() => {
       return undefined;
     });
 
@@ -112,18 +121,18 @@ describe('LifeCycleRepository', () => {
       },
     });
 
-    Storage.prototype.setItem = jest.fn();
-    Storage.prototype.getItem = jest.fn();
-    Storage.prototype.clear = jest.fn();
+    Storage.prototype.setItem = vi.fn();
+    Storage.prototype.getItem = vi.fn();
+    Storage.prototype.clear = vi.fn();
 
-    (amplify as any).store = jest.fn().mockReturnValue({});
-    (amplify as any).publish = jest.fn();
+    (amplify as any).store = vi.fn().mockReturnValue({});
+    (amplify as any).publish = vi.fn();
 
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   afterEach(() => {
-    replaceLocationMock.mockRestore();
+    vi.restoreAllMocks();
     setWindowLocation('/');
     Object.defineProperty(window, 'navigator', {
       writable: true,
@@ -134,6 +143,12 @@ describe('LifeCycleRepository', () => {
       value: originalLocalStorage,
     });
     (amplify as any).store = originalAmplifyStore;
+    (amplify as any).publish = originalAmplifyPublish;
+    externalUrl.website = originalWebsiteUrl;
+    (useTypingIndicatorState as any).getState = originalTypingIndicatorGetState;
+    Storage.prototype.clear = originalStorageMethods.clear;
+    Storage.prototype.getItem = originalStorageMethods.getItem;
+    Storage.prototype.setItem = originalStorageMethods.setItem;
 
     lifeCycleRepository.resetLogoutState();
   });
@@ -182,7 +197,7 @@ describe('LifeCycleRepository', () => {
 
       const guestUser = {
         ...mockUser,
-        isTemporaryGuest: jest.fn().mockReturnValue(true),
+        isTemporaryGuest: vi.fn().mockReturnValue(true),
       };
       (mockDependencies.userRepository as any).userState.self.mockReturnValue(guestUser);
 
@@ -196,7 +211,7 @@ describe('LifeCycleRepository', () => {
 
       const guestUser = {
         ...mockUser,
-        isTemporaryGuest: jest.fn().mockReturnValue(true),
+        isTemporaryGuest: vi.fn().mockReturnValue(true),
       };
       (mockDependencies.userRepository as any).userState.self.mockReturnValue(guestUser);
 
@@ -218,7 +233,7 @@ describe('LifeCycleRepository', () => {
     it('should use doSimpleRedirect for non-temporary guest reasons', () => {
       const guestUser = {
         ...mockUser,
-        isTemporaryGuest: jest.fn().mockReturnValue(true),
+        isTemporaryGuest: vi.fn().mockReturnValue(true),
       };
       (mockDependencies.userRepository as any).userState.self.mockReturnValue(guestUser);
 
@@ -242,7 +257,7 @@ describe('LifeCycleRepository', () => {
       const {reason, clearAllData, deletesLogs} = options;
       const qualifiedId = {domain: 'example.com', id: 'current-account'};
       const user = new User(qualifiedId.id, qualifiedId.domain, translateForTest);
-      jest.spyOn(mockDependencies.userRepository['userState'], 'self').mockReturnValue(user);
+      vi.spyOn(mockDependencies.userRepository['userState'], 'self').mockReturnValue(user);
 
       await lifeCycleRepository.logout(reason, clearAllData);
 
@@ -262,7 +277,7 @@ describe('LifeCycleRepository', () => {
 
     it('awaits account log cleanup before core logout and redirect, ignoring concurrent requests', async () => {
       const cleanup = Promise.withResolvers<void>();
-      jest.spyOn(mockDependencies, 'cleanupAccountLogs').mockReturnValue(cleanup.promise);
+      vi.spyOn(mockDependencies, 'cleanupAccountLogs').mockReturnValue(cleanup.promise);
       const logout = lifeCycleRepository.logout(SIGN_OUT_REASON.USER_REQUESTED, true);
       await lifeCycleRepository.logout(SIGN_OUT_REASON.USER_REQUESTED, true);
       expect(mockDependencies.cleanupAccountLogs).toHaveBeenCalledTimes(1);
@@ -276,7 +291,9 @@ describe('LifeCycleRepository', () => {
 
     it('cleans logs while offline without waiting for backend logout', async () => {
       Object.defineProperty(navigator, 'onLine', {value: false, configurable: true});
-      const subscribe = jest.spyOn(window, 'addEventListener').mockImplementation();
+      const subscribe = vi.spyOn(window, 'addEventListener').mockImplementation(() => {
+        return undefined;
+      });
       try {
         await lifeCycleRepository.logout(SIGN_OUT_REASON.USER_REQUESTED, true);
         expect(mockDependencies.cleanupAccountLogs).toHaveBeenCalledTimes(1);
@@ -287,34 +304,36 @@ describe('LifeCycleRepository', () => {
     });
 
     it('continues logout when account log cleanup fails', async () => {
-      jest.spyOn(mockDependencies, 'cleanupAccountLogs').mockRejectedValue(new Error('Storage denied'));
+      vi.spyOn(mockDependencies, 'cleanupAccountLogs').mockRejectedValue(new Error('Storage denied'));
       await lifeCycleRepository.logout(SIGN_OUT_REASON.USER_REQUESTED, true);
       expect(mockDependencies.core.logout).toHaveBeenCalled();
       expect(lifeCycleRepository.redirectToLogin).toHaveBeenCalled();
     });
 
     beforeEach(() => {
-      jest.spyOn(lifeCycleRepository, 'redirectToLogin').mockImplementation();
-      jest.spyOn(CacheRepository, 'clearLocalStorage').mockReturnValue(['key1', 'key2']);
+      vi.spyOn(lifeCycleRepository, 'redirectToLogin').mockImplementation(() => {
+        return undefined;
+      });
+      vi.spyOn(CacheRepository, 'clearLocalStorage').mockReturnValue(['key1', 'key2']);
 
-      (useTypingIndicatorState as any).getState = jest.fn().mockReturnValue({
-        clearTypingUsers: jest.fn(),
+      (useTypingIndicatorState as any).getState = vi.fn().mockReturnValue({
+        clearTypingUsers: vi.fn(),
       });
 
       (mockDependencies.userRepository as any).userState.self.mockReturnValue(mockUser);
-      (mockDependencies.clientRepository.constructCookieLabelKey as jest.Mock).mockReturnValue('cookie-key');
+      (mockDependencies.clientRepository.constructCookieLabelKey as Mock).mockReturnValue('cookie-key');
     });
 
     it.each([true, false])('completes logout without an email (clear data: %s)', async shouldClearAllData => {
       const user = new User('user-without-email', '', translateForTest);
-      jest.mocked(mockDependencies.userRepository['userState'].self).mockReturnValue(user);
+      (mockDependencies.userRepository['userState'].self as unknown as Mock).mockReturnValue(user);
       Object.assign(mockDependencies.clientRepository, {
-        loadCurrentClientType: jest.fn(),
+        loadCurrentClientType: vi.fn(),
         selfUser: () => {
           return user;
         },
       });
-      (mockDependencies.clientRepository.constructCookieLabelKey as jest.Mock).mockImplementation(login => {
+      (mockDependencies.clientRepository.constructCookieLabelKey as Mock).mockImplementation(login => {
         return ClientRepository.prototype.constructCookieLabelKey.call(mockDependencies.clientRepository, login);
       });
 
@@ -337,7 +356,7 @@ describe('LifeCycleRepository', () => {
     });
 
     it('should send typing stop for active conversation', async () => {
-      (mockDependencies.conversationRepository.getActiveConversation as jest.Mock).mockReturnValue(mockConversation);
+      (mockDependencies.conversationRepository.getActiveConversation as Mock).mockReturnValue(mockConversation);
 
       await lifeCycleRepository.logout(SIGN_OUT_REASON.USER_REQUESTED, false);
 
@@ -346,10 +365,10 @@ describe('LifeCycleRepository', () => {
 
     it('should stop the outbox after the websocket disconnects', async () => {
       const calls: string[] = [];
-      (mockDependencies.eventRepository.disconnectWebSocket as jest.Mock).mockImplementation(() => {
+      (mockDependencies.eventRepository.disconnectWebSocket as Mock).mockImplementation(() => {
         calls.push('disconnectWebSocket');
       });
-      const stop = jest.fn().mockImplementation(async () => {
+      const stop = vi.fn().mockImplementation(async () => {
         calls.push('stop');
       });
       mockDependencies.outbox = {stop} as unknown as Outbox;
@@ -367,10 +386,8 @@ describe('LifeCycleRepository', () => {
     });
 
     it('should handle typing stop failure gracefully', async () => {
-      (mockDependencies.conversationRepository.getActiveConversation as jest.Mock).mockReturnValue(mockConversation);
-      (mockDependencies.conversationRepository.sendTypingStop as jest.Mock).mockRejectedValue(
-        new Error('Network error'),
-      );
+      (mockDependencies.conversationRepository.getActiveConversation as Mock).mockReturnValue(mockConversation);
+      (mockDependencies.conversationRepository.sendTypingStop as Mock).mockRejectedValue(new Error('Network error'));
 
       await lifeCycleRepository.logout(SIGN_OUT_REASON.USER_REQUESTED, false);
 
@@ -380,7 +397,7 @@ describe('LifeCycleRepository', () => {
     describe('data deletion scenarios', () => {
       describe('localStorage handling', () => {
         it('should preserve SHOW_LOGIN key when not clearing data', async () => {
-          (mockDependencies.clientRepository.isCurrentClientPermanent as jest.Mock).mockReturnValue(true);
+          (mockDependencies.clientRepository.isCurrentClientPermanent as Mock).mockReturnValue(true);
 
           await lifeCycleRepository.logout(SIGN_OUT_REASON.USER_REQUESTED, false);
 
@@ -391,7 +408,7 @@ describe('LifeCycleRepository', () => {
         });
 
         it('should preserve SHOW_LOGIN but not PERSIST for temporary clients', async () => {
-          (mockDependencies.clientRepository.isCurrentClientPermanent as jest.Mock).mockReturnValue(false);
+          (mockDependencies.clientRepository.isCurrentClientPermanent as Mock).mockReturnValue(false);
 
           await lifeCycleRepository.logout(SIGN_OUT_REASON.USER_REQUESTED, false);
 
@@ -407,7 +424,7 @@ describe('LifeCycleRepository', () => {
 
         it('should handle CLIENT_NOT_SET error when checking permanent client', async () => {
           const clientError = new ClientError(ClientError.TYPE.CLIENT_NOT_SET, 'No client set');
-          (mockDependencies.clientRepository.isCurrentClientPermanent as jest.Mock).mockImplementation(() => {
+          (mockDependencies.clientRepository.isCurrentClientPermanent as Mock).mockImplementation(() => {
             throw clientError;
           });
 
@@ -439,8 +456,8 @@ describe('LifeCycleRepository', () => {
             'z.storage.StorageKey.AUTH.COOKIE_LABEL.other': 'other-cookie',
             'unrelated-key': 'unrelated',
           };
-          (amplify as any).store = jest.fn().mockReturnValue(amplifyStoreData);
-          (mockDependencies.clientRepository.constructCookieLabelKey as jest.Mock).mockReturnValue(
+          (amplify as any).store = vi.fn().mockReturnValue(amplifyStoreData);
+          (mockDependencies.clientRepository.constructCookieLabelKey as Mock).mockReturnValue(
             'z.storage.StorageKey.AUTH.COOKIE_LABEL.cookie-key',
           );
 
@@ -461,8 +478,8 @@ describe('LifeCycleRepository', () => {
             'z.storage.StorageKey.AUTH.COOKIE_LABEL.cookie-key': 'user-cookie',
             'z.storage.StorageKey.AUTH.COOKIE_LABEL.other': 'other-cookie',
           };
-          (amplify as any).store = jest.fn().mockReturnValue(amplifyStoreData);
-          (mockDependencies.clientRepository.constructCookieLabelKey as jest.Mock).mockReturnValue(
+          (amplify as any).store = vi.fn().mockReturnValue(amplifyStoreData);
+          (mockDependencies.clientRepository.constructCookieLabelKey as Mock).mockReturnValue(
             'z.storage.StorageKey.AUTH.COOKIE_LABEL.cookie-key',
           );
 
@@ -583,7 +600,7 @@ describe('LifeCycleRepository', () => {
 
       describe('database deletion', () => {
         it('should delete database when clearing data', async () => {
-          (mockDependencies.storageRepository.deleteDatabase as jest.Mock).mockResolvedValue(undefined);
+          (mockDependencies.storageRepository.deleteDatabase as Mock).mockResolvedValue(undefined);
 
           await lifeCycleRepository.logout(SIGN_OUT_REASON.USER_REQUESTED, true);
 
@@ -591,7 +608,7 @@ describe('LifeCycleRepository', () => {
         });
 
         it('should handle database deletion failure gracefully', async () => {
-          (mockDependencies.storageRepository.deleteDatabase as jest.Mock).mockRejectedValue(
+          (mockDependencies.storageRepository.deleteDatabase as Mock).mockRejectedValue(
             new Error('Database deletion failed'),
           );
 
@@ -617,7 +634,7 @@ describe('LifeCycleRepository', () => {
       });
 
       it('should handle immediate logout errors and redirect', async () => {
-        (mockDependencies.core.logout as jest.Mock).mockImplementation(() => {
+        (mockDependencies.core.logout as Mock).mockImplementation(() => {
           return Promise.reject(new BaseError('LOGOUT_ERROR', 'Logout failed'));
         });
 
@@ -627,7 +644,7 @@ describe('LifeCycleRepository', () => {
       });
 
       it('should handle unknown errors in immediate logout', async () => {
-        (mockDependencies.core.logout as jest.Mock).mockImplementation(() => {
+        (mockDependencies.core.logout as Mock).mockImplementation(() => {
           return Promise.reject(new Error('Unknown error'));
         });
 
@@ -646,7 +663,7 @@ describe('LifeCycleRepository', () => {
       });
 
       it('should handle backend logout errors and redirect', async () => {
-        (mockDependencies.core.logout as jest.Mock).mockRejectedValue(new Error('Backend error'));
+        (mockDependencies.core.logout as Mock).mockRejectedValue(new Error('Backend error'));
 
         await lifeCycleRepository.logout(SIGN_OUT_REASON.USER_REQUESTED, false);
 
@@ -655,7 +672,9 @@ describe('LifeCycleRepository', () => {
 
       it('should wait for online connectivity when offline', async () => {
         Object.defineProperty(window.navigator, 'onLine', {configurable: true, value: false});
-        const addEventListenerSpy = jest.spyOn(window, 'addEventListener');
+        const addEventListenerSpy = vi.spyOn(window, 'addEventListener').mockImplementation(() => {
+          return undefined;
+        });
 
         await lifeCycleRepository.logout(SIGN_OUT_REASON.USER_REQUESTED, false);
 
@@ -671,8 +690,8 @@ describe('LifeCycleRepository', () => {
     });
 
     it('should clear typing users state', async () => {
-      const clearTypingUsersMock = jest.fn();
-      (useTypingIndicatorState as any).getState = jest.fn().mockReturnValue({
+      const clearTypingUsersMock = vi.fn();
+      (useTypingIndicatorState as any).getState = vi.fn().mockReturnValue({
         clearTypingUsers: clearTypingUsersMock,
       });
 
@@ -689,12 +708,13 @@ describe('LifeCycleRepository', () => {
   });
 
   describe('state management', () => {
-    it('should track logging out state', () => {
+    it('should track logging out state', async () => {
       expect(lifeCycleRepository.getIsLoggingOut()).toBe(false);
 
-      lifeCycleRepository.logout(SIGN_OUT_REASON.USER_REQUESTED, false);
+      const logoutPromise = lifeCycleRepository.logout(SIGN_OUT_REASON.USER_REQUESTED, false);
 
       expect(lifeCycleRepository.getIsLoggingOut()).toBe(true);
+      await logoutPromise;
     });
 
     it('should reset logging out state', () => {
@@ -716,7 +736,7 @@ describe('LifeCycleRepository', () => {
     });
 
     it('should save redirect hash for user profiles when not signed in', () => {
-      const mockSetItem = jest.spyOn(Storage.prototype, 'setItem');
+      const mockSetItem = vi.spyOn(Storage.prototype, 'setItem');
       setWindowLocation('/#/user/123');
 
       doSimpleRedirect(SIGN_OUT_REASON.NOT_SIGNED_IN);

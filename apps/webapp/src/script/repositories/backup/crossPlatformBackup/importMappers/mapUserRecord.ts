@@ -19,7 +19,7 @@
 
 import {isNonEmptyString, isNullOrUndefined} from '@sindresorhus/is';
 
-import {UserRecord} from '../../../storage';
+import type {UserRecord} from '../../../storage/record/userRecord';
 import {BackupUser} from '../cpb.library';
 
 export const mapUserRecord = ({id: qualifiedId, name, handle}: BackupUser): UserRecord | null => {

@@ -17,24 +17,35 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import type {pdfjs} from 'react-pdf';
 import {noop} from 'noop-esm';
 import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
+import {registerCallCanvasContextForTest} from '../../util/test/mock/callCanvas.mock';
 
 import {createPdfPreview} from './pdfPreview';
 
+type GetDocument = typeof pdfjs.getDocument;
+type LoadPdf = () => Promise<Pick<typeof pdfjs, 'getDocument'>>;
+
 describe('createPdfPreview', () => {
-  const getDocument = jest.fn<ReturnType<typeof pdfjs.getDocument>, Parameters<typeof pdfjs.getDocument>>();
-  const loadPdf = jest.fn<Promise<Pick<typeof pdfjs, 'getDocument'>>, []>(() => {
+  const getDocument: Mock<GetDocument> = vi.fn<GetDocument>();
+  const loadPdf: Mock<LoadPdf> = vi.fn<LoadPdf>(() => {
     return Promise.resolve({getDocument});
   });
-  const render = jest.fn();
-  const destroy = jest.fn().mockResolvedValue(undefined);
-  const getPage = jest.fn();
+  const render = vi.fn();
+  const destroy = vi.fn().mockResolvedValue(undefined);
+  const getPage = vi.fn();
+
+  registerCallCanvasContextForTest({afterEach, beforeEach});
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    jest.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(callback => {
+    getDocument.mockReset();
+    loadPdf.mockClear();
+    render.mockReset();
+    destroy.mockClear();
+    getPage.mockReset();
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(callback => {
       callback(new Blob(['png'], {type: 'image/png'}));
     });
     getPage.mockResolvedValue({
@@ -43,11 +54,15 @@ describe('createPdfPreview', () => {
       },
       render,
     });
-    render.mockReturnValue({promise: Promise.resolve(), cancel: jest.fn()});
+    render.mockReturnValue({promise: Promise.resolve(), cancel: vi.fn()});
     getDocument.mockReturnValue({
       promise: Promise.resolve({getPage}),
       destroy,
     } as unknown as ReturnType<typeof pdfjs.getDocument>);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('renders only the first page into a bounded PNG and releases the PDF', async () => {
@@ -89,7 +104,7 @@ describe('createPdfPreview', () => {
   });
 
   it('sends no preview when reading the candidate signature fails', async () => {
-    const read = jest.spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementation(function (this: FileReader) {
+    const read = vi.spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementation(function (this: FileReader) {
       this.dispatchEvent(new ProgressEvent('error'));
     });
 
@@ -106,7 +121,9 @@ describe('createPdfPreview', () => {
 
   it('cancels while reading the signature without loading PDF.js', async () => {
     const controller = new AbortController();
-    const read = jest.spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementation(() => {
+    let activeReader: FileReader | undefined;
+    const read = vi.spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementation(function (this: FileReader) {
+      activeReader = this;
       controller.abort();
     });
 
@@ -116,6 +133,13 @@ describe('createPdfPreview', () => {
       expect(loadPdf).not.toHaveBeenCalled();
     } finally {
       read.mockRestore();
+      if (activeReader !== undefined) {
+        Object.defineProperty(activeReader, 'result', {
+          configurable: true,
+          value: new TextEncoder().encode('%PDF-1.7').buffer,
+        });
+        activeReader.dispatchEvent(new ProgressEvent('load'));
+      }
     }
   });
 
@@ -146,15 +170,21 @@ describe('createPdfPreview', () => {
   );
 
   it('stops slow rendering after the preview time budget', async () => {
-    const timer = jest.spyOn(window, 'setTimeout');
-    const cancel = jest.fn();
+    const timer = vi.spyOn(window, 'setTimeout');
+    let rejectRendering: (error: Error) => void = noop;
+    const rendering = new Promise<never>((_resolve, reject) => {
+      rejectRendering = reject;
+    });
+    const cancel = vi.fn(() => {
+      rejectRendering(new Error('PDF.js rendering canceled'));
+    });
     let markStarted: () => void = noop;
     const started = new Promise<void>(resolve => {
       markStarted = resolve;
     });
     render.mockImplementation(() => {
       markStarted();
-      return {promise: new Promise<never>(noop), cancel};
+      return {promise: rendering, cancel};
     });
     const result = createPdfPreview(
       new Blob(['%PDF'], {type: 'application/pdf'}),
@@ -173,7 +203,6 @@ describe('createPdfPreview', () => {
     await expect(result).resolves.toBeUndefined();
     expect(cancel).toHaveBeenCalledTimes(1);
     expect(destroy).toHaveBeenCalledTimes(1);
-    timer.mockRestore();
   });
 
   it('does not start rendering when canceled', async () => {
@@ -188,7 +217,7 @@ describe('createPdfPreview', () => {
 
   it('cancels pending rendering and releases the document when aborted', async () => {
     const controller = new AbortController();
-    const cancel = jest.fn();
+    const cancel = vi.fn();
     render.mockImplementation(() => {
       controller.abort();
       return {promise: Promise.resolve(), cancel};

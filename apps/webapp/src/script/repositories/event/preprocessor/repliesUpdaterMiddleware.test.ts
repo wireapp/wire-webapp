@@ -17,8 +17,10 @@
  *
  */
 
+import {afterEach, describe, expect, it, type Mocked, vi} from 'vitest';
+
 import {Conversation} from '../../entity/conversation';
-import {User} from '../../entity/user';
+import {User} from '../../entity/user/user';
 import {QuoteEntity} from '../../../message/quoteEntity';
 import {
   createMessageAddEvent,
@@ -31,26 +33,32 @@ import {RepliesUpdaterMiddleware} from './repliesUpdaterMiddleware';
 
 import {ClientEvent} from '../client';
 import {EventService} from '../eventService';
+import type {EventRecord} from '../../storage/record/eventRecord';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 
 function buildRepliesUpdaterMiddleware(): readonly [
   RepliesUpdaterMiddleware,
-  {readonly eventService: jest.Mocked<EventService>},
+  {readonly eventService: Mocked<EventService>},
 ] {
   const eventService = {
-    loadEvent: jest.fn((): never[] => {
+    loadEvent: vi.fn((): never[] => {
       return [];
     }),
-    loadEventsReplyingToMessage: jest.fn(),
-    loadReplacingEvent: jest.fn(),
-    replaceEvent: jest.fn(),
-  } as unknown as jest.Mocked<EventService>;
+    loadEventsReplyingToMessage: vi.fn(),
+    loadReplacingEvent: vi.fn(),
+    replaceEvent: vi.fn(),
+  } as unknown as Mocked<EventService>;
 
   return [new RepliesUpdaterMiddleware(eventService), {eventService}] as const;
 }
 
 describe('QuotedMessageMiddleware', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
   const conversation = new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
   conversation.selfUser(new User('', '', translateForTest));
 
@@ -61,21 +69,20 @@ describe('QuotedMessageMiddleware', () => {
       const replies = [
         toSavedEvent(createMessageAddEvent({dataOverrides: {quote: {message_id: originalMessage.id} as any}})),
         toSavedEvent(createMessageAddEvent({dataOverrides: {quote: {message_id: originalMessage.id} as any}})),
-      ];
+      ] as unknown as EventRecord[];
       eventService.loadEvent.mockResolvedValue(originalMessage);
       eventService.loadEventsReplyingToMessage.mockResolvedValue(replies);
 
       const event = createMessageAddEvent({dataOverrides: {replacing_message_id: originalMessage.id}});
 
-      jest.useFakeTimers();
+      vi.useFakeTimers();
 
       await repliesUpdaterMiddleware.processEvent(event);
-      jest.advanceTimersByTime(1);
+      vi.advanceTimersByTime(1);
 
       expect(eventService.replaceEvent).toHaveBeenCalledWith(
-        jasmine.objectContaining({data: jasmine.objectContaining({quote: {message_id: event.id}})}),
+        expect.objectContaining({data: expect.objectContaining({quote: {message_id: event.id}})}),
       );
-      jest.useRealTimers();
     });
 
     it('invalidates quotes in DB when a message is deleted', () => {
@@ -84,10 +91,12 @@ describe('QuotedMessageMiddleware', () => {
       const replies = [
         createMessageAddEvent({dataOverrides: {quote: {message_id: originalMessage.id} as any}}),
         createMessageAddEvent({dataOverrides: {quote: {message_id: originalMessage.id} as any}}),
-      ];
-      spyOn(eventService, 'loadEvent').and.returnValue(Promise.resolve(originalMessage));
-      spyOn(eventService, 'loadEventsReplyingToMessage').and.returnValue(Promise.resolve(replies));
-      spyOn(eventService, 'replaceEvent').and.returnValue(Promise.resolve());
+      ] as unknown as EventRecord[];
+      vi.spyOn(eventService, 'loadEvent').mockReturnValue(Promise.resolve(originalMessage));
+      vi.spyOn(eventService, 'loadEventsReplyingToMessage').mockReturnValue(Promise.resolve(replies));
+      vi.spyOn(eventService, 'replaceEvent').mockImplementation(async eventRecord => {
+        return eventRecord;
+      });
 
       const event = {
         conversation: 'conversation-uuid',
@@ -100,8 +109,8 @@ describe('QuotedMessageMiddleware', () => {
 
       return repliesUpdaterMiddleware.processEvent(event).then(() => {
         expect(eventService.replaceEvent).toHaveBeenCalledWith(
-          jasmine.objectContaining({
-            data: jasmine.objectContaining({quote: {error: {type: QuoteEntity.ERROR.MESSAGE_NOT_FOUND}}}),
+          expect.objectContaining({
+            data: expect.objectContaining({quote: {error: {type: QuoteEntity.ERROR.MESSAGE_NOT_FOUND}}}),
           }),
         );
       });
@@ -121,7 +130,7 @@ describe('QuotedMessageMiddleware', () => {
             dataOverrides: {text: {content: '', quote: {message_id: originalMessage.id} as any}},
           }),
         ),
-      ];
+      ] as unknown as EventRecord[];
       eventService.loadEvent.mockResolvedValue(originalMessage);
       eventService.loadEventsReplyingToMessage.mockResolvedValue(replies);
 
@@ -129,19 +138,18 @@ describe('QuotedMessageMiddleware', () => {
         dataOverrides: {replacing_message_id: originalMessage.id},
       });
 
-      jest.useFakeTimers();
+      vi.useFakeTimers();
 
       await repliesUpdaterMiddleware.processEvent(event);
-      jest.advanceTimersByTime(1);
+      vi.advanceTimersByTime(1);
 
       expect(eventService.replaceEvent).toHaveBeenCalledWith(
-        jasmine.objectContaining({
-          data: jasmine.objectContaining({
-            text: jasmine.objectContaining({quote: {message_id: event.id}}),
+        expect.objectContaining({
+          data: expect.objectContaining({
+            text: expect.objectContaining({quote: {message_id: event.id}}),
           }),
         }),
       );
-      jest.useRealTimers();
     });
 
     it('invalidates quotes in DB when a multipart message is deleted', () => {
@@ -154,10 +162,12 @@ describe('QuotedMessageMiddleware', () => {
         createMultipartMessageAddEvent({
           dataOverrides: {text: {content: '', quote: {message_id: originalMessage.id} as any}},
         }),
-      ];
-      spyOn(eventService, 'loadEvent').and.returnValue(Promise.resolve(originalMessage));
-      spyOn(eventService, 'loadEventsReplyingToMessage').and.returnValue(Promise.resolve(replies));
-      spyOn(eventService, 'replaceEvent').and.returnValue(Promise.resolve());
+      ] as unknown as EventRecord[];
+      vi.spyOn(eventService, 'loadEvent').mockReturnValue(Promise.resolve(originalMessage));
+      vi.spyOn(eventService, 'loadEventsReplyingToMessage').mockReturnValue(Promise.resolve(replies));
+      vi.spyOn(eventService, 'replaceEvent').mockImplementation(async eventRecord => {
+        return eventRecord;
+      });
 
       const event = {
         conversation: 'conversation-uuid',
@@ -170,9 +180,9 @@ describe('QuotedMessageMiddleware', () => {
 
       return repliesUpdaterMiddleware.processEvent(event).then(() => {
         expect(eventService.replaceEvent).toHaveBeenCalledWith(
-          jasmine.objectContaining({
-            data: jasmine.objectContaining({
-              text: jasmine.objectContaining({
+          expect.objectContaining({
+            data: expect.objectContaining({
+              text: expect.objectContaining({
                 quote: {error: {type: QuoteEntity.ERROR.MESSAGE_NOT_FOUND}},
               }),
             }),
@@ -199,23 +209,22 @@ describe('QuotedMessageMiddleware', () => {
 
       const event = createMessageAddEvent({dataOverrides: {replacing_message_id: originalMessage.id}});
 
-      jest.useFakeTimers();
+      vi.useFakeTimers();
 
       await repliesUpdaterMiddleware.processEvent(event);
-      jest.advanceTimersByTime(1);
+      vi.advanceTimersByTime(1);
 
       // Verify both multipart and regular replies are updated
       expect(eventService.replaceEvent).toHaveBeenCalledWith(
-        jasmine.objectContaining({
-          data: jasmine.objectContaining({
-            text: jasmine.objectContaining({quote: {message_id: event.id}}),
+        expect.objectContaining({
+          data: expect.objectContaining({
+            text: expect.objectContaining({quote: {message_id: event.id}}),
           }),
         }),
       );
       expect(eventService.replaceEvent).toHaveBeenCalledWith(
-        jasmine.objectContaining({data: jasmine.objectContaining({quote: {message_id: event.id}})}),
+        expect.objectContaining({data: expect.objectContaining({quote: {message_id: event.id}})}),
       );
-      jest.useRealTimers();
     });
   });
 });

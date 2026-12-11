@@ -16,6 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+import {describe, expect, it, vi} from 'vitest';
 import type {KeyboardEvent, MouseEvent} from 'react';
 
 import {isFunction, isUndefined} from '@sindresorhus/is';
@@ -24,15 +25,15 @@ import {act, renderHook} from '@testing-library/react';
 import {useCreateConversation} from './useCreateConversation';
 import {useCreateConversationModal} from './useCreateConversationModal';
 
-import {NonFederatingBackendsError} from '../../../../core/errors';
-import {User} from '../../../../repositories/entity/user';
+import {NonFederatingBackendsError} from '../../../../core/errors/federatedBackendsError';
+import {User} from '../../../../repositories/entity/user/user';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../page/testSupport/rootContextTestSupport';
 import {translateForTest} from '../../../../util/test/translateForTest';
 import type {MainViewModel} from '../../../../viewModel/mainViewModel';
-import {usePrimaryModalState} from '../../primaryModal';
+import {usePrimaryModalState} from '../../primaryModal/primaryModalState';
 import {withIsolatedCreateConversationTest} from './createConversationTestSupport';
 import {ConversationCreationStep} from '../types';
 import {getNonFederatingParticipantsModalCopy} from '../utils';
@@ -43,7 +44,7 @@ describe('useCreateConversation', () => {
     withIsolatedCreateConversationTest(async () => {
       const createdConversation = {qualifiedId: {id: 'conversation-id', domain: 'example.com'}};
       const pending = Promise.withResolvers<typeof createdConversation>();
-      const createGroupConversation = jest
+      const createGroupConversation = vi
         .fn()
         .mockReturnValueOnce(pending.promise)
         .mockResolvedValue(createdConversation);
@@ -67,8 +68,8 @@ describe('useCreateConversation', () => {
         {wrapper},
       );
 
-      const click = {preventDefault: jest.fn()} as unknown as MouseEvent<HTMLButtonElement>;
-      const enter = {key: 'Enter', preventDefault: jest.fn()} as unknown as KeyboardEvent<HTMLInputElement>;
+      const click = {preventDefault: vi.fn()} as unknown as MouseEvent<HTMLButtonElement>;
+      const enter = {key: 'Enter', preventDefault: vi.fn()} as unknown as KeyboardEvent<HTMLInputElement>;
 
       let submissions: Promise<void>[] = [];
       act(() => {
@@ -132,7 +133,7 @@ describe('useCreateConversation', () => {
     'lets users edit participants and retry after a non-federating backends error',
     withIsolatedCreateConversationTest(async () => {
       const createdConversation = {qualifiedId: {id: 'conversation-id', domain: 'example.com'}};
-      const createGroupConversation = jest
+      const createGroupConversation = vi
         .fn()
         .mockRejectedValueOnce(new NonFederatingBackendsError(['first.example', 'second.example']))
         .mockResolvedValue(createdConversation);

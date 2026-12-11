@@ -28,7 +28,7 @@ import {RECEIPT_MODE} from '../../../apiClient/conversation/data/conversationRec
 import {mapToConversationProtocol} from '../../../apiClient/team/feature/featureList.helper';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 import {Config} from '../../../config';
-import {isNonFederatingBackendsError} from '../../../core/errors';
+import {isNonFederatingBackendsError} from '../../../core/errors/federatedBackendsError';
 import {isProtocolOption, ProtocolOption} from '../../../guards/protocol';
 import {SidebarTabs, useSidebarStore} from '../../../page/leftSidebar/panels/conversations/useSidebarStore';
 import {useApplicationContext} from '../../../page/rootProvider';
@@ -39,7 +39,7 @@ import {
   toggleFeature,
 } from '../../../repositories/conversation/conversationAccessPermission';
 import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {TeamState} from '../../../repositories/team/teamState';
 import {UserState} from '../../../repositories/user/userState';
 import {generateConversationUrl} from '../../../router/routeGenerator';
@@ -51,15 +51,15 @@ import {checkAppsFeatureAvailability} from '../../../util/featureUtil';
 import {handleEnterDown, handleEscDown, isKeyboardEvent} from '../../../util/keyboardUtil';
 import {sortUsersByPriority} from '../../../util/stringUtil';
 import {WebAppEvents} from '../../../webAppEvents';
-import {FadingScrollbar} from '../../fadingScrollbar';
+import {FadingScrollbar} from '../../fadingScrollbar/fadingScrollbar';
 import * as Icon from '../../icon';
 import {AppsDisabledNote} from '../../note/appsDisabledNote/appsDisabledNote';
-import {SearchInput} from '../../searchInput';
-import {TextInput} from '../../textInput';
+import {SearchInput} from '../../searchInput/searchInput';
+import {TextInput} from '../../textInput/textInput';
 import {InfoToggle} from '../../toggle/infoToggle';
-import {UserSearchableList} from '../../userSearchableList';
+import {UserSearchableList} from '../../userSearchableList/userSearchableList';
 import {getSharedDrivePermissionHint} from '../createConversation/utils';
-import {ModalComponent} from '../modalComponent';
+import {ModalComponent} from '../modalComponent/modalComponent';
 import {PrimaryModal} from '../primaryModal';
 
 interface GroupCreationModalProps {

@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNonEmptyString, isTruthy, isUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 import ko from 'knockout';
@@ -46,19 +47,25 @@ import {
 import {MEETING_EVENT} from '../../apiClient/event/meetingEvent';
 import {USER_EVENT} from '../../apiClient/event/userEvent';
 import {Runtime} from '../../commons/util/runtime';
-import {Account, ConnectionState, ProcessedEventPayload, type WebSocketConnectionContext} from '../../core';
-import {NotificationSource, HandledEventPayload} from '../../core/notification';
+import {Account, type WebSocketConnectionContext} from '../../core/account';
+import {ConnectionState} from '../../core/connectionState/connectionState';
+import type {
+  HandledEventPayload as ProcessedEventPayload,
+  HandledEventPayload,
+} from '../../core/notification/notificationService';
+import {NotificationSource} from '../../core/notification/notificationSource.types';
 import {sequentialQueueOptions} from '../../core/queue/sequentialQueueOptions';
 import {CryptographyError} from '../../error/cryptographyError';
 import {EventError} from '../../error/eventError';
 import {getSafeNotificationErrorDetails} from '../../logger/getSafeNotificationErrorDetails';
+import type {LogAttributes, Logger} from '../../logger/logger';
 import type {ServerTimeHandler} from '../../time/serverTimeHandler';
-import {getLogger, type LogAttributes, Logger} from '../../util/logger';
+import {getLogger} from '../../util/logger';
 import {TIME_IN_MILLIS} from '../../util/timeUtil';
 import {isAxiosError} from '../../util/typePredicateUtil';
 import {Warnings} from '../../viewModel/warningsContainer';
 import {WebAppEvents} from '../../webAppEvents';
-import {ClientConversationEvent, EventBuilder} from '../conversation/eventBuilder';
+import {type ClientConversationEvent, EventBuilder} from '../conversation/eventBuilder/eventBuilder';
 import {CryptographyMapper} from '../cryptography/cryptographyMapper';
 import {EventName} from '../tracking/eventName';
 import {UserState} from '../user/userState';
@@ -138,6 +145,7 @@ export class EventRepository {
     readonly eventService: EventService,
     readonly notificationService: NotificationService,
     private readonly serverTimeHandler: ServerTimeHandler,
+    private readonly fireAndForgetInvoker: FireAndForgetInvoker,
     private readonly userState = container.resolve(UserState),
   ) {
     this.logger = getLogger('EventRepository');
@@ -386,7 +394,9 @@ export class EventRepository {
       }
 
       this.logger.info('Internet connection regained. Re-establishing WebSocket connection...');
-      void connect('online');
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await connect('online');
+      });
     };
 
     const verifyConnectionHealthAndReconnect = async (trigger: 'focus' | 'visibility' | 'heartbeat'): Promise<void> => {
@@ -529,7 +539,9 @@ export class EventRepository {
       // In Electron, use window focus events instead of visibilitychange
       const handleFocus = (): void => {
         if (navigator.onLine) {
-          void verifyConnectionHealthAndReconnect('focus');
+          this.fireAndForgetInvoker.fireAndForget(async () => {
+            await verifyConnectionHealthAndReconnect('focus');
+          });
         }
       };
 
@@ -541,7 +553,9 @@ export class EventRepository {
       // In browser, use visibilitychange
       const handleVisibilityChange = (): void => {
         if (document.visibilityState === 'visible' && navigator.onLine) {
-          void verifyConnectionHealthAndReconnect('visibility');
+          this.fireAndForgetInvoker.fireAndForget(async () => {
+            await verifyConnectionHealthAndReconnect('visibility');
+          });
         }
       };
 
@@ -563,7 +577,9 @@ export class EventRepository {
     // Heartbeat intentionally verifies connection health while online, even when the
     // connection is not CLOSED, to detect stale "open-but-unhealthy" websocket states.
     const heartbeatInterval = window.setInterval(() => {
-      void verifyConnectionHealthAndReconnect('heartbeat');
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await verifyConnectionHealthAndReconnect('heartbeat');
+      });
     }, EventRepository.CONFIG.HEARTBEAT_INTERVAL);
 
     cleanupHandlers.push(() => {
@@ -639,7 +655,9 @@ export class EventRepository {
     const shouldUpdatePersistedId = missedNotificationId !== notificationId;
     if (shouldUpdatePersistedId) {
       amplify.publish(WebAppEvents.CONVERSATION.MISSED_EVENTS);
-      this.notificationService.saveMissedIdToDb(missedNotificationId);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.notificationService.saveMissedIdToDb(missedNotificationId);
+      });
     }
   };
 

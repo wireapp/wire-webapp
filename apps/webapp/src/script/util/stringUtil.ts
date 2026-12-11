@@ -22,7 +22,7 @@ import getSlug from 'speakingurl';
 
 import {randomElement} from './arrayUtil';
 
-import type {User} from '../repositories/entity/user';
+import type {User} from '../repositories/entity/user/user';
 
 const obfuscationExtraCharacterRange = 10;
 const wordBoundarySearchLength = 25;
@@ -283,20 +283,3 @@ export const generateRandomPassword = (passwordLength: number = 8): string => {
   // Return the resulting password as a string
   return password;
 };
-
-/**
- * Checks if a given password meets the specified conditions.
- * The password must:
- * - Have at least one uppercase letter
- * - Have at least one lowercase letter
- * - Have at least one number
- * - Have at least one symbol
- * - Have a minimum length of 8 characters
- *
- * @param {string} password - The password to be checked.
- * @returns {boolean} True if the password meets all conditions, false otherwise.
- */
-export function isValidPassword(password: string): boolean {
-  const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^\da-zA-Z]).{8,}$/;
-  return passwordRegex.test(password);
-}

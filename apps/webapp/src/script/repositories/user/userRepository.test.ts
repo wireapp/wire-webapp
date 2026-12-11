@@ -17,9 +17,12 @@
  *
  */
 
+import {afterAll, afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {RECEIPT_MODE} from '../../apiClient/conversation/data/conversationReceiptModeUpdateData';
 import {USER_EVENT, UserUpdateEvent} from '../../apiClient/event/userEvent';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import type {User as APIClientUser} from '../../apiClient/user/user';
 import {amplify} from 'amplify';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
@@ -32,17 +35,22 @@ import {TestFactory} from '../../../../test/helper/testFactory';
 import {generateAPIUser} from '../../../../test/helper/userGenerator';
 
 import {AssetRepository} from '../assets/assetRepository';
-import {ClientRepository} from '../client';
+import {ClientRepository} from '../client/clientRepository';
 import {ClientMapper} from '../client/clientMapper';
 import {ConnectionEntity} from '../connection/connectionEntity';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {EventRepository} from '../event/eventRepository';
 import {PropertiesRepository} from '../properties/propertiesRepository';
+import {StorageService} from '../storage/storageService';
 import {SelfService} from '../self/selfService';
 import {TeamState} from '../team/teamState';
-import type {UserRecord} from '../storage';
-import type {Translate} from '../../util/localizerUtil';
+import type {UserRecord} from '../storage/record/userRecord';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 import {matchQualifiedIds} from '../../util/qualifiedId';
+import {
+  createExecutingFireAndForgetInvokerForTest,
+  expectFireAndForgetInvokerErrorsForTest,
+} from '../../commons/util/testUtils';
 import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
 import {translateForTest} from '../../util/test/translateForTest';
 import {createUuid} from '../../util/uuid';
@@ -53,6 +61,7 @@ import {UserService} from './userService';
 import {UserState} from './userState';
 
 import {serverTimeHandler} from '../../time/serverTimeHandler';
+import {DatabaseTypes, createStorageEngine} from '../../service/storeEngineProvider';
 
 const testFactory = new TestFactory();
 type UserRepositoryTestDependencies = {
@@ -62,21 +71,56 @@ type UserRepositoryTestDependencies = {
   readonly clientRepository: ClientRepository;
   readonly serverTimeHandler: typeof serverTimeHandler;
   readonly propertyRepository: PropertiesRepository;
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
   readonly userState: UserState;
   readonly teamState: TeamState;
 };
 type UserRepositoryTestFixture = readonly [UserRepository, UserRepositoryTestDependencies];
 
-async function buildUserRepository(translate: Translate): Promise<UserRepositoryTestFixture> {
-  const storageRepo = await testFactory.exposeStorageActors();
+const userRepositoriesForSubscriptionCleanup = new Set<UserRepository>();
+const clientRepositoriesForSubscriptionCleanup = new Set<ClientRepository>();
+const storageServicesForCleanup = new Set<StorageService>();
 
-  const userService = new UserService(storageRepo['storageService']);
+function disposeUserRepositorySubscriptionsForTest(): void {
+  userRepositoriesForSubscriptionCleanup.forEach(userRepository => {
+    amplify.unsubscribe(WebAppEvents.CLIENT.ADD, userRepository['addClientToUser']);
+    amplify.unsubscribe(WebAppEvents.CLIENT.REMOVE, userRepository['removeClientFromUser']);
+    amplify.unsubscribe(WebAppEvents.CLIENT.UPDATE, userRepository['updateClientsFromUser']);
+    amplify.unsubscribe(WebAppEvents.USER.SET_AVAILABILITY, userRepository['setAvailability']);
+    amplify.unsubscribe(WebAppEvents.USER.EVENT_FROM_BACKEND, userRepository['onUserEvent']);
+    amplify.unsubscribe(WebAppEvents.USER.UPDATE, userRepository['refreshUser']);
+  });
+  userRepositoriesForSubscriptionCleanup.clear();
+
+  clientRepositoriesForSubscriptionCleanup.forEach(clientRepository => {
+    amplify.unsubscribe(WebAppEvents.LIFECYCLE.ASK_TO_CLEAR_DATA, clientRepository['logoutClient']);
+    amplify.unsubscribe(WebAppEvents.USER.EVENT_FROM_BACKEND, clientRepository['onUserEvent']);
+  });
+  clientRepositoriesForSubscriptionCleanup.clear();
+}
+
+async function disposeUserRepositoryStorageForTest(): Promise<void> {
+  const storageServices = [...storageServicesForCleanup];
+  for (const storageService of storageServices) {
+    await storageService.deleteDatabase();
+  }
+  storageServicesForCleanup.clear();
+}
+
+async function buildUserRepository(translate: Translate): Promise<UserRepositoryTestFixture> {
+  const storageService = new StorageService();
+  const storageEngine = await createStorageEngine(createUuid(), DatabaseTypes.PERMANENT);
+  storageService.init(storageEngine);
+  storageServicesForCleanup.add(storageService);
+
+  const userService = new UserService(storageService);
   const assetRepository = new AssetRepository();
   const selfService = new SelfService();
   const clientRepository = new ClientRepository({} as any, {} as any, translate, () => {
     return 0;
   });
-  const propertyRepository = new PropertiesRepository({} as any, {} as any, translate);
+  const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+  const propertyRepository = new PropertiesRepository({} as any, {} as any, translate, fireAndForgetInvoker);
   const userState = new UserState();
   const teamState = new TeamState();
 
@@ -88,9 +132,12 @@ async function buildUserRepository(translate: Translate): Promise<UserRepository
     serverTimeHandler,
     propertyRepository,
     translate,
+    fireAndForgetInvoker,
     userState,
     teamState,
   );
+  userRepositoriesForSubscriptionCleanup.add(userRepository);
+  clientRepositoriesForSubscriptionCleanup.add(clientRepository);
   return [
     userRepository,
     {
@@ -100,6 +147,7 @@ async function buildUserRepository(translate: Translate): Promise<UserRepository
       clientRepository,
       serverTimeHandler,
       propertyRepository,
+      fireAndForgetInvoker,
       userState,
       teamState,
     },
@@ -115,6 +163,12 @@ function createConnections(users: APIClientUser[]): ConnectionEntity[] {
 }
 
 describe('UserRepository', () => {
+  afterEach(disposeUserRepositorySubscriptionsForTest);
+
+  afterEach(async () => {
+    await disposeUserRepositoryStorageForTest();
+  });
+
   afterAll(() => {
     testFactory.dispose();
   });
@@ -123,7 +177,7 @@ describe('UserRepository', () => {
     describe('Data usage permissions', () => {
       it('syncs the "Send anonymous data" preference through WebSocket events', async () => {
         const [, {propertyRepository}] = await buildUserRepository(translateForTest);
-        const setPropertyMock = jest.spyOn(propertyRepository, 'setProperty').mockReturnValue(undefined);
+        const setPropertyMock = vi.spyOn(propertyRepository, 'setProperty').mockReturnValue(undefined);
         const turnOnErrorReporting = {
           key: 'webapp',
           type: 'user.properties-set',
@@ -163,9 +217,9 @@ describe('UserRepository', () => {
 
       it('syncs the "Receive newsletter" preference through WebSocket events', async () => {
         const [userRepository, {propertyRepository}] = await buildUserRepository(translateForTest);
-        const setPropertyMock = jest.spyOn(propertyRepository, 'setProperty').mockReturnValue(undefined);
+        const setPropertyMock = vi.spyOn(propertyRepository, 'setProperty').mockReturnValue(undefined);
 
-        const deletePropertyMock = jest
+        const deletePropertyMock = vi
           .spyOn(userRepository['propertyRepository'], 'deleteProperty')
           .mockReturnValue(undefined);
 
@@ -194,9 +248,9 @@ describe('UserRepository', () => {
     describe('Privacy', () => {
       it('syncs the "Read receipts" preference through WebSocket events', async () => {
         const [, {propertyRepository}] = await buildUserRepository(translateForTest);
-        const setPropertyMock = jest.spyOn(propertyRepository, 'setProperty').mockReturnValue(undefined);
+        const setPropertyMock = vi.spyOn(propertyRepository, 'setProperty').mockReturnValue(undefined);
 
-        const deletePropertyMock = jest.spyOn(propertyRepository, 'deleteProperty').mockReturnValue(undefined);
+        const deletePropertyMock = vi.spyOn(propertyRepository, 'deleteProperty').mockReturnValue(undefined);
 
         const turnOnReceiptMode = {
           key: PropertiesRepository.CONFIG.WIRE_RECEIPT_MODE.key,
@@ -244,7 +298,7 @@ describe('UserRepository', () => {
       });
 
       it('uses the injected translate function for local-only deleted users', async () => {
-        const translate = jest.fn((translationKey: string) => {
+        const translate = vi.fn((translationKey: string) => {
           return `translated:${translationKey}`;
         });
         const [translatedRepository] = await buildUserRepository(translate);
@@ -262,8 +316,8 @@ describe('UserRepository', () => {
         const selfUser = new User('self', 'test.wire.link', translateForTest);
         const departedUser = generateAPIUser(undefined, {name: 'Former Member'});
         userState.self(selfUser);
-        jest.spyOn(userService, 'loadUserFromDb').mockResolvedValue(departedUser);
-        const backendUsersSpy = jest.spyOn(userService, 'getUsers');
+        vi.spyOn(userService, 'loadUserFromDb').mockResolvedValue(departedUser);
+        const backendUsersSpy = vi.spyOn(userService, 'getUsers');
 
         const users = await userRepository.getUsersByIdsFromDb([requireValueForTest(departedUser.qualified_id)]);
 
@@ -287,8 +341,7 @@ describe('UserRepository', () => {
           name: 'Second Former Member',
         } as UserRecord;
         userState.self(selfUser);
-        jest
-          .spyOn(userService, 'loadUserFromDb')
+        vi.spyOn(userService, 'loadUserFromDb')
           .mockResolvedValueOnce(firstSparseUserRecord)
           .mockResolvedValueOnce(secondSparseUserRecord);
 
@@ -316,7 +369,7 @@ describe('UserRepository', () => {
         const selfUser = new User('self', 'local.test', translateForTest);
         const requestedUserId = {id: 'departed-user', domain: 'remote.test'};
         userState.self(selfUser);
-        jest.spyOn(userService, 'loadUserFromDb').mockResolvedValue(undefined);
+        vi.spyOn(userService, 'loadUserFromDb').mockResolvedValue(undefined);
 
         const [deletedUser] = await userRepository.getUsersByIdsFromDb([requestedUserId]);
 
@@ -350,15 +403,19 @@ describe('UserRepository', () => {
     });
 
     describe('loadUsers', () => {
-      const localUsers = [generateAPIUser(), generateAPIUser(), generateAPIUser()];
+      const localUsers = [
+        generateAPIUser(undefined, {assets: []}),
+        generateAPIUser(undefined, {assets: []}),
+        generateAPIUser(undefined, {assets: []}),
+      ];
       let userRepository: UserRepository;
       let userState: UserState;
       let userService: UserService;
 
       beforeEach(async () => {
         [userRepository, {userState, userService}] = await buildUserRepository(translateForTest);
-        jest.resetAllMocks();
-        jest.spyOn(userService, 'loadUsersFromDb').mockResolvedValue(localUsers);
+        vi.resetAllMocks();
+        vi.spyOn(userService, 'loadUsersFromDb').mockResolvedValue(localUsers);
         const selfUser = new User('self', '', translateForTest);
         selfUser.isMe = true;
         userState.self(selfUser);
@@ -366,10 +423,10 @@ describe('UserRepository', () => {
       });
 
       it('loads all users from backend even when they are already known locally', async () => {
-        const newUsers = [generateAPIUser(), generateAPIUser()];
+        const newUsers = [generateAPIUser(undefined, {assets: []}), generateAPIUser(undefined, {assets: []})];
         const users = [...localUsers, ...newUsers];
         const connections = createConnections(users);
-        const fetchUserSpy = jest.spyOn(userService, 'getUsers').mockResolvedValue({found: users});
+        const fetchUserSpy = vi.spyOn(userService, 'getUsers').mockResolvedValue({found: users});
 
         await userRepository.loadUsers(new User('self', '', translateForTest), connections, [], []);
 
@@ -382,10 +439,10 @@ describe('UserRepository', () => {
       });
 
       it('assigns connections with users', async () => {
-        const newUsers = [generateAPIUser(), generateAPIUser()];
+        const newUsers = [generateAPIUser(undefined, {assets: []}), generateAPIUser(undefined, {assets: []})];
         const users = [...localUsers, ...newUsers];
         const connections = createConnections(users);
-        jest.spyOn(userService, 'getUsers').mockResolvedValue({found: users});
+        vi.spyOn(userService, 'getUsers').mockResolvedValue({found: users});
 
         await userRepository.loadUsers(new User('self', '', translateForTest), connections, [], []);
 
@@ -416,8 +473,8 @@ describe('UserRepository', () => {
           },
         ];
 
-        jest.spyOn(userRepository['userService'], 'loadUsersFromDb').mockResolvedValue(partialUsers as any);
-        const fetchUserSpy = jest.spyOn(userService, 'getUsers').mockResolvedValue({found: localUsers});
+        vi.spyOn(userRepository['userService'], 'loadUsersFromDb').mockResolvedValue(partialUsers as any);
+        const fetchUserSpy = vi.spyOn(userService, 'getUsers').mockResolvedValue({found: localUsers});
 
         await userRepository.loadUsers(new User('self', '', translateForTest), connections, [], []);
 
@@ -446,7 +503,7 @@ describe('UserRepository', () => {
           [entities.user.jane_roe.id]: [plain_client],
         };
 
-        jest.spyOn(clientRepository, 'getAllClientsFromDb').mockResolvedValue(recipients);
+        vi.spyOn(clientRepository, 'getAllClientsFromDb').mockResolvedValue(recipients);
 
         return userRepository.assignAllClients().then(() => {
           expect(clientRepository.getAllClientsFromDb).toHaveBeenCalled();
@@ -465,7 +522,7 @@ describe('UserRepository', () => {
         const expectedUsername = 'john_doe';
         const notFoundError = new Error('not found') as any;
         notFoundError.response = {status: HTTP_STATUS.NOT_FOUND};
-        jest.spyOn(userService, 'checkUserHandle').mockRejectedValue(notFoundError);
+        vi.spyOn(userService, 'checkUserHandle').mockRejectedValue(notFoundError);
 
         const actualUsername = await userRepository.verifyUserHandle(expectedUsername);
         expect(actualUsername).toBe(expectedUsername);
@@ -474,7 +531,7 @@ describe('UserRepository', () => {
       it('rejects when username is taken', async () => {
         const [userRepository, {userService}] = await buildUserRepository(translateForTest);
         const username = 'john_doe';
-        jest.spyOn(userService, 'checkUserHandle').mockResolvedValue(undefined);
+        vi.spyOn(userService, 'checkUserHandle').mockResolvedValue(undefined);
 
         await expect(userRepository.verifyUserHandle(username)).rejects.toMatchObject({
           message: 'User related backend request failure',
@@ -493,18 +550,78 @@ describe('UserRepository', () => {
       user.isMe = true;
       userRepository['saveUser'](user);
 
-      jest.spyOn(userService, 'getUsers').mockResolvedValue({found: [entities.user.jane_roe]});
+      vi.spyOn(userService, 'getUsers').mockResolvedValue({found: [entities.user.jane_roe]});
 
       expect(userRepository.findUserById(user.qualifiedId)?.name()).toBe('initial name');
-      await userRepository.refreshUsers([user.qualifiedId]);
+      await Promise.all(await userRepository.refreshUsers([user.qualifiedId]));
 
       expect(userRepository.findUserById(user.qualifiedId)?.name()).toBe(entities.user.jane_roe.name);
+    });
+
+    it('returns before fetching completes and reports each failed user update independently', async () => {
+      const [userRepository, {userService, userState, fireAndForgetInvoker}] =
+        await buildUserRepository(translateForTest);
+      const selfUser = new User('self', '', translateForTest);
+      const apiUsers = [generateAPIUser(), generateAPIUser()];
+      const localUsers = apiUsers.map(apiUser => {
+        const userId = requireValueForTest(apiUser.qualified_id);
+        return new User(userId.id, userId.domain, translateForTest);
+      });
+      userState.self(selfUser);
+      userState.users(localUsers);
+
+      const fetchCompletion = Promise.withResolvers<Awaited<ReturnType<UserService['getUsers']>>>();
+      const getUsers = vi.spyOn(userService, 'getUsers').mockReturnValue(fetchCompletion.promise);
+      const firstUpdateCompletion = Promise.withResolvers<void>();
+      const secondUpdateCompletion = Promise.withResolvers<void>();
+      const updateCompletions = [firstUpdateCompletion, secondUpdateCompletion];
+      const bothUserUpdatesStarted = Promise.withResolvers<void>();
+      let updateCount = 0;
+      const updateUser = vi.spyOn(userService, 'updateUser').mockImplementation(() => {
+        const updateCompletion = updateCompletions.at(updateCount);
+        updateCount += 1;
+
+        if (updateCompletion === undefined) {
+          throw new Error('Unexpected additional user update');
+        }
+
+        if (updateCount === updateCompletions.length) {
+          bothUserUpdatesStarted.resolve();
+        }
+
+        return updateCompletion.promise;
+      });
+      const firstUpdateError = new Error('First user persistence failed');
+      const secondUpdateError = new Error('Second user persistence failed');
+
+      try {
+        await userRepository.refreshAllKnownUsers();
+
+        expect(getUsers).toHaveBeenCalledTimes(1);
+        expect(updateUser).not.toHaveBeenCalled();
+
+        fetchCompletion.resolve({found: apiUsers});
+        await bothUserUpdatesStarted.promise;
+
+        expect(updateUser).toHaveBeenCalledTimes(2);
+
+        firstUpdateCompletion.reject(firstUpdateError);
+        secondUpdateCompletion.reject(secondUpdateError);
+
+        await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker, [firstUpdateError, secondUpdateError]);
+      } finally {
+        fetchCompletion.resolve({found: []});
+        updateCompletions.forEach(updateCompletion => {
+          updateCompletion.resolve();
+        });
+        await fireAndForgetInvoker.waitUntilAllSettled();
+      }
     });
   });
 
   describe('supportedProtocols', () => {
     afterEach(() => {
-      jest.clearAllMocks();
+      vi.clearAllMocks();
     });
 
     it("should update user's supportedProtocols", async () => {
@@ -551,7 +668,7 @@ describe('UserRepository', () => {
         },
       };
 
-      jest.spyOn(userRepository, 'emit');
+      vi.spyOn(userRepository, 'emit');
       const source = EventRepository.SOURCE.WEB_SOCKET;
 
       await userRepository['onUserEvent'](userUpdateEvent, source);
@@ -584,7 +701,7 @@ describe('UserRepository', () => {
         },
       };
 
-      jest.spyOn(userRepository, 'emit');
+      vi.spyOn(userRepository, 'emit');
       const source = EventRepository.SOURCE.WEB_SOCKET;
 
       await userRepository['onUserEvent'](userUpdateEvent, source);
@@ -612,7 +729,7 @@ describe('UserRepository', () => {
         },
       };
 
-      jest.spyOn(userRepository, 'emit');
+      vi.spyOn(userRepository, 'emit');
       const source = EventRepository.SOURCE.WEB_SOCKET;
 
       await userRepository['onUserEvent'](userUpdateEvent, source);

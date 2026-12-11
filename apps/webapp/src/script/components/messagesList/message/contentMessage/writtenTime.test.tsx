@@ -17,6 +17,8 @@
  *
  */
 
+import {describe, expect, it} from 'vitest';
+
 import {shouldShowWrittenTime} from './writtenTime';
 
 import {TIME_IN_MILLIS} from '../../../../util/timeUtil';

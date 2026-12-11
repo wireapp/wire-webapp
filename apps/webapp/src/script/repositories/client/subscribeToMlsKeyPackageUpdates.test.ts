@@ -17,6 +17,7 @@
  *
  */
 
+import {describe, expect, it, type Mock, type MockedFunction, vi} from 'vitest';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {FEATURE_STATUS, type FeatureList} from '../../apiClient/team/feature/featureList.types';
@@ -28,27 +29,27 @@ import {subscribeToMLSKeyPackageUpdates} from './subscribeToMlsKeyPackageUpdates
 const enabled: FeatureList = {mlsMigration: {status: FEATURE_STATUS.ENABLED, config: {}}};
 const disabled: FeatureList = {mlsMigration: {status: FEATURE_STATUS.DISABLED, config: {}}};
 
-type RefreshKeyPackages = jest.MockedFunction<() => Promise<void>>;
+type RefreshKeyPackages = MockedFunction<() => Promise<void>>;
 
 type MLSKeyPackageUpdateTestSetup = {
   getFeatures: () => FeatureList;
   observedAllowances: number[];
   refreshKeyPackages: RefreshKeyPackages;
-  reportError: jest.Mock;
+  reportError: Mock;
   update: (newFeatureList: FeatureList) => Promise<void>;
 };
 
 function setup(initialFeatures: FeatureList = disabled): MLSKeyPackageUpdateTestSetup {
   const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
   const teamRepository = new TypedEventEmitter<{featureConfigUpdated: {newFeatureList: FeatureList}}>();
-  const reportError = jest.fn();
+  const reportError = vi.fn();
   const fireAndForgetInvoker = createFireAndForgetInvoker({reportError});
   let features = initialFeatures;
   const getFeatures = (): FeatureList => {
     return features;
   };
   const observedAllowances: number[] = [];
-  const refreshKeyPackages = jest.fn(async () => {
+  const refreshKeyPackages = vi.fn(async () => {
     observedAllowances.push(getMLSKeyPackageUploadAmount(getFeatures(), clock));
   });
   subscribeToMLSKeyPackageUpdates({

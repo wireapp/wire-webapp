@@ -17,7 +17,9 @@
  *
  */
 
+import {isArray, isFunction} from '@sindresorhus/is';
 import {
+  act,
   render,
   waitFor,
   type Matcher,
@@ -28,11 +30,15 @@ import {
   type ByRoleOptions,
 } from '@testing-library/react';
 
-import {PrimaryModal, removeCurrentModal} from '../modals/primaryModal';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+
+import {PrimaryModal} from '../modals/primaryModal';
+import {removeCurrentModal} from '../modals/primaryModal/primaryModalState';
 import {BackupRepository} from '../../repositories/backup/backupRepository';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import * as RootProvider from '../../page/rootProvider';
 import {RootContextValue} from '../../page/rootProvider';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 import * as BackupUtil from '../../util/backupUtil';
 import * as Util from '../../util/util';
 
@@ -46,7 +52,7 @@ describe('HistoryImport', () => {
   type SetupResult = {
     backupRepository: BackupRepository;
     file: File;
-    switchContent: jest.Mock<any, any, any>;
+    switchContent: Mock;
     user: User;
     container: HTMLElement;
     baseElement: HTMLElement;
@@ -171,26 +177,28 @@ describe('HistoryImport', () => {
     file = createFile(),
     isEncrypted = false,
   }: {file?: File; isEncrypted?: boolean} = {}): SetupResult => {
-    const translate = jest.fn((translationKey: string) => {
+    const translate = vi.fn((translationKey: string) => {
       return translationKey;
     });
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
-    jest.spyOn(RootProvider, 'useApplicationContext').mockImplementation(() => {
+    vi.spyOn(RootProvider, 'useApplicationContext').mockImplementation(() => {
       return {
+        fireAndForgetInvoker,
         translate,
       } as unknown as RootContextValue;
     });
 
-    jest.spyOn(BackupUtil, 'checkBackupEncryption').mockResolvedValue(isEncrypted);
-    jest.spyOn(Util, 'loadFileBuffer').mockResolvedValue(new ArrayBuffer(8));
+    vi.spyOn(BackupUtil, 'checkBackupEncryption').mockResolvedValue(isEncrypted);
+    vi.spyOn(Util, 'loadFileBuffer').mockResolvedValue(new ArrayBuffer(8));
 
     const backupRepository = {
-      cancelAction: jest.fn(),
-      importHistory: jest.fn().mockResolvedValue(undefined),
+      cancelAction: vi.fn(),
+      importHistory: vi.fn().mockResolvedValue(undefined),
     } as unknown as BackupRepository;
 
     const user = {id: 'user-1'} as unknown as User;
-    const switchContent = jest.fn();
+    const switchContent = vi.fn();
 
     const view = render(
       <HistoryImport backupRepository={backupRepository} file={file} switchContent={switchContent} user={user} />,
@@ -211,24 +219,36 @@ describe('HistoryImport', () => {
 
   afterEach(() => {
     removeCurrentModal();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('uses a stable modal id for the password prompt', async () => {
-    const showSpy = jest.spyOn(PrimaryModal, 'show');
+    const showSpy = vi.spyOn(PrimaryModal, 'show');
 
     setup({isEncrypted: true});
 
-    await waitFor(() => {
-      expect(showSpy).toHaveBeenCalledTimes(1);
-    });
+    try {
+      await waitFor(() => {
+        expect(showSpy).toHaveBeenCalledTimes(1);
+      });
 
-    expect(showSpy).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      'history-import-password-modal',
-      expect.any(Function),
-    );
+      expect(showSpy).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        'history-import-password-modal',
+        expect.any(Function),
+      );
+    } finally {
+      const secondaryActions = showSpy.mock.calls.at(0)?.[1]?.secondaryAction;
+      const cancelPasswordPrompt = isArray(secondaryActions)
+        ? secondaryActions.at(0)?.action
+        : secondaryActions?.action;
+      if (isFunction(cancelPasswordPrompt)) {
+        act(() => {
+          cancelPasswordPrompt();
+        });
+      }
+    }
   });
 
   it('starts a fresh import when a new file is uploaded, but not when the same file re-renders', async () => {

@@ -48,6 +48,7 @@ import {
   InCallEmoji,
   InCallHandRaise,
   ButtonAction,
+  IMultipart as MultiPartContent,
 } from '@wireapp/protocol-messaging';
 
 import {PROTO_MESSAGE_TYPE} from './protoMessageType';
@@ -57,12 +58,13 @@ import {
   ConversationMLSMessageAddEvent,
   CONVERSATION_EVENT,
 } from '../../apiClient/event/conversationEvent';
-import {GenericMessageType} from '../../core/conversation';
-import {MultiPartContent} from '../../core/conversation/content';
+import {QualifiedId} from '../../apiClient/user/qualifiedId';
+import {GenericMessageType} from '../../core/conversation/genericMessageType';
 import {CryptographyError} from '../../error/cryptographyError';
+import type {Logger} from '../../logger/logger';
 import {StatusType} from '../../message/statusType';
 import {Core} from '../../service/coreSingleton';
-import {getLogger, Logger} from '../../util/logger';
+import {getLogger} from '../../util/logger';
 import {TIME_IN_MILLIS} from '../../util/timeUtil';
 import {toError} from '../../util/toError';
 import {base64ToArray, arrayToBase64} from '../../util/util';
@@ -70,7 +72,7 @@ import {AssetTransferState} from '../assets/assetTransferState';
 import {parseSerializedCallingMessage} from '../calling/callingMessage.schema';
 import {CALL_MESSAGE_TYPE} from '../calling/enum/callMessageType';
 import {ConversationEphemeralHandler} from '../conversation/conversationEphemeralHandler';
-import type {MessageAddEvent} from '../conversation/eventBuilder';
+import type {MessageAddEvent} from '../conversation/eventBuilder/eventBuilder';
 import type {CallingEvent} from '../event/callingEvent';
 import {ClientEvent} from '../event/client';
 
@@ -149,7 +151,7 @@ type MappedCallingContent = {
   type: typeof ClientEvent.CALL.E_CALL;
 };
 type MappedCleared = {
-  data: {cleared_timestamp: string; conversationId: string};
+  data: {cleared_timestamp: string; qualifiedConversationId: QualifiedId};
   type: CONVERSATION_EVENT.MEMBER_UPDATE;
 };
 type MappedConfirmation = {
@@ -158,12 +160,12 @@ type MappedConfirmation = {
 };
 type MappedDeleted = {data: {message_id: string}; type: typeof ClientEvent.CONVERSATION.MESSAGE_DELETE};
 type MappedHidden = {
-  data: {conversation_id: string; message_id: string};
+  data: {qualifiedConversationId: QualifiedId; message_id: string};
   type: typeof ClientEvent.CONVERSATION.MESSAGE_HIDDEN;
 };
 type MappedKnock = {data: {}; type: typeof ClientEvent.CONVERSATION.KNOCK};
 type MappedLastRead = {
-  data: {conversationId: string; last_read_timestamp: string};
+  data: {qualifiedConversationId: QualifiedId; last_read_timestamp: string};
   type: CONVERSATION_EVENT.MEMBER_UPDATE;
 };
 type MappedDataTransfer = {
@@ -276,7 +278,7 @@ export class CryptographyMapper {
     const mappedEvent = this._mapGenericMessage(genericMessage, event);
     // Read from the outermost message: an ephemeral one carries it on its wrapper, not on the message inside
     const writtenTime = toWrittenTime(genericMessage.clientCreatedAtMillis);
-    return mappedEvent === undefined || writtenTime === undefined
+    return isUndefined(mappedEvent) || isUndefined(writtenTime)
       ? mappedEvent
       : {...mappedEvent, written_time: writtenTime};
   }
@@ -620,7 +622,10 @@ export class CryptographyMapper {
     return {
       data: {
         cleared_timestamp: cleared.clearedTimestamp.toString(),
-        conversationId: cleared.conversationId,
+        qualifiedConversationId: (cleared.qualifiedConversationId ?? {
+          id: cleared.conversationId,
+          domain: '',
+        }) as QualifiedId,
       },
       type: CONVERSATION_EVENT.MEMBER_UPDATE,
     };
@@ -733,7 +738,10 @@ export class CryptographyMapper {
   private _mapHidden(hidden: MessageHide): MappedHidden {
     return {
       data: {
-        conversation_id: hidden.conversationId,
+        qualifiedConversationId: (hidden.qualifiedConversationId ?? {
+          id: hidden.conversationId,
+          domain: '',
+        }) as QualifiedId,
         message_id: hidden.messageId,
       },
       type: ClientEvent.CONVERSATION.MESSAGE_HIDDEN,
@@ -750,7 +758,10 @@ export class CryptographyMapper {
   private _mapLastRead(lastRead: LastRead): MappedLastRead {
     return {
       data: {
-        conversationId: lastRead.conversationId,
+        qualifiedConversationId: (lastRead.qualifiedConversationId ?? {
+          id: lastRead.conversationId,
+          domain: '',
+        }) as QualifiedId,
         last_read_timestamp: lastRead.lastReadTimestamp.toString(),
       },
       type: CONVERSATION_EVENT.MEMBER_UPDATE,

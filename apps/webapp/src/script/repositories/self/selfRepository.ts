@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNullOrUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 import {container} from 'tsyringe';
@@ -32,12 +33,14 @@ import {
 } from '../../apiClient/team/feature/featureList.types';
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {TypedEventEmitter} from '../../commons/typedEventEmitter/typedEventEmitter';
+import type {Logger} from '../../logger/logger';
 import {Core} from '../../service/coreSingleton';
-import {Logger, getLogger} from '../../util/logger';
+import {getLogger} from '../../util/logger';
 import {TIME_IN_MILLIS} from '../../util/timeUtil';
 import {WebAppEvents} from '../../webAppEvents';
-import {ClientEntity, ClientRepository} from '../client';
-import type {User as UserEntity} from '../entity/user';
+import {ClientEntity} from '../client/clientEntity';
+import {ClientRepository} from '../client/clientRepository';
+import type {User as UserEntity} from '../entity/user/user';
 import {EventSource} from '../event/eventSource';
 import {
   FeatureUpdateType,
@@ -58,6 +61,7 @@ export class SelfRepository extends TypedEventEmitter<Events> {
     private readonly userRepository: UserRepository,
     private readonly teamRepository: TeamRepository,
     private readonly clientRepository: ClientRepository,
+    private readonly fireAndForgetInvoker: FireAndForgetInvoker,
     private readonly userState = container.resolve(UserState),
     private readonly core = container.resolve(Core),
   ) {
@@ -66,14 +70,29 @@ export class SelfRepository extends TypedEventEmitter<Events> {
 
     // Every time user's client is deleted, we need to re-evaluate self supported protocols.
     // It's possible that they have removed proteus client, and now all their clients are mls-capable.
-    amplify.subscribe(WebAppEvents.CLIENT.REMOVE, this.handleSelfClientRemoved);
+    amplify.subscribe(WebAppEvents.CLIENT.REMOVE, this.onSelfClientRemoved);
 
-    teamRepository.on('featureConfigUpdated', async configUpdate => {
-      await this.handleMLSFeatureUpdate(configUpdate);
-      await this.handleMLSMigrationFeatureUpdate(configUpdate);
-      await this.handleDownloadPathFeatureUpdate(configUpdate);
-    });
+    teamRepository.on('featureConfigUpdated', this.onTeamFeatureConfigUpdated);
   }
+
+  private readonly onSelfClientRemoved = (
+    ...eventArguments: Parameters<SelfRepository['handleSelfClientRemoved']>
+  ): void => {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.handleSelfClientRemoved(...eventArguments);
+    });
+  };
+
+  private readonly onTeamFeatureConfigUpdated = (featureConfigUpdate: {
+    prevFeatureList?: FeatureList;
+    newFeatureList: FeatureList;
+  }): void => {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.handleMLSFeatureUpdate(featureConfigUpdate);
+      await this.handleMLSMigrationFeatureUpdate(featureConfigUpdate);
+      await this.handleDownloadPathFeatureUpdate(featureConfigUpdate);
+    });
+  };
 
   private handleSelfClientRemoved = async (
     _userId: QualifiedId,

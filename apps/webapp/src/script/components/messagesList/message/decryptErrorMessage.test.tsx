@@ -18,19 +18,21 @@
  */
 
 import {act} from 'react';
-import {render, fireEvent} from '@testing-library/react';
+import {cleanup, render, fireEvent} from '@testing-library/react';
 import {isNull} from '@sindresorhus/is';
-import {ProteusErrors} from '../../../core/messagingProtocols/proteus';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {ProteusErrors} from '../../../core/messagingProtocols/proteus/proteusService/decryptionErrorGenerator/decryptionErrorGenerator';
 
 import en from '../../../../i18n/en-US.json';
 import {DecryptErrorMessage as DecryptErrorMessageEntity} from '../../../repositories/entity/message/decryptErrorMessage';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {translateForTest} from '../../../util/test/translateForTest';
-import {setStrings, translate} from '../../../util/localizerUtil';
+import {setStrings, translate} from '../../../util/localizerUtil/translate';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
+import {registerTestIdAttributeForEachTest} from '../../../util/test/registerTestIdAttributeForEachTest';
 
 import {DecryptErrorMessage} from './decryptErrorMessage';
 
@@ -77,12 +79,20 @@ function getDecryptErrorCaption(container: HTMLElement): HTMLElement {
 }
 
 describe('DecryptErrorMessage', () => {
+  registerTestIdAttributeForEachTest({beforeEach, afterEach, testIdAttribute: 'data-uie-name'});
+
+  afterEach(() => {
+    cleanup();
+    vi.clearAllTimers();
+    vi.useRealTimers();
+  });
+
   it(
     'renders conversationUnableToDecrypt1 with React highlighting',
     withTranslationStrings(en, () => {
       const props = {
         message: createError(ProteusErrors.InvalidMessage),
-        onClickResetSession: jest.fn(),
+        onClickResetSession: vi.fn(),
       };
 
       const {container} = render(<DecryptErrorMessage {...props} />, {
@@ -90,9 +100,9 @@ describe('DecryptErrorMessage', () => {
       });
       const decryptErrorCaption = getDecryptErrorCaption(container);
 
-      expect(decryptErrorCaption).toHaveTextContent('A message from Alice was not received.');
+      expect(decryptErrorCaption.textContent).toContain('A message from Alice was not received.');
       expect(decryptErrorCaption.querySelectorAll('.label-bold-xs')).toHaveLength(1);
-      expect(decryptErrorCaption.querySelector('.label-bold-xs')).toHaveTextContent('Alice');
+      expect(decryptErrorCaption.querySelector('.label-bold-xs')?.textContent).toContain('Alice');
     }),
   );
 
@@ -101,7 +111,7 @@ describe('DecryptErrorMessage', () => {
     withTranslationStrings(en, () => {
       const props = {
         message: createError(ProteusErrors.RemoteIdentityChanged),
-        onClickResetSession: jest.fn(),
+        onClickResetSession: vi.fn(),
       };
 
       const {container} = render(<DecryptErrorMessage {...props} />, {
@@ -109,9 +119,9 @@ describe('DecryptErrorMessage', () => {
       });
       const decryptErrorCaption = getDecryptErrorCaption(container);
 
-      expect(decryptErrorCaption).toHaveTextContent('Alice´s device identity changed. Undelivered message.');
+      expect(decryptErrorCaption.textContent).toContain('Alice´s device identity changed. Undelivered message.');
       expect(decryptErrorCaption.querySelectorAll('.label-bold-xs')).toHaveLength(1);
-      expect(decryptErrorCaption.querySelector('.label-bold-xs')).toHaveTextContent('Alice');
+      expect(decryptErrorCaption.querySelector('.label-bold-xs')?.textContent).toContain('Alice');
     }),
   );
 
@@ -125,7 +135,7 @@ describe('DecryptErrorMessage', () => {
       () => {
         const props = {
           message: createError(ProteusErrors.InvalidMessage),
-          onClickResetSession: jest.fn(),
+          onClickResetSession: vi.fn(),
         };
 
         const {container} = render(<DecryptErrorMessage {...props} />, {
@@ -133,7 +143,7 @@ describe('DecryptErrorMessage', () => {
         });
         const decryptErrorCaption = getDecryptErrorCaption(container);
 
-        expect(decryptErrorCaption).toHaveTextContent('A message from Alice was not received.');
+        expect(decryptErrorCaption.textContent).toContain('A message from Alice was not received.');
         expect(decryptErrorCaption.querySelectorAll('.label-bold-xs')).toHaveLength(0);
       },
     ),
@@ -144,7 +154,7 @@ describe('DecryptErrorMessage', () => {
     withTranslationStrings(en, () => {
       const props = {
         message: createError(ProteusErrors.InvalidMessage, 'R&D <Test>'),
-        onClickResetSession: jest.fn(),
+        onClickResetSession: vi.fn(),
       };
 
       const {container} = render(<DecryptErrorMessage {...props} />, {
@@ -152,10 +162,10 @@ describe('DecryptErrorMessage', () => {
       });
       const decryptErrorCaption = getDecryptErrorCaption(container);
 
-      expect(decryptErrorCaption).toHaveTextContent('A message from R&D <Test> was not received.');
+      expect(decryptErrorCaption.textContent).toContain('A message from R&D <Test> was not received.');
       expect(decryptErrorCaption.querySelector('test')).toBeNull();
       expect(decryptErrorCaption.querySelectorAll('.label-bold-xs')).toHaveLength(1);
-      expect(decryptErrorCaption.querySelector('.label-bold-xs')).toHaveTextContent('R&D <Test>');
+      expect(decryptErrorCaption.querySelector('.label-bold-xs')?.textContent).toContain('R&D <Test>');
     }),
   );
 
@@ -164,7 +174,7 @@ describe('DecryptErrorMessage', () => {
     withTranslationStrings(en, () => {
       const props = {
         message: createError(ProteusErrors.InvalidMessage, '[highlight]Alice[/highlight]'),
-        onClickResetSession: jest.fn(),
+        onClickResetSession: vi.fn(),
       };
 
       const {container} = render(<DecryptErrorMessage {...props} />, {
@@ -172,9 +182,13 @@ describe('DecryptErrorMessage', () => {
       });
       const decryptErrorCaption = getDecryptErrorCaption(container);
 
-      expect(decryptErrorCaption).toHaveTextContent('A message from [highlight]Alice[/highlight] was not received.');
+      expect(decryptErrorCaption.textContent).toContain(
+        'A message from [highlight]Alice[/highlight] was not received.',
+      );
       expect(decryptErrorCaption.querySelectorAll('.label-bold-xs')).toHaveLength(1);
-      expect(decryptErrorCaption.querySelector('.label-bold-xs')).toHaveTextContent('[highlight]Alice[/highlight]');
+      expect(decryptErrorCaption.querySelector('.label-bold-xs')?.textContent).toContain(
+        '[highlight]Alice[/highlight]',
+      );
       expect(decryptErrorCaption.querySelector('.label-bold-xs .label-bold-xs')).toBeNull();
     }),
   );
@@ -189,7 +203,7 @@ describe('DecryptErrorMessage', () => {
       () => {
         const props = {
           message: createError(ProteusErrors.InvalidMessage),
-          onClickResetSession: jest.fn(),
+          onClickResetSession: vi.fn(),
         };
 
         const {container} = render(<DecryptErrorMessage {...props} />, {
@@ -197,7 +211,7 @@ describe('DecryptErrorMessage', () => {
         });
         const decryptErrorCaption = getDecryptErrorCaption(container);
 
-        expect(decryptErrorCaption).toHaveTextContent('A message from Alice was not received.');
+        expect(decryptErrorCaption.textContent).toContain('A message from Alice was not received.');
         expect(decryptErrorCaption.querySelectorAll('.label-bold-xs')).toHaveLength(0);
       },
     ),
@@ -213,7 +227,7 @@ describe('DecryptErrorMessage', () => {
       () => {
         const props = {
           message: createError(ProteusErrors.InvalidMessage, '[highlight]Alice[/highlight]'),
-          onClickResetSession: jest.fn(),
+          onClickResetSession: vi.fn(),
         };
 
         const {container} = render(<DecryptErrorMessage {...props} />, {
@@ -221,7 +235,9 @@ describe('DecryptErrorMessage', () => {
         });
         const decryptErrorCaption = getDecryptErrorCaption(container);
 
-        expect(decryptErrorCaption).toHaveTextContent('A message from [highlight]Alice[/highlight] was not received.');
+        expect(decryptErrorCaption.textContent).toContain(
+          'A message from [highlight]Alice[/highlight] was not received.',
+        );
         expect(decryptErrorCaption.querySelectorAll('.label-bold-xs')).toHaveLength(0);
       },
     ),
@@ -238,7 +254,7 @@ describe('DecryptErrorMessage', () => {
       () => {
         const props = {
           message: createError(ProteusErrors.InvalidMessage),
-          onClickResetSession: jest.fn(),
+          onClickResetSession: vi.fn(),
         };
 
         const {container} = render(<DecryptErrorMessage {...props} />, {
@@ -246,7 +262,7 @@ describe('DecryptErrorMessage', () => {
         });
         const decryptErrorCaption = getDecryptErrorCaption(container);
 
-        expect(decryptErrorCaption).toHaveTextContent('<img src="example">A message from Alice was not received.');
+        expect(decryptErrorCaption.textContent).toContain('<img src="example">A message from Alice was not received.');
         expect(decryptErrorCaption.querySelector('img')).toBeNull();
         expect(decryptErrorCaption.querySelectorAll('.label-bold-xs')).toHaveLength(1);
       },
@@ -256,7 +272,7 @@ describe('DecryptErrorMessage', () => {
   it.each([0, Number.NaN])('preserves falsy numeric error code %s in the rendered output', errorCode => {
     const props = {
       message: createError(errorCode),
-      onClickResetSession: jest.fn(),
+      onClickResetSession: vi.fn(),
     };
 
     const {container} = render(<DecryptErrorMessage {...props} />, {wrapper: rootProviderWrapper});
@@ -272,7 +288,7 @@ describe('DecryptErrorMessage', () => {
   it('shows "reset session" action when error is recoverable', async () => {
     const props = {
       message: createError(ProteusErrors.InvalidMessage),
-      onClickResetSession: jest.fn(),
+      onClickResetSession: vi.fn(),
     };
 
     const {getByText} = render(<DecryptErrorMessage {...props} />, {wrapper: rootProviderWrapper});
@@ -285,7 +301,7 @@ describe('DecryptErrorMessage', () => {
   it('shows remote identity changed error if sender has changed identity', async () => {
     const props = {
       message: createError(ProteusErrors.RemoteIdentityChanged),
-      onClickResetSession: jest.fn(),
+      onClickResetSession: vi.fn(),
     };
 
     const {getByText, queryByText} = render(<DecryptErrorMessage {...props} />, {wrapper: rootProviderWrapper});
@@ -295,10 +311,10 @@ describe('DecryptErrorMessage', () => {
   });
 
   it('shows loading spinner during session reset', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     const props = {
       message: createError(200),
-      onClickResetSession: jest.fn(),
+      onClickResetSession: vi.fn(),
     };
 
     const {getByTestId, queryByTestId} = render(<DecryptErrorMessage {...props} />, {wrapper: rootProviderWrapper});
@@ -321,7 +337,7 @@ describe('DecryptErrorMessage', () => {
     expect(queryByTestId('status-loading')).not.toBeNull();
 
     act(() => {
-      jest.runAllTimers();
+      vi.runAllTimers();
     });
     expect(queryByTestId('status-loading')).toBeNull();
     expect(queryByTestId('do-reset-encryption-session')).not.toBeNull();

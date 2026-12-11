@@ -19,11 +19,15 @@
 
 import {useCallback, useEffect, useState} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNonEmptyString, isUndefined} from '@sindresorhus/is';
 import {noop} from 'noop-esm';
 
-import {CredentialType} from '../core/messagingProtocols/mls';
-import {E2EIHandler, MLSStatuses, WireIdentity} from '../e2eIdentity';
+import {CredentialType} from '@wireapp/core-crypto';
+
+import {E2EIHandler} from '../e2eIdentity/e2eIdentityEnrollment';
+import type {WireIdentity} from '../e2eIdentity/e2eIdentityVerification';
+import {MLSStatuses} from '../e2eIdentity/mlsStatus';
 import {TIME_IN_MILLIS} from '../util/timeUtil';
 
 const getCertificateStatus = (identity?: WireIdentity, isSelfWithinGracePeriod: boolean = false): MLSStatuses => {
@@ -45,10 +49,14 @@ const getCertificateStatus = (identity?: WireIdentity, isSelfWithinGracePeriod: 
   return identity.status;
 };
 
-export const useCertificateStatus = (
-  identity?: WireIdentity,
-  isCurrentDevice = false,
-): [string | null, MLSStatuses] => {
+type UseCertificateStatusOptions = {
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
+  readonly identity?: WireIdentity;
+  readonly isCurrentDevice?: boolean;
+};
+
+export const useCertificateStatus = (options: UseCertificateStatusOptions): [string | null, MLSStatuses] => {
+  const {fireAndForgetInvoker, identity, isCurrentDevice = false} = options;
   const [certificateStatus, setCertificateStatus] = useState<[string | null, MLSStatuses]>([
     null,
     MLSStatuses.NOT_ACTIVATED,
@@ -73,12 +81,16 @@ export const useCertificateStatus = (
   }, [identity, isCurrentDevice]);
 
   useEffect(() => {
-    void refreshCertificateStatus();
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await refreshCertificateStatus();
+    });
 
     // Refresh the certificate status every second if the device is the current device
     if (isCurrentDevice) {
       const tid = setInterval(() => {
-        void refreshCertificateStatus();
+        fireAndForgetInvoker.fireAndForget(async () => {
+          await refreshCertificateStatus();
+        });
       }, TIME_IN_MILLIS.SECOND);
 
       return () => {
@@ -87,7 +99,7 @@ export const useCertificateStatus = (
     }
 
     return noop;
-  }, [refreshCertificateStatus, isCurrentDevice]);
+  }, [fireAndForgetInvoker, refreshCertificateStatus, isCurrentDevice]);
 
   return certificateStatus;
 };

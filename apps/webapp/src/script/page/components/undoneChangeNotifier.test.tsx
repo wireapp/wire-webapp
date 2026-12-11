@@ -17,18 +17,20 @@
  *
  */
 
+import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+
 import {act, render} from '@testing-library/react';
 
 import {UndoneChangeNotifier} from './undoneChangeNotifier';
 
 import {translateForTest} from '../../util/test/translateForTest';
 
-const mockShow = jest.fn();
+const mockShow = vi.fn();
 
-jest.mock('../../components/appNotification', () => {
+vi.mock('../../components/appNotification/appNotification', () => {
   return {
     useAppNotification: () => {
-      return {show: mockShow, close: jest.fn()};
+      return {show: mockShow, close: vi.fn()};
     },
   };
 });
@@ -36,13 +38,13 @@ jest.mock('../../components/appNotification', () => {
 describe('UndoneChangeNotifier', () => {
   function renderNotifier(): {
     notify: (change: 'edit' | 'delete') => void;
-    stopListening: jest.Mock;
+    stopListening: Mock;
     unmount: () => void;
   } {
     let listener: ((change: 'edit' | 'delete') => void) | undefined;
-    const stopListening = jest.fn();
+    const stopListening = vi.fn();
     const messageRepository = {
-      onChangeUndone: jest.fn(callback => {
+      onChangeUndone: vi.fn(callback => {
         listener = callback;
         return stopListening;
       }),

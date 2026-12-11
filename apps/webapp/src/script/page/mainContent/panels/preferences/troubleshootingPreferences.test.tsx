@@ -19,6 +19,7 @@
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {act, fireEvent, render, screen, type RenderResult} from '@testing-library/react';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {Maybe} from 'true-myth';
 import {ThemeProvider} from '../../../../uiKit/identity/theme/theme';
 
@@ -36,6 +37,7 @@ import {
   type TroubleshooterService,
 } from '../../../../repositories/troubleshooter/troubleshooterService';
 import {Config} from '../../../../config';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -54,7 +56,13 @@ const setup = (
 } => {
   const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
   const repository = createTroubleshooterRepository(service ?? createMockTroubleshooterService(clock), clock);
-  const wrapper = createRootProviderWrapperForTest(createRootContextValueForTest({clock, translate: translateForTest}));
+  const wrapper = createRootProviderWrapperForTest(
+    createRootContextValueForTest({
+      clock,
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+      translate: translateForTest,
+    }),
+  );
   const view = render(
     <ThemeProvider>
       <TroubleshootingPreferences repository={repository} />
@@ -67,10 +75,10 @@ const setup = (
 describe('TroubleshootingPreferences', () => {
   beforeEach(() => {
     const config = Config.getConfig();
-    jest.spyOn(Config, 'getConfig').mockReturnValue({...config, BRAND_NAME: 'Wire', VERSION: 'test-version'});
+    vi.spyOn(Config, 'getConfig').mockReturnValue({...config, BRAND_NAME: 'Wire', VERSION: 'test-version'});
   });
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('keeps the failed AVS step visible and enables retry', async () => {
@@ -105,7 +113,10 @@ describe('TroubleshootingPreferences', () => {
 
   it.each([
     {rtt: 42, jitter: null, loss: 0, expected: 'status.good'},
-    {rtt: 50, jitter: 9, loss: 0, expected: 'qualityFair'},
+    {rtt: 50, jitter: 9, loss: 0, expected: 'status.good'},
+    {rtt: 150, jitter: 9, loss: 0, expected: 'qualityFair'},
+    {rtt: 300, jitter: 9, loss: 0, expected: 'qualityFair'},
+    {rtt: 301, jitter: 9, loss: 0, expected: 'qualityPoor'},
     {rtt: 150, jitter: 50, loss: 10, expected: 'qualityFair'},
     {rtt: 42, jitter: 51, loss: 0, expected: 'qualityPoor'},
     {rtt: 42, jitter: 0, loss: 11, expected: 'qualityPoor'},
@@ -191,7 +202,11 @@ describe('TroubleshootingPreferences', () => {
     expect(screen.getByText('troubleshooter.group.network.title').closest('details')).not.toHaveAttribute('open');
     unmount();
     const wrapper = createRootProviderWrapperForTest(
-      createRootContextValueForTest({clock, translate: translateForTest}),
+      createRootContextValueForTest({
+        clock,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+        translate: translateForTest,
+      }),
     );
     render(
       <ThemeProvider>
@@ -206,8 +221,8 @@ describe('TroubleshootingPreferences', () => {
   });
 
   it('copies and saves the shared simulated report', async () => {
-    const copied = jest.spyOn(clipboard, 'copyText').mockResolvedValue();
-    const saved = jest.spyOn(utilities, 'downloadBlob').mockReturnValue(0);
+    const copied = vi.spyOn(clipboard, 'copyText').mockResolvedValue();
+    const saved = vi.spyOn(utilities, 'downloadBlob').mockReturnValue(0);
     const {clock} = setup();
     fireEvent.click(screen.getByRole('button', {name: 'troubleshooter.testConnection'}));
     await act(async () => {
