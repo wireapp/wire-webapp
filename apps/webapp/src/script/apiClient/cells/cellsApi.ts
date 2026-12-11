@@ -61,7 +61,9 @@ const USER_META_TAGS_NAMESPACE = 'usermeta-tags';
 const USER_META_OWNER_UUID_NAMESPACE = 'usermeta-owner-uuid';
 const MIME_NAMESPACE = 'mime';
 const ZIP_SIGNATURE_LENGTH = 4;
-const ZIP_SIGNATURES = [new Uint8Array([0x50, 0x4b, 0x03, 0x04]), new Uint8Array([0x50, 0x4b, 0x05, 0x06])] as const;
+const ZIP_LOCAL_FILE_HEADER_SIGNATURE = [0x50, 0x4b, 0x03, 0x04] as const;
+const ZIP_EMPTY_ARCHIVE_SIGNATURE = [0x50, 0x4b, 0x05, 0x06] as const;
+const ZIP_SIGNATURES = [ZIP_LOCAL_FILE_HEADER_SIGNATURE, ZIP_EMPTY_ARCHIVE_SIGNATURE] as const;
 
 const isZipPrefix = (bytes: Uint8Array): boolean => {
   return ZIP_SIGNATURES.some(signature => {
