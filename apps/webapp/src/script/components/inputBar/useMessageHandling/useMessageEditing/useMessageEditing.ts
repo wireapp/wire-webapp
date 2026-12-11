@@ -19,10 +19,10 @@
 
 import {useCallback, useEffect, useState} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 
-import {useApplicationContext} from '../../../../page/rootProvider';
 import {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
 import {WebAppEvents} from '../../../../webAppEvents';
 
@@ -38,8 +38,15 @@ type UseMessageEditingResult = {
   isEditing: boolean;
   cancelMessageEditing: (callback?: () => void) => void;
 };
-export const useMessageEditing = ({messageRepository}: {messageRepository: EditingHolds}): UseMessageEditingResult => {
-  const {fireAndForgetInvoker} = useApplicationContext();
+type UseMessageEditingParams = {
+  messageRepository: EditingHolds;
+  fireAndForgetInvoker: FireAndForgetInvoker;
+};
+
+export const useMessageEditing = ({
+  messageRepository,
+  fireAndForgetInvoker,
+}: UseMessageEditingParams): UseMessageEditingResult => {
   const [editedMessage, setEditedMessage] = useState<ContentMessage | undefined>();
 
   const cancelMessageEditing = useCallback(
