@@ -235,6 +235,7 @@ const webappLegacyApplicationTestFiles = [
   'apps/webapp/src/script/components/messagesList/message/messageWrapper.deleteMenu.test.tsx',
   'apps/webapp/src/script/components/messagesList/messageList.test.tsx',
   'apps/webapp/src/script/repositories/conversation/conversationRepository.sentWhileReleased.test.ts',
+  'apps/webapp/src/script/repositories/conversation/conversationRepository.outboxStateOnLoad.test.ts',
   'apps/webapp/src/script/components/conversation/conversationCells/cellsTable/cellsTable.test.tsx',
   'apps/webapp/src/script/repositories/backup/backupRepository.test.ts',
   `${webappSource}/components/calling/callingCell/**/${testFilePattern}`,

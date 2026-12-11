@@ -3430,6 +3430,13 @@ export class MessageRepository {
 
   // Outbox state of a message
 
+  /** Messages loaded after their operation last changed missed that change, so they read their state here */
+  public showOutboxStateOf(messages: readonly Message[]): void {
+    for (const message of messages) {
+      message.outboxState(this.getOutboxState(message.id));
+    }
+  }
+
   /** `undefined` when there is no outbox, or the outbox doesn't have the message */
   public getOutboxState(messageId: string): OutboxState | undefined {
     if (this.outbox === undefined) {
