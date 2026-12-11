@@ -578,6 +578,7 @@ export function ConversationContent({
       messageRepository: repositories.message,
       selfUser,
       translate,
+      isOutboxEnabled: isFeatureToggleEnabled(pendingOfflineMessagesFeatureToggleName),
     });
   };
 

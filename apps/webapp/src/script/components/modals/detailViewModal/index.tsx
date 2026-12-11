@@ -56,6 +56,8 @@ interface DetailViewModalProps {
   onClose?: () => void;
   selfUser: User;
   translate: Translate;
+  /** Passed in: the modal is rendered outside the root context */
+  isOutboxEnabled: boolean;
 }
 
 export const DetailViewModal: FunctionComponent<DetailViewModalProps> = ({
@@ -67,6 +69,7 @@ export const DetailViewModal: FunctionComponent<DetailViewModalProps> = ({
   onClose,
   selfUser,
   translate,
+  isOutboxEnabled,
 }: DetailViewModalProps) => {
   const currentMessageEntityId = useRef<string>(currentMessageEntity.id);
 
@@ -308,6 +311,7 @@ export const DetailViewModal: FunctionComponent<DetailViewModalProps> = ({
             onDownloadClick={onDownloadClick}
             selfId={selfUser.qualifiedId}
             translate={translate}
+            isOutboxEnabled={isOutboxEnabled}
           />
         </div>
       )}

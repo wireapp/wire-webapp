@@ -32,6 +32,7 @@ import {CONVERSATION_CELLS_STATE} from '../../../../apiClient/conversation/conve
 import * as Icon from '../../../../components/icon';
 import {showDetailViewModal} from '../../../../components/modals/detailViewModal';
 import {Config} from '../../../../config';
+import {pendingOfflineMessagesFeatureToggleName} from '../../../../featureToggles/startupFeatureToggleNames';
 import {MessageCategory} from '../../../../message/messageCategory';
 import {AssetRepository} from '../../../../repositories/assets/assetRepository';
 import {ConversationRepository} from '../../../../repositories/conversation/conversationRepository';
@@ -86,7 +87,7 @@ function splitIntoCategories(messages: ContentMessage[]): Categories {
 
 function Collection(props: CollectionProps): JSX.Element {
   const {conversation, conversationRepository, assetRepository, messageRepository, selfUser} = props;
-  const {fireAndForgetInvoker, translate} = useApplicationContext();
+  const {fireAndForgetInvoker, isFeatureToggleEnabled, translate} = useApplicationContext();
   const [searchTerm, setSearchTerm] = useState('');
   const {display_name, cellsState} = useKoSubscribableChildren(conversation, ['display_name', 'cellsState']);
   const [messages, setMessages] = useState<ContentMessage[]>([]);
@@ -144,6 +145,7 @@ function Collection(props: CollectionProps): JSX.Element {
       messageRepository,
       selfUser,
       translate,
+      isOutboxEnabled: isFeatureToggleEnabled(pendingOfflineMessagesFeatureToggleName),
     });
   };
 
