@@ -698,6 +698,42 @@ describe('MessageRepository routes changes through the outbox', () => {
       );
     });
 
+    it.each([
+      ['to the first edit, where the first went through', 'OUTGOING_SENT', {content: 'new', isFirstEdit: true}],
+      ['to the message, where the first failed too', 'CANCELED', {content: 'old', isFirstEdit: false}],
+    ])('takes a failed edit of the message a first edit made back %s', async (_, firstEnd, expected) => {
+      await startOutbox(parts);
+      const replaceEvent = vi.spyOn(parts.eventService, 'replaceEvent').mockResolvedValue({} as any);
+      const finishSending = await holdFirstSend(firstEnd);
+      parts.send.mockResolvedValueOnce({...sentResult(), state: 'CANCELED'});
+      await parts.repository.sendMessageEdit(
+        parts.conversation,
+        'new',
+        createMessage(parts, 'sent-1', 'old', StatusType.SENT),
+        [],
+      );
+      await waitForAttempt();
+      const firstEditId = (snapshotOf(parts.store, 'sent-1:edit')?.payload as {messageId: string}).messageId;
+      // The second edit is of the message the first edit made, as it is shown
+      const shownFirstEdit = new ContentMessage(firstEditId, translateForTest);
+      shownFirstEdit.user(parts.selfUser);
+      shownFirstEdit.status(StatusType.SENT);
+      shownFirstEdit.assets.push(new TextAsset(firstEditId, 'new'));
+
+      await parts.repository.sendMessageEdit(parts.conversation, 'newer', shownFirstEdit, []);
+      finishSending();
+      await parts.clock.settle();
+
+      expect(parts.send).toHaveBeenCalledTimes(2);
+      expect(replaceEvent).toHaveBeenCalledTimes(1);
+      expect(replaceEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: expected.isFirstEdit ? firstEditId : 'sent-1',
+          data: expect.objectContaining({content: expected.content}),
+        }),
+      );
+    });
+
     describe('when the first change ends deleted', () => {
       const self = {id: 'selfid', domain: ''};
 

@@ -350,6 +350,8 @@ export class MessageRepository {
   private readonly outboxHandles?: OutboxHandles;
   /** By message id */
   private readonly showing = new Map<string, Promise<void>>();
+  /** The messages made by edits that went through while a later edit of them was unsent */
+  private readonly deliveredEdits = new Set<string>();
   /** By correlation key */
   private readonly holds = new Map<string, Hold>();
   /** Conversation ids */
@@ -3045,7 +3047,7 @@ export class MessageRepository {
     const outcome = await this.enqueueChange(
       shownEvent === undefined
         ? payload
-        : {...payload, previousEvent: this.unsentEditBase(payload, shownEvent) ?? shownEvent},
+        : {...payload, ...(this.unsentEditBase(payload, shownEvent) ?? {previousEvent: shownEvent})},
     );
     this.isAccepted(outcome);
     return outcome;
@@ -3141,9 +3143,13 @@ export class MessageRepository {
   /**
    * What the message was before the edits that still wait to be sent: the first of them has it, and a later edit that
    * replaces it takes it back to the same. A later edit is of the message the earlier one made, or of the same
-   * message when the first one was replaced.
+   * message when the first one was replaced. An edit of the message the earlier one made keeps that message too, for
+   * when the earlier edit goes through.
    */
-  private unsentEditBase(payload: OutboxEditPayload, shownEvent: StoredEvent): StoredEvent | undefined {
+  private unsentEditBase(
+    payload: OutboxEditPayload,
+    shownEvent: StoredEvent,
+  ): Pick<OutboxEditPayload, 'previousEvent' | 'earlierEditEvent'> | undefined {
     const replacedMessageId = (shownEvent as {data?: {replacing_message_id?: string}}).data?.replacing_message_id;
     const candidates = [
       this.outboxKinds.messageChange.find(messageCorrelationKey(payload)),
@@ -3157,11 +3163,15 @@ export class MessageRepository {
       if (
         findResult?.outcome === 'operation-found' &&
         findResult.operation.payload.type === 'edit' &&
-        this.isUnsent(findResult.operation) &&
-        (findResult.operation.payload.messageId === payload.originalMessageId ||
-          findResult.operation.payload.originalMessageId === payload.originalMessageId)
+        this.isUnsent(findResult.operation)
       ) {
-        return findResult.operation.payload.previousEvent;
+        const {messageId, originalMessageId, previousEvent, earlierEditEvent} = findResult.operation.payload;
+        if (originalMessageId === payload.originalMessageId) {
+          return {previousEvent, earlierEditEvent};
+        }
+        if (messageId === payload.originalMessageId) {
+          return {previousEvent, earlierEditEvent: shownEvent};
+        }
       }
     }
     return undefined;
@@ -3279,6 +3289,18 @@ export class MessageRepository {
     if (conversation === undefined) {
       return;
     }
+    if (payload.type === 'edit' && state === 'succeeded') {
+      this.deliveredEdits.delete(payload.originalMessageId);
+      // A later edit of the message this edit made is taken back to that message, as it went through.
+      if (
+        this.activeOutbox.findByCorrelationKey(
+          messageCorrelationKey({...payload, originalMessageId: payload.messageId}),
+        ).outcome === 'operation-found'
+      ) {
+        this.deliveredEdits.add(payload.messageId);
+      }
+      return;
+    }
     if (state === 'deleted') {
       // Only the deletion of a message deletes a change while the outbox still has the change's target, and the target
       // goes right after its changes, so there is nothing left to take the change back on.
@@ -3311,11 +3333,17 @@ export class MessageRepository {
           await this.injectOptimisticMessage(previous, conversation);
         }
         return;
-      case 'edit':
-        if (payload.previousEvent !== undefined && (await this.restoreEditedMessage(conversation, payload))) {
+      case 'edit': {
+        const isEarlierEditDelivered = this.deliveredEdits.delete(payload.originalMessageId);
+        const rollback =
+          isEarlierEditDelivered && payload.earlierEditEvent !== undefined
+            ? {...payload, previousEvent: payload.earlierEditEvent}
+            : payload;
+        if (rollback.previousEvent !== undefined && (await this.restoreEditedMessage(conversation, rollback))) {
           this.notifyChangeUndone('edit');
         }
         return;
+      }
       case 'delete':
       case 'hide':
         if (
