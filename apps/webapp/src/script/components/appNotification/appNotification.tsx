@@ -95,6 +95,8 @@ export const useAppNotification = (props?: AppNotificationOptions): UseAppNotifi
       injectToaster(activeWindow);
 
       setTimeout(() => {
+        // The roots may have been cleared during the delay; make sure a <Toaster /> renders (and auto-closes) this toast.
+        injectToaster(activeWindow);
         const id = toast.custom(
           toastId => {
             return (
@@ -154,7 +156,12 @@ const injectToaster = (activeWindow: Window): void => {
 // Clear all roots to prevent memory leaks.
 // Necessary, when the activeWindow changes (e.g. switching from the main window to the detached call window).
 // Without cleaning the roots (unmounting) the <Toaster /> from the DOM note, would be rendered in both windows.
+// Toasts are dismissed first: sonner keeps them in a global store until their auto-close timer fires, and that timer
+// lives in the unmounted <Toaster />. Without dismissing, the next <Toaster /> would replay stale toasts (e.g. a
+// hand-raise notification from a previous call). The dismissal intentionally covers every window, as every root is
+// unmounted.
 const clearRoots = (): void => {
+  toast.dismiss();
   Object.entries(roots).forEach(([, rootEntry]) => {
     rootEntry.unmount();
   });
