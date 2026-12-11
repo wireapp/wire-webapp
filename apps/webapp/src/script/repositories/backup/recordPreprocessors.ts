@@ -23,10 +23,18 @@ import type {EventRecord} from '../storage/record/eventRecord';
 import type {UserRecord} from '../storage/record/userRecord';
 
 export function preprocessEvents(events: EventRecord[]): EventRecord[] {
-  // The verification message are not relevant for a new device (no conversation can be verified on a new device).
-  return events.filter(event => {
-    return event.type !== ClientEvent.CONVERSATION.VERIFICATION;
-  });
+  return (
+    events
+      // The verification message are not relevant for a new device (no conversation can be verified on a new device).
+      .filter(event => {
+        return event.type !== ClientEvent.CONVERSATION.VERIFICATION;
+      })
+      .map(event => {
+        // The bytes of a file waiting to be sent can't be used on another device, and they would make the backup grow
+        const {fileData, ...exportedEvent} = event;
+        return exportedEvent;
+      })
+  );
 }
 
 export function preprocessConversations(conversations: ConversationRecord[]): ConversationRecord[] {

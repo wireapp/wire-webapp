@@ -24,6 +24,7 @@ import type {ReactionType} from '../../../core/conversation/reactionType';
 import {StatusType} from '../../../message/statusType';
 import type {ClientConversationEvent} from '../../conversation/eventBuilder/eventBuilder';
 import type {FailedReason} from '../../conversation/outbox/failedReason';
+import type {StoredFile} from '../../conversation/storedFile';
 
 export interface ReadReceipt {
   domain?: string;
@@ -53,8 +54,11 @@ type SentEvent = {
   failed_reason?: FailedReason;
   /** The time the message was written at, kept when the send replaces `time` with the server's; never sent over the wire */
   written_time?: string;
-  /** raw content of a file that was supposed to be sent but failed. Is undefined if the message has been successfully sent  */
-  fileData?: Blob;
+  /**
+   * The file of an asset that is not sent yet, read with `fromStoredFile`; undefined once the message is sent.
+   * Records written before kept the Blob itself, which the encryption at rest turned into `{}`.
+   */
+  fileData?: StoredFile | Blob;
   failedToSend?: {
     queue?: QualifiedUserClients | QualifiedId[];
     failed?: QualifiedId[];

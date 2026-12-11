@@ -244,6 +244,31 @@ describe('BackupRepository', () => {
       expect(preprocessEvents([verificationEvent, textEvent] as any)).toEqual([textEvent]);
     });
 
+    it('restores a message whose file was waiting to be sent, without the file', async () => {
+      const [backupRepository, {backupService, storageService}] = await buildBackupRepository(testFactory);
+      const user = new User('user1', '', translateForTest);
+      const pendingAsset = {
+        conversation: conversationId,
+        data: {content_length: 3, content_type: 'image/png', info: {name: 'image.png'}, status: 'uploading'},
+        from: '8b497692-7a38-4a5d-8287-e3d1006577d6',
+        id: 'pending-asset',
+        status: 0,
+        time: '2016-08-04T13:28:00.000Z',
+        type: ClientEvent.CONVERSATION.ASSET_ADD,
+        fileData: {bytes: new Uint8Array([1, 2, 3]), type: 'image/png', name: 'image.png'},
+      };
+      await storageService.save(eventStoreName, '', {...pendingAsset});
+
+      const backup = await backupRepository.generateHistory(user, 'client1', noop, '');
+      const importEntities = vi.spyOn(backupService, 'importEntities').mockResolvedValue(1);
+      await backupRepository.importHistory(user, backup, noop, noop, '');
+
+      const {fileData, ...expectedEvent} = pendingAsset;
+      expect(importEntities).toHaveBeenCalledWith(eventStoreName, [expectedEvent], {
+        generateId: expect.any(Function),
+      });
+    });
+
     it('cancels export', async () => {
       const [backupRepository, {storageService}] = await buildBackupRepository(testFactory);
       const password = '';
