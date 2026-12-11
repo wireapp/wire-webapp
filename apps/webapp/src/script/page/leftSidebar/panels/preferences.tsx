@@ -33,7 +33,6 @@ import {
 } from '../../../repositories/notification/preferenceNotificationRepository';
 import {TeamRepository} from '../../../repositories/team/teamRepository';
 import {TabIndex} from '../../../uiKit/utils/enums';
-import {canUseTroubleshooter} from '../../../util/canUseTroubleshooter';
 import {WebAppEvents} from '../../../webAppEvents';
 import {useApplicationContext} from '../../rootProvider';
 import {ContentState, useAppState} from '../../useAppState';
@@ -132,7 +131,7 @@ const Preferences: FunctionComponent<PreferencesProps> = ({
   onPreferenceItemClick,
   onClose,
 }: PreferencesProps) => {
-  const {fireAndForgetInvoker, translate, isFeatureToggleEnabled} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const contentState = useAppState(state => {
     return state.contentState;
   });
@@ -182,7 +181,6 @@ const Preferences: FunctionComponent<PreferencesProps> = ({
     },
     {
       IconComponent: Icon.NetworkIcon,
-      hidden: !canUseTroubleshooter(isFeatureToggleEnabled),
       id: ContentState.PREFERENCES_TROUBLESHOOTING,
       label: translate('preferencesTroubleshooting'),
       uieName: 'go-troubleshooting',

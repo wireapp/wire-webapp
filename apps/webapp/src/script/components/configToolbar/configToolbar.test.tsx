@@ -82,7 +82,7 @@ describe('ConfigToolbar', () => {
       createStartupFeatureTogglesFromLocationSearch('').isFeatureToggleEnabled(connectionQualityFeatureToggleName),
     ).toBe(!enabled);
     expect(
-      createStartupFeatureTogglesFromLocationSearch('?enabled-features=troubleshooter').isFeatureToggleEnabled(
+      createStartupFeatureTogglesFromLocationSearch('?enabled-features=send-call-logs').isFeatureToggleEnabled(
         connectionQualityFeatureToggleName,
       ),
     ).toBe(!enabled);

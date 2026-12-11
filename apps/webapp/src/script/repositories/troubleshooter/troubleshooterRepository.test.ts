@@ -19,7 +19,7 @@
 
 import {describe, expect, it, vi} from 'vitest';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
-import {result, task} from 'true-myth';
+import {Maybe, result, task} from 'true-myth';
 
 import {createTroubleshooterRepository} from './troubleshooterRepository';
 import {
@@ -29,6 +29,29 @@ import {
 } from './troubleshooterService';
 
 describe('troubleshooterRepository', () => {
+  it('masks nested report strings without changing stored measurements or numeric ports', () => {
+    const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
+    const repository = createTroubleshooterRepository(createMockTroubleshooterService(clock), clock);
+    const data = {
+      checks: [
+        {
+          id: 'ipv4' as const,
+          status: 'available' as const,
+          value: 'candidate 192.168.178.33 via [2001:db8:abcd::1234]:3478',
+          address: '192.168.178.33',
+          port: 3478,
+        },
+      ],
+    };
+    repository.store.setState({scan: Maybe.just({data, completedAt: 0, durationMilliseconds: 0})});
+    const report = JSON.parse(repository.getReport('test-version'));
+    expect(report.scan[0].data.checks[0]).toMatchObject({
+      address: '192.168.xxx.xx',
+      port: 3478,
+      value: 'candidate 192.168.xxx.xx via [2001:db8:abcd::xxxx]:3478',
+    });
+    expect(repository.store.getState().scan.unwrapOr({data}).data).toEqual(data);
+  });
   it('discards a test that finishes after reset and allows a fresh test afterward', async () => {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     const repository = createTroubleshooterRepository(createMockTroubleshooterService(clock), clock);

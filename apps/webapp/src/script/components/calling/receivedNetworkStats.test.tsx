@@ -6,20 +6,14 @@ import {ParticipantNetworkStatsProvider} from './participantNetworkStats';
 
 import {Participant} from '../../repositories/calling/participant';
 import {User} from '../../repositories/entity/user/user';
-import {setLocale, setStrings} from '../../util/localizerUtil/translate';
 import {translateForTest} from '../../util/test/translateForTest';
-import {beforeAll, describe, expect, it} from 'vitest';
+import {describe, expect, it} from 'vitest';
 
 const wrapper = ({children}: {children: ReactNode}): ReactNode => {
   return <ParticipantNetworkStatsProvider connectionQualityEnabled>{children}</ParticipantNetworkStatsProvider>;
 };
 
 describe('compact received network statistics', () => {
-  beforeAll(() => {
-    setStrings({});
-    setLocale('en');
-  });
-
   it('sums audio/video and shows each worst impaired metric with the worst overall rating', () => {
     const peer = new Participant(new User('peer', 'example.com', translateForTest), 'client');
     const sample = {
