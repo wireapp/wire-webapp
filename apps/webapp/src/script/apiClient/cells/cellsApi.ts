@@ -76,6 +76,15 @@ const validateZipStream = (source: ReadableStream<Uint8Array>): ReadableStream<U
   let validated = false;
   let finished = false;
   let cancelled = false;
+  let sourceCancelStarted = false;
+
+  const cancelSource = async (reason?: unknown): Promise<void> => {
+    if (sourceCancelStarted) {
+      return;
+    }
+    sourceCancelStarted = true;
+    await reader.cancel(reason);
+  };
 
   const releaseLock = (): void => {
     if (!finished) {
@@ -118,7 +127,7 @@ const validateZipStream = (source: ReadableStream<Uint8Array>): ReadableStream<U
               }
             }
             if (!isZipPrefix(prefix)) {
-              await reader.cancel().catch(() => undefined);
+              await cancelSource().catch(() => undefined);
               throw new Error('Cells returned an invalid ZIP archive signature');
             }
 
@@ -142,8 +151,8 @@ const validateZipStream = (source: ReadableStream<Uint8Array>): ReadableStream<U
           controller.enqueue(value);
         } catch (error) {
           if (!cancelled) {
-            if (!finished) {
-              await reader.cancel().catch(() => undefined);
+            if (!finished && !sourceCancelStarted) {
+              await cancelSource().catch(() => undefined);
             }
             releaseLock();
             controller.error(error);
@@ -153,7 +162,7 @@ const validateZipStream = (source: ReadableStream<Uint8Array>): ReadableStream<U
       async cancel(reason) {
         cancelled = true;
         try {
-          await reader.cancel(reason);
+          await cancelSource(reason);
         } finally {
           releaseLock();
         }
