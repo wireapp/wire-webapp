@@ -1093,11 +1093,18 @@ describe('CellsAPI', () => {
 
     it('creates a v2 path selection and streams the matching ZIP object once', async () => {
       const response: RestSelection = {Uuid: 'selection-id', Nodes: []};
-      const body = new ReadableStream<Uint8Array>();
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array([0x50, 0x4b, 0x03, 0x04]));
+          controller.close();
+        },
+      });
       mockNodeServiceApi.createSelection.mockResolvedValueOnce(createMockResponse(response));
       mockStorage.getObject.mockResolvedValueOnce({body, contentType: 'application/zip'});
 
-      await expect(cellsAPI.downloadSelectionArchive({paths, archiveParentPath})).resolves.toBe(body);
+      const validatedStream = await cellsAPI.downloadSelectionArchive({paths, archiveParentPath});
+      expect(validatedStream).not.toBe(body);
+      expect(Array.from(new Uint8Array(await new Response(validatedStream).arrayBuffer()))).toEqual([0x50, 0x4b, 0x03, 0x04]);
 
       expect(mockNodeServiceApi.createSelection).toHaveBeenCalledTimes(1);
       expect(mockNodeServiceApi.createSelection).toHaveBeenCalledWith(
@@ -1147,11 +1154,107 @@ describe('CellsAPI', () => {
       'application/octet-stream',
       ' Application/ZIP; charset=binary ',
     ])('preserves the stream for supported content type %s', async contentType => {
-      const body = new ReadableStream<Uint8Array>();
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array([0x50, 0x4b, 0x05, 0x06]));
+          controller.close();
+        },
+      });
       mockNodeServiceApi.createSelection.mockResolvedValueOnce(createMockResponse({Uuid: 'selection-id', Nodes: []}));
       mockStorage.getObject.mockResolvedValueOnce({body, contentType});
 
-      await expect(cellsAPI.downloadSelectionArchive({paths, archiveParentPath})).resolves.toBe(body);
+      const validatedStream = await cellsAPI.downloadSelectionArchive({paths, archiveParentPath});
+      expect(validatedStream).not.toBe(body);
+      expect(body.locked).toBe(true);
+      expect(Array.from(new Uint8Array(await new Response(validatedStream).arrayBuffer()))).toEqual([0x50, 0x4b, 0x05, 0x06]);
+      expect(body.locked).toBe(false);
+    });
+
+    it('preserves split ZIP signatures, skips empty chunks, and reads only on demand', async () => {
+      let pulls = 0;
+      const body = new ReadableStream<Uint8Array>(
+        {
+          pull(controller) {
+            pulls += 1;
+            if (pulls === 1) {
+              controller.enqueue(new Uint8Array());
+              controller.enqueue(new Uint8Array([0x50]));
+              return;
+            }
+            if (pulls === 2) {
+              controller.enqueue(new Uint8Array([0x4b, 0x03]));
+              return;
+            }
+            controller.enqueue(new Uint8Array([0x04, 0x09]));
+            controller.close();
+          },
+        },
+        {highWaterMark: 0},
+      );
+      mockNodeServiceApi.createSelection.mockResolvedValueOnce(createMockResponse({Uuid: 'selection-id', Nodes: []}));
+      mockStorage.getObject.mockResolvedValueOnce({body, contentType: 'application/octet-stream'});
+
+      const validated = await cellsAPI.downloadSelectionArchive({paths, archiveParentPath});
+      expect(pulls).toBe(0);
+      const reader = validated.getReader();
+      expect(Array.from((await reader.read()).value ?? [])).toEqual([0x50]);
+      expect(Array.from((await reader.read()).value ?? [])).toEqual([0x4b, 0x03]);
+      expect(Array.from((await reader.read()).value ?? [])).toEqual([0x04, 0x09]);
+      expect((await reader.read()).done).toBe(true);
+      expect(body.locked).toBe(false);
+      expect(pulls).toBe(3);
+    });
+
+    it.each(['application/zip', 'application/x-zip-compressed', 'application/octet-stream'])(
+      'rejects and cancels invalid bytes for %s',
+      async contentType => {
+        const cancel = vi.fn();
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new Uint8Array([0x00, 0x01, 0x02, 0x03]));
+          },
+          cancel,
+        });
+        mockNodeServiceApi.createSelection.mockResolvedValueOnce(createMockResponse({Uuid: 'selection-id', Nodes: []}));
+        mockStorage.getObject.mockResolvedValueOnce({body, contentType});
+
+        const validated = await cellsAPI.downloadSelectionArchive({paths, archiveParentPath});
+        await expect(new Response(validated).arrayBuffer()).rejects.toThrow('invalid ZIP archive signature');
+        expect(cancel).toHaveBeenCalledTimes(1);
+        expect(body.locked).toBe(false);
+      },
+    );
+
+    it.each([0, 1, 2, 3])('rejects a truncated ZIP prefix of %i bytes', async length => {
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array([0x50, 0x4b, 0x03, 0x04].slice(0, length)));
+          controller.close();
+        },
+      });
+      mockNodeServiceApi.createSelection.mockResolvedValueOnce(createMockResponse({Uuid: 'selection-id', Nodes: []}));
+      mockStorage.getObject.mockResolvedValueOnce({body, contentType: 'application/zip'});
+
+      const validated = await cellsAPI.downloadSelectionArchive({paths, archiveParentPath});
+      await expect(new Response(validated).arrayBuffer()).rejects.toThrow('invalid ZIP archive signature');
+      expect(body.locked).toBe(false);
+    });
+
+    it('forwards downstream cancellation reasons to the source stream', async () => {
+      const reason = new Error('consumer stopped');
+      const cancel = vi.fn();
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array([0x50, 0x4b, 0x03, 0x04]));
+        },
+        cancel,
+      });
+      mockNodeServiceApi.createSelection.mockResolvedValueOnce(createMockResponse({Uuid: 'selection-id', Nodes: []}));
+      mockStorage.getObject.mockResolvedValueOnce({body, contentType: 'application/zip'});
+
+      const validated = await cellsAPI.downloadSelectionArchive({paths, archiveParentPath});
+      await validated.cancel(reason);
+      expect(cancel).toHaveBeenCalledWith(reason);
       expect(body.locked).toBe(false);
     });
 

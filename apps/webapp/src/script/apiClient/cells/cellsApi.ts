@@ -61,6 +61,108 @@ const USER_META_TAGS_NAMESPACE = 'usermeta-tags';
 const USER_META_OWNER_UUID_NAMESPACE = 'usermeta-owner-uuid';
 const MIME_NAMESPACE = 'mime';
 
+const isZipPrefix = (bytes: Uint8Array): boolean => {
+  return (
+    (bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04) ||
+    (bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x05 && bytes[3] === 0x06)
+  );
+};
+
+/** Validates ordinary ZIP local-file and empty-archive signatures without draining the body. */
+const validateZipStream = (source: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> => {
+  const reader = source.getReader();
+  const prefixChunks: Uint8Array[] = [];
+  let prefixLength = 0;
+  let validated = false;
+  let finished = false;
+  let cancelled = false;
+
+  const releaseLock = (): void => {
+    if (!finished) {
+      finished = true;
+      reader.releaseLock();
+    }
+  };
+
+  return new ReadableStream<Uint8Array>(
+    {
+      async pull(controller) {
+        try {
+          while (!validated) {
+            const {done, value} = await reader.read();
+            if (cancelled) {
+              return;
+            }
+            if (done) {
+              throw new Error('Cells returned an invalid ZIP archive signature');
+            }
+            if (value.byteLength === 0) {
+              continue;
+            }
+
+            const needed = 4 - prefixLength;
+            prefixChunks.push(value);
+            prefixLength += Math.min(value.byteLength, needed);
+            if (prefixLength < 4) {
+              continue;
+            }
+
+            const prefix = new Uint8Array(4);
+            let offset = 0;
+            for (const chunk of prefixChunks) {
+              const length = Math.min(chunk.byteLength, 4 - offset);
+              prefix.set(chunk.subarray(0, length), offset);
+              offset += length;
+              if (offset === 4) {
+                break;
+              }
+            }
+            if (!isZipPrefix(prefix)) {
+              await reader.cancel().catch(() => undefined);
+              throw new Error('Cells returned an invalid ZIP archive signature');
+            }
+
+            validated = true;
+            prefixChunks.forEach(chunk => {
+              controller.enqueue(chunk);
+            });
+            prefixChunks.length = 0;
+            return;
+          }
+
+          const {done, value} = await reader.read();
+          if (cancelled) {
+            return;
+          }
+          if (done) {
+            controller.close();
+            releaseLock();
+            return;
+          }
+          controller.enqueue(value);
+        } catch (error) {
+          if (!cancelled) {
+            if (!finished) {
+              await reader.cancel().catch(() => undefined);
+            }
+            releaseLock();
+            controller.error(error);
+          }
+        }
+      },
+      async cancel(reason) {
+        cancelled = true;
+        try {
+          await reader.cancel(reason);
+        } finally {
+          releaseLock();
+        }
+      },
+    },
+    {highWaterMark: 0},
+  );
+};
+
 const uploadNetworkRetryConfig = {
   // Uploads have their own retry action, so keep automatic retries bounded while allowing transient recovery.
   'axios-retry': {
@@ -958,7 +1060,7 @@ export class CellsAPI {
       );
     }
 
-    return body;
+    return validateZipStream(body);
   }
 
   async getAllTags(): Promise<RestNamespaceValuesResponse> {
