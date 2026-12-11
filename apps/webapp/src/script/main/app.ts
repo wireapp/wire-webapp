@@ -91,6 +91,10 @@ import {OnConversationE2EIVerificationStateChange} from '../repositories/convers
 import {EventBuilder} from '../repositories/conversation/eventBuilder';
 import {MessageRepository} from '../repositories/conversation/messageRepository';
 import {CryptographyRepository} from '../repositories/cryptography/cryptographyRepository';
+import {
+  ProteusSessionRepairScheduler,
+  proteusSessionRepairAttemptsKey,
+} from '../repositories/cryptography/proteusSessionRepairScheduler';
 import {User} from '../repositories/entity/user';
 import {EventRepository} from '../repositories/event/eventRepository';
 import {EventService} from '../repositories/event/eventService';
@@ -122,7 +126,7 @@ import {PropertiesService} from '../repositories/properties/propertiesService';
 import {SearchRepository} from '../repositories/search/searchRepository';
 import {SelfRepository} from '../repositories/self/selfRepository';
 import {SelfService} from '../repositories/self/selfService';
-import {StorageRepository, StorageService} from '../repositories/storage';
+import {StorageRepository, StorageSchemata, StorageService} from '../repositories/storage';
 import {TeamRepository} from '../repositories/team/teamRepository';
 import {TeamService} from '../repositories/team/teamService';
 import {EventTrackingRepository} from '../repositories/tracking/eventTrackingRepository';
@@ -339,6 +343,24 @@ export class App {
       this.service.notification,
       serverTimeHandler,
       this.fireAndForgetInvoker,
+      container.resolve(UserState),
+      new ProteusSessionRepairScheduler(
+        (userId, clientId) => {
+          return repositories.message.prepareSessionRepair(userId, clientId);
+        },
+        async () => {
+          const record = await this.service.storage.load<{value: Record<string, number>}>(
+            StorageSchemata.OBJECT_STORE.AMPLIFY,
+            proteusSessionRepairAttemptsKey,
+          );
+          return record?.value;
+        },
+        attempts => {
+          return this.service.storage.save(StorageSchemata.OBJECT_STORE.AMPLIFY, proteusSessionRepairAttemptsKey, {
+            value: attempts,
+          });
+        },
+      ),
     );
     repositories.search = new SearchRepository(repositories.user);
 

@@ -21,12 +21,12 @@ import {ConnectionStatus} from '../../apiClient/connection/connectionStatus';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
-import {MessageSendingState} from '../../core/conversation';
+import {MessageSendingState, MessageTargetMode} from '../../core/conversation';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 
 import {Account} from '../../core';
-import {Confirmation, GenericMessage, LegalHoldStatus} from '@wireapp/protocol-messaging';
+import {ClientAction, Confirmation, GenericMessage, LegalHoldStatus} from '@wireapp/protocol-messaging';
 import {WebAppEvents} from '../../webAppEvents';
 
 import {AssetRepository} from '../assets/assetRepository';
@@ -930,6 +930,75 @@ describe('MessageRepository', () => {
     });
   });
 
+  describe('prepareSessionRepair', () => {
+    const clientId = 'remote-client';
+    let repository: MessageRepository;
+    let userState: UserState;
+    let conversationState: ConversationState;
+    let sender: User;
+    let group: Conversation;
+
+    const addConversation = (
+      protocol = CONVERSATION_PROTOCOL.PROTEUS,
+      type = CONVERSATION_TYPE.REGULAR,
+    ): Conversation => {
+      const conversation = new Conversation(createUuid(), 'local', protocol, translateForTest);
+      conversation.type(type);
+      conversation.selfUser(userState.self());
+      conversation.participating_user_ids([sender.qualifiedId]);
+      conversation.participating_user_ets([sender]);
+      conversationState.conversations.push(conversation);
+      return conversation;
+    };
+
+    beforeEach(async () => {
+      const [messageRepository, dependencies] = await buildMessageRepository(translateForTest);
+      repository = messageRepository;
+      userState = dependencies.userState;
+      const self = new User('self', 'local', translateForTest);
+      self.isMe = true;
+      userState.self(self);
+      conversationState = dependencies.conversationState;
+      conversationState.conversations([]);
+      sender = new User('sender', 'remote', translateForTest);
+      sender.devices([new ClientEntity(false, sender.domain, clientId)]);
+      userState.users([sender]);
+      group = addConversation();
+      jest.spyOn(repository, 'resetSession').mockResolvedValue(undefined);
+    });
+
+    it('prefers a Proteus one-to-one over a newer group', async () => {
+      const direct = addConversation(CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_TYPE.ONE_TO_ONE);
+      group.last_event_timestamp(Date.now());
+      await repository.prepareSessionRepair(sender.qualifiedId, clientId)?.();
+      expect(repository.resetSession).toHaveBeenCalledWith(sender.qualifiedId, clientId, direct);
+    });
+
+    it('uses the newest shared Proteus group when the one-to-one uses MLS', async () => {
+      addConversation(CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.ONE_TO_ONE);
+      const newest = addConversation();
+      newest.last_event_timestamp(Date.now());
+      await repository.prepareSessionRepair(sender.qualifiedId, clientId)?.();
+      expect(repository.resetSession).toHaveBeenCalledWith(sender.qualifiedId, clientId, newest);
+    });
+
+    it('can use a mixed conversation', async () => {
+      conversationState.conversations([]);
+      const mixed = addConversation(CONVERSATION_PROTOCOL.MIXED);
+      mixed.groupId = 'group';
+      await repository.prepareSessionRepair(sender.qualifiedId, clientId)?.();
+      expect(repository.resetSession).toHaveBeenCalledWith(sender.qualifiedId, clientId, mixed);
+    });
+
+    it('uses the self conversation for another device of the same account', async () => {
+      const self = userState.self();
+      self.devices([new ClientEntity(false, self.domain, clientId)]);
+      const selfConversation = addConversation(CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_TYPE.SELF);
+      await repository.prepareSessionRepair(self.qualifiedId, clientId)?.();
+      expect(repository.resetSession).toHaveBeenCalledWith(self.qualifiedId, clientId, selfConversation);
+    });
+  });
+
   describe('resetSession', () => {
     it('resets the session with another device', async () => {
       const [messageRepository, {cryptographyRepository, core}] = await buildMessageRepository(translateForTest);
@@ -942,7 +1011,13 @@ describe('MessageRepository', () => {
       const clientId = 'client1';
       await messageRepository.resetSession(userId, clientId, conversation);
       expect(cryptographyRepository.deleteSession).toHaveBeenCalledWith(userId, clientId);
-      expect(getConversationServiceForTest(core).send).toHaveBeenCalled();
+      expect(getConversationServiceForTest(core).send).toHaveBeenCalledWith({
+        conversationId: conversation.qualifiedId,
+        payload: expect.objectContaining({clientAction: ClientAction.RESET_SESSION}),
+        protocol: CONVERSATION_PROTOCOL.PROTEUS,
+        targetMode: MessageTargetMode.USERS_CLIENTS,
+        userIds: {[userId.domain]: {[userId.id]: [clientId]}},
+      });
     });
 
     it('unverifies device if fingerprint has changed', async () => {

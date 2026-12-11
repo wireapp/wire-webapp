@@ -61,6 +61,7 @@ import {Warnings} from '../../viewModel/warningsContainer';
 import {WebAppEvents} from '../../webAppEvents';
 import {ClientConversationEvent, EventBuilder} from '../conversation/eventBuilder';
 import {CryptographyMapper} from '../cryptography/cryptographyMapper';
+import type {ProteusSessionRepairScheduler} from '../cryptography/proteusSessionRepairScheduler';
 import {EventName} from '../tracking/eventName';
 import {UserState} from '../user/userState';
 
@@ -141,6 +142,7 @@ export class EventRepository {
     private readonly serverTimeHandler: ServerTimeHandler,
     private readonly fireAndForgetInvoker: FireAndForgetInvoker,
     private readonly userState = container.resolve(UserState),
+    private readonly proteusSessionRepairScheduler?: Pick<ProteusSessionRepairScheduler, 'scheduleRepairIfNeeded'>,
   ) {
     this.logger = getLogger('EventRepository');
 
@@ -839,6 +841,14 @@ export class EventRepository {
 
       if (isTruthy(decryptionError.code) && ignoredCodes.includes(decryptionError.code)) {
         return undefined;
+      }
+
+      const repairScheduler = this.proteusSessionRepairScheduler;
+      if (event.type === CONVERSATION_EVENT.OTR_MESSAGE_ADD && repairScheduler !== undefined) {
+        const userId = event.qualified_from ?? {id: event.from, domain: this.userState.self().domain};
+        this.fireAndForgetInvoker.fireAndForget(() => {
+          return repairScheduler.scheduleRepairIfNeeded(decryptionError, userId, event.data.sender);
+        });
       }
 
       amplify.publish(WebAppEvents.ANALYTICS.EVENT, EventName.E2EE.FAILED_MESSAGE_DECRYPTION, {

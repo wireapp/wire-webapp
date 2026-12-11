@@ -25,6 +25,7 @@ import {DecryptionError} from '../../../../errors/decryptionError';
 export const ProteusErrors = {
   SessionNotFound: 102,
   InvalidMessage: 201,
+  UnknownMessageFormat: 202,
   RemoteIdentityChanged: 204,
   InvalidSignature: 207,
   DuplicateMessage: 209,

@@ -22,12 +22,13 @@ import {APIClient} from '../../apiClient/apiClient';
 import {ClientClassification} from '../../apiClient/client/clientClassification';
 import {ClientType} from '../../apiClient/client/clientType';
 import {BackendEvent} from '../../apiClient/event/backendEvent';
-import {CONVERSATION_EVENT} from '../../apiClient/event/conversationEvent';
+import {CONVERSATION_EVENT, type ConversationOtrMessageAddEvent} from '../../apiClient/event/conversationEvent';
 import {MEETING_EVENT} from '../../apiClient/event/meetingEvent';
 import {USER_EVENT} from '../../apiClient/event/userEvent';
 import {browserPlatform} from '../../apiClient/shims/browser/platform';
 import {type OnConnect, WebSocketClient} from '../../apiClient/tcp/webSocketClient';
 import {Account, ConnectionState} from '../../core';
+import {DecryptionError} from '../../core/errors/decryptionError';
 import {NotificationSource} from '../../core/notification';
 import {WebAppEvents} from '../../webAppEvents';
 import {amplify} from 'amplify';
@@ -35,6 +36,7 @@ import {asyncNoop} from 'noop-esm';
 import {Runtime} from '../../commons/util/runtime';
 
 import {ClientConversationEvent} from '../conversation/eventBuilder';
+import {UserState} from '../user/userState';
 import {Warnings} from '../../viewModel/warningsContainer';
 
 import {ClientEvent} from './client';
@@ -63,6 +65,58 @@ describe('EventRepository', () => {
 
   beforeEach(() => {
     return testFactory.exposeEventActors();
+  });
+
+  describe('automatic Proteus repair', () => {
+    const event: ConversationOtrMessageAddEvent = {
+      type: CONVERSATION_EVENT.OTR_MESSAGE_ADD,
+      conversation: 'conversation',
+      from: 'sender',
+      qualified_from: {id: 'sender', domain: 'remote'},
+      time: '2026-12-04T12:00:00.000Z',
+      data: {sender: 'client', recipient: 'self-client', text: ''},
+    };
+
+    it('schedules repair without waiting for it and preserves the undecryptable placeholder', async () => {
+      const {promise, resolve} = Promise.withResolvers<void>();
+      const scheduler = {scheduleRepairIfNeeded: jest.fn().mockReturnValue(promise)};
+      const repository = new EventRepository(
+        {} as any,
+        {} as any,
+        {} as any,
+        createExecutingFireAndForgetInvokerForTest(),
+        new UserState(),
+        scheduler,
+      );
+      const decryptionError = new DecryptionError('broken session', 212);
+
+      const mapped = await repository['mapEncryptedEvent'](event, {decryptionError}, EventSource.WEBSOCKET);
+
+      try {
+        expect(scheduler.scheduleRepairIfNeeded).toHaveBeenCalledWith(decryptionError, event.qualified_from, 'client');
+        expect(mapped).toMatchObject({type: ClientEvent.CONVERSATION.UNABLE_TO_DECRYPT, error_code: 212});
+      } finally {
+        resolve();
+      }
+    });
+
+    it('does not schedule Proteus repair for an MLS failure', async () => {
+      const scheduler = {scheduleRepairIfNeeded: jest.fn().mockResolvedValue(undefined)};
+      const repository = new EventRepository(
+        {} as any,
+        {} as any,
+        {} as any,
+        createExecutingFireAndForgetInvokerForTest(),
+        new UserState(),
+        scheduler,
+      );
+      await repository['mapEncryptedEvent'](
+        {...event, type: CONVERSATION_EVENT.MLS_MESSAGE_ADD, data: '', senderClientId: 'client'},
+        {decryptionError: new DecryptionError('MLS failure', 212)},
+        EventSource.WEBSOCKET,
+      );
+      expect(scheduler.scheduleRepairIfNeeded).not.toHaveBeenCalled();
+    });
   });
 
   describe('handleEvent', () => {

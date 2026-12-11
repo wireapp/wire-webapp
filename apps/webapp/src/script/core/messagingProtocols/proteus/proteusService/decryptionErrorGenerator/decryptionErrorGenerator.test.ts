@@ -114,17 +114,18 @@ describe('generateDecryptionError', () => {
     expect(childProcess.stdout).toContain('PROTEUS_RUNTIME_IMPORT_GUARD_VERIFIED');
   });
 
-  it.each([ProteusErrors.TooDistantFuture, ProteusErrors.PreKeyMessageUnMatchedSignature])(
-    'preserves structured CoreCrypto Proteus error code %s',
-    errorCode => {
-      const coreCryptoError = createStructuredProteusError(errorCode);
+  it.each([
+    ProteusErrors.UnknownMessageFormat,
+    ProteusErrors.TooDistantFuture,
+    ProteusErrors.PreKeyMessageUnMatchedSignature,
+  ])('preserves structured CoreCrypto Proteus error code %s', errorCode => {
+    const coreCryptoError = createStructuredProteusError(errorCode);
 
-      const error = generateDecryptionError(basePayload, coreCryptoError);
+    const error = generateDecryptionError(basePayload, coreCryptoError);
 
-      expect(error).toBeInstanceOf(DecryptionError);
-      expect(error.code).toBe(errorCode);
-    },
-  );
+    expect(error).toBeInstanceOf(DecryptionError);
+    expect(error.code).toBe(errorCode);
+  });
 
   it.each([
     [ProteusError.SessionNotFound.new(), ProteusErrors.SessionNotFound],

@@ -39,7 +39,13 @@ import {Asset, Availability, Confirmation, GenericMessage} from '@wireapp/protoc
 
 import {findDeletedClients} from './clientMismatchUtil';
 import {ConversationRepository} from './conversationRepository';
-import {isMLSConversation, supportsReadReceipts} from './conversationSelectors';
+import {
+  isMixedConversation,
+  isMLSConversation,
+  isProteusConversation,
+  isSelfConversation,
+  supportsReadReceipts,
+} from './conversationSelectors';
 import {ConversationState} from './conversationState';
 import {ConversationVerificationState} from './conversationVerificationState';
 import {EventBuilder} from './eventBuilder';
@@ -1217,6 +1223,52 @@ export class MessageRepository {
     }
     const updatedReactions = this.updateUserReactions(message_et.reactions(), userId, reaction);
     return this.sendReactions(conversationEntity, message_et, updatedReactions);
+  }
+
+  /** Select a safe Proteus route before the scheduler records an attempt or replaces any session. */
+  prepareSessionRepair(userId: QualifiedId, clientId: string): (() => Promise<void>) | undefined {
+    const self = this.userState.self();
+    const user = [self, ...this.userState.users()].find(candidate => {
+      return matchQualifiedIds(candidate, userId);
+    });
+    const hasClient = user?.devices().some(device => {
+      return device.id === clientId;
+    });
+    if (hasClient !== true || self.hasPendingLegalHold()) {
+      return undefined;
+    }
+
+    const isSelf = matchQualifiedIds(self, userId);
+    const conversation = this.conversationState
+      .conversations()
+      .filter(candidate => {
+        if (
+          (!isProteusConversation(candidate) && !isMixedConversation(candidate)) ||
+          candidate.isSelfUserRemoved() ||
+          candidate.isRequest() ||
+          candidate.verification_state() === ConversationVerificationState.DEGRADED
+        ) {
+          return false;
+        }
+        return isSelf
+          ? isSelfConversation(candidate)
+          : (candidate.is1to1() || candidate.isGroup()) &&
+              candidate.participating_user_ids().some(participant => {
+                return matchQualifiedIds(participant, userId);
+              });
+      })
+      .toSorted((left, right) => {
+        if (left.is1to1() !== right.is1to1()) {
+          return left.is1to1() ? -1 : 1;
+        }
+        return right.last_event_timestamp() - left.last_event_timestamp();
+      })[0];
+    if (conversation === undefined) {
+      return undefined;
+    }
+    return () => {
+      return this.resetSession(userId, clientId, conversation);
+    };
   }
 
   async resetSession(userId: QualifiedId, clientId: string, conversation: Conversation): Promise<void> {
