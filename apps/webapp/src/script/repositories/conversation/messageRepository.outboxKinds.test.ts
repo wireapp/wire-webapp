@@ -271,6 +271,31 @@ describe('the message kinds of MessageRepository', () => {
         expect(parts.records.get('asset-1')).toMatchObject({status: StatusType.FAILED, failed_reason: 'rejected'});
       });
 
+      it('uploads the Blob that a record without encryption at rest kept before', async () => {
+        const file = new File(['bytes'], 'notes.txt');
+        parts.records.set('asset-1', sendingRecord({fileData: file}));
+
+        await expect(parts.attempt('message', assetPayload())).resolves.toEqual(succeeded);
+
+        expect(parts.uploadFile.mock.calls[0][0]).toBe(file);
+      });
+
+      it.each([
+        ['no upload', sendingRecord({fileData: {}})],
+        ['the upload', uploadedRecord({fileData: {}})],
+      ])(
+        'answers dead-lettered as rejected when the encryption at rest kept the Blob of a record with %s as {}',
+        async (_name, record) => {
+          parts.records.set('asset-1', record);
+
+          await expect(parts.attempt('message', assetPayload())).resolves.toEqual(deadLettered);
+
+          expect(parts.records.get('asset-1')).toMatchObject({status: StatusType.FAILED, failed_reason: 'rejected'});
+          expect(parts.uploadFile).not.toHaveBeenCalled();
+          expect(parts.send).not.toHaveBeenCalled();
+        },
+      );
+
       it('answers deleted when the record is gone, and shows nothing', async () => {
         await expect(parts.attempt('message', assetPayload())).resolves.toEqual(deleted);
 

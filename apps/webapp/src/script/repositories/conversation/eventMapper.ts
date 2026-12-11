@@ -35,6 +35,7 @@ import type {
   MultipartMessageAddEvent,
   TeamMemberLeaveEvent,
 } from './eventBuilder/eventBuilder';
+import {fromStoredFile} from './storedFile';
 
 import {
   CONVERSATION_EVENT,
@@ -265,8 +266,9 @@ export class EventMapper {
       originalEntity.failedToSend(event.failedToSend);
     }
 
-    if (!isUndefined(event.fileData)) {
-      originalEntity.fileData(event.fileData);
+    const file = fromStoredFile(event.fileData);
+    if (!isUndefined(file)) {
+      originalEntity.fileData(file);
     }
 
     if (!isUndefined(event.selected_button_id)) {

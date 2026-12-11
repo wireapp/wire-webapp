@@ -36,7 +36,7 @@ import {User} from '../entity/user/user';
 import {MentionEntity} from '../../message/mentionEntity';
 import {StatusType} from '../../message/statusType';
 import {translate} from '../../util/localizerUtil/translate';
-import {arrayToBase64, sortGroupsByLastEvent} from '../../util/util';
+import {arrayToBase64, loadFileBuffer, sortGroupsByLastEvent} from '../../util/util';
 import {createUuid} from '../../util/uuid';
 
 import {SystemMessage} from '../entity/message/systemMessage';
@@ -345,6 +345,22 @@ describe('Event Mapper', () => {
 
       expect(messageEntity.failed_reason()).toBeUndefined();
       expect(messageEntity.written_time()).toBeUndefined();
+    });
+
+    it('gives the entity the file of a record that keeps its bytes', async () => {
+      const bytes = new TextEncoder().encode('bytes');
+      const event = {...createMessageAddEvent(), fileData: {bytes, type: 'text/plain', name: 'notes.txt'}} as any;
+
+      const file = (eventMapper.mapJsonEvent(event, conversation) as ContentMessage).fileData();
+
+      expect(file).toMatchObject({name: 'notes.txt', type: 'text/plain'});
+      expect(new TextDecoder().decode(await loadFileBuffer(file as Blob))).toBe('bytes');
+    });
+
+    it('gives the entity no file when the encryption at rest kept the Blob of the record as {}', () => {
+      const event = {...createMessageAddEvent(), fileData: {}} as any;
+
+      expect((eventMapper.mapJsonEvent(event, conversation) as ContentMessage).fileData()).toBeUndefined();
     });
 
     it('skips messages which cannot be mapped', () => {
