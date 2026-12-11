@@ -17,15 +17,16 @@
  *
  */
 
-/** @jest-environment node */
+/** @vitest-environment node */
 
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import 'core-js/stable/structured-clone';
 import 'fake-indexeddb/auto';
 
 import {Dexie, type Table} from 'dexie';
 import {v4 as uuidv4} from 'uuid';
 
-import type {OperationSnapshot, OutboxStore} from '../../outbox';
+import type {OperationSnapshot, OutboxStore} from '../../outbox/types';
 import {DexieDatabase} from '../storage/dexieDatabase';
 
 import {createDexieOutboxStore} from './createDexieOutboxStore';
@@ -169,9 +170,9 @@ describe('createDexieOutboxStore', () => {
   describe('when the table fails', () => {
     function createStoreOverFailingTable(error: Error): OutboxStore {
       const failingTable = {
-        add: jest.fn().mockRejectedValue(error),
-        toArray: jest.fn().mockRejectedValue(error),
-        where: jest.fn().mockImplementation(() => {
+        add: vi.fn().mockRejectedValue(error),
+        toArray: vi.fn().mockRejectedValue(error),
+        where: vi.fn().mockImplementation(() => {
           throw error;
         }),
       } as unknown as Table<OperationSnapshot, number>;

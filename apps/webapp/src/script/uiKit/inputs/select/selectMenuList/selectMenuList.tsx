@@ -24,8 +24,8 @@ import {components, GroupBase, MenuListProps} from 'react-select';
 
 import {closeButtonStyles, headingContainerStyles} from './selectMenuList.styles';
 
-import {CloseIcon} from '../../../dataDisplay/icon';
-import {Theme} from '../../../identity/theme';
+import {CloseIcon} from '../../../dataDisplay/icon/closeIcon';
+import type {Theme} from '../../../identity/theme/theme';
 import {Option} from '../select';
 
 type SelectMenuListComponentType<IsMulti extends boolean, Group extends GroupBase<Option>> = ((

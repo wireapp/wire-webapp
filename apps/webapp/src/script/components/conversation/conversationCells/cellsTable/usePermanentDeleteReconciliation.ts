@@ -20,16 +20,17 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 
 import type {Clock} from '@enormora/clock/clock';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {StatusCodes as StatusCode} from 'http-status-codes';
 import {maybe} from 'true-myth';
 
-import {StatusCode} from '../../../../apiClient/http';
 import {BackendError} from '../../../../apiClient/http/backendError';
 import type {CellsRepository} from '../../../../repositories/cells/cellsRepository';
 import {
   checkCellsBackgroundActionJobs,
   getCellsBackgroundActionEvidence,
 } from '../common/cellsBackgroundActionPolling/cellsBackgroundActionJobs';
-import type {SharedDriveMoveStatus, SharedDriveMoveStatusKind} from '../sharedDriveUploadStatusContext';
+import type {SharedDriveMoveStatus, SharedDriveMoveStatusKind} from '../sharedDriveMoveStatus';
 
 const PERMANENT_DELETE_RECONCILIATION_INTERVAL_MS = 1000;
 const PERMANENT_DELETE_RECONCILIATION_TIMEOUT_MS = 20_000;
@@ -58,6 +59,7 @@ interface ScheduledTimeout {
 export interface UsePermanentDeleteReconciliationOptions {
   readonly cellsRepository: Pick<CellsRepository, 'deleteNodes' | 'getBackgroundActionInfo'>;
   readonly clock: Clock;
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
   readonly isCurrentScope: (scopeKey: string, path: string) => boolean;
   readonly visibleNodeIds: readonly string[];
   readonly isNodesLoading: boolean;
@@ -251,7 +253,9 @@ export const usePermanentDeleteReconciliation = (
     setIsWaitingForReconciliation(false);
     updateReviewReason(null);
     startDeadline(context, generation);
-    void runReconciliation(context, generation);
+    options.fireAndForgetInvoker.fireAndForget(async () => {
+      await runReconciliation(context, generation);
+    });
   };
 
   const runReconciliation = async (
@@ -271,6 +275,7 @@ export const usePermanentDeleteReconciliation = (
       const check = checkCellsBackgroundActionJobs({
         actionName: 'delete',
         cellsRepository: optionsRef.current.cellsRepository,
+        fireAndForgetInvoker: optionsRef.current.fireAndForgetInvoker,
         jobUuids: context.jobUuids,
         clock: optionsRef.current.clock,
         isCurrent: () => {
@@ -317,7 +322,9 @@ export const usePermanentDeleteReconciliation = (
         clock: optionsRef.current.clock,
         timeout: optionsRef.current.clock.setTimeout(() => {
           retryTimeoutRef.current = undefined;
-          void runReconciliation(nextContext, generation);
+          optionsRef.current.fireAndForgetInvoker.fireAndForget(async () => {
+            await runReconciliation(nextContext, generation);
+          });
         }, PERMANENT_DELETE_RECONCILIATION_INTERVAL_MS),
       };
     } finally {

@@ -36,14 +36,14 @@ import {MessageRepository} from '../../../repositories/conversation/messageRepos
 import {Conversation} from '../../../repositories/entity/conversation';
 import {ContentMessage} from '../../../repositories/entity/message/contentMessage';
 import {MediumImage} from '../../../repositories/entity/message/mediumImage';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {handleKeyDown, KEY} from '../../../util/keyboardUtil';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {renderElement} from '../../../util/renderElement';
 import {preventFocusOutside} from '../../../util/util';
 import {waitFor} from '../../../util/waitFor';
 import {WebAppEvents} from '../../../webAppEvents';
-import {ZoomableImage} from '../../zoomableImage';
+import {ZoomableImage} from '../../zoomableImage/zoomableImage';
 
 const detailModalScrollDelayInMilliseconds = 150;
 
@@ -114,13 +114,15 @@ export const DetailViewModal: FunctionComponent<DetailViewModalProps> = ({
   };
 
   const onDownloadClick = (message: ContentMessage): void => {
-    return message.download(assetRepository);
+    return message.download(assetRepository, fireAndForgetInvoker);
   };
 
   const loadImage = (contentMessage: ContentMessage): void => {
     setIsImageVisible(false);
 
-    assetRepository.load((contentMessage.getFirstAsset() as MediumImage).resource()).then(blob => {
+    fireAndForgetInvoker.fireAndForget(async () => {
+      const blob = await assetRepository.load((contentMessage.getFirstAsset() as MediumImage).resource());
+
       if (!isNullOrUndefined(blob)) {
         setImageSrc(window.URL.createObjectURL(blob));
         setIsImageVisible(true);
@@ -257,12 +259,13 @@ export const DetailViewModal: FunctionComponent<DetailViewModalProps> = ({
     const isExpectedId = !isNullOrUndefined(conversationEntity) ? conversationId === conversationEntity.id : false;
 
     if (!isExpectedId) {
-      conversationRepository.getConversationById({domain: '', id: conversationId}).then(conversation => {
+      fireAndForgetInvoker.fireAndForget(async () => {
+        const conversation = await conversationRepository.getConversationById({domain: '', id: conversationId});
         setConversationEntity(conversation);
-        getAllImages(conversation);
+        await getAllImages(conversation);
       });
     }
-  }, []);
+  }, [fireAndForgetInvoker]);
 
   const modalId = 'detail-view';
 

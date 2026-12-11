@@ -19,8 +19,8 @@
 
 import {CSSObject} from '@emotion/react';
 
-import {COLOR} from '../colors';
-import {COLOR_V2} from '../colorsV2';
+import {COLOR} from '../colors/colors';
+import {COLOR_V2} from '../colorsV2/colorsV2';
 
 const light: () => CSSObject = () => {
   return {
@@ -73,6 +73,8 @@ const light: () => CSSObject = () => {
     '--danger-button-hover-bg': COLOR_V2.RED_LIGHT_600,
     '--danger-button-active-bg': COLOR_V2.RED_LIGHT_700,
     '--success-color': COLOR_V2.GREEN_LIGHT_500,
+    '--warning-color': COLOR_V2.AMBER_LIGHT_500,
+    '--warning-background': COLOR_V2.AMBER_LIGHT_50,
     '--app-bg': COLOR_V2.GRAY_10,
     '--main-color': COLOR.BLACK,
     '--modal-bg': '#f8f8f8',
@@ -190,6 +192,8 @@ const dark: () => CSSObject = () => {
     '--danger-button-hover-bg': COLOR_V2.RED_DARK_800,
     '--danger-button-active-bg': COLOR_V2.RED_DARK_900,
     '--success-color': COLOR_V2.GREEN_DARK_500,
+    '--warning-color': COLOR_V2.AMBER_DARK_500,
+    '--warning-background': COLOR_V2.AMBER_DARK_900,
     '--app-bg': COLOR_V2.GRAY_95,
     '--main-color': COLOR.WHITE,
     '--modal-bg': '#26272c',

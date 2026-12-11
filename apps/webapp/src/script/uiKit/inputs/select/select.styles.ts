@@ -33,7 +33,7 @@ import {
 import {Option} from './select';
 import {isGroup} from './selectOption/selectOption';
 
-import {Theme} from '../../identity/theme';
+import type {Theme} from '../../identity/theme/theme';
 
 const selectedGroupFontWeight = 600;
 const optionFontWeight = 400;

@@ -23,6 +23,7 @@ import {unwrap, unwrapErr} from '../../util/test/resultTestSupport';
 
 import {mapScheduleFormToUpdateMeetingCommand} from './mapScheduleFormToUpdateMeetingCommand';
 import type {ScheduleMeetingFormState} from './scheduleMeetingModal/scheduleMeetingTypes';
+import {describe, expect, it} from 'vitest';
 
 const futureStartDate = new Date('2026-06-23T16:00:00.000Z');
 const futureEndDate = new Date('2026-06-23T17:00:00.000Z');
@@ -36,6 +37,7 @@ const baseFormState = (): ScheduleMeetingFormState => {
     end: maybe.just(futureEndDate),
     recurrence: 'weekly',
     selectedUsers: [],
+    invitedEmails: [],
     participantsFilter: '',
     password: '',
     passwordConfirmation: '',
@@ -53,6 +55,7 @@ describe('mapScheduleFormToUpdateMeetingCommand', () => {
       originalEnd: futureEndDate,
       originalRecurrence: 'doesNotRepeat',
       originalSelectedUsers: [],
+      originalInvitedEmails: [],
     });
 
     expect(result.isOk).toBe(true);
@@ -68,6 +71,8 @@ describe('mapScheduleFormToUpdateMeetingCommand', () => {
       originalRecurrence: 'doesNotRepeat',
       selectedUsers: [],
       originalSelectedUsers: [],
+      invitedEmails: [],
+      originalInvitedEmails: [],
       qualifiedConversation: maybe.just(qualifiedConversation),
     });
   });
@@ -85,6 +90,7 @@ describe('mapScheduleFormToUpdateMeetingCommand', () => {
       originalEnd: futureEndDate,
       originalRecurrence: 'weekly',
       originalSelectedUsers: [],
+      originalInvitedEmails: [],
     });
 
     expect(result.isErr).toBe(true);
@@ -107,6 +113,7 @@ describe('mapScheduleFormToUpdateMeetingCommand', () => {
       originalEnd: pastEndDate,
       originalRecurrence: 'weekly',
       originalSelectedUsers: [],
+      originalInvitedEmails: [],
     });
 
     expect(result.isOk).toBe(true);

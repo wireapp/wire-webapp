@@ -17,14 +17,30 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
+import {
+  toBeDisabled,
+  toBeInTheDocument,
+  toBeVisible,
+  toHaveAttribute,
+  toHaveTextContent,
+} from '@testing-library/jest-dom/matchers';
 import {fireEvent, render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import {FileCard} from '../fileCard';
 
+expect.extend({
+  toBeDisabled,
+  toBeInTheDocument,
+  toBeVisible,
+  toHaveAttribute,
+  toHaveTextContent,
+} as unknown as Parameters<typeof expect.extend>[0]);
+
 describe('FileCard.Preview', () => {
   it('runs the caller action through an accessible native button', async () => {
-    const onClick = jest.fn();
+    const onClick = vi.fn();
     render(<FileCard.Preview src="preview.png" aria-label="Download report.pdf" onClick={onClick} />);
 
     await userEvent.click(screen.getByRole('button', {name: 'Download report.pdf'}));
@@ -34,7 +50,7 @@ describe('FileCard.Preview', () => {
   });
 
   it('supports keyboard activation without forcing dialog behavior', async () => {
-    const onClick = jest.fn();
+    const onClick = vi.fn();
     render(<FileCard.Preview src="preview.png" aria-label="Download report.pdf" onClick={onClick} />);
 
     await userEvent.tab();
@@ -45,7 +61,7 @@ describe('FileCard.Preview', () => {
   });
 
   it('preserves dialog metadata and disabled state supplied by the caller', async () => {
-    const onClick = jest.fn();
+    const onClick = vi.fn();
     render(
       <FileCard.Preview
         src="preview.png"
@@ -69,7 +85,7 @@ describe('FileCard.Preview', () => {
   });
 
   it('allows the caller to control image visibility and provide a loading overlay', () => {
-    const onImageLoad = jest.fn();
+    const onImageLoad = vi.fn();
     const {rerender} = render(
       <FileCard.Preview src="preview.png" aria-label="Open report.pdf" imageVisible={false} onImageLoad={onImageLoad}>
         <span role="status">Loading preview</span>
@@ -88,7 +104,7 @@ describe('FileCard.Preview', () => {
   });
 
   it('reports image errors without choosing a feature-specific fallback', () => {
-    const onImageError = jest.fn();
+    const onImageError = vi.fn();
     render(<FileCard.Preview src="broken.png" aria-label="Download report.pdf" onImageError={onImageError} />);
 
     fireEvent.error(screen.getByRole('presentation'));

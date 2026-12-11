@@ -17,6 +17,8 @@
  *
  */
 
+import {createClock, type Clock} from '@enormora/clock/clock';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isFunction, isNan, isNonEmptyString, isNullOrUndefined, isTruthy, isUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 import axios from 'axios';
@@ -58,7 +60,14 @@ import {CallingViewMode, CallState, MuteState} from './callState';
 import {CALL_MESSAGE_TYPE} from './enum/callMessageType';
 import {LEAVE_CALL_REASON} from './enum/leaveCallReason';
 import {isIncomingSetupOffer, shouldRejectStaleIncomingRing} from './incomingCallInvite';
+import {
+  readStoredNetworkQualityInterval,
+  saveNetworkQualityInterval,
+  isNetworkQualityInterval,
+  type NetworkQualityInterval,
+} from './networkQualityInterval';
 import {ClientId, Participant, UserId} from './participant';
+import {updateParticipantNetworkStats} from './participantNetworkStats';
 import {getAllowedSftOrigins, isAllowedSftUrl} from './sftUrl';
 
 import type {CallConfigData} from '../../apiClient/account/callConfigData';
@@ -73,24 +82,25 @@ import {PrimaryModal} from '../../components/modals/primaryModal';
 import {CALL_QUALITY_FEEDBACK_KEY} from '../../components/modals/qualityFeedbackModal/constants';
 import {RatingListLabel} from '../../components/modals/qualityFeedbackModal/typings';
 import {Config} from '../../config';
-import {MessageSendingState} from '../../core/conversation';
+import {MessageSendingState} from '../../core/conversation/message/message.types';
 import {flattenUserMap} from '../../core/conversation/message/userClientsUtil';
 import {
   SubconversationEpochInfoMember,
   SubconversationService,
 } from '../../core/conversation/subconversationService/subconversationService';
-import {TaskScheduler} from '../../core/util';
 import {constructFullyQualifiedClientId} from '../../core/util/fullyQualifiedClientIdUtils';
+import {TaskScheduler} from '../../core/util/taskScheduler/taskScheduler';
 import {NoAudioInputError} from '../../error/noAudioInputError';
 import {useActiveWindowState} from '../../hooks/useActiveWindow';
+import type {Logger} from '../../logger/logger';
 import {APIClient} from '../../service/apiClientSingleton';
 import {Core} from '../../service/coreSingleton';
 import type {ServerTimeHandler} from '../../time/serverTimeHandler';
 import {flatten} from '../../util/arrayUtil';
 import {calculateChildWindowPosition} from '../../util/dom/caculateChildWindowPosition';
 import {isDetachedCallingFeatureEnabled} from '../../util/isDetachedCallingFeatureEnabled';
-import {type Translate} from '../../util/localizerUtil';
-import {getLogger, Logger} from '../../util/logger';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
+import {getLogger} from '../../util/logger';
 import {captureModalFocusContext} from '../../util/modalFocusUtil';
 import {roundLogarithmic} from '../../util/numberUtil';
 import {matchQualifiedIds} from '../../util/qualifiedId';
@@ -103,10 +113,10 @@ import {WebAppEvents} from '../../webAppEvents';
 import {isMLSConversation, MLSConversation} from '../conversation/conversationSelectors';
 import {ConversationState} from '../conversation/conversationState';
 import {ConversationVerificationState} from '../conversation/conversationVerificationState';
-import {EventBuilder} from '../conversation/eventBuilder';
+import {EventBuilder} from '../conversation/eventBuilder/eventBuilder';
 import {CONSENT_TYPE, MessageRepository, MessageSendingOptions} from '../conversation/messageRepository';
 import {Conversation} from '../entity/conversation';
-import type {User} from '../entity/user';
+import type {User} from '../entity/user/user';
 import {CallingEvent} from '../event/callingEvent';
 import {EventRepository} from '../event/eventRepository';
 import {EventSource} from '../event/eventSource';
@@ -245,6 +255,44 @@ type SFTRequestCallback = (
 ) => number;
 
 export class CallingRepository {
+  public readonly networkQualityIntervalSeconds = ko.observable<NetworkQualityInterval>(
+    readStoredNetworkQualityInterval(),
+  );
+  private readonly networkQualityHandler: Parameters<Wcall['setNetworkQualityHandler']>[1] = (
+    conversationId,
+    userId,
+    clientId,
+    quality,
+  ) => {
+    if (this.networkQualityIntervalSeconds() !== 0) {
+      this.updateCallQuality(conversationId, userId, clientId, quality);
+    }
+  };
+
+  public setNetworkQualityIntervalSeconds(interval: NetworkQualityInterval): void {
+    if (!isNetworkQualityInterval(interval)) {
+      throw new Error('Unsupported network quality interval');
+    }
+    if (interval === this.networkQualityIntervalSeconds()) {
+      return;
+    }
+    if (!isUndefined(this.wCall) && this.wUser !== 0) {
+      const result = this.wCall.setNetworkQualityHandler(this.wUser, this.networkQualityHandler, interval, 0);
+      if (result !== 0) {
+        this.logger.warn('Cannot update AVS network quality interval', {result});
+        throw new Error('Could not change the statistics interval. Please try again.');
+      }
+    }
+    this.networkQualityIntervalSeconds(interval);
+    saveNetworkQualityInterval(interval);
+    if (interval === 0) {
+      this.callState.calls().forEach(call => {
+        call.participants().forEach(participant => {
+          participant.pauseNetworkStats();
+        });
+      });
+    }
+  }
   private readonly pendingCallSetups = new WeakSet<Call>();
   private readonly acceptVersionWarning: (conversationId: QualifiedId) => void;
   private readonly callLog: string[];
@@ -338,12 +386,14 @@ export class CallingRepository {
     private readonly serverTimeHandler: ServerTimeHandler,
     private readonly backgroundEffectsHandler: BackgroundEffectsHandler,
     private readonly translate: Translate,
+    private readonly fireAndForgetInvoker: FireAndForgetInvoker,
     private readonly apiClient = container.resolve(APIClient),
     private readonly conversationState = container.resolve(ConversationState),
     private readonly callState = container.resolve(CallState),
     private readonly teamState = container.resolve(TeamState),
     private readonly core = container.resolve(Core),
     private readonly sftHttpClient: Pick<typeof axios, 'post'> = axios,
+    private readonly clock: Clock = apiClient.clock ?? createClock(),
   ) {
     this.logger = getLogger('CallingRepository');
     this.incomingCallCallback = noop;
@@ -633,6 +683,7 @@ export class CallingRepository {
     this.selfUser = selfUser;
     this.selfClientId = clientId;
     const callingInstance = await getAvsInstance();
+    this.logger.info('AVS loaded', {version: Config.getConfig().AVS_VERSION});
 
     this.wCall = this.configureCallingApi(callingInstance);
     this.wUser = this.createWUser(this.wCall, this.serializeQualifiedId(this.selfUser.qualifiedId), clientId);
@@ -652,11 +703,15 @@ export class CallingRepository {
     const selfParticipant = activeCall.getSelfParticipant();
 
     if (!selfParticipant.isMuted()) {
-      void this.refreshAudioInput();
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.refreshAudioInput();
+      });
     }
 
     if (selfParticipant.isSendingVideo()) {
-      void this.refreshVideoInput();
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.refreshVideoInput();
+      });
     }
   };
 
@@ -742,14 +797,15 @@ export class CallingRepository {
       this.audioCbrChanged, // `acbrh`,
       this.videoStateChanged, // `vstateh`,
     );
-    const tenSeconds = 10;
-    wCall.setNetworkQualityHandler(
+    const networkQualityResult = wCall.setNetworkQualityHandler(
       wUser,
-      (conversationId, userId, clientId, quality) => {
-        this.updateCallQuality(conversationId, userId, clientId, quality);
-      },
-      tenSeconds,
+      this.networkQualityHandler,
+      this.networkQualityIntervalSeconds(),
+      0,
     );
+    if (networkQualityResult !== 0) {
+      this.logger.warn('Cannot register AVS network quality handler', {result: networkQualityResult});
+    }
     wCall.setMuteHandler(wUser, this.updateMuteState);
     wCall.setStateHandler(wUser, this.updateCallState);
     wCall.setParticipantChangedHandler(wUser, this.handleCallParticipantChanges);
@@ -862,12 +918,25 @@ export class CallingRepository {
     }
 
     const {quality} = qualityInfo;
-    if (quality === UNKNOWN_NETWORK_QUALITY) {
+    if (quality === UNKNOWN_NETWORK_QUALITY && isUndefined(qualityInfo.tx)) {
       return;
     }
 
     const call = this.findCall(this.parseQualifiedId(conversationId));
     if (isUndefined(call)) {
+      return;
+    }
+
+    updateParticipantNetworkStats(
+      call,
+      qualityInfo,
+      userId,
+      clientId,
+      this.clock.currentUnixEpochMilliseconds,
+      this.networkQualityIntervalSeconds(),
+      call.muteState() !== MuteState.NOT_MUTED,
+    );
+    if (quality === UNKNOWN_NETWORK_QUALITY) {
       return;
     }
 
@@ -955,6 +1024,9 @@ export class CallingRepository {
 
   private removeCall(call: Call): void {
     const index = this.callState.calls().indexOf(call);
+    call.participants().forEach(participant => {
+      participant.clearNetworkStats();
+    });
     call.getSelfParticipant().releaseMediaStream(true);
     call.participants.removeAll();
     call.removeAllAudio();
@@ -1111,7 +1183,11 @@ export class CallingRepository {
    * Subscribe to amplify topics.
    */
   subscribeToEvents(): void {
-    amplify.subscribe(WebAppEvents.CALL.EVENT_FROM_BACKEND, this.onCallEvent);
+    amplify.subscribe(WebAppEvents.CALL.EVENT_FROM_BACKEND, (event: CallingEvent, source: string) => {
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.onCallEvent(event, source);
+      });
+    });
     amplify.subscribe(WebAppEvents.PROPERTIES.UPDATE.CALL.ENABLE_VBR_ENCODING, this.toggleCbrEncoding);
     amplify.subscribe(WebAppEvents.PROPERTIES.UPDATED, ({settings}: WebappProperties) => {
       this.toggleCbrEncoding(settings.call.enable_vbr_encoding);
@@ -1486,7 +1562,7 @@ export class CallingRepository {
   }
 
   async startCall(conversation: Conversation, media?: CallMediaChoice): Promise<void | Call> {
-    void this.setViewModeMinimized();
+    this.setViewModeMinimized();
     if (isNullOrUndefined(this.selfUser) || !isNonEmptyString(this.selfClientId)) {
       this.logger.warn(
         `Calling repository is not initialized correctly \n ${JSON.stringify({
@@ -1515,7 +1591,7 @@ export class CallingRepository {
           this.removeCall(rejectedCallInConversation);
         }
       }
-      const selfParticipant = new Participant(this.selfUser, this.selfClientId);
+      const selfParticipant = new Participant(this.selfUser, this.selfClientId, this.clock);
       const conversationType = this.getConversationType(conversation);
       call = new Call(
         this.selfUser.qualifiedId,
@@ -1656,7 +1732,9 @@ export class CallingRepository {
       if (newState === VIDEO_STATE.STOPPED) {
         selfParticipant.releaseVideoStream(true);
       } else {
-        this.warmupMediaStreams(call, false, true);
+        this.fireAndForgetInvoker.fireAndForget(async () => {
+          await this.warmupMediaStreams(call, false, true);
+        });
       }
     }
 
@@ -1850,7 +1928,9 @@ export class CallingRepository {
     if (!isUndefined(joinedCall) && isSharingScreen === true && isScreenSharingSourceFromDetachedWindow) {
       window.dispatchEvent(new CustomEvent(WebAppEvents.CALL.SCREEN_SHARING_ENDED));
       this.callState.isScreenSharingSourceFromDetachedWindow(false);
-      void this.toggleOnlyScreenshare(joinedCall);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.toggleOnlyScreenshare(joinedCall);
+      });
     }
   };
 
@@ -1930,7 +2010,7 @@ export class CallingRepository {
   }
 
   async answerCall(call: Call, callType?: CALL_TYPE, media?: CallMediaChoice): Promise<void> {
-    void this.setViewModeMinimized();
+    this.setViewModeMinimized();
     if (
       this.findCall(call.conversation.qualifiedId) === call &&
       call.state() === CALL_STATE.INCOMING &&
@@ -2174,6 +2254,7 @@ export class CallingRepository {
       const firingDate = new Date().getTime() + TIME_IN_MILLIS.MINUTE * callParticipantTimeoutInMinutes;
 
       TaskScheduler.addTask({
+        fireAndForgetInvoker: this.fireAndForgetInvoker,
         firingDate,
         key,
         // if timer expires = client is stale -> remove client from the subconversation
@@ -2353,8 +2434,10 @@ export class CallingRepository {
         this.removeCall(call);
       }
       if (this.pendingCallSetups.has(call)) {
-        void this.cleanupPendingCall(call).catch((error: unknown) => {
-          this.logger.error('Failed to clean up pending call', {error});
+        this.fireAndForgetInvoker.fireAndForget(async () => {
+          await this.cleanupPendingCall(call).catch((error: unknown) => {
+            this.logger.error('Failed to clean up pending call', {error});
+          });
         });
       }
     }
@@ -2634,7 +2717,9 @@ export class CallingRepository {
 
   private injectActivateEvent(conversationId: QualifiedId, userId: QualifiedId, time: string): void {
     const event = EventBuilder.buildVoiceChannelActivate(conversationId, userId, time, this.avsVersion);
-    this.eventRepository.injectEvent(event, EventSource.INJECTED);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.eventRepository.injectEvent(event, EventSource.INJECTED);
+    });
   }
 
   private injectDeactivateEvent(
@@ -2653,7 +2738,9 @@ export class CallingRepository {
       time,
       this.avsVersion,
     );
-    this.eventRepository.injectEvent(event, source);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.eventRepository.injectEvent(event, source);
+    });
   }
 
   private readonly sendMessage = (
@@ -2710,7 +2797,10 @@ export class CallingRepository {
      * rejected a call and to stop ringing.
      */
     if (typeof payload === 'string' && isMLSConversation(conversation) && myClientsOnly) {
-      return void this.messageRepository.sendCallingMessageToSelfMLSConversation(payload, conversation.qualifiedId);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.messageRepository.sendCallingMessageToSelfMLSConversation(payload, conversation.qualifiedId);
+      });
+      return;
     }
 
     const message = await this.messageRepository.sendCallingMessage(conversation, content, options);
@@ -2732,13 +2822,17 @@ export class CallingRepository {
   };
 
   readonly sendInCallEmoji = async (emojis: string, call: Call): Promise<void> => {
-    void this.messageRepository.sendInCallEmoji(call.conversation, {
-      [emojis]: 1,
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.messageRepository.sendInCallEmoji(call.conversation, {
+        [emojis]: 1,
+      });
     });
   };
 
   readonly sendInCallHandRaised = async (isHandUp: boolean, call: Call): Promise<void> => {
-    void this.messageRepository.sendInCallHandRaised(call.conversation, isHandUp);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.messageRepository.sendInCallHandRaised(call.conversation, isHandUp);
+    });
   };
 
   readonly sendModeratorMute = (conversationId: QualifiedId, participants: Participant[]): void => {
@@ -2746,17 +2840,25 @@ export class CallingRepository {
       const recipients = this.convertParticipantsToCallingMessageRecepients(
         participants.slice(offset, offset + MAX_MODERATOR_TARGET_USERS),
       );
-      void this.sendCallingMessage(
-        conversationId,
-        {type: CALL_MESSAGE_TYPE.REMOTE_MUTE, data: {targets: recipients}},
-        {nativePush: true, recipients},
-      );
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.sendCallingMessage(
+          conversationId,
+          {type: CALL_MESSAGE_TYPE.REMOTE_MUTE, data: {targets: recipients}},
+          {nativePush: true, recipients},
+        );
+      });
     }
   };
 
   readonly sendModeratorKick = (conversationId: QualifiedId, participants: Participant[]): void => {
     const recipients = this.convertParticipantsToCallingMessageRecepients(participants);
-    void this.sendCallingMessage(conversationId, {type: CALL_MESSAGE_TYPE.REMOTE_KICK}, {nativePush: true, recipients});
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.sendCallingMessage(
+        conversationId,
+        {type: CALL_MESSAGE_TYPE.REMOTE_KICK},
+        {nativePush: true, recipients},
+      );
+    });
   };
 
   private readonly sendSFTRequest: SFTRequestCallback = (context, url, data) => {
@@ -2830,7 +2932,7 @@ export class CallingRepository {
         },
       )
     ) {
-      void this.setViewModeMinimized();
+      this.setViewModeMinimized();
     }
 
     // There's nothing we need to do for non-mls calls
@@ -2859,7 +2961,9 @@ export class CallingRepository {
         conversation,
         call.getSelfParticipant().user.id,
       );
-      this.eventRepository.injectEvent(callingEvent);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.eventRepository.injectEvent(callingEvent);
+      });
     }
 
     if (reason === REASON.OUTDATED_CLIENT) {
@@ -2921,6 +3025,9 @@ export class CallingRepository {
       return;
     }
     selfParticipant.releaseMediaStream(true);
+    call.participants().forEach(participant => {
+      participant.clearNetworkStats();
+    });
     call.removeAllAudio();
     selfParticipant.videoState(VIDEO_STATE.STOPPED);
     const isGroupCall = call.conversation.isGroupOrChannel() || call.conversation.isMeeting();
@@ -3013,15 +3120,17 @@ export class CallingRepository {
       // A call that has been picked up by another device can still be in storage.
       // When a second call arrives in the same conversation, we need to clean that call first
       if (this.pendingCallSetups.has(storedCall)) {
-        void this.cleanupPendingCall(storedCall).catch((error: unknown) => {
-          this.logger.error('Failed to clean up replaced call', {error});
+        this.fireAndForgetInvoker.fireAndForget(async () => {
+          await this.cleanupPendingCall(storedCall).catch((error: unknown) => {
+            this.logger.error('Failed to clean up replaced call', {error});
+          });
         });
       } else {
         this.removeCall(storedCall);
       }
     }
     const canRing = !conversation.showNotificationsNothing() && shouldRing !== 0 && !isNan(shouldRing) && this.isReady;
-    const selfParticipant = new Participant(this.selfUser, this.selfClientId);
+    const selfParticipant = new Participant(this.selfUser, this.selfClientId, this.clock);
     const isVideoCall = hasVideo !== 0 && !isNan(hasVideo);
     const isMuted =
       Config.getConfig().FEATURE.CONFERENCE_AUTO_MUTE &&
@@ -3041,7 +3150,9 @@ export class CallingRepository {
     }
     call.state(CALL_STATE.INCOMING);
     if (canRing && isVideoCall) {
-      this.warmupMediaStreams(call, true, true);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.warmupMediaStreams(call, true, true);
+      });
     }
     this.injectActivateEvent(
       conversationId,
@@ -3114,7 +3225,7 @@ export class CallingRepository {
         if (isUndefined(user)) {
           return null;
         }
-        return new Participant(user, clientid);
+        return new Participant(user, clientid, this.clock);
       })
       .filter((participant): participant is Participant => {
         return !isNullOrUndefined(participant);
@@ -3132,6 +3243,7 @@ export class CallingRepository {
       call.participants.unshift(participant);
     });
     removedMembers.forEach(participant => {
+      participant.clearNetworkStats();
       call.participants.remove(participant);
     });
 
@@ -3207,7 +3319,9 @@ export class CallingRepository {
     if (isCurrentlyEstablished && newEstablishedStatus === AUDIO_STATE.CONNECTING) {
       call.epochCache.clean();
       call.epochCache.disable();
-      void this.leave1on1MLSConference(conversationId);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.leave1on1MLSConference(conversationId);
+      });
     }
   };
 
@@ -3350,7 +3464,7 @@ export class CallingRepository {
       }
       const user = this.userRepository.findUserById(userId);
       if (!isUndefined(user)) {
-        participant = new Participant(user, remoteClientId);
+        participant = new Participant(user, remoteClientId, this.clock);
         call?.addParticipant(participant);
       }
     }
@@ -3489,7 +3603,9 @@ export class CallingRepository {
     const connectionTest = this.connectionTest;
     if (!isUndefined(connectionTest)) {
       this.wCall?.end(this.wUser, connectionTest.id);
-      void this.callClosed(REASON.CANCELED, connectionTest.id);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.callClosed(REASON.CANCELED, connectionTest.id);
+      });
     }
     this.callState.calls().forEach((call: Call) => {
       this.wCall?.end(this.wUser, this.serializeQualifiedId(call.conversation.qualifiedId));

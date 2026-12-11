@@ -20,8 +20,13 @@
 import {CSSObject} from '@emotion/react';
 
 import {overlayPortalZIndex} from '../../../uiKit/utils/overlayPortal';
+import {listItem} from '../../participantItemContent/participantItem.styles';
 
 export const wrapperStyles: CSSObject = {
+  width: '100%',
+};
+
+export const triggerWrapperStyles: CSSObject = {
   width: '100%',
 };
 
@@ -166,6 +171,20 @@ export const dialogStyles: CSSObject = {
   outline: 'none',
 };
 
+export const emailErrorStyles: CSSObject = {
+  color: 'var(--danger-color)',
+  fontSize: 'var(--font-size-small)',
+  lineHeight: '16px',
+  marginTop: '4px',
+  paddingLeft: '16px',
+};
+
+export const selectedEmailContentStyles: CSSObject = {
+  ...listItem(),
+  paddingLeft: 16,
+  color: 'var(--main-color)',
+};
+
 const sectionHeaderBorderStyles: CSSObject = {
   borderBottom: '1px solid var(--gray-40)',
   'body.theme-dark &': {
@@ -176,6 +195,10 @@ const sectionHeaderBorderStyles: CSSObject = {
 export const listContainerStyles: CSSObject = {
   flex: 1,
   overflowY: 'auto',
+
+  '.user-list__no-results': {
+    margin: '16px 18px',
+  },
 
   '[data-uie-name="do-toggle-selected-search-list"]': sectionHeaderBorderStyles,
 
@@ -188,5 +211,20 @@ export const listContainerStyles: CSSObject = {
     'body.theme-dark &': {
       borderTopColor: 'var(--gray-90)',
     },
+  },
+};
+
+export const inviteByEmailActionStyles: CSSObject = {
+  background: 'none',
+  border: 'none',
+  borderBottom: '1px solid var(--border-color)',
+  color: 'var(--accent-color)',
+  cursor: 'pointer',
+  display: 'block',
+  padding: '12px 16px',
+  textAlign: 'center',
+  width: '100%',
+  '&:hover, &:focus-visible': {
+    backgroundColor: 'var(--background-fadeout)',
   },
 };

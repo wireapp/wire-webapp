@@ -18,6 +18,7 @@
  */
 
 import {toMeetingIdKey} from './toMeetingIdKey';
+import {describe, expect, it} from 'vitest';
 
 describe('toMeetingIdKey', () => {
   it('serializes a qualified meeting ID using its domain and ID', () => {

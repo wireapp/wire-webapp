@@ -18,16 +18,18 @@
  */
 
 import {createFireAndForgetInvoker, type FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {afterEach, describe, expect, it, type Mock, type MockInstance, vi} from 'vitest';
 import {amplify} from 'amplify';
+import {noop} from 'noop-esm';
 
 import {BackendError} from '../../apiClient/http/backendError';
 import {BackendErrorLabel} from '../../apiClient/http/backendErrorLabel';
 import {NetworkError} from '../../apiClient/http/networkError';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
-import {MessageSendingState} from '../../core/conversation';
+import {MessageSendingState} from '../../core/conversation/message/message.types';
 import {MessageTimer} from '../../core/conversation/messageTimer/messageTimer';
 import {StatusType} from '../../message/statusType';
-import type {AttemptOutcome, Kind, Outbox} from '../../outbox';
+import type {AttemptOutcome, Kind, Outbox} from '../../outbox/types';
 import {serverTimeHandler} from '../../time/serverTimeHandler';
 import {createCoreTestFixture} from '../../util/test/createCoreTestFixture';
 import {translateForTest} from '../../util/test/translateForTest';
@@ -38,7 +40,7 @@ import {ClientEntity} from '../client/clientEntity';
 import {ClientState} from '../client/clientState';
 import {CryptographyRepository} from '../cryptography/cryptographyRepository';
 import {Conversation} from '../entity/conversation';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {EventRepository} from '../event/eventRepository';
 import {EventService} from '../event/eventService';
 import {NOTIFICATION_HANDLING_STATE} from '../event/notificationHandlingState';
@@ -61,7 +63,7 @@ type MessageRepositoryParts = {
   conversationState: ConversationState;
   eventService: EventService;
   eventRepository: EventRepository;
-  send: jest.Mock;
+  send: Mock;
   invoker: FireAndForgetInvoker;
 };
 
@@ -82,24 +84,24 @@ function buildMessageRepositoryParts(outbox?: Outbox): MessageRepositoryParts {
   );
   conversationState.conversations([selfConversation, conversation]);
   const eventService = new EventService(createSimpleStorage(new Map()));
-  const eventRepository = new EventRepository(eventService, {} as any, {} as any, {} as any);
-  const send = jest.fn();
-  const invoker = createFireAndForgetInvoker({reportError: jest.fn()});
+  const invoker = createFireAndForgetInvoker({reportError: vi.fn()});
+  const eventRepository = new EventRepository(eventService, {} as any, {} as any, invoker);
+  const send = vi.fn();
 
   const repository = new MessageRepository(
     () => {
-      return {checkMessageTimer: jest.fn()} as unknown as ConversationRepository;
+      return {checkMessageTimer: vi.fn()} as unknown as ConversationRepository;
     },
     new CryptographyRepository({} as any),
     eventRepository,
-    new PropertiesRepository({} as any, {} as any, translateForTest),
+    new PropertiesRepository({} as any, {} as any, translateForTest, invoker),
     serverTimeHandler,
     {} as UserRepository,
     {} as AssetRepository,
     new AudioRepository(),
     translateForTest,
-    outbox,
     invoker,
+    outbox,
     userState,
     clientState,
     conversationState,
@@ -114,20 +116,20 @@ function buildMessageRepository(outbox?: Outbox): MessageRepository {
 }
 
 type OutboxSpy = Outbox & {
-  pause: jest.Mock;
-  resume: jest.Mock;
-  register: jest.Mock<ReturnType<Outbox['register']>, Parameters<Outbox['register']>>;
+  pause: Mock;
+  resume: Mock;
+  register: Mock<Outbox['register']>;
 };
 
 function createOutboxSpy(): OutboxSpy {
   return {
-    pause: jest.fn(),
-    resume: jest.fn(),
-    register: jest.fn(() => {
+    pause: vi.fn(),
+    resume: vi.fn(),
+    register: vi.fn(() => {
       return {
         outcome: 'kind-registered',
         handle: {
-          find: jest.fn(() => {
+          find: vi.fn(() => {
             return {outcome: 'operation-not-found'};
           }),
         },
@@ -141,9 +143,9 @@ describe('MessageRepository reviewing restored holds', () => {
     amplify.unsubscribeAll(WebAppEvents.EVENT.NOTIFICATION_HANDLING_STATE);
   });
 
-  function createLanesOutbox(): {outbox: OutboxSpy; lanes: jest.Mock} {
+  function createLanesOutbox(): {outbox: OutboxSpy; lanes: Mock} {
     const outbox = createOutboxSpy();
-    const lanes = jest.fn(() => {
+    const lanes = vi.fn(() => {
       return {outcome: 'lanes-listed', lanes: []};
     });
     Object.assign(outbox, {lanes});
@@ -221,13 +223,13 @@ describe('MessageRepository as the port of the message kinds', () => {
 
   type PortContext = MessageRepositoryParts & {
     messageKind: Kind<MessagePayload>;
-    storedMessage: {status: jest.Mock; ephemeral_expires: jest.Mock};
-    updateEvent: jest.SpyInstance;
+    storedMessage: {status: Mock; ephemeral_expires: Mock};
+    updateEvent: MockInstance;
   };
 
-  function createObservable<T>(initial: T): jest.Mock {
+  function createObservable<T>(initial: T): Mock {
     let value = initial;
-    return jest.fn((next?: T) => {
+    return vi.fn((next?: T) => {
       if (next !== undefined) {
         value = next;
       }
@@ -240,11 +242,11 @@ describe('MessageRepository as the port of the message kinds', () => {
     const parts = buildMessageRepositoryParts(outbox);
     const messageKind = outbox.register.mock.calls[0][0] as Kind<MessagePayload>;
     const storedMessage = {
-      status: jest.fn(),
+      status: vi.fn(),
       ephemeral_expires: createObservable<boolean | number>(false),
-      failed_reason: jest.fn(),
-      written_time: jest.fn(),
-      outboxState: jest.fn(),
+      failed_reason: vi.fn(),
+      written_time: vi.fn(),
+      outboxState: vi.fn(),
       primary_key: 'primary-key',
       readReceipts: () => {
         return [];
@@ -253,16 +255,16 @@ describe('MessageRepository as the port of the message kinds', () => {
       hasAssetImage: () => {
         return false;
       },
-      timestamp: jest.fn(),
+      timestamp: vi.fn(),
     };
-    jest.spyOn(parts.conversation, 'getMessage').mockReturnValue(storedMessage as any);
-    jest.spyOn(parts.conversation, 'updateTimestamps').mockImplementation();
-    jest.spyOn(parts.conversation, 'updateTimestampServer').mockImplementation();
-    jest.spyOn(parts.eventService, 'loadEvent').mockResolvedValue({
+    vi.spyOn(parts.conversation, 'getMessage').mockReturnValue(storedMessage as any);
+    vi.spyOn(parts.conversation, 'updateTimestamps').mockImplementation(noop);
+    vi.spyOn(parts.conversation, 'updateTimestampServer').mockImplementation(noop);
+    vi.spyOn(parts.eventService, 'loadEvent').mockResolvedValue({
       primary_key: 'primary-key',
       status: StatusType.SENDING,
     } as any);
-    const updateEvent = jest.spyOn(parts.eventService, 'updateEvent').mockResolvedValue({} as any);
+    const updateEvent = vi.spyOn(parts.eventService, 'updateEvent').mockResolvedValue({} as any);
     return {...parts, messageKind, storedMessage, updateEvent};
   }
 
@@ -300,7 +302,7 @@ describe('MessageRepository as the port of the message kinds', () => {
     const ONE_SECOND = 1000;
     const TEN_SECONDS = 10 * ONE_SECOND;
 
-    function sentTimer(send: jest.Mock): number | undefined {
+    function sentTimer(send: Mock): number | undefined {
       const expireAfterMillis = send.mock.calls[0][0].payload.ephemeral?.expireAfterMillis;
       return expireAfterMillis === undefined ? undefined : Number(expireAfterMillis);
     }
@@ -320,7 +322,7 @@ describe('MessageRepository as the port of the message kinds', () => {
 
     it('sends no timer for a message that was written without one, whatever the conversation has now', async () => {
       const {messageKind, send, conversation} = setup();
-      jest.spyOn(conversation, 'messageTimer').mockReturnValue(TEN_SECONDS);
+      vi.spyOn(conversation, 'messageTimer').mockReturnValue(TEN_SECONDS);
       send.mockResolvedValue({
         id: 'message-1',
         sentAt: new Date().toISOString(),
@@ -337,7 +339,7 @@ describe('MessageRepository as the port of the message kinds', () => {
 
       async function sendWith({written, enforced}: {written?: number; enforced?: number}): Promise<PortContext> {
         const parts = setup();
-        jest.spyOn(parts.conversation, 'adminEnforcedMessageTimer').mockReturnValue(enforced);
+        vi.spyOn(parts.conversation, 'adminEnforcedMessageTimer').mockReturnValue(enforced);
         parts.storedMessage.ephemeral_expires(written ?? false);
         parts.send.mockResolvedValue({
           id: 'message-1',
@@ -419,7 +421,7 @@ describe('MessageRepository as the port of the message kinds', () => {
 
       it('sends the shorter timer of every attempt, as the enforced timer changes between them', async () => {
         const {messageKind, send, conversation, storedMessage} = setup();
-        const enforced = jest.spyOn(conversation, 'adminEnforcedMessageTimer');
+        const enforced = vi.spyOn(conversation, 'adminEnforcedMessageTimer');
         send.mockRejectedValueOnce(new NetworkError('offline')).mockRejectedValueOnce(new NetworkError('offline'));
         send.mockResolvedValue({
           id: 'message-1',
@@ -478,8 +480,8 @@ describe('MessageRepository as the port of the message kinds', () => {
 
   it('removes a message the outbox deleted from the record and from the screen', async () => {
     const {messageKind, eventService, invoker} = setup();
-    const deleteEvent = jest.spyOn(eventService, 'deleteEvent').mockResolvedValue(1);
-    const removed = jest.fn();
+    const deleteEvent = vi.spyOn(eventService, 'deleteEvent').mockResolvedValue(1);
+    const removed = vi.fn();
     amplify.subscribe(WebAppEvents.CONVERSATION.MESSAGE.REMOVED, removed);
 
     messageKind.onChanged?.({
@@ -516,8 +518,8 @@ describe('MessageRepository as the port of the message kinds', () => {
 
     it('is not shown again when an edit replaced its record', async () => {
       const {messageKind, eventService, eventRepository, invoker} = setup();
-      const inject = jest.spyOn(eventRepository, 'injectEvent').mockResolvedValue(undefined);
-      jest.spyOn(eventService, 'loadEvent').mockResolvedValue({
+      const inject = vi.spyOn(eventRepository, 'injectEvent').mockResolvedValue(undefined);
+      vi.spyOn(eventService, 'loadEvent').mockResolvedValue({
         primary_key: 'edit-key',
         id: 'edit-id',
         data: {replacing_message_id: 'message-1'},
@@ -531,8 +533,8 @@ describe('MessageRepository as the port of the message kinds', () => {
 
     it('is shown again when no record is left', async () => {
       const {messageKind, eventService, eventRepository, invoker} = setup();
-      const inject = jest.spyOn(eventRepository, 'injectEvent').mockResolvedValue(undefined);
-      jest.spyOn(eventService, 'loadEvent').mockResolvedValue(undefined);
+      const inject = vi.spyOn(eventRepository, 'injectEvent').mockResolvedValue(undefined);
+      vi.spyOn(eventService, 'loadEvent').mockResolvedValue(undefined);
 
       await release(messageKind, invoker);
 
@@ -599,7 +601,7 @@ describe('MessageRepository.getOutboxState', () => {
 
   function buildWithFoundOperation(state: string | undefined): MessageRepository {
     const outbox = createOutboxSpy();
-    const find = jest.fn(() => {
+    const find = vi.fn(() => {
       return state === undefined ? {outcome: 'operation-not-found'} : {outcome: 'operation-found', operation: {state}};
     });
     outbox.register.mockReturnValue({outcome: 'kind-registered', handle: {find}} as never);

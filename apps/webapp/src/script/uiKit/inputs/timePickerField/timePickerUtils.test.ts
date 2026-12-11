@@ -20,6 +20,7 @@
 import {isUndefined} from '@sindresorhus/is';
 
 import {buildTimeOptions, filterTimeOptionsAfter, getTimeOptionTotalMinutes, parseTimeLabel} from './timePickerUtils';
+import {describe, expect, it} from 'vitest';
 
 describe('timePickerUtils', () => {
   it('filters out time options at or before the minimum time', () => {

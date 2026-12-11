@@ -24,7 +24,7 @@ import {RestVersion} from 'cells-sdk-ts';
 import {container} from 'tsyringe';
 
 import {QualifiedId} from '../../../../apiClient/user/qualifiedId';
-import {parseQualifiedId} from '../../../../core';
+import {parseQualifiedId} from '../../../../core/util/qualifiedIdUtil';
 import {useApplicationContext} from '../../../../page/rootProvider';
 import {CellsRepository} from '../../../../repositories/cells/cellsRepository';
 import {UserState} from '../../../../repositories/user/userState';

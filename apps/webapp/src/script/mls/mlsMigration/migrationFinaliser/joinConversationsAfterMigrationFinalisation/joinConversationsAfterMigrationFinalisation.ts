@@ -18,7 +18,7 @@
  */
 
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
-import {Account} from '../../../../core';
+import {Account} from '../../../../core/account';
 import {ConversationRepository} from '../../../../repositories/conversation/conversationRepository';
 import {MLSConversation, isMLSConversation} from '../../../../repositories/conversation/conversationSelectors';
 import {Conversation} from '../../../../repositories/entity/conversation';

@@ -17,7 +17,7 @@
  *
  */
 
-import {InvitationActionCreator} from './creator';
+import {InvitationActionCreator} from './creator/invitationActionCreator';
 
 import {mockStoreFactory} from '../../util/test/mockStoreFactory';
 import {initialInvitationState} from '../reducer/inviteReducer';
@@ -25,6 +25,7 @@ import {initialLanguageState} from '../reducer/languageReducer';
 import {initialSelfState} from '../reducer/selfReducer';
 
 import {actionRoot} from '.';
+import {describe, expect, it} from 'vitest';
 
 describe('InvitationAction', () => {
   it('invites by email', async () => {

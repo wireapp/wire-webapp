@@ -23,11 +23,13 @@ import {isNonEmptyString, isUndefined} from '@sindresorhus/is';
 
 import {styles} from './mlsDeviceDetails.styles';
 
-import {E2EIHandler, MLSStatuses, WireIdentity} from '../../../../../../../e2eIdentity';
-import {isKnownSignature, MLSPublicKeys} from '../../../../../../../repositories/client';
+import {E2EIHandler} from '../../../../../../../e2eIdentity/e2eIdentityEnrollment';
+import type {WireIdentity} from '../../../../../../../e2eIdentity/e2eIdentityVerification';
+import {MLSStatuses} from '../../../../../../../e2eIdentity/mlsStatus';
+import {isKnownSignature, MLSPublicKeys} from '../../../../../../../repositories/client/clientEntity';
 import {splitFingerprint} from '../../../../../../../util/stringUtil';
 import {useApplicationContext} from '../../../../../../rootProvider';
-import {E2EICertificateDetails} from '../e2eiCertificateDetails';
+import {E2EICertificateDetails} from '../e2eiCertificateDetails/e2eiCertificateDetails';
 import {FormattedId} from '../formattedId';
 
 interface MLSDeviceDetailsProps {

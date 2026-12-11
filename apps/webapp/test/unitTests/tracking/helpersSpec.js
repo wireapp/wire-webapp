@@ -23,6 +23,7 @@ import {Conversation} from '../../../src/script/repositories/entity/conversation
 import {ConversationType as ConversationTypeAttribute} from '../../../src/script/repositories/tracking/attribute';
 import * as trackingHelpers from '../../../src/script/repositories/tracking/helpers';
 import {createUuid} from '../../../src/script/util/uuid';
+import {describe, expect, it} from 'vitest';
 
 describe('trackingHelpers', () => {
   describe('getConversationType', () => {

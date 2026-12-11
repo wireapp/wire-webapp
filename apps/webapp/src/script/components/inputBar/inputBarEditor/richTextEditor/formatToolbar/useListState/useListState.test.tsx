@@ -29,6 +29,7 @@ import {editorConfig} from '../../editorConfig';
 import {markdownTransformers} from '../../utils/markdownTransformers';
 
 import {useListState} from './useListState';
+import {describe, expect, it} from 'vitest';
 
 type LexicalComposerTestWrapperProps = {
   readonly children: ReactNode;

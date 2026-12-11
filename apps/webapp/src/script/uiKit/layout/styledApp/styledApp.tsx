@@ -22,8 +22,9 @@ import {type FunctionComponent} from 'react';
 
 import {CSSObject} from '@emotion/react';
 
-import {THEME_ID, Theme, ThemeProvider, themes, GlobalStyle} from '../../identity';
-import {filterProps} from '../../utils';
+import {GlobalStyle} from '../../identity/globalStyle/globalStyle';
+import {THEME_ID, type Theme, ThemeProvider, themes} from '../../identity/theme/theme';
+import {filterProps} from '../../utils/util';
 
 type StyledAppContainerProps =
   | {

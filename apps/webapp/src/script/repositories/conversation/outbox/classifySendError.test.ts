@@ -17,6 +17,7 @@
  *
  */
 
+import {describe, expect, it} from 'vitest';
 import {BackendError} from '../../../apiClient/http/backendError';
 import {BackendErrorLabel, SyntheticErrorLabel} from '../../../apiClient/http/backendErrorLabel';
 import {NetworkError} from '../../../apiClient/http/networkError';

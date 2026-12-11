@@ -17,6 +17,7 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {amplify} from 'amplify';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import {noop} from 'noop-esm';
@@ -28,7 +29,7 @@ import {BackendErrorLabel} from '../../apiClient/http/backendErrorLabel';
 import {NetworkError} from '../../apiClient/http/networkError';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import {RequestCancellationError} from '../../apiClient/user/userError';
-import {MessageTargetMode} from '../../core/conversation';
+import {MessageTargetMode} from '../../core/conversation/conversationService/conversationService.types';
 import {StatusType} from '../../message/statusType';
 import {translateForTest} from '../../util/test/translateForTest';
 import {ContentMessage} from '../entity/message/contentMessage';
@@ -856,8 +857,8 @@ describe('the message kinds of MessageRepository', () => {
       });
 
       it('drops a read receipt when read receipts are off now, and still sends a delivery receipt', async () => {
-        jest.spyOn(parts.conversation, 'isGroupOrChannel').mockReturnValue(true);
-        (parts.conversation as {protocol: CONVERSATION_PROTOCOL}).protocol = CONVERSATION_PROTOCOL.MIXED;
+        vi.spyOn(parts.conversation, 'isGroupOrChannel').mockReturnValue(true);
+        (parts.conversation as {protocol: CONVERSATION_PROTOCOL}).protocol = CONVERSATION_PROTOCOL.MLS;
 
         await expect(
           parts.attempt('receipt', confirmationPayload({confirmationType: Confirmation.Type.READ})),
@@ -945,7 +946,7 @@ describe('the message kinds of MessageRepository', () => {
     beforeEach(() => {
       parts.records.set(key, uploadedRecord());
       parts.degrade(parts.conversation);
-      jest.spyOn(parts.kit.outbox, 'release');
+      vi.spyOn(parts.kit.outbox, 'release');
     });
 
     it('holds the operation and asks the user once, without sending', async () => {
@@ -981,7 +982,7 @@ describe('the message kinds of MessageRepository', () => {
     });
 
     it('treats a prompt that fails as a decline', async () => {
-      jest.spyOn(parts.repository, 'requestUserSendingPermission').mockRejectedValue(new Error('modal'));
+      vi.spyOn(parts.repository, 'requestUserSendingPermission').mockRejectedValue(new Error('modal'));
 
       await parts.attempt('message', payload);
       await parts.kit.clock.settle();

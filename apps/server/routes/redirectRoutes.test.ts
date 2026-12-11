@@ -2,26 +2,40 @@ import {type Request, type Response} from 'express';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import {Maybe} from 'true-myth';
 
-import {createJoinConversationRedirectUrl, redirectToJoinConversation} from './redirectRoutes';
+import {
+  createJoinConversationRedirectUrl,
+  createJoinMeetingRedirectUrl,
+  redirectToJoinConversation,
+  redirectToJoinMeeting,
+} from './redirectRoutes';
+import {describe, expect, it} from 'vitest';
 
 type JoinRedirectResponse = {
   readonly response: Response;
-  readonly redirect: jest.Mock;
-  readonly sendStatus: jest.Mock;
+  readonly redirectCalls: {readonly statusCode: number; readonly url: string}[];
+  readonly sentStatusCodes: number[];
 };
 
 function createJoinRedirectResponse(): JoinRedirectResponse {
-  const redirect = jest.fn();
-  const sendStatus = jest.fn();
+  const redirectCalls: {readonly statusCode: number; readonly url: string}[] = [];
+  const sentStatusCodes: number[] = [];
   const response = {
-    redirect,
-    sendStatus,
+    redirect(statusCode: number, url: string): Response {
+      redirectCalls.push({statusCode, url});
+
+      return response as unknown as Response;
+    },
+    sendStatus(statusCode: number): Response {
+      sentStatusCodes.push(statusCode);
+
+      return response as unknown as Response;
+    },
   } as unknown as Response;
 
   return {
     response,
-    redirect,
-    sendStatus,
+    redirectCalls,
+    sentStatusCodes,
   };
 }
 
@@ -77,17 +91,17 @@ describe('RedirectRoutes join redirect', () => {
     {query: {key: ['first-key', 'second-key'], code: 'code'}, description: 'repeated key'},
     {query: {key: 'key', code: ['first-code', 'second-code']}, description: 'repeated code'},
   ])('returns HTTP 400 for $description', ({query}) => {
-    const {response, redirect, sendStatus} = createJoinRedirectResponse();
+    const {response, redirectCalls, sentStatusCodes} = createJoinRedirectResponse();
     const request = createJoinRedirectRequest(query);
 
     redirectToJoinConversation(request, response);
 
-    expect(sendStatus).toHaveBeenNthCalledWith(1, HTTP_STATUS.BAD_REQUEST);
-    expect(redirect).not.toHaveBeenCalled();
+    expect(sentStatusCodes).toStrictEqual([HTTP_STATUS.BAD_REQUEST]);
+    expect(redirectCalls).toStrictEqual([]);
   });
 
   it('redirects valid join query parameters with HTTP 302', () => {
-    const {response, redirect, sendStatus} = createJoinRedirectResponse();
+    const {response, redirectCalls, sentStatusCodes} = createJoinRedirectResponse();
     const request = createJoinRedirectRequest({
       key: 'key',
       code: 'code',
@@ -95,11 +109,53 @@ describe('RedirectRoutes join redirect', () => {
 
     redirectToJoinConversation(request, response);
 
-    expect(redirect).toHaveBeenNthCalledWith(
-      1,
-      HTTP_STATUS.MOVED_TEMPORARILY,
-      '/auth/?join_key=key&join_code=code#/join-conversation',
-    );
-    expect(sendStatus).not.toHaveBeenCalled();
+    expect(redirectCalls).toStrictEqual([
+      {
+        statusCode: HTTP_STATUS.MOVED_TEMPORARILY,
+        url: '/auth/?join_key=key&join_code=code#/join-conversation',
+      },
+    ]);
+    expect(sentStatusCodes).toStrictEqual([]);
+  });
+});
+
+describe('meeting join redirect', () => {
+  it('preserves meeting credentials and password in the existing auth join flow', () => {
+    const value = createJoinMeetingRedirectUrl({
+      domain: 'example.com',
+      key: 'key&other=unsafe',
+      code: 'code#fragment',
+    }).unwrapOr('');
+    const url = new URL(value, 'https://app.example.com');
+    expect(url.pathname).toBe('/auth/');
+    expect(url.hash).toBe('#/join-meeting');
+    expect(url.searchParams.get('meeting_domain')).toBe('example.com');
+    expect(url.searchParams.get('meeting_key')).toBe('key&other=unsafe');
+    expect(url.searchParams.get('meeting_code')).toBe('code#fragment');
+    expect(url.searchParams.get('join_key')).toBeNull();
+    expect(url.searchParams.get('other')).toBeNull();
+  });
+  it.each([
+    {key: 'key', code: 'code'},
+    {domain: 'example.com', code: 'code'},
+    {domain: 'example.com', key: 'key'},
+    {domain: ['a', 'b'], key: 'key', code: 'code'},
+    {domain: 'example.com', key: {}, code: 'code'},
+    {domain: 'example.com', key: 'key', code: ['a', 'b']},
+  ])('rejects malformed meeting queries: %j', query => {
+    const {response, sentStatusCodes, redirectCalls} = createJoinRedirectResponse();
+    redirectToJoinMeeting(createJoinRedirectRequest(query), response);
+    expect(sentStatusCodes).toStrictEqual([HTTP_STATUS.BAD_REQUEST]);
+    expect(redirectCalls).toStrictEqual([]);
+  });
+  it('redirects valid meeting URLs with HTTP 302', () => {
+    const {response, redirectCalls} = createJoinRedirectResponse();
+    redirectToJoinMeeting(createJoinRedirectRequest({domain: 'example.com', key: 'key', code: 'code'}), response);
+    expect(redirectCalls).toStrictEqual([
+      {
+        statusCode: HTTP_STATUS.MOVED_TEMPORARILY,
+        url: '/auth/?meeting_domain=example.com&meeting_key=key&meeting_code=code#/join-meeting',
+      },
+    ]);
   });
 });

@@ -20,11 +20,12 @@
 import type {FunctionComponent} from 'react';
 
 import {fireEvent, render} from '@testing-library/react';
+import {describe, expect, it, vi} from 'vitest';
 
 import {DropFileInput, DropFileInputProps} from './dropFileInput';
 
-import {THEME_ID} from '../../identity';
-import {StyledApp} from '../../layout';
+import {THEME_ID} from '../../identity/theme/theme';
+import {StyledApp} from '../../layout/styledApp/styledApp';
 
 //note: we don't have to test file type validation using native file upload,
 // it won't allow to pick different type thant expected
@@ -37,8 +38,8 @@ const getDefaultProps = ({accept, multiple}: GetDefaultPropsType): DropFileInput
   return {
     accept,
     multiple,
-    onInvalidFilesDropError: jest.fn(),
-    onFilesUploaded: jest.fn(),
+    onInvalidFilesDropError: vi.fn(),
+    onFilesUploaded: vi.fn(),
     headingText: 'Drag & Drop an image \nor',
     labelText: 'select one from your device',
     description: 'Image (JPG/PNG) size up to 1 MB, minimum 200 x 600 px',

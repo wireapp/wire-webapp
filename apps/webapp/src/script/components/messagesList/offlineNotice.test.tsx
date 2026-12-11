@@ -17,6 +17,8 @@
  *
  */
 
+import {describe, expect, it} from 'vitest';
+
 import {render} from '@testing-library/react';
 
 import {THEME_ID} from '../../uiKit/identity/theme/theme';

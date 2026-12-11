@@ -17,25 +17,44 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
+
+import type {Config} from './config';
 import {Priority} from './priority';
 import {PriorityQueue} from './priorityQueue';
 
+const reportedDetachedErrors: unknown[] = [];
+const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
+  reportError(error: unknown) {
+    reportedDetachedErrors.push(error);
+  },
+});
+
+function createPriorityQueue(options: Partial<Config> = {}): PriorityQueue {
+  return new PriorityQueue({...options, fireAndForgetInvoker: fireAndForgetInvokerForTest});
+}
+
 describe('PriorityQueue', () => {
-  beforeAll(() => {
-    jest.useRealTimers();
+  beforeEach(() => {
+    vi.clearAllMocks();
   });
 
   let queue: PriorityQueue;
 
-  afterEach(() => {
+  afterEach(async () => {
     if (queue) {
       queue.deleteAll();
     }
+
+    await fireAndForgetInvokerForTest.waitUntilAllSettled();
+    expect(reportedDetachedErrors.splice(0)).toEqual([]);
   });
 
   describe('"add"', () => {
     it('works with thunked Promises', async () => {
-      queue = new PriorityQueue();
+      queue = createPriorityQueue();
 
       const results = await Promise.all([
         queue.add(() => {
@@ -71,7 +90,7 @@ describe('PriorityQueue', () => {
         return 'happy';
       }
 
-      queue = new PriorityQueue();
+      queue = createPriorityQueue();
       const value = await queue.add(() => {
         return happyFn();
       });
@@ -80,7 +99,7 @@ describe('PriorityQueue', () => {
     });
 
     it('works with thunked primitive values', async () => {
-      queue = new PriorityQueue();
+      queue = createPriorityQueue();
 
       const results = await Promise.all([
         queue.add(() => {
@@ -108,7 +127,7 @@ describe('PriorityQueue', () => {
         throw Error('not so happy');
       }
 
-      queue = new PriorityQueue({maxRetries: 3, retryDelay: 100});
+      queue = createPriorityQueue({maxRetries: 3, retryDelay: 100});
       try {
         await queue.add(() => {
           return notHappyFn();
@@ -121,7 +140,7 @@ describe('PriorityQueue', () => {
     it('supports adding a label', async () => {
       const {promise: requestCompletion, resolve: completeRequest} = Promise.withResolvers<void>();
 
-      queue = new PriorityQueue();
+      queue = createPriorityQueue();
 
       const firstRequest = queue.add(
         () => {
@@ -161,9 +180,9 @@ describe('PriorityQueue', () => {
     });
 
     it('does not retry execution with maxRetries set to 0', async () => {
-      const task = jest.fn().mockReturnValue(Promise.reject(new Error('nope')));
+      const task = vi.fn().mockReturnValue(Promise.reject(new Error('nope')));
 
-      queue = new PriorityQueue({maxRetries: 0});
+      queue = createPriorityQueue({maxRetries: 0});
       try {
         await queue.add(task);
       } catch {
@@ -173,9 +192,9 @@ describe('PriorityQueue', () => {
     });
 
     it('does retry execution with maxRetries set to 1', async () => {
-      const task = jest.fn().mockReturnValue(Promise.reject(new Error('nope')));
+      const task = vi.fn().mockReturnValue(Promise.reject(new Error('nope')));
 
-      queue = new PriorityQueue({maxRetries: 1});
+      queue = createPriorityQueue({maxRetries: 1});
       try {
         await queue.add(task);
       } catch {
@@ -189,17 +208,17 @@ describe('PriorityQueue', () => {
     it("deletes a Promise from the queue by it's UUID", async () => {
       const {promise: requestCompletion, resolve: completeRequest} = Promise.withResolvers<void>();
 
-      queue = new PriorityQueue();
+      queue = createPriorityQueue();
       const firstRequest = queue.add(() => {
         return requestCompletion;
       }, Priority.LOW);
       const secondRequest = queue.add(() => {
         return requestCompletion;
       }, Priority.LOW);
-      const deletedRequest = jest.fn(() => {
+      const deletedRequest = vi.fn(() => {
         return requestCompletion;
       });
-      void queue.add(deletedRequest, Priority.LOW, 'delete-me');
+      const deletedRequestPromise = queue.add(deletedRequest, Priority.LOW, 'delete-me');
       const finalRequest = queue.add(() => {
         return requestCompletion;
       }, Priority.LOW);
@@ -218,6 +237,7 @@ describe('PriorityQueue', () => {
       }
 
       expect(deletedRequest).not.toHaveBeenCalled();
+      expect(deletedRequestPromise).toBeInstanceOf(Promise);
     });
   });
 
@@ -225,15 +245,14 @@ describe('PriorityQueue', () => {
     it('deletes all queued Promises', async () => {
       const {promise: requestCompletion, resolve: completeRequest} = Promise.withResolvers<void>();
 
-      queue = new PriorityQueue();
+      queue = createPriorityQueue();
       const runningRequest = queue.add(() => {
         return requestCompletion;
       });
-      const queuedRequest = jest.fn(() => {
+      const queuedRequest = vi.fn(() => {
         return requestCompletion;
       });
-      void queue.add(queuedRequest);
-      void queue.add(queuedRequest);
+      const queuedRequestPromises = [queue.add(queuedRequest), queue.add(queuedRequest)];
 
       try {
         // When adding three items, two are in the queue and one is in progress.
@@ -248,12 +267,13 @@ describe('PriorityQueue', () => {
       }
 
       expect(queuedRequest).not.toHaveBeenCalled();
+      expect(queuedRequestPromises).toHaveLength(2);
     });
   });
 
   describe('"getGrowingDelay"', () => {
     it('delay is growing exponentially', () => {
-      queue = new PriorityQueue({maxRetries: 3, retryDelay: 1000, retryGrowthFactor: 1.3});
+      queue = createPriorityQueue({maxRetries: 3, retryDelay: 1000, retryGrowthFactor: 1.3});
       // first try
       expect(queue['getGrowingDelay'](0)).toBe(1000);
       // one try lef
@@ -269,7 +289,7 @@ describe('PriorityQueue', () => {
         retryDelay: Number.MAX_SAFE_INTEGER + 1,
         retryGrowthFactor: 1.3,
       };
-      queue = new PriorityQueue(config);
+      queue = createPriorityQueue(config);
 
       expect(queue['getGrowingDelay'](1)).toBe(config.maxRetryDelay);
     });

@@ -20,25 +20,9 @@
 import {proteus as ProtobufOTR} from '@wireapp/protocol-messaging/web/otr';
 import {AxiosRequestConfig, AxiosResponse, isAxiosError} from 'axios';
 
-import {
-  ADD_PERMISSION,
-  Conversation,
-  ConversationCode,
-  ConversationRolesList,
-  DefaultConversationRoleName,
-  Invite,
-  JoinConversationByCodePayload,
-  Member,
-  MessageSendingStatus,
-  MLS1to1Conversation,
-  MLSConversation,
-  NewConversation,
-  QualifiedConversationIds,
-  RemoteConversations,
-} from '..';
 import {chunk} from '../../../commons/util/arrayUtil';
 import {BackendFeatures} from '../../apiClient';
-import {
+import type {
   ConversationAccessUpdateEvent,
   ConversationAddPermissionUpdateEvent,
   ConversationCodeDeleteEvent,
@@ -50,27 +34,38 @@ import {
   ConversationProtocolUpdateEvent,
   ConversationReceiptModeUpdateEvent,
   ConversationRenameEvent,
-} from '../../event';
-import {BackendError, BackendErrorLabel, HttpClient} from '../../http';
-import {getRetryRequestConfig, RequestRetryOptions} from '../../http/failFastRequestConfig';
-import {CONVERSATION_PROTOCOL} from '../../team';
-import {QualifiedId} from '../../user';
+} from '../../event/conversationEvent';
+import {BackendError} from '../../http/backendError';
+import {BackendErrorLabel} from '../../http/backendErrorLabel';
+import {getRetryRequestConfig, type RequestRetryOptions} from '../../http/failFastRequestConfig';
+import {HttpClient} from '../../http/httpClient';
+import {CONVERSATION_PROTOCOL} from '../../team/feature/featureList.types';
+import type {QualifiedId} from '../../user/qualifiedId';
+import {ADD_PERMISSION, type Conversation, type MLS1to1Conversation, type MLSConversation} from '../conversation';
+import type {ConversationCode, JoinConversationByCodePayload} from '../conversationCode';
 import {
   ConversationFullError,
   ConversationCodeNotFoundError,
   ConversationLegalholdMissingConsentError,
 } from '../conversationError';
-import {
-  ConversationAccessUpdateData,
-  ConversationJoinData,
+import {type ConversationRolesList, DefaultConversationRoleName} from '../conversationRole';
+import type {ConversationAccessUpdateData} from '../data/conversationAccessUpdateData';
+import type {ConversationJoinData} from '../data/conversationJoinData';
+import type {
   ConversationMemberUpdateData,
-  ConversationMessageTimerUpdateData,
-  ConversationNameUpdateData,
   ConversationOtherMemberUpdateData,
-  ConversationReceiptModeUpdateData,
-  ConversationTypingData,
-} from '../data';
+} from '../data/conversationMemberUpdateData';
+import type {ConversationMessageTimerUpdateData} from '../data/conversationMessageTimerUpdateData';
+import type {ConversationNameUpdateData} from '../data/conversationNameUpdateData';
+import type {ConversationReceiptModeUpdateData} from '../data/conversationReceiptModeUpdateData';
+import type {ConversationTypingData} from '../data/conversationTypingData';
 import {handleFederationErrors} from '../federatedBackendsError';
+import type {Invite} from '../invite';
+import type {Member} from '../member';
+import type {MessageSendingStatus} from '../messageSendingStatus';
+import type {NewConversation} from '../newConversation';
+import type {QualifiedConversationIds} from '../qualifiedConversationIds';
+import type {RemoteConversations} from '../remoteConversations';
 import {Subconversation, SUBCONVERSATION_ID} from '../subconversation';
 
 const maximumConversationChunkSize = 500;

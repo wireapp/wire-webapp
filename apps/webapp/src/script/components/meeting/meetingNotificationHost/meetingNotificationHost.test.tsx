@@ -18,35 +18,34 @@
  */
 
 import {fireEvent, render, screen, type RenderResult} from '@testing-library/react';
+import {afterAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
 
+import '../../../../../test/runnerFixtures/meetingNotificationHost.mocks';
+
 import {MeetingNotificationHost} from './meetingNotificationHost';
+import * as joinMeetingCallModule from '../useJoinMeetingCall';
 import {
   MeetingNotificationKind,
   useMeetingNotificationStore,
 } from '../meetingNotificationStore/meetingNotificationStore';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
 
-jest.mock('../useJoinMeetingCall', () => {
+const mockUseJoinMeetingCall = vi.spyOn(joinMeetingCallModule, 'useJoinMeetingCall').mockImplementation(() => {
   return {
-    useJoinMeetingCall: jest.fn(() => {
-      return {
-        joinMeeting: jest.fn(),
-        isJoinDisabled: false,
-        isCallActive: false,
-        isCallConnecting: false,
-        isJoining: false,
-      };
-    }),
+    joinMeeting: vi.fn(),
+    isJoinDisabled: false,
+    isCallActive: false,
+    isCallConnecting: false,
+    isJoining: false,
   };
 });
-
 const qualifiedId: QualifiedId = {id: 'meeting-id', domain: 'example.com'};
 const qualifiedConversationId: QualifiedId = {id: 'conversation-id', domain: 'example.com'};
 const qualifiedCreator: QualifiedId = {id: 'creator-id', domain: 'example.com'};
@@ -77,7 +76,12 @@ const renderHost = (isStandalone = true, translate: Translate = translateForTest
 };
 
 describe('MeetingNotificationHost', () => {
+  afterAll(() => {
+    mockUseJoinMeetingCall.mockRestore();
+  });
+
   beforeEach(() => {
+    vi.clearAllMocks();
     useMeetingNotificationStore.getState().clearNotifications();
   });
 

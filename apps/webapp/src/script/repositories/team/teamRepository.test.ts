@@ -17,15 +17,21 @@
  *
  */
 
+import {afterEach, describe, expect, it, type Mock, vi} from 'vitest';
+
 import {CollaboratorPermission, TeamCollaborator} from '../../apiClient/team/team/collaborator/teamCollaborator';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {FeatureList, FEATURE_STATUS, CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
+import {TEAM_EVENT} from '../../apiClient/event/teamEvent';
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {UserType} from '../../apiClient/user/user';
+import {amplify} from 'amplify';
 
 import {randomUUID} from 'crypto';
 
 import {AssetRepository} from '../assets/assetRepository';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {ROLE} from '../user/userPermission';
 import {UserRepository} from '../user/userRepository';
 import {UserState} from '../user/userState';
@@ -36,6 +42,10 @@ import {TeamRepository} from './teamRepository';
 import {TeamService} from './teamService';
 import {TeamState} from './teamState';
 import {translateForTest} from '../../util/test/translateForTest';
+import {WebAppEvents} from '../../webAppEvents';
+import {EventSource} from '../event/eventSource';
+import {NOTIFICATION_HANDLING_STATE} from '../event/notificationHandlingState';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 
 type TeamRepositoryTestDependencies = {
   readonly userState: UserState;
@@ -43,11 +53,16 @@ type TeamRepositoryTestDependencies = {
   readonly userRepository: UserRepository;
   readonly assetRepository: AssetRepository;
   readonly teamService: TeamService;
-  readonly translate: jest.Mock<string, [translationKey: string]>;
+  readonly translate: Mock<(...invocationArguments: [translationKey: string]) => string>;
+  readonly onMemberDeleted: Mock<(...invocationArguments: []) => Promise<void>>;
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
 };
 type TeamRepositoryTestFixture = readonly [TeamRepository, TeamRepositoryTestDependencies];
+const teamRepositoriesForSubscriptionCleanup = new Set<TeamRepository>();
 
-function buildConnectionRepository(): TeamRepositoryTestFixture {
+function buildConnectionRepository(
+  fireAndForgetInvoker: FireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest(),
+): TeamRepositoryTestFixture {
   const team = new TeamEntity(randomUUID());
   const userState = new UserState();
   const selfUser = new User('self-id', 'self-domain', translateForTest);
@@ -61,17 +76,50 @@ function buildConnectionRepository(): TeamRepositoryTestFixture {
   const userRepository = {} as UserRepository;
   const assetRepository = {} as AssetRepository;
   const teamService = new TeamService({} as any);
-  const onMemberDeleted = jest.fn();
-  const translate = jest.fn((translationKey: string) => {
+  const onMemberDeleted = vi.fn<(...invocationArguments: []) => Promise<void>>().mockResolvedValue(undefined);
+  const translate = vi.fn((translationKey: string) => {
     return `translated:${translationKey}`;
   });
+  const teamRepository = new TeamRepository(
+    userRepository,
+    assetRepository,
+    onMemberDeleted,
+    teamService,
+    translate,
+    fireAndForgetInvoker,
+    userState,
+    teamState,
+  );
+  teamRepositoriesForSubscriptionCleanup.add(teamRepository);
+
   return [
-    new TeamRepository(userRepository, assetRepository, onMemberDeleted, teamService, translate, userState, teamState),
-    {userState, teamState, userRepository, assetRepository, teamService, translate},
+    teamRepository,
+    {
+      userState,
+      teamState,
+      userRepository,
+      assetRepository,
+      teamService,
+      translate,
+      onMemberDeleted,
+      fireAndForgetInvoker,
+    },
   ] as const;
 }
 
 describe('TeamRepository', () => {
+  afterEach(function unsubscribeTeamRepositoryEventsForTest(): void {
+    teamRepositoriesForSubscriptionCleanup.forEach(teamRepository => {
+      amplify.unsubscribe(WebAppEvents.TEAM.EVENT_FROM_BACKEND, teamRepository['onBackendTeamEvent']);
+      amplify.unsubscribe(
+        WebAppEvents.EVENT.NOTIFICATION_HANDLING_STATE,
+        teamRepository['onNotificationHandlingState'],
+      );
+      amplify.unsubscribe(WebAppEvents.TEAM.UPDATE_INFO, teamRepository['onTeamUpdateInfo']);
+    });
+    teamRepositoriesForSubscriptionCleanup.clear();
+  });
+
   const teams_data = {
     teams: [
       {
@@ -89,12 +137,44 @@ describe('TeamRepository', () => {
 
   const services_data: {has_more: boolean; services: any[]} = {has_more: false, services: []};
 
+  it('reports rejected Amplify subscription work through the injected invoker', async () => {
+    const reportedErrors: unknown[] = [];
+    const fireAndForgetInvoker = createFireAndForgetInvoker({
+      reportError(error: unknown) {
+        reportedErrors.push(error);
+      },
+    });
+    const [teamRepository, {teamState, onMemberDeleted}] = buildConnectionRepository(fireAndForgetInvoker);
+    const teamEventError = new Error('Team deletion failed');
+    const notificationStateError = new Error('Team feature update failed');
+    const accountInfoError = new Error('Account info update failed');
+    onMemberDeleted.mockRejectedValueOnce(teamEventError);
+    const teamRepositoryWithUpdateFeatureConfig = teamRepository as unknown as {
+      updateFeatureConfig: () => Promise<unknown>;
+    };
+    vi.spyOn(teamRepositoryWithUpdateFeatureConfig, 'updateFeatureConfig').mockRejectedValue(notificationStateError);
+    vi.spyOn(teamRepository, 'sendAccountInfo').mockRejectedValue(accountInfoError);
+
+    amplify.publish(
+      WebAppEvents.TEAM.EVENT_FROM_BACKEND,
+      {type: TEAM_EVENT.DELETE, team: teamState.team().id},
+      EventSource.WEBSOCKET,
+    );
+    amplify.publish(WebAppEvents.EVENT.NOTIFICATION_HANDLING_STATE, NOTIFICATION_HANDLING_STATE.WEB_SOCKET);
+    amplify.publish(WebAppEvents.TEAM.UPDATE_INFO);
+
+    await fireAndForgetInvoker.waitUntilAllSettled();
+
+    expect(reportedErrors).toHaveLength(3);
+    expect(reportedErrors).toEqual(expect.arrayContaining([teamEventError, notificationStateError, accountInfoError]));
+  });
+
   describe('getTeam()', () => {
     it('returns the team entity', async () => {
       const [teamRepo, {teamService}] = buildConnectionRepository();
-      jest.spyOn(teamService, 'getTeamById').mockResolvedValue(team_metadata);
-      jest.spyOn(teamService, 'getWhitelistedServices').mockResolvedValue(services_data);
-      jest.spyOn(teamRepo, 'getSelfMember').mockResolvedValue(new TeamMemberEntity(randomUUID()));
+      vi.spyOn(teamService, 'getTeamById').mockResolvedValue(team_metadata);
+      vi.spyOn(teamService, 'getWhitelistedServices').mockResolvedValue(services_data);
+      vi.spyOn(teamRepo, 'getSelfMember').mockResolvedValue(new TeamMemberEntity(randomUUID()));
 
       const team_et = await teamRepo.getTeam();
       const [team_data] = teams_data.teams;
@@ -107,9 +187,9 @@ describe('TeamRepository', () => {
   describe('initTeam', () => {
     it('updates team feature config from backend', async () => {
       const [teamRepo, {teamService, teamState}] = buildConnectionRepository();
-      jest.spyOn(teamService, 'getTeamById').mockResolvedValue(team_metadata);
-      jest.spyOn(teamService, 'getWhitelistedServices').mockResolvedValue(services_data);
-      jest.spyOn(teamRepo, 'getSelfMember').mockResolvedValue(new TeamMemberEntity(randomUUID()));
+      vi.spyOn(teamService, 'getTeamById').mockResolvedValue(team_metadata);
+      vi.spyOn(teamService, 'getWhitelistedServices').mockResolvedValue(services_data);
+      vi.spyOn(teamRepo, 'getSelfMember').mockResolvedValue(new TeamMemberEntity(randomUUID()));
 
       const localFeatures = {
         appLock: {status: FEATURE_STATUS.ENABLED, config: {enforceAppLock: true, inactivityTimeoutSecs: 60}},
@@ -129,7 +209,7 @@ describe('TeamRepository', () => {
         },
       } as FeatureList;
 
-      jest.spyOn(teamService, 'getAllTeamFeatures').mockResolvedValue(featuresFromBackend);
+      vi.spyOn(teamService, 'getAllTeamFeatures').mockResolvedValue(featuresFromBackend);
 
       teamRepo.on('featureConfigUpdated', update => {
         expect(update.prevFeatureList).toEqual(localFeatures);
@@ -144,10 +224,10 @@ describe('TeamRepository', () => {
 
     it('marks initial compatibility defaults when fetching features fails', async () => {
       const [teamRepo, {teamService, teamState}] = buildConnectionRepository();
-      jest.spyOn(teamService, 'getTeamById').mockResolvedValue(team_metadata);
-      jest.spyOn(teamService, 'getWhitelistedServices').mockResolvedValue(services_data);
-      jest.spyOn(teamRepo, 'getSelfMember').mockResolvedValue(new TeamMemberEntity(randomUUID()));
-      jest.spyOn(teamService, 'getAllTeamFeatures').mockRejectedValue(new Error('Backend unavailable'));
+      vi.spyOn(teamService, 'getTeamById').mockResolvedValue(team_metadata);
+      vi.spyOn(teamService, 'getWhitelistedServices').mockResolvedValue(services_data);
+      vi.spyOn(teamRepo, 'getSelfMember').mockResolvedValue(new TeamMemberEntity(randomUUID()));
+      vi.spyOn(teamService, 'getAllTeamFeatures').mockRejectedValue(new Error('Backend unavailable'));
 
       await teamRepo.initTeam();
 
@@ -161,15 +241,14 @@ describe('TeamRepository', () => {
         appLock: {status: FEATURE_STATUS.ENABLED, config: {enforceAppLock: false, inactivityTimeoutSecs: 60}},
         fileSharing: {status: FEATURE_STATUS.DISABLED},
       };
-      jest.spyOn(teamService, 'getTeamById').mockResolvedValue(team_metadata);
-      jest.spyOn(teamService, 'getWhitelistedServices').mockResolvedValue(services_data);
-      jest.spyOn(teamRepo, 'getSelfMember').mockResolvedValue(new TeamMemberEntity(randomUUID()));
-      jest
-        .spyOn(teamService, 'getAllTeamFeatures')
+      vi.spyOn(teamService, 'getTeamById').mockResolvedValue(team_metadata);
+      vi.spyOn(teamService, 'getWhitelistedServices').mockResolvedValue(services_data);
+      vi.spyOn(teamRepo, 'getSelfMember').mockResolvedValue(new TeamMemberEntity(randomUUID()));
+      vi.spyOn(teamService, 'getAllTeamFeatures')
         .mockRejectedValueOnce(new Error('Backend unavailable'))
         .mockResolvedValueOnce({})
         .mockResolvedValueOnce(backendFeatures);
-      const onUpdate = jest.fn();
+      const onUpdate = vi.fn();
       teamRepo.on('featureConfigUpdated', onUpdate);
 
       await teamRepo.initTeam();
@@ -196,10 +275,10 @@ describe('TeamRepository', () => {
         fileSharing: {status: FEATURE_STATUS.DISABLED},
       };
       teamState.teamFeatures(previousFeatures);
-      jest.spyOn(teamService, 'getTeamById').mockResolvedValue(team_metadata);
-      jest.spyOn(teamService, 'getWhitelistedServices').mockResolvedValue(services_data);
-      jest.spyOn(teamRepo, 'getSelfMember').mockResolvedValue(new TeamMemberEntity(randomUUID()));
-      jest.spyOn(teamService, 'getAllTeamFeatures').mockRejectedValue(new Error('Backend unavailable'));
+      vi.spyOn(teamService, 'getTeamById').mockResolvedValue(team_metadata);
+      vi.spyOn(teamService, 'getWhitelistedServices').mockResolvedValue(services_data);
+      vi.spyOn(teamRepo, 'getSelfMember').mockResolvedValue(new TeamMemberEntity(randomUUID()));
+      vi.spyOn(teamService, 'getAllTeamFeatures').mockRejectedValue(new Error('Backend unavailable'));
 
       await teamRepo.initTeam();
 
@@ -218,8 +297,8 @@ describe('TeamRepository', () => {
       const [teamRepo, {teamService, teamState}] = buildConnectionRepository();
       const previousFeatures = {appLock, fileSharing: {status: FEATURE_STATUS.ENABLED}};
       teamState.teamFeatures(previousFeatures);
-      jest.spyOn(teamService, 'getAllTeamFeatures').mockResolvedValue(undefined as unknown as FeatureList);
-      const onUpdate = jest.fn();
+      vi.spyOn(teamService, 'getAllTeamFeatures').mockResolvedValue(undefined as unknown as FeatureList);
+      const onUpdate = vi.fn();
       teamRepo.on('featureConfigUpdated', onUpdate);
 
       await teamRepo['updateFeatureConfig']();
@@ -232,8 +311,8 @@ describe('TeamRepository', () => {
       const [teamRepo, {teamService, teamState}] = buildConnectionRepository();
       const previousFeatures = {appLock, fileSharing: {status: FEATURE_STATUS.ENABLED}};
       teamState.teamFeatures(previousFeatures);
-      jest.spyOn(teamService, 'getAllTeamFeatures').mockResolvedValue({});
-      const onUpdate = jest.fn();
+      vi.spyOn(teamService, 'getAllTeamFeatures').mockResolvedValue({});
+      const onUpdate = vi.fn();
       teamRepo.on('featureConfigUpdated', onUpdate);
 
       await teamRepo['updateFeatureConfig']();
@@ -246,7 +325,7 @@ describe('TeamRepository', () => {
       const [teamRepo, {teamService, teamState}] = buildConnectionRepository();
       const previousFeatures = {appLock};
       teamState.teamFeatures(previousFeatures);
-      jest.spyOn(teamService, 'getAllTeamFeatures').mockResolvedValue({
+      vi.spyOn(teamService, 'getAllTeamFeatures').mockResolvedValue({
         appLock: {status: FEATURE_STATUS.ENABLED},
       } as FeatureList);
 
@@ -260,7 +339,7 @@ describe('TeamRepository', () => {
       const [teamRepo, {teamService, teamState}] = buildConnectionRepository();
       const previousFeatures = {appLock, fileSharing: {status: FEATURE_STATUS.ENABLED}};
       teamState.teamFeatures(previousFeatures);
-      jest.spyOn(teamService, 'getAllTeamFeatures').mockResolvedValue({appLock});
+      vi.spyOn(teamService, 'getAllTeamFeatures').mockResolvedValue({appLock});
 
       await teamRepo['updateFeatureConfig']();
 
@@ -276,8 +355,8 @@ describe('TeamRepository', () => {
       } as FeatureList;
       teamState.teamFeatures(previousFeatures);
       teamRepo['hasPersistedSupportedProtocols'] = true;
-      jest.spyOn(teamService, 'getAllTeamFeatures').mockRejectedValue(new Error('Backend unavailable'));
-      const onUpdate = jest.fn();
+      vi.spyOn(teamService, 'getAllTeamFeatures').mockRejectedValue(new Error('Backend unavailable'));
+      const onUpdate = vi.fn();
       teamRepo.on('featureConfigUpdated', onUpdate);
 
       await teamRepo['updateFeatureConfig']();
@@ -291,7 +370,7 @@ describe('TeamRepository', () => {
       const [teamRepo, {teamService, teamState}] = buildConnectionRepository();
       teamState.teamFeatures({appLock});
       const disabledAppLock = {...appLock, status: FEATURE_STATUS.DISABLED};
-      jest.spyOn(teamService, 'getAllTeamFeatures').mockResolvedValue({appLock: disabledAppLock});
+      vi.spyOn(teamService, 'getAllTeamFeatures').mockResolvedValue({appLock: disabledAppLock});
 
       await teamRepo['updateFeatureConfig']();
 
@@ -421,11 +500,11 @@ describe('TeamRepository', () => {
         {user: 'collab-human-id', team: teamId, permissions: [CollaboratorPermission.IMPLICIT_CONNECTION]},
       ];
 
-      jest.spyOn(teamService, 'getApps').mockResolvedValue(rawAppsFromBackend as any);
-      jest.spyOn(teamService, 'getCollaborators').mockResolvedValue(collaboratorsFromBackend);
+      vi.spyOn(teamService, 'getApps').mockResolvedValue(rawAppsFromBackend as any);
+      vi.spyOn(teamService, 'getCollaborators').mockResolvedValue(collaboratorsFromBackend);
 
-      (userRepository as any).userMapper = {mapUsersFromJson: jest.fn().mockReturnValue([ownedApp])};
-      const getUsersByIdMock = jest.fn().mockResolvedValue([newAppCollaborator, humanCollaborator]);
+      (userRepository as any).userMapper = {mapUsersFromJson: vi.fn().mockReturnValue([ownedApp])};
+      const getUsersByIdMock = vi.fn().mockResolvedValue([newAppCollaborator, humanCollaborator]);
       userRepository.getUsersById = getUsersByIdMock;
 
       await teamRepo.loadTeamAppsAndCollaborators(teamId);
@@ -446,10 +525,10 @@ describe('TeamRepository', () => {
       const [teamRepo, {teamState, teamService, userRepository}] = buildConnectionRepository();
       const teamId = teamState.team().id as string;
 
-      jest.spyOn(teamService, 'getApps').mockResolvedValue([]);
-      jest.spyOn(teamService, 'getCollaborators').mockResolvedValue([]);
-      (userRepository as any).userMapper = {mapUsersFromJson: jest.fn().mockReturnValue([])};
-      userRepository.getUsersById = jest.fn().mockResolvedValue([]);
+      vi.spyOn(teamService, 'getApps').mockResolvedValue([]);
+      vi.spyOn(teamService, 'getCollaborators').mockResolvedValue([]);
+      (userRepository as any).userMapper = {mapUsersFromJson: vi.fn().mockReturnValue([])};
+      userRepository.getUsersById = vi.fn().mockResolvedValue([]);
 
       await teamRepo.loadTeamAppsAndCollaborators(teamId);
 

@@ -18,6 +18,7 @@
  */
 
 import {Cookie} from './cookie';
+import {describe, expect, it} from 'vitest';
 
 describe('Cookie.isExpired', () => {
   it('does not expire a session cookie', () => {

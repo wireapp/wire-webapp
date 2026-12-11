@@ -19,7 +19,7 @@
 
 import {TeamContact} from './teamContact';
 
-import {Role} from '..';
+import {Role} from '../member/role';
 
 export enum SortOrder {
   ASCENDING = 'asc',

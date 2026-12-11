@@ -18,6 +18,8 @@
  */
 
 import {render, waitFor} from '@testing-library/react';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {CONVERSATION_TYPE} from '../../../../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../../../../apiClient/team/feature/featureList.types';
 import {container} from 'tsyringe';
@@ -29,7 +31,7 @@ import {ClientState} from '../../../../../repositories/client/clientState';
 import {ConversationState} from '../../../../../repositories/conversation/conversationState';
 import {CryptographyRepository} from '../../../../../repositories/cryptography/cryptographyRepository';
 import {Conversation} from '../../../../../repositories/entity/conversation';
-import {User} from '../../../../../repositories/entity/user';
+import {User} from '../../../../../repositories/entity/user/user';
 import {withTheme} from '../../../../../auth/util/test/testUtil';
 import {
   createRootContextValueForTest,
@@ -75,8 +77,8 @@ describe('DevicesPreferences', () => {
     container.registerInstance(
       Core,
       createCoreTestFixture({
-        isMLSActiveForClient: jest.fn().mockReturnValue(true),
-        service: {e2eIdentity: {getUsersIdentities: jest.fn().mockResolvedValue(new Map())}},
+        isMLSActiveForClient: vi.fn().mockReturnValue(true),
+        service: {e2eIdentity: {getUsersIdentities: vi.fn().mockResolvedValue(new Map())}},
       }),
     );
   });
@@ -94,12 +96,12 @@ describe('DevicesPreferences', () => {
     clientState,
     conversationState: new ConversationState(),
     cryptographyRepository: {
-      getLocalFingerprint: jest.fn().mockResolvedValue('0000000000000'),
-      getRemoteFingerprint: jest.fn().mockResolvedValue('1111111111'),
+      getLocalFingerprint: vi.fn().mockResolvedValue('0000000000000'),
+      getRemoteFingerprint: vi.fn().mockResolvedValue('1111111111'),
     } as unknown as CryptographyRepository,
-    removeDevice: jest.fn(),
-    resetSession: jest.fn(),
-    verifyDevice: jest.fn(),
+    removeDevice: vi.fn(),
+    resetSession: vi.fn(),
+    verifyDevice: vi.fn(),
     selfUser,
   };
 

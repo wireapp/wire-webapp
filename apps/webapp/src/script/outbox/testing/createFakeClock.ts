@@ -37,7 +37,7 @@ export type FakeClock = OutboxClock & {
 
 type ScheduledTimer = {id: TimerId; dueAt: number; callback: () => void};
 
-/** A manual clock, without jest's fake timers: time only moves when the test moves it */
+/** A manual clock, without Vitest's fake timers: time only moves when the test moves it */
 export function createFakeClock({serverTime: initialServerTime = 1_000_000} = {}): FakeClock {
   let stopwatchTime = 0;
   let serverTime = initialServerTime;

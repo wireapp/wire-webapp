@@ -20,16 +20,20 @@
 import {act, fireEvent, render, screen, waitFor, type RenderResult} from '@testing-library/react';
 import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
 
-import {AVATAR_SIZE} from '..';
-import {User} from '../../../repositories/entity/user';
+import {AVATAR_SIZE} from '../avatar';
+import {User} from '../../../repositories/entity/user/user';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
 import {translateForTest} from '../../../util/test/translateForTest';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 
 import {ParticipantAvatarTooltip} from './participantAvatarTooltip';
+import {describe, expect, it} from 'vitest';
+
+const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
 const createUser = (id: string, name: string): User => {
   const user = new User(id, 'example.com', translateForTest);
@@ -53,6 +57,7 @@ const renderParticipantAvatarTooltip = (participant: User, organizer?: User, ind
     <ThemeProvider>
       <ParticipantAvatarTooltip
         participant={participant}
+        fireAndForgetInvoker={fireAndForgetInvoker}
         getLabel={name => {
           return participant === organizer ? `${name} (${translateForTest('meetings.participant.organizer')})` : name;
         }}
@@ -129,9 +134,23 @@ describe('ParticipantAvatarTooltip', () => {
     const result = render(
       <ThemeProvider>
         <>
-          <ParticipantAvatarTooltip participant={firstParticipant} avatarSize={AVATAR_SIZE.X_SMALL} />
-          <ParticipantAvatarTooltip participant={secondParticipant} index={1} avatarSize={AVATAR_SIZE.X_SMALL} />
-          <ParticipantAvatarTooltip participant={thirdParticipant} index={2} avatarSize={AVATAR_SIZE.X_SMALL} />
+          <ParticipantAvatarTooltip
+            participant={firstParticipant}
+            fireAndForgetInvoker={fireAndForgetInvoker}
+            avatarSize={AVATAR_SIZE.X_SMALL}
+          />
+          <ParticipantAvatarTooltip
+            participant={secondParticipant}
+            fireAndForgetInvoker={fireAndForgetInvoker}
+            index={1}
+            avatarSize={AVATAR_SIZE.X_SMALL}
+          />
+          <ParticipantAvatarTooltip
+            participant={thirdParticipant}
+            fireAndForgetInvoker={fireAndForgetInvoker}
+            index={2}
+            avatarSize={AVATAR_SIZE.X_SMALL}
+          />
         </>
       </ThemeProvider>,
       {wrapper: rootProviderWrapper},

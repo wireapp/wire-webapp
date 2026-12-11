@@ -31,8 +31,7 @@ const logger = logdown('@wireapp/wire-webapp/routes/error/errorRoutes', {
 });
 
 const InternalErrorRoute = (): express.ErrorRequestHandler => {
-  return (err, req, res, next) => {
-    void next;
+  return (err, req, res, {}: express.NextFunction) => {
     logger.error(`[${formatDate()}] ${err.stack}`);
     const error = {
       code: HTTP_STATUS.INTERNAL_SERVER_ERROR,

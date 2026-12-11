@@ -20,7 +20,8 @@
 import {getUser} from '../../data/user';
 import {PageManager} from '../../pageManager';
 
-import {test, expect, withLogin} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test, withLogin} from '../../test.fixtures';
 
 test('Personal Account Lifecycle', {tag: ['@TC-8638', '@crit-flow-web']}, async ({createPage, createUser, api}) => {
   // Create user A as a personal user (who will register in the test)

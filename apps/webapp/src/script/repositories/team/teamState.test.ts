@@ -21,12 +21,13 @@ import {UserType} from '../../apiClient/user/user';
 
 import {randomUUID} from 'crypto';
 
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {UserState} from '../user/userState';
 import {translateForTest} from '../../util/test/translateForTest';
 
 import {TeamEntity} from './teamEntity';
 import {TeamState} from './teamState';
+import {describe, expect, it} from 'vitest';
 
 function createTeamMember(id: string, domain: string, teamId: string, type: UserType = UserType.REGULAR): User {
   const user = new User(id, domain, translateForTest);

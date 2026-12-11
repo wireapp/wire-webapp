@@ -18,6 +18,7 @@
  */
 
 import {createGitHubMutationPacer, githubMutationMinimumIntervalMilliseconds} from './githubMutationPacer.ts';
+import {describe, expect, it} from 'vitest';
 
 describe('GitHub mutation pacer', () => {
   it('serializes concurrent mutations and separates their starts without real waiting', async () => {

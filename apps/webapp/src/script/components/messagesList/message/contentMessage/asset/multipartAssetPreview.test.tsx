@@ -19,11 +19,12 @@
 
 import {render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {describe, expect, it, type MockInstance, vi} from 'vitest';
 import {container} from 'tsyringe';
 
 import {withThemeAndRootContext} from '../../../../../auth/util/test/testUtil';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../../page/testSupport/rootContextTestSupport';
@@ -40,7 +41,7 @@ import {MultipartAssetPreview} from './multipartAssetPreview';
 const assetUuid = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
 
 const createCellsRepositoryFake = (): CellsRepository => {
-  const getNode = jest.fn().mockResolvedValue({
+  const getNode = vi.fn().mockResolvedValue({
     PreSignedGET: {Url: 'https://example.com/full.png'},
     Previews: [{ContentType: 'image/png', PreSignedGET: {Url: 'https://example.com/preview.png'}}],
   });
@@ -73,12 +74,12 @@ const renderPreview = (): void => {
   );
 };
 
-type DownloadTestFunction = (downloadFile: jest.SpyInstance) => void | Promise<void>;
+type DownloadTestFunction = (downloadFile: MockInstance) => void | Promise<void>;
 type IsolatedDownloadTestFunction = () => Promise<void>;
 
 function withStubbedFileDownload(testFunction: DownloadTestFunction): IsolatedDownloadTestFunction {
   return async function runWithStubbedFileDownload(): Promise<void> {
-    const downloadFile = jest.spyOn(fileUtils, 'forcedDownloadFile').mockResolvedValue(undefined);
+    const downloadFile = vi.spyOn(fileUtils, 'forcedDownloadFile').mockResolvedValue(undefined);
 
     try {
       await testFunction(downloadFile);

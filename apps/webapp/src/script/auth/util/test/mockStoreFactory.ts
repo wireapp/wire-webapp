@@ -23,17 +23,17 @@ import createMockStore, {type MockStoreCreator} from 'redux-mock-store';
 import {withExtraArgument} from 'redux-thunk';
 
 import type {APIClient} from '../../../apiClient/apiClient';
-import type {TypeUtil} from '../../../commons/util';
-import type {Account} from '../../../core';
+import type {RecursivePartial} from '../../../commons/util/typeUtil';
+import type {Account} from '../../../core/account';
 
 import {ActionRoot, actionRoot} from '../../module/action/';
 import type {RootState, ThunkDispatch} from '../../module/reducer';
 
 type MockStoreOptions = {
   readonly clock?: Clock;
-  readonly actions?: TypeUtil.RecursivePartial<ActionRoot>;
-  readonly apiClient?: TypeUtil.RecursivePartial<APIClient>;
-  readonly core?: TypeUtil.RecursivePartial<Account>;
+  readonly actions?: RecursivePartial<ActionRoot>;
+  readonly apiClient?: RecursivePartial<APIClient>;
+  readonly core?: RecursivePartial<Account>;
   readonly getConfig?: () => MockAuthConfig;
   readonly localStorage?: Storage;
 };
@@ -66,7 +66,7 @@ function defaultGetConfig(): MockAuthConfig {
 
 export function mockStoreFactory(
   options: MockStoreOptions = {},
-): MockStoreCreator<TypeUtil.RecursivePartial<RootState>, ThunkDispatch> {
+): MockStoreCreator<RecursivePartial<RootState>, ThunkDispatch> {
   const {
     actions = actionRoot,
     apiClient = {},
@@ -76,7 +76,7 @@ export function mockStoreFactory(
     clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n}),
   } = options;
 
-  return createMockStore<TypeUtil.RecursivePartial<RootState>, ThunkDispatch>([
+  return createMockStore<RecursivePartial<RootState>, ThunkDispatch>([
     // redux-mock-store declares Redux 4 middleware while redux-thunk uses Redux 5.
     withExtraArgument({
       clock,

@@ -18,6 +18,7 @@
  */
 
 import {Environment} from '../../../src/script/util/environment';
+import {describe, expect, it} from 'vitest';
 
 describe('EnvironmentSpec', () => {
   describe('Environment.electronVersion', () => {

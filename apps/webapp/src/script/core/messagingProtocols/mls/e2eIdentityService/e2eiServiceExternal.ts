@@ -35,7 +35,7 @@ import {
   type PkiEnvironmentHooks,
 } from '@wireapp/core-crypto';
 
-import {AcmeService} from './connection';
+import {AcmeService} from './connection/acmeServer/acmeService';
 import {E2EIAuthenticateCallback} from './e2eiService.types';
 import {createE2EIEnrollmentStorage} from './storage/e2eiStorage';
 
@@ -49,9 +49,9 @@ import {getLogger} from '../../../../logger/getLogger';
 import {CoreDatabase} from '../../../storage/coreDb';
 import {parseFullQualifiedClientId} from '../../../util/fullyQualifiedClientIdUtils';
 import {StringifiedQualifiedId, stringifyQualifiedId} from '../../../util/qualifiedIdUtil';
-import {RecurringTaskScheduler} from '../../../util/recurringTaskScheduler';
-import {MLSService} from '../mlsService';
+import {RecurringTaskScheduler} from '../../../util/recurringTaskScheduler/recurringTaskScheduler';
 import {isCoreCryptoMLSInvalidCredentialsError} from '../mlsService/coreCryptoMlsError';
+import {MLSService} from '../mlsService/mlsService';
 import {createMLSClientId} from '../utils/mlsId';
 
 /**

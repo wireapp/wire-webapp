@@ -17,16 +17,26 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {nodePlatform} from '../../shims/node/platform';
 
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {AxiosResponse} from 'axios';
 
 import {randomUUID} from 'crypto';
 
 import {ConversationAPI} from './conversationApi';
 
-import {AccessTokenStore} from '../../auth';
-import {HttpClient} from '../../http';
+import {AccessTokenStore} from '../../auth/accessTokenStore';
+import {HttpClient} from '../../http/httpClient';
+
+const reportedDetachedErrors: unknown[] = [];
+const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
+  reportError(error: unknown) {
+    reportedDetachedErrors.push(error);
+  },
+});
 
 const domain = 'https://test.zinfra.io';
 const testConfig = {urls: {rest: domain, ws: '', name: 'test'}};
@@ -39,34 +49,51 @@ const mockedAccessTokenStore: Partial<AccessTokenStore> = {
   },
 };
 
-const client = new HttpClient(testConfig, mockedAccessTokenStore as AccessTokenStore, {cookie: nodePlatform.cookie});
-
-jest.spyOn(client, 'sendJSON').mockImplementation(() => {
-  return Promise.resolve<AxiosResponse>({
-    status: 200,
-    data: {},
-  } as AxiosResponse);
-});
-
-const conversationApi = new ConversationAPI(client, {
-  domain,
-  version: 5,
-  federationEndpoints: true,
-  isFederated: true,
-  supportsGuestLinksWithPassword: true,
-  supportsMLS: true,
-});
-
-const generateQualifiedId = (): {domain: string; id: ReturnType<typeof randomUUID>} => {
+function generateQualifiedId(): {domain: string; id: ReturnType<typeof randomUUID>} {
   return {domain, id: randomUUID()};
-};
+}
+
+function createConversationApiWithClientForTest(): {client: HttpClient; conversationApi: ConversationAPI} {
+  const client = new HttpClient(testConfig, mockedAccessTokenStore as AccessTokenStore, {
+    cookie: nodePlatform.cookie,
+    fireAndForgetInvoker: fireAndForgetInvokerForTest,
+  });
+
+  vi.spyOn(client, 'sendJSON').mockImplementation(() => {
+    return Promise.resolve<AxiosResponse>({
+      status: 200,
+      data: {},
+    } as AxiosResponse);
+  });
+
+  const conversationApi = new ConversationAPI(client, {
+    domain,
+    version: 5,
+    federationEndpoints: true,
+    isFederated: true,
+    supportsGuestLinksWithPassword: true,
+    supportsMLS: true,
+  });
+
+  return {client, conversationApi};
+}
+
+function createConversationApiForTest(): ConversationAPI {
+  return createConversationApiWithClientForTest().conversationApi;
+}
 
 describe('ConversationAPI', () => {
+  afterEach(async () => {
+    await fireAndForgetInvokerForTest.waitUntilAllSettled();
+    expect(reportedDetachedErrors.splice(0)).toEqual([]);
+  });
+
   describe('getConversationList', () => {
     it('returns a full list of conversations', async () => {
+      const conversationApi = createConversationApiForTest();
       const allIds = Array.from({length: 10}, generateQualifiedId);
-      jest.spyOn(conversationApi, 'getQualifiedConversationIds').mockResolvedValueOnce(allIds);
-      jest.spyOn(conversationApi, 'getConversationsByQualifiedIds');
+      vi.spyOn(conversationApi, 'getQualifiedConversationIds').mockResolvedValueOnce(allIds);
+      vi.spyOn(conversationApi, 'getConversationsByQualifiedIds');
 
       await conversationApi.getConversationList();
 
@@ -74,11 +101,12 @@ describe('ConversationAPI', () => {
     });
 
     it('filters out conversation ids that should be skipped', async () => {
+      const conversationApi = createConversationApiForTest();
       const idsToSkip = [generateQualifiedId(), generateQualifiedId()];
       const ids = Array.from({length: 10}, generateQualifiedId);
       const allIds = [...idsToSkip, ...ids];
-      jest.spyOn(conversationApi, 'getQualifiedConversationIds').mockResolvedValueOnce(allIds);
-      jest.spyOn(conversationApi, 'getConversationsByQualifiedIds');
+      vi.spyOn(conversationApi, 'getQualifiedConversationIds').mockResolvedValueOnce(allIds);
+      vi.spyOn(conversationApi, 'getConversationsByQualifiedIds');
 
       await conversationApi.getConversationList(idsToSkip);
 
@@ -87,6 +115,13 @@ describe('ConversationAPI', () => {
   });
 
   describe('message posts', () => {
+    let client: HttpClient;
+    let conversationApi: ConversationAPI;
+
+    beforeEach(() => {
+      ({client, conversationApi} = createConversationApiWithClientForTest());
+    });
+
     const otrMessage = {recipients: [], sender: {client: 0}} as unknown as Parameters<
       typeof conversationApi.postOTRMessage
     >[2];
@@ -107,7 +142,7 @@ describe('ConversationAPI', () => {
         'sendProtocolMls',
       ],
     ] as const)('keeps the default retries for %s messages', async (_protocol, post, method) => {
-      const send = jest.spyOn(client, method).mockResolvedValue({data: {}} as AxiosResponse);
+      const send = vi.spyOn(client, method).mockResolvedValue({data: {}} as AxiosResponse);
 
       await post();
 
@@ -132,7 +167,7 @@ describe('ConversationAPI', () => {
         'sendProtocolMls',
       ],
     ] as const)('makes a single attempt for fail-fast %s messages', async (_protocol, post, method) => {
-      const send = jest.spyOn(client, method).mockResolvedValue({data: {}} as AxiosResponse);
+      const send = vi.spyOn(client, method).mockResolvedValue({data: {}} as AxiosResponse);
 
       await post();
 

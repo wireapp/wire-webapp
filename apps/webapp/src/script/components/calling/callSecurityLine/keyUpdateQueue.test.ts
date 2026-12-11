@@ -27,6 +27,7 @@ import {
   KEY_UPDATE_QUIET_IN_MILLISECONDS,
   KeyUpdateMessage,
 } from './keyUpdateQueue';
+import {describe, expect, it} from 'vitest';
 
 const person = (name: string): CallPerson => {
   return {key: `${name}@wire.test`, name};

@@ -17,7 +17,10 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, type Mock, type Mocked, vi} from 'vitest';
+
 import ko from 'knockout';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../src/script/commons/util/testUtils';
 import {CONVERSATION_PROTOCOL} from '../../../src/script/apiClient/team/feature/featureList.types';
 import {
   ConversationLabelRepository,
@@ -27,12 +30,12 @@ import {
 import {Conversation} from '../../../src/script/repositories/entity/conversation';
 import {PropertiesService} from '../../../src/script/repositories/properties/propertiesService';
 import {SidebarTabs, useSidebarStore} from '../../../src/script/page/leftSidebar/panels/conversations/useSidebarStore';
-import {translate} from '../../../src/script/util/localizerUtil';
+import {translate} from '../../../src/script/util/localizerUtil/translate';
 import {createUuid} from '../../../src/script/util/uuid';
 
 describe('ConversationLabelRepository Synchronization', () => {
   let conversationLabelRepository: ConversationLabelRepository;
-  let mockPropertiesService: jest.Mocked<PropertiesService>;
+  let mockPropertiesService: Mocked<PropertiesService>;
   let mockConversations: ko.ObservableArray<Conversation>;
   let mockAllConversations: ko.ObservableArray<Conversation>;
 
@@ -46,8 +49,8 @@ describe('ConversationLabelRepository Synchronization', () => {
 
     // Create mock properties service
     mockPropertiesService = {
-      getPropertiesByKey: jest.fn(),
-      putPropertiesByKey: jest.fn(),
+      getPropertiesByKey: vi.fn(),
+      putPropertiesByKey: vi.fn(),
     } as any;
 
     // Create repository instance
@@ -58,6 +61,7 @@ describe('ConversationLabelRepository Synchronization', () => {
       }),
       mockPropertiesService,
       translate,
+      createExecutingFireAndForgetInvokerForTest(),
     );
   });
 
@@ -272,18 +276,18 @@ describe('ConversationLabelRepository Synchronization', () => {
   });
 
   describe('removeConversationFromLabel', () => {
-    let setCurrentTab: jest.Mock;
+    let setCurrentTab: Mock;
 
     beforeEach(() => {
-      setCurrentTab = jest.fn();
-      jest.spyOn(useSidebarStore, 'getState').mockReturnValue({
+      setCurrentTab = vi.fn();
+      vi.spyOn(useSidebarStore, 'getState').mockReturnValue({
         ...useSidebarStore.getState(),
         setCurrentTab,
       });
     });
 
     afterEach(() => {
-      jest.restoreAllMocks();
+      vi.restoreAllMocks();
     });
 
     it('should remove folder and switch to RECENT when last conversation is removed', () => {

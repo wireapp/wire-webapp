@@ -17,7 +17,7 @@
  *
  */
 
-import {base64MD5FromBuffer, bufferToString, concatToBuffer} from './buffer';
+import {bufferToString, concatToBuffer} from './buffer';
 import {retrieveCookie, sendRequestWithCookie} from './cookie';
 import {WebSocketNode} from './websocket';
 
@@ -27,7 +27,7 @@ import {createPartysocketCompatibleWebSocketConstructor} from '../../tcp/reconne
 const partysocketWebSocket = createPartysocketCompatibleWebSocketConstructor(WebSocketNode) ?? WebSocketNode;
 
 export const nodePlatform: ApiClientPlatform = {
-  buffer: {base64MD5FromBuffer, bufferToString, concatToBuffer},
+  buffer: {bufferToString, concatToBuffer},
   cookie: {retrieveCookie, sendRequestWithCookie},
   websocket: {WebSocket: partysocketWebSocket, bufferToString},
 };

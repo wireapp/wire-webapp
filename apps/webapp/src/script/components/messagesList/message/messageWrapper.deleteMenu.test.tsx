@@ -17,6 +17,8 @@
  *
  */
 
+import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+
 import {render} from '@testing-library/react';
 import type {ComponentProps} from 'react';
 
@@ -37,7 +39,7 @@ import type {ContextMenuEntry} from '../../../ui/contextMenu';
 
 let latestEntries: ContextMenuEntry[] = [];
 
-jest.mock('./contentMessage', () => {
+vi.mock('./contentMessage/contentMessage', () => {
   return {
     ContentMessageComponent: ({contextMenu}: {contextMenu: {entries: () => ContextMenuEntry[]}}) => {
       latestEntries = contextMenu.entries();
@@ -47,7 +49,7 @@ jest.mock('./contentMessage', () => {
 });
 
 type Setup = {
-  messageActions: {deleteMessage: jest.Mock; deleteMessageEveryone: jest.Mock};
+  messageActions: {deleteMessage: Mock; deleteMessageEveryone: Mock};
 };
 
 const renderMenu = (isNeverAttempted: boolean): Setup => {
@@ -63,10 +65,10 @@ const renderMenu = (isNeverAttempted: boolean): Setup => {
   message.user(self);
 
   const messageRepository = {
-    getOutboxState: jest.fn(),
-    isPendingAndNeverAttempted: jest.fn().mockReturnValue(isNeverAttempted),
+    getOutboxState: vi.fn(),
+    isPendingAndNeverAttempted: vi.fn().mockReturnValue(isNeverAttempted),
   };
-  const messageActions = {deleteMessage: jest.fn(), deleteMessageEveryone: jest.fn()};
+  const messageActions = {deleteMessage: vi.fn(), deleteMessageEveryone: vi.fn()};
   const props = {
     conversation,
     message,

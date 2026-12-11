@@ -19,6 +19,8 @@
 
 import type {FunctionComponent, ReactElement} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+
 import {MessagesList} from './messageList';
 import {MessagesListParams} from './messageList.types';
 import {VirtualizedMessageListWrapper} from './virtualizedMessageListWrapper';
@@ -26,6 +28,7 @@ import {VirtualizedMessageListWrapper} from './virtualizedMessageListWrapper';
 import {Config} from '../../config';
 
 type MessageListWrapperProps = MessagesListParams & {
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
   /** Passed in: reading the app context here would add a cycle through rootProvider to conversation */
   isOutboxEnabled: boolean;
   /** Shown while offline; `null` while there is none */
@@ -33,6 +36,7 @@ type MessageListWrapperProps = MessagesListParams & {
 };
 
 export const MessageListWrapper: FunctionComponent<MessageListWrapperProps> = ({
+  fireAndForgetInvoker,
   assetRepository,
   conversation,
   cancelPendingReadReceiptsForConversation,
@@ -97,6 +101,7 @@ export const MessageListWrapper: FunctionComponent<MessageListWrapperProps> = ({
 
   return (
     <MessagesList
+      fireAndForgetInvoker={fireAndForgetInvoker}
       conversation={conversation}
       cancelPendingReadReceiptsForConversation={cancelPendingReadReceiptsForConversation}
       selfUser={selfUser}

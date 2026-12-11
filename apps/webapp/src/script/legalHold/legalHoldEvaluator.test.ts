@@ -17,7 +17,7 @@
  *
  */
 
-import {GenericMessageType} from '../core/conversation';
+import {GenericMessageType} from '../core/conversation/genericMessageType';
 
 import {GenericMessage, LegalHoldStatus, Text} from '@wireapp/protocol-messaging';
 
@@ -27,6 +27,7 @@ import {createMessageAddEvent} from '../../../test/helper/eventGenerator';
 import {createUuid} from '../util/uuid';
 
 import * as LegalHoldEvaluator from './legalHoldEvaluator';
+import {beforeEach, describe, expect, it} from 'vitest';
 
 type MappedMessageAddEvent = Extract<
   NonNullable<Awaited<ReturnType<CryptographyMapper['mapGenericMessage']>>>,

@@ -17,6 +17,8 @@
  *
  */
 
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+
 import type {FunctionComponent, ReactNode} from 'react';
 
 import {act, render} from '@testing-library/react';
@@ -32,7 +34,7 @@ import {
 import {Conversation} from '../../../../repositories/entity/conversation';
 import {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
 import {Text} from '../../../../repositories/entity/message/text';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {THEME_ID} from '../../../../uiKit/identity/theme/theme';
 import {StyledApp} from '../../../../uiKit/layout/styledApp/styledApp';
 import {TIME_IN_MILLIS} from '../../../../util/timeUtil';
@@ -68,34 +70,34 @@ describe.each([THEME_ID.LIGHT, THEME_ID.DARK])('content message with the outbox 
     message = new ContentMessage(createUuid(), translateForTest);
     message.user(new User(createUuid(), '', translateForTest));
     const textAsset = new Text('', 'hello');
-    jest.spyOn(textAsset, 'render').mockReturnValue('<span>hello</span>');
+    vi.spyOn(textAsset, 'render').mockReturnValue('<span>hello</span>');
     message.assets.push(textAsset);
     message.timestamp(Date.now());
 
     params = {
       contextMenu: {entries: ko.observable([])},
       conversation: new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest),
-      findMessage: jest.fn(),
+      findMessage: vi.fn(),
       isFocused: true,
       isLastDeliveredMessage: false,
       hideHeader: false,
       message,
-      onClickAvatar: jest.fn(),
-      onClickButton: jest.fn(),
-      onClickCancelRequest: jest.fn(),
-      onClickImage: jest.fn(),
-      onClickInvitePeople: jest.fn(),
-      onClickMessage: jest.fn(),
-      onClickParticipants: jest.fn(),
-      onClickReaction: jest.fn(),
-      onClickReactionDetails: jest.fn(),
-      onClickDetails: jest.fn(),
-      onClickTimestamp: jest.fn(),
-      onRetry: jest.fn(),
+      onClickAvatar: vi.fn(),
+      onClickButton: vi.fn(),
+      onClickCancelRequest: vi.fn(),
+      onClickImage: vi.fn(),
+      onClickInvitePeople: vi.fn(),
+      onClickMessage: vi.fn(),
+      onClickParticipants: vi.fn(),
+      onClickReaction: vi.fn(),
+      onClickReactionDetails: vi.fn(),
+      onClickDetails: vi.fn(),
+      onClickTimestamp: vi.fn(),
+      onRetry: vi.fn(),
       selfId: {domain: '', id: createUuid()},
       isMsgElementsFocusable: true,
       isFileShareRestricted: false,
-      loadUsersByIdsFromDb: jest.fn().mockResolvedValue([]),
+      loadUsersByIdsFromDb: vi.fn().mockResolvedValue([]),
     };
     message.outboxState('pending');
   });

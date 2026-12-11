@@ -19,10 +19,11 @@
 
 import type {ConversationRepository} from '../../../../../repositories/conversation/conversationRepository';
 import type {Conversation} from '../../../../../repositories/entity/conversation';
-import {User} from '../../../../../repositories/entity/user';
+import {User} from '../../../../../repositories/entity/user/user';
 
 import {getDriveEnabledParticipants} from './useDriveEnabledParticipantFilterItems';
 import {translateForTest} from '../../../../../util/test/translateForTest';
+import {describe, expect, it} from 'vitest';
 
 const createUser = ({id, domain = 'example.com', name}: {id: string; domain?: string; name: string}): User => {
   const user = new User(id, domain, translateForTest);

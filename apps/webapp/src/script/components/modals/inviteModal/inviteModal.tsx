@@ -23,11 +23,11 @@ import {isNonEmptyString} from '@sindresorhus/is';
 
 import {Runtime} from '../../../commons/util/runtime';
 import {Config} from '../../../config';
-import {User} from '../../../repositories/entity/user';
-import {Translate} from '../../../util/localizerUtil';
+import {User} from '../../../repositories/entity/user/user';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {renderElement} from '../../../util/renderElement';
 import * as Icon from '../../icon';
-import {ModalComponent} from '../modalComponent';
+import {ModalComponent} from '../modalComponent/modalComponent';
 
 interface InviteModalProps {
   translate: Translate;

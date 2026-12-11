@@ -21,8 +21,11 @@ import type {ReactNode} from 'react';
 
 import {render, screen} from '@testing-library/react';
 
+import '../../../../test/runnerFixtures/fileFullscreenModal.mocks';
+
 import {
   CELLS_SELF_USER_DRIVE_ROLE,
+  CellsDriveAccessProvider,
   CellsSelfUserDriveRoleProvider,
   type CellsSelfUserDriveRole,
 } from '../conversation/conversationCells/common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
@@ -31,104 +34,9 @@ import {
   createRootProviderWrapperForTest,
 } from '../../page/testSupport/rootContextTestSupport';
 
+import {describe, expect, it, vi} from 'vitest';
+
 import {FileFullscreenModal} from './fileFullscreenModal';
-
-jest.mock('../fullscreenModal/fullscreenModal', () => {
-  return {
-    FullscreenModal: ({
-      children,
-      isOpen,
-      id,
-      ariaLabel,
-    }: {
-      children: ReactNode;
-      isOpen: boolean;
-      id: string;
-      ariaLabel?: string;
-    }) => {
-      return isOpen ? (
-        <div id={id} role="dialog" aria-label={ariaLabel}>
-          {children}
-        </div>
-      ) : null;
-    },
-  };
-});
-
-jest.mock('./fileHeader/fileHeader', () => {
-  return {
-    FileHeader: ({
-      showViewOnlyLabel,
-      context,
-      onDownload,
-    }: {
-      showViewOnlyLabel?: boolean;
-      context?: string;
-      onDownload?: () => void;
-    }) => {
-      return (
-        <div
-          data-uie-name="file-header"
-          data-show-view-only-label={String(showViewOnlyLabel === true)}
-          data-context={context}
-          data-has-download={String(onDownload !== undefined)}
-        >
-          Header
-        </div>
-      );
-    },
-  };
-});
-
-jest.mock('./fileEditor/fileEditor', () => {
-  let renderCount = 0;
-  return {
-    FileEditor: ({id}: {id: string; key?: number}) => {
-      renderCount++;
-      return (
-        <div data-uie-name="file-editor" data-render-count={renderCount}>
-          Editor for {id}
-        </div>
-      );
-    },
-  };
-});
-
-jest.mock('./fileLoader/fileLoader', () => {
-  return {
-    FileLoader: () => {
-      return <div data-uie-name="file-loader">Loading...</div>;
-    },
-  };
-});
-
-jest.mock('./imageFileView/imageFileView', () => {
-  return {
-    ImageFileView: ({src}: {src?: string}) => {
-      return (
-        <div data-uie-name="image-view" data-src={src}>
-          Image View
-        </div>
-      );
-    },
-  };
-});
-
-jest.mock('./noPreviewAvailable/noPreviewAvailable', () => {
-  return {
-    NoPreviewAvailable: () => {
-      return <div data-uie-name="no-preview">No preview available</div>;
-    },
-  };
-});
-
-jest.mock('./pdfViewer/pdfViewer', () => {
-  return {
-    PDFViewer: () => {
-      return <div data-uie-name="pdf-viewer">PDF Viewer</div>;
-    },
-  };
-});
 
 interface CreateWrapperOptions {
   selfUserDriveRole?: CellsSelfUserDriveRole;
@@ -159,7 +67,7 @@ describe('FileFullscreenModal - File Version Restore', () => {
   const defaultProps = {
     id: 'test-file-id',
     isOpen: true,
-    onClose: jest.fn(),
+    onClose: vi.fn(),
     fileName: 'document',
     fileExtension: 'csv',
     fileUrl: 'https://example.com/file.csv',
@@ -300,6 +208,24 @@ describe('FileFullscreenModal - File Version Restore', () => {
       render(<FileFullscreenModal {...defaultProps} filePreviewUrl={undefined} status="success" />, {wrapper});
 
       expect(screen.getByTestId('no-preview')).toBeInTheDocument();
+    });
+
+    it('shows viewer access for an offboarding editor and restores editor access when Drive is enabled', () => {
+      const modal = (isOffboarding: boolean): ReactNode => {
+        return (
+          <CellsDriveAccessProvider selfUserDriveRole="editor" isDriveOffboardingEnabled={isOffboarding}>
+            <FileFullscreenModal {...defaultProps} isEditMode />
+          </CellsDriveAccessProvider>
+        );
+      };
+      const view = render(modal(true), {wrapper});
+
+      expect(screen.getByTestId('file-header')).toHaveAttribute('data-show-view-only-label', 'true');
+      expect(screen.queryByTestId('file-editor')).not.toBeInTheDocument();
+
+      view.rerender(modal(false));
+      expect(screen.getByTestId('file-header')).toHaveAttribute('data-show-view-only-label', 'false');
+      expect(screen.getByTestId('file-editor')).toBeInTheDocument();
     });
 
     it('should pass viewer access state to header for restricted viewers when preview url is available', () => {

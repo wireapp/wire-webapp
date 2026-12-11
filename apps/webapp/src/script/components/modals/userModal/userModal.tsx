@@ -36,7 +36,7 @@ import {
 
 import {Config} from '../../../config';
 import {useApplicationContext} from '../../../page/rootProvider';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {TeamState} from '../../../repositories/team/teamState';
 import {UserRepository} from '../../../repositories/user/userRepository';
 import {Core} from '../../../service/coreSingleton';
@@ -46,12 +46,12 @@ import {useKoSubscribableChildren} from '../../../util/componentUtil';
 import {handleKeyDown, KEY} from '../../../util/keyboardUtil';
 import {createReactTranslationMarker, renderReactTranslation} from '../../../util/localizerUtil/reactLocalizerUtil';
 import type {Translate} from '../../../util/localizerUtil/translationTypes';
-import {FadingScrollbar} from '../../fadingScrollbar';
+import {FadingScrollbar} from '../../fadingScrollbar/fadingScrollbar';
 import * as Icon from '../../icon';
 import {EnrichedFields} from '../../panel/enrichedFields';
 import {UserActions} from '../../panel/userActions';
 import {UserDetails} from '../../panel/userDetails';
-import {ModalComponent} from '../modalComponent';
+import {ModalComponent} from '../modalComponent/modalComponent';
 
 export interface UserModalProps {
   userRepository: UserRepository;

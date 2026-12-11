@@ -24,7 +24,7 @@ import {amplify} from 'amplify';
 
 import {useFilePaste} from './useFilePaste/useFilePaste';
 
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {WebAppEvents} from '../../../webAppEvents';
 
 interface UseFileHandlingProps {

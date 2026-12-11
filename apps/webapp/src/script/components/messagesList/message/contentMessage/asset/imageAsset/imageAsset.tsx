@@ -28,7 +28,7 @@ import {MediumImage} from '../../../../../../repositories/entity/message/mediumI
 import {useKoSubscribableChildren} from '../../../../../../util/componentUtil';
 import {handleKeyDown, KEY} from '../../../../../../util/keyboardUtil';
 import * as Icon from '../../../../../icon';
-import {AssetImage, GetAssetUrl, ImageLogger} from '../../../../../image';
+import {AssetImage, type GetAssetUrl, type ImageLogger} from '../../../../../image/image';
 import {AssetLoader} from '../common/assetLoader/assetLoader';
 import {useAssetTransfer} from '../common/useAssetTransfer/useAssetTransfer';
 

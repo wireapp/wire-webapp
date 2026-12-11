@@ -17,6 +17,8 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+
 import {
   addAllConsentFeatures,
   addConsentFeatures,
@@ -36,8 +38,7 @@ import {
   trackPageView,
 } from './telemetry';
 
-const queueCommand = jest.fn();
-const initializeCountly = jest.fn();
+const originalCountlyDescriptor = Object.getOwnPropertyDescriptor(window, 'Countly');
 const consentFeatures = [
   'sessions',
   'events',
@@ -56,16 +57,24 @@ const consentFeatures = [
 ];
 
 describe('telemetry', () => {
+  let queueCommand: Mock;
+  let initializeCountly: Mock;
+
   beforeEach(() => {
+    queueCommand = vi.fn();
+    initializeCountly = vi.fn();
     Object.defineProperty(window, 'Countly', {
-      configurable: true,
+      ...(originalCountlyDescriptor ?? {configurable: true, writable: true}),
       value: {q: {push: queueCommand}, init: initializeCountly},
     });
-    jest.clearAllMocks();
   });
 
   afterEach(() => {
-    Reflect.deleteProperty(window, 'Countly');
+    if (originalCountlyDescriptor === undefined) {
+      Reflect.deleteProperty(window, 'Countly');
+    } else {
+      Object.defineProperty(window, 'Countly', originalCountlyDescriptor);
+    }
   });
 
   it('uses the separately loaded provider without initializing on import', async () => {

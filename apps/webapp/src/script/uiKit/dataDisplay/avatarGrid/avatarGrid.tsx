@@ -24,9 +24,9 @@ import {CSSObject} from '@emotion/react';
 import {isNullOrUndefined} from '@sindresorhus/is';
 
 import {COLOR} from '../../identity/colors/colors';
-import {IsInViewport} from '../../utils';
+import {IsInViewport} from '../../utils/isInViewport';
 import {filterProps} from '../../utils/util';
-import {Avatar, AvatarProps, DEFAULT_AVATAR_SIZE} from '../avatar';
+import {Avatar, type AvatarProps, DEFAULT_AVATAR_SIZE} from '../avatar/avatar';
 
 const maximumAvatarGridItems = 4;
 const avatarGridColumnCount = 2;

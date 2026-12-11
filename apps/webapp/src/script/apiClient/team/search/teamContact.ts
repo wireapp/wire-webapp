@@ -17,8 +17,9 @@
  *
  */
 
-import {Role} from '..';
-import {User, ManagedSource} from '../../user/';
+import {ManagedSource} from '../../user/managedSource';
+import type {User} from '../../user/user';
+import {Role} from '../member/role';
 
 export type TeamContact = Pick<
   User,

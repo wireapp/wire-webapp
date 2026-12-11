@@ -17,6 +17,8 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+
 import {nodePlatform} from '../shims/node/platform';
 
 import {isNullOrUndefined, isString, isUndefined} from '@sindresorhus/is';
@@ -24,7 +26,7 @@ import {once} from 'events';
 import type {CloseEvent, ErrorEvent} from 'partysocket/ws';
 import {Maybe} from 'true-myth';
 import {noop} from 'noop-esm';
-import {Server as WebSocketServer} from 'ws';
+import {WebSocketServer} from 'ws';
 
 import {
   CloseEventCode,
@@ -45,15 +47,17 @@ type DeterministicTimeoutWallClock = ReconnectingWebsocketWallClock & {
 
 type MockReconnectingWebsocketWrapper = {
   binaryType: BinaryType;
-  close: jest.Mock;
+  close: Mock;
   onclose: ((event: CloseEvent) => void) | null;
   onerror: ((event: ErrorEvent) => void) | null;
   onmessage: ((event: MessageEvent) => void) | null;
   onopen: ((event: Event) => void) | null;
   readyState: WEBSOCKET_STATE;
-  reconnect: jest.Mock;
-  send: jest.Mock;
+  reconnect: Mock;
+  send: Mock;
 };
+
+type MockReconnectingWebsocketFactory = () => MockReconnectingWebsocketWrapper;
 
 function getSocketForTest(reconnectingWebsocket: ReconnectingWebsocket): NonNullable<ReconnectingWebsocket['socket']> {
   const socket = reconnectingWebsocket['socket'];
@@ -67,7 +71,7 @@ function getSocketForTest(reconnectingWebsocket: ReconnectingWebsocket): NonNull
 function createMockReconnectingWebsocketWrapper(readyState: WEBSOCKET_STATE): MockReconnectingWebsocketWrapper {
   const socket: MockReconnectingWebsocketWrapper = {
     binaryType: 'blob',
-    close: jest.fn(() => {
+    close: vi.fn(() => {
       socket.readyState = WEBSOCKET_STATE.CLOSED;
     }),
     onclose: null,
@@ -75,8 +79,8 @@ function createMockReconnectingWebsocketWrapper(readyState: WEBSOCKET_STATE): Mo
     onmessage: null,
     onopen: null,
     readyState,
-    reconnect: jest.fn(),
-    send: jest.fn(),
+    reconnect: vi.fn(),
+    send: vi.fn(),
   };
 
   return socket;
@@ -191,6 +195,10 @@ async function startEchoServer(): Promise<WebSocketServer> {
 }
 
 describe('ReconnectingWebsocket', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   type ReconnectingWebsocketTestOptions = NonNullable<ConstructorParameters<typeof ReconnectingWebsocket>[1]>;
 
   let server: WebSocketServer | undefined;
@@ -248,7 +256,7 @@ describe('ReconnectingWebsocket', () => {
     server = await startEchoServer();
   });
 
-  afterEach(done => {
+  afterEach(async () => {
     // Cleanup all active connections
     activeConnections.forEach(rws => {
       try {
@@ -260,17 +268,19 @@ describe('ReconnectingWebsocket', () => {
     activeConnections.length = 0;
 
     if (!isUndefined(server)) {
-      server.close(() => {
-        server = undefined;
-        done();
+      const websocketServer = server;
+      await new Promise<void>(resolve => {
+        websocketServer.close(() => {
+          server = undefined;
+          resolve();
+        });
       });
-    } else {
-      done();
     }
   });
 
-  it('calls "onReconnect", "onOpen" and "onClose"', done => {
-    const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+  it('calls "onReconnect", "onOpen" and "onClose"', async () => {
+    const {promise: testCompletion, resolve: completeTest} = Promise.withResolvers<void>();
+    const onReconnect = vi.fn().mockReturnValue(getServerAddress());
     const RWS = createRWS(onReconnect);
     RWS.setOnOpen(() => {
       expect(onReconnect).toHaveBeenCalledTimes(1);
@@ -278,9 +288,11 @@ describe('ReconnectingWebsocket', () => {
     });
     RWS.setOnClose(event => {
       expect(event.wasClean).toBe(true);
-      done();
+      completeTest();
     });
     RWS.connect();
+
+    await testCompletion;
   });
 
   it.each([
@@ -288,9 +300,9 @@ describe('ReconnectingWebsocket', () => {
     {socketState: WEBSOCKET_STATE.CONNECTING, socketStateName: 'CONNECTING'},
     {socketState: WEBSOCKET_STATE.CLOSING, socketStateName: 'CLOSING'},
   ])('reconnects the existing $socketStateName socket in place when connect is called again', ({socketState}) => {
-    const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+    const onReconnect = vi.fn().mockReturnValue(getServerAddress());
     const socket = createMockReconnectingWebsocketWrapper(socketState);
-    const websocketFactory = jest.fn<MockReconnectingWebsocketWrapper, []>((): MockReconnectingWebsocketWrapper => {
+    const websocketFactory: Mock<MockReconnectingWebsocketFactory> = vi.fn<MockReconnectingWebsocketFactory>(() => {
       return socket;
     });
     const RWS = createRWS(onReconnect, {
@@ -311,11 +323,11 @@ describe('ReconnectingWebsocket', () => {
   });
 
   it('creates a fresh wrapper when connect is called on an existing closed socket', () => {
-    const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+    const onReconnect = vi.fn().mockReturnValue(getServerAddress());
     const closedSocket = createMockReconnectingWebsocketWrapper(WEBSOCKET_STATE.CLOSED);
     const nextSocket = createMockReconnectingWebsocketWrapper(WEBSOCKET_STATE.CONNECTING);
     const sockets = [closedSocket, nextSocket];
-    const websocketFactory = jest.fn<MockReconnectingWebsocketWrapper, []>((): MockReconnectingWebsocketWrapper => {
+    const websocketFactory: Mock<MockReconnectingWebsocketFactory> = vi.fn<MockReconnectingWebsocketFactory>(() => {
       const socket: MockReconnectingWebsocketWrapper | undefined = sockets[websocketFactory.mock.calls.length - 1];
 
       if (!socket) {
@@ -343,11 +355,11 @@ describe('ReconnectingWebsocket', () => {
   });
 
   it('creates a fresh wrapper when reconnecting after disconnect left the existing socket closed', () => {
-    const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+    const onReconnect = vi.fn().mockReturnValue(getServerAddress());
     const firstSocket = createMockReconnectingWebsocketWrapper(WEBSOCKET_STATE.OPEN);
     const secondSocket = createMockReconnectingWebsocketWrapper(WEBSOCKET_STATE.CONNECTING);
     const sockets = [firstSocket, secondSocket];
-    const websocketFactory = jest.fn<MockReconnectingWebsocketWrapper, []>((): MockReconnectingWebsocketWrapper => {
+    const websocketFactory: Mock<MockReconnectingWebsocketFactory> = vi.fn<MockReconnectingWebsocketFactory>(() => {
       const socket: MockReconnectingWebsocketWrapper | undefined = sockets[websocketFactory.mock.calls.length - 1];
 
       if (!socket) {
@@ -382,8 +394,8 @@ describe('ReconnectingWebsocket', () => {
 
     function createSocketFactory(
       ...sockets: MockReconnectingWebsocketWrapper[]
-    ): jest.Mock<MockReconnectingWebsocketWrapper, []> {
-      const websocketFactory = jest.fn<MockReconnectingWebsocketWrapper, []>();
+    ): Mock<MockReconnectingWebsocketFactory> {
+      const websocketFactory = vi.fn<MockReconnectingWebsocketFactory>();
 
       sockets.forEach(socket => {
         websocketFactory.mockReturnValueOnce(socket);
@@ -397,7 +409,7 @@ describe('ReconnectingWebsocket', () => {
       const firstSocket = createMockReconnectingWebsocketWrapper(WEBSOCKET_STATE.CONNECTING);
       const secondSocket = createMockReconnectingWebsocketWrapper(WEBSOCKET_STATE.CONNECTING);
       const websocketFactory = createSocketFactory(firstSocket, secondSocket);
-      const RWS = createRWS(jest.fn().mockResolvedValue('ws://example.invalid'), {
+      const RWS = createRWS(vi.fn().mockResolvedValue('ws://example.invalid'), {
         ...defaultReconnectingWebsocketTestOptions,
         wallClock: deterministicWallClock,
         websocketFactory: Maybe.just(websocketFactory),
@@ -431,7 +443,7 @@ describe('ReconnectingWebsocket', () => {
         resolveReconnectUrl = resolve;
       });
       const RWS = createRWS(
-        jest.fn(() => {
+        vi.fn(() => {
           return reconnectUrlPromise;
         }),
         {
@@ -475,7 +487,7 @@ describe('ReconnectingWebsocket', () => {
         resolveReconnectUrl = resolve;
       });
       const RWS = createRWS(
-        jest.fn(() => {
+        vi.fn(() => {
           return reconnectUrlPromise;
         }),
         {
@@ -511,7 +523,7 @@ describe('ReconnectingWebsocket', () => {
       const firstSocket = createMockReconnectingWebsocketWrapper(WEBSOCKET_STATE.CONNECTING);
       const secondSocket = createMockReconnectingWebsocketWrapper(WEBSOCKET_STATE.CONNECTING);
       const websocketFactory = createSocketFactory(firstSocket, secondSocket);
-      const RWS = createRWS(jest.fn().mockResolvedValue('ws://example.invalid'), {
+      const RWS = createRWS(vi.fn().mockResolvedValue('ws://example.invalid'), {
         ...defaultReconnectingWebsocketTestOptions,
         wallClock: deterministicWallClock,
         websocketFactory: Maybe.just(websocketFactory),
@@ -541,7 +553,7 @@ describe('ReconnectingWebsocket', () => {
     });
 
     it('does not throw when internalOnReconnect runs before a socket is assigned', async () => {
-      const RWS = createRWS(jest.fn().mockResolvedValue('ws://example.invalid'));
+      const RWS = createRWS(vi.fn().mockResolvedValue('ws://example.invalid'));
 
       await expect(RWS['internalOnReconnect']()).resolves.toBe('ws://example.invalid');
     });
@@ -551,7 +563,7 @@ describe('ReconnectingWebsocket', () => {
       const firstSocket = createMockReconnectingWebsocketWrapper(WEBSOCKET_STATE.OPEN);
       const secondSocket = createMockReconnectingWebsocketWrapper(WEBSOCKET_STATE.CONNECTING);
       const websocketFactory = createSocketFactory(firstSocket, secondSocket);
-      const RWS = createRWS(jest.fn().mockResolvedValue('ws://example.invalid'), {
+      const RWS = createRWS(vi.fn().mockResolvedValue('ws://example.invalid'), {
         ...defaultReconnectingWebsocketTestOptions,
         wallClock: deterministicWallClock,
         websocketFactory: Maybe.just(websocketFactory),
@@ -582,7 +594,7 @@ describe('ReconnectingWebsocket', () => {
       firstSocket.reconnect.mockImplementation(() => {
         firstSocket.readyState = WEBSOCKET_STATE.CONNECTING;
       });
-      const RWS = createRWS(jest.fn().mockResolvedValue('ws://example.invalid'), {
+      const RWS = createRWS(vi.fn().mockResolvedValue('ws://example.invalid'), {
         ...defaultReconnectingWebsocketTestOptions,
         wallClock: deterministicWallClock,
         websocketFactory: Maybe.just(websocketFactory),
@@ -627,7 +639,7 @@ describe('ReconnectingWebsocket', () => {
       const firstSocket = createMockReconnectingWebsocketWrapper(WEBSOCKET_STATE.CONNECTING);
       const secondSocket = createMockReconnectingWebsocketWrapper(WEBSOCKET_STATE.CONNECTING);
       const websocketFactory = createSocketFactory(firstSocket, secondSocket);
-      const RWS = createRWS(jest.fn().mockResolvedValue('ws://example.invalid'), {
+      const RWS = createRWS(vi.fn().mockResolvedValue('ws://example.invalid'), {
         ...defaultReconnectingWebsocketTestOptions,
         wallClock: wallClockWithOptionalClear,
         websocketFactory: Maybe.just(websocketFactory),
@@ -657,7 +669,7 @@ describe('ReconnectingWebsocket', () => {
       const firstSocket = createMockReconnectingWebsocketWrapper(WEBSOCKET_STATE.CONNECTING);
       const secondSocket = createMockReconnectingWebsocketWrapper(WEBSOCKET_STATE.CONNECTING);
       const websocketFactory = createSocketFactory(firstSocket, secondSocket);
-      const RWS = createRWS(jest.fn().mockResolvedValue('ws://example.invalid'), {
+      const RWS = createRWS(vi.fn().mockResolvedValue('ws://example.invalid'), {
         ...defaultReconnectingWebsocketTestOptions,
         wallClock: deterministicWallClock,
         websocketFactory: Maybe.just(websocketFactory),
@@ -681,7 +693,7 @@ describe('ReconnectingWebsocket', () => {
       const deterministicWallClock = createDeterministicTimeoutWallClock(0);
       const socket = createMockReconnectingWebsocketWrapper(WEBSOCKET_STATE.CONNECTING);
       const websocketFactory = createSocketFactory(socket);
-      const RWS = createRWS(jest.fn().mockResolvedValue('ws://example.invalid'), {
+      const RWS = createRWS(vi.fn().mockResolvedValue('ws://example.invalid'), {
         ...defaultReconnectingWebsocketTestOptions,
         wallClock: deterministicWallClock,
         websocketFactory: Maybe.just(websocketFactory),
@@ -703,12 +715,12 @@ describe('ReconnectingWebsocket', () => {
       const deterministicWallClock = createDeterministicTimeoutWallClock(0);
       const staleTimeoutWallClock: DeterministicTimeoutWallClock = {
         ...deterministicWallClock,
-        clearTimeout: jest.fn(),
+        clearTimeout: vi.fn(),
       };
       const firstSocket = createMockReconnectingWebsocketWrapper(WEBSOCKET_STATE.CONNECTING);
       const secondSocket = createMockReconnectingWebsocketWrapper(WEBSOCKET_STATE.CONNECTING);
       const websocketFactory = createSocketFactory(firstSocket, secondSocket);
-      const RWS = createRWS(jest.fn().mockResolvedValue('ws://example.invalid'), {
+      const RWS = createRWS(vi.fn().mockResolvedValue('ws://example.invalid'), {
         ...defaultReconnectingWebsocketTestOptions,
         wallClock: staleTimeoutWallClock,
         websocketFactory: Maybe.just(websocketFactory),
@@ -732,7 +744,7 @@ describe('ReconnectingWebsocket', () => {
       const firstSocket = createMockReconnectingWebsocketWrapper(WEBSOCKET_STATE.CONNECTING);
       const secondSocket = createMockReconnectingWebsocketWrapper(WEBSOCKET_STATE.CONNECTING);
       const websocketFactory = createSocketFactory(firstSocket, secondSocket);
-      const RWS = createRWS(jest.fn(), {
+      const RWS = createRWS(vi.fn(), {
         ...defaultReconnectingWebsocketTestOptions,
         wallClock: deterministicWallClock,
         websocketFactory: Maybe.just(websocketFactory),
@@ -751,7 +763,7 @@ describe('ReconnectingWebsocket', () => {
       const firstSocket = createMockReconnectingWebsocketWrapper(WEBSOCKET_STATE.CONNECTING);
       const secondSocket = createMockReconnectingWebsocketWrapper(WEBSOCKET_STATE.CONNECTING);
       const websocketFactory = createSocketFactory(firstSocket, secondSocket);
-      const RWS = createRWS(jest.fn().mockResolvedValue('ws://example.invalid'), {
+      const RWS = createRWS(vi.fn().mockResolvedValue('ws://example.invalid'), {
         ...defaultReconnectingWebsocketTestOptions,
         wallClock: deterministicWallClock,
         websocketFactory: Maybe.just(websocketFactory),
@@ -776,9 +788,10 @@ describe('ReconnectingWebsocket', () => {
    * Note that on a real interruption of the connection the ReconnectingWebsocket will not call "onClose" and "onOpen" again
    * but it will call "onReconnect" again. So this test checks at least the second call of "onReconnect".
    */
-  it('reconnects', done => {
+  it('reconnects', async () => {
+    const {promise: testCompletion, resolve: completeTest} = Promise.withResolvers<void>();
     let reconnectCalls = 0;
-    const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+    const onReconnect = vi.fn().mockReturnValue(getServerAddress());
     const RWS = createRWS(onReconnect);
 
     RWS.connect();
@@ -796,14 +809,16 @@ describe('ReconnectingWebsocket', () => {
     RWS.setOnClose(event => {
       expect(event.wasClean).toBe(true);
       if (reconnectCalls > 1) {
-        done();
+        completeTest();
       }
     });
+
+    await testCompletion;
   }, 2000);
 
   describe('checkHealth', () => {
     it('returns false when socket does not exist', async () => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect);
 
       const result = await RWS.checkHealth();
@@ -813,15 +828,15 @@ describe('ReconnectingWebsocket', () => {
     });
 
     it('returns false when socket is in CLOSED state', async () => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect);
 
       // Inject a mock socket in CLOSED state (distinct from CONNECTING/CLOSING which return true)
       RWS['socket'] = {
         readyState: WEBSOCKET_STATE.CLOSED,
-        close: jest.fn(),
-        send: jest.fn(),
-        reconnect: jest.fn(),
+        close: vi.fn(),
+        send: vi.fn(),
+        reconnect: vi.fn(),
         onmessage: undefined,
         onerror: undefined,
         onopen: undefined,
@@ -834,16 +849,16 @@ describe('ReconnectingWebsocket', () => {
     });
 
     it('returns true and skips ping when socket is CONNECTING (transitioning guard)', async () => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect);
-      const sendSpy = jest.spyOn(RWS, 'send');
+      const sendSpy = vi.spyOn(RWS, 'send');
 
       // Inject a mock socket in CONNECTING state
       RWS['socket'] = {
         readyState: WEBSOCKET_STATE.CONNECTING,
-        close: jest.fn(),
-        send: jest.fn(),
-        reconnect: jest.fn(),
+        close: vi.fn(),
+        send: vi.fn(),
+        reconnect: vi.fn(),
         onmessage: undefined,
         onerror: undefined,
         onopen: undefined,
@@ -857,16 +872,16 @@ describe('ReconnectingWebsocket', () => {
     });
 
     it('returns true and skips ping when socket is CLOSING (transitioning guard)', async () => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect);
-      const sendSpy = jest.spyOn(RWS, 'send');
+      const sendSpy = vi.spyOn(RWS, 'send');
 
       // Inject a mock socket in CLOSING state
       RWS['socket'] = {
         readyState: WEBSOCKET_STATE.CLOSING,
-        close: jest.fn(),
-        send: jest.fn(),
-        reconnect: jest.fn(),
+        close: vi.fn(),
+        send: vi.fn(),
+        reconnect: vi.fn(),
         onmessage: undefined,
         onerror: undefined,
         onopen: undefined,
@@ -879,14 +894,15 @@ describe('ReconnectingWebsocket', () => {
       expect(sendSpy).not.toHaveBeenCalled();
     });
 
-    it('returns true when pong is received before timeout', done => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+    it('returns true when pong is received before timeout', async () => {
+      const {promise: testCompletion, resolve: completeTest} = Promise.withResolvers<void>();
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect);
 
       RWS.setOnOpen(async () => {
         // Mock the socket to respond with pong
         const originalSend = RWS.send.bind(RWS);
-        RWS.send = jest.fn((message: string | Uint8Array) => {
+        RWS.send = vi.fn((message: string | Uint8Array) => {
           originalSend(message);
           if (message === PingMessage.PING) {
             // Simulate pong response
@@ -902,19 +918,22 @@ describe('ReconnectingWebsocket', () => {
         expect(RWS.send).toHaveBeenCalledWith(PingMessage.PING);
 
         RWS.disconnect();
-        done();
+        completeTest();
       });
 
       RWS.connect();
+
+      await testCompletion;
     }, 5000);
 
-    it('returns false when pong is not received before timeout', done => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+    it('returns false when pong is not received before timeout', async () => {
+      const {promise: testCompletion, resolve: completeTest} = Promise.withResolvers<void>();
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect);
 
       RWS.setOnOpen(async () => {
         // Mock the socket to never respond with pong
-        RWS.send = jest.fn();
+        RWS.send = vi.fn();
 
         const result = await RWS.checkHealth(100);
 
@@ -922,14 +941,17 @@ describe('ReconnectingWebsocket', () => {
         expect(RWS.send).toHaveBeenCalledWith(PingMessage.PING);
 
         RWS.disconnect();
-        done();
+        completeTest();
       });
 
       RWS.connect();
+
+      await testCompletion;
     }, 5000);
 
-    it('uses default timeout of 10 seconds when not specified', done => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+    it('uses default timeout of 10 seconds when not specified', async () => {
+      const {promise: testCompletion, resolve: completeTest} = Promise.withResolvers<void>();
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const deterministicWallClock = createDeterministicTimeoutWallClock(currentTimestampInMilliseconds);
       const RWS = createRWS(onReconnect, {
         ...defaultReconnectingWebsocketTestOptions,
@@ -937,7 +959,7 @@ describe('ReconnectingWebsocket', () => {
       });
 
       RWS.setOnOpen(async () => {
-        RWS.send = jest.fn();
+        RWS.send = vi.fn();
 
         const resultPromise = RWS.checkHealth();
 
@@ -957,19 +979,22 @@ describe('ReconnectingWebsocket', () => {
         expect(result).toBe(false);
 
         RWS.disconnect();
-        done();
+        completeTest();
       });
 
       RWS.connect();
+
+      await testCompletion;
     }, 15000);
 
-    it('handles multiple concurrent health checks', done => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+    it('handles multiple concurrent health checks', async () => {
+      const {promise: testCompletion, resolve: completeTest} = Promise.withResolvers<void>();
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect);
 
       RWS.setOnOpen(async () => {
         const originalSend = RWS.send.bind(RWS);
-        RWS.send = jest.fn((message: string | Uint8Array) => {
+        RWS.send = vi.fn((message: string | Uint8Array) => {
           originalSend(message);
           if (message === PingMessage.PING) {
             // Simulate pong response after 200ms
@@ -991,15 +1016,18 @@ describe('ReconnectingWebsocket', () => {
         expect(result3).toBe(true);
 
         RWS.disconnect();
-        done();
+        completeTest();
       });
 
       RWS.connect();
+
+      await testCompletion;
     }, 5000);
 
-    it('clears timeout when pong is received', done => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
-      const clearHealthCheckTimeout = jest.fn(globalThis.clearTimeout.bind(globalThis));
+    it('clears timeout when pong is received', async () => {
+      const {promise: testCompletion, resolve: completeTest} = Promise.withResolvers<void>();
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
+      const clearHealthCheckTimeout = vi.fn(globalThis.clearTimeout.bind(globalThis));
       const RWS = createRWS(onReconnect, {
         ...defaultReconnectingWebsocketTestOptions,
         wallClock: {
@@ -1011,7 +1039,7 @@ describe('ReconnectingWebsocket', () => {
       RWS.setOnOpen(async () => {
         const originalSend = RWS.send.bind(RWS);
 
-        RWS.send = jest.fn((message: string | Uint8Array) => {
+        RWS.send = vi.fn((message: string | Uint8Array) => {
           originalSend(message);
           if (message === PingMessage.PING) {
             setTimeout(() => {
@@ -1026,18 +1054,21 @@ describe('ReconnectingWebsocket', () => {
         expect(clearHealthCheckTimeout).toHaveBeenCalled();
 
         RWS.disconnect();
-        done();
+        completeTest();
       });
 
       RWS.connect();
+
+      await testCompletion;
     }, 5000);
 
-    it('removes health check callback from pendingHealthChecks on timeout', done => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+    it('removes health check callback from pendingHealthChecks on timeout', async () => {
+      const {promise: testCompletion, resolve: completeTest} = Promise.withResolvers<void>();
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect);
 
       RWS.setOnOpen(async () => {
-        RWS.send = jest.fn();
+        RWS.send = vi.fn();
 
         // Start a health check that will timeout
         await RWS.checkHealth(100);
@@ -1046,19 +1077,22 @@ describe('ReconnectingWebsocket', () => {
         expect(RWS['pendingHealthChecks'].size).toBe(0);
 
         RWS.disconnect();
-        done();
+        completeTest();
       });
 
       RWS.connect();
+
+      await testCompletion;
     }, 5000);
 
-    it('resolves all pending health checks as false when socket closes', done => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+    it('resolves all pending health checks as false when socket closes', async () => {
+      const {promise: testCompletion, resolve: completeTest} = Promise.withResolvers<void>();
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect);
 
       RWS.setOnOpen(async () => {
         // Mock send to prevent actual ping
-        RWS.send = jest.fn();
+        RWS.send = vi.fn();
 
         // Start a health check with long timeout
         const healthCheckPromise = RWS.checkHealth(10000);
@@ -1073,18 +1107,21 @@ describe('ReconnectingWebsocket', () => {
         // Should resolve as false when socket closes
         expect(result).toBe(false);
 
-        done();
+        completeTest();
       });
 
       RWS.connect();
+
+      await testCompletion;
     }, 5000);
 
-    it('considers connection healthy when messages are actively being processed', done => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+    it('considers connection healthy when messages are actively being processed', async () => {
+      const {promise: testCompletion, resolve: completeTest} = Promise.withResolvers<void>();
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect);
 
       RWS.setOnOpen(async () => {
-        const sendSpy = jest.spyOn(RWS, 'send');
+        const sendSpy = vi.spyOn(RWS, 'send');
 
         // Simulate recent message activity (within 5 seconds)
         RWS['lastMessageTimestamp'] = currentTimestampInMilliseconds - 1_000;
@@ -1097,18 +1134,21 @@ describe('ReconnectingWebsocket', () => {
 
         sendSpy.mockRestore();
         RWS.disconnect();
-        done();
+        completeTest();
       });
 
       RWS.connect();
+
+      await testCompletion;
     });
 
-    it('sends ping when connection is idle (no messages for 5+ seconds)', done => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+    it('sends ping when connection is idle (no messages for 5+ seconds)', async () => {
+      const {promise: testCompletion, resolve: completeTest} = Promise.withResolvers<void>();
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect);
 
       RWS.setOnOpen(async () => {
-        const sendSpy = jest.spyOn(RWS, 'send');
+        const sendSpy = vi.spyOn(RWS, 'send');
 
         // Simulate idle connection (no messages for 6 seconds)
         RWS['lastMessageTimestamp'] = currentTimestampInMilliseconds - 6_000;
@@ -1128,14 +1168,17 @@ describe('ReconnectingWebsocket', () => {
 
         sendSpy.mockRestore();
         RWS.disconnect();
-        done();
+        completeTest();
       });
 
       RWS.connect();
+
+      await testCompletion;
     });
 
-    it('updates lastMessageTimestamp when non-PONG messages are received', done => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+    it('updates lastMessageTimestamp when non-PONG messages are received', async () => {
+      const {promise: testCompletion, resolve: completeTest} = Promise.withResolvers<void>();
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect);
       const testMessage = JSON.stringify({test: 'data'});
 
@@ -1151,14 +1194,17 @@ describe('ReconnectingWebsocket', () => {
         expect(updatedTimestamp).toBe(currentTimestampInMilliseconds);
 
         RWS.disconnect();
-        done();
+        completeTest();
       });
 
       RWS.connect();
+
+      await testCompletion;
     });
 
-    it('does not update lastMessageTimestamp for PONG messages', done => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+    it('does not update lastMessageTimestamp for PONG messages', async () => {
+      const {promise: testCompletion, resolve: completeTest} = Promise.withResolvers<void>();
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect);
 
       RWS.setOnOpen(() => {
@@ -1171,18 +1217,21 @@ describe('ReconnectingWebsocket', () => {
         expect(RWS['lastMessageTimestamp']).toBe(12345);
 
         RWS.disconnect();
-        done();
+        completeTest();
       });
 
       RWS.connect();
+
+      await testCompletion;
     });
 
-    it('prevents false negatives during high message volume', done => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+    it('prevents false negatives during high message volume', async () => {
+      const {promise: testCompletion, resolve: completeTest} = Promise.withResolvers<void>();
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect);
 
       RWS.setOnOpen(async () => {
-        const sendSpy = jest.spyOn(RWS, 'send');
+        const sendSpy = vi.spyOn(RWS, 'send');
 
         // Simulate high message activity - messages received very recently
         RWS['lastMessageTimestamp'] = currentTimestampInMilliseconds - 500;
@@ -1195,18 +1244,21 @@ describe('ReconnectingWebsocket', () => {
 
         sendSpy.mockRestore();
         RWS.disconnect();
-        done();
+        completeTest();
       });
 
       RWS.connect();
+
+      await testCompletion;
     });
 
-    it('returns false for idle connection when pong not received', done => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+    it('returns false for idle connection when pong not received', async () => {
+      const {promise: testCompletion, resolve: completeTest} = Promise.withResolvers<void>();
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect);
 
       RWS.setOnOpen(async () => {
-        const sendSpy = jest.spyOn(RWS, 'send');
+        const sendSpy = vi.spyOn(RWS, 'send');
 
         // Simulate idle connection
         RWS['lastMessageTimestamp'] = currentTimestampInMilliseconds - 10_000;
@@ -1219,14 +1271,16 @@ describe('ReconnectingWebsocket', () => {
 
         sendSpy.mockRestore();
         RWS.disconnect();
-        done();
+        completeTest();
       });
 
       RWS.connect();
+
+      await testCompletion;
     });
 
     it('handles mixed scenarios - recent activity then idle', async () => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect);
 
       RWS.connect();
@@ -1234,7 +1288,7 @@ describe('ReconnectingWebsocket', () => {
       return new Promise<void>((resolve, reject) => {
         RWS.setOnOpen(async () => {
           try {
-            const sendSpy = jest.spyOn(RWS, 'send');
+            const sendSpy = vi.spyOn(RWS, 'send');
 
             // Test 1: Recent activity - should be healthy without ping
             RWS['lastMessageTimestamp'] = currentTimestampInMilliseconds - 1_000;
@@ -1269,7 +1323,7 @@ describe('ReconnectingWebsocket', () => {
 
   describe('constructor', () => {
     it('accepts custom pingInterval option', () => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const customInterval = 10000;
       const RWS = createRWS(onReconnect, {
         platform: nodePlatform.websocket,
@@ -1284,7 +1338,7 @@ describe('ReconnectingWebsocket', () => {
     });
 
     it('uses default pingInterval when not provided', () => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect);
 
       expect(RWS['PING_INTERVAL']).toBe(20000);
@@ -1294,30 +1348,34 @@ describe('ReconnectingWebsocket', () => {
 
   describe('getState', () => {
     it('returns CLOSED when socket does not exist', () => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect);
 
       expect(RWS.getState()).toBe(WEBSOCKET_STATE.CLOSED);
       RWS.disconnect();
     });
 
-    it('returns socket readyState when socket exists', done => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+    it('returns socket readyState when socket exists', async () => {
+      const {promise: testCompletion, resolve: completeTest} = Promise.withResolvers<void>();
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect);
 
       RWS.setOnOpen(() => {
         expect(RWS.getState()).toBe(WEBSOCKET_STATE.OPEN);
         RWS.disconnect();
-        done();
+        completeTest();
       });
 
       RWS.connect();
+
+      await testCompletion;
     });
   });
 
   describe('message handling', () => {
-    it('calls onMessage callback with non-PONG messages', done => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+    it('calls onMessage callback with non-PONG messages', async () => {
+      const {promise: testCompletion, resolve: completeTest} = Promise.withResolvers<void>();
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect);
       const testMessage = JSON.stringify({test: 'data'});
 
@@ -1329,16 +1387,19 @@ describe('ReconnectingWebsocket', () => {
         const parsed = JSON.parse(data);
         expect(parsed.fromServer).toBe(`Echo: ${testMessage}`);
         RWS.disconnect();
-        done();
+        completeTest();
       });
 
       RWS.connect();
+
+      await testCompletion;
     });
 
-    it('does not call onMessage for PONG messages', done => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+    it('does not call onMessage for PONG messages', async () => {
+      const {promise: testCompletion, resolve: completeTest} = Promise.withResolvers<void>();
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect);
-      const onMessageSpy = jest.fn();
+      const onMessageSpy = vi.fn();
 
       RWS.setOnOpen(() => {
         RWS['internalOnMessage']({data: Buffer.from(PingMessage.PONG)} as MessageEvent);
@@ -1346,25 +1407,28 @@ describe('ReconnectingWebsocket', () => {
         setTimeout(() => {
           expect(onMessageSpy).not.toHaveBeenCalled();
           RWS.disconnect();
-          done();
+          completeTest();
         }, 100);
       });
 
       RWS.setOnMessage(onMessageSpy);
       RWS.connect();
+
+      await testCompletion;
     });
   });
 
   describe('error handling', () => {
-    it('calls onError callback when error occurs', done => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+    it('calls onError callback when error occurs', async () => {
+      const {promise: testCompletion, resolve: completeTest} = Promise.withResolvers<void>();
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect);
       const testError = new Event('error') as ErrorEvent;
 
       RWS.setOnError(error => {
         expect(error).toBe(testError);
         RWS.disconnect();
-        done();
+        completeTest();
       });
 
       RWS.setOnOpen(() => {
@@ -1372,12 +1436,15 @@ describe('ReconnectingWebsocket', () => {
       });
 
       RWS.connect();
+
+      await testCompletion;
     });
   });
 
   describe('disablePinging', () => {
-    it('stops active pinging', done => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+    it('stops active pinging', async () => {
+      const {promise: testCompletion, resolve: completeTest} = Promise.withResolvers<void>();
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect);
 
       RWS.setOnOpen(() => {
@@ -1388,14 +1455,17 @@ describe('ReconnectingWebsocket', () => {
 
         expect(RWS['isPingingEnabled']).toBe(false);
         RWS.disconnect();
-        done();
+        completeTest();
       });
 
       RWS.connect();
+
+      await testCompletion;
     });
 
-    it('prevents pinging on reconnect', done => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+    it('prevents pinging on reconnect', async () => {
+      const {promise: testCompletion, resolve: completeTest} = Promise.withResolvers<void>();
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect);
 
       RWS.disablePinging();
@@ -1403,17 +1473,19 @@ describe('ReconnectingWebsocket', () => {
       RWS.setOnOpen(() => {
         expect(RWS['pingerId']).toBeUndefined();
         RWS.disconnect();
-        done();
+        completeTest();
       });
 
       RWS.connect();
+
+      await testCompletion;
     });
   });
 
   describe('disconnect', () => {
     it('does not restart pinging when a queued reconnect callback runs after disconnect', async () => {
-      const scheduleInterval = jest.fn(testWallClock.setInterval);
-      const websocket = createRWS(jest.fn().mockResolvedValue('ws://example.invalid'), {
+      const scheduleInterval = vi.fn(testWallClock.setInterval);
+      const websocket = createRWS(vi.fn().mockResolvedValue('ws://example.invalid'), {
         ...defaultReconnectingWebsocketTestOptions,
         wallClock: {...testWallClock, setInterval: scheduleInterval},
         websocketFactory: Maybe.just(() => {
@@ -1430,7 +1502,7 @@ describe('ReconnectingWebsocket', () => {
 
     it('does not schedule a watchdog when a reconnect URL resolves after disconnect', async () => {
       const deterministicWallClock = createDeterministicTimeoutWallClock(0);
-      const scheduleTimeout = jest.fn(deterministicWallClock.setTimeout);
+      const scheduleTimeout = vi.fn(deterministicWallClock.setTimeout);
       const {promise: reconnectUrl, resolve: resolveReconnectUrl} = Promise.withResolvers<string>();
       const socket = createMockReconnectingWebsocketWrapper(WEBSOCKET_STATE.CONNECTING);
       // A closing transport may still report CONNECTING while its URL is being resolved.
@@ -1457,8 +1529,9 @@ describe('ReconnectingWebsocket', () => {
       expect(scheduleTimeout).not.toHaveBeenCalled();
     });
 
-    it('disconnects with custom reason', done => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+    it('disconnects with custom reason', async () => {
+      const {promise: testCompletion, resolve: completeTest} = Promise.withResolvers<void>();
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect);
       const customReason = 'Test disconnect';
 
@@ -1468,16 +1541,18 @@ describe('ReconnectingWebsocket', () => {
 
       RWS.setOnClose(event => {
         expect(event.reason).toBe(customReason);
-        done();
+        completeTest();
       });
 
       RWS.connect();
+
+      await testCompletion;
     });
 
     it('cleans up resources even when socket does not exist', () => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect);
-      const cleanupSpy = jest.spyOn(RWS as any, 'cleanup');
+      const cleanupSpy = vi.spyOn(RWS as any, 'cleanup');
 
       RWS.disconnect();
 
@@ -1486,25 +1561,28 @@ describe('ReconnectingWebsocket', () => {
   });
 
   describe('send', () => {
-    it('sends message when socket exists', done => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+    it('sends message when socket exists', async () => {
+      const {promise: testCompletion, resolve: completeTest} = Promise.withResolvers<void>();
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect);
       const testMessage = 'test';
 
       RWS.setOnOpen(() => {
-        const sendSpy = jest.spyOn(getSocketForTest(RWS), 'send');
+        const sendSpy = vi.spyOn(getSocketForTest(RWS), 'send');
         RWS.send(testMessage);
 
         expect(sendSpy).toHaveBeenCalledWith(testMessage);
         RWS.disconnect();
-        done();
+        completeTest();
       });
 
       RWS.connect();
+
+      await testCompletion;
     });
 
     it('does not throw when socket does not exist', () => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect);
 
       expect(() => {
@@ -1515,8 +1593,9 @@ describe('ReconnectingWebsocket', () => {
   });
 
   describe('ping mechanism', () => {
-    it('sends ping automatically at intervals', done => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+    it('sends ping automatically at intervals', async () => {
+      const {promise: testCompletion, resolve: completeTest} = Promise.withResolvers<void>();
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect, {
         platform: nodePlatform.websocket,
         backFromSleepHandler: Maybe.nothing(),
@@ -1526,20 +1605,23 @@ describe('ReconnectingWebsocket', () => {
       });
 
       RWS.setOnOpen(() => {
-        const sendSpy = jest.spyOn(RWS, 'send');
+        const sendSpy = vi.spyOn(RWS, 'send');
 
         setTimeout(() => {
           expect(sendSpy).toHaveBeenCalledWith(PingMessage.PING);
           RWS.disconnect();
-          done();
+          completeTest();
         }, 300);
       });
 
       RWS.connect();
+
+      await testCompletion;
     }, 2000);
 
-    it('triggers reconnect after unanswered ping timeout', done => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+    it('triggers reconnect after unanswered ping timeout', async () => {
+      const {promise: testCompletion, resolve: completeTest} = Promise.withResolvers<void>();
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect, {
         platform: nodePlatform.websocket,
         backFromSleepHandler: Maybe.nothing(),
@@ -1549,7 +1631,7 @@ describe('ReconnectingWebsocket', () => {
       });
 
       RWS.setOnOpen(() => {
-        const reconnectSpy = jest.spyOn(getSocketForTest(RWS), 'reconnect');
+        const reconnectSpy = vi.spyOn(getSocketForTest(RWS), 'reconnect');
         RWS['hasUnansweredPing'] = true;
         setTimeout(() => {
           RWS['sendPing']();
@@ -1559,14 +1641,17 @@ describe('ReconnectingWebsocket', () => {
       });
 
       RWS.setOnClose(() => {
-        done();
+        completeTest();
       });
 
       RWS.connect();
+
+      await testCompletion;
     }, 2000);
 
-    it('resets hasUnansweredPing flag when pong received', done => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+    it('resets hasUnansweredPing flag when pong received', async () => {
+      const {promise: testCompletion, resolve: completeTest} = Promise.withResolvers<void>();
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect);
 
       RWS.setOnOpen(() => {
@@ -1576,25 +1661,30 @@ describe('ReconnectingWebsocket', () => {
 
         expect(RWS['hasUnansweredPing']).toBe(false);
         RWS.disconnect();
-        done();
+        completeTest();
       });
 
       RWS.connect();
+
+      await testCompletion;
     });
   });
 
   describe('internalOnOpen', () => {
-    it('sets binaryType to arraybuffer', done => {
-      const onReconnect = jest.fn().mockReturnValue(getServerAddress());
+    it('sets binaryType to arraybuffer', async () => {
+      const {promise: testCompletion, resolve: completeTest} = Promise.withResolvers<void>();
+      const onReconnect = vi.fn().mockReturnValue(getServerAddress());
       const RWS = createRWS(onReconnect);
 
       RWS.setOnOpen(() => {
         expect(getSocketForTest(RWS).binaryType).toBe('arraybuffer');
         RWS.disconnect();
-        done();
+        completeTest();
       });
 
       RWS.connect();
+
+      await testCompletion;
     });
   });
 });

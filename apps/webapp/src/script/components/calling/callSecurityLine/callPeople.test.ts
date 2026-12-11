@@ -22,7 +22,8 @@ import {translateForTest} from '../../../util/test/translateForTest';
 import {diffCallPeople, getCallPeople} from './callPeople';
 
 import {Participant} from '../../../repositories/calling/participant';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
+import {describe, expect, it} from 'vitest';
 
 const createUser = (id: string, name: string, isMe = false): User => {
   const user = new User(id, 'wire.test', translateForTest);

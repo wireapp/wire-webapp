@@ -27,11 +27,13 @@ import {CONVERSATION_EVENT} from '../../../apiClient/event/conversationEvent';
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {SuperType} from '../../../message/superType';
 import {SystemMessageType} from '../../../message/systemMessageType';
-import {type Translate, Declension, getUserName} from '../../../util/localizerUtil';
+import {Declension} from '../../../util/localizerUtil/localizerUtil.types';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
+import {getUserName} from '../../../util/localizerUtil/userName';
 import {matchQualifiedIds} from '../../../util/qualifiedId';
 import {capitalizeFirstChar} from '../../../util/stringUtil';
 import {ClientEvent} from '../../event/client';
-import {User} from '../user';
+import {User} from '../user/user';
 
 export const groupCreationHeaderSenderNameMarkerStart = '__wire_group_creation_sender_name_start__';
 export const groupCreationHeaderSenderNameMarkerEnd = '__wire_group_creation_sender_name_end__';

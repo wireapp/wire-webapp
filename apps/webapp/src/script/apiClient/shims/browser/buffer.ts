@@ -17,8 +17,6 @@
  *
  */
 
-import SparkMD5 from 'spark-md5';
-
 // Note: In favour of 'TextDecoder' which is not supported in MS Edge
 export const bufferToString = (buffer: ArrayBuffer): string => {
   let binaryString = '';
@@ -35,10 +33,6 @@ export const bufferToString = (buffer: ArrayBuffer): string => {
   }
 
   return binaryString;
-};
-
-export const base64MD5FromBuffer = (buffer: ArrayBuffer): string => {
-  return window.btoa(SparkMD5.ArrayBuffer.hash(buffer, true));
 };
 
 export function concatToBuffer(...items: readonly (string | Uint8Array)[]): Blob {

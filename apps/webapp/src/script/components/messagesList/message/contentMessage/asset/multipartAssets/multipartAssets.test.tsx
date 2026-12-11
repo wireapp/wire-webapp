@@ -17,6 +17,10 @@
  *
  */
 
+import {beforeEach, describe, expect, it, type Mocked, vi} from 'vitest';
+
+import '../../../../../../../../test/runnerFixtures/multipartAssets.mocks';
+
 import {render, screen, waitFor, act} from '@testing-library/react';
 import {RestNode} from 'cells-sdk-ts';
 
@@ -25,25 +29,14 @@ import {StyledApp} from '../../../../../../uiKit/layout/styledApp/styledApp';
 import {THEME_ID} from '../../../../../../uiKit/identity/theme/theme';
 
 import {CellsRepository} from '../../../../../../repositories/cells/cellsRepository';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../../../page/testSupport/rootContextTestSupport';
 
 import {MultipartAssets} from './multipartAssets';
 import {translateForTest} from '../../../../../../util/test/translateForTest';
-
-jest.mock('../../../../../../hooks/useInView/useInView', () => {
-  return {
-    useInView: (): {elementRef: {current: null}; hasBeenInView: boolean} => {
-      return {
-        elementRef: {current: null},
-        hasBeenInView: true,
-      };
-    },
-  };
-});
 
 const mockNode: RestNode = {
   Path: '/path/to/test.pdf',
@@ -62,23 +55,23 @@ const mockRecycledNode: RestNode = {
 
 type RenderMultipartAssetsProperties = {
   assets: ICellAsset[];
-  cellsRepository: jest.Mocked<CellsRepository>;
+  cellsRepository: Mocked<CellsRepository>;
   conversationId?: string;
   senderName?: string;
   timestamp?: number;
 };
 
 describe('MultipartAssets', () => {
-  let mockCellsRepository: jest.Mocked<CellsRepository>;
+  let mockCellsRepository: Mocked<CellsRepository>;
   const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
   const rootContextValue = createRootContextValueForTest({fireAndForgetInvoker, translate: translateForTest});
   const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockCellsRepository = {
-      getNode: jest.fn(),
-    } as unknown as jest.Mocked<CellsRepository>;
+      getNode: vi.fn(),
+    } as unknown as Mocked<CellsRepository>;
   });
 
   function createMockAsset(uuid: string, contentType: string, initialName: string): ICellAsset {

@@ -24,12 +24,6 @@ import type {PerformanceSample} from './samples';
 import type {Metrics} from '../backgroundEffectsWorkerTypes';
 
 /**
- * Performance sample type alias for metrics collection.
- * Represents timing measurements for a single frame.
- */
-export type MetricsSample = PerformanceSample;
-
-/**
  * Rolling window for performance metrics collection.
  *
  * Uses a ring buffer to maintain a fixed-size window of recent performance samples.
@@ -37,7 +31,7 @@ export type MetricsSample = PerformanceSample;
  */
 export interface MetricsWindow {
   /** Ring buffer of performance samples (null slots indicate unused positions). */
-  samples: (MetricsSample | null)[];
+  samples: (PerformanceSample | null)[];
   /** Maximum number of samples in the window. */
   maxSamples: number;
   /** Next write index into the ring buffer (wraps around). */
@@ -61,7 +55,7 @@ export interface MetricsWindow {
 export const createMetricsWindow = (maxSamples: number): MetricsWindow => {
   const safeMaxSamples = Math.max(1, maxSamples);
   return {
-    samples: new Array<MetricsSample | null>(safeMaxSamples).fill(null),
+    samples: new Array<PerformanceSample | null>(safeMaxSamples).fill(null),
     maxSamples: safeMaxSamples,
     index: 0,
     count: 0,
@@ -95,7 +89,7 @@ export const resetMetricsWindow = (window: MetricsWindow): void => {
  * @param window - The metrics window to add the sample to.
  * @param sample - The performance sample to add (timing measurements for one frame).
  */
-export const pushMetricsSample = (window: MetricsWindow, sample: MetricsSample): void => {
+export const pushMetricsSample = (window: MetricsWindow, sample: PerformanceSample): void => {
   const outgoing = window.samples[window.index];
   if (!isNullOrUndefined(outgoing)) {
     window.totals.totalMs -= outgoing.totalMs;

@@ -17,15 +17,15 @@
  *
  */
 
-/** @jest-environment node */
-
 import 'core-js/stable/structured-clone';
 import 'fake-indexeddb/auto';
+
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 
 import {Dexie} from 'dexie';
 import {v4 as uuidv4} from 'uuid';
 
-import {StorageService} from '../storage';
+import {StorageService} from '../storage/storageService';
 import {StorageSchemata} from '../storage/storageSchemata';
 
 import {EventService} from './eventService';

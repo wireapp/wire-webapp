@@ -19,6 +19,7 @@
 import {QUALITY} from '@wireapp/avs';
 
 import {NetworkQualityInfoSchema, UNKNOWN_NETWORK_QUALITY} from './calling.schema';
+import {describe, expect, it} from 'vitest';
 
 describe('NetworkQualityInfoSchema', () => {
   it('accepts unknown network quality', () => {

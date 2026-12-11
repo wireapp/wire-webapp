@@ -25,18 +25,19 @@ import en from '../../../../i18n/en-US.json';
 import si from '../../../../i18n/si-LK.json';
 import {ClientEntity} from '../../../repositories/client/clientEntity';
 import {useLegalHoldModalState} from './legalHoldModal.state';
-import {ClientRepository} from '../../../repositories/client';
+import {ClientRepository} from '../../../repositories/client/clientRepository';
 import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
 import {MessageRepository} from '../../../repositories/conversation/messageRepository';
 import {CryptographyRepository} from '../../../repositories/cryptography/cryptographyRepository';
 import {Conversation} from '../../../repositories/entity/conversation';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {SearchRepository} from '../../../repositories/search/searchRepository';
 import {TeamRepository} from '../../../repositories/team/teamRepository';
 import {UserRepository} from '../../../repositories/user/userRepository';
 import {translateForTest} from '../../../util/test/translateForTest';
-import {setStrings, translate} from '../../../util/localizerUtil';
+import {setStrings, translate} from '../../../util/localizerUtil/translate';
 import {splitFingerprint} from '../../../util/stringUtil';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -46,13 +47,22 @@ import {LegalHoldModal, LegalHoldModalProps, LegalHoldModalType} from './legalHo
 
 import {TestFactory} from '../../../../../test/helper/testFactory';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
+import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 
 const userRepository = {} as UserRepository;
 const testFactory = new TestFactory();
 const rootProviderWrapper = createRootProviderWrapperForTest(
-  createRootContextValueForTest({translate: translateForTest}),
+  createRootContextValueForTest({
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+    translate: translateForTest,
+  }),
 );
-const translationRootProviderWrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate}));
+const translationRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+    translate,
+  }),
+);
 
 type TranslationTestFunction = () => void | Promise<void>;
 type IsolatedTranslationTestFunction = () => Promise<void>;
@@ -118,7 +128,11 @@ const defaultProps = (): DefaultPropsResult => {
         return Promise.resolve();
       },
     } as MessageRepository,
-    searchRepository: new SearchRepository(userRepository),
+    searchRepository: new SearchRepository(userRepository, {
+      getTeamSupportedProtocols: () => {
+        return [];
+      },
+    }),
     teamRepository: {
       isSelfConnectedTo: function isSelfConnectedTo(): boolean {
         return false;

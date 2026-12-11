@@ -29,6 +29,7 @@ import {
 } from '../../repositories/calling/callLogsUploadSettings';
 
 import {CallLogsUploadSettings} from './callLogsUploadSettings';
+import {beforeEach, describe, expect, it} from 'vitest';
 
 describe('Call log upload settings', () => {
   beforeEach(() => {

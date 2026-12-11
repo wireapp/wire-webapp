@@ -1,4 +1,5 @@
 import {useFileUploadState, FileWithPreview} from './useFilesUploadState';
+import {beforeEach, describe, expect, it} from 'vitest';
 
 const file = (id: string): FileWithPreview => {
   return Object.assign(new File(['content'], `${id}.txt`, {type: 'text/plain'}), {

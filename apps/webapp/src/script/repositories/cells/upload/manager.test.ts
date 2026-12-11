@@ -24,6 +24,7 @@ import {Task} from 'true-myth';
 import type {CellsUploadGateway, CellsUploadGatewayError, UploadDraftRequest} from './gateway';
 import {createCellsUploadManager, type CellsUploadManager} from './manager';
 import type {DraftIdentity, UploadSource} from './identity';
+import {describe, expect, it} from 'vitest';
 
 const source: UploadSource = {blob: new Blob(['data']), name: 'file.txt', contentType: 'text/plain', size: 4};
 const path = 'wire-cells-web/conversation-1';

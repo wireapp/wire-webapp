@@ -24,6 +24,7 @@ import {MEETING_TITLE_MAX_LENGTH, meetingTitleErrorKeys} from '../shared/validat
 import {meetingPasswordConfirmationErrorKey} from '../shared/validation/meetingPasswordValidation';
 
 import {getScheduleMeetingFormErrors, hasScheduleMeetingFormErrors} from './scheduleMeetingValidation';
+import {describe, expect, it} from 'vitest';
 
 describe('scheduleMeetingValidation', () => {
   const fixedNow = new Date('2026-06-23T14:30:00.000Z');

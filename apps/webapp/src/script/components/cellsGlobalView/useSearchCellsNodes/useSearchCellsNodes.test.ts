@@ -17,6 +17,7 @@
  *
  */
 
+import {beforeEach, describe, expect, it, type Mocked, vi} from 'vitest';
 import {isUndefined} from '@sindresorhus/is';
 import {act, renderHook} from '@testing-library/react';
 import {RestNode, RestNodeCollection} from 'cells-sdk-ts';
@@ -24,8 +25,8 @@ import {RestNode, RestNodeCollection} from 'cells-sdk-ts';
 import {CellsRepository} from '../../../repositories/cells/cellsRepository';
 import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
 import {UserRepository} from '../../../repositories/user/userRepository';
-import {createExecutingFireAndForgetInvokerForTest} from '../../../page/testSupport/rootContextTestSupport';
-import type {Logger} from '../../../util/logger';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
+import type {Logger} from '../../../logger/logger';
 
 import {useSearchCellsNodes} from './useSearchCellsNodes';
 
@@ -42,30 +43,30 @@ const emptyFilters: GlobalDriveFiltersState = {
   isSharedViaLink: false,
 };
 
-type CellsRepositoryMock = jest.Mocked<Pick<CellsRepository, 'searchNodes'>>;
-type UserRepositoryMock = jest.Mocked<Pick<UserRepository, 'getUsersById'>>;
-type ConversationRepositoryMock = jest.Mocked<
+type CellsRepositoryMock = Mocked<Pick<CellsRepository, 'searchNodes'>>;
+type UserRepositoryMock = Mocked<Pick<UserRepository, 'getUsersById'>>;
+type ConversationRepositoryMock = Mocked<
   Pick<ConversationRepository, 'getAllCellEnabledGroupConversations' | 'getConversationById'>
 >;
-type LoggerMock = jest.Mocked<Pick<Logger, 'debug'>>;
+type LoggerMock = Mocked<Pick<Logger, 'debug'>>;
 
 function buildCellsRepositoryMock(searchResult: Partial<RestNodeCollection> = {}): CellsRepositoryMock {
-  return {searchNodes: jest.fn().mockResolvedValue({Nodes: [], ...searchResult})};
+  return {searchNodes: vi.fn().mockResolvedValue({Nodes: [], ...searchResult})};
 }
 
 function buildUserRepositoryMock(): UserRepositoryMock {
-  return {getUsersById: jest.fn().mockResolvedValue([])};
+  return {getUsersById: vi.fn().mockResolvedValue([])};
 }
 
 function buildConversationRepositoryMock(): ConversationRepositoryMock {
   return {
-    getAllCellEnabledGroupConversations: jest.fn().mockReturnValue([]),
-    getConversationById: jest.fn().mockResolvedValue({qualifiedId: {id: 'conversation-id', domain: 'example.com'}}),
+    getAllCellEnabledGroupConversations: vi.fn().mockReturnValue([]),
+    getConversationById: vi.fn().mockResolvedValue({qualifiedId: {id: 'conversation-id', domain: 'example.com'}}),
   };
 }
 
 function buildLoggerMock(): LoggerMock {
-  return {debug: jest.fn()};
+  return {debug: vi.fn()};
 }
 
 function createControllablePromise<T>(): PromiseWithResolvers<T> {
@@ -219,7 +220,7 @@ describe('useSearchCellsNodes', () => {
 
   it('keeps browse results when clearing a scheduled search before it runs', async () => {
     const cellsRepository: CellsRepositoryMock = {
-      searchNodes: jest
+      searchNodes: vi
         .fn()
         .mockResolvedValueOnce({Nodes: [buildRestNodeStub('initial-file.pdf')]})
         .mockResolvedValueOnce({Nodes: [buildRestNodeStub('browse-file.pdf')]})
@@ -251,7 +252,7 @@ describe('useSearchCellsNodes', () => {
 
   it('keeps reload results when reloading before a scheduled search runs', async () => {
     const cellsRepository: CellsRepositoryMock = {
-      searchNodes: jest
+      searchNodes: vi
         .fn()
         .mockResolvedValueOnce({Nodes: [buildRestNodeStub('initial-file.pdf')]})
         .mockResolvedValueOnce({Nodes: [buildRestNodeStub('reload-file.pdf')]})
@@ -284,7 +285,7 @@ describe('useSearchCellsNodes', () => {
   it('keeps browse results when clearing an in-flight search before it resolves', async () => {
     const staleSearch = createControllablePromise<RestNodeCollection>();
     const cellsRepository: CellsRepositoryMock = {
-      searchNodes: jest
+      searchNodes: vi
         .fn()
         .mockResolvedValueOnce({Nodes: [buildRestNodeStub('initial-file.pdf')]})
         .mockReturnValueOnce(staleSearch.promise)
@@ -322,7 +323,7 @@ describe('useSearchCellsNodes', () => {
   it('does not replace files set after unmount when the pending request resolves', async () => {
     const requestAfterUnmount = createControllablePromise<RestNodeCollection>();
     const cellsRepository: CellsRepositoryMock = {
-      searchNodes: jest
+      searchNodes: vi
         .fn()
         .mockResolvedValueOnce({Nodes: [buildRestNodeStub('current-file.pdf')]})
         .mockReturnValueOnce(requestAfterUnmount.promise),
@@ -332,13 +333,15 @@ describe('useSearchCellsNodes', () => {
       return fireAndForgetInvoker.waitUntilAllSettled();
     });
 
+    let reloadPromise: Promise<void> = Promise.resolve();
     act(() => {
-      void result.current.handleReload();
+      reloadPromise = result.current.handleReload();
     });
     unmount();
 
     await act(async () => {
       requestAfterUnmount.resolve({Nodes: [buildRestNodeStub('unmounted-file.pdf')]});
+      await reloadPromise;
       await flushMicrotasks();
     });
 
@@ -350,7 +353,7 @@ describe('useSearchCellsNodes', () => {
     const staleSearch = createControllablePromise<RestNodeCollection>();
     const currentSearch = createControllablePromise<RestNodeCollection>();
     const cellsRepository: CellsRepositoryMock = {
-      searchNodes: jest.fn().mockReturnValueOnce(staleSearch.promise).mockReturnValue(currentSearch.promise),
+      searchNodes: vi.fn().mockReturnValueOnce(staleSearch.promise).mockReturnValue(currentSearch.promise),
     };
     const logger = buildLoggerMock();
 
@@ -389,7 +392,7 @@ describe('useSearchCellsNodes', () => {
     const staleSearch = createControllablePromise<RestNodeCollection>();
     const currentSearch = createControllablePromise<RestNodeCollection>();
     const cellsRepository: CellsRepositoryMock = {
-      searchNodes: jest.fn().mockReturnValueOnce(staleSearch.promise).mockReturnValue(currentSearch.promise),
+      searchNodes: vi.fn().mockReturnValueOnce(staleSearch.promise).mockReturnValue(currentSearch.promise),
     };
     const {fireAndForgetInvoker, result} = renderSearchHook({cellsRepository});
 
@@ -420,11 +423,11 @@ describe('useSearchCellsNodes', () => {
 
   it('shows an error and clears results when the current request fails for a Cells participant', async () => {
     const cellsRepository: CellsRepositoryMock = {
-      searchNodes: jest.fn().mockRejectedValue(new Error('request failed')),
+      searchNodes: vi.fn().mockRejectedValue(new Error('request failed')),
     };
     const conversationRepository: ConversationRepositoryMock = {
       ...buildConversationRepositoryMock(),
-      getAllCellEnabledGroupConversations: jest.fn().mockReturnValue([{}]),
+      getAllCellEnabledGroupConversations: vi.fn().mockReturnValue([{}]),
     };
     const {fireAndForgetInvoker} = renderSearchHook({cellsRepository, conversationRepository});
 
@@ -439,7 +442,7 @@ describe('useSearchCellsNodes', () => {
 
   it('treats a current request failure as an empty result when the user has no Cells conversations', async () => {
     const cellsRepository: CellsRepositoryMock = {
-      searchNodes: jest.fn().mockRejectedValue(new Error('request failed')),
+      searchNodes: vi.fn().mockRejectedValue(new Error('request failed')),
     };
     const {fireAndForgetInvoker} = renderSearchHook({cellsRepository});
 

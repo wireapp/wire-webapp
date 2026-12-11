@@ -27,7 +27,7 @@ import type {
   RemoveOutcome,
   StorageFailed,
   StorageFull,
-} from '../../outbox';
+} from '../../outbox/types';
 
 type Row = Record<string, unknown>;
 

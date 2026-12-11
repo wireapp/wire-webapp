@@ -19,7 +19,7 @@
 
 import {CSSObject} from '@emotion/react';
 
-import {Theme} from '../../identity/theme';
+import type {Theme} from '../../identity/theme/theme';
 import {manySelectors} from '../../utils/util';
 
 const thumbSelectors = ['&::-webkit-slider-thumb', '&::-moz-range-thumb', '&::-ms-thumb'];

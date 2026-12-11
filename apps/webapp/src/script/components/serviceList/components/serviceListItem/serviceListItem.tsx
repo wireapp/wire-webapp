@@ -24,9 +24,9 @@ import {ServiceEntity} from '../../../../repositories/integration/serviceEntity'
 import {TabIndex} from '../../../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../../../util/componentUtil';
 import {handleKeyDown, KEY} from '../../../../util/keyboardUtil';
-import {Avatar, AVATAR_SIZE} from '../../../avatar';
-import {ParticipantItemContent} from '../../../participantItemContent';
+import {Avatar, AVATAR_SIZE} from '../../../avatar/avatar';
 import {listItem, listWrapper} from '../../../participantItemContent/participantItem.styles';
+import {ParticipantItemContent} from '../../../participantItemContent/participantItemContent';
 
 interface ServiceListItemProps {
   service: ServiceEntity;
@@ -34,7 +34,7 @@ interface ServiceListItemProps {
 }
 
 export const ServiceListItem: FunctionComponent<ServiceListItemProps> = ({service, onClick}: ServiceListItemProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {name: serviceName} = useKoSubscribableChildren(service, ['name']);
 
   const onServiceClick = (): void => {
@@ -59,7 +59,13 @@ export const ServiceListItem: FunctionComponent<ServiceListItemProps> = ({servic
       css={listWrapper({noUnderline: true})}
     >
       <div css={listItem()}>
-        <Avatar avatarSize={AVATAR_SIZE.SMALL} participant={service} aria-hidden="true" css={{margin: '0 16px'}} />
+        <Avatar
+          avatarSize={AVATAR_SIZE.SMALL}
+          participant={service}
+          fireAndForgetInvoker={fireAndForgetInvoker}
+          aria-hidden="true"
+          css={{margin: '0 16px'}}
+        />
 
         <ParticipantItemContent participant={service} showArrow />
       </div>

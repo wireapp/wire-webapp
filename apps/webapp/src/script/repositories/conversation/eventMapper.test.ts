@@ -18,6 +18,9 @@
  */
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
+import {assertNotNullOrUndefined} from '@sindresorhus/is';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {ClientEvent, CONVERSATION} from '../event/client';
 
 import {Article, LinkPreview, Mention} from '@wireapp/protocol-messaging';
@@ -25,23 +28,27 @@ import {Article, LinkPreview, Mention} from '@wireapp/protocol-messaging';
 import {createMessageAddEvent} from '../../../../test/helper/eventGenerator';
 
 import {AssetType} from '../assets/assetType';
-import {EventBuilder} from './eventBuilder';
+import {EventBuilder} from './eventBuilder/eventBuilder';
 import {Conversation} from '../entity/conversation';
 import {ContentMessage} from '../entity/message/contentMessage';
-import {User} from '../entity/user';
+import {VerificationMessage} from '../entity/message/verificationMessage';
+import {User} from '../entity/user/user';
 import {MentionEntity} from '../../message/mentionEntity';
 import {StatusType} from '../../message/statusType';
-import {translate} from '../../util/localizerUtil';
-import {arrayToBase64} from '../../util/util';
+import {translate} from '../../util/localizerUtil/translate';
+import {arrayToBase64, sortGroupsByLastEvent} from '../../util/util';
 import {createUuid} from '../../util/uuid';
 
 import {SystemMessage} from '../entity/message/systemMessage';
 import {eventShouldBeStored} from '../event/eventTypeHandling';
 import {SystemMessageType} from '../../message/systemMessageType';
+import {VerificationMessageType} from '../../message/verificationMessageType';
 
 import {EventMapper} from './eventMapper';
+import {ConversationMapper, type ConversationDatabaseData} from './conversationMapper';
 import {translateForTest} from '../../util/test/translateForTest';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
+import {CONVERSATION_EVENT} from '../../apiClient/event/conversationEvent';
 
 describe('Event Mapper', () => {
   let conversation: Conversation;
@@ -52,6 +59,134 @@ describe('Event Mapper', () => {
   });
 
   describe('mapJsonEvent', () => {
+    describe('verification messages', () => {
+      const selfId = {id: 'self-user', domain: 'example.com'};
+      const otherId = {id: 'other-user', domain: 'example.com'};
+
+      it.each([
+        {name: 'modern user IDs', data: {userIds: [selfId]}, expectedIds: [selfId], isSelf: true},
+        {name: 'legacy user IDs', data: {user_ids: [otherId]}, expectedIds: [otherId], isSelf: false},
+        {
+          name: 'empty modern IDs take precedence over legacy IDs',
+          data: {userIds: [], user_ids: [selfId]},
+          expectedIds: [],
+          isSelf: false,
+        },
+        {name: 'absent user IDs', data: {}, expectedIds: [], isSelf: false},
+      ])('preserves self-client detection with $name', ({data, expectedIds, isSelf}) => {
+        const event = {
+          id: createUuid(),
+          conversation: conversation.id,
+          qualified_conversation: conversation.qualifiedId,
+          from: selfId.id,
+          time: new Date().toISOString(),
+          type: ClientEvent.CONVERSATION.VERIFICATION,
+          data: {type: VerificationMessageType.VERIFIED, ...data},
+        } as const;
+        const message = eventMapper.mapJsonEvent(event, conversation) as VerificationMessage;
+        message.user(new User(selfId.id, selfId.domain, translateForTest));
+
+        expect(message.userIds()).toEqual(expectedIds);
+        expect(message.isSelfClient()).toBe(isSelf);
+      });
+    });
+
+    it.each([
+      {type: CONVERSATION_EVENT.PROTOCOL_UPDATE, data: {protocol: CONVERSATION_PROTOCOL.MIXED}},
+      {type: CONVERSATION_EVENT.PROTOCOL_UPDATE, data: {protocol: CONVERSATION_PROTOCOL.MLS}},
+      {type: CONVERSATION.ONE2ONE_MIGRATED_TO_MLS, id: 'notice-id', data: undefined},
+    ] as const)('does not map removed migration notice $type $data', event => {
+      expect(
+        eventMapper.mapJsonEvent(
+          {
+            ...event,
+            conversation: conversation.id,
+            from: 'self',
+            time: new Date().toISOString(),
+          },
+          conversation,
+        ),
+      ).toBeUndefined();
+    });
+
+    describe.each([false, true])('migration notices with archived=%s', archived => {
+      it.each([
+        {name: 'joining after migration', type: CONVERSATION.JOINED_AFTER_MLS_MIGRATION},
+        {name: 'migration during a call', type: CONVERSATION.MLS_MIGRATION_ONGOING_CALL},
+      ] as const)('preserves chat order for $name, including after reload', migrationEvent => {
+        const previousActivity = Date.parse('2026-11-01T10:00:00.000Z');
+        const migrationTime = previousActivity + 2000;
+        const otherConversation = new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.MLS, translateForTest);
+        otherConversation.last_event_timestamp(previousActivity + 1000);
+        conversation.last_event_timestamp(previousActivity);
+        conversation.last_read_timestamp(previousActivity);
+        conversation.last_server_timestamp(migrationTime);
+        conversation.archivedState(archived);
+
+        const event = {
+          ...migrationEvent,
+          id: createUuid(),
+          conversation: conversation.id,
+          qualified_conversation: conversation.qualifiedId,
+          from: createUuid(),
+          time: new Date(migrationTime).toISOString(),
+        };
+        const message = eventMapper.mapJsonEvent(event, conversation);
+        assertNotNullOrUndefined(message);
+
+        conversation.addMessage(message);
+
+        expect(message.visible()).toBe(true);
+        expect(conversation.messages()).toContain(message);
+        expect(conversation.last_event_timestamp()).toBe(previousActivity);
+        expect([conversation, otherConversation].sort(sortGroupsByLastEvent)).toEqual([
+          otherConversation,
+          conversation,
+        ]);
+
+        const [reloadedConversation] = ConversationMapper.mapConversations(
+          [conversation.serialize() as ConversationDatabaseData],
+          1,
+          translateForTest,
+        );
+        const reloadedMessage = eventMapper.mapJsonEvent(event, reloadedConversation);
+        assertNotNullOrUndefined(reloadedMessage);
+        reloadedConversation.addMessage(reloadedMessage);
+
+        expect(reloadedConversation.messages()).toContain(reloadedMessage);
+        expect(reloadedMessage.visible()).toBe(true);
+        expect(reloadedConversation.last_event_timestamp()).toBe(previousActivity);
+        expect(reloadedConversation.last_read_timestamp()).toBe(previousActivity);
+        expect(reloadedConversation.archivedState()).toBe(archived);
+        expect([reloadedConversation, otherConversation].sort(sortGroupsByLastEvent)).toEqual([
+          otherConversation,
+          reloadedConversation,
+        ]);
+
+        const userMessageTime = migrationTime + 1000;
+        const userMessage = eventMapper.mapJsonEvent(
+          createMessageAddEvent({
+            text: 'A new message after migration',
+            overrides: {
+              conversation: conversation.id,
+              qualified_conversation: conversation.qualifiedId,
+              time: new Date(userMessageTime).toISOString(),
+            },
+          }),
+          reloadedConversation,
+        );
+        assertNotNullOrUndefined(userMessage);
+        reloadedConversation.last_server_timestamp(userMessageTime);
+        reloadedConversation.addMessage(userMessage);
+
+        expect(reloadedConversation.last_event_timestamp()).toBe(userMessageTime);
+        expect([reloadedConversation, otherConversation].sort(sortGroupsByLastEvent)).toEqual([
+          reloadedConversation,
+          otherConversation,
+        ]);
+      });
+    });
+
     it.each([
       {editedTime: undefined, expectedTimestamp: null},
       {editedTime: '', expectedTimestamp: NaN},
@@ -295,7 +430,7 @@ describe('Event Mapper', () => {
     });
 
     it('uses the injected translate function for team member leave fallback names', () => {
-      const translate = jest.fn((translationKey: string) => {
+      const translate = vi.fn((translationKey: string) => {
         return `translated:${translationKey}`;
       });
       const teamMember = new User(createUuid(), '', translateForTest);

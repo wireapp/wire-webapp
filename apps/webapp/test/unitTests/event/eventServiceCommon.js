@@ -17,6 +17,9 @@
  *
  */
 
+import {fail} from 'node:assert/strict';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {AssetTransferState} from '../../../src/script/repositories/assets/assetTransferState';
 import {noop} from 'noop-esm';
 import {StorageSchemata} from '../../../src/script/repositories/storage/storageSchemata';
@@ -304,7 +307,7 @@ const testEventServiceClass = (testedServiceName, className) => {
       const categorizedEvent = {...newEvent, category: MessageCategory.TEXT};
 
       it('save event in the database', () => {
-        spyOn(testFactory.storage_service, 'save').and.callFake(event => Promise.resolve(event));
+        vi.spyOn(testFactory.storage_service, 'save').mockImplementation(event => Promise.resolve(event));
 
         return testFactory[testedServiceName].saveEvent(newEvent).then(event => {
           expect(event.category).toBeDefined();
@@ -325,7 +328,7 @@ const testEventServiceClass = (testedServiceName, className) => {
       };
 
       it('updates an event in the database', () => {
-        spyOn(testFactory.storage_service, 'update').and.callFake(event => Promise.resolve(event));
+        vi.spyOn(testFactory.storage_service, 'update').mockImplementation(event => Promise.resolve(event));
 
         return testFactory[testedServiceName].replaceEvent(updatedEvent).then(event => {
           expect(testFactory.storage_service.update).toHaveBeenCalledWith(eventStoreName, 12, event);
@@ -335,8 +338,10 @@ const testEventServiceClass = (testedServiceName, className) => {
 
     describe('updateEventAsUploadFailed', () => {
       it("doesn't do anything if initial event is not found", () => {
-        spyOn(testFactory.storage_service, 'load').and.returnValue(Promise.resolve(undefined));
-        const updateSpy = spyOn(testFactory.storage_service, 'update');
+        vi.spyOn(testFactory.storage_service, 'load').mockReturnValue(Promise.resolve(undefined));
+        const updateSpy = vi.spyOn(testFactory.storage_service, 'update').mockImplementation(() => {
+          return undefined;
+        });
         return testFactory.event_service.updateEventAsUploadFailed(12, {}).then(() => {
           expect(updateSpy).not.toHaveBeenCalled();
         });
@@ -349,15 +354,15 @@ const testEventServiceClass = (testedServiceName, className) => {
           type: 'conversation.asset-add',
         };
         const reason = AssetTransferState.UPLOAD_FAILED;
-        spyOn(testFactory.storage_service, 'load').and.returnValue(Promise.resolve(initialEvent));
-        const updateSpy = spyOn(testFactory.storage_service, 'update').and.callFake(
-          (storeName, primaryKey, updates) => {
+        vi.spyOn(testFactory.storage_service, 'load').mockReturnValue(Promise.resolve(initialEvent));
+        const updateSpy = vi
+          .spyOn(testFactory.storage_service, 'update')
+          .mockImplementation((storeName, primaryKey, updates) => {
             expect(updates.data.reason).toEqual(reason);
             expect(updates.data.status).toEqual(AssetTransferState.UPLOAD_FAILED);
             expect(updates.data.content).toEqual(initialEvent.data.content);
             return Promise.resolve(undefined);
-          },
-        );
+          });
         return testFactory.event_service.updateEventAsUploadFailed(12, reason).then(() => {
           expect(updateSpy).toHaveBeenCalled();
         });
@@ -378,7 +383,7 @@ const testEventServiceClass = (testedServiceName, className) => {
       it('fails if version is not sequential', () => {
         const updates = {reactions: ['user-id'], version: 1};
 
-        spyOn(testFactory.storage_service, 'load').and.returnValue(Promise.resolve({version: 2}));
+        vi.spyOn(testFactory.storage_service, 'load').mockReturnValue(Promise.resolve({version: 2}));
 
         return testFactory[testedServiceName]
           .updateEventSequentially({primary_key: 12, ...updates})
@@ -391,8 +396,8 @@ const testEventServiceClass = (testedServiceName, className) => {
       it('fails if record is not found', () => {
         const updates = {reactions: ['user-id'], version: 2};
 
-        spyOn(testFactory.storage_service, 'load').and.returnValue(Promise.resolve(undefined));
-        spyOn(testFactory.storage_service, 'update').and.returnValue(Promise.resolve('ok'));
+        vi.spyOn(testFactory.storage_service, 'load').mockReturnValue(Promise.resolve(undefined));
+        vi.spyOn(testFactory.storage_service, 'update').mockReturnValue(Promise.resolve('ok'));
 
         return testFactory[testedServiceName]
           .updateEventSequentially({primary_key: 12, ...updates})
@@ -405,9 +410,9 @@ const testEventServiceClass = (testedServiceName, className) => {
       it('updates message in DB', () => {
         const updates = {reactions: ['user-id'], version: 2};
 
-        spyOn(testFactory.storage_service, 'load').and.returnValue(Promise.resolve({version: 1}));
-        spyOn(testFactory.storage_service, 'update').and.returnValue(Promise.resolve('ok'));
-        spyOn(testFactory.storage_service.db, 'transaction').and.callThrough();
+        vi.spyOn(testFactory.storage_service, 'load').mockReturnValue(Promise.resolve({version: 1}));
+        vi.spyOn(testFactory.storage_service, 'update').mockReturnValue(Promise.resolve('ok'));
+        vi.spyOn(testFactory.storage_service.db, 'transaction');
 
         return testFactory[testedServiceName].updateEventSequentially({primary_key: 12, ...updates}).then(() => {
           expect(testFactory.storage_service.update).toHaveBeenCalledWith(eventStoreName, 12, updates);
@@ -663,7 +668,7 @@ const testEventServiceClass = (testedServiceName, className) => {
         type: 'conversation.message-add',
       };
       it('updated event in the database', () => {
-        spyOn(testFactory[testedServiceName], 'replaceEvent').and.returnValue(Promise.resolve());
+        vi.spyOn(testFactory[testedServiceName], 'replaceEvent').mockReturnValue(Promise.resolve());
 
         messageEntity.time = new Date().toISOString();
         messageEntity.primary_key = 1337;
@@ -679,7 +684,7 @@ const testEventServiceClass = (testedServiceName, className) => {
           .updateEvent(12, undefined)
           .then(() => fail('should have thrown'))
           .catch(error => {
-            expect(error).toEqual(jasmine.any(ConversationError));
+            expect(error).toEqual(expect.any(ConversationError));
             expect(error.type).toBe(ConversationError.TYPE.NO_CHANGES);
           });
       });

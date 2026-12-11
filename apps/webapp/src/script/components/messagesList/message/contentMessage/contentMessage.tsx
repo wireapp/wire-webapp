@@ -21,6 +21,7 @@ import {useMemo, useState, useEffect, useRef, type FunctionComponent} from 'reac
 
 import {isNonEmptyString, isNullOrUndefined} from '@sindresorhus/is';
 import cx from 'classnames';
+import {differenceInHours} from 'date-fns';
 import ko from 'knockout';
 
 import {ContentAsset} from './asset';
@@ -31,10 +32,10 @@ import {MessageReactionsList} from './messageActions/messageReactions/messageRea
 import {MessageHeader} from './messageHeader';
 import {Quote} from './messageQuote';
 import {PendingClock} from './pendingClock';
-import {CompleteFailureToSendWarning, PartialFailureToSendWarning} from './warnings';
+import {CompleteFailureToSendWarning} from './warnings/completeFailureToSend/completeFailureToSend';
+import {PartialFailureToSendWarning} from './warnings/partialFailureToSend/partialFailureToSend';
 import {shouldShowWrittenTime, writtenTimeStyles} from './writtenTime';
 
-import {MessageActions} from '..';
 import {QualifiedId} from '../../../../apiClient/user/qualifiedId';
 import {pendingOfflineMessagesFeatureToggleName} from '../../../../featureToggles/startupFeatureToggleNames';
 import {useClickOutside} from '../../../../hooks/useClickOutside';
@@ -50,16 +51,16 @@ import {Conversation} from '../../../../repositories/entity/conversation';
 import {CompositeMessage} from '../../../../repositories/entity/message/compositeMessage';
 import {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
 import type {FileAsset as FileAssetType} from '../../../../repositories/entity/message/fileAsset';
-import type {User} from '../../../../repositories/entity/user';
+import type {User} from '../../../../repositories/entity/user/user';
 import {ContextMenuEntry} from '../../../../ui/contextMenu';
 import {OutlineCheck} from '../../../../uiKit/dataDisplay/icon/outlineCheck';
 import {useKoSubscribableChildren} from '../../../../util/componentUtil';
 import {getMessageAriaLabel} from '../../../../util/conversationMessages';
-import {TIME_IN_MILLIS, fromUnixTime, isYoungerThan1Hour} from '../../../../util/timeUtil';
 import {FileFullscreenModalSourceConversationProvider} from '../../../fileFullscreenModal/fileFullscreenModalSourceConversationContext';
 import {EphemeralTimer} from '../ephemeralTimer';
+import type {MessageActions} from '../message';
 import {MessageTime} from '../messageTime';
-import {ReadIndicator} from '../readIndicator';
+import {ReadIndicator} from '../readIndicator/readIndicator';
 import {useMessageFocusedTabIndex} from '../util';
 
 export interface ContentMessageProps extends Omit<MessageActions, 'onClickResetSession'> {
@@ -91,10 +92,10 @@ interface WrittenTimeProps {
   translate: (key: 'outboxWrittenTimeAgo' | 'outboxWrittenTimeAt', substitutions: {time: string}) => string;
 }
 
-/** Kept here, apart from the rest of the written time, because the time helpers it needs sit in this module's cycle */
+/** Kept here, apart from the rest of the written time; it uses date-fns directly, because importing timeUtil adds an import cycle */
 const WrittenTime: FunctionComponent<WrittenTimeProps> = ({timestamp, formatter, translate}) => {
   const time = useRelativeTimestamp(timestamp, false, formatter);
-  const isRelative = isYoungerThan1Hour(fromUnixTime(timestamp / TIME_IN_MILLIS.SECOND));
+  const isRelative = differenceInHours(Date.now(), timestamp) < 1;
   const label = translate(isRelative ? 'outboxWrittenTimeAgo' : 'outboxWrittenTimeAt', {time});
 
   return (
@@ -128,7 +129,7 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
   loadUsersByIdsFromDb,
 }: ContentMessageProps) => {
   const messageRef = useRef<HTMLDivElement | null>(null);
-  const {translate, isFeatureToggleEnabled} = useApplicationContext();
+  const {fireAndForgetInvoker, translate, isFeatureToggleEnabled} = useApplicationContext();
   const isOutboxEnabled = isFeatureToggleEnabled(pendingOfflineMessagesFeatureToggleName);
 
   // check if current message is focused and its elements focusable
@@ -310,6 +311,7 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
             {assets.map(asset => {
               return (
                 <ContentAsset
+                  fireAndForgetInvoker={fireAndForgetInvoker}
                   key={asset.id}
                   asset={asset}
                   message={message}
@@ -385,6 +387,7 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
 
       {reactions.length > 0 && (
         <MessageReactionsList
+          fireAndForgetInvoker={fireAndForgetInvoker}
           translate={translate}
           reactions={reactions}
           selfUserId={selfId}

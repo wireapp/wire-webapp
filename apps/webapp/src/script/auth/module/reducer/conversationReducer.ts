@@ -19,7 +19,8 @@
 
 import type {ConversationJoinData} from '../../../apiClient/conversation/data/conversationJoinData';
 import type {BackendError} from '../../../apiClient/http/backendError';
-import {AppActions, CONVERSATION_ACTION} from '../action/creator/';
+import {AppActions} from '../action/creator/';
+import {CONVERSATION_ACTION} from '../action/creator/conversationActionCreator';
 
 export interface ConversationState {
   error: (Error & {label?: string; code?: number; message?: string}) | null;
@@ -28,6 +29,7 @@ export interface ConversationState {
   conversationInfoFetching: boolean;
   conversationInfoError: BackendError | null;
   conversationInfo: ConversationJoinData | null;
+  hasPassword: boolean;
 }
 
 export const initialConversationState: ConversationState = {
@@ -37,6 +39,7 @@ export const initialConversationState: ConversationState = {
   conversationInfoFetching: false,
   conversationInfoError: null,
   conversationInfo: null,
+  hasPassword: false,
 };
 
 export function conversationReducer(
@@ -45,6 +48,12 @@ export function conversationReducer(
 ): ConversationState {
   switch (action.type) {
     case CONVERSATION_ACTION.CONVERSATION_CODE_CHECK_START:
+      return {
+        ...state,
+        error: null,
+        fetching: true,
+        hasPassword: false,
+      };
     case CONVERSATION_ACTION.CONVERSATION_CODE_JOIN_START: {
       return {
         ...state,
@@ -61,7 +70,9 @@ export function conversationReducer(
       };
     }
     case CONVERSATION_ACTION.CONVERSATION_CODE_CHECK_SUCCESS:
-    case CONVERSATION_ACTION.CONVERSATION_CODE_JOIN_SUCCESS: {
+      return {...state, fetching: false};
+    case CONVERSATION_ACTION.CONVERSATION_CODE_JOIN_SUCCESS:
+    case CONVERSATION_ACTION.MEETING_CODE_JOIN_SUCCESS: {
       return {
         ...state,
         fetching: false,
@@ -88,6 +99,7 @@ export function conversationReducer(
         conversationInfoFetching: false,
         conversationInfoError: null,
         conversationInfo: {...state.conversationInfo, ...action.payload},
+        hasPassword: action.payload.has_password,
       };
     }
     default: {

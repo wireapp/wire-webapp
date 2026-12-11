@@ -18,12 +18,15 @@
  */
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
+import {describe, expect, it, vi} from 'vitest';
 import {
   FEATURE_KEY,
   FEATURE_STATUS,
   CONVERSATION_PROTOCOL,
-  FeatureList,
+  type FeatureList,
 } from '../../apiClient/team/feature/featureList.types';
+import {getE2EIConfig} from '../../e2eIdentity/e2eIdentityConfig';
+import {Runtime} from '../../commons/util/runtime';
 
 import {getClientMLSConfig} from './clientMlsConfig';
 
@@ -57,4 +60,103 @@ describe('getClientMLSConfig', () => {
       skipInitIdentity: discoveryUrl.length > 0,
     });
   });
+
+  it('does not select E2EI when MLS is disabled', () => {
+    const teamFeatures = createEnabledTeamFeatures();
+    teamFeatures[FEATURE_KEY.MLS] = {
+      status: FEATURE_STATUS.DISABLED,
+      config: {
+        defaultProtocol: CONVERSATION_PROTOCOL.MLS,
+        defaultCipherSuite: 1,
+        allowedCipherSuites: [1],
+        protocolToggleUsers: [],
+        supportedProtocols: [CONVERSATION_PROTOCOL.MLS],
+      },
+    };
+
+    expect(getE2EIConfig(teamFeatures)).toBeUndefined();
+  });
+
+  it('does not select E2EI when E2EI is disabled', () => {
+    const teamFeatures = createEnabledTeamFeatures();
+    teamFeatures[FEATURE_KEY.MLSE2EID] = {
+      status: FEATURE_STATUS.DISABLED,
+      config: {verificationExpiration: 0, acmeDiscoveryUrl: 'https://identity.example.com'},
+    };
+
+    expect(getE2EIConfig(teamFeatures)).toBeUndefined();
+  });
+
+  it('evaluates MLS capability when selecting E2EI configuration', () => {
+    const teamFeatures = createEnabledTeamFeatures();
+    const systemCryptoDescriptor = Object.getOwnPropertyDescriptor(window, 'systemCrypto');
+    Object.defineProperty(window, 'systemCrypto', {configurable: true, value: undefined});
+    const desktopAppCapability = vi.spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
+
+    try {
+      expect(getE2EIConfig(teamFeatures)).toBeUndefined();
+
+      desktopAppCapability.mockReturnValue(false);
+
+      expect(getE2EIConfig(teamFeatures)).toEqual(teamFeatures[FEATURE_KEY.MLSE2EID]);
+    } finally {
+      desktopAppCapability.mockRestore();
+
+      if (systemCryptoDescriptor === undefined) {
+        Reflect.deleteProperty(window, 'systemCrypto');
+      } else {
+        Object.defineProperty(window, 'systemCrypto', systemCryptoDescriptor);
+      }
+    }
+  });
+
+  it('does not select E2EI without an MLS default protocol', () => {
+    const teamFeatures = createEnabledTeamFeatures();
+    teamFeatures[FEATURE_KEY.MLS] = {
+      status: FEATURE_STATUS.ENABLED,
+      config: {
+        defaultCipherSuite: 1,
+        allowedCipherSuites: [1],
+      },
+    } as FeatureList[FEATURE_KEY.MLS];
+
+    expect(getE2EIConfig(teamFeatures)).toBeUndefined();
+  });
+
+  it('does not select E2EI without a verification expiration', () => {
+    const teamFeatures = createEnabledTeamFeatures();
+    teamFeatures[FEATURE_KEY.MLSE2EID] = {
+      status: FEATURE_STATUS.ENABLED,
+      config: {acmeDiscoveryUrl: 'https://identity.example.com'},
+    } as FeatureList[FEATURE_KEY.MLSE2EID];
+
+    expect(getE2EIConfig(teamFeatures)).toBeUndefined();
+  });
+
+  it('does not select E2EI without an ACME discovery URL', () => {
+    const teamFeatures = createEnabledTeamFeatures();
+    teamFeatures[FEATURE_KEY.MLSE2EID] = {
+      status: FEATURE_STATUS.ENABLED,
+      config: {verificationExpiration: 0, acmeDiscoveryUrl: ''},
+    };
+
+    expect(getE2EIConfig(teamFeatures)).toBeUndefined();
+  });
 });
+
+function createEnabledTeamFeatures(): FeatureList {
+  return {
+    [FEATURE_KEY.MLS]: {
+      status: FEATURE_STATUS.ENABLED,
+      config: {
+        defaultProtocol: CONVERSATION_PROTOCOL.MLS,
+        defaultCipherSuite: 1,
+        allowedCipherSuites: [1],
+      },
+    },
+    [FEATURE_KEY.MLSE2EID]: {
+      status: FEATURE_STATUS.ENABLED,
+      config: {verificationExpiration: 0, acmeDiscoveryUrl: 'https://identity.example.com'},
+    },
+  } as FeatureList;
+}

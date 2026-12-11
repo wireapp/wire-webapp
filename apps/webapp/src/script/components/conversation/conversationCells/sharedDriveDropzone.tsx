@@ -77,7 +77,7 @@ export const SharedDriveDropzone: FunctionComponent<SharedDriveDropzoneProps> = 
   onDropFiles,
   onDropReadError,
 }: SharedDriveDropzoneProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const nestedDragEventCount = useRef(0);
   const isOverlayActive = isDraggingFiles && isEnabled && !isOverlaySuppressed;
@@ -164,13 +164,15 @@ export const SharedDriveDropzone: FunctionComponent<SharedDriveDropzoneProps> = 
     preventDefaultFileDrop(event);
     resetDragState({notifyParent: true});
     if (isEnabled && isFileDropAllowed) {
-      void getSharedDriveDroppedFiles(event.dataTransfer).then(result => {
-        if (result.isErr) {
-          onDropReadError();
-          return;
-        }
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await getSharedDriveDroppedFiles(event.dataTransfer).then(result => {
+          if (result.isErr) {
+            onDropReadError();
+            return;
+          }
 
-        onDropFiles(result.value);
+          onDropFiles(result.value);
+        });
       });
     }
   };

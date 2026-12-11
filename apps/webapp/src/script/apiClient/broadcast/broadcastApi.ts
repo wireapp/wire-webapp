@@ -20,9 +20,9 @@
 import {proteus as ProtobufOTR} from '@wireapp/protocol-messaging/web/otr';
 import {AxiosRequestConfig} from 'axios';
 
-import {MessageSendingStatus} from '../conversation/';
-import {HttpClient} from '../http/';
-import {ValidationError} from '../validation';
+import type {MessageSendingStatus} from '../conversation/messageSendingStatus';
+import {HttpClient} from '../http/httpClient';
+import {ValidationError} from '../validation/validationError';
 
 export class BroadcastAPI {
   constructor(private readonly client: HttpClient) {}
