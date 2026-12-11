@@ -276,7 +276,7 @@ export class CryptographyMapper {
     const mappedEvent = this._mapGenericMessage(genericMessage, event);
     // Read from the outermost message: an ephemeral one carries it on its wrapper, not on the message inside
     const writtenTime = toWrittenTime(genericMessage.clientCreatedAtMillis);
-    return mappedEvent === undefined || writtenTime === undefined
+    return isUndefined(mappedEvent) || isUndefined(writtenTime)
       ? mappedEvent
       : {...mappedEvent, written_time: writtenTime};
   }

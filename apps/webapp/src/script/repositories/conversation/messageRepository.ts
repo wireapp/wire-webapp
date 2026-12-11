@@ -2260,7 +2260,7 @@ export class MessageRepository {
 
   /** Receivers show when a message was written, when it went out much later; set last, on the message that is sent */
   private stampWrittenAt(message: GenericMessage, writtenAt: number | undefined): GenericMessage {
-    if (writtenAt !== undefined) {
+    if (!isUndefined(writtenAt)) {
       message.clientCreatedAtMillis = writtenAt;
     }
     return message;
