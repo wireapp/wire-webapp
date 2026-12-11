@@ -7,8 +7,7 @@ import {ParticipantNetworkStatsProvider} from './participantNetworkStats';
 import {receivedMediaQuality} from '../../repositories/calling/networkQualityRating';
 import type {NetworkStatsHistoryEntry} from '../../repositories/calling/networkStatsHistory';
 import type {ParticipantNetworkSample} from '../../repositories/calling/networkStats.types';
-import {setLocale, setStrings} from '../../util/localizerUtil/translate';
-import {beforeAll, describe, expect, it} from 'vitest';
+import {describe, expect, it} from 'vitest';
 
 const wrapper = ({children}: {children: ReactNode}): ReactNode => {
   return <ParticipantNetworkStatsProvider connectionQualityEnabled>{children}</ParticipantNetworkStatsProvider>;
@@ -25,11 +24,6 @@ const sample = (loss = 0, jitter = 5): ParticipantNetworkSample => {
 };
 
 describe('network statistics signal', () => {
-  beforeAll(() => {
-    setStrings({});
-    setLocale('en');
-  });
-
   it('assesses received media independently from local connection quality', () => {
     expect(receivedMediaQuality({...sample(), quality: 3})).toBe('good');
     expect(receivedMediaQuality(sample(3))).toBe('good');

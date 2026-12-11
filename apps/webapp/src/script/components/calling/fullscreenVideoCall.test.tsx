@@ -20,7 +20,7 @@ import '../../../../test/runnerFixtures/fullscreenVideoCall.mocks';
 
 import {act, cleanup, fireEvent, render} from '@testing-library/react';
 import {createStore} from 'zustand/vanilla';
-import {afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import type {JSX} from '@emotion/react/jsx-runtime';
 
 vi.mock('../../uiKit/layout/matchMedia/matchMedia', async importOriginal => {
@@ -62,7 +62,6 @@ import {KEY} from '../../util/keyboardUtil';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import {registerCallCanvasContextForTest} from '../../util/test/mock/callCanvas.mock';
 
-import {setLocale, setStrings, translate} from '../../util/localizerUtil/translate';
 import {observable} from 'knockout';
 
 const useMatchMediaMock = useMatchMedia as Mock;
@@ -123,7 +122,7 @@ describe('connection statistics integration', () => {
         propertiesRepository: new PropertiesRepository(
           {} as PropertiesService,
           {} as SelfService,
-          translate,
+          translateForTest,
           createExecutingFireAndForgetInvokerForTest(),
         ),
         mediaDevicesHandler: buildMediaDevicesHandler(),
@@ -300,11 +299,5 @@ describe('connection statistics integration', () => {
       expect(preventDefaultSpy).not.toHaveBeenCalled();
       expect(stopPropagationSpy).not.toHaveBeenCalled();
     });
-  });
-
-  // Keep UI assertions independent of translated copy.
-  beforeAll(() => {
-    setStrings({});
-    setLocale('en');
   });
 });

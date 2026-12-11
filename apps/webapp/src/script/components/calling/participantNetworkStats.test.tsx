@@ -1,6 +1,5 @@
-import {beforeAll, describe, expect, it, vi} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
-import {setStrings, setLocale} from '../../util/localizerUtil/translate';
 import {act, render, screen, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {useState, type ReactNode} from 'react';
@@ -29,17 +28,23 @@ const peerSample: ParticipantNetworkSample = {
   video: [{bitrate: 1080000, jitter: 12, loss: 0.12, width: 1280, height: 720, fps: 30}],
 };
 
-describe('connection statistics integration', () => {
-  beforeAll(() => {
-    setStrings({
-      en: {
-        videoCallStatsMediaRegion: 'videoCallStatsMediaRegion:{media}',
-        videoCallStatsHistoryLabel: 'videoCallStatsHistoryLabel:{label}',
-      },
-    });
-    setLocale('en');
-  });
+const getMediaSection = (media: 'Audio' | 'Video'): HTMLElement => {
+  const section = screen.getByRole('heading', {name: `videoCallStats${media}`}).closest('section');
+  if (!section) {
+    throw new Error('Missing media statistics section');
+  }
+  return section;
+};
 
+const findBandwidthChart = (media: 'Audio' | 'Video'): HTMLElement | null => {
+  const row = within(getMediaSection(media)).getByText('videoCallStatsBandwidth').closest('div');
+  if (!row) {
+    throw new Error('Missing bandwidth row');
+  }
+  return within(row).queryByRole('img');
+};
+
+describe('connection statistics integration', () => {
   describe('sidebar network statistics', () => {
     it('shows connection and media data without popup triggers', () => {
       render(<ParticipantNetworkStats name="Me" isSelf sample={selfSample} />);
@@ -67,11 +72,7 @@ describe('connection statistics integration', () => {
         />,
       );
       expect(screen.getByText('videoCallStatsPoor')).toBeInTheDocument();
-      expect(
-        within(screen.getByRole('region', {name: 'videoCallStatsMediaRegion:videoCallStatsVideo'})).getByText(
-          'videoCallStatsNoVideo',
-        ),
-      ).toBeInTheDocument();
+      expect(within(getMediaSection('Video')).getByText('videoCallStatsNoVideo')).toBeInTheDocument();
       expect(screen.queryByText('-1%')).not.toBeInTheDocument();
     });
     it('supports Off and re-enables collection through the settings', async () => {
@@ -97,7 +98,7 @@ describe('connection statistics integration', () => {
       const off = screen.getByRole('status');
       expect(off).toHaveTextContent('videoCallStatsOffMessage');
       expect(off.parentElement?.firstElementChild).toBe(off);
-      expect(screen.queryByRole('img', {name: /^videoCallStatsHistoryLabel:/})).not.toBeInTheDocument();
+      expect(screen.queryByRole('img', {name: 'videoCallStatsHistoryLabel'})).not.toBeInTheDocument();
       expect(select).toHaveValue('0');
       await user.selectOptions(select, '5');
       expect(select).toHaveValue('5');
@@ -132,11 +133,10 @@ describe('connection statistics integration', () => {
         <ParticipantNetworkStats name="Me" isSelf isAudioMuted sample={muted} history={history} sections="media" />,
       );
       try {
-        const audio = within(screen.getByRole('region', {name: 'videoCallStatsMediaRegion:videoCallStatsAudio'}));
+        const audio = within(getMediaSection('Audio'));
         expect(audio.getByText('videoCallStatsNoAudio')).toBeInTheDocument();
         expect(audio.getByText('0 kbit/s', {selector: 'dd'})).toBeInTheDocument();
-        const graphName = 'videoCallStatsHistoryLabel:videoCallStatsAudio videoCallStatsBandwidth';
-        const line = audio.getByRole('img', {name: graphName}).querySelector('polyline');
+        const line = findBandwidthChart('Audio')?.querySelector('polyline');
         const points = line
           ?.getAttribute('points')
           ?.trim()
@@ -150,7 +150,7 @@ describe('connection statistics integration', () => {
           vi.advanceTimersByTime(NETWORK_STATS_HISTORY_WINDOW_MS);
         });
         expect(audio.getByText('videoCallStatsNoAudio')).toBeInTheDocument();
-        expect(audio.queryByRole('img', {name: graphName})).not.toBeInTheDocument();
+        expect(audio.queryByRole('img')).not.toBeInTheDocument();
         const resumed = {...selfSample, receivedAt: Date.now()};
         view.rerender(
           <ParticipantNetworkStats
@@ -182,25 +182,17 @@ describe('connection statistics integration', () => {
       const view = render(<ParticipantNetworkStats name="Alice" isSelf={false} sample={missing} history={history} />);
       try {
         expect(screen.getByText('videoCallStatsNoVideo')).toBeInTheDocument();
-        expect(
-          screen.getByRole('img', {name: 'videoCallStatsHistoryLabel:videoCallStatsVideo videoCallStatsBandwidth'}),
-        ).toBeInTheDocument();
+        expect(findBandwidthChart('Video')).toBeInTheDocument();
         const complete = [...history, {receivedAt: resumed.receivedAt, intervalSeconds: 1, sample: resumed}];
         view.rerender(<ParticipantNetworkStats name="Alice" isSelf={false} sample={resumed} history={complete} />);
         expect(screen.queryByText('videoCallStatsNoVideo')).not.toBeInTheDocument();
-        expect(
-          screen
-            .getByRole('img', {name: 'videoCallStatsHistoryLabel:videoCallStatsVideo videoCallStatsBandwidth'})
-            .querySelectorAll('polyline'),
-        ).toHaveLength(2);
+        expect(findBandwidthChart('Video')?.querySelectorAll('polyline')).toHaveLength(2);
         act(() => {
           vi.advanceTimersByTime(NETWORK_STATS_HISTORY_WINDOW_MS);
         });
         view.rerender(<ParticipantNetworkStats name="Alice" isSelf={false} history={complete} />);
         expect(screen.getByText('videoCallStatsNoVideo')).toBeInTheDocument();
-        expect(
-          screen.queryByRole('img', {name: 'videoCallStatsHistoryLabel:videoCallStatsVideo videoCallStatsBandwidth'}),
-        ).not.toBeInTheDocument();
+        expect(within(getMediaSection('Video')).queryByRole('img')).not.toBeInTheDocument();
       } finally {
         view.unmount();
         vi.useRealTimers();
