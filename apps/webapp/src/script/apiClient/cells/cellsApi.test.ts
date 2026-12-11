@@ -1377,7 +1377,11 @@ describe('CellsAPI', () => {
 
     it('releases the source lock when consumer cancellation fails', async () => {
       const error = new Error('source cancel failed');
-      const body = new ReadableStream<Uint8Array>({cancel: () => Promise.reject(error)});
+      const body = new ReadableStream<Uint8Array>({
+        cancel() {
+          return Promise.reject(error);
+        },
+      });
       mockNodeServiceApi.createSelection.mockResolvedValueOnce(createMockResponse({Uuid: 'selection-id', Nodes: []}));
       mockStorage.getObject.mockResolvedValueOnce({body, contentType: 'application/zip'});
 
@@ -1391,7 +1395,9 @@ describe('CellsAPI', () => {
         start(controller) {
           controller.enqueue(new Uint8Array([0, 1, 2, 3]));
         },
-        cancel: () => Promise.reject(new Error('cancel failed')),
+        cancel() {
+          return Promise.reject(new Error('cancel failed'));
+        },
       });
       mockNodeServiceApi.createSelection.mockResolvedValueOnce(createMockResponse({Uuid: 'selection-id', Nodes: []}));
       mockStorage.getObject.mockResolvedValueOnce({body, contentType: 'application/zip'});

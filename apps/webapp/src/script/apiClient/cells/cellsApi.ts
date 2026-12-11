@@ -60,12 +60,15 @@ const DEFAULT_OFFSET = 0;
 const USER_META_TAGS_NAMESPACE = 'usermeta-tags';
 const USER_META_OWNER_UUID_NAMESPACE = 'usermeta-owner-uuid';
 const MIME_NAMESPACE = 'mime';
+const ZIP_SIGNATURE_LENGTH = 4;
+const ZIP_SIGNATURES = [new Uint8Array([0x50, 0x4b, 0x03, 0x04]), new Uint8Array([0x50, 0x4b, 0x05, 0x06])] as const;
 
 const isZipPrefix = (bytes: Uint8Array): boolean => {
-  return (
-    (bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04) ||
-    (bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x05 && bytes[3] === 0x06)
-  );
+  return ZIP_SIGNATURES.some(signature => {
+    return signature.every((byte, index) => {
+      return bytes[index] === byte;
+    });
+  });
 };
 
 /** Validates ordinary ZIP local-file and empty-archive signatures without draining the body. */
@@ -109,25 +112,27 @@ const validateZipStream = (source: ReadableStream<Uint8Array>): ReadableStream<U
               continue;
             }
 
-            const needed = 4 - prefixLength;
+            const needed = ZIP_SIGNATURE_LENGTH - prefixLength;
             prefixChunks.push(value);
             prefixLength += Math.min(value.byteLength, needed);
-            if (prefixLength < 4) {
+            if (prefixLength < ZIP_SIGNATURE_LENGTH) {
               continue;
             }
 
-            const prefix = new Uint8Array(4);
+            const prefix = new Uint8Array(ZIP_SIGNATURE_LENGTH);
             let offset = 0;
             for (const chunk of prefixChunks) {
-              const length = Math.min(chunk.byteLength, 4 - offset);
+              const length = Math.min(chunk.byteLength, ZIP_SIGNATURE_LENGTH - offset);
               prefix.set(chunk.subarray(0, length), offset);
               offset += length;
-              if (offset === 4) {
+              if (offset === ZIP_SIGNATURE_LENGTH) {
                 break;
               }
             }
             if (!isZipPrefix(prefix)) {
-              await cancelSource().catch(() => undefined);
+              await cancelSource().catch(() => {
+                return undefined;
+              });
               throw new Error('Cells returned an invalid ZIP archive signature');
             }
 
@@ -152,7 +157,9 @@ const validateZipStream = (source: ReadableStream<Uint8Array>): ReadableStream<U
         } catch (error) {
           if (!cancelled) {
             if (!finished && !sourceCancelStarted) {
-              await cancelSource().catch(() => undefined);
+              await cancelSource().catch(() => {
+                return undefined;
+              });
             }
             releaseLock();
             controller.error(error);
