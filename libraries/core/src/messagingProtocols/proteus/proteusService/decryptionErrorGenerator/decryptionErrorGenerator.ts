@@ -17,14 +17,14 @@
  *
  */
 
+import is from '@sindresorhus/is';
 import {QualifiedId} from '@wireapp/api-client/lib/user';
 
 import {
   isProteusDuplicateMessageError,
   isProteusRemoteIdentityChangedError,
   isProteusSessionNotFoundError,
-  isProteusError,
-  ProteusErrorType,
+  isProteusOtherError,
 } from '@wireapp/core-crypto';
 
 import {DecryptionError} from '../../../../errors/decryptionError';
@@ -61,8 +61,11 @@ function getErrorCode(error: unknown): number {
     return ProteusErrors.DuplicateMessage;
   }
 
-  if (isProteusError(error, ProteusErrorType.Other)) {
-    return ProteusErrors.Unknown;
+  if (isProteusOtherError(error)) {
+    // CoreCrypto 9 emits a flat context, while its TypeScript declarations describe a nested one.
+    const context: {errorCode?: unknown; context?: {errorCode?: unknown}} = error.context;
+    const errorCode = is.number(context.errorCode) ? context.errorCode : context.context?.errorCode;
+    return is.number(errorCode) ? errorCode : ProteusErrors.Unknown;
   }
 
   if (hasProteusErrorCode(error)) {
