@@ -1104,7 +1104,9 @@ describe('CellsAPI', () => {
 
       const validatedStream = await cellsAPI.downloadSelectionArchive({paths, archiveParentPath});
       expect(validatedStream).not.toBe(body);
-      expect(Array.from(new Uint8Array(await new Response(validatedStream).arrayBuffer()))).toEqual([0x50, 0x4b, 0x03, 0x04]);
+      expect(Array.from(new Uint8Array(await new Response(validatedStream).arrayBuffer()))).toEqual([
+        0x50, 0x4b, 0x03, 0x04,
+      ]);
 
       expect(mockNodeServiceApi.createSelection).toHaveBeenCalledTimes(1);
       expect(mockNodeServiceApi.createSelection).toHaveBeenCalledWith(
@@ -1166,7 +1168,9 @@ describe('CellsAPI', () => {
       const validatedStream = await cellsAPI.downloadSelectionArchive({paths, archiveParentPath});
       expect(validatedStream).not.toBe(body);
       expect(body.locked).toBe(true);
-      expect(Array.from(new Uint8Array(await new Response(validatedStream).arrayBuffer()))).toEqual([0x50, 0x4b, 0x05, 0x06]);
+      expect(Array.from(new Uint8Array(await new Response(validatedStream).arrayBuffer()))).toEqual([
+        0x50, 0x4b, 0x05, 0x06,
+      ]);
       expect(body.locked).toBe(false);
     });
 
@@ -1289,21 +1293,24 @@ describe('CellsAPI', () => {
 
     it.each(['before', 'after'])('preserves source read errors %s validation and unlocks the stream', async timing => {
       const error = new Error(`source failed ${timing} signature`);
-      const body = new ReadableStream<Uint8Array>({
-        start(controller) {
-          if (timing === 'before') {
+      const body = new ReadableStream<Uint8Array>(
+        {
+          start(controller) {
+            if (timing === 'before') {
+              controller.error(error);
+            }
+          },
+          pull(controller) {
+            if (timing === 'after') {
+              controller.enqueue(new Uint8Array([0x50, 0x4b, 0x03, 0x04]));
+              timing = 'error';
+              return;
+            }
             controller.error(error);
-          }
+          },
         },
-        pull(controller) {
-          if (timing === 'after') {
-            controller.enqueue(new Uint8Array([0x50, 0x4b, 0x03, 0x04]));
-            timing = 'error';
-            return;
-          }
-          controller.error(error);
-        },
-      }, {highWaterMark: 0});
+        {highWaterMark: 0},
+      );
       mockNodeServiceApi.createSelection.mockResolvedValueOnce(createMockResponse({Uuid: 'selection-id', Nodes: []}));
       mockStorage.getObject.mockResolvedValueOnce({body, contentType: 'application/zip'});
 
@@ -1342,17 +1349,20 @@ describe('CellsAPI', () => {
       const pullStarted = new Promise<void>(resolve => {
         signalPull = resolve;
       });
-      const body = new ReadableStream<Uint8Array>({
-        pull() {
-          signalPull?.();
-          return new Promise<void>(resolve => {
-            resolvePull = resolve;
-          });
+      const body = new ReadableStream<Uint8Array>(
+        {
+          pull() {
+            signalPull?.();
+            return new Promise<void>(resolve => {
+              resolvePull = resolve;
+            });
+          },
+          cancel() {
+            resolvePull?.();
+          },
         },
-        cancel() {
-          resolvePull?.();
-        },
-      }, {highWaterMark: 0});
+        {highWaterMark: 0},
+      );
       mockNodeServiceApi.createSelection.mockResolvedValueOnce(createMockResponse({Uuid: 'selection-id', Nodes: []}));
       mockStorage.getObject.mockResolvedValueOnce({body, contentType: 'application/zip'});
 
