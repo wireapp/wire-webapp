@@ -17,6 +17,7 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {amplify} from 'amplify';
 
 import type {GenericMessage} from '@wireapp/protocol-messaging';
@@ -46,7 +47,7 @@ describe('the request timeout of an outbox message send', () => {
     sends = [];
     hangsFirstSend = true;
     // The platform timeout does not follow the fake clock, so the test hands out signals that do
-    jest.spyOn(AbortSignal, 'timeout').mockImplementation(milliseconds => {
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation(milliseconds => {
       const controller = new AbortController();
       parts.kit.clock.setTimer(() => {
         controller.abort(new DOMException('The operation timed out', 'TimeoutError'));
@@ -71,7 +72,7 @@ describe('the request timeout of an outbox message send', () => {
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     amplify.unsubscribeAll(WebAppEvents.EVENT.NOTIFICATION_HANDLING_STATE);
   });
 

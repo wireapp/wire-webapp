@@ -17,6 +17,8 @@
  *
  */
 
+import {afterEach, describe, expect, it, vi} from 'vitest';
+
 import {ActionsViewModel} from './actionsViewModel';
 
 import {PrimaryModal} from '../components/modals/primaryModal';
@@ -24,13 +26,16 @@ import {translateForTest} from '../util/test/translateForTest';
 
 describe('ActionsViewModel.deleteMessage', () => {
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
-  const showConfirmation = (isNeverAttempted: boolean): {content: Parameters<typeof PrimaryModal.show>[1]} => {
+  /** Deletes a message, confirming the dialog, and returns what the dialog showed */
+  const deleteConfirmed = async (
+    isNeverAttempted: boolean,
+  ): Promise<{content: Parameters<typeof PrimaryModal.show>[1]}> => {
     const messageRepository = {
-      deleteMessage: jest.fn().mockResolvedValue(undefined),
-      isPendingAndNeverAttempted: jest.fn().mockReturnValue(isNeverAttempted),
+      deleteMessage: vi.fn().mockResolvedValue(undefined),
+      isPendingAndNeverAttempted: vi.fn().mockReturnValue(isNeverAttempted),
     } as never;
     const viewModel = new ActionsViewModel(
       {} as never,
@@ -44,15 +49,18 @@ describe('ActionsViewModel.deleteMessage', () => {
       {} as never,
       translateForTest,
     );
-    const showModal = jest.spyOn(PrimaryModal, 'show').mockReturnValue(undefined);
+    const showModal = vi.spyOn(PrimaryModal, 'show').mockReturnValue(undefined);
 
-    void viewModel.deleteMessage({} as never, {id: 'message-1'} as never);
+    const deletion = viewModel.deleteMessage({} as never, {id: 'message-1'} as never);
+    const content = showModal.mock.calls[0][1];
+    await content.primaryAction?.action?.();
+    await deletion;
 
-    return {content: showModal.mock.calls[0][1]};
+    return {content};
   };
 
-  it('asks "Delete message?" for a pending message nobody can have', () => {
-    const {content} = showConfirmation(true);
+  it('asks "Delete message?" for a pending message nobody can have', async () => {
+    const {content} = await deleteConfirmed(true);
 
     expect(content.text).toEqual({
       closeBtnLabel: 'outboxDeletePendingCloseBtn',
@@ -62,8 +70,8 @@ describe('ActionsViewModel.deleteMessage', () => {
     expect(content.primaryAction?.text).toBe('outboxDeletePendingAction');
   });
 
-  it('asks "Delete only for me?" for any other message', () => {
-    const {content} = showConfirmation(false);
+  it('asks "Delete only for me?" for any other message', async () => {
+    const {content} = await deleteConfirmed(false);
 
     expect(content.text).toEqual({
       closeBtnLabel: 'modalConversationDeleteMessageCloseBtn',

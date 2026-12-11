@@ -22,7 +22,7 @@ import {FC} from 'react';
 import {getActionsMenuCSS, getIconCSS, messageActionsMenuButton} from './messageActions.styles';
 import {reactionImgSize} from './messageReactions/emojiChar.styles';
 
-import type {Translate} from '../../../../../util/localizerUtil';
+import type {Translate} from '../../../../../util/localizerUtil/translationTypes';
 import * as Icon from '../../../../icon';
 
 interface ReplyButtonProps {

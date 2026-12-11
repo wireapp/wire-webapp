@@ -18,6 +18,7 @@
  */
 
 import {unsafeAlphanumeric} from './random';
+import {describe, expect, it} from 'vitest';
 
 describe('"unsafeAlphanumeric"', () => {
   it('should generate string of length 32 as default', () => {

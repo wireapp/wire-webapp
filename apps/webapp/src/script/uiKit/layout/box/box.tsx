@@ -22,7 +22,7 @@ import {type FunctionComponent} from 'react';
 
 import {CSSObject} from '@emotion/react';
 
-import {COLOR} from '../../identity';
+import {COLOR} from '../../identity/colors/colors';
 
 export type BoxProps<T = HTMLDivElement> = React.HTMLProps<T>;
 

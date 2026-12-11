@@ -19,7 +19,7 @@
 
 import type {FunctionComponent} from 'react';
 
-import type {ClientRepository} from '../../../../../repositories/client';
+import type {ClientRepository} from '../../../../../repositories/client/clientRepository';
 import {Button, ButtonVariant} from '../../../../../uiKit/inputs/button/button';
 import {TabIndex} from '../../../../../uiKit/utils/enums';
 import {useApplicationContext} from '../../../../rootProvider';

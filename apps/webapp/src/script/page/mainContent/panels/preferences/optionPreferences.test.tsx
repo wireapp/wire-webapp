@@ -18,15 +18,17 @@
 
 import {render} from '@testing-library/react';
 
+import {describe, expect, it, vi} from 'vitest';
+
 import en from '../../../../../i18n/en-US.json';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import type {PropertiesRepository} from '../../../../repositories/properties/propertiesRepository';
 import {withThemeAndRootContext} from '../../../../auth/util/test/testUtil';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../testSupport/rootContextTestSupport';
-import {setStrings, translate} from '../../../../util/localizerUtil';
+import {setStrings, translate} from '../../../../util/localizerUtil/translate';
 import {translateForTest} from '../../../../util/test/translateForTest';
 import {createUuid} from '../../../../util/uuid';
 
@@ -83,7 +85,7 @@ function createPropertiesRepositoryForTest(): PropertiesRepository {
         },
       },
     },
-    savePreference: jest.fn(),
+    savePreference: vi.fn(),
   } as unknown as PropertiesRepository;
 }
 

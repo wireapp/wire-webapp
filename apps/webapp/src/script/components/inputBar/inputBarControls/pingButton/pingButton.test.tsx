@@ -17,6 +17,8 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {act, fireEvent, render} from '@testing-library/react';
 
 import {pendingOfflineMessagesFeatureToggleName} from '../../../../featureToggles/startupFeatureToggleNames';
@@ -24,7 +26,7 @@ import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../page/testSupport/rootContextTestSupport';
-import {setStrings, translate} from '../../../../util/localizerUtil';
+import {setStrings, translate} from '../../../../util/localizerUtil/translate';
 import {useWarningsState} from '../../../../viewModel/warningsContainer/warningsState';
 import {TYPE} from '../../../../viewModel/warningsContainer/warningsTypes';
 import en from '../../../../../i18n/en-US.json';
@@ -55,7 +57,7 @@ describe('PingButton', () => {
   });
 
   it('is enabled online and sends the ping on click', () => {
-    const onClick = jest.fn();
+    const onClick = vi.fn();
     const {getByRole} = render(<PingButton isDisabled={false} onClick={onClick} />, {wrapper: createWrapper(true)});
 
     const button = getByRole('button', {name: 'Ping'});
@@ -69,7 +71,7 @@ describe('PingButton', () => {
     act(() => {
       useWarningsState.setState({warnings: [TYPE.NO_INTERNET]});
     });
-    const onClick = jest.fn();
+    const onClick = vi.fn();
     const {getByRole} = render(<PingButton isDisabled={false} onClick={onClick} />, {wrapper: createWrapper(true)});
 
     const button = getByRole('button', {name: 'Ping'});
@@ -83,7 +85,7 @@ describe('PingButton', () => {
     act(() => {
       useWarningsState.setState({warnings: [TYPE.NO_INTERNET]});
     });
-    const onClick = jest.fn();
+    const onClick = vi.fn();
     const {getByRole} = render(<PingButton isDisabled={false} onClick={onClick} />, {wrapper: createWrapper(false)});
 
     const button = getByRole('button', {name: 'Ping'});

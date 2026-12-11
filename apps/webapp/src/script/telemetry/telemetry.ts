@@ -25,9 +25,7 @@ declare global {
   }
 }
 
-type TelemetryConsentFeatures = CountlyConsentFeatures;
-
-const allConsentFeatures: TelemetryConsentFeatures[] = [
+const allConsentFeatures: CountlyConsentFeatures[] = [
   'sessions',
   'events',
   'views',
@@ -302,9 +300,9 @@ export function removeAllConsentFeatures(): void {
  *
  * Use this to inform provider of the features the user has consented to.
  *
- * @param {TelemetryConsentFeatures[]} features - An array of consent features to add.
+ * @param {CountlyConsentFeatures[]} features - An array of consent features to add.
  */
-export function addConsentFeatures(features: TelemetryConsentFeatures[]): void {
+export function addConsentFeatures(features: CountlyConsentFeatures[]): void {
   window.Countly.q.push(['add_consent', features]);
 }
 
@@ -313,9 +311,9 @@ export function addConsentFeatures(features: TelemetryConsentFeatures[]): void {
  *
  * Use this to inform provider of the features the user has withdrawn consent for.
  *
- * @param {TelemetryConsentFeatures[]} features - An array of consent features to remove.
+ * @param {CountlyConsentFeatures[]} features - An array of consent features to remove.
  */
-export function removeConsentFeatures(features: TelemetryConsentFeatures[]): void {
+export function removeConsentFeatures(features: CountlyConsentFeatures[]): void {
   window.Countly.q.push(['remove_consent', features]);
 }
 
@@ -361,5 +359,3 @@ export function enableOfflineMode(): void {
 export function getProviderInstance(): Countly {
   return window.Countly;
 }
-
-export {CountlyConsentFeatures as TelemetryConsentFeatures};

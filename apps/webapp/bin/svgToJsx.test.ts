@@ -17,7 +17,8 @@
  *
  */
 
-import {convertSvgFileNameToReactComponentName, convertSvgMarkupToJsx} from './svgToJsx';
+import {convertSvgFileNameToReactComponentName, convertSvgMarkupToJsx} from './svgToJsx.mts';
+import {describe, expect, it} from 'vitest';
 
 describe('convertSvgFileNameToReactComponentName', () => {
   it('converts a hyphenated SVG file name into a React component name', () => {

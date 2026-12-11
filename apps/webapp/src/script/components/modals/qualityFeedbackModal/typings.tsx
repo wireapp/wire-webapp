@@ -17,7 +17,7 @@
  *
  */
 
-import type {TranslationKey} from '../../../util/localizerUtil';
+import type {TranslationKey} from '../../../util/localizerUtil/translationTypes';
 
 type QualityFeedbackTranslationKey = Extract<TranslationKey, `qualityFeedback.${string}`>;
 

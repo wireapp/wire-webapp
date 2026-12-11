@@ -19,6 +19,7 @@
 
 import {SELFIE_MULTICLASS_MODEL_PATH, SELFIE_SEGMENTER_MODEL_PATH} from './pipe/options';
 import {deriveModelConfig, qualityTierFromModel} from './qualityTierMapping';
+import {describe, expect, it} from 'vitest';
 
 describe('qualityTierFromModel', () => {
   it('returns privacy for the multiclass model regardless of performance preference', () => {

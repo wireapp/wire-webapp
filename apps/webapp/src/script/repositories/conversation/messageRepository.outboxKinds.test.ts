@@ -17,6 +17,7 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, type Mock, type MockInstance, vi} from 'vitest';
 import {amplify} from 'amplify';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import {noop} from 'noop-esm';
@@ -28,9 +29,9 @@ import {BackendErrorLabel} from '../../apiClient/http/backendErrorLabel';
 import {NetworkError} from '../../apiClient/http/networkError';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import {RequestCancellationError} from '../../apiClient/user/userError';
-import {MessageTargetMode} from '../../core/conversation';
+import {MessageTargetMode} from '../../core/conversation/conversationService/conversationService.types';
 import {StatusType} from '../../message/statusType';
-import type {OperationState, OperationView} from '../../outbox';
+import type {OperationState, OperationView} from '../../outbox/types';
 import {translateForTest} from '../../util/test/translateForTest';
 import {ContentMessage} from '../entity/message/contentMessage';
 import {TIME_IN_MILLIS} from '../../util/timeUtil';
@@ -89,7 +90,7 @@ describe('the message kinds of MessageRepository', () => {
   /** The outbox has the message as dead-lettered */
   function failInOutbox(messageId: string): void {
     const find = parts.handles.message.find.bind(parts.handles.message);
-    jest.spyOn(parts.handles.message, 'find').mockImplementation(key => {
+    vi.spyOn(parts.handles.message, 'find').mockImplementation(key => {
       return key === messageId
         ? {outcome: 'operation-found', operation: {state: 'dead-lettered'} as OperationView<MessagePayload>}
         : find(key);
@@ -797,12 +798,12 @@ describe('the message kinds of MessageRepository', () => {
         ['delete', {...deletePayload(), removedEvent}],
         ['hide', {...hidePayload(), removedEvent}],
       ] as const;
-      let replaceEvent: jest.SpyInstance;
-      let undone: jest.Mock;
+      let replaceEvent: MockInstance;
+      let undone: Mock;
 
       beforeEach(() => {
-        replaceEvent = jest.spyOn(parts.eventService, 'replaceEvent').mockResolvedValue({} as any);
-        undone = jest.fn();
+        replaceEvent = vi.spyOn(parts.eventService, 'replaceEvent').mockResolvedValue({} as any);
+        undone = vi.fn();
         parts.repository.onChangeUndone(undone);
       });
 
@@ -1050,8 +1051,8 @@ describe('the message kinds of MessageRepository', () => {
       });
 
       it('drops a read receipt when read receipts are off now, and still sends a delivery receipt', async () => {
-        jest.spyOn(parts.conversation, 'isGroupOrChannel').mockReturnValue(true);
-        (parts.conversation as {protocol: CONVERSATION_PROTOCOL}).protocol = CONVERSATION_PROTOCOL.MIXED;
+        vi.spyOn(parts.conversation, 'isGroupOrChannel').mockReturnValue(true);
+        (parts.conversation as {protocol: CONVERSATION_PROTOCOL}).protocol = CONVERSATION_PROTOCOL.MLS;
 
         await expect(
           parts.attempt('receipt', confirmationPayload({confirmationType: Confirmation.Type.READ})),
@@ -1139,7 +1140,7 @@ describe('the message kinds of MessageRepository', () => {
     beforeEach(() => {
       parts.records.set(key, uploadedRecord());
       parts.degrade(parts.conversation);
-      jest.spyOn(parts.kit.outbox, 'release');
+      vi.spyOn(parts.kit.outbox, 'release');
     });
 
     it('holds the operation and asks the user once, without sending', async () => {
@@ -1175,7 +1176,7 @@ describe('the message kinds of MessageRepository', () => {
     });
 
     it('treats a prompt that fails as a decline', async () => {
-      jest.spyOn(parts.repository, 'requestUserSendingPermission').mockRejectedValue(new Error('modal'));
+      vi.spyOn(parts.repository, 'requestUserSendingPermission').mockRejectedValue(new Error('modal'));
 
       await parts.attempt('message', payload);
       await parts.kit.clock.settle();

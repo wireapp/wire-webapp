@@ -17,7 +17,8 @@
  *
  */
 
-import {getLogger as getComponentLogger, type Logger} from '../logger/getLogger';
+import {getLogger as getComponentLogger} from '../logger/getLogger';
+import type {Logger} from '../logger/logger';
 
 const LOGGER_NAMESPACE = '@wireapp/webapp';
 
@@ -26,4 +27,3 @@ function getLogger(name: string): Logger {
 }
 
 export {getLogger, LOGGER_NAMESPACE};
-export type {LogAttributes, Logger} from '../logger/logger';

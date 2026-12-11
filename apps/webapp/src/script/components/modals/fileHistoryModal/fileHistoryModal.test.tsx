@@ -18,51 +18,28 @@
  */
 
 import {fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+
+import {
+  mockedUseFileHistoryModal,
+  mockedUseFileVersions,
+} from '../../../../../test/runnerFixtures/fileHistoryModal.mocks';
 
 import {withTheme} from '../../../auth/util/test/testUtil';
 
 import {FileHistoryModal} from './fileHistoryModal';
-import {useFileHistoryModal} from './hooks/useFileHistoryModal';
-import {useFileVersions} from './hooks/useFileVersions';
-
-jest.mock('./hooks/useFileHistoryModal');
-jest.mock('./hooks/useFileVersions');
-jest.mock('./fileHistoryHeader', () => {
-  return {
-    FileHistoryHeader: ({file}: {file?: {name: string; extension: string}}) => {
-      return <div data-uie-name="file-history-header">{file?.name}</div>;
-    },
-  };
-});
-jest.mock('./fileHistoryContent', () => {
-  return {
-    FileHistoryContent: () => {
-      return <div data-uie-name="file-history-content">Content</div>;
-    },
-  };
-});
-jest.mock('../../fileFullscreenModal/fileLoader/fileLoader', () => {
-  return {
-    FileLoader: () => {
-      return <div data-uie-name="file-loader">Loading...</div>;
-    },
-  };
-});
-
-const mockedUseFileHistoryModal = jest.mocked(useFileHistoryModal);
-const mockedUseFileVersions = jest.mocked(useFileVersions);
 
 describe('FileHistoryModal', () => {
-  const mockHideModal = jest.fn();
-  const mockHandleDownload = jest.fn();
-  const mockHandleRestore = jest.fn();
-  const mockSetToBeRestoredVersionId = jest.fn();
+  const mockHideModal = vi.fn();
+  const mockHandleDownload = vi.fn();
+  const mockHandleRestore = vi.fn();
+  const mockSetToBeRestoredVersionId = vi.fn();
 
   const defaultFileHistoryModalState = {
     isOpen: false,
     hideModal: mockHideModal,
     nodeUuid: undefined as string | undefined,
-    showModal: jest.fn(),
+    showModal: vi.fn(),
     onRestore: undefined as (() => void) | undefined,
   };
 
@@ -78,7 +55,7 @@ describe('FileHistoryModal', () => {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockedUseFileHistoryModal.mockReturnValue(defaultFileHistoryModalState);
     mockedUseFileVersions.mockReturnValue(defaultFileVersionsState);
   });

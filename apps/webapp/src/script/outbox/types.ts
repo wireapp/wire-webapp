@@ -17,6 +17,24 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import type {z} from 'zod';
+
+import type {
+  attemptTimeoutSchema,
+  cascadeSchema,
+  correlationSchema,
+  expirySchema,
+  laneMembershipSchema,
+  operationDataSchema,
+  operationLimitsSchema,
+  operationSnapshotSchema,
+  operationStateSchema,
+  operationViewSchema,
+  storedHeaderSchema,
+  triggerSchema,
+} from './operationSchema';
+
 // The two tagged families
 
 /** What a call produced */
@@ -26,83 +44,25 @@ export type State<Tag extends string, Data extends object = Record<never, never>
 
 // Operation
 
-export type OperationState = 'queued' | 'on-hold' | 'in-progress' | 'dead-lettered' | 'succeeded' | 'deleted';
-
-/** What happened to an operation; an attempt's answer is the trigger of the same name */
-export type Trigger =
-  | 'operation-queued'
-  | 'operation-versioned'
-  | 'operation-held'
-  | 'operation-released'
-  | 'operation-dead-lettered'
-  | 'operation-deleted'
-  | 'operation-expired'
-  | 'attempt-started'
-  | 'attempt-succeeded'
-  | 'attempt-failed'
-  | 'attempt-held'
-  | 'attempt-dead-lettered'
-  | 'attempt-deleted'
-  | 'attempt-timed-out'
-  | 'attempt-errored'
-  | 'attempt-interrupted'
-  | 'lane-dead-lettered'
-  | 'lane-deleted';
+export type OperationState = z.infer<typeof operationStateSchema>;
+export type Trigger = z.infer<typeof triggerSchema>;
 
 /** Whether the operations of the same kind behind one that ends in its lane end the same way, or carry on */
 export type LaneSetting = 'follows' | 'continues';
 
-/**
- * Whether ending this operation still has to end the operations behind it. Decided and stored with the ending;
- * while `pending`, the operation still blocks its lane, until the operations behind it have ended with `trigger`.
- */
-export type Cascade = State<'none'> | State<'pending', {trigger: 'lane-dead-lettered' | 'lane-deleted'}>;
+export type Cascade = z.infer<typeof cascadeSchema>;
+export type Correlation = z.infer<typeof correlationSchema>;
+export type LaneMembership = z.infer<typeof laneMembershipSchema>;
+export type Expiry = z.infer<typeof expirySchema>;
+export type AttemptTimeout = z.infer<typeof attemptTimeoutSchema>;
+export type OperationLimits = z.infer<typeof operationLimitsSchema>;
 
-export type Correlation = State<'correlated', {correlationKey: string}> | State<'uncorrelated'>;
-export type LaneMembership = State<'in-lane', {laneKey: string}> | State<'no-lane'>;
-/** In server time */
-export type Expiry = State<'expires-at', {serverTime: number}> | State<'never-expires'>;
-export type AttemptTimeout = State<'times-out-after', {milliseconds: number}> | State<'never-times-out'>;
-
-/** The one read-only view of an operation, for owners, `attempt` and `onChanged`; its state is its tag */
-export type OperationView<Payload = unknown> = State<
-  OperationState,
-  {
-    id: string;
-    kind: string;
-    payload: Payload;
-    correlation: Correlation;
-    lane: LaneMembership;
-    /** Server time */
-    queuedAt: number;
-    /** Attempts since the last enqueue, new or a version */
-    attempts: number;
-  }
->;
-
-/** The limits an enqueue resolved for this operation alone */
-export type OperationLimits = {attemptTimeout: AttemptTimeout};
-
-/** The view plus what only the kernel reads */
-export type OperationData = OperationView & {
-  /** Place in its lane */
-  queuedSeq: number;
-  expiry: Expiry;
-  limits: OperationLimits;
-  cascade: Cascade;
+export type OperationView<Payload = unknown> = Omit<z.infer<typeof operationViewSchema>, 'payload'> & {
+  payload: Payload;
 };
-
-/** What a snapshot says about the transition that stored it */
-export type StoredHeader = {
-  schemaVersion: number;
-  /** The operation's n-th snapshot */
-  seq: number;
-  trigger: Trigger;
-  /** Server time */
-  at: number;
-};
-
-export type OperationSnapshot = OperationData & StoredHeader;
+export type OperationData = z.infer<typeof operationDataSchema>;
+export type StoredHeader = z.infer<typeof storedHeaderSchema>;
+export type OperationSnapshot = z.infer<typeof operationSnapshotSchema>;
 
 /** The operations of a lane that still block it, in lane order; it is blocked while its first is on hold */
 export type Lane = State<'moving' | 'blocked', {laneKey: string; operations: OperationView[]}>;
@@ -199,6 +159,8 @@ export type OutboxFull = Outcome<'outbox-full'>;
 export type OutboxNotStarted = Outcome<'outbox-not-started'>;
 export type OutboxAlreadyStarted = Outcome<'outbox-already-started'>;
 export type OutboxStarted = Outcome<'outbox-started'>;
+export type OutboxStartCancelled = Outcome<'outbox-start-cancelled'>;
+export type OutboxStopped = Outcome<'outbox-stopped'>;
 export type KindRegistered<Payload> = Outcome<'kind-registered', {handle: KindHandle<Payload>}>;
 export type KindNameTaken = Outcome<'kind-name-taken', {kind: string}>;
 
@@ -232,7 +194,9 @@ export type FindOutcome<Payload> = OperationFound<Payload> | OperationNotFound |
 export type LaneOutcome = LaneFound | LaneEmpty | OutboxNotStarted;
 export type LanesOutcome = LanesListed | OutboxNotStarted;
 export type RegisterOutcome<Payload> = KindRegistered<Payload> | KindNameTaken | OutboxAlreadyStarted;
-export type StartOutcome = OutboxStarted | OutboxAlreadyStarted | OutboxNotStarted | StorageFull | StorageFailed;
+export type StartOutcome =
+  OutboxStarted | OutboxAlreadyStarted | OutboxStartCancelled | OutboxNotStarted | StorageFull | StorageFailed;
+export type StopOutcome = OutboxStopped | OutboxStartCancelled | OutboxNotStarted;
 
 // Arguments
 
@@ -277,6 +241,7 @@ export type OutboxDependencies = {
   createId: () => string;
   /** Used as given: the caller adds the prefix, e.g. `getLogger('Outbox')` */
   logger: OutboxLogger;
+  fireAndForgetInvoker: FireAndForgetInvoker;
   configuration?: OutboxConfiguration;
 };
 
@@ -306,9 +271,9 @@ export type Outbox = {
   resume: () => void;
   /**
    * Aborts the running attempts and answers the commands waiting for them `outbox-not-started`. The registered kinds
-   * stay, and more may be registered before the next `start`.
+   * stay, and more may be registered before the next `start`. While `start` is loading, it cancels the start.
    */
-  stop: () => Promise<void>;
+  stop: () => Promise<StopOutcome>;
   /** Needs `queued`; waits for a running attempt */
   hold: (correlationKey: string) => Promise<HoldOutcome>;
   /** Needs `on-hold`; waits for a running attempt */

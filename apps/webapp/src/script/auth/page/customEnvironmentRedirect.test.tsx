@@ -18,6 +18,7 @@
  */
 
 import {act} from '@testing-library/react';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import {noop} from 'noop-esm';
 
 import {CustomEnvironmentRedirect} from './customEnvironmentRedirect';
@@ -42,26 +43,28 @@ function createMockedURLSearchParams(value: string): MockedURLSearchParamsConstr
   };
 }
 describe('CustomEnvironmentRedirect', () => {
-  it('redirects to the given url after some time', async () => {
-    jest.useFakeTimers();
+  afterEach(vi.restoreAllMocks);
 
+  it('redirects to the given url after some time', async () => {
     const expectedHost = 'http://localhost:8080?test=true&clienttype=permanent&sso_auto_login=true';
     const originalURLSearchParams = window.URLSearchParams;
-    window.URLSearchParams = createMockedURLSearchParams(expectedHost);
-    spyOn(actionRoot.navigationAction, 'doNavigate').and.returnValue(noop);
-    mountComponent(<CustomEnvironmentRedirect />, mockStoreFactory()(initialRootState));
+    vi.useFakeTimers();
+    try {
+      window.URLSearchParams = createMockedURLSearchParams(expectedHost);
+      vi.spyOn(actionRoot.navigationAction, 'doNavigate').mockReturnValue(noop);
+      mountComponent(<CustomEnvironmentRedirect />, mockStoreFactory()(initialRootState));
 
-    act(() => {
-      jest.advanceTimersByTime(1000);
-    });
-    expect(actionRoot.navigationAction.doNavigate).toHaveBeenCalledTimes(0);
-    act(() => {
-      jest.advanceTimersByTime(5000);
-    });
-
-    expect(actionRoot.navigationAction.doNavigate).toHaveBeenCalledWith(expectedHost);
-
-    jest.useRealTimers();
-    window.URLSearchParams = originalURLSearchParams;
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(actionRoot.navigationAction.doNavigate).toHaveBeenCalledTimes(0);
+      act(() => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(actionRoot.navigationAction.doNavigate).toHaveBeenCalledWith(expectedHost);
+    } finally {
+      vi.useRealTimers();
+      window.URLSearchParams = originalURLSearchParams;
+    }
   });
 });

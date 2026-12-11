@@ -24,7 +24,7 @@ import {LegalHoldStatus} from '@wireapp/protocol-messaging';
 
 import {CONVERSATION_EVENT} from '../apiClient/event/conversationEvent';
 import type {Conversation} from '../repositories/entity/conversation';
-import type {User} from '../repositories/entity/user';
+import type {User} from '../repositories/entity/user/user';
 import {CONVERSATION} from '../repositories/event/client';
 
 export type MappedEvent = Record<string, any> & {

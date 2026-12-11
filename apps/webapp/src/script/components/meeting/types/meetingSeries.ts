@@ -17,6 +17,7 @@
  *
  */
 
+import type {MeetingType} from '../../../apiClient/meetings/createMeeting';
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import type {ScheduleMeetingRecurrenceOption} from '../scheduleMeetingModal/scheduleMeetingTypes';
 
@@ -30,6 +31,10 @@ export type MeetingSeries = {
   qualified_conversation: QualifiedId;
   qualified_id: QualifiedId;
   qualified_creator: QualifiedId;
+  has_password: boolean;
+  invited_emails: string[];
+  link?: string;
   title: string;
+  type: MeetingType;
   tzid: string;
 };

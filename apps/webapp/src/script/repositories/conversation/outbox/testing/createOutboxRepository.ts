@@ -19,15 +19,17 @@
 
 import {createFireAndForgetInvoker, type FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import type {Data as OpenGraphResult} from 'open-graph';
+import {type Mock, type MockInstance, vi} from 'vitest';
 
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
 import {Config} from '../../../../config';
-import {MessageSendingState, type SendResult} from '../../../../core/conversation';
+import type {SendResult} from '../../../../core/conversation/conversationService/conversationService.types';
+import {MessageSendingState} from '../../../../core/conversation/message/message.types';
 import {MessageTimer} from '../../../../core/conversation/messageTimer/messageTimer';
 import type {EncryptedAssetUploaded} from '../../../../core/cryptography/assetCryptography/encryptedAsset';
 import {StatusType} from '../../../../message/statusType';
-import type {AttemptOutcome, Kind, KindHandle, OperationState, OperationView} from '../../../../outbox';
 import {createOutboxTestKit, type OutboxTestKit} from '../../../../outbox/testing/createOutboxTestKit';
+import type {AttemptOutcome, Kind, KindHandle, OperationState, OperationView} from '../../../../outbox/types';
 import {serverTimeHandler} from '../../../../time/serverTimeHandler';
 import {createCoreTestFixture} from '../../../../util/test/createCoreTestFixture';
 import {translateForTest} from '../../../../util/test/translateForTest';
@@ -37,11 +39,12 @@ import {ClientEntity} from '../../../client/clientEntity';
 import {ClientState} from '../../../client/clientState';
 import {CryptographyRepository} from '../../../cryptography/cryptographyRepository';
 import {Conversation} from '../../../entity/conversation';
-import {User} from '../../../entity/user';
+import {User} from '../../../entity/user/user';
 import {EventRepository} from '../../../event/eventRepository';
 import {EventService} from '../../../event/eventService';
 import {PropertiesRepository} from '../../../properties/propertiesRepository';
-import type {EventRecord, StorageService} from '../../../storage';
+import type {EventRecord} from '../../../storage/record/eventRecord';
+import type {StorageService} from '../../../storage/storageService';
 import {TeamState} from '../../../team/teamState';
 import {UserRepository} from '../../../user/userRepository';
 import {UserState} from '../../../user/userState';
@@ -109,22 +112,22 @@ export type OutboxRepository = {
   handles: {[Name in keyof KindNames]: KindHandle<KindNames[Name]>};
   kinds: {[Name in keyof KindNames]: Kind<KindNames[Name]>};
   /** The send of the core, which answers `sentResult()` unless told otherwise */
-  send: jest.Mock;
+  send: Mock;
   /** The events shown in the conversation; the event storage keeps them, as the event repository does */
-  injectEvent: jest.SpyInstance;
-  loadEvent: jest.SpyInstance;
-  updateEvent: jest.SpyInstance;
-  deleteEvent: jest.SpyInstance;
+  injectEvent: MockInstance;
+  loadEvent: MockInstance;
+  updateEvent: MockInstance;
+  deleteEvent: MockInstance;
   /** The public `deleteMessageById`, which removes the record */
-  deleteMessage: jest.SpyInstance;
+  deleteMessage: MockInstance;
   /** The upload of the asset repository, which answers `uploadedAsset()` */
-  uploadFile: jest.Mock;
-  cancelUpload: jest.Mock;
+  uploadFile: Mock;
+  cancelUpload: Mock;
   /** Looks up the link of a text for its preview, and finds nothing unless told otherwise */
-  openGraph: jest.Mock<Promise<OpenGraphResult | undefined>, [string]>;
-  uploadLinkPreviewImage: jest.Mock;
+  openGraph: Mock<(url: string) => Promise<OpenGraphResult | undefined>>;
+  uploadLinkPreviewImage: Mock;
   /** The client mismatch handler, which the repository also calls after every send that went through */
-  clientMismatch: jest.Mock;
+  clientMismatch: Mock;
   degrade: (conversation: Conversation) => void;
   attempt: <Name extends keyof KindNames>(
     name: Name,
@@ -220,22 +223,22 @@ function createMember({id, domain}: {id: string; domain: string}): User {
 function fakeEventStorage(
   eventService: EventService,
   records: Map<string, StoredRecord>,
-): Record<'loadEvent' | 'updateEvent' | 'deleteEvent', jest.SpyInstance> {
-  const loadEvent = jest.spyOn(eventService, 'loadEvent').mockImplementation(async (_conversationId, messageId) => {
+): Record<'loadEvent' | 'updateEvent' | 'deleteEvent', MockInstance> {
+  const loadEvent = vi.spyOn(eventService, 'loadEvent').mockImplementation(async (_conversationId, messageId) => {
     const editId = [...records.keys()].find(recordId => {
       return records.get(recordId)?.data?.replacing_message_id === messageId;
     });
     const id = records.has(messageId) ? messageId : editId;
     return id === undefined ? undefined : ({...records.get(id), id, primary_key: id} as EventRecord);
   });
-  const updateEvent = jest.spyOn(eventService, 'updateEvent').mockImplementation(async (primaryKey, changes) => {
+  const updateEvent = vi.spyOn(eventService, 'updateEvent').mockImplementation(async (primaryKey, changes) => {
     const record = records.get(primaryKey);
     if (record !== undefined) {
       records.set(primaryKey, {...record, ...(changes as StoredRecord)});
     }
     return {} as any;
   });
-  const deleteEvent = jest.spyOn(eventService, 'deleteEvent').mockImplementation(async (_conversationId, messageId) => {
+  const deleteEvent = vi.spyOn(eventService, 'deleteEvent').mockImplementation(async (_conversationId, messageId) => {
     return records.delete(messageId) ? 1 : 0;
   });
   return {loadEvent, updateEvent, deleteEvent};
@@ -263,7 +266,7 @@ function keepInjectedEvent(records: Map<string, StoredRecord>, event: StoredReco
  */
 export function createOutboxRepository({maxOperations}: {maxOperations?: number} = {}): OutboxRepository {
   const kit = createOutboxTestKit({maxOperations});
-  const register = jest.spyOn(kit.outbox, 'register');
+  const register = vi.spyOn(kit.outbox, 'register');
 
   const selfUser = new User(SELF_USER_ID, '', translateForTest);
   selfUser.isMe = true;
@@ -277,44 +280,44 @@ export function createOutboxRepository({maxOperations}: {maxOperations?: number}
   const selfConversation = createConversation({id: selfUser.id, domain: ''});
   conversationState.conversations([selfConversation, conversation, otherConversation]);
   const selfConversations = [selfConversation];
-  jest.spyOn(conversationState, 'getSelfConversations').mockImplementation(() => {
+  vi.spyOn(conversationState, 'getSelfConversations').mockImplementation(() => {
     return selfConversations;
   });
-  jest.spyOn(conversation, 'allUserEntities').mockReturnValue([createMember(MEMBER_ID), createMember(SENDER_ID)]);
+  vi.spyOn(conversation, 'allUserEntities').mockReturnValue([createMember(MEMBER_ID), createMember(SENDER_ID)]);
 
   const records = new Map<string, StoredRecord>();
   const simpleStorage = new Map<string, unknown>();
   const eventService = new EventService(createSimpleStorage(simpleStorage));
   const {loadEvent, updateEvent, deleteEvent} = fakeEventStorage(eventService, records);
-  const eventRepository = new EventRepository(eventService, {} as any, {} as any, {} as any);
-  const injectEvent = jest.spyOn(eventRepository, 'injectEvent').mockImplementation(async event => {
+  const invoker = createFireAndForgetInvoker({reportError: vi.fn()});
+  const eventRepository = new EventRepository(eventService, {} as any, {} as any, invoker);
+  const injectEvent = vi.spyOn(eventRepository, 'injectEvent').mockImplementation(async event => {
     keepInjectedEvent(records, event as StoredRecord & {id: string});
   });
 
-  const propertiesRepository = new PropertiesRepository({} as any, {} as any, translateForTest);
-  jest.spyOn(propertiesRepository, 'getPreference').mockReturnValue(true);
+  const propertiesRepository = new PropertiesRepository({} as any, {} as any, translateForTest, invoker);
+  vi.spyOn(propertiesRepository, 'getPreference').mockReturnValue(true);
   const config = Config.getConfig();
-  jest.spyOn(Config, 'getConfig').mockReturnValue({...config, FEATURE: {...config.FEATURE, ALLOW_LINK_PREVIEWS: true}});
-  const openGraph = jest.fn<Promise<OpenGraphResult | undefined>, [string]>().mockResolvedValue(undefined);
+  vi.spyOn(Config, 'getConfig').mockReturnValue({...config, FEATURE: {...config.FEATURE, ALLOW_LINK_PREVIEWS: true}});
+  const openGraph = vi.fn<(url: string) => Promise<OpenGraphResult | undefined>>().mockResolvedValue(undefined);
   window.openGraphAsync = openGraph as (url: string) => Promise<OpenGraphResult>;
-  const uploadLinkPreviewImage = jest.fn();
+  const uploadLinkPreviewImage = vi.fn();
 
-  const uploadFile = jest.fn().mockImplementation(async () => {
+  const uploadFile = vi.fn().mockImplementation(async () => {
     return uploadedAsset();
   });
-  const cancelUpload = jest.fn();
-  const assetRepository = {uploadFile, cancelUpload, getAssetRetention: jest.fn()} as unknown as AssetRepository;
+  const cancelUpload = vi.fn();
+  const assetRepository = {uploadFile, cancelUpload, getAssetRetention: vi.fn()} as unknown as AssetRepository;
 
   const audioRepository = new AudioRepository();
-  jest.spyOn(audioRepository, 'play').mockResolvedValue(undefined as never);
-  const send = jest.fn().mockImplementation(async () => {
+  vi.spyOn(audioRepository, 'play').mockResolvedValue(undefined as never);
+  const send = vi.fn().mockImplementation(async () => {
     return sentResult();
   });
-  const invoker = createFireAndForgetInvoker({reportError: jest.fn()});
 
   const repository = new MessageRepository(
     () => {
-      return {checkMessageTimer: jest.fn()} as unknown as ConversationRepository;
+      return {checkMessageTimer: vi.fn()} as unknown as ConversationRepository;
     },
     new CryptographyRepository({} as any),
     eventRepository,
@@ -324,8 +327,8 @@ export function createOutboxRepository({maxOperations}: {maxOperations?: number}
     assetRepository,
     audioRepository,
     translateForTest,
-    kit.outbox,
     invoker,
+    kit.outbox,
     userState,
     clientState,
     conversationState,
@@ -334,7 +337,7 @@ export function createOutboxRepository({maxOperations}: {maxOperations?: number}
       service: {conversation: {send, messageTimer: new MessageTimer()}, linkPreview: {uploadLinkPreviewImage}},
     }),
   );
-  const clientMismatch = jest.fn().mockResolvedValue(true);
+  const clientMismatch = vi.fn().mockResolvedValue(true);
   repository.setClientMismatchHandler(clientMismatch);
 
   const registered = new Map(
@@ -350,11 +353,11 @@ export function createOutboxRepository({maxOperations}: {maxOperations?: number}
     return registered.get(name)?.handle;
   };
 
-  jest.spyOn(serverTimeHandler, 'toServerTimestamp').mockImplementation(kit.clock.getServerTime);
-  const deleteMessage = jest.spyOn(repository, 'deleteMessageById');
+  vi.spyOn(serverTimeHandler, 'toServerTimestamp').mockImplementation(kit.clock.getServerTime);
+  const deleteMessage = vi.spyOn(repository, 'deleteMessageById');
 
   const prompts: PermissionPrompt[] = [];
-  jest.spyOn(repository, 'requestUserSendingPermission').mockImplementation(promptedConversation => {
+  vi.spyOn(repository, 'requestUserSendingPermission').mockImplementation(promptedConversation => {
     return new Promise<boolean>(resolve => {
       prompts.push({
         conversation: promptedConversation,

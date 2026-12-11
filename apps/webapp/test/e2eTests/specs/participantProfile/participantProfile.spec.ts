@@ -21,7 +21,8 @@ import {User} from '../../data/user';
 import {PageManager} from '../../pageManager';
 import {createGroup, sendConnectionRequest} from '../../utils/userActions';
 
-import {test, expect, withLogin, Team} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test, withLogin, Team} from '../../test.fixtures';
 
 async function openParticipantDetailsFromGroup(
   pages: PageManager['webapp']['pages'],

@@ -17,7 +17,7 @@
  *
  */
 
-import {test as baseTest, type BrowserContext, type Page} from '@playwright/test';
+import {type BrowserContext, type Page, test as baseTest} from '@playwright/test';
 
 import {ApiManagerE2E} from './backend/apiManager.e2e';
 import {getUser, User} from './data/user';
@@ -60,8 +60,6 @@ export type Team = {
   /** Add a new member to the team after its initial creation */
   addTeamMember: (member: User, options?: {role?: keyof typeof Role}) => Promise<void>;
 };
-
-export {expect} from '@playwright/test';
 
 export const test = baseTest.extend<Fixtures>({
   // Create a new instance of ApiManager for each test
@@ -224,6 +222,7 @@ export const createTeam = async (
       conferenceCalling?: boolean;
       channels?: boolean;
       meetings?: boolean;
+      meetingsPremium?: boolean;
       mls?: boolean | Parameters<BrigRepositoryE2E['configureMLSFeature']>[1];
       cells?: boolean;
       sso?: boolean;

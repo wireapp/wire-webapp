@@ -17,6 +17,8 @@
  *
  */
 
+import {beforeEach, describe, expect, it} from 'vitest';
+
 import {correlated, createOutboxTestKit, createStoredSnapshot, type OutboxTestKit} from './testing/createOutboxTestKit';
 
 describe('createOutbox lifecycle', () => {
@@ -412,17 +414,75 @@ describe('createOutbox lifecycle', () => {
       kit.registerKind();
       await kit.start();
 
-      await kit.outbox.stop();
-
+      expect(await kit.outbox.stop()).toEqual({outcome: 'outbox-stopped'});
       expect(kit.outbox.isStarted()).toBe(false);
       expect(kit.outbox.isRunning()).toBe(false);
     });
 
     it('does nothing when it was not started', async () => {
-      await kit.outbox.stop();
-
+      expect(await kit.outbox.stop()).toEqual({outcome: 'outbox-not-started'});
       expect(kit.outbox.isStarted()).toBe(false);
       expect(await kit.outbox.start()).toEqual({outcome: 'outbox-started'});
+    });
+
+    it('cancels a start that is still loading, which then stores nothing and stays unstarted', async () => {
+      const {kind} = kit.registerKind();
+      kit.store.seed(createStoredSnapshot({kind: kind.name, id: 'interrupted', state: 'in-progress'}));
+      kit.store.seed(createStoredSnapshot({kind: 'gone', id: 'orphan'}));
+      const load = kit.store.delay(({method}) => {
+        return method === 'loadLatest';
+      });
+      const starting = kit.outbox.start();
+      await load.reached;
+
+      const stopping = kit.outbox.stop();
+      load.release();
+
+      expect(await stopping).toEqual({outcome: 'outbox-start-cancelled'});
+      expect(await starting).toEqual({outcome: 'outbox-start-cancelled'});
+      expect(kit.outbox.isStarted()).toBe(false);
+      expect(
+        kit.store.calls.map(({method}) => {
+          return method;
+        }),
+      ).toEqual(['loadLatest']);
+    });
+
+    it('waits for the store call in flight before it answers a cancelled start', async () => {
+      kit.registerKind();
+      const load = kit.store.delay(({method}) => {
+        return method === 'loadLatest';
+      });
+      const starting = kit.outbox.start();
+      await load.reached;
+      let isStopped = false;
+
+      const stopping = kit.outbox.stop().then(() => {
+        isStopped = true;
+      });
+      await kit.clock.settle();
+
+      expect(isStopped).toBe(false);
+      load.release();
+      await stopping;
+      await starting;
+      expect(isStopped).toBe(true);
+    });
+
+    it('starts again after a cancelled start', async () => {
+      const {kind} = kit.registerKind();
+      kit.store.seed(createStoredSnapshot({kind: kind.name, correlation: correlated('stored')}));
+      const load = kit.store.delay(({method}) => {
+        return method === 'loadLatest';
+      });
+      const starting = kit.outbox.start();
+      await load.reached;
+      const stopping = kit.outbox.stop();
+      load.release();
+      await Promise.all([starting, stopping]);
+
+      expect(await kit.outbox.start()).toEqual({outcome: 'outbox-started'});
+      expect(kit.outbox.findByCorrelationKey('stored')).toMatchObject({outcome: 'operation-found'});
     });
 
     it('answers every command and read outbox-not-started afterwards', async () => {

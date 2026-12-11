@@ -19,23 +19,26 @@
 
 import {isUndefined} from '@sindresorhus/is';
 
+import {
+  ICleared as ClearedContent,
+  IConfirmation as ConfirmationContent,
+  IMessageDelete as DeletedContent,
+  IMessageHide as HiddenContent,
+  IKnock as KnockContent,
+  IMultipart as MultiPartContent,
+} from '@wireapp/protocol-messaging';
+
 import {ConversationOtrMessageAddEvent} from '../../apiClient/event/conversationEvent';
 import {getLogger} from '../../logger/getLogger';
-import {GenericMessageType, MessageSendingState, PayloadBundle, PayloadBundleType} from '../conversation';
-import {
-  AssetContent,
-  ClearedContent,
-  ConfirmationContent,
-  DeletedContent,
-  EditedTextContent,
-  HiddenContent,
-  KnockContent,
-  LocationContent,
-  MultiPartContent,
-  ReactionContent,
-  TextContent,
-} from '../conversation/content';
-import {NotificationSource} from '../notification';
+import type {AssetContent} from '../conversation/content/assetContent';
+import type {EditedTextContent} from '../conversation/content/editedTextContent';
+import type {LocationContent} from '../conversation/content/locationContent';
+import type {ReactionContent} from '../conversation/content/reactionContent';
+import type {TextContent} from '../conversation/content/textContent';
+import {GenericMessageType} from '../conversation/genericMessageType';
+import {MessageSendingState} from '../conversation/message/message.types';
+import {type PayloadBundle, PayloadBundleType} from '../conversation/message/payloadBundle';
+import {NotificationSource} from '../notification/notificationSource.types';
 
 export class GenericMessageMapper {
   private static readonly logger = getLogger('@wireapp/core/GenericMessageMapper');
@@ -182,11 +185,12 @@ export class GenericMessageMapper {
         };
       }
       case GenericMessageType.HIDDEN: {
-        const {conversationId, messageId} = genericMessage[GenericMessageType.HIDDEN];
+        const {conversationId, messageId, qualifiedConversationId} = genericMessage[GenericMessageType.HIDDEN];
 
         const content: HiddenContent = {
           conversationId,
           messageId,
+          qualifiedConversationId,
         };
 
         return {

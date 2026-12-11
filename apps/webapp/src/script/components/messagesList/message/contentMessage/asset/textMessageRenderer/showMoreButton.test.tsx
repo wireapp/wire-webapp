@@ -17,6 +17,7 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
 import {fireEvent, render} from '@testing-library/react';
 
 import {
@@ -34,17 +35,17 @@ describe('ShowMoreButton', () => {
 
   it('toggles button show more/show less for a quoted message', () => {
     let show = true;
-    const setShowFullText = jest.fn(show => {
+    const setShowFullText = vi.fn(show => {
       return !show;
     });
-    const {getByTestId, getByText, rerender} = render(
+    const {getByRole, getByText, rerender} = render(
       <ShowMoreButton active={show} onClick={setShowFullText} isFocusable />,
       {wrapper: rootProviderWrapper},
     );
 
     expect(getByText('replyQuoteShowLess')).not.toBeNull();
 
-    const toggleShowBtn = getByTestId('do-show-more-quote');
+    const toggleShowBtn = getByRole('button', {name: 'replyQuoteShowLess'});
     fireEvent.click(toggleShowBtn);
     expect(setShowFullText).toHaveBeenCalled();
 

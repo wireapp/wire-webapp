@@ -50,7 +50,7 @@ interface GiphyProps {
 }
 
 const Giphy: FC<GiphyProps> = ({giphyRepository, defaultGiphyState = GiphyState.DEFAULT, inputValue, onClose}) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const [playAnimation, setPlayAnimation] = useState<boolean>(false);
   const [currentQuery, setCurrentQuery] = useState<string>(inputValue);
   const [gifs, setGifs] = useState<Gif[]>([]);
@@ -185,9 +185,11 @@ const Giphy: FC<GiphyProps> = ({giphyRepository, defaultGiphyState = GiphyState.
       requestAnimationFrame(() => {
         return setPlayAnimation(true);
       });
-      void showGiphy(inputValue);
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await showGiphy(inputValue);
+      });
     }
-  }, [inputValue, showGiphy]);
+  }, [inputValue, showGiphy, fireAndForgetInvoker]);
 
   return (
     <div id="giphy-modal" className={cx('giphy-modal modal modal-large modal-show', {'modal-fadein': playAnimation})}>

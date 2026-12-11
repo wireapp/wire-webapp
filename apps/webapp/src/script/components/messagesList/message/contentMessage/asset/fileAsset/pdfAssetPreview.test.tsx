@@ -17,9 +17,10 @@
  *
  */
 
-import {useState, type FunctionComponent} from 'react';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+import {useMemo, useState, type FunctionComponent, type ReactElement} from 'react';
 
-import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react';
+import {act, cleanup, fireEvent, render, screen, waitFor, within} from '@testing-library/react';
 import {noop} from 'noop-esm';
 import {container} from 'tsyringe';
 
@@ -29,17 +30,19 @@ import {ChatPdfModalToken, type ChatPdfModalComponent} from './chatPdfModal';
 
 import {FileFullscreenModal} from '../../../../../fileFullscreenModal/fileFullscreenModal';
 
+import {withThemeAndRootContext} from '../../../../../../auth/util/test/testUtil';
 import {AssetRemoteData} from '../../../../../../repositories/assets/assetRemoteData';
 import {translateForTest} from '../../../../../../util/test/translateForTest';
-import {ThemeProvider} from '../../../../../../uiKit/identity/theme/theme';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
   requireValueForTest,
 } from '../../../../../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../commons/util/testUtils';
 
 const png = new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], {type: 'application/octet-stream'});
 const pdf = new Blob(['%PDF-1.7\nvalid test PDF'], {type: 'application/octet-stream'});
+const pdfHeaderBytes = new TextEncoder().encode('%PDF-1.7');
 
 interface PreviewHarnessProps {
   FullscreenModalComponent?: ChatPdfModalComponent;
@@ -61,10 +64,14 @@ const PreviewHarness: FunctionComponent<PreviewHarnessProps> = ({
   onDownload = noop,
 }: PreviewHarnessProps) => {
   const [isOpen, setIsOpen] = useState(false);
+  const fireAndForgetInvoker = useMemo(() => {
+    return createExecutingFireAndForgetInvokerForTest();
+  }, []);
 
   return (
     <PdfAssetPreview
       FullscreenModalComponent={useRegisteredModal ? undefined : (FullscreenModalComponent ?? PdfModalTestStub)}
+      fireAndForgetInvoker={fireAndForgetInvoker}
       id="pdf-preview"
       thumbnailResource={thumbnailResource}
       originalResource={originalResource}
@@ -88,6 +95,9 @@ const PreviewHarness: FunctionComponent<PreviewHarnessProps> = ({
 };
 
 describe('PdfAssetPreview', () => {
+  const originalCreateObjectUrlDescriptor = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+  const originalRevokeObjectUrlDescriptor = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL');
+
   const makeResource = (assetKey: string): AssetRemoteData => {
     return new AssetRemoteData({
       assetKey,
@@ -98,41 +108,59 @@ describe('PdfAssetPreview', () => {
   };
 
   function enterViewport(): void {
-    const [callback] = requireValueForTest((IntersectionObserver as jest.Mock).mock.calls.at(-1));
+    const [callback] = requireValueForTest((IntersectionObserver as Mock).mock.calls.at(-1));
     act(() => {
       return callback([{isIntersecting: true} as IntersectionObserverEntry], {} as IntersectionObserver);
     });
   }
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    URL.revokeObjectURL = jest.fn();
-    jest
-      .spyOn(URL, 'createObjectURL')
-      .mockReset()
-      .mockReturnValueOnce('blob:thumbnail')
-      .mockReturnValueOnce('blob:pdf');
+    vi.clearAllMocks();
+    (IntersectionObserver as Mock).mockClear();
+    const createObjectUrl = vi.fn();
+    URL.createObjectURL = createObjectUrl;
+    URL.revokeObjectURL = vi.fn();
+    createObjectUrl.mockReturnValueOnce('blob:thumbnail').mockReturnValueOnce('blob:pdf');
   });
 
   afterEach(() => {
+    cleanup();
     container.reset();
+    vi.restoreAllMocks();
+
+    if (originalCreateObjectUrlDescriptor === undefined) {
+      Reflect.deleteProperty(URL, 'createObjectURL');
+    } else {
+      Object.defineProperty(URL, 'createObjectURL', originalCreateObjectUrlDescriptor);
+    }
+
+    if (originalRevokeObjectUrlDescriptor === undefined) {
+      Reflect.deleteProperty(URL, 'revokeObjectURL');
+    } else {
+      Object.defineProperty(URL, 'revokeObjectURL', originalRevokeObjectUrlDescriptor);
+    }
   });
 
   it('resolves the registered dialog renderer when no viewer adapter is injected', async () => {
     container.registerInstance(ChatPdfModalToken, PdfModalTestStub);
-    const loadAsset = jest.fn().mockResolvedValueOnce(png).mockResolvedValueOnce(pdf);
-    const wrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateForTest}));
+    const loadAsset = vi.fn().mockResolvedValueOnce(png).mockResolvedValueOnce(pdf);
+    const wrapper = createRootProviderWrapperForTest(
+      createRootContextValueForTest({
+        translate: translateForTest,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+      }),
+    );
     render(
-      <ThemeProvider>
+      withThemeAndRootContext(
         <PreviewHarness
           useRegisteredModal
           thumbnailResource={makeResource('thumbnail')}
           originalResource={makeResource('original')}
           label="Open report.pdf"
           loadAsset={loadAsset}
-        />
-      </ThemeProvider>,
-      {wrapper},
+        />,
+        wrapper,
+      ),
     );
     enterViewport();
 
@@ -148,19 +176,24 @@ describe('PdfAssetPreview', () => {
     const pendingPdf = new Promise<Blob | undefined>(resolve => {
       resolvePdf = resolve;
     });
-    const loadAsset = jest.fn().mockResolvedValueOnce(png).mockReturnValue(pendingPdf);
-    const wrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateForTest}));
+    const loadAsset = vi.fn().mockResolvedValueOnce(png).mockReturnValue(pendingPdf);
+    const wrapper = createRootProviderWrapperForTest(
+      createRootContextValueForTest({
+        translate: translateForTest,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+      }),
+    );
     render(
-      <ThemeProvider>
+      withThemeAndRootContext(
         <PreviewHarness
           FullscreenModalComponent={FileFullscreenModal}
           thumbnailResource={makeResource('thumbnail')}
           originalResource={makeResource('original')}
           label="Open report.pdf"
           loadAsset={loadAsset}
-        />
-      </ThemeProvider>,
-      {wrapper},
+        />,
+        wrapper,
+      ),
     );
     enterViewport();
 
@@ -182,8 +215,8 @@ describe('PdfAssetPreview', () => {
   it('loads the encrypted thumbnail lazily and passes the decrypted original to the viewer adapter', async () => {
     const thumbnailResource = makeResource('thumbnail');
     const originalResource = makeResource('original');
-    const onDownload = jest.fn().mockResolvedValue(undefined);
-    const loadAsset = jest.fn().mockResolvedValueOnce(png).mockResolvedValueOnce(pdf);
+    const onDownload = vi.fn().mockResolvedValue(undefined);
+    const loadAsset = vi.fn().mockResolvedValueOnce(png).mockResolvedValueOnce(pdf);
     render(
       <PreviewHarness
         thumbnailResource={thumbnailResource}
@@ -226,19 +259,25 @@ describe('PdfAssetPreview', () => {
     expect(onDownload).toHaveBeenCalledTimes(1);
   });
 
-  it('cancels a scoped PDF load and ignores its result after the modal closes', async () => {
-    let resolvePdf: (blob: Blob) => void = noop;
-    let pdfResource: AssetRemoteData | undefined;
-    const loadAsset = jest.fn((resource: AssetRemoteData) => {
+  it('cancels a pending PDF load on close and ignores its late result after retry', async () => {
+    let resolveFirstPdf: (blob: Blob) => void = noop;
+    let firstPdfResource: AssetRemoteData | undefined;
+    let pdfLoadCount = 0;
+    const loadAsset = vi.fn((resource: AssetRemoteData) => {
       if (resource.urlData.assetKey === 'thumbnail') {
         return Promise.resolve(png);
       }
 
-      pdfResource = resource;
-      resource.cancelDownload = jest.fn();
-      return new Promise<Blob>(resolve => {
-        resolvePdf = resolve;
-      });
+      pdfLoadCount += 1;
+      resource.cancelDownload = vi.fn();
+      if (pdfLoadCount === 1) {
+        firstPdfResource = resource;
+        return new Promise<Blob>(resolve => {
+          resolveFirstPdf = resolve;
+        });
+      }
+
+      return Promise.resolve(pdf);
     });
     render(
       <PreviewHarness
@@ -255,19 +294,177 @@ describe('PdfAssetPreview', () => {
     });
 
     fireEvent.click(screen.getByRole('button', {name: 'Close PDF preview'}));
-    expect(pdfResource?.cancelDownload).toHaveBeenCalledTimes(1);
+    expect(firstPdfResource?.cancelDownload).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(await screen.findByRole('button', {name: 'Open PDF preview report.pdf'}));
+    await waitFor(() => {
+      expect(screen.getByRole('dialog', {name: 'report.pdf'})).toHaveAttribute('data-status', 'success');
+    });
+    expect(loadAsset).toHaveBeenCalledTimes(3);
 
     await act(async () => {
-      return resolvePdf(pdf);
+      return resolveFirstPdf(pdf);
     });
 
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('dialog', {name: 'report.pdf'})).toHaveAttribute('data-status', 'success');
+    expect(screen.getByRole('dialog', {name: 'report.pdf'})).toHaveAttribute('data-preview-url', 'blob:pdf');
+  });
+
+  it('reuses the loaded PDF and thumbnail after closing and reopening the modal', async () => {
+    const loadAsset = vi.fn().mockResolvedValueOnce(png).mockResolvedValueOnce(pdf);
+    render(
+      <PreviewHarness
+        thumbnailResource={makeResource('thumbnail')}
+        originalResource={makeResource('original')}
+        label="Open PDF preview report.pdf"
+        loadAsset={loadAsset}
+      />,
+    );
+    enterViewport();
+    const trigger = await screen.findByRole('button', {name: 'Open PDF preview report.pdf'});
+    fireEvent.click(trigger);
+
+    const dialog = await screen.findByRole('dialog', {name: 'report.pdf'});
+    await waitFor(() => {
+      expect(dialog).toHaveAttribute('data-status', 'success');
+    });
+    fireEvent.click(within(dialog).getByRole('button', {name: 'Close PDF preview'}));
+    fireEvent.click(await screen.findByRole('button', {name: 'Open PDF preview report.pdf'}));
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog', {name: 'report.pdf'})).toHaveAttribute('data-status', 'success');
+    });
+    expect(loadAsset).toHaveBeenCalledTimes(2);
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(2);
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+  });
+
+  it('replaces the cached PDF when the original resource changes', async () => {
+    const thumbnailResource = makeResource('thumbnail');
+    const firstOriginalResource = makeResource('original-one');
+    const secondOriginalResource = makeResource('original-two');
+    const createObjectUrl = vi.fn();
+    URL.createObjectURL = createObjectUrl;
+    createObjectUrl
+      .mockReturnValueOnce('blob:thumbnail')
+      .mockReturnValueOnce('blob:pdf-old')
+      .mockReturnValueOnce('blob:pdf-new');
+    const loadAsset = vi.fn().mockResolvedValueOnce(png).mockResolvedValueOnce(pdf).mockResolvedValueOnce(pdf);
+    const preview = (originalResource: AssetRemoteData): ReactElement => {
+      return (
+        <PreviewHarness
+          thumbnailResource={thumbnailResource}
+          originalResource={originalResource}
+          label="Open PDF preview report.pdf"
+          loadAsset={loadAsset}
+        />
+      );
+    };
+    const {rerender} = render(preview(firstOriginalResource));
+    enterViewport();
+    fireEvent.click(await screen.findByRole('button', {name: 'Open PDF preview report.pdf'}));
+    await waitFor(() => {
+      expect(screen.getByRole('dialog', {name: 'report.pdf'})).toHaveAttribute('data-status', 'success');
+    });
+
+    rerender(preview(secondOriginalResource));
+    await waitFor(() => {
+      expect(screen.getByRole('dialog', {name: 'report.pdf'})).toHaveAttribute('data-status', 'success');
+      expect(screen.getByRole('dialog', {name: 'report.pdf'})).toHaveAttribute('data-preview-url', 'blob:pdf-new');
+    });
+
+    expect(loadAsset).toHaveBeenCalledTimes(3);
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(3);
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:pdf-old');
+  });
+
+  it.each([
+    [0, true],
+    [1, false],
+    [1016, false],
+    [1017, false],
+    [1020, false],
+    [1024, false],
+  ])('accepts a well-formed PDF header at byte offset %i only when it begins at zero', async (offset, expected) => {
+    const bytes = new Uint8Array(Math.max(offset + pdfHeaderBytes.length, pdfHeaderBytes.length)).fill(0x20);
+    bytes.set(pdfHeaderBytes, offset);
+    const originalPdf = new Blob([bytes], {type: 'application/octet-stream'});
+    const loadAsset = vi.fn().mockResolvedValueOnce(png).mockResolvedValueOnce(originalPdf);
+    render(
+      <PreviewHarness
+        thumbnailResource={makeResource('thumbnail')}
+        originalResource={makeResource('original')}
+        label="Open PDF preview report.pdf"
+        loadAsset={loadAsset}
+      />,
+    );
+    enterViewport();
+    fireEvent.click(await screen.findByRole('button', {name: 'Open PDF preview report.pdf'}));
+
+    const dialog = await screen.findByRole('dialog', {name: 'report.pdf'});
+    await waitFor(() => {
+      expect(dialog).toHaveAttribute('data-status', expected ? 'success' : 'unavailable');
+    });
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(expected ? 2 : 1);
+  });
+
+  it('retries a failed PDF load after the modal closes and reopens', async () => {
+    const loadAsset = vi
+      .fn()
+      .mockResolvedValueOnce(png)
+      .mockRejectedValueOnce(new Error('Encrypted asset does not match its SHA-256 hash'))
+      .mockResolvedValueOnce(pdf);
+    render(
+      <PreviewHarness
+        thumbnailResource={makeResource('thumbnail')}
+        originalResource={makeResource('original')}
+        label="Open PDF preview report.pdf"
+        loadAsset={loadAsset}
+      />,
+    );
+    enterViewport();
+    fireEvent.click(await screen.findByRole('button', {name: 'Open PDF preview report.pdf'}));
+    await waitFor(() => {
+      expect(screen.getByRole('dialog', {name: 'report.pdf'})).toHaveAttribute('data-status', 'unavailable');
+    });
+
+    fireEvent.click(screen.getByRole('button', {name: 'Close PDF preview'}));
+    fireEvent.click(await screen.findByRole('button', {name: 'Open PDF preview report.pdf'}));
+    await waitFor(() => {
+      expect(screen.getByRole('dialog', {name: 'report.pdf'})).toHaveAttribute('data-status', 'success');
+      expect(screen.getByRole('dialog', {name: 'report.pdf'})).toHaveAttribute('data-preview-url', 'blob:pdf');
+    });
+
+    expect(loadAsset).toHaveBeenCalledTimes(3);
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['%PDF-X.7', '%PDF-1.x', '%PDF-10.7'])('rejects malformed PDF header %s', async header => {
+    const loadAsset = vi
+      .fn()
+      .mockResolvedValueOnce(png)
+      .mockResolvedValueOnce(new Blob([header], {type: 'application/octet-stream'}));
+    render(
+      <PreviewHarness
+        thumbnailResource={makeResource('thumbnail')}
+        originalResource={makeResource('original')}
+        label="Open PDF preview report.pdf"
+        loadAsset={loadAsset}
+      />,
+    );
+    enterViewport();
+    fireEvent.click(await screen.findByRole('button', {name: 'Open PDF preview report.pdf'}));
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog', {name: 'report.pdf'})).toHaveAttribute('data-status', 'unavailable');
+    });
     expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('shows the shared unavailable state when downloaded bytes are not a PDF', async () => {
     const invalidPdf = new Blob(['not a PDF'], {type: 'application/pdf'});
-    const loadAsset = jest.fn().mockResolvedValueOnce(png).mockResolvedValueOnce(invalidPdf);
+    const loadAsset = vi.fn().mockResolvedValueOnce(png).mockResolvedValueOnce(invalidPdf);
     render(
       <PreviewHarness
         thumbnailResource={makeResource('thumbnail')}
@@ -290,7 +487,7 @@ describe('PdfAssetPreview', () => {
     new AssetRemoteData({assetKey: 'missing-key', assetDomain: 'wire.test', sha256: new Uint8Array(32)}),
     new AssetRemoteData({assetKey: 'missing-hash', assetDomain: 'wire.test', otrKey: new Uint8Array(32)}),
   ])('does not request an original PDF without complete encryption metadata', async originalResource => {
-    const loadAsset = jest.fn().mockResolvedValue(png);
+    const loadAsset = vi.fn().mockResolvedValue(png);
     render(
       <PreviewHarness
         thumbnailResource={makeResource('thumbnail')}
@@ -311,7 +508,7 @@ describe('PdfAssetPreview', () => {
   });
 
   it('uses the shared unavailable state when the encrypted asset load rejects', async () => {
-    const loadAsset = jest
+    const loadAsset = vi
       .fn()
       .mockResolvedValueOnce(png)
       .mockRejectedValueOnce(new Error('Encrypted asset does not match its SHA-256 hash'));
@@ -339,7 +536,7 @@ describe('PdfAssetPreview', () => {
     new Blob([new Uint8Array(1_048_577)], {type: 'image/png'}),
     undefined,
   ])('does not expose unsupported thumbnail bytes', async blob => {
-    const loadAsset = jest.fn().mockResolvedValue(blob);
+    const loadAsset = vi.fn().mockResolvedValue(blob);
     render(
       <PreviewHarness
         thumbnailResource={makeResource('thumbnail')}
@@ -363,7 +560,7 @@ describe('PdfAssetPreview', () => {
         thumbnailResource={makeResource('thumbnail')}
         originalResource={makeResource('original')}
         label="Open PDF preview report.pdf"
-        loadAsset={jest.fn().mockResolvedValueOnce(png).mockResolvedValueOnce(pdf)}
+        loadAsset={vi.fn().mockResolvedValueOnce(png).mockResolvedValueOnce(pdf)}
       />,
     );
     enterViewport();

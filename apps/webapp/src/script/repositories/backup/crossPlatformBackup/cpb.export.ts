@@ -21,6 +21,14 @@ import {isNonEmptyString, isTruthy} from '@sindresorhus/is';
 
 import {buildMetaData} from './assetMetadata';
 import {
+  CPBLogger,
+  exportTable,
+  isAssetAddEvent,
+  isLocationAddEvent,
+  isMessageAddEvent,
+  isSupportedEventType,
+} from './cpb.helper';
+import {
   CPBackupExporter,
   BackupQualifiedId,
   BackupUser,
@@ -39,23 +47,14 @@ import {
   UserTableEntrySchema,
 } from './data.schema';
 
-import {ConversationRecord, UserRecord, EventRecord} from '../../storage';
+import type {ConversationRecord} from '../../storage/record/conversationRecord';
+import type {EventRecord} from '../../storage/record/eventRecord';
+import type {UserRecord} from '../../storage/record/userRecord';
 import {CancelError, ExportError} from '../error';
 import {preprocessConversations, preprocessUsers, preprocessEvents} from '../recordPreprocessors';
 
-import {CPBLogger, exportTable, isAssetAddEvent, isLocationAddEvent, isMessageAddEvent, isSupportedEventType} from '.';
-
 const PROGRESSION_STEP = 10;
 const PROGRESSION_COMPLETE = 100;
-
-// Helper function to transform an Int8Array to an object
-const transformObjectToArray = (array: {[key: number]: number}): Int8Array => {
-  const result = new Int8Array(Object.keys(array).length);
-  for (const key in array) {
-    result[parseInt(key, 10)] = array[key];
-  }
-  return result;
-};
 
 /**
  * Export the history from the database to a Cross-Platform backup
@@ -189,8 +188,8 @@ export const exportCPBHistoryFromDatabase = async ({
           assetParseData.content_type,
           Number.parseInt(`${assetParseData.content_length}`),
           assetParseData.info?.name ?? '',
-          transformObjectToArray(assetParseData.otr_key),
-          transformObjectToArray(assetParseData.sha256),
+          assetParseData.otr_key,
+          assetParseData.sha256,
           assetParseData.key,
           assetParseData.token,
           assetParseData.domain,

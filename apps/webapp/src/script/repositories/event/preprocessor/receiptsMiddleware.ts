@@ -17,15 +17,17 @@
  *
  */
 
-import {isTruthy} from '@sindresorhus/is';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {isNullOrUndefined, isTruthy} from '@sindresorhus/is';
 
 import {RECEIPT_MODE} from '../../../apiClient/conversation/data/conversationReceiptModeUpdateData';
+import type {Logger} from '../../../logger/logger';
 import {StatusType} from '../../../message/statusType';
-import {getLogger, Logger} from '../../../util/logger';
+import {getLogger} from '../../../util/logger';
 import type {ConversationRepository} from '../../conversation/conversationRepository';
 import {supportsReadReceipts} from '../../conversation/conversationSelectors';
-import {ConfirmationEvent} from '../../conversation/eventBuilder';
-import {User} from '../../entity/user';
+import type {ConfirmationEvent} from '../../conversation/eventBuilder/eventBuilder';
+import {User} from '../../entity/user/user';
 import type {EventRecord} from '../../storage/record/eventRecord';
 import {ClientEvent} from '../client';
 import {EventMiddleware, IncomingEvent} from '../eventProcessor';
@@ -38,6 +40,7 @@ export class ReceiptsMiddleware implements EventMiddleware {
     private readonly eventService: EventService,
     private readonly conversationRepository: ConversationRepository,
     private readonly selfUser: User,
+    private readonly fireAndForgetInvoker: FireAndForgetInvoker,
   ) {
     this.logger = getLogger('ReceiptsMiddleware');
   }
@@ -55,19 +58,29 @@ export class ReceiptsMiddleware implements EventMiddleware {
           ? event.qualified_conversation
           : {domain: '', id: event.conversation};
         const conversation = await this.conversationRepository.getConversationById(qualifiedConversation);
-        if (conversation?.isGroupOrChannel()) {
+        if (!isNullOrUndefined(conversation) && !supportsReadReceipts(conversation)) {
+          event.data.expects_read_confirmation = false;
+        } else if (conversation?.isGroupOrChannel()) {
           // We only override the value of expects_read_confirmation for group conversations (one to one conversation use the value set by the sender)
-          event.data.expects_read_confirmation =
-            supportsReadReceipts(conversation) && conversation.receiptMode() === RECEIPT_MODE.ON;
+          event.data.expects_read_confirmation = conversation.receiptMode() === RECEIPT_MODE.ON;
         }
         return event;
       }
       case ClientEvent.CONVERSATION.CONFIRMATION: {
+        if (event.data.status === StatusType.SEEN) {
+          const conversation = await this.conversationRepository.getConversationById(
+            event.qualified_conversation ?? {domain: '', id: event.conversation},
+          );
+          if (!isNullOrUndefined(conversation) && !supportsReadReceipts(conversation)) {
+            return event;
+          }
+        }
         const messageIds = event.data.more_message_ids.concat(event.data.message_id);
         const originalEvents = await this.eventService.loadEvents(event.conversation, messageIds);
         originalEvents.forEach(originalEvent => {
-          // eslint-disable-next-line @typescript-eslint/no-floating-promises -- Receipt updates are intentionally started without awaiting this batch.
-          this.updateConfirmationStatus(originalEvent, event);
+          this.fireAndForgetInvoker.fireAndForget(async () => {
+            await this.updateConfirmationStatus(originalEvent, event);
+          });
         });
         this.logger.info(
           `Confirmed '${originalEvents.length}' messages with status '${event.data.status}' from '${event.from}'`,

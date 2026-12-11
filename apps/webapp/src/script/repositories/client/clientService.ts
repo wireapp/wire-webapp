@@ -24,8 +24,9 @@ import type {QualifiedUserClientMap} from '../../apiClient/client/qualifiedPubli
 import type {RegisteredClient} from '../../apiClient/client/registeredClient';
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {APIClient} from '../../service/apiClientSingleton';
-import {type ClientRecord, StorageService} from '../storage';
+import type {ClientRecord} from '../storage/record/clientRecord';
 import {StorageSchemata} from '../storage/storageSchemata';
+import {StorageService} from '../storage/storageService';
 
 export class ClientService {
   private readonly CLIENT_STORE_NAME: string;

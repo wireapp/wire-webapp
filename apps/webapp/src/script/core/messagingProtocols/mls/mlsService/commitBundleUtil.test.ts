@@ -17,6 +17,8 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
+
 import {isNullOrUndefined} from '@sindresorhus/is';
 import {mls} from '@wireapp/protocol-messaging/web/mls';
 import {Encoder} from '../../../../commons/base64/encoder';
@@ -28,7 +30,7 @@ import {toProtobufCommitBundle} from './commitBundleUtil';
 describe('toProtobufCommitBundle', () => {
   it('encode commit bundles', () => {
     const welcomeMessage = {
-      serialize: jest.fn(() => {
+      serialize: vi.fn(() => {
         return Uint8Array.from([1]);
       }),
     } as unknown as Welcome;

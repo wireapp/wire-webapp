@@ -17,6 +17,7 @@
  *
  */
 
+import {describe, expect, it} from 'vitest';
 import {Confirmation} from '@wireapp/protocol-messaging';
 
 import {

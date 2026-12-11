@@ -17,6 +17,7 @@
  *
  */
 
+import {describe, expect, it} from 'vitest';
 import {utf8ToUtf16BE} from './utf16Util';
 
 describe('utf8ToUtf16BE', () => {

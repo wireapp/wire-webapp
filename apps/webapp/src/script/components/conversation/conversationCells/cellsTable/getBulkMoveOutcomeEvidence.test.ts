@@ -18,6 +18,7 @@
  */
 
 import {getBulkMoveOutcomeEvidence} from './getBulkMoveOutcomeEvidence';
+import {describe, expect, it} from 'vitest';
 
 describe('getBulkMoveOutcomeEvidence', () => {
   it.each([

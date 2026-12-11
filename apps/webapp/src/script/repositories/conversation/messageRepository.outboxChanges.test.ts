@@ -17,13 +17,14 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, type Mock, type MockInstance, vi} from 'vitest';
 import {amplify} from 'amplify';
 
 import type {GenericMessage} from '@wireapp/protocol-messaging';
 
 import {NetworkError} from '../../apiClient/http/networkError';
 import {StatusType} from '../../message/statusType';
-import {type OperationSnapshot, type Outbox} from '../../outbox';
+import type {OperationSnapshot, Outbox} from '../../outbox/types';
 import type {FakeClock} from '../../outbox/testing/createFakeClock';
 import type {InMemoryOutboxStore} from '../../outbox/testing/createInMemoryOutboxStore';
 import {createStoredSnapshot} from '../../outbox/testing/createOutboxTestKit';
@@ -32,7 +33,7 @@ import {TIME_IN_MILLIS} from '../../util/timeUtil';
 import {WebAppEvents} from '../../webAppEvents';
 import {ContentMessage} from '../entity/message/contentMessage';
 import {Text as TextAsset} from '../entity/message/text';
-import {StorageKey} from '../storage';
+import {StorageKey} from '../storage/storageKey';
 
 import type {MessageChangePayload, StoredEvent} from './outbox/messageOutboxTypes';
 import {
@@ -279,12 +280,10 @@ describe('MessageRepository routes changes through the outbox', () => {
       seedMessage(parts, {messageId: 'message-2', queuedSeq: 2});
       await startOutbox(parts);
 
-      void parts.repository.startEditing(createMessage(parts, 'message-1'));
-      await parts.clock.settle();
+      await Promise.all([parts.repository.startEditing(createMessage(parts, 'message-1')), parts.clock.settle()]);
       expect(snapshotOf(parts.store, 'message-1')?.state).toBe('on-hold');
 
-      void parts.repository.startEditing(createMessage(parts, 'message-2'));
-      await parts.clock.settle();
+      await Promise.all([parts.repository.startEditing(createMessage(parts, 'message-2')), parts.clock.settle()]);
       expect(snapshotOf(parts.store, 'message-1')?.state).toBe('queued');
       expect(snapshotOf(parts.store, 'message-2')?.state).toBe('on-hold');
     });
@@ -293,8 +292,7 @@ describe('MessageRepository routes changes through the outbox', () => {
       seedMessage(parts, {messageId: 'message-1'});
       await startOutbox(parts);
       const message = createMessage(parts, 'message-1');
-      void parts.repository.startEditing(message);
-      await parts.clock.settle();
+      await Promise.all([parts.repository.startEditing(message), parts.clock.settle()]);
 
       await parts.repository.sendMessageEdit(parts.conversation, 'new', message, []);
 
@@ -338,8 +336,7 @@ describe('MessageRepository routes changes through the outbox', () => {
       await parts.clock.settle();
       expect(snapshotOf(parts.store, 'message-1')?.state).toBe('on-hold');
 
-      void parts.repository.startEditing(createMessage(parts, 'message-2'));
-      await parts.clock.settle();
+      await Promise.all([parts.repository.startEditing(createMessage(parts, 'message-2')), parts.clock.settle()]);
 
       expect(snapshotOf(parts.store, 'message-1')?.state).toBe('queued');
       expect(snapshotOf(parts.store, 'message-2')?.state).toBe('on-hold');
@@ -406,12 +403,13 @@ describe('MessageRepository routes changes through the outbox', () => {
         const failSending = await startSending();
         const message = createMessage(parts, 'message-1');
         // The outbox answers holding a message being sent once the attempt ends.
-        void parts.repository.startEditing(message);
+        const editingStarted = parts.repository.startEditing(message);
         await parts.clock.settle();
 
         await parts.repository.sendMessageEdit(parts.conversation, 'new', message, []);
         failSending();
         await parts.clock.settle();
+        await editingStarted;
 
         await expectSentAfterRetry();
       });
@@ -419,12 +417,13 @@ describe('MessageRepository routes changes through the outbox', () => {
       it('is released when its attempt ends, though showing the edit gave the message the id of the edit', async () => {
         const failSending = await startSending();
         const message = createMessage(parts, 'message-1');
-        void parts.repository.startEditing(message);
+        const editingStarted = parts.repository.startEditing(message);
         await parts.clock.settle();
         await parts.repository.sendMessageEdit(parts.conversation, 'new', message, []);
         message.id = 'edit-of-message-1'; // as the event mapper does when the edit is shown
         failSending();
         await parts.clock.settle();
+        await editingStarted;
 
         await expectSentAfterRetry();
       });
@@ -447,7 +446,7 @@ describe('MessageRepository routes changes through the outbox', () => {
       await startOutbox(parts);
       const message = createMessage(parts, 'sent-1', 'old', StatusType.SENT);
       const before = {primary_key: 'primary-key', id: 'sent-1', data: {content: 'old'}};
-      jest.spyOn(parts.eventService, 'loadEvent').mockResolvedValue(before as any);
+      vi.spyOn(parts.eventService, 'loadEvent').mockResolvedValue(before as any);
 
       await parts.repository.sendMessageEdit(parts.conversation, 'new', message, []);
 
@@ -461,8 +460,7 @@ describe('MessageRepository routes changes through the outbox', () => {
       const message = createMessage(parts, 'sent-1', 'old', StatusType.SENT);
       const first = {primary_key: 'primary-key', id: 'sent-1', data: {content: 'old'}};
       const second = {primary_key: 'primary-key', id: 'edit-1', data: {content: 'new', replacing_message_id: 'sent-1'}};
-      jest
-        .spyOn(parts.eventService, 'loadEvent')
+      vi.spyOn(parts.eventService, 'loadEvent')
         .mockResolvedValueOnce(first as any)
         .mockResolvedValue(second as any);
 
@@ -479,7 +477,7 @@ describe('MessageRepository routes changes through the outbox', () => {
     it('keeps the record from before the first edit when the message it made is edited while it is unsent', async () => {
       await startOutbox(parts);
       const first = {primary_key: 'primary-key', id: 'sent-1', data: {content: 'old'}};
-      jest.spyOn(parts.eventService, 'loadEvent').mockResolvedValue(first as any);
+      vi.spyOn(parts.eventService, 'loadEvent').mockResolvedValue(first as any);
       await parts.repository.sendMessageEdit(
         parts.conversation,
         'new',
@@ -492,7 +490,7 @@ describe('MessageRepository routes changes through the outbox', () => {
         id: editMessageId,
         data: {content: 'new', replacing_message_id: 'sent-1'},
       };
-      jest.spyOn(parts.eventService, 'loadEvent').mockResolvedValue(shown as any);
+      vi.spyOn(parts.eventService, 'loadEvent').mockResolvedValue(shown as any);
 
       await parts.repository.sendMessageEdit(
         parts.conversation,
@@ -565,7 +563,7 @@ describe('MessageRepository routes changes through the outbox', () => {
       await parts.repository.toggleReaction(parts.conversation, message, '👍', self);
       await waitForAttempt();
       expect(snapshotOf(parts.store, 'sent-1:reaction')?.state).toBe('in-progress');
-      const enqueue = jest.spyOn(parts.handles['message-change'], 'enqueue');
+      const enqueue = vi.spyOn(parts.handles['message-change'], 'enqueue');
 
       message.reactions([['👍', [self]]]);
       const second = parts.repository.toggleReaction(parts.conversation, message, '❤️', self);
@@ -671,7 +669,7 @@ describe('MessageRepository routes changes through the outbox', () => {
     it('keeps the record from before a first edit that is still being sent, for the edit of the message it made', async () => {
       await startOutbox(parts);
       const first = {primary_key: 'primary-key', id: 'sent-1', data: {content: 'old'}};
-      jest.spyOn(parts.eventService, 'loadEvent').mockResolvedValue(first as any);
+      vi.spyOn(parts.eventService, 'loadEvent').mockResolvedValue(first as any);
       await holdFirstSend();
       await parts.repository.sendMessageEdit(
         parts.conversation,
@@ -682,7 +680,7 @@ describe('MessageRepository routes changes through the outbox', () => {
       await waitForAttempt();
       expect(snapshotOf(parts.store, 'sent-1:edit')?.state).toBe('in-progress');
       const editMessageId = (snapshotOf(parts.store, 'sent-1:edit')?.payload as {messageId: string}).messageId;
-      jest.spyOn(parts.eventService, 'loadEvent').mockResolvedValue({
+      vi.spyOn(parts.eventService, 'loadEvent').mockResolvedValue({
         primary_key: 'primary-key',
         id: editMessageId,
         data: {content: 'new', replacing_message_id: 'sent-1'},
@@ -1077,7 +1075,7 @@ describe('MessageRepository routes changes through the outbox', () => {
     it('for me, of a message that was sent, keeps its stored record for showing it again', async () => {
       await startOutbox(parts);
       const record = {primary_key: 'primary-key', id: 'sent-1', data: {content: 'text'}};
-      jest.spyOn(parts.eventService, 'loadEvent').mockResolvedValue(record as any);
+      vi.spyOn(parts.eventService, 'loadEvent').mockResolvedValue(record as any);
 
       await parts.repository.deleteMessage(parts.conversation, createMessage(parts, 'sent-1', 'text', StatusType.SENT));
 
@@ -1089,7 +1087,7 @@ describe('MessageRepository routes changes through the outbox', () => {
     it('for everyone, of a message that was sent, keeps its stored record for showing it again', async () => {
       await startOutbox(parts);
       const record = {primary_key: 'primary-key', id: 'sent-1', data: {content: 'text'}};
-      jest.spyOn(parts.eventService, 'loadEvent').mockResolvedValue(record as any);
+      vi.spyOn(parts.eventService, 'loadEvent').mockResolvedValue(record as any);
 
       await deleteForEveryone(createMessage(parts, 'sent-1', 'text', StatusType.SENT));
 
@@ -1111,17 +1109,17 @@ describe('MessageRepository routes changes through the outbox', () => {
       return deletePayload({targetMessageId: 'sent-1', removedEvent: removedEvent as unknown as StoredEvent});
     };
 
-    let replaceEvent: jest.SpyInstance;
-    let undone: jest.Mock;
+    let replaceEvent: MockInstance;
+    let undone: Mock;
 
     beforeEach(() => {
-      replaceEvent = jest.spyOn(parts.eventService, 'replaceEvent').mockResolvedValue({} as any);
-      undone = jest.fn();
+      replaceEvent = vi.spyOn(parts.eventService, 'replaceEvent').mockResolvedValue({} as any);
+      undone = vi.fn();
     });
 
     it('stores the record from before an edit over the shown one, with nothing left of the edit', async () => {
       parts.repository.onChangeUndone(undone);
-      jest.spyOn(parts.eventService, 'loadEvent').mockResolvedValue(edited as any);
+      vi.spyOn(parts.eventService, 'loadEvent').mockResolvedValue(edited as any);
 
       await parts.changed('message-change', editOfSent, 'deleted');
 
@@ -1135,7 +1133,7 @@ describe('MessageRepository routes changes through the outbox', () => {
 
     it('leaves an edit that a later edit replaced alone', async () => {
       parts.repository.onChangeUndone(undone);
-      jest.spyOn(parts.eventService, 'loadEvent').mockResolvedValue({...edited, id: 'edit-2'} as any);
+      vi.spyOn(parts.eventService, 'loadEvent').mockResolvedValue({...edited, id: 'edit-2'} as any);
 
       await parts.changed('message-change', editOfSent, 'deleted');
 
@@ -1185,11 +1183,11 @@ describe('MessageRepository routes changes through the outbox', () => {
 
     it('tells the listeners of the change that was undone, until they stop listening', async () => {
       const stop = parts.repository.onChangeUndone(undone);
-      jest.spyOn(parts.eventService, 'loadEvent').mockResolvedValue(edited as any);
+      vi.spyOn(parts.eventService, 'loadEvent').mockResolvedValue(edited as any);
 
       await parts.changed('message-change', editOfSent, 'deleted');
       stop();
-      jest.spyOn(parts.eventService, 'loadEvent').mockResolvedValue(undefined);
+      vi.spyOn(parts.eventService, 'loadEvent').mockResolvedValue(undefined);
       await parts.changed('message-change', deletionOf(original), 'deleted');
 
       expect(undone).toHaveBeenCalledTimes(1);

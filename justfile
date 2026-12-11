@@ -40,11 +40,11 @@ report-dependencies:
 stylesheet-lint:
     cd apps/webapp && prettier --ignore-path ../../.prettierignore --check "**/*.less" && stylelint --ignore-path .gitignore "**/*.less"
 
-# The 684-warning baseline covers 273 enum declarations, 279 other warnings and 132 console calls.
+# Cap warnings at the measured repository-wide ESLint baseline.
 [arg("fix", long, value="true")]
 [group('lint')]
 eslint fix="false":
-    eslint . --config eslint.config.mjs --max-warnings=684 --cache --cache-strategy content --cache-location ./target/eslintcache {{ if fix == "true" { "--fix" } else { "" } }}
+    eslint . --config eslint.config.mjs --max-warnings=572 --cache --cache-strategy content --cache-location ./target/eslintcache {{ if fix == "true" { "--fix" } else { "" } }}
 
 # Run all repository lint checks, including circular dependencies.
 [group('lint')]
@@ -86,14 +86,14 @@ type-check:
 build-server:
     rimraf apps/server/build/server
     node "{{native_typescript_compiler_path}}" --project apps/server/tsconfig.build.json --outDir apps/server/build/server
-    WIRE_WEBAPP_SERVER_OUTPUT_PATH=apps/server/build/server node apps/server/bin/copyServerAssets.js
+    WIRE_WEBAPP_SERVER_OUTPUT_PATH=apps/server/build/server node apps/server/bin/copyServerAssets.mts
 
 # Type-check and bundle the production server with its runtime assets.
 [group('build')]
 build-server-bundle:
     node "{{native_typescript_compiler_path}}" --project apps/server/tsconfig.build.json --noEmit
     rspack build --config apps/server/rspack.config.mts --json=apps/server/build/server-bundle-stats.json
-    WIRE_WEBAPP_SERVER_OUTPUT_PATH=apps/server/build/bundle node apps/server/bin/copyServerAssets.js --bundle
+    WIRE_WEBAPP_SERVER_OUTPUT_PATH=apps/server/build/bundle node apps/server/bin/copyServerAssets.mts --bundle
 
 # Assemble the bundle with an existing webapp build and its shared metadata.
 [group('build')]
@@ -115,14 +115,14 @@ build-webapp-internal:
 [group('build')]
 package-server-internal: build-server-bundle build-webapp-internal
     node apps/server/bin/assembleBuild.mts internal artifact
-    node tools/serverPackaging/zip.js
+    node tools/serverPackaging/zip.mjs
 
 # Build, verify, and package the public server deployment artifact as a ZIP.
 [group('build')]
 package-server-public: build-server-bundle build-webapp-public
     node apps/server/bin/assembleBuild.mts public artifact
     node tools/buildArtifact/verifyPublicProductionBundle.ts
-    node tools/serverPackaging/zip.js
+    node tools/serverPackaging/zip.mjs
 
 # Build the development webapp with Rspack.
 [group('build')]
@@ -142,7 +142,7 @@ prepare-development-server:
     rimraf apps/server/dist apps/server/build/metadata
     WIRE_WEBAPP_BUILD_METADATA_PATH=apps/server/build/metadata/version.json node apps/server/bin/generateVersionFile.mts
     node "{{native_typescript_compiler_path}}" --project apps/server/tsconfig.build.json --incremental
-    WIRE_WEBAPP_SERVER_OUTPUT_PATH=apps/server/dist node apps/server/bin/copyServerAssets.js
+    WIRE_WEBAPP_SERVER_OUTPUT_PATH=apps/server/dist node apps/server/bin/copyServerAssets.mts
     cp apps/server/build/metadata/version.json apps/server/dist/version.json
 
 # Compile the server once, then watch its sources and restart the server.
@@ -169,19 +169,24 @@ run-development-server:
 # Configure the webapp, generate its React icon components, and validate their types.
 [group('setup')]
 configure-webapp:
-    cd apps/webapp && node ../../tools/configuration/cli.mts ./.copyconfigrc.js
-    cd apps/webapp && ts-node ./bin/generateReactIcons.ts
+    cd apps/webapp && node ../../tools/configuration/cli.mts
+    cd apps/webapp && node ./bin/generateReactIcons.mts
     cd apps/webapp && node "{{native_typescript_compiler_path}}" --project ./tsconfig.generated-icons.json --noEmit
 
 # Build and publish a Docker image after packaging the application.
 [group('release')]
 docker *dockerArguments:
-    node ./tools/dockerPublication/pushDocker.js "$@"
+    node ./tools/dockerPublication/pushDocker.mts "$@"
 
-# Run all unit tests with native Jest multi-project execution.
+# Run unit and integration tests with Vitest.
 [group('testing')]
-test *jestArguments:
-    jest --config ./jest.config.js "$@"
+test *vitestArguments:
+    vitest run --config ./vitest.config.mts "$@"
+
+# Run unit and integration tests in Vitest watch mode.
+[group('testing')]
+test-watch *vitestArguments:
+    vitest watch --config ./vitest.config.mts "$@"
 
 # Run Playwright with the webapp's shared configuration.
 [group('testing')]
@@ -193,28 +198,20 @@ e2e-test *playwrightArguments:
 e2e-ui *playwrightArguments:
     npx playwright test --config apps/webapp/playwright.config.ts --ui "$@"
 
-# Run each Jest project separately to preserve its coverage thresholds.
+# Run Vitest and enforce coverage thresholds for the server, webapp, core, and API client.
 [group('testing')]
-test-ci:
-    for jest_config_path in apps/*/jest.config.* apps/webapp/test/core/jest.config.js apps/webapp/test/uiKit/jest.config.js apps/webapp/test/apiClient/jest.config.js apps/webapp/test/commons/jest.config.js; do \
-        CI=true jest --config "${jest_config_path}" --ci --coverage --maxWorkers=2 || exit $?; \
-    done
-    CI=true jest --config tools/jest.config.js --ci --maxWorkers=2
-
-# Run all unit tests in watch mode through the repository Jest project configuration.
-[group('testing')]
-test-watch:
-    jest --config ./jest.config.js --watch
+test-ci *vitestArguments:
+    CI=true vitest run --config ./vitest.config.mts --coverage "$@"
 
 # Extract i18next strings from webapp JavaScript, HTML, and template files.
 [group('translation')]
 translate-extract:
-    cd apps/webapp && i18next-scanner --config ../../i18next-scanner.config.js 'src/{page,script}/**/*.{js,html,htm}'
+    cd apps/webapp && i18next-scanner --config ../../i18next-scanner.config.cjs 'src/{page,script}/**/*.{js,html,htm}'
 
 # Extract FormatJS strings and merge them into the canonical English source file.
 [group('translation')]
 translate-merge:
-    cd apps/webapp && formatjs extract --format './bin/translationsExtractFormatter.js' --out-file './src/i18n/en-US.json' 'src/**/*.{ts,tsx,js,jsx}' --ignore 'src/**/*.d.ts' --additional-function-names t
+    cd apps/webapp && formatjs extract --format './bin/translationsExtractFormatter.mjs' --out-file './src/i18n/en-US.json' 'src/**/*.{ts,tsx,js,jsx}' --ignore 'src/**/*.d.ts' --additional-function-names t
 
 # Validate translated locale placeholders against the canonical English source.
 [group('translation')]

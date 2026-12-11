@@ -28,7 +28,7 @@ import {
   TokenExpiredError,
   LoginTooFrequentError,
   IdentifierExistsError,
-} from '../auth/';
+} from '../auth/authenticationError';
 import {
   ConversationIsUnknownError,
   ConversationOperationError,
@@ -36,11 +36,14 @@ import {
   MLSInvalidLeafNodeSignatureError,
   MLSInvalidLeafNodeIndexError,
   MLSStaleMessageError,
-} from '../conversation/';
-import {InviteEmailInUseError, ServiceNotFoundError} from '../team/';
-import {UserIsUnknownError} from '../user/';
+} from '../conversation/conversationError';
+import {InviteEmailInUseError, ServiceNotFoundError} from '../team/teamError';
+import {UserIsUnknownError} from '../user/userError';
 
-import {BackendError, BackendErrorLabel, StatusCode} from './';
+import {BackendError} from './backendError';
+import {BackendErrorLabel} from './backendErrorLabel';
+import {StatusCodes as StatusCode} from 'http-status-codes';
+import {describe, expect, it} from 'vitest';
 
 describe('mapBackendError', () => {
   describe('Focused critical cases', () => {

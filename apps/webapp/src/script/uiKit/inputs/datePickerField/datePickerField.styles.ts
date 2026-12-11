@@ -19,12 +19,9 @@
 
 import {CSSObject} from '@emotion/react';
 
-import {Theme} from '../../identity/theme';
-import {overlayPortalZIndex} from '../../utils/overlayPortal';
+import type {Theme} from '../../identity/theme/theme';
 
 /** Must exceed react-aria's inline overlay z-index (100000). Applied via `style` on Popover. */
-export const calendarPopoverZIndex = overlayPortalZIndex;
-
 /** Minimum width for a 7-column calendar grid (7 × 36px cells + 24px popover padding). */
 export const calendarPopoverMinWidth = 276;
 

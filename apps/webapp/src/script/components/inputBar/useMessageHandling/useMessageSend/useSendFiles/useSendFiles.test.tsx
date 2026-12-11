@@ -8,14 +8,16 @@
  * (at your option) any later version.
  */
 
-import {act, renderHook} from '@testing-library/react';
+import {act, cleanup, renderHook} from '@testing-library/react';
+
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import type {FileWithPreview} from '../../../../conversation/useFilesUploadState/useFilesUploadState';
 
 import {useSendFiles} from './useSendFiles';
 
 type Repository = {
-  promoteNodeDraft: jest.Mock<Promise<void>, [{uuid: string; versionId: string}]>;
+  promoteNodeDraft: Mock<(...invocationArguments: [{uuid: string; versionId: string}]) => Promise<void>>;
 };
 
 function createDeferred<T>(): PromiseWithResolvers<T> {
@@ -34,9 +36,25 @@ const createFile = (id: string, preview = `blob:${id}`): FileWithPreview => {
 };
 
 describe('useSendFiles', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(async () => {
+    try {
+      cleanup();
+      await act(async () => {
+        await vi.runOnlyPendingTimersAsync();
+      });
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
+  });
+
   it('promotes every draft before completing and revokes previews', async () => {
-    const repository: Repository = {promoteNodeDraft: jest.fn().mockResolvedValue(undefined)};
-    const revoke = jest.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {
+    const repository: Repository = {promoteNodeDraft: vi.fn().mockResolvedValue(undefined)};
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {
       return undefined;
     });
     revoke.mockClear();
@@ -44,7 +62,7 @@ describe('useSendFiles', () => {
       return useSendFiles({
         files: [createFile('one'), createFile('two')],
         cellsRepository: repository as never,
-        clearAllFiles: jest.fn(),
+        clearAllFiles: vi.fn(),
         conversationId: 'conversation',
         sendFilesErrorMessage: 'send failed',
       });
@@ -65,7 +83,7 @@ describe('useSendFiles', () => {
     const firstPublication = createDeferred<void>();
     const secondPublication = createDeferred<void>();
     const repository: Repository = {
-      promoteNodeDraft: jest
+      promoteNodeDraft: vi
         .fn()
         .mockReturnValueOnce(firstPublication.promise)
         .mockReturnValueOnce(secondPublication.promise),
@@ -75,7 +93,7 @@ describe('useSendFiles', () => {
       return useSendFiles({
         files,
         cellsRepository: repository as never,
-        clearAllFiles: jest.fn(),
+        clearAllFiles: vi.fn(),
         conversationId: 'conversation',
         sendFilesErrorMessage: 'send failed',
       });
@@ -100,16 +118,16 @@ describe('useSendFiles', () => {
   it('does not revoke previews or cancel a promoted draft after another publication fails', async () => {
     const firstPublication = createDeferred<void>();
     const secondPublication = createDeferred<void>();
-    const cancelUpload = jest.fn();
-    const repository: Repository & {cancelUpload: jest.Mock} = {
-      promoteNodeDraft: jest
+    const cancelUpload = vi.fn();
+    const repository: Repository & {cancelUpload: Mock} = {
+      promoteNodeDraft: vi
         .fn()
         .mockReturnValueOnce(firstPublication.promise)
         .mockReturnValueOnce(secondPublication.promise),
       cancelUpload,
     };
     const files = [createFile('one'), createFile('two')];
-    const revoke = jest.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {
       return undefined;
     });
     revoke.mockClear();
@@ -117,7 +135,7 @@ describe('useSendFiles', () => {
       return useSendFiles({
         files,
         cellsRepository: repository as never,
-        clearAllFiles: jest.fn(),
+        clearAllFiles: vi.fn(),
         conversationId: 'conversation',
         sendFilesErrorMessage: 'send failed',
       });

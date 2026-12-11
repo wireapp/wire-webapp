@@ -23,7 +23,7 @@ import {CSSObject} from '@emotion/serialize';
 import {objectKeys} from 'ts-extras';
 
 import {ACCENT_ID} from '../../config';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {CSS_SQUARE} from '../../util/cssMixin';
 import {useApplicationContext} from '../rootProvider';

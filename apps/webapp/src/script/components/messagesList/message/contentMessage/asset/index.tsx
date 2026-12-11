@@ -19,19 +19,19 @@
 
 import type {FunctionComponent} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import cx from 'classnames';
 
 import {AudioAsset} from './audioAsset/audioAsset';
 import {FileAsset} from './fileAsset/fileAsset';
-import {ImageAsset} from './imageAsset';
+import {ImageAsset} from './imageAsset/imageAsset';
 import {LinkPreviewAsset} from './linkPreviewAssetComponent';
 import {LocationAsset} from './locationAsset';
-import {MessageButton} from './messageButton';
+import {MessageButton} from './messageButton/messageButton';
 import {MultipartAssets} from './multipartAssets/multipartAssets';
-import {TextMessageRenderer} from './textMessageRenderer';
+import {TextMessageRenderer} from './textMessageRenderer/textMessageRenderer';
 import {VideoAsset} from './videoAsset/videoAsset';
 
-import {MessageActions} from '../..';
 import {QualifiedId} from '../../../../../apiClient/user/qualifiedId';
 import {StatusType} from '../../../../../message/statusType';
 import {AssetType} from '../../../../../repositories/assets/assetType';
@@ -46,9 +46,11 @@ import {Multipart} from '../../../../../repositories/entity/message/multipart';
 import {Text} from '../../../../../repositories/entity/message/text';
 import {useKoSubscribableChildren} from '../../../../../util/componentUtil';
 import {includesOnlyEmojis} from '../../../../../util/emojiUtil';
-import {ReadIndicator} from '../../readIndicator';
+import type {MessageActions} from '../../message';
+import {ReadIndicator} from '../../readIndicator/readIndicator';
 
 interface ContentAssetProps {
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
   asset: Asset;
   message: ContentMessage;
   onClickButton: (message: CompositeMessage, buttonId: string) => void;
@@ -64,6 +66,7 @@ interface ContentAssetProps {
 }
 
 const ContentAsset: FunctionComponent<ContentAssetProps> = ({
+  fireAndForgetInvoker,
   asset,
   message,
   selfId,
@@ -175,7 +178,9 @@ const ContentAsset: FunctionComponent<ContentAssetProps> = ({
       }
 
       if ((asset as FileAssetType).isAudio()) {
-        return <AudioAsset message={message} isFocusable={isMessageFocused} />;
+        return (
+          <AudioAsset fireAndForgetInvoker={fireAndForgetInvoker} message={message} isFocusable={isMessageFocused} />
+        );
       }
 
       if ((asset as FileAssetType).isVideo()) {

@@ -20,7 +20,7 @@
 import {render} from '@testing-library/react';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 
-import {Ciphersuite} from '../../../core';
+import {CipherSuite as Ciphersuite} from '@wireapp/core-crypto';
 
 import {translateForTest} from '../../../util/test/translateForTest';
 import {
@@ -29,6 +29,7 @@ import {
 } from '../../../page/testSupport/rootContextTestSupport';
 
 import {ConversationProtocolDetails} from './conversationProtocolDetails';
+import {describe, expect, it} from 'vitest';
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),

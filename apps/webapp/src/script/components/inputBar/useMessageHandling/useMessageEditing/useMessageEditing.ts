@@ -19,6 +19,7 @@
 
 import {useCallback, useEffect, useState} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 
@@ -37,24 +38,36 @@ type UseMessageEditingResult = {
   isEditing: boolean;
   cancelMessageEditing: (callback?: () => void) => void;
 };
-export const useMessageEditing = ({messageRepository}: {messageRepository: EditingHolds}): UseMessageEditingResult => {
+type UseMessageEditingParams = {
+  messageRepository: EditingHolds;
+  fireAndForgetInvoker: FireAndForgetInvoker;
+};
+
+export const useMessageEditing = ({
+  messageRepository,
+  fireAndForgetInvoker,
+}: UseMessageEditingParams): UseMessageEditingResult => {
   const [editedMessage, setEditedMessage] = useState<ContentMessage | undefined>();
 
   const cancelMessageEditing = useCallback(
     (callback?: () => void) => {
       setEditedMessage(undefined);
-      void messageRepository.stopEditing();
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await messageRepository.stopEditing();
+      });
       callback?.();
     },
-    [messageRepository],
+    [fireAndForgetInvoker, messageRepository],
   );
 
   const editMessage = useCallback(
     (messageEntity: ContentMessage) => {
       setEditedMessage(messageEntity);
-      void messageRepository.startEditing(messageEntity);
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await messageRepository.startEditing(messageEntity);
+      });
     },
-    [messageRepository],
+    [fireAndForgetInvoker, messageRepository],
   );
 
   useEffect(() => {

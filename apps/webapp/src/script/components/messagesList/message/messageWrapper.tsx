@@ -26,22 +26,23 @@ import {container} from 'tsyringe';
 
 import {CallMessage} from './callMessage';
 import {CallTimeoutMessage} from './callTimeoutMessage';
-import {ContentMessageComponent} from './contentMessage';
+import {ContentMessageComponent} from './contentMessage/contentMessage';
 import {DecryptErrorMessage} from './decryptErrorMessage';
 import {DeleteMessage} from './deleteMessage';
-import {E2EIVerificationMessage} from './e2eiVerificationMessage';
+import {E2EIVerificationMessage} from './e2eiVerificationMessage/e2eiVerificationMessage';
 import {FailedToAddUsersMessage} from './failedToAddUsersMessage';
 import {FederationStopMessage} from './federationStopMessage';
 import {FileTypeRestrictedMessage} from './fileTypeRestrictedMessage';
 import {LegalHoldMessage} from './legalHoldMessage';
 import {MemberMessage} from './memberMessage';
+import type {MessageParams} from './message';
 import {MissedMessage} from './missedMessage';
 import {PingMessage} from './pingMessage';
-import {SystemMessage} from './systemMessage';
+import {SystemMessage} from './systemMessage/systemMessage';
 import {VerificationMessage} from './verificationMessage';
 
 import {CONVERSATION_CELLS_STATE} from '../../../apiClient/conversation/conversation';
-import {ReactionType} from '../../../core/conversation';
+import type {ReactionType} from '../../../core/conversation/reactionType';
 import {
   markAsUnreadFeatureToggleName,
   pendingOfflineMessagesFeatureToggleName,
@@ -59,8 +60,6 @@ import {ContextMenuEntry} from '../../../ui/contextMenu';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
 import {useNoInternetState} from '../../../viewModel/warningsContainer/noInternetState';
 import {WebAppEvents} from '../../../webAppEvents';
-
-import {MessageParams} from './index';
 
 const isOutgoingQuote = (QuoteEntity: QuoteEntity): QuoteEntity is OutgoingQuote => {
   return QuoteEntity.hash !== undefined;
@@ -171,7 +170,7 @@ export const MessageWrapper: FunctionComponent<MessageParams> = ({
     if (message.isDownloadable() && !isFileShareRestricted) {
       entries.push({
         click: () => {
-          return message.download(container.resolve(AssetRepository));
+          return message.download(container.resolve(AssetRepository), fireAndForgetInvoker);
         },
         label: translate('conversationContextMenuDownload'),
       });
@@ -190,7 +189,7 @@ export const MessageWrapper: FunctionComponent<MessageParams> = ({
     if (message.isCopyable() && !isFileShareRestricted) {
       entries.push({
         click: () => {
-          return message.copy();
+          return message.copy(fireAndForgetInvoker);
         },
         label: translate('conversationContextMenuCopy'),
       });

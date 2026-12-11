@@ -27,14 +27,14 @@ import {PeopleTab, SearchResultsData} from './peopleTab';
 import {ServicesTab} from './servicesTab';
 
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
-import {showInviteModal} from '../../../../components/modals/inviteModal';
-import {showServiceModal} from '../../../../components/modals/serviceModal';
-import {showUserModal} from '../../../../components/modals/userModal';
-import {SearchInput} from '../../../../components/searchInput';
+import {showInviteModal} from '../../../../components/modals/inviteModal/inviteModal';
+import {showServiceModal} from '../../../../components/modals/serviceModal/serviceModal';
+import {showUserModal} from '../../../../components/modals/userModal/userModal.state';
+import {SearchInput} from '../../../../components/searchInput/searchInput';
 import {Config} from '../../../../config';
 import {ConversationRepository} from '../../../../repositories/conversation/conversationRepository';
 import {ConversationState} from '../../../../repositories/conversation/conversationState';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {IntegrationRepository} from '../../../../repositories/integration/integrationRepository';
 import {ServiceEntity} from '../../../../repositories/integration/serviceEntity';
 import {SearchRepository} from '../../../../repositories/search/searchRepository';
@@ -80,14 +80,16 @@ const StartUI: FunctionComponent<StartUIProps> = ({
   isFederated,
   selfUser,
 }: StartUIProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const brandName = Config.getConfig().BRAND_NAME;
   const {canInviteTeamMembers, canSearchUnconnectedUsers, canManageServices, canChatWithServices} =
     generatePermissionHelpers(selfUser.teamRole());
 
   useEffect(() => {
-    void conversationRepository.loadMissingConversations();
-  }, [conversationRepository]);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await conversationRepository.loadMissingConversations();
+    });
+  }, [conversationRepository, fireAndForgetInvoker]);
 
   const actions = mainViewModel.actions;
   const isTeam = teamState.isTeam();
@@ -140,6 +142,7 @@ const StartUI: FunctionComponent<StartUIProps> = ({
       actionsViewModel: mainViewModel.actions,
       integrationRepository: integrationRepository,
       service: service,
+      fireAndForgetInvoker,
     });
   };
 

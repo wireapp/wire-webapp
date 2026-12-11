@@ -26,8 +26,8 @@ import {container} from 'tsyringe';
 import {CONVERSATION_CELLS_STATE} from '../../../../../apiClient/conversation/conversation';
 import * as Icon from '../../../../../components/icon';
 import {PrimaryModal} from '../../../../../components/modals/primaryModal';
-import {RadioGroup} from '../../../../../components/radio';
-import {SelectText} from '../../../../../components/selectText';
+import {RadioGroup} from '../../../../../components/radio/radioGroup';
+import {SelectText} from '../../../../../components/selectText/selectText';
 import {BaseToggle} from '../../../../../components/toggle/baseToggle';
 import {Config} from '../../../../../config';
 import {ACCESS_STATE} from '../../../../../repositories/conversation/accessState';
@@ -74,7 +74,7 @@ const GuestOptions: FC<GuestOptionsProps> = ({
   teamState = container.resolve(TeamState),
 }) => {
   const [isLinkCopied, setIsLinkCopied] = useState<boolean>(false);
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const [conversationHasGuestLinkEnabled, setConversationHasGuestLinkEnabled] = useState<boolean>(false);
   const [optionPasswordSecured, setOptionPasswordSecured] = useState<PasswordPreference>(
     PasswordPreference.PASSWORD_SECURED,
@@ -282,8 +282,10 @@ const GuestOptions: FC<GuestOptionsProps> = ({
   }, [activeConversation, inTeam, isGuestLinkEnabled, teamRepository, updateCode]);
 
   useEffect(() => {
-    void initializeOptions();
-  }, [initializeOptions]);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await initializeOptions();
+    });
+  }, [initializeOptions, fireAndForgetInvoker]);
 
   const saveOptionPasswordSecured = (preference: PasswordPreference): void => {
     setOptionPasswordSecured(preference);

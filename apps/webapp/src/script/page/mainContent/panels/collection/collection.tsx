@@ -38,7 +38,7 @@ import {ConversationRepository} from '../../../../repositories/conversation/conv
 import {MessageRepository} from '../../../../repositories/conversation/messageRepository';
 import {Conversation} from '../../../../repositories/entity/conversation';
 import {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {generateConversationUrl} from '../../../../router/routeGenerator';
 import {createNavigate} from '../../../../router/routerBindings';
 import {ChevronIcon} from '../../../../uiKit/dataDisplay/icon/chevronIcon';
@@ -93,10 +93,11 @@ function Collection(props: CollectionProps): JSX.Element {
   const [detailCategory, setDetailCategory] = useState<Category | undefined>(undefined);
 
   useEffect(() => {
-    void conversationRepository.getEventsForCategory(conversation, MessageCategory.LINK_PREVIEW).then(allMessages => {
-      return setMessages(allMessages as ContentMessage[]);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      const allMessages = await conversationRepository.getEventsForCategory(conversation, MessageCategory.LINK_PREVIEW);
+      setMessages(allMessages as ContentMessage[]);
     });
-  }, [conversation, conversationRepository]);
+  }, [conversation, conversationRepository, fireAndForgetInvoker]);
 
   useEffect(() => {
     const addItem = (message: ContentMessage): void => {

@@ -17,6 +17,8 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+
 import {render} from '@testing-library/react';
 import {noop} from 'noop-esm';
 import type {ComponentProps} from 'react';
@@ -32,7 +34,7 @@ import {StatusType} from '../../../message/statusType';
 import {Conversation} from '../../../repositories/entity/conversation';
 import {ContentMessage} from '../../../repositories/entity/message/contentMessage';
 import {Text} from '../../../repositories/entity/message/text';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {useNoInternetState} from '../../../viewModel/warningsContainer/noInternetState';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {createUuid} from '../../../util/uuid';
@@ -45,7 +47,7 @@ import type {ContextMenuEntry} from '../../../ui/contextMenu';
 let latestEntries: ContextMenuEntry[] = [];
 let latestOnClickReaction: (reaction: string) => void = noop;
 
-jest.mock('./contentMessage', () => {
+vi.mock('./contentMessage/contentMessage', () => {
   return {
     ContentMessageComponent: ({
       contextMenu,
@@ -62,7 +64,7 @@ jest.mock('./contentMessage', () => {
 });
 
 type Setup = {
-  messageActions: {deleteMessage: jest.Mock; deleteMessageEveryone: jest.Mock};
+  messageActions: {deleteMessage: Mock; deleteMessageEveryone: Mock};
   fireAndForgetInvoker: ReturnType<typeof createFireAndForgetInvokerForTest>;
 };
 
@@ -85,10 +87,10 @@ const renderMenu = (isNeverAttempted: boolean, status = StatusType.SENT, isOutbo
   message.assets.push(new Text(createUuid(), 'hello'));
 
   const messageRepository = {
-    getOutboxState: jest.fn(),
-    isPendingAndNeverAttempted: jest.fn().mockReturnValue(isNeverAttempted),
+    getOutboxState: vi.fn(),
+    isPendingAndNeverAttempted: vi.fn().mockReturnValue(isNeverAttempted),
   };
-  const messageActions = {deleteMessage: jest.fn(), deleteMessageEveryone: jest.fn()};
+  const messageActions = {deleteMessage: vi.fn(), deleteMessageEveryone: vi.fn()};
   const props = {
     conversation,
     message,

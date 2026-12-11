@@ -31,7 +31,7 @@ import {Config} from '../../config';
 import {matchQualifiedIds} from '../../util/qualifiedId';
 import {CallViewTab} from '../../viewModel/callingViewModel';
 import {WebAppEvents} from '../../webAppEvents';
-import type {ElectronDesktopCapturerSource} from '../media/mediaDevicesHandler';
+import type {ElectronDesktopCapturerSource} from '../media/desktopCapturerSource';
 import {EventName} from '../tracking/eventName';
 import {Segmentation} from '../tracking/segmentation';
 

@@ -24,13 +24,8 @@ import {
   differenceInMinutes,
   format,
   formatDistanceToNow,
-  fromUnixTime,
   isBefore,
-  isSameDay,
-  isSameMonth,
   isThisYear,
-  isToday,
-  isYesterday,
   startOfToday,
 } from 'date-fns';
 import {
@@ -58,7 +53,7 @@ import {
   uk,
 } from 'date-fns/locale';
 
-import type {Translate} from './localizerUtil';
+import type {Translate} from './localizerUtil/translationTypes';
 import {zeroPadding} from './util';
 
 const millisecondsPerSecond = 1000;
@@ -410,8 +405,6 @@ export const isYoungerThan7Days = (date: FnDate): boolean => {
 export const fromNowLocale = (date: FnDate): string => {
   return formatDistanceToNow(date, {addSuffix: true, locale: dateFnsLocale});
 };
-
-export {isToday, fromUnixTime, isYesterday, isSameDay, isSameMonth, isThisYear, differenceInHours, differenceInMinutes};
 
 /**
  * Returns a number of weeks elapsed since the given date.

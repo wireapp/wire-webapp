@@ -17,6 +17,8 @@
  *
  */
 
+import {describe, expect, it} from 'vitest';
+
 import {isInState, isOutcome} from './tagged';
 import type {State} from './types';
 

@@ -17,17 +17,24 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, type Mock, type MockInstance, vi} from 'vitest';
 import {amplify} from 'amplify';
+import {noop} from 'noop-esm';
 import ko from 'knockout';
 import {container} from 'tsyringe';
 
-import {Confirmation} from '@wireapp/protocol-messaging';
+import {BackendError} from '../../apiClient/http/backendError';
+import {BackendErrorLabel} from '../../apiClient/http/backendErrorLabel';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
+
+import {Confirmation, type GenericMessage} from '@wireapp/protocol-messaging';
 
 import {CONVERSATION_PROTOCOL, FEATURE_STATUS, type FeatureList} from '../../apiClient/team/feature/featureList.types';
 import {MessageTimer} from '../../core/conversation/messageTimer/messageTimer';
 import {QuoteEntity} from '../../message/quoteEntity';
+import {MentionEntity} from '../../message/mentionEntity';
 import {StatusType} from '../../message/statusType';
-import {type Outbox, type OperationSnapshot} from '../../outbox';
+import type {OperationSnapshot, Outbox} from '../../outbox/types';
 import type {FakeClock} from '../../outbox/testing/createFakeClock';
 import type {InMemoryOutboxStore} from '../../outbox/testing/createInMemoryOutboxStore';
 import {createStoredSnapshot} from '../../outbox/testing/createOutboxTestKit';
@@ -43,7 +50,7 @@ import {CryptographyRepository} from '../cryptography/cryptographyRepository';
 import {Conversation} from '../entity/conversation';
 import {ContentMessage} from '../entity/message/contentMessage';
 import type {Message} from '../entity/message/message';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {EventRepository} from '../event/eventRepository';
 import {EventService} from '../event/eventService';
 import {PropertiesRepository} from '../properties/propertiesRepository';
@@ -84,7 +91,7 @@ function buildParts(maxOperations?: number): Parts {
   const {store} = parts.kit;
   const order: string[] = [];
   const append = store.append.bind(store);
-  jest.spyOn(store, 'append').mockImplementation(async snapshot => {
+  vi.spyOn(store, 'append').mockImplementation(async snapshot => {
     order.push(`append:${snapshot.trigger}`);
     return append(snapshot);
   });
@@ -115,6 +122,16 @@ function onlySnapshot(store: InMemoryOutboxStore): OperationSnapshot {
 
 function messageIdOf(snapshot: OperationSnapshot): string {
   return (snapshot.payload as {messageId: string}).messageId;
+}
+
+/** The payload types of the operations in the lane, in lane order */
+function lanePayloadTypes({outbox}: Parts, laneKey: string): string[] {
+  const lane = outbox.lane(laneKey);
+  return lane.outcome === 'lane-found'
+    ? lane.lane.operations.map(({payload}) => {
+        return (payload as {type: string}).type;
+      })
+    : [];
 }
 
 /** The only record the event storage has */
@@ -195,7 +212,7 @@ describe('MessageRepository routing sends through the outbox', () => {
 
     it('keeps the timer each message was written with, when the timer changes between two queued messages', async () => {
       await startOutbox(parts);
-      const timer = jest.spyOn(parts.conversation, 'userRequestedMessageTimer').mockReturnValue(TEN_SECONDS);
+      const timer = vi.spyOn(parts.conversation, 'userRequestedMessageTimer').mockReturnValue(TEN_SECONDS);
 
       await sendText();
       timer.mockReturnValue(undefined);
@@ -302,7 +319,7 @@ describe('MessageRepository routing sends through the outbox', () => {
         type: 'text' as const,
         conversationId: CONVERSATION_ID,
         messageId: 'message-1',
-        text: 'stored text',
+        text: 'hello',
         mentions: [],
       };
 
@@ -353,6 +370,27 @@ describe('MessageRepository routing sends through the outbox', () => {
             queuedSeq: 7,
             expiry: {state: 'expires-at', serverTime: parts.clock.getServerTime() + TIME_IN_MILLIS.WEEK},
             payload: {...failedPayload, mayBeDelivered: true},
+          }),
+        );
+      });
+
+      it('sends the text and mentions shown when the failed message was edited, and keeps the rest it stored', async () => {
+        seedDeadLetter(0, {...failedPayload, quote: {messageId: 'quoted', userId: 'quoted-user'}});
+        await startWithFailedMessage();
+        const mention = new MentionEntity(0, 7, 'mentioned-user', 'wire.test');
+
+        await parts.repository.retryTextMessage({
+          conversation: parts.conversation,
+          textMessage: '@edited text',
+          mentions: [mention],
+          messageId: 'message-1',
+        });
+
+        expect(onlySnapshot(parts.store).payload).toEqual(
+          expect.objectContaining({
+            text: '@edited text',
+            mentions: [expect.objectContaining({userId: 'mentioned-user', startIndex: 0, length: 7})],
+            quote: {messageId: 'quoted', userId: 'quoted-user'},
           }),
         );
       });
@@ -453,6 +491,29 @@ describe('MessageRepository routing sends through the outbox', () => {
       expect(parts.send).not.toHaveBeenCalled();
     });
 
+    it('keeps its place ahead of a text sent while its metadata is still being read', async () => {
+      await startOutbox(parts);
+      const metadata = Promise.withResolvers<unknown>();
+      const repository = parts.repository as unknown as {buildFileMetaData: (...args: unknown[]) => Promise<unknown>};
+      const buildFileMetaData = repository.buildFileMetaData.bind(repository);
+      vi.spyOn(repository, 'buildFileMetaData').mockImplementation(async (...args) => {
+        await metadata.promise;
+        return buildFileMetaData(...args);
+      });
+
+      parts.repository.uploadFiles(parts.conversation, [file], false);
+      await parts.repository.sendTextWithLinkPreview({
+        conversation: parts.conversation,
+        textMessage: 'hi',
+        mentions: [],
+      });
+      metadata.resolve(undefined);
+      await parts.clock.settle();
+      await parts.clock.settle();
+
+      expect(lanePayloadTypes(parts, MESSAGES_LANE)).toEqual(['asset', 'text']);
+    });
+
     it('shows the asset as failed with its bytes kept when the outbox refuses it', async () => {
       await sendAsset();
 
@@ -464,7 +525,7 @@ describe('MessageRepository routing sends through the outbox', () => {
     it('shows the asset as failed, with the bytes on the shown message, when the record cannot take them', async () => {
       await startOutbox(parts);
       const shown = new Map<string, ContentMessage>();
-      jest.spyOn(parts.conversation, 'getMessage').mockImplementation(messageId => {
+      vi.spyOn(parts.conversation, 'getMessage').mockImplementation(messageId => {
         const message =
           shown.get(messageId) ??
           Object.assign(new ContentMessage(messageId, translateForTest), {primary_key: messageId});
@@ -591,7 +652,7 @@ describe('MessageRepository routing sends through the outbox', () => {
     });
 
     describe('the upload', () => {
-      function beforeUnloadListeners(spy: jest.SpyInstance): unknown[] {
+      function beforeUnloadListeners(spy: MockInstance): unknown[] {
         return spy.mock.calls
           .filter(([type]) => {
             return type === 'beforeunload';
@@ -604,10 +665,10 @@ describe('MessageRepository routing sends through the outbox', () => {
       it('warns about leaving only while it runs, and keeps the result on the record', async () => {
         parts.records.set('asset-1', sendingRecord({fileData: assetBytes()}));
         const events: string[] = [];
-        const add = jest.spyOn(window, 'addEventListener').mockImplementation(type => {
+        const add = vi.spyOn(window, 'addEventListener').mockImplementation(type => {
           events.push(`add:${type}`);
         });
-        const remove = jest.spyOn(window, 'removeEventListener').mockImplementation(type => {
+        const remove = vi.spyOn(window, 'removeEventListener').mockImplementation(type => {
           events.push(`remove:${type}`);
         });
         parts.uploadFile.mockImplementation(async () => {
@@ -628,8 +689,8 @@ describe('MessageRepository routing sends through the outbox', () => {
 
       it('lets go of the warning when the upload fails', async () => {
         parts.records.set('asset-1', sendingRecord({fileData: assetBytes()}));
-        const add = jest.spyOn(window, 'addEventListener');
-        const remove = jest.spyOn(window, 'removeEventListener');
+        const add = vi.spyOn(window, 'addEventListener');
+        const remove = vi.spyOn(window, 'removeEventListener');
         parts.uploadFile.mockRejectedValue(new Error('offline'));
 
         await parts.attempt('message', assetPayload());
@@ -863,7 +924,7 @@ describe('MessageRepository routing sends through the outbox', () => {
 
     it('stores a confirmation with the ids it confirms, and shows nothing', async () => {
       await startOutbox(parts);
-      jest.spyOn(parts.conversation, 'is1to1').mockReturnValue(true);
+      vi.spyOn(parts.conversation, 'is1to1').mockReturnValue(true);
       const more = {...receivedMessage(), id: 'received-2'} as Message;
 
       await parts.repository.sendConfirmationStatus(
@@ -897,7 +958,7 @@ describe('MessageRepository routing sends through the outbox', () => {
 
     it('still applies the filters before it queues a confirmation', async () => {
       await startOutbox(parts);
-      jest.spyOn(parts.conversation, 'is1to1').mockReturnValue(false);
+      vi.spyOn(parts.conversation, 'is1to1').mockReturnValue(false);
 
       await parts.repository.sendConfirmationStatus(parts.conversation, receivedMessage(), Confirmation.Type.DELIVERED);
       await parts.repository.sendConfirmationStatus(
@@ -916,7 +977,7 @@ describe('MessageRepository routing sends through the outbox', () => {
 
     it('queues the latest last read only, and still announces that the conversation was read', async () => {
       await startOutbox(parts);
-      const removeRead = jest.fn();
+      const removeRead = vi.fn();
       amplify.subscribe(WebAppEvents.NOTIFICATION.REMOVE_READ, removeRead);
 
       parts.conversation.last_read_timestamp(1000);
@@ -938,9 +999,52 @@ describe('MessageRepository routing sends through the outbox', () => {
       expect(parts.injectEvent).not.toHaveBeenCalled();
     });
 
+    it.each([
+      {
+        name: 'succeeded',
+        finish: (resolve: (result: unknown) => void) => {
+          return resolve(sentResult());
+        },
+      },
+      {
+        name: 'was rejected for good',
+        finish: (_resolve: unknown, reject: (error: unknown) => void) => {
+          return reject(new BackendError('no', BackendErrorLabel.CLIENT_ERROR, 400));
+        },
+      },
+    ])('sends a newer last read that came while the older one was being sent, which $name', async ({finish}) => {
+      await startOutbox(parts);
+      let finishSending: () => void = noop;
+      parts.send.mockImplementationOnce(async () => {
+        return new Promise((resolve, reject) => {
+          finishSending = () => {
+            finish(resolve, reject);
+          };
+        });
+      });
+      parts.send.mockResolvedValue(sentResult());
+      parts.conversation.last_read_timestamp(1000);
+      await parts.repository.markAsRead(parts.conversation);
+      parts.outbox.resume();
+      await parts.clock.settle();
+      expect(parts.send).toHaveBeenCalledTimes(1);
+
+      parts.conversation.last_read_timestamp(2000);
+      const newerRead = parts.repository.markAsRead(parts.conversation);
+      await parts.clock.settle();
+      finishSending();
+      await newerRead;
+      await parts.clock.settle();
+
+      const lastReadTimestamps = parts.send.mock.calls.map(([{payload}]) => {
+        return (payload as GenericMessage).lastRead?.lastReadTimestamp?.toString();
+      });
+      expect(lastReadTimestamps).toEqual(['1000', '2000']);
+    });
+
     it('updates the cleared timestamp of the conversation and queues the cleared timestamp', async () => {
       await startOutbox(parts);
-      jest.spyOn(parts.conversation, 'getLastKnownTimestamp').mockReturnValue(5000);
+      vi.spyOn(parts.conversation, 'getLastKnownTimestamp').mockReturnValue(5000);
 
       await parts.repository.updateClearedTimestamp(parts.conversation);
 
@@ -956,7 +1060,7 @@ describe('MessageRepository routing sends through the outbox', () => {
 
     it('queues nothing when there is nothing to clear', async () => {
       await startOutbox(parts);
-      jest.spyOn(parts.conversation, 'getLastKnownTimestamp').mockReturnValue(0);
+      vi.spyOn(parts.conversation, 'getLastKnownTimestamp').mockReturnValue(0);
 
       await parts.repository.updateClearedTimestamp(parts.conversation);
 
@@ -1044,8 +1148,8 @@ describe('MessageRepository without an outbox keeps sending directly', () => {
   function buildRepository(assetRepository = {} as AssetRepository): {
     repository: MessageRepository;
     conversation: Conversation;
-    updateEvent: jest.SpyInstance;
-    send: jest.Mock;
+    updateEvent: MockInstance;
+    send: Mock;
   } {
     const selfUser = new User('selfid', '', translateForTest);
     selfUser.isMe = true;
@@ -1058,24 +1162,25 @@ describe('MessageRepository without an outbox keeps sending directly', () => {
       translateForTest,
     );
     const eventService = new EventService({} as any);
-    jest.spyOn(eventService, 'loadEvent').mockResolvedValue(undefined);
-    const updateEvent = jest.spyOn(eventService, 'updateEvent').mockResolvedValue({} as any);
+    vi.spyOn(eventService, 'loadEvent').mockResolvedValue(undefined);
+    const updateEvent = vi.spyOn(eventService, 'updateEvent').mockResolvedValue({} as any);
     const audioRepository = new AudioRepository();
-    jest.spyOn(audioRepository, 'play').mockResolvedValue(undefined as never);
-    const send = jest.fn().mockResolvedValue(sentResult());
+    vi.spyOn(audioRepository, 'play').mockResolvedValue(undefined as never);
+    const send = vi.fn().mockResolvedValue(sentResult());
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const repository = new MessageRepository(
       () => {
-        return {checkMessageTimer: jest.fn()} as unknown as ConversationRepository;
+        return {checkMessageTimer: vi.fn()} as unknown as ConversationRepository;
       },
       new CryptographyRepository({} as any),
-      new EventRepository(eventService, {} as any, {} as any, {} as any),
-      new PropertiesRepository({} as any, {} as any, translateForTest),
+      new EventRepository(eventService, {} as any, {} as any, fireAndForgetInvoker),
+      new PropertiesRepository({} as any, {} as any, translateForTest, fireAndForgetInvoker),
       serverTimeHandler,
       {} as UserRepository,
       assetRepository,
       audioRepository,
       translateForTest,
-      undefined,
+      fireAndForgetInvoker,
       undefined,
       userState,
       new ClientState(),
@@ -1089,7 +1194,7 @@ describe('MessageRepository without an outbox keeps sending directly', () => {
   it('does not write a written time when a message is sent', async () => {
     const {repository, conversation, updateEvent} = buildRepository();
     const entity = {
-      status: jest.fn(),
+      status: vi.fn(),
       written_time: ko.observable<string | undefined>(undefined),
       timestamp: ko.observable(1000),
       readReceipts: () => {
@@ -1101,9 +1206,9 @@ describe('MessageRepository without an outbox keeps sending directly', () => {
       },
       primary_key: 'primary-key',
     };
-    jest.spyOn(conversation, 'getMessage').mockReturnValue(entity as unknown as Message);
-    jest.spyOn(conversation, 'updateTimestamps').mockImplementation();
-    jest.spyOn(conversation, 'updateTimestampServer').mockImplementation();
+    vi.spyOn(conversation, 'getMessage').mockReturnValue(entity as unknown as Message);
+    vi.spyOn(conversation, 'updateTimestamps').mockImplementation(noop);
+    vi.spyOn(conversation, 'updateTimestampServer').mockImplementation(noop);
 
     await repository.sendPing(conversation);
 
@@ -1112,12 +1217,12 @@ describe('MessageRepository without an outbox keeps sending directly', () => {
   });
 
   it('uploads a file as before, holding the page open for the whole send and showing the process queue', async () => {
-    const uploadFile = jest.fn().mockImplementation(async () => {
+    const uploadFile = vi.fn().mockImplementation(async () => {
       return uploadedAsset();
     });
     const assetRepository = {
-      addToProcessQueue: jest.fn(),
-      getAssetRetention: jest.fn(),
+      addToProcessQueue: vi.fn(),
+      getAssetRetention: vi.fn(),
       uploadFile,
     } as unknown as AssetRepository;
     const {repository, conversation, send} = buildRepository(assetRepository);
@@ -1127,7 +1232,7 @@ describe('MessageRepository without an outbox keeps sending directly', () => {
         return sentResult();
       });
     });
-    const add = jest.spyOn(window, 'addEventListener');
+    const add = vi.spyOn(window, 'addEventListener');
 
     repository.uploadFiles(conversation, [assetBytes()], false);
     await sent;

@@ -17,11 +17,20 @@
  *
  */
 
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
+
 import {NotificationAPI} from './notificationApi';
 
-import {AccessTokenStore} from '../../auth';
-import {HttpClient} from '../../http';
+import {AccessTokenStore} from '../../auth/accessTokenStore';
+import {HttpClient} from '../../http/httpClient';
 import {nodePlatform} from '../../shims/node/platform';
+
+const reportedDetachedErrors: unknown[] = [];
+const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
+  reportError(error: unknown) {
+    reportedDetachedErrors.push(error);
+  },
+});
 
 const domain = 'https://test.zinfra.io';
 const testConfig = {urls: {rest: domain, ws: '', name: 'test'}};
@@ -79,7 +88,10 @@ const mockedResultData = {
   time: '2022-10-18T08:34:45Z',
 };
 
-const client = new HttpClient(testConfig, mockedAccessTokenStore as AccessTokenStore, {cookie: nodePlatform.cookie});
+const client = new HttpClient(testConfig, mockedAccessTokenStore as AccessTokenStore, {
+  cookie: nodePlatform.cookie,
+  fireAndForgetInvoker: fireAndForgetInvokerForTest,
+});
 
 const notificationAPI = new NotificationAPI(client);
 
@@ -87,4 +99,12 @@ const getAllNotificationsResult = (): ReturnType<NotificationAPI['getAllNotifica
   return notificationAPI.getAllNotifications(mockedClientId, mockedNotificationId);
 };
 
-export {client, notificationAPI, getAllNotificationsResult, mockedResultData, mockedNotificationId};
+export {
+  client,
+  fireAndForgetInvokerForTest,
+  getAllNotificationsResult,
+  mockedNotificationId,
+  mockedResultData,
+  notificationAPI,
+  reportedDetachedErrors,
+};

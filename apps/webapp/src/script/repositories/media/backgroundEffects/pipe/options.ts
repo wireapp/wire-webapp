@@ -17,9 +17,10 @@
  *
  */
 
-import {EffectMode, Metrics, QualityMode} from '..';
 import {Runtime} from '../../../../commons/util/runtime';
 import {BackgroundSource} from '../../videoBackgroundEffects';
+import type {EffectMode, Metrics} from '../backgroundEffectsWorkerTypes';
+import type {QualityMode} from '../quality/definitions';
 
 export type ProcessVideoTrackOptions = {
   // MediaPipe options.

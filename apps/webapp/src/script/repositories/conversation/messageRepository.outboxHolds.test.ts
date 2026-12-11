@@ -17,6 +17,7 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {amplify} from 'amplify';
 
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
@@ -26,7 +27,7 @@ import {translateForTest} from '../../util/test/translateForTest';
 import {WebAppEvents} from '../../webAppEvents';
 import {Conversation} from '../entity/conversation';
 import type {ContentMessage} from '../entity/message/contentMessage';
-import {StorageKey} from '../storage';
+import {StorageKey} from '../storage/storageKey';
 
 import {
   laneOfChanges,
@@ -218,7 +219,7 @@ describe('the holds of MessageRepository', () => {
 
   /** This session holds nothing: neither stopping to edit nor allowing to send releases an operation */
   async function expectNothingHeld(): Promise<void> {
-    const release = jest.spyOn(parts.kit.outbox, 'release');
+    const release = vi.spyOn(parts.kit.outbox, 'release');
     release.mockClear();
 
     await parts.repository.stopEditing();
@@ -310,7 +311,7 @@ describe('the holds of MessageRepository', () => {
     });
 
     it('takes back a change the user declines to send', async () => {
-      const undone = jest.fn();
+      const undone = vi.fn();
       parts.repository.onChangeUndone(undone);
       const removedEvent = {id: 'message-1', data: {content: 'old'}};
       await parts.kit.start();
@@ -407,7 +408,7 @@ describe('the holds of MessageRepository', () => {
 
     it('keeps the hold when the user starts editing the same message again', async () => {
       await parts.repository.startEditing(editingOf('message-1'));
-      jest.spyOn(parts.kit.outbox, 'release');
+      vi.spyOn(parts.kit.outbox, 'release');
 
       await parts.repository.startEditing(editingOf('message-1'));
 

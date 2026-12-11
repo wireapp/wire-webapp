@@ -26,7 +26,7 @@ import {reactionImgSize} from './emojiChar.styles';
 
 import {ariaDisabledStyle} from '../../../../../../uiKit/inputs/ariaDisabled.styles';
 import {isSpaceOrEnterKey} from '../../../../../../util/keyboardUtil';
-import type {Translate} from '../../../../../../util/localizerUtil';
+import type {Translate} from '../../../../../../util/localizerUtil/translationTypes';
 import {EmojiPicker} from '../../../../../emojiPicker/emojiPicker';
 import {MessageActionsId} from '../messageActions';
 import {useMessageActionsState} from '../messageActions.state';

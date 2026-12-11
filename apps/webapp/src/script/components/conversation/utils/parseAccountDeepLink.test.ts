@@ -18,6 +18,7 @@
  */
 
 import {parseAccountDeepLink} from './parseAccountDeepLink';
+import {describe, expect, it} from 'vitest';
 
 describe('parseAccountDeepLink', () => {
   const accountBase = 'https://account.wire.com';

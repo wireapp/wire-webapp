@@ -17,17 +17,18 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {maybe} from 'true-myth';
 
 import type {MeetingInstance} from './types/meetingInstance';
 import type {MeetingSeries} from './types/meetingSeries';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {translateForTest} from '../../util/test/translateForTest';
 
 import {mapMeetingInstanceToScheduleFormState} from './mapMeetingInstanceToScheduleFormState';
+import {describe, expect, it} from 'vitest';
 
 const createUser = (id: string): User => {
   const user = new User(id, 'example.com', translateForTest);
@@ -49,9 +50,12 @@ const createMeetingInstance = (
       conversation_id: 'conv-id',
       qualified_conversation: {id: 'conv-id', domain: 'example.com'},
       title: 'Weekly sync',
+      type: 'scheduled',
       qualified_id: {id: 'meeting-id', domain: 'example.com'},
       qualified_creator: {id: 'creator-id', domain: 'example.com'},
       tzid: 'Europe/Berlin',
+      has_password: false,
+      invited_emails: [],
       ...seriesOverrides,
     },
     start: new Date(start),
@@ -70,9 +74,9 @@ describe('mapMeetingInstanceToScheduleFormState', () => {
     const result = mapMeetingInstanceToScheduleFormState(meetingInstance, selectedUsers, clock);
 
     expect(result.title).toBe('Weekly sync');
-    assert(maybe.isJust(result.start));
+    nodeAssert(maybe.isJust(result.start));
     expect(result.start.value).toEqual(new Date('2026-06-15T10:00:00.000Z'));
-    assert(maybe.isJust(result.end));
+    nodeAssert(maybe.isJust(result.end));
     expect(result.end.value).toEqual(new Date('2026-06-15T11:00:00.000Z'));
     expect(result.recurrence).toBe('weekly');
     expect(result.participantsFilter).toBe('');
@@ -87,9 +91,9 @@ describe('mapMeetingInstanceToScheduleFormState', () => {
 
     const result = mapMeetingInstanceToScheduleFormState(meetingInstance, [], clock);
 
-    assert(maybe.isJust(result.start));
+    nodeAssert(maybe.isJust(result.start));
     expect(result.start.value).toEqual(new Date('2026-06-15T10:00:00.000Z'));
-    assert(maybe.isJust(result.end));
+    nodeAssert(maybe.isJust(result.end));
     expect(result.end.value).toEqual(new Date('2026-06-15T11:00:00.000Z'));
   });
 
@@ -108,9 +112,9 @@ describe('mapMeetingInstanceToScheduleFormState', () => {
 
     const result = mapMeetingInstanceToScheduleFormState(meetingInstance, [], clock);
 
-    assert(maybe.isJust(result.start));
+    nodeAssert(maybe.isJust(result.start));
     expect(result.start.value).toEqual(new Date('2026-06-15T10:00:00.000Z'));
-    assert(maybe.isJust(result.end));
+    nodeAssert(maybe.isJust(result.end));
     expect(result.end.value).toEqual(new Date('2026-06-15T11:00:00.000Z'));
   });
 
@@ -130,9 +134,9 @@ describe('mapMeetingInstanceToScheduleFormState', () => {
 
     const result = mapMeetingInstanceToScheduleFormState(meetingInstance, [], clock);
 
-    assert(maybe.isJust(result.start));
+    nodeAssert(maybe.isJust(result.start));
     expect(result.start.value).toEqual(new Date('2026-06-16T10:00:00.000Z'));
-    assert(maybe.isJust(result.end));
+    nodeAssert(maybe.isJust(result.end));
     expect(result.end.value).toEqual(new Date('2026-06-16T11:00:00.000Z'));
   });
 

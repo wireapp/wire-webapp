@@ -20,14 +20,13 @@
 import {Dexie, DexieError, IndexableType} from 'dexie';
 
 import type {CRUDEngine} from '../../core/storage/engine/crudEngine';
-import {
-  LowDiskSpaceError,
-  RecordAlreadyExistsError,
-  RecordNotFoundError,
-  RecordTypeError,
-  UnsupportedError,
-} from '../../core/storage/engine/error';
-import {getLogger, type Logger} from '../../logger/getLogger';
+import {LowDiskSpaceError} from '../../core/storage/engine/error/lowDiskSpaceError';
+import {RecordAlreadyExistsError} from '../../core/storage/engine/error/recordAlreadyExistsError';
+import {RecordNotFoundError} from '../../core/storage/engine/error/recordNotFoundError';
+import {RecordTypeError} from '../../core/storage/engine/error/recordTypeError';
+import {UnsupportedError} from '../../core/storage/engine/error/unsupportedError';
+import {getLogger} from '../../logger/getLogger';
+import type {Logger} from '../../logger/logger';
 
 type DexieObservable = {_dbSchema?: Object};
 

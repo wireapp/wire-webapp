@@ -17,14 +17,22 @@
  *
  */
 
-import {fireEvent, render} from '@testing-library/react';
+import {act, fireEvent, render} from '@testing-library/react';
 
-import {User} from '../../repositories/entity/user';
+import {describe, expect, it, vi} from 'vitest';
+
+import {User} from '../../repositories/entity/user/user';
 import {ServiceEntity} from '../../repositories/integration/serviceEntity';
+import {container} from 'tsyringe';
+import {AssetRemoteData} from '../../repositories/assets/assetRemoteData';
+import {AssetRepository} from '../../repositories/assets/assetRepository';
+import {viewportObserver} from '../../util/dom/viewportObserver';
 import {
   createRootContextValueForTest,
+  createFireAndForgetInvokerForTest,
   createRootProviderWrapperForTest,
 } from '../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 
 import {Avatar} from './avatar';
 import {translateForTest} from '../../util/test/translateForTest';
@@ -32,6 +40,7 @@ import {translateForTest} from '../../util/test/translateForTest';
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
 );
+const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
 describe('Avatar', () => {
   it('executes onClick with current participant', () => {
@@ -39,7 +48,8 @@ describe('Avatar', () => {
     participant.name('Anton Bertha');
 
     const props = {
-      onAvatarClick: jest.fn(),
+      fireAndForgetInvoker,
+      onAvatarClick: vi.fn(),
       participant,
     };
 
@@ -56,7 +66,9 @@ describe('Avatar', () => {
     participant.name('Anton Bertha');
     participant.isTemporaryGuest(true);
 
-    const {getByTestId} = render(<Avatar participant={participant} />, {wrapper: rootProviderWrapper});
+    const {getByTestId} = render(<Avatar participant={participant} fireAndForgetInvoker={fireAndForgetInvoker} />, {
+      wrapper: rootProviderWrapper,
+    });
     expect(getByTestId('element-avatar-temporary-guest')).not.toBeNull();
   });
 
@@ -64,7 +76,9 @@ describe('Avatar', () => {
     const participant = new ServiceEntity({id: 'id'});
     participant.name('Anton Bertha');
 
-    const {getByTestId} = render(<Avatar participant={participant} />, {wrapper: rootProviderWrapper});
+    const {getByTestId} = render(<Avatar participant={participant} fireAndForgetInvoker={fireAndForgetInvoker} />, {
+      wrapper: rootProviderWrapper,
+    });
     expect(getByTestId('element-avatar-service')).not.toBeNull();
   });
 
@@ -76,7 +90,9 @@ describe('Avatar', () => {
     participant.name('Anton Bertha');
     participant.isService = true;
 
-    const {getByTestId} = render(<Avatar participant={participant} />, {wrapper: rootProviderWrapper});
+    const {getByTestId} = render(<Avatar participant={participant} fireAndForgetInvoker={fireAndForgetInvoker} />, {
+      wrapper: rootProviderWrapper,
+    });
     expect(getByTestId('element-avatar-service')).not.toBeNull();
   });
 
@@ -84,7 +100,76 @@ describe('Avatar', () => {
     const participant = new User('id', '', translateForTest);
     participant.name('Anton Bertha');
 
-    const {getByTestId} = render(<Avatar participant={participant} />, {wrapper: rootProviderWrapper});
+    const {getByTestId} = render(<Avatar participant={participant} fireAndForgetInvoker={fireAndForgetInvoker} />, {
+      wrapper: rootProviderWrapper,
+    });
+    expect(getByTestId('element-avatar-user')).not.toBeNull();
+  });
+
+  it('uses the explicitly passed invoker for user avatar image work', async () => {
+    const rootContextInvoker = createFireAndForgetInvokerForTest();
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+    const fireAndForgetInvokerSpy = vi.spyOn(fireAndForgetInvoker, 'fireAndForget');
+    const wrapper = createRootProviderWrapperForTest(
+      createRootContextValueForTest({fireAndForgetInvoker: rootContextInvoker, translate: translateForTest}),
+    );
+    const originalTrackElement = viewportObserver.trackElement;
+    const assetRepository = container.resolve(AssetRepository);
+    const avatarObjectUrl = Promise.withResolvers<string>();
+    const getObjectUrl = vi.spyOn(assetRepository, 'getObjectUrl').mockReturnValue(avatarObjectUrl.promise);
+    const participant = new User('id', '', translateForTest);
+    participant.name('Anton Bertha');
+    const pictureResource = {downloadProgress: 100} as AssetRemoteData;
+    vi.useFakeTimers();
+    try {
+      participant.previewPictureResource(pictureResource);
+      vi.runOnlyPendingTimers();
+    } finally {
+      vi.useRealTimers();
+    }
+
+    viewportObserver.trackElement = (_element, onVisibilityChange) => {
+      onVisibilityChange(true, true);
+    };
+
+    try {
+      const {container, unmount} = render(
+        <Avatar
+          participant={participant}
+          fireAndForgetInvoker={fireAndForgetInvoker}
+          translateFunction={translateForTest}
+        />,
+        {wrapper},
+      );
+      expect(getObjectUrl).toHaveBeenCalledWith(pictureResource);
+      await act(async () => {
+        avatarObjectUrl.resolve('blob:user-avatar');
+        await fireAndForgetInvoker.waitUntilAllSettled();
+      });
+
+      expect(container.querySelector('img')).toHaveAttribute('src', 'blob:user-avatar');
+      expect(fireAndForgetInvokerSpy).toHaveBeenCalledTimes(1);
+      expect(rootContextInvoker.fireAndForget).not.toHaveBeenCalled();
+      unmount();
+    } finally {
+      avatarObjectUrl.resolve('blob:user-avatar');
+      viewportObserver.trackElement = originalTrackElement;
+      getObjectUrl.mockRestore();
+    }
+  });
+
+  it('uses the supplied translation when rendered without a RootProvider', () => {
+    const participant = new User('id', '', translateForTest);
+    participant.name('Anton Bertha');
+
+    const {getByTestId} = render(
+      <Avatar
+        participant={participant}
+        fireAndForgetInvoker={fireAndForgetInvoker}
+        translateFunction={translateForTest}
+      />,
+    );
+
     expect(getByTestId('element-avatar-user')).not.toBeNull();
   });
 });
