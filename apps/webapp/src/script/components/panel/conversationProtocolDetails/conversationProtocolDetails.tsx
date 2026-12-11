@@ -21,6 +21,8 @@ import {useId, type FunctionComponent} from 'react';
 
 import {isUndefined} from '@sindresorhus/is';
 
+import {CipherSuite as Ciphersuite} from '@wireapp/core-crypto';
+
 import {
   titleStyles,
   subTitleStyles,
@@ -31,7 +33,6 @@ import {
 } from './conversationProtocolDetails.styles';
 
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
-import {Ciphersuite} from '../../../core';
 import {useApplicationContext} from '../../../page/rootProvider';
 
 interface ConversationProtocolDetailsProps {

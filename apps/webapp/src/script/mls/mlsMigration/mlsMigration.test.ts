@@ -17,15 +17,19 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
+
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import {asyncNoop} from 'noop-esm';
 
 import {generateConversation} from '../../../../test/helper/conversationGenerator';
+import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
 import {translateForTest} from '../../util/test/translateForTest';
 import {TIME_IN_MILLIS} from '../../util/timeUtil';
 
 import {Conversation} from '../../repositories/entity/conversation';
-import {User} from '../../repositories/entity/user';
+import {ConversationStatus} from '../../repositories/conversation/conversationStatus';
+import {User} from '../../repositories/entity/user/user';
 
 import {MLSMigrationStatus} from './migrationStatus';
 import {initialiseMLSMigrationFlow, type MLSMigrationFlowDependencies} from './mlsMigration';
@@ -52,15 +56,19 @@ type MigrationGateCase = {
   readonly migrationStatus: MLSMigrationStatus;
 };
 
-function createMigrationFlowDependencies(): MLSMigrationFlowDependencies {
+type MigrationFlowTestDependencies = MLSMigrationFlowDependencies & {
+  readonly registerTask: ReturnType<typeof vi.fn<MLSMigrationFlowDependencies['registerTask']>>;
+};
+
+function createMigrationFlowDependencies(): MigrationFlowTestDependencies {
   return {
-    isMLSSupportedByEnvironment: jest.fn(async (): Promise<boolean> => {
+    isMLSSupportedByEnvironment: vi.fn(async (): Promise<boolean> => {
       return true;
     }),
-    registerTask: jest.fn(asyncNoop),
-    initialiseMigrationOfProteusConversations: jest.fn(asyncNoop),
-    joinUnestablishedMixedConversations: jest.fn(asyncNoop),
-    finaliseMigrationOfMixedConversations: jest.fn(asyncNoop),
+    registerTask: vi.fn<MLSMigrationFlowDependencies['registerTask']>(asyncNoop),
+    initialiseMigrationOfProteusConversations: vi.fn(asyncNoop),
+    joinUnestablishedMixedConversations: vi.fn(asyncNoop),
+    finaliseMigrationOfMixedConversations: vi.fn(asyncNoop),
   };
 }
 
@@ -120,10 +128,10 @@ describe('initialiseMLSMigrationFlow', () => {
     const selfTeamGroupConversations = [ownTeamProteusConversation, ownTeamMixedConversation];
     const allGroupConversations = [...selfTeamGroupConversations, otherTeamMixedConversation, noTeamMixedConversation];
     const conversationRepository = {
-      getAllTeamGroupConversations: jest.fn(() => {
+      getAllTeamGroupConversations: vi.fn(() => {
         return selfTeamGroupConversations;
       }),
-      getAllGroupConversations: jest.fn(() => {
+      getAllGroupConversations: vi.fn(() => {
         return allGroupConversations;
       }),
     };
@@ -135,7 +143,7 @@ describe('initialiseMLSMigrationFlow', () => {
       getTeamMLSMigrationStatus: () => {
         return MLSMigrationStatus.ONGOING;
       },
-      refreshAllKnownUsers: jest.fn(asyncNoop),
+      refreshAllKnownUsers: vi.fn(asyncNoop),
       dependencies,
     });
 
@@ -151,15 +159,85 @@ describe('initialiseMLSMigrationFlow', () => {
     );
   });
 
+  it('skips past-member conversations in every migration stage on startup and subsequent checks', async () => {
+    const selfUser = createSelfUser(selfTeamId);
+    const activeProteusConversation = createGroupConversation(selfTeamId, CONVERSATION_PROTOCOL.PROTEUS);
+    const activeMixedConversation = createGroupConversation(selfTeamId, CONVERSATION_PROTOCOL.MIXED);
+    const otherTeamMixedConversation = createGroupConversation('other-team', CONVERSATION_PROTOCOL.MIXED);
+    const removedProteusConversation = createGroupConversation(selfTeamId, CONVERSATION_PROTOCOL.PROTEUS);
+    const removedMixedConversation = createGroupConversation(selfTeamId, CONVERSATION_PROTOCOL.MIXED);
+    const removedOtherTeamConversation = createGroupConversation('other-team', CONVERSATION_PROTOCOL.MIXED);
+    const removedConversations = [removedProteusConversation, removedMixedConversation, removedOtherTeamConversation];
+    removedConversations.forEach(conversation => {
+      conversation.status(ConversationStatus.PAST_MEMBER);
+    });
+    const selfTeamGroupConversations = [
+      activeProteusConversation,
+      activeMixedConversation,
+      removedProteusConversation,
+      removedMixedConversation,
+    ];
+    const conversationRepository = {
+      getAllTeamGroupConversations: () => {
+        return selfTeamGroupConversations;
+      },
+      getAllGroupConversations: () => {
+        return [...selfTeamGroupConversations, otherTeamMixedConversation, removedOtherTeamConversation];
+      },
+    };
+    const dependencies = createMigrationFlowDependencies();
+
+    await initialiseMLSMigrationFlow({
+      selfUser,
+      conversationRepository,
+      getTeamMLSMigrationStatus: () => {
+        return MLSMigrationStatus.ONGOING;
+      },
+      refreshAllKnownUsers: vi.fn(asyncNoop),
+      dependencies,
+    });
+
+    expect(dependencies.initialiseMigrationOfProteusConversations).toHaveBeenLastCalledWith(
+      [activeProteusConversation, activeMixedConversation],
+      selfUser.qualifiedId,
+    );
+    expect(dependencies.finaliseMigrationOfMixedConversations).toHaveBeenLastCalledWith([
+      activeProteusConversation,
+      activeMixedConversation,
+    ]);
+    expect(dependencies.joinUnestablishedMixedConversations).toHaveBeenLastCalledWith(
+      [activeProteusConversation, activeMixedConversation, otherTeamMixedConversation],
+      selfUser.qualifiedId,
+    );
+
+    activeMixedConversation.status(ConversationStatus.PAST_MEMBER);
+    const [{task}] = requireValueForTest(dependencies.registerTask.mock.calls.at(0));
+    await task();
+
+    expect(dependencies.initialiseMigrationOfProteusConversations).toHaveBeenLastCalledWith(
+      [activeProteusConversation],
+      selfUser.qualifiedId,
+    );
+    expect(dependencies.finaliseMigrationOfMixedConversations).toHaveBeenLastCalledWith([activeProteusConversation]);
+    expect(dependencies.joinUnestablishedMixedConversations).toHaveBeenLastCalledWith(
+      [activeProteusConversation, otherTeamMixedConversation],
+      selfUser.qualifiedId,
+    );
+    expect(removedProteusConversation.protocol).toBe(CONVERSATION_PROTOCOL.PROTEUS);
+    expect(removedMixedConversation.protocol).toBe(CONVERSATION_PROTOCOL.MIXED);
+    expect(selfTeamGroupConversations).toContain(removedProteusConversation);
+    expect(selfTeamGroupConversations).toContain(removedMixedConversation);
+  });
+
   it('does not initialise or finalise automatic migration for a user without a team', async () => {
     const selfUser = createSelfUser();
     const otherTeamMixedConversation = createGroupConversation('other-team', CONVERSATION_PROTOCOL.MIXED);
     const allGroupConversations = [otherTeamMixedConversation];
     const conversationRepository = {
-      getAllTeamGroupConversations: jest.fn(() => {
+      getAllTeamGroupConversations: vi.fn(() => {
         return [];
       }),
-      getAllGroupConversations: jest.fn(() => {
+      getAllGroupConversations: vi.fn(() => {
         return allGroupConversations;
       }),
     };
@@ -171,7 +249,7 @@ describe('initialiseMLSMigrationFlow', () => {
       getTeamMLSMigrationStatus: () => {
         return MLSMigrationStatus.ONGOING;
       },
-      refreshAllKnownUsers: jest.fn(asyncNoop),
+      refreshAllKnownUsers: vi.fn(asyncNoop),
       dependencies,
     });
 
@@ -189,16 +267,16 @@ describe('initialiseMLSMigrationFlow', () => {
     async gate => {
       const {selfUser, environmentSupportsMLS, migrationStatus} = gate;
       const conversationRepository = {
-        getAllTeamGroupConversations: jest.fn(() => {
+        getAllTeamGroupConversations: vi.fn(() => {
           return [];
         }),
-        getAllGroupConversations: jest.fn(() => {
+        getAllGroupConversations: vi.fn(() => {
           return [];
         }),
       };
       const dependencies: MLSMigrationFlowDependencies = {
         ...createMigrationFlowDependencies(),
-        isMLSSupportedByEnvironment: jest.fn(async (): Promise<boolean> => {
+        isMLSSupportedByEnvironment: vi.fn(async (): Promise<boolean> => {
           return environmentSupportsMLS;
         }),
       };
@@ -209,7 +287,7 @@ describe('initialiseMLSMigrationFlow', () => {
         getTeamMLSMigrationStatus: () => {
           return migrationStatus;
         },
-        refreshAllKnownUsers: jest.fn(asyncNoop),
+        refreshAllKnownUsers: vi.fn(asyncNoop),
         dependencies,
       });
 

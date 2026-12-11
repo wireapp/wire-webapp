@@ -21,6 +21,7 @@ import {Mention} from '@wireapp/protocol-messaging';
 
 import {MentionEntity} from '../../../src/script/message/mentionEntity';
 import {base64ToArray} from '../../../src/script/util/util';
+import {describe, expect, it} from 'vitest';
 
 describe('MentionEntity', () => {
   const userId = '7bec1483-5b11-429d-9759-ec71369654b5';

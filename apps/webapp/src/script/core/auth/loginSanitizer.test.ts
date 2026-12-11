@@ -21,6 +21,7 @@ import {LoginData} from '../../apiClient/auth/loginData';
 import {ClientType} from '../../apiClient/client/clientType';
 
 import {LoginSanitizer} from './loginSanitizer';
+import {describe, expect, it} from 'vitest';
 
 describe('LoginSanitizer', () => {
   describe('"removeNonPrintableCharacters"', () => {

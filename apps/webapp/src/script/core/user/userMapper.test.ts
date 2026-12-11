@@ -23,10 +23,11 @@ import {UserConnectionData} from '../../apiClient/user/data/userConnectionData';
 
 import {UserMapper} from './userMapper';
 
-import {MessageSendingState} from '../conversation';
+import {MessageSendingState} from '../conversation/message/message.types';
 import {PayloadBundleType} from '../conversation/message/payloadBundle';
 import {UserConnectionMessage} from '../conversation/message/userMessage';
-import {NotificationSource} from '../notification';
+import {NotificationSource} from '../notification/notificationSource.types';
+import {describe, expect, it} from 'vitest';
 
 describe('UserMapper', () => {
   describe('"mapUserEvent"', () => {

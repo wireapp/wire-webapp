@@ -24,11 +24,11 @@ import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.ty
 import type {QualifiedHandle} from '../../apiClient/user/qualifiedHandle';
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';
 import type {User as APIClientUser} from '../../apiClient/user/user';
-import type {UserService as CoreUserService} from '../../core/user';
+import type {UserService as CoreUserService} from '../../core/user/userService';
 import {APIClient} from '../../service/apiClientSingleton';
 import {Core} from '../../service/coreSingleton';
 import {constructUserPrimaryKey} from '../../util/storageUtil';
-import {UserRecord} from '../storage';
+import type {UserRecord} from '../storage/record/userRecord';
 import {StorageSchemata} from '../storage/storageSchemata';
 import {StorageService} from '../storage/storageService';
 

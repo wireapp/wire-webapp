@@ -24,7 +24,7 @@ import {isNonEmptyString} from '@sindresorhus/is';
 
 import {COLOR} from '../../identity/colors/colors';
 import {DURATION, EASE} from '../../identity/motions/motions';
-import {IsInViewport, IsInViewportProps} from '../../utils';
+import {IsInViewport, type IsInViewportProps} from '../../utils/isInViewport';
 import {filterProps} from '../../utils/util';
 
 const largeAvatarBorderWidth = 2;

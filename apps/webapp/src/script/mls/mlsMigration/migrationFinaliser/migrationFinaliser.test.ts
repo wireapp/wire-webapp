@@ -17,13 +17,15 @@
  *
  */
 
+import {afterAll, describe, expect, it, vi} from 'vitest';
+
 import {CONVERSATION_TYPE} from '../../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL, FEATURE_STATUS} from '../../../apiClient/team/feature/featureList.types';
 import type {ObservableArray} from 'knockout';
 
 import {MixedConversation, MLSConversation} from '../../../repositories/conversation/conversationSelectors';
 import {Conversation} from '../../../repositories/entity/conversation';
-import type {User} from '../../../repositories/entity/user';
+import type {User} from '../../../repositories/entity/user/user';
 import {TestFactory} from '../../../../../test/helper/testFactory';
 import {generateUser} from '../../../../../test/helper/userGenerator';
 import {createUuid} from '../../../util/uuid';
@@ -53,13 +55,13 @@ const injectParticipantsIntoConversation = (
   const usersSupportingMLS = Array(5)
     .fill(0)
     .map(() => {
-      const user = generateUser({id: createUuid(), domain: 'test.wire.test'});
+      const user = generateUser({id: createUuid(), domain: 'test.wire.test'}, {assets: []});
       user.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]);
       return user;
     });
 
   if (!doAllSupportMLS) {
-    const userNotSupportingMLS = generateUser({id: createUuid(), domain: 'test.wire.test'});
+    const userNotSupportingMLS = generateUser({id: createUuid(), domain: 'test.wire.test'}, {assets: []});
     userNotSupportingMLS.supportedProtocols([CONVERSATION_PROTOCOL.PROTEUS]);
     return conversation.participating_user_ets([...usersSupportingMLS, userNotSupportingMLS]);
   }
@@ -81,7 +83,7 @@ describe('finaliseMigrationOfMixedConversations', () => {
     const mixedConversation = createMixedConversation();
     const mlsConversation = changeConversationProtocolToMLS(mixedConversation);
 
-    jest.spyOn(teamRepository['teamState'], 'teamFeatures').mockReturnValueOnce({
+    vi.spyOn(teamRepository['teamState'], 'teamFeatures').mockReturnValueOnce({
       mlsMigration: {
         status: FEATURE_STATUS.ENABLED,
         config: {
@@ -91,7 +93,7 @@ describe('finaliseMigrationOfMixedConversations', () => {
       },
     });
 
-    jest.spyOn(conversationRepository, 'updateConversationProtocol').mockResolvedValueOnce(mlsConversation);
+    vi.spyOn(conversationRepository, 'updateConversationProtocol').mockResolvedValueOnce(mlsConversation);
 
     await finaliseMigrationOfMixedConversations(
       [mixedConversation],
@@ -114,7 +116,7 @@ describe('finaliseMigrationOfMixedConversations', () => {
 
     const mlsConversation = changeConversationProtocolToMLS(mixedConversation);
 
-    jest.spyOn(teamRepository['teamState'], 'teamFeatures').mockReturnValueOnce({
+    vi.spyOn(teamRepository['teamState'], 'teamFeatures').mockReturnValueOnce({
       mlsMigration: {
         status: FEATURE_STATUS.ENABLED,
         config: {
@@ -124,7 +126,7 @@ describe('finaliseMigrationOfMixedConversations', () => {
       },
     });
 
-    jest.spyOn(conversationRepository, 'updateConversationProtocol').mockResolvedValueOnce(mlsConversation);
+    vi.spyOn(conversationRepository, 'updateConversationProtocol').mockResolvedValueOnce(mlsConversation);
 
     await finaliseMigrationOfMixedConversations(
       [mixedConversation],
@@ -145,7 +147,7 @@ describe('finaliseMigrationOfMixedConversations', () => {
     const mixedConversation = createMixedConversation();
     injectParticipantsIntoConversation(mixedConversation, {doAllSupportMLS: false});
 
-    jest.spyOn(teamRepository['teamState'], 'teamFeatures').mockReturnValueOnce({
+    vi.spyOn(teamRepository['teamState'], 'teamFeatures').mockReturnValueOnce({
       mlsMigration: {
         status: FEATURE_STATUS.ENABLED,
         config: {
@@ -155,7 +157,7 @@ describe('finaliseMigrationOfMixedConversations', () => {
       },
     });
 
-    jest.spyOn(conversationRepository, 'updateConversationProtocol');
+    vi.spyOn(conversationRepository, 'updateConversationProtocol');
 
     await finaliseMigrationOfMixedConversations(
       [mixedConversation],

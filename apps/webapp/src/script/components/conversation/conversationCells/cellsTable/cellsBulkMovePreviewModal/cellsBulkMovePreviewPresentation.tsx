@@ -27,7 +27,7 @@ import {BulkMoveDestinationSelection} from './useBulkMoveDestinationSelection';
 import {useApplicationContext} from '../../../../../page/rootProvider';
 import {CellsModal} from '../../common/cellsModal/cellsModal';
 import {CellsNewNodeForm} from '../../common/cellsNewNodeForm/cellsNewNodeForm';
-import type {SharedDriveMoveItem, SharedDriveMoveSummary} from '../../sharedDriveUploadStatusContext';
+import type {SharedDriveMoveItem, SharedDriveMoveSummary} from '../../sharedDriveMoveStatus';
 import {CellsFoldersListModalContent} from '../cellsTableColumns/cellsTableRowOptions/cellsMoveNodeModal/cellsFoldersListModalContent/cellsFoldersListModalContent';
 
 interface FolderCreationForm {

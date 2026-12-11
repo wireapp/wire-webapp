@@ -23,7 +23,7 @@ import {parseClientId} from './clientIdUtil';
 import type {PublicClient} from '../../apiClient/client/publicClient';
 import type {RegisteredClient} from '../../apiClient/client/registeredClient';
 import {isClientRecord, isClientWithMLSPublicKeys} from '../../util/typePredicateUtil';
-import {ClientRecord} from '../storage';
+import type {ClientRecord} from '../storage/record/clientRecord';
 
 type ClientMapperConfig = {CLIENT_PAYLOAD: string[]; SELF_CLIENT_PAYLOAD: string[]};
 type ClientMappingResult<T> = {client: T; wasUpdated: boolean};

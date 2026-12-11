@@ -46,7 +46,8 @@ import {
   CELLS_ACTION,
   useCellsActionPermissions,
 } from '../../common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
-import {useSharedDriveUploadStatus, type SharedDriveMoveStatus} from '../../sharedDriveUploadStatusContext';
+import type {SharedDriveMoveStatus} from '../../sharedDriveMoveStatus';
+import {useSharedDriveUploadStatus} from '../../sharedDriveUploadStatusContext';
 import {useBulkActionStatusReporter} from '../../useBulkActionStatusReporter';
 
 const BACKGROUND_DELETE_STATUS_POLL_INTERVAL_MS = 1000;
@@ -94,7 +95,7 @@ export const CellsEmptyBinAction: FunctionComponent<CellsEmptyBinActionProps> = 
   onEmptyBinSubmitted,
   onInProgressChange,
 }: CellsEmptyBinActionProps) => {
-  const {clock, translate} = useApplicationContext();
+  const {clock, fireAndForgetInvoker, translate} = useApplicationContext();
   const canPerformCellsAction = useCellsActionPermissions();
   const [isConfirmationOpen, setIsConfirmationOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -199,13 +200,24 @@ export const CellsEmptyBinAction: FunctionComponent<CellsEmptyBinActionProps> = 
   useEffect(() => {
     if (isAtBinRoot && pendingEmptyBinRefreshes.has(scopeKey)) {
       consumeEmptyBinRefresh(scopeKey);
-      void refreshAfterOutcome();
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await refreshAfterOutcome();
+      });
     }
-  }, [consumeEmptyBinRefresh, isAtBinRoot, pendingEmptyBinRefreshes, refreshAfterOutcome, scopeKey]);
+  }, [
+    consumeEmptyBinRefresh,
+    isAtBinRoot,
+    pendingEmptyBinRefreshes,
+    refreshAfterOutcome,
+    scopeKey,
+    fireAndForgetInvoker,
+  ]);
 
   const refreshOrDeferUntilBackInBin = (): void => {
     if (isSameBinView()) {
-      void refreshAfterOutcome();
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await refreshAfterOutcome();
+      });
     } else {
       requestEmptyBinRefresh(initialScopeKey);
     }
@@ -233,6 +245,7 @@ export const CellsEmptyBinAction: FunctionComponent<CellsEmptyBinActionProps> = 
     observeBackgroundAction({
       cellsRepository,
       actionName: 'delete',
+      fireAndForgetInvoker,
       status: backgroundStatus.current.value,
       jobUuids,
       clock,
@@ -382,7 +395,9 @@ export const CellsEmptyBinAction: FunctionComponent<CellsEmptyBinActionProps> = 
               variant={ButtonVariant.TERTIARY}
               type="button"
               onClick={() => {
-                return void handleReview();
+                fireAndForgetInvoker.fireAndForget(async () => {
+                  await handleReview();
+                });
               }}
             >
               {translate('cells.emptyBin.refreshBin')}
@@ -402,7 +417,9 @@ export const CellsEmptyBinAction: FunctionComponent<CellsEmptyBinActionProps> = 
           </CellsModal.SecondaryButton>
           <CellsModal.PrimaryButton
             onClick={() => {
-              return void handleConfirm();
+              fireAndForgetInvoker.fireAndForget(async () => {
+                await handleConfirm();
+              });
             }}
             isDisabled={isSubmitting}
             isDestructive

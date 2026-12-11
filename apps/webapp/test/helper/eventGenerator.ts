@@ -21,20 +21,20 @@ import {MemberLeaveReason} from '../../src/script/apiClient/conversation/data/co
 import {CONVERSATION_EVENT} from '../../src/script/apiClient/event/conversationEvent';
 import {AssetTransferState} from '../../src/script/repositories/assets/assetTransferState';
 import {
-  AssetAddEvent,
-  DeleteEvent,
+  type AssetAddEvent,
+  type DeleteEvent,
   EventBuilder,
-  GroupCreationEvent,
-  MemberLeaveEvent,
-  MessageAddEvent,
-  MultipartMessageAddEvent,
-  ReactionEvent,
-} from '../../src/script/repositories/conversation/eventBuilder';
+  type GroupCreationEvent,
+  type MemberLeaveEvent,
+  type MessageAddEvent,
+  type MultipartMessageAddEvent,
+  type ReactionEvent,
+} from '../../src/script/repositories/conversation/eventBuilder/eventBuilder';
 import {Conversation} from '../../src/script/repositories/entity/conversation';
 import {CONVERSATION} from '../../src/script/repositories/event/client';
 import {CONVERSATION_PROTOCOL} from '../../src/script/apiClient/team/feature/featureList.types';
 import {StatusType} from '../../src/script/message/statusType';
-import {translate} from '../../src/script/util/localizerUtil';
+import {translate} from '../../src/script/util/localizerUtil/translate';
 import {createUuid} from '../../src/script/util/uuid';
 
 export function createMessageAddEvent({

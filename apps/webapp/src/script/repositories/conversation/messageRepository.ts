@@ -36,14 +36,21 @@ import {match, P} from 'ts-pattern';
 import {container} from 'tsyringe';
 import {partition} from 'underscore';
 
-import {Asset, Availability, Confirmation, GenericMessage, Mention} from '@wireapp/protocol-messaging';
+import {
+  Asset,
+  Availability,
+  Confirmation,
+  GenericMessage,
+  IMultipart as MultiPartContent,
+  Mention,
+} from '@wireapp/protocol-messaging';
 
 import {findDeletedClients} from './clientMismatchUtil';
 import {ConversationRepository} from './conversationRepository';
 import {isMLSConversation, supportsReadReceipts} from './conversationSelectors';
 import {ConversationState} from './conversationState';
 import {ConversationVerificationState} from './conversationVerificationState';
-import {EventBuilder, type ClientConversationEvent} from './eventBuilder';
+import {EventBuilder, type ClientConversationEvent} from './eventBuilder/eventBuilder';
 import {EventMapper} from './eventMapper';
 import {getLinkPreviewFromString} from './linkPreviews';
 import {classifySendError, type SendErrorClass} from './outbox/classifySendError';
@@ -80,37 +87,42 @@ import type {RequestRetryOptions} from '../../apiClient/http/failFastRequestConf
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {RequestCancellationError} from '../../apiClient/user/userError';
+import {supportsMLS} from '../../browser/supportsMls';
 import {PrimaryModal} from '../../components/modals/primaryModal';
 import {Config} from '../../config';
+import type {EditedTextContent} from '../../core/conversation/content/editedTextContent';
+import type {FileMetaDataContent} from '../../core/conversation/content/fileContent';
+import type {LinkPreviewContent, LinkPreviewUploadedContent} from '../../core/conversation/content/linkPreviewContent';
+import type {TextContent} from '../../core/conversation/content/textContent';
+import type {ConversationService} from '../../core/conversation/conversationService/conversationService';
 import {
-  GenericMessageType,
-  InCallEmojiType,
-  MessageSendingState,
   MessageTargetMode,
-  ReactionType,
-  SendResult,
-  type ConversationService,
-} from '../../core/conversation';
-import {
-  EditedTextContent,
-  FileMetaDataContent,
-  LinkPreviewContent,
-  LinkPreviewUploadedContent,
-  MultiPartContent,
-  TextContent,
-} from '../../core/conversation/content';
+  type SendResult,
+} from '../../core/conversation/conversationService/conversationService.types';
+import {GenericMessageType} from '../../core/conversation/genericMessageType';
+import type {InCallEmojiType} from '../../core/conversation/inCallEmojiType';
+import {MessageSendingState} from '../../core/conversation/message/message.types';
 import * as MessageBuilder from '../../core/conversation/message/messageBuilder';
 import {OtrMessage} from '../../core/conversation/message/otrMessage';
 import {TextContentBuilder} from '../../core/conversation/message/textContentBuilder';
+import type {ReactionType} from '../../core/conversation/reactionType';
 import type {EncryptedAssetUploaded} from '../../core/cryptography/assetCryptography/encryptedAsset';
-import {isQualifiedUserClients} from '../../core/util';
+import {isQualifiedUserClients} from '../../core/util/typePredicateUtil';
 import {ConversationError} from '../../error/conversationError';
 import {showLegalHoldWarningModal} from '../../legalHold/legalHoldWarning';
+import type {Logger} from '../../logger/logger';
 import {hashEvent} from '../../message/hashEvent';
 import {MentionEntity} from '../../message/mentionEntity';
 import {QuoteEntity} from '../../message/quoteEntity';
 import {StatusType} from '../../message/statusType';
-import type {EnqueueOutcome, KindHandle, OperationView, Outbox, AttemptOutcome, RegisterOutcome} from '../../outbox';
+import type {
+  AttemptOutcome,
+  EnqueueOutcome,
+  KindHandle,
+  OperationView,
+  Outbox,
+  RegisterOutcome,
+} from '../../outbox/types';
 import {Core} from '../../service/coreSingleton';
 import {ServerTimeHandler} from '../../time/serverTimeHandler';
 import {
@@ -118,8 +130,10 @@ import {
   clearLinkPreviewSendingState,
   shouldSendLinkPreviewForMessage,
 } from '../../util/linkPreviewSender';
-import {type Translate, Declension, joinNames} from '../../util/localizerUtil';
-import {getLogger, Logger} from '../../util/logger';
+import {Declension} from '../../util/localizerUtil/localizerUtil.types';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
+import {joinNames} from '../../util/localizerUtil/userName';
+import {getLogger} from '../../util/logger';
 import {isMarkdownText} from '../../util/markdownUtil';
 import {areMentionsDifferent, isTextDifferent} from '../../util/messageComparator';
 import {roundLogarithmic} from '../../util/numberUtil';
@@ -127,7 +141,7 @@ import {matchQualifiedIds} from '../../util/qualifiedId';
 import {capitalizeFirstChar} from '../../util/stringUtil';
 import {TIME_IN_MILLIS} from '../../util/timeUtil';
 import {isBackendError, isErrorWithCode} from '../../util/typePredicateUtil';
-import {arrayToBase64, loadUrlBlob, supportsMLS} from '../../util/util';
+import {arrayToBase64, loadUrlBlob} from '../../util/util';
 import {createUuid} from '../../util/uuid';
 import {WebAppEvents} from '../../webAppEvents';
 import {buildMetadata, ImageMetadata, isAudio, isImage, isVideo} from '../assets/assetMetaDataBuilder';
@@ -143,14 +157,15 @@ import {CompositeMessage} from '../entity/message/compositeMessage';
 import {ContentMessage} from '../entity/message/contentMessage';
 import {FileAsset} from '../entity/message/fileAsset';
 import {Message} from '../entity/message/message';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {EventRepository} from '../event/eventRepository';
 import {EventService, type IdentifiedUpdatePayload} from '../event/eventService';
 import {EventTypeHandling} from '../event/eventTypeHandling';
 import {NOTIFICATION_HANDLING_STATE} from '../event/notificationHandlingState';
 import {PropertiesRepository} from '../properties/propertiesRepository';
 import {PROPERTIES_TYPE} from '../properties/propertiesType';
-import {StorageKey, type AssetRecord, type EventRecord, type ReactionMap} from '../storage';
+import type {AssetRecord, EventRecord, ReactionMap} from '../storage/record/eventRecord';
+import {StorageKey} from '../storage/storageKey';
 import {TeamState} from '../team/teamState';
 import {UserType} from '../tracking/attribute';
 import {EventName} from '../tracking/eventName';
@@ -182,7 +197,7 @@ export interface MessageSendingOptions {
 }
 
 type AddedMessageWaiter = {
-  readonly messagePromise: Promise<Message>;
+  readonly messagePromise: Promise<Message | undefined>;
   readonly dispose: () => void;
 };
 
@@ -335,6 +350,8 @@ export class MessageRepository {
   private readonly outboxHandles?: OutboxHandles;
   /** By message id */
   private readonly showing = new Map<string, Promise<void>>();
+  /** The messages made by edits that went through while a later edit of them was unsent */
+  private readonly deliveredEdits = new Set<string>();
   /** By correlation key */
   private readonly holds = new Map<string, Hold>();
   /** Conversation ids */
@@ -364,9 +381,8 @@ export class MessageRepository {
     private readonly assetRepository: AssetRepository,
     private readonly audioRepository: AudioRepository,
     private readonly translate: Translate,
+    private readonly fireAndForgetInvoker: FireAndForgetInvoker,
     private readonly outbox: Outbox | undefined,
-    /** Required with an outbox */
-    private readonly fireAndForgetInvoker: FireAndForgetInvoker | undefined,
     private readonly userState = container.resolve(UserState),
     private readonly clientState = container.resolve(ClientState),
     private readonly conversationState = container.resolve(ConversationState),
@@ -455,7 +471,9 @@ export class MessageRepository {
       legalHoldStatus: conversation.legalHoldStatus(),
     });
 
-    void this.audioRepository.play(AudioType.OUTGOING_PING);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.audioRepository.play(AudioType.OUTGOING_PING);
+    });
     return this.sendAndInjectMessage(ping, conversation, {enableEphemeral: true});
   }
 
@@ -491,26 +509,26 @@ export class MessageRepository {
   }
 
   private createAddedMessageWaiter(conversation: Conversation, messageId: string): AddedMessageWaiter {
-    let resolveMessage: ((messageEntity: Message) => void) | undefined;
+    let resolveMessage: ((messageEntity: Message | undefined) => void) | undefined;
     let isDisposed = false;
 
-    const messagePromise = new Promise<Message>((resolve): void => {
+    const messagePromise = new Promise<Message | undefined>((resolve): void => {
       resolveMessage = resolve;
     });
 
-    function dispose(): void {
+    function dispose(messageEntity?: Message): void {
       if (!isDisposed) {
         isDisposed = true;
         amplify.unsubscribe(WebAppEvents.CONVERSATION.MESSAGE.ADDED, onMessageAdded);
+        resolveMessage?.(messageEntity);
       }
     }
 
     function onMessageAdded(messageEntity: Message): void {
       const isMatchingMessage = messageEntity.id === messageId && messageEntity.conversation_id === conversation.id;
 
-      if (isMatchingMessage && !isUndefined(resolveMessage)) {
-        dispose();
-        resolveMessage(messageEntity);
+      if (isMatchingMessage) {
+        dispose(messageEntity);
       }
     }
 
@@ -531,7 +549,7 @@ export class MessageRepository {
 
       if (sendResult.state === MessageSendingState.OUTGOING_SENT) {
         const messageEntity = await addedMessageWaiter.messagePromise;
-        if (messageEntity.status() === StatusType.SENDING) {
+        if (messageEntity?.status() === StatusType.SENDING) {
           const updatedStatus = messageEntity.readReceipts().length > 0 ? StatusType.SEEN : StatusType.SENT;
           messageEntity.status(updatedStatus);
 
@@ -830,7 +848,9 @@ export class MessageRepository {
 
     const blob = await loadUrlBlob(url);
     const textMessage = this.translate('extensionsGiphyMessage', {tag: tag as string | number}, {}, true);
-    this.sendText({conversation: conversationEntity, message: textMessage, quote: QuoteEntity});
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.sendText({conversation: conversationEntity, message: textMessage, quote: QuoteEntity});
+    });
     return this.uploadImages(conversationEntity, [blob]);
   }
 
@@ -852,10 +872,11 @@ export class MessageRepository {
    */
   public uploadFiles(conversationEntity: Conversation, files: Blob[], asImage?: boolean): void {
     if (this.canUploadAssetsToConversation(conversationEntity)) {
-      Array.from(files).forEach(file => {
-        // eslint-disable-next-line @typescript-eslint/no-floating-promises -- Uploads are intentionally started without awaiting this batch.
-        this.uploadFile(conversationEntity, file, asImage);
-      });
+      for (const file of Array.from(files)) {
+        this.fireAndForgetInvoker.fireAndForget(async () => {
+          await this.uploadFile(conversationEntity, file, asImage);
+        });
+      }
     }
   }
 
@@ -1062,7 +1083,7 @@ export class MessageRepository {
   }
 
   private async buildFileMetaData(file: Blob, allowImageDetection?: boolean): Promise<FileMetaDataContent> {
-    const metadata = await buildMetadata(file);
+    const metadata = await buildMetadata(file, this.fireAndForgetInvoker);
     return {
       audio: isAudio(file) && !isUndefined(metadata) ? metadata : null,
       video: isVideo(file) && !isUndefined(metadata) ? metadata : null,
@@ -1114,7 +1135,7 @@ export class MessageRepository {
     meta: FileMetaDataContent,
     asset: EncryptedAssetUploaded & {preview?: Asset.IPreview},
   ): Promise<GenericMessage> {
-    const metadata = asImage ? ((await buildMetadata(file)) as ImageMetadata) : undefined;
+    const metadata = asImage ? ((await buildMetadata(file, this.fireAndForgetInvoker)) as ImageMetadata) : undefined;
     const commonMessageData = {
       asset: asset,
       expectsReadConfirmation: this.expectReadReceipt(conversation),
@@ -1576,7 +1597,9 @@ export class MessageRepository {
    * Send a read receipt for the last message in a conversation.
    */
   sendReadReceipt(conversationEntity: Conversation, messageEntity: Message, moreMessageEntities: Message[] = []): void {
-    this.sendConfirmationStatus(conversationEntity, messageEntity, Confirmation.Type.READ, moreMessageEntities);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.sendConfirmationStatus(conversationEntity, messageEntity, Confirmation.Type.READ, moreMessageEntities);
+    });
   }
 
   /**
@@ -1619,10 +1642,12 @@ export class MessageRepository {
     };
     const {state} = await this.sendAndInjectMessage(confirmationMessage, conversationEntity, sendingOptions);
     if (state === MessageSendingState.CANCELED) {
-      this.sendAndInjectMessage(confirmationMessage, conversationEntity, {
-        ...sendingOptions,
-        // If the message was auto cancelled because of a mismatch, we will force sending the message only to the clients we know of (ignoring unverified clients)
-        targetMode: MessageTargetMode.USERS_CLIENTS,
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.sendAndInjectMessage(confirmationMessage, conversationEntity, {
+          ...sendingOptions,
+          // If the message was auto cancelled because of a mismatch, we will force sending the message only to the clients we know of (ignoring unverified clients)
+          targetMode: MessageTargetMode.USERS_CLIENTS,
+        });
       });
     }
   }
@@ -1746,13 +1771,17 @@ export class MessageRepository {
         targetMode: !isNullOrUndefined(userIds) ? MessageTargetMode.USERS : undefined,
       });
       if (options.optimisticRemoval !== true) {
-        this.deleteMessageById(conversation, message.id);
+        this.fireAndForgetInvoker.fireAndForget(async () => {
+          await this.deleteMessageById(conversation, message.id);
+        });
       }
     } catch (error: unknown) {
       const isConversationNotFound = isErrorWithCode(error) && error.code === HTTP_STATUS.NOT_FOUND;
       if (isConversationNotFound) {
         this.logger.warn(`Conversation '${conversationId}' not found. Deleting message for self user only.`);
-        this.deleteMessage(conversation, message);
+        this.fireAndForgetInvoker.fireAndForget(async () => {
+          await this.deleteMessage(conversation, message);
+        });
         return;
       }
       const logMessage = `Failed to delete message '${messageId}' in conversation '${conversationId}' for everyone`;
@@ -1862,9 +1891,11 @@ export class MessageRepository {
       referenceMessageId: message.id,
     });
     try {
-      this.sendAndInjectMessage(buttonMessage, conversation, {
-        nativePush: false,
-        skipInjection: true,
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.sendAndInjectMessage(buttonMessage, conversation, {
+          nativePush: false,
+          skipInjection: true,
+        });
       });
       const messageEntity = await this.getMessageInConversationById(conversation, message.id);
       await this.eventService.updateEventSequentially({primary_key: messageEntity.primary_key, ...changes});
@@ -2114,13 +2145,6 @@ export class MessageRepository {
     return this.outbox;
   }
 
-  private get activeFireAndForgetInvoker(): FireAndForgetInvoker {
-    if (this.fireAndForgetInvoker === undefined) {
-      throw new Error('The outbox is not enabled');
-    }
-    return this.fireAndForgetInvoker;
-  }
-
   // The message kind: text
 
   private async enqueueText({
@@ -2173,9 +2197,9 @@ export class MessageRepository {
       .with(
         {outcome: 'operation-found', operation: {state: 'dead-lettered', payload: {type: 'text'}}},
         ({operation}) => {
-          return this.isUnconfirmed(operation)
-            ? {...operation.payload, mayBeDelivered: true as const}
-            : operation.payload;
+          // A failed message is only edited locally, so the text and mentions shown are the ones to send
+          const shown = {...operation.payload, text: textMessage, mentions: this.toStoredMentions(mentions)};
+          return this.isUnconfirmed(operation) ? {...shown, mayBeDelivered: true as const} : shown;
         },
       )
       .otherwise((): OutboxTextPayload => {
@@ -2316,7 +2340,7 @@ export class MessageRepository {
     );
     const sendResult = await this.sendShownMessage(conversation, payload.messageId, message, signal);
     if (sendResult.outcome === 'attempt-succeeded') {
-      this.activeFireAndForgetInvoker.fireAndForget(() => {
+      this.fireAndForgetInvoker.fireAndForget(() => {
         return this.sendLinkPreviewOf(conversation, payload);
       });
     }
@@ -2405,7 +2429,7 @@ export class MessageRepository {
       return;
     }
     this.showOutboxState(conversation, payload.messageId);
-    this.activeFireAndForgetInvoker.fireAndForget(async () => {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
       switch (state) {
         case 'queued':
         case 'on-hold':
@@ -2531,29 +2555,18 @@ export class MessageRepository {
    * first attempt deletes.
    */
   private async enqueueAsset(conversation: Conversation, file: Blob, asImage: boolean): Promise<void> {
-    let metaData: FileMetaDataContent;
-    try {
-      metaData = await this.buildFileMetaData(file, asImage);
-    } catch (error: unknown) {
-      this.logger.error('Error while building metadata for asset', {error});
-      return;
-    }
-    const writtenAt = this.serverTimeHandler.toServerTimestamp();
-    const message = this.stampWrittenAt(
-      this.wrapInTimer(MessageBuilder.buildFileMetaDataMessage({metaData}), this.timerOf(conversation)),
-      writtenAt,
-    );
+    // Queued before anything awaits, so that a message sent after it can't take its place in the lane
     const payload: AssetMessagePayload = {
       type: 'asset',
       conversationId: conversation.qualifiedId,
-      messageId: message.messageId,
+      messageId: MessageBuilder.createId(),
       asImage,
       userRequestedTimerMillis: conversation.userRequestedMessageTimer(),
-      writtenAt,
+      writtenAt: this.serverTimeHandler.toServerTimestamp(),
     };
     const enqueued = this.enqueueAssetOperation(payload);
     // Tracked before the enqueue settles, so that the first attempt waits until the asset is shown with its bytes.
-    await this.trackShowing(payload.messageId, this.showNewAsset(conversation, message, file, enqueued));
+    await this.trackShowing(payload.messageId, this.showNewAsset(conversation, payload, file, enqueued));
   }
 
   private enqueueAssetOperation(payload: AssetMessagePayload): Promise<EnqueueOutcome<MessagePayload>> {
@@ -2568,11 +2581,30 @@ export class MessageRepository {
 
   private async showNewAsset(
     conversation: Conversation,
-    message: GenericMessage,
+    payload: AssetMessagePayload,
     file: Blob,
     enqueued: Promise<EnqueueOutcome<MessagePayload>>,
   ): Promise<void> {
     const isAccepted = this.isAccepted(await enqueued);
+    let metaData: FileMetaDataContent;
+    try {
+      metaData = await this.buildFileMetaData(file, payload.asImage);
+    } catch (error: unknown) {
+      this.logger.error('Error while building metadata for asset', {error});
+      // Nothing was shown, so the operation goes too
+      const deleteResult = await this.activeOutbox.delete(payload.messageId);
+      this.logger.info('The outbox answered deleting an asset whose metadata could not be built', {
+        outcome: deleteResult.outcome,
+      });
+      return;
+    }
+    const message = this.stampWrittenAt(
+      this.wrapInTimer(
+        MessageBuilder.buildFileMetaDataMessage({metaData}, payload.messageId),
+        this.timerOf(conversation),
+      ),
+      payload.writtenAt,
+    );
     await this.injectOptimisticMessage(message, conversation);
     const isKept = await this.keepFileOnMessage(conversation, message.messageId, file);
     if (!isAccepted || !isKept) {
@@ -2705,7 +2737,9 @@ export class MessageRepository {
       correlationKey: payload.messageId,
       laneKey: laneOfMessages(payload.conversationId),
     });
-    void this.audioRepository.play(AudioType.OUTGOING_PING);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.audioRepository.play(AudioType.OUTGOING_PING);
+    });
     if (this.isAccepted(await enqueued)) {
       return {id: payload.messageId, sentAt: new Date().toISOString(), state: SendAndInjectSendingState.QUEUED};
     }
@@ -2735,7 +2769,7 @@ export class MessageRepository {
     if (conversation === undefined) {
       return;
     }
-    this.activeFireAndForgetInvoker.fireAndForget(async () => {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
       if (state === 'deleted') {
         await this.deleteMessageById(conversation, payload.messageId);
         return;
@@ -2780,12 +2814,14 @@ export class MessageRepository {
 
   /** Nothing of a receipt is shown, so a receipt the outbox refuses is lost. */
   private async enqueueReceipt(payload: OutboxReceiptPayload): Promise<void> {
-    const outcome = await this.outboxKinds.receipt.enqueue({
-      payload,
-      correlationKey: receiptCorrelationKey(payload),
-      laneKey: laneOfReceipts(payload),
-    });
-    this.isAccepted(outcome);
+    const enqueueReceiptRequest = async (): Promise<EnqueueOutcome<unknown>> => {
+      return this.outboxKinds.receipt.enqueue({
+        payload,
+        correlationKey: receiptCorrelationKey(payload),
+        laneKey: laneOfReceipts(payload),
+      });
+    };
+    this.isAccepted(await this.enqueueAgainIfAttemptEnded(enqueueReceiptRequest, enqueueReceiptRequest));
   }
 
   private readonly attemptReceiptOperation = async (
@@ -3035,7 +3071,7 @@ export class MessageRepository {
     const outcome = await this.enqueueChange(
       shownEvent === undefined
         ? payload
-        : {...payload, previousEvent: this.unsentEditBase(payload, shownEvent) ?? shownEvent},
+        : {...payload, ...(this.unsentEditBase(payload, shownEvent) ?? {previousEvent: shownEvent})},
     );
     this.isAccepted(outcome);
     return outcome;
@@ -3131,9 +3167,13 @@ export class MessageRepository {
   /**
    * What the message was before the edits that still wait to be sent: the first of them has it, and a later edit that
    * replaces it takes it back to the same. A later edit is of the message the earlier one made, or of the same
-   * message when the first one was replaced.
+   * message when the first one was replaced. An edit of the message the earlier one made keeps that message too, for
+   * when the earlier edit goes through.
    */
-  private unsentEditBase(payload: OutboxEditPayload, shownEvent: StoredEvent): StoredEvent | undefined {
+  private unsentEditBase(
+    payload: OutboxEditPayload,
+    shownEvent: StoredEvent,
+  ): Pick<OutboxEditPayload, 'previousEvent' | 'earlierEditEvent'> | undefined {
     const replacedMessageId = (shownEvent as {data?: {replacing_message_id?: string}}).data?.replacing_message_id;
     const candidates = [
       this.outboxKinds.messageChange.find(messageCorrelationKey(payload)),
@@ -3147,11 +3187,15 @@ export class MessageRepository {
       if (
         findResult?.outcome === 'operation-found' &&
         findResult.operation.payload.type === 'edit' &&
-        this.isUnsent(findResult.operation) &&
-        (findResult.operation.payload.messageId === payload.originalMessageId ||
-          findResult.operation.payload.originalMessageId === payload.originalMessageId)
+        this.isUnsent(findResult.operation)
       ) {
-        return findResult.operation.payload.previousEvent;
+        const {messageId, originalMessageId, previousEvent, earlierEditEvent} = findResult.operation.payload;
+        if (originalMessageId === payload.originalMessageId) {
+          return {previousEvent, earlierEditEvent};
+        }
+        if (messageId === payload.originalMessageId) {
+          return {previousEvent, earlierEditEvent: shownEvent};
+        }
       }
     }
     return undefined;
@@ -3233,7 +3277,7 @@ export class MessageRepository {
           syncTimestamp: false,
         });
         if (sendResult.outcome === 'attempt-succeeded') {
-          this.activeFireAndForgetInvoker.fireAndForget(() => {
+          this.fireAndForgetInvoker.fireAndForget(() => {
             return this.sendLinkPreviewOf(conversation, {...payload, quote: undefined});
           });
         }
@@ -3269,18 +3313,30 @@ export class MessageRepository {
     if (conversation === undefined) {
       return;
     }
+    if (payload.type === 'edit' && state === 'succeeded') {
+      this.deliveredEdits.delete(payload.originalMessageId);
+      // A later edit of the message this edit made is taken back to that message, as it went through.
+      if (
+        this.activeOutbox.findByCorrelationKey(
+          messageCorrelationKey({...payload, originalMessageId: payload.messageId}),
+        ).outcome === 'operation-found'
+      ) {
+        this.deliveredEdits.add(payload.messageId);
+      }
+      return;
+    }
     if (state === 'deleted') {
       // Only the deletion of a message deletes a change while the outbox still has the change's target, and the target
       // goes right after its changes, so there is nothing left to take the change back on.
       if (this.findPendingMessage(changeTargetOf(payload)) === undefined) {
-        this.activeFireAndForgetInvoker.fireAndForget(() => {
+        this.fireAndForgetInvoker.fireAndForget(() => {
           return this.takeBackUnsentChange(conversation, payload);
         });
       }
       return;
     }
     if (payload.type === 'edit' && state === 'queued') {
-      this.activeFireAndForgetInvoker.fireAndForget(() => {
+      this.fireAndForgetInvoker.fireAndForget(() => {
         return this.ensureShown(conversation, payload);
       });
     }
@@ -3301,11 +3357,17 @@ export class MessageRepository {
           await this.injectOptimisticMessage(previous, conversation);
         }
         return;
-      case 'edit':
-        if (payload.previousEvent !== undefined && (await this.restoreEditedMessage(conversation, payload))) {
+      case 'edit': {
+        const isEarlierEditDelivered = this.deliveredEdits.delete(payload.originalMessageId);
+        const rollback =
+          isEarlierEditDelivered && payload.earlierEditEvent !== undefined
+            ? {...payload, previousEvent: payload.earlierEditEvent}
+            : payload;
+        if (rollback.previousEvent !== undefined && (await this.restoreEditedMessage(conversation, rollback))) {
           this.notifyChangeUndone('edit');
         }
         return;
+      }
       case 'delete':
       case 'hide':
         if (
@@ -3396,7 +3458,7 @@ export class MessageRepository {
         ? [correlation.correlationKey]
         : [];
     });
-    this.activeFireAndForgetInvoker.fireAndForget(() => {
+    this.fireAndForgetInvoker.fireAndForget(() => {
       return this.reviewRestoredHoldsOf(restoredKeys);
     });
   }
@@ -3569,7 +3631,7 @@ export class MessageRepository {
       whenDeclined,
     });
     for (const conversation of waitingOnConversations) {
-      this.activeFireAndForgetInvoker.fireAndForget(() => {
+      this.fireAndForgetInvoker.fireAndForget(() => {
         return this.askForPermission(conversation);
       });
     }
@@ -3730,6 +3792,13 @@ export class MessageRepository {
   }
 
   // Outbox state of a message
+
+  /** Messages loaded after their operation last changed missed that change, so they read their state here */
+  public showOutboxStateOf(messages: readonly Message[]): void {
+    for (const message of messages) {
+      message.outboxState(this.getOutboxState(message.id));
+    }
+  }
 
   /** `undefined` when there is no outbox, or the outbox doesn't have the message */
   public getOutboxState(messageId: string): OutboxState | undefined {

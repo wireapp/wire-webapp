@@ -18,6 +18,7 @@
  */
 
 import {createRequestVersionGate} from './requestVersionGate';
+import {describe, expect, it} from 'vitest';
 
 describe('createRequestVersionGate', () => {
   it('marks older requests as stale when a newer request starts', () => {

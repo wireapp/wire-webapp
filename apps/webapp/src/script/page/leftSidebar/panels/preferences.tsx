@@ -132,19 +132,21 @@ const Preferences: FunctionComponent<PreferencesProps> = ({
   onPreferenceItemClick,
   onClose,
 }: PreferencesProps) => {
-  const {translate, isFeatureToggleEnabled} = useApplicationContext();
+  const {fireAndForgetInvoker, translate, isFeatureToggleEnabled} = useApplicationContext();
   const contentState = useAppState(state => {
     return state.contentState;
   });
 
   useEffect(() => {
     // Update local team
-    void teamRepository.getTeam();
-  }, [teamRepository]);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await teamRepository.getTeam();
+    });
+  }, [teamRepository, fireAndForgetInvoker]);
 
   useEffect(() => {
     if (NEW_DEVICE_NOTIFICATION_STATES.includes(contentState)) {
-      void preferenceNotificationRepository.getNotifications().forEach(({type, notification}) => {
+      preferenceNotificationRepository.getNotifications().forEach(({type, notification}) => {
         showNotification(type, notification, translate);
       });
     }

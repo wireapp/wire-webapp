@@ -17,10 +17,12 @@
  *
  */
 
+import {describe, expect, it, type Mocked, vi} from 'vitest';
+
 import {ConversationRepository} from '../../conversation/conversationRepository';
-import {EventBuilder} from '../../conversation/eventBuilder';
+import {EventBuilder} from '../../conversation/eventBuilder/eventBuilder';
 import {Conversation} from '../../entity/conversation';
-import {User} from '../../entity/user';
+import {User} from '../../entity/user/user';
 import {UserRepository} from '../../user/userRepository';
 import {createUuid} from '../../../util/uuid';
 
@@ -32,14 +34,14 @@ import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList
 function buildServiceMiddleware(): readonly [
   ServiceMiddleware,
   {
-    readonly conversationRepository: jest.Mocked<ConversationRepository>;
-    readonly userRepository: jest.Mocked<UserRepository>;
+    readonly conversationRepository: Mocked<ConversationRepository>;
+    readonly userRepository: Mocked<UserRepository>;
     readonly selfUser: User;
   },
 ] {
   const selfUser = new User(createUuid(), '', translateForTest);
-  const conversationRepository = {getConversationById: jest.fn()} as unknown as jest.Mocked<ConversationRepository>;
-  const userRepository = {getUsersById: jest.fn()} as unknown as jest.Mocked<UserRepository>;
+  const conversationRepository = {getConversationById: vi.fn()} as unknown as Mocked<ConversationRepository>;
+  const userRepository = {getUsersById: vi.fn()} as unknown as Mocked<UserRepository>;
 
   return [
     new ServiceMiddleware(conversationRepository, userRepository, selfUser),

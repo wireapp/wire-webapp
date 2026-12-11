@@ -17,7 +17,7 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {Maybe} from 'true-myth';
 
@@ -33,6 +33,7 @@ import {
   validateSameReleaseVersion,
 } from './releaseAppearance.ts';
 import type {ReleaseAppearanceState} from './releaseAppearance.ts';
+import {describe, expect, it} from 'vitest';
 
 function createReleaseAppearanceState(betaTag: Maybe<string>, productionTag: Maybe<string>): ReleaseAppearanceState {
   return {beta: betaTag, production: productionTag};
@@ -44,9 +45,9 @@ describe('release tag parsing', () => {
     const betaSeventeenResult = parseBetaCandidateTag('v2.0.0-beta.17');
     const productionTagResult = parseProductionTag('v1.1.0');
 
-    assert(betaCandidateResult.isOk);
-    assert(betaSeventeenResult.isOk);
-    assert(productionTagResult.isOk);
+    nodeAssert(betaCandidateResult.isOk);
+    nodeAssert(betaSeventeenResult.isOk);
+    nodeAssert(productionTagResult.isOk);
     expect(betaCandidateResult.value).toEqual({
       release: {version: '1.1.0'},
       candidateNumber: 2n,
@@ -63,8 +64,8 @@ describe('release tag parsing', () => {
     const betaCandidateResult = parseBetaCandidateTag('v1.4.0-beta.2');
     const differentVersionResult = parseProductionTag('v1.5.0');
 
-    assert(betaCandidateResult.isOk);
-    assert(differentVersionResult.isOk);
+    nodeAssert(betaCandidateResult.isOk);
+    nodeAssert(differentVersionResult.isOk);
     expect(validateSameReleaseVersion(betaCandidateResult.value, differentVersionResult.value).isErr).toBe(true);
   });
 
@@ -109,9 +110,9 @@ describe('release appearance state', () => {
 
     const domainState = deserializeReleaseAppearanceState(serializedState);
 
-    assert(domainState.beta.isJust);
+    nodeAssert(domainState.beta.isJust);
     expect(domainState.beta.value).toBe(serializedState.beta);
-    assert(domainState.production.isJust);
+    nodeAssert(domainState.production.isJust);
     expect(domainState.production.value).toBe(serializedState.production);
     expect(serializeReleaseAppearanceState(domainState)).toEqual(serializedState);
   });
@@ -122,11 +123,11 @@ describe('release appearance state', () => {
 
     const parsedStateResult = parsePersistentMarkerComment(renderedComment);
 
-    assert(parsedStateResult.isOk);
-    assert(parsedStateResult.value.isJust);
+    nodeAssert(parsedStateResult.isOk);
+    nodeAssert(parsedStateResult.value.isJust);
     const parsedState = parsedStateResult.value.value;
-    assert(parsedState.beta.isJust);
-    assert(parsedState.production.isJust);
+    nodeAssert(parsedState.beta.isJust);
+    nodeAssert(parsedState.production.isJust);
     expect(parsedState.beta.value).toBe('v1.1.0-beta.1');
     expect(parsedState.production.value).toBe('v1.0.0');
   });
@@ -140,8 +141,8 @@ describe('release appearance state', () => {
 
     const parsedStateResult = parsePersistentMarkerComment(markerComment);
 
-    assert(parsedStateResult.isOk);
-    assert(parsedStateResult.value.isJust);
+    nodeAssert(parsedStateResult.isOk);
+    nodeAssert(parsedStateResult.value.isJust);
     expect(serializeReleaseAppearanceState(parsedStateResult.value.value)).toEqual(serializedState);
     expect(renderPersistentComment(parsedStateResult.value.value)).toContain('v1.1.0-beta.1');
     expect(renderPersistentComment(parsedStateResult.value.value)).toContain('v1.1.0');
@@ -156,8 +157,8 @@ describe('release appearance state', () => {
 
     const parsedStateResult = parsePersistentMarkerComment(markerComment);
 
-    assert(parsedStateResult.isOk);
-    assert(parsedStateResult.value.isJust);
+    nodeAssert(parsedStateResult.isOk);
+    nodeAssert(parsedStateResult.value.isJust);
     expect(serializeReleaseAppearanceState(parsedStateResult.value.value)).toEqual(historicalState);
   });
 
@@ -185,8 +186,8 @@ describe('release appearance state', () => {
 
     const mergedState = mergeReleaseAppearanceState(existingState, desiredState);
 
-    assert(mergedState.beta.isJust);
-    assert(mergedState.production.isJust);
+    nodeAssert(mergedState.beta.isJust);
+    nodeAssert(mergedState.production.isJust);
     expect(mergedState.beta.value).toBe('v1.1.0-beta.1');
     expect(mergedState.production.value).toBe('v1.1.0');
   });
@@ -201,10 +202,10 @@ describe('persistent release appearance comments', () => {
 
     const mergedCommentsResult = mergeReleaseAppearanceComments(existingComments, productionState);
 
-    assert(mergedCommentsResult.isOk);
+    nodeAssert(mergedCommentsResult.isOk);
     expect(mergedCommentsResult.value[0]).toBe(unrelatedComment);
     const mergedMarkerComment = Maybe.of(mergedCommentsResult.value[1]);
-    assert(mergedMarkerComment.isJust);
+    nodeAssert(mergedMarkerComment.isJust);
     expect(mergedMarkerComment.value).toMatch(/v1\.1\.0-beta\.1/);
     expect(mergedMarkerComment.value).toMatch(/v1\.1\.0/);
   });

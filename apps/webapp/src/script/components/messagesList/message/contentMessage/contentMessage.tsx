@@ -21,6 +21,7 @@ import {useMemo, useState, useEffect, useRef, type FunctionComponent} from 'reac
 
 import {isNonEmptyString, isNullOrUndefined} from '@sindresorhus/is';
 import cx from 'classnames';
+import {isSameDay} from 'date-fns';
 import ko from 'knockout';
 
 import {ContentAsset} from './asset';
@@ -31,14 +32,18 @@ import {MessageReactionsList} from './messageActions/messageReactions/messageRea
 import {MessageHeader} from './messageHeader';
 import {Quote} from './messageQuote';
 import {PendingClock} from './pendingClock';
-import {CompleteFailureToSendWarning, PartialFailureToSendWarning} from './warnings';
+import {CompleteFailureToSendWarning} from './warnings/completeFailureToSend/completeFailureToSend';
+import {PartialFailureToSendWarning} from './warnings/partialFailureToSend/partialFailureToSend';
 import {shouldShowWrittenTime, writtenTimeStyles} from './writtenTime';
 
-import {MessageActions} from '..';
 import {QualifiedId} from '../../../../apiClient/user/qualifiedId';
 import {pendingOfflineMessagesFeatureToggleName} from '../../../../featureToggles/startupFeatureToggleNames';
 import {useClickOutside} from '../../../../hooks/useClickOutside';
-import {createRelativeTimestampFormatter, useRelativeTimestamp} from '../../../../hooks/useRelativeTimestamp';
+import {
+  createRelativeTimestampFormatter,
+  formatClockTime,
+  useRelativeTimestamp,
+} from '../../../../hooks/useRelativeTimestamp';
 import {EphemeralStatusType} from '../../../../message/ephemeralStatusType';
 import {StatusType} from '../../../../message/statusType';
 import {useApplicationContext} from '../../../../page/rootProvider';
@@ -46,17 +51,17 @@ import {Conversation} from '../../../../repositories/entity/conversation';
 import {CompositeMessage} from '../../../../repositories/entity/message/compositeMessage';
 import {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
 import type {FileAsset as FileAssetType} from '../../../../repositories/entity/message/fileAsset';
-import type {User} from '../../../../repositories/entity/user';
+import type {User} from '../../../../repositories/entity/user/user';
 import {ContextMenuEntry} from '../../../../ui/contextMenu';
 import {OutlineCheck} from '../../../../uiKit/dataDisplay/icon/outlineCheck';
 import {useKoSubscribableChildren} from '../../../../util/componentUtil';
 import {getMessageAriaLabel} from '../../../../util/conversationMessages';
-import {formatDayMonth, formatTimeShort, isSameDay, isThisYear} from '../../../../util/timeUtil';
 import {useNoInternetState} from '../../../../viewModel/warningsContainer/noInternetState';
 import {FileFullscreenModalSourceConversationProvider} from '../../../fileFullscreenModal/fileFullscreenModalSourceConversationContext';
 import {EphemeralTimer} from '../ephemeralTimer';
+import type {MessageActions} from '../message';
 import {MessageTime} from '../messageTime';
-import {ReadIndicator} from '../readIndicator';
+import {ReadIndicator} from '../readIndicator/readIndicator';
 import {useMessageFocusedTabIndex} from '../util';
 
 export interface ContentMessageProps extends Omit<MessageActions, 'onClickResetSession'> {
@@ -91,20 +96,12 @@ interface WrittenTimeProps {
 
 /**
  * Always a clock time, whatever the sent time shows: only the time when written the same day as sent, else with the
- * date, and the year when it is not this year.
+ * date, and the year when it is not this year. Kept here, apart from the rest of the written time; it formats through
+ * the relative timestamp hook, because importing timeUtil adds an import cycle.
  */
-function formatWrittenTime(writtenTimestamp: number, sentTimestamp: number): string {
-  const time = formatTimeShort(writtenTimestamp);
-  if (isSameDay(writtenTimestamp, sentTimestamp)) {
-    return time;
-  }
-  const year = isThisYear(writtenTimestamp) ? '' : ` ${new Date(writtenTimestamp).getFullYear()}`;
-  return `${formatDayMonth(writtenTimestamp)}${year}, ${time}`;
-}
-
-/** Kept here, apart from the rest of the written time, because the time helpers it needs sit in this module's cycle */
 const WrittenTime: FunctionComponent<WrittenTimeProps> = ({writtenTimestamp, sentTimestamp, translate}) => {
-  const label = translate('outboxWrittenTimeAt', {time: formatWrittenTime(writtenTimestamp, sentTimestamp)});
+  const time = formatClockTime(writtenTimestamp, !isSameDay(writtenTimestamp, sentTimestamp));
+  const label = translate('outboxWrittenTimeAt', {time});
 
   return (
     <span css={writtenTimeStyles} data-uie-name="status-message-written-time">
@@ -137,7 +134,7 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
   loadUsersByIdsFromDb,
 }: ContentMessageProps) => {
   const messageRef = useRef<HTMLDivElement | null>(null);
-  const {translate, isFeatureToggleEnabled} = useApplicationContext();
+  const {fireAndForgetInvoker, translate, isFeatureToggleEnabled} = useApplicationContext();
   const isOutboxEnabled = isFeatureToggleEnabled(pendingOfflineMessagesFeatureToggleName);
   const hasNoInternet = useNoInternetState(state => {
     return state.hasNoInternet;
@@ -327,6 +324,7 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
             {assets.map(asset => {
               return (
                 <ContentAsset
+                  fireAndForgetInvoker={fireAndForgetInvoker}
                   key={asset.id}
                   asset={asset}
                   message={message}
@@ -404,6 +402,7 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
 
       {reactions.length > 0 && (
         <MessageReactionsList
+          fireAndForgetInvoker={fireAndForgetInvoker}
           translate={translate}
           reactions={reactions}
           selfUserId={selfId}

@@ -19,7 +19,8 @@
 
 import {User} from '../../data/user';
 import {PageManager} from '../../pageManager';
-import {withLogin, test, expect} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {withLogin, test} from '../../test.fixtures';
 import {connectWithUser, createGroup} from '../../utils/userActions';
 
 /* ===== Helper Functions ===== */

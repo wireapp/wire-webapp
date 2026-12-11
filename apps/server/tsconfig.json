@@ -13,7 +13,7 @@
     "noEmitOnError": true,
     "rootDir": ".",
     "target": "es2017",
-    "types": ["node", "jest"]
+    "types": ["node"]
   },
   "include": ["./**/*.ts"],
   "exclude": ["node_modules", "dist", "build"]

@@ -32,7 +32,7 @@ import {InputBarControls} from './inputBarControls/inputBarControls';
 import {InputBarEditor} from './inputBarEditor/inputBarEditor';
 import {PastedFileControls} from './pastedFileControls/pastedFileControls';
 import {ReplyBar} from './replyBar/replyBar';
-import {TypingIndicator} from './typingIndicator';
+import {TypingIndicator} from './typingIndicator/typingIndicator';
 import {useEmojiPicker} from './useEmojiPicker/useEmojiPicker';
 import {useFileHandling} from './useFileHandling/useFileHandling';
 import {useFormatToolbar} from './useFormatToolbar/useFormatToolbar';
@@ -53,12 +53,12 @@ import {ConnectionEntity} from '../../repositories/connection/connectionEntity';
 import {ConversationRepository} from '../../repositories/conversation/conversationRepository';
 import {MessageRepository} from '../../repositories/conversation/messageRepository';
 import {Conversation} from '../../repositories/entity/conversation';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {EventRepository} from '../../repositories/event/eventRepository';
 import {PropertiesRepository} from '../../repositories/properties/propertiesRepository';
 import {PROPERTIES_TYPE} from '../../repositories/properties/propertiesType';
 import {SearchRepository} from '../../repositories/search/searchRepository';
-import {StorageRepository} from '../../repositories/storage';
+import {StorageRepository} from '../../repositories/storage/storageRepository';
 import {TeamState} from '../../repositories/team/teamState';
 import {EventName} from '../../repositories/tracking/eventName';
 import {CONVERSATION_TYPING_INDICATOR_MODE} from '../../repositories/user/typingIndicatorMode';
@@ -66,7 +66,7 @@ import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {TIME_IN_MILLIS} from '../../util/timeUtil';
 import {useNoInternetState} from '../../viewModel/warningsContainer/noInternetState';
 import {WebAppEvents} from '../../webAppEvents';
-import {Avatar, AVATAR_SIZE} from '../avatar';
+import {Avatar, AVATAR_SIZE} from '../avatar/avatar';
 import {ConversationClassifiedBar} from '../classifiedBar/classifiedBar';
 import {isConversationFileUploadAllowed} from '../conversation/conversationFileDropzone/isConversationFileUploadAllowed/isConversationFileUploadAllowed';
 import {useFileUploadState} from '../conversation/useFilesUploadState/useFilesUploadState';
@@ -297,6 +297,7 @@ function InputBarContent({
     pastedFile: fileHandling.pastedFile,
     sendPastedFile: fileHandling.sendPastedFile,
     translate,
+    fireAndForgetInvoker,
   });
 
   if (!isNull(fileHandling.pastedFile) && isCellsEnabled && isFileUploadAllowed) {
@@ -318,6 +319,7 @@ function InputBarContent({
     messageRepository,
     conversation,
     cancelMesssageEditing,
+    fireAndForgetInvoker,
   });
 
   const handleSendMessage = useCallback(() => {
@@ -362,6 +364,7 @@ function InputBarContent({
                   <Avatar
                     className="cursor-default"
                     participant={selfUser}
+                    fireAndForgetInvoker={fireAndForgetInvoker}
                     avatarSize={AVATAR_SIZE.X_SMALL}
                     hideAvailabilityStatus
                   />
@@ -400,6 +403,7 @@ function InputBarContent({
                   getMentionCandidates={getMentionCandidates}
                   saveDraftState={draftState.save}
                   loadDraftState={draftState.load}
+                  fireAndForgetInvoker={fireAndForgetInvoker}
                   disableMessagePreprocessing={disableMessagePreprocessing}
                   replaceEmojis={shouldReplaceEmoji}
                 >

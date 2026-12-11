@@ -20,9 +20,9 @@
 import {z} from 'zod';
 
 import {Confirmation} from '@wireapp/protocol-messaging';
+import type {IMultipart as MultiPartContent} from '@wireapp/protocol-messaging';
 
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
-import type {MultiPartContent} from '../../../core/conversation/content';
 
 // The kind names, payloads, correlation keys and lanes are stored with every operation. Changing their format
 // would leave the operations stored by an earlier version unreadable or unmatched.
@@ -107,6 +107,11 @@ const editSchema = z.object({
   attachments: attachmentsSchema.optional(),
   /** The record of the message before this edit, for showing it again when the edit is deleted unsent */
   previousEvent: storedEventSchema.optional(),
+  /**
+   * The record made by the unsent earlier edit this edit was written on, when `previousEvent` is from before that edit.
+   * Shown instead of `previousEvent` when the earlier edit went through.
+   */
+  earlierEditEvent: storedEventSchema.optional(),
 });
 
 const deleteSchema = z.object({

@@ -30,6 +30,7 @@ import {
   isPartner,
   roleToPermissions,
 } from './role';
+import {describe, expect, it} from 'vitest';
 
 describe('Role', () => {
   describe('hasPermissions', () => {

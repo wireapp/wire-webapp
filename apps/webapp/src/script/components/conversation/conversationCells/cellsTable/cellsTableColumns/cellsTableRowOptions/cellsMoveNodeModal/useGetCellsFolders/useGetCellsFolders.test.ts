@@ -17,38 +17,54 @@
  *
  */
 
-import {act, renderHook, waitFor, type RenderHookResult} from '@testing-library/react';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+
+import {act, cleanup, renderHook, waitFor, type RenderHookResult} from '@testing-library/react';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {RestNode} from 'cells-sdk-ts';
-import {noop} from 'noop-esm';
 
-import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../../../commons/util/testUtils';
 import {CellNode} from '../../../../../../../../types/cellNode';
 
 import {useGetCellsFolders} from './useGetCellsFolders';
 
+type ConversationQualifiedIdForTest = {
+  id: string;
+  domain: string;
+};
+
 describe('useGetCellsFolders', () => {
-  const nodeToMove = {path: 'wire-cells-web/source'} as CellNode;
-  const conversationQualifiedId = {id: 'conversation-id', domain: 'wire.com'};
-  const folderNode = {
-    Type: 'COLLECTION',
-    Uuid: 'folder-id',
-    Path: 'wire-cells-web/destination',
-  } as RestNode;
-  let cellsRepository: {getAllNodes: jest.Mock};
+  let nodeToMove: CellNode;
+  let conversationQualifiedId: ConversationQualifiedIdForTest;
+  let folderNode: RestNode;
+  let cellsRepository: {getAllNodes: Mock};
   let clock: ReturnType<typeof createDeterministicClock>;
-  const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+  let fireAndForgetInvoker: ReturnType<typeof createExecutingFireAndForgetInvokerForTest>;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    nodeToMove = {path: 'wire-cells-web/source'} as CellNode;
+    conversationQualifiedId = {id: 'conversation-id', domain: 'wire.com'};
+    folderNode = {
+      Type: 'COLLECTION',
+      Uuid: 'folder-id',
+      Path: 'wire-cells-web/destination',
+    } as RestNode;
     cellsRepository = {
-      getAllNodes: jest.fn().mockResolvedValue({Nodes: [folderNode]}),
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: [folderNode]}),
     };
     clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
+    fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+  });
+
+  afterEach(async () => {
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
+    cleanup();
   });
 
   type RenderUseGetCellsFoldersOptions = {
-    conversationQualifiedId: typeof conversationQualifiedId;
+    conversationQualifiedId: ConversationQualifiedIdForTest;
   };
   type RenderUseGetCellsFoldersResult = RenderHookResult<
     ReturnType<typeof useGetCellsFolders>,
@@ -123,26 +139,25 @@ describe('useGetCellsFolders', () => {
   });
 
   it('reports loading until an empty result resolves, then exposes the empty state', async () => {
-    let resolveRequest: (response: {Nodes: RestNode[]}) => void = noop;
-    cellsRepository.getAllNodes.mockReturnValue(
-      new Promise(resolve => {
-        resolveRequest = resolve;
-      }),
-    );
+    const request = Promise.withResolvers<{Nodes: RestNode[]}>();
+    cellsRepository.getAllNodes.mockReturnValue(request.promise);
     const {result} = renderUseGetCellsFolders();
 
-    await waitFor(() => {
-      expect(result.current.status).toBe('loading');
-    });
-    expect(result.current.shouldShowLoadingSpinner).toBe(true);
+    try {
+      await waitFor(() => {
+        expect(result.current.status).toBe('loading');
+      });
+      expect(result.current.shouldShowLoadingSpinner).toBe(true);
+    } finally {
+      await act(async () => {
+        request.resolve({Nodes: []});
+        await fireAndForgetInvoker.waitUntilAllSettled();
+      });
+    }
 
-    await act(async () => {
-      resolveRequest({Nodes: []});
-    });
     await waitFor(() => {
       expect(result.current.status).toBe('success');
     });
-
     expect(result.current.folders).toEqual([]);
     expect(result.current.shouldShowLoadingSpinner).toBe(false);
   });
@@ -160,34 +175,33 @@ describe('useGetCellsFolders', () => {
     });
     expect(result.current.shouldShowLoadingSpinner).toBe(false);
 
-    let resolveRequest: (response: {Nodes: RestNode[]}) => void = noop;
-    cellsRepository.getAllNodes.mockReturnValueOnce(
-      new Promise(resolve => {
-        resolveRequest = resolve;
-      }),
-    );
-    let refreshPromise: Promise<void> = Promise.resolve();
+    const refreshRequest = Promise.withResolvers<{Nodes: RestNode[]}>();
+    cellsRepository.getAllNodes.mockReturnValueOnce(refreshRequest.promise);
+    let refreshPromise: Promise<void> | undefined;
     act(() => {
       refreshPromise = result.current.refresh();
     });
 
-    expect(result.current.status).toBe('loading');
-    expect(result.current.shouldShowLoadingSpinner).toBe(false);
+    try {
+      expect(result.current.status).toBe('loading');
+      expect(result.current.shouldShowLoadingSpinner).toBe(false);
 
-    act(() => {
-      clock.advanceByMilliseconds(999);
-    });
-    expect(result.current.shouldShowLoadingSpinner).toBe(false);
+      act(() => {
+        clock.advanceByMilliseconds(999);
+      });
+      expect(result.current.shouldShowLoadingSpinner).toBe(false);
 
-    act(() => {
-      clock.advanceByMilliseconds(1);
-    });
-    expect(result.current.shouldShowLoadingSpinner).toBe(true);
-
-    await act(async () => {
-      resolveRequest({Nodes: []});
-      await refreshPromise;
-    });
+      act(() => {
+        clock.advanceByMilliseconds(1);
+      });
+      expect(result.current.shouldShowLoadingSpinner).toBe(true);
+    } finally {
+      await act(async () => {
+        refreshRequest.resolve({Nodes: []});
+        await refreshPromise;
+        await fireAndForgetInvoker.waitUntilAllSettled();
+      });
+    }
     expect(result.current.status).toBe('success');
     expect(result.current.shouldShowLoadingSpinner).toBe(false);
   });
@@ -209,22 +223,12 @@ describe('useGetCellsFolders', () => {
       Uuid: 'latest-folder',
       Path: 'wire-cells-web/latest',
     } as RestNode;
-    let resolveStale: (response: {Nodes: RestNode[]}) => void = noop;
-    let resolveLatest: (response: {Nodes: RestNode[]}) => void = noop;
-    cellsRepository.getAllNodes
-      .mockReturnValueOnce(
-        new Promise(resolve => {
-          resolveStale = resolve;
-        }),
-      )
-      .mockReturnValueOnce(
-        new Promise(resolve => {
-          resolveLatest = resolve;
-        }),
-      );
+    const staleResponse = Promise.withResolvers<{Nodes: RestNode[]}>();
+    const latestResponse = Promise.withResolvers<{Nodes: RestNode[]}>();
+    cellsRepository.getAllNodes.mockReturnValueOnce(staleResponse.promise).mockReturnValueOnce(latestResponse.promise);
 
-    let staleRequest: Promise<void> = Promise.resolve();
-    let latestRequest: Promise<void> = Promise.resolve();
+    let staleRequest: Promise<void> | undefined;
+    let latestRequest: Promise<void> | undefined;
     act(() => {
       staleRequest = result.current.refresh();
     });
@@ -232,16 +236,26 @@ describe('useGetCellsFolders', () => {
       latestRequest = result.current.refresh();
     });
 
-    await act(async () => {
-      resolveLatest({Nodes: [latestFolder]});
-      await latestRequest;
-    });
-    expect(result.current.folders).toEqual([{id: 'latest-folder', name: 'latest', path: 'wire-cells-web/latest'}]);
+    try {
+      await act(async () => {
+        latestResponse.resolve({Nodes: [latestFolder]});
+        await latestRequest;
+      });
+      expect(result.current.folders).toEqual([{id: 'latest-folder', name: 'latest', path: 'wire-cells-web/latest'}]);
 
-    await act(async () => {
-      resolveStale({Nodes: [staleFolder]});
-      await staleRequest;
-    });
+      await act(async () => {
+        staleResponse.resolve({Nodes: [staleFolder]});
+        await staleRequest;
+      });
+    } finally {
+      await act(async () => {
+        latestResponse.resolve({Nodes: [latestFolder]});
+        staleResponse.resolve({Nodes: [staleFolder]});
+        await latestRequest;
+        await staleRequest;
+        await fireAndForgetInvoker.waitUntilAllSettled();
+      });
+    }
     expect(result.current.status).toBe('success');
     expect(result.current.folders).toEqual([{id: 'latest-folder', name: 'latest', path: 'wire-cells-web/latest'}]);
   });

@@ -17,6 +17,7 @@
  *
  */
 
+import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
 import {Blob as NodeBlob} from 'node:buffer';
 import {ReadableStream as NodeReadableStream} from 'node:stream/web';
 
@@ -116,7 +117,7 @@ describe('OPFS browser log export source', () => {
 
   it('closes directory enumeration and stops opening files after a storage failure', async () => {
     const events: string[] = [];
-    const addFile = jest.fn();
+    const addFile = vi.fn();
     const directory: BrowserLogExportDirectory = {
       async getDirectoryHandle() {
         return directory;
@@ -150,9 +151,9 @@ describe('OPFS browser log export source', () => {
 
   it('closes directory enumeration on cancellation before opening any files', async () => {
     const cancellation = new AbortController();
-    const enumerationClosed = jest.fn();
-    const getFileHandle = jest.fn();
-    const addFile = jest.fn();
+    const enumerationClosed = vi.fn();
+    const getFileHandle = vi.fn();
+    const addFile = vi.fn();
     const directory: BrowserLogExportDirectory = {
       async getDirectoryHandle() {
         return directory;

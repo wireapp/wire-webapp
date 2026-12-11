@@ -19,11 +19,12 @@
 
 import type {ConversationEvent} from '../../../apiClient/event/conversationEvent';
 
-import {ConversationActionCreator} from './creator';
+import {ConversationActionCreator} from './creator/conversationActionCreator';
 
 import {mockStoreFactory} from '../../util/test/mockStoreFactory';
 
 import {actionRoot} from '.';
+import {describe, expect, it} from 'vitest';
 
 describe('ConversationAction', () => {
   it('checks conversation code', async () => {

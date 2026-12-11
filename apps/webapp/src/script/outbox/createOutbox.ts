@@ -33,11 +33,12 @@ import type {
   Outcome,
   RegisterOutcome,
   StartOutcome,
+  StopOutcome,
   State,
 } from './types';
 
-/** The engine exists exactly while the outbox is started */
-type OutboxState = State<'idle'> | State<'starting'> | State<'started', {engine: Engine}>;
+/** The engine exists exactly while the outbox is starting or started */
+type OutboxState = State<'idle'> | State<'starting', {engine: Engine}> | State<'started', {engine: Engine}>;
 
 type RememberedUntilStart = Outcome<'outbox-remembered-until-start'>;
 
@@ -103,11 +104,14 @@ export function createOutbox(dependencies: OutboxDependencies): Outbox {
     if (!isInState('idle')(outboxState)) {
       return {outcome: 'outbox-already-started'};
     }
-    outboxState = {state: 'starting'};
     // The registrations are complete at `start`, so they are logged here: the names of the kinds only
     logger.info('register', {kinds: [...kinds.keys()]});
     const engine = createEngine(kinds, dependencies, forgetStoppedEngine);
+    outboxState = {state: 'starting', engine};
     const loadResult = await engine.load();
+    if (!isInState('starting')(outboxState) || outboxState.engine !== engine) {
+      return {outcome: 'outbox-start-cancelled'};
+    }
     if (!isOutcome('outbox-started')(loadResult)) {
       outboxState = {state: 'idle'};
       await engine.stop();
@@ -149,16 +153,17 @@ export function createOutbox(dependencies: OutboxDependencies): Outbox {
     return {outcome: 'outbox-resumed'};
   }
 
-  /** Leaves `started` before awaiting the engine, so the engine never receives a call after it was stopped */
-  async function stop(): Promise<Outcome<'outbox-stopped'> | OutboxNotStarted> {
+  /** Leaves `started` or `starting` before awaiting the engine, so the engine never receives a call after it was stopped */
+  async function stop(): Promise<StopOutcome> {
     wish = {state: 'paused'};
-    if (!isInState('started')(outboxState)) {
+    if (isInState('idle')(outboxState)) {
       return {outcome: 'outbox-not-started'};
     }
     const {engine} = outboxState;
+    const outcome = isInState('starting')(outboxState) ? 'outbox-start-cancelled' : 'outbox-stopped';
     outboxState = {state: 'idle'};
     await engine.stop();
-    return {outcome: 'outbox-stopped'};
+    return {outcome};
   }
 
   return {
@@ -173,7 +178,7 @@ export function createOutbox(dependencies: OutboxDependencies): Outbox {
       logged('resume', resume());
     },
     stop: async () => {
-      logged('stop', await stop());
+      return logged('stop', await stop());
     },
     hold: async correlationKey => {
       const result = await whenStarted(async engine => {

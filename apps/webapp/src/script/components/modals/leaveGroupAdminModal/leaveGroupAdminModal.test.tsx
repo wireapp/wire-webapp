@@ -17,14 +17,19 @@
  *
  */
 
+import {afterEach, describe, expect, it, vi} from 'vitest';
+
+import '../../../../../test/runnerFixtures/leaveGroupAdminModal.mocks';
+
 import React from 'react';
 
 import {act, fireEvent, render, waitFor, type RenderResult} from '@testing-library/react';
 
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {generateConversation} from '../../../../../test/helper/conversationGenerator';
 import {withTheme} from '../../../auth/util/test/testUtil';
 import {translateForTest} from '../../../util/test/translateForTest';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -33,20 +38,16 @@ import {
 import {LeaveGroupAdminModal} from './leaveGroupAdminModal';
 import {useLeaveGroupAdminModalStore} from './useLeaveGroupAdminModalStore';
 
-jest.mock('./adminSearchInput', () => {
-  return {
-    AdminSearchInput: () => {
-      return <div data-uie-name="admin-search-input" />;
-    },
-  };
-});
-
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
 );
+const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
 const renderModalWithRootProvider = (): RenderResult => {
-  return render(withTheme(<LeaveGroupAdminModal translate={translateForTest} />), {wrapper: rootProviderWrapper});
+  return render(
+    withTheme(<LeaveGroupAdminModal translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />),
+    {wrapper: rootProviderWrapper},
+  );
 };
 
 const createEligibleUser = (id: string): User => {
@@ -61,7 +62,7 @@ describe('LeaveGroupAdminModal', () => {
     act(() => {
       useLeaveGroupAdminModalStore.getState().hide();
     });
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('shows the no-eligible-users variant and does not show leave/promote action', () => {
@@ -71,8 +72,8 @@ describe('LeaveGroupAdminModal', () => {
       useLeaveGroupAdminModalStore.getState().show({
         conversation,
         eligibleUsers: [],
-        onDelete: jest.fn(),
-        onLeave: jest.fn().mockResolvedValue(undefined),
+        onDelete: vi.fn(),
+        onLeave: vi.fn().mockResolvedValue(undefined),
       });
     });
 
@@ -91,8 +92,8 @@ describe('LeaveGroupAdminModal', () => {
   it('keeps leave blocked when role assignment fails and resets loading state', async () => {
     const conversation = generateConversation({name: 'Team Group'});
     const selectedUser = createEligibleUser('selected-user');
-    const onDelete = jest.fn();
-    const onLeave = jest.fn().mockRejectedValue(new Error('Role assignment failed'));
+    const onDelete = vi.fn();
+    const onLeave = vi.fn().mockRejectedValue(new Error('Role assignment failed'));
 
     act(() => {
       useLeaveGroupAdminModalStore.getState().show({

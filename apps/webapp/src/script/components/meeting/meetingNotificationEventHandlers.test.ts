@@ -17,6 +17,7 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 
@@ -46,7 +47,10 @@ const meetingSeries: MeetingSeries = {
   series_end_date: '2026-06-01T14:00:00.000Z',
   series_start_date: '2026-06-01T13:00:00.000Z',
   title: 'Weekly sync',
+  type: 'immediate',
   tzid: 'Europe/Berlin',
+  has_password: false,
+  invited_emails: [],
 };
 
 describe('createMeetingNotificationEventHandlers', () => {
@@ -233,6 +237,33 @@ describe('createMeetingNotificationEventHandlers', () => {
     ).toEqual([MeetingNotificationKind.ONGOING, MeetingNotificationKind.ONGOING]);
   });
 
+  it('does not classify an active scheduled meeting as ongoing', () => {
+    const notifications: AddNotificationInput[] = [];
+    const clock = createDeterministicClock({
+      initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-01T13:30:00.000Z')) * 1_000n,
+    });
+    const scheduledMeeting = {...meetingSeries, type: 'scheduled' as const};
+
+    const {notifyMeetingChange} = createHandlers({notifications, clock});
+
+    notifyMeetingChange(scheduledMeeting);
+
+    expect(notifications[0]?.kind).toBe(MeetingNotificationKind.INVITE);
+  });
+
+  it('keeps an expired immediate meeting update as UPDATE', () => {
+    const notifications: AddNotificationInput[] = [];
+    const clock = createDeterministicClock({
+      initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-01T15:00:00.000Z')) * 1_000n,
+    });
+
+    const {notifyUpdate} = createHandlers({notifications, clock});
+
+    notifyUpdate(meetingSeries);
+
+    expect(notifications[0]?.kind).toBe(MeetingNotificationKind.UPDATE);
+  });
+
   it('notifies with ONGOING for the current instance of a recurring meeting', () => {
     const notifications: AddNotificationInput[] = [];
     const clock = createDeterministicClock({
@@ -398,7 +429,7 @@ describe('createMeetingNotificationEventHandlers', () => {
         dismissedMeetings.push({meetingId: dismissedMeetingId, kinds});
         dismissNotificationsFromList(notifications, dismissedMeetingId, kinds);
       },
-      logger: {warn: jest.fn()},
+      logger: {warn: vi.fn()},
     });
 
     onMeetingCancelled(meetingId);

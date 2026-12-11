@@ -1,4 +1,5 @@
-import {test, expect, withLogin, Team, withGuestUser} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test, withLogin, Team, withGuestUser} from '../../test.fixtures';
 import {User} from '../../data/user';
 import {PageManager} from '../../pageManager';
 import {connectWithUser, createGroup, sendConnectionRequest} from '../../utils/userActions';

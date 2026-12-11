@@ -17,11 +17,14 @@
  *
  */
 
+import type {MLSPublicKeyRecord} from './clientApi';
+import {ClientCapability} from './clientCapability';
 import {ClientCapabilityData} from './clientCapabilityData';
+import {ClientClassification} from './clientClassification';
+import {ClientType} from './clientType';
+import type {Location} from './location';
 
-import {PreKey} from '../auth/';
-
-import {ClientCapability, ClientClassification, ClientType, Location, MLSPublicKeyRecord} from './';
+import type {PreKey} from '../auth/preKey';
 
 type BaseUpdatePayload = ClientCapabilityData & {label?: string};
 type MLSUpdatePayload = {

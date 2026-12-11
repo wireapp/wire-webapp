@@ -20,13 +20,13 @@
 import type {FunctionComponent} from 'react';
 
 import {isNonEmptyString} from '@sindresorhus/is';
+import {noop} from 'noop-esm';
 
 import type {CompositeMessage} from '../../../../../../repositories/entity/message/compositeMessage';
 import {COLOR} from '../../../../../../uiKit/identity/colors/colors';
 import {ariaDisabledStyle} from '../../../../../../uiKit/inputs/ariaDisabled.styles';
 import {Button, ButtonVariant} from '../../../../../../uiKit/inputs/button/button';
 import {useKoSubscribableChildren} from '../../../../../../util/componentUtil';
-import {noop} from '../../../../../../util/util';
 
 interface MessageButtonProps {
   id: string;

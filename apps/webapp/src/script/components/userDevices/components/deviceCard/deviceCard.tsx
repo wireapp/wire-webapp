@@ -22,15 +22,15 @@ import type {FunctionComponent} from 'react';
 import cx from 'classnames';
 
 import {ClientClassification} from '../../../../apiClient/client/clientClassification';
-import {WireIdentity} from '../../../../e2eIdentity';
+import type {WireIdentity} from '../../../../e2eIdentity/e2eIdentityVerification';
 import {FormattedId} from '../../../../page/mainContent/panels/preferences/devicesPreferences/components/formattedId';
 import {useApplicationContext} from '../../../../page/rootProvider';
 import {type ClientEntity} from '../../../../repositories/client/clientEntity';
 import {handleKeyDown, KEY} from '../../../../util/keyboardUtil';
 import {splitFingerprint} from '../../../../util/stringUtil';
-import {DeviceVerificationBadges} from '../../../badge';
+import {DeviceVerificationBadges} from '../../../badge/components/verificationBadges/verificationBadges';
 import * as Icon from '../../../icon';
-import {LegalHoldDot} from '../../../legalHoldDot';
+import {LegalHoldDot} from '../../../legalHoldDot/legalHoldDot';
 import {useMessageFocusedTabIndex} from '../../../messagesList/message/util';
 
 interface DeviceCardProps {

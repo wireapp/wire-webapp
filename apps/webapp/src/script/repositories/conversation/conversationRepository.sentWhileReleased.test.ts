@@ -17,6 +17,8 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import {StatusType} from '../../message/statusType';
 import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
@@ -45,8 +47,8 @@ describe('a message that is sent while its conversation is not loaded', () => {
     const messageRepository = requireValueForTest(testFactory.message_repository);
     const selfUser = generateUser();
     selfUser.isMe = true;
-    jest.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
-    jest.spyOn(conversationRepository['userRepository'], 'getUserById').mockResolvedValue(selfUser);
+    vi.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
+    vi.spyOn(conversationRepository['userRepository'], 'getUserById').mockResolvedValue(selfUser);
 
     const conversation = generateConversation({type: CONVERSATION_TYPE.REGULAR});
     const sentAt = '2026-01-01T00:05:00.000Z';

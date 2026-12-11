@@ -16,6 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {WritableStream} from 'node:stream/web';
 import {Maybe, Result} from 'true-myth';
@@ -23,23 +24,23 @@ import {match} from 'ts-pattern';
 
 import type {ApplicationLogDownload} from './applicationLogDownload';
 import {createBrowserLogDownload} from './createBrowserLogDownload';
-import type {BrowserLogArchive, BrowserLogArchiveOptions, BrowserLogExportDirectory} from './exportBrowserLogs';
+import type {BrowserLogArchive, BrowserLogArchiveOptions, BrowserLogExportDirectory} from './browserLogExportTypes';
 import type {BrowserLogSaveFilePicker} from '../browser/selectBrowserLogSaveFilePicker';
 
 type BrowserLogDownloadTestOptions = {
   readonly showSaveFilePicker: Maybe<BrowserLogSaveFilePicker>;
   readonly clock: ReturnType<typeof createDeterministicClock>;
-  readonly getDirectory: jest.Mock<Promise<BrowserLogExportDirectory>, []>;
-  readonly createArchive: jest.Mock<BrowserLogArchive, [BrowserLogArchiveOptions]>;
+  readonly getDirectory: Mock<(...mockArguments: []) => Promise<BrowserLogExportDirectory>>;
+  readonly createArchive: Mock<(...mockArguments: [BrowserLogArchiveOptions]) => BrowserLogArchive>;
 };
 
-function withWritableStream(test: () => Promise<void>): () => Promise<void> {
+function withWritableStream(runTest: () => Promise<void>): () => Promise<void> {
   return async function runWithWritableStream(): Promise<void> {
     const streamScope: Partial<Pick<typeof globalThis, 'WritableStream'>> = globalThis;
     const originalWritableStream = Maybe.of(Object.getOwnPropertyDescriptor(streamScope, 'WritableStream'));
     Object.defineProperty(streamScope, 'WritableStream', {configurable: true, value: WritableStream});
     try {
-      await test();
+      await runTest();
     } finally {
       originalWritableStream.match({
         Just(descriptor) {
@@ -63,14 +64,14 @@ describe('browser log download', () => {
   function createDownloadDependencies(
     initialUnixEpochMilliseconds = Date.UTC(2026, 10, 17, 9, 5),
   ): BrowserLogDownloadTestOptions & {
-    readonly pickSaveFile: jest.Mock;
-    readonly write: jest.Mock;
-    readonly close: jest.Mock;
-    readonly abort: jest.Mock;
+    readonly pickSaveFile: Mock;
+    readonly write: Mock;
+    readonly close: Mock;
+    readonly abort: Mock;
   } {
-    const close = jest.fn();
-    const abort = jest.fn();
-    const write = jest.fn();
+    const close = vi.fn();
+    const abort = vi.fn();
+    const write = vi.fn();
     const directory: BrowserLogExportDirectory = {
       async getDirectoryHandle() {
         return directory;
@@ -80,9 +81,9 @@ describe('browser log download', () => {
         throw new Error('Empty directory');
       },
     };
-    const pickSaveFile = jest.fn(async function pickSaveFile(): Promise<Pick<FileSystemFileHandle, 'createWritable'>> {
+    const pickSaveFile = vi.fn(async function pickSaveFile(): Promise<Pick<FileSystemFileHandle, 'createWritable'>> {
       return {
-        createWritable: jest.fn(async () => {
+        createWritable: vi.fn(async () => {
           return new WritableStream<Uint8Array>({
             write(chunk) {
               write(chunk);
@@ -103,10 +104,10 @@ describe('browser log download', () => {
         initialUnixEpochMicroseconds: BigInt(initialUnixEpochMilliseconds) * 1_000n,
       }),
       showSaveFilePicker: Maybe.just(pickSaveFile),
-      getDirectory: jest.fn(async () => {
+      getDirectory: vi.fn(async () => {
         return directory;
       }),
-      createArchive: jest.fn((options: BrowserLogArchiveOptions) => {
+      createArchive: vi.fn((options: BrowserLogArchiveOptions) => {
         return {
           async addFile() {},
           async close() {

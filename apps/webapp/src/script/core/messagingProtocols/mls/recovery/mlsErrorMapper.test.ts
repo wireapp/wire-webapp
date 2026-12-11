@@ -28,6 +28,7 @@ import {CoreCryptoError, MlsError} from '@wireapp/core-crypto';
 import {createDefaultMlsErrorMapper, DomainMlsError} from './mlsErrorMapper';
 
 import {serializeAbortReason, UPLOAD_COMMIT_BUNDLE_ABORT_REASONS} from '../mlsService/coreCryptoMlsError';
+import {describe, expect, it} from 'vitest';
 
 // Helpers
 const id: QualifiedId = {id: 'conv-id', domain: 'wire.test'};
@@ -43,10 +44,6 @@ function map(error: unknown, extra?: {groupId?: string}): DomainMlsError {
 }
 
 describe('MlsErrorMapper', () => {
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
   it.each([
     new BackendError('missing proposals', BackendErrorLabel.MLS_COMMIT_MISSING_REFERENCES),
     makeRejectedError(

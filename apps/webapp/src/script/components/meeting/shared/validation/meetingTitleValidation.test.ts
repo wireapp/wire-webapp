@@ -23,6 +23,7 @@ import {
   MEETING_TITLE_MAX_LENGTH,
   meetingTitleErrorKeys,
 } from './meetingTitleValidation';
+import {describe, expect, it} from 'vitest';
 
 const titleAtMaxLength = 'a'.repeat(MEETING_TITLE_MAX_LENGTH);
 const titleOverMaxLength = `${titleAtMaxLength}x`;

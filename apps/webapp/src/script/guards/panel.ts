@@ -18,7 +18,7 @@
  */
 
 import {PanelEntity} from '../page/rightSidebar/rightSidebar';
-import {User} from '../repositories/entity/user';
+import {User} from '../repositories/entity/user/user';
 import {ServiceEntity} from '../repositories/integration/serviceEntity';
 
 const isServiceEntity = (entity: PanelEntity): entity is ServiceEntity => {

@@ -20,6 +20,7 @@
 import {Maybe} from 'true-myth';
 
 import {createIncrementalRetryBackoffPolicy} from './incrementalRetryBackoff';
+import {describe, expect, it} from 'vitest';
 
 const badRequestStatusCode = 400;
 const unauthorizedStatusCode = 401;

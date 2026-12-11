@@ -17,6 +17,8 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
+
 import {
   backoffDelay,
   decideCascade,
@@ -911,7 +913,7 @@ describe('backoffDelay', () => {
   });
 
   it('asks for one random number each time', () => {
-    const random = jest.fn(() => {
+    const random = vi.fn(() => {
       return 0.5;
     });
 

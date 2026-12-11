@@ -20,6 +20,7 @@
 import {useRef, useState} from 'react';
 
 import type {JSX} from '@emotion/react/jsx-runtime';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNan, isNonEmptyString} from '@sindresorhus/is';
 import {task} from 'true-myth';
 
@@ -36,17 +37,18 @@ import {
 } from './messageReactions.styles';
 
 import type {QualifiedId} from '../../../../../../apiClient/user/qualifiedId';
-import type {User} from '../../../../../../repositories/entity/user';
+import type {User} from '../../../../../../repositories/entity/user/user';
 import {Tooltip} from '../../../../../../uiKit/dataDisplay/tooltip/tooltip';
 import {ariaDisabledStyle} from '../../../../../../uiKit/inputs/ariaDisabled.styles';
 import {getEmojiTitleFromEmojiUnicode} from '../../../../../../util/emojiUtil';
 import {isTabKey} from '../../../../../../util/keyboardUtil';
-import type {Translate} from '../../../../../../util/localizerUtil';
 import {replaceReactComponents} from '../../../../../../util/localizerUtil/reactLocalizerUtil';
+import type {Translate} from '../../../../../../util/localizerUtil/translationTypes';
 import {matchQualifiedIds} from '../../../../../../util/qualifiedId';
 import {useMessageFocusedTabIndex} from '../../../util';
 
 interface EmojiPillProps {
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
   translate: Translate;
   emoji: string;
   emojiUnicode: string;
@@ -69,6 +71,7 @@ interface EmojiPillProps {
 const MAX_USER_NAMES_TO_SHOW = 2;
 
 export const EmojiPill = ({
+  fireAndForgetInvoker,
   translate,
   emoji,
   emojiUnicode,
@@ -241,10 +244,14 @@ export const EmojiPill = ({
           className="button-reset-default"
           data-uie-name="emoji-pill"
           onMouseEnter={() => {
-            void loadMissingReactingUsers();
+            fireAndForgetInvoker.fireAndForget(async () => {
+              await loadMissingReactingUsers();
+            });
           }}
           onFocus={() => {
-            void loadMissingReactingUsers();
+            fireAndForgetInvoker.fireAndForget(async () => {
+              await loadMissingReactingUsers();
+            });
           }}
           onClick={() => {
             handleReactionClick(emoji);

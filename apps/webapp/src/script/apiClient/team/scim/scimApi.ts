@@ -22,7 +22,7 @@ import {AxiosRequestConfig} from 'axios';
 import {NewScimToken} from './newScimToken';
 import {ScimTokenInfoList} from './scimTokenInfoList';
 
-import {HttpClient} from '../../http';
+import {HttpClient} from '../../http/httpClient';
 
 export class ScimAPI {
   constructor(private readonly client: HttpClient) {}

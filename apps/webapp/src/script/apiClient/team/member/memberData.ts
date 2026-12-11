@@ -19,7 +19,7 @@
 
 import {PermissionsData} from './permissionsData';
 
-import {LegalHoldMemberStatus} from '../legalhold';
+import {LegalHoldMemberStatus} from '../legalhold/legalHoldMemberStatus';
 
 export interface MemberData {
   /** Timestamp of invitation creation. */

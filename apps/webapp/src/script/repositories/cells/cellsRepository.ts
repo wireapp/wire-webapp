@@ -28,10 +28,11 @@ import type {
   RestPerformActionResponse,
   RestPromoteVersionResponse,
   RestPublicLinkDeleteSuccess,
+  GetByUuidFlagsEnum as NodeFlags,
+  RestShareLink,
 } from 'cells-sdk-ts';
 import {container, singleton} from 'tsyringe';
 
-import {NodeFlags, RestShareLink} from '../../apiClient/cells';
 import type {Node as CellsNode, NodeVersions} from '../../apiClient/cells/cellsApi.schema';
 import {APIClient} from '../../service/apiClientSingleton';
 import {createUuid} from '../../util/uuid';
@@ -389,6 +390,18 @@ export class CellsRepository {
 
   async restoreNodes({uuids}: {uuids: readonly string[]}): Promise<RestPerformActionResponse> {
     return this.apiClient.api.cells.restoreNodes({uuids});
+  }
+
+  async downloadSelectionArchive({
+    paths,
+    archiveParentPath,
+    abortController,
+  }: {
+    paths: readonly string[];
+    archiveParentPath: string;
+    abortController?: AbortController;
+  }): Promise<ReadableStream<Uint8Array>> {
+    return this.apiClient.api.cells.downloadSelectionArchive({paths, archiveParentPath, abortController});
   }
 
   async renameNode({currentPath, newName}: {currentPath: string; newName: string}): Promise<RestPerformActionResponse> {

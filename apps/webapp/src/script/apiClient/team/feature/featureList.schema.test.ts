@@ -19,6 +19,7 @@
 
 import {allFeaturesResponseSchema} from './featureList.schema';
 import {ACCESS_TYPE, FEATURE_STATUS} from './featureList.types';
+import {describe, expect, it} from 'vitest';
 
 describe('allFeaturesResponseSchema', () => {
   it('validates known feature configuration with its specific inferred fields', () => {

@@ -19,6 +19,8 @@
 
 import {render, fireEvent, type RenderResult} from '@testing-library/react';
 
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {withTheme} from '../../../auth/util/test/testUtil';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {
@@ -39,7 +41,7 @@ const rootProviderWrapper = createRootProviderWrapperForTest(
 );
 
 describe('Pagination', () => {
-  const onChangePageMock = jest.fn();
+  const onChangePageMock = vi.fn();
 
   const renderPagination = (props = {}): RenderResult => {
     return render(

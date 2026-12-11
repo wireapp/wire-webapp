@@ -29,14 +29,14 @@ import {pendingOfflineMessagesFeatureToggleName} from '../../featureToggles/star
 import {useConversationCall} from '../../hooks/useConversationCall';
 import {useNoInternetCallGuard} from '../../hooks/useNoInternetCallGuard/useNoInternetCallGuard';
 import {RightSidebarParams} from '../../page/appMain';
-import {PanelState} from '../../page/rightSidebar';
+import {PanelState} from '../../page/rightSidebar/rightSidebar';
 import {useApplicationContext} from '../../page/rootProvider';
 import {useAppMainState, ViewType} from '../../page/state';
 import {ContentState} from '../../page/useAppState';
 import {CallState} from '../../repositories/calling/callState';
 import {ConversationFilter} from '../../repositories/conversation/conversationFilter';
 import {Conversation} from '../../repositories/entity/conversation';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {TeamState} from '../../repositories/team/teamState';
 import {CallIcon} from '../../uiKit/dataDisplay/icon/callIcon';
 import {ariaDisabledStyle} from '../../uiKit/inputs/ariaDisabled.styles';
@@ -54,10 +54,10 @@ import {CallActions} from '../../viewModel/callingViewModel';
 import {ViewModelRepositories} from '../../viewModel/mainViewModel';
 import {useNoInternetState} from '../../viewModel/warningsContainer/noInternetState';
 import {WebAppEvents} from '../../webAppEvents';
-import {ConversationVerificationBadges} from '../badge';
+import {ConversationVerificationBadges} from '../badge/components/verificationBadges/verificationBadges';
 import {useCallAlertState} from '../calling/useCallAlertState';
 import * as Icon from '../icon';
-import {LegalHoldDot} from '../legalHoldDot';
+import {LegalHoldDot} from '../legalHoldDot/legalHoldDot';
 
 interface TitleBarProps {
   callActions: CallActions;

@@ -22,9 +22,9 @@ import {AxiosHeaders, AxiosRequestConfig, AxiosResponse} from 'axios';
 import {Cookie as ToughCookie} from 'tough-cookie';
 
 import {getLogger} from '../../../logger/getLogger';
-import {Cookie} from '../../auth/';
+import {Cookie} from '../../auth/cookie';
 import {CookieStore} from '../../auth/cookieStore';
-import {HttpClient} from '../../http/';
+import {HttpClient} from '../../http/httpClient';
 
 const logger = getLogger('@wireapp/api-client/shims/node/cookie');
 

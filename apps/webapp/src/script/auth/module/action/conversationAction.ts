@@ -20,7 +20,7 @@
 import {isNonEmptyString} from '@sindresorhus/is';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 
-import {ConversationActionCreator} from './creator/';
+import {ConversationActionCreator} from './creator/conversationActionCreator';
 
 import type {ConversationJoinData} from '../../../apiClient/conversation/data/conversationJoinData';
 import type {ConversationEvent} from '../../../apiClient/event/conversationEvent';

@@ -25,7 +25,7 @@ import {EventMapper} from '../../../repositories/conversation/eventMapper';
 import {Conversation} from '../../../repositories/entity/conversation';
 import {Message} from '../../../repositories/entity/message/message';
 import {createGroupCreationEvent, createMessageAddEvent} from '../../../../../test/helper/eventGenerator';
-import {translate} from '../../../util/localizerUtil';
+import {translate} from '../../../util/localizerUtil/translate';
 import {getRandomNumber} from '../../../util/numberUtil';
 import {createUuid} from '../../../util/uuid';
 
@@ -37,6 +37,7 @@ import {
 } from './virtualizedMessagesGroup';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
+import {describe, expect, it} from 'vitest';
 
 describe('MessagesGroup', () => {
   const eventMapper = new EventMapper(undefined, translate);

@@ -17,7 +17,7 @@
  *
  */
 
-import {QualifiedId} from '../user';
+import type {QualifiedId} from '../user/qualifiedId';
 
 export enum SUBCONVERSATION_ID {
   CONFERENCE = 'conference',

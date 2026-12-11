@@ -19,12 +19,10 @@
 
 import {isNull, isNullOrUndefined} from '@sindresorhus/is';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
-import {noop} from 'noop-esm';
 
 import {isTabKey} from './keyboardUtil';
 import {getLogger} from './logger';
 
-import {supportsMLS as supportsMlsCapability} from '../browser/supportsMls';
 import {Decoder} from '../commons/base64/decoder';
 import {Encoder} from '../commons/base64/encoder';
 import {Runtime} from '../commons/util/runtime';
@@ -357,11 +355,6 @@ export const afterRender = (callback: TimerHandler): number => {
   });
 };
 
-/**
- * No operation
- */
-export {noop};
-
 const focusableElementsSelector =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -404,8 +397,6 @@ export const setContextMenuPosition = (event: React.KeyboardEvent): MouseEvent =
     clientY: top + height,
   });
 };
-
-export const supportsMLS = supportsMlsCapability;
 
 export const incomingCssClass = 'content-animation-incoming-horizontal-left';
 

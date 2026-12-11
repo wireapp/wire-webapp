@@ -27,7 +27,7 @@ import {renderMessage} from '../../../util/messageRenderer';
 import {RestrictedVideo} from '../../asset/restrictedVideo';
 import {ParticipantMicOnIcon} from '../../calling/participantMicOnIcon';
 import * as Icon from '../../icon';
-import {AssetImage} from '../../image';
+import {AssetImage} from '../../image/image';
 import {MultipartAssetPreview} from '../../messagesList/message/contentMessage/asset/multipartAssetPreview';
 
 interface ReplyBarProps {

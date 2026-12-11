@@ -24,8 +24,8 @@ import {ConversationEventData} from '../../../apiClient/event/conversationEvent'
 import {TeamEventData} from '../../../apiClient/event/teamEvent';
 import {UserEventData} from '../../../apiClient/event/userEvent';
 import {QualifiedId} from '../../../apiClient/user/qualifiedId';
-import {NotificationSource} from '../../notification';
-import {ConversationContent} from '../content';
+import {NotificationSource} from '../../notification/notificationSource.types';
+import type {ConversationContent} from '../content/conversationContent';
 
 export type PayloadBundleContent = ConversationContent | ConversationEventData | TeamEventData | UserEventData;
 

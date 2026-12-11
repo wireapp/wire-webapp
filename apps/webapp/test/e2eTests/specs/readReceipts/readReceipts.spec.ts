@@ -19,11 +19,11 @@
 
 import {getRequiredUserId, User} from '../../data/user';
 import {PageManager} from '../../pageManager';
-import {test, expect, withLogin} from '../../test.fixtures';
+import {test, withLogin} from '../../test.fixtures';
 import {getAudioFilePath, getTextFilePath, getVideoFilePath, shareAssetHelper} from '../../utils/asset.util';
 import {getImageFilePath} from '../../utils/sendImage.util';
 import {connectWithUser, createGroup} from '../../utils/userActions';
-import {Page} from '@playwright/test';
+import {expect, Page} from '@playwright/test';
 import {ApiManagerE2E} from '../../backend/apiManager.e2e';
 
 type SendActionContext = {

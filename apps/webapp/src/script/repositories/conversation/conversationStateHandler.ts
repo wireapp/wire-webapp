@@ -30,14 +30,13 @@ import {
 } from './conversationAccessPermission';
 import {ConversationMapper} from './conversationMapper';
 import type {ConversationService} from './conversationService';
-import {ConversationEvent} from './eventBuilder';
+import type {ConversationEvent} from './eventBuilder/eventBuilder';
 
 import {ConversationCode} from '../../apiClient/conversation/conversationCode';
 import {ConversationAccessUpdateData} from '../../apiClient/conversation/data/conversationAccessUpdateData';
 import {CONVERSATION_EVENT} from '../../apiClient/event/conversationEvent';
 import {PrimaryModal} from '../../components/modals/primaryModal';
-import {type Translate} from '../../util/localizerUtil';
-import type {TranslationKey} from '../../util/localizerUtil/translationTypes';
+import type {TranslationKey, Translate} from '../../util/localizerUtil/translationTypes';
 import {isErrorWithCode} from '../../util/typePredicateUtil';
 import type {Conversation} from '../entity/conversation';
 

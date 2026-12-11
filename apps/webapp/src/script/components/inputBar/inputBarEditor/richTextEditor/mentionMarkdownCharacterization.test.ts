@@ -26,6 +26,7 @@ import {
 import {MentionNode} from './nodes/mentionNode';
 import {getMentionMarkdownTransformer} from './plugins/editedMessagePlugin/getMentionMarkdownTransformer/getMentionMarkdownTransformer';
 import {markdownTransformers} from './utils/markdownTransformers';
+import {describe, expect, it} from 'vitest';
 
 type MentionMarkdownCharacterizationTestCase = {
   readonly description: string;

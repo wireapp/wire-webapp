@@ -17,22 +17,24 @@
  *
  */
 
-import type {CSSObject} from '@emotion/react';
+import {beforeEach, describe, expect, it, type Mocked, vi} from 'vitest';
+
+import '../../../../../../../../test/runnerFixtures/imageAsset.mocks';
+
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import React, {KeyboardEventHandler, MouseEventHandler, ReactNode} from 'react';
-import type {FunctionComponent} from 'react';
+import React, {type ReactNode} from 'react';
 
 import {ThemeProvider} from '../../../../../../uiKit/identity/theme/theme';
 
 import type {AssetUrl} from '../common/useAssetTransfer/useAssetTransfer';
-import type {GetAssetUrl, ImageLogger} from '../../../../../image';
+import type {GetAssetUrl, ImageLogger} from '../../../../../image/image';
 import {AssetRemoteData} from '../../../../../../repositories/assets/assetRemoteData';
 import {ContentMessage} from '../../../../../../repositories/entity/message/contentMessage';
 import {MediumImage} from '../../../../../../repositories/entity/message/mediumImage';
-import {User} from '../../../../../../repositories/entity/user';
+import {User} from '../../../../../../repositories/entity/user/user';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
   requireValueForTest,
@@ -41,67 +43,12 @@ import {translateForTest} from '../../../../../../util/test/translateForTest';
 
 import {ImageAsset, ImageAssetProps} from './imageAsset';
 
-type ImageLoggerMock = jest.Mocked<ImageLogger>;
+type ImageLoggerMock = Mocked<ImageLogger>;
 type ImageAssetTestWrapperProperties = {children: ReactNode};
 
 function buildImageLoggerMock(): ImageLoggerMock {
-  return {error: jest.fn()};
+  return {error: vi.fn()};
 }
-
-jest.mock('../../../../../inViewport', () => {
-  interface MockInViewportProps {
-    'aria-label'?: string;
-    children: ReactNode;
-    className?: string;
-    css?: CSSObject;
-    'data-uie-name'?: string;
-    'data-uie-status'?: string;
-    'data-uie-visible'?: boolean;
-    onClick?: MouseEventHandler<HTMLDivElement>;
-    onKeyDown?: KeyboardEventHandler<HTMLDivElement>;
-    onVisible: () => void;
-    role?: string;
-    tabIndex?: number;
-  }
-
-  const MockInViewport: FunctionComponent<MockInViewportProps> = (properties: MockInViewportProps) => {
-    const {
-      'aria-label': ariaLabel,
-      children,
-      className,
-      'data-uie-name': dataUieName,
-      'data-uie-status': dataUieStatus,
-      'data-uie-visible': dataUieVisible,
-      onClick,
-      onKeyDown,
-      onVisible,
-      role,
-      tabIndex,
-    } = properties;
-    setTimeout(onVisible);
-
-    return (
-      <div
-        aria-label={ariaLabel}
-        className={className}
-        data-uie-name={dataUieName}
-        data-uie-status={dataUieStatus}
-        data-uie-visible={dataUieVisible}
-        onClick={onClick}
-        onKeyDown={onKeyDown}
-        role={role}
-        tabIndex={tabIndex}
-      >
-        {children}
-      </div>
-    );
-  };
-
-  return {
-    InViewport: MockInViewport,
-    __esModule: true,
-  };
-});
 
 describe('image-asset', () => {
   const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
@@ -111,7 +58,7 @@ describe('image-asset', () => {
   const fakeImageUrl = 'https://test.com/image.png';
   const retryLabel = translateForTest('conversationImageAssetRetry');
   const mockUser = new User('user-id', 'test-domain.wire.com', translateForTest);
-  const getAssetUrlMock = jest.fn<ReturnType<GetAssetUrl>, Parameters<GetAssetUrl>>();
+  const getAssetUrlMock = vi.fn<(...invocationArguments: Parameters<GetAssetUrl>) => ReturnType<GetAssetUrl>>();
   const imageLoggerMock = buildImageLoggerMock();
 
   function rootProviderWrapper(properties: ImageAssetTestWrapperProperties): ReactNode {
@@ -145,13 +92,13 @@ describe('image-asset', () => {
     getAssetUrl: getAssetUrlMock,
     logger: imageLoggerMock,
     message: createDefaultMessage(),
-    onClick: jest.fn(),
+    onClick: vi.fn(),
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     getAssetUrlMock.mockReset();
-    getAssetUrlMock.mockResolvedValue({url: fakeImageUrl, dispose: jest.fn()});
+    getAssetUrlMock.mockResolvedValue({url: fakeImageUrl, dispose: vi.fn()});
   });
 
   it('waits for the resource before loading the image', async () => {
@@ -228,7 +175,7 @@ describe('image-asset', () => {
       }),
     );
 
-    const onClickMock = jest.fn();
+    const onClickMock = vi.fn();
     render(<ImageAsset {...defaultProps} asset={image} onClick={onClickMock} />, {wrapper: rootProviderWrapper});
 
     const imageElement = screen.getByTestId('image-loader');
@@ -253,7 +200,7 @@ describe('image-asset', () => {
     getAssetUrlMock.mockRejectedValueOnce(new Error('Initial image load failed'));
 
     const image = createImageWithResource();
-    const onClickMock = jest.fn();
+    const onClickMock = vi.fn();
     render(<ImageAsset {...defaultProps} asset={image} onClick={onClickMock} />, {wrapper: rootProviderWrapper});
 
     const retryButton = await screen.findByRole('button', {name: retryLabel});
@@ -292,7 +239,7 @@ describe('image-asset', () => {
     getAssetUrlMock.mockRejectedValueOnce(new Error('Initial image load failed'));
 
     const image = createImageWithResource();
-    const onClickMock = jest.fn();
+    const onClickMock = vi.fn();
     render(<ImageAsset {...defaultProps} asset={image} onClick={onClickMock} />, {wrapper: rootProviderWrapper});
 
     const retryButton = await screen.findByRole('button', {name: retryLabel});
@@ -329,7 +276,7 @@ describe('image-asset', () => {
       expect(screen.getByTestId('image-loader')).toBeDefined();
     });
 
-    resolveRetryLoad({url: fakeImageUrl, dispose: jest.fn()});
+    resolveRetryLoad({url: fakeImageUrl, dispose: vi.fn()});
     await waitFor(() => {
       expect(screen.getByTestId('image-asset-img')).toBeDefined();
     });
@@ -353,7 +300,7 @@ describe('image-asset', () => {
       }),
     );
 
-    const onClickMock = jest.fn();
+    const onClickMock = vi.fn();
     render(<ImageAsset {...defaultProps} asset={image} onClick={onClickMock} />, {wrapper: rootProviderWrapper});
 
     const imageElement = screen.getByTestId('image-loader');
@@ -374,7 +321,7 @@ describe('image-asset', () => {
     fireEvent.keyDown(imageContainer, {key: ' ', code: 'Space'});
     expect(onClickMock).not.toHaveBeenCalled();
 
-    resolvePendingLoad({url: fakeImageUrl, dispose: jest.fn()});
+    resolvePendingLoad({url: fakeImageUrl, dispose: vi.fn()});
     await waitFor(() => {
       expect(screen.getByTestId('image-asset-img')).toBeDefined();
     });
@@ -404,7 +351,7 @@ describe('image-asset', () => {
       expect(getAssetUrlMock).toHaveBeenCalled();
     });
 
-    const disposeAssetUrlMock = jest.fn();
+    const disposeAssetUrlMock = vi.fn();
     unmount();
     resolvePendingLoad({url: fakeImageUrl, dispose: disposeAssetUrlMock});
 
@@ -437,7 +384,7 @@ describe('image-asset', () => {
       }),
     );
 
-    const onClickMock = jest.fn();
+    const onClickMock = vi.fn();
     const message = createDefaultMessage();
     const props = {...defaultProps, asset: image, message, onClick: onClickMock};
 
@@ -463,7 +410,7 @@ describe('image-asset', () => {
       }),
     );
 
-    const onClickMock = jest.fn();
+    const onClickMock = vi.fn();
     const message = createDefaultMessage();
     const props = {...defaultProps, asset: image, message, onClick: onClickMock};
 
@@ -490,7 +437,7 @@ describe('image-asset', () => {
       }),
     );
 
-    const onClickMock = jest.fn();
+    const onClickMock = vi.fn();
     const message = createDefaultMessage();
     const props = {...defaultProps, asset: image, message, onClick: onClickMock};
 

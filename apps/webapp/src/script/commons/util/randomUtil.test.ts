@@ -18,8 +18,7 @@
  */
 
 import * as RandomUtil from './randomUtil';
-
-jest.useRealTimers();
+import {describe, expect, it} from 'vitest';
 
 /**
  * @testEnvironment node

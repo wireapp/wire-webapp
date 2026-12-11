@@ -17,6 +17,7 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 import {amplify} from 'amplify';
 
 import type {GenericMessage} from '@wireapp/protocol-messaging';

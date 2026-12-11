@@ -21,8 +21,10 @@ import {isError, isFunction, isNumber, isString, isUndefined} from '@sindresorhu
 import PartySocketWebSocket, {type CloseEvent, type ErrorEvent, type Options} from 'partysocket/ws';
 import {Maybe} from 'true-myth';
 
-import {StringUtil, TimeUtil} from '../../commons/util';
-import {getLogger, type Logger} from '../../logger/getLogger';
+import {getSafeErrorDetails, sanitizeLogMessage} from '../../commons/util/stringUtil';
+import {TimeInMillis} from '../../commons/util/timeUtil';
+import {getLogger} from '../../logger/getLogger';
+import type {Logger} from '../../logger/logger';
 import type {WebSocketConstructor, WebSocketPlatform} from '../platform';
 import {BackFromSleepDetails, onBackFromSleep} from '../utils/backFromSleepHandler/backFromSleepHandler';
 
@@ -73,8 +75,8 @@ export type WebSocketErrorHandler = (error: ErrorEvent, reconnectContext: WebSoc
 
 type IntervalIdentifier = ReturnType<typeof globalThis.setInterval>;
 
-const longRunningRetryThresholdInMilliseconds = TimeUtil.TimeInMillis.MINUTE;
-const connectingTimeoutInMilliseconds = TimeUtil.TimeInMillis.SECOND * connectingTimeoutInSeconds;
+const longRunningRetryThresholdInMilliseconds = TimeInMillis.MINUTE;
+const connectingTimeoutInMilliseconds = TimeInMillis.SECOND * connectingTimeoutInSeconds;
 
 type BackFromSleepHandler = typeof onBackFromSleep;
 
@@ -182,11 +184,11 @@ export function createPartysocketCompatibleWebSocketConstructor(
 
 export class ReconnectingWebsocket {
   private static readonly RECONNECTING_OPTIONS: Options = {
-    connectionTimeout: TimeUtil.TimeInMillis.SECOND * connectionTimeoutInSeconds,
+    connectionTimeout: TimeInMillis.SECOND * connectionTimeoutInSeconds,
     debug: false,
-    maxReconnectionDelay: TimeUtil.TimeInMillis.SECOND * maximumReconnectionDelayInSeconds,
+    maxReconnectionDelay: TimeInMillis.SECOND * maximumReconnectionDelayInSeconds,
     maxRetries: Infinity,
-    minReconnectionDelay: TimeUtil.TimeInMillis.SECOND * minimumReconnectionDelayInSeconds,
+    minReconnectionDelay: TimeInMillis.SECOND * minimumReconnectionDelayInSeconds,
     reconnectionDelayGrowFactor: 1.3,
   };
 
@@ -195,7 +197,7 @@ export class ReconnectingWebsocket {
   private isConnectionRequested = false;
   private pingerId?: IntervalIdentifier;
   private connectingTimeoutId?: TimeoutIdentifier;
-  private PING_INTERVAL = TimeUtil.TimeInMillis.SECOND * pingIntervalInSeconds;
+  private PING_INTERVAL = TimeInMillis.SECOND * pingIntervalInSeconds;
   private hasUnansweredPing: boolean;
   private onOpen?: (event: Event, reconnectContext: WebSocketReconnectContext) => void;
   private onMessage?: (data: string) => void;
@@ -304,7 +306,7 @@ export class ReconnectingWebsocket {
     } else if (isString(errorEvent.message)) {
       errorCandidate = errorEvent.message;
     }
-    const {errorMessage, errorName} = StringUtil.getSafeErrorDetails(errorCandidate);
+    const {errorMessage, errorName} = getSafeErrorDetails(errorCandidate);
     this.logger.warn('WebSocket reported an error', {
       subsystem: 'websocket-lifecycle',
       event: 'socket-error',
@@ -425,7 +427,7 @@ export class ReconnectingWebsocket {
       websocketUrl = await this.onReconnect(reconnectContext, isCurrentAttempt);
     } catch (error: unknown) {
       const durationInMilliseconds = this.options.wallClock.currentTimestampInMilliseconds - nowInMilliseconds;
-      const {errorMessage, errorName} = StringUtil.getSafeErrorDetails(error);
+      const {errorMessage, errorName} = getSafeErrorDetails(error);
       this.logger.warn('WebSocket URL resolution failed', {
         subsystem: 'websocket-lifecycle',
         event: 'url-resolution-failure',
@@ -456,7 +458,7 @@ export class ReconnectingWebsocket {
   };
 
   private readonly internalOnClose = (event: CloseEvent): void => {
-    const reason = Maybe.of(event?.reason).map(StringUtil.sanitizeLogMessage).unwrapOr(undefined);
+    const reason = Maybe.of(event?.reason).map(sanitizeLogMessage).unwrapOr(undefined);
     this.logger.info('WebSocket closed', {
       subsystem: 'websocket-lifecycle',
       event: 'socket-close',
@@ -727,7 +729,7 @@ export class ReconnectingWebsocket {
    *
    * Does not close or reconnect the socket; callers can decide how to react to failures.
    */
-  public checkHealth(timeoutMs = TimeUtil.TimeInMillis.SECOND * healthCheckTimeoutInSeconds): Promise<boolean> {
+  public checkHealth(timeoutMs = TimeInMillis.SECOND * healthCheckTimeoutInSeconds): Promise<boolean> {
     const state = this.getState();
     if (isUndefined(this.socket)) {
       this.logger.debug('WebSocket health check found no wrapper', {
@@ -763,7 +765,7 @@ export class ReconnectingWebsocket {
     const timeSinceLastMessage = now - this.lastMessageTimestamp;
 
     // If we're actively processing messages during the last 5 seconds, consider the connection healthy
-    if (timeSinceLastMessage < TimeUtil.TimeInMillis.SECOND * recentMessageThresholdInSeconds) {
+    if (timeSinceLastMessage < TimeInMillis.SECOND * recentMessageThresholdInSeconds) {
       this.logger.debug('WebSocket health check found recent application frames', {
         subsystem: 'websocket-lifecycle',
         event: 'health-check-active-messages',
@@ -813,7 +815,7 @@ export class ReconnectingWebsocket {
     const websocket = this;
     function closeSocket(): void {
       if (!isUndefined(websocket.socket)) {
-        const lifecycleReason = StringUtil.sanitizeLogMessage(reason);
+        const lifecycleReason = sanitizeLogMessage(reason);
         websocket.logger.info('WebSocket disconnect requested', {
           subsystem: 'websocket-lifecycle',
           event: 'disconnect-requested',

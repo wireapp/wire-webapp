@@ -17,6 +17,9 @@
  *
  */
 
+import '@testing-library/jest-dom/vitest';
+import {describe, expect, it, type Mock, vi} from 'vitest';
+
 import {render} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -31,43 +34,43 @@ const conversationQualifiedId = 'conversation-id@example.com';
 type CreateDependenciesResult = {
   conversationQualifiedId: string;
   fireAndForgetInvoker: FireAndForgetInvoker;
-  isAcceptedFile: jest.Mock<boolean, [], any>;
+  isAcceptedFile: Mock;
   isInRecycleBin: boolean;
   isUploadFilesEnabled: boolean;
   maxFileSize: number;
-  onRefresh: jest.Mock<any, any, any>;
-  onReject: jest.Mock<any, any, any>;
+  onRefresh: Mock;
+  onReject: Mock;
   sharedDriveUploadController: SharedDriveUploadController;
   uploadPath: string;
 };
 function createDependencies(): CreateDependenciesResult {
   const fireAndForgetInvoker: FireAndForgetInvoker = {
-    fireAndForget: jest.fn(),
-    waitUntilAllSettled: jest.fn().mockResolvedValue(undefined),
+    fireAndForget: vi.fn(),
+    waitUntilAllSettled: vi.fn().mockResolvedValue(undefined),
   };
   const sharedDriveUploadController = {
-    upload: jest.fn().mockResolvedValue(undefined),
+    upload: vi.fn().mockResolvedValue(undefined),
   } as unknown as SharedDriveUploadController;
-  const onRefresh = jest.fn();
+  const onRefresh = vi.fn();
 
   return {
     conversationQualifiedId,
     fireAndForgetInvoker,
-    isAcceptedFile: jest.fn(() => {
+    isAcceptedFile: vi.fn(() => {
       return true;
     }),
     isInRecycleBin: false,
     isUploadFilesEnabled: true,
     maxFileSize: 100,
     onRefresh,
-    onReject: jest.fn(),
+    onReject: vi.fn(),
     sharedDriveUploadController,
     uploadPath,
   };
 }
 
 function getUploadAction(fireAndForgetInvoker: FireAndForgetInvoker): () => Promise<unknown> {
-  return jest.mocked(fireAndForgetInvoker.fireAndForget).mock.calls[0][0];
+  return (fireAndForgetInvoker.fireAndForget as Mock).mock.calls[0][0];
 }
 
 describe('SharedDriveUploadInput', () => {

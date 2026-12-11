@@ -17,6 +17,8 @@
  *
  */
 
+import {createClock} from '@enormora/clock/clock';
+import type {Clock} from '@enormora/clock/clock';
 import {isEmptyObject, isFunction, isObject, isUndefined} from '@sindresorhus/is';
 
 import {DomainMlsError, DomainMlsErrorType, MlsErrorMapper} from './mlsErrorMapper';
@@ -24,7 +26,7 @@ import {DomainMlsError, DomainMlsErrorType, MlsErrorMapper} from './mlsErrorMapp
 import {SUBCONVERSATION_ID} from '../../../../apiClient/conversation/subconversation';
 import {QualifiedId} from '../../../../apiClient/user/qualifiedId';
 import {getLogger} from '../../../../logger/getLogger';
-import {BaseCreateConversationResponse} from '../../../conversation';
+import type {BaseCreateConversationResponse} from '../../../conversation/conversationService/conversationService.types';
 
 /** Context captured when epoch-mismatch recovery is triggered, for structured debugging. */
 export type MlsEpochRecoveryTrigger = {
@@ -106,6 +108,7 @@ export type RecoveryPolicy = {
 };
 
 type PerOperationPolicies = Partial<Record<OperationName, RecoveryPolicy>>;
+type RecoveryClock = Pick<Clock, 'setTimeout'>;
 /**
  * Global policy table from DomainMlsErrorType to RecoveryPolicy.
  *
@@ -153,6 +156,7 @@ export interface MlsRecoveryOrchestrator {
  * Provided by the MLS layer/service.
  */
 export type OrchestratorDeps = {
+  readonly clock?: RecoveryClock;
   joinViaExternalCommit: (conversationId: QualifiedId) => Promise<void>;
   resetAndReestablish: (conversationId: QualifiedId) => Promise<void>;
   recoverFromEpochMismatch: (
@@ -194,13 +198,17 @@ function isRecoveryPolicy(entry: RecoveryPolicy | PerOperationPolicies): entry i
  * Default implementation with in-process deduplication keyed by action and context.
  */
 export class MlsRecoveryOrchestratorImpl implements MlsRecoveryOrchestrator {
+  private readonly clock: RecoveryClock;
+
   constructor(
     private readonly mapper: MlsErrorMapper,
     private readonly policies: PolicyTable,
     private readonly deps: OrchestratorDeps,
     private readonly inProgressRecoveries: Set<string> = new Set(),
     private readonly logger = getLogger('@wireapp/core/MlsRecoveryOrchestrator'),
-  ) {}
+  ) {
+    this.clock = deps.clock ?? createClock();
+  }
 
   /**
    * Execute the callback, then apply any configured delayed retries before recovery.
@@ -393,9 +401,9 @@ export class MlsRecoveryOrchestratorImpl implements MlsRecoveryOrchestrator {
     }
   }
 
-  private sleep(ms: number): Promise<void> {
+  private sleep(delayInMilliseconds: number): Promise<void> {
     return new Promise(resolve => {
-      return setTimeout(resolve, ms);
+      this.clock.setTimeout(resolve, delayInMilliseconds);
     });
   }
 }

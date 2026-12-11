@@ -23,9 +23,9 @@ import {type FunctionComponent} from 'react';
 import {CSSObject, keyframes} from '@emotion/react';
 import {isNullOrUndefined} from '@sindresorhus/is';
 
-import {COLOR} from '../../identity';
+import {COLOR} from '../../identity/colors/colors';
 import {DURATION, EASE} from '../../identity/motions/motions';
-import {Theme} from '../../identity/theme';
+import type {Theme} from '../../identity/theme/theme';
 import {filterProps} from '../../utils/util';
 
 export interface PillProps<T = HTMLSpanElement> extends React.HTMLProps<T> {
