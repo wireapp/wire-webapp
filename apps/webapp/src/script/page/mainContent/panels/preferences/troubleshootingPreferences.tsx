@@ -122,7 +122,7 @@ export const TroubleshootingPreferences = ({repository}: {repository: Troublesho
   });
   const reachabilityStatus = hasPublicAddress ? 'reachable' : relayStatus;
   const isExternalReachabilityUnsupported =
-    Runtime.isChrome() || Runtime.isEdge() || Runtime.isOpera() || Runtime.isElectron();
+    !hasPublicAddress && (Runtime.isChrome() || Runtime.isEdge() || Runtime.isOpera() || Runtime.isElectron());
   let externalReachabilityLabel:
     | 'troubleshooter.reachabilityPreview.reachable'
     | 'troubleshooter.reachabilityPreview.notReachable'

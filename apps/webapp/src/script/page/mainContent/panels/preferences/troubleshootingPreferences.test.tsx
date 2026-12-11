@@ -102,6 +102,54 @@ describe('TroubleshootingPreferences', () => {
     },
   );
 
+  it.each(['isChrome', 'isEdge', 'isOpera', 'isElectron'] as const)(
+    'prioritizes a public endpoint over the unsupported hint for %s',
+    browserCheck => {
+      vi.spyOn(Runtime, browserCheck).mockReturnValue(true);
+      const {repository} = setup();
+      act(() => {
+        repository.store.setState({
+          scan: Maybe.just({
+            completedAt: 0,
+            durationMilliseconds: 180,
+            data: {
+              checks: [],
+              report: {
+                schemaVersion: 1,
+                runs: [
+                  {
+                    serverUrl: 'stun:server.example.invalid:3478',
+                    requestedTransport: 'udp',
+                    status: 'complete',
+                    gatheringDurationMs: 180,
+                    errors: [],
+                    localCandidates: [
+                      {
+                        id: 'public',
+                        type: 'srflx',
+                        ip: '203.0.113.42',
+                        port: 50000,
+                        protocol: 'udp',
+                        serverUrl: 'stun:server.example.invalid:3478',
+                      },
+                    ],
+                  },
+                ],
+              },
+            },
+          }),
+        });
+      });
+      for (const label of ['troubleshooter.group.reachability.title', 'troubleshooter.reachabilityPreview.incoming']) {
+        expect(screen.getByText(label).closest('summary')).toHaveTextContent(
+          'troubleshooter.reachabilityPreview.reachable',
+        );
+      }
+      expect(screen.queryByText('troubleshooter.reachabilityPreview.notSupported')).not.toBeInTheDocument();
+      expect(screen.queryByText('troubleshooter.reachabilityPreview.unsupportedExplanation')).not.toBeInTheDocument();
+    },
+  );
+
   it('keeps the failed AVS step visible and enables retry', async () => {
     const pending = Promise.withResolvers<ConnectionTestResult>();
     const candidates = {localCandidateFound: true, relayCandidateFound: false};
