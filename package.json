@@ -139,7 +139,7 @@
     "@emotion/eslint-plugin": "11.12.0",
     "@enormora/objectory": "0.0.25",
     "@faker-js/faker": "10.6.0",
-    "@formatjs/cli": "6.23.2",
+    "@formatjs/cli": "6.23.3",
     "@ls-lint/ls-lint": "2.3.2",
     "@playwright/test": "1.65.2",
     "@roamhq/wrtc": "0.10.0",
