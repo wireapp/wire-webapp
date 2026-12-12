@@ -60,6 +60,142 @@ const DEFAULT_OFFSET = 0;
 const USER_META_TAGS_NAMESPACE = 'usermeta-tags';
 const USER_META_OWNER_UUID_NAMESPACE = 'usermeta-owner-uuid';
 const MIME_NAMESPACE = 'mime';
+const ZIP_SIGNATURE_LENGTH = 4;
+const ZIP_SIGNATURE_PK = 0x50;
+const ZIP_SIGNATURE_K = 0x4b;
+const ZIP_SIGNATURE_LOCAL_FILE = 0x03;
+const ZIP_SIGNATURE_EMPTY_ARCHIVE = 0x05;
+const ZIP_SIGNATURE_HEADER_END = 0x04;
+const ZIP_SIGNATURE_EMPTY_END = 0x06;
+const ZIP_LOCAL_FILE_HEADER_SIGNATURE = [
+  ZIP_SIGNATURE_PK,
+  ZIP_SIGNATURE_K,
+  ZIP_SIGNATURE_LOCAL_FILE,
+  ZIP_SIGNATURE_HEADER_END,
+] as const;
+const ZIP_EMPTY_ARCHIVE_SIGNATURE = [
+  ZIP_SIGNATURE_PK,
+  ZIP_SIGNATURE_K,
+  ZIP_SIGNATURE_EMPTY_ARCHIVE,
+  ZIP_SIGNATURE_EMPTY_END,
+] as const;
+const ZIP_SIGNATURES = [ZIP_LOCAL_FILE_HEADER_SIGNATURE, ZIP_EMPTY_ARCHIVE_SIGNATURE] as const;
+
+const isZipPrefix = (bytes: Uint8Array): boolean => {
+  return ZIP_SIGNATURES.some(signature => {
+    return signature.every((byte, index) => {
+      return bytes[index] === byte;
+    });
+  });
+};
+
+/** Validates ordinary ZIP local-file and empty-archive signatures without draining the body. */
+const validateZipStream = (source: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> => {
+  const reader = source.getReader();
+  const prefixChunks: Uint8Array[] = [];
+  let prefixLength = 0;
+  let validated = false;
+  let finished = false;
+  let cancelled = false;
+  let sourceCancelStarted = false;
+
+  const cancelSource = async (reason?: unknown): Promise<void> => {
+    if (sourceCancelStarted) {
+      return;
+    }
+    sourceCancelStarted = true;
+    await reader.cancel(reason);
+  };
+
+  const releaseLock = (): void => {
+    if (!finished) {
+      finished = true;
+      reader.releaseLock();
+    }
+  };
+
+  return new ReadableStream<Uint8Array>(
+    {
+      async pull(controller) {
+        try {
+          while (!validated) {
+            const {done, value} = await reader.read();
+            if (cancelled) {
+              return;
+            }
+            if (done) {
+              throw new Error('Cells returned an invalid ZIP archive signature');
+            }
+            if (value.byteLength === 0) {
+              continue;
+            }
+
+            const needed = ZIP_SIGNATURE_LENGTH - prefixLength;
+            prefixChunks.push(value);
+            prefixLength += Math.min(value.byteLength, needed);
+            if (prefixLength < ZIP_SIGNATURE_LENGTH) {
+              continue;
+            }
+
+            const prefix = new Uint8Array(ZIP_SIGNATURE_LENGTH);
+            let offset = 0;
+            for (const chunk of prefixChunks) {
+              const length = Math.min(chunk.byteLength, ZIP_SIGNATURE_LENGTH - offset);
+              prefix.set(chunk.subarray(0, length), offset);
+              offset += length;
+              if (offset === ZIP_SIGNATURE_LENGTH) {
+                break;
+              }
+            }
+            if (!isZipPrefix(prefix)) {
+              await cancelSource().catch(() => {
+                return undefined;
+              });
+              throw new Error('Cells returned an invalid ZIP archive signature');
+            }
+
+            validated = true;
+            prefixChunks.forEach(chunk => {
+              controller.enqueue(chunk);
+            });
+            prefixChunks.length = 0;
+            return;
+          }
+
+          const {done, value} = await reader.read();
+          if (cancelled) {
+            return;
+          }
+          if (done) {
+            controller.close();
+            releaseLock();
+            return;
+          }
+          controller.enqueue(value);
+        } catch (error) {
+          if (!cancelled) {
+            if (!finished && !sourceCancelStarted) {
+              await cancelSource().catch(() => {
+                return undefined;
+              });
+            }
+            releaseLock();
+            controller.error(error);
+          }
+        }
+      },
+      async cancel(reason) {
+        cancelled = true;
+        try {
+          await cancelSource(reason);
+        } finally {
+          releaseLock();
+        }
+      },
+    },
+    {highWaterMark: 0},
+  );
+};
 
 const uploadNetworkRetryConfig = {
   // Uploads have their own retry action, so keep automatic retries bounded while allowing transient recovery.
@@ -958,7 +1094,7 @@ export class CellsAPI {
       );
     }
 
-    return body;
+    return validateZipStream(body);
   }
 
   async getAllTags(): Promise<RestNamespaceValuesResponse> {
