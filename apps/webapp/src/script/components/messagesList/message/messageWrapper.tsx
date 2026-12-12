@@ -43,7 +43,10 @@ import {VerificationMessage} from './verificationMessage';
 
 import {CONVERSATION_CELLS_STATE} from '../../../apiClient/conversation/conversation';
 import type {ReactionType} from '../../../core/conversation/reactionType';
-import {markAsUnreadFeatureToggleName} from '../../../featureToggles/startupFeatureToggleNames';
+import {
+  markAsUnreadFeatureToggleName,
+  pendingOfflineMessagesFeatureToggleName,
+} from '../../../featureToggles/startupFeatureToggleNames';
 import {QuoteEntity} from '../../../message/quoteEntity';
 import {useApplicationContext} from '../../../page/rootProvider';
 import {AssetRepository} from '../../../repositories/assets/assetRepository';
@@ -55,6 +58,7 @@ import {Text} from '../../../repositories/entity/message/text';
 import {TeamState} from '../../../repositories/team/teamState';
 import {ContextMenuEntry} from '../../../ui/contextMenu';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
+import {useNoInternetState} from '../../../viewModel/warningsContainer/noInternetState';
 import {WebAppEvents} from '../../../webAppEvents';
 
 const isOutgoingQuote = (QuoteEntity: QuoteEntity): QuoteEntity is OutgoingQuote => {
@@ -89,6 +93,10 @@ export const MessageWrapper: FunctionComponent<MessageParams> = ({
   isMsgElementsFocusable,
 }: MessageParams) => {
   const {fireAndForgetInvoker, isFeatureToggleEnabled, translate} = useApplicationContext();
+  const hasNoInternet = useNoInternetState(state => {
+    return state.hasNoInternet;
+  });
+  const isOffline = isFeatureToggleEnabled(pendingOfflineMessagesFeatureToggleName) && hasNoInternet;
   type FindMessageResult = Promise<ContentMessage & {primary_key: string}>;
   const findMessage = async (conversation: Conversation, messageId: string): FindMessageResult => {
     const eventFromId = await messageRepository.getMessageInConversationById(conversation, messageId);
@@ -153,6 +161,12 @@ export const MessageWrapper: FunctionComponent<MessageParams> = ({
 
     const hasDetails = !conversation.is1to1() && !message.isEphemeral() && !conversation.isSelfUserRemoved();
 
+    const isChangeRefused = message.isChangeRefused(isOffline);
+    /** `feature` is the label without the ellipsis of an entry that asks before it acts */
+    const refusedChangeEntry = (feature: string): Partial<ContextMenuEntry> => {
+      return isChangeRefused ? {isDisabled: true, title: translate('featureNotAvailableOffline', {feature})} : {};
+    };
+
     if (message.isDownloadable() && !isFileShareRestricted) {
       entries.push({
         click: () => {
@@ -168,6 +182,7 @@ export const MessageWrapper: FunctionComponent<MessageParams> = ({
           return amplify.publish(WebAppEvents.CONVERSATION.MESSAGE.EDIT, message);
         },
         label: translate('conversationContextMenuEdit'),
+        ...refusedChangeEntry(translate('conversationContextMenuEdit')),
       });
     }
 
@@ -206,6 +221,9 @@ export const MessageWrapper: FunctionComponent<MessageParams> = ({
           return messageActions.deleteMessage(conversation, message);
         },
         label: translate(isPendingDelete ? 'outboxDeletePending' : 'conversationContextMenuDelete'),
+        ...refusedChangeEntry(
+          translate(isPendingDelete ? 'outboxDeletePendingAction' : 'conversationContextMenuDeleteForMe'),
+        ),
       });
     }
 
@@ -215,6 +233,7 @@ export const MessageWrapper: FunctionComponent<MessageParams> = ({
           return messageActions.deleteMessageEveryone(conversation, message);
         },
         label: translate('conversationContextMenuDeleteEveryone'),
+        ...refusedChangeEntry(translate('conversationContextMenuDeleteForEveryone')),
       });
     }
 
@@ -222,7 +241,7 @@ export const MessageWrapper: FunctionComponent<MessageParams> = ({
   });
 
   const handleReactionClick = (reaction: ReactionType): void => {
-    if (!message.isContent()) {
+    if (!message.isContent() || message.isChangeRefused(isOffline)) {
       return;
     }
     fireAndForgetInvoker.fireAndForget(async (): Promise<void> => {

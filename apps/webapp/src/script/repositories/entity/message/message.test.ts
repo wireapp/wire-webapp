@@ -62,6 +62,24 @@ describe('Message', () => {
     });
   });
 
+  describe('isChangeRefused', () => {
+    it.each([
+      [StatusType.SENT, true, true],
+      [StatusType.DELIVERED, true, true],
+      [StatusType.FAILED, true, false],
+      [StatusType.FEDERATION_ERROR, true, false],
+      [StatusType.SENDING, true, false],
+      [StatusType.FAILED, false, false],
+      [StatusType.SENT, false, false],
+      [StatusType.SENDING, false, false],
+    ])('for a %s message with offline %s: %s', (status, isOffline, expected) => {
+      const message = new ContentMessage(undefined, translateForTest);
+      message.status(status);
+
+      expect(message.isChangeRefused(isOffline)).toBe(expected);
+    });
+  });
+
   describe('translation injection', () => {
     it('uses the injected translate function for ephemeral captions', () => {
       const translate = vi.fn((translationKey: string) => {
