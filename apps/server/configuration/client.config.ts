@@ -20,6 +20,10 @@
 import type {ConfigGeneratorParams} from './config.types';
 import type {Env} from './env';
 
+function parseStartupFeatureToggleOverride(value: string | undefined): 'enabled' | 'disabled' | undefined {
+  return value === 'enabled' || value === 'disabled' ? value : undefined;
+}
+
 // The configuration contract is intentionally inferred and exposed through ReturnType<typeof generateConfig>.
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 export function generateConfig(params: ConfigGeneratorParams, env: Env) {
@@ -76,6 +80,9 @@ export function generateConfig(params: ConfigGeneratorParams, env: Env) {
       ENABLE_ADVANCED_FILTERS: env.FEATURE_ENABLE_ADVANCED_FILTERS == 'true',
       ENABLE_DEBUG: env.FEATURE_ENABLE_DEBUG == 'true',
       ENABLE_PING_CONFIRMATION: env.FEATURE_ENABLE_PING_CONFIRMATION == 'true',
+      PENDING_OFFLINE_MESSAGES_TOGGLE_OVERRIDE: parseStartupFeatureToggleOverride(
+        env.FEATURE_PENDING_OFFLINE_MESSAGES_TOGGLE_OVERRIDE,
+      ),
       ENABLE_DOMAIN_DISCOVERY: env.FEATURE_ENABLE_DOMAIN_DISCOVERY != 'false',
       ENABLE_ENFORCE_DESKTOP_APPLICATION_ONLY: env.FEATURE_ENABLE_ENFORCE_DESKTOP_APPLICATION_ONLY == 'true',
       ENABLE_EXTRA_CLIENT_ENTROPY: env.FEATURE_ENABLE_EXTRA_CLIENT_ENTROPY == 'true',
