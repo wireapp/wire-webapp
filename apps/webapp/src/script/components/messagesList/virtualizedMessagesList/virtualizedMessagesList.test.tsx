@@ -20,7 +20,7 @@
 import './virtualizedMessagesList.mock';
 
 import {afterEach, describe, expect, it, type MockInstance, vi} from 'vitest';
-import type {ComponentProps} from 'react';
+import type {ComponentProps, ReactElement} from 'react';
 
 import {act, fireEvent, render} from '@testing-library/react';
 import {useVirtualizer, type Virtualizer} from '@tanstack/react-virtual';
@@ -28,7 +28,7 @@ import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList
 import ko from 'knockout';
 import {noop} from 'noop-esm';
 
-import {withTheme} from '../../../auth/util/test/testUtil';
+import {withTheme, withThemeAndRootContext} from '../../../auth/util/test/testUtil';
 
 import {AssetRepository} from '../../../repositories/assets/assetRepository';
 import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
@@ -42,6 +42,7 @@ import {
   requireValueForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
 import {translateForTest} from '../../../util/test/translateForTest';
+import {OfflineNotice} from '../offlineNotice';
 
 import {VirtualizedMessagesList} from './virtualizedMessagesList';
 
@@ -80,6 +81,8 @@ function createMessageListProperties(): ComponentProps<typeof VirtualizedMessage
     showParticipants: noop,
     showUserDetails: noop,
     updateConversationLastRead: noop,
+    offlineNotice: null,
+    splitBySendingState: false,
   };
 }
 
@@ -115,6 +118,30 @@ describe('VirtualizedMessagesList', () => {
       vi.useRealTimers();
     }
   });
+  describe('offline notice', () => {
+    function renderLoadedList(offlineNotice: ReactElement | null): ReturnType<typeof render> {
+      const properties = createMessageListProperties();
+      properties.isConversationLoaded = true;
+      properties.offlineNotice = offlineNotice;
+      const rootProviderWrapper = createRootProviderWrapperForTest(
+        createRootContextValueForTest({translate: translateForTest}),
+      );
+      return render(withThemeAndRootContext(<VirtualizedMessagesList {...properties} />, rootProviderWrapper));
+    }
+
+    it('shows the notice at the end of the list when nothing is pending', () => {
+      const {getByRole} = renderLoadedList(<OfflineNotice label="outboxOfflineNotice" />);
+
+      expect(getByRole('status')).toHaveTextContent('outboxOfflineNotice');
+    });
+
+    it('shows no notice without one', () => {
+      const {queryByRole} = renderLoadedList(null);
+
+      expect(queryByRole('status')).not.toBeInTheDocument();
+    });
+  });
+
   it.each([
     {
       description: 'preserves the opening unread separator when the live read timestamp advances',

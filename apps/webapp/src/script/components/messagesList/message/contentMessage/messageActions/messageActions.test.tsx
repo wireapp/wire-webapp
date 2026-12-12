@@ -46,6 +46,7 @@ function createMessageActionsTestProps(): MessageActionsMenuProps {
     handleReactionClick: vi.fn(),
     reactionsTotalCount: 0,
     isRemovedFromConversation: false,
+    isPendingInOutbox: false,
   };
 }
 
