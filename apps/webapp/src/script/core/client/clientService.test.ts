@@ -22,6 +22,7 @@ import {afterEach, describe, expect, it, type Mock, vi} from 'vitest';
 import {AxiosError, AxiosResponse} from 'axios';
 import {deleteDB, openDB} from 'idb';
 import {Maybe, result} from 'true-myth';
+import {ZodError} from 'zod';
 
 import type {APIClient} from '../../apiClient/apiClient';
 import {ClientType} from '../../apiClient/client/clientType';
@@ -35,6 +36,7 @@ import {RecordNotFoundError} from '../storage/engine/error/recordNotFoundError';
 import {MemoryEngine} from '../storage/engine/memoryEngine';
 
 import {ClientDatabaseRepository} from './clientDatabaseRepository';
+import {ClientRemovedError} from './clientRemovedError';
 import {ClientService} from './clientService';
 
 function createAxiosError(status?: number): AxiosError {
@@ -45,7 +47,7 @@ function createAxiosError(status?: number): AxiosError {
 
 type Setup = {
   clientService: ClientService;
-  getClient: Mock<APIClient['api']['client']['getClient']>;
+  getClients: Mock<APIClient['api']['client']['getClients']>;
   localClient: RegisteredClient;
   proteusService: {wipe: Mock<ProteusService['wipe']>};
   storeEngine: MemoryEngine;
@@ -72,9 +74,9 @@ async function setup(options: SetupOptions = {}): Promise<Setup> {
     await new ClientDatabaseRepository(storeEngine).createLocalClient(localClient);
   }
 
-  const getClient = vi.fn<APIClient['api']['client']['getClient']>();
+  const getClients = vi.fn<APIClient['api']['client']['getClients']>();
   const proteusService = {wipe: vi.fn<ProteusService['wipe']>().mockResolvedValue(undefined)};
-  const apiClient = {api: {client: {getClient}}} as unknown as APIClient;
+  const apiClient = {api: {client: {getClients}}} as unknown as APIClient;
   const clientService = new ClientService(
     apiClient,
     proteusService as unknown as ProteusService,
@@ -82,7 +84,7 @@ async function setup(options: SetupOptions = {}): Promise<Setup> {
     createDeterministicClock({initialUnixEpochMicroseconds: 0n}),
   );
 
-  return {clientService, getClient, localClient, proteusService, storeEngine};
+  return {clientService, getClients, localClient, proteusService, storeEngine};
 }
 
 describe('ClientService.loadClient', () => {
@@ -96,15 +98,15 @@ describe('ClientService.loadClient', () => {
   });
 
   it('returns Nothing without asking the backend when there is no local client', async () => {
-    const {clientService, getClient} = await setup({storeLocalClient: false});
+    const {clientService, getClients} = await setup({storeLocalClient: false});
 
     await expect(clientService.loadClient()).resolves.toEqual(result.ok(Maybe.nothing()));
-    expect(getClient).not.toHaveBeenCalled();
+    expect(getClients).not.toHaveBeenCalled();
   });
 
   it('returns the local client updated with the backend data', async () => {
-    const {clientService, getClient, localClient} = await setup();
-    getClient.mockResolvedValue({...localClient, label: 'updated'});
+    const {clientService, getClients, localClient} = await setup();
+    getClients.mockResolvedValue([{id: 'other-client'} as RegisteredClient, {...localClient, label: 'updated'}]);
 
     await expect(clientService.loadClient()).resolves.toEqual(
       result.ok(Maybe.just(expect.objectContaining({id: localClient.id, label: 'updated'}))),
@@ -112,12 +114,12 @@ describe('ClientService.loadClient', () => {
   });
 
   it('returns Err when the local client cannot be read', async () => {
-    const {clientService, getClient, proteusService, storeEngine} = await setup();
+    const {clientService, getClients, proteusService, storeEngine} = await setup();
     const databaseError = new Error('Internal error opening backing store for indexedDB.open.');
     vi.spyOn(storeEngine, 'read').mockRejectedValue(databaseError);
 
     await expect(clientService.loadClient()).resolves.toEqual(result.err(databaseError));
-    expect(getClient).not.toHaveBeenCalled();
+    expect(getClients).not.toHaveBeenCalled();
     expect(proteusService.wipe).not.toHaveBeenCalled();
     await expect(indexedDB.databases()).resolves.toEqual(
       expect.arrayContaining([expect.objectContaining({name: getCoreCryptoDbName(storeEngine)})]),
@@ -125,7 +127,7 @@ describe('ClientService.loadClient', () => {
   });
 
   it('captures a synchronous storage failure in the Task', async () => {
-    const {clientService, getClient, proteusService, storeEngine} = await setup();
+    const {clientService, getClients, proteusService, storeEngine} = await setup();
     const databaseError = new Error('IndexedDB is unavailable');
     vi.spyOn(storeEngine, 'read').mockImplementation(() => {
       throw databaseError;
@@ -137,14 +139,14 @@ describe('ClientService.loadClient', () => {
     if (loadResult.isErr) {
       expect(loadResult.error).toBe(databaseError);
     }
-    expect(getClient).not.toHaveBeenCalled();
+    expect(getClients).not.toHaveBeenCalled();
     expect(proteusService.wipe).not.toHaveBeenCalled();
   });
 
   it('normalizes an unknown request rejection without losing its cause', async () => {
-    const {clientService, getClient, proteusService} = await setup();
+    const {clientService, getClients, proteusService} = await setup();
     const requestFailure = {message: 'Connection interrupted'};
-    getClient.mockRejectedValue(requestFailure);
+    getClients.mockRejectedValue(requestFailure);
 
     const loadResult = await clientService.loadClient();
 
@@ -161,8 +163,8 @@ describe('ClientService.loadClient', () => {
     new RecordNotFoundError('Local client disappeared during update'),
     new BackendError('Storage failure with an HTTP-like code', BackendErrorLabel.NOT_FOUND, 404),
   ])('propagates an update failure without treating it as backend removal: %s', async updateError => {
-    const {clientService, getClient, localClient, proteusService, storeEngine} = await setup();
-    getClient.mockResolvedValue(localClient);
+    const {clientService, getClients, localClient, proteusService, storeEngine} = await setup();
+    getClients.mockResolvedValue([localClient]);
     vi.spyOn(storeEngine, 'update').mockRejectedValue(updateError);
 
     await expect(clientService.loadClient()).resolves.toEqual(result.err(updateError));
@@ -173,12 +175,14 @@ describe('ClientService.loadClient', () => {
   });
 
   it.each([
+    ['a 404 backend error', new BackendError('Not found', BackendErrorLabel.NOT_FOUND, 404)],
+    ['a 404 HTTP error without body', createAxiosError(404)],
     ['a backend error', new BackendError('Server error', BackendErrorLabel.SERVER_ERROR, 500)],
     ['a network error', createAxiosError()],
     ['an HTTP error without body', createAxiosError(503)],
-  ])('returns Err and keeps local data when the backend request fails with %s', async (_, backendError) => {
-    const {clientService, getClient, proteusService, storeEngine} = await setup();
-    getClient.mockRejectedValue(backendError);
+  ])('returns Err and keeps local data when the client list request fails with %s', async (_, backendError) => {
+    const {clientService, getClients, proteusService, storeEngine} = await setup();
+    getClients.mockRejectedValue(backendError);
     const clearTables = vi.spyOn(storeEngine, 'clearTables');
 
     await expect(clientService.loadClient()).resolves.toEqual(result.err(backendError));
@@ -189,15 +193,27 @@ describe('ClientService.loadClient', () => {
     );
   });
 
-  it.each([
-    ['a backend error', new BackendError('Client not found', BackendErrorLabel.NOT_FOUND, 404)],
-    ['an HTTP error without body', createAxiosError(404)],
-  ])('returns Nothing and wipes the identity when the backend answers 404 with %s', async (_, notFoundError) => {
-    const {clientService, getClient, proteusService, storeEngine} = await setup();
-    getClient.mockRejectedValue(notFoundError);
+  it('returns Err and keeps local data when the client list response is malformed', async () => {
+    const {clientService, getClients, proteusService, storeEngine} = await setup();
+    getClients.mockRejectedValue(new ZodError([]));
     const clearTables = vi.spyOn(storeEngine, 'clearTables');
 
-    await expect(clientService.loadClient()).resolves.toEqual(result.ok(Maybe.nothing()));
+    const loadResult = await clientService.loadClient();
+
+    expect(loadResult.isErr).toBe(true);
+    expect(proteusService.wipe).not.toHaveBeenCalled();
+    expect(clearTables).not.toHaveBeenCalled();
+    await expect(indexedDB.databases()).resolves.toEqual(
+      expect.arrayContaining([expect.objectContaining({name: getCoreCryptoDbName(storeEngine)})]),
+    );
+  });
+
+  it('returns ClientRemovedError and wipes the identity when the client list does not contain the local client', async () => {
+    const {clientService, getClients, localClient, proteusService, storeEngine} = await setup();
+    getClients.mockResolvedValue([{id: 'other-client'} as RegisteredClient]);
+    const clearTables = vi.spyOn(storeEngine, 'clearTables');
+
+    await expect(clientService.loadClient()).resolves.toEqual(result.err(new ClientRemovedError(localClient.id)));
     expect(proteusService.wipe).toHaveBeenCalled();
     expect(clearTables).not.toHaveBeenCalled();
     await expect(indexedDB.databases()).resolves.not.toEqual(
@@ -205,18 +221,20 @@ describe('ClientService.loadClient', () => {
     );
   });
 
-  it('clears all tables when a temporary client is not found on the backend', async () => {
-    const {clientService, getClient, storeEngine} = await setup({clientType: ClientType.TEMPORARY});
-    getClient.mockRejectedValue(new BackendError('Client not found', BackendErrorLabel.NOT_FOUND, 404));
+  it('clears all tables when a temporary client is missing from the client list', async () => {
+    const {clientService, getClients, storeEngine} = await setup({clientType: ClientType.TEMPORARY});
+    getClients.mockResolvedValue([]);
     const clearTables = vi.spyOn(storeEngine, 'clearTables');
 
-    await expect(clientService.loadClient()).resolves.toEqual(result.ok(Maybe.nothing()));
+    const loadResult = await clientService.loadClient();
+
+    expect(loadResult.isErr && loadResult.error instanceof ClientRemovedError).toBe(true);
     expect(clearTables).toHaveBeenCalled();
   });
 
   it('returns Err if identity cleanup fails after a confirmed removal', async () => {
-    const {clientService, getClient, proteusService, storeEngine} = await setup({clientType: ClientType.TEMPORARY});
-    getClient.mockRejectedValue(new BackendError('Client not found', BackendErrorLabel.NOT_FOUND, 404));
+    const {clientService, getClients, proteusService, storeEngine} = await setup({clientType: ClientType.TEMPORARY});
+    getClients.mockResolvedValue([]);
     const cleanupError = new Error('Identity storage unavailable');
     proteusService.wipe.mockRejectedValue(cleanupError);
     const clearTables = vi.spyOn(storeEngine, 'clearTables');

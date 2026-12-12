@@ -19,13 +19,12 @@
 
 import type {Clock} from '@enormora/clock/clock';
 import {isError, isUndefined} from '@sindresorhus/is';
-import axios from 'axios';
-import {StatusCodes} from 'http-status-codes';
-import {Maybe, task, type Task} from 'true-myth';
+import {Maybe, maybe, result, task, type Task} from 'true-myth';
 
 import {ClientBackendRepository} from './clientBackendRepository';
 import {ClientDatabaseRepository} from './clientDatabaseRepository';
 import type {ClientInfo} from './clientInfo';
+import {ClientRemovedError} from './clientRemovedError';
 
 import {APIClient} from '../../apiClient/apiClient';
 import {LoginData} from '../../apiClient/auth/loginData';
@@ -34,7 +33,6 @@ import {ClientCapabilityData} from '../../apiClient/client/clientCapabilityData'
 import {ClientType} from '../../apiClient/client/clientType';
 import {CreateClientPayload} from '../../apiClient/client/newClient';
 import {RegisteredClient} from '../../apiClient/client/registeredClient';
-import {BackendError} from '../../apiClient/http/backendError';
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {getLogger} from '../../logger/getLogger';
 import {wipeCoreCryptoDb} from '../messagingProtocols/proteus/proteusService/cryptoClient/coreCryptoWrapper/coreCryptoWrapper';
@@ -42,15 +40,6 @@ import type {InitialPrekeys} from '../messagingProtocols/proteus/proteusService/
 import type {ProteusService} from '../messagingProtocols/proteus/proteusService/proteusService';
 import type {CRUDEngine} from '../storage/engine/crudEngine';
 import {RecordNotFoundError} from '../storage/engine/error/recordNotFoundError';
-
-/** `HttpClient` turns error responses with a body into a `BackendError`, other failures stay an `AxiosError`. */
-function isNotFoundError(error: unknown): boolean {
-  if (error instanceof BackendError) {
-    return Number(error.code) === StatusCodes.NOT_FOUND;
-  }
-
-  return axios.isAxiosError(error) && error.response?.status === StatusCodes.NOT_FOUND;
-}
 
 export interface MetaClient extends RegisteredClient {
   domain?: string;
@@ -128,21 +117,21 @@ export class ClientService {
       })
       .orElse(error => {
         if (error instanceof RecordNotFoundError) {
-          return task.resolve(Maybe.nothing<MetaClient>());
+          return result.ok(Maybe.nothing<MetaClient>());
         }
 
-        return task.reject(error);
+        return result.err(error);
       });
   }
 
   /**
-   * Will try to load the local client from the database into memory.
-   * Returns Nothing if the local record is missing or the backend confirms the client was removed.
-   * If the client doesn't exist on the backend it will clean up the identity before returning Nothing.
-   * If the client is found on the backend it will update the local client in the database and return it.
-   * Any other failure (database error, network error, ...) is a rejected Task.
+   * Will try to load the local client from the database into memory and refresh it from the backend.
+   * Removal is only confirmed by a successful client list that doesn't contain the local client id;
+   * a 404 is not enough, since proxies and ingresses answer it during outages.
+   * Then the identity is wiped and the Task rejects with a `ClientRemovedError`.
+   * Any other failure (database error, request failure, unexpected response, ...) rejects as is and wipes nothing.
    *
-   * @return Just the loaded client, or Nothing for confirmed absence
+   * @return Just the client updated with the backend data, or Nothing if there is no local record
    */
   public loadClient(): Task<Maybe<MetaClient>, Error> {
     return this.getLocalClient().andThen(loadedClient => {
@@ -155,13 +144,11 @@ export class ClientService {
           return isError(error) ? error : new Error('Failed to load the local client', {cause: error});
         },
         async () => {
-          let remoteClient: RegisteredClient;
-          try {
-            remoteClient = await this.apiClient.api.client.getClient(loadedClient.value.id);
-          } catch (error: unknown) {
-            if (!isNotFoundError(error)) {
-              throw error;
-            }
+          const remoteClients = await this.backend.getClients();
+          const remoteClient = maybe.find(client => {
+            return client.id === loadedClient.value.id;
+          }, remoteClients);
+          if (remoteClient.isNothing) {
             if (this.storeEngine !== undefined) {
               const shouldDeleteWholeDatabase = loadedClient.value.type === ClientType.TEMPORARY;
               await this.proteusService.wipe();
@@ -174,10 +161,10 @@ export class ClientService {
               this.logger.warn(log);
             }
 
-            return Maybe.nothing<MetaClient>();
+            throw new ClientRemovedError(loadedClient.value.id);
           }
 
-          return Maybe.just(await this.database.updateLocalClient(remoteClient));
+          return Maybe.just(await this.database.updateLocalClient(remoteClient.value));
         },
       );
     });

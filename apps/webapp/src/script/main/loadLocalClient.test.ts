@@ -26,16 +26,17 @@ import {Maybe, result, task} from 'true-myth';
 
 import {BackendError} from '../apiClient/http/backendError';
 import {BackendErrorLabel} from '../apiClient/http/backendErrorLabel';
+import {ClientRemovedError} from '../core/client/clientRemovedError';
 import type {MetaClient} from '../core/client/clientService';
 import {LowDiskSpaceError} from '../core/storage/engine/error/lowDiskSpaceError';
 import {BASE_ERROR_TYPE} from '../error/baseError';
 import {CLIENT_ERROR_TYPE, ClientError} from '../error/clientError';
 import type {Logger} from '../logger/logger';
 
-import {loadLocalClient} from './loadLocalClient';
+import {isRetryableClientStartupFailure, loadLocalClient} from './loadLocalClient';
 
 function createLogger(): Logger {
-  return {error: vi.fn()} as unknown as Logger;
+  return {error: vi.fn(), warn: vi.fn()} as unknown as Logger;
 }
 
 describe('loadLocalClient', () => {
@@ -49,10 +50,18 @@ describe('loadLocalClient', () => {
     ).resolves.toEqual(result.ok(localClient));
   });
 
-  it('reports NO_VALID_CLIENT when there is no local client', async () => {
+  it('reports CLIENT_NOT_SET when there is no local client', async () => {
     await expect(
       loadLocalClient(() => {
         return task.resolve(Maybe.nothing());
+      }, createLogger()),
+    ).resolves.toEqual(result.err(expect.objectContaining({type: CLIENT_ERROR_TYPE.CLIENT_NOT_SET})));
+  });
+
+  it('reports NO_VALID_CLIENT only when the backend confirmed the removal', async () => {
+    await expect(
+      loadLocalClient(() => {
+        return task.reject(new ClientRemovedError('local-client'));
       }, createLogger()),
     ).resolves.toEqual(result.err(expect.objectContaining({type: CLIENT_ERROR_TYPE.NO_VALID_CLIENT})));
   });
@@ -61,6 +70,7 @@ describe('loadLocalClient', () => {
     [new Dexie.OpenFailedError('Cannot open IndexedDB'), CLIENT_ERROR_TYPE.DATABASE_FAILURE],
     [new DOMException('IndexedDB read failed', 'UnknownError'), CLIENT_ERROR_TYPE.DATABASE_FAILURE],
     [new LowDiskSpaceError(), CLIENT_ERROR_TYPE.DATABASE_FAILURE],
+    [new BackendError('Not found', BackendErrorLabel.NOT_FOUND, 404), CLIENT_ERROR_TYPE.REQUEST_FAILURE],
     [new BackendError('Server error', BackendErrorLabel.SERVER_ERROR, 500), CLIENT_ERROR_TYPE.REQUEST_FAILURE],
     [new AxiosError('Network unavailable'), CLIENT_ERROR_TYPE.REQUEST_FAILURE],
     [new Error('Client service is not initialized.'), BASE_ERROR_TYPE.UNKNOWN],
@@ -79,4 +89,20 @@ describe('loadLocalClient', () => {
     }
     expect(logger.error).toHaveBeenCalledWith('Failed to load the local client', {error: originalError});
   });
+});
+
+describe('isRetryableClientStartupFailure', () => {
+  it.each([CLIENT_ERROR_TYPE.REQUEST_FAILURE, CLIENT_ERROR_TYPE.DATABASE_FAILURE, BASE_ERROR_TYPE.UNKNOWN])(
+    'is true for a client error of type %s',
+    errorType => {
+      expect(isRetryableClientStartupFailure(new ClientError(errorType, 'Failed'))).toBe(true);
+    },
+  );
+
+  it.each([CLIENT_ERROR_TYPE.NO_VALID_CLIENT, CLIENT_ERROR_TYPE.CLIENT_NOT_SET, CLIENT_ERROR_TYPE.TOO_MANY_CLIENTS])(
+    'is false for a client error of type %s',
+    errorType => {
+      expect(isRetryableClientStartupFailure(new ClientError(errorType, 'Failed'))).toBe(false);
+    },
+  );
 });
