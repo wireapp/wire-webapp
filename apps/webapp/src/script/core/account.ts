@@ -741,13 +741,6 @@ export class Account extends TypedEventEmitter<Events> {
     } catch (error: unknown) {
       this.logger.error('Failed to wipe crypto database during logout cleanup:', {error});
     }
-
-    try {
-      // needs to be wiped last
-      await this.encryptedDb?.wipe();
-    } catch (error: unknown) {
-      this.logger.error('Failed to delete encrypted database during logout cleanup:', {error});
-    }
   };
 
   /**
@@ -771,11 +764,19 @@ export class Account extends TypedEventEmitter<Events> {
     }
 
     await this.wipeCommonData();
+
+    try {
+      // needs to be wiped last
+      await this.encryptedDb?.wipe();
+    } catch (error: unknown) {
+      this.logger.error('Failed to delete encrypted database during logout cleanup:', {error});
+    }
   };
 
   /**
    * Will delete the cryptography and client of the current user
-   * Will keep the history intact
+   * Will keep the history and the secrets store intact: the history key must survive to read the history,
+   * and the CoreCrypto key is reused for the fresh CoreCrypto database on the next login.
    */
   private readonly wipeCryptoData = async (): Promise<void> => {
     try {
