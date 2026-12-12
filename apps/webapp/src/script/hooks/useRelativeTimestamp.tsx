@@ -63,11 +63,19 @@ function calculateTimestamp(ts: number, isDay: boolean, relativeTimestampLabels:
     return formatLocale(date, 'EEEE p');
   }
 
-  const weekDay = formatLocale(date, 'EEEE');
-  const dayMonth = formatDayMonth(date);
-  const year = isThisYear(date) ? '' : ` ${date.getFullYear()}`;
+  const dateAndTime = formatClockTime(ts, true);
+  return isDay ? `${formatLocale(date, 'EEEE')}, ${dateAndTime}` : dateAndTime;
+}
+
+/** A clock time, after the day and month, and the year when it is not this year, when it is with its date */
+export function formatClockTime(timestamp: number, isWithDate: boolean): string {
+  const date = fromUnixTime(timestamp / TIME_IN_MILLIS.SECOND);
   const time = formatTimeShort(date);
-  return isDay ? `${weekDay}, ${dayMonth}${year}, ${time}` : `${dayMonth}${year}, ${time}`;
+  if (!isWithDate) {
+    return time;
+  }
+  const year = isThisYear(date) ? '' : ` ${date.getFullYear()}`;
+  return `${formatDayMonth(date)}${year}, ${time}`;
 }
 
 export const createRelativeTimestampFormatter = (

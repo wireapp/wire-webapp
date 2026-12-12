@@ -22,7 +22,7 @@ import {amplify} from 'amplify';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import {noop} from 'noop-esm';
 
-import {Confirmation, type GenericMessage} from '@wireapp/protocol-messaging';
+import {Confirmation, GenericMessage} from '@wireapp/protocol-messaging';
 
 import {BackendError} from '../../apiClient/http/backendError';
 import {BackendErrorLabel} from '../../apiClient/http/backendErrorLabel';
@@ -47,6 +47,7 @@ import {
   SENT_AT,
   sendingRecord,
   uploadedRecord,
+  WRITTEN_AT,
   type OutboxRepository,
 } from './outbox/testing/createOutboxRepository';
 import {
@@ -112,6 +113,11 @@ describe('the message kinds of MessageRepository', () => {
     });
   }
 
+  /** The time the sender says a message was written at; `undefined` when it is not set */
+  function sentWrittenAt(message: GenericMessage): number | undefined {
+    return GenericMessage.toObject(message, {longs: Number}).clientCreatedAtMillis;
+  }
+
   function sentTo(conversation = parts.conversation, options: object = {}): object {
     return expect.objectContaining({conversationId: conversation.qualifiedId, failFast: true, ...options});
   }
@@ -162,6 +168,39 @@ describe('the message kinds of MessageRepository', () => {
 
         expect(parts.injectEvent).toHaveBeenCalledTimes(1);
         expect(parts.injectEvent.mock.invocationCallOrder[0]).toBeLessThan(parts.send.mock.invocationCallOrder[0]);
+      });
+
+      describe('the time it was written at', () => {
+        const writtenAt = Date.parse(WRITTEN_AT);
+
+        it('is sent with the message, the same on every attempt', async () => {
+          await parts.attempt('message', textPayload({writtenAt}));
+          await parts.attempt('message', textPayload({writtenAt}));
+
+          expect(sentMessages().map(sentWrittenAt)).toEqual([writtenAt, writtenAt]);
+        });
+
+        it('is sent on the outer message of a message with a timer', async () => {
+          await parts.attempt('message', textPayload({writtenAt, userRequestedTimerMillis: TIME_IN_MILLIS.MINUTE}));
+
+          const [sent] = sentMessages();
+          expect(sent.ephemeral).toBeTruthy();
+          expect(sentWrittenAt(sent)).toBe(writtenAt);
+        });
+
+        it('is not sent for an operation stored before it existed', async () => {
+          await parts.attempt('message', textPayload());
+
+          expect(sentWrittenAt(sentMessages()[0])).toBeUndefined();
+        });
+
+        it('is kept on a message that is shown before it is sent', async () => {
+          parts.records.clear();
+
+          await parts.attempt('message', textPayload({writtenAt}));
+
+          expect(parts.records.get('message-1')).toMatchObject({written_time: WRITTEN_AT});
+        });
       });
 
       it('starts the link preview after the send, without waiting for it', async () => {
@@ -313,6 +352,14 @@ describe('the message kinds of MessageRepository', () => {
         const [sendOrder] = parts.send.mock.invocationCallOrder;
         expect(uploadOrder).toBeLessThan(injectOrder);
         expect(injectOrder).toBeLessThan(sendOrder);
+      });
+
+      it('sends the uploaded asset with the time it was written at', async () => {
+        parts.records.set('asset-1', uploadedRecord());
+
+        await parts.attempt('message', assetPayload({writtenAt: Date.parse(WRITTEN_AT)}));
+
+        expect(sentWrittenAt(sentMessages()[0])).toBe(Date.parse(WRITTEN_AT));
       });
 
       it('skips the upload when an earlier attempt left its result on the record', async () => {

@@ -2163,6 +2163,7 @@ export class MessageRepository {
       quote: QuoteEntity === undefined ? undefined : {messageId: QuoteEntity.messageId, userId: QuoteEntity.userId},
       attachments: isNonEmptyArray(attachments) ? attachments : undefined,
       userRequestedTimerMillis: conversation.userRequestedMessageTimer(),
+      writtenAt: this.serverTimeHandler.toServerTimestamp(),
     };
     const outcome = await this.outboxKinds.message.enqueue({
       payload,
@@ -2191,6 +2192,7 @@ export class MessageRepository {
     await this.markMessage(conversation, messageId, StatusType.SENDING);
 
     const userRequestedTimerMillis = await this.timerOfShown(conversation, messageId);
+    const writtenAt = await this.writtenAtOfShown(conversation, messageId);
     const payload = match(this.outboxKinds.message.find(messageId))
       .with(
         {outcome: 'operation-found', operation: {state: 'dead-lettered', payload: {type: 'text'}}},
@@ -2210,6 +2212,7 @@ export class MessageRepository {
           quote: QuoteEntity === undefined ? undefined : {messageId: QuoteEntity.messageId, userId: QuoteEntity.userId},
           attachments: isNonEmptyArray(attachments) ? attachments : undefined,
           userRequestedTimerMillis,
+          writtenAt,
         };
       });
     const outcome = await this.outboxKinds.message.enqueue({
@@ -2270,6 +2273,21 @@ export class MessageRepository {
   private async timerOfShown(conversation: Conversation, messageId: string): Promise<number | undefined> {
     const timer = (await this.eventService.loadEvent(conversation.id, messageId))?.ephemeral_expires;
     return typeof timer === 'number' && timer !== 0 ? timer : undefined;
+  }
+
+  /** A message sent again says it was written when it was shown, which is its time until a send replaced it */
+  private async writtenAtOfShown(conversation: Conversation, messageId: string): Promise<number | undefined> {
+    const record = await this.eventService.loadEvent(conversation.id, messageId);
+    const writtenAt = Date.parse(record?.written_time ?? record?.time ?? '');
+    return writtenAt > 0 ? writtenAt : undefined;
+  }
+
+  /** Receivers show when a message was written, when it went out much later; set last, on the message that is sent */
+  private stampWrittenAt(message: GenericMessage, writtenAt: number | undefined): GenericMessage {
+    if (!isUndefined(writtenAt)) {
+      message.clientCreatedAtMillis = writtenAt;
+    }
+    return message;
   }
 
   private async hasFailedWithItsTarget({conversationId, messageId}: OutboxTextPayload): Promise<boolean> {
@@ -2544,6 +2562,7 @@ export class MessageRepository {
       messageId: MessageBuilder.createId(),
       asImage,
       userRequestedTimerMillis: conversation.userRequestedMessageTimer(),
+      writtenAt: this.serverTimeHandler.toServerTimestamp(),
     };
     const enqueued = this.enqueueAssetOperation(payload);
     // Tracked before the enqueue settles, so that the first attempt waits until the asset is shown with its bytes.
@@ -2579,9 +2598,12 @@ export class MessageRepository {
       });
       return;
     }
-    const message = this.wrapInTimer(
-      MessageBuilder.buildFileMetaDataMessage({metaData}, payload.messageId),
-      this.timerOf(conversation),
+    const message = this.stampWrittenAt(
+      this.wrapInTimer(
+        MessageBuilder.buildFileMetaDataMessage({metaData}, payload.messageId),
+        this.timerOf(conversation),
+      ),
+      payload.writtenAt,
     );
     await this.injectOptimisticMessage(message, conversation);
     const isKept = await this.keepFileOnMessage(conversation, message.messageId, file);
@@ -2604,6 +2626,7 @@ export class MessageRepository {
       return;
     }
     const userRequestedTimerMillis = await this.timerOfShown(conversation, messageId);
+    const writtenAt = await this.writtenAtOfShown(conversation, messageId);
     const payload = match(this.outboxKinds.message.find(messageId))
       .with(
         {outcome: 'operation-found', operation: {state: 'dead-lettered', payload: {type: 'asset'}}},
@@ -2620,6 +2643,7 @@ export class MessageRepository {
           messageId,
           asImage,
           userRequestedTimerMillis,
+          writtenAt,
         };
       });
     if (!this.isAccepted(await this.enqueueAssetOperation(payload))) {
@@ -3936,7 +3960,7 @@ export class MessageRepository {
     const message = isNonEmptyArray(payload.attachments)
       ? MessageBuilder.buildMultipartMessage(payload.attachments, text, payload.messageId)
       : MessageBuilder.buildTextMessage(text, payload.messageId);
-    return this.wrapInTimer(message, timerMillis);
+    return this.stampWrittenAt(this.wrapInTimer(message, timerMillis), payload.writtenAt);
   }
 
   private buildOutboxEdit(conversation: Conversation, payload: OutboxEditPayload): GenericMessage {
@@ -4042,7 +4066,7 @@ export class MessageRepository {
       meta,
       asset,
     );
-    return this.wrapInTimer(message, timerMillis);
+    return this.stampWrittenAt(this.wrapInTimer(message, timerMillis), payload.writtenAt);
   }
 
   /** A message that is gone is left alone. */

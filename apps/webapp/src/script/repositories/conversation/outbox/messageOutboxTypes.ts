@@ -58,6 +58,12 @@ const mayBeDeliveredSchema = z.literal(true).optional();
 /** The self-deleting timer the user had chosen when the message was written, whether or not an admin enforced one; absent when none */
 const userRequestedTimerMillisSchema = z.number().positive().optional();
 
+/**
+ * Server time, in milliseconds, when the user sent the message. Goes out as its `clientCreatedAtMillis`, the same on
+ * every attempt. Missing on the operations stored before it existed, which go out without it.
+ */
+const writtenAtSchema = z.number().positive().optional();
+
 const textSchema = z.object({
   type: z.literal('text'),
   conversationId: conversationIdSchema,
@@ -67,6 +73,7 @@ const textSchema = z.object({
   quote: quoteSchema.optional(),
   attachments: attachmentsSchema.optional(),
   userRequestedTimerMillis: userRequestedTimerMillisSchema,
+  writtenAt: writtenAtSchema,
   mayBeDelivered: mayBeDeliveredSchema,
 });
 
@@ -76,6 +83,7 @@ const assetSchema = z.object({
   messageId: messageIdSchema,
   asImage: z.boolean(),
   userRequestedTimerMillis: userRequestedTimerMillisSchema,
+  writtenAt: writtenAtSchema,
   mayBeDelivered: mayBeDeliveredSchema,
 });
 
