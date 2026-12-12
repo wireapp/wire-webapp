@@ -91,7 +91,12 @@ export const useMessageHandling = ({
   translate,
   fireAndForgetInvoker,
 }: UseMessageHandlingProps): UseMessageHandlingResult => {
-  const {isEditing, editedMessage, editMessage: editMessageCallback, cancelMessageEditing} = useMessageEditing();
+  const {
+    isEditing,
+    editedMessage,
+    editMessage: editMessageCallback,
+    cancelMessageEditing,
+  } = useMessageEditing({messageRepository, fireAndForgetInvoker});
 
   const {isReplying, replyMessage: replyMessageCallback, replyMessageEntity} = useMessageReply();
 

@@ -27,6 +27,7 @@ import {getLogger} from '../../logger/getLogger';
 import type {Logger} from '../../logger/logger';
 import {BackendError} from '../http/backendError';
 import {SyntheticErrorLabel} from '../http/backendErrorLabel';
+import {getRetryRequestConfig, type RequestRetryOptions} from '../http/failFastRequestConfig';
 import {HttpClient} from '../http/httpClient';
 import type {RequestCancelable} from '../http/requestCancelable';
 import {handleProgressEvent, type ProgressCallback} from '../http/requestProgressHandler';
@@ -139,6 +140,7 @@ export class AssetAPI {
     asset: Uint8Array,
     options?: AssetOptions,
     progressCallback?: ProgressCallback,
+    retryOptions: RequestRetryOptions = {},
   ): RequestCancelable<AssetUploadData> {
     const BOUNDARY = `Frontier${unsafeAlphanumeric()}`;
 
@@ -180,6 +182,7 @@ export class AssetAPI {
     const cancelSource = axios.CancelToken.source();
 
     const config: AxiosRequestConfig = {
+      ...getRetryRequestConfig(retryOptions),
       cancelToken: cancelSource.token,
       data: this.buffer.concatToBuffer(body, asset, footer),
       headers: {
@@ -263,8 +266,9 @@ export class AssetAPI {
     asset: Uint8Array,
     options?: AssetOptions,
     progressCallback?: ProgressCallback,
+    retryOptions: RequestRetryOptions = {},
   ): RequestCancelable<AssetUploadData> {
-    return this.postAssetShared('/assets', asset, options, progressCallback);
+    return this.postAssetShared('/assets', asset, options, progressCallback, retryOptions);
   }
 
   postServiceAsset(

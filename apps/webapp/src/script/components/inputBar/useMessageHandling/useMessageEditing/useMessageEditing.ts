@@ -19,11 +19,18 @@
 
 import {useCallback, useEffect, useState} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 
 import {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
 import {WebAppEvents} from '../../../../webAppEvents';
+
+/** Structural, so that the hook doesn't pull the message repository into an import cycle */
+type EditingHolds = {
+  startEditing: (message: ContentMessage) => Promise<void>;
+  stopEditing: () => Promise<void>;
+};
 
 type UseMessageEditingResult = {
   editedMessage: ContentMessage | undefined;
@@ -31,17 +38,37 @@ type UseMessageEditingResult = {
   isEditing: boolean;
   cancelMessageEditing: (callback?: () => void) => void;
 };
-export const useMessageEditing = (): UseMessageEditingResult => {
+type UseMessageEditingParams = {
+  messageRepository: EditingHolds;
+  fireAndForgetInvoker: FireAndForgetInvoker;
+};
+
+export const useMessageEditing = ({
+  messageRepository,
+  fireAndForgetInvoker,
+}: UseMessageEditingParams): UseMessageEditingResult => {
   const [editedMessage, setEditedMessage] = useState<ContentMessage | undefined>();
 
-  const cancelMessageEditing = useCallback((callback?: () => void) => {
-    setEditedMessage(undefined);
-    callback?.();
-  }, []);
+  const cancelMessageEditing = useCallback(
+    (callback?: () => void) => {
+      setEditedMessage(undefined);
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await messageRepository.stopEditing();
+      });
+      callback?.();
+    },
+    [fireAndForgetInvoker, messageRepository],
+  );
 
-  const editMessage = useCallback((messageEntity: ContentMessage) => {
-    setEditedMessage(messageEntity);
-  }, []);
+  const editMessage = useCallback(
+    (messageEntity: ContentMessage) => {
+      setEditedMessage(messageEntity);
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await messageRepository.startEditing(messageEntity);
+      });
+    },
+    [fireAndForgetInvoker, messageRepository],
+  );
 
   useEffect(() => {
     amplify.subscribe(WebAppEvents.CONVERSATION.MESSAGE.EDIT, editMessage);

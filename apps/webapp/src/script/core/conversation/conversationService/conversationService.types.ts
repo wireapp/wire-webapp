@@ -88,6 +88,10 @@ export type ProtocolParam = {
 export type SendCommonParams = ProtocolParam & {
   payload: GenericMessage;
   conversationId: QualifiedId;
+  /** Post the message once, without the HTTP client's network retries; the caller handles a failure */
+  failFast?: boolean;
+  /** Takes the send out of the send queue, and cancels its request whether it waits or runs */
+  abortSignal?: AbortSignal;
 };
 
 export type SendMlsMessageParams = SendCommonParams & {
