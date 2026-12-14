@@ -147,7 +147,7 @@ describe('ListViewModel', () => {
     useAppState.setState({
       listState: ListState.TEMPORARY_GUEST,
       contentState: ContentState.MEETINGS,
-      preferencesReturnContentState: null,
+      preferencesReturnContentState: ContentState.CONVERSATION,
     });
 
     listViewModel.openPreferences(ContentState.PREFERENCES_TROUBLESHOOTING);
@@ -155,6 +155,24 @@ describe('ListViewModel', () => {
 
     listViewModel.openPreferences(ContentState.PREFERENCES_AV);
     expect(useAppState.getState().preferencesReturnContentState).toBe(ContentState.MEETINGS);
+  });
+
+  it('updates the return destination when preferences are reopened from a conversation', () => {
+    const {listViewModel} = createListViewModel();
+    useAppState.setState({
+      listState: ListState.TEMPORARY_GUEST,
+      contentState: ContentState.MEETINGS,
+      preferencesReturnContentState: ContentState.CONVERSATION,
+    });
+
+    listViewModel.openPreferences(ContentState.PREFERENCES_ACCOUNT);
+    expect(useAppState.getState().preferencesReturnContentState).toBe(ContentState.MEETINGS);
+
+    listViewModel.switchList(ListState.CONVERSATIONS);
+    listViewModel.contentViewModel.switchContent(ContentState.CONVERSATION);
+    listViewModel.openPreferences(ContentState.PREFERENCES_ACCOUNT);
+
+    expect(useAppState.getState().preferencesReturnContentState).toBe(ContentState.CONVERSATION);
   });
 
   it.each([
