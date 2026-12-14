@@ -5417,6 +5417,7 @@ export class ConversationRepository {
     {prepend = true, offline}: {prepend?: boolean; offline?: boolean} = {},
   ): Promise<ContentMessage[]> {
     const validatedMessages = await this.validateMessages(events, conversationEntity, {offline});
+    this.messageRepository.showOutboxStateOf(validatedMessages);
     if (prepend && isNonEmptyArray(conversationEntity.messages())) {
       conversationEntity.prependMessages(validatedMessages);
     } else {

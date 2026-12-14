@@ -31,6 +31,8 @@ import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.ty
 import {RequestCancellationError} from '../../apiClient/user/userError';
 import {MessageTargetMode} from '../../core/conversation/conversationService/conversationService.types';
 import {StatusType} from '../../message/statusType';
+import {translateForTest} from '../../util/test/translateForTest';
+import {ContentMessage} from '../entity/message/contentMessage';
 import {TIME_IN_MILLIS} from '../../util/timeUtil';
 import {WebAppEvents} from '../../webAppEvents';
 
@@ -128,6 +130,17 @@ describe('the message kinds of MessageRepository', () => {
         expect(sentMessages()[0].messageId).toBe('message-1');
         expect(parts.records.get('message-1')).toMatchObject({status: StatusType.SENT, time: SENT_AT});
         expect(parts.injectEvent).not.toHaveBeenCalled();
+      });
+
+      it('marks the message on the screen as sent', async () => {
+        const shown = new ContentMessage('message-1', translateForTest);
+        shown.status(StatusType.SENDING);
+        parts.conversation.addMessage(shown);
+
+        await parts.attempt('message', textPayload());
+
+        expect(shown.status()).toBe(StatusType.SENT);
+        expect(shown.sendingState()).toBe('sent');
       });
 
       it('shows a message that is missing before it sends it', async () => {

@@ -106,6 +106,7 @@ const createBaseProps = (
       sendTextWithLinkPreview: vi.fn(),
       retryUploadFile: vi.fn(),
       toggleReaction: vi.fn(),
+      getOutboxState: vi.fn().mockReturnValue(undefined),
     } as any,
     loadUsersByIdsFromDb: vi.fn().mockResolvedValue([]),
     messageActions: {

@@ -110,7 +110,7 @@ export const useMessageHandling = ({
     onLoad: draftState => {
       const reply = draftState.messageReply;
 
-      if (reply?.isReplyable() === true) {
+      if (reply?.isReplyable(messageRepository.getOutboxState(reply.id) === 'pending') === true) {
         replyMessageCallback(reply);
       }
 
@@ -200,7 +200,8 @@ export const useMessageHandling = ({
 
   const replyMessage = useCallback(
     (messageEntity: ContentMessage) => {
-      if (messageEntity.isReplyable() && messageEntity !== replyMessageEntity) {
+      const isPendingInOutbox = messageRepository.getOutboxState(messageEntity.id) === 'pending';
+      if (messageEntity.isReplyable(isPendingInOutbox) && messageEntity !== replyMessageEntity) {
         cancelMessageReply(false);
         cancelMessageEditing(() => {
           if (isEditing) {
@@ -224,6 +225,7 @@ export const useMessageHandling = ({
       fireAndForgetInvoker,
       handleSaveDraft,
       isEditing,
+      messageRepository,
       replyMessageCallback,
       replyMessageEntity,
     ],

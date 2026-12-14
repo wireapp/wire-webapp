@@ -76,6 +76,7 @@ import {
   type StoredMention,
   type TextMessagePayload as OutboxTextPayload,
 } from './outbox/messageOutboxTypes';
+import type {OutboxState} from './outbox/outboxState';
 
 import {AssetAuditData} from '../../apiClient/asset/assetApi';
 import {MessageSendingStatus} from '../../apiClient/conversation/messageSendingStatus';
@@ -1972,6 +1973,8 @@ export class MessageRepository {
           messageEntity.timestamp(timestamp);
           conversationEntity.updateTimestampServer(timestamp, true);
           conversationEntity.updateTimestamps(messageEntity);
+          // A message that is not loaded is mapped from its record, without its sender: updateTimestamps can't tell it is ours
+          conversationEntity.setTimestamp(timestamp, Conversation.TIMESTAMP_TYPE.LAST_READ);
         }
       }
       this.conversationRepositoryProvider().checkMessageTimer(messageEntity);
@@ -2313,12 +2316,14 @@ export class MessageRepository {
       this.onChangeOperationChanged({payload, state});
       return;
     }
+    this.showOutboxState(conversation, payload.messageId);
     this.fireAndForgetInvoker.fireAndForget(async () => {
       switch (state) {
         case 'queued':
         case 'on-hold':
         case 'in-progress':
           await this.ensureShown(conversation, payload);
+          this.showOutboxState(conversation, payload.messageId);
           return this.showAsSending(conversation, payload.messageId);
         case 'dead-lettered':
           return this.showAsFailedUnlessItIs(conversation, payload.messageId, queuedAt);
@@ -2329,6 +2334,11 @@ export class MessageRepository {
       }
     });
   };
+
+  /** Reads the state from the outbox, so that a change that arrives while the message is being shown is not overwritten */
+  private showOutboxState(conversation: Conversation, messageId: string): void {
+    conversation.getMessage(messageId)?.outboxState(this.getOutboxState(messageId));
+  }
 
   private async showAsSending(conversation: Conversation, messageId: string): Promise<void> {
     const record = await this.eventService.loadEvent(conversation.id, messageId);
@@ -3416,6 +3426,41 @@ export class MessageRepository {
   /** A send was started and got no answer, so the message may have been delivered. */
   private isUnconfirmed({attempts, payload}: OperationView<MessagePayload>): boolean {
     return attempts > 0 || ((payload.type === 'text' || payload.type === 'asset') && payload.mayBeDelivered === true);
+  }
+
+  // Outbox state of a message
+
+  /** Messages loaded after their operation last changed missed that change, so they read their state here */
+  public showOutboxStateOf(messages: readonly Message[]): void {
+    for (const message of messages) {
+      message.outboxState(this.getOutboxState(message.id));
+    }
+  }
+
+  /** `undefined` when there is no outbox, or the outbox doesn't have the message */
+  public getOutboxState(messageId: string): OutboxState | undefined {
+    if (this.outbox === undefined) {
+      return undefined;
+    }
+    return match(this.findPendingMessage(messageId)?.state)
+      .with('queued', 'on-hold', () => {
+        return 'pending' as const;
+      })
+      .with('in-progress', () => {
+        return 'sending' as const;
+      })
+      .otherwise(() => {
+        return undefined;
+      });
+  }
+
+  /** A message that waits and was never attempted reached nobody, so it can't be deleted for everyone. */
+  public isPendingAndNeverAttempted(messageId: string): boolean {
+    if (this.getOutboxState(messageId) !== 'pending') {
+      return false;
+    }
+    const pending = this.findPendingMessage(messageId);
+    return pending !== undefined && !this.isUnconfirmed(pending);
   }
 
   // Shared by the kinds

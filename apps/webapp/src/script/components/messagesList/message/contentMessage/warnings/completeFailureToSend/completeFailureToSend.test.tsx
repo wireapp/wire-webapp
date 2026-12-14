@@ -186,6 +186,49 @@ describe('CompleteFailureToSendWarning', () => {
     ),
   );
 
+  describe.each([
+    ['expired', 'Message could not be sent in time.'],
+    ['declined', 'Message was not sent because it was declined.'],
+    ['removed', 'Message could not be sent as you are no longer in this conversation.'],
+    ['rejected', 'Message was rejected and could not be sent.'],
+  ] as const)('with the failed reason %s', (failedReason, expectedText) => {
+    it(
+      'replaces the connectivity text',
+      withTranslationStrings(en, () => {
+        const {container} = render(
+          <StyledApp themeId={THEME_ID.DEFAULT}>
+            <RootProvider value={createRootContextValueForTest({translate})}>
+              <CompleteFailureToSendWarning failedReason={failedReason} isMessageFocused={false} onRetry={vi.fn()} />
+            </RootProvider>
+          </StyledApp>,
+        );
+
+        expect(container).toHaveTextContent(expectedText);
+        expect(container).not.toHaveTextContent('connectivity issues');
+      }),
+    );
+  });
+
+  it(
+    'keeps the unreachable backend text of a federation error with a failed reason',
+    withTranslationStrings(en, () => {
+      const {container} = render(
+        <StyledApp themeId={THEME_ID.DEFAULT}>
+          <RootProvider value={createRootContextValueForTest({translate})}>
+            <CompleteFailureToSendWarning
+              failedReason="rejected"
+              isMessageFocused={false}
+              onRetry={vi.fn()}
+              unreachableDomain="example.test"
+            />
+          </RootProvider>
+        </StyledApp>,
+      );
+
+      expect(container).toHaveTextContent('back-end of example.test could not be reached');
+    }),
+  );
+
   it(
     'renders the connectivity warning without an offline backend link',
     withTranslationStrings(en, () => {

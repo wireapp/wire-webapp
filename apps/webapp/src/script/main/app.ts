@@ -101,6 +101,7 @@ import type {OnConversationE2EIVerificationStateChange} from '../repositories/co
 import {EventBuilder} from '../repositories/conversation/eventBuilder/eventBuilder';
 import {MessageRepository} from '../repositories/conversation/messageRepository';
 import {CryptographyRepository} from '../repositories/cryptography/cryptographyRepository';
+import {Conversation} from '../repositories/entity/conversation';
 import {User} from '../repositories/entity/user/user';
 import {EventRepository} from '../repositories/event/eventRepository';
 import {EventService} from '../repositories/event/eventService';
@@ -369,7 +370,9 @@ export class App {
     repositories.search = new SearchRepository(repositories.user, repositories.team);
 
     const startupFeatureToggles = createStartupFeatureTogglesFromLocationSearch(window.location.search);
-    this.outbox = startupFeatureToggles.isFeatureToggleEnabled(pendingOfflineMessagesFeatureToggleName)
+    const isOutboxEnabled = startupFeatureToggles.isFeatureToggleEnabled(pendingOfflineMessagesFeatureToggleName);
+    Conversation.keepUnsentMessagesLast = isOutboxEnabled;
+    this.outbox = isOutboxEnabled
       ? createApplicationOutbox({
           storageService: this.service.storage,
           serverTimeHandler,
