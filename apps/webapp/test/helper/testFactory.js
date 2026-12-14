@@ -186,7 +186,15 @@ export class TestFactory {
     const clientService = new ClientService(this.storage_service);
     this.client_service = clientService;
     this.client_repository = this.#createActorWithCapturedAmplifySubscriptions(() => {
-      return new ClientRepository(clientService, cryptographyRepository, translate, new ClientState());
+      return new ClientRepository(
+        clientService,
+        cryptographyRepository,
+        translate,
+        () => {
+          return 0;
+        },
+        new ClientState(),
+      );
     });
 
     const currentClient = new ClientEntity(false, null);

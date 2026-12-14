@@ -3750,7 +3750,7 @@ export class ConversationRepository {
         BaseError.MESSAGE.MISSING_PARAMETER,
       );
     }
-    this.fireAndForgetInvoker.fireAndForget(async () => {
+    this.sendTypingBestEffort(async () => {
       await coreService.conversation.sendTypingStart(conversationEntity.qualifiedId);
     });
   }
@@ -3763,8 +3763,19 @@ export class ConversationRepository {
         BaseError.MESSAGE.MISSING_PARAMETER,
       );
     }
-    this.fireAndForgetInvoker.fireAndForget(async () => {
+    this.sendTypingBestEffort(async () => {
       await coreService.conversation.sendTypingStop(conversationEntity.qualifiedId);
+    });
+  }
+
+  /** Typing is best effort: a failing request (offline, removed from the conversation) is only logged. */
+  private sendTypingBestEffort(send: () => Promise<void>): void {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      try {
+        await send();
+      } catch (error: unknown) {
+        this.logger.warn(`Failed to send typing notification: ${toError(error).message}`, {error});
+      }
     });
   }
 

@@ -30,6 +30,7 @@ import {TabIndex} from '../../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
 import {isTabKey} from '../../../util/keyboardUtil';
 import type {Translate} from '../../../util/localizerUtil/translationTypes';
+import {useNoInternetState} from '../../../viewModel/warningsContainer/noInternetState';
 import {DownloadButton} from '../../messagesList/message/contentMessage/messageActions/downloadButton';
 import {useMessageActionsState} from '../../messagesList/message/contentMessage/messageActions/messageActions.state';
 import {
@@ -49,6 +50,8 @@ interface DetailViewModalFooterProps {
   selfId: QualifiedId;
   fireAndForgetInvoker: FireAndForgetInvoker;
   translate: Translate;
+  /** Passed in: the modal is rendered outside the root context */
+  isOutboxEnabled: boolean;
 }
 
 const MESSAGE_REPLY_ID = 'do-reply-fullscreen-picture';
@@ -63,14 +66,19 @@ const DetailViewModalFooter: FC<DetailViewModalFooterProps> = ({
   selfId,
   fireAndForgetInvoker,
   translate,
+  isOutboxEnabled,
 }) => {
   const {isSelfUserRemoved} = useKoSubscribableChildren(conversationEntity, ['isSelfUserRemoved']);
   const [currentMsgActionName, setCurrentMsgAction] = useState('');
   const wrapperRef = useRef<HTMLDivElement>(null);
   const isPendingInOutbox = messageRepository.getOutboxState(messageEntity.id) === 'pending';
   const isMsgReactable = messageEntity.isReactable(isPendingInOutbox);
+  const hasNoInternet = useNoInternetState(state => {
+    return state.hasNoInternet;
+  });
+  const isChangeRefused = messageEntity.isChangeRefused(isOutboxEnabled && hasNoInternet);
   const handleReactionClick = (reaction: ReactionType): void => {
-    if (!messageEntity.isContent()) {
+    if (!messageEntity.isContent() || isChangeRefused) {
       return;
     }
     fireAndForgetInvoker.fireAndForget(async (): Promise<void> => {
@@ -133,6 +141,7 @@ const DetailViewModalFooter: FC<DetailViewModalFooterProps> = ({
             handleReactionClick={handleReactionClick}
             toggleActiveMenu={toggleActiveMenu}
             handleKeyDown={handleKeyDown}
+            isChangeRefused={isChangeRefused}
           />
           {messageEntity.isReplyable(isPendingInOutbox) && !isSelfUserRemoved && (
             <ReplyButton

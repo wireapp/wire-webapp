@@ -17,18 +17,25 @@
  *
  */
 
-import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {render} from '@testing-library/react';
+import {noop} from 'noop-esm';
 import type {ComponentProps} from 'react';
 
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
+import {pendingOfflineMessagesFeatureToggleName} from '../../../featureToggles/startupFeatureToggleNames';
 import {
+  createFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
+import {StatusType} from '../../../message/statusType';
 import {Conversation} from '../../../repositories/entity/conversation';
 import {ContentMessage} from '../../../repositories/entity/message/contentMessage';
+import {Text} from '../../../repositories/entity/message/text';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
+import {useNoInternetState} from '../../../viewModel/warningsContainer/noInternetState';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {createUuid} from '../../../util/uuid';
 import {generateUser} from '../../../../../test/helper/userGenerator';
@@ -38,11 +45,19 @@ import {MessageWrapper} from './messageWrapper';
 import type {ContextMenuEntry} from '../../../ui/contextMenu';
 
 let latestEntries: ContextMenuEntry[] = [];
+let latestOnClickReaction: (reaction: string) => void = noop;
 
 vi.mock('./contentMessage/contentMessage', () => {
   return {
-    ContentMessageComponent: ({contextMenu}: {contextMenu: {entries: () => ContextMenuEntry[]}}) => {
+    ContentMessageComponent: ({
+      contextMenu,
+      onClickReaction,
+    }: {
+      contextMenu: {entries: () => ContextMenuEntry[]};
+      onClickReaction: (reaction: string) => void;
+    }) => {
       latestEntries = contextMenu.entries();
+      latestOnClickReaction = onClickReaction;
       return null;
     },
   };
@@ -50,9 +65,14 @@ vi.mock('./contentMessage/contentMessage', () => {
 
 type Setup = {
   messageActions: {deleteMessage: Mock; deleteMessageEveryone: Mock};
+  fireAndForgetInvoker: ReturnType<typeof createFireAndForgetInvokerForTest>;
 };
 
-const renderMenu = (isNeverAttempted: boolean): Setup => {
+const translateWithFeature = ((translationKey: string, substitutions?: {feature?: string}) => {
+  return substitutions?.feature === undefined ? translationKey : `${translationKey}:${substitutions.feature}`;
+}) as Translate;
+
+const renderMenu = (isNeverAttempted: boolean, status = StatusType.SENT, isOutboxEnabled = true): Setup => {
   const conversation = new Conversation(
     createUuid(),
     'test.wire.link',
@@ -63,6 +83,8 @@ const renderMenu = (isNeverAttempted: boolean): Setup => {
   const self = generateUser();
   self.isMe = true;
   message.user(self);
+  message.status(status);
+  message.assets.push(new Text(createUuid(), 'hello'));
 
   const messageRepository = {
     getOutboxState: vi.fn(),
@@ -77,11 +99,20 @@ const renderMenu = (isNeverAttempted: boolean): Setup => {
     selfId: {id: createUuid(), domain: 'test.wire.link'},
   } as unknown as ComponentProps<typeof MessageWrapper>;
 
+  const fireAndForgetInvoker = createFireAndForgetInvokerForTest();
   render(<MessageWrapper {...props} />, {
-    wrapper: createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateForTest})),
+    wrapper: createRootProviderWrapperForTest(
+      createRootContextValueForTest({
+        translate: translateWithFeature,
+        fireAndForgetInvoker,
+        isFeatureToggleEnabled: featureName => {
+          return isOutboxEnabled && featureName === pendingOfflineMessagesFeatureToggleName;
+        },
+      }),
+    ),
   });
 
-  return {messageActions};
+  return {messageActions, fireAndForgetInvoker};
 };
 
 const labels = (): (string | undefined)[] => {
@@ -123,5 +154,112 @@ describe('MessageWrapper delete menu', () => {
       expect.arrayContaining(['conversationContextMenuDelete', 'conversationContextMenuDeleteEveryone']),
     );
     expect(labels()).not.toContain('outboxDeletePending');
+  });
+
+  describe('while offline', () => {
+    const changeLabels = [
+      'conversationContextMenuEdit',
+      'conversationContextMenuDelete',
+      'conversationContextMenuDeleteEveryone',
+      'outboxDeletePending',
+    ];
+    const changeEntries = (): ContextMenuEntry[] => {
+      return latestEntries.filter(({label}) => {
+        return label !== undefined && changeLabels.includes(label);
+      });
+    };
+
+    afterEach(() => {
+      useNoInternetState.setState({hasNoInternet: false});
+    });
+
+    it('disables edit and both deletes of a sent message, with the reason, and keeps their order', () => {
+      useNoInternetState.setState({hasNoInternet: true});
+
+      const {messageActions} = renderMenu(false);
+
+      expect(
+        changeEntries().map(({label, isDisabled, title}) => {
+          return [label, isDisabled, title];
+        }),
+      ).toEqual([
+        ['conversationContextMenuEdit', true, 'featureNotAvailableOffline:conversationContextMenuEdit'],
+        ['conversationContextMenuDelete', true, 'featureNotAvailableOffline:conversationContextMenuDeleteForMe'],
+        [
+          'conversationContextMenuDeleteEveryone',
+          true,
+          'featureNotAvailableOffline:conversationContextMenuDeleteForEveryone',
+        ],
+      ]);
+      expect(messageActions.deleteMessage).not.toHaveBeenCalled();
+    });
+
+    it('refuses a reaction to a sent message', () => {
+      useNoInternetState.setState({hasNoInternet: true});
+
+      const {fireAndForgetInvoker} = renderMenu(false);
+      latestOnClickReaction('👍');
+
+      expect(fireAndForgetInvoker.fireAndForget).not.toHaveBeenCalled();
+    });
+
+    it('reacts to a pending message', () => {
+      useNoInternetState.setState({hasNoInternet: true});
+
+      const {fireAndForgetInvoker} = renderMenu(true, StatusType.SENDING);
+      latestOnClickReaction('👍');
+
+      expect(fireAndForgetInvoker.fireAndForget).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps edit and delete of a pending message enabled', () => {
+      useNoInternetState.setState({hasNoInternet: true});
+
+      renderMenu(true, StatusType.SENDING);
+
+      expect(changeEntries()).toHaveLength(2);
+      expect(
+        changeEntries().some(({isDisabled}) => {
+          return isDisabled === true;
+        }),
+      ).toBe(false);
+      expect(labels()).toContain('outboxDeletePending');
+    });
+
+    it('keeps edit and both deletes of a failed message enabled', () => {
+      useNoInternetState.setState({hasNoInternet: true});
+
+      renderMenu(false, StatusType.FAILED);
+
+      expect(changeEntries()).toHaveLength(3);
+      expect(
+        changeEntries().some(({isDisabled}) => {
+          return isDisabled === true;
+        }),
+      ).toBe(false);
+    });
+
+    it('keeps everything enabled while online', () => {
+      renderMenu(false);
+
+      expect(changeEntries()).toHaveLength(3);
+      expect(
+        changeEntries().some(({isDisabled}) => {
+          return isDisabled === true;
+        }),
+      ).toBe(false);
+    });
+
+    it('keeps everything enabled with the toggle off', () => {
+      useNoInternetState.setState({hasNoInternet: true});
+
+      renderMenu(false, StatusType.SENT, false);
+
+      expect(
+        changeEntries().some(({isDisabled}) => {
+          return isDisabled === true;
+        }),
+      ).toBe(false);
+    });
   });
 });

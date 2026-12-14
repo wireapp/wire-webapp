@@ -25,6 +25,7 @@ import {amplify} from 'amplify';
 import cx from 'classnames';
 import {container} from 'tsyringe';
 
+import {pendingOfflineMessagesFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
 import {useConversationCall} from '../../hooks/useConversationCall';
 import {useNoInternetCallGuard} from '../../hooks/useNoInternetCallGuard/useNoInternetCallGuard';
 import {RightSidebarParams} from '../../page/appMain';
@@ -38,6 +39,7 @@ import {Conversation} from '../../repositories/entity/conversation';
 import {User} from '../../repositories/entity/user/user';
 import {TeamState} from '../../repositories/team/teamState';
 import {CallIcon} from '../../uiKit/dataDisplay/icon/callIcon';
+import {ariaDisabledStyle} from '../../uiKit/inputs/ariaDisabled.styles';
 import {IconButton, IconButtonVariant} from '../../uiKit/inputs/iconButton/iconButton';
 import {useMatchMedia} from '../../uiKit/layout/matchMedia/matchMedia';
 import {TabIndex} from '../../uiKit/utils/enums';
@@ -50,6 +52,7 @@ import {matchQualifiedIds} from '../../util/qualifiedId';
 import {TIME_IN_MILLIS} from '../../util/timeUtil';
 import {CallActions} from '../../viewModel/callingViewModel';
 import {ViewModelRepositories} from '../../viewModel/mainViewModel';
+import {useNoInternetState} from '../../viewModel/warningsContainer/noInternetState';
 import {WebAppEvents} from '../../webAppEvents';
 import {ConversationVerificationBadges} from '../badge/components/verificationBadges/verificationBadges';
 import {useCallAlertState} from '../calling/useCallAlertState';
@@ -83,7 +86,7 @@ export const TitleBar: FunctionComponent<TitleBarProps> = ({
   isSharedDriveSearchViewOpen = false,
   onCloseSharedDriveSearchView,
 }: TitleBarProps) => {
-  const {translate} = useApplicationContext();
+  const {isFeatureToggleEnabled, translate} = useApplicationContext();
   const {
     is1to1,
     isRequest,
@@ -139,6 +142,15 @@ export const TitleBar: FunctionComponent<TitleBarProps> = ({
 
   // Button is disabled if starting, connecting, or already active
   const isCallButtonDisabled = isReadOnlyConversation || isStartingCallRef.current || isCallConnecting || isCallActive;
+
+  // Offline the call button stays focusable and explains itself, instead of being disabled
+  const hasNoInternet = useNoInternetState(state => {
+    return state.hasNoInternet;
+  });
+  const isOffline = isFeatureToggleEnabled(pendingOfflineMessagesFeatureToggleName) && hasNoInternet;
+  const callLabel = isOffline
+    ? translate('featureNotAvailableOffline', {feature: translate('tooltipConversationCall')})
+    : translate('tooltipConversationCall');
 
   const badgeTranslationKey = useMemo(() => {
     if (is1to1 && isRequest) {
@@ -236,7 +248,7 @@ export const TitleBar: FunctionComponent<TitleBarProps> = ({
   };
 
   const startCallAndShowAlert = (): void => {
-    if (isStartingCallRef.current || isCallButtonDisabled) {
+    if (isStartingCallRef.current || isCallButtonDisabled || isOffline) {
       return;
     }
 
@@ -367,8 +379,9 @@ export const TitleBar: FunctionComponent<TitleBarProps> = ({
               <button
                 type="button"
                 className="conversation-title-bar-icon"
-                title={translate('tooltipConversationCall')}
-                aria-label={translate('tooltipConversationCall')}
+                title={callLabel}
+                aria-label={callLabel}
+                aria-disabled={isOffline || undefined}
                 onClick={event => {
                   currentFocusedElementRef.current = event.currentTarget;
                   startCallAndShowAlert();
@@ -394,9 +407,10 @@ export const TitleBar: FunctionComponent<TitleBarProps> = ({
                 </IconButton>
                 {showCallControls && (
                   <IconButton
-                    title={translate('tooltipConversationCall')}
-                    aria-label={translate('tooltipConversationCall')}
-                    css={{marginBottom: 0}}
+                    title={callLabel}
+                    aria-label={callLabel}
+                    aria-disabled={isOffline || undefined}
+                    css={{marginBottom: 0, ...ariaDisabledStyle}}
                     onClick={onClickStartAudio}
                     data-uie-name="do-call"
                     disabled={isCallButtonDisabled}
