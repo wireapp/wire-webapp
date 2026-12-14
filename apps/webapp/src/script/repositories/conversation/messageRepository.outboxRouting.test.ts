@@ -28,6 +28,7 @@ import {BackendErrorLabel} from '../../apiClient/http/backendErrorLabel';
 import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 
 import {Confirmation, type GenericMessage} from '@wireapp/protocol-messaging';
+import {decryptWithNacl, encryptWithNacl} from 'dexie-encrypted/dist/encryptionMethods.js';
 
 import {CONVERSATION_PROTOCOL, FEATURE_STATUS, type FeatureList} from '../../apiClient/team/feature/featureList.types';
 import {MessageTimer} from '../../core/conversation/messageTimer/messageTimer';
@@ -42,6 +43,7 @@ import {serverTimeHandler} from '../../time/serverTimeHandler';
 import {createCoreTestFixture} from '../../util/test/createCoreTestFixture';
 import {translateForTest} from '../../util/test/translateForTest';
 import {TIME_IN_MILLIS} from '../../util/timeUtil';
+import {loadFileBuffer} from '../../util/util';
 import {WebAppEvents} from '../../webAppEvents';
 import {AssetRepository} from '../assets/assetRepository';
 import {AudioRepository} from '../audio/audioRepository';
@@ -72,6 +74,7 @@ import {
   type StoredRecord,
 } from './outbox/testing/createOutboxRepository';
 import {assetPayload, textPayload} from './outbox/testing/payloadFactories';
+import {fromStoredFile, toStoredFile} from './storedFile';
 
 const CONVERSATION_ID = {id: 'conversation-1', domain: 'wire.test'};
 const TEN_SECONDS = 10_000;
@@ -487,7 +490,7 @@ describe('MessageRepository routing sends through the outbox', () => {
       );
       expect(snapshot.correlation).toEqual({state: 'correlated', correlationKey: messageIdOf(snapshot)});
       expect(parts.order).toEqual(['append:operation-queued', 'inject', 'updateEvent']);
-      expect(parts.records.get(messageIdOf(snapshot))?.fileData).toBe(file);
+      expect(parts.records.get(messageIdOf(snapshot))?.fileData).toEqual(await toStoredFile(file));
       expect(parts.send).not.toHaveBeenCalled();
     });
 
@@ -518,7 +521,8 @@ describe('MessageRepository routing sends through the outbox', () => {
       await sendAsset();
 
       expect(parts.injectEvent).toHaveBeenCalledTimes(1);
-      expect(onlyRecord(parts)).toMatchObject({fileData: file, status: StatusType.FAILED, failed_reason: 'rejected'});
+      expect(onlyRecord(parts)).toMatchObject({status: StatusType.FAILED, failed_reason: 'rejected'});
+      expect(onlyRecord(parts)?.fileData).toEqual(await toStoredFile(file));
       expect(parts.send).not.toHaveBeenCalled();
     });
 
@@ -620,7 +624,7 @@ describe('MessageRepository routing sends through the outbox', () => {
           }),
         );
         expect(parts.order.slice(0, 2)).toEqual(['updateEvent', 'append:operation-versioned']);
-        expect(parts.updateEvent).not.toHaveBeenCalledWith('asset-1', {fileData: file});
+        expect(parts.updateEvent).not.toHaveBeenCalledWith('asset-1', {fileData: expect.anything()});
         expect(parts.injectEvent).not.toHaveBeenCalled();
       });
 
@@ -630,7 +634,7 @@ describe('MessageRepository routing sends through the outbox', () => {
 
         await retry();
 
-        expect(parts.records.get('asset-1')?.fileData).toBe(file);
+        expect(parts.records.get('asset-1')?.fileData).toEqual(await toStoredFile(file));
         expect(onlySnapshot(parts.store)).toEqual(
           expect.objectContaining({trigger: 'operation-queued', payload: failedPayload}),
         );
@@ -648,6 +652,69 @@ describe('MessageRepository routing sends through the outbox', () => {
           status: StatusType.FAILED,
           failed_reason: 'rejected',
         });
+      });
+    });
+
+    describe('with encryption at rest', () => {
+      const key = new Uint8Array(32).fill(7);
+
+      /** What a record keeps of `value`: dexie-encrypted serializes it with the builtin preset of typeson and encrypts it */
+      function throughEncryption<Value>(value: Value): Value {
+        return decryptWithNacl(key, encryptWithNacl(key, value));
+      }
+
+      async function uploadedText(): Promise<string> {
+        const [[uploaded]] = parts.uploadFile.mock.calls;
+        return new TextDecoder().decode(await loadFileBuffer(uploaded));
+      }
+
+      beforeEach(() => {
+        const updateEvent = parts.updateEvent.getMockImplementation();
+        parts.updateEvent.mockImplementation(async (primaryKey: string, changes: StoredRecord) => {
+          return updateEvent?.(primaryKey, throughEncryption(changes));
+        });
+      });
+
+      it('uploads the bytes of the file on its first attempt', async () => {
+        await startOutbox(parts);
+        await sendAsset();
+
+        parts.outbox.resume();
+        await parts.clock.settle();
+
+        expect(parts.uploadFile.mock.calls[0][0]).toMatchObject({name: 'notes.txt', type: 'text/plain'});
+        expect(await uploadedText()).toBe('bytes');
+        expect(parts.send).toHaveBeenCalledTimes(1);
+        expect(onlyRecord(parts)).toMatchObject({status: StatusType.SENT});
+        expect(onlyRecord(parts)?.fileData).toBeUndefined();
+      });
+
+      it('uploads the bytes on the record when the asset is sent again after a reload', async () => {
+        const stored = throughEncryption(await toStoredFile(file));
+        parts.records.set('asset-1', sendingRecord({status: StatusType.FAILED, fileData: stored}));
+        await startOutbox(parts);
+
+        // The reloaded message shows the file from its record, and a retry hands that file back
+        await parts.repository.retryUploadFile(parts.conversation, fromStoredFile(stored) as Blob, false, 'asset-1');
+        parts.outbox.resume();
+        await parts.clock.settle();
+
+        expect(parts.updateEvent).not.toHaveBeenCalledWith('asset-1', {fileData: expect.anything()});
+        expect(await uploadedText()).toBe('bytes');
+        expect(parts.records.get('asset-1')).toMatchObject({status: StatusType.SENT});
+      });
+
+      it('puts the bytes back on a record that kept a Blob as {}, when the asset is sent again', async () => {
+        parts.records.set('asset-1', sendingRecord({status: StatusType.FAILED, fileData: throughEncryption(file)}));
+        expect(parts.records.get('asset-1')?.fileData).toEqual({});
+        await startOutbox(parts);
+
+        await parts.repository.retryUploadFile(parts.conversation, file, false, 'asset-1');
+        parts.outbox.resume();
+        await parts.clock.settle();
+
+        expect(await uploadedText()).toBe('bytes');
+        expect(parts.records.get('asset-1')).toMatchObject({status: StatusType.SENT});
       });
     });
 

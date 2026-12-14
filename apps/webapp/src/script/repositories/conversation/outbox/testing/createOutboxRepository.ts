@@ -77,7 +77,7 @@ export type StoredRecord = {
   written_time?: string;
   status?: StatusType;
   failed_reason?: FailedReason;
-  fileData?: Blob;
+  fileData?: unknown;
   data?: Record<string, unknown>;
 };
 

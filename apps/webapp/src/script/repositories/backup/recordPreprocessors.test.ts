@@ -19,9 +19,11 @@
 
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 
-import {preprocessConversations} from './recordPreprocessors';
+import {preprocessConversations, preprocessEvents} from './recordPreprocessors';
 
 import {Conversation} from '../entity/conversation';
+import {ClientEvent} from '../event/client';
+import type {EventRecord} from '../storage/record/eventRecord';
 import {translateForTest} from '../../util/test/translateForTest';
 import {describe, expect, it} from 'vitest';
 
@@ -45,5 +47,43 @@ describe('preprocessConversations', () => {
 
     expect(records).toEqual([originalRecord]);
     expect(records.at(0)).not.toHaveProperty('manual_unread_timestamp');
+  });
+});
+
+describe('preprocessEvents', () => {
+  const textEvent = {
+    conversation: 'conversation',
+    id: 'text',
+    type: ClientEvent.CONVERSATION.MESSAGE_ADD,
+  } as unknown as EventRecord;
+
+  it('leaves the bytes of a file waiting to be sent out of the export', () => {
+    const pendingAsset = {
+      conversation: 'conversation',
+      id: 'asset',
+      status: 0,
+      type: ClientEvent.CONVERSATION.ASSET_ADD,
+      fileData: {bytes: new Uint8Array([1, 2, 3]), type: 'image/png', name: 'image.png'},
+    } as unknown as EventRecord;
+    const {fileData, ...expectedRecord} = pendingAsset;
+
+    const records = preprocessEvents([pendingAsset]);
+
+    expect(records).toEqual([expectedRecord]);
+    expect(records.at(0)).not.toHaveProperty('fileData');
+    expect(pendingAsset.fileData).toBe(fileData);
+  });
+
+  it('keeps events without a file as they are', () => {
+    expect(preprocessEvents([textEvent])).toEqual([textEvent]);
+  });
+
+  it('leaves verification events out of the export', () => {
+    const verificationEvent = {
+      conversation: 'conversation',
+      type: ClientEvent.CONVERSATION.VERIFICATION,
+    } as unknown as EventRecord;
+
+    expect(preprocessEvents([verificationEvent, textEvent])).toEqual([textEvent]);
   });
 });

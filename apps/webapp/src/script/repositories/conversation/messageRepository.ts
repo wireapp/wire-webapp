@@ -76,6 +76,7 @@ import {
   type StoredMention,
   type TextMessagePayload as OutboxTextPayload,
 } from './outbox/messageOutboxTypes';
+import {fromStoredFile, toStoredFile} from './storedFile';
 
 import {AssetAuditData} from '../../apiClient/asset/assetApi';
 import {MessageSendingStatus} from '../../apiClient/conversation/messageSendingStatus';
@@ -966,7 +967,7 @@ export class MessageRepository {
       const messageEntity = await this.getMessageInConversationById(conversation, messageId);
       messageEntity.fileData(file);
       return this.eventService.updateEvent(messageEntity.primary_key, {
-        fileData: file,
+        fileData: await toStoredFile(file),
       });
     } catch (error: unknown) {
       if ((error as any).type !== ConversationError.TYPE.MESSAGE_NOT_FOUND) {
@@ -2477,7 +2478,10 @@ export class MessageRepository {
     await this.markMessage(conversation, messageId, StatusType.SENDING);
 
     const record = await this.eventService.loadEvent(conversation.id, messageId);
-    if (record?.fileData === undefined && !(await this.keepFileOnMessage(conversation, messageId, file))) {
+    if (
+      fromStoredFile(record?.fileData) === undefined &&
+      !(await this.keepFileOnMessage(conversation, messageId, file))
+    ) {
       await this.markMessage(conversation, messageId, StatusType.FAILED, 'rejected');
       return;
     }
@@ -2534,7 +2538,8 @@ export class MessageRepository {
     if (readRecordedUpload(record) !== undefined) {
       return this.sendUploadedAsset(conversation, payload, signal);
     }
-    if (record.fileData === undefined) {
+    const file = fromStoredFile(record.fileData);
+    if (file === undefined) {
       return this.failShownMessage(conversation, payload.messageId, {
         type: 'rejected',
         reason: 'rejected',
@@ -2543,7 +2548,7 @@ export class MessageRepository {
     }
 
     try {
-      await this.uploadOutboxAsset(conversation, payload, record.fileData, signal);
+      await this.uploadOutboxAsset(conversation, payload, file, signal);
     } catch (error: unknown) {
       // The timeout or the outbox aborted the attempt, which is not an upload the user cancelled.
       if (signal.aborted) {
@@ -3618,7 +3623,7 @@ export class MessageRepository {
   ): Promise<GenericMessage | undefined> {
     const record = await this.eventService.loadEvent(conversation.id, payload.messageId);
     const upload = record === undefined ? undefined : readRecordedUpload(record);
-    const file = record?.fileData;
+    const file = fromStoredFile(record?.fileData);
     if (upload === undefined || file === undefined) {
       return undefined;
     }
