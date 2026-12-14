@@ -30,8 +30,8 @@ export class GuestLinkPasswordModal extends BaseModal {
   constructor(page: Page) {
     super(page);
 
-    this.setPasswordInput = this.modal.getByRole('textbox', {name: 'Set password'});
-    this.confirmPasswordInput = this.modal.getByRole('textbox', {name: 'Confirm password'});
+    this.setPasswordInput = this.modal.getByRole('textbox', {name: 'Enter a password'});
+    this.confirmPasswordInput = this.modal.getByRole('textbox', {name: 'Enter it again'});
     this.errorMessage = this.modal.getByTestId('primary-modals-error-message');
   }
 }
