@@ -432,7 +432,7 @@ describe('HttpClient', () => {
         .fn()
         .mockRejectedValueOnce(createRetryableBackendError(StatusCode.INTERNAL_SERVER_ERROR));
 
-      const responsePromise = client.sendRequest({method: 'GET', url: '/conversations'}, false, abortController);
+      const responsePromise = client.sendRequest({method: 'GET', url: '/conversations'}, false, abortController.signal);
       await waitWasScheduled;
 
       expect(client._sendRequest).toHaveBeenCalledTimes(1);
