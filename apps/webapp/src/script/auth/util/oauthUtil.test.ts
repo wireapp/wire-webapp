@@ -52,23 +52,23 @@ describe('OAuth scope parsing', () => {
       redirect_uri: 'https://example.com/callback',
       response_type: 'code',
       scope:
-        'write:conversations+write:conversations_code%20admin:meetings write:meetings+read:self%20read:feature_configs+unsupported',
+        'write:conversations+write:conversations_code%20delete-only:meetings write-only:meetings+read:self%20read:feature_configs+unsupported',
       state: 'state',
     };
 
     expect(oAuthScope(oauthBody)).toEqual([
       'write:conversations',
       'write:conversations_code',
-      'admin:meetings',
-      'write:meetings',
+      'delete-only:meetings',
+      'write-only:meetings',
       'read:self',
       'read:feature_configs',
     ]);
   });
 
   it('serializes accepted scopes with spaces', () => {
-    const actualScopes = oAuthScopesToString([Scope.READ_SELF, Scope.ADMIN_MEETINGS]);
+    const actualScopes = oAuthScopesToString([Scope.READ_SELF, Scope.DELETE_MEETINGS]);
 
-    expect(actualScopes).toBe('read:self admin:meetings');
+    expect(actualScopes).toBe('read:self delete-only:meetings');
   });
 });
