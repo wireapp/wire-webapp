@@ -1961,7 +1961,7 @@
   "oauth.learnMore": "<learnMore>Узнать больше</learnMore> об этих разрешениях.",
   "oauth.logout": "Сменить аккаунт",
   "oauth.privacypolicy": "<privacypolicy>Политика конфиденциальности</privacypolicy> Wire",
-  "oauth.scope.admin_meetings": "Удалить встречи",
+  "oauth.scope.delete_meetings": "Delete meetings",
   "oauth.scope.read_feature_configs": "Просмотр конфигурации возможностей вашей команды",
   "oauth.scope.read_self": "Просмотр псевдонима Wire, названия профиля и email",
   "oauth.scope.write_conversations": "Создать беседу в Wire",

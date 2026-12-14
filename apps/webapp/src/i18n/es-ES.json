@@ -1961,7 +1961,7 @@
   "oauth.learnMore": "<learnMore>Learn more</learnMore> about these permissions",
   "oauth.logout": "Switch account",
   "oauth.privacypolicy": "Wire's <privacypolicy>Privacy Policy</privacypolicy>",
-  "oauth.scope.admin_meetings": "Delete meetings",
+  "oauth.scope.delete_meetings": "Delete meetings",
   "oauth.scope.read_feature_configs": "View your team’s feature configurations",
   "oauth.scope.read_self": "View your Wire username, profile name, and email",
   "oauth.scope.write_conversations": "Create conversations in Wire",
