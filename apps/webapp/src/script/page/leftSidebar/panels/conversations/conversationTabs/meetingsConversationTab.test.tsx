@@ -20,7 +20,7 @@
 import {afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import type {ComponentProps} from 'react';
 
-import {act, render, screen} from '@testing-library/react';
+import {act, fireEvent, render, screen} from '@testing-library/react';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {CALL_TYPE, STATE as CALL_STATE} from '@wireapp/avs';
 import {task} from 'true-myth';
@@ -35,6 +35,7 @@ import {CONVERSATION_PROTOCOL} from '../../../../../apiClient/team/feature/featu
 import {buildMediaDevicesHandler, withThemeAndRootContext} from '../../../../../auth/util/test/testUtil';
 import {createExecutingFireAndForgetInvokerForTest} from '../../../../../commons/util/testUtils';
 import type {MeetingStoreState} from '../../../../../components/meeting/meetingStore/createMeetingStore';
+import {useMeetingPrepModal} from '../../../../../components/meeting/meetingPrep/useMeetingPrepModal';
 import {MeetingStoreProvider} from '../../../../../components/meeting/meetingStore/meetingStoreProvider';
 import type {MeetingSeries} from '../../../../../components/meeting/types/meetingSeries';
 import {Call} from '../../../../../repositories/calling/call';
@@ -366,5 +367,306 @@ describe('MeetingsConversationTab', () => {
     });
     expect(loadMeetings).toHaveBeenCalledTimes(1);
     expect(tab()).toHaveAttribute('aria-selected', 'true');
+  });
+});
+
+describe('MeetingsConversationTab peek', () => {
+  const peek = (): HTMLElement | null => {
+    return screen.queryByRole('region', {name: "Today's meetings"});
+  };
+
+  const hover = (element: HTMLElement, pointerType = 'mouse'): void => {
+    fireEvent.pointerOver(element, {pointerType});
+  };
+
+  const leave = (element: HTMLElement, pointerType = 'mouse'): void => {
+    fireEvent.pointerOut(element, {pointerType});
+  };
+
+  beforeAll(() => {
+    setStrings({en});
+  });
+
+  afterEach(() => {
+    act(() => {
+      useMeetingPrepModal.getState().close();
+    });
+  });
+
+  it('opens after the pointer rests on the entry, not when it only passes over it', () => {
+    const {clock, tab} = setUp(standupStart - 60 * minute);
+
+    hover(tab());
+    act(() => {
+      clock.advanceByMilliseconds(200);
+    });
+    expect(peek()).toBeNull();
+    leave(tab());
+    act(() => {
+      clock.advanceByMilliseconds(500);
+    });
+    expect(peek()).toBeNull();
+
+    hover(tab());
+    act(() => {
+      clock.advanceByMilliseconds(300);
+    });
+    expect(peek()).toBeInTheDocument();
+  });
+
+  it('stays open while the pointer moves into the panel, and closes once it leaves both', () => {
+    const {clock, tab} = setUp(standupStart - 60 * minute);
+
+    hover(tab());
+    act(() => {
+      clock.advanceByMilliseconds(300);
+    });
+    const panel = screen.getByRole('region', {name: "Today's meetings"});
+
+    leave(tab());
+    hover(panel);
+    act(() => {
+      clock.advanceByMilliseconds(500);
+    });
+    expect(peek()).toBeInTheDocument();
+
+    leave(panel);
+    act(() => {
+      clock.advanceByMilliseconds(150);
+    });
+    expect(peek()).toBeNull();
+  });
+
+  it('never opens for touch', () => {
+    const {clock, tab} = setUp(standupStart - 60 * minute);
+
+    hover(tab(), 'touch');
+    act(() => {
+      clock.advanceByMilliseconds(1_000);
+    });
+    expect(peek()).toBeNull();
+  });
+
+  it('opens with the right arrow key, moves focus in, and Escape brings focus back to the entry', () => {
+    setUp(standupStart - 60 * minute);
+
+    act(() => {
+      screen.getByRole('tab').focus();
+    });
+    fireEvent.keyDown(screen.getByRole('tab'), {key: 'ArrowRight'});
+    expect(peek()).toBeInTheDocument();
+    expect(screen.getByRole('button', {name: 'Open Meetings'})).toHaveFocus();
+
+    fireEvent.keyDown(screen.getByRole('button', {name: 'Open Meetings'}), {key: 'Escape'});
+    expect(peek()).toBeNull();
+    expect(screen.getByRole('tab')).toHaveFocus();
+  });
+
+  it('closes when Shift+Tab leaves its first control', () => {
+    setUp(standupStart - 60 * minute);
+
+    act(() => {
+      screen.getByRole('tab').focus();
+    });
+    fireEvent.keyDown(screen.getByRole('tab'), {key: 'ArrowRight'});
+    fireEvent.keyDown(screen.getByRole('button', {name: 'Open Meetings'}), {key: 'Tab', shiftKey: true});
+    expect(peek()).toBeNull();
+    expect(screen.getByRole('tab')).toHaveFocus();
+  });
+
+  it('lists the meeting with its countdown and follows the clock while open', () => {
+    const {clock} = setUp(standupStart - 75 * minute);
+
+    fireEvent.keyDown(screen.getByRole('tab'), {key: 'ArrowRight'});
+    expect(peek()).toHaveTextContent('Product Team - Standup');
+    expect(peek()).toHaveTextContent('in 1 h 15 min');
+
+    act(() => {
+      clock.advanceByMilliseconds(minute);
+    });
+    expect(peek()).toHaveTextContent('in 1 h 14 min');
+  });
+
+  it('joins a live meeting through the same prep screen as the meetings list and closes', () => {
+    setUp(standupStart + 2 * minute);
+
+    fireEvent.keyDown(screen.getByRole('tab'), {key: 'ArrowRight'});
+    act(() => {
+      screen.getByRole('button', {name: /join/i}).click();
+    });
+
+    expect(peek()).toBeNull();
+    expect(useMeetingPrepModal.getState().session.isJust).toBe(true);
+  });
+
+  it('opens the Meetings tab from the panel and closes it', () => {
+    const {onChangeTab} = setUp(standupStart - 60 * minute);
+
+    fireEvent.keyDown(screen.getByRole('tab'), {key: 'ArrowRight'});
+    act(() => {
+      screen.getByRole('button', {name: 'Open Meetings'}).click();
+    });
+
+    expect(onChangeTab).toHaveBeenCalledWith(SidebarTabs.MEETINGS);
+    expect(peek()).toBeNull();
+  });
+
+  it('closes on a click elsewhere without pulling focus back to the entry', () => {
+    setUp(standupStart - 60 * minute);
+    const elsewhere = document.createElement('button');
+    document.body.append(elsewhere);
+
+    fireEvent.keyDown(screen.getByRole('tab'), {key: 'ArrowRight'});
+    act(() => {
+      elsewhere.focus();
+    });
+    fireEvent.pointerDown(elsewhere);
+
+    expect(peek()).toBeNull();
+    expect(elsewhere).toHaveFocus();
+    elsewhere.remove();
+  });
+
+  it('keeps a keyboard-opened panel open while the mouse crosses, and a later hover does not take focus', () => {
+    const {clock, tab} = setUp(standupStart - 60 * minute);
+    const composer = document.createElement('textarea');
+    document.body.append(composer);
+
+    act(() => {
+      tab().focus();
+    });
+    fireEvent.keyDown(tab(), {key: 'ArrowRight'});
+    hover(tab());
+    leave(tab());
+    act(() => {
+      clock.advanceByMilliseconds(500);
+    });
+    expect(peek()).toBeInTheDocument();
+
+    fireEvent.keyDown(screen.getByRole('button', {name: 'Open Meetings'}), {key: 'Escape'});
+    act(() => {
+      composer.focus();
+    });
+    hover(tab());
+    act(() => {
+      clock.advanceByMilliseconds(300);
+    });
+
+    expect(peek()).toBeInTheDocument();
+    expect(composer).toHaveFocus();
+    composer.remove();
+  });
+
+  it('closes on Escape while focus is on the entry or elsewhere', () => {
+    const {clock, tab} = setUp(standupStart - 60 * minute);
+
+    hover(tab());
+    act(() => {
+      clock.advanceByMilliseconds(300);
+    });
+    fireEvent.keyDown(tab(), {key: 'Escape'});
+    expect(peek()).toBeNull();
+
+    hover(tab());
+    act(() => {
+      clock.advanceByMilliseconds(300);
+    });
+    fireEvent.keyDown(document.body, {key: 'Escape'});
+    expect(peek()).toBeNull();
+  });
+
+  it('opens the Meetings tab on a touch tap, without a panel', () => {
+    const {clock, onChangeTab, tab} = setUp(standupStart - 60 * minute);
+
+    hover(tab(), 'touch');
+    act(() => {
+      tab().click();
+      clock.advanceByMilliseconds(1_000);
+    });
+
+    expect(onChangeTab).toHaveBeenCalledWith(SidebarTabs.MEETINGS);
+    expect(peek()).toBeNull();
+  });
+
+  it('offers no panel while the Meetings tab is open, and says so to assistive technologies', () => {
+    const {clock, tab, update} = setUp(standupStart - 60 * minute);
+
+    expect(tab()).toHaveAttribute('aria-expanded', 'false');
+
+    update({isActive: true});
+    hover(tab());
+    fireEvent.keyDown(tab(), {key: 'ArrowRight'});
+    act(() => {
+      clock.advanceByMilliseconds(300);
+    });
+
+    expect(peek()).toBeNull();
+    expect(tab()).not.toHaveAttribute('aria-expanded');
+  });
+
+  it('refreshes after a load error and keeps focus in the panel when Refresh goes away', () => {
+    const loadMeetings = vi.fn().mockResolvedValue(undefined);
+    const meetingStore = createMeetingStoreForTest([standup], loadMeetings);
+    act(() => {
+      meetingStore.setState({hasLoadError: true});
+    });
+    setUp(standupStart - 60 * minute, meetingStore);
+
+    fireEvent.keyDown(screen.getByRole('tab'), {key: 'ArrowRight'});
+    expect(screen.getByRole('tab')).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('tab')).toHaveAttribute('aria-controls', peek()?.id);
+    const refresh = screen.getByRole('button', {name: 'Refresh'});
+    act(() => {
+      refresh.focus();
+      refresh.click();
+    });
+    expect(loadMeetings).toHaveBeenCalled();
+
+    act(() => {
+      meetingStore.setState({hasLoadError: false});
+    });
+    expect(peek()).toHaveTextContent('Product Team - Standup');
+    expect(screen.getByRole('button', {name: 'Open Meetings'})).toHaveFocus();
+  });
+
+  it('does not move focus on a later hover after the panel closed through Join', () => {
+    const {clock, tab} = setUp(standupStart + 2 * minute);
+
+    hover(tab());
+    act(() => {
+      clock.advanceByMilliseconds(300);
+    });
+    const join = screen.getByRole('button', {name: /join/i});
+    act(() => {
+      join.focus();
+      join.click();
+    });
+    expect(peek()).toBeNull();
+    act(() => {
+      useMeetingPrepModal.getState().close();
+      const focused = document.activeElement;
+
+      if (focused instanceof HTMLElement) {
+        focused.blur();
+      }
+    });
+
+    hover(tab());
+    act(() => {
+      clock.advanceByMilliseconds(300);
+    });
+
+    expect(peek()).toBeInTheDocument();
+    expect(document.body).toHaveFocus();
+  });
+
+  it('closes when the Meetings tab becomes active while the panel is open', () => {
+    const {update} = setUp(standupStart - 60 * minute);
+
+    fireEvent.keyDown(screen.getByRole('tab'), {key: 'ArrowRight'});
+    expect(peek()).toBeInTheDocument();
+
+    update({isActive: true});
+    expect(peek()).toBeNull();
   });
 });

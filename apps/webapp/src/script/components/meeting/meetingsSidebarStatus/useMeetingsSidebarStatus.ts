@@ -28,8 +28,11 @@ import type {STATE as CALL_STATE} from '@wireapp/avs';
 import {
   emptyMeetingsSidebarStatus,
   getMeetingsSidebarInstances,
+  getMeetingsSidebarPeekSelection,
   getMeetingsSidebarStatus,
+  getMillisecondsUntilMeetingsSidebarPeekChange,
   getMillisecondsUntilMeetingsSidebarStatusChange,
+  type MeetingsSidebarPeekSelection,
   type MeetingsSidebarStatus,
 } from './meetingsSidebarStatus';
 
@@ -60,13 +63,19 @@ export interface MeetingsSidebarStatusSources {
   readonly calls: () => readonly MeetingsSidebarCall[];
 }
 
-/** Sidebar status of today's meetings, updated at each boundary and when the meetings or the calls change. */
-export const useMeetingsSidebarStatus = ({
-  clock,
-  meetingSeries,
-  hasLoadError,
-  calls,
-}: MeetingsSidebarStatusSources): MeetingsSidebarStatus => {
+export interface MeetingsSidebarState {
+  readonly status: MeetingsSidebarStatus;
+  readonly peek: MeetingsSidebarPeekSelection;
+  readonly hasLoadError: boolean;
+}
+
+const emptyPeekSelection: MeetingsSidebarPeekSelection = {earlierCount: 0, rows: [], moreCount: 0};
+
+/** Today's status and peek of the Meetings entry, updated at each boundary and when meetings or calls change. */
+export const useMeetingsSidebarStatus = (
+  {clock, meetingSeries, hasLoadError, calls}: MeetingsSidebarStatusSources,
+  isPeekOpen: boolean,
+): MeetingsSidebarState => {
   const callSnapshotSource = useMemo(() => {
     return {
       callSnapshots: ko.pureComputed((): readonly CallSnapshot[] => {
@@ -88,11 +97,14 @@ export const useMeetingsSidebarStatus = ({
 
   useLayoutEffect((): void => {
     setClockReading({nowInMilliseconds: clock.currentUnixEpochMilliseconds});
-  }, [callSnapshots, clock, meetingSeries]);
+  }, [callSnapshots, clock, isPeekOpen, meetingSeries]);
 
   useEffect((): (() => void) => {
     const delay = Math.min(
       getMillisecondsUntilMeetingsSidebarStatusChange(meetingInstances, clockReading.nowInMilliseconds),
+      isPeekOpen
+        ? getMillisecondsUntilMeetingsSidebarPeekChange(meetingInstances, clockReading.nowInMilliseconds)
+        : statusRecheckIntervalInMilliseconds,
       statusRecheckIntervalInMilliseconds,
     );
     const timeoutId = clock.setTimeout(() => {
@@ -102,19 +114,25 @@ export const useMeetingsSidebarStatus = ({
     return (): void => {
       clock.clearTimeout(timeoutId);
     };
-  }, [clock, clockReading, meetingInstances]);
+  }, [clock, clockReading, isPeekOpen, meetingInstances]);
 
-  return useMemo((): MeetingsSidebarStatus => {
+  return useMemo((): MeetingsSidebarState => {
     if (hasLoadError) {
-      return emptyMeetingsSidebarStatus;
+      return {status: emptyMeetingsSidebarStatus, peek: emptyPeekSelection, hasLoadError};
     }
 
-    return getMeetingsSidebarStatus({
+    const input = {
       meetingInstances,
       nowInMilliseconds,
-      isSelfInMeetingCall: qualifiedConversationId => {
+      isSelfInMeetingCall: (qualifiedConversationId: QualifiedId): boolean => {
         return isSelfInMeetingCall(callSnapshots, qualifiedConversationId);
       },
-    });
+    };
+
+    return {
+      status: getMeetingsSidebarStatus(input),
+      peek: getMeetingsSidebarPeekSelection(input),
+      hasLoadError,
+    };
   }, [callSnapshots, hasLoadError, meetingInstances, nowInMilliseconds]);
 };

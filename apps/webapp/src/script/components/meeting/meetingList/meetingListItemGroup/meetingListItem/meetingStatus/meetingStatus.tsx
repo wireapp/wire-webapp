@@ -37,6 +37,8 @@ export interface MeetingStatusProps {
   joinMeeting: () => void;
   isJoinDisabled: boolean;
   isCallActive: boolean;
+  /** Id of the element naming the meeting, read after the Join button's own name. */
+  joinDescribedBy?: string;
 }
 
 const MeetingStatusComponent: FunctionComponent<MeetingStatusProps> = ({
@@ -44,6 +46,7 @@ const MeetingStatusComponent: FunctionComponent<MeetingStatusProps> = ({
   joinMeeting,
   isJoinDisabled,
   isCallActive,
+  joinDescribedBy,
 }: MeetingStatusProps) => {
   const {translate} = useApplicationContext();
 
@@ -63,6 +66,7 @@ const MeetingStatusComponent: FunctionComponent<MeetingStatusProps> = ({
           variant={ButtonVariant.PRIMARY}
           onClick={joinMeeting}
           disabled={isJoinDisabled}
+          aria-describedby={joinDescribedBy}
           data-uie-name="join-meeting-call"
         >
           <CallIcon css={joinButtonIconStyles} /> {translate('callJoin')}
