@@ -80,6 +80,8 @@ export const submitMeetNow = async ({
       users: formState.selectedUsers,
       translate,
     });
+
+    return meetNowSubmitResults.setupFailed;
   }
 
   openMeetingPrep({
@@ -89,5 +91,5 @@ export const submitMeetNow = async ({
     qualifiedConversationId: submitResult.value.qualifiedConversation,
   });
 
-  return meetNowSubmitResults.prepOpened;
+  return meetNowSubmitResults.joined;
 };

@@ -26,9 +26,9 @@ import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {WebAppEvents} from '../../../webAppEvents';
 import {
   act,
-  cleanup,
   type ByRoleMatcher,
   type ByRoleOptions,
+  cleanup,
   type Matcher,
   type MatcherOptions,
   render,
@@ -138,6 +138,7 @@ type RenderParameters = {
   readonly clock?: ReturnType<typeof createDeterministicClock>;
   readonly fireAndForgetInvoker?: FireAndForgetInvoker;
   readonly initialAvailability?: Availability.Type;
+  readonly isTemporaryGuest?: boolean;
   readonly showMeetingNotificationHost?: boolean;
 };
 
@@ -275,12 +276,14 @@ const renderMeetingStoreRoot = ({
   clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n}),
   fireAndForgetInvoker,
   initialAvailability = Availability.Type.AVAILABLE,
+  isTemporaryGuest = false,
   showMeetingNotificationHost = false,
 }: RenderParameters = {}): RenderMeetingStoreRootResult => {
   setMeetingsTeamFeature(isMeetingsFeatureEnabled ? FEATURE_STATUS.ENABLED : FEATURE_STATUS.DISABLED);
   setNegotiatedApiVersion(apiVersion);
   const selfUser = new User(selfUserId.id, selfUserId.domain, translateForTest);
   selfUser.availability(initialAvailability);
+  selfUser.isTemporaryGuest(isTemporaryGuest);
   container.resolve(UserState).self(selfUser);
   container.registerInstance(MediaStreamHandler, {} as MediaStreamHandler);
 
@@ -900,14 +903,32 @@ describe('MeetingStoreRoot', () => {
     expect(getMeeting).not.toHaveBeenCalled();
   });
 
-  it('does not load meeting data when the meetings feature is disabled', async () => {
+  it('loads accessible meetings when the team feature is disabled', async () => {
     const {getMeetingsList} = renderMeetingStoreRoot({isMeetingsFeatureEnabled: false});
 
     await waitFor(() => {
-      expect(getRenderedMeetingTitles()).toBe('');
+      expect(getRenderedMeetingTitles()).toBe('Weekly sync');
     });
 
-    expect(getMeetingsList).not.toHaveBeenCalled();
+    expect(getMeetingsList).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads every meeting returned by the list endpoint for a temporary guest', async () => {
+    const getMeetingsList = vi
+      .fn()
+      .mockReturnValue(
+        task.resolve([
+          createApiMeeting('First guest meeting'),
+          createApiMeeting('Second guest meeting', {...meetingId, id: 'second-meeting-id'}),
+        ]),
+      );
+
+    renderMeetingStoreRoot({getMeetingsList, isMeetingsFeatureEnabled: false, isTemporaryGuest: true});
+
+    await waitFor(() => {
+      expect(getRenderedMeetingTitles()).toContain('First guest meeting');
+      expect(getRenderedMeetingTitles()).toContain('Second guest meeting');
+    });
   });
 
   it('mounts one Prep modal for an active session even when Meetings is disabled, then removes it on close', () => {
@@ -957,7 +978,7 @@ describe('MeetingStoreRoot', () => {
     expect(screen.getByTestId('meeting-prep-modal')).toBe(modal);
   });
 
-  it('does not load meeting data when the negotiated API version is below 17', async () => {
+  it('does not load meeting data when the negotiated API version is below 19', async () => {
     const {getMeetingsList} = renderMeetingStoreRoot({
       apiVersion: Config.getConfig().MIN_MEETINGS_SUPPORTED_API_VERSION - 1,
     });

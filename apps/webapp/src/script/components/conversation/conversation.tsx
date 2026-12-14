@@ -64,7 +64,7 @@ import {Config} from '../../config';
 import {UserError} from '../../error/userError';
 import {
   driveBulkActionProgressFeatureToggleName,
-  driveOffboardingFeatureToggleName,
+  pendingOfflineMessagesFeatureToggleName,
 } from '../../featureToggles/startupFeatureToggleNames';
 import {isMouseRightClickEvent, isAuxRightClickEvent} from '../../guards/mouse';
 import {isServiceEntity} from '../../guards/service';
@@ -93,6 +93,7 @@ import {getLogger} from '../../util/logger';
 import {safeMailOpen, safeWindowOpen} from '../../util/sanitizationUtil';
 import {formatBytes} from '../../util/util';
 import {createUuid} from '../../util/uuid';
+import {useNoInternetState} from '../../viewModel/warningsContainer/noInternetState';
 import {WebAppEvents} from '../../webAppEvents';
 import {CallingCell} from '../calling/callingCell/callingCell';
 import {Giphy} from '../giphy/giphy';
@@ -102,6 +103,7 @@ import type {
   MessageDetails,
 } from '../messagesList/message/contentMessage/asset/textMessageRenderer/textMessageRenderer';
 import {MessageListWrapper} from '../messagesList/messageListWrapper';
+import {OfflineNotice} from '../messagesList/offlineNotice';
 import {showDetailViewModal} from '../modals/detailViewModal';
 import {PrimaryModal} from '../modals/primaryModal';
 import {showUserModal} from '../modals/userModal/userModal.state';
@@ -156,6 +158,11 @@ export function ConversationContent({
 
   const mainViewModel = useMainViewModel();
   const {fireAndForgetInvoker, isFeatureToggleEnabled, translate, clock} = useApplicationContext();
+  const hasNoInternet = useNoInternetState(state => {
+    return state.hasNoInternet;
+  });
+  const isOffline = isFeatureToggleEnabled(pendingOfflineMessagesFeatureToggleName) && hasNoInternet;
+  const offlineNotice = isOffline ? <OfflineNotice label={translate('outboxOfflineNotice')} /> : null;
   const {content: contentViewModel} = mainViewModel;
   const {conversationRepository, repositories} = contentViewModel;
   const sharedDriveUploadController = useMemo(() => {
@@ -571,6 +578,7 @@ export function ConversationContent({
       messageRepository: repositories.message,
       selfUser,
       translate,
+      isOutboxEnabled: isFeatureToggleEnabled(pendingOfflineMessagesFeatureToggleName),
     });
   };
 
@@ -752,7 +760,6 @@ export function ConversationContent({
     cellsState,
     isCellsEnabled,
     isCellsEnabledForTeam,
-    isDriveOffboardingFeatureEnabled: isFeatureToggleEnabled(driveOffboardingFeatureToggleName),
   });
   const isDriveOffboardingEnabled = driveRestriction === 'offboarding';
   const showViewerPermission = driveRestriction === 'viewer';
@@ -903,6 +910,8 @@ export function ConversationContent({
                 isRightSidebarOpen={isRightSidebarOpen}
                 updateConversationLastRead={updateConversationLastRead}
                 cancelPendingReadReceiptsForConversation={cancelPendingReadReceiptsForConversation}
+                isOutboxEnabled={isFeatureToggleEnabled(pendingOfflineMessagesFeatureToggleName)}
+                offlineNotice={offlineNotice}
               />
 
               {driveRestriction !== 'none' && !isFileTabActive && (

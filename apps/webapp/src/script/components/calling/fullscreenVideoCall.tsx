@@ -20,10 +20,11 @@
 import {ChangeEvent, type FunctionComponent, useEffect, useRef, useState} from 'react';
 
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
-import {isNullOrUndefined} from '@sindresorhus/is';
+import {isNullOrUndefined, isUndefined} from '@sindresorhus/is';
 import cx from 'classnames';
 import {container} from 'tsyringe';
 
+import {CallHeaderTitle} from './callHeaderTitle';
 import {CallingParticipantList, ParticipantStatsRow} from './callingCell/callIngParticipantList/callingParticipantList';
 import {CallNetworkStatsPopover} from './callNetworkStatsPopover';
 import {CallSecurityLine} from './callSecurityLine/callSecurityLine';
@@ -46,6 +47,7 @@ import {VideoControls} from './videoControls/videoControls';
 
 import {DefaultConversationRoleName} from '../../apiClient/conversation/conversationRole';
 import {Config} from '../../config';
+import {connectionQualityFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
 import {useActiveWindowMatchMedia} from '../../hooks/useActiveWindowMatchMedia';
 import {useToggleState} from '../../hooks/useToggleState';
 import {useApplicationContext} from '../../page/rootProvider';
@@ -71,7 +73,7 @@ import {QUERY} from '../../uiKit/utils/mediaQueries';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {isDetachedCallingFeatureEnabled} from '../../util/isDetachedCallingFeatureEnabled';
 import {handleKeyDown, isTabKey, KEY} from '../../util/keyboardUtil';
-import {preventFocusOutside, downloadBlob} from '../../util/util';
+import {downloadBlob, preventFocusOutside} from '../../util/util';
 import {CallViewTab} from '../../viewModel/callingViewModel';
 import {useWarningsState} from '../../viewModel/warningsContainer/warningsState';
 import {CONFIG, TYPE} from '../../viewModel/warningsContainer/warningsTypes';
@@ -145,6 +147,8 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
 }: FullscreenVideoCallProps) => {
   const {translate} = useApplicationContext();
   const [isConfirmCloseModalOpen, setIsConfirmCloseModalOpen] = useState<boolean>(false);
+  const [closeMeetingLinkSignal, setCloseMeetingLinkSignal] = useState(0);
+  const [closeSecurityExplainerSignal, setCloseSecurityExplainerSignal] = useState(0);
   const selfParticipant = call.getSelfParticipant();
   const {sharesCamera: selfSharesCamera} = useKoSubscribableChildren(selfParticipant, ['sharesCamera']);
 
@@ -385,7 +389,17 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
                 return clearShowAlert();
               }}
             >
-              <h2 className="video-remote-title">{conversationName}</h2>
+              <CallHeaderTitle
+                conversationId={conversation.qualifiedId}
+                title={conversationName}
+                translate={translate}
+                closeSignal={closeMeetingLinkSignal}
+                onOpen={() => {
+                  setCloseSecurityExplainerSignal(signal => {
+                    return signal + 1;
+                  });
+                }}
+              />
 
               <div
                 data-uie-name="video-timer"
@@ -398,8 +412,15 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
                   startedAt={startedAt}
                   brandName={brandName}
                   supportUrl={callEncryptionSupportUrl}
+                  closeSignal={closeSecurityExplainerSignal}
+                  onExplainerOpen={() => {
+                    setCloseMeetingLinkSignal(signal => {
+                      return signal + 1;
+                    });
+                  }}
                 />
                 <CallNetworkStatsPopover
+                  isSelfAudioMuted={isMuted}
                   downloadReport={downloadBlob}
                   renderParticipant={(participant, expanded, onToggle) => {
                     return (
@@ -506,7 +527,7 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
               return setMaximizedParticipant(call, participant);
             }}
           />
-          {classifiedDomains !== undefined && (
+          {!isUndefined(classifiedDomains) && (
             <ConversationClassifiedBar
               conversation={conversation}
               classifiedDomains={classifiedDomains}
@@ -729,11 +750,13 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
 };
 
 const FullscreenVideoCall: FunctionComponent<FullscreenVideoCallProps> = props => {
+  const {isFeatureToggleEnabled} = useApplicationContext();
   const {networkQualityIntervalSeconds} = useKoSubscribableChildren(props.callingRepository, [
     'networkQualityIntervalSeconds',
   ]);
   return (
     <ParticipantNetworkStatsProvider
+      connectionQualityEnabled={isFeatureToggleEnabled(connectionQualityFeatureToggleName)}
       intervalSeconds={networkQualityIntervalSeconds}
       onIntervalChange={interval => {
         props.callingRepository.setNetworkQualityIntervalSeconds(interval);

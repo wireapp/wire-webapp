@@ -228,6 +228,7 @@
       transition: opacity 0.25s var(--ease-out-quart);
     }
   }
+
   &__loading {
     svg {
       width: 48px;
@@ -323,6 +324,7 @@
         left: 16px;
       }
     }
+
     &__icon {
       display: flex;
       align-items: center;
@@ -342,6 +344,23 @@
           left: 0;
         }
       }
+    }
+  }
+
+  &__header:has(+ .modal__body .meeting-link-confirmation) {
+    display: flex;
+    height: 64px;
+    min-height: 64px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--border-color);
+
+    .modal__header__button {
+      top: 50%;
+      right: auto;
+      left: 16px;
+      transform: translateY(-50%);
     }
   }
 
@@ -373,6 +392,7 @@
     &:not(&--primary) {
       .button-text-secondary;
     }
+
     & + & {
       margin-left: 12px;
     }
@@ -456,6 +476,7 @@
       margin-top: 8px;
     }
   }
+
   &__info {
     margin: 8px 0 24px;
     color: var(--gray-80);
@@ -505,6 +526,7 @@ body.theme-dark {
       min-height: 400px;
       justify-content: center;
     }
+
     &__header {
       margin-bottom: 32px;
       font-size: var(--font-size-large);
@@ -515,6 +537,7 @@ body.theme-dark {
       margin-bottom: 0;
       font-size: var(--font-size-xsmall);
     }
+
     &__cta {
       margin: 32px 0;
       color: @w-blue;
@@ -524,6 +547,7 @@ body.theme-dark {
       text-align: center;
       white-space: nowrap;
     }
+
     &__input__error {
       min-height: 14px;
     }

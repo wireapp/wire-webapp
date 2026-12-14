@@ -27,6 +27,7 @@ import type {MeetingWithConversation} from '../../../../apiClient/meetings/meeti
 import type {QualifiedId} from '../../../../apiClient/user/qualifiedId';
 import type {AddUsersFailure} from '../../../../core/conversation/conversationService/conversationService.types';
 import type {User} from '../../../../repositories/entity/user/user';
+import {getLogger} from '../../../../util/logger';
 import {computeParticipantDiff} from '../../computeMeetingParticipantDiff';
 import {mapMeetNowCommandToCreateMeeting} from '../../mapMeetNowCommandToCreateMeeting';
 import {mapScheduleCommandToCreateMeeting} from '../../mapScheduleCommandToCreateMeeting';
@@ -40,14 +41,22 @@ import type {MeetingServiceDeps} from '../../meetingStore/meetingStoreDeps';
 import {meetingSubmitErrors, type MeetingSubmitErrors} from '../../meetingSubmitErrors';
 import type {MeetNowMeetingCommand, ScheduleMeetingCommand, UpdateMeetingCommand} from '../types/meetingCommandTypes';
 
+const logger = getLogger('meetingService');
+
 export type MeetingSubmitSuccess = {failedToAdd: AddUsersFailure[]};
 
 export type CreateMeetingSuccess = MeetingSubmitSuccess & {
   qualifiedConversation: QualifiedId;
   qualifiedMeetingId: QualifiedId;
+  link: string;
+  hasPassword: boolean;
 };
 
-export type ScheduleMeetingSuccess = MeetingSubmitSuccess & {qualifiedMeetingId: QualifiedId};
+export type ScheduleMeetingSuccess = MeetingSubmitSuccess & {
+  qualifiedMeetingId: QualifiedId;
+  link: string;
+  hasPassword: boolean;
+};
 
 const mapSyncErrorToSubmitError = (error: MeetingConversationSyncError): MeetingSubmitErrors => {
   switch (error) {
@@ -78,7 +87,6 @@ const saveMeetingConversationFromResponse = (
 
 const createMeetingAndSyncParticipants = (
   createPayload: CreateMeeting,
-  password: string | undefined,
   selectedUsers: User[],
   deps: MeetingServiceDeps,
 ): Task<CreateMeetingSuccess, MeetingSubmitErrors> => {
@@ -92,31 +100,25 @@ const createMeetingAndSyncParticipants = (
         deps.conversationRepository,
         createdMeeting.conversation,
         meetingSubmitErrors.conversationSetupFailed,
-      )
-        .andThen(() => {
-          return deps.conversationRepository
-            .requestMeetingConversationCode(createdMeeting.qualified_conversation, password)
-            .orElse(() => {
-              return task.resolve(undefined);
-            });
+      ).andThen(() => {
+        return syncMeetingConversationParticipants(deps.conversationRepository, {
+          qualifiedConversationId: createdMeeting.qualified_conversation,
+          selectedUsers,
+          usersToAdd: selectedUsers,
+          userIdsToRemove: [],
+          isCreate: true,
         })
-        .andThen(() => {
-          return syncMeetingConversationParticipants(deps.conversationRepository, {
-            qualifiedConversationId: createdMeeting.qualified_conversation,
-            selectedUsers,
-            usersToAdd: selectedUsers,
-            userIdsToRemove: [],
-            isCreate: true,
-          })
-            .mapRejected(mapSyncErrorToSubmitError)
-            .map(syncResult => {
-              return {
-                ...syncResult,
-                qualifiedConversation: createdMeeting.qualified_conversation,
-                qualifiedMeetingId: createdMeeting.qualified_id,
-              };
-            });
-        });
+          .mapRejected(mapSyncErrorToSubmitError)
+          .map(syncResult => {
+            return {
+              ...syncResult,
+              qualifiedConversation: createdMeeting.qualified_conversation,
+              qualifiedMeetingId: createdMeeting.qualified_id,
+              link: createdMeeting.link,
+              hasPassword: createdMeeting.has_password,
+            };
+          });
+      });
     });
 };
 
@@ -129,13 +131,14 @@ export const scheduleMeeting = (
 ): Task<ScheduleMeetingSuccess, MeetingSubmitErrors> => {
   return createMeetingAndSyncParticipants(
     mapScheduleCommandToCreateMeeting(command, deps.deviceTimeZone),
-    command.password,
     command.selectedUsers,
     deps,
-  ).map(({failedToAdd, qualifiedMeetingId}) => {
+  ).map(({failedToAdd, qualifiedMeetingId, link, hasPassword}) => {
     return {
       failedToAdd,
       qualifiedMeetingId,
+      link,
+      hasPassword,
     };
   });
 };
@@ -149,7 +152,6 @@ export const meetNowMeeting = (
 ): Task<CreateMeetingSuccess, MeetingSubmitErrors> => {
   return createMeetingAndSyncParticipants(
     mapMeetNowCommandToCreateMeeting(command, deps.clock, deps.deviceTimeZone),
-    command.password,
     command.selectedUsers,
     deps,
   );
@@ -188,51 +190,101 @@ const hasMeetingMetadataChanged = (command: UpdateMeetingCommand): boolean => {
 };
 
 /**
- * Updates meeting metadata, syncs conversation participants, then heals the
- * dedicated meeting conversation name when it differs from the meeting title.
+ * Removes email invitees before updating metadata so they do not receive update
+ * emails, then syncs the conversation and invites new addresses with final details.
  */
 export const updateMeeting = (
   command: UpdateMeetingCommand,
   deps: MeetingServiceDeps,
 ): Task<MeetingSubmitSuccess, MeetingSubmitErrors> => {
   const {usersToAdd, userIdsToRemove} = computeParticipantDiff(command.originalSelectedUsers, command.selectedUsers);
+  // Compare addresses without case so changing only letter case does not resend invitations.
+  const originalEmails = new Set(
+    command.originalInvitedEmails.map(email => {
+      return email.toLowerCase();
+    }),
+  );
+  const selectedEmails = new Set(
+    command.invitedEmails.map(email => {
+      return email.toLowerCase();
+    }),
+  );
+  const emailsToAdd = command.invitedEmails.filter(email => {
+    return !originalEmails.has(email.toLowerCase());
+  });
+  const emailsToRemove = command.originalInvitedEmails.filter(email => {
+    return !selectedEmails.has(email.toLowerCase());
+  });
 
-  if (!hasMeetingMetadataChanged(command)) {
-    return syncParticipantsAfterMeetingUpdate(command, deps, usersToAdd, userIdsToRemove).andThen(submitSuccess => {
-      if ((isEmptyArray(usersToAdd) && isEmptyArray(userIdsToRemove)) || command.qualifiedConversation.isNothing) {
-        return task.resolve(submitSuccess);
-      }
-
-      return syncMeetingConversationName(deps.conversationRepository, {
-        qualifiedConversationId: command.qualifiedConversation.value,
-        title: command.title,
-      }).map(() => {
-        return submitSuccess;
+  const addEmails = (success: MeetingSubmitSuccess): Task<MeetingSubmitSuccess, MeetingSubmitErrors> => {
+    return (
+      emailsToAdd.length > 0
+        ? deps.meetingsRepository.addInvitedEmails(command.meetingId, emailsToAdd)
+        : task.resolve(undefined)
+    )
+      .mapRejected(error => {
+        logger.warn('Failed to add invited emails', {error, meetingId: command.meetingId});
+        return meetingSubmitErrors.emailInvitationsFailed;
+      })
+      .map(() => {
+        return success;
       });
-    });
-  }
+  };
 
-  return deps.meetingsRepository
-    .updateMeeting(command.meetingId, mapUpdateCommandToUpdateMeeting(command))
-    .mapRejected(() => {
-      return meetingSubmitErrors.updateFailed;
-    })
-    .andThen(updatedMeeting => {
-      return saveMeetingConversationFromResponse(
-        deps.conversationRepository,
-        updatedMeeting.conversation,
-        meetingSubmitErrors.conversationSetupFailed,
-      )
-        .andThen(() => {
-          return syncParticipantsAfterMeetingUpdate(command, deps, usersToAdd, userIdsToRemove);
-        })
+  const continueAfterRemoval = (): Task<MeetingSubmitSuccess, MeetingSubmitErrors> => {
+    if (!hasMeetingMetadataChanged(command)) {
+      return syncParticipantsAfterMeetingUpdate(command, deps, usersToAdd, userIdsToRemove)
         .andThen(submitSuccess => {
+          if ((isEmptyArray(usersToAdd) && isEmptyArray(userIdsToRemove)) || command.qualifiedConversation.isNothing) {
+            return task.resolve(submitSuccess);
+          }
+
           return syncMeetingConversationName(deps.conversationRepository, {
-            qualifiedConversationId: updatedMeeting.qualified_conversation,
-            title: updatedMeeting.title,
+            qualifiedConversationId: command.qualifiedConversation.value,
+            title: command.title,
           }).map(() => {
             return submitSuccess;
           });
-        });
-    });
+        })
+        .andThen(addEmails);
+    }
+
+    return deps.meetingsRepository
+      .updateMeeting(command.meetingId, mapUpdateCommandToUpdateMeeting(command))
+      .mapRejected(() => {
+        return emailsToRemove.length > 0
+          ? meetingSubmitErrors.emailRemovedButUpdateFailed
+          : meetingSubmitErrors.updateFailed;
+      })
+      .andThen(updatedMeeting => {
+        return saveMeetingConversationFromResponse(
+          deps.conversationRepository,
+          updatedMeeting.conversation,
+          meetingSubmitErrors.conversationSetupFailed,
+        )
+          .andThen(() => {
+            return syncParticipantsAfterMeetingUpdate(command, deps, usersToAdd, userIdsToRemove);
+          })
+          .andThen(submitSuccess => {
+            return syncMeetingConversationName(deps.conversationRepository, {
+              qualifiedConversationId: updatedMeeting.qualified_conversation,
+              title: updatedMeeting.title,
+            }).map(() => {
+              return submitSuccess;
+            });
+          });
+      })
+      .andThen(addEmails);
+  };
+
+  return (
+    emailsToRemove.length > 0
+      ? deps.meetingsRepository.removeInvitedEmails(command.meetingId, emailsToRemove)
+      : task.resolve(undefined)
+  )
+    .mapRejected(error => {
+      logger.warn('Failed to remove invited emails', {error, meetingId: command.meetingId});
+      return meetingSubmitErrors.updateFailed;
+    })
+    .andThen(continueAfterRemoval);
 };

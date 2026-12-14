@@ -19,10 +19,11 @@
 
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {afterEach, describe, expect, it, type Mock, vi} from 'vitest';
-import {task} from 'true-myth';
+import {Maybe, task} from 'true-myth';
 
 import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
 import {User} from '../../../repositories/entity/user/user';
+import {mediaDevicesStore} from '../../../repositories/media/useMediaDevicesStore';
 import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
@@ -70,8 +71,13 @@ const renderModal = (
     withThemeAndRootContext(
       <MeetingPrepModal
         participant={participant}
+        isCallInProgress={false}
+        invitees={[]}
+        brandName="Wire"
+        openTroubleshooting={Maybe.nothing()}
         requestPreviewStream={requestPreviewStream}
         releasePreviewStream={vi.fn()}
+        playSpeakerTest={vi.fn()}
         joinMeeting={joinMeeting}
       />,
       rootProviderWrapper,
@@ -83,6 +89,9 @@ describe('MeetingPrepModal', () => {
   afterEach(() => {
     act(() => {
       useMeetingPrepModal.getState().close();
+      mediaDevicesStore.getState().resetDevices();
+      mediaDevicesStore.getState().resetSelections();
+      mediaDevicesStore.getState().resetSupport();
     });
   });
 
@@ -122,13 +131,26 @@ describe('MeetingPrepModal', () => {
   });
 
   it('closes an open device list before closing the prep modal on Escape', () => {
+    const store = mediaDevicesStore.getState();
+    const audioDevice = (deviceId: string, label: string, kind: MediaDeviceKind): MediaDeviceInfo => {
+      return {deviceId, label, kind, groupId: 'group'} as MediaDeviceInfo;
+    };
+    store.setAudioInputDevices([
+      audioDevice('mic-1', 'Mic 1', 'audioinput'),
+      audioDevice('mic-2', 'Mic 2', 'audioinput'),
+    ]);
+    store.setAudioOutputDevices([audioDevice('speaker-1', 'Speaker 1', 'audiooutput')]);
+    store.setAudioInputDeviceId('mic-1');
+    store.setAudioOutputDeviceId('speaker-1');
+    store.setAudioInputSupported(true);
+    store.setAudioOutputSupported(true);
     renderModal();
 
     act(() => {
       useMeetingPrepModal.getState().open(session);
     });
 
-    fireEvent.click(screen.getByRole('button', {name: 'videoCallOverlayOpenMicrophoneAndSpeakerOptions'}));
+    fireEvent.click(screen.getByRole('button', {name: /meetings\.prep\.deviceMicrophone/}));
     fireEvent.keyDown(screen.getByRole('listbox'), {key: KEY.ESC});
 
     expect(screen.getByRole('heading', {name: 'Design review'})).toBeInTheDocument();
@@ -142,13 +164,13 @@ describe('MeetingPrepModal', () => {
     expect(screen.queryByRole('heading', {name: 'Design review'})).not.toBeInTheDocument();
   });
 
-  it('closes from Cancel, Escape, and the overlay', async () => {
+  it('closes from the close button, Escape, and the overlay', async () => {
     renderModal();
     act(() => {
       useMeetingPrepModal.getState().open(session);
     });
 
-    fireEvent.click(screen.getByRole('button', {name: 'modalConfirmSecondary'}));
+    fireEvent.click(screen.getByRole('button', {name: 'meetings.meetNowModal.closeAriaLabel'}));
     await expectClosed();
 
     act(() => {
@@ -202,7 +224,7 @@ describe('MeetingPrepModal', () => {
     }
   });
 
-  it('ignores Cancel, Escape, and the overlay while the join is still running', async () => {
+  it('ignores close, Escape, and the overlay while the join is still running', async () => {
     let finishJoin: (joined: boolean) => void = () => {
       return undefined;
     };
@@ -221,10 +243,10 @@ describe('MeetingPrepModal', () => {
       expect(joinMeeting).toHaveBeenCalledTimes(1);
     });
 
-    expect(screen.getByRole('button', {name: 'modalConfirmSecondary'})).toBeDisabled();
-    expect(screen.getByRole('button', {name: 'meetings.meetNowModal.closeAriaLabel'})).toBeDisabled();
+    const closeButton = screen.getByRole('button', {name: 'meetings.meetNowModal.closeAriaLabel'});
+    expect(closeButton).toBeDisabled();
 
-    fireEvent.click(screen.getByRole('button', {name: 'modalConfirmSecondary'}));
+    fireEvent.click(closeButton);
     const content = screen.getByRole('dialog').firstElementChild;
     if (content === null) {
       throw new Error('Expected modal content element');
@@ -241,7 +263,7 @@ describe('MeetingPrepModal', () => {
     await expectClosed();
   });
 
-  it('allows Cancel again after the join does not start', async () => {
+  it('allows close again after the join does not start', async () => {
     let finishJoin: (joined: boolean) => void = () => {
       return undefined;
     };
@@ -260,8 +282,9 @@ describe('MeetingPrepModal', () => {
       finishJoin(false);
     });
 
-    expect(screen.getByRole('button', {name: 'modalConfirmSecondary'})).toBeEnabled();
-    fireEvent.click(screen.getByRole('button', {name: 'modalConfirmSecondary'}));
+    const closeButton = screen.getByRole('button', {name: 'meetings.meetNowModal.closeAriaLabel'});
+    expect(closeButton).toBeEnabled();
+    fireEvent.click(closeButton);
     await expectClosed();
   });
 

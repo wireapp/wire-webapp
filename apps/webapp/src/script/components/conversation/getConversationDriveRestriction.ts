@@ -34,7 +34,6 @@ interface ConversationDriveRestrictionParams {
   cellsState: CONVERSATION_CELLS_STATE;
   isCellsEnabled: boolean;
   isCellsEnabledForTeam: boolean;
-  isDriveOffboardingFeatureEnabled: boolean;
 }
 
 export type ConversationDriveRestriction = 'none' | 'offboarding' | 'viewer';
@@ -46,7 +45,6 @@ export const getConversationDriveRestriction = ({
   cellsState,
   isCellsEnabled,
   isCellsEnabledForTeam,
-  isDriveOffboardingFeatureEnabled,
 }: ConversationDriveRestrictionParams): ConversationDriveRestriction => {
   if (!isCellsEnabled) {
     return 'none';
@@ -54,7 +52,6 @@ export const getConversationDriveRestriction = ({
 
   // The signed-in team's feature status says nothing about another team's Drive.
   if (
-    isDriveOffboardingFeatureEnabled &&
     conversationTeamId.isJust &&
     selfUserTeamId.isJust &&
     isNonEmptyString(conversationTeamId.value) &&

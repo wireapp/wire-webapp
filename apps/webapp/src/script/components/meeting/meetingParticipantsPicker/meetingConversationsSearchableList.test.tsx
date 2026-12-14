@@ -19,17 +19,22 @@
 
 import {fireEvent, render, screen} from '@testing-library/react';
 import {describe, expect, it, vi} from 'vitest';
-import {StyledApp} from '../../../uiKit/layout/styledApp/styledApp';
-import {THEME_ID} from '../../../uiKit/identity/theme/theme';
 
 import type {Conversation} from '../../../repositories/entity/conversation';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
+import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
 
 import {MeetingConversationsSearchableList} from './meetingConversationsSearchableList';
 import {translateForTest} from '../../../util/test/translateForTest';
+
+const rootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({
+    translate: translateForTest,
+  }),
+);
 
 const createConversation = (id: string, name: string, channel = false): Conversation => {
   return {
@@ -49,68 +54,51 @@ const createConversation = (id: string, name: string, channel = false): Conversa
 
 describe('MeetingConversationsSearchableList', () => {
   it('renders groups and channels with their selection state', () => {
-    const rootProviderWrapper = createRootProviderWrapperForTest(
-      createRootContextValueForTest({
-        translate: translateForTest,
-      }),
-    );
-    const projectGroup = createConversation('group', 'Project group');
-    const projectChannel = createConversation('channel', 'Project channel', true);
-    const conversations = [projectGroup, projectChannel];
+    const conversations = [
+      createConversation('group', 'Project group'),
+      createConversation('channel', 'Project channel', true),
+    ];
     const onSelectConversation = vi.fn();
 
     render(
-      <StyledApp themeId={THEME_ID.DEFAULT}>
-        {rootProviderWrapper({
-          children: (
-            <MeetingConversationsSearchableList
-              id="participants"
-              conversations={conversations}
-              selectedConversationIds={new Set(['example.com-group'])}
-              onSelectConversation={onSelectConversation}
-              isOpen
-              onOpenChange={vi.fn()}
-              noUnderline={false}
-            />
-          ),
-        })}
-      </StyledApp>,
+      withThemeAndRootContext(
+        <MeetingConversationsSearchableList
+          id="participants"
+          conversations={conversations}
+          selectedConversationIds={new Set(['example.com-group'])}
+          onSelectConversation={onSelectConversation}
+          isOpen
+          onOpenChange={vi.fn()}
+        />,
+        rootProviderWrapper,
+      ),
     );
 
-    expect(screen.getByText('Project group')).toBeDefined();
-    expect(screen.getByText('Project channel')).toBeDefined();
-    expect(screen.getByRole('button', {name: 'meetings.scheduleModal.groupsAndChannelsWithCount'})).toBeDefined();
-    expect((screen.getByRole('checkbox', {name: 'Project group'}) as HTMLInputElement).checked).toBe(true);
-    expect((screen.getByRole('checkbox', {name: 'Project channel'}) as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByText('Project group')).toBeInTheDocument();
+    expect(screen.getByText('Project channel')).toBeInTheDocument();
+    expect(screen.getByRole('button', {name: 'meetings.scheduleModal.groupsAndChannelsWithCount'})).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', {name: 'Project group'})).toBeChecked();
+    expect(screen.getByRole('checkbox', {name: 'Project channel'})).not.toBeChecked();
 
     fireEvent.click(screen.getByRole('checkbox', {name: 'Project channel'}));
-    expect(onSelectConversation).toHaveBeenCalledWith(projectChannel);
+    expect(onSelectConversation).toHaveBeenCalledWith(conversations[1]);
   });
 
   it('collapses and expands the list without changing the selection handler', () => {
-    const rootProviderWrapper = createRootProviderWrapperForTest(
-      createRootContextValueForTest({
-        translate: translateForTest,
-      }),
-    );
     const onOpenChange = vi.fn();
 
     render(
-      <StyledApp themeId={THEME_ID.DEFAULT}>
-        {rootProviderWrapper({
-          children: (
-            <MeetingConversationsSearchableList
-              id="participants"
-              conversations={[createConversation('group', 'Project group')]}
-              selectedConversationIds={new Set()}
-              onSelectConversation={vi.fn()}
-              isOpen
-              onOpenChange={onOpenChange}
-              noUnderline={false}
-            />
-          ),
-        })}
-      </StyledApp>,
+      withThemeAndRootContext(
+        <MeetingConversationsSearchableList
+          id="participants"
+          conversations={[createConversation('group', 'Project group')]}
+          selectedConversationIds={new Set()}
+          onSelectConversation={vi.fn()}
+          isOpen
+          onOpenChange={onOpenChange}
+        />,
+        rootProviderWrapper,
+      ),
     );
 
     fireEvent.click(screen.getByRole('button'));
@@ -118,30 +106,21 @@ describe('MeetingConversationsSearchableList', () => {
   });
 
   it('renders nothing when there are no matching conversations', () => {
-    const rootProviderWrapper = createRootProviderWrapperForTest(
-      createRootContextValueForTest({
-        translate: translateForTest,
-      }),
-    );
     render(
-      <StyledApp themeId={THEME_ID.DEFAULT}>
-        {rootProviderWrapper({
-          children: (
-            <MeetingConversationsSearchableList
-              id="participants"
-              conversations={[]}
-              selectedConversationIds={new Set()}
-              onSelectConversation={vi.fn()}
-              isOpen
-              onOpenChange={vi.fn()}
-              noUnderline={false}
-            />
-          ),
-        })}
-      </StyledApp>,
+      withThemeAndRootContext(
+        <MeetingConversationsSearchableList
+          id="participants"
+          conversations={[]}
+          selectedConversationIds={new Set()}
+          onSelectConversation={vi.fn()}
+          isOpen
+          onOpenChange={vi.fn()}
+        />,
+        rootProviderWrapper,
+      ),
     );
 
-    expect(screen.queryByRole('button')).toBeNull();
-    expect(screen.queryByText('Project group')).toBeNull();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByText('Project group')).not.toBeInTheDocument();
   });
 });

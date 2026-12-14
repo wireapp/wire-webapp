@@ -356,18 +356,6 @@ export const EventBuilder = {
     };
   },
 
-  build1to1MigratedToMLS(conversationEntity: Conversation, currentTimestamp: number): OneToOneMigratedToMlsEvent {
-    const selfUser = getConversationSelfUser(conversationEntity);
-    return {
-      ...buildQualifiedId(conversationEntity),
-      time: conversationEntity.getNextIsoDate(currentTimestamp),
-      type: ClientEvent.CONVERSATION.ONE2ONE_MIGRATED_TO_MLS,
-      from: selfUser.id,
-      data: undefined,
-      id: createUuid(),
-    };
-  },
-
   buildAllVerified(conversationEntity: Conversation): AllVerifiedEvent {
     const selfUser = getConversationSelfUser(conversationEntity);
     return {

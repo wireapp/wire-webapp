@@ -231,6 +231,11 @@ const webappLegacyApplicationTestFiles = [
   'apps/webapp/src/script/repositories/event/eventRepository.test.ts',
   'apps/webapp/src/script/repositories/user/userRepository.test.ts',
   'apps/webapp/src/script/repositories/conversation/messageRepository.test.ts',
+  `${webappSource}/repositories/conversation/messageRepository.outbox*.test.ts`,
+  'apps/webapp/src/script/components/messagesList/message/messageWrapper.deleteMenu.test.tsx',
+  'apps/webapp/src/script/components/messagesList/messageList.test.tsx',
+  'apps/webapp/src/script/repositories/conversation/conversationRepository.sentWhileReleased.test.ts',
+  'apps/webapp/src/script/repositories/conversation/conversationRepository.outboxStateOnLoad.test.ts',
   'apps/webapp/src/script/components/conversation/conversationCells/cellsTable/cellsTable.test.tsx',
   'apps/webapp/src/script/repositories/backup/backupRepository.test.ts',
   `${webappSource}/components/calling/callingCell/**/${testFilePattern}`,
@@ -256,6 +261,7 @@ const nodeWebappTestFiles = [
   `${webappSource}/components/conversation/conversationCells/common/useCellsNewNodeForm/cellsNodeFormUtils.test.ts`,
   `${webappSource}/repositories/client/clientMapper.test.ts`,
   `${webappSource}/util/typePredicateUtil.test.ts`,
+  `${webappSource}/util/maskIpAddresses.test.ts`,
   `${webappSource}/repositories/troubleshooter/troubleshooterRepository.test.ts`,
   `${webappSource}/service/dexieEncryptedCursor.test.ts`,
   `${webappSource}/components/conversation/conversationCells/sharedDriveDrop.test.ts`,
@@ -372,6 +378,7 @@ const nodeWebappTestFiles = [
   `${webappSource}/logger/**/${testFilePattern}`,
   `${webappSource}/observability/**/${testFilePattern}`,
   `${webappSource}/repositories/storage/**/${testFilePattern}`,
+  `${webappSource}/repositories/outbox/createDexieOutboxStore.test.ts`,
 ];
 
 const coreTestFiles = [`${webappSource}/core/**/${testFilePattern}`];

@@ -22,15 +22,19 @@ import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import ko from 'knockout';
 import {container} from 'tsyringe';
+import {noop} from 'noop-esm';
 import {maybe, task} from 'true-myth';
 import {createStore, type StoreApi} from 'zustand/vanilla';
 
 import type {MeetingStoreState} from '../meetingStore/createMeetingStore';
 import {MeetingStoreProvider} from '../meetingStore/meetingStoreProvider';
 import {meetingSubmitErrors} from '../meetingSubmitErrors';
+import {meetingPasswordConfirmationRequiredKey} from '../shared/validation/meetingPasswordValidation';
+import type {MeetingSeries} from '../types/meetingSeries';
 import {ConversationState} from '../../../repositories/conversation/conversationState';
 import {User} from '../../../repositories/entity/user/user';
 import {TeamState} from '../../../repositories/team/teamState';
+import {teamStateToken} from '../../../repositories/team/teamStateToken';
 import {UserState} from '../../../repositories/user/userState';
 import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
 import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
@@ -53,7 +57,12 @@ function createDeferred<T>(): PromiseWithResolvers<T> {
   return Promise.withResolvers<T>();
 }
 
-const createMeetingStore = (scheduleMeeting: MeetingStoreState['scheduleMeeting']): StoreApi<MeetingStoreState> => {
+const createMeetingStore = (
+  scheduleMeeting: MeetingStoreState['scheduleMeeting'],
+  updateMeeting: MeetingStoreState['updateMeeting'] = vi
+    .fn()
+    .mockReturnValue(task.reject(meetingSubmitErrors.updateFailed)),
+): StoreApi<MeetingStoreState> => {
   return createStore<MeetingStoreState>(() => {
     return {
       meetingSeries: [],
@@ -62,17 +71,19 @@ const createMeetingStore = (scheduleMeeting: MeetingStoreState['scheduleMeeting'
       loadMeetings: vi.fn().mockResolvedValue(undefined),
       scheduleMeeting,
       meetNowMeeting: vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.createFailed)),
-      updateMeeting: vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.updateFailed)),
+      updateMeeting,
       loadMeetingForEdit: vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.updateFailed)),
       deleteMeetingForMe: vi.fn().mockReturnValue(task.resolve(undefined)),
       deleteMeetingForAll: vi.fn().mockReturnValue(task.resolve(undefined)),
       removeMeetingByQualifiedId: vi.fn(),
       syncMeetingByQualifiedId: vi.fn().mockReturnValue(task.reject('meetingNotFound')),
+      rotateMeetingLink: vi.fn(),
     };
   });
 };
 
-const setupContainerMocks = (): void => {
+let setMeetingsPremiumEnabled: (enabled: boolean) => void = noop;
+const setupContainerMocks = (isPremiumEnabled = false): void => {
   const selfUser = new User('self-id', 'example.com', translateForTest);
   const conversationState = {findConversation: vi.fn().mockReturnValue(undefined)} as unknown as ConversationState;
   const userState = {
@@ -81,6 +92,8 @@ const setupContainerMocks = (): void => {
       return [] as User[];
     }),
   } as unknown as UserState;
+  const meetingsPremiumEnabled = ko.observable(isPremiumEnabled);
+  setMeetingsPremiumEnabled = meetingsPremiumEnabled;
   const teamState = {
     isTeam: ko.pureComputed(() => {
       return false;
@@ -88,21 +101,26 @@ const setupContainerMocks = (): void => {
     teamUsers: ko.pureComputed(() => {
       return [] as User[];
     }),
+    isMeetingsPremiumEnabled: meetingsPremiumEnabled,
   } as unknown as TeamState;
 
   vi.spyOn(container, 'resolve').mockImplementation(token => {
     if (token === ConversationState) return conversationState;
     if (token === UserState) return userState;
-    if (token === TeamState) return teamState;
+    if (token === TeamState || token === teamStateToken) return teamState;
     throw new Error(`Unexpected container token: ${String(token)}`);
   });
 };
 
 type RenderModalResult = {fireAndForgetInvoker: FireAndForgetInvoker};
-const renderModal = (scheduleMeeting = vi.fn().mockReturnValue(task.resolve({failedToAdd: []}))): RenderModalResult => {
-  setupContainerMocks();
+const renderModal = (
+  scheduleMeeting = vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+  isPremiumEnabled = false,
+  updateMeeting?: MeetingStoreState['updateMeeting'],
+): RenderModalResult => {
+  setupContainerMocks(isPremiumEnabled);
   const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
-  const store = createMeetingStore(scheduleMeeting);
+  const store = createMeetingStore(scheduleMeeting, updateMeeting);
   const mainViewModel = {
     content: {
       repositories: {
@@ -156,6 +174,17 @@ const renderModal = (scheduleMeeting = vi.fn().mockReturnValue(task.resolve({fai
 };
 
 describe('ScheduleMeetingModal', () => {
+  it('requires confirmation after submit and clears the error when it matches', () => {
+    useScheduleMeetingModal.getState().openCreate(clock);
+    useScheduleMeetingModal.getState().setPassword('ValidPassword1!');
+    expect(useScheduleMeetingModal.getState().errors.passwordConfirmation).toBeUndefined();
+    expect(useScheduleMeetingModal.getState().validate(clock).passwordConfirmation).toBe(
+      meetingPasswordConfirmationRequiredKey,
+    );
+    useScheduleMeetingModal.getState().setPasswordConfirmation('ValidPassword1!');
+    expect(useScheduleMeetingModal.getState().errors.passwordConfirmation).toBeUndefined();
+    useScheduleMeetingModal.getState().reset(clock);
+  });
   afterEach(() => {
     act(() => {
       useScheduleMeetingModal.getState().close();
@@ -224,5 +253,91 @@ describe('ScheduleMeetingModal', () => {
     await act(async () => {
       await fireAndForgetInvoker.waitUntilAllSettled();
     });
+  });
+
+  it('completes scheduling when premium is disabled before a generated link returns', async () => {
+    const deferred = createDeferred<{failedToAdd: User[]; link: string; hasPassword: boolean}>();
+    const scheduleMeeting = vi.fn().mockReturnValue(
+      task.tryOrElse(
+        () => {
+          return meetingSubmitErrors.createFailed;
+        },
+        () => {
+          return deferred.promise;
+        },
+      ),
+    );
+    const {fireAndForgetInvoker} = renderModal(scheduleMeeting, true);
+
+    act(() => {
+      useScheduleMeetingModal.getState().setTitle('Standup');
+      useScheduleMeetingModal.getState().setStart(maybe.just(new Date('2026-08-13T10:00:00Z')));
+      useScheduleMeetingModal.getState().setEnd(maybe.just(new Date('2026-08-13T11:00:00Z')));
+    });
+    fireEvent.click(screen.getByRole('button', {name: 'meetings.action.scheduleMeeting'}));
+
+    await waitFor(() => {
+      expect(scheduleMeeting).toHaveBeenCalledTimes(1);
+    });
+    act(() => {
+      setMeetingsPremiumEnabled(false);
+    });
+
+    deferred.resolve({failedToAdd: [], link: 'https://wire.example/meeting', hasPassword: false});
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
+
+    expect(useScheduleMeetingModal.getState().isOpen).toBe(false);
+  });
+
+  it('does not submit draft email invitees after premium is disabled', async () => {
+    const scheduleMeeting = vi.fn().mockReturnValue(task.resolve({failedToAdd: []}));
+    const {fireAndForgetInvoker} = renderModal(scheduleMeeting, true);
+
+    act(() => {
+      useScheduleMeetingModal.getState().setTitle('Standup');
+      useScheduleMeetingModal.getState().setStart(maybe.just(new Date('2026-08-13T10:00:00Z')));
+      useScheduleMeetingModal.getState().setEnd(maybe.just(new Date('2026-08-13T11:00:00Z')));
+      useScheduleMeetingModal.getState().setInvitedEmails(['guest@example.com']);
+      setMeetingsPremiumEnabled(false);
+    });
+
+    fireEvent.click(screen.getByRole('button', {name: 'meetings.action.scheduleMeeting'}));
+    await fireAndForgetInvoker.waitUntilAllSettled();
+
+    expect(scheduleMeeting).toHaveBeenCalledTimes(1);
+    expect(scheduleMeeting.mock.calls[0][0].invitedEmails).toEqual([]);
+  });
+
+  it('preserves original email invitees when editing after premium is disabled', async () => {
+    const updateMeeting = vi.fn().mockReturnValue(task.resolve({failedToAdd: []}));
+    const {fireAndForgetInvoker} = renderModal(undefined, true, updateMeeting);
+    const meetingId = {id: 'meeting-id', domain: 'example.com'};
+
+    act(() => {
+      const state = useScheduleMeetingModal.getState();
+      state.openEdit(
+        {qualified_id: meetingId} as MeetingSeries,
+        {
+          ...state.formState,
+          title: 'Standup',
+          start: maybe.just(new Date('2026-08-13T10:00:00Z')),
+          end: maybe.just(new Date('2026-08-13T11:00:00Z')),
+          invitedEmails: ['original@example.com'],
+        },
+        meetingId,
+        [],
+      );
+      useScheduleMeetingModal.getState().setInvitedEmails(['draft@example.com']);
+      setMeetingsPremiumEnabled(false);
+    });
+
+    fireEvent.click(screen.getByRole('button', {name: 'meetings.scheduleModal.confirmChanges'}));
+    await fireAndForgetInvoker.waitUntilAllSettled();
+
+    expect(updateMeeting).toHaveBeenCalledTimes(1);
+    expect(updateMeeting.mock.calls[0][0].invitedEmails).toEqual(['original@example.com']);
+    expect(updateMeeting.mock.calls[0][0].originalInvitedEmails).toEqual(['original@example.com']);
   });
 });

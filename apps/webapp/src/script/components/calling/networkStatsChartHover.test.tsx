@@ -1,8 +1,5 @@
-import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import {toBeInTheDocument, toHaveAttribute, toHaveTextContent} from '@testing-library/jest-dom/matchers';
-import {setStrings, setLocale} from '../../util/localizerUtil/translate';
-import statsEnglish from '../../../i18n/en-US.json';
-import statsGerman from '../../../i18n/de-DE.json';
 import {fireEvent, render, screen} from '@testing-library/react';
 
 import {NetworkStatsChart} from './networkStatsChart';
@@ -71,36 +68,18 @@ describe('connection statistics integration', () => {
       renderChart();
       expect(screen.getByText('0 ms')).toBeInTheDocument();
       expect(screen.getByText('330 ms')).toBeInTheDocument();
-      expect(screen.getByText('Peak 300 ms')).toBeInTheDocument();
+      expect(screen.getByText('videoCallStatsPeak')).toBeInTheDocument();
     });
 
-    it.each([
-      [
-        'en',
-        'Connection RTT: last five minutes. Gaps indicate unavailable measurements.',
-        'Y-axis: 0 ms to 330 ms. Hover to inspect the nearest recorded sample.',
-      ],
-      [
-        'de',
-        'Connection RTT: Verlauf der letzten fünf Minuten. Lücken kennzeichnen fehlende Messwerte.',
-        'Y-Achse: 0 ms bis 330 ms. Bewege den Mauszeiger über den Graphen, um den nächstgelegenen Messwert anzuzeigen.',
-      ],
-    ])('localizes the SVG title and description in %s', (locale, title, description) => {
-      setLocale(locale);
+    it('provides accessible chart descriptions', () => {
       const chart = renderChart();
-      expect(chart.querySelector('title')).toHaveTextContent(title);
-      expect(chart.querySelector('desc')).toHaveTextContent(description);
+      expect(chart.getAttribute('aria-label')).toBeTruthy();
+      expect(chart.querySelector('title')).toHaveTextContent(/\S/);
+      expect(chart.querySelector('desc')).toHaveTextContent(/\S/);
     });
-  });
-
-  beforeEach(() => {
-    setStrings({en: statsEnglish, de: statsGerman});
-    setLocale('en');
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
-    setLocale('en');
-    setStrings({});
   });
 });

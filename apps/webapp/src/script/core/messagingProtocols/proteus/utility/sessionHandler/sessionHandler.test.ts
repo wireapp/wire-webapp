@@ -18,6 +18,7 @@
  */
 
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {arrayIncludes} from 'ts-extras';
 
 import {nodePlatform} from '../../../../../apiClient/shims/node/platform';
 
@@ -40,8 +41,10 @@ function generatePrekeys(recipients: QualifiedUserClients): Promise<{
   const prekeys: QualifiedUserPreKeyBundleMap = {};
   const failed: QualifiedId[] = [];
 
-  Object.entries(recipients).forEach(([domain, userClients]) => {
-    Object.entries(userClients).forEach(([userId, clientIds]) => {
+  Object.entries(recipients).forEach(recipientDomainEntry => {
+    const [domain, userClients] = recipientDomainEntry;
+    Object.entries(userClients).forEach(recipientUserEntry => {
+      const [userId, clientIds] = recipientUserEntry;
       if (domain.startsWith('offline:')) {
         failed.push({id: userId, domain});
         return;
@@ -67,16 +70,21 @@ function generatePrekeys(recipients: QualifiedUserClients): Promise<{
 }
 
 describe('SessionHandler', () => {
-  const cryptoClient = {
-    sessionFromMessage: vi.fn(),
-    sessionFromPrekey: vi.fn(),
-    sessionExists: vi.fn(),
-    saveSession: vi.fn(),
-    deleteSession: vi.fn(),
-  } as unknown as CryptoClient;
+  function createCryptoClientForTest(): CryptoClient {
+    return {
+      sessionFromMessage: vi.fn(),
+      sessionFromPrekey: vi.fn(),
+      sessionExists: vi.fn(),
+      saveSession: vi.fn(),
+      deleteSession: vi.fn(),
+    } as unknown as CryptoClient;
+  }
+
+  let cryptoClient: CryptoClient;
   let apiClient: APIClient;
 
   beforeEach(() => {
+    cryptoClient = createCryptoClientForTest();
     apiClient = new APIClient({
       platform: nodePlatform,
       urls: APIClient.BACKEND.STAGING,
@@ -150,8 +158,19 @@ describe('SessionHandler', () => {
         'missing-user2': ['client1', 'client2'],
       };
 
+      const existingSessionIds = [
+        'domain@existing-user1@client1',
+        'domain@existing-user2@client1',
+        'domain@existing-user2@client2',
+      ];
+      const expectedMissingSessionIds = [
+        'domain@missing-user1@client1',
+        'domain@missing-user2@client1',
+        'domain@missing-user2@client2',
+      ];
+      const expectedSessionIds = [...existingSessionIds, ...expectedMissingSessionIds].toSorted();
       vi.spyOn(cryptoClient, 'sessionExists').mockImplementation(sessionId => {
-        return Promise.resolve(sessionId.includes('missing') as any);
+        return Promise.resolve(arrayIncludes(existingSessionIds, sessionId));
       });
 
       const sessionFromPrekeySpy = vi.spyOn(cryptoClient, 'sessionFromPrekey');
@@ -161,14 +180,22 @@ describe('SessionHandler', () => {
         cryptoClient,
       });
 
-      expect(sessionFromPrekeySpy).toHaveBeenCalledTimes(3);
-      expect(sessions).toHaveLength(6);
+      const actualCreatedSessionIds = sessionFromPrekeySpy.mock.calls.map(sessionFromPrekeyCall => {
+        const [sessionId] = sessionFromPrekeyCall;
+
+        return sessionId;
+      });
+      const actualReturnedSessionIds = sessions.toSorted();
+
+      expect(actualCreatedSessionIds.toSorted()).toEqual(expectedMissingSessionIds.toSorted());
+      expect(actualReturnedSessionIds).toEqual(expectedSessionIds);
     });
 
     it('returns the list of deleted clients (clients with null prekeys)', async () => {
       const userClients: UserClients = {
         'existing-user1': ['client1', 'deleted:client2'],
       };
+      vi.spyOn(cryptoClient, 'sessionExists').mockResolvedValue(false);
 
       const {sessions, unknowns} = await initSessions({
         recipients: {domain: userClients},

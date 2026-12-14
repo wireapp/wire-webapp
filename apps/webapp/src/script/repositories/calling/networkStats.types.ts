@@ -25,6 +25,8 @@ export type NetworkAudioMetrics = AudioMetrics & {trackId?: string};
 export type NetworkVideoMetrics = VideoMetrics & {trackId?: string};
 
 export type ParticipantNetworkSample = {
+  /** Local microphone state when this outgoing sample was collected. */
+  audioMuted?: boolean;
   receivedAt: number;
   quality: number | null;
   rttMs: number | null;

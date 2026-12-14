@@ -17,18 +17,15 @@
  *
  */
 
-import {render, waitFor} from '@testing-library/react';
-import {toHaveAttribute, toHaveTextContent} from '@testing-library/jest-dom/matchers';
+import {render} from '@testing-library/react';
 import {describe, expect, it, vi} from 'vitest';
 
 import {Config} from '../../../../../config';
-import {RootProvider} from '../../../../rootProvider';
+import {withThemeAndRootContext} from '../../../../../auth/util/test/testUtil';
 import {
-  createFireAndForgetInvokerForTest,
   createRootContextValueForTest,
+  createRootProviderWrapperForTest,
 } from '../../../../testSupport/rootContextTestSupport';
-import {THEME_ID} from '../../../../../uiKit/identity/theme/theme';
-import {StyledApp} from '../../../../../uiKit/layout/styledApp/styledApp';
 import {setStrings, translate} from '../../../../../util/localizerUtil/translate';
 
 import type {MediaStreamHandler} from '../../../../../repositories/media/mediaStreamHandler';
@@ -37,7 +34,7 @@ import en from '../../../../../../i18n/en-US.json';
 
 import {CameraPreferences} from './cameraPreferences';
 
-expect.extend({toHaveAttribute, toHaveTextContent} as unknown as Parameters<typeof expect.extend>[0]);
+const translationRootProviderWrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate}));
 const cameraAccessDeniedUrl = 'https://support.example/camera-access-denied';
 
 type TranslationTestFunction = () => void | Promise<void>;
@@ -96,26 +93,22 @@ function createStreamHandlerForTest(): MediaStreamHandler {
   } as unknown as MediaStreamHandler;
 }
 
-async function renderCameraPreferences(): Promise<ReturnType<typeof render>> {
-  const fireAndForgetInvoker = createFireAndForgetInvokerForTest();
-  const rootContextValue = createRootContextValueForTest({fireAndForgetInvoker, translate});
-  const rendered = render(
-    <StyledApp themeId={THEME_ID.DEFAULT}>
-      <RootProvider value={rootContextValue}>
-        <CameraPreferences
-          hasActiveCameraStream={false}
-          refreshStream={vi.fn().mockResolvedValue(undefined)}
-          streamHandler={createStreamHandlerForTest()}
-        />
-      </RootProvider>
-    </StyledApp>,
+function renderCameraPreferences(
+  rootProviderWrapper: ReturnType<typeof createRootProviderWrapperForTest>,
+): ReturnType<typeof render> {
+  return render(
+    withThemeAndRootContext(
+      <CameraPreferences
+        hasActiveCameraStream={false}
+        refreshStream={vi.fn().mockResolvedValue(undefined)}
+        streamHandler={createStreamHandlerForTest()}
+        videoInputDevices={[]}
+        videoInputDeviceId=""
+        setVideoInputDeviceId={vi.fn()}
+      />,
+      rootProviderWrapper,
+    ),
   );
-
-  await waitFor(() => {
-    expect(fireAndForgetInvoker.fireAndForget).toHaveBeenCalledTimes(1);
-  });
-
-  return rendered;
 }
 
 describe('CameraPreferences', () => {
@@ -123,8 +116,8 @@ describe('CameraPreferences', () => {
     'renders the FAQ link and line break as React nodes',
     withCameraConfiguration(
       {},
-      withTranslationStrings(en, async () => {
-        const {container} = await renderCameraPreferences();
+      withTranslationStrings(en, () => {
+        const {container} = renderCameraPreferences(translationRootProviderWrapper);
         const noCameraMessage = container.querySelector('.preferences-av-video-disabled__info');
         const faqLink = noCameraMessage?.querySelector('a');
 
@@ -148,8 +141,8 @@ describe('CameraPreferences', () => {
           ...en,
           preferencesAVNoCamera: 'Need help? [faqLink]Camera troubleshooting[/faqLink][br]{brandName}',
         },
-        async () => {
-          const {container} = await renderCameraPreferences();
+        () => {
+          const {container} = renderCameraPreferences(translationRootProviderWrapper);
           const noCameraMessage = container.querySelector('.preferences-av-video-disabled__info');
           const faqLink = noCameraMessage?.querySelector('a');
 
@@ -171,8 +164,8 @@ describe('CameraPreferences', () => {
           ...en,
           preferencesAVNoCamera: '{brandName}[br][faqLink]Read this support article[/faqLink]',
         },
-        async () => {
-          const {container} = await renderCameraPreferences();
+        () => {
+          const {container} = renderCameraPreferences(translationRootProviderWrapper);
           const noCameraMessage = container.querySelector('.preferences-av-video-disabled__info');
 
           expect(noCameraMessage?.textContent).toBe('[faqLink]Wire[/faqLink]Read this support article');
@@ -192,8 +185,8 @@ describe('CameraPreferences', () => {
           ...en,
           preferencesAVNoCamera: '<img src="example">[br][faqLink]Read this support article[/faqLink]',
         },
-        async () => {
-          const {container} = await renderCameraPreferences();
+        () => {
+          const {container} = renderCameraPreferences(translationRootProviderWrapper);
           const noCameraMessage = container.querySelector('.preferences-av-video-disabled__info');
 
           expect(noCameraMessage).toHaveTextContent('<img src="example">Read this support article');

@@ -22,8 +22,6 @@ import {render} from '@testing-library/react';
 import {describe, expect, it, vi} from 'vitest';
 
 import {Runtime} from '../../../commons/util/runtime';
-
-import {troubleshooterFeatureToggleName} from '../../../featureToggles/startupFeatureToggleNames';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {
   createRootContextValueForTest,
@@ -49,17 +47,17 @@ describe('Preferences', () => {
     expect(getByText('preferencesAccount')).not.toBeNull();
     expect(getByText('preferencesDevices')).not.toBeNull();
     expect(getByText('preferencesOptions')).not.toBeNull();
-    expect(queryByText('preferencesTroubleshooting')).toBeNull();
+    expect(getByText('preferencesTroubleshooting')).toBeInTheDocument();
     expect(queryByText('preferencesAbout')).not.toBeNull();
     expect(queryByText('preferencesAV')).toBeNull();
   });
 
-  it('shows troubleshooting when enabled in the developer menu', () => {
+  it('shows troubleshooting without enabling any feature toggles', () => {
     const wrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
         translate: translateForTest,
-        isFeatureToggleEnabled: featureName => {
-          return featureName === troubleshooterFeatureToggleName;
+        isFeatureToggleEnabled: () => {
+          return false;
         },
       }),
     );

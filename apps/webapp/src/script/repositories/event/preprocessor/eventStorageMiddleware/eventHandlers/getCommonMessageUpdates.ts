@@ -50,6 +50,8 @@ export function getCommonMessageUpdates(
     status:
       !isTruthy(newEvent.status) || newEvent.status < originalEvent.status ? originalEvent.status : newEvent.status,
     time: originalEvent.time,
+    // Belongs to the message, like its time: an edit says when the edit was written, which is never shown
+    written_time: originalEvent.written_time,
   };
 
   // Handle composite messages

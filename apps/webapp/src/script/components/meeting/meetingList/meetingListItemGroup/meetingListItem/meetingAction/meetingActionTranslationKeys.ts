@@ -24,4 +24,6 @@ export const MEETING_ACTION_TRANSLATION_KEYS = {
   deleteMeetingForAll: 'meetings.action.deleteMeetingForAll',
   deleteMeetingForMe: 'meetings.action.deleteMeetingForMe',
   editMeeting: 'meetings.action.editMeeting',
+  showMeetingLink: 'meetings.action.showMeetingLink',
+  rotateMeetingLink: 'meetings.action.rotateMeetingLink',
 } as const satisfies Record<string, TranslationKey>;

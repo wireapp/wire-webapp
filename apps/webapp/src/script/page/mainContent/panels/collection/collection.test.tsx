@@ -52,7 +52,6 @@ import {FullSearch} from './fullSearch';
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
 import {CONVERSATION_CELLS_STATE} from '../../../../apiClient/conversation/conversation';
 import {Config} from '../../../../config';
-import {driveOffboardingFeatureToggleName} from '../../../../featureToggles/startupFeatureToggleNames';
 
 function useFakeSearchTimers(): void {
   vi.useFakeTimers({toFake: ['Date', 'setTimeout', 'clearTimeout']});
@@ -135,20 +134,10 @@ describe('Collection', () => {
     vi.restoreAllMocks();
   });
 
-  it.each([false, true])('shows an existing Shared Drive with offboarding flag %s', async isEnabled => {
+  it('shows an existing Shared Drive', async () => {
     const config = Config.getConfig();
     vi.spyOn(Config, 'getConfig').mockReturnValue({...config, FEATURE: {...config.FEATURE, ENABLE_CELLS: true}});
     conversation.cellsState(CONVERSATION_CELLS_STATE.READY);
-    const wrapper = createRootProviderWrapperForTest(
-      createRootContextValueForTest({
-        fireAndForgetInvoker,
-        translate: translateForTest,
-        isFeatureToggleEnabled: name => {
-          return name === driveOffboardingFeatureToggleName && isEnabled;
-        },
-      }),
-    );
-
     const view = render(
       withThemeAndRootContext(
         <Collection
@@ -158,7 +147,7 @@ describe('Collection', () => {
           messageRepository={mockMessageRepository}
           selfUser={mockSelfUser}
         />,
-        wrapper,
+        rootProviderWrapper,
       ),
     );
 

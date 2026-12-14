@@ -100,7 +100,7 @@ const MainContent: FunctionComponent<MainContentProps> = ({
   const userState = container.resolve(UserState);
   const teamState = container.resolve(TeamState);
   const {showRequestModal} = useLegalHoldModalState();
-  const {isMeetingsEnabled} = useMeetingsFeatureFlag();
+  const {canViewMeetings} = useMeetingsFeatureFlag();
 
   const {isActivatedAccount} = useKoSubscribableChildren(selfUser, ['isActivatedAccount']);
 
@@ -136,11 +136,21 @@ const MainContent: FunctionComponent<MainContentProps> = ({
     return createTroubleshooterRepository(service, clock);
   }, [callingRepository, clock]);
 
-  const {audioInputSupported, audioOutputSupported, videoInputSupported} = useMediaDevicesStore(state => {
+  const {
+    audioInputSupported,
+    audioOutputSupported,
+    videoInputSupported,
+    videoInputDevices,
+    videoInputDeviceId,
+    setVideoInputDeviceId,
+  } = useMediaDevicesStore(state => {
     return {
       audioInputSupported: state.audio.input.supported,
       audioOutputSupported: state.audio.output.supported,
       videoInputSupported: state.video.input.supported,
+      videoInputDevices: state.video.input.devices,
+      videoInputDeviceId: state.video.input.activeId,
+      setVideoInputDeviceId: state.setVideoInputDeviceId,
     };
   });
   const deviceSupport = {
@@ -233,6 +243,9 @@ const MainContent: FunctionComponent<MainContentProps> = ({
                   callingRepository={repositories.calling}
                   propertiesRepository={repositories.properties}
                   deviceSupport={deviceSupport}
+                  videoInputDevices={videoInputDevices}
+                  videoInputDeviceId={videoInputDeviceId}
+                  setVideoInputDeviceId={setVideoInputDeviceId}
                 />
               </div>
             )}
@@ -325,7 +338,7 @@ const MainContent: FunctionComponent<MainContentProps> = ({
               />
             )}
 
-            {contentState === ContentState.MEETINGS && isMeetingsEnabled && <Meetings />}
+            {contentState === ContentState.MEETINGS && canViewMeetings && <Meetings />}
           </>
         </Animated>
       </SwitchTransition>

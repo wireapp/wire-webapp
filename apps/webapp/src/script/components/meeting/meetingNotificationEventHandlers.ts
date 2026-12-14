@@ -162,8 +162,8 @@ export const createMeetingNotificationEventHandlers = ({
         return;
       }
 
-      let kind = MeetingNotificationKind.INVITE;
-      if (!isUndefined(getMeetingInstanceAt(meeting, new Date(now)))) {
+      let kind: MeetingNotificationKind = MeetingNotificationKind.INVITE;
+      if (meeting.type === 'immediate' && !isUndefined(getMeetingInstanceAt(meeting, new Date(now)))) {
         kind = MeetingNotificationKind.ONGOING;
       } else if (notifiedMeetings.has(meetingKey)) {
         kind = MeetingNotificationKind.UPDATE;

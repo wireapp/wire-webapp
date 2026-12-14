@@ -31,9 +31,12 @@ import {
 } from '../../../page/testSupport/rootContextTestSupport';
 import type {MainViewModel} from '../../../viewModel/mainViewModel';
 import {translateForTest} from '../../../util/test/translateForTest';
+import {FEATURE_STATUS} from '../../../apiClient/team/feature/featureList.types';
+import {TeamState} from '../../../repositories/team/teamState';
+import {container} from 'tsyringe';
 
 import {ScheduleMeetingForm} from './scheduleMeetingForm';
-import {emptyScheduleMeetingFormErrors} from './scheduleMeetingTypes';
+import {emptyScheduleMeetingFormErrors} from './scheduleMeetingValidationTypes';
 
 const renderScheduleMeetingForm = ({
   end = maybe.just(new Date(2026, 8, 24, 14, 0)),
@@ -76,6 +79,7 @@ const renderScheduleMeetingForm = ({
           end,
           recurrence: 'doesNotRepeat',
           selectedUsers: [],
+          invitedEmails: [],
           participantsFilter: '',
           password: '',
           passwordConfirmation: '',
@@ -101,6 +105,18 @@ const renderScheduleMeetingForm = ({
 };
 
 describe('ScheduleMeetingForm', () => {
+  it('shows the password form only when meetingsPremium is enabled', () => {
+    container.resolve(TeamState).teamFeatures({meetingsPremium: {status: FEATURE_STATUS.DISABLED}});
+    renderScheduleMeetingForm({});
+    expect(screen.queryByText('meetings.meetingLink.title')).toBeNull();
+  });
+
+  it('shows the password form when meetingsPremium is enabled', () => {
+    container.resolve(TeamState).teamFeatures({meetingsPremium: {status: FEATURE_STATUS.ENABLED}});
+    renderScheduleMeetingForm({});
+    expect(screen.getByText('meetings.meetingLink.title')).toBeInTheDocument();
+  });
+
   it('disables browser autocomplete for the meeting title', () => {
     const mainViewModel = {
       content: {
@@ -127,6 +143,7 @@ describe('ScheduleMeetingForm', () => {
             end: maybe.nothing(),
             recurrence: 'doesNotRepeat',
             selectedUsers: [],
+            invitedEmails: [],
             participantsFilter: '',
             password: '',
             passwordConfirmation: '',
@@ -170,6 +187,7 @@ describe('ScheduleMeetingForm', () => {
             end: maybe.nothing(),
             recurrence: 'doesNotRepeat',
             selectedUsers: [],
+            invitedEmails: [],
             participantsFilter: '',
             password: '',
             passwordConfirmation: '',
@@ -221,6 +239,7 @@ describe('ScheduleMeetingForm', () => {
             end: maybe.just(new Date(2026, 5, 16, 14, 0)),
             recurrence: 'doesNotRepeat',
             selectedUsers: [],
+            invitedEmails: [],
             participantsFilter: '',
             password: '',
             passwordConfirmation: '',
@@ -282,6 +301,7 @@ describe('ScheduleMeetingForm', () => {
             end: maybe.nothing(),
             recurrence: 'doesNotRepeat',
             selectedUsers: [],
+            invitedEmails: [],
             participantsFilter: '',
             password: '',
             passwordConfirmation: '',

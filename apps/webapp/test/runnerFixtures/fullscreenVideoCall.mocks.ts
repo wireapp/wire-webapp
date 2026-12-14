@@ -18,7 +18,7 @@
  */
 import {vi} from 'vitest';
 
-vi.doMock('../../src/script/uiKit/layout/matchMedia/matchMedia', async () => {
+vi.mock('../../src/script/uiKit/layout/matchMedia/matchMedia', async () => {
   return {
     ...(await vi.importActual<typeof import('../../src/script/uiKit/layout/matchMedia/matchMedia')>(
       '../../src/script/uiKit/layout/matchMedia/matchMedia',

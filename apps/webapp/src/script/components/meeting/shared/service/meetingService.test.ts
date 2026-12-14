@@ -52,6 +52,7 @@ const scheduleCommand: ScheduleMeetingCommand = {
   end: futureEndDate,
   recurrence: 'doesNotRepeat',
   selectedUsers: [],
+  invitedEmails: [],
 };
 
 const updateCommand = (overrides: Partial<UpdateMeetingCommand> = {}): UpdateMeetingCommand => {
@@ -67,12 +68,15 @@ const updateCommand = (overrides: Partial<UpdateMeetingCommand> = {}): UpdateMee
     originalRecurrence: 'doesNotRepeat',
     selectedUsers: [],
     originalSelectedUsers: [],
+    invitedEmails: [],
+    originalInvitedEmails: [],
     qualifiedConversation: maybe.just(qualifiedConversation),
     ...overrides,
   };
 };
 
 const meetingId = {id: 'meeting-id', domain: 'example.com'};
+const meetingLink = 'https://wire.example/meeting';
 const qualifiedConversation = {id: 'conversation-id', domain: 'example.com'};
 const groupId = 'group-id';
 
@@ -131,6 +135,8 @@ describe('scheduleMeeting', () => {
       task.resolve({
         qualified_conversation: qualifiedConversation,
         qualified_id: meetingId,
+        link: meetingLink,
+        has_password: false,
         conversation: meetingConversationResponse,
       }),
     ),
@@ -182,13 +188,7 @@ describe('scheduleMeeting', () => {
   };
 
   it('creates a meeting and establishes the MLS conversation without participants', async () => {
-    const {
-      deps,
-      createMeetingMock,
-      establishMeetingConversation,
-      saveMeetingConversationFromBackend,
-      requestMeetingConversationCode,
-    } = createDeps();
+    const {deps, createMeetingMock, establishMeetingConversation, saveMeetingConversationFromBackend} = createDeps();
 
     const result = await scheduleMeeting(scheduleCommand, deps);
 
@@ -205,6 +205,8 @@ describe('scheduleMeeting', () => {
     ).toEqual({
       failedToAdd: [],
       qualifiedMeetingId: meetingId,
+      link: meetingLink,
+      hasPassword: false,
     });
     expect(createMeetingMock).toHaveBeenCalledWith({
       title: 'Weekly sync',
@@ -219,7 +221,6 @@ describe('scheduleMeeting', () => {
       userIdsToAdd: [],
       conversationQualifiedId: qualifiedConversation,
     });
-    expect(requestMeetingConversationCode).toHaveBeenCalledWith(qualifiedConversation, undefined);
   });
 
   it('establishes the meeting conversation with selected users on create', async () => {
@@ -276,13 +277,13 @@ describe('scheduleMeeting', () => {
     expect(unwrapErr(result)).toBe(meetingSubmitErrors.createFailed);
   });
 
-  it('requests a password-protected conversation code after creating a meeting', async () => {
-    const {deps, requestMeetingConversationCode} = createDeps();
+  it('passes the password when creating a password-protected meeting', async () => {
+    const {deps, createMeetingMock} = createDeps();
 
     const result = await scheduleMeeting({...scheduleCommand, password: 'ValidPassword1!'}, deps);
 
     expect(result.isOk).toBe(true);
-    expect(requestMeetingConversationCode).toHaveBeenCalledWith(qualifiedConversation, 'ValidPassword1!');
+    expect(createMeetingMock).toHaveBeenCalledWith(expect.objectContaining({password: 'ValidPassword1!'}));
   });
 
   it('continues meeting setup when requesting the conversation code fails', async () => {
@@ -317,6 +318,8 @@ describe('meetNowMeeting', () => {
       task.resolve({
         qualified_conversation: qualifiedConversation,
         qualified_id: meetingId,
+        link: meetingLink,
+        has_password: false,
         conversation: meetingConversationResponse,
       }),
     ),
@@ -385,6 +388,8 @@ describe('meetNowMeeting', () => {
       failedToAdd: [],
       qualifiedConversation,
       qualifiedMeetingId: meetingId,
+      link: meetingLink,
+      hasPassword: false,
     });
     expect(createMeetingMock).toHaveBeenCalledWith({
       title: 'Standup',
@@ -393,22 +398,6 @@ describe('meetNowMeeting', () => {
       type: 'immediate',
       tzid: 'Europe/Berlin',
     });
-  });
-
-  it('requests a password-protected conversation code for an instant meeting', async () => {
-    const {deps, requestMeetingConversationCode} = createDeps();
-
-    const result = await meetNowMeeting(
-      {
-        title: 'Standup',
-        selectedUsers: [],
-        password: 'ValidPassword1!',
-      },
-      deps,
-    );
-
-    expect(result.isOk).toBe(true);
-    expect(requestMeetingConversationCode).toHaveBeenCalledWith(qualifiedConversation, 'ValidPassword1!');
   });
 });
 

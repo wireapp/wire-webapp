@@ -33,10 +33,13 @@ export const NetworkStatsSignal = ({
   sample?: ParticipantNetworkSample;
   history?: NetworkStatsHistoryEntry[];
 }): ReactNode => {
-  const {intervalSeconds} = useNetworkStatsSettings();
+  const {intervalSeconds, connectionQualityEnabled = false} = useNetworkStatsSettings();
   let quality = stabilizedReceivedMediaQuality(sample, history, intervalSeconds);
   if (intervalSeconds === 0) {
     quality = 'unknown';
+  }
+  if (!connectionQualityEnabled) {
+    quality = 'good';
   }
   const states = {
     good: {label: translateStatsLabel('Good'), level: SIGNAL_STRENGTH_LEVELS.high, color: '#27883e'},
@@ -45,7 +48,7 @@ export const NetworkStatsSignal = ({
     unknown: {label: translateStatsLabel('Unknown'), level: SIGNAL_STRENGTH_LEVELS.none, color: 'var(--gray-60)'},
   };
   const {level, color} = states[quality];
-  const label = intervalSeconds === 0 ? translateStatsLabel('Off') : states[quality].label;
+  const label = connectionQualityEnabled && intervalSeconds === 0 ? translateStatsLabel('Off') : states[quality].label;
   return (
     <span
       role="img"

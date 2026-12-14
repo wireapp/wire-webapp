@@ -22,6 +22,7 @@ import userEvent from '@testing-library/user-event';
 import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import ko from 'knockout';
 import {container} from 'tsyringe';
+import {noop} from 'noop-esm';
 import {task} from 'true-myth';
 import {createStore, type StoreApi} from 'zustand/vanilla';
 
@@ -33,6 +34,7 @@ import {MEETING_TITLE_MAX_LENGTH, meetingTitleErrorKeys} from '../shared/validat
 import {ConversationState} from '../../../repositories/conversation/conversationState';
 import {User} from '../../../repositories/entity/user/user';
 import {TeamState} from '../../../repositories/team/teamState';
+import {teamStateToken} from '../../../repositories/team/teamStateToken';
 import {UserState} from '../../../repositories/user/userState';
 import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
 import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
@@ -51,6 +53,7 @@ import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 const qualifiedConversation = {id: 'conversation-id', domain: 'example.com'};
 const qualifiedMeetingId = {id: 'meeting-id', domain: 'example.com'};
+const meetingLink = 'https://wire.example/meeting';
 
 type CreateDeferredMeetNowMeetingResult = {
   meetNowMeeting: Mock;
@@ -73,7 +76,13 @@ function createDeferredMeetNowMeeting(): CreateDeferredMeetNowMeetingResult {
       );
     }),
     resolveMeetNowMeeting: (
-      value: CreateMeetingSuccess = {failedToAdd: [], qualifiedConversation, qualifiedMeetingId},
+      value: CreateMeetingSuccess = {
+        failedToAdd: [],
+        qualifiedConversation,
+        qualifiedMeetingId,
+        link: meetingLink,
+        hasPassword: false,
+      },
     ) => {
       if (deferredMeeting === undefined) {
         throw new Error('Expected the meeting submission to have started');
@@ -143,6 +152,7 @@ const createMeetingStore = (meetNowMeeting: MeetingStoreState['meetNowMeeting'])
       scheduleMeeting: vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
       meetNowMeeting,
       updateMeeting: vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+      rotateMeetingLink: vi.fn(),
       loadMeetingForEdit: vi.fn().mockReturnValue(task.reject(meetingSubmitErrors.updateFailed)),
       deleteMeetingForMe: vi.fn().mockReturnValue(task.resolve(undefined)),
       deleteMeetingForAll: vi.fn().mockReturnValue(task.resolve(undefined)),
@@ -153,7 +163,8 @@ const createMeetingStore = (meetNowMeeting: MeetingStoreState['meetNowMeeting'])
 };
 
 type SetupContainerMocksResult = {conversationState: ConversationState};
-const setupContainerMocks = (): SetupContainerMocksResult => {
+let setMeetingsPremiumEnabled: (enabled: boolean) => void = noop;
+const setupContainerMocks = (isPremiumEnabled = false): SetupContainerMocksResult => {
   const selfUser = new User('self-id', 'example.com', translateForTest);
   const conversationState = {
     findConversation: vi.fn().mockReturnValue(undefined),
@@ -164,6 +175,8 @@ const setupContainerMocks = (): SetupContainerMocksResult => {
       return [] as User[];
     }),
   } as unknown as UserState;
+  const meetingsPremiumEnabled = ko.observable(isPremiumEnabled);
+  setMeetingsPremiumEnabled = meetingsPremiumEnabled;
   const teamState = {
     isTeam: ko.pureComputed(() => {
       return false;
@@ -171,6 +184,7 @@ const setupContainerMocks = (): SetupContainerMocksResult => {
     teamUsers: ko.pureComputed(() => {
       return [] as User[];
     }),
+    isMeetingsPremiumEnabled: meetingsPremiumEnabled,
   } as unknown as TeamState;
 
   vi.spyOn(container, 'resolve').mockImplementation(token => {
@@ -182,7 +196,7 @@ const setupContainerMocks = (): SetupContainerMocksResult => {
       return userState;
     }
 
-    if (token === TeamState) {
+    if (token === TeamState || token === teamStateToken) {
       return teamState;
     }
 
@@ -194,16 +208,21 @@ const setupContainerMocks = (): SetupContainerMocksResult => {
 
 type RenderMeetNowModalOptions = {
   meetNowMeeting?: MeetingStoreState['meetNowMeeting'];
+  isMeetingsPremiumEnabled?: boolean;
 };
 
 type RenderMeetNowModalResult = {
   fireAndForgetInvoker: FireAndForgetInvoker;
   resolveMeetNowMeeting: (value?: CreateMeetingSuccess) => void;
 };
-const renderMeetNowModal = ({meetNowMeeting}: RenderMeetNowModalOptions = {}): RenderMeetNowModalResult => {
+const renderMeetNowModal = ({
+  meetNowMeeting,
+  isMeetingsPremiumEnabled = false,
+}: RenderMeetNowModalOptions = {}): RenderMeetNowModalResult => {
   const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
   const deferredMeetNowMeeting = createDeferredMeetNowMeeting();
   const store = createMeetingStore(meetNowMeeting ?? deferredMeetNowMeeting.meetNowMeeting);
+  setupContainerMocks(isMeetingsPremiumEnabled);
   const rootProviderWrapper = createRootProviderWrapperForTest(
     createRootContextValueForTest({
       translate: translateForTest,
@@ -257,7 +276,6 @@ const getModalContent = (): Element => {
 describe('MeetNowModal', () => {
   beforeEach(() => {
     useWarningsState.setState({name: '', warnings: []});
-    setupContainerMocks();
   });
 
   afterEach(() => {
@@ -276,6 +294,52 @@ describe('MeetNowModal', () => {
     });
 
     expect(screen.getByTestId('meet-now-title')).toHaveAttribute('autocomplete', 'off');
+  });
+
+  it('hides the password form when meetingsPremium is disabled', () => {
+    renderMeetNowModal();
+    act(() => {
+      useMeetNowModal.getState().open();
+    });
+
+    expect(screen.queryByText('meetings.meetingLink.title')).toBeNull();
+  });
+
+  it('shows the password form when meetingsPremium is enabled', () => {
+    renderMeetNowModal({isMeetingsPremiumEnabled: true});
+    act(() => {
+      useMeetNowModal.getState().open();
+    });
+
+    expect(screen.getByText('meetings.meetingLink.title')).toBeInTheDocument();
+  });
+
+  it('ignores a password entered before meetingsPremium is disabled', async () => {
+    const meetNowMeeting = vi.fn().mockReturnValue(
+      task.resolve({
+        failedToAdd: [],
+        qualifiedConversation,
+        qualifiedMeetingId,
+        link: meetingLink,
+        hasPassword: false,
+      }),
+    );
+    renderMeetNowModal({meetNowMeeting, isMeetingsPremiumEnabled: true});
+    await openModalWithTitle('Standup');
+    await userEvent.type(screen.getByLabelText('modalGuestLinkJoinLabel'), 'ValidPassword1!');
+    await userEvent.type(screen.getByLabelText('modalGuestLinkJoinConfirmLabel'), 'ValidPassword1!');
+    act(() => {
+      setMeetingsPremiumEnabled(false);
+    });
+    expect(screen.queryByLabelText('modalGuestLinkJoinLabel')).toBeNull();
+    expect(screen.queryByLabelText('modalGuestLinkJoinConfirmLabel')).toBeNull();
+
+    await submitForm();
+
+    await waitFor(() => {
+      expect(meetNowMeeting).toHaveBeenCalledTimes(1);
+    });
+    expect(meetNowMeeting.mock.calls[0][0]).not.toHaveProperty('password');
   });
 
   it('focuses the title when the modal opens', () => {

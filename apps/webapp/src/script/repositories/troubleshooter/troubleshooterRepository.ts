@@ -25,6 +25,8 @@ import type {ConnectionTestProgress} from '@wireapp/avs';
 
 import type {ConnectionResult, ScanResult, TroubleshooterService} from './troubleshooterService';
 
+import {maskIpAddresses} from '../../util/maskIpAddresses';
+
 export type DiagnosticResult<T> = {data: T; completedAt: number; durationMilliseconds: number};
 export type TroubleshooterState = {
   running: 'idle' | 'connection' | 'scan' | 'resetting';
@@ -152,7 +154,7 @@ export const createTroubleshooterRepository = (
           includesMessagesOrCallContent: false,
         },
         (_key: string, value: unknown) => {
-          return value;
+          return typeof value === 'string' ? maskIpAddresses(value) : value;
         },
         REPORT_INDENTATION,
       );

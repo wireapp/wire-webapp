@@ -70,6 +70,7 @@ export const updateParticipantNetworkStats = (
   callbackClientId: string,
   receivedAt: number,
   intervalSeconds = DEFAULT_NETWORK_QUALITY_INTERVAL,
+  isSelfAudioMuted = false,
 ): void => {
   if (isUndefined(info.tx) || isUndefined(info.rx)) {
     return;
@@ -85,6 +86,7 @@ export const updateParticipantNetworkStats = (
       connection: info.connection,
       peer: info.peer,
       audio: [info.tx.audio],
+      ...(isSelfAudioMuted && {audioMuted: true}),
       video: [info.tx.video],
     },
     intervalSeconds,

@@ -29,6 +29,7 @@ interface PingButtonProps {
 
 export const PingButton: FunctionComponent<PingButtonProps> = ({isDisabled, onClick}: PingButtonProps) => {
   const {translate} = useApplicationContext();
+  const label = translate('tooltipConversationPing');
 
   return (
     <button
@@ -36,8 +37,8 @@ export const PingButton: FunctionComponent<PingButtonProps> = ({isDisabled, onCl
       type="button"
       onClick={onClick}
       disabled={isDisabled}
-      title={translate('tooltipConversationPing')}
-      aria-label={translate('tooltipConversationPing')}
+      title={label}
+      aria-label={label}
       data-uie-name="do-ping"
     >
       <Icon.PingIcon width={14} height={14} />

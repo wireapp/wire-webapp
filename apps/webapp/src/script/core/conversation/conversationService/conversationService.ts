@@ -330,7 +330,7 @@ export class ConversationService extends TypedEventEmitter<Events> {
     }
     return sendMessage(() => {
       return isMLS(params) ? this.sendMLSMessage(params) : this.proteusService.sendMessage(params);
-    });
+    }, params.abortSignal);
   }
 
   public sendTypingStart(conversationId: QualifiedId): Promise<void> {
@@ -570,7 +570,7 @@ export class ConversationService extends TypedEventEmitter<Events> {
 
   // Low-level API for sending an MLS message without any recovery logic
   private async performSendMLSMessageAPI(params: SendMlsMessageParams): Promise<SendResult> {
-    const {payload, groupId} = params;
+    const {payload, groupId, failFast, abortSignal} = params;
     const groupIdBytes = Decoder.fromBase64(groupId).asBytes;
 
     // immediately execute pending commits before sending the message
@@ -581,7 +581,7 @@ export class ConversationService extends TypedEventEmitter<Events> {
       GenericMessage.encode(payload).finish(),
     );
 
-    const response = await this.apiClient.api.conversation.postMlsMessage(encrypted);
+    const response = await this.apiClient.api.conversation.postMlsMessage(encrypted, {failFast}, abortSignal);
     const sentAt = response.time?.length > 0 ? response.time : new Date().toISOString();
 
     const failedToSend =

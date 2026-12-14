@@ -1,6 +1,6 @@
 /*
  * Wire
- * Copyright (C) 2023 Wire Swiss GmbH
+ * Copyright (C) 2026 Wire Swiss GmbH
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -17,16 +17,19 @@
  *
  */
 
-import {SystemMessage} from './systemMessage';
+import {isNonEmptyString} from '@sindresorhus/is';
+import {Maybe} from 'true-myth';
 
-import {SystemMessageType} from '../../../message/systemMessageType';
-import type {Translate} from '../../../util/localizerUtil/translationTypes';
+export interface NativeMeetingLink {
+  domain: string;
+  key: string;
+  code: string;
+}
 
-export class OneToOneMigratedToMlsMessage extends SystemMessage {
-  constructor(translate: Translate) {
-    super(translate);
-    this.system_message_type = SystemMessageType.ONE2ONE_MIGRATED_TO_MLS;
-    this.caption = this.translate('conversationProtocolUpdatedToMLS');
-    this.affect_order(false);
+export function meetingJoinPath(link: NativeMeetingLink): Maybe<string> {
+  if (!isNonEmptyString(link.domain) || !isNonEmptyString(link.key) || !isNonEmptyString(link.code)) {
+    return Maybe.nothing();
   }
+  const params = new URLSearchParams({domain: link.domain, key: link.key, code: link.code});
+  return Maybe.just(`/meeting-join?${params.toString()}`);
 }

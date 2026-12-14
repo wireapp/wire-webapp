@@ -214,6 +214,7 @@ function createConversationCoreForTest(): Core {
 function buildConversationRepository(
   translate: Translate,
   isMarkAsUnreadFeatureEnabled: boolean = false,
+  navigateToMeetingJoin?: (url: string) => void,
 ): ConversationRepositoryTestFixture {
   const teamState = new TeamState();
   const conversationState = new ConversationState();
@@ -271,6 +272,7 @@ function buildConversationRepository(
     conversationState,
     {} as any,
     core,
+    navigateToMeetingJoin,
   );
   conversationRepositoriesForSubscriptionCleanup.add(conversationRepository);
 
@@ -317,7 +319,7 @@ function unsubscribeConversationRepositoryEventsFromPreviousTest(): void {
     );
     window.removeEventListener(
       WebAppEvents.CONVERSATION.JOIN,
-      conversationRepository['onConversationJoinRequested'] as unknown as EventListener,
+      conversationRepository['onJoinLinkRequested'] as unknown as EventListener,
     );
   });
   conversationRepositoriesForSubscriptionCleanup.clear();
@@ -394,6 +396,80 @@ describe('ConversationRepository detached subscriptions', () => {
     firstLoad.reject(firstError);
     secondLoad.reject(secondError);
     await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker, [firstError, secondError]);
+  });
+  describe('native meeting links', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('routes an explicit conversation kind through the existing conversation join flow', async () => {
+      const navigate = vi.fn();
+      const showModal = vi.spyOn(PrimaryModal, 'show').mockImplementation(() => {
+        return undefined;
+      });
+      const [repository, {conversationService}] = buildConversationRepository(translateForTest, false, navigate);
+      conversationService.getConversationJoin = vi.fn().mockResolvedValue({
+        id: 'conversation-id',
+        name: 'Conversation',
+        has_password: false,
+      });
+
+      await repository['onJoinLink']({
+        detail: {kind: 'conversation', domain: 'example.com', key: 'key', code: 'code'},
+      });
+
+      expect(conversationService.getConversationJoin).toHaveBeenCalledWith('key', 'code');
+      expect(showModal).toHaveBeenCalledWith(
+        PrimaryModal.type.CONFIRM,
+        expect.any(Object),
+        undefined,
+        translateForTest,
+      );
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it.each([undefined, null, ''])('rejects a missing meeting domain: %s', async domain => {
+      const navigate = vi.fn();
+      const showModal = vi.spyOn(PrimaryModal, 'show').mockImplementation(() => {
+        return undefined;
+      });
+      const [repository] = buildConversationRepository(translateForTest, false, navigate);
+
+      await repository['onJoinLink']({detail: {kind: 'meeting', domain, key: 'key', code: 'code'}});
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(showModal).toHaveBeenCalledWith(
+        PrimaryModal.type.ACKNOWLEDGE,
+        expect.objectContaining({
+          text: {
+            message: 'meetingJoin.invalidDescription',
+            title: 'meetingJoin.invalidHeadline',
+          },
+        }),
+        undefined,
+        translateForTest,
+      );
+    });
+  });
+
+  it('routes native meeting events to meeting auth instead of conversation endpoints', async () => {
+    const navigate = vi.fn();
+    const [repository] = buildConversationRepository(translateForTest, false, navigate);
+    await repository['onJoinLink']({
+      detail: {
+        kind: 'meeting',
+        domain: 'example.com',
+        key: 'key&injected=1',
+        code: 'code#fragment',
+      },
+    });
+    expect(navigate).toHaveBeenCalledTimes(1);
+    const url = new URL(navigate.mock.calls[0][0], 'https://app.example.com');
+    expect(url.pathname).toBe('/meeting-join');
+    expect(url.searchParams.get('domain')).toBe('example.com');
+    expect(url.searchParams.get('key')).toBe('key&injected=1');
+    expect(url.searchParams.get('code')).toBe('code#fragment');
+    expect(url.searchParams.get('injected')).toBeNull();
   });
 
   it('reports rejected backend conversation events to the injected invoker', async () => {
@@ -1397,7 +1473,7 @@ describe('ConversationRepository', () => {
         proteus1to1Conversation.qualifiedId,
       );
       expect(getCoreConversationServiceForTest().establishMLS1to1Conversation).toHaveBeenCalled();
-      expect(conversationRepository['eventRepository'].injectEvent).toHaveBeenCalled();
+      expect(conversationRepository['eventRepository'].injectEvent).not.toHaveBeenCalled();
       expect(conversationRepository['conversationState'].conversations()).not.toEqual(
         expect.arrayContaining([proteus1to1Conversation]),
       );
@@ -3670,6 +3746,21 @@ describe('ConversationRepository', () => {
     });
   });
 
+  describe('typing notifications', () => {
+    it.each(['sendTypingStart', 'sendTypingStop'] as const)(
+      'does not reject when %s fails on the backend',
+      async method => {
+        const rejection = Promise.reject(new Error('Conversation not found'));
+        const coreService = getCoreConversationServiceForTest() as any;
+        coreService[method] = vi.fn().mockReturnValue(rejection);
+
+        await expect(testFactory.conversation_repository[method](conversation_et)).resolves.toBeUndefined();
+        await expect(rejection).rejects.toThrow();
+        expect(coreService[method]).toHaveBeenCalledWith(conversation_et.qualifiedId);
+      },
+    );
+  });
+
   describe('addMissingMember', () => {
     it('injects a member-join event if unknown user is detected', () => {
       const conversationId = createUuid();
@@ -4475,32 +4566,39 @@ describe('ConversationRepository', () => {
   });
 
   describe('updateConversationProtocol', () => {
-    it('preserves receipt mode when another client starts migration', async () => {
-      const conversation = _generateConversation({type: CONVERSATION_TYPE.REGULAR});
-      conversation.receiptMode(RECEIPT_MODE.ON);
-      const repository = await exposeConversationRepositoryForTest(testFactory);
-      vi.spyOn(repository['conversationService'], 'saveConversationStateInDb').mockResolvedValue(conversation);
-      vi.spyOn(repository['conversationService'], 'getConversationById').mockResolvedValue(
-        generateAPIConversation({protocol: CONVERSATION_PROTOCOL.MIXED}),
-      );
-      const eventHandler = repository as unknown as {
-        addEventToConversation: ConversationRepository['addEventToConversation'];
-      };
-      vi.spyOn(eventHandler, 'addEventToConversation').mockResolvedValue({
-        conversationEntity: conversation,
-        messageEntity: new Message('protocol-update', undefined, translateForTest),
-      });
-      const event = {
-        data: {protocol: CONVERSATION_PROTOCOL.MIXED},
-        qualified_conversation: conversation.qualifiedId,
-        time: '2020-10-13T14:00:00.000Z',
-        type: CONVERSATION_EVENT.PROTOCOL_UPDATE,
-      } as ConversationProtocolUpdateEvent;
+    it.each([CONVERSATION_PROTOCOL.MIXED, CONVERSATION_PROTOCOL.MLS])(
+      'refreshes protocol %s without adding a migration notice',
+      async protocol => {
+        const conversation = _generateConversation({type: CONVERSATION_TYPE.REGULAR});
+        conversation.receiptMode(RECEIPT_MODE.ON);
+        const repository = await exposeConversationRepositoryForTest(testFactory);
+        vi.spyOn(repository['conversationService'], 'saveConversationStateInDb').mockResolvedValue(conversation);
+        vi.spyOn(repository['conversationService'], 'getConversationById').mockResolvedValue(
+          generateAPIConversation({protocol, overwites: {receipt_mode: RECEIPT_MODE.ON}}),
+        );
+        const eventHandler = repository as unknown as {
+          addEventToConversation: ConversationRepository['addEventToConversation'];
+        };
+        const addEvent = vi.spyOn(eventHandler, 'addEventToConversation').mockResolvedValue({
+          conversationEntity: conversation,
+          messageEntity: new Message('protocol-update', undefined, translateForTest),
+        });
+        const event = {
+          data: {protocol},
+          qualified_conversation: conversation.qualifiedId,
+          time: '2020-10-13T14:00:00.000Z',
+          type: CONVERSATION_EVENT.PROTOCOL_UPDATE,
+        } as ConversationProtocolUpdateEvent;
 
-      await repository['onProtocolUpdate'](conversation, event);
+        await repository['onProtocolUpdate'](conversation, event);
 
-      expect(conversation.receiptMode()).toBe(RECEIPT_MODE.ON);
-    });
+        expect(conversation.receiptMode()).toBe(
+          protocol === CONVERSATION_PROTOCOL.MLS ? RECEIPT_MODE.OFF : RECEIPT_MODE.ON,
+        );
+        expect(conversation.protocol).toBe(protocol);
+        expect(addEvent).not.toHaveBeenCalled();
+      },
+    );
 
     it.each([
       [CONVERSATION_PROTOCOL.MIXED, RECEIPT_MODE.ON],

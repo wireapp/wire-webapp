@@ -36,6 +36,7 @@ const otherMeetingId: QualifiedId = {id: 'other-meeting-id', domain: 'example.co
 
 const meetingSeries: MeetingSeries = {
   title: 'Weekly sync',
+  type: 'scheduled',
   series_start_date: '2026-06-16T10:00:00.000Z',
   series_end_date: '2026-06-16T11:00:00.000Z',
   duration_ms: 3_600_000,
@@ -45,6 +46,8 @@ const meetingSeries: MeetingSeries = {
   qualified_creator: {id: 'creator-id', domain: 'example.com'},
   recurrence: 'doesNotRepeat',
   tzid: 'Europe/Berlin',
+  has_password: false,
+  invited_emails: [],
 };
 
 type Deferred = {

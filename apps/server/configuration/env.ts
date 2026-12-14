@@ -123,6 +123,12 @@ export type Env = {
   FEATURE_ENABLE_PING_CONFIRMATION: string;
 
   /**
+   * Overrides the `pending-offline-messages` startup toggle for everyone: "enabled" or "disabled".
+   * When unset (or any other value) the startup toggle decides.
+   */
+  FEATURE_PENDING_OFFLINE_MESSAGES_TOGGLE_OVERRIDE?: string;
+
+  /**
    * Minimum amount of users required in a conversation to open confirm modal for ping
    * Must be used with FEATURE_ENABLE_PING_CONFIRMATION
    */

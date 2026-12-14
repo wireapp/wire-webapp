@@ -186,7 +186,15 @@ export class TestFactory {
     const clientService = new ClientService(this.storage_service);
     this.client_service = clientService;
     this.client_repository = this.#createActorWithCapturedAmplifySubscriptions(() => {
-      return new ClientRepository(clientService, cryptographyRepository, translate, new ClientState());
+      return new ClientRepository(
+        clientService,
+        cryptographyRepository,
+        translate,
+        () => {
+          return 0;
+        },
+        new ClientState(),
+      );
     });
 
     const currentClient = new ClientEntity(false, null);
@@ -411,6 +419,7 @@ export class TestFactory {
         new AudioRepository(),
         translate,
         this.#fireAndForgetInvoker,
+        undefined,
         userRepository['userState'],
         clientState,
       );
@@ -444,9 +453,7 @@ export class TestFactory {
     this.#conversationJoinListenerDisposers.push(() => {
       window.removeEventListener(
         WebAppEvents.CONVERSATION.JOIN,
-        /** @type {EventListener} */ (
-          /** @type {unknown} */ (capturedConversationRepository['onConversationJoinRequested'])
-        ),
+        /** @type {EventListener} */ (/** @type {unknown} */ (capturedConversationRepository['onConversationJoin'])),
       );
     });
 

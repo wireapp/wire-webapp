@@ -34,6 +34,7 @@ import {ContentMessage} from '../entity/message/contentMessage';
 import {VerificationMessage} from '../entity/message/verificationMessage';
 import {User} from '../entity/user/user';
 import {MentionEntity} from '../../message/mentionEntity';
+import {StatusType} from '../../message/statusType';
 import {translate} from '../../util/localizerUtil/translate';
 import {arrayToBase64, sortGroupsByLastEvent} from '../../util/util';
 import {createUuid} from '../../util/uuid';
@@ -90,21 +91,28 @@ describe('Event Mapper', () => {
       });
     });
 
+    it.each([
+      {type: CONVERSATION_EVENT.PROTOCOL_UPDATE, data: {protocol: CONVERSATION_PROTOCOL.MIXED}},
+      {type: CONVERSATION_EVENT.PROTOCOL_UPDATE, data: {protocol: CONVERSATION_PROTOCOL.MLS}},
+      {type: CONVERSATION.ONE2ONE_MIGRATED_TO_MLS, id: 'notice-id', data: undefined},
+    ] as const)('does not map removed migration notice $type $data', event => {
+      expect(
+        eventMapper.mapJsonEvent(
+          {
+            ...event,
+            conversation: conversation.id,
+            from: 'self',
+            time: new Date().toISOString(),
+          },
+          conversation,
+        ),
+      ).toBeUndefined();
+    });
+
     describe.each([false, true])('migration notices with archived=%s', archived => {
       it.each([
-        {
-          name: 'migration start',
-          type: CONVERSATION_EVENT.PROTOCOL_UPDATE,
-          data: {protocol: CONVERSATION_PROTOCOL.MIXED},
-        },
-        {
-          name: 'migration completion',
-          type: CONVERSATION_EVENT.PROTOCOL_UPDATE,
-          data: {protocol: CONVERSATION_PROTOCOL.MLS},
-        },
         {name: 'joining after migration', type: CONVERSATION.JOINED_AFTER_MLS_MIGRATION},
         {name: 'migration during a call', type: CONVERSATION.MLS_MIGRATION_ONGOING_CALL},
-        {name: '1:1 migration', type: CONVERSATION.ONE2ONE_MIGRATED_TO_MLS, data: undefined},
       ] as const)('preserves chat order for $name, including after reload', migrationEvent => {
         const previousActivity = Date.parse('2026-11-01T10:00:00.000Z');
         const migrationTime = previousActivity + 2000;
@@ -316,6 +324,27 @@ describe('Event Mapper', () => {
       expect(messageEntity.getFirstAsset().resource().otrKey).toBe(otrKey);
       expect(messageEntity.getFirstAsset().resource().sha256).toBe(sha256);
       expect(messageEntity).toBeDefined();
+    });
+
+    it('copies the failed reason and the written time onto the entity', () => {
+      const event = {
+        ...createMessageAddEvent(),
+        status: StatusType.FAILED,
+        failed_reason: 'declined',
+        written_time: '2017-05-18T10:32:20.000Z',
+      } as any;
+
+      const messageEntity = eventMapper.mapJsonEvent(event, conversation) as any;
+
+      expect(messageEntity.failed_reason()).toBe('declined');
+      expect(messageEntity.written_time()).toBe('2017-05-18T10:32:20.000Z');
+    });
+
+    it('leaves the failed reason and the written time empty when the record has none', () => {
+      const messageEntity = eventMapper.mapJsonEvent(createMessageAddEvent() as any, conversation) as any;
+
+      expect(messageEntity.failed_reason()).toBeUndefined();
+      expect(messageEntity.written_time()).toBeUndefined();
     });
 
     it('skips messages which cannot be mapped', () => {

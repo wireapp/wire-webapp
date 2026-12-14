@@ -19,7 +19,7 @@
 
 import type {JSX} from 'react';
 
-import {statusIconStyles, statusStyles} from './troubleshooting.styles';
+import {statusIconStyles, statusIconToneStyles} from './troubleshooting.styles';
 
 import {ErrorStatusIcon} from '../../../../../uiKit/dataDisplay/icon/errorStatusIcon';
 import {NeutralStatusIcon} from '../../../../../uiKit/dataDisplay/icon/neutralStatusIcon';
@@ -39,7 +39,7 @@ export const DiagnosticStatusIcon = ({tone}: {tone: StatusTone}): JSX.Element =>
   const StatusIcon = statusIcons[tone];
 
   return (
-    <span css={[statusStyles(tone), statusIconStyles]} aria-hidden="true">
+    <span css={[statusIconToneStyles(tone), statusIconStyles]} aria-hidden="true">
       <StatusIcon />
     </span>
   );

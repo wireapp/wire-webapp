@@ -28,6 +28,7 @@ import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.ty
 import {CONVERSATION_EVENT} from '../../apiClient/event/conversationEvent';
 import {NotificationPreference} from '../../apiClient/user/data/userPropertiesSetData';
 import {amplify} from 'amplify';
+import {arrayIncludes} from 'ts-extras';
 import {container} from 'tsyringe';
 import {result} from 'true-myth';
 
@@ -578,7 +579,7 @@ describe('NotificationRepository', () => {
       return notificationRepository.notify(_message, undefined, _conversation).then(() => {
         expect(showNotificationSpy).toHaveBeenCalledTimes(1);
 
-        const trigger = notificationRepository['createTrigger'](message, undefined, conversation);
+        const trigger = notificationRepository['createTrigger'](_message, undefined, _conversation);
         notification_content.options.body = _expected_body;
         notification_content.options.data.messageType = _message.type;
         notification_content.trigger = trigger;
@@ -599,7 +600,7 @@ describe('NotificationRepository', () => {
       return notificationRepository.notify(_message, undefined, _conversation).then(() => {
         expect(notificationRepository['showNotification']).toHaveBeenCalledTimes(1);
 
-        const trigger = notificationRepository['createTrigger'](message, undefined, conversation);
+        const trigger = notificationRepository['createTrigger'](_message, undefined, _conversation);
         notification_content.options.body = translateForTest('notificationObfuscated');
         notification_content.options.data.messageType = _message.type;
         notification_content.title = translateForTest('notificationObfuscatedTitle');
@@ -615,7 +616,7 @@ describe('NotificationRepository', () => {
       return notificationRepository.notify(_message, undefined, _conversation).then(() => {
         expect(notificationRepository['showNotification']).toHaveBeenCalledTimes(1);
 
-        const trigger = notificationRepository['createTrigger'](message, undefined, conversation);
+        const trigger = notificationRepository['createTrigger'](_message, undefined, _conversation);
         notification_content.trigger = trigger;
 
         const obfuscateMessage = _setting === NotificationPreference.OBFUSCATE_MESSAGE;
@@ -638,7 +639,7 @@ describe('NotificationRepository', () => {
       return notificationRepository.notify(_message, undefined, _conversation).then(() => {
         expect(notificationRepository['showNotification']).toHaveBeenCalledTimes(1);
 
-        const trigger = notificationRepository['createTrigger'](message, undefined, conversation);
+        const trigger = notificationRepository['createTrigger'](_message, undefined, _conversation);
         notification_content.trigger = trigger;
         notification_content.options.body = _expected_body;
         notification_content.options.data.messageType = _message.type;
@@ -799,10 +800,14 @@ describe('NotificationRepository', () => {
       notificationRepository.updatePermissionState(BrowserPermissionStatus.GRANTED);
 
       const ignoredMessages = Object.entries(allMessageTypes)
-        .filter(([type]) => {
-          return ['content', 'ping'].includes(type);
+        .filter(messageEntry => {
+          const [messageType] = messageEntry;
+
+          return arrayIncludes(['content', 'ping'], messageType);
         })
-        .map(([, message]) => {
+        .map(messageEntry => {
+          const [, message] = messageEntry;
+
           return message;
         });
 
@@ -820,10 +825,14 @@ describe('NotificationRepository', () => {
       notificationRepository.updatePermissionState(BrowserPermissionStatus.GRANTED);
 
       const notifiedMessages = Object.entries(allMessageTypes)
-        .filter(([type]) => {
-          return ['mention', 'call', 'composite'].includes(type);
+        .filter(messageEntry => {
+          const [messageType] = messageEntry;
+
+          return arrayIncludes(['mention', 'call', 'composite'], messageType);
         })
-        .map(([, message]) => {
+        .map(messageEntry => {
+          const [, message] = messageEntry;
+
           return message;
         });
 

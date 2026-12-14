@@ -51,7 +51,11 @@ import {initializeRuntimeErrorDiagnostics} from '../browser/initializeRuntimeErr
 import {renderWithCoreCryptoSupport} from '../browser/renderWithCoreCryptoSupport';
 import {Config} from '../config';
 import {initializeStartupFeatureToggleUrl} from '../featureToggles/initializeStartupFeatureToggleUrl';
-import {StartupFeatureToggleName} from '../featureToggles/startupFeatureToggleNames';
+import {isPendingOfflineMessagesEnabled} from '../featureToggles/pendingOfflineMessagesToggle';
+import {
+  pendingOfflineMessagesFeatureToggleName,
+  StartupFeatureToggleName,
+} from '../featureToggles/startupFeatureToggleNames';
 import {createStartupFeatureTogglesFromLocationSearch} from '../featureToggles/startupFeatureToggles';
 import {createBrowserLogDownload} from '../logger/createBrowserLogDownload';
 import {selectApplicationLogDownload} from '../logger/selectApplicationLogDownload';
@@ -61,6 +65,8 @@ import {createFetchLatestBuildMetadata} from '../lifecycle/newVersionHandler';
 import {retireLegacyServiceWorker} from '../lifecycle/retireLegacyServiceWorker';
 import {createApplicationObservabilityFromConfig} from '../observability/createApplicationObservabilityFromConfig';
 import {doSimpleRedirect} from '../repositories/lifeCycleRepository/lifeCycleRepository';
+import {TeamState} from '../repositories/team/teamState';
+import {teamStateToken} from '../repositories/team/teamStateToken';
 import {StorageKey} from '../repositories/storage/storageKey';
 import {APIClient} from '../service/apiClientSingleton';
 import {Core} from '../service/coreSingleton';
@@ -80,6 +86,7 @@ type StartApplicationOptions = {
 
 export async function startApplication(options: StartApplicationOptions): Promise<void> {
   const {defaultEnabledFeatureToggleNames, support, logging} = options;
+  container.register(teamStateToken, {useToken: TeamState});
   container.registerInstance<ChatPdfModalComponent>(ChatPdfModalToken, FileFullscreenModal);
 
   initializeStartupFeatureToggleUrl({
@@ -268,7 +275,15 @@ export async function startApplication(options: StartApplicationOptions): Promis
     clock,
     fireAndForgetInvoker,
   });
-  const {isFeatureToggleEnabled} = startupFeatureToggles;
+  function isFeatureToggleEnabled(featureToggleName: StartupFeatureToggleName): boolean {
+    if (featureToggleName === pendingOfflineMessagesFeatureToggleName) {
+      return isPendingOfflineMessagesEnabled({
+        override: config.FEATURE.PENDING_OFFLINE_MESSAGES_TOGGLE_OVERRIDE,
+        startupFeatureToggles,
+      });
+    }
+    return startupFeatureToggles.isFeatureToggleEnabled(featureToggleName);
+  }
   const {applicationObservability} = applicationServices;
   const apiClient = new APIClient({
     clock: applicationServices.clock,

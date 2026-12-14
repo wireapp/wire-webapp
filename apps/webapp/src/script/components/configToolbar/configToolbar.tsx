@@ -30,8 +30,13 @@ import {wrapperStyles} from './configToolbar.styles';
 import {openDebugToolbarEventName} from './debugToolbarEvents';
 
 import {Config, Configuration} from '../../config';
-import {StartupFeatureToggleName, startupFeatureToggleNames} from '../../featureToggles/startupFeatureToggleNames';
+import {
+  connectionQualityFeatureToggleName,
+  StartupFeatureToggleName,
+  startupFeatureToggleNames,
+} from '../../featureToggles/startupFeatureToggleNames';
 import {updateLocationSearchForStartupFeatureToggle} from '../../featureToggles/startupFeatureToggleQueryParameters';
+import {saveConnectionQualityFeatureToggle} from '../../featureToggles/startupFeatureToggles';
 import {useClickOutside} from '../../hooks/useClickOutside';
 import {useApplicationContext} from '../../page/rootProvider';
 import {ConversationState} from '../../repositories/conversation/conversationState';
@@ -409,6 +414,9 @@ export function ConfigToolbar(): JSX.Element | null {
     featureToggleName: StartupFeatureToggleName,
     shouldEnableFeatureToggle: boolean,
   ): void {
+    if (featureToggleName === connectionQualityFeatureToggleName) {
+      saveConnectionQualityFeatureToggle(shouldEnableFeatureToggle);
+    }
     const locationSearch = applicationNavigation.currentSearch;
     const nextLocationSearch = updateLocationSearchForStartupFeatureToggle({
       locationSearch,

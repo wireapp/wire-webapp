@@ -17,7 +17,7 @@
  *
  */
 
-import {type ReactNode, useEffect, useMemo, type FunctionComponent} from 'react';
+import {type FunctionComponent, type ReactNode, useEffect, useMemo} from 'react';
 
 import {amplify} from 'amplify';
 import {container} from 'tsyringe';
@@ -50,6 +50,7 @@ import {
 import {MeetingPrepModalHost} from '../meetingPrep/meetingPrepModalHost';
 import {useMeetingPrepModal} from '../meetingPrep/useMeetingPrepModal';
 import {resolveCurrentMeetingReminderPayload} from '../resolveCurrentMeetingReminderPayload';
+import {RotateMeetingLinkModal} from '../rotateMeetingLinkModal/rotateMeetingLinkModal';
 import {deleteMeetingForAll, deleteMeetingForMe} from '../shared/service/deleteMeeting';
 import {meetNowMeeting, scheduleMeeting, updateMeeting} from '../shared/service/meetingService';
 
@@ -65,7 +66,7 @@ type MeetingStoreRootProps = {
  */
 export const MeetingStoreRoot: FunctionComponent<MeetingStoreRootProps> = ({children}: MeetingStoreRootProps) => {
   const {mainViewModel, clock, fireAndForgetInvoker, translate} = useApplicationContext();
-  const {isMeetingsEnabled} = useMeetingsFeatureFlag();
+  const {canViewMeetings, canManageMeetings} = useMeetingsFeatureFlag();
   const meetingPrepSession = useMeetingPrepModal(state => {
     return state.session;
   });
@@ -110,7 +111,7 @@ export const MeetingStoreRoot: FunctionComponent<MeetingStoreRootProps> = ({chil
   }, [meetingsRepository, conversationRepository, callingRepository, clock, deviceTimeZone]);
 
   useEffect(() => {
-    if (!isMeetingsEnabled) {
+    if (!canViewMeetings) {
       logger.info('meeting reminder scheduler not started because meetings are disabled');
       return undefined;
     }
@@ -159,6 +160,7 @@ export const MeetingStoreRoot: FunctionComponent<MeetingStoreRootProps> = ({chil
         useMeetingPrepModal.getState().open({
           meetingTitle: payload.meetingTitle,
           meetingStartTime: payload.meetingStartTime,
+          qualifiedOrganizerId: payload.qualifiedCreator,
           qualifiedMeetingId: payload.qualifiedId,
           qualifiedConversationId: payload.qualifiedConversationId,
         });
@@ -288,11 +290,14 @@ export const MeetingStoreRoot: FunctionComponent<MeetingStoreRootProps> = ({chil
       logger.info('meeting reminder scheduler stopped');
       reminderOsNotifier.stop();
     };
-  }, [isMeetingsEnabled, store, clock, fireAndForgetInvoker, mainViewModel, translate]);
+  }, [canViewMeetings, store, clock, fireAndForgetInvoker, mainViewModel, translate]);
 
   return (
-    <MeetingStoreProvider store={store}>
+    <MeetingStoreProvider store={store} canManageMeetings={canManageMeetings}>
       {children}
+      <ThemeProvider>
+        <RotateMeetingLinkModal />
+      </ThemeProvider>
       {meetingPrepSession.isJust && (
         <ThemeProvider>
           <MeetingPrepModalHost />

@@ -111,6 +111,25 @@ async function expectEventValidationFailure(processEvent: Promise<unknown>, expe
 describe('EventStorageMiddleware', () => {
   describe('processEvent', () => {
     it.each([
+      {type: CONVERSATION_EVENT.PROTOCOL_UPDATE, data: {protocol: CONVERSATION_PROTOCOL.MIXED}},
+      {type: CONVERSATION_EVENT.PROTOCOL_UPDATE, data: {protocol: CONVERSATION_PROTOCOL.MLS}},
+      {type: ClientEvent.CONVERSATION.ONE2ONE_MIGRATED_TO_MLS, data: undefined},
+    ] as const)('forwards $type without storing a removed migration notice', async notice => {
+      const [middleware, {eventService}] = buildEventStorageMiddleware();
+      const event = {
+        ...notice,
+        id: 'notice-id',
+        conversation: 'conversation-id',
+        from: 'self',
+        time: new Date().toISOString(),
+      };
+
+      expect(await middleware.processEvent(event, EventSource.WEBSOCKET)).toBe(event);
+      expect(eventService.saveEvent).not.toHaveBeenCalled();
+      expect(eventService.loadEvent).not.toHaveBeenCalled();
+    });
+
+    it.each([
       [EventSource.WEBSOCKET, '😀 Team'],
       [EventSource.WEBSOCKET, '👩🏽‍💻 Café'],
       [EventSource.WEBSOCKET, ''],

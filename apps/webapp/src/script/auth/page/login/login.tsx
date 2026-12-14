@@ -19,7 +19,7 @@
 
 import React, {useCallback, useEffect, useMemo, useRef, useState, type FunctionComponent} from 'react';
 
-import {isNonEmptyArray, isNonEmptyString, isUndefined} from '@sindresorhus/is';
+import {isNonEmptyArray, isNonEmptyString, isNullOrUndefined, isUndefined} from '@sindresorhus/is';
 import {StatusCodes} from 'http-status-codes';
 import {FormattedMessage} from 'react-intl';
 import {connect} from 'react-redux';
@@ -63,6 +63,8 @@ import {LoginForm} from '../../component/loginForm';
 import {EXTERNAL_ROUTE} from '../../externalRoute';
 import {useRouteA11y} from '../../hooks/useRouteA11Y';
 import {actionRoot} from '../../module/action';
+import {MeetingAdmissionError} from '../../module/action/authAction';
+import {joinLinkAction} from '../../module/action/joinLinkAction';
 import {LabeledError} from '../../module/action/labeledError';
 import {ValidationError} from '../../module/action/validationError';
 import {RootState, ThunkDispatch} from '../../module/reducer';
@@ -72,9 +74,12 @@ import * as ConversationSelector from '../../module/selector/conversationSelecto
 import {QUERY_KEY, ROUTE} from '../../route';
 import {parseError, parseValidationErrors} from '../../util/errorUtil';
 import {getEnterpriseLoginV2FF} from '../../util/helpers';
+import {getJoinLink, isJoinLinkPasswordError} from '../../util/joinLink';
+import type {MeetingLink} from '../../util/joinLink';
 import {getOAuthQueryString, withOAuthQuery} from '../../util/oauthUtil';
 import {getPrefixedSSOCode} from '../../util/urlUtil';
 import {EntropyContainer} from '../entropyContainer';
+import {useVerifiedMeetingLink} from '../meetingLinkGate';
 import {Page} from '../page';
 import {styles} from '../verifyEmailCode.styles';
 
@@ -88,7 +93,6 @@ const LoginComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
   authError,
   resetAuthError,
   doCheckConversationCode,
-  doGetConversationInfoByCode,
   doInit,
   doSetLocalStorage,
   doInitializeClient,
@@ -103,11 +107,13 @@ const LoginComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
   defaultSSOCode,
   isSendingTwoFactorCode,
   conversationInfo,
+  conversationHasPassword,
   conversationInfoFetching,
   embedded,
   account,
 }: Props & ConnectedProps & DispatchProps) => {
   const {fireAndForgetInvoker, translate} = useApplicationContext();
+  const verifiedMeetingLink = useVerifiedMeetingLink();
   const millisecondsPerSecond = 1000;
   const secondsPerMinute = 60;
   const twoFactorExpiryMinutes = 10;
@@ -183,14 +189,16 @@ const LoginComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
 
   useEffect(() => {
     // Redirect to prefilled SSO login if default SSO code is set on backend unless we're following the guest link flow
-    if (isNonEmptyString(defaultSSOCode) && embedded !== true) {
+    if (isNonEmptyString(defaultSSOCode) && embedded !== true && isUndefined(verifiedMeetingLink)) {
       navigate(withOAuthQuery(`${ROUTE.SSO}/${getPrefixedSSOCode(defaultSSOCode)}`), {replace: true});
     }
-  }, [defaultSSOCode, embedded, navigate]);
+  }, [defaultSSOCode, embedded, navigate, verifiedMeetingLink]);
 
   useEffect(() => {
-    const queryConversationCode = getURLParameter(QUERY_KEY.CONVERSATION_CODE);
-    const queryConversationKey = getURLParameter(QUERY_KEY.CONVERSATION_KEY);
+    if (!isUndefined(verifiedMeetingLink)) {
+      return;
+    }
+    const {code: queryConversationCode, key: queryConversationKey} = getJoinLink();
 
     const keyAndCodeExistent = isNonEmptyString(queryConversationKey) && isNonEmptyString(queryConversationCode);
     if (keyAndCodeExistent) {
@@ -199,11 +207,8 @@ const LoginComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
       doCheckConversationCode(queryConversationKey, queryConversationCode).catch((error: unknown) => {
         logger.warn('Invalid conversation code', {error});
       });
-      doGetConversationInfoByCode(queryConversationKey, queryConversationCode).catch((error: unknown) => {
-        logger.warn('Failed to fetch conversation info', {error});
-      });
     }
-  }, [doCheckConversationCode, doGetConversationInfoByCode]);
+  }, [doCheckConversationCode, verifiedMeetingLink]);
 
   const immediateLogin = useCallback(async () => {
     try {
@@ -244,12 +249,12 @@ const LoginComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
     const isImmediateLogin = hasURLParameter(QUERY_KEY.IMMEDIATE_LOGIN);
     const is2FAEntropy = hasURLParameter(QUERY_KEY.TWO_FACTOR) && isEntropyRequired;
 
-    if ((isImmediateLogin && !is2FAEntropy) || isOauth) {
+    if (isUndefined(verifiedMeetingLink) && ((isImmediateLogin && !is2FAEntropy) || isOauth)) {
       fireAndForgetInvoker.fireAndForget(async () => {
         await immediateLogin();
       });
     }
-  }, [immediateLogin, isEntropyRequired, isOauth, fireAndForgetInvoker]);
+  }, [fireAndForgetInvoker, immediateLogin, isEntropyRequired, isOauth, verifiedMeetingLink]);
 
   const handleSubmit = async (
     formLoginData: Partial<LoginData>,
@@ -259,16 +264,29 @@ const LoginComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
     setValidationErrors(validationErrors);
 
     if (
+      isUndefined(verifiedMeetingLink) &&
       !isLinkPasswordModalOpen &&
-      (conversationInfo?.has_password === true ||
-        (conversationError !== undefined &&
-          conversationError !== null &&
-          conversationError.label === BackendErrorLabel.INVALID_CONVERSATION_PASSWORD))
+      (conversationHasPassword || isJoinLinkPasswordError(conversationError))
     ) {
       setConversationSubmitData(formLoginData);
       setIsLinkPasswordModalOpen(true);
       return;
     }
+
+    const finishLogin = (): void => {
+      if (isOauth) {
+        const queryString = getOAuthQueryString(window.location);
+        verifiedMeetingLink?.clear();
+        navigate(`${ROUTE.AUTHORIZE}/${queryString}`);
+        return;
+      }
+      if (shouldDisplayWarning) {
+        setIsAccountAlreadyExistsModalOpen(true);
+        return;
+      }
+      verifiedMeetingLink?.clear();
+      navigate(ROUTE.HISTORY_INFO);
+    };
 
     try {
       const login: LoginData = {...formLoginData, clientType: loginData.clientType};
@@ -277,11 +295,14 @@ const LoginComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
       }
 
       const hasKeyAndCode = isNonEmptyString(conversationKey) && isNonEmptyString(conversationCode);
-      if (hasKeyAndCode) {
+      if (!isUndefined(verifiedMeetingLink)) {
+        const {link, password} = verifiedMeetingLink;
+        await doLoginAndJoin(login, link.key, link.code, undefined, getEntropy, password, link);
+      } else if (hasKeyAndCode) {
         try {
           await doLoginAndJoin(login, conversationKey, conversationCode, undefined, getEntropy, conversationPassword);
         } catch (error: unknown) {
-          if (isBackendError(error) && error.label === BackendErrorLabel.INVALID_CONVERSATION_PASSWORD) {
+          if (isBackendError(error) && isJoinLinkPasswordError(error)) {
             await resetAuthError();
             setConversationSubmitData(formLoginData);
             setIsLinkPasswordModalOpen(true);
@@ -293,19 +314,27 @@ const LoginComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
         await doLogin(login, getEntropy);
       }
 
-      if (isOauth) {
-        const queryString = getOAuthQueryString(window.location);
-
-        return navigate(`${ROUTE.AUTHORIZE}/${queryString}`);
-      }
-
-      if (shouldDisplayWarning) {
-        setIsAccountAlreadyExistsModalOpen(true);
+      finishLogin();
+    } catch (error: unknown) {
+      if (!isUndefined(verifiedMeetingLink) && error instanceof MeetingAdmissionError) {
+        const resume = error.resume;
+        if (isUndefined(resume)) {
+          throw error;
+        }
+        const retryAdmission = async (password?: string): Promise<void> => {
+          try {
+            await resume(password);
+            finishLogin();
+          } catch (retryError: unknown) {
+            verifiedMeetingLink.onJoinError(
+              retryError instanceof MeetingAdmissionError ? retryError.cause : retryError,
+              retryAdmission,
+            );
+          }
+        };
+        verifiedMeetingLink.onJoinError(error.cause, retryAdmission);
         return;
       }
-
-      return navigate(ROUTE.HISTORY_INFO);
-    } catch (error: unknown) {
       if (isBackendError(error)) {
         switch (error.label) {
           case BackendErrorLabel.INVALID_CONVERSATION_PASSWORD: {
@@ -318,7 +347,7 @@ const LoginComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
             if (isNonEmptyString(formLoginData.verificationCode)) {
               await doSetLocalStorage(QUERY_KEY.CONVERSATION_CODE, formLoginData.verificationCode);
             }
-            if (entropy.current !== undefined) {
+            if (!isUndefined(entropy.current)) {
               await pushEntropyData(entropy.current);
             }
             navigate(withOAuthQuery(ROUTE.CLIENTS));
@@ -334,7 +363,7 @@ const LoginComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
             } else if (isNonEmptyString(login.handle)) {
               twoFactorTarget = login.handle;
             }
-            if (twoFactorTarget !== undefined) {
+            if (!isUndefined(twoFactorTarget)) {
               await doSendTwoFactorCode(twoFactorTarget);
               setTwoFactorLoginData(login);
               setRouteAction('verify');
@@ -400,7 +429,7 @@ const LoginComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
   };
 
   const submitJoinCodeWithPassword = async (password: string): Promise<void> => {
-    if (conversationSubmitData === null) {
+    if (isNullOrUndefined(conversationSubmitData)) {
       setIsLinkPasswordModalOpen(false);
       return;
     }
@@ -409,6 +438,9 @@ const LoginComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
 
   const hideAccountAlreadyExistsModal = (): void => {
     setIsAccountAlreadyExistsModalOpen(false);
+    if (!isUndefined(verifiedMeetingLink)) {
+      verifiedMeetingLink.clear();
+    }
     return navigate(ROUTE.HISTORY_INFO);
   };
 
@@ -555,7 +587,7 @@ const LoginComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
                         <LoginForm isFetching={isFetching || conversationInfoFetching} onSubmit={handleSubmit} />
                         {validationErrors.length > 0
                           ? parseValidationErrors(validationErrors)
-                          : authError !== null && authError !== undefined && <Exception errors={[authError]} />}
+                          : !isNullOrUndefined(authError) && <Exception errors={[authError]} />}
 
                         {!Runtime.isDesktopApp() && (
                           <Checkbox
@@ -600,7 +632,7 @@ const LoginComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
                         {translate(isDomainDiscoveryEnabled ? 'index.enterprise' : 'index.ssoLogin')}
                       </Button>
                     )}
-                    {isEnterpriseLoginV2Enabled && accountCreationEnabled && (
+                    {isUndefined(verifiedMeetingLink) && isEnterpriseLoginV2Enabled && accountCreationEnabled && (
                       <>
                         <div css={separator}>
                           <span>{translate('index.or')}</span>
@@ -645,18 +677,20 @@ type MapStateToPropsResult = {
   loginData: LoginDataState;
   authError: Error | null;
   conversationInfo: ConversationJoinData | null;
+  conversationHasPassword: boolean;
   conversationInfoFetching: boolean;
   account: RegistrationDataState;
 };
 const mapStateToProps = (state: RootState): MapStateToPropsResult => {
   return {
     defaultSSOCode: AuthSelector.getDefaultSSOCode(state),
-    isFetching: AuthSelector.isFetching(state),
+    isFetching: AuthSelector.isFetching(state) || ConversationSelector.isFetching(state),
     conversationError: ConversationSelector.getError(state),
     isSendingTwoFactorCode: AuthSelector.isSendingTwoFactorCode(state),
     loginData: AuthSelector.getLoginData(state),
     authError: AuthSelector.getError(state),
     conversationInfo: ConversationSelector.conversationInfo(state),
+    conversationHasPassword: ConversationSelector.hasPassword(state),
     conversationInfoFetching: ConversationSelector.conversationInfoFetching(state),
     account: AuthSelector.getAccount(state),
   };
@@ -680,18 +714,18 @@ type MapDispatchToPropsResult = {
     uri?: string | undefined,
     getEntropy?: (() => Promise<Uint8Array>) | undefined,
     password?: string | undefined,
+    meetingLink?: MeetingLink,
   ) => Promise<void>;
   doSendTwoFactorCode: (email: string) => Promise<void>;
   doSetLocalStorage: (key: string, value: any) => Promise<void>;
   pushEntropyData: (entropy: Uint8Array<ArrayBufferLike>) => Promise<void>;
   pushLoginData: (loginData: Partial<LoginDataState>) => Promise<void>;
   resetAuthError: () => Promise<void>;
-  doGetConversationInfoByCode: (key: string, code: string) => Promise<ConversationJoinData | undefined>;
 };
 const mapDispatchToProps = (dispatch: ThunkDispatch): MapDispatchToPropsResult => {
   return {
     doCheckConversationCode: (...args: Parameters<typeof actionRoot.conversationAction.doCheckConversationCode>) => {
-      return dispatch(actionRoot.conversationAction.doCheckConversationCode(...args));
+      return dispatch(joinLinkAction.doCheckJoinLink(...args));
     },
     doInit: (...args: Parameters<typeof actionRoot.authAction.doInit>) => {
       return dispatch(actionRoot.authAction.doInit(...args));
@@ -702,8 +736,19 @@ const mapDispatchToProps = (dispatch: ThunkDispatch): MapDispatchToPropsResult =
     doLogin: (...args: Parameters<typeof actionRoot.authAction.doLogin>) => {
       return dispatch(actionRoot.authAction.doLogin(...args));
     },
-    doLoginAndJoin: (...args: Parameters<typeof actionRoot.authAction.doLoginAndJoin>) => {
-      return dispatch(actionRoot.authAction.doLoginAndJoin(...args));
+    doLoginAndJoin: (loginData, key, code, uri, getEntropy, password, meetingLink) => {
+      return dispatch(
+        actionRoot.authAction.doLoginAndJoin(
+          loginData,
+          key,
+          code,
+          uri,
+          getEntropy,
+          password,
+          joinLinkAction,
+          meetingLink,
+        ),
+      );
     },
     doSendTwoFactorCode: (...args: Parameters<typeof actionRoot.authAction.doSendTwoFactorLoginCode>) => {
       return dispatch(actionRoot.authAction.doSendTwoFactorLoginCode(...args));
@@ -719,11 +764,6 @@ const mapDispatchToProps = (dispatch: ThunkDispatch): MapDispatchToPropsResult =
     },
     resetAuthError: (...args: Parameters<typeof actionRoot.authAction.resetAuthError>) => {
       return dispatch(actionRoot.authAction.resetAuthError(...args));
-    },
-    doGetConversationInfoByCode: (
-      ...args: Parameters<typeof actionRoot.conversationAction.doGetConversationInfoByCode>
-    ) => {
-      return dispatch(actionRoot.conversationAction.doGetConversationInfoByCode(...args));
     },
   };
 };

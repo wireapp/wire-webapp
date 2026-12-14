@@ -38,6 +38,7 @@ import {unwrap, unwrapErr} from '../../../util/test/resultTestSupport';
 import {translateForTest} from '../../../util/test/translateForTest';
 
 import {createMeetingStore} from './createMeetingStore';
+import {meetingSubmitErrors} from '../meetingSubmitErrors';
 import type {MeetingStoreDeps, MeetingStoreServiceTasks} from './meetingStoreDeps';
 
 describe('createMeetingStore', () => {
@@ -47,14 +48,18 @@ describe('createMeetingStore', () => {
     start_time: '2026-06-16T10:00:00.000Z',
     end_time: '2026-06-16T11:00:00.000Z',
     title: 'Weekly sync',
+    type: 'scheduled',
     qualified_conversation: {id: 'conversation-id', domain: 'example.com'},
     qualified_creator: {id: 'creator-id', domain: 'example.com'},
     qualified_id: {id: 'meeting-id', domain: 'example.com'},
     tzid: 'Europe/Berlin',
+    has_password: false,
+    invited_emails: [],
   };
 
   const meetingSeriesEntry = {
     title: 'Weekly sync',
+    type: 'scheduled' as const,
     series_start_date: '2026-06-16T10:00:00.000Z',
     series_end_date: '2026-06-16T11:00:00.000Z',
     duration_ms: 3_600_000,
@@ -64,6 +69,8 @@ describe('createMeetingStore', () => {
     qualified_creator: {id: 'creator-id', domain: 'example.com'},
     recurrence: 'doesNotRepeat' as const,
     tzid: 'Europe/Berlin',
+    has_password: false,
+    invited_emails: [],
   };
 
   const listMeetingInstance = {
@@ -98,18 +105,20 @@ describe('createMeetingStore', () => {
   const createDeps = ({
     getMeetingsList = vi.fn().mockReturnValue(task.resolve([apiMeeting])),
     getMeeting = vi.fn().mockReturnValue(task.resolve(apiMeeting)),
+    rotateMeetingLink = vi.fn().mockReturnValue(task.resolve({...apiMeeting, link: 'https://wire.example/new-link'})),
     safeGetConversationById = vi.fn(),
     serviceTasks = createServiceTasks(),
     clock: clockOverride = clock,
   }: {
     getMeetingsList?: Mock;
     getMeeting?: Mock;
+    rotateMeetingLink?: Mock;
     safeGetConversationById?: Mock;
     serviceTasks?: MeetingStoreServiceTasks;
     clock?: typeof clock;
   } = {}): MeetingStoreDeps => {
     return {
-      meetingsRepository: {getMeetingsList, getMeeting} as unknown as MeetingsRepository,
+      meetingsRepository: {getMeetingsList, getMeeting, rotateMeetingLink} as unknown as MeetingsRepository,
       conversationRepository: {safeGetConversationById} as unknown as ConversationRepository,
       callingRepository: {findCall: vi.fn(), leaveCall: vi.fn()} as unknown as CallingRepository,
       clock: clockOverride,
@@ -132,6 +141,96 @@ describe('createMeetingStore', () => {
     expect(store.getState().meetingSeries).toHaveLength(1);
     expect(store.getState().meetingSeries[0]?.title).toBe('Weekly sync');
     expect(store.getState().meetingSeries[0]).toMatchObject(meetingSeriesEntry);
+  });
+
+  it('updates only the cached meeting link after a successful rotation', async () => {
+    const existingSeries = {...meetingSeriesEntry, link: 'https://wire.example/old-link', title: 'Keep this title'};
+    const rotateMeetingLink = vi
+      .fn()
+      .mockReturnValue(
+        task.resolve({...apiMeeting, link: 'https://wire.example/new-link', title: 'Server title', has_password: true}),
+      );
+    const store = createMeetingStore(createDeps({rotateMeetingLink}), {meetingSeries: [existingSeries]});
+
+    const result = await store.getState().rotateMeetingLink(apiMeeting.qualified_id);
+
+    expect(result.isOk).toBe(true);
+    expect(store.getState().meetingSeries).toEqual([
+      {...existingSeries, link: 'https://wire.example/new-link', has_password: true},
+    ]);
+  });
+
+  it('does not let an older meeting sync overwrite a rotated link', async () => {
+    let finishFetch: () => void = noop;
+    const fetchGate = new Promise<void>(resolve => {
+      finishFetch = resolve;
+    });
+    const getMeeting = vi.fn().mockReturnValue(
+      task.tryOrElse(
+        () => {
+          return new Error('fetch failed');
+        },
+        async () => {
+          await fetchGate;
+          return apiMeeting;
+        },
+      ),
+    );
+    const existingSeries = {...meetingSeriesEntry, link: 'https://wire.example/old-link'};
+    const store = createMeetingStore(createDeps({getMeeting}), {meetingSeries: [existingSeries]});
+
+    const pendingSync = store.getState().syncMeetingByQualifiedId(apiMeeting.qualified_id);
+    await store.getState().rotateMeetingLink(apiMeeting.qualified_id);
+    finishFetch();
+
+    const syncResult = await pendingSync;
+
+    expect(unwrap(syncResult)).toEqual({meeting: expect.anything(), applied: false});
+    expect(store.getState().meetingSeries).toEqual([{...existingSeries, link: 'https://wire.example/new-link'}]);
+  });
+
+  it('preserves the cached meeting after a failed rotation', async () => {
+    const existingSeries = {...meetingSeriesEntry, link: 'https://wire.example/old-link'};
+    const store = createMeetingStore(
+      createDeps({rotateMeetingLink: vi.fn().mockReturnValue(task.reject(new Error('rotation failed')))}),
+      {meetingSeries: [existingSeries]},
+    );
+
+    const result = await store.getState().rotateMeetingLink(apiMeeting.qualified_id);
+
+    expect(result.isErr).toBe(true);
+    expect(store.getState().meetingSeries).toEqual([existingSeries]);
+  });
+
+  it('maps a not-found rotation response to the domain error', async () => {
+    const existingSeries = {...meetingSeriesEntry, link: 'https://wire.example/old-link'};
+    const store = createMeetingStore(
+      createDeps({
+        rotateMeetingLink: vi.fn().mockReturnValue(task.reject({response: {status: 404}})),
+      }),
+      {meetingSeries: [existingSeries]},
+    );
+
+    const result = await store.getState().rotateMeetingLink(apiMeeting.qualified_id);
+
+    expect(result.isErr).toBe(true);
+    if (result.isErr) {
+      expect(result.error).toBe('notFound');
+    }
+    expect(store.getState().meetingSeries).toEqual([existingSeries]);
+  });
+
+  it('preserves the cached meeting when the rotation response is malformed', async () => {
+    const existingSeries = {...meetingSeriesEntry, link: 'https://wire.example/old-link'};
+    const store = createMeetingStore(
+      createDeps({rotateMeetingLink: vi.fn().mockReturnValue(task.resolve({...apiMeeting, end_time: 'invalid'}))}),
+      {meetingSeries: [existingSeries]},
+    );
+
+    const result = await store.getState().rotateMeetingLink(apiMeeting.qualified_id);
+
+    expect(result.isErr).toBe(true);
+    expect(store.getState().meetingSeries).toEqual([existingSeries]);
   });
 
   it('keeps the list visible while reloading meetings that are already shown', async () => {
@@ -253,6 +352,7 @@ describe('createMeetingStore', () => {
       end: new Date('2026-06-16T11:00:00.000Z'),
       recurrence: 'doesNotRepeat' as const,
       selectedUsers: [],
+      invitedEmails: [],
     };
 
     const result = await store.getState().scheduleMeeting(scheduleCommand);
@@ -281,6 +381,7 @@ describe('createMeetingStore', () => {
     const meetNowCommand = {
       title: 'Standup',
       selectedUsers: [],
+      invitedEmails: [],
     };
 
     const result = await store.getState().meetNowMeeting(meetNowCommand);
@@ -297,6 +398,17 @@ describe('createMeetingStore', () => {
     expect(store.getState().meetingSeries).toEqual([expect.objectContaining(meetingSeriesEntry)]);
   });
 
+  it('returns updateFailed when fetching a meeting for edit fails', async () => {
+    const getMeeting = vi.fn().mockReturnValue(task.reject(new Error('network error')));
+    const safeGetConversationById = vi.fn();
+    const store = createMeetingStore(createDeps({getMeeting, safeGetConversationById}));
+
+    const result = await store.getState().loadMeetingForEdit(listMeetingInstance);
+
+    expect(unwrapErr(result)).toBe(meetingSubmitErrors.updateFailed);
+    expect(safeGetConversationById).not.toHaveBeenCalled();
+  });
+
   it('loads meeting data for edit via safeGetConversationById', async () => {
     const conversation = new Conversation(
       'conversation-id',
@@ -305,12 +417,14 @@ describe('createMeetingStore', () => {
       translateForTest,
     );
     const safeGetConversationById = vi.fn().mockReturnValue(task.resolve(conversation));
-    const store = createMeetingStore(createDeps({safeGetConversationById}));
+    const getMeeting = vi.fn().mockReturnValue(task.resolve({...apiMeeting, invited_emails: ['guest@example.com']}));
+    const store = createMeetingStore(createDeps({safeGetConversationById, getMeeting}));
 
     const result = await store.getState().loadMeetingForEdit(listMeetingInstance);
 
     expect(result.isOk).toBe(true);
     expect(safeGetConversationById).toHaveBeenCalledWith(listMeetingInstance.meetingSeries.qualified_conversation);
+    expect(getMeeting).toHaveBeenCalledWith(listMeetingInstance.meetingSeries.qualified_id);
 
     if (!result.isOk) {
       throw new Error('Expected loadMeetingForEdit to succeed');
@@ -320,6 +434,7 @@ describe('createMeetingStore', () => {
     expect(result.value.formState.start.value).toEqual(new Date('2026-06-16T10:00:00.000Z'));
     nodeAssert(maybe.isJust(result.value.formState.end));
     expect(result.value.formState.end.value).toEqual(new Date('2026-06-16T11:00:00.000Z'));
+    expect(result.value.formState.invitedEmails).toEqual(['guest@example.com']);
   });
 
   it('prefills edit form with the edit anchor times for recurring meetings', async () => {

@@ -33,7 +33,7 @@ import {Loading} from '../../uiKit/dataDisplay/loading/loading';
 import {ContainerXS} from '../../uiKit/layout/container/container';
 import {getLogger} from '../../util/logger';
 import {actionRoot as ROOT_ACTIONS} from '../module/action/';
-import * as LocalStorageAction from '../module/action/localStorageAction';
+import {LocalStorageKey} from '../module/action/localStorageKeys';
 import {RootState, ThunkDispatch} from '../module/reducer';
 import {getEntropy} from '../module/selector/authSelector';
 import * as ClientSelector from '../module/selector/clientSelector';
@@ -90,7 +90,7 @@ const ClientListComponent: FunctionComponent<Props & ConnectedProps & DispatchPr
       const SFAcode = (await getLocalStorage(QUERY_KEY.CONVERSATION_CODE)) ?? undefined;
       setShowLoading(true);
       await doRemoveClient(clientId, password);
-      const persist = await getLocalStorage(LocalStorageAction.LocalStorageKey.AUTH.PERSIST);
+      const persist = await getLocalStorage(LocalStorageKey.AUTH.PERSIST);
       const shouldPersist = isBoolean(persist) ? persist : isString(persist) && persist.length > 0;
       await doInitializeClient(shouldPersist ? ClientType.PERMANENT : ClientType.TEMPORARY, password, SFAcode, entropy);
       fireAndForgetInvoker.fireAndForget(async () => {
@@ -181,7 +181,7 @@ type MapDispatchToPropsResult = {
 };
 type ClientListLocalStorageReader = {
   (key: typeof QUERY_KEY.CONVERSATION_CODE): Promise<string | undefined>;
-  (key: typeof LocalStorageAction.LocalStorageKey.AUTH.PERSIST): Promise<boolean | string | undefined>;
+  (key: typeof LocalStorageKey.AUTH.PERSIST): Promise<boolean | string | undefined>;
 };
 const mapDispatchToProps = (dispatch: ThunkDispatch): MapDispatchToPropsResult => {
   return {

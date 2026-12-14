@@ -91,10 +91,13 @@ const createMeetingSeries = (start: string, end: string, title: string): Meeting
     recurrence: 'doesNotRepeat',
     conversation_id: title,
     title,
+    type: 'scheduled',
     qualified_id: {id: `meeting-${title}`, domain: 'example.com'},
     qualified_creator: {id: 'creator-id', domain: 'example.com'},
     qualified_conversation: {id: 'conv-id', domain: 'example.com'},
     tzid: 'Europe/Berlin',
+    has_password: false,
+    invited_emails: [],
   };
 };
 
@@ -125,13 +128,14 @@ const createMeetingStoreForTest = (): StoreApi<MeetingStoreState> => {
       removeMeetingByQualifiedId: vi.fn(),
       loadMeetingForEdit: vi.fn(),
       syncMeetingByQualifiedId: vi.fn(),
+      rotateMeetingLink: vi.fn(),
     };
   });
 };
 
 const renderMeetingList = (
-  props: Omit<MeetingListProps, 'useMeetingListVirtualizer' | 'selfUser' | 'onRefresh'> &
-    Partial<Pick<MeetingListProps, 'selfUser' | 'onRefresh'>>,
+  props: Omit<MeetingListProps, 'useMeetingListVirtualizer' | 'selfUser' | 'onRefresh' | 'canManageMeetings'> &
+    Partial<Pick<MeetingListProps, 'selfUser' | 'onRefresh' | 'canManageMeetings'>>,
   clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n}),
   useMeetingListVirtualizer = createUseMeetingListVirtualizerForTest(),
 ): RenderResult => {
@@ -148,6 +152,7 @@ const renderMeetingList = (
     withThemeAndRootContext(
       <MeetingStoreProvider store={meetingStore}>
         <MeetingList
+          canManageMeetings={props.canManageMeetings ?? true}
           {...props}
           onRefresh={props.onRefresh ?? vi.fn()}
           selfUser={props.selfUser}
@@ -160,6 +165,14 @@ const renderMeetingList = (
 };
 
 describe('MeetingList', () => {
+  it('shows the invitation empty state without meeting creation controls', () => {
+    renderMeetingList({meetingSeries: [], isLoading: false, hasLoadError: false, canManageMeetings: false});
+
+    expect(screen.getByText('meetings.noMeetingsToday')).toBeInTheDocument();
+    expect(screen.getByText('meetings.invitedMeetingsHelp')).toBeInTheDocument();
+    expect(screen.queryByTestId('schedule-meeting')).toBeNull();
+  });
+
   it('shows a loading state before the first meetings response is received', () => {
     renderMeetingList({meetingSeries: [], isLoading: true, hasLoadError: false});
 

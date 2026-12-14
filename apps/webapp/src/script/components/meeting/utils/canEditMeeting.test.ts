@@ -22,12 +22,13 @@ import type {MeetingSeries} from '../types/meetingSeries';
 import {User} from '../../../repositories/entity/user/user';
 import {translateForTest} from '../../../util/test/translateForTest';
 
-import {canEditMeeting} from './canEditMeeting';
+import {canEditMeeting, canRotateMeetingLink} from './canEditMeeting';
 import {describe, expect, it} from 'vitest';
 
 const FUTURE_MEETING_TIMESTAMP = Date.parse('2026-06-15T13:00:00.000Z');
 const ONGOING_MEETING_TIMESTAMP = Date.parse('2026-06-15T14:30:00.000Z');
 const PAST_MEETING_TIMESTAMP = Date.parse('2026-06-15T16:00:00.000Z');
+const BETWEEN_RECURRING_INSTANCES_TIMESTAMP = Date.parse('2026-06-10T14:30:00.000Z');
 
 const createSeries = (overrides: Partial<MeetingSeries> = {}): MeetingSeries => {
   return {
@@ -37,10 +38,13 @@ const createSeries = (overrides: Partial<MeetingSeries> = {}): MeetingSeries => 
     recurrence: 'doesNotRepeat',
     conversation_id: 'conv-id',
     title: 'Weekly sync',
+    type: 'scheduled',
     qualified_id: {id: 'meeting-id', domain: 'example.com'},
     qualified_creator: {id: 'host-id', domain: 'example.com'},
     qualified_conversation: {id: 'conv-id', domain: 'example.com'},
     tzid: 'Europe/Berlin',
+    has_password: false,
+    invited_emails: [],
     ...overrides,
   };
 };
@@ -107,5 +111,29 @@ describe('canEditMeeting', () => {
     const selfUser = createSelfUser();
 
     expect(canEditMeeting(meetingInstance, selfUser, FUTURE_MEETING_TIMESTAMP)).toBe(true);
+  });
+});
+
+describe('canRotateMeetingLink', () => {
+  it('returns true for a host when a one-time meeting has not started', () => {
+    const meetingInstance = createMeetingInstance({recurrence: 'doesNotRepeat'});
+    const selfUser = createSelfUser();
+
+    expect(canRotateMeetingLink(meetingInstance, selfUser, FUTURE_MEETING_TIMESTAMP)).toBe(true);
+  });
+
+  it('returns true for a past recurring instance when another instance is upcoming', () => {
+    const meetingInstance = createMeetingInstance(
+      {
+        series_start_date: '2026-06-08T14:00:00.000Z',
+        series_end_date: '2026-06-08T15:00:00.000Z',
+        recurrence: 'weekly',
+      },
+      '2026-06-08T14:00:00.000Z',
+      '2026-06-08T15:00:00.000Z',
+    );
+    const selfUser = createSelfUser();
+
+    expect(canRotateMeetingLink(meetingInstance, selfUser, BETWEEN_RECURRING_INSTANCES_TIMESTAMP)).toBe(true);
   });
 });
