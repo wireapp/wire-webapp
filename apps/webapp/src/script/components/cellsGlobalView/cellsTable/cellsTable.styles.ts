@@ -106,6 +106,10 @@ export const tableCellRow: CSSObject = {
     },
   },
 
+  '&[aria-selected="true"], &[aria-selected="true"]:hover': {
+    backgroundColor: 'var(--accent-color-fade-16)',
+  },
+
   '&:not(:last-of-type)': {
     marginBottom: '32px',
   },

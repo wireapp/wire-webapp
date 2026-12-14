@@ -17,21 +17,24 @@
  *
  */
 
-import type {FunctionComponent} from 'react';
+import type {FunctionComponent, ReactNode} from 'react';
 
 import {clearButtonStyles, selectionBarStyles, selectionCountStyles} from './cellsSelectionBar.styles';
 
 import {useApplicationContext} from '../../../../page/rootProvider';
-import {CloseIcon} from '../../../../uiKit/dataDisplay/icon/closeIcon';
+import {CircleCloseIcon} from '../../../../uiKit/dataDisplay/icon/circleCloseIcon';
+import {IconButton} from '../../../../uiKit/inputs/iconButton/iconButton';
 
 interface CellsSelectionBarProps {
   selectedCount: number;
+  children: ReactNode;
   onClear: () => void;
 }
 
 export const CellsSelectionBar: FunctionComponent<CellsSelectionBarProps> = ({
   selectedCount,
   onClear,
+  children,
 }: CellsSelectionBarProps) => {
   const {translate} = useApplicationContext();
 
@@ -41,10 +44,16 @@ export const CellsSelectionBar: FunctionComponent<CellsSelectionBarProps> = ({
 
   return (
     <div css={selectionBarStyles} role="status" aria-live="polite">
-      <button css={clearButtonStyles} type="button" aria-label={translate('cells.selection.clear')} onClick={onClear}>
-        <CloseIcon aria-hidden="true" />
-      </button>
+      <IconButton
+        css={clearButtonStyles}
+        type="button"
+        aria-label={translate('cells.selection.clear')}
+        onClick={onClear}
+      >
+        <CircleCloseIcon aria-hidden="true" />
+      </IconButton>
       <span css={selectionCountStyles}>{translate('cells.selection.selectedCount', {count: selectedCount})}</span>
+      {children}
     </div>
   );
 };

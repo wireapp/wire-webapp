@@ -120,10 +120,12 @@ export const CellsGlobalView = (properties: CellsGlobalViewProps): ReactElement 
       )}
       {showTable && (
         <CellsTable
+          key={`${searchValue}:${JSON.stringify(filterState)}`}
           nodes={nodes}
           cellsRepository={cellsRepository}
           getDirectionFor={getDirectionFor}
           isSortingEnabled
+          selectionEnabled={!hasActiveSearchCriteria}
           onToggleSort={toggleSort}
         />
       )}

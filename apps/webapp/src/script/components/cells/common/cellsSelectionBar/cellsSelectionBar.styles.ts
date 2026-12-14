@@ -58,6 +58,7 @@ export const selectionCountStyles: CSSObject = {
 };
 
 export const clearButtonStyles: CSSObject = {
+  marginBottom: 0,
   flexShrink: 0,
   display: 'inline-flex',
   alignItems: 'center',
@@ -74,4 +75,12 @@ export const clearButtonStyles: CSSObject = {
   '&:hover, &:focus-visible': {
     backgroundColor: 'var(--foreground-fade-8)',
   },
+};
+
+// Selection actions sit inside a compact toolbar rather than a form stack.
+export const selectionActionButtonStyles: CSSObject = {
+  flexShrink: 0,
+  height: '30px',
+  marginBottom: 0,
+  padding: '0 8px',
 };

@@ -1016,6 +1016,7 @@ export const CellsTable = ({
     selectedNodes: selectedNodes.map(node => {
       return {
         path: node.path,
+        driveId: currentConversationQualifiedId,
         isDownloadable: canPerformCellsAction({
           action: CELLS_ACTION.DOWNLOAD,
           selfUserDriveRole: node.selfUserDriveRole,
@@ -1023,6 +1024,7 @@ export const CellsTable = ({
       };
     }),
     selectedCount: selectedNodeIds.size,
+    archiveParentPath: getCellsFilesPath().trim().length > 0 ? getCellsFilesPath() : 'wire-cells-web',
     canDownload: canPerformCurrentDriveAction(CELLS_ACTION.DOWNLOAD),
     isSupportedLocation: !isInRecycleBin(),
     isSelectionEnabled: isSelectionEnabled && isFeatureToggleEnabled(driveBulkDownloadFeatureToggleName),

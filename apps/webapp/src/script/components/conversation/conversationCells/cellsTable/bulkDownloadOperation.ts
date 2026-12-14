@@ -17,11 +17,12 @@
  *
  */
 
-export type BulkDownloadRejectionReason = 'empty' | 'selection-unavailable' | 'forbidden';
+export type BulkDownloadRejectionReason = 'empty' | 'selection-unavailable' | 'forbidden' | 'cross-drive';
 
 export interface BulkDownloadNode {
   readonly path: string;
   readonly isDownloadable: boolean;
+  readonly driveId: string;
 }
 
 export type BulkDownloadSelection =
@@ -52,6 +53,13 @@ export const resolveBulkDownloadSelection = ({
     return {kind: 'rejected', reason: 'forbidden'};
   }
 
+  if (
+    nodes.some(node => {
+      return node.driveId.trim() === '';
+    })
+  ) {
+    return {kind: 'rejected', reason: 'selection-unavailable'};
+  }
   const paths = nodes.map(({path}) => {
     return path;
   });
