@@ -25,6 +25,7 @@ import {Runtime} from '@wireapp/commons';
 
 import {User} from 'Repositories/entity/User';
 import {ClientRecord} from 'Repositories/storage/record/ClientRecord';
+import {BaseError} from 'src/script/error/BaseError';
 import {ClientError} from 'src/script/error/ClientError';
 
 import {ClientRepository, ClientMapper, ClientEntity} from './.';
@@ -127,23 +128,22 @@ describe('ClientRepository', () => {
       });
     });
 
-    it('rethrows a 404 from the backend without treating the client as removed', async () => {
+    it.each([
+      ['a 404 backend error', Object.assign(new Error('Not found'), {response: {status: HTTP_STATUS.NOT_FOUND}})],
+      ['a 500 backend error', Object.assign(new Error('Server error'), {response: {status: 500}})],
+      ['a network error', new Error('Network Error')],
+      ['a malformed client list', new ZodError([])],
+    ])('reports %s from the client list request as a retryable request failure', async (_, requestError) => {
       const clientService = testFactory.client_repository.clientService;
       spyOn(clientService, 'loadClientFromDb').and.returnValue(Promise.resolve(clientPayloadDatabase));
-      const backendError: Error & {response?: {status: HTTP_STATUS}} = new Error('not found on backend');
-      backendError.response = {status: HTTP_STATUS.NOT_FOUND};
-      spyOn(clientService, 'getClients').and.callFake(() => Promise.reject(backendError));
+      spyOn(clientService, 'getClients').and.callFake(() => Promise.reject(requestError));
 
-      await expect(testFactory.client_repository.getValidLocalClient()).rejects.toBe(backendError);
-    });
+      const startupError = await testFactory.client_repository.getValidLocalClient().catch((error: unknown) => {
+        return error;
+      });
 
-    it('rethrows a malformed client list without treating the client as removed', async () => {
-      const clientService = testFactory.client_repository.clientService;
-      spyOn(clientService, 'loadClientFromDb').and.returnValue(Promise.resolve(clientPayloadDatabase));
-      const malformedListError = new ZodError([]);
-      spyOn(clientService, 'getClients').and.callFake(() => Promise.reject(malformedListError));
-
-      await expect(testFactory.client_repository.getValidLocalClient()).rejects.toBe(malformedListError);
+      expect(startupError).toBeInstanceOf(BaseError);
+      expect(startupError).toMatchObject({type: ClientError.TYPE.REQUEST_FAILURE, cause: requestError});
     });
 
     it('rejects without NO_VALID_CLIENT if no client is found locally', async () => {
