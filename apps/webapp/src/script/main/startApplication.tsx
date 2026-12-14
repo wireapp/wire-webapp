@@ -51,7 +51,11 @@ import {initializeRuntimeErrorDiagnostics} from '../browser/initializeRuntimeErr
 import {renderWithCoreCryptoSupport} from '../browser/renderWithCoreCryptoSupport';
 import {Config} from '../config';
 import {initializeStartupFeatureToggleUrl} from '../featureToggles/initializeStartupFeatureToggleUrl';
-import {StartupFeatureToggleName} from '../featureToggles/startupFeatureToggleNames';
+import {isPendingOfflineMessagesEnabled} from '../featureToggles/pendingOfflineMessagesToggle';
+import {
+  pendingOfflineMessagesFeatureToggleName,
+  StartupFeatureToggleName,
+} from '../featureToggles/startupFeatureToggleNames';
 import {createStartupFeatureTogglesFromLocationSearch} from '../featureToggles/startupFeatureToggles';
 import {createBrowserLogDownload} from '../logger/createBrowserLogDownload';
 import {selectApplicationLogDownload} from '../logger/selectApplicationLogDownload';
@@ -271,7 +275,15 @@ export async function startApplication(options: StartApplicationOptions): Promis
     clock,
     fireAndForgetInvoker,
   });
-  const {isFeatureToggleEnabled} = startupFeatureToggles;
+  function isFeatureToggleEnabled(featureToggleName: StartupFeatureToggleName): boolean {
+    if (featureToggleName === pendingOfflineMessagesFeatureToggleName) {
+      return isPendingOfflineMessagesEnabled({
+        override: config.FEATURE.PENDING_OFFLINE_MESSAGES_TOGGLE_OVERRIDE,
+        startupFeatureToggles,
+      });
+    }
+    return startupFeatureToggles.isFeatureToggleEnabled(featureToggleName);
+  }
   const {applicationObservability} = applicationServices;
   const apiClient = new APIClient({
     clock: applicationServices.clock,
