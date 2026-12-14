@@ -21,7 +21,7 @@ import {useMemo, useState, useEffect, useRef, type FunctionComponent} from 'reac
 
 import {isNonEmptyString, isNullOrUndefined} from '@sindresorhus/is';
 import cx from 'classnames';
-import {differenceInHours} from 'date-fns';
+import {isSameDay} from 'date-fns';
 import ko from 'knockout';
 
 import {ContentAsset} from './asset';
@@ -41,8 +41,8 @@ import {pendingOfflineMessagesFeatureToggleName} from '../../../../featureToggle
 import {useClickOutside} from '../../../../hooks/useClickOutside';
 import {
   createRelativeTimestampFormatter,
+  formatClockTime,
   useRelativeTimestamp,
-  type RelativeTimestampFormatter,
 } from '../../../../hooks/useRelativeTimestamp';
 import {EphemeralStatusType} from '../../../../message/ephemeralStatusType';
 import {StatusType} from '../../../../message/statusType';
@@ -88,16 +88,20 @@ export interface ContentMessageProps extends Omit<MessageActions, 'onClickResetS
 
 interface WrittenTimeProps {
   /** Unix timestamp in milliseconds */
-  timestamp: number;
-  formatter: RelativeTimestampFormatter;
-  translate: (key: 'outboxWrittenTimeAgo' | 'outboxWrittenTimeAt', substitutions: {time: string}) => string;
+  writtenTimestamp: number;
+  /** Unix timestamp in milliseconds */
+  sentTimestamp: number;
+  translate: (key: 'outboxWrittenTimeAt', substitutions: {time: string}) => string;
 }
 
-/** Kept here, apart from the rest of the written time; it uses date-fns directly, because importing timeUtil adds an import cycle */
-const WrittenTime: FunctionComponent<WrittenTimeProps> = ({timestamp, formatter, translate}) => {
-  const time = useRelativeTimestamp(timestamp, false, formatter);
-  const isRelative = differenceInHours(Date.now(), timestamp) < 1;
-  const label = translate(isRelative ? 'outboxWrittenTimeAgo' : 'outboxWrittenTimeAt', {time});
+/**
+ * Always a clock time, whatever the sent time shows: only the time when written the same day as sent, else with the
+ * date, and the year when it is not this year. Kept here, apart from the rest of the written time; it formats through
+ * the relative timestamp hook, because importing timeUtil adds an import cycle.
+ */
+const WrittenTime: FunctionComponent<WrittenTimeProps> = ({writtenTimestamp, sentTimestamp, translate}) => {
+  const time = formatClockTime(writtenTimestamp, !isSameDay(writtenTimestamp, sentTimestamp));
+  const label = translate('outboxWrittenTimeAt', {time});
 
   return (
     <span css={writtenTimeStyles} data-uie-name="status-message-written-time">
@@ -272,7 +276,7 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
           </span>
 
           {showWrittenTime && (
-            <WrittenTime timestamp={writtenTimestamp} formatter={relativeTimestampFormatter} translate={translate} />
+            <WrittenTime writtenTimestamp={writtenTimestamp} sentTimestamp={timestamp} translate={translate} />
           )}
 
           {isWaitingForConnection && <PendingClock label={translate('outboxWaitingForConnection')} />}

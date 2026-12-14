@@ -35,12 +35,15 @@ type ShouldShowWrittenTimeOptions = {
   readonly writtenTimestamp: number;
 };
 
-/** A message sent at least five minutes after it was written says when it was written */
+/**
+ * A message sent more than five minutes after it was written says when it was written. A written time after the sent
+ * time is claimed by the sender's clock alone, and never shown.
+ */
 export function shouldShowWrittenTime(options: ShouldShowWrittenTimeOptions): boolean {
   const {sendingState, sentTimestamp, writtenTimestamp} = options;
   return (
     sendingState === 'sent' &&
     Number.isFinite(writtenTimestamp) &&
-    sentTimestamp - writtenTimestamp >= WRITTEN_TIME_SHOWN_AFTER_MILLISECONDS
+    sentTimestamp - writtenTimestamp > WRITTEN_TIME_SHOWN_AFTER_MILLISECONDS
   );
 }

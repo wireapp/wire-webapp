@@ -37,7 +37,7 @@ import {Text} from '../../../../repositories/entity/message/text';
 import {User} from '../../../../repositories/entity/user/user';
 import {THEME_ID} from '../../../../uiKit/identity/theme/theme';
 import {StyledApp} from '../../../../uiKit/layout/styledApp/styledApp';
-import {TIME_IN_MILLIS} from '../../../../util/timeUtil';
+import type {Translate} from '../../../../util/localizerUtil/translationTypes';
 import {translateForTest} from '../../../../util/test/translateForTest';
 import {createUuid} from '../../../../util/uuid';
 import {useNoInternetState} from '../../../../viewModel/warningsContainer/noInternetState';
@@ -48,10 +48,13 @@ describe.each([THEME_ID.LIGHT, THEME_ID.DARK])('content message with the outbox 
   let params: ContentMessageProps;
   let message: ContentMessage;
 
-  function createWrapper(isOutboxEnabled: boolean): FunctionComponent<{children: ReactNode}> {
+  function createWrapper(
+    isOutboxEnabled: boolean,
+    translate: Translate = translateForTest,
+  ): FunctionComponent<{children: ReactNode}> {
     const RootProviderWrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
-        translate: translateForTest,
+        translate,
         isFeatureToggleEnabled: featureName => {
           return isOutboxEnabled && featureName === pendingOfflineMessagesFeatureToggleName;
         },
@@ -221,53 +224,101 @@ describe.each([THEME_ID.LIGHT, THEME_ID.DARK])('content message with the outbox 
   });
 
   describe('written time', () => {
-    const writtenAgo = (milliseconds: number): string => {
-      return new Date(message.timestamp() - milliseconds).toISOString();
-    };
+    /** Shows the time it is given, which the shared test translation leaves out */
+    const translateWithTime = ((key: string, substitutions?: {time?: string}) => {
+      return substitutions?.time === undefined ? key : `${key} ${substitutions.time}`;
+    }) as Translate;
 
-    it('says when a message sent at least five minutes later was written, relative while recent', () => {
+    function renderWithTime(): ReturnType<typeof render> {
+      return render(<ContentMessageComponent {...params} />, {wrapper: createWrapper(true, translateWithTime)});
+    }
+
+    /** Local time, so that the days match the ones the labels show */
+    function at(month: number, day: number, hours: number, minutes: number, year = 2026): number {
+      return new Date(year, month, day, hours, minutes).getTime();
+    }
+
+    function sentAndWritten(sent: number, written: number): void {
       message.status(StatusType.SENT);
-      message.written_time(writtenAgo(TIME_IN_MILLIS.FIVE_MINUTES * 2));
+      message.timestamp(sent);
+      message.written_time(new Date(written).toISOString());
+    }
 
-      const {getByText} = render(<ContentMessageComponent {...params} />, {wrapper: createWrapper(true)});
+    const NOVEMBER = 10;
+    const DECEMBER = 11;
 
-      expect(getByText('outboxWrittenTimeAgo')).toBeInTheDocument();
+    beforeEach(() => {
+      vi.useFakeTimers({now: at(NOVEMBER, 17, 10, 30)});
     });
 
-    it('says "written at" once the written time is a clock time', () => {
-      message.status(StatusType.SENT);
-      message.written_time(writtenAgo(3 * TIME_IN_MILLIS.HOUR));
+    afterEach(() => {
+      vi.useRealTimers();
+    });
 
-      const {getByText} = render(<ContentMessageComponent {...params} />, {wrapper: createWrapper(true)});
+    it('shows only the time when it was written the day it was sent', () => {
+      sentAndWritten(at(NOVEMBER, 17, 10, 0), at(NOVEMBER, 17, 9, 30));
 
-      expect(getByText('outboxWrittenTimeAt')).toBeInTheDocument();
+      expect(renderWithTime().getByText('outboxWrittenTimeAt 9:30 AM')).toBeInTheDocument();
+    });
+
+    it('shows the date when it was written another day', () => {
+      sentAndWritten(at(NOVEMBER, 17, 10, 0), at(NOVEMBER, 16, 9, 30));
+
+      expect(renderWithTime().getByText('outboxWrittenTimeAt Nov 16, 9:30 AM')).toBeInTheDocument();
+    });
+
+    it('shows a clock time even when the sent time is relative', () => {
+      vi.setSystemTime(at(NOVEMBER, 17, 10, 5));
+      sentAndWritten(at(NOVEMBER, 17, 10, 0), at(NOVEMBER, 16, 9, 30));
+
+      const {getByText} = renderWithTime();
+
+      expect(getByText('5 minutes ago')).toBeInTheDocument();
+      expect(getByText('outboxWrittenTimeAt Nov 16, 9:30 AM')).toBeInTheDocument();
+    });
+
+    it('shows a clock time when the message was sent yesterday', () => {
+      vi.setSystemTime(at(NOVEMBER, 18, 12, 0));
+      sentAndWritten(at(NOVEMBER, 17, 10, 0), at(NOVEMBER, 16, 9, 30));
+
+      const {getByText} = renderWithTime();
+
+      expect(getByText('conversationYesterday 10:00 AM')).toBeInTheDocument();
+      expect(getByText('outboxWrittenTimeAt Nov 16, 9:30 AM')).toBeInTheDocument();
+    });
+
+    it('shows the year when it was written in another year than this one', () => {
+      vi.setSystemTime(at(0, 1, 0, 30, 2027));
+      sentAndWritten(at(0, 1, 0, 10, 2027), at(DECEMBER, 31, 23, 30));
+
+      expect(renderWithTime().getByText('outboxWrittenTimeAt Dec 31 2026, 11:30 PM')).toBeInTheDocument();
     });
 
     it('stays silent when the message was sent within five minutes', () => {
-      message.status(StatusType.SENT);
-      message.written_time(writtenAgo(TIME_IN_MILLIS.MINUTE));
+      sentAndWritten(at(NOVEMBER, 17, 10, 0), at(NOVEMBER, 17, 9, 55));
 
-      const {queryByText} = render(<ContentMessageComponent {...params} />, {wrapper: createWrapper(true)});
+      expect(renderWithTime().queryByText(/outboxWrittenTimeAt/)).not.toBeInTheDocument();
+    });
 
-      expect(queryByText(/outboxWrittenTime/)).not.toBeInTheDocument();
+    it('stays silent when the sender says it was written after it was sent', () => {
+      sentAndWritten(at(NOVEMBER, 17, 10, 0), at(NOVEMBER, 17, 11, 0));
+
+      expect(renderWithTime().queryByText(/outboxWrittenTimeAt/)).not.toBeInTheDocument();
     });
 
     it('stays silent for pending and failed messages, whose header time is the written time', () => {
-      message.written_time(writtenAgo(10 * TIME_IN_MILLIS.MINUTE));
+      sentAndWritten(at(NOVEMBER, 17, 10, 0), at(NOVEMBER, 17, 9, 30));
 
       for (const status of [StatusType.SENDING, StatusType.FAILED]) {
         message.status(status);
-        const {queryByText, unmount} = render(<ContentMessageComponent {...params} />, {
-          wrapper: createWrapper(true),
-        });
-        expect(queryByText(/outboxWrittenTime/)).not.toBeInTheDocument();
+        const {queryByText, unmount} = renderWithTime();
+        expect(queryByText(/outboxWrittenTimeAt/)).not.toBeInTheDocument();
         unmount();
       }
     });
 
     it('stays silent with the toggle off', () => {
-      message.status(StatusType.SENT);
-      message.written_time(writtenAgo(10 * TIME_IN_MILLIS.MINUTE));
+      sentAndWritten(at(NOVEMBER, 17, 10, 0), at(NOVEMBER, 17, 9, 30));
 
       const {queryByText} = render(<ContentMessageComponent {...params} />, {wrapper: createWrapper(false)});
 

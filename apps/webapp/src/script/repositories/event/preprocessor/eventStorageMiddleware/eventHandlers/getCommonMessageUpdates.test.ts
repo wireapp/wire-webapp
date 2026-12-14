@@ -35,6 +35,15 @@ describe('getCommonMessageUpdates', () => {
     expect(updatedEvent.read_receipts).toBe(isUndefined(readReceipts) ? originalReceipts : readReceipts);
   });
 
+  it('keeps the written time of the original message, not the one of the edit', () => {
+    const writtenTime = '2026-11-16T09:30:00.000Z';
+    // Only stored events have a written time, but a received edit may carry one too
+    const originalEvent = {...toSavedEvent(createMessageAddEvent()), written_time: writtenTime};
+    const editedEvent = Object.assign(createMessageAddEvent(), {written_time: '2026-11-17T09:30:00.000Z'});
+
+    expect(getCommonMessageUpdates(originalEvent, editedEvent)).toMatchObject({written_time: writtenTime});
+  });
+
   /** @see https://wearezeta.atlassian.net/browse/SQCORE-732 */
   it('does not overwrite the seen status if a message gets edited', () => {
     const originalEvent = toSavedEvent(createMessageAddEvent({overrides: {status: StatusType.SEEN}}));
