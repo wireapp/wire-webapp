@@ -1425,27 +1425,42 @@ test.describe('Meetings', () => {
           testFailed = true;
           throw error;
         } finally {
-          try {
-            try {
-              await creationRequest.dispose();
-            } finally {
-              try {
-                await calling.minimizeCall({timeout: 2000});
-              } finally {
-                if (await calling.leaveCallButton.isVisible()) {
-                  await calling.clickLeaveCallButton({timeout: 2000});
-                }
+          const cleanupErrors: unknown[] = [];
 
-                await expect(calling.callCell).toBeHidden({timeout: 2000});
+          for (const cleanup of [
+            () => {
+              return creationRequest.dispose();
+            },
+            () => {
+              return calling.minimizeCall({timeout: 2000});
+            },
+            async () => {
+              if (await calling.leaveCallButton.isVisible()) {
+                await calling.clickLeaveCallButton({timeout: 2000});
               }
+            },
+            async () => {
+              await expect(calling.callCell).toBeHidden({timeout: 2000});
+            },
+          ]) {
+            try {
+              await cleanup();
+            } catch (cleanupError) {
+              cleanupErrors.push(cleanupError);
             }
-          } catch (cleanupError) {
+          }
+
+          if (cleanupErrors.length > 0) {
             if (!testFailed) {
-              throw cleanupError;
+              throw new AggregateError(cleanupErrors, 'Meet now cleanup failed');
             }
 
-            await test.info().attach('Cleanup error', {
-              body: cleanupError instanceof Error ? (cleanupError.stack ?? cleanupError.message) : String(cleanupError),
+            await test.info().attach('Cleanup errors', {
+              body: cleanupErrors
+                .map(error => {
+                  return error instanceof Error ? (error.stack ?? error.message) : String(error);
+                })
+                .join('\n\n'),
               contentType: 'text/plain',
             });
           }
