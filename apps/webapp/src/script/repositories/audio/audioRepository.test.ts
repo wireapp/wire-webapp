@@ -83,6 +83,37 @@ describe('AudioRepository', () => {
       return Promise.all(forcedPromises.concat(ignoredPromises));
     });
 
+    it('plays the meeting start sound while the app catches up on events, unlike a message sound', async () => {
+      audioRepository.setAudioPreference(AudioPreference.ALL);
+      audioRepository.setMutedState(NOTIFICATION_HANDLING_STATE.STREAM);
+
+      await audioRepository.play(AudioType.MEETING_START);
+      await audioRepository.play(AudioType.NEW_MESSAGE);
+
+      expect(audioRepository['audioElements'][AudioType.MEETING_START].play).toHaveBeenCalledTimes(1);
+      expect(audioRepository['audioElements'][AudioType.NEW_MESSAGE].play).not.toHaveBeenCalled();
+    });
+
+    it('plays a sound at the requested volume, and at full volume by default', async () => {
+      audioRepository.setAudioPreference(AudioPreference.ALL);
+
+      await audioRepository.play(AudioType.MEETING_START, false, 0.5);
+      expect(audioRepository['audioElements'][AudioType.MEETING_START].volume).toBe(0.5);
+
+      await audioRepository.play(AudioType.MEETING_START);
+      expect(audioRepository['audioElements'][AudioType.MEETING_START].volume).toBe(1);
+    });
+
+    it('plays the meeting start sound with Sound alerts set to Some, not to None', async () => {
+      audioRepository.setAudioPreference(AudioPreference.SOME);
+      await audioRepository.play(AudioType.MEETING_START);
+      expect(audioRepository['audioElements'][AudioType.MEETING_START].play).toHaveBeenCalledTimes(1);
+
+      audioRepository.setAudioPreference(AudioPreference.NONE);
+      await audioRepository.play(AudioType.MEETING_START);
+      expect(audioRepository['audioElements'][AudioType.MEETING_START].play).toHaveBeenCalledTimes(1);
+    });
+
     it("only plays sounds allowed by user's preference (SOME)", () => {
       audioRepository.setAudioPreference(AudioPreference.SOME);
       const allowedSounds = AudioPlayingType.SOME;

@@ -39,6 +39,12 @@ enum AUDIO_PLAY_PERMISSION {
 }
 /* eslint-enable @typescript-eslint/no-magic-numbers */
 
+/**
+ * Driven by the clock, not by incoming events, so the mute while the app catches up on events does not
+ * apply: a meeting starting during a reconnect still sounds.
+ */
+const soundsIgnoringMuteState: ReadonlySet<AudioType> = new Set([AudioType.MEETING_START]);
+
 export class AudioRepository {
   private readonly logger: Logger;
   private readonly audioElements: Record<string, HTMLAudioElement>;
@@ -53,7 +59,7 @@ export class AudioRepository {
   }
 
   private canPlaySound(audioId: AudioType): AUDIO_PLAY_PERMISSION {
-    if (this.muted && !AudioPlayingType.MUTED.includes(audioId)) {
+    if (this.muted && !AudioPlayingType.MUTED.includes(audioId) && !soundsIgnoringMuteState.has(audioId)) {
       return AUDIO_PLAY_PERMISSION.DISALLOWED_BY_MUTE_STATE;
     }
 
@@ -129,13 +135,14 @@ export class AudioRepository {
     return this.play(audioId, true);
   }
 
-  private async playAudio(audioElement: HTMLAudioElement, playInLoop: boolean = false): Promise<void> {
+  private async playAudio(audioElement: HTMLAudioElement, playInLoop: boolean, volume: number): Promise<void> {
     if (!audioElement.paused) {
       // element already playing, nothing to do
       return;
     }
 
     audioElement.loop = playInLoop;
+    audioElement.volume = volume;
 
     if (audioElement.currentTime !== 0) {
       audioElement.currentTime = 0;
@@ -144,7 +151,8 @@ export class AudioRepository {
     return audioElement.play();
   }
 
-  async play(audioId: AudioType, playInLoop: boolean = false): Promise<void> {
+  /** Plays a sound allowed by the mute state and the Sound alerts preference, at a volume from 0 to 1. */
+  async play(audioId: AudioType, playInLoop: boolean = false, volume: number = 1): Promise<void> {
     this.updateSinkIds();
     const audioElement = this.getSoundById(audioId);
     if (isUndefined(audioElement)) {
@@ -155,7 +163,7 @@ export class AudioRepository {
     switch (this.canPlaySound(audioId)) {
       case AUDIO_PLAY_PERMISSION.ALLOWED:
         try {
-          await this.playAudio(audioElement, playInLoop);
+          await this.playAudio(audioElement, playInLoop, volume);
           this.logger.info(`Playing sound '${audioId}' (loop: '${playInLoop}')`);
         } catch (error: unknown) {
           if (error instanceof Error) {

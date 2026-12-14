@@ -44,6 +44,7 @@ audioPlayingType.SOME = [
   ...audioPlayingType.NONE,
   AudioType.INCOMING_CALL,
   AudioType.INCOMING_PING,
+  AudioType.MEETING_START,
   AudioType.OUTGOING_PING,
 ];
 

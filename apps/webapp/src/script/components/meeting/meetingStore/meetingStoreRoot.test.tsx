@@ -39,6 +39,7 @@ import {
 } from '@testing-library/react';
 import {amplify} from 'amplify';
 import {result, task} from 'true-myth';
+import {asyncNoop} from 'noop-esm';
 import {container} from 'tsyringe';
 import {Availability} from '@wireapp/protocol-messaging';
 import {MeetingRecurrenceFrequency} from '../../../apiClient/meetings/meetingRecurrence';
@@ -51,6 +52,7 @@ import {
   MeetingNotificationKind,
   useMeetingNotificationStore,
 } from '../meetingNotificationStore/meetingNotificationStore';
+import {AudioType} from '../../../repositories/audio/audioType';
 import {User} from '../../../repositories/entity/user/user';
 import {MediaStreamHandler} from '../../../repositories/media/mediaStreamHandler';
 import {TeamState} from '../../../repositories/team/teamState';
@@ -145,6 +147,7 @@ type RenderParameters = {
 type RenderMeetingStoreRootResult = {
   getMeetingsList: Mock;
   getMeeting: Mock;
+  playSound: Mock;
   container: HTMLElement;
   baseElement: HTMLElement;
   debug: ReturnType<typeof render>['debug'];
@@ -286,6 +289,7 @@ const renderMeetingStoreRoot = ({
   selfUser.isTemporaryGuest(isTemporaryGuest);
   container.resolve(UserState).self(selfUser);
   container.registerInstance(MediaStreamHandler, {} as MediaStreamHandler);
+  const playSound = vi.fn(asyncNoop);
 
   const mainViewModel = {
     content: {
@@ -293,6 +297,7 @@ const renderMeetingStoreRoot = ({
         meetings: {getMeetingsList, getMeeting},
         conversation: {},
         calling: {},
+        audio: {play: playSound, stop: vi.fn()},
       },
     },
   } as unknown as MainViewModel;
@@ -318,7 +323,7 @@ const renderMeetingStoreRoot = ({
     {wrapper: rootProviderWrapper},
   );
 
-  return {...renderResult, getMeetingsList, getMeeting};
+  return {...renderResult, getMeetingsList, getMeeting, playSound};
 };
 
 const getRenderedMeetingTitles = (): string => {
@@ -1017,6 +1022,34 @@ describe('MeetingStoreRoot', () => {
         qualifiedId: meetingId,
       }),
     ]);
+  });
+
+  it('plays the meeting start sound once when a loaded meeting starts on time', async () => {
+    const clock = createDeterministicClock({
+      initialUnixEpochMicroseconds: BigInt(Date.parse('2026-06-16T09:59:00.000Z')) * 1_000n,
+    });
+    const {playSound} = renderMeetingStoreRoot({
+      clock,
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+    });
+
+    await waitFor(() => {
+      expect(getRenderedMeetingTitles()).toBe('Weekly sync');
+    });
+    expect(playSound).not.toHaveBeenCalled();
+
+    act(() => {
+      clock.advanceByMilliseconds(TIME_IN_MILLIS.MINUTE);
+    });
+
+    await waitFor(() => {
+      expect(playSound).toHaveBeenCalledWith(AudioType.MEETING_START, false, 1);
+    });
+
+    act(() => {
+      clock.advanceByMilliseconds(TIME_IN_MILLIS.MINUTE);
+    });
+    expect(playSound).toHaveBeenCalledTimes(1);
   });
 
   it.each([
