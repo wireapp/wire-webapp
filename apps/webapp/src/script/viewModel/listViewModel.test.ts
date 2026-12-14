@@ -142,6 +142,21 @@ describe('ListViewModel', () => {
     expect(switchContent).toHaveBeenCalledWith(ContentState.PREFERENCES_DEVICES);
   });
 
+  it('keeps Meetings as the return destination while navigating through preferences', () => {
+    const {listViewModel} = createListViewModel();
+    useAppState.setState({
+      listState: ListState.TEMPORARY_GUEST,
+      contentState: ContentState.MEETINGS,
+      preferencesReturnContentState: null,
+    });
+
+    listViewModel.openPreferences(ContentState.PREFERENCES_TROUBLESHOOTING);
+    expect(useAppState.getState().preferencesReturnContentState).toBe(ContentState.MEETINGS);
+
+    listViewModel.openPreferences(ContentState.PREFERENCES_AV);
+    expect(useAppState.getState().preferencesReturnContentState).toBe(ContentState.MEETINGS);
+  });
+
   it.each([
     [ContentState.PREFERENCES_ABOUT, '/preferences/about'],
     [ContentState.PREFERENCES_ACCOUNT, '/preferences/account'],

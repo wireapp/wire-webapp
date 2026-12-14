@@ -131,9 +131,6 @@ export const Conversations: FunctionComponent<ConversationsProps> = ({
   const {fireAndForgetInvoker, translate} = useApplicationContext();
   const [conversationListRef, setConversationListRef] = useState<HTMLElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const temporaryGuestOpenedPreferencesFromMeetings = useRef(
-    useAppState.getState().previousContentState === ContentState.MEETINGS,
-  );
   const focusConversationRef = useRef<FocusConversation>(() => {
     return false;
   });
@@ -505,7 +502,7 @@ export const Conversations: FunctionComponent<ConversationsProps> = ({
   );
 
   const closeTemporaryGuestPreferences = useCallback(() => {
-    if (temporaryGuestOpenedPreferencesFromMeetings.current) {
+    if (useAppState.getState().preferencesReturnContentState === ContentState.MEETINGS) {
       listViewModel.openMeetingsList();
       return;
     }
