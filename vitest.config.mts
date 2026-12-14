@@ -393,7 +393,6 @@ const browserTestFiles = [
   `${webappSource}/components/modals/createConversation/conversationType/conversationFeature.test.tsx`,
   `${webappSource}/components/modals/modalComponent/modalComponent.test.tsx`,
   `${webappSource}/components/passwordGeneratorButton/passwordGeneratorButton.test.tsx`,
-  `${webappSource}/page/leftSidebar/panels/conversations/conversationTabs/meetingsConversationTab.test.tsx`,
   `${webappSource}/components/cells/common/cellsStateInfo/cellsStateInfo.test.tsx`,
   `${webappSource}/components/cellsGlobalView/cellsTable/cellsTableColumns/cellsTableTagsColumn/cellsTableTagsColumn.test.tsx`,
   `${webappSource}/components/conversation/conversationCells/cellsTable/cellsTableColumns/cellsTagsColumn/cellsTagsColumn.test.tsx`,

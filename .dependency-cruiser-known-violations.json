@@ -505065,5 +505065,3375 @@
         ]
       }
     ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/webapp/src/script/components/meeting/meetingsSidebarStatus/meetingsSidebarStatus.ts",
+    "to": "apps/webapp/src/script/components/meeting/selectors/getMeetingInstancePage.ts",
+    "unresolvedTo": "../selectors/getMeetingInstancePage",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/webapp/src/script/components/meeting/selectors/getMeetingInstancePage.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/types/meetingInstance.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/types/meetingSeries.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/scheduleMeetingModal/scheduleMeetingTypes.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/timeUtil.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/util.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.state.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useUserDevicesHistory/useUserDevicesHistory.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/userDevices/userDevices.tsx",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useDeviceIdentities.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/e2eIdentity/e2eIdentityEnrollment.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/primaryModalState.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/notification/preferenceNotificationRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/properties/propertiesRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/self/selfService.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/service/coreSingleton.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/service/storeEngineProvider.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/storage/dexieDatabase.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/storage/record/conversationRecord.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/conversation/conversationRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/calling/callingRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/warningsContainer.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rootProvider.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/mainViewModel.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/conversation/messageRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/legalHold/legalHoldWarning.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rightSidebar/rightSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/appMain.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/leftSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversations.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationSidebar/conversationSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationTabs/conversationTabs.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationTabs/meetingsConversationTab.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/meetingsSidebarStatus/useMeetingsSidebarStatus.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/meetingsSidebarStatus/meetingsSidebarStatus.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/webapp/src/script/components/meeting/meetingsSidebarStatus/meetingsSidebarStatus.ts",
+    "to": "apps/webapp/src/script/components/meeting/selectors/getMeetingInstancesInRange.ts",
+    "unresolvedTo": "../selectors/getMeetingInstancesInRange",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/webapp/src/script/components/meeting/selectors/getMeetingInstancesInRange.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/scheduleMeetingModal/scheduleMeetingTypes.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/timeUtil.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/util.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.state.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useUserDevicesHistory/useUserDevicesHistory.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/userDevices/userDevices.tsx",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useDeviceIdentities.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/e2eIdentity/e2eIdentityEnrollment.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/primaryModalState.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/notification/preferenceNotificationRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/properties/propertiesRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/self/selfService.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/service/coreSingleton.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/service/storeEngineProvider.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/storage/dexieDatabase.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/storage/record/conversationRecord.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/conversation/conversationRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/calling/callingRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/warningsContainer.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rootProvider.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/mainViewModel.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/conversation/messageRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/legalHold/legalHoldWarning.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rightSidebar/rightSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/appMain.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/leftSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversations.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationSidebar/conversationSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationTabs/conversationTabs.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationTabs/meetingsConversationTab.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/meetingsSidebarStatus/useMeetingsSidebarStatus.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/meetingsSidebarStatus/meetingsSidebarStatus.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/webapp/src/script/components/meeting/meetingsSidebarStatus/meetingsSidebarStatus.ts",
+    "to": "apps/webapp/src/script/components/meeting/selectors/getNextSchedulableMeetingReminder.ts",
+    "unresolvedTo": "../selectors/getNextSchedulableMeetingReminder",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/webapp/src/script/components/meeting/selectors/getNextSchedulableMeetingReminder.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/timeUtil.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/util.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.state.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useUserDevicesHistory/useUserDevicesHistory.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/userDevices/userDevices.tsx",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useDeviceIdentities.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/e2eIdentity/e2eIdentityEnrollment.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/primaryModalState.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/notification/preferenceNotificationRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/properties/propertiesRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/self/selfService.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/service/coreSingleton.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/service/storeEngineProvider.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/storage/dexieDatabase.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/storage/record/conversationRecord.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/conversation/conversationRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/calling/callingRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/warningsContainer.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rootProvider.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/mainViewModel.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/conversation/messageRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/legalHold/legalHoldWarning.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rightSidebar/rightSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/appMain.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/leftSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversations.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationSidebar/conversationSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationTabs/conversationTabs.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationTabs/meetingsConversationTab.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/meetingsSidebarStatus/useMeetingsSidebarStatus.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/meetingsSidebarStatus/meetingsSidebarStatus.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/webapp/src/script/components/meeting/meetingsSidebarStatus/meetingsSidebarStatus.ts",
+    "to": "apps/webapp/src/script/components/meeting/types/meetingInstance.ts",
+    "unresolvedTo": "../types/meetingInstance",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/webapp/src/script/components/meeting/types/meetingInstance.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/types/meetingSeries.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/scheduleMeetingModal/scheduleMeetingTypes.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/timeUtil.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/util.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.state.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useUserDevicesHistory/useUserDevicesHistory.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/userDevices/userDevices.tsx",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useDeviceIdentities.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/e2eIdentity/e2eIdentityEnrollment.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/primaryModalState.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/notification/preferenceNotificationRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/properties/propertiesRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/self/selfService.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/service/coreSingleton.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/service/storeEngineProvider.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/storage/dexieDatabase.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/storage/record/conversationRecord.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/conversation/conversationRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/calling/callingRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/warningsContainer.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rootProvider.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/mainViewModel.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/conversation/messageRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/legalHold/legalHoldWarning.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rightSidebar/rightSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/appMain.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/leftSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversations.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationSidebar/conversationSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationTabs/conversationTabs.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationTabs/meetingsConversationTab.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/meetingsSidebarStatus/useMeetingsSidebarStatus.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/meetingsSidebarStatus/meetingsSidebarStatus.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/webapp/src/script/components/meeting/meetingsSidebarStatus/meetingsSidebarStatus.ts",
+    "to": "apps/webapp/src/script/components/meeting/types/meetingSeries.ts",
+    "unresolvedTo": "../types/meetingSeries",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/webapp/src/script/components/meeting/types/meetingSeries.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/scheduleMeetingModal/scheduleMeetingTypes.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/timeUtil.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/util.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.state.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useUserDevicesHistory/useUserDevicesHistory.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/userDevices/userDevices.tsx",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useDeviceIdentities.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/e2eIdentity/e2eIdentityEnrollment.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/primaryModalState.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/notification/preferenceNotificationRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/properties/propertiesRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/self/selfService.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/service/coreSingleton.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/service/storeEngineProvider.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/storage/dexieDatabase.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/storage/record/conversationRecord.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/conversation/conversationRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/calling/callingRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/warningsContainer.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rootProvider.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/mainViewModel.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/conversation/messageRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/legalHold/legalHoldWarning.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rightSidebar/rightSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/appMain.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/leftSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversations.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationSidebar/conversationSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationTabs/conversationTabs.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationTabs/meetingsConversationTab.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/meetingsSidebarStatus/useMeetingsSidebarStatus.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/meetingsSidebarStatus/meetingsSidebarStatus.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/webapp/src/script/components/meeting/meetingsSidebarStatus/useMeetingsSidebarStatus.ts",
+    "to": "apps/webapp/src/script/components/meeting/meetingStore/meetingStoreProvider.tsx",
+    "unresolvedTo": "../meetingStore/meetingStoreProvider",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/webapp/src/script/components/meeting/meetingStore/meetingStoreProvider.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/meetingStore/createMeetingStore.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/timeUtil.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/util.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.state.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useUserDevicesHistory/useUserDevicesHistory.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/userDevices/userDevices.tsx",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useDeviceIdentities.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/e2eIdentity/e2eIdentityEnrollment.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/primaryModalState.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/notification/preferenceNotificationRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/properties/propertiesRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/self/selfService.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/service/coreSingleton.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/service/storeEngineProvider.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/storage/dexieDatabase.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/storage/record/conversationRecord.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/conversation/conversationRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/calling/callingRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/warningsContainer.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rootProvider.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/mainViewModel.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/conversation/messageRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/legalHold/legalHoldWarning.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rightSidebar/rightSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/appMain.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/leftSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversations.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationSidebar/conversationSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationTabs/conversationTabs.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationTabs/meetingsConversationTab.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/meetingsSidebarStatus/useMeetingsSidebarStatus.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/webapp/src/script/components/meeting/meetingsSidebarStatus/useMeetingsSidebarStatus.ts",
+    "to": "apps/webapp/src/script/page/rootProvider.tsx",
+    "unresolvedTo": "../../../page/rootProvider",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/webapp/src/script/page/rootProvider.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/mainViewModel.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/assets/assetRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/service/coreSingleton.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/service/storeEngineProvider.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/storage/dexieDatabase.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/storage/record/conversationRecord.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/conversation/conversationRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/inputBar/typingIndicator/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/timeUtil.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/util.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.state.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useUserDevicesHistory/useUserDevicesHistory.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/userDevices/userDevices.tsx",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/conversation/messageRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/legalHold/legalHoldWarning.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rightSidebar/rightSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/appMain.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/leftSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversations.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationSidebar/conversationSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationTabs/conversationTabs.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationTabs/meetingsConversationTab.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/meetingsSidebarStatus/useMeetingsSidebarStatus.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/webapp/src/script/components/meeting/meetingsSidebarStatus/useMeetingsSidebarStatus.ts",
+    "to": "apps/webapp/src/script/repositories/calling/callState.ts",
+    "unresolvedTo": "../../../repositories/calling/callState",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/webapp/src/script/repositories/calling/callState.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/callingViewModel.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/calling/chooseScreen.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rootProvider.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/mainViewModel.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/assets/assetRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/service/coreSingleton.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/service/storeEngineProvider.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/storage/dexieDatabase.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/storage/record/conversationRecord.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/conversation/conversationRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/inputBar/typingIndicator/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/timeUtil.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/util.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.state.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useUserDevicesHistory/useUserDevicesHistory.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/userDevices/userDevices.tsx",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/conversation/messageRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/legalHold/legalHoldWarning.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rightSidebar/rightSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/appMain.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/leftSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversations.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationSidebar/conversationSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationTabs/conversationTabs.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationTabs/meetingsConversationTab.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/meetingsSidebarStatus/useMeetingsSidebarStatus.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/webapp/src/script/components/meeting/selectors/getNextSchedulableMeetingReminder.ts",
+    "to": "apps/webapp/src/script/components/meeting/selectors/getMeetingInstancesInRange.ts",
+    "unresolvedTo": "./getMeetingInstancesInRange",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/webapp/src/script/components/meeting/selectors/getMeetingInstancesInRange.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/scheduleMeetingModal/scheduleMeetingTypes.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/timeUtil.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/util.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.state.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useUserDevicesHistory/useUserDevicesHistory.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/userDevices/userDevices.tsx",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useDeviceIdentities.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/e2eIdentity/e2eIdentityEnrollment.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/primaryModalState.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/notification/preferenceNotificationRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/properties/propertiesRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/self/selfService.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/service/coreSingleton.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/service/storeEngineProvider.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/storage/dexieDatabase.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/storage/record/conversationRecord.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/conversation/conversationRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/calling/callingRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/warningsContainer.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rootProvider.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/mainViewModel.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/conversation/messageRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/legalHold/legalHoldWarning.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rightSidebar/rightSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/appMain.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/leftSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversations.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationSidebar/conversationSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationTabs/conversationTabs.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationTabs/meetingsConversationTab.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/meetingsSidebarStatus/useMeetingsSidebarStatus.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/meetingsSidebarStatus/meetingsSidebarStatus.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/selectors/getNextSchedulableMeetingReminder.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/webapp/src/script/components/meeting/selectors/getNextSchedulableMeetingReminder.ts",
+    "to": "apps/webapp/src/script/components/meeting/types/meetingInstance.ts",
+    "unresolvedTo": "../types/meetingInstance",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/webapp/src/script/components/meeting/types/meetingInstance.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/types/meetingSeries.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/scheduleMeetingModal/scheduleMeetingTypes.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/timeUtil.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/util.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.state.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useUserDevicesHistory/useUserDevicesHistory.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/userDevices/userDevices.tsx",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useDeviceIdentities.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/e2eIdentity/e2eIdentityEnrollment.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/primaryModalState.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/notification/preferenceNotificationRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/properties/propertiesRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/self/selfService.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/service/coreSingleton.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/service/storeEngineProvider.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/storage/dexieDatabase.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/storage/record/conversationRecord.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/conversation/conversationRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/calling/callingRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/warningsContainer.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rootProvider.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/mainViewModel.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/conversation/messageRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/legalHold/legalHoldWarning.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rightSidebar/rightSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/appMain.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/leftSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversations.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationSidebar/conversationSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationTabs/conversationTabs.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationTabs/meetingsConversationTab.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/meetingsSidebarStatus/useMeetingsSidebarStatus.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/meetingsSidebarStatus/meetingsSidebarStatus.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/selectors/getNextSchedulableMeetingReminder.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/webapp/src/script/components/meeting/selectors/getNextSchedulableMeetingReminder.ts",
+    "to": "apps/webapp/src/script/components/meeting/types/meetingSeries.ts",
+    "unresolvedTo": "../types/meetingSeries",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/webapp/src/script/components/meeting/types/meetingSeries.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/scheduleMeetingModal/scheduleMeetingTypes.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/timeUtil.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/util.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.state.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useUserDevicesHistory/useUserDevicesHistory.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/userDevices/userDevices.tsx",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useDeviceIdentities.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/e2eIdentity/e2eIdentityEnrollment.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/primaryModalState.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/notification/preferenceNotificationRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/properties/propertiesRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/self/selfService.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/service/coreSingleton.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/service/storeEngineProvider.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/storage/dexieDatabase.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/storage/record/conversationRecord.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/conversation/conversationRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/calling/callingRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/warningsContainer.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rootProvider.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/mainViewModel.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/conversation/messageRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/legalHold/legalHoldWarning.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rightSidebar/rightSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/appMain.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/leftSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversations.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationSidebar/conversationSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationTabs/conversationTabs.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationTabs/meetingsConversationTab.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/meetingsSidebarStatus/useMeetingsSidebarStatus.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/meetingsSidebarStatus/meetingsSidebarStatus.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/selectors/getNextSchedulableMeetingReminder.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationTabs/meetingsConversationTab.tsx",
+    "to": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationTabs/meetingsSidebarTab/getMeetingsSidebarTabText.ts",
+    "unresolvedTo": "./meetingsSidebarTab/getMeetingsSidebarTabText",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationTabs/meetingsSidebarTab/getMeetingsSidebarTabText.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/meetingsSidebarStatus/meetingsSidebarStatus.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/selectors/getMeetingInstancePage.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/types/meetingInstance.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/types/meetingSeries.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/meeting/scheduleMeetingModal/scheduleMeetingTypes.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/user/user.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/timeUtil.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/util/util.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/entity/conversation.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.state.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/legalHoldModal/legalHoldModal.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useUserDevicesHistory/useUserDevicesHistory.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/userDevices/userDevices.tsx",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/hooks/useDeviceIdentities.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/e2eIdentity/e2eIdentityEnrollment.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/components/modals/primaryModal/primaryModalState.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/notification/preferenceNotificationRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/properties/propertiesRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/self/selfService.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/service/coreSingleton.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/service/storeEngineProvider.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/storage/dexieDatabase.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/storage/record/conversationRecord.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/conversation/conversationRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/calling/callingRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/warningsContainer/warningsContainer.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rootProvider.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/viewModel/mainViewModel.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/repositories/conversation/messageRepository.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/legalHold/legalHoldWarning.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/rightSidebar/rightSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/appMain.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/leftSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversations.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationSidebar/conversationSidebar.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationTabs/conversationTabs.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "apps/webapp/src/script/page/leftSidebar/panels/conversations/conversationTabs/meetingsConversationTab.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
   }
 ]

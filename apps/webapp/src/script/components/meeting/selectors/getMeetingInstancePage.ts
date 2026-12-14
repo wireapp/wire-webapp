@@ -35,7 +35,10 @@ export type MeetingInstancePageCursor = {
   candidates: MeetingInstance[];
 };
 
-const compareMeetingInstances = (left: MeetingInstance, right: MeetingInstance): number => {
+/**
+ * Orders meeting instances by start time, then by qualified meeting id so ties stay stable.
+ */
+export const compareMeetingInstances = (left: MeetingInstance, right: MeetingInstance): number => {
   const timeDifference = left.start.getTime() - right.start.getTime();
 
   if (timeDifference !== 0) {

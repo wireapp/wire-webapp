@@ -47,3 +47,17 @@ export const isMeetingCallInProgress = (
     return matchQualifiedIds(call.qualifiedConversationId, qualifiedConversationId) && !endedCallStates.has(call.state);
   });
 };
+
+/** States in which the self user is in, or joining, the call on this device. */
+const selfInCallStates: ReadonlySet<CALL_STATE> = new Set([
+  CALL_STATE.OUTGOING,
+  CALL_STATE.ANSWERED,
+  CALL_STATE.MEDIA_ESTAB,
+]);
+
+/** Whether the self user is in, or joining, the call of a conversation on this device. A reconnect keeps it true. */
+export const isSelfInMeetingCall = (calls: readonly CallSnapshot[], qualifiedConversationId: QualifiedId): boolean => {
+  return calls.some(call => {
+    return matchQualifiedIds(call.qualifiedConversationId, qualifiedConversationId) && selfInCallStates.has(call.state);
+  });
+};

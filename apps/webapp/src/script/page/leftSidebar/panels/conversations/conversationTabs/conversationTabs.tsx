@@ -344,6 +344,18 @@ export const ConversationTabs: FunctionComponent<ConversationTabsProps> = ({
         aria-owns="tab-1 tab-2 tab-3 tab-4 tab-5 tab-6 tab-7"
         className="conversations-sidebar-list"
       >
+        {canViewMeetings && (
+          <>
+            <MeetingsConversationTab
+              onChangeTab={onChangeTab}
+              conversationTabIndex={meetingsTabIndex}
+              isActive={currentTab === SidebarTabs.MEETINGS}
+            />
+
+            <div className="conversations-sidebar-divider" />
+          </>
+        )}
+
         <div className="conversations-sidebar-title" css={conversationsTitleWrapper}>
           <span>{translate('videoCallOverlayConversations')}</span>
           <TabAndFilterSettings />
@@ -409,22 +421,6 @@ export const ConversationTabs: FunctionComponent<ConversationTabsProps> = ({
               conversationTabIndex={cellsTabIndex}
               dataUieName="go-cells"
               isActive={currentTab === SidebarTabs.CELLS}
-            />
-          </>
-        )}
-
-        {canViewMeetings && (
-          <>
-            <div className="conversations-sidebar-divider" />
-
-            <div className="conversations-sidebar-title" css={{marginBlock: '32px 0'}}>
-              {translate('meetings.navigation.parent.label')}
-            </div>
-
-            <MeetingsConversationTab
-              onChangeTab={onChangeTab}
-              conversationTabIndex={meetingsTabIndex}
-              isActive={currentTab === SidebarTabs.MEETINGS}
             />
           </>
         )}

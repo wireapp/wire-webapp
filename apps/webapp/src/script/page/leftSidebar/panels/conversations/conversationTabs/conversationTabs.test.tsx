@@ -21,8 +21,12 @@ import {render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {describe, expect, it, vi} from 'vitest';
 import ko from 'knockout';
+import {task} from 'true-myth';
 import {container} from 'tsyringe';
+import {createStore} from 'zustand/vanilla';
 
+import type {MeetingStoreState} from '../../../../../components/meeting/meetingStore/createMeetingStore';
+import {MeetingStoreProvider} from '../../../../../components/meeting/meetingStore/meetingStoreProvider';
 import {ConversationRepository} from '../../../../../repositories/conversation/conversationRepository';
 import {ConversationLabelRepository} from '../../../../../repositories/conversation/conversationLabelRepository';
 import {User} from '../../../../../repositories/entity/user/user';
@@ -117,6 +121,38 @@ function withTeamCreationEnabled(testFunction: TranslationTestFunction): Isolate
   };
 }
 
+function withMeetingsVisible(testFunction: TranslationTestFunction): IsolatedTranslationTestFunction {
+  return async function runWithMeetingsVisible(): Promise<void> {
+    const core = container.resolve(Core);
+    const originalVersion = core.backendFeatures.version;
+    core.backendFeatures.version = Config.getConfig().MIN_MEETINGS_SUPPORTED_API_VERSION;
+
+    try {
+      await testFunction();
+    } finally {
+      core.backendFeatures.version = originalVersion;
+    }
+  };
+}
+
+const emptyMeetingStore = createStore<MeetingStoreState>(() => {
+  return {
+    meetingSeries: [],
+    isLoading: false,
+    hasLoadError: false,
+    loadMeetings: vi.fn().mockResolvedValue(undefined),
+    scheduleMeeting: vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+    meetNowMeeting: vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+    rotateMeetingLink: vi.fn(),
+    updateMeeting: vi.fn().mockReturnValue(task.resolve({failedToAdd: []})),
+    deleteMeetingForMe: vi.fn().mockReturnValue(task.resolve(undefined)),
+    deleteMeetingForAll: vi.fn().mockReturnValue(task.resolve(undefined)),
+    removeMeetingByQualifiedId: vi.fn(),
+    syncMeetingByQualifiedId: vi.fn(),
+    loadMeetingForEdit: vi.fn(),
+  };
+});
+
 function renderConversationTabs(
   rootProviderWrapper: ReturnType<typeof createRootProviderWrapperForTest>,
   selfUser = new User('self-user', '', translate),
@@ -124,21 +160,23 @@ function renderConversationTabs(
   return render(
     <div id="wire-app">
       {withThemeAndRootContext(
-        <ConversationTabs
-          unreadConversations={[]}
-          favoriteConversations={[]}
-          archivedConversations={[]}
-          groupConversations={[]}
-          directConversations={[]}
-          channelConversations={[]}
-          draftConversations={[]}
-          conversationRepository={conversationRepository}
-          onChangeTab={vi.fn()}
-          currentTab={SidebarTabs.RECENT}
-          onClickPreferences={vi.fn()}
-          showNotificationsBadge={false}
-          selfUser={selfUser}
-        />,
+        <MeetingStoreProvider store={emptyMeetingStore}>
+          <ConversationTabs
+            unreadConversations={[]}
+            favoriteConversations={[]}
+            archivedConversations={[]}
+            groupConversations={[]}
+            directConversations={[]}
+            channelConversations={[]}
+            draftConversations={[]}
+            conversationRepository={conversationRepository}
+            onChangeTab={vi.fn()}
+            currentTab={SidebarTabs.RECENT}
+            onClickPreferences={vi.fn()}
+            showNotificationsBadge={false}
+            selfUser={selfUser}
+          />
+        </MeetingStoreProvider>,
         rootProviderWrapper,
       )}
     </div>,
@@ -172,6 +210,17 @@ describe('ConversationTabs — team creation banner', () => {
 });
 
 describe('ConversationTabs', () => {
+  it(
+    'shows the Meetings entry first, above the conversation tabs',
+    withMeetingsVisible(() => {
+      renderConversationTabs(translationRootProviderWrapper);
+
+      const [firstTab] = screen.getAllByRole('tab');
+      expect(firstTab).toHaveAttribute('data-uie-name', 'go-meetings');
+      expect(screen.getAllByTestId('go-meetings')).toHaveLength(1);
+    }),
+  );
+
   it(
     'renders the environment disclaimer link in the tooltip and footer',
     withInternalEnvironment(
