@@ -130,8 +130,8 @@
     "zustand": "4.5.7"
   },
   "devDependencies": {
-    "@babel/core": "8.1.5",
-    "@babel/plugin-proposal-decorators": "8.1.5",
+    "@babel/core": "8.1.7",
+    "@babel/plugin-proposal-decorators": "8.1.7",
     "@babel/preset-env": "8.1.5",
     "@babel/preset-react": "8.1.5",
     "@babel/preset-typescript": "8.1.5",
