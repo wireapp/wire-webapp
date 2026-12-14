@@ -83,6 +83,37 @@ describe('PrimaryModal', () => {
     expect(usePrimaryModalState.getState().currentModalId).toBeNull();
   });
 
+  it.each([
+    ['keeps a modal that prevents closing open', true, 'reload', 0],
+    ['closes a regular modal', false, null, 1],
+  ])('%s on Escape', (_, preventClose, expectedModalId, expectedCloseCalls) => {
+    const close = vi.fn();
+    render(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />
+      </StyledApp>,
+    );
+    act(() => {
+      PrimaryModal.show(
+        PrimaryModal.type.ACKNOWLEDGE,
+        {
+          close,
+          preventClose,
+          hideCloseBtn: preventClose,
+          primaryAction: {text: 'Reload', action: vi.fn()},
+          text: {title: 'Something went wrong'},
+        },
+        'reload',
+        translateForTest,
+      );
+    });
+
+    fireEvent.keyDown(document, {key: 'Escape'});
+
+    expect(usePrimaryModalState.getState().currentModalId).toBe(expectedModalId);
+    expect(close).toHaveBeenCalledTimes(expectedCloseCalls);
+  });
+
   it('places an optional force choice after the actions and submits the selected value', async () => {
     const action = vi.fn();
     const {getByRole, unmount} = render(
