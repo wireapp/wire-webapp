@@ -143,11 +143,18 @@ export class ClientRepository {
    * Retrieves meta information about specific client of the self user.
    * @param clientId ID of client to be retrieved
    * @returns Resolves with the retrieved client information
-   * @throws {ClientError} of type `NO_VALID_CLIENT` only if the backend's list of self clients does not contain the client.
-   * Any other failure is rethrown as is.
+   * @throws {ClientError} of type `NO_VALID_CLIENT` if the backend's list of self clients does not contain the client,
+   * or of type `REQUEST_FAILURE` if the list could not be fetched or read.
    */
   private async getClientByIdFromBackend(clientId: string): Promise<RegisteredClient> {
-    const clients = await this.clientService.getClients();
+    let clients: RegisteredClient[];
+    try {
+      clients = await this.clientService.getClients();
+    } catch (error: unknown) {
+      const clientError = new ClientError(ClientError.TYPE.REQUEST_FAILURE, ClientError.MESSAGE.REQUEST_FAILURE);
+      clientError.cause = error;
+      throw clientError;
+    }
     const client = maybe.find(({id}) => {
       return id === clientId;
     }, clients);

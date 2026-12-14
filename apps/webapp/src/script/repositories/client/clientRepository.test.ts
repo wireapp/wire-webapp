@@ -35,6 +35,8 @@ import {PrimaryModal} from '../../components/modals/primaryModal';
 import {User} from '../entity/user/user';
 import {ClientRecord} from '../storage/record/clientRecord';
 import {ClientError} from '../../error/clientError';
+import {isRetryableClientStartupFailure} from '../../main/loadLocalClient';
+import {reportStartupFailure} from '../../main/reportStartupFailure';
 import type {Translate} from '../../util/localizerUtil/translationTypes';
 
 import {ClientRepository} from './clientRepository';
@@ -190,12 +192,31 @@ describe('ClientRepository', () => {
       ['a 500 backend error', new BackendError('Server error', BackendErrorLabel.SERVER_ERROR, 500)],
       ['a network error', new Error('Network Error')],
       ['a malformed client list', new ZodError([])],
-    ])('rethrows %s from the client list request', async (_, requestError) => {
+    ])('reports %s from the client list request as a retryable request failure', async (_, requestError) => {
       const clientService = testFactory.client_repository.clientService;
       vi.spyOn(clientService, 'loadClientFromDb').mockResolvedValue(clientPayloadDatabase);
       vi.spyOn(clientService, 'getClients').mockRejectedValue(requestError);
 
-      await expect(testFactory.client_repository.getValidLocalClient()).rejects.toBe(requestError);
+      await expect(testFactory.client_repository.getValidLocalClient()).rejects.toMatchObject({
+        type: ClientError.TYPE.REQUEST_FAILURE,
+        cause: requestError,
+      });
+    });
+
+    it('hands a failed client list request to the startup failure handler as a retryable failure', async () => {
+      const clientService = testFactory.client_repository.clientService;
+      vi.spyOn(clientService, 'loadClientFromDb').mockResolvedValue(clientPayloadDatabase);
+      vi.spyOn(clientService, 'getClients').mockRejectedValue(new Error('Network Error'));
+      const handleBaseError = vi.fn().mockResolvedValue(undefined);
+
+      const startupError = await testFactory.client_repository.getValidLocalClient().catch((error: unknown) => {
+        return error;
+      });
+      await reportStartupFailure(startupError, {handleBaseError, reportStartup: vi.fn().mockResolvedValue(undefined)});
+
+      expect(startupError).toBeInstanceOf(ClientError);
+      expect(handleBaseError).toHaveBeenCalledWith(startupError);
+      expect(isRetryableClientStartupFailure(startupError as ClientError)).toBe(true);
     });
 
     it('rejects with DATABASE_FAILURE if the local client cannot be read', async () => {
