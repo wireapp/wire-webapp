@@ -88,7 +88,7 @@ const OAuthPermissionsComponent: FunctionComponent<Props & ConnectedProps & Disp
   const scopeText: Record<Scope, string> = {
     [Scope.WRITE_CONVERSATIONS]: translate('oauth.scope.write_conversations'),
     [Scope.WRITE_CONVERSATIONS_CODE]: translate('oauth.scope.write_conversations_code'),
-    [Scope.ADMIN_MEETINGS]: translate('oauth.scope.admin_meetings'),
+    [Scope.DELETE_MEETINGS]: translate('oauth.scope.delete_meetings'),
     [Scope.WRITE_MEETINGS]: translate('oauth.scope.write_meetings'),
     [Scope.READ_SELF]: translate('oauth.scope.read_self'),
     [Scope.READ_FEATURE_CONFIGS]: translate('oauth.scope.read_feature_configs'),
