@@ -71,7 +71,7 @@ test(
       await pages.conversationDetails().clickAddPeopleButton();
       await pages.conversationDetails().addServiceToConversation('Poll');
       // Verify service was added by checking for system message
-      await expect(ownerPageManager.page.getByText('You added Poll Bot to the')).toBeVisible();
+      await expect(ownerPageManager.page.getByText('You added Poll App to the')).toBeVisible();
     });
 
     await test.step('All group participants send messages in a group', async () => {
