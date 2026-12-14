@@ -17,34 +17,108 @@
  *
  */
 
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+import {createClock} from '@enormora/clock/clock';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
+import {isNull} from '@sindresorhus/is';
 import {waitFor} from '@testing-library/react';
 
 import {SidebarTabs, useSidebarStore} from '../page/leftSidebar/panels/conversations/useSidebarStore';
+import {
+  createExecutingFireAndForgetInvokerForTest,
+  expectFireAndForgetInvokerErrorsForTest,
+} from '../commons/util/testUtils';
 
 import {configureRouterClock, configureRoutes, navigate, setHistoryParam} from './router';
 
+function configureTestRoutes(routeDefinitions: Parameters<typeof configureRoutes>[0]['routeDefinitions']): void {
+  configureRoutes({routeDefinitions, fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest()});
+}
+
 describe('Router', () => {
-  afterEach(() => {
-    window.location.hash = '#';
+  beforeEach(() => {
+    const addEventListenerSpy = vi.spyOn(window, 'addEventListener');
+    const originalSidebarTab = useSidebarStore.getState().currentTab;
+    const originalSidebarStorage = localStorage.getItem('sidebar-store');
+    const originalHistoryState = window.history.state;
+    const originalUrl = window.location.href;
+
+    useSidebarStore.getState().setCurrentTab(SidebarTabs.RECENT);
+
+    return () => {
+      addEventListenerSpy.mock.calls.forEach(listenerRegistration => {
+        const [eventName, listener] = listenerRegistration;
+        if (eventName === 'hashchange') {
+          window.removeEventListener('hashchange', listener);
+        }
+      });
+      addEventListenerSpy.mockRestore();
+
+      configureRouterClock(createClock());
+      useSidebarStore.getState().setCurrentTab(originalSidebarTab);
+
+      if (isNull(originalSidebarStorage)) {
+        localStorage.removeItem('sidebar-store');
+      } else {
+        localStorage.setItem('sidebar-store', originalSidebarStorage);
+      }
+
+      window.history.replaceState(originalHistoryState, '', originalUrl);
+    };
   });
 
   describe('configureRoutes', () => {
     it('parse the current URL when instantiated', () => {
-      const routes = {'/conv': jest.fn()};
+      const routes = {'/conv': vi.fn()};
 
       window.location.hash = '#/conv';
-      configureRoutes(routes);
+      configureTestRoutes(routes);
 
       expect(routes['/conv']).toHaveBeenCalled();
+    });
+
+    it('reports route handler failures through the configured invoker', async () => {
+      const error = new Error('route failed');
+      const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+      window.history.replaceState(null, '', '#/');
+      configureRoutes({
+        routeDefinitions: {
+          '/': async () => {
+            throw error;
+          },
+        },
+        fireAndForgetInvoker,
+      });
+
+      await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker, [error]);
+    });
+
+    it('keeps one stable hash listener when routes are configured more than once', async () => {
+      window.history.replaceState(null, '', '#/conversation/uuid');
+
+      const firstInvoker = createExecutingFireAndForgetInvokerForTest();
+      const secondInvoker = createExecutingFireAndForgetInvokerForTest();
+      const firstRoute = vi.fn();
+      const secondRoute = vi.fn();
+
+      configureRoutes({routeDefinitions: {'/conversation/:id': firstRoute}, fireAndForgetInvoker: firstInvoker});
+      configureRoutes({routeDefinitions: {'/conversation/:id': secondRoute}, fireAndForgetInvoker: secondInvoker});
+      firstRoute.mockClear();
+      secondRoute.mockClear();
+
+      window.dispatchEvent(new Event('hashchange'));
+      await Promise.all([firstInvoker.waitUntilAllSettled(), secondInvoker.waitUntilAllSettled()]);
+
+      expect(firstRoute).not.toHaveBeenCalled();
+      expect(secondRoute).toHaveBeenCalledTimes(1);
     });
   });
 
   describe('navigate', () => {
     it('allows to navigate to specific url and call the associated handler', () => {
-      const routes = {conversation: jest.fn(), user: jest.fn()};
+      const routes = {conversation: vi.fn(), user: vi.fn()};
 
-      configureRoutes({
+      configureTestRoutes({
         '/conversation/:id': routes.conversation,
         '/user/:id': routes.user,
       });
@@ -69,8 +143,8 @@ describe('Router', () => {
       configureRouterClock(deterministicClock);
 
       window.location.hash = '#/conversation/conversation-id';
-      const conversationRoute = jest.fn();
-      configureRoutes({'/conversation/:id': conversationRoute});
+      const conversationRoute = vi.fn();
+      configureTestRoutes({'/conversation/:id': conversationRoute});
       conversationRoute.mockClear();
 
       navigate('/conversation/conversation-id');
@@ -82,15 +156,15 @@ describe('Router', () => {
 
   describe('hash change event listener', () => {
     it('triggers routing when a hashchange event is triggered', async () => {
-      const handlers = {conversation: jest.fn()};
+      const handlers = {conversation: vi.fn()};
 
-      configureRoutes({'/conversation/:id': handlers.conversation});
+      configureTestRoutes({'/conversation/:id': handlers.conversation});
 
       expect(handlers.conversation).not.toHaveBeenCalled();
 
       window.location.hash = '#/conversation/uuid';
 
-      waitFor(() => {
+      await waitFor(() => {
         expect(handlers.conversation).toHaveBeenCalled();
       });
     });
@@ -114,8 +188,8 @@ describe('Router', () => {
       const deterministicClock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
       configureRouterClock(deterministicClock);
 
-      const routes = {'/': jest.fn()};
-      configureRoutes(routes);
+      const routes = {'/': vi.fn()};
+      configureTestRoutes(routes);
       routes['/'].mockClear();
       window.location.hash = '#/';
 
@@ -132,8 +206,8 @@ describe('Router', () => {
       const deterministicClock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
       configureRouterClock(deterministicClock);
 
-      const routes = {'/': jest.fn(), '/other': jest.fn()};
-      configureRoutes(routes);
+      const routes = {'/': vi.fn(), '/other': vi.fn()};
+      configureTestRoutes(routes);
       routes['/'].mockClear();
 
       setHistoryParam('/other');
@@ -146,8 +220,8 @@ describe('Router', () => {
       const deterministicClock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
       configureRouterClock(deterministicClock);
 
-      const conversationRoute = jest.fn();
-      configureRoutes({'/conversation/:id': conversationRoute});
+      const conversationRoute = vi.fn();
+      configureTestRoutes({'/conversation/:id': conversationRoute});
       window.location.hash = '#/conversation/conversation-id';
       conversationRoute.mockClear();
 
@@ -162,8 +236,8 @@ describe('Router', () => {
       configureRouterClock(deterministicClock);
       useSidebarStore.getState().setCurrentTab(SidebarTabs.RECENT);
 
-      const rootRoute = jest.fn();
-      configureRoutes({'/': rootRoute});
+      const rootRoute = vi.fn();
+      configureTestRoutes({'/': rootRoute});
       rootRoute.mockClear();
       window.location.hash = '#/';
 
@@ -179,8 +253,8 @@ describe('Router', () => {
       configureRouterClock(deterministicClock);
       useSidebarStore.getState().setCurrentTab(SidebarTabs.RECENT);
 
-      const rootRoute = jest.fn();
-      configureRoutes({'/': rootRoute});
+      const rootRoute = vi.fn();
+      configureTestRoutes({'/': rootRoute});
       rootRoute.mockClear();
       window.location.hash = '#/';
 

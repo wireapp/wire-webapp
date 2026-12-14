@@ -20,7 +20,7 @@
 import {noop} from 'noop-esm';
 import type {Task} from 'true-myth';
 
-import type {Translate} from '../../../../util/localizerUtil';
+import type {Translate} from '../../../../util/localizerUtil/translationTypes';
 import {PrimaryModal} from '../../../modals/primaryModal';
 import {meetingSubmitErrors, type MeetingSubmitErrors} from '../../meetingSubmitErrors';
 

@@ -38,7 +38,7 @@ import {CallMessage} from './message/callMessage';
 import type {ContentMessage} from './message/contentMessage';
 import type {Message} from './message/message';
 import {PingMessage} from './message/pingMessage';
-import type {User} from './user';
+import type {User} from './user/user';
 
 import {
   CONVERSATION_ACCESS_ROLE,
@@ -58,14 +58,15 @@ import {useLegalHoldModalState} from '../../components/modals/legalHoldModal/leg
 import {Config} from '../../config';
 import {ConversationError} from '../../error/conversationError';
 import {isContentMessage, isDeleteMessage} from '../../guards/message';
+import type {Logger} from '../../logger/logger';
 import {StatusType} from '../../message/statusType';
 import {ContentState, useAppState} from '../../page/useAppState';
-import type {Translate} from '../../util/localizerUtil';
-import {getLogger, Logger} from '../../util/logger';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
+import {getLogger} from '../../util/logger';
 import {matchQualifiedIds} from '../../util/qualifiedId';
 import {truncate} from '../../util/stringUtil';
 import {WebAppEvents} from '../../webAppEvents';
-import {ClientRepository} from '../client';
+import {ClientRepository} from '../client/clientRepository';
 import {ConnectionEntity} from '../connection/connectionEntity';
 import {ACCESS_STATE} from '../conversation/accessState';
 import {ConversationRepository, CONVERSATION_READONLY_STATE} from '../conversation/conversationRepository';
@@ -78,6 +79,10 @@ import {TeamState} from '../team/teamState';
 
 const userSearchDebounceInMilliseconds = 100;
 const decimalRadix = 10;
+
+function isUnsent(message: Message): boolean {
+  return Conversation.keepUnsentMessagesLast && message.sendingState() !== 'sent';
+}
 
 export interface UnreadState {
   allEvents: Message[];
@@ -186,6 +191,10 @@ export class Conversation {
   public readonly messages: ko.PureComputed<Message[]>;
   public readonly initialMessage: ko.Observable<Message | undefined>;
   public readonly messageTimer: ko.PureComputed<number>;
+  /** The timer that the team or the conversation sets for everyone, without the user's own choice; `undefined` when none */
+  public readonly adminEnforcedMessageTimer: ko.PureComputed<number | undefined>;
+  /** The timer the user chose for themselves, whether or not an admin enforces one; `undefined` when none or when self-deleting messages are unavailable here */
+  public readonly userRequestedMessageTimer: ko.PureComputed<number | undefined>;
   public readonly name: ko.Observable<string>;
   public readonly notificationState: ko.PureComputed<number>;
   public readonly participating_user_ets: ko.ObservableArray<User>;
@@ -221,6 +230,12 @@ export class Conversation {
   static get TIMESTAMP_TYPE(): typeof TIMESTAMP_TYPE {
     return TIMESTAMP_TYPE;
   }
+
+  /**
+   * Set once at startup, with the outbox: messages that are not sent yet (pending, or failed and waiting for a retry)
+   * are listed after all others, so that a message sent meanwhile appears above them.
+   */
+  static keepUnsentMessagesLast = false;
 
   constructor(
     conversation_id: string,
@@ -292,6 +307,7 @@ export class Conversation {
     this.isProteusTeam1to1 = ko.pureComputed(() => {
       return isProteusTeam1to1Conversation({
         name: this.name(),
+        protocol: this.protocol,
         type: this.type(),
         inTeam: isNonEmptyString(this.teamId),
         otherMembersLength: this.participating_user_ids().length,
@@ -560,6 +576,30 @@ export class Conversation {
       }
       return 0;
     });
+    this.userRequestedMessageTimer = ko.pureComputed(() => {
+      if (isFunction(this.cellsState) && this.cellsState() !== CONVERSATION_CELLS_STATE.DISABLED) {
+        return undefined;
+      }
+      if (!this.teamState.isSelfDeletingMessagesEnabled()) {
+        return undefined;
+      }
+      const localMessageTimer = this.localMessageTimer();
+      return isNumber(localMessageTimer) && localMessageTimer > 0 ? localMessageTimer : undefined;
+    });
+    this.adminEnforcedMessageTimer = ko.pureComputed(() => {
+      if (isFunction(this.cellsState) && this.cellsState() !== CONVERSATION_CELLS_STATE.DISABLED) {
+        return undefined;
+      }
+      if (!this.teamState.isSelfDeletingMessagesEnabled()) {
+        return undefined;
+      }
+      const enforcedTimeout = this.teamState.getEnforcedSelfDeletingMessagesTimeout();
+      if (isNumber(enforcedTimeout) && enforcedTimeout > 0) {
+        return enforcedTimeout;
+      }
+      const globalMessageTimer = this.globalMessageTimer();
+      return globalMessageTimer !== null && globalMessageTimer > 0 ? globalMessageTimer : undefined;
+    });
     this.hasGlobalMessageTimer = ko.pureComputed(() => {
       const globalMessageTimer = this.globalMessageTimer();
       return globalMessageTimer !== null && globalMessageTimer > 0;
@@ -568,7 +608,8 @@ export class Conversation {
     this.messages_unordered = ko.observableArray();
     this.messages = ko.pureComputed(() => {
       return this.messages_unordered().toSorted((message_a, message_b) => {
-        return message_a.timestamp() - message_b.timestamp();
+        const unsentOrder = Number(isUnsent(message_a)) - Number(isUnsent(message_b));
+        return unsentOrder === 0 ? message_a.timestamp() - message_b.timestamp() : unsentOrder;
       });
     });
 
@@ -929,6 +970,24 @@ export class Conversation {
     return timestampIncreased ? updatedTimestamp : false;
   }
 
+  /** Pending and failed messages carry a local timestamp, so they say nothing about how much of the history is loaded */
+  private getNewestSentMessage(): Message | undefined {
+    return this.messages().findLast(message => {
+      return !isUnsent(message);
+    });
+  }
+
+  /**
+   * With no message in memory, any message counts as the newest one. A message older than the conversation's last event
+   * (e.g. a late creation event, after messages were sent while the conversation was released) must not become the
+   * only loaded message: loading would then continue from it and skip everything newer.
+   * A message with timestamp 0 (the creation of a 1:1 conversation) isn't dated, so it leaves no gap.
+   */
+  private wouldLeaveGapAfterNewestMessage(messageEntity: Message): boolean {
+    const timestamp = messageEntity.timestamp();
+    return isUndefined(this.getNewestSentMessage()) && timestamp !== 0 && timestamp < this.last_event_timestamp();
+  }
+
   /**
    * Adds a single message to the conversation.
    * @param messageEntity Message entity to be added to the conversation.
@@ -961,7 +1020,7 @@ export class Conversation {
     if (contentState === ContentState.COLLECTION) {
       this.incomingMessages.push(messageEntity);
       this.updateTimestamps(messageEntity);
-    } else if (this.hasLastReceivedMessageLoaded()) {
+    } else if (this.hasLastReceivedMessageLoaded() && !this.wouldLeaveGapAfterNewestMessage(messageEntity)) {
       this.updateTimestamps(messageEntity);
       this.incomingMessages.remove(({id}) => {
         return messageEntity.id === id;
@@ -1296,7 +1355,7 @@ export class Conversation {
   }
 
   readonly hasLastReceivedMessageLoaded = (): boolean => {
-    const newestMessage = this.getNewestMessage();
+    const newestMessage = this.getNewestSentMessage();
     const newestMessageTimestampMilliseconds = newestMessage?.timestamp();
 
     return !isUndefined(newestMessage) &&
@@ -1350,4 +1409,8 @@ export class Conversation {
       group_conv_type: this.groupConversationType(),
     };
   }
+}
+
+export function isConversationEntity(conversationCandidate: unknown): conversationCandidate is Conversation {
+  return conversationCandidate instanceof Conversation;
 }

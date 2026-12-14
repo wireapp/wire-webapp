@@ -21,7 +21,8 @@ import {isNonEmptyString} from '@sindresorhus/is';
 
 import type {GiphyService} from './giphyService';
 
-import {Logger, getLogger} from '../../util/logger';
+import type {Logger} from '../../logger/logger';
+import {getLogger} from '../../util/logger';
 
 const bytesPerKibibyte = 1024;
 const maximumGifSizeInMebibytes = 3;

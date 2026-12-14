@@ -17,6 +17,7 @@
  */
 
 import {assertNotNull} from '@sindresorhus/is';
+import '@testing-library/jest-dom/vitest';
 import {ContentEditable} from '@lexical/react/LexicalContentEditable';
 import {LexicalComposer} from '@lexical/react/LexicalComposer';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
@@ -45,6 +46,10 @@ import {unwrap} from '../../../../../util/test/resultTestSupport';
 import {editorConfig} from '../editorConfig';
 
 import {$createMentionNode} from './mentionNode';
+import {registerTestIdAttributeForEachTest} from '../../../../../util/test/registerTestIdAttributeForEachTest';
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
+
+registerTestIdAttributeForEachTest({afterEach, beforeEach, testIdAttribute: 'data-uie-name'});
 
 type EditorCapturePluginProps = {
   readonly onReady: (editor: LexicalEditor) => void;

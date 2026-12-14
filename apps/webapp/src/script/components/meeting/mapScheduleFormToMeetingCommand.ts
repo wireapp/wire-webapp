@@ -23,13 +23,13 @@ import {result, Result} from 'true-myth';
 
 import {ScheduleFormErrors, scheduleFormErrors} from './scheduleFormErrors';
 import {requireScheduleMeetingTimes} from './scheduleMeetingModal/requireScheduleMeetingTimes';
+import type {ScheduleMeetingFormState} from './scheduleMeetingModal/scheduleMeetingTypes';
+import {validateScheduleMeetingForm} from './scheduleMeetingModal/scheduleMeetingValidation';
 import {
   emptyScheduleMeetingFormErrors,
   scheduleMeetingModes,
   type ScheduleMeetingFormErrors,
-  type ScheduleMeetingFormState,
-} from './scheduleMeetingModal/scheduleMeetingTypes';
-import {validateScheduleMeetingForm} from './scheduleMeetingModal/scheduleMeetingValidation';
+} from './scheduleMeetingModal/scheduleMeetingValidationTypes';
 import type {ScheduleMeetingCommand} from './shared/types/meetingCommandTypes';
 
 const mapScheduleFormErrorToFormErrors = (error: ScheduleFormErrors): ScheduleMeetingFormErrors => {
@@ -75,6 +75,7 @@ export const mapScheduleFormToMeetingCommand = (
     end,
     recurrence: formState.recurrence,
     selectedUsers: formState.selectedUsers,
+    invitedEmails: formState.invitedEmails,
     ...(isNonEmptyString(formState.password?.trim()) ? {password: formState.password} : {}),
   });
 };

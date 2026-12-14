@@ -19,6 +19,7 @@
 
 import React, {CSSProperties, useEffect, useState, type FunctionComponent} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import cx from 'classnames';
 
 import {clamp} from '../../../../../../../util/numberUtil';
@@ -33,6 +34,7 @@ interface SeekBarProps extends React.HTMLProps<HTMLDivElement> {
   disabled?: boolean;
   mediaElement: HTMLAudioElement;
   isFocusable?: boolean;
+  fireAndForgetInvoker: FireAndForgetInvoker;
 }
 
 export interface SeekBarCSS extends CSSProperties {
@@ -43,6 +45,7 @@ const SeekBar: FunctionComponent<SeekBarProps> = ({
   dark: darkMode,
   disabled,
   mediaElement,
+  fireAndForgetInvoker,
   className,
   'data-uie-name': dataUieName,
   isFocusable = true,
@@ -93,7 +96,9 @@ const SeekBar: FunctionComponent<SeekBarProps> = ({
           setIsSeekBarThumbDragged(true);
         }}
         onMouseUp={() => {
-          mediaElement.play();
+          fireAndForgetInvoker.fireAndForget(async () => {
+            await mediaElement.play();
+          });
           setIsSeekBarThumbDragged(false);
         }}
         onMouseEnter={() => {

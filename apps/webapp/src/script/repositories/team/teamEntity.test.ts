@@ -18,6 +18,7 @@
  */
 
 import {TeamEntity} from './teamEntity';
+import {describe, expect, it} from 'vitest';
 
 describe('TeamEntity', () => {
   it('returns an icon resource', () => {

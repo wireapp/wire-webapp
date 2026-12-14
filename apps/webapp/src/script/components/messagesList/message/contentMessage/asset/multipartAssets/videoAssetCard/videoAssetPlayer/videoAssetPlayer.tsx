@@ -19,6 +19,7 @@
 
 import type {FunctionComponent} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isEmptyString, isUndefined} from '@sindresorhus/is';
 
 import {useVideoPlayback} from './useVideoPlayback/useVideoPlayback';
@@ -34,6 +35,7 @@ import {TabIndex} from '../../../../../../../../uiKit/utils/enums';
 import {useEffectRef} from '../../../../../../../../util/useEffectRef';
 
 interface VideoAssetPlayerProps {
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
   url?: string;
   name: string;
   extension: string;
@@ -54,6 +56,7 @@ interface VideoAssetPlayerProps {
 const VIDEO_ROOT_MARGIN = '0px';
 
 export const VideoAssetPlayer: FunctionComponent<VideoAssetPlayerProps> = ({
+  fireAndForgetInvoker,
   isFocusable = true,
   isFileShareRestricted,
   name,
@@ -158,6 +161,7 @@ export const VideoAssetPlayer: FunctionComponent<VideoAssetPlayerProps> = ({
           {!isUndefined(videoElement)
             ? isPlayedRef.current && (
                 <VideoControls
+                  fireAndForgetInvoker={fireAndForgetInvoker}
                   isPlaying={isPlaying}
                   videoElement={videoElement}
                   handlePlay={handlePlay}

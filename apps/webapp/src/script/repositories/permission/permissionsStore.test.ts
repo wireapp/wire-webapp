@@ -17,6 +17,7 @@
  *
  */
 
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {AppPermissionState} from '../notification/appPermissionState';
 import {BrowserPermissionStatus} from './browserPermissionStatus';
 import {PermissionType} from './permissionType';
@@ -141,7 +142,7 @@ describe('usePermissionsStore', () => {
 
   describe('store reactivity', () => {
     it('should notify subscribers when state changes', () => {
-      const subscriber = jest.fn();
+      const subscriber = vi.fn();
 
       // Subscribe to store changes
       const unsubscribe = permissionsStore.subscribe(subscriber);
@@ -162,7 +163,7 @@ describe('usePermissionsStore', () => {
       state.setPermissionState(PermissionType.MICROPHONE, BrowserPermissionStatus.DENIED);
 
       // New subscriber should get current state
-      const subscriber = jest.fn();
+      const subscriber = vi.fn();
       const unsubscribe = permissionsStore.subscribe(subscriber);
 
       // Get current state

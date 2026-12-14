@@ -485,9 +485,10 @@ test('persists sanitized browser logs with console disabled across application r
           'Bearer synthetic-runtime-canary\n    at https://example.com/synthetic-runtime-frame-canary.js:38:49',
         );
       }, 0);
-      void Promise.reject({privateValue: 'synthetic-rejection-canary'});
-      void Promise.reject(new DOMException('synthetic-quota-canary', 'QuotaExceededError'));
-      void Promise.reject({type: 'LEGAL_HOLD_CONVERSATION_CANCELLATION'});
+      // Native rejection events are the behavior under test, so these must bypass the invoker.
+      Promise.reject({privateValue: 'synthetic-rejection-canary'});
+      Promise.reject(new DOMException('synthetic-quota-canary', 'QuotaExceededError'));
+      Promise.reject({type: 'LEGAL_HOLD_CONVERSATION_CANCELLATION'});
       window.dispatchEvent(new Event('error'));
       const script = new Blob(["console.error('synthetic-worker-console-canary'); postMessage(null);"], {
         type: 'application/javascript',

@@ -17,11 +17,12 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {Maybe, Result} from 'true-myth';
 
 import {loadBuildMetadata, parseBuildMetadata} from './buildMetadata';
+import {describe, expect, it} from 'vitest';
 
 const authoritativeBuildMetadata = {
   version: 'main-025edc6',
@@ -80,7 +81,7 @@ describe('server build metadata', () => {
     });
 
     expect(loadedBuildMetadataResult).toStrictEqual(Result.ok(authoritativeBuildMetadata));
-    assert(loadedBuildMetadataResult.isOk);
+    nodeAssert(loadedBuildMetadataResult.isOk);
     expect(typeof loadedBuildMetadataResult.value.version).toBe('string');
   });
 
@@ -91,7 +92,7 @@ describe('server build metadata', () => {
       },
     });
 
-    assert(loadedBuildMetadataResult.isErr);
+    nodeAssert(loadedBuildMetadataResult.isErr);
     expect(loadedBuildMetadataResult.error.message).toBe("Unable to read build metadata file '/build/version.json'");
   });
 
@@ -102,7 +103,7 @@ describe('server build metadata', () => {
       },
     });
 
-    assert(loadedBuildMetadataResult.isErr);
+    nodeAssert(loadedBuildMetadataResult.isErr);
     expect(loadedBuildMetadataResult.error.message).toBe("Unable to read build metadata file '/build/version.json'");
   });
 
@@ -113,7 +114,7 @@ describe('server build metadata', () => {
       },
     });
 
-    assert(loadedBuildMetadataResult.isErr);
+    nodeAssert(loadedBuildMetadataResult.isErr);
     expect(loadedBuildMetadataResult.error.message).toBe(
       "Build metadata file '/build/version.json' contains malformed JSON",
     );
@@ -130,7 +131,7 @@ describe('server build metadata', () => {
       },
     });
 
-    assert(loadedBuildMetadataResult.isErr);
+    nodeAssert(loadedBuildMetadataResult.isErr);
     expect(loadedBuildMetadataResult.error.message).toBe(
       "Build metadata file '/build/version.json' has an invalid structure",
     );

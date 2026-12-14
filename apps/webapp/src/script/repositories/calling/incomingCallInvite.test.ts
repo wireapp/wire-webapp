@@ -21,6 +21,7 @@ import {Maybe} from 'true-myth';
 
 import {CALL_MESSAGE_TYPE} from './enum/callMessageType';
 import {isIncomingSetupOffer, shouldRejectStaleIncomingRing} from './incomingCallInvite';
+import {describe, expect, it} from 'vitest';
 
 const lifetimeMs = 30_000;
 const setupReceivedAtMs = 1_700_000_000_000;

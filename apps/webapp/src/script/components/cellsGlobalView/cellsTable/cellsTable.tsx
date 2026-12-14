@@ -88,13 +88,14 @@ export const CellsTable: FunctionComponent<CellsTableProps> = ({
   isSortingEnabled,
   onToggleSort,
 }: CellsTableProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const cellLabels = getCellsTableDataCellLabels(translate);
 
   const table = useReactTable({
     data: nodes,
     columns: getCellsTableColumns({
       cellsRepository,
+      fireAndForgetInvoker,
       getDirectionFor,
       isSortingEnabled,
       onToggleSort,

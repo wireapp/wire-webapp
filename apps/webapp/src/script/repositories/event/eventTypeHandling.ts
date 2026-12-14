@@ -20,7 +20,7 @@
 import {ClientEvent} from './client';
 
 import {CONVERSATION_EVENT, ConversationEvent} from '../../apiClient/event/conversationEvent';
-import {ClientConversationEvent} from '../conversation/eventBuilder';
+import type {ClientConversationEvent} from '../conversation/eventBuilder/eventBuilder';
 
 export function eventShouldBeStored(event: {type: any}): event is ClientConversationEvent | ConversationEvent {
   return EventTypeHandling.STORE.includes(event.type);
@@ -41,7 +41,6 @@ export const EventTypeHandling = {
     CONVERSATION_EVENT.MESSAGE_TIMER_UPDATE,
     CONVERSATION_EVENT.RECEIPT_MODE_UPDATE,
     CONVERSATION_EVENT.RENAME,
-    CONVERSATION_EVENT.PROTOCOL_UPDATE,
     ClientEvent.CONVERSATION.SESSION_RESET,
     ClientEvent.CONVERSATION.FEDERATION_STOP,
     ClientEvent.CONVERSATION.ASSET_ADD,
@@ -62,7 +61,6 @@ export const EventTypeHandling = {
     ClientEvent.CONVERSATION.JOINED_AFTER_MLS_MIGRATION,
     ClientEvent.CONVERSATION.MLS_MIGRATION_ONGOING_CALL,
     ClientEvent.CONVERSATION.MLS_CONVERSATION_RECOVERED,
-    ClientEvent.CONVERSATION.ONE2ONE_MIGRATED_TO_MLS,
     ClientEvent.CONVERSATION.ONE2ONE_CREATION,
     ClientEvent.CONVERSATION.TEAM_MEMBER_LEAVE,
     ClientEvent.CONVERSATION.UNABLE_TO_DECRYPT,

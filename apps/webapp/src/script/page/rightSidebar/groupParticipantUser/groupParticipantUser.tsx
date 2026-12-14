@@ -23,16 +23,19 @@ import {isNonEmptyString} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 
 import {DefaultConversationRoleName as DefaultRole} from '../../../apiClient/conversation/conversationRole';
-import {FadingScrollbar} from '../../../components/fadingScrollbar';
+import {FadingScrollbar} from '../../../components/fadingScrollbar/fadingScrollbar';
 import * as Icon from '../../../components/icon';
 import {EnrichedFields} from '../../../components/panel/enrichedFields';
 import {UserActions, Actions} from '../../../components/panel/userActions';
 import {UserDetails} from '../../../components/panel/userDetails';
 import {BaseToggle} from '../../../components/toggle/baseToggle';
 import {ConversationRoleRepository} from '../../../repositories/conversation/conversationRoleRepository';
-import {MemberLeaveEvent, TeamMemberLeaveEvent} from '../../../repositories/conversation/eventBuilder';
+import type {
+  MemberLeaveEvent,
+  TeamMemberLeaveEvent,
+} from '../../../repositories/conversation/eventBuilder/eventBuilder';
 import {Conversation} from '../../../repositories/entity/conversation';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {ClientEvent} from '../../../repositories/event/client';
 import {TeamRepository} from '../../../repositories/team/teamRepository';
 import {TeamState} from '../../../repositories/team/teamState';
@@ -42,7 +45,7 @@ import {handleKeyDown, KEY} from '../../../util/keyboardUtil';
 import {ActionsViewModel} from '../../../viewModel/actionsViewModel';
 import {WebAppEvents} from '../../../webAppEvents';
 import {useApplicationContext} from '../../rootProvider';
-import {PanelHeader} from '../panelHeader';
+import {PanelHeader} from '../panelHeader/panelHeader';
 import {PanelEntity} from '../rightSidebar';
 
 interface GroupParticipantUserProps {
@@ -74,7 +77,7 @@ const GroupParticipantUser: FC<GroupParticipantUserProps> = ({
   selfUser,
   isFederated = false,
 }) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {isGroupOrChannel, roles} = useKoSubscribableChildren(activeConversation, ['isGroupOrChannel', 'roles']);
   const {isTemporaryGuest, isAvailable} = useKoSubscribableChildren(currentUser, ['isTemporaryGuest', 'isAvailable']);
   const {classifiedDomains, team, isTeam} = useKoSubscribableChildren(teamState, [
@@ -127,10 +130,13 @@ const GroupParticipantUser: FC<GroupParticipantUserProps> = ({
   }, [currentUser, goToRoot]);
 
   useEffect(() => {
-    if (isNonEmptyString(team.id)) {
-      void teamRepository.updateTeamMembersByIds(team.id, [currentUser.id], true);
+    const teamId = team.id;
+    if (isNonEmptyString(teamId)) {
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await teamRepository.updateTeamMembersByIds(teamId, [currentUser.id], true);
+      });
     }
-  }, [currentUser, teamRepository, team]);
+  }, [currentUser, teamRepository, team, fireAndForgetInvoker]);
 
   useEffect(() => {
     if (isTemporaryGuest) {

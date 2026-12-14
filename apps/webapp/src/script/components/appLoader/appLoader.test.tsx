@@ -17,51 +17,57 @@
  *
  */
 
-import {act, render, waitFor} from '@testing-library/react';
+import {act, render} from '@testing-library/react';
 import {noop} from 'noop-esm';
+import {describe, expect, it, vi} from 'vitest';
 
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 
-import {AppLoader} from '.';
+import {AppLoader} from './appLoader';
 import {translateForTest} from '../../util/test/translateForTest';
 
 describe('AppLoader', () => {
   it('triggers loading of the app once mounted', async () => {
-    jest.useFakeTimers();
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+    const initialization = Promise.withResolvers<User>();
     let nextStep: (message: string) => void = noop;
-    let done: () => void = noop;
-    const init = jest.fn(async (onProgress: (m: string) => void) => {
+    const init = vi.fn(async (onProgress: (message: string) => void) => {
       nextStep = (message: string) => {
         return onProgress(message);
       };
-      return new Promise<User>(resolve => {
-        return (done = () => {
-          return resolve(new User('', '', translateForTest));
-        });
-      });
+
+      return initialization.promise;
     });
 
     const {queryByText, getByText} = render(
-      <AppLoader init={init}>
+      <AppLoader fireAndForgetInvoker={fireAndForgetInvoker} init={init}>
         {() => {
           return <div>LoadedApp</div>;
         }}
       </AppLoader>,
     );
 
-    act(() => {
-      return nextStep('first');
-    });
-    expect(getByText('first')).not.toBe(null);
-    expect(queryByText('LoadedApp')).toBe(null);
-    act(() => {
-      return nextStep('second');
-    });
-    expect(getByText('second')).not.toBe(null);
-    expect(queryByText('LoadedApp')).toBe(null);
-    done();
-    await waitFor(() => {
-      return expect(getByText('LoadedApp')).not.toBe(null);
-    });
+    try {
+      act(() => {
+        return nextStep('first');
+      });
+      expect(getByText('first')).not.toBe(null);
+      expect(queryByText('LoadedApp')).toBe(null);
+      act(() => {
+        return nextStep('second');
+      });
+      expect(getByText('second')).not.toBe(null);
+      expect(queryByText('LoadedApp')).toBe(null);
+    } finally {
+      await act(async () => {
+        initialization.resolve(new User('', '', translateForTest));
+        await fireAndForgetInvoker.waitUntilAllSettled();
+      });
+    }
+
+    expect(getByText('LoadedApp')).not.toBe(null);
+    expect(queryByText('first')).toBe(null);
+    expect(queryByText('second')).toBe(null);
   });
 });

@@ -69,17 +69,21 @@ export async function createPdfPreview(
   let renderTask: RenderTask | undefined;
   let canvas: HTMLCanvasElement | undefined;
   let canceled = false;
+  let settleCancellation: () => void = noop;
   let rejectCanceled: () => void = noop;
+  const cancellation = new Promise<undefined>((resolve, reject) => {
+    settleCancellation = () => {
+      resolve(undefined);
+    };
+    rejectCanceled = () => {
+      reject(new Error('PDF preview canceled'));
+    };
+  });
   const cancel = (): void => {
     canceled = true;
     renderTask?.cancel();
     rejectCanceled();
   };
-  const cancellation = new Promise<never>((_resolve, reject) => {
-    rejectCanceled = () => {
-      reject(new Error('PDF preview canceled'));
-    };
-  });
   const timeout = window.setTimeout(cancel, previewTimeout);
   signal.addEventListener('abort', cancel, {once: true});
 
@@ -141,6 +145,7 @@ export async function createPdfPreview(
     canceled = true;
     window.clearTimeout(timeout);
     signal.removeEventListener('abort', cancel);
+    settleCancellation();
     await loadingTask?.destroy();
     if (canvas !== undefined) {
       canvas.width = 0;

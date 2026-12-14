@@ -26,13 +26,13 @@ import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import {useLegalHoldModalState} from './legalHoldModal.state';
 
 import {LegalHoldMemberStatus} from '../../../apiClient/team/legalhold/legalHoldMemberStatus';
-import {useUserDevicesHistory} from '../../../hooks/useUserDevicesHistory';
+import {useUserDevicesHistory} from '../../../hooks/useUserDevicesHistory/useUserDevicesHistory';
 import {useApplicationContext} from '../../../page/rootProvider';
-import {ClientRepository} from '../../../repositories/client';
+import {ClientRepository} from '../../../repositories/client/clientRepository';
 import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
 import {MessageRepository} from '../../../repositories/conversation/messageRepository';
 import {CryptographyRepository} from '../../../repositories/cryptography/cryptographyRepository';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {SearchRepository} from '../../../repositories/search/searchRepository';
 import {TeamRepository} from '../../../repositories/team/teamRepository';
 import {handleEnterDown} from '../../../util/keyboardUtil';
@@ -46,10 +46,11 @@ import {splitFingerprint} from '../../../util/stringUtil';
 import {toError} from '../../../util/toError';
 import {isErrorWithCode} from '../../../util/typePredicateUtil';
 import * as Icon from '../../icon';
-import {LegalHoldDot} from '../../legalHoldDot';
-import {UserDevicesState, UserDevices} from '../../userDevices';
-import {UserSearchableList} from '../../userSearchableList';
-import {ModalComponent} from '../modalComponent';
+import {LegalHoldDot} from '../../legalHoldDot/legalHoldDot';
+import {UserDevices} from '../../userDevices/userDevices';
+import {UserDevicesState} from '../../userDevices/userDevices.types';
+import {UserSearchableList} from '../../userSearchableList/userSearchableList';
+import {ModalComponent} from '../modalComponent/modalComponent';
 
 const DISABLE_SUBMIT_TEXT_LENGTH = 1;
 const legalHoldModalLineBreakMarker = createReactTranslationMarker('legal-hold-modal-line-break');
@@ -139,7 +140,7 @@ const LegalHoldModal: FC<LegalHoldModalProps> = ({
   cryptographyRepository,
   messageRepository,
 }) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const skipShowUsersRef = useRef(false);
 
   const {
@@ -318,15 +319,19 @@ const LegalHoldModal: FC<LegalHoldModalProps> = ({
 
   useEffect(() => {
     if (type !== null) {
-      void checkLegalHoldState();
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await checkLegalHoldState();
+      });
     }
-  }, [type, checkLegalHoldState]);
+  }, [type, checkLegalHoldState, fireAndForgetInvoker]);
 
   useEffect(() => {
     if (isPending && isOpen && isRequest) {
-      void showRequestModal();
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await showRequestModal();
+      });
     }
-  }, [isPending, showRequestModal, isOpen, isRequest]);
+  }, [isPending, showRequestModal, isOpen, isRequest, fireAndForgetInvoker]);
 
   // Show users
   const getLegalHoldUsers = useCallback(async () => {
@@ -371,9 +376,11 @@ const LegalHoldModal: FC<LegalHoldModalProps> = ({
 
   useEffect(() => {
     if (isOpen && isUsers) {
-      void getLegalHoldUsers();
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await getLegalHoldUsers();
+      });
     }
-  }, [getLegalHoldUsers, isOpen, isUsers]);
+  }, [getLegalHoldUsers, isOpen, isUsers, fireAndForgetInvoker]);
 
   return (
     <ModalComponent

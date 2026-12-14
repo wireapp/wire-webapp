@@ -18,6 +18,7 @@
  */
 
 import {numberToHex} from './numberToHex';
+import {describe, expect, it} from 'vitest';
 
 describe('numberToHex', () => {
   it('should convert a number to a hex string', () => {

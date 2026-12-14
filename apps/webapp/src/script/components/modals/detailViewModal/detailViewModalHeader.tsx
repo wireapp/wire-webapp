@@ -21,7 +21,7 @@ import {FC} from 'react';
 
 import {ContentMessage} from '../../../repositories/entity/message/contentMessage';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {formatLocale} from '../../../util/timeUtil';
 import * as Icon from '../../icon';
 

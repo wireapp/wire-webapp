@@ -53,4 +53,4 @@ async function runCopyConfigCommand(): Promise<void> {
   }
 }
 
-void runCopyConfigCommand();
+await runCopyConfigCommand();

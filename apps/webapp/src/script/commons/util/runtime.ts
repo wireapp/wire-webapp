@@ -44,13 +44,15 @@ export interface BrowserVersion {
   minor: number;
 }
 
+type BrowserDetails = Readonly<Pick<typeof platform, 'name'>>;
+
 export class Runtime {
   public static getPlatform(): typeof platform {
     return platform;
   }
 
-  public static getOSFamily(): OperatingSystem {
-    const family = Boolean(Runtime.getOS().family?.toLowerCase()) ? Runtime.getOS().family?.toLowerCase() : '';
+  public static getOSFamily(operatingSystemFamily: string | undefined = Runtime.getOS().family): OperatingSystem {
+    const family = isNonEmptyString(operatingSystemFamily) ? operatingSystemFamily.toLowerCase() : '';
     if (family.includes('windows')) {
       return OperatingSystem.WINDOWS;
     }
@@ -69,8 +71,8 @@ export class Runtime {
   /**
    * NOTE: This converts the browser name to lowercase.
    */
-  public static getBrowserName(): string {
-    const name = Runtime.getPlatform().name;
+  public static getBrowserName(browserDetails: BrowserDetails = Runtime.getPlatform()): string {
+    const name = browserDetails.name;
     return isNonEmptyString(name) ? name.toLowerCase() : UNKNOWN_PROPERTY;
   }
 
@@ -205,36 +207,36 @@ export class Runtime {
     return requestPermissionNotSupported ? false : document.visibilityState !== undefined;
   };
 
-  public static isChrome(): boolean {
-    return Runtime.getBrowserName() === BROWSER.CHROME;
+  public static isChrome(browserDetails?: BrowserDetails): boolean {
+    return Runtime.getBrowserName(browserDetails) === BROWSER.CHROME;
   }
 
-  public static isEdge(): boolean {
-    return Runtime.getBrowserName() === BROWSER.MS_EDGE;
+  public static isEdge(browserDetails?: BrowserDetails): boolean {
+    return Runtime.getBrowserName(browserDetails) === BROWSER.MS_EDGE;
   }
 
-  public static isFirefox(): boolean {
-    return Runtime.getBrowserName() === BROWSER.FIREFOX;
+  public static isFirefox(browserDetails?: BrowserDetails): boolean {
+    return Runtime.getBrowserName(browserDetails) === BROWSER.FIREFOX;
   }
 
-  public static isInternetExplorer(): boolean {
-    return Runtime.getBrowserName() === BROWSER.IE;
+  public static isInternetExplorer(browserDetails?: BrowserDetails): boolean {
+    return Runtime.getBrowserName(browserDetails) === BROWSER.IE;
   }
 
-  public static isOpera(): boolean {
-    return Runtime.getBrowserName() === BROWSER.OPERA;
+  public static isOpera(browserDetails?: BrowserDetails): boolean {
+    return Runtime.getBrowserName(browserDetails) === BROWSER.OPERA;
   }
 
-  public static isSafari(): boolean {
-    return Runtime.getBrowserName() === BROWSER.SAFARI;
+  public static isSafari(browserDetails?: BrowserDetails): boolean {
+    return Runtime.getBrowserName(browserDetails) === BROWSER.SAFARI;
   }
 
   public static isDesktopOS(): boolean {
     return Runtime.isMacOS() || Runtime.isWindows() || Runtime.isLinux();
   }
 
-  public static isElectron(): boolean {
-    return Runtime.getBrowserName() === BROWSER.ELECTRON;
+  public static isElectron(browserDetails?: BrowserDetails): boolean {
+    return Runtime.getBrowserName(browserDetails) === BROWSER.ELECTRON;
   }
 
   public static isNode(): boolean {
@@ -249,27 +251,27 @@ export class Runtime {
     return Runtime.isElectron() && Runtime.getUserAgent().includes('franz');
   }
 
-  public static isMacOS(): boolean {
-    return Runtime.getOSFamily() === OperatingSystem.MAC;
+  public static isMacOS(operatingSystemFamily?: string): boolean {
+    return Runtime.getOSFamily(operatingSystemFamily) === OperatingSystem.MAC;
   }
 
-  public static isWindows(): boolean {
-    return Runtime.getOSFamily() === OperatingSystem.WINDOWS;
+  public static isWindows(operatingSystemFamily?: string): boolean {
+    return Runtime.getOSFamily(operatingSystemFamily) === OperatingSystem.WINDOWS;
   }
 
-  public static isLinux(): boolean {
-    return Runtime.getOSFamily() === OperatingSystem.LINUX;
+  public static isLinux(operatingSystemFamily?: string): boolean {
+    return Runtime.getOSFamily(operatingSystemFamily) === OperatingSystem.LINUX;
   }
 
-  public static isMobileOS(): boolean {
-    return Runtime.isAndroid() || Runtime.isIOS();
+  public static isMobileOS(operatingSystemFamily?: string): boolean {
+    return Runtime.isAndroid(operatingSystemFamily) || Runtime.isIOS(operatingSystemFamily);
   }
 
-  public static isAndroid(): boolean {
-    return Runtime.getOSFamily() === OperatingSystem.ANDROID;
+  public static isAndroid(operatingSystemFamily?: string): boolean {
+    return Runtime.getOSFamily(operatingSystemFamily) === OperatingSystem.ANDROID;
   }
 
-  public static isIOS(): boolean {
-    return Runtime.getOSFamily() === OperatingSystem.IOS;
+  public static isIOS(operatingSystemFamily?: string): boolean {
+    return Runtime.getOSFamily(operatingSystemFamily) === OperatingSystem.IOS;
   }
 }

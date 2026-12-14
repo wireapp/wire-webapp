@@ -29,7 +29,7 @@ import {matchQualifiedIds} from '../../util/qualifiedId';
 import {loadValue, resetStoreValue, storeValue} from '../../util/storageUtil';
 import {WebAppEvents} from '../../webAppEvents';
 import type {ClientEntity} from '../client/clientEntity';
-import type {User} from '../entity/user';
+import type {User} from '../entity/user/user';
 import {PropertiesRepository} from '../properties/propertiesRepository';
 
 export type ClientNotificationData = {

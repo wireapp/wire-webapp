@@ -17,6 +17,10 @@
  *
  */
 
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+
+import '../../../../../../../../test/runnerFixtures/teamCreationModal.mocks';
+
 import {act} from 'react';
 
 import {fireEvent, render, waitFor, type RenderResult} from '@testing-library/react';
@@ -31,8 +35,6 @@ import {TeamCreationModal} from './teamCreationModal';
 import {useTeamCreationModal} from './useTeamCreationModal';
 import {translateForTest} from '../../../../../../util/test/translateForTest';
 
-jest.mock('../../../../../../repositories/team/teamService');
-
 const testIdentifiers = {
   doContinue: 'do-continue',
   doGoBack: 'do-go-back',
@@ -45,8 +47,8 @@ const testIdentifiers = {
 };
 
 describe('TeamCreationModal', () => {
-  const onCloseMock = jest.fn();
-  const onSuccessMock = jest.fn();
+  const onCloseMock = vi.fn();
+  const onSuccessMock = vi.fn();
   const userName = 'testUser';
   const rootContextValue = createRootContextValueForTest({translate: translateForTest});
   const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);

@@ -20,7 +20,11 @@
 import * as hash from 'hash.js';
 import Long from 'long';
 
-import {AssetContent, ContentType, ConversationContent, LocationContent, TextContent} from '../conversation/content';
+import type {AssetContent} from '../conversation/content/assetContent';
+import {isAssetContent, isLocationContent, isTextContent} from '../conversation/content/contentType.guards';
+import type {ConversationContent} from '../conversation/content/conversationContent';
+import type {LocationContent} from '../conversation/content/locationContent';
+import type {TextContent} from '../conversation/content/textContent';
 
 const millisecondsPerSecond = 1000;
 const bytesPerUtf16CodeUnit = 2;
@@ -98,11 +102,11 @@ export class MessageHashService {
   private getBytes(content: ConversationContent): Buffer {
     let bytes: Buffer;
 
-    if (ContentType.isLocationContent(content)) {
+    if (isLocationContent(content)) {
       bytes = this.getLocationBytes(content);
-    } else if (ContentType.isTextContent(content)) {
+    } else if (isTextContent(content)) {
       bytes = this.getTextBytes(content);
-    } else if (ContentType.isAssetContent(content)) {
+    } else if (isAssetContent(content)) {
       bytes = this.getAssetBytes(content);
     } else {
       throw new Error(`Unknown message type. ${content}`);

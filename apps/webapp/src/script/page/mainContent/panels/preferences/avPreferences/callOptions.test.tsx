@@ -17,13 +17,13 @@
  *
  */
 
-import {fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {act, fireEvent, render, screen} from '@testing-library/react';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 
-import {withThemeAndRootContext} from '../../../../../auth/util/test/testUtil';
-import {
-  createRootContextValueForTest,
-  createRootProviderWrapperForTest,
-} from '../../../../testSupport/rootContextTestSupport';
+import {RootProvider} from '../../../../rootProvider';
+import {createRootContextValueForTest} from '../../../../testSupport/rootContextTestSupport';
+import {THEME_ID} from '../../../../../uiKit/identity/theme/theme';
+import {StyledApp} from '../../../../../uiKit/layout/styledApp/styledApp';
 import {translateForTest} from '../../../../../util/test/translateForTest';
 
 import type {MediaConstraintsHandler} from '../../../../../repositories/media/mediaConstraintsHandler';
@@ -31,11 +31,11 @@ import type {PropertiesRepository} from '../../../../../repositories/properties/
 
 import {CallOptions} from './callOptions';
 
-interface RenderCallOptionsParameters {
-  hasActiveCall?: boolean;
-  agcPreference?: boolean;
-  refreshAudioInput?: jest.Mock<Promise<MediaStream>>;
-}
+type RenderCallOptions = {
+  readonly hasActiveCall?: boolean;
+  readonly agcPreference?: boolean;
+  readonly refreshAudioInput?: Mock<() => Promise<MediaStream>>;
+};
 
 function createPropertiesRepositoryForTest(): PropertiesRepository {
   return {
@@ -48,43 +48,41 @@ function createPropertiesRepositoryForTest(): PropertiesRepository {
         },
       },
     },
-    savePreference: jest.fn(),
+    savePreference: vi.fn(),
   } as unknown as PropertiesRepository;
 }
 
 type RenderCallOptionsResult = {
   constraintsHandler: MediaConstraintsHandler;
-  refreshAudioInput: jest.Mock<Promise<MediaStream>, any, any>;
+  refreshAudioInput: Mock<() => Promise<MediaStream>>;
 };
-function renderCallOptions(parameters: RenderCallOptionsParameters = {}): RenderCallOptionsResult {
-  const {hasActiveCall = false, agcPreference = false} = parameters;
+function renderCallOptions(options: RenderCallOptions = {}): RenderCallOptionsResult {
+  const {hasActiveCall = false, agcPreference = false} = options;
   const constraintsHandler = {
-    getAgcPreference: jest.fn(() => {
+    getAgcPreference: vi.fn(() => {
       return agcPreference;
     }),
-    setAgcPreference: jest.fn(),
+    setAgcPreference: vi.fn(),
   } as unknown as MediaConstraintsHandler;
   const propertiesRepository = createPropertiesRepositoryForTest();
   const refreshAudioInput =
-    parameters.refreshAudioInput ??
-    jest.fn(async (): Promise<MediaStream> => {
+    options.refreshAudioInput ??
+    vi.fn(async (): Promise<MediaStream> => {
       return {} as MediaStream;
     });
-  const rootContextValue = createRootContextValueForTest({translate: translateForTest});
-  const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
-
   render(
-    withThemeAndRootContext(
-      <CallOptions
-        constraintsHandler={constraintsHandler}
-        hasActiveCall={() => {
-          return hasActiveCall;
-        }}
-        propertiesRepository={propertiesRepository}
-        refreshAudioInput={refreshAudioInput}
-      />,
-      rootProviderWrapper,
-    ),
+    <StyledApp themeId={THEME_ID.DEFAULT}>
+      <RootProvider value={createRootContextValueForTest({translate: translateForTest})}>
+        <CallOptions
+          constraintsHandler={constraintsHandler}
+          hasActiveCall={() => {
+            return hasActiveCall;
+          }}
+          propertiesRepository={propertiesRepository}
+          refreshAudioInput={refreshAudioInput}
+        />
+      </RootProvider>
+    </StyledApp>,
   );
 
   return {constraintsHandler, refreshAudioInput};
@@ -116,11 +114,11 @@ describe('CallOptions', () => {
       hasActiveCall: true,
     });
 
-    fireEvent.click(getAgcCheckbox());
-
-    await waitFor(() => {
-      expect(refreshAudioInput).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      fireEvent.click(getAgcCheckbox());
     });
+
+    expect(refreshAudioInput).toHaveBeenCalledTimes(1);
   });
 
   it('does not refresh active audio input after AGC changes when there is no active call', () => {
@@ -134,7 +132,7 @@ describe('CallOptions', () => {
   });
 
   it('handles audio input refresh failures after AGC changes', async () => {
-    const refreshAudioInput = jest.fn(async (): Promise<MediaStream> => {
+    const refreshAudioInput = vi.fn(async (): Promise<MediaStream> => {
       throw new Error('refresh failed');
     });
 
@@ -143,10 +141,10 @@ describe('CallOptions', () => {
       refreshAudioInput,
     });
 
-    fireEvent.click(getAgcCheckbox());
-
-    await waitFor(() => {
-      expect(refreshAudioInput).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      fireEvent.click(getAgcCheckbox());
     });
+
+    expect(refreshAudioInput).toHaveBeenCalledTimes(1);
   });
 });

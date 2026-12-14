@@ -21,7 +21,7 @@ import {ReactNode, type FunctionComponent} from 'react';
 
 import {buttonStyles, itemStyles} from './combainedBreadcrumbs.styles';
 
-import {DropdownMenu} from '../../../surface/dropdownMenu';
+import {DropdownMenu} from '../../../surface/dropdownMenu/dropdownMenu';
 
 interface CombainedBreadcrumbsProps {
   items: {name: string; icon?: ReactNode}[];

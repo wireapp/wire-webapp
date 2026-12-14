@@ -17,8 +17,9 @@
  *
  */
 
-import {ClientPreKey} from '../auth/';
-import {QualifiedId} from '../user';
+import type {ClientPreKey} from './clientPreKey';
+
+import type {QualifiedId} from '../user/qualifiedId';
 
 export interface PreKeyBundleBase {
   /** PreKeys of all clients */

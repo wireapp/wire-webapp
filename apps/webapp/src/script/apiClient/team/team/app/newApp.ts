@@ -17,7 +17,7 @@
  *
  */
 
-import {UserAsset} from '../../../user';
+import type {UserAsset} from '../../../user/userAsset';
 
 export interface NewApp {
   accent_id?: number;

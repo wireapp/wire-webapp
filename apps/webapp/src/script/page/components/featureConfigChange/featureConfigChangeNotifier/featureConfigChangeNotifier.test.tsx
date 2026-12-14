@@ -18,6 +18,8 @@
  */
 
 import {act, render, waitFor} from '@testing-library/react';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {FEATURE_STATUS, FEATURE_KEY, FeatureList} from '../../../../apiClient/team/feature/featureList.types';
 import {Runtime} from '../../../../commons/util/runtime';
 
@@ -28,21 +30,21 @@ import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../testSupport/rootContextTestSupport';
-import {setStrings, translate} from '../../../../util/localizerUtil';
+import {setStrings, translate} from '../../../../util/localizerUtil/translate';
 
 import {FeatureConfigChangeNotifier} from './featureConfigChangeNotifier';
 
 setStrings({en});
 
 describe('FeatureConfigChangeNotifier', () => {
-  const showModalSpy = jest.spyOn(PrimaryModal, 'show');
+  const showModalSpy = vi.spyOn(PrimaryModal, 'show');
   const rootProviderWrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate: translate}));
 
   beforeEach(() => {
     showModalSpy.mockClear();
     localStorage.clear();
-    jest.spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
-    jest.spyOn(Runtime, 'isWindows').mockReturnValue(true);
+    vi.spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
+    vi.spyOn(Runtime, 'isWindows').mockReturnValue(true);
   });
 
   const baseConfig: FeatureList = {

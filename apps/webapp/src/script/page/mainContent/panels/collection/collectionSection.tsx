@@ -49,7 +49,7 @@ const CollectionSection: FunctionComponent<{
   uieName: string;
   onImageClick?: (message: ContentMessage) => void;
 }) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
 
   if (messages.length === 0) {
     return null;
@@ -71,7 +71,15 @@ const CollectionSection: FunctionComponent<{
       </header>
       <div className="collection-images">
         {topMessages.map(message => {
-          return <CollectionItem message={message} allMessages={[]} key={message.id} onImageClick={onImageClick} />;
+          return (
+            <CollectionItem
+              fireAndForgetInvoker={fireAndForgetInvoker}
+              message={message}
+              allMessages={[]}
+              key={message.id}
+              onImageClick={onImageClick}
+            />
+          );
         })}
       </div>
     </section>

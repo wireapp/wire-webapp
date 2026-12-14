@@ -21,19 +21,19 @@ import React, {ChangeEvent, useId, type FunctionComponent} from 'react';
 
 import {isEmptyString} from '@sindresorhus/is';
 
-import {UserlistMode} from '../..';
 import {pendingOnboardingStatusFeatureToggleName} from '../../../../featureToggles/startupFeatureToggleNames';
 import {useApplicationContext} from '../../../../page/rootProvider';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {Checkbox, CheckboxLabel} from '../../../../uiKit/inputs/checkbox/checkbox';
 import {TabIndex} from '../../../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../../../util/componentUtil';
 import {capitalizeFirstChar} from '../../../../util/stringUtil';
-import {Avatar, AVATAR_SIZE} from '../../../avatar';
-import {UserStatusBadges} from '../../../badge';
-import {ParticipantItemContent} from '../../../participantItemContent';
+import {Avatar, AVATAR_SIZE} from '../../../avatar/avatar';
+import {UserStatusBadges} from '../../../badge/components/userStatusBadges/userStatusBadges';
 import {listItem, listWrapper} from '../../../participantItemContent/participantItem.styles';
-import {useUserName} from '../../../userName';
+import {ParticipantItemContent} from '../../../participantItemContent/participantItemContent';
+import {useUserName} from '../../../userName/userName';
+import {UserlistMode} from '../../userList';
 
 export interface UserListItemProps {
   groupId?: string;
@@ -70,7 +70,7 @@ export const UserListItem: FunctionComponent<UserListItemProps> = ({
   onClick,
   onKeyDown,
 }: UserListItemProps) => {
-  const {translate, isFeatureToggleEnabled} = useApplicationContext();
+  const {fireAndForgetInvoker, translate, isFeatureToggleEnabled} = useApplicationContext();
   const checkboxId = useId();
 
   const {isDirectGuest, expirationText, isPendingOnboarding} = useKoSubscribableChildren(user, [
@@ -118,7 +118,13 @@ export const UserListItem: FunctionComponent<UserListItemProps> = ({
 
   const participantContent = (
     <div css={listItem(noInteraction)} data-uie-name="item-user" data-uie-value={userName}>
-      <Avatar avatarSize={AVATAR_SIZE.SMALL} participant={user} aria-hidden="true" css={{margin: '0 16px'}} />
+      <Avatar
+        avatarSize={AVATAR_SIZE.SMALL}
+        participant={user}
+        fireAndForgetInvoker={fireAndForgetInvoker}
+        aria-hidden="true"
+        css={{margin: '0 16px'}}
+      />
 
       <ParticipantItemContent
         groupId={groupId}

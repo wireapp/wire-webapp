@@ -19,12 +19,13 @@
 
 import {render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {describe, expect, it, vi} from 'vitest';
 import ko from 'knockout';
 import {container} from 'tsyringe';
 
 import {ConversationRepository} from '../../../../../repositories/conversation/conversationRepository';
 import {ConversationLabelRepository} from '../../../../../repositories/conversation/conversationLabelRepository';
-import {User} from '../../../../../repositories/entity/user';
+import {User} from '../../../../../repositories/entity/user/user';
 import {TeamState} from '../../../../../repositories/team/teamState';
 import {Config} from '../../../../../config';
 import {Core} from '../../../../../service/coreSingleton';
@@ -35,7 +36,7 @@ import {
 } from '../../../../testSupport/rootContextTestSupport';
 import * as DataDog from '../../../../../util/dataDog';
 import * as Environment from '../../../../../util/environment';
-import {setStrings, translate} from '../../../../../util/localizerUtil';
+import {setStrings, translate} from '../../../../../util/localizerUtil/translate';
 
 import en from '../../../../../../i18n/en-US.json';
 
@@ -45,7 +46,7 @@ import {SidebarTabs} from '../useSidebarStore';
 const internalEnvironmentUrl = 'https://app.wire.com';
 const conversationRepository = {
   conversationLabelRepository: {
-    getLabelConversations: jest.fn().mockReturnValue([]),
+    getLabelConversations: vi.fn().mockReturnValue([]),
     labels: ko.observableArray([]),
   } as unknown as ConversationLabelRepository,
 } as unknown as ConversationRepository;
@@ -71,7 +72,7 @@ function withTranslationStrings(
 
 function withInternalEnvironment(testFunction: TranslationTestFunction): IsolatedTranslationTestFunction {
   return async function runInternalEnvironmentTest(): Promise<void> {
-    const environmentSpy = jest.spyOn(Environment, 'getWebEnvironment').mockReturnValue({
+    const environmentSpy = vi.spyOn(Environment, 'getWebEnvironment').mockReturnValue({
       isDev: false,
       isEdge: false,
       isInternal: true,
@@ -81,7 +82,7 @@ function withInternalEnvironment(testFunction: TranslationTestFunction): Isolate
       isStaging: false,
       name: 'Internal Environment',
     });
-    const dataDogSpy = jest.spyOn(DataDog, 'isDataDogEnabled').mockReturnValue(true);
+    const dataDogSpy = vi.spyOn(DataDog, 'isDataDogEnabled').mockReturnValue(true);
 
     try {
       await testFunction();
@@ -98,9 +99,9 @@ function withTeamCreationEnabled(testFunction: TranslationTestFunction): Isolate
     const teamState = container.resolve(TeamState);
     const originalVersion = core.backendFeatures.version;
     core.backendFeatures.version = 7;
-    const isInTeamSpy = jest.spyOn(teamState, 'isInTeam').mockReturnValue(false);
+    const isInTeamSpy = vi.spyOn(teamState, 'isInTeam').mockReturnValue(false);
     const realConfig = Config.getConfig();
-    const configSpy = jest.spyOn(Config, 'getConfig').mockReturnValue({
+    const configSpy = vi.spyOn(Config, 'getConfig').mockReturnValue({
       ...realConfig,
       FEATURE: {...realConfig.FEATURE, ENABLE_TEAM_CREATION: true},
       MIN_TEAM_CREATION_SUPPORTED_API_VERSION: 7,
@@ -132,9 +133,9 @@ function renderConversationTabs(
           channelConversations={[]}
           draftConversations={[]}
           conversationRepository={conversationRepository}
-          onChangeTab={jest.fn()}
+          onChangeTab={vi.fn()}
           currentTab={SidebarTabs.RECENT}
-          onClickPreferences={jest.fn()}
+          onClickPreferences={vi.fn()}
           showNotificationsBadge={false}
           selfUser={selfUser}
         />,

@@ -19,6 +19,8 @@
 
 import {fireEvent, render, screen} from '@testing-library/react';
 
+import {describe, expect, it, vi} from 'vitest';
+
 import {withTheme} from '../../../../../auth/util/test/testUtil';
 import {translateForTest} from '../../../../../util/test/translateForTest';
 import {
@@ -36,7 +38,7 @@ const rootProviderWrapper = createRootProviderWrapperForTest(
 
 describe('AccountLink', () => {
   it('copies correct text', async () => {
-    const mockCopy: any = jest.spyOn(utils, 'copyText');
+    const mockCopy: any = vi.spyOn(utils, 'copyText');
     mockCopy.mockImplementation((text: string) => {
       return text;
     });

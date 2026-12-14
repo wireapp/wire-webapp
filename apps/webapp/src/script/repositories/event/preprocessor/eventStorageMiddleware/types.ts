@@ -18,8 +18,8 @@
  */
 
 import {ConversationEvent} from '../../../../apiClient/event/conversationEvent';
-import {ClientConversationEvent} from '../../../conversation/eventBuilder';
-import {EventRecord} from '../../../storage';
+import type {ClientConversationEvent} from '../../../conversation/eventBuilder/eventBuilder';
+import type {EventRecord} from '../../../storage/record/eventRecord';
 import {IdentifiedUpdatePayload} from '../../eventService';
 
 export type HandledEvents = ClientConversationEvent | ConversationEvent;

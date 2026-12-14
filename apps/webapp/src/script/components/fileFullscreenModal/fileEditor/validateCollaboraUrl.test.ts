@@ -21,6 +21,7 @@ import {Maybe} from 'true-myth';
 import {unwrap, unwrapErr} from '../../../util/test/resultTestSupport';
 
 import {validateCollaboraUrl} from './validateCollaboraUrl';
+import {describe, expect, it} from 'vitest';
 
 const TRUSTED_ORIGIN = 'https://cells.example.com';
 

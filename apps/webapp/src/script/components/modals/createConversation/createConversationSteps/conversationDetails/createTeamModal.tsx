@@ -33,7 +33,7 @@ import {useApplicationContext} from '../../../../../page/rootProvider';
 import {Button} from '../../../../../uiKit/inputs/button/button';
 import {Text} from '../../../../../uiKit/typography/text/text';
 import {handleEscDown, handleKeyDown, KEY} from '../../../../../util/keyboardUtil';
-import {ModalComponent} from '../../../modalComponent';
+import {ModalComponent} from '../../../modalComponent/modalComponent';
 import {useCreateConversationModal} from '../../hooks/useCreateConversationModal';
 
 export const CreateTeamModal: FunctionComponent = () => {

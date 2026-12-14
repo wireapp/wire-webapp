@@ -18,6 +18,7 @@
  */
 
 import {bulkMoveReducer, type BulkMoveReviewReason, type BulkMoveState} from './bulkMoveState';
+import {describe, expect, it} from 'vitest';
 
 describe('bulkMoveReducer', () => {
   const reasons: BulkMoveReviewReason[] = ['request-failed', 'partial', 'finished-unknown', 'failed', 'status-unknown'];

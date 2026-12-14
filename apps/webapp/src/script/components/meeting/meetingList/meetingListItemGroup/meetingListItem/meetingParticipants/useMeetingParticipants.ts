@@ -25,7 +25,7 @@ import {getMeetingParticipantsForDisplay} from './getMeetingParticipantsForDispl
 
 import type {QualifiedId} from '../../../../../../apiClient/user/qualifiedId';
 import type {Conversation} from '../../../../../../repositories/entity/conversation';
-import type {User} from '../../../../../../repositories/entity/user';
+import type {User} from '../../../../../../repositories/entity/user/user';
 import {UserState} from '../../../../../../repositories/user/userState';
 import {useKoSubscribableChildren} from '../../../../../../util/componentUtil';
 import {matchQualifiedIds} from '../../../../../../util/qualifiedId';

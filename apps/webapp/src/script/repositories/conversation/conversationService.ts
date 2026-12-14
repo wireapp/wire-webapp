@@ -52,8 +52,8 @@ import {
 } from '../../apiClient/event/conversationEvent';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
-import type {ConversationService as CoreConversationService} from '../../core/conversation';
-import {MLSServiceEvents} from '../../core/messagingProtocols/mls';
+import type {ConversationService as CoreConversationService} from '../../core/conversation/conversationService/conversationService';
+import {MLSServiceEvents} from '../../core/messagingProtocols/mls/mlsService/mlsService';
 import {MessageCategory} from '../../message/messageCategory';
 import {APIClient} from '../../service/apiClientSingleton';
 import {Core} from '../../service/coreSingleton';
@@ -62,10 +62,10 @@ import type {Conversation as ConversationEntity} from '../entity/conversation';
 import {ClientEvent} from '../event/client';
 import type {EventService} from '../event/eventService';
 import {getSearchRegex} from '../search/fullTextSearch';
-import type {EventRecord} from '../storage';
-import {StorageService} from '../storage';
 import {ConversationRecord} from '../storage/record/conversationRecord';
+import type {EventRecord} from '../storage/record/eventRecord';
 import {StorageSchemata} from '../storage/storageSchemata';
+import {StorageService} from '../storage/storageService';
 
 const minimumLegacyAccessRoleBackendVersion = 3;
 const remoteConversationLookbackInDays = 30;

@@ -17,66 +17,93 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, type Mock, type MockInstance, vi} from 'vitest';
+
+import '../../../../test/runnerFixtures/backgroundEffectsHandler.mocks';
+
 import {BackgroundEffectsHandler, ReleasableMediaStream} from './backgroundEffectsHandler';
 import {backgroundEffectsStore} from './useBackgroundEffectsStore';
-import {DEFAULT_BUILTIN_BACKGROUND_ID} from './videoBackgroundEffects';
+import {loadBackgroundSource} from './videoBackgroundEffects';
 import {SELFIE_MULTICLASS_MODEL_PATH, SELFIE_SEGMENTER_MODEL_PATH} from './backgroundEffects/pipe/options';
-import {detectCapabilities} from './backgroundEffects';
+import {detectCapabilities} from './backgroundEffects/helper/capability';
+import {createFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
+import {getStorage} from '../../util/localStorage';
 
-// Mocks
-jest.mock('../../util/localStorage', () => {
-  return {
-    getStorage: jest.fn(),
-  };
-});
-
-jest.mock('./videoBackgroundEffects', () => {
-  return {
-    BLUR_STRENGTHS: {high: 10},
-    DEFAULT_BACKGROUND_EFFECT: {type: 'none'},
-    DEFAULT_BUILTIN_BACKGROUND_ID: 'default-id',
-    loadBackgroundSource: jest.fn(),
-  };
-});
-
-jest.mock('./backgroundEffects', () => {
-  return {
-    detectCapabilities: jest.fn(),
-  };
-});
+function createBackgroundEffectsHandlerForTest(
+  controller: ConstructorParameters<typeof BackgroundEffectsHandler>[0],
+): BackgroundEffectsHandler {
+  return new BackgroundEffectsHandler(controller, createFireAndForgetInvokerForTest());
+}
 
 describe('BackgroundEffectsHandler', () => {
   let mockController: any;
   let mockStorage: any;
+  const unsubscribeFromBackgroundEffects = new Set<() => void>();
+  const originalSubscribe = backgroundEffectsStore.subscribe;
+  let subscribeForTest: MockInstance<typeof originalSubscribe>;
+  let originalMediaStream: PropertyDescriptor | undefined;
 
   afterEach(() => {
-    backgroundEffectsStore.getState().setIsPerformancePanelEnabled(false);
-    backgroundEffectsStore.getState().setPreferredEffect({type: 'none'});
-    backgroundEffectsStore.getState().setMetrics(undefined);
-    backgroundEffectsStore.getState().setLastVirtualBackgroundId(DEFAULT_BUILTIN_BACKGROUND_ID);
-    backgroundEffectsStore.getState().setQualityTier('privacy');
+    try {
+      vi.runOnlyPendingTimers();
+    } finally {
+      for (const unsubscribe of unsubscribeFromBackgroundEffects) {
+        unsubscribe();
+      }
+      unsubscribeFromBackgroundEffects.clear();
+      subscribeForTest.mockRestore();
+      vi.useRealTimers();
+      if (originalMediaStream === undefined) {
+        Reflect.deleteProperty(globalThis, 'MediaStream');
+      } else {
+        Object.defineProperty(globalThis, 'MediaStream', originalMediaStream);
+      }
+      backgroundEffectsStore.setState(backgroundEffectsStore.getInitialState());
+    }
   });
 
   beforeEach(() => {
+    vi.useFakeTimers();
+    vi.clearAllMocks();
+    (loadBackgroundSource as Mock).mockReset();
+    subscribeForTest = vi.spyOn(backgroundEffectsStore, 'subscribe').mockImplementation(listener => {
+      const unsubscribe = originalSubscribe(listener);
+      unsubscribeFromBackgroundEffects.add(unsubscribe);
+
+      return unsubscribe;
+    });
+    originalMediaStream = Object.getOwnPropertyDescriptor(globalThis, 'MediaStream');
+    Object.defineProperty(globalThis, 'MediaStream', {
+      configurable: originalMediaStream?.configurable ?? true,
+      writable: originalMediaStream?.writable ?? true,
+      value: function createMediaStreamForTest(
+        tracks: readonly MediaStreamTrack[],
+      ): Pick<MediaStream, 'getVideoTracks'> {
+        return {
+          getVideoTracks() {
+            return [...tracks];
+          },
+        };
+      },
+    });
     mockController = {
-      isProcessing: jest.fn().mockReturnValue(false),
-      start: jest.fn(),
-      stop: jest.fn(),
-      setMode: jest.fn(),
-      setBlurStrength: jest.fn(),
-      setBackgroundSource: jest.fn(),
-      setModelPath: jest.fn(),
-      setEnhancePerformance: jest.fn(),
+      isProcessing: vi.fn().mockReturnValue(false),
+      start: vi.fn(),
+      stop: vi.fn(),
+      setMode: vi.fn(),
+      setBlurStrength: vi.fn(),
+      setBackgroundSource: vi.fn(),
+      setModelPath: vi.fn(),
+      setEnhancePerformance: vi.fn(),
     };
 
     mockStorage = {
-      getItem: jest.fn(),
-      setItem: jest.fn(),
+      getItem: vi.fn(),
+      setItem: vi.fn(),
     };
 
-    const {getStorage} = require('../../util/localStorage');
-    getStorage.mockReturnValue(mockStorage);
-    (detectCapabilities as jest.Mock).mockReturnValue({webgl2: true});
+    (getStorage as Mock).mockReturnValue(mockStorage);
+    (detectCapabilities as Mock).mockReturnValue({webgl2: true});
   });
 
   function createMockStream(withTrack = true): MediaStream {
@@ -85,7 +112,7 @@ describe('BackgroundEffectsHandler', () => {
         return withTrack
           ? [
               {
-                stop: jest.fn(),
+                stop: vi.fn(),
               },
             ]
           : [];
@@ -94,7 +121,7 @@ describe('BackgroundEffectsHandler', () => {
   }
 
   it('returns original stream if effect is none', async () => {
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
 
     const stream = createMockStream();
 
@@ -105,7 +132,7 @@ describe('BackgroundEffectsHandler', () => {
   });
 
   it('returns original stream if no video track exists', async () => {
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
 
     const stream = createMockStream(false);
 
@@ -115,15 +142,15 @@ describe('BackgroundEffectsHandler', () => {
   });
 
   it('applies blur effect successfully', async () => {
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
 
     handler.setPreferredBackgroundEffect({type: 'blur', level: 'high'});
 
-    const outputTrack = {stop: jest.fn()};
+    const outputTrack = {stop: vi.fn()};
 
     mockController.start.mockResolvedValue({
       outputTrack,
-      stop: jest.fn(),
+      stop: vi.fn(),
     });
 
     const stream = createMockStream();
@@ -142,22 +169,20 @@ describe('BackgroundEffectsHandler', () => {
   });
 
   it('applies virtual background successfully', async () => {
-    const {loadBackgroundSource} = require('./videoBackgroundEffects');
+    (loadBackgroundSource as Mock).mockResolvedValue('mock-bg');
 
-    loadBackgroundSource.mockResolvedValue('mock-bg');
-
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
 
     handler.setPreferredBackgroundEffect({
       type: 'virtual',
       backgroundId: 'bg1',
     });
 
-    const outputTrack = {stop: jest.fn()};
+    const outputTrack = {stop: vi.fn()};
 
     mockController.start.mockResolvedValue({
       outputTrack,
-      stop: jest.fn(),
+      stop: vi.fn(),
     });
 
     const stream = createMockStream();
@@ -177,7 +202,7 @@ describe('BackgroundEffectsHandler', () => {
   });
 
   it('handles controller error gracefully', async () => {
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
 
     handler.setPreferredBackgroundEffect({type: 'blur', level: 'high'});
 
@@ -191,7 +216,7 @@ describe('BackgroundEffectsHandler', () => {
   });
 
   it('falls back to default virtual when custom has no source', () => {
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
 
     handler.setPreferredBackgroundEffect({type: 'custom'});
 
@@ -199,7 +224,7 @@ describe('BackgroundEffectsHandler', () => {
   });
 
   it('saves the performance panel preference to the existing storage key', () => {
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
 
     handler.savePerformancePanelEnabledStateInStore(true);
 
@@ -210,7 +235,7 @@ describe('BackgroundEffectsHandler', () => {
   it('reads the performance panel preference from storage', () => {
     mockStorage.getItem.mockReturnValue('true');
 
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
     handler.setPreferredBackgroundEffect({type: 'blur', level: 'high'});
 
     expect(handler.isBackgroundEffectEnabled()).toBe(true);
@@ -218,11 +243,11 @@ describe('BackgroundEffectsHandler', () => {
   });
 
   it('releases processed stream correctly', async () => {
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
     handler.setPreferredBackgroundEffect({type: 'blur', level: 'high'});
 
-    const outputTrack = {stop: jest.fn()};
-    const stop = jest.fn();
+    const outputTrack = {stop: vi.fn()};
+    const stop = vi.fn();
 
     mockController.start.mockResolvedValue({outputTrack, stop});
 
@@ -235,7 +260,7 @@ describe('BackgroundEffectsHandler', () => {
   });
 
   it('applies the requested quality tier when processing is restarted', async () => {
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
     handler.setPreferredBackgroundEffect({type: 'blur', level: 'high'});
     handler.setQualityTier('performance');
 
@@ -246,7 +271,7 @@ describe('BackgroundEffectsHandler', () => {
     mockController.start.mockImplementation(async () => {
       isProcessing = true;
       return {
-        stop: jest.fn(() => {
+        stop: vi.fn(() => {
           return (isProcessing = false);
         }),
       };
@@ -269,11 +294,11 @@ describe('BackgroundEffectsHandler', () => {
   });
 
   it('restores requested privacy configuration when restarted during degradation', async () => {
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
     handler.setPreferredBackgroundEffect({type: 'blur', level: 'high'});
     handler.setQualityTier('privacy');
     backgroundEffectsStore.getState().setEffectiveQualityTier('balanced');
-    mockController.start.mockResolvedValue({stop: jest.fn()});
+    mockController.start.mockResolvedValue({stop: vi.fn()});
 
     const result = await handler.applyBackgroundEffect(createMockStream());
 
@@ -295,7 +320,7 @@ describe('BackgroundEffectsHandler', () => {
       return null;
     });
 
-    new BackgroundEffectsHandler(mockController);
+    createBackgroundEffectsHandlerForTest(mockController);
 
     expect(backgroundEffectsStore.getState().preferredEffect).toEqual({
       type: 'virtual',
@@ -311,7 +336,7 @@ describe('BackgroundEffectsHandler', () => {
       return null;
     });
 
-    new BackgroundEffectsHandler(mockController);
+    createBackgroundEffectsHandlerForTest(mockController);
 
     expect(backgroundEffectsStore.getState().preferredEffect).toEqual({type: 'none'});
   });
@@ -321,7 +346,7 @@ describe('BackgroundEffectsHandler', () => {
       throw new Error('storage failed');
     });
 
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
     const result = handler.savePerformancePanelEnabledStateInStore(true);
 
     expect(result).toBe(false);
@@ -335,13 +360,13 @@ describe('BackgroundEffectsHandler', () => {
       return null;
     });
 
-    new BackgroundEffectsHandler(mockController);
+    createBackgroundEffectsHandlerForTest(mockController);
 
     expect(backgroundEffectsStore.getState().lastVirtualBackgroundId).toBe('office-1');
   });
 
   it('saves last virtual background ID when a virtual effect is selected', () => {
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
 
     handler.setPreferredBackgroundEffect({type: 'virtual', backgroundId: 'office-2'});
 
@@ -350,7 +375,7 @@ describe('BackgroundEffectsHandler', () => {
   });
 
   it('does not overwrite last virtual background ID when a non-virtual effect is selected', () => {
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
 
     handler.setPreferredBackgroundEffect({type: 'virtual', backgroundId: 'office-2'});
     handler.setPreferredBackgroundEffect({type: 'blur', level: 'high'});
@@ -359,7 +384,7 @@ describe('BackgroundEffectsHandler', () => {
     expect(backgroundEffectsStore.getState().lastVirtualBackgroundId).toBe('office-2');
 
     // setItem for the virtual ID key should have been called exactly once — only for the virtual selection, not for blur
-    const virtualIdCalls = (mockStorage.setItem as jest.Mock).mock.calls.filter(([key]) => {
+    const virtualIdCalls = (mockStorage.setItem as Mock).mock.calls.filter(([key]) => {
       return key === 'video-background-effects-last-virtual-id';
     });
     expect(virtualIdCalls).toHaveLength(1);
@@ -367,7 +392,7 @@ describe('BackgroundEffectsHandler', () => {
   });
 
   it('writes the requested quality tier to the store even if the controller throws', () => {
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
     mockController.setModelPath.mockImplementation(() => {
       throw new Error('controller failed');
     });
@@ -379,7 +404,7 @@ describe('BackgroundEffectsHandler', () => {
   });
 
   it('sets privacy quality by switching to multiclass model and updating store', () => {
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
 
     handler.setQualityTier('privacy');
 
@@ -389,7 +414,7 @@ describe('BackgroundEffectsHandler', () => {
   });
 
   it('sets balanced quality by switching to segmenter model and updating store', () => {
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
 
     handler.setQualityTier('balanced');
 
@@ -399,7 +424,7 @@ describe('BackgroundEffectsHandler', () => {
   });
 
   it('sets performance quality by switching to segmenter model, enabling performance enhancement and updating store', () => {
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
 
     handler.setQualityTier('performance');
 
@@ -416,7 +441,7 @@ describe('BackgroundEffectsHandler', () => {
       return null;
     });
 
-    new BackgroundEffectsHandler(mockController);
+    createBackgroundEffectsHandlerForTest(mockController);
 
     expect(detectCapabilities).toHaveBeenCalled();
     expect(backgroundEffectsStore.getState().preferredEffect).toEqual({
@@ -426,7 +451,7 @@ describe('BackgroundEffectsHandler', () => {
   });
 
   it('falls back to none and persists it when WebGL is unavailable and stored effect is enabled', () => {
-    (detectCapabilities as jest.Mock).mockReturnValue({webgl2: false});
+    (detectCapabilities as Mock).mockReturnValue({webgl2: false});
 
     mockStorage.getItem.mockImplementation((key: string) => {
       if (key === 'video-background-effects') {
@@ -435,14 +460,14 @@ describe('BackgroundEffectsHandler', () => {
       return null;
     });
 
-    new BackgroundEffectsHandler(mockController);
+    createBackgroundEffectsHandlerForTest(mockController);
 
     expect(backgroundEffectsStore.getState().preferredEffect).toEqual({type: 'none'});
     expect(mockStorage.setItem).toHaveBeenCalledWith('video-background-effects', JSON.stringify({type: 'none'}));
   });
 
   it('does not persist fallback when WebGL is unavailable but stored effect is already none', () => {
-    (detectCapabilities as jest.Mock).mockReturnValue({webgl2: false});
+    (detectCapabilities as Mock).mockReturnValue({webgl2: false});
 
     mockStorage.getItem.mockImplementation((key: string) => {
       if (key === 'video-background-effects') {
@@ -451,11 +476,11 @@ describe('BackgroundEffectsHandler', () => {
       return null;
     });
 
-    new BackgroundEffectsHandler(mockController);
+    createBackgroundEffectsHandlerForTest(mockController);
 
     expect(backgroundEffectsStore.getState().preferredEffect).toEqual({type: 'none'});
 
-    const preferredEffectWrites = (mockStorage.setItem as jest.Mock).mock.calls.filter(([key]) => {
+    const preferredEffectWrites = (mockStorage.setItem as Mock).mock.calls.filter(([key]) => {
       return key === 'video-background-effects';
     });
 
@@ -470,7 +495,7 @@ describe('BackgroundEffectsHandler', () => {
       return null;
     });
 
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
     handler.setPreferredBackgroundEffect({type: 'blur', level: 'high'});
 
     expect(handler.isBackgroundEffectEnabled()).toBe(true);
@@ -485,7 +510,7 @@ describe('BackgroundEffectsHandler', () => {
       return null;
     });
 
-    const handler = new BackgroundEffectsHandler(mockController);
+    const handler = createBackgroundEffectsHandlerForTest(mockController);
     handler.setPreferredBackgroundEffect({type: 'blur', level: 'high'});
 
     expect(handler.isBackgroundEffectEnabled()).toBe(true);

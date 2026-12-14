@@ -18,6 +18,7 @@
  */
 
 import {createClock, type Clock, type IntervalIdentifier, type TimeoutIdentifier} from '@enormora/clock/clock';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {singleton} from 'tsyringe';
 
 import {APIClient as APIClientUnconfigured} from '../apiClient/apiClient';
@@ -31,6 +32,7 @@ const wireClientIdentifier = 'Web';
 
 type APIClientProperties = {
   readonly clock?: Clock;
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
 };
 
 type RetryBackoffResettableHttpClient = {
@@ -39,8 +41,8 @@ type RetryBackoffResettableHttpClient = {
 
 @singleton()
 export class APIClient extends APIClientUnconfigured {
-  constructor(options: APIClientProperties = {}) {
-    const {clock = createClock()} = options;
+  constructor(options: APIClientProperties) {
+    const {clock = createClock(), fireAndForgetInvoker} = options;
     const webAppConfiguration = Config.getConfig();
     const apiClientClock: ReconnectingWebsocketWallClock = {
       get currentTimestampInMilliseconds() {
@@ -72,6 +74,7 @@ export class APIClient extends APIClientUnconfigured {
         ws: webAppConfiguration.BACKEND_WS,
       },
       wallClock: apiClientClock,
+      fireAndForgetInvoker,
     };
 
     super(unconfiguredApiClientConfiguration);

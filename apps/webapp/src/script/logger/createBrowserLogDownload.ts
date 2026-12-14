@@ -23,12 +23,8 @@ import type {Clock} from '@enormora/clock/clock';
 import {Maybe, Result, task, type Task} from 'true-myth';
 
 import type {ApplicationLogDownload, ApplicationLogDownloadOutcome} from './applicationLogDownload';
-import {
-  exportBrowserLogs,
-  type BrowserLogArchive,
-  type BrowserLogArchiveOptions,
-  type BrowserLogExportDirectory,
-} from './exportBrowserLogs';
+import type {BrowserLogArchive, BrowserLogArchiveOptions, BrowserLogExportDirectory} from './browserLogExportTypes';
+import {exportBrowserLogs} from './exportBrowserLogs';
 
 import type {BrowserLogSaveFilePicker} from '../browser/selectBrowserLogSaveFilePicker';
 

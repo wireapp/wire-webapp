@@ -169,5 +169,5 @@ async function main(): Promise<void> {
 }
 
 if (process.argv[1]?.endsWith('webappVersionSynchronization.mts') === true) {
-  void main();
+  await main();
 }

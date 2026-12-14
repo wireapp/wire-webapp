@@ -22,7 +22,7 @@ import {isNonEmptyArray, isNonEmptyString} from '@sindresorhus/is';
 import {QUERY_KEY} from './route';
 import {Locales, SupportedLocale} from './supportedLocales';
 
-import {UrlUtil} from '../commons/util';
+import {getURLParameter} from '../commons/util/urlUtil';
 
 const DEFAULT_LANGUAGE: SupportedLocale = 'en-US';
 
@@ -32,7 +32,7 @@ function getLocale(): SupportedLocale {
 }
 
 export function currentLanguage(): SupportedLocale {
-  const queryLanguage = UrlUtil.getURLParameter(QUERY_KEY.LANGUAGE);
+  const queryLanguage = getURLParameter(QUERY_KEY.LANGUAGE);
   return mapLanguage(isNonEmptyString(queryLanguage) ? queryLanguage : getLocale());
 }
 

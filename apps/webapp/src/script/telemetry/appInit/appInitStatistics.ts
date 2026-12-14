@@ -22,7 +22,8 @@ import {amplify} from 'amplify';
 
 import {AppInitStatisticsValue} from './appInitStatisticsValue';
 
-import {Logger, getLogger} from '../../util/logger';
+import type {Logger} from '../../logger/logger';
+import {getLogger} from '../../util/logger';
 import {WebAppEvents} from '../../webAppEvents';
 
 export type AppStatistics = Partial<Record<AppInitStatisticsValue, string | number>>;

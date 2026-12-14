@@ -1,4 +1,5 @@
 import {buildCellsUploadPath} from './buildCellsUploadPath';
+import {describe, expect, it} from 'vitest';
 
 const params = {
   conversationId: 'local-conversation-id',

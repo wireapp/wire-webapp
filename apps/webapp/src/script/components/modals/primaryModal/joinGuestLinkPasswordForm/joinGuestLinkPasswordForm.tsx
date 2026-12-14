@@ -26,7 +26,7 @@ import {COLOR} from '../../../../uiKit/identity/colors/colors';
 import {Form} from '../../../../uiKit/inputs/form/form';
 import {Link} from '../../../../uiKit/typography/link/link';
 import {Text} from '../../../../uiKit/typography/text/text';
-import type {Translate} from '../../../../util/localizerUtil';
+import type {Translate} from '../../../../util/localizerUtil/translationTypes';
 
 interface JoinGuestLinkPasswordFormProps {
   readonly translate: Translate;
@@ -65,7 +65,7 @@ export const JoinGuestLinkPasswordForm: FunctionComponent<JoinGuestLinkPasswordF
       />
 
       <Link css={linkStyles} href={Config.getConfig().URL.SUPPORT.LEARN_MORE_ABOUT_GUEST_LINKS} target="_blank">
-        <Text block color={COLOR.BLUE} css={linkTextStyles}>
+        <Text color={COLOR.BLUE} css={linkTextStyles}>
           {translate('guestLinkPasswordModal.learnMoreLink')}
         </Text>
       </Link>

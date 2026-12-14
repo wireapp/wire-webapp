@@ -21,8 +21,8 @@ import {FC, useEffect, useState} from 'react';
 
 import {isNan, isNullOrUndefined} from '@sindresorhus/is';
 
-import {FadingScrollbar} from '../../../components/fadingScrollbar';
-import {RadioGroup} from '../../../components/radio';
+import {FadingScrollbar} from '../../../components/fadingScrollbar/fadingScrollbar';
+import {RadioGroup} from '../../../components/radio/radioGroup';
 import {EphemeralTimings} from '../../../ephemeral/ephemeralTimings';
 import {Conversation} from '../../../repositories/entity/conversation';
 import {TeamState} from '../../../repositories/team/teamState';
@@ -31,7 +31,7 @@ import {useKoSubscribableChildren} from '../../../util/componentUtil';
 import {formatDuration} from '../../../util/timeUtil';
 import {ViewModelRepositories} from '../../../viewModel/mainViewModel';
 import {useApplicationContext} from '../../rootProvider';
-import {PanelHeader} from '../panelHeader';
+import {PanelHeader} from '../panelHeader/panelHeader';
 
 interface TimedMessagesPanelProps {
   activeConversation: Conversation;
@@ -54,7 +54,7 @@ const TimedMessages: FC<TimedMessagesPanelProps> = ({
   repositories,
   teamState,
 }) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const [currentMessageTimer, setCurrentMessageTimer] = useState(0);
   const [messageTimes, setMessageTimes] = useState<MessageTime[]>([]);
 
@@ -104,7 +104,9 @@ const TimedMessages: FC<TimedMessagesPanelProps> = ({
     const finalTimer = value === 0 ? null : value;
 
     activeConversation.globalMessageTimer(finalTimer);
-    void repositories.conversation.updateConversationMessageTimer(activeConversation, finalTimer);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await repositories.conversation.updateConversationMessageTimer(activeConversation, finalTimer);
+    });
   };
 
   return (

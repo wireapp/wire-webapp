@@ -19,19 +19,22 @@
 
 import React, {useEffect, useState, type FunctionComponent} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+
 import {ConnectionStatus} from '../../../../../../apiClient/connection/connectionStatus';
-import {Avatar, AVATAR_SIZE} from '../../../../../../components/avatar';
-import {User} from '../../../../../../repositories/entity/user';
+import {Avatar, AVATAR_SIZE} from '../../../../../../components/avatar/avatar';
+import {User} from '../../../../../../repositories/entity/user/user';
 import {TabIndex} from '../../../../../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../../../../../util/componentUtil';
 import {handleKeyDown, KEY} from '../../../../../../util/keyboardUtil';
 
 interface TopContactProps {
   clickOnUser?: (userEntity: User, event: React.UIEvent) => void;
+  fireAndForgetInvoker: FireAndForgetInvoker;
   user: User;
 }
 
-const TopContact: FunctionComponent<TopContactProps> = ({user, clickOnUser}: TopContactProps) => {
+const TopContact: FunctionComponent<TopContactProps> = ({user, clickOnUser, fireAndForgetInvoker}: TopContactProps) => {
   const {name, connection} = useKoSubscribableChildren(user, ['name', 'connection']);
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>();
 
@@ -66,7 +69,12 @@ const TopContact: FunctionComponent<TopContactProps> = ({user, clickOnUser}: Top
           : undefined;
       }}
     >
-      <Avatar avatarSize={AVATAR_SIZE.LARGE} className="search-list-item-image" participant={user} />
+      <Avatar
+        avatarSize={AVATAR_SIZE.LARGE}
+        className="search-list-item-image"
+        participant={user}
+        fireAndForgetInvoker={fireAndForgetInvoker}
+      />
       <div className="search-list-item-content">
         <div className="search-list-item-content-name">{name}</div>
       </div>

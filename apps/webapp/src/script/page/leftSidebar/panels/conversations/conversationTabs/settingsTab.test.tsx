@@ -8,18 +8,20 @@
  * (at your option) any later version.
  */
 
+import {describe, expect, it, type Mock, vi} from 'vitest';
+import {toBeInTheDocument, toHaveFocus} from '@testing-library/jest-dom/matchers';
 import {fireEvent, render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import {SettingsTab} from './settingsTab';
 
 type RenderSettingsTabResult = {
-  onOpenDeveloperMenu: jest.Mock<any, any, any>;
-  onOpenPreferences: jest.Mock<any, any, any>;
+  onOpenDeveloperMenu: Mock;
+  onOpenPreferences: Mock;
 };
 function renderSettingsTab({isDebugEnabled = true}: {isDebugEnabled?: boolean} = {}): RenderSettingsTabResult {
-  const onOpenDeveloperMenu = jest.fn();
-  const onOpenPreferences = jest.fn();
+  const onOpenDeveloperMenu = vi.fn();
+  const onOpenPreferences = vi.fn();
 
   render(
     <SettingsTab
@@ -34,6 +36,8 @@ function renderSettingsTab({isDebugEnabled = true}: {isDebugEnabled?: boolean} =
 
   return {onOpenDeveloperMenu, onOpenPreferences};
 }
+
+expect.extend({toBeInTheDocument, toHaveFocus} as unknown as Parameters<typeof expect.extend>[0]);
 
 describe('SettingsTab', () => {
   it('opens preferences when clicked without Alt', async () => {

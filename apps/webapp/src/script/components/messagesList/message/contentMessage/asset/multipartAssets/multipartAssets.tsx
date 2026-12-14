@@ -180,6 +180,7 @@ const MultipartAsset = ({
     return (
       <li ref={elementRef} css={videoCardStyles(isSingleAsset)}>
         <VideoAssetCard
+          fireAndForgetInvoker={fireAndForgetInvoker}
           id={uuid}
           variant={variant}
           src={src}

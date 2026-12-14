@@ -18,7 +18,7 @@
  */
 
 import {ACCENT_ID} from '../config';
-import {User} from '../repositories/entity/user';
+import {User} from '../repositories/entity/user/user';
 
 const avatarHashMultiplier = 31;
 

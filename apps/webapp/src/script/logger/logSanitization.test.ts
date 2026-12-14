@@ -19,6 +19,7 @@
 
 import {getSafeErrorDetails, redactSensitiveData, sanitizeLogMessage} from '../commons/util/stringUtil';
 import {redactSensitiveString} from './redactSensitiveString';
+import {describe, expect, it} from 'vitest';
 
 describe('origin sanitization', () => {
   it.each(['https://app.wire.com', 'http://localhost:8080', 'https://custom.example.com:8443'])(

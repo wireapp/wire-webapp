@@ -33,6 +33,7 @@ export enum CONVERSATION_ACTION {
   CONVERSATION_CODE_JOIN_FAILED = 'CONVERSATION_CODE_JOIN_FAILED',
   CONVERSATION_CODE_JOIN_START = 'CONVERSATION_CODE_JOIN_START',
   CONVERSATION_CODE_JOIN_SUCCESS = 'CONVERSATION_CODE_JOIN_SUCCESS',
+  MEETING_CODE_JOIN_SUCCESS = 'MEETING_CODE_JOIN_SUCCESS',
 }
 
 export type ConversationActions =
@@ -44,6 +45,7 @@ export type ConversationActions =
   | ConversationCodeGetInfoFailedAction
   | ConversationCodeJoinStartAction
   | ConversationCodeJoinSuccessAction
+  | MeetingCodeJoinSuccessAction
   | ConversationCodeJoinFailedAction;
 
 export interface ConversationCodeCheckStartAction extends AppAction {
@@ -79,6 +81,10 @@ export interface ConversationCodeJoinSuccessAction extends AppAction {
 export interface ConversationCodeJoinFailedAction extends AppAction {
   readonly error: Error | null;
   readonly type: CONVERSATION_ACTION.CONVERSATION_CODE_JOIN_FAILED;
+}
+
+export interface MeetingCodeJoinSuccessAction extends AppAction {
+  readonly type: CONVERSATION_ACTION.MEETING_CODE_JOIN_SUCCESS;
 }
 
 export class ConversationActionCreator {
@@ -127,6 +133,9 @@ export class ConversationActionCreator {
       payload: data,
       type: CONVERSATION_ACTION.CONVERSATION_CODE_JOIN_SUCCESS,
     };
+  };
+  static successfulJoinMeetingByCode = (): MeetingCodeJoinSuccessAction => {
+    return {type: CONVERSATION_ACTION.MEETING_CODE_JOIN_SUCCESS};
   };
   static failedJoinConversationByCode = (error: Error | null): ConversationCodeJoinFailedAction => {
     return {

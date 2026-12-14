@@ -24,8 +24,8 @@ import {isNonEmptyString, isUndefined} from '@sindresorhus/is';
 
 import {containerStyles, dataListOption, headingStyle, rangeStyles} from './indicatorRangeInput.styles';
 
-import {Theme} from '../../identity/theme';
-import {InputLabel} from '../inputLabel';
+import type {Theme} from '../../identity/theme/theme';
+import {InputLabel} from '../inputLabel/inputLabel';
 
 const percentageScale = 100;
 

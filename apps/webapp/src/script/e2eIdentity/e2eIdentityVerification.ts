@@ -25,14 +25,15 @@ import type {E2eiConversationState} from '@wireapp/core-crypto';
 import {mapMLSStatus, MLSStatuses} from './mlsStatus';
 
 import type {QualifiedId} from '../apiClient/user/qualifiedId';
-import type {ConversationService} from '../core/conversation';
-import {DeviceIdentity, type E2EIServiceExternal} from '../core/messagingProtocols/mls';
+import type {ConversationService} from '../core/conversation/conversationService/conversationService';
+import type {
+  DeviceIdentity,
+  E2EIServiceExternal,
+} from '../core/messagingProtocols/mls/e2eIdentityService/e2eiServiceExternal';
 import {StringifiedQualifiedId, stringifyQualifiedId} from '../core/util/qualifiedIdUtil';
 import {ConversationState} from '../repositories/conversation/conversationState';
 import {Core} from '../service/coreSingleton';
 import {base64ToArray} from '../util/util';
-
-export {MLSStatuses};
 
 export type WireIdentity = Omit<DeviceIdentity, 'status'> & {
   status: MLSStatuses;

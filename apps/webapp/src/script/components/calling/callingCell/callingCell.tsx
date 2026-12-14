@@ -25,8 +25,8 @@ import {container} from 'tsyringe';
 import {CALL_TYPE, REASON as CALL_REASON, STATE as CALL_STATE} from '@wireapp/avs';
 
 import {callingContainer} from './callingCell.styles';
-import {CallingControls} from './callingControls';
-import {CallingHeader} from './callingHeader';
+import {CallingControls} from './callingControls/callingControls';
+import {CallingHeader} from './callingHeader/callingHeader';
 import {usePressSpaceToUnmute} from './usePressSpaceToUnmute/usePressSpaceToUnmute';
 
 import {Config} from '../../../config';
@@ -49,7 +49,7 @@ import {useKoSubscribableChildren} from '../../../util/componentUtil';
 import {isEnterKey, isSpaceOrEnterKey} from '../../../util/keyboardUtil';
 import {CallActions, CallViewTab} from '../../../viewModel/callingViewModel';
 import {WebAppEvents} from '../../../webAppEvents';
-import {useAppNotification} from '../../appNotification';
+import {useAppNotification} from '../../appNotification/appNotification';
 import {ConversationClassifiedBar} from '../../classifiedBar/classifiedBar';
 import * as Icon from '../../icon';
 import {useMeetingNotificationStore} from '../../meeting/meetingNotificationStore/meetingNotificationStore';

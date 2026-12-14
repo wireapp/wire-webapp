@@ -17,6 +17,8 @@
  *
  */
 
+import {describe, expect, it, type Mocked, vi} from 'vitest';
+
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import {DefaultConversationRoleName} from '../../apiClient/conversation/conversationRole';
 import {CONVERSATION_PROTOCOL, FEATURE_STATUS} from '../../apiClient/team/feature/featureList.types';
@@ -35,7 +37,7 @@ const feature = {
 };
 const selfUser = {teamId: 'team', qualifiedId: {id: 'self', domain: 'example.com'}};
 type ManualMigrationDependencies = Parameters<typeof manuallyMigrateConversation>[0];
-type ManualMigrationRepository = jest.Mocked<ManualMigrationDependencies['repository']>;
+type ManualMigrationRepository = Mocked<ManualMigrationDependencies['repository']>;
 type UpdateConversationProtocolArguments = Parameters<
   ManualMigrationDependencies['repository']['updateConversationProtocol']
 >;
@@ -61,17 +63,15 @@ const createConversation = (protocol = CONVERSATION_PROTOCOL.PROTEUS): Conversat
 const arrange = (protocol = CONVERSATION_PROTOCOL.PROTEUS): ManualMigrationTestFixture => {
   const conversation = createConversation(protocol);
   const repository: ManualMigrationRepository = {
-    updateConversationProtocol: jest.fn(
+    updateConversationProtocol: vi.fn(
       async (current: UpdateConversationProtocolArguments[0], next: UpdateConversationProtocolArguments[1]) => {
         return ConversationMapper.updateProperties(current, {protocol: next, groupId: 'group'});
       },
     ),
-    tryEstablishingMLSGroup: jest.fn(async (options: EstablishManualMLSGroupOptions) => {
-      void options;
+    tryEstablishingMLSGroup: vi.fn(async (_: EstablishManualMLSGroupOptions) => {
       return asyncNoop();
     }),
-    safeEnsureConversationExists: jest.fn((options: EnsureManualConversationOptions) => {
-      void options;
+    safeEnsureConversationExists: vi.fn((_: EnsureManualConversationOptions) => {
       return task.resolve().map(noop);
     }),
   };

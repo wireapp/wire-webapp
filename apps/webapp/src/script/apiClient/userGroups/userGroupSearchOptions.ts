@@ -17,7 +17,7 @@
  *
  */
 
-import {SortOrder} from '../team/search';
+import {SortOrder} from '../team/search/teamSearchOptions';
 
 export interface UserGroupSearchOptions {
   query?: string;

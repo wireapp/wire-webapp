@@ -19,6 +19,7 @@
 import {renderMessage} from '../../../../util/messageRenderer';
 
 import {createWireLexicalEditorTestHarness} from './testSupport/createWireLexicalEditorTestHarness';
+import {describe, expect, it} from 'vitest';
 
 type MarkdownRendererCharacterizationTestCase = {
   readonly description: string;

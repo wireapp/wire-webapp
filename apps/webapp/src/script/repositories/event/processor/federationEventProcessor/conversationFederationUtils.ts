@@ -18,7 +18,7 @@
  */
 
 import {Conversation} from '../../../entity/conversation';
-import {User} from '../../../entity/user';
+import {User} from '../../../entity/user/user';
 
 export interface FederationDeleteResult {
   /**

@@ -17,8 +17,10 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isUndefined} from '@sindresorhus/is';
 import ko from 'knockout';
+import {noop} from 'noop-esm';
 
 import {Article, LinkPreview} from '@wireapp/protocol-messaging';
 
@@ -26,20 +28,21 @@ import {AbstractConversationEventHandler} from './abstractConversationEventHandl
 import {ConversationMapper} from './conversationMapper';
 
 import {ConversationMessageTimerUpdateEvent, CONVERSATION_EVENT} from '../../apiClient/event/conversationEvent';
+import type {Logger} from '../../logger/logger';
 import {EphemeralStatusType} from '../../message/ephemeralStatusType';
 import {StatusType} from '../../message/statusType';
-import {getLogger, Logger} from '../../util/logger';
+import {getLogger} from '../../util/logger';
 import {clamp} from '../../util/numberUtil';
 import {obfuscate} from '../../util/stringUtil';
 import {TIME_IN_MILLIS} from '../../util/timeUtil';
-import {arrayToBase64, noop} from '../../util/util';
+import {arrayToBase64} from '../../util/util';
 import type {Conversation} from '../entity/conversation';
 import type {ContentMessage} from '../entity/message/contentMessage';
 import {MediumImage} from '../entity/message/mediumImage';
 import type {Message} from '../entity/message/message';
 import {Text} from '../entity/message/text';
 import type {EventService} from '../event/eventService';
-import type {EventRecord} from '../storage';
+import type {EventRecord} from '../storage/record/eventRecord';
 
 type ConversationTimerRange = {MAX: TIME_IN_MILLIS; MIN: TIME_IN_MILLIS};
 type ConversationEphemeralHandlerConfig = {
@@ -70,7 +73,11 @@ export class ConversationEphemeralHandler extends AbstractConversationEventHandl
     return isTimerReset ? messageTimer : clamp(messageTimer, TIMER_RANGE.MIN, TIMER_RANGE.MAX);
   }
 
-  constructor(eventService: EventService, eventListeners: Record<string, (...args: any[]) => void>) {
+  constructor(
+    eventService: EventService,
+    eventListeners: Record<string, (...args: any[]) => void>,
+    private readonly fireAndForgetInvoker: FireAndForgetInvoker,
+  ) {
     super();
 
     const defaultEventListeners = {onMessageTimeout: noop};
@@ -137,8 +144,11 @@ export class ConversationEphemeralHandler extends AbstractConversationEventHandl
           ephemeral_started: Number(messageEntity.ephemeral_started()),
         };
 
-        if (messageEntity.primary_key !== undefined) {
-          this.eventService.updateEvent(messageEntity.primary_key, changes);
+        const primaryKey = messageEntity.primary_key;
+        if (!isUndefined(primaryKey)) {
+          this.fireAndForgetInvoker.fireAndForget(async () => {
+            await this.eventService.updateEvent(primaryKey, changes);
+          });
         }
         break;
       }
@@ -200,8 +210,11 @@ export class ConversationEphemeralHandler extends AbstractConversationEventHandl
       ephemeral_expires: true,
     };
 
-    if (messageEntity.primary_key !== undefined) {
-      this.eventService.updateEvent(messageEntity.primary_key, changes);
+    const primaryKey = messageEntity.primary_key;
+    if (!isUndefined(primaryKey)) {
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.eventService.updateEvent(primaryKey, changes);
+      });
     }
     this.logger.info(`Obfuscated asset message '${messageEntity.id}'`);
   }
@@ -221,8 +234,11 @@ export class ConversationEphemeralHandler extends AbstractConversationEventHandl
       ephemeral_expires: true,
     };
 
-    if (messageEntity.primary_key !== undefined) {
-      this.eventService.updateEvent(messageEntity.primary_key, changes);
+    const primaryKey = messageEntity.primary_key;
+    if (!isUndefined(primaryKey)) {
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.eventService.updateEvent(primaryKey, changes);
+      });
     }
     this.logger.info(`Obfuscated image message '${messageEntity.id}'`);
   }
@@ -271,8 +287,11 @@ export class ConversationEphemeralHandler extends AbstractConversationEventHandl
       ephemeral_expires: true,
     };
 
-    if (messageEntity.primary_key !== undefined) {
-      this.eventService.updateEvent(messageEntity.primary_key, changes);
+    const primaryKey = messageEntity.primary_key;
+    if (!isUndefined(primaryKey)) {
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.eventService.updateEvent(primaryKey, changes);
+      });
     }
     this.logger.info(`Obfuscated text message '${messageEntity.id}'`);
   }

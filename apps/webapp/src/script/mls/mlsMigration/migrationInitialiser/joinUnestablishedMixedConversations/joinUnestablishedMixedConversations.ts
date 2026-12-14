@@ -18,7 +18,7 @@
  */
 
 import {QualifiedId} from '../../../../apiClient/user/qualifiedId';
-import {Account} from '../../../../core';
+import {Account} from '../../../../core/account';
 import {ConversationRepository} from '../../../../repositories/conversation/conversationRepository';
 import {isMixedConversation, MixedConversation} from '../../../../repositories/conversation/conversationSelectors';
 import {Conversation} from '../../../../repositories/entity/conversation';

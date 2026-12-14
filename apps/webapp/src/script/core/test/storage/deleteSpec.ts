@@ -18,6 +18,7 @@
  */
 
 import type {CRUDEngine} from '../../storage/engine/crudEngine';
+import {expect} from 'vitest';
 
 const TABLE_NAME = 'the-simpsons';
 

@@ -1,5 +1,6 @@
 import {PageManager} from '../../pageManager';
-import {test, expect, withLogin, LOGIN_TIMEOUT} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test, withLogin, LOGIN_TIMEOUT} from '../../test.fixtures';
 import {connectWithUser, createGroup} from '../../utils/userActions';
 
 test.describe('Encryption', () => {

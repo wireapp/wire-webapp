@@ -21,10 +21,11 @@ import {isTruthy} from '@sindresorhus/is';
 
 import {Quote} from '@wireapp/protocol-messaging';
 
+import type {Logger} from '../../../logger/logger';
 import {QuoteEntity} from '../../../message/quoteEntity';
-import {getLogger, Logger} from '../../../util/logger';
+import {getLogger} from '../../../util/logger';
 import {base64ToArray} from '../../../util/util';
-import {MessageAddEvent, MultipartMessageAddEvent, QuoteData} from '../../conversation/eventBuilder';
+import type {MessageAddEvent, MultipartMessageAddEvent, QuoteData} from '../../conversation/eventBuilder/eventBuilder';
 import {StoredEvent} from '../../storage/record/eventRecord';
 import {ClientEvent} from '../client';
 import {EventMiddleware, IncomingEvent} from '../eventProcessor';

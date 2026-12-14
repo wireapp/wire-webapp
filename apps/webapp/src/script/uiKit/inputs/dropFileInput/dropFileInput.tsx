@@ -23,11 +23,11 @@ import * as React from 'react';
 import {CSSObject} from '@emotion/react';
 import {isNonEmptyArray, isNonEmptyString, isNullOrUndefined} from '@sindresorhus/is';
 
-import {UploadIcon} from '../../dataDisplay/icon';
-import {COLOR} from '../../identity';
-import {Theme} from '../../identity/theme';
-import {FlexBox} from '../../layout';
-import {TextProps} from '../../typography';
+import {UploadIcon} from '../../dataDisplay/icon/uploadIcon';
+import {COLOR} from '../../identity/colors/colors';
+import type {Theme} from '../../identity/theme/theme';
+import {FlexBox} from '../../layout/flexBox/flexBox';
+import type {TextProps} from '../../typography/text/text';
 
 export interface DropFileInputProps<T = HTMLInputElement> extends TextProps<T> {
   onFilesUploaded: (files: File[]) => void;

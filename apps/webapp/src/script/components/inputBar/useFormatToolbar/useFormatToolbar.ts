@@ -22,7 +22,7 @@ import {useState} from 'react';
 import {amplify} from 'amplify';
 
 import {Config} from '../../../config';
-import {StorageKey} from '../../../repositories/storage';
+import {StorageKey} from '../../../repositories/storage/storageKey';
 import {EventName} from '../../../repositories/tracking/eventName';
 import {loadValue, storeValue} from '../../../util/storageUtil';
 import {WebAppEvents} from '../../../webAppEvents';

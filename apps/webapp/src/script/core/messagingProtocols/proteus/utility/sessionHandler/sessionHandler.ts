@@ -36,7 +36,7 @@ import {QualifiedUserPreKeyBundleMap} from '../../../../../apiClient/user/userPr
 import {Decoder} from '../../../../../commons/base64/decoder';
 import type {Logger} from '../../../../../logger/logger';
 import {flattenUserMap} from '../../../../conversation/message/userClientsUtil';
-import {CryptoClient} from '../../proteusService/cryptoClient';
+import type {CryptoClient} from '../../proteusService/cryptoClient/cryptoClient.types';
 
 type CreateSessionsResult = {
   sessions: string[];

@@ -17,36 +17,39 @@
  *
  */
 
-import {ClientActionType} from '..';
-
 import {
+  ClientAction as ClientActionType,
+  IButtonAction as ButtonActionContent,
+  IButtonActionConfirmation as ButtonActionConfirmationContent,
+  ICleared as ClearedContent,
+  IComposite as CompositeContent,
+  IConfirmation as ConfirmationContent,
+  IMessageDelete as DeletedContent,
+  IMessageHide as HiddenContent,
+  IKnock as KnockContent,
+  IMultipart as MultiPartContent,
+} from '@wireapp/protocol-messaging';
+
+import type {
   AssetContent,
-  ButtonActionContent,
-  ButtonActionConfirmationContent,
-  CallingContent,
-  ClearedContent,
-  ClientActionContent,
-  ClientAddContent,
-  ClientRemoveContent,
-  CompositeContent,
-  ConfirmationContent,
-  ConnectionContent,
-  DeletedContent,
-  EditedTextContent,
   FileAssetAbortContent,
   FileAssetContent,
   FileAssetMetaDataContent,
-  HiddenContent,
   ImageAssetContent,
-  ImageContent,
-  KnockContent,
-  LocationContent,
-  ReactionContent,
-  TextContent,
-  InCallEmojiContent,
-  InCallHandRaiseContent,
-  MultiPartContent,
-} from '.';
+} from './assetContent';
+import type {CallingContent} from './callingContent';
+import type {ClientActionContent} from './clientActionContent';
+import type {ClientAddContent} from './clientAddContent';
+import type {ClientRemoveContent} from './clientRemoveContent';
+import type {EditedTextContent} from './editedTextContent';
+import type {ImageContent} from './imageContent';
+import type {InCallEmojiContent} from './inCallEmojiContent';
+import type {InCallHandRaiseContent} from './inCallHandRaiseContent';
+import type {LocationContent} from './locationContent';
+import type {ReactionContent} from './reactionContent';
+import type {TextContent} from './textContent';
+
+import type {Connection as ConnectionContent} from '../../../apiClient/connection/connection';
 
 export type ConversationContent =
   | AssetContent

@@ -19,11 +19,12 @@
 
 import type {FunctionComponent} from 'react';
 
-import {MLSDeviceDetails} from './mlsDeviceDetails';
+import {MLSDeviceDetails} from './mlsDeviceDetails/mlsDeviceDetails';
 import {ProteusDeviceDetails} from './proteusDeviceDetails';
 
-import {DeviceVerificationBadges} from '../../../../../../components/badge';
-import {E2EIHandler, WireIdentity} from '../../../../../../e2eIdentity';
+import {DeviceVerificationBadges} from '../../../../../../components/badge/components/verificationBadges/verificationBadges';
+import {E2EIHandler} from '../../../../../../e2eIdentity/e2eIdentityEnrollment';
+import type {WireIdentity} from '../../../../../../e2eIdentity/e2eIdentityVerification';
 import {ClientEntity} from '../../../../../../repositories/client/clientEntity';
 
 export interface DeviceProps {

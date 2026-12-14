@@ -36,7 +36,7 @@ import {MessageRepository, type OutgoingQuote} from '../../../repositories/conve
 import {Conversation} from '../../../repositories/entity/conversation';
 import {ContentMessage} from '../../../repositories/entity/message/contentMessage';
 import {EventRepository} from '../../../repositories/event/eventRepository';
-import {StorageRepository} from '../../../repositories/storage';
+import {StorageRepository} from '../../../repositories/storage/storageRepository';
 import {WebAppEvents} from '../../../webAppEvents';
 import type {DraftState} from '../common/draftState/draftState';
 import {MessageContent} from '../common/messageContent/messageContent';
@@ -53,6 +53,7 @@ interface UseMessageHandlingProps {
   pastedFile: File | null;
   sendPastedFile: () => void;
   translate: RootContextValue['translate'];
+  fireAndForgetInvoker: RootContextValue['fireAndForgetInvoker'];
 }
 
 type UseMessageHandlingResult = {
@@ -88,8 +89,14 @@ export const useMessageHandling = ({
   pastedFile,
   sendPastedFile,
   translate,
+  fireAndForgetInvoker,
 }: UseMessageHandlingProps): UseMessageHandlingResult => {
-  const {isEditing, editedMessage, editMessage: editMessageCallback, cancelMessageEditing} = useMessageEditing();
+  const {
+    isEditing,
+    editedMessage,
+    editMessage: editMessageCallback,
+    cancelMessageEditing,
+  } = useMessageEditing({messageRepository, fireAndForgetInvoker});
 
   const {isReplying, replyMessage: replyMessageCallback, replyMessageEntity} = useMessageReply();
 
@@ -103,7 +110,7 @@ export const useMessageHandling = ({
     onLoad: draftState => {
       const reply = draftState.messageReply;
 
-      if (reply?.isReplyable() === true) {
+      if (reply?.isReplyable(messageRepository.getOutboxState(reply.id) === 'pending') === true) {
         replyMessageCallback(reply);
       }
 
@@ -124,13 +131,15 @@ export const useMessageHandling = ({
   const cancelMessageReply = useCallback(
     (resetDraft = true) => {
       replyMessageCallback(null);
-      void handleSaveDraft();
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await handleSaveDraft();
+      });
 
       if (resetDraft) {
         draftState.reset();
       }
     },
-    [draftState, handleSaveDraft, replyMessageCallback],
+    [draftState, fireAndForgetInvoker, handleSaveDraft, replyMessageCallback],
   );
 
   const cancelMesssageEditingWithDraftReset = useCallback(() => {
@@ -153,6 +162,7 @@ export const useMessageHandling = ({
     editedMessage,
     replyMessageCallback,
     editorRef,
+    fireAndForgetInvoker,
     pastedFile,
     sendPastedFile,
     messageContent,
@@ -168,8 +178,10 @@ export const useMessageHandling = ({
 
         const quote = messageEntity.quote();
         if (quote != null) {
-          void messageRepository.getMessageInConversationById(conversation, quote.messageId).then(quotedMessage => {
-            return replyMessageCallback(quotedMessage);
+          fireAndForgetInvoker.fireAndForget(async () => {
+            await messageRepository.getMessageInConversationById(conversation, quote.messageId).then(quotedMessage => {
+              return replyMessageCallback(quotedMessage);
+            });
           });
         }
       }
@@ -182,12 +194,14 @@ export const useMessageHandling = ({
       editedMessage,
       messageRepository,
       replyMessageCallback,
+      fireAndForgetInvoker,
     ],
   );
 
   const replyMessage = useCallback(
     (messageEntity: ContentMessage) => {
-      if (messageEntity.isReplyable() && messageEntity !== replyMessageEntity) {
+      const isPendingInOutbox = messageRepository.getOutboxState(messageEntity.id) === 'pending';
+      if (messageEntity.isReplyable(isPendingInOutbox) && messageEntity !== replyMessageEntity) {
         cancelMessageReply(false);
         cancelMessageEditing(() => {
           if (isEditing) {
@@ -196,7 +210,9 @@ export const useMessageHandling = ({
         });
 
         replyMessageCallback(messageEntity);
-        void handleSaveDraft(messageEntity.id);
+        fireAndForgetInvoker.fireAndForget(async () => {
+          await handleSaveDraft(messageEntity.id);
+        });
 
         editorRef.current?.focus();
       }
@@ -206,8 +222,10 @@ export const useMessageHandling = ({
       cancelMessageReply,
       draftState,
       editorRef,
+      fireAndForgetInvoker,
       handleSaveDraft,
       isEditing,
+      messageRepository,
       replyMessageCallback,
       replyMessageEntity,
     ],

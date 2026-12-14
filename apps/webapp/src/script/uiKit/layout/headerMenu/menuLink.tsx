@@ -23,9 +23,10 @@ import {CSSObject} from '@emotion/react';
 
 import {DESKTOP_HEADER_SUB_MENU_CLASSNAME} from './headerSubMenu';
 
-import {Theme} from '../../identity';
-import {LinkProps, filterLinkProps, linkStyle} from '../../typography';
-import {QueryKeys, media, filterProps} from '../../utils';
+import type {Theme} from '../../identity/theme/theme';
+import {type LinkProps, filterLinkProps, linkStyle} from '../../typography/link/link';
+import {QueryKeys, media} from '../../utils/mediaQueries';
+import {filterProps} from '../../utils/util';
 
 export interface MenuLinkProps<T = HTMLAnchorElement> extends LinkProps<T> {
   button?: boolean;

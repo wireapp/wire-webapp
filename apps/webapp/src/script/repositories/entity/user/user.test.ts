@@ -17,12 +17,15 @@
  *
  */
 
+import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
+
 import {ClientEntity} from '../../client/clientEntity';
 import {ACCENT_ID} from '../../../config';
 import {TIME_IN_MILLIS} from '../../../util/timeUtil';
 
 import {User} from './user';
 import {translateForTest} from '../../../util/test/translateForTest';
+import {describe, expect, it} from 'vitest';
 
 describe('User', () => {
   describe('Initials', () => {
@@ -122,14 +125,29 @@ describe('User', () => {
 
   describe('translation injection', () => {
     it('uses the injected translate function for temporary guest expiration text', () => {
-      const translate = jest.fn((translationKey: string, replacements?: {time: number}) => {
+      function translate(translationKey: string, replacements?: {time: number}): string {
         return `translated:${translationKey}:${replacements?.time}`;
-      });
-      const user = new User('', '', translate);
+      }
 
-      user.setGuestExpiration(Date.now() + 30 * TIME_IN_MILLIS.MINUTE);
+      const user = new User('', '', translate);
+      const currentTimeMilliseconds = Date.UTC(2026, 0, 1);
+      const clock = createDeterministicClock({
+        initialUnixEpochMicroseconds: BigInt(currentTimeMilliseconds) * 1000n,
+      });
+
+      user.setGuestExpiration(currentTimeMilliseconds + 30 * TIME_IN_MILLIS.MINUTE, clock);
 
       expect(user.expirationText()).toBe('translated:userRemainingTimeMinutes:30');
+      expect(user.isExpired()).toBe(false);
+
+      clock.advanceByMilliseconds(15 * TIME_IN_MILLIS.MINUTE);
+
+      expect(user.expirationText()).toBe('translated:userRemainingTimeMinutes:15');
+      expect(user.isExpired()).toBe(false);
+
+      clock.advanceByMilliseconds(15 * TIME_IN_MILLIS.MINUTE);
+
+      expect(user.isExpired()).toBe(true);
     });
   });
 });

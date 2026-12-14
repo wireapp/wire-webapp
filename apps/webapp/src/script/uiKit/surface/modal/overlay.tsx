@@ -21,11 +21,11 @@ import * as React from 'react';
 import {type FunctionComponent} from 'react';
 
 import {CSSObject} from '@emotion/react';
+import {noop} from 'noop-esm';
 
-import {COLOR} from '../../identity';
-import {ANIMATION, DURATION, EASE} from '../../identity/motions';
-import {QueryKeys, media} from '../../utils';
-import {noop} from '../../utils/util';
+import {COLOR} from '../../identity/colors/colors';
+import {ANIMATION, DURATION, EASE} from '../../identity/motions/motions';
+import {QueryKeys, media} from '../../utils/mediaQueries';
 
 export type OverlayWrapperProps<T = HTMLDivElement> = React.HTMLProps<T>;
 

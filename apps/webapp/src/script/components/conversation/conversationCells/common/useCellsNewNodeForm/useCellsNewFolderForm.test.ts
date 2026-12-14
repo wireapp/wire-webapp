@@ -20,7 +20,9 @@
 import {ChangeEvent, FormEvent, type MouseEvent} from 'react';
 import {act, renderHook, type RenderHookResult} from '@testing-library/react';
 
-import {CellsRepository} from '../../../../../repositories/cells/cellsRepository';
+import {beforeEach, describe, expect, it, type Mock, type Mocked, vi} from 'vitest';
+
+import type {CellsRepository} from '../../../../../repositories/cells/cellsRepository';
 
 import {useCellsNewFolderForm} from './useCellsNewFolderForm';
 
@@ -32,20 +34,19 @@ describe('useCellsNewFolderForm', () => {
     maxLengthError: 'cells.newItemMenuModalForm.maxLengthError',
     nameRequired: 'cells.newItemMenuModalForm.nameRequired',
   };
-  let mockCellsRepository: jest.Mocked<CellsRepository>;
-  let onSuccess: jest.Mock;
+  let mockCellsRepository: Mocked<CellsRepository>;
+  let onSuccess: Mock;
 
   const createEvent = (): FormEvent<HTMLFormElement> => {
-    return {preventDefault: jest.fn()} as unknown as FormEvent<HTMLFormElement>;
+    return {preventDefault: vi.fn()} as unknown as FormEvent<HTMLFormElement>;
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
     mockCellsRepository = {
-      createFolder: jest.fn().mockResolvedValue(undefined),
-      createFile: jest.fn().mockResolvedValue(undefined),
-    } as unknown as jest.Mocked<CellsRepository>;
-    onSuccess = jest.fn();
+      createFolder: vi.fn().mockResolvedValue(undefined),
+      createFile: vi.fn().mockResolvedValue(undefined),
+    } as unknown as Mocked<CellsRepository>;
+    onSuccess = vi.fn();
   });
 
   type RenderUseCellsNewFolderFormResult = RenderHookResult<

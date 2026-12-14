@@ -30,8 +30,9 @@ import type {ClientId, Participant} from './participant';
 
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {Config} from '../../config';
+import type {Logger} from '../../logger/logger';
 import {chunk, getDifference, partition} from '../../util/arrayUtil';
-import {getLogger, Logger} from '../../util/logger';
+import {getLogger} from '../../util/logger';
 import {matchQualifiedIds} from '../../util/qualifiedId';
 import {sortUsersByPriority} from '../../util/stringUtil';
 import {Conversation} from '../entity/conversation';

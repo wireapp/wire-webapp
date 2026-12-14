@@ -50,7 +50,7 @@ const MicrophonePreferences: FunctionComponent<MicrophonePreferencesProps> = ({
   refreshStream,
   hasActiveCall,
 }: MicrophonePreferencesProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const [isRequesting, setIsRequesting] = useState(false);
   const [stream, setStream] = useState<MediaStream | null>(null);
 
@@ -79,10 +79,12 @@ const MicrophonePreferences: FunctionComponent<MicrophonePreferencesProps> = ({
   };
 
   // Debounce to handle rapid device changes (removeAllDevices + enumerateDevices)
-  const debouncedRequestStream = useDebouncedCallback(requestStream, DEBOUNCE_TIMEOUT);
+  const debouncedRequestStream = useDebouncedCallback(() => {
+    fireAndForgetInvoker.fireAndForget(requestStream);
+  }, DEBOUNCE_TIMEOUT);
 
   useEffect(() => {
-    void debouncedRequestStream();
+    debouncedRequestStream();
   }, [audioInputDeviceId, audioInputDevices.length, debouncedRequestStream]);
 
   useEffect(() => {

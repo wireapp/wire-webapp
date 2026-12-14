@@ -37,7 +37,7 @@ import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {matchQualifiedIds} from '../../util/qualifiedId';
 import {sortGroupsByLastEvent} from '../../util/util';
 import {Conversation} from '../entity/conversation';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {TeamState} from '../team/teamState';
 import {UserState} from '../user/userState';
 

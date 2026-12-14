@@ -29,7 +29,7 @@ import {DownloadApplicationLogs} from './downloadApplicationLogs';
 
 import {Config} from '../../../../config';
 import {externalUrl} from '../../../../externalRoute';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {Link, LinkVariant} from '../../../../uiKit/typography/link/link';
 import {useApplicationContext} from '../../../rootProvider';
 

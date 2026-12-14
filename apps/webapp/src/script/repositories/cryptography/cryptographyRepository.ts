@@ -24,9 +24,10 @@ import {CryptographyMapper} from './cryptographyMapper';
 
 import type {PreKey as BackendPreKey} from '../../apiClient/auth/preKey';
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';
-import type {ProteusService} from '../../core/index';
+import type {ProteusService} from '../../core/messagingProtocols/proteus/proteusService/proteusService';
+import type {Logger} from '../../logger/logger';
 import {Core} from '../../service/coreSingleton';
-import {getLogger, Logger} from '../../util/logger';
+import {getLogger} from '../../util/logger';
 
 export interface SignalingKeys {
   enckey: string;

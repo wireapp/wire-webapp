@@ -40,7 +40,7 @@ import {useLoadMoreMeetingListItems} from './useLoadMoreMeetingListItems';
 import {useMeetingListVirtualizer, type UseMeetingListVirtualizer} from './useMeetingListVirtualizer';
 
 import {useApplicationContext} from '../../../page/rootProvider';
-import type {User} from '../../../repositories/entity/user';
+import type {User} from '../../../repositories/entity/user/user';
 import {Loading} from '../../../uiKit/dataDisplay/loading/loading';
 import {Button, ButtonVariant} from '../../../uiKit/inputs/button/button';
 import {TIME_IN_MILLIS} from '../../../util/timeUtil';
@@ -65,6 +65,7 @@ export interface MeetingListProps {
   hasLoadError: boolean;
   onRefresh: () => void;
   selfUser: User | undefined;
+  canManageMeetings: boolean;
   scrollElementRef?: RefObject<HTMLElement | null>;
   useMeetingListVirtualizer?: UseMeetingListVirtualizer;
 }
@@ -141,6 +142,7 @@ export const MeetingList: FunctionComponent<MeetingListProps> = ({
   hasLoadError,
   onRefresh,
   selfUser,
+  canManageMeetings,
   scrollElementRef,
   useMeetingListVirtualizer: useMeetingListVirtualizerDependency = useMeetingListVirtualizer,
 }: MeetingListProps) => {
@@ -295,7 +297,7 @@ export const MeetingList: FunctionComponent<MeetingListProps> = ({
   if (!hasVisibleMeetingInstances) {
     return (
       <div css={emptyListContainerStyles}>
-        <EmptyMeetingList />
+        <EmptyMeetingList showActions={canManageMeetings} />
       </div>
     );
   }
@@ -326,10 +328,9 @@ export const MeetingList: FunctionComponent<MeetingListProps> = ({
               ref={listVirtualizer.measureElement}
               style={{
                 position: 'absolute',
-                top: 0,
+                top: virtualItem.start,
                 left: 0,
                 width: '100%',
-                transform: `translateY(${virtualItem.start}px)`,
               }}
             >
               {item.type === 'dayHeader' ? (
@@ -349,6 +350,7 @@ export const MeetingList: FunctionComponent<MeetingListProps> = ({
                       meetingInstance={item.meetingInstance}
                       nowMilliseconds={nowMilliseconds}
                       selfUser={selfUser}
+                      canManageMeetings={canManageMeetings}
                       isFirstInDay={previousItem?.type === 'dayHeader'}
                       isLastInDay={isMeetingListItemLastInDay({
                         nextItem,

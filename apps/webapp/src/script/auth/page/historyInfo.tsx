@@ -22,7 +22,7 @@ import React, {useEffect, type FunctionComponent} from 'react';
 import {FormattedMessage} from 'react-intl';
 import {connect} from 'react-redux';
 import {Navigate, useNavigate} from 'react-router';
-import {AnyAction, Dispatch} from 'redux';
+import {bindActionCreators, type AnyAction, type Dispatch} from 'redux';
 
 import {Page} from './page';
 
@@ -37,7 +37,7 @@ import {Paragraph} from '../../uiKit/typography/paragraph/paragraph';
 import {Text} from '../../uiKit/typography/text/text';
 import {handleEnterDown} from '../../util/keyboardUtil';
 import {actionRoot} from '../module/action/';
-import {bindActionCreators, RootState, type ThunkAction} from '../module/reducer';
+import {RootState, type ThunkAction} from '../module/reducer';
 import * as ClientSelector from '../module/selector/clientSelector';
 import {ROUTE} from '../route';
 import {getEnterpriseLoginV2FF} from '../util/helpers';

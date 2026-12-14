@@ -17,7 +17,7 @@
  *
  */
 
-import {InvoiceData} from '../payment';
+import type {InvoiceData} from '../payment/invoiceData';
 
 // https://stripe.com/docs/api#invoice_object
 export interface InvoiceListData {

@@ -8,6 +8,7 @@
  * (at your option) any later version.
  */
 
+import {describe, expect, it, type Mocked, vi} from 'vitest';
 import {createCellsRepositoryGateway} from './cellsRepositoryGateway';
 import type {DraftIdentity, UploadSource} from './upload/identity';
 import {createCellsUploadManager} from './upload/manager';
@@ -20,14 +21,14 @@ const source: UploadSource = {
   size: 7,
 };
 
-type CellsRepositoryGatewayTestRepository = jest.Mocked<Parameters<typeof createCellsRepositoryGateway>[0]>;
+type CellsRepositoryGatewayTestRepository = Mocked<Parameters<typeof createCellsRepositoryGateway>[0]>;
 type CellsRepositoryDraftIdentity = Awaited<ReturnType<CellsRepositoryGatewayTestRepository['uploadNodeDraft']>>;
 
 const createRepository = (): CellsRepositoryGatewayTestRepository => {
   return {
-    uploadNodeDraft: jest.fn().mockResolvedValue({uuid: identity.resourceUuid, versionId: identity.versionId}),
-    promoteNodeDraft: jest.fn().mockResolvedValue(undefined),
-    deleteNodeDraft: jest.fn().mockResolvedValue(undefined),
+    uploadNodeDraft: vi.fn().mockResolvedValue({uuid: identity.resourceUuid, versionId: identity.versionId}),
+    promoteNodeDraft: vi.fn().mockResolvedValue(undefined),
+    deleteNodeDraft: vi.fn().mockResolvedValue(undefined),
   };
 };
 
@@ -36,7 +37,7 @@ describe('createCellsRepositoryGateway', () => {
     const repository = createRepository();
     const gateway = createCellsRepositoryGateway(repository);
     const controller = new AbortController();
-    const onProgress = jest.fn();
+    const onProgress = vi.fn();
 
     const result = await gateway.uploadDraft({
       uploadId: identity.uploadId,
@@ -78,7 +79,7 @@ describe('createCellsRepositoryGateway', () => {
       path: 'conversation-path',
       signal: controller.signal,
       abortController: controller,
-      onProgress: jest.fn(),
+      onProgress: vi.fn(),
     });
 
     expect(result).toMatchObject({
@@ -105,7 +106,7 @@ describe('createCellsRepositoryGateway', () => {
       path: 'conversation-path',
       signal: new AbortController().signal,
       abortController: new AbortController(),
-      onProgress: jest.fn(),
+      onProgress: vi.fn(),
     });
 
     const forwardedFile = repository.uploadNodeDraft.mock.calls[0][0].file as File;
@@ -141,7 +142,7 @@ describe('createCellsRepositoryGateway', () => {
       path: 'conversation-path',
       signal: new AbortController().signal,
       abortController: new AbortController(),
-      onProgress: jest.fn(),
+      onProgress: vi.fn(),
     };
 
     await expect(gateway.uploadDraft(request)).resolves.toMatchObject({
@@ -175,7 +176,7 @@ describe('createCellsRepositoryGateway', () => {
         path: 'conversation-path',
         signal: new AbortController().signal,
         abortController: new AbortController(),
-        onProgress: jest.fn(),
+        onProgress: vi.fn(),
       }),
     ).resolves.toMatchObject({
       isErr: true,
@@ -200,7 +201,7 @@ describe('createCellsRepositoryGateway', () => {
         path: 'conversation-path',
         signal: controller.signal,
         abortController: controller,
-        onProgress: jest.fn(),
+        onProgress: vi.fn(),
       }),
     ).resolves.toMatchObject({
       isErr: true,

@@ -18,6 +18,7 @@
  */
 
 import {sortTagsAlphabetically} from './sortTagsAlphabetically';
+import {describe, expect, it} from 'vitest';
 
 describe('sortTagsAlphabetically', () => {
   it('sorts tags alphabetically without case affecting their order', () => {

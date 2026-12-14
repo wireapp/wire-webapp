@@ -17,7 +17,9 @@
  *
  */
 
-import {translate} from '../../../src/script/util/localizerUtil';
+import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
+
+import {translate} from '../../../src/script/util/localizerUtil/translate';
 import {
   formatDayMonth,
   formatDayMonthNumeral,
@@ -25,13 +27,10 @@ import {
   formatDurationCaption,
   formatSeconds,
   formatCoarseDuration,
-  isSameDay,
-  isSameMonth,
-  isThisYear,
-  isToday,
   setDateLocale,
   weeksPassedSinceDate,
 } from '../../../src/script/util/timeUtil';
+import {isSameDay, isSameMonth, isThisYear, isToday} from 'date-fns';
 
 describe('TimeUtil', () => {
   const ONE_SECOND_IN_MILLIS = 1000;
@@ -491,14 +490,14 @@ describe('TimeUtil', () => {
     ];
 
     beforeAll(() => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
     });
 
     afterAll(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
     it.each(cases)('for %s (%s) should return %s week(s)', (_, date, weeks) => {
-      jest.setSystemTime(currentDate);
+      vi.setSystemTime(currentDate);
       expect(weeksPassedSinceDate(date)).toBe(weeks);
     });
   });

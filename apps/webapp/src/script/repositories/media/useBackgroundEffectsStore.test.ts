@@ -1,6 +1,7 @@
 import {backgroundEffectsStore} from './useBackgroundEffectsStore';
 import {DEFAULT_BUILTIN_BACKGROUND_ID} from './videoBackgroundEffects';
 import {SELFIE_MULTICLASS_MODEL_PATH, SELFIE_SEGMENTER_MODEL_PATH} from './backgroundEffects/pipe/options';
+import {beforeEach, describe, expect, it} from 'vitest';
 
 describe('backgroundEffectsStore:lastVirtualBackgroundId', () => {
   beforeEach(() => {

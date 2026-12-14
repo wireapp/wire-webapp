@@ -17,20 +17,6 @@
  *
  */
 
-import {
-  CipherSuite as Ciphersuite,
-  CoreCrypto,
-  WireIdentity,
-  E2eiConversationState,
-  DeviceStatus,
-  CredentialType,
-} from '@wireapp/core-crypto';
-
-/**
- * Proxy types relevant to the E2EIService from CoreCrypto
- */
-export {Ciphersuite, CoreCrypto, DeviceStatus, WireIdentity, E2eiConversationState, CredentialType};
-
 export type User = {
   id: string;
   domain: string;

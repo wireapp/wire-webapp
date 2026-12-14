@@ -20,7 +20,7 @@
 import {isNonEmptyArray} from '@sindresorhus/is';
 
 import type {Conversation} from '../entity/conversation';
-import type {User} from '../entity/user';
+import type {User} from '../entity/user/user';
 
 export class ConversationFilter {
   static isInTeam(conversationEntity: Conversation, userEntity: User): boolean {

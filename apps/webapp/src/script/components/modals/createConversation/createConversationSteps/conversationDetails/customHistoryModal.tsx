@@ -28,7 +28,7 @@ import {Select} from '../../../../../uiKit/inputs/select/select';
 import {FlexBox} from '../../../../../uiKit/layout/flexBox/flexBox';
 import {Text} from '../../../../../uiKit/typography/text/text';
 import {handleEscDown, handleKeyDown, KEY} from '../../../../../util/keyboardUtil';
-import {ModalComponent} from '../../../modalComponent';
+import {ModalComponent} from '../../../modalComponent/modalComponent';
 import {useCreateConversationModal} from '../../hooks/useCreateConversationModal';
 import {ChatHistory, HistorySharingUnit} from '../../types';
 import {getChatHistorySharingUnitOptions} from '../../utils';

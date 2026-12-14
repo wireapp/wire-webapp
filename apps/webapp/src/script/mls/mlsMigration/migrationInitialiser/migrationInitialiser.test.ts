@@ -17,6 +17,8 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {CONVERSATION_TYPE} from '../../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 import {QualifiedId} from '../../../apiClient/user/qualifiedId';
@@ -28,7 +30,7 @@ import {Core} from '../../../service/coreSingleton';
 import {TestFactory} from '../../../../../test/helper/testFactory';
 import {createUuid} from '../../../util/uuid';
 
-import {initialiseMigrationOfProteusConversations} from '.';
+import {initialiseMigrationOfProteusConversations} from './migrationInitialiser';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {createCoreTestFixture} from '../../../util/test/createCoreTestFixture';
 
@@ -66,13 +68,13 @@ describe('initialiseMigrationOfProteusConversations', () => {
     testFactory = new TestFactory(
       createCoreTestFixture({
         backendFeatures: {isFederated: false},
-        service: {conversation: {tryEstablishingMLSGroup: jest.fn()}},
+        service: {conversation: {tryEstablishingMLSGroup: vi.fn()}},
       }),
     );
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     container.clearInstances();
   });
 
@@ -80,7 +82,7 @@ describe('initialiseMigrationOfProteusConversations', () => {
     const proteusConversation = createProteusConversation();
     const mockedConversationRepository = await testFactory.exposeConversationActors();
 
-    jest.spyOn(mockedConversationRepository, 'updateConversationProtocol').mockResolvedValueOnce(proteusConversation);
+    vi.spyOn(mockedConversationRepository, 'updateConversationProtocol').mockResolvedValueOnce(proteusConversation);
 
     await initialiseMigrationOfProteusConversations([proteusConversation], selfUserId, mockedConversationRepository);
 
@@ -100,7 +102,7 @@ describe('initialiseMigrationOfProteusConversations', () => {
     const mockedConversationRepository = await testFactory.exposeConversationActors();
 
     const mixedConversation = changeConversationProtocolToMixed(proteusConversation, mockGroupId);
-    jest.spyOn(mockedConversationRepository, 'updateConversationProtocol').mockResolvedValueOnce(mixedConversation);
+    vi.spyOn(mockedConversationRepository, 'updateConversationProtocol').mockResolvedValueOnce(mixedConversation);
 
     await initialiseMigrationOfProteusConversations([proteusConversation], selfUserId, mockedConversationRepository);
 

@@ -20,7 +20,8 @@ import {$createMentionNode} from '../nodes/mentionNode';
 import {EmojiNode} from '../nodes/emojiNode';
 import {$createParagraphNode, $createTextNode, $getRoot, LexicalEditor} from 'lexical';
 
-import {act, renderHook} from '@testing-library/react';
+import {act, cleanup, renderHook} from '@testing-library/react';
+import {describe, expect, it, vi} from 'vitest';
 
 import {
   createWireLexicalEditorTestHarness,
@@ -77,13 +78,14 @@ const draftStateCharacterizationTestCases: readonly DraftStateCharacterizationTe
 ];
 
 function executeWithFakeTimers(testFunction: DraftStateTestFunction): void {
-  jest.useFakeTimers();
+  vi.useFakeTimers();
 
   try {
     testFunction();
   } finally {
-    jest.runOnlyPendingTimers();
-    jest.useRealTimers();
+    cleanup();
+    vi.clearAllTimers();
+    vi.useRealTimers();
   }
 }
 
@@ -149,7 +151,7 @@ describe('useEditorDraftState', () => {
     withFakeTimersForCharacterizationTest(testCase => {
       const harness = createWireLexicalEditorTestHarness();
       importMarkdown(harness, testCase.inputMarkdown);
-      const saveDraftState = jest.fn<void, Parameters<SaveDraftState>>();
+      const saveDraftState = vi.fn<SaveDraftState>();
       const renderedHook = renderDraftStateHook({
         editor: harness.editor,
         replaceEmojis: testCase.replaceEmojis,
@@ -164,13 +166,13 @@ describe('useEditorDraftState', () => {
       expect(saveDraftState).not.toHaveBeenCalled();
 
       act(() => {
-        jest.advanceTimersByTime(799);
+        vi.advanceTimersByTime(799);
       });
 
       expect(saveDraftState).not.toHaveBeenCalled();
 
       act(() => {
-        jest.advanceTimersByTime(1);
+        vi.advanceTimersByTime(1);
       });
 
       expect(saveDraftState).toHaveBeenCalledWith(
@@ -188,7 +190,7 @@ describe('useEditorDraftState', () => {
     withFakeTimers(() => {
       const harness = createWireLexicalEditorTestHarness();
       importMarkdown(harness, 'first line\nsecond line');
-      const saveDraftState = jest.fn<void, Parameters<SaveDraftState>>();
+      const saveDraftState = vi.fn<SaveDraftState>();
       const renderedHook = renderDraftStateHook({
         editor: harness.editor,
         replaceEmojis: false,
@@ -198,7 +200,7 @@ describe('useEditorDraftState', () => {
 
       act(() => {
         renderedHook.result.current.saveDraft();
-        jest.advanceTimersByTime(800);
+        vi.advanceTimersByTime(800);
       });
 
       expect(saveDraftState).toHaveBeenCalledWith(
@@ -216,7 +218,7 @@ describe('useEditorDraftState', () => {
     withFakeTimers(() => {
       const harness = createWireLexicalEditorTestHarness();
       appendMentionContent(harness.editor);
-      const saveDraftState = jest.fn<void, Parameters<SaveDraftState>>();
+      const saveDraftState = vi.fn<SaveDraftState>();
       const renderedHook = renderDraftStateHook({
         editor: harness.editor,
         replaceEmojis: false,
@@ -226,7 +228,7 @@ describe('useEditorDraftState', () => {
 
       act(() => {
         renderedHook.result.current.saveDraft();
-        jest.advanceTimersByTime(800);
+        vi.advanceTimersByTime(800);
       });
 
       expect(saveDraftState).toHaveBeenCalledWith(
@@ -244,7 +246,7 @@ describe('useEditorDraftState', () => {
     withFakeTimers(() => {
       const harness = createWireLexicalEditorTestHarness();
       appendEmojiContent(harness.editor);
-      const saveDraftState = jest.fn<void, Parameters<SaveDraftState>>();
+      const saveDraftState = vi.fn<SaveDraftState>();
       const renderedHook = renderDraftStateHook({
         editor: harness.editor,
         replaceEmojis: false,
@@ -254,7 +256,7 @@ describe('useEditorDraftState', () => {
 
       act(() => {
         renderedHook.result.current.saveDraft();
-        jest.advanceTimersByTime(800);
+        vi.advanceTimersByTime(800);
       });
 
       expect(saveDraftState).toHaveBeenCalledWith(expect.stringContaining('"type":"emoji"'), '🧪', undefined);
@@ -268,7 +270,7 @@ describe('useEditorDraftState', () => {
     withFakeTimers(() => {
       const harness = createWireLexicalEditorTestHarness();
       importMarkdown(harness, 'pending draft');
-      const saveDraftState = jest.fn<void, Parameters<SaveDraftState>>();
+      const saveDraftState = vi.fn<SaveDraftState>();
       const renderedHook = renderDraftStateHook({
         editor: harness.editor,
         replaceEmojis: false,
@@ -295,7 +297,7 @@ describe('useEditorDraftState', () => {
   it(
     'does not save when the editor reference is empty',
     withFakeTimers(() => {
-      const saveDraftState = jest.fn<void, Parameters<SaveDraftState>>();
+      const saveDraftState = vi.fn<SaveDraftState>();
       const renderedHook = renderDraftStateHook({
         editor: null,
         replaceEmojis: false,
@@ -305,7 +307,7 @@ describe('useEditorDraftState', () => {
 
       act(() => {
         renderedHook.result.current.saveDraft();
-        jest.advanceTimersByTime(800);
+        vi.advanceTimersByTime(800);
       });
 
       expect(saveDraftState).not.toHaveBeenCalled();

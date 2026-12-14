@@ -17,6 +17,7 @@
  *
  */
 
+import {describe, expect, it, type Mock, type MockedFunction, vi} from 'vitest';
 import type {ChangeEvent} from 'react';
 
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
@@ -34,25 +35,25 @@ function createEvent(files: readonly File[]): ChangeEvent<HTMLInputElement> {
 type CreateDependenciesResult = {
   fireAndForgetInvoker: FireAndForgetInvoker;
   sharedDriveUploadController: SharedDriveUploadController;
-  onRefresh: jest.Mock<any, any, any>;
-  onReject: jest.Mock<any, any, any>;
+  onRefresh: Mock;
+  onReject: Mock;
   conversationQualifiedId: string;
   isUploadFilesEnabled: boolean;
   isInRecycleBin: boolean;
   maxFileSize: number;
-  isAcceptedFile: jest.Mock<boolean, [_: File], any>;
+  isAcceptedFile: Mock<(...mockArguments: [_: File]) => boolean>;
 };
 function createDependencies(): CreateDependenciesResult {
   const fireAndForgetInvoker: FireAndForgetInvoker = {
-    fireAndForget: jest.fn(),
-    waitUntilAllSettled: jest.fn().mockResolvedValue(undefined),
+    fireAndForget: vi.fn(),
+    waitUntilAllSettled: vi.fn().mockResolvedValue(undefined),
   };
   const sharedDriveUploadController = {
-    upload: jest.fn().mockResolvedValue(undefined),
+    upload: vi.fn().mockResolvedValue(undefined),
   } as unknown as SharedDriveUploadController;
-  const onRefresh = jest.fn();
+  const onRefresh = vi.fn();
 
-  const onReject = jest.fn();
+  const onReject = vi.fn();
 
   return {
     fireAndForgetInvoker,
@@ -63,15 +64,14 @@ function createDependencies(): CreateDependenciesResult {
     isUploadFilesEnabled: true,
     isInRecycleBin: false,
     maxFileSize: 100,
-    isAcceptedFile: jest.fn((_: File) => {
+    isAcceptedFile: vi.fn((_: File) => {
       return true;
     }),
   };
 }
 
 function getUploadAction(fireAndForgetInvoker: FireAndForgetInvoker): () => Promise<unknown> {
-  return (fireAndForgetInvoker.fireAndForget as jest.MockedFunction<FireAndForgetInvoker['fireAndForget']>).mock
-    .calls[0][0];
+  return (fireAndForgetInvoker.fireAndForget as MockedFunction<FireAndForgetInvoker['fireAndForget']>).mock.calls[0][0];
 }
 
 describe('handleSharedDriveUploadInput', () => {
@@ -215,7 +215,7 @@ describe('handleSharedDriveUploadInput', () => {
   it('passes upload rejection to the fire-and-forget invoker', async () => {
     const uploadError = new Error('upload failed');
     const dependencies = createDependencies();
-    (dependencies.sharedDriveUploadController.upload as jest.Mock).mockRejectedValue(uploadError);
+    (dependencies.sharedDriveUploadController.upload as Mock).mockRejectedValue(uploadError);
 
     handleSharedDriveUploadInput(createEvent([new File(['content'], 'document.txt')]), {...dependencies, uploadPath});
 

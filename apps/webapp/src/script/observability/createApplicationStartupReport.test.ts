@@ -23,6 +23,7 @@ import {AppInitStatisticsValue} from '../telemetry/appInit/appInitStatisticsValu
 import {AppInitTimingsStep} from '../telemetry/appInit/appInitTimingsStep';
 
 import {createApplicationStartupReport} from './createApplicationStartupReport';
+import {describe, expect, it} from 'vitest';
 
 describe('createApplicationStartupReport', () => {
   it('creates a safe success report', () => {

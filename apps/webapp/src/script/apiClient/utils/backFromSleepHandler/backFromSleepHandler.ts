@@ -17,6 +17,9 @@
  *
  */
 
+import {createClock, type Clock} from '@enormora/clock/clock';
+import {isUndefined} from '@sindresorhus/is';
+
 const sleepDetectionToleranceMultiplier = 2;
 
 const CHECK_INTERVAL = 2000;
@@ -46,18 +49,20 @@ export type BackFromSleepDetails = {
  * });
  * ```
  */
-export const onBackFromSleep = ({
-  callback,
-  isDisconnected: isDisconnectedCallback,
-}: {
-  callback: (details: BackFromSleepDetails) => void;
-  isDisconnected?: () => boolean;
-}) => {
-  let lastTime = new Date().getTime();
+type BackFromSleepOptions = {
+  readonly callback: (details: BackFromSleepDetails) => void;
+  readonly clock?: Pick<Clock, 'clearInterval' | 'currentUnixEpochMilliseconds' | 'setInterval'>;
+  readonly isDisconnected?: () => boolean;
+};
+
+export function onBackFromSleep(options: BackFromSleepOptions): () => void {
+  const {callback, clock: providedClock, isDisconnected} = options;
+  const clock = isUndefined(providedClock) ? createClock() : providedClock;
+  let lastTime = clock.currentUnixEpochMilliseconds;
   let wasDisconnected = false;
 
-  const tid = setInterval(() => {
-    const currentTime = new Date().getTime();
+  const intervalIdentifier = clock.setInterval(() => {
+    const currentTime = clock.currentUnixEpochMilliseconds;
     const observedIntervalMilliseconds = currentTime - lastTime;
 
     // The interval did not run for a while, so we assume the system was sleeping
@@ -65,12 +70,14 @@ export const onBackFromSleep = ({
 
     lastTime = currentTime;
 
-    if (isDisconnectedCallback !== undefined && isDisconnectedCallback()) {
+    const isCurrentlyDisconnected = isUndefined(isDisconnected) ? false : isDisconnected();
+    if (isCurrentlyDisconnected) {
       wasDisconnected = true;
     }
 
     if (wasAsleep) {
-      if (!Boolean(isDisconnectedCallback) || wasDisconnected) {
+      const shouldReportWakeUp = isUndefined(isDisconnected) || wasDisconnected;
+      if (shouldReportWakeUp) {
         wasDisconnected = false;
         callback({
           expectedIntervalMilliseconds: CHECK_INTERVAL,
@@ -81,7 +88,7 @@ export const onBackFromSleep = ({
     }
   }, CHECK_INTERVAL);
 
-  return () => {
-    return clearInterval(tid);
+  return function stopCheckingForBackFromSleep(): void {
+    clock.clearInterval(intervalIdentifier);
   };
-};
+}

@@ -18,8 +18,8 @@
  */
 
 import {getUser, User} from '../../data/user';
-import {test, expect} from '../../test.fixtures';
-import {Page} from '@playwright/test';
+import {test} from '../../test.fixtures';
+import {expect, Page} from '@playwright/test';
 import {getImageFilePath} from '../../utils/sendImage.util';
 
 import {FEATURE_KEY} from '../../../../src/script/apiClient/team/feature/featureList.types';

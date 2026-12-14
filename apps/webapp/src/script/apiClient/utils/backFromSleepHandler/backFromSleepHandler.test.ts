@@ -17,59 +17,66 @@
  *
  */
 
-import {onBackFromSleep} from './backFromSleepHandler';
+import {createDeterministicClock, type DeterministicClock} from '@enormora/clock/deterministic-clock';
+import {isUndefined} from '@sindresorhus/is';
+import {afterEach, describe, expect, it, type Mock, vi} from 'vitest';
+
+import {onBackFromSleep, type BackFromSleepDetails} from './backFromSleepHandler';
 
 const CHECK_INTERVAL = 2000;
 const TOLERANCE = CHECK_INTERVAL * 2;
 
-jest.useFakeTimers();
+type BackFromSleepTestContext = {
+  readonly callback: Mock<(details: BackFromSleepDetails) => void>;
+  readonly clock: DeterministicClock;
+  readonly stop: () => void;
+};
+
+type BackFromSleepTestOptions = {
+  readonly isDisconnected?: () => boolean;
+};
+
+const stopFunctions: (() => void)[] = [];
+
+function createBackFromSleepTestContext(options: BackFromSleepTestOptions = {}): BackFromSleepTestContext {
+  const clock = createDeterministicClock({initialUnixEpochMicroseconds: 1_000_000n});
+  const callback = vi.fn<(details: BackFromSleepDetails) => void>();
+  const registration = isUndefined(options.isDisconnected)
+    ? {callback, clock}
+    : {callback, clock, isDisconnected: options.isDisconnected};
+  const stop = onBackFromSleep(registration);
+  stopFunctions.push(stop);
+
+  return {callback, clock, stop};
+}
+
+function advanceClockAcrossSleep(clock: DeterministicClock, observedIntervalMilliseconds: number): void {
+  const skippedTimerIntervalMilliseconds = observedIntervalMilliseconds - CHECK_INTERVAL;
+  const skippedUnixEpochMicroseconds = BigInt(skippedTimerIntervalMilliseconds) * 1000n;
+  clock.setCurrentUnixEpochMicroseconds(clock.currentUnixEpochMicroseconds + skippedUnixEpochMicroseconds);
+  clock.advanceByMilliseconds(CHECK_INTERVAL);
+}
 
 describe('onBackFromSleep', () => {
-  let originalDateNow: () => number;
-  let now: number;
-  const stopFunctions: (() => void)[] = [];
-
-  beforeEach(() => {
-    originalDateNow = Date.now;
-    now = Date.now();
-    jest.spyOn(global, 'Date').mockImplementation(() => {
-      return {
-        getTime: () => {
-          return now;
-        },
-      } as unknown as Date;
-    });
-  });
-
   afterEach(() => {
-    // Clean up all intervals created during tests
-    stopFunctions.forEach(stop => {
-      stop();
+    stopFunctions.forEach(stopFunction => {
+      stopFunction();
     });
     stopFunctions.length = 0;
-    jest.clearAllTimers();
-    global.Date.now = originalDateNow;
   });
 
   it('should call the callback when system wakes up from sleep', () => {
-    const callback = jest.fn();
-    const stop = onBackFromSleep({callback});
-    stopFunctions.push(stop);
+    const {callback, clock} = createBackFromSleepTestContext();
 
-    // Simulate system sleep
-    now += TOLERANCE + 1;
-    jest.advanceTimersByTime(CHECK_INTERVAL);
+    advanceClockAcrossSleep(clock, TOLERANCE + 1);
 
     expect(callback).toHaveBeenCalledTimes(1);
   });
 
   it('reports the observed timer gap and suspension duration', () => {
-    const callback = jest.fn();
-    const stop = onBackFromSleep({callback});
-    stopFunctions.push(stop);
+    const {callback, clock} = createBackFromSleepTestContext();
 
-    now += CHECK_INTERVAL * 4;
-    jest.advanceTimersByTime(CHECK_INTERVAL);
+    advanceClockAcrossSleep(clock, CHECK_INTERVAL * 4);
 
     expect(callback).toHaveBeenCalledWith({
       expectedIntervalMilliseconds: CHECK_INTERVAL,
@@ -79,73 +86,54 @@ describe('onBackFromSleep', () => {
   });
 
   it('should not call the callback for small delays', () => {
-    const callback = jest.fn();
-    const stop = onBackFromSleep({callback});
-    stopFunctions.push(stop);
+    const {callback, clock} = createBackFromSleepTestContext();
 
-    // Simulate small delay
-    now += TOLERANCE - 1;
-    jest.advanceTimersByTime(CHECK_INTERVAL);
+    advanceClockAcrossSleep(clock, TOLERANCE - 1);
 
     expect(callback).not.toHaveBeenCalled();
   });
 
   it('should call the callback if disconnected during sleep', () => {
-    const callback = jest.fn();
-    const isDisconnected = jest.fn().mockReturnValue(true);
+    const isDisconnected = vi.fn(() => {
+      return true;
+    });
+    const {callback, clock} = createBackFromSleepTestContext({isDisconnected});
 
-    const stop = onBackFromSleep({callback, isDisconnected});
-    stopFunctions.push(stop);
-
-    // Simulate system sleep
-    now += TOLERANCE + 1;
-    jest.advanceTimersByTime(CHECK_INTERVAL);
+    advanceClockAcrossSleep(clock, TOLERANCE + 1);
 
     expect(callback).toHaveBeenCalledTimes(1);
   });
 
   it('should not call the callback if not disconnected during sleep', () => {
-    const callback = jest.fn();
-    const isDisconnected = jest.fn().mockReturnValue(false);
+    const isDisconnected = vi.fn(() => {
+      return false;
+    });
+    const {callback, clock} = createBackFromSleepTestContext({isDisconnected});
 
-    const stop = onBackFromSleep({callback, isDisconnected});
-    stopFunctions.push(stop);
-
-    // Simulate system sleep
-    now += TOLERANCE + 1;
-    jest.advanceTimersByTime(CHECK_INTERVAL);
+    advanceClockAcrossSleep(clock, TOLERANCE + 1);
 
     expect(callback).not.toHaveBeenCalled();
   });
 
   it('should call the callback only once after sleep', () => {
-    const callback = jest.fn();
-    const stop = onBackFromSleep({callback});
-    stopFunctions.push(stop);
+    const {callback, clock} = createBackFromSleepTestContext();
 
-    // Simulate system sleep and wake up
-    now += TOLERANCE + 1;
-    jest.advanceTimersByTime(CHECK_INTERVAL);
+    advanceClockAcrossSleep(clock, TOLERANCE + 1);
 
     expect(callback).toHaveBeenCalledTimes(1);
 
-    // Simulate more intervals
-    jest.advanceTimersByTime(CHECK_INTERVAL * 10);
+    for (let intervalIndex = 0; intervalIndex < 10; intervalIndex += 1) {
+      clock.advanceByMilliseconds(CHECK_INTERVAL);
+    }
 
     expect(callback).toHaveBeenCalledTimes(1);
   });
 
   it('should stop checking when returned function is called', () => {
-    const callback = jest.fn();
-    const stop = onBackFromSleep({callback});
-    stopFunctions.push(stop);
-
-    // Stop the interval manually for this specific test
+    const {callback, clock, stop} = createBackFromSleepTestContext();
     stop();
 
-    // Simulate system sleep
-    now += TOLERANCE + 1;
-    jest.advanceTimersByTime(CHECK_INTERVAL);
+    advanceClockAcrossSleep(clock, TOLERANCE + 1);
 
     expect(callback).not.toHaveBeenCalled();
   });

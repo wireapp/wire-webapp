@@ -20,6 +20,7 @@
 import {useEffect} from 'react';
 
 import type {Clock} from '@enormora/clock/clock';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {configureE2EI} from './e2eIdentity';
 
@@ -30,24 +31,43 @@ import {
 } from '../../../../../repositories/team/teamFeatureConfigChangeDetector/teamFeatureConfigChangeDetector';
 import {TeamRepository} from '../../../../../repositories/team/teamRepository';
 
-export function useE2EIFeatureConfigUpdate(teamRepository: TeamRepository, clock: Clock): void {
+type UseE2EIFeatureConfigUpdateOptions = {
+  readonly teamRepository: TeamRepository;
+  readonly clock: Clock;
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
+};
+
+type FeatureConfigUpdate = {
+  readonly prevFeatureList?: FeatureList;
+  readonly newFeatureList: FeatureList;
+};
+
+export function useE2EIFeatureConfigUpdate(options: UseE2EIFeatureConfigUpdateOptions): void {
+  const {teamRepository, clock, fireAndForgetInvoker} = options;
   useEffect(() => {
-    async function onConfigUpdate(configUpdate: {
-      prevFeatureList?: FeatureList | undefined;
-      newFeatureList: FeatureList;
-    }): Promise<void> {
+    async function onConfigUpdate(configUpdate: FeatureConfigUpdate): Promise<void> {
       const {type} = detectTeamFeatureUpdate(configUpdate, FEATURE_KEY.MLSE2EID);
 
       if (type !== FeatureUpdateType.UNCHANGED) {
-        const client = await configureE2EI(configUpdate.newFeatureList, clock);
+        const client = await configureE2EI({
+          teamFeatures: configUpdate.newFeatureList,
+          clock,
+          fireAndForgetInvoker,
+        });
         await client?.startTimers();
       }
     }
 
-    teamRepository.on('featureConfigUpdated', onConfigUpdate);
+    function onFeatureConfigUpdated(configUpdate: FeatureConfigUpdate): void {
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await onConfigUpdate(configUpdate);
+      });
+    }
+
+    teamRepository.on('featureConfigUpdated', onFeatureConfigUpdated);
 
     return () => {
-      teamRepository.off('featureConfigUpdated', onConfigUpdate);
+      teamRepository.off('featureConfigUpdated', onFeatureConfigUpdated);
     };
-  }, [teamRepository, clock]);
+  }, [teamRepository, clock, fireAndForgetInvoker]);
 }

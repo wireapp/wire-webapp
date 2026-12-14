@@ -41,11 +41,11 @@ import {UserState} from '../../../repositories/user/userState';
 import {Button, ButtonVariant} from '../../../uiKit/inputs/button/button';
 import {Checkbox, CheckboxLabel} from '../../../uiKit/inputs/checkbox/checkbox';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {getLogger} from '../../../util/logger';
-import {useAppNotification} from '../../appNotification';
+import {useAppNotification} from '../../appNotification/appNotification';
 import {useCallAlertState} from '../../calling/useCallAlertState';
-import {ModalComponent} from '../modalComponent';
+import {ModalComponent} from '../modalComponent/modalComponent';
 
 const logger = getLogger('CallQualityFeedback');
 

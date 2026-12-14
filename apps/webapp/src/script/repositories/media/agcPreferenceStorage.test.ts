@@ -20,6 +20,7 @@
 import {Maybe} from 'true-myth';
 
 import {parseSerializedAgcPreference} from './agcPreferenceStorage';
+import {describe, expect, it} from 'vitest';
 
 describe('parseSerializedAgcPreference', () => {
   it('returns the stored enabled AGC preference', () => {

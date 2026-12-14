@@ -19,7 +19,8 @@
 
 import {useEffect, useMemo, useState, type FunctionComponent} from 'react';
 
-import {DateValue, getLocalTimeZone, today} from '@internationalized/date';
+import {createClock, type Clock} from '@enormora/clock/clock';
+import {CalendarDate, getLocalTimeZone, type DateValue} from '@internationalized/date';
 import {isNull, isNullOrUndefined, isNonEmptyString, isUndefined} from '@sindresorhus/is';
 import {
   Button,
@@ -75,6 +76,7 @@ const twelveHourClockOffset = 11;
 const timeComponentDigitCount = 2;
 const timeOptionIntervalInMinutes = 15;
 const minutesPerHour = 60;
+type CellsShareExpirationClock = Pick<Clock, 'currentDate' | 'currentUnixEpochMilliseconds'>;
 
 interface CellsShareExpirationFieldsLabels {
   expiresLabel: string;
@@ -89,6 +91,7 @@ interface CellsShareExpirationFieldsProps {
   labels: CellsShareExpirationFieldsLabels;
   errorText: string;
   dateTime?: Date | null;
+  clock?: CellsShareExpirationClock;
   onChange?: (nextValue: CellsShareExpirationSelection) => void;
 }
 
@@ -125,9 +128,8 @@ const formatTimeLabel = (hour24: number, minutes: number): string => {
   return `${hour12}:${String(minutes).padStart(timeComponentDigitCount, '0')} ${period}`;
 };
 
-export const getNextHourDateTime = (): Date => {
-  const now = new Date();
-  const plusOneHour = new Date(now);
+export const getNextHourDateTime = (currentDate: Date): Date => {
+  const plusOneHour = new Date(currentDate);
   plusOneHour.setHours(plusOneHour.getHours() + 1);
   return plusOneHour;
 };
@@ -142,20 +144,18 @@ const buildTimeOptions = (): Option[] => {
   });
 };
 
-const getInitialState = (dateTime: Date | null | undefined): {time: Option; date: DateValue} => {
-  const effectiveDateTime = dateTime ?? getNextHourDateTime();
+const getInitialState = (dateTime: Date | null | undefined, currentDate: Date): {time: Option; date: DateValue} => {
+  const effectiveDateTime = dateTime ?? getNextHourDateTime(currentDate);
   const hour24 = effectiveDateTime.getHours();
   const minutes = effectiveDateTime.getMinutes();
   const timeLabel = formatTimeLabel(hour24, minutes);
-  const tz = getLocalTimeZone();
-
   return {
     time: {value: timeLabel, label: timeLabel},
-    date: today(tz).set({
-      year: effectiveDateTime.getFullYear(),
-      month: effectiveDateTime.getMonth() + 1,
-      day: effectiveDateTime.getDate(),
-    }),
+    date: new CalendarDate(
+      effectiveDateTime.getFullYear(),
+      effectiveDateTime.getMonth() + 1,
+      effectiveDateTime.getDate(),
+    ),
   };
 };
 
@@ -163,13 +163,17 @@ export const CellsShareExpirationFields: FunctionComponent<CellsShareExpirationF
   labels,
   errorText,
   dateTime,
+  clock,
   onChange,
 }: CellsShareExpirationFieldsProps) => {
+  const currentClock = useMemo(() => {
+    return clock ?? createClock();
+  }, [clock]);
   const timeOptions = useMemo(() => {
     return buildTimeOptions();
   }, []);
   const [initialState] = useState(() => {
-    return getInitialState(dateTime);
+    return getInitialState(dateTime, currentClock.currentDate);
   });
   const [selectedTime, setSelectedTime] = useState<Option>(initialState.time);
   const [selectedDate, setSelectedDate] = useState<DateValue | null>(initialState.date);
@@ -187,8 +191,8 @@ export const CellsShareExpirationFields: FunctionComponent<CellsShareExpirationF
     return new Date(date.getFullYear(), date.getMonth(), date.getDate(), hour24, minutes, 0, 0);
   }, [selectedDate, selectedTime]);
   const isExpirationInvalid = useMemo(() => {
-    return !isNull(selectedDateTime) && selectedDateTime.getTime() < Date.now();
-  }, [selectedDateTime]);
+    return !isNull(selectedDateTime) && selectedDateTime.getTime() < currentClock.currentUnixEpochMilliseconds;
+  }, [selectedDateTime, currentClock]);
   const dateGroupStyles = isExpirationInvalid
     ? {...datePickerGroupStyles, ...expirationErrorBorderStyles}
     : {...datePickerGroupStyles, ...datePickerGroupFocusStyles};

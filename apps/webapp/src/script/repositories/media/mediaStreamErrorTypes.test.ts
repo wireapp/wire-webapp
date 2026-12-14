@@ -18,6 +18,7 @@
  */
 
 import {isMediaStreamDeviceError, isMediaStreamReadDeviceError} from './mediaStreamErrorTypes';
+import {describe, expect, it} from 'vitest';
 
 describe('MediaStreamErrorTypes', () => {
   describe('isMediaStreamDeviceError', () => {

@@ -17,7 +17,7 @@
  *
  */
 
-import {Role} from '../member';
+import {Role} from '../member/role';
 
 export interface NewTeamInvitation {
   email: string;

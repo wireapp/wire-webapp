@@ -17,7 +17,7 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {
   createMaintenanceBranchName,
@@ -29,6 +29,7 @@ import {
   validateProductionTagName,
 } from './releaseMetadata';
 import {resolveWebappBuildVersion} from './webappProductionRelease';
+import {describe, expect, it} from 'vitest';
 
 describe('releaseMetadata', () => {
   it('validateProductionTagName() accepts a production tag name', () => {
@@ -36,7 +37,7 @@ describe('releaseMetadata', () => {
 
     const actualProductionTagName = validateProductionTagName(productionTagName);
 
-    assert(actualProductionTagName.isOk === true);
+    nodeAssert(actualProductionTagName.isOk === true);
 
     expect(actualProductionTagName.value).toBe(productionTagName);
   });
@@ -46,7 +47,7 @@ describe('releaseMetadata', () => {
     maintenanceLineKey => {
       const actualMaintenanceLineKey = validateMaintenanceLineKey(maintenanceLineKey);
 
-      assert(actualMaintenanceLineKey.isOk);
+      nodeAssert(actualMaintenanceLineKey.isOk);
 
       expect(actualMaintenanceLineKey.value).toBe(maintenanceLineKey);
     },
@@ -58,8 +59,8 @@ describe('releaseMetadata', () => {
     const actualBranchName = createMaintenanceBranchName(maintenanceLineKey);
     const actualTagName = createNextMaintenanceTagName(maintenanceLineKey, []);
 
-    assert(actualBranchName.isOk);
-    assert(actualTagName.isOk);
+    nodeAssert(actualBranchName.isOk);
+    nodeAssert(actualTagName.isOk);
     expect(actualBranchName.value).toBe('maintenance/v1.1.0-airgap-a');
     expect(actualTagName.value).toBe('v1.1.0-airgap-a-maintenance.1');
   });
@@ -81,7 +82,7 @@ describe('releaseMetadata', () => {
   ])('validateMaintenanceLineKey() rejects malformed maintenance line key "%s"', invalidMaintenanceLineKey => {
     const actualMaintenanceLineKey = validateMaintenanceLineKey(invalidMaintenanceLineKey);
 
-    assert(actualMaintenanceLineKey.isErr);
+    nodeAssert(actualMaintenanceLineKey.isErr);
 
     expect(actualMaintenanceLineKey.error.message).toBe(`Invalid maintenance line key: ${invalidMaintenanceLineKey}`);
   });
@@ -91,7 +92,7 @@ describe('releaseMetadata', () => {
 
     const actualMaintenanceBranchName = createMaintenanceBranchName(maintenanceLineKey);
 
-    assert(actualMaintenanceBranchName.isOk);
+    nodeAssert(actualMaintenanceBranchName.isOk);
 
     expect(actualMaintenanceBranchName.value).toBe('maintenance/2026-07-27.1-airgap-a');
   });
@@ -101,7 +102,7 @@ describe('releaseMetadata', () => {
 
     const actualMaintenanceBranchName = validateMaintenanceBranchName(maintenanceBranchName);
 
-    assert(actualMaintenanceBranchName.isOk);
+    nodeAssert(actualMaintenanceBranchName.isOk);
 
     expect(actualMaintenanceBranchName.value).toBe(maintenanceBranchName);
   });
@@ -111,7 +112,7 @@ describe('releaseMetadata', () => {
     invalidMaintenanceBranchName => {
       const actualMaintenanceBranchName = validateMaintenanceBranchName(invalidMaintenanceBranchName);
 
-      assert(actualMaintenanceBranchName.isErr);
+      nodeAssert(actualMaintenanceBranchName.isErr);
 
       expect(actualMaintenanceBranchName.error.message).toBe(
         `Invalid maintenance branch name: ${invalidMaintenanceBranchName}`,
@@ -124,7 +125,7 @@ describe('releaseMetadata', () => {
     maintenanceTagName => {
       const actualMaintenanceTagName = validateMaintenanceTagName(maintenanceTagName);
 
-      assert(actualMaintenanceTagName.isOk);
+      nodeAssert(actualMaintenanceTagName.isOk);
 
       expect(actualMaintenanceTagName.value).toBe(maintenanceTagName);
     },
@@ -141,7 +142,7 @@ describe('releaseMetadata', () => {
   ])('validateMaintenanceTagName() rejects invalid maintenance tag "%s"', invalidMaintenanceTagName => {
     const actualMaintenanceTagName = validateMaintenanceTagName(invalidMaintenanceTagName);
 
-    assert(actualMaintenanceTagName.isErr);
+    nodeAssert(actualMaintenanceTagName.isErr);
 
     expect(actualMaintenanceTagName.error.message).toBe(`Invalid maintenance tag name: ${invalidMaintenanceTagName}`);
   });
@@ -149,7 +150,7 @@ describe('releaseMetadata', () => {
   it('createNextMaintenanceTagName() starts at maintenance.1 with an empty history', () => {
     const actualNextMaintenanceTagName = createNextMaintenanceTagName('2026-07-27.1-airgap-a', []);
 
-    assert(actualNextMaintenanceTagName.isOk);
+    nodeAssert(actualNextMaintenanceTagName.isOk);
 
     expect(actualNextMaintenanceTagName.value).toBe('2026-07-27.1-airgap-a-maintenance.1');
   });
@@ -159,7 +160,7 @@ describe('releaseMetadata', () => {
       '2026-07-27.1-airgap-a-maintenance.9',
     ]);
 
-    assert(actualNextMaintenanceTagName.isOk);
+    nodeAssert(actualNextMaintenanceTagName.isOk);
 
     expect(actualNextMaintenanceTagName.value).toBe('2026-07-27.1-airgap-a-maintenance.10');
   });
@@ -177,7 +178,7 @@ describe('releaseMetadata', () => {
 
     const actualNextMaintenanceTagName = createNextMaintenanceTagName(maintenanceLineKey, existingTagNames);
 
-    assert(actualNextMaintenanceTagName.isOk);
+    nodeAssert(actualNextMaintenanceTagName.isOk);
 
     expect(actualNextMaintenanceTagName.value).toBe('2026-07-27.1-airgap-a-maintenance.3');
   });
@@ -190,7 +191,7 @@ describe('releaseMetadata', () => {
       'unrelated-tag',
     ]);
 
-    assert(actualNextMaintenanceTagName.isOk);
+    nodeAssert(actualNextMaintenanceTagName.isOk);
 
     expect(actualNextMaintenanceTagName.value).toBe('2026-07-27.1-airgap-a-maintenance.3');
   });
@@ -198,7 +199,7 @@ describe('releaseMetadata', () => {
   it('validateMaintenanceSource() accepts a matching Production tag', () => {
     const actualSourceProductionTag = validateMaintenanceSource('2026-07-27.1-airgap-a', '2026-07-27.1-production');
 
-    assert(actualSourceProductionTag.isOk);
+    nodeAssert(actualSourceProductionTag.isOk);
 
     expect(actualSourceProductionTag.value).toBe('2026-07-27.1-production');
   });
@@ -206,7 +207,7 @@ describe('releaseMetadata', () => {
   it('validateMaintenanceSource() accepts a matching stable SemVer Production tag', () => {
     const actualSourceProductionTag = validateMaintenanceSource('v1.1.0-airgap-a', 'v1.1.0');
 
-    assert(actualSourceProductionTag.isOk);
+    nodeAssert(actualSourceProductionTag.isOk);
 
     expect(actualSourceProductionTag.value).toBe('v1.1.0');
   });
@@ -214,7 +215,7 @@ describe('releaseMetadata', () => {
   it('validateMaintenanceSource() rejects a stable tag from a different SemVer release', () => {
     const actualSourceProductionTag = validateMaintenanceSource('v1.1.0-airgap-a', 'v1.2.0');
 
-    assert(actualSourceProductionTag.isErr);
+    nodeAssert(actualSourceProductionTag.isErr);
 
     expect(actualSourceProductionTag.error.message).toBe(
       'Source production tag v1.2.0 does not belong to maintenance line v1.1.0-airgap-a',
@@ -224,7 +225,7 @@ describe('releaseMetadata', () => {
   it('validateMaintenanceSource() rejects a Production tag from a different release identifier', () => {
     const actualSourceProductionTag = validateMaintenanceSource('2026-07-27.1-airgap-a', '2026-07-28.1-production');
 
-    assert(actualSourceProductionTag.isErr);
+    nodeAssert(actualSourceProductionTag.isErr);
 
     expect(actualSourceProductionTag.error.message).toBe(
       'Source production tag 2026-07-28.1-production does not belong to maintenance line 2026-07-27.1-airgap-a',
@@ -234,7 +235,7 @@ describe('releaseMetadata', () => {
   it('validateMaintenanceSource() rejects a legacy Production tag', () => {
     const actualSourceProductionTag = validateMaintenanceSource('2026-07-27.1-airgap-a', '2026-07-27-production.1');
 
-    assert(actualSourceProductionTag.isErr);
+    nodeAssert(actualSourceProductionTag.isErr);
 
     expect(actualSourceProductionTag.error.message).toBe('Invalid production tag name: 2026-07-27-production.1');
   });
@@ -244,7 +245,7 @@ describe('releaseMetadata', () => {
     invalidProductionTagName => {
       const actualProductionTagName = validateProductionTagName(invalidProductionTagName);
 
-      assert(actualProductionTagName.isErr === true);
+      nodeAssert(actualProductionTagName.isErr === true);
 
       expect(actualProductionTagName.error.message).toBe(`Invalid production tag name: ${invalidProductionTagName}`);
     },
@@ -263,7 +264,7 @@ describe('releaseMetadata', () => {
         'development',
       );
 
-      assert(actualBuildVersion.isOk === true);
+      nodeAssert(actualBuildVersion.isOk === true);
 
       expect(actualBuildVersion.value).toBe(expectedVersion);
     },
@@ -282,7 +283,7 @@ describe('releaseMetadata', () => {
         buildChannel,
       );
 
-      assert(actualBuildVersion.isOk === true);
+      nodeAssert(actualBuildVersion.isOk === true);
 
       expect(actualBuildVersion.value).toBe(expectedVersion);
     },
@@ -291,7 +292,7 @@ describe('releaseMetadata', () => {
   it('resolveWebappBuildVersion() uses the explicit unknown fallback without a commit', () => {
     const actualBuildVersion = resolveWebappBuildVersion('', '', 'development');
 
-    assert(actualBuildVersion.isOk === true);
+    nodeAssert(actualBuildVersion.isOk === true);
 
     expect(actualBuildVersion.value).toBe('dev-unknown');
   });
@@ -299,7 +300,7 @@ describe('releaseMetadata', () => {
   it('resolveWebappBuildVersion() rejects unknown non-empty tags', () => {
     const actualBuildVersion = resolveWebappBuildVersion('2026-06-19.1-production.unknown', '025edc6', 'development');
 
-    assert(actualBuildVersion.isErr === true);
+    nodeAssert(actualBuildVersion.isErr === true);
 
     expect(actualBuildVersion.error.message).toBe('Invalid production tag name: 2026-06-19.1-production.unknown');
   });
@@ -307,7 +308,7 @@ describe('releaseMetadata', () => {
   it('resolveWebappBuildVersion() requires a production tag on the production channel', () => {
     const actualBuildVersion = resolveWebappBuildVersion('', '025edc663787b3d2da366f21a5958013201e6cd4', 'production');
 
-    assert(actualBuildVersion.isErr === true);
+    nodeAssert(actualBuildVersion.isErr === true);
 
     expect(actualBuildVersion.error.message).toBe('A production webapp build requires a production tag name');
   });
@@ -319,7 +320,7 @@ describe('releaseMetadata', () => {
       'production',
     );
 
-    assert(actualBuildVersion.isErr === true);
+    nodeAssert(actualBuildVersion.isErr === true);
 
     expect(actualBuildVersion.error.message).toBe('Invalid production tag name: 2026-07-20-staging.1');
   });

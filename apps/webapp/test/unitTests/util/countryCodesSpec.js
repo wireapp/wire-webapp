@@ -18,6 +18,7 @@
  */
 
 import {getCountryCode, getCountryByCode} from '../../../src/script/util/countryCodes';
+import {describe, expect, it} from 'vitest';
 
 describe('CountryCodes', () => {
   describe('getCountryCode', () => {

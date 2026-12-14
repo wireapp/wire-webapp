@@ -23,6 +23,10 @@ import axios from 'axios';
 import {StatusCodes} from 'http-status-codes';
 import {Maybe, task, type Task} from 'true-myth';
 
+import {ClientBackendRepository} from './clientBackendRepository';
+import {ClientDatabaseRepository} from './clientDatabaseRepository';
+import type {ClientInfo} from './clientInfo';
+
 import {APIClient} from '../../apiClient/apiClient';
 import {LoginData} from '../../apiClient/auth/loginData';
 import {ClientCapability} from '../../apiClient/client/clientCapability';
@@ -33,13 +37,11 @@ import {RegisteredClient} from '../../apiClient/client/registeredClient';
 import {BackendError} from '../../apiClient/http/backendError';
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {getLogger} from '../../logger/getLogger';
-import type {ProteusService} from '../messagingProtocols/proteus';
-import {InitialPrekeys} from '../messagingProtocols/proteus/proteusService/cryptoClient';
-import {wipeCoreCryptoDb} from '../messagingProtocols/proteus/proteusService/cryptoClient/coreCryptoWrapper';
+import {wipeCoreCryptoDb} from '../messagingProtocols/proteus/proteusService/cryptoClient/coreCryptoWrapper/coreCryptoWrapper';
+import type {InitialPrekeys} from '../messagingProtocols/proteus/proteusService/cryptoClient/cryptoClient.types';
+import type {ProteusService} from '../messagingProtocols/proteus/proteusService/proteusService';
 import type {CRUDEngine} from '../storage/engine/crudEngine';
-import {RecordNotFoundError} from '../storage/engine/error';
-
-import {ClientInfo, ClientBackendRepository, ClientDatabaseRepository} from './';
+import {RecordNotFoundError} from '../storage/engine/error/recordNotFoundError';
 
 /** `HttpClient` turns error responses with a body into a `BackendError`, other failures stay an `AxiosError`. */
 function isNotFoundError(error: unknown): boolean {

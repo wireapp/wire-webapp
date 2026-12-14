@@ -29,7 +29,7 @@ import {useFileVersions} from './hooks/useFileVersions';
 import {useApplicationContext} from '../../../page/rootProvider';
 import {handleEscDown} from '../../../util/keyboardUtil';
 import {FileLoader} from '../../fileFullscreenModal/fileLoader/fileLoader';
-import {ModalComponent} from '../modalComponent';
+import {ModalComponent} from '../modalComponent/modalComponent';
 
 export const FileHistoryModal: FunctionComponent = () => {
   const {translate} = useApplicationContext();

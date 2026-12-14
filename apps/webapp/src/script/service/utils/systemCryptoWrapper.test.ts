@@ -21,6 +21,7 @@ import {Encoder} from '../../commons/base64/encoder';
 import {Decoder} from '../../commons/base64/decoder';
 
 import {SystemCrypto, wrapSystemCrypto} from './systemCryptoWrapper';
+import {describe, expect, it} from 'vitest';
 
 const systemCryptos = {
   v0: {

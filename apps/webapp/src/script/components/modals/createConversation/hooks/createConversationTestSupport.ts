@@ -24,7 +24,7 @@ import {useCreateConversationModal} from './useCreateConversationModal';
 
 import {useSidebarStore} from '../../../../page/leftSidebar/panels/conversations/useSidebarStore';
 import {useAppMainState} from '../../../../page/state';
-import {usePrimaryModalState} from '../../primaryModal';
+import {usePrimaryModalState} from '../../primaryModal/primaryModalState';
 
 type CreateConversationTest = () => void | Promise<void>;
 export function withIsolatedCreateConversationTest(testFunction: CreateConversationTest): () => Promise<void> {

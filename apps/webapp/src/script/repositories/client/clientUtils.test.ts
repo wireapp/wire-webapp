@@ -17,6 +17,8 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {RegisteredClient} from '../../apiClient/client/registeredClient';
 
 import {TIME_IN_MILLIS} from '../../util/timeUtil';
@@ -29,8 +31,13 @@ const createClientWithLastActive = (date: Date): RegisteredClient => {
 
 describe('wasClientActiveWithinLast4Weeks', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
-    jest.setSystemTime(new Date('2021-01-01'));
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2021-01-01'));
+  });
+
+  afterEach(() => {
+    vi.clearAllTimers();
+    vi.useRealTimers();
   });
 
   it('should return false if client was last active 29 days ago', () => {

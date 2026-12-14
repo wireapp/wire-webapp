@@ -17,7 +17,10 @@
  *
  */
 
+import {describe, expect, it, type Mock, vi} from 'vitest';
+
 import {CONVERSATION_TYPE} from '../../../apiClient/conversation/conversation';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {RECEIPT_MODE} from '../../../apiClient/conversation/data/conversationReceiptModeUpdateData';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 
@@ -25,8 +28,8 @@ import {Conversation} from '../../entity/conversation';
 import type {ConversationRepository} from '../../conversation/conversationRepository';
 import type {EventService} from '../eventService';
 import type {IncomingEvent} from '../eventProcessor';
-import {ConfirmationEvent} from '../../conversation/eventBuilder';
-import {User} from '../../entity/user';
+import type {ConfirmationEvent} from '../../conversation/eventBuilder/eventBuilder';
+import {User} from '../../entity/user/user';
 import {StatusType} from '../../../message/statusType';
 import {createUuid} from '../../../util/uuid';
 
@@ -34,24 +37,40 @@ import {ReceiptsMiddleware} from './receiptsMiddleware';
 
 import {ClientEvent} from '../client';
 import {translateForTest} from '../../../util/test/translateForTest';
+import {
+  createExecutingFireAndForgetInvokerForTest,
+  expectFireAndForgetInvokerErrorsForTest,
+} from '../../../commons/util/testUtils';
 
 type ReadReceiptEventServiceStub = {
-  loadEvents: jest.Mock<Promise<unknown[]>, [conversationId: string, eventIds: string[]]>;
-  replaceEvent: jest.Mock;
+  loadEvents: Mock<(...invocationArguments: [conversationId: string, eventIds: string[]]) => Promise<unknown[]>>;
+  replaceEvent: Mock;
 };
-type ReadReceiptMiddlewareDependencies = {eventService: ReadReceiptEventServiceStub; selfUser: User};
+type ReadReceiptMiddlewareDependencies = {
+  eventService: ReadReceiptEventServiceStub;
+  selfUser: User;
+  fireAndForgetInvoker: FireAndForgetInvoker;
+};
 type ReadReceiptMiddlewareFixture = readonly [ReceiptsMiddleware, ReadReceiptMiddlewareDependencies];
 
 function buildReadReceiptMiddleware(): ReadReceiptMiddlewareFixture {
   const selfUser = new User(createUuid(), '', translateForTest);
   const eventService: ReadReceiptEventServiceStub = {
-    loadEvents: jest.fn<Promise<unknown[]>, [conversationId: string, eventIds: string[]]>().mockResolvedValue([]),
-    replaceEvent: jest.fn(),
+    loadEvents: vi
+      .fn<(...invocationArguments: [conversationId: string, eventIds: string[]]) => Promise<unknown[]>>()
+      .mockResolvedValue([]),
+    replaceEvent: vi.fn(),
   };
+  const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
   return [
-    new ReceiptsMiddleware(eventService as unknown as EventService, {} as any, selfUser),
-    {eventService, selfUser},
+    new ReceiptsMiddleware(
+      eventService as unknown as EventService,
+      {getConversationById: vi.fn().mockResolvedValue(undefined)} as unknown as ConversationRepository,
+      selfUser,
+      fireAndForgetInvoker,
+    ),
+    {eventService, selfUser, fireAndForgetInvoker},
   ] as const;
 }
 
@@ -59,17 +78,24 @@ describe('ReceiptsMiddleware', () => {
   describe('processEvent', () => {
     it.each([
       [CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_TYPE.REGULAR, true],
-      [CONVERSATION_PROTOCOL.MIXED, CONVERSATION_TYPE.REGULAR, false],
+      [CONVERSATION_PROTOCOL.MIXED, CONVERSATION_TYPE.REGULAR, true],
       [CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.REGULAR, false],
       [CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.ONE_TO_ONE, true],
+      [CONVERSATION_PROTOCOL.MIXED, CONVERSATION_TYPE.ONE_TO_ONE, true],
+      [CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_TYPE.ONE_TO_ONE, true],
     ])('sets receipt expectations for protocol %s and type %s', async (protocol, type, expected) => {
       const conversation = new Conversation('conversation', '', protocol, translateForTest);
       conversation.type(type);
       conversation.receiptMode(RECEIPT_MODE.ON);
       const repository = {
-        getConversationById: jest.fn().mockResolvedValue(conversation),
+        getConversationById: vi.fn().mockResolvedValue(conversation),
       } as unknown as ConversationRepository;
-      const middleware = new ReceiptsMiddleware({} as any, repository, new User('self', '', translateForTest));
+      const middleware = new ReceiptsMiddleware(
+        {} as any,
+        repository,
+        new User('self', '', translateForTest),
+        createExecutingFireAndForgetInvokerForTest(),
+      );
       const event = {
         conversation: conversation.id,
         type: ClientEvent.CONVERSATION.MESSAGE_ADD,
@@ -79,6 +105,63 @@ describe('ReceiptsMiddleware', () => {
       await middleware.processEvent(event as IncomingEvent);
 
       expect(event.data.expects_read_confirmation).toBe(expected);
+    });
+
+    it.each([
+      [CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_TYPE.ONE_TO_ONE, StatusType.SEEN, true],
+      [CONVERSATION_PROTOCOL.MIXED, CONVERSATION_TYPE.ONE_TO_ONE, StatusType.SEEN, true],
+      [CONVERSATION_PROTOCOL.MIXED, CONVERSATION_TYPE.REGULAR, StatusType.SEEN, true],
+      [CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.ONE_TO_ONE, StatusType.SEEN, true],
+      [CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.REGULAR, StatusType.SEEN, false],
+      [CONVERSATION_PROTOCOL.MLS, CONVERSATION_TYPE.REGULAR, StatusType.DELIVERED, true],
+    ])(
+      'processes confirmation for protocol %s, type %s and status %s: %s',
+      async (protocol, type, status, expected) => {
+        const conversation = new Conversation('conversation', 'example.com', protocol, translateForTest);
+        conversation.type(type);
+        const repository = {
+          getConversationById: vi.fn().mockResolvedValue(conversation),
+        } as unknown as ConversationRepository;
+        const eventService = {loadEvents: vi.fn().mockResolvedValue([])};
+        const middleware = new ReceiptsMiddleware(
+          eventService as unknown as EventService,
+          repository,
+          new User('self', '', translateForTest),
+          createExecutingFireAndForgetInvokerForTest(),
+        );
+        const event = createConfirmationEvent(status);
+        event.qualified_conversation = conversation.qualifiedId;
+
+        await middleware.processEvent(event);
+
+        expect(eventService.loadEvents).toHaveBeenCalledTimes(expected ? 1 : 0);
+        if (status === StatusType.SEEN) {
+          expect(repository.getConversationById).toHaveBeenCalledWith(conversation.qualifiedId);
+        }
+      },
+    );
+
+    it('preserves a Proteus one-to-one sender opting out of read receipts', async () => {
+      const conversation = new Conversation('conversation', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
+      conversation.type(CONVERSATION_TYPE.ONE_TO_ONE);
+      const repository = {
+        getConversationById: vi.fn().mockResolvedValue(conversation),
+      } as unknown as ConversationRepository;
+      const middleware = new ReceiptsMiddleware(
+        {} as EventService,
+        repository,
+        new User('self', '', translateForTest),
+        createExecutingFireAndForgetInvokerForTest(),
+      );
+      const event = {
+        conversation: conversation.id,
+        type: ClientEvent.CONVERSATION.MESSAGE_ADD,
+        data: {expects_read_confirmation: false},
+      };
+
+      await middleware.processEvent(event as IncomingEvent);
+
+      expect(event.data.expects_read_confirmation).toBe(false);
     });
 
     it('ignores read receipt for which original message is not found', async () => {
@@ -151,6 +234,23 @@ describe('ReceiptsMiddleware', () => {
         from: selfUser.id,
         status: event.data.status,
       });
+    });
+
+    it('observes confirmation update failures without delaying event processing', async () => {
+      const [readReceiptMiddleware, {eventService, selfUser, fireAndForgetInvoker}] = buildReadReceiptMiddleware();
+      const originalEvents = [{from: selfUser.id}, {from: selfUser.id}];
+      const updateError = new Error('Could not update confirmed message');
+      eventService.loadEvents.mockResolvedValue(originalEvents);
+      eventService.replaceEvent.mockRejectedValueOnce(updateError).mockResolvedValueOnce(originalEvents[1]);
+      const event = createConfirmationEvent(StatusType.SEEN, selfUser.id);
+      event.data.more_message_ids.push(createUuid());
+
+      const processedEvent = await readReceiptMiddleware.processEvent(event);
+
+      expect(processedEvent).toBe(event);
+      expect(eventService.replaceEvent).toHaveBeenCalledTimes(2);
+
+      await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker, [updateError]);
     });
   });
 });

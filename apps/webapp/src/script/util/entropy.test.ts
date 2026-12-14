@@ -18,6 +18,7 @@
  */
 
 import {EntropyData, shannonEntropy, calculateDeltaValues} from './entropy';
+import {describe, expect, it} from 'vitest';
 
 const seedrandom = require('seedrandom');
 

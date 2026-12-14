@@ -18,8 +18,10 @@
  */
 
 import {render, fireEvent} from '@testing-library/react';
+import {describe, expect, it, vi} from 'vitest';
 
-import {withTheme} from '../../auth/util/test/testUtil';
+import {THEME_ID} from '../../uiKit/identity/theme/theme';
+import {StyledApp} from '../../uiKit/layout/styledApp/styledApp';
 
 import {InfoToggle} from './infoToggle';
 
@@ -38,11 +40,11 @@ describe('InfoToggle', () => {
       },
     };
 
-    const {getByText, getByTestId} = render(<InfoToggle {...props} />);
+    const {getByText, getByRole} = render(<InfoToggle {...props} />);
 
     expect(getByText('info')).not.toBeNull();
 
-    const input = getByTestId('info-toggle-input');
+    const input = getByRole('checkbox', {name: 'example'});
     fireEvent.click(input);
 
     expect(isChecked).toBe(true);
@@ -55,17 +57,21 @@ describe('InfoToggle', () => {
       isChecked: false,
       isDisabled: false,
       name: 'example',
-      setIsChecked: jest.fn(),
+      setIsChecked: vi.fn(),
     };
 
-    const {queryByText, rerender} = render(withTheme(<InfoToggle {...props} />));
+    const {queryByText, rerender} = render(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <InfoToggle {...props} />
+      </StyledApp>,
+    );
 
     expect(queryByText('People outside your team can view files, not upload or edit.')).toBeNull();
 
     rerender(
-      withTheme(
-        <InfoToggle {...props} adminHintForShareDrive="People outside your team can view files, not upload or edit." />,
-      ),
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <InfoToggle {...props} adminHintForShareDrive="People outside your team can view files, not upload or edit." />
+      </StyledApp>,
     );
 
     expect(queryByText('People outside your team can view files, not upload or edit.')).not.toBeNull();

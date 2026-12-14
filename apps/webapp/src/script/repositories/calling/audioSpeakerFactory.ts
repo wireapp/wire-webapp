@@ -19,7 +19,8 @@
 
 import {isNull} from '@sindresorhus/is';
 
-import {getLogger, Logger} from '../../util/logger';
+import type {Logger} from '../../logger/logger';
+import {getLogger} from '../../util/logger';
 
 export class AudioSpeakerFactory {
   private static readonly logger: Logger = getLogger('AudioSpeakerFactory');

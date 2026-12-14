@@ -17,9 +17,13 @@
  *
  */
 
-import assert from 'node:assert';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import nodeAssert from 'node:assert';
 
-import {AddUsersFailure, AddUsersFailureReasons} from '../../../../core/conversation';
+import {
+  type AddUsersFailure,
+  AddUsersFailureReasons,
+} from '../../../../core/conversation/conversationService/conversationService.types';
 import {createElement} from 'react';
 
 import {render} from '@testing-library/react';
@@ -27,13 +31,13 @@ import {render} from '@testing-library/react';
 import {PrimaryModal} from '../../../modals/primaryModal';
 import {MessageContent} from '../../../modals/primaryModal/content/messageContent';
 import en from '../../../../../i18n/en-US.json';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {generateQualifiedIds} from '../../../../auth/util/test/testUtil';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../page/testSupport/rootContextTestSupport';
-import {setStrings, translate} from '../../../../util/localizerUtil';
+import {setStrings, translate} from '../../../../util/localizerUtil/translate';
 import {translateForTest} from '../../../../util/test/translateForTest';
 
 import {showMeetingPartialAddFailureModal} from './showMeetingPartialAddFailureModal';
@@ -47,21 +51,21 @@ const createUser = (qualifiedId: {id: string; domain: string}, name: string): Us
 };
 
 describe('showMeetingPartialAddFailureModal', () => {
-  const showModalSpy = jest.spyOn(PrimaryModal, 'show');
+  const showModalSpy = vi.spyOn(PrimaryModal, 'show');
 
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     showModalSpy.mockClear();
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('does not show a modal when failedToAdd is empty', () => {
     showMeetingPartialAddFailureModal({failedToAdd: [], users: [], translate});
 
-    jest.runAllTimers();
+    vi.runAllTimers();
 
     expect(showModalSpy).not.toHaveBeenCalled();
   });
@@ -84,7 +88,7 @@ describe('showMeetingPartialAddFailureModal', () => {
 
     expect(showModalSpy).not.toHaveBeenCalled();
 
-    jest.runAllTimers();
+    vi.runAllTimers();
 
     expect(showModalSpy).toHaveBeenCalledWith(
       PrimaryModal.type.ACKNOWLEDGE,
@@ -113,7 +117,7 @@ describe('showMeetingPartialAddFailureModal', () => {
       translate,
     });
 
-    jest.runAllTimers();
+    vi.runAllTimers();
 
     const translatedMessage = showModalSpy.mock.calls[0][1].text?.translatedMessage;
     expect(translatedMessage).toMatchObject({
@@ -171,12 +175,12 @@ describe('showMeetingPartialAddFailureModal', () => {
     ];
 
     showMeetingPartialAddFailureModal({failedToAdd, users, translate});
-    jest.runAllTimers();
+    vi.runAllTimers();
 
     const translatedMessage = showModalSpy.mock.calls[0][1].text?.translatedMessage;
     expect(translatedMessage).toMatchObject({kind: 'sequence'});
 
-    assert(translatedMessage?.kind === 'sequence');
+    nodeAssert(translatedMessage?.kind === 'sequence');
 
     expect(
       translatedMessage.messages.map(message => {

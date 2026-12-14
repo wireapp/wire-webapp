@@ -17,6 +17,8 @@
  *
  */
 
+import {isUint8Array} from '@sindresorhus/is';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import {waitFor} from '@testing-library/react';
 import {noop} from 'noop-esm';
 
@@ -29,11 +31,11 @@ import {nodePlatform} from '../../apiClient/shims/node/platform';
 import {RequestCancellationError} from '../../apiClient/user/userError';
 import {createCoreTestFixture} from '../../util/test/createCoreTestFixture';
 import {AssetService} from '../../core/conversation/assetService/assetService';
-import {createStartupFeatureTogglesFromLocationSearch} from '../../featureToggles/startupFeatureToggles';
+import type {EncryptedAssetUploaded} from '../../core/cryptography/assetCryptography/encryptedAsset';
+import {createFireAndForgetInvokerForTest, requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
 
 describe('encrypted PDF uploads', () => {
-  const enabledToggles = createStartupFeatureTogglesFromLocationSearch('?enabled-features=e2e-pdf-preview');
-  const createPreview = jest.fn<ReturnType<typeof createPdfPreview>, Parameters<typeof createPdfPreview>>();
+  const createPreview: Mock<typeof createPdfPreview> = vi.fn<typeof createPdfPreview>();
   const file = new Blob(['%PDF'], {type: 'application/pdf'});
   const thumbnail = {blob: new Blob(['thumbnail'], {type: 'image/png'}), width: 320, height: 180};
   const options: AssetUploadOptions = {
@@ -49,30 +51,35 @@ describe('encrypted PDF uploads', () => {
     cipherText: new Uint8Array(),
   };
   const preview = {...original, key: 'thumbnail', keyBytes: new Uint8Array(32).fill(3)};
-  let uploadAsset: jest.Mock;
+  let uploadAsset: Mock<AssetService['uploadAsset']>;
   let repository: AssetRepository;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    createPreview.mockReset();
     createPreview.mockResolvedValue(thumbnail);
-    uploadAsset = jest
-      .fn()
-      .mockResolvedValueOnce({response: Promise.resolve(original), cancel: jest.fn()})
-      .mockResolvedValueOnce({response: Promise.resolve(preview), cancel: jest.fn()});
+    uploadAsset = vi
+      .fn<AssetService['uploadAsset']>()
+      .mockResolvedValueOnce({response: Promise.resolve(original), cancel: vi.fn()})
+      .mockResolvedValueOnce({response: Promise.resolve(preview), cancel: vi.fn()});
     repository = new AssetRepository(
       createCoreTestFixture({service: {asset: {uploadAsset}}}),
       undefined,
       createPreview,
-      enabledToggles,
     );
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('uploads the thumbnail through the encrypted asset service and returns its descriptor', async () => {
     const result = await repository.uploadFile(file, 'message', options, true);
 
     expect(uploadAsset).toHaveBeenCalledTimes(2);
-    expect(uploadAsset.mock.calls[1][0]).toEqual(Buffer.from('thumbnail'));
-    expect(uploadAsset.mock.calls[1][1]).toEqual(
+    const [previewBytes, previewOptions] = requireValueForTest(uploadAsset.mock.calls.at(1));
+    expect(isUint8Array(previewBytes)).toBe(true);
+    expect(Buffer.from(previewBytes)).toEqual(Buffer.from('thumbnail'));
+    expect(previewOptions).toEqual(
       expect.objectContaining({
         retention: options.retention,
         auditData: {...options.auditData, filename: 'report.pdf.preview.png', filetype: 'image/png'},
@@ -95,20 +102,18 @@ describe('encrypted PDF uploads', () => {
   });
 
   it('uploads only ciphertext and decrypts the preview with its independent key', async () => {
-    using apiClient = new APIClient({platform: nodePlatform});
+    using apiClient = new APIClient({
+      platform: nodePlatform,
+      fireAndForgetInvoker: createFireAndForgetInvokerForTest(),
+    });
     const service = new AssetService(apiClient);
-    const post = jest.spyOn(apiClient.api.asset, 'postAsset').mockImplementation(() => {
+    const post = vi.spyOn(apiClient.api.asset, 'postAsset').mockImplementation(() => {
       return {
         cancel: noop,
         response: Promise.resolve({key: 'asset', domain: 'wire.test'}),
       };
     });
-    repository = new AssetRepository(
-      createCoreTestFixture({service: {asset: service}}),
-      undefined,
-      createPreview,
-      enabledToggles,
-    );
+    repository = new AssetRepository(createCoreTestFixture({service: {asset: service}}), undefined, createPreview);
 
     const result = await repository.uploadFile(file, 'message', options, false);
 
@@ -141,7 +146,7 @@ describe('encrypted PDF uploads', () => {
   it('sends the original when preview upload fails', async () => {
     uploadAsset
       .mockReset()
-      .mockResolvedValueOnce({response: Promise.resolve(original), cancel: jest.fn()})
+      .mockResolvedValueOnce({response: Promise.resolve(original), cancel: vi.fn()})
       .mockRejectedValueOnce(new Error('Unavailable'));
 
     const result = await repository.uploadFile(file, 'message', options, false);
@@ -177,13 +182,13 @@ describe('encrypted PDF uploads', () => {
   });
 
   it('cancels an in-flight thumbnail upload', async () => {
-    const cancel = jest.fn();
+    const cancel = vi.fn();
     let rejectUpload: (error: Error) => void = noop;
     uploadAsset
       .mockReset()
-      .mockResolvedValueOnce({response: Promise.resolve(original), cancel: jest.fn()})
+      .mockResolvedValueOnce({response: Promise.resolve(original), cancel: vi.fn()})
       .mockImplementationOnce(() => {
-        const response = new Promise((_resolve, reject) => {
+        const response = new Promise<EncryptedAssetUploaded>((_resolve, reject) => {
           rejectUpload = reject;
         });
         cancel.mockImplementation(() => {
@@ -210,21 +215,6 @@ describe('encrypted PDF uploads', () => {
     expect(repository.getNumberOfOngoingUploads()).toBe(0);
     expect(repository.uploadCancelTokens.message).toBeUndefined();
     expect(createPreview).not.toHaveBeenCalled();
-  });
-
-  it('uploads only the original PDF when its feature flag is disabled', async () => {
-    repository = new AssetRepository(
-      createCoreTestFixture({service: {asset: {uploadAsset}}}),
-      undefined,
-      createPreview,
-    );
-
-    const result = await repository.uploadFile(file, 'message', options, false);
-
-    expect(result.key).toBe('original');
-    expect(result.preview).toBeUndefined();
-    expect(createPreview).not.toHaveBeenCalled();
-    expect(uploadAsset).toHaveBeenCalledTimes(1);
   });
 
   it.each(['application/octet-stream', ''])('allows the preview generator to inspect MIME type %p', async type => {

@@ -17,7 +17,8 @@
  *
  */
 
-import {expect, test} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test} from '../../test.fixtures';
 import {PageManager} from '../../pageManager';
 import {faker} from '@faker-js/faker';
 

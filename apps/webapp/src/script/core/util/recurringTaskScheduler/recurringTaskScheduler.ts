@@ -17,11 +17,13 @@
  *
  */
 
+import {createClock} from '@enormora/clock/clock';
+import type {Clock} from '@enormora/clock/clock';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 
-import {TimeUtil} from '../../../commons/util';
-import {LowPrecisionTaskScheduler} from '../lowPrecisionTaskScheduler';
-import {TaskScheduler} from '../taskScheduler';
+import {TimeInMillis} from '../../../commons/util/timeUtil';
+import {LowPrecisionTaskScheduler} from '../lowPrecisionTaskScheduler/lowPrecisionTaskScheduler';
+import {TaskScheduler} from '../taskScheduler/taskScheduler';
 
 const windowFocusMinimumIntervalInMinutes = 15;
 const maximumRecurringIntervalInDays = 20;
@@ -39,18 +41,44 @@ export interface TaskParams {
   addTaskOnWindowFocusEvent?: boolean;
 }
 
-const WINDOW_FOCUS_MIN_INTERVAL_MS = windowFocusMinimumIntervalInMinutes * TimeUtil.TimeInMillis.MINUTE;
+type RecurringTaskSchedulerClock = Pick<Clock, 'currentUnixEpochMilliseconds'>;
+type PreciseTaskScheduler = Pick<typeof TaskScheduler, 'addTask' | 'cancelTask'>;
+type LowPrecisionScheduler = Pick<typeof LowPrecisionTaskScheduler, 'addTask' | 'cancelTask'>;
+
+type RecurringTaskSchedulerDependencies = {
+  readonly clock: RecurringTaskSchedulerClock;
+  readonly taskScheduler: PreciseTaskScheduler;
+  readonly lowPrecisionTaskScheduler: LowPrecisionScheduler;
+};
+
+function createDefaultDependencies(): RecurringTaskSchedulerDependencies {
+  return {
+    clock: createClock(),
+    taskScheduler: TaskScheduler,
+    lowPrecisionTaskScheduler: LowPrecisionTaskScheduler,
+  };
+}
+
+const WINDOW_FOCUS_MIN_INTERVAL_MS = windowFocusMinimumIntervalInMinutes * TimeInMillis.MINUTE;
 
 export class RecurringTaskScheduler {
   private readonly focusListeners = new Map<string, () => void>();
   private readonly lastExecutedAt = new Map<string, number>();
   private readonly executingTaskKeys = new Set<string>();
   private readonly windowFocusTaskKeys = new Set<string>();
+  private readonly clock: RecurringTaskSchedulerClock;
+  private readonly taskScheduler: PreciseTaskScheduler;
+  private readonly lowPrecisionTaskScheduler: LowPrecisionScheduler;
 
   constructor(
     private readonly storage: RecurringTaskSchedulerStorage,
     private readonly fireAndForgetInvoker: FireAndForgetInvoker,
-  ) {}
+    dependencies: RecurringTaskSchedulerDependencies = createDefaultDependencies(),
+  ) {
+    this.clock = dependencies.clock;
+    this.taskScheduler = dependencies.taskScheduler;
+    this.lowPrecisionTaskScheduler = dependencies.lowPrecisionTaskScheduler;
+  }
 
   public readonly registerTask = async ({
     every,
@@ -62,7 +90,7 @@ export class RecurringTaskScheduler {
       this.windowFocusTaskKeys.add(key);
     }
 
-    const firingDate = (await this.storage.get(key)) ?? Date.now() + every;
+    const firingDate = (await this.storage.get(key)) ?? this.clock.currentUnixEpochMilliseconds + every;
     await this.storage.set(key, firingDate);
 
     const executeTask = async (): Promise<void> => {
@@ -77,7 +105,7 @@ export class RecurringTaskScheduler {
         await task();
       } finally {
         this.executingTaskKeys.delete(key);
-        this.lastExecutedAt.set(key, Date.now());
+        this.lastExecutedAt.set(key, this.clock.currentUnixEpochMilliseconds);
         await this.registerTask({
           every,
           task,
@@ -89,16 +117,17 @@ export class RecurringTaskScheduler {
 
     const taskConfig = {
       firingDate,
+      fireAndForgetInvoker: this.fireAndForgetInvoker,
       key,
       task: executeTask,
     };
 
-    if (every > TimeUtil.TimeInMillis.DAY * maximumRecurringIntervalInDays) {
+    if (every > TimeInMillis.DAY * maximumRecurringIntervalInDays) {
       // If the firing date is in more that 20 days, we could switch to a lowPrecision scheduler that will avoid hitting the limit of setTimeout
       // (see https://developer.mozilla.org/en-US/docs/Web/API/setTimeout#maximum_delay_value)
-      LowPrecisionTaskScheduler.addTask({...taskConfig, intervalDelay: TimeUtil.TimeInMillis.MINUTE});
+      this.lowPrecisionTaskScheduler.addTask({...taskConfig, intervalDelay: TimeInMillis.MINUTE});
     } else {
-      TaskScheduler.addTask(taskConfig);
+      this.taskScheduler.addTask(taskConfig);
     }
 
     if (this.windowFocusTaskKeys.has(key) && typeof window !== 'undefined') {
@@ -110,7 +139,7 @@ export class RecurringTaskScheduler {
         }
 
         const lastRun = this.lastExecutedAt.get(key);
-        if (lastRun !== undefined && Date.now() - lastRun < WINDOW_FOCUS_MIN_INTERVAL_MS) {
+        if (lastRun !== undefined && this.clock.currentUnixEpochMilliseconds - lastRun < WINDOW_FOCUS_MIN_INTERVAL_MS) {
           return;
         }
 
@@ -128,8 +157,8 @@ export class RecurringTaskScheduler {
     this.lastExecutedAt.delete(taskKey);
     this.executingTaskKeys.delete(taskKey);
     await this.storage.delete(taskKey);
-    TaskScheduler.cancelTask(taskKey);
-    LowPrecisionTaskScheduler.cancelTask({intervalDelay: TimeUtil.TimeInMillis.MINUTE, key: taskKey});
+    this.taskScheduler.cancelTask(taskKey);
+    this.lowPrecisionTaskScheduler.cancelTask({intervalDelay: TimeInMillis.MINUTE, key: taskKey});
   };
 
   public readonly hasTask = async (taskKey: string): Promise<boolean> => {

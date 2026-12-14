@@ -17,6 +17,8 @@
  *
  */
 
+import {afterEach, describe, expect, it, type Mock, type Mocked, vi} from 'vitest';
+
 import {
   ConversationId,
   CoreCryptoContext,
@@ -30,10 +32,10 @@ import {
 } from '@wireapp/core-crypto';
 
 import {E2EIServiceInternal} from './e2eiServiceInternal';
-import {CoreCrypto, Ciphersuite} from './e2eiService.types';
+import {CoreCrypto, CipherSuite as Ciphersuite} from '@wireapp/core-crypto';
 import {InitialData} from './storage/e2eiStorage.schema';
 
-import {CoreDatabase, openDB} from '../../../storage/coreDb';
+import {CoreDatabase, deleteDB, openDB} from '../../../storage/coreDb';
 import {createMLSClientId} from '../utils/mlsId';
 
 const cipherSuite = Ciphersuite.Mls128Dhkemx25519Aes128gcmSha256Ed25519;
@@ -51,16 +53,17 @@ const initialData: InitialData = {
     teamId: 'f0e1d2c3-4b5a-6978-8a9b-0c1d2e3f4a5b',
   },
 };
+const openedCoreDatabases: CoreDatabase[] = [];
 
 type MockAcquisition = {
-  finalize: jest.Mock;
-  uniffiDestroy: jest.Mock;
+  finalize: Mock;
+  uniffiDestroy: Mock;
 };
 
 const createAcquisition = (): MockAcquisition => {
   return {
-    finalize: jest.fn(),
-    uniffiDestroy: jest.fn(),
+    finalize: vi.fn(),
+    uniffiDestroy: vi.fn(),
   };
 };
 
@@ -69,12 +72,12 @@ const noConversations = async (): Promise<{group_id: string}[]> => {
 };
 
 const createCredentialRef = (earliestValidity: bigint): CredentialRef => {
-  return {earliestValidity: jest.fn().mockReturnValue(earliestValidity)} as unknown as CredentialRef;
+  return {earliestValidity: vi.fn().mockReturnValue(earliestValidity)} as unknown as CredentialRef;
 };
 
 type InternalServiceTestSetup = {
-  readonly context: jest.Mocked<CoreCryptoContext>;
-  readonly coreCrypto: jest.Mocked<CoreCrypto>;
+  readonly context: Mocked<CoreCryptoContext>;
+  readonly coreCrypto: Mocked<CoreCrypto>;
   readonly db: CoreDatabase;
   readonly pkiEnvironment: PkiEnvironment;
   readonly service: E2EIServiceInternal;
@@ -82,26 +85,27 @@ type InternalServiceTestSetup = {
 
 async function buildService(dbName: string): Promise<InternalServiceTestSetup> {
   const context = {
-    addCredential: jest.fn(),
-    conversationExists: jest.fn(),
-    generateKeyPackage: jest.fn(),
-    getKeyPackages: jest.fn().mockResolvedValue([]),
-    removeKeyPackage: jest.fn(),
-    removeKeyPackagesFor: jest.fn(),
-    setConversationCredential: jest.fn(),
-  } as unknown as jest.Mocked<CoreCryptoContext>;
+    addCredential: vi.fn(),
+    conversationExists: vi.fn(),
+    generateKeyPackage: vi.fn(),
+    getKeyPackages: vi.fn().mockResolvedValue([]),
+    removeKeyPackage: vi.fn(),
+    removeKeyPackagesFor: vi.fn(),
+    setConversationCredential: vi.fn(),
+  } as unknown as Mocked<CoreCryptoContext>;
 
   const pkiEnvironment = {} as PkiEnvironment;
 
   const coreCrypto = {
-    findCredentials: jest.fn().mockResolvedValue([]),
-    getPkiEnvironment: jest.fn().mockResolvedValue(pkiEnvironment),
-    transaction: jest.fn(async (callback: (cx: CoreCryptoContext) => Promise<unknown>) => {
+    findCredentials: vi.fn().mockResolvedValue([]),
+    getPkiEnvironment: vi.fn().mockResolvedValue(pkiEnvironment),
+    transaction: vi.fn(async (callback: (cx: CoreCryptoContext) => Promise<unknown>) => {
       return callback(context);
     }),
-  } as unknown as jest.Mocked<CoreCrypto>;
+  } as unknown as Mocked<CoreCrypto>;
 
   const db = await openDB(dbName);
+  openedCoreDatabases.push(db);
 
   return {
     context,
@@ -117,8 +121,19 @@ async function storePendingSnapshot(db: CoreDatabase, snapshot: Uint8Array<Array
 }
 
 describe('E2EIServiceInternal', () => {
-  afterEach(() => {
-    jest.restoreAllMocks();
+  afterEach(async () => {
+    vi.restoreAllMocks();
+
+    const databasesToDelete = new Map<string, CoreDatabase>();
+    openedCoreDatabases.forEach(database => {
+      database.close();
+      databasesToDelete.set(database.name, database);
+    });
+    openedCoreDatabases.length = 0;
+
+    for (const database of databasesToDelete.values()) {
+      await deleteDB(database);
+    }
   });
 
   describe('generateCertificate', () => {
@@ -140,10 +155,10 @@ describe('E2EIServiceInternal', () => {
       const credential = {} as Credential;
       const credentialRef = {} as CredentialRef;
       acquisition.finalize.mockResolvedValue(credential);
-      const fromBytes = jest
+      const fromBytes = vi
         .spyOn(X509CredentialAcquisition, 'fromBytes')
         .mockReturnValue(acquisition as unknown as X509CredentialAcquisition);
-      const newFromCredentialRef = jest.spyOn(X509CredentialAcquisition, 'newFromCredentialRef');
+      const newFromCredentialRef = vi.spyOn(X509CredentialAcquisition, 'newFromCredentialRef');
 
       context.addCredential.mockResolvedValue(credentialRef);
       context.generateKeyPackage.mockImplementation(async () => {
@@ -172,9 +187,9 @@ describe('E2EIServiceInternal', () => {
       const credentialRef = {} as CredentialRef;
       const acquisition = createAcquisition();
       acquisition.finalize.mockResolvedValue({} as Credential);
-      jest
-        .spyOn(X509CredentialAcquisition, 'fromBytes')
-        .mockReturnValue(acquisition as unknown as X509CredentialAcquisition);
+      vi.spyOn(X509CredentialAcquisition, 'fromBytes').mockReturnValue(
+        acquisition as unknown as X509CredentialAcquisition,
+      );
 
       context.addCredential.mockResolvedValue(credentialRef);
       // The second conversation does not exist anymore, the last two group ids are unusable.
@@ -213,9 +228,9 @@ describe('E2EIServiceInternal', () => {
       const credentialRef = {} as CredentialRef;
       const acquisition = createAcquisition();
       acquisition.finalize.mockResolvedValue({} as Credential);
-      jest
-        .spyOn(X509CredentialAcquisition, 'fromBytes')
-        .mockReturnValue(acquisition as unknown as X509CredentialAcquisition);
+      vi.spyOn(X509CredentialAcquisition, 'fromBytes').mockReturnValue(
+        acquisition as unknown as X509CredentialAcquisition,
+      );
 
       const invalidSameCipherSuite = {
         cipherSuite: () => {
@@ -266,8 +281,8 @@ describe('E2EIServiceInternal', () => {
 
       const acquisition = createAcquisition();
       acquisition.finalize.mockResolvedValue({} as Credential);
-      const fromBytes = jest.spyOn(X509CredentialAcquisition, 'fromBytes');
-      const newFromCredentialRef = jest
+      const fromBytes = vi.spyOn(X509CredentialAcquisition, 'fromBytes');
+      const newFromCredentialRef = vi
         .spyOn(X509CredentialAcquisition, 'newFromCredentialRef')
         .mockResolvedValue(
           acquisition as unknown as Awaited<ReturnType<typeof X509CredentialAcquisition.newFromCredentialRef>>,
@@ -309,11 +324,9 @@ describe('E2EIServiceInternal', () => {
 
       const acquisition = createAcquisition();
       acquisition.finalize.mockResolvedValue({} as Credential);
-      jest
-        .spyOn(X509CredentialAcquisition, 'newFromCredentialRef')
-        .mockResolvedValue(
-          acquisition as unknown as Awaited<ReturnType<typeof X509CredentialAcquisition.newFromCredentialRef>>,
-        );
+      vi.spyOn(X509CredentialAcquisition, 'newFromCredentialRef').mockResolvedValue(
+        acquisition as unknown as Awaited<ReturnType<typeof X509CredentialAcquisition.newFromCredentialRef>>,
+      );
       const newCredentialRef = createCredentialRef(500n);
       context.addCredential.mockResolvedValue(newCredentialRef);
       const validPreviousCredentialKeyPackage = {

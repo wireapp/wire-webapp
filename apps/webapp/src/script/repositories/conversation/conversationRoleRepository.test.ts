@@ -17,11 +17,13 @@
  *
  */
 
+import {afterAll, afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {DefaultConversationRoleName as DefaultRole} from '../../apiClient/conversation/conversationRole';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 
 import {Conversation} from '../entity/conversation';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {TeamEntity} from '../team/teamEntity';
 import {createUuid} from '../../util/uuid';
 
@@ -31,6 +33,8 @@ import {TestFactory} from '../../../../test/helper/testFactory';
 import {translateForTest} from '../../util/test/translateForTest';
 
 describe('ConversationRoleRepository', () => {
+  afterEach(vi.restoreAllMocks);
+
   afterAll(() => {
     testFactory.dispose();
   });
@@ -63,7 +67,7 @@ describe('ConversationRoleRepository', () => {
 
   describe('loadTeamRoles', () => {
     it('initializes all team roles', async () => {
-      spyOn(testFactory.team_repository, 'getTeamConversationRoles').and.returnValue(
+      vi.spyOn(testFactory.team_repository, 'getTeamConversationRoles').mockReturnValue(
         Promise.resolve({
           conversation_roles: [
             {

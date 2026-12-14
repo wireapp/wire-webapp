@@ -19,17 +19,16 @@
 
 import React from 'react';
 
+import {AVATAR_SIZE, STATE, DIAMETER} from './avatar';
 import {AvatarBackground} from './avatarBackground';
 import {AvatarBadge} from './avatarBadge';
 import {AvatarBorder} from './avatarBorder';
 import {AvatarInitials} from './avatarInitials';
 import {AvatarWrapper} from './avatarWrapper';
-import {shouldShowBadge} from './userAvatar';
+import {shouldShowBadge} from './userAvatar/userAvatar';
 
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {CSS_FILL_PARENT} from '../../util/cssMixin';
-
-import {AVATAR_SIZE, STATE, DIAMETER} from '.';
 
 const extraLargeAvatarBorderWidthInPixels = 4;
 const timerViewBoxSize = 32;

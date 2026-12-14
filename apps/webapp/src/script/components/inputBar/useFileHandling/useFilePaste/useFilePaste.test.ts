@@ -18,29 +18,18 @@
  */
 
 import {act, renderHook} from '@testing-library/react';
+import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+
+import '../../../../../../test/runnerFixtures/useFilePaste.mocks';
 
 import * as checkFileSharingPermissionModule from '../../../conversation/utils/checkFileSharingPermission';
-import type {Translate} from '../../../../util/localizerUtil';
+import type {Translate} from '../../../../util/localizerUtil/translationTypes';
 import * as TimeUtil from '../../../../util/timeUtil';
 
 import {useFilePaste} from './useFilePaste';
 
-jest.mock('../../../conversation/utils/checkFileSharingPermission', () => {
-  return {
-    checkFileSharingPermission: jest.fn(callback => {
-      return callback;
-    }),
-  };
-});
-
-jest.mock('../../../../util/timeUtil', () => {
-  return {
-    formatLocale: jest.fn(),
-  };
-});
-
 describe('useFilePaste', () => {
-  const mockOnFilePasted = jest.fn();
+  const mockOnFilePasted = vi.fn();
   const mockDate = new Date('2024-01-01');
   const mockFormattedDate = '1 Jan 2024, 12:00';
   // After sanitization, commas and colons are replaced with hyphens
@@ -53,8 +42,8 @@ describe('useFilePaste', () => {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    (TimeUtil.formatLocale as jest.Mock).mockReturnValue(mockFormattedDate);
+    vi.clearAllMocks();
+    (TimeUtil.formatLocale as Mock<typeof TimeUtil.formatLocale>).mockReturnValue(mockFormattedDate);
   });
 
   it('handles file paste event', () => {
@@ -119,7 +108,7 @@ describe('useFilePaste', () => {
  * Mock implementation of the browser's DataTransfer API
  *
  * Why do we need this?
- * 1. DataTransfer is a browser API not available in Jest's test environment
+ * 1. The tests provide a DataTransfer fixture for jsdom
  * 2. When files are pasted in a real browser, they come as a ClipboardEvent
  *    containing a DataTransfer object with:
  *    - files: List of pasted files
@@ -153,9 +142,9 @@ class MockDataTransfer implements Partial<DataTransfer> {
     this.types = [];
     this.items = {
       length: 0,
-      add: jest.fn(),
-      clear: jest.fn(),
-      remove: jest.fn(),
+      add: vi.fn(),
+      clear: vi.fn(),
+      remove: vi.fn(),
     } as unknown as DataTransferItemList;
   }
 

@@ -17,16 +17,14 @@
  *
  */
 
-import {FeatureList} from '../team';
-import {
-  TeamConversationCreateData,
-  TeamConversationDeleteData,
-  TeamFeatureConfigurationUpdateEventData,
-  TeamMemberJoinData,
-  TeamMemberLeaveData,
-  TeamMemberUpdateData,
-  TeamUpdateData,
-} from '../team/data';
+import type {TeamConversationCreateData} from '../team/data/teamConversationCreateData';
+import type {TeamConversationDeleteData} from '../team/data/teamConversationDeleteData';
+import type {TeamFeatureConfigurationUpdateEventData} from '../team/data/teamFeatureConfigurationUpdateEventData';
+import type {TeamMemberJoinData} from '../team/data/teamMemberJoinData';
+import type {TeamMemberLeaveData} from '../team/data/teamMemberLeaveData';
+import type {TeamMemberUpdateData} from '../team/data/teamMemberUpdateData';
+import type {TeamUpdateData} from '../team/data/teamUpdateData';
+import type {FeatureList} from '../team/feature/featureList.types';
 
 export enum TEAM_EVENT {
   CONVERSATION_CREATE = 'team.conversation-create',

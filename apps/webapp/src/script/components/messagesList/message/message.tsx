@@ -22,7 +22,7 @@ import React, {useLayoutEffect, useRef, useEffect, type FunctionComponent} from 
 import {isFunction, isNull} from '@sindresorhus/is';
 import cx from 'classnames';
 
-import {ElementType, MessageDetails} from './contentMessage/asset/textMessageRenderer';
+import type {ElementType, MessageDetails} from './contentMessage/asset/textMessageRenderer/textMessageRenderer';
 import {MessageWrapper} from './messageWrapper';
 import {ScrollToElement} from './types';
 import {useMessageFocusedTabIndex} from './util';
@@ -34,14 +34,14 @@ import type {ContentMessage} from '../../../repositories/entity/message/contentM
 import type {DecryptErrorMessage} from '../../../repositories/entity/message/decryptErrorMessage';
 import type {MemberMessage as MemberMessageEntity} from '../../../repositories/entity/message/memberMessage';
 import {Message as BaseMessage} from '../../../repositories/entity/message/message';
-import type {User} from '../../../repositories/entity/user';
+import type {User} from '../../../repositories/entity/user/user';
 import {ServiceEntity} from '../../../repositories/integration/serviceEntity';
 import {TeamState} from '../../../repositories/team/teamState';
 import type {UserRepository} from '../../../repositories/user/userRepository';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
 import {getAllFocusableElements, setElementsTabIndex} from '../../../util/focusUtil';
 import {isTabKey} from '../../../util/keyboardUtil';
-import {InViewport} from '../../inViewport';
+import {InViewport} from '../../inViewport/inViewport';
 
 export interface MessageActions {
   onClickAvatar: (user: User | ServiceEntity) => void;

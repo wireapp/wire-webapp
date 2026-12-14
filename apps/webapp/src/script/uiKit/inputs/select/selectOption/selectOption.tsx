@@ -22,8 +22,8 @@ import {useEffect, useRef, type JSX} from 'react';
 import {isNonEmptyArray, isNonEmptyString} from '@sindresorhus/is';
 import {components, GroupBase, OptionProps, OptionsOrGroups} from 'react-select';
 
-import {CheckIcon} from '../../../dataDisplay/icon';
-import {Theme} from '../../../identity/theme';
+import {CheckIcon} from '../../../dataDisplay/icon/checkIcon';
+import type {Theme} from '../../../identity/theme/theme';
 import {Option} from '../select';
 
 type SelectOptionComponentType<IsMulti extends boolean, Group extends GroupBase<Option>> = ((

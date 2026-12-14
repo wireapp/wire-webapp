@@ -32,7 +32,7 @@ import {handleKeyDown, KEY} from '../../../../../util/keyboardUtil';
 import {safeWindowOpen} from '../../../../../util/sanitizationUtil';
 import {cleanURL, prependProtocol} from '../../../../../util/urlUtil';
 import {isTweetUrl} from '../../../../../util/validationUtil';
-import {Image} from '../../../../image';
+import {Image} from '../../../../image/image';
 import {useMessageFocusedTabIndex} from '../../util';
 
 interface LinkPreviewAssetProps {

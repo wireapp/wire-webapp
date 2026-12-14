@@ -17,6 +17,7 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {ReactNode, type FunctionComponent} from 'react';
 
 import {act, render, screen} from '@testing-library/react';
@@ -28,9 +29,9 @@ import {CellsRepository} from '../../../../repositories/cells/cellsRepository';
 import {withThemeAndRootContext} from '../../../../auth/util/test/testUtil';
 import {
   createRootContextValueForTest,
-  createExecutingFireAndForgetInvokerForTest,
   createRootProviderWrapperForTest,
 } from '../../../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../commons/util/testUtils';
 import {CellFile, CellNodeType} from '../../../../types/cellNode';
 
 import {CellsFilePreviewModal} from './cellsFilePreviewModal';
@@ -103,8 +104,8 @@ const FakeFilePreviewProvider: FunctionComponent<{
     id: 'preview-context-id',
     selectedFile: {...selectedFile, selfUserDriveRole},
     isEditMode: true,
-    handleOpenFile: jest.fn(),
-    handleCloseFile: jest.fn(),
+    handleOpenFile: vi.fn(),
+    handleCloseFile: vi.fn(),
   };
 
   return <CellsFilePreviewModalContext.Provider value={value}>{children}</CellsFilePreviewModalContext.Provider>;
@@ -113,7 +114,7 @@ const FakeFilePreviewProvider: FunctionComponent<{
 describe('CellsFilePreviewModal', () => {
   beforeEach(() => {
     container.registerInstance(CellsRepository, {
-      getNode: jest.fn().mockResolvedValue({
+      getNode: vi.fn().mockResolvedValue({
         EditorURLs: {
           collabora: {
             ExpiresAt: '1000',

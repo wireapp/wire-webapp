@@ -17,11 +17,11 @@
  *
  */
 
-import {IQuote} from '@wireapp/protocol-messaging';
+import {IMultipart as MultiPartContent} from '@wireapp/protocol-messaging';
 
-import {AssetContent, LocationContent, MultiPartContent, TextContent} from '.';
-
-export {IQuote as QuoteContent};
+import type {AssetContent} from './assetContent';
+import type {LocationContent} from './locationContent';
+import type {TextContent} from './textContent';
 
 export interface QuoteMessageContent {
   content: AssetContent | LocationContent | TextContent | MultiPartContent;

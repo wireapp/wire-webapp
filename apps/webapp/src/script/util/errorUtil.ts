@@ -17,7 +17,7 @@
  *
  */
 
-import {TranslationKey} from './localizerUtil';
+import type {TranslationKey} from './localizerUtil/translationTypes';
 
 import englishMessages from '../../i18n/en-US.json';
 import {BackendErrorLabel, SyntheticErrorLabel} from '../apiClient/http/backendErrorLabel';

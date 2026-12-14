@@ -25,7 +25,7 @@ import {AuthRepositoryE2E} from './authRepository.e2e';
 import {BrigRepositoryE2E} from './brigRepository.e2e';
 import {CallingServiceClientE2E} from './callingServiceClient.e2e';
 import {ConnectionRepositoryE2E} from './connectionRepository.e2e';
-import {ConversationRepositoryE2E} from './conversationRepository';
+import {ConversationRepositoryE2E} from './conversationRepository/conversationRepository.e2e';
 import {FeatureConfigRepositoryE2E} from './featureConfigRepository.e2e';
 import {InbucketClientE2E} from './inbucketClient.e2e';
 import {PropertiesRepositoryE2E} from './propertiesRepostitory.e2e';

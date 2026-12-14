@@ -27,8 +27,8 @@ import {
   type PkiEnvironment,
   type X509CredentialAcquisitionConfiguration,
 } from '@wireapp/core-crypto';
+import {CipherSuite as Ciphersuite, CoreCrypto, CredentialType} from '@wireapp/core-crypto';
 
-import {Ciphersuite, CoreCrypto, CredentialType} from './e2eiService.types';
 import {createE2EIEnrollmentStorage} from './storage/e2eiStorage';
 import {InitialData} from './storage/e2eiStorage.schema';
 

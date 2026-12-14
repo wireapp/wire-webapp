@@ -18,7 +18,7 @@
  */
 
 import type {Conversation} from '../../../repositories/entity/conversation';
-import type {User} from '../../../repositories/entity/user';
+import type {User} from '../../../repositories/entity/user/user';
 import {matchQualifiedIds} from '../../../util/qualifiedId';
 
 export const getConversationKey = (conversation: Conversation): string => {

@@ -18,6 +18,7 @@
  */
 
 import type {Clock} from '@enormora/clock/clock';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isUndefined} from '@sindresorhus/is';
 
 import {
@@ -33,7 +34,7 @@ import {createBulkJobPollingPolicy} from '../../common/cellsBackgroundActionPoll
 import {getCellsApiPath} from '../../common/getCellsApiPath/getCellsApiPath';
 import {RECYCLE_BIN_PATH} from '../../common/recycleBin/recycleBin';
 import type {BackgroundActionObservation} from '../../sharedDriveBackgroundActionController';
-import type {SharedDriveMoveStatus, SharedDriveMoveStatusKind} from '../../sharedDriveUploadStatusContext';
+import type {SharedDriveMoveStatus, SharedDriveMoveStatusKind} from '../../sharedDriveMoveStatus';
 
 const REVIEW_REFRESH_DEADLINE_MS = 20_000;
 
@@ -41,6 +42,7 @@ export type BulkRestoreReviewReason = Exclude<BulkRestoreOutcome, 'completed'> |
 
 export interface BulkRestoreOptions {
   readonly cellsRepository: Pick<CellsRepository, 'lookupNodeByPath' | 'restoreNodes' | 'getBackgroundActionInfo'>;
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
   readonly clock: Clock;
   readonly random: () => number;
   readonly conversationQualifiedId: QualifiedId;
@@ -137,13 +139,14 @@ export const createBulkRestoreController = (initialOptions: BulkRestoreOptions):
     options.onStatusChange('processing');
     const observeJobs: BulkRestoreDependencies['observeJobs'] = jobUuids => {
       return new Promise(resolve => {
-        const {cellsRepository, clock, random, observeBackgroundAction} = options;
+        const {cellsRepository, fireAndForgetInvoker, clock, random, observeBackgroundAction} = options;
         options.setBackgroundActionJobUuids?.(status.id, jobUuids);
         observeBackgroundAction({
           actionName: 'restore',
           cellsRepository,
           status,
           jobUuids,
+          fireAndForgetInvoker,
           clock,
           pollingPolicy: createBulkJobPollingPolicy(random),
           onOutcome: resolve,
@@ -204,7 +207,9 @@ export const createBulkRestoreController = (initialOptions: BulkRestoreOptions):
     updateSnapshot({isRefreshingReview: true});
     const {clock} = options;
     let deadline: ReturnType<typeof clock.setTimeout> | undefined;
-    const deadlineReached = new Promise<'timed-out'>(resolve => {
+    let settleDeadline: ((outcome: 'timed-out' | undefined) => void) | undefined;
+    const deadlineReached = new Promise<'timed-out' | undefined>(resolve => {
+      settleDeadline = resolve;
       deadline = clock.setTimeout(() => {
         resolve('timed-out');
       }, REVIEW_REFRESH_DEADLINE_MS);
@@ -214,7 +219,7 @@ export const createBulkRestoreController = (initialOptions: BulkRestoreOptions):
       if (!mounted || generation !== reviewGeneration || didRefresh === 'timed-out') {
         return;
       }
-      if (didRefresh) {
+      if (didRefresh === true) {
         updateSnapshot({reviewReason: null});
         options.onStatusCleared();
         options.onRestoreSettled();
@@ -223,6 +228,7 @@ export const createBulkRestoreController = (initialOptions: BulkRestoreOptions):
       if (deadline !== undefined) {
         clock.clearTimeout(deadline);
       }
+      settleDeadline?.(undefined);
       if (mounted && generation === reviewGeneration) {
         updateSnapshot({isRefreshingReview: false});
       }

@@ -188,7 +188,7 @@ jobs:
       - name: Setup Helm
         uses: azure/setup-helm@dda3372f752e03dde6b3237bc9431cdc2f7a02a2
         with:
-          version: '3.22.1'
+          version: '3.22.2'
 
       - name: Publish or reuse immutable Docker image
         id: publish_docker

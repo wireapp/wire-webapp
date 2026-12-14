@@ -17,57 +17,111 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+
 import {GetObjectCommand, S3Client, S3ServiceException} from '@aws-sdk/client-s3';
 import {Upload} from '@aws-sdk/lib-storage';
 import {XhrHttpHandler} from '@aws-sdk/xhr-http-handler';
 import {FetchHttpHandler} from '@smithy/fetch-http-handler';
 import {NodeServiceApi} from 'cells-sdk-ts';
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
+import {isDefined} from 'ts-extras';
+
+import nodeAssert from 'node:assert';
 
 import {CellsStorageError} from './cellsStorage';
 import {createAbortableXhrHttpHandler, MAX_QUEUE_SIZE, PART_SIZE, S3Service} from './s3Service';
 
 import {AccessTokenStore} from '../../auth/accessTokenStore';
-import {HttpClient} from '../../http';
+import {HttpClient} from '../../http/httpClient';
 import {cellsConfigMock} from '../../mocks/cells';
 import {nodePlatform} from '../../shims/node/platform';
 import {CellsAPI} from '../cellsApi';
 
-jest.mock('@aws-sdk/client-s3', () => {
-  const actualS3Module = jest.requireActual('@aws-sdk/client-s3');
-  return {
-    ...actualS3Module,
-    S3Client: jest.fn(),
-  };
+const reportedDetachedErrors: unknown[] = [];
+const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
+  reportError(error: unknown) {
+    reportedDetachedErrors.push(error);
+  },
 });
-jest.mock('@aws-sdk/lib-storage');
 
 describe('S3Service', () => {
   let service: S3Service;
-  let mockSend: jest.Mock;
+  let mockSend: Mock;
+  let createdS3ClientConfigurations: ConstructorParameters<typeof S3Client>[0][];
+  let createS3ClientForTest: Mock<(configuration: ConstructorParameters<typeof S3Client>[0]) => S3Client>;
+  let createUploadForTest: Mock<
+    (configuration: ConstructorParameters<typeof Upload>[0]) => Pick<Upload, 'on' | 'done'>
+  >;
+
+  function getLastS3ClientConfiguration(): Record<string, unknown> {
+    const s3ClientConfiguration = createdS3ClientConfigurations.at(-1);
+    nodeAssert(isDefined(s3ClientConfiguration), 'Expected an S3 client to be created');
+
+    return s3ClientConfiguration as Record<string, unknown>;
+  }
+
+  function createS3ServiceForTest(options: {
+    readonly accessTokenStore: AccessTokenStore;
+    readonly config: ConstructorParameters<typeof S3Service>[0]['config'];
+  }): S3Service {
+    const clock = createDeterministicClock({initialUnixEpochMicroseconds: 1_700_000_000_000_000n});
+
+    return new S3Service({
+      config: options.config,
+      accessTokenStore: options.accessTokenStore,
+      dependencies: {
+        clock,
+        createS3Client: createS3ClientForTest,
+        createUpload: createUploadForTest,
+      },
+    });
+  }
+
+  afterEach(async () => {
+    await fireAndForgetInvokerForTest.waitUntilAllSettled();
+    expect(reportedDetachedErrors.splice(0)).toEqual([]);
+  });
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 
-    mockSend = jest.fn().mockResolvedValue({});
+    mockSend = vi.fn().mockResolvedValue({});
+    createdS3ClientConfigurations = [];
     const mockS3Client = {
       send: mockSend,
-    } as unknown as jest.Mocked<S3Client>;
+    } as unknown as S3Client;
+    createS3ClientForTest = vi.fn((configuration: ConstructorParameters<typeof S3Client>[0]) => {
+      createdS3ClientConfigurations.push(configuration);
 
-    (S3Client as jest.Mock).mockImplementation(() => {
       return mockS3Client;
     });
+    const mockUpload = {
+      on: vi.fn(),
+      done: vi.fn().mockResolvedValue(undefined),
+    } as unknown as Upload;
+    createUploadForTest = vi.fn((_: ConstructorParameters<typeof Upload>[0]) => {
+      return mockUpload as unknown as Pick<Upload, 'on' | 'done'>;
+    });
+    const clock = createDeterministicClock({initialUnixEpochMicroseconds: 1_700_000_000_000_000n});
 
     service = new S3Service({
       config: testConfig,
       accessTokenStore: {
-        getAccessToken: jest.fn().mockReturnValue('test-access-token'),
-        tokenExpirationDate: Date.now() + 1000,
+        getAccessToken: vi.fn().mockReturnValue('test-access-token'),
+        tokenExpirationDate: clock.currentUnixEpochMilliseconds + 1000,
       } as unknown as AccessTokenStore,
+      dependencies: {
+        clock,
+        createS3Client: createS3ClientForTest,
+        createUpload: createUploadForTest,
+      },
     });
   });
 
   it('creates an S3Client with the correct configuration', () => {
-    expect(S3Client).toHaveBeenCalledWith(
+    expect(createS3ClientForTest).toHaveBeenCalledWith(
       expect.objectContaining({
         endpoint: testConfig.endpoint,
         forcePathStyle: true,
@@ -81,19 +135,20 @@ describe('S3Service', () => {
   it('passes the upload abort signal to the XHR handler', async () => {
     const abortController = new AbortController();
     const request = {} as never;
-    const handle = jest.spyOn(XhrHttpHandler.prototype, 'handle').mockResolvedValue({response: {} as never});
-    const requestHandler = createAbortableXhrHttpHandler(abortController.signal);
+    const handle = vi.spyOn(XhrHttpHandler.prototype, 'handle').mockResolvedValue({response: {} as never});
 
-    await requestHandler.handle(request);
+    try {
+      const requestHandler = createAbortableXhrHttpHandler(abortController.signal);
+      await requestHandler.handle(request);
 
-    expect(handle).toHaveBeenCalledWith(request, expect.objectContaining({abortSignal: abortController.signal}));
-    handle.mockRestore();
+      expect(handle).toHaveBeenCalledWith(request, expect.objectContaining({abortSignal: abortController.signal}));
+    } finally {
+      handle.mockRestore();
+    }
   });
 
   it('rejects an XHR that completes without an HTTP response', async () => {
-    const handle = jest
-      .spyOn(XhrHttpHandler.prototype, 'handle')
-      .mockResolvedValue({response: {statusCode: 0} as never});
+    const handle = vi.spyOn(XhrHttpHandler.prototype, 'handle').mockResolvedValue({response: {statusCode: 0} as never});
     const requestHandler = createAbortableXhrHttpHandler(new AbortController().signal);
 
     try {
@@ -108,19 +163,20 @@ describe('S3Service', () => {
   it('aborts the underlying XHR when the upload signal is cancelled', async () => {
     const abortController = new AbortController();
     const xhr = {
-      upload: {addEventListener: jest.fn()},
-      addEventListener: jest.fn(),
-      open: jest.fn(),
-      setRequestHeader: jest.fn(),
-      send: jest.fn(),
-      abort: jest.fn(),
+      upload: {addEventListener: vi.fn()},
+      addEventListener: vi.fn(),
+      open: vi.fn(),
+      setRequestHeader: vi.fn(),
+      send: vi.fn(),
+      abort: vi.fn(),
     };
-    const originalXMLHttpRequest = globalThis.XMLHttpRequest;
+    const originalXMLHttpRequestDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'XMLHttpRequest');
+    const createXMLHttpRequestForTest = vi.fn(function XMLHttpRequestForTest(): typeof xhr {
+      return xhr;
+    });
     Object.defineProperty(globalThis, 'XMLHttpRequest', {
       configurable: true,
-      value: jest.fn(() => {
-        return xhr;
-      }),
+      value: createXMLHttpRequestForTest,
       writable: true,
     });
 
@@ -141,11 +197,11 @@ describe('S3Service', () => {
       await expect(pending).rejects.toMatchObject({name: 'AbortError'});
       expect(xhr.abort).toHaveBeenCalledTimes(1);
     } finally {
-      Object.defineProperty(globalThis, 'XMLHttpRequest', {
-        configurable: true,
-        value: originalXMLHttpRequest,
-        writable: true,
-      });
+      if (originalXMLHttpRequestDescriptor === undefined) {
+        Reflect.deleteProperty(globalThis, 'XMLHttpRequest');
+      } else {
+        Object.defineProperty(globalThis, 'XMLHttpRequest', originalXMLHttpRequestDescriptor);
+      }
     }
   });
 
@@ -166,7 +222,7 @@ describe('S3Service', () => {
         service.getObject({path: 'workspace/folder/space name-é-selection.zip', abortController}),
       ).resolves.toEqual({body, contentType: 'application/zip'});
 
-      const [clientConfig] = (S3Client as jest.Mock).mock.calls.at(-1) as [Record<string, unknown>];
+      const clientConfig = getLastS3ClientConfiguration();
       expect(clientConfig).toEqual(
         expect.objectContaining({
           endpoint: testConfig.endpoint,
@@ -186,7 +242,7 @@ describe('S3Service', () => {
     });
 
     it('uses the normal access token as the signing key when no API key is configured', async () => {
-      const accessTokenStore = {getAccessToken: jest.fn().mockReturnValue('normal-user-token')};
+      const accessTokenStore = {getAccessToken: vi.fn().mockReturnValue('normal-user-token')};
       mockSend.mockResolvedValueOnce({
         Body: {
           transformToWebStream: () => {
@@ -194,14 +250,14 @@ describe('S3Service', () => {
           },
         },
       });
-      const tokenService = new S3Service({
+      const tokenService = createS3ServiceForTest({
         config: {...testConfig, apiKey: undefined},
         accessTokenStore: accessTokenStore as unknown as AccessTokenStore,
       });
 
       await tokenService.getObject({path: 'workspace/file.zip'});
 
-      const [clientConfig] = (S3Client as jest.Mock).mock.calls.at(-1) as [Record<string, unknown>];
+      const clientConfig = getLastS3ClientConfiguration();
       await expect((clientConfig.credentials as () => Promise<unknown>)()).resolves.toEqual({
         accessKeyId: 'normal-user-token',
         secretAccessKey: 'gatewaysecret',
@@ -209,21 +265,27 @@ describe('S3Service', () => {
     });
 
     it('signs the archive GET with the token refreshed during selection creation', async () => {
-      const accessTokenStore = {getAccessToken: jest.fn().mockReturnValue('initial-token')};
-      const storageService = new S3Service({
+      const accessTokenStore = {getAccessToken: vi.fn().mockReturnValue('initial-token')};
+      const storageService = createS3ServiceForTest({
         config: {...testConfig, apiKey: undefined},
         accessTokenStore: accessTokenStore as unknown as AccessTokenStore,
       });
+      const createSelection = vi.fn(async () => {
+        accessTokenStore.getAccessToken.mockReturnValue('refreshed-token');
+        return {data: {Uuid: 'selection-id'}} as never;
+      });
       const api = new CellsAPI({
         cookie: nodePlatform.cookie,
+        fireAndForgetInvoker: fireAndForgetInvokerForTest,
         accessTokenStore: accessTokenStore as unknown as AccessTokenStore,
         httpClientConfig: {
           urls: {rest: 'https://cells.example.test', name: 'cells', ws: 'wss://cells.example.test'},
         },
-      });
-      const createSelection = jest.spyOn(NodeServiceApi.prototype, 'createSelection').mockImplementation(async () => {
-        accessTokenStore.getAccessToken.mockReturnValue('refreshed-token');
-        return {data: {Uuid: 'selection-id'}} as never;
+        dependencies: {
+          createCellsSdkClient: () => {
+            return {createSelection} as unknown as NodeServiceApi;
+          },
+        },
       });
       api.initialize({cellsConfig: cellsConfigMock, httpClient: {client: {}} as HttpClient, storageService});
       mockSend.mockResolvedValueOnce({
@@ -235,19 +297,15 @@ describe('S3Service', () => {
         ContentType: 'application/zip',
       });
 
-      try {
-        await api.downloadSelectionArchive({paths: ['workspace/file.txt'], archiveParentPath: 'workspace'});
+      await api.downloadSelectionArchive({paths: ['workspace/file.txt'], archiveParentPath: 'workspace'});
 
-        expect(createSelection).toHaveBeenCalledTimes(1);
-        expect(mockSend).toHaveBeenCalledTimes(1);
-        const [clientConfig] = (S3Client as jest.Mock).mock.calls.at(-1) as [Record<string, unknown>];
-        await expect((clientConfig.credentials as () => Promise<unknown>)()).resolves.toEqual({
-          accessKeyId: 'refreshed-token',
-          secretAccessKey: 'gatewaysecret',
-        });
-      } finally {
-        createSelection.mockRestore();
-      }
+      expect(createSelection).toHaveBeenCalledTimes(1);
+      expect(mockSend).toHaveBeenCalledTimes(1);
+      const clientConfig = getLastS3ClientConfiguration();
+      await expect((clientConfig.credentials as () => Promise<unknown>)()).resolves.toEqual({
+        accessKeyId: 'refreshed-token',
+        secretAccessKey: 'gatewaysecret',
+      });
     });
 
     it('fails if Cells returned no response body', async () => {
@@ -270,17 +328,17 @@ describe('S3Service', () => {
   describe('putObject', () => {
     it('creates an Upload with the correct parameters', async () => {
       const mockUpload = {
-        on: jest.fn(),
-        done: jest.fn().mockResolvedValue(undefined),
+        on: vi.fn(),
+        done: vi.fn().mockResolvedValue(undefined),
       };
 
-      (Upload as unknown as jest.Mock).mockImplementation(() => {
-        return mockUpload;
+      createUploadForTest.mockImplementation(() => {
+        return mockUpload as unknown as Pick<Upload, 'on' | 'done'>;
       });
 
       await service.putObject({path: testFilePath, file: testFile});
 
-      expect(Upload).toHaveBeenCalledWith({
+      expect(createUploadForTest).toHaveBeenCalledWith({
         client: expect.objectContaining({
           send: expect.any(Function),
         }),
@@ -306,17 +364,17 @@ describe('S3Service', () => {
       };
 
       const mockUpload = {
-        on: jest.fn(),
-        done: jest.fn().mockResolvedValue(undefined),
+        on: vi.fn(),
+        done: vi.fn().mockResolvedValue(undefined),
       };
 
-      (Upload as unknown as jest.Mock).mockImplementation(() => {
-        return mockUpload;
+      createUploadForTest.mockImplementation(() => {
+        return mockUpload as unknown as Pick<Upload, 'on' | 'done'>;
       });
 
       await service.putObject({path: testFilePath, file: testFile, metadata});
 
-      expect(Upload).toHaveBeenCalledWith(
+      expect(createUploadForTest).toHaveBeenCalledWith(
         expect.objectContaining({
           params: expect.objectContaining({
             Metadata: metadata,
@@ -328,12 +386,12 @@ describe('S3Service', () => {
     it('handles EntityTooLarge errors with a specific error message', async () => {
       const error = createS3Error('EntityTooLarge', 'Entity too large');
       const mockUpload = {
-        on: jest.fn(),
-        done: jest.fn().mockRejectedValue(error),
+        on: vi.fn(),
+        done: vi.fn().mockRejectedValue(error),
       };
 
-      (Upload as unknown as jest.Mock).mockImplementation(() => {
-        return mockUpload;
+      createUploadForTest.mockImplementation(() => {
+        return mockUpload as unknown as Pick<Upload, 'on' | 'done'>;
       });
 
       await expect(service.putObject({path: testFilePath, file: testFile})).rejects.toThrow(CellsStorageError);
@@ -345,12 +403,12 @@ describe('S3Service', () => {
       const errorMessage = 'Some other error';
       const error = createS3Error(errorName, errorMessage);
       const mockUpload = {
-        on: jest.fn(),
-        done: jest.fn().mockRejectedValue(error),
+        on: vi.fn(),
+        done: vi.fn().mockRejectedValue(error),
       };
 
-      (Upload as unknown as jest.Mock).mockImplementation(() => {
-        return mockUpload;
+      createUploadForTest.mockImplementation(() => {
+        return mockUpload as unknown as Pick<Upload, 'on' | 'done'>;
       });
 
       await expect(service.putObject({path: testFilePath, file: testFile})).rejects.toThrow(CellsStorageError);
@@ -362,32 +420,32 @@ describe('S3Service', () => {
     it('passes through other types of errors without wrapping them', async () => {
       const error = new Error('Unexpected error');
       const mockUpload = {
-        on: jest.fn(),
-        done: jest.fn().mockRejectedValue(error),
+        on: vi.fn(),
+        done: vi.fn().mockRejectedValue(error),
       };
 
-      (Upload as unknown as jest.Mock).mockImplementation(() => {
-        return mockUpload;
+      createUploadForTest.mockImplementation(() => {
+        return mockUpload as unknown as Pick<Upload, 'on' | 'done'>;
       });
 
       await expect(service.putObject({path: testFilePath, file: testFile})).rejects.toBe(error);
     });
 
     it('forwards every incremental progress event to the callback', async () => {
-      const progressCallback = jest.fn();
+      const progressCallback = vi.fn();
       const mockUpload = {
-        on: jest.fn().mockImplementation((event, callback) => {
+        on: vi.fn().mockImplementation((event, callback) => {
           if (event === 'httpUploadProgress') {
             callback({loaded: 10, total: 100});
             callback({loaded: 45, total: 100});
             callback({loaded: 80, total: 100});
           }
         }),
-        done: jest.fn().mockResolvedValue(undefined),
+        done: vi.fn().mockResolvedValue(undefined),
       };
 
-      (Upload as unknown as jest.Mock).mockImplementation(() => {
-        return mockUpload;
+      createUploadForTest.mockImplementation(() => {
+        return mockUpload as unknown as Pick<Upload, 'on' | 'done'>;
       });
 
       await service.putObject({path: testFilePath, file: testFile, progressCallback});
@@ -398,18 +456,18 @@ describe('S3Service', () => {
     });
 
     it('does not call progress callback when progress information is missing', async () => {
-      const progressCallback = jest.fn();
+      const progressCallback = vi.fn();
       const mockUpload = {
-        on: jest.fn().mockImplementation((event, callback) => {
+        on: vi.fn().mockImplementation((event, callback) => {
           if (event === 'httpUploadProgress') {
             callback({loaded: undefined, total: undefined});
           }
         }),
-        done: jest.fn().mockResolvedValue(undefined),
+        done: vi.fn().mockResolvedValue(undefined),
       };
 
-      (Upload as unknown as jest.Mock).mockImplementation(() => {
-        return mockUpload;
+      createUploadForTest.mockImplementation(() => {
+        return mockUpload as unknown as Pick<Upload, 'on' | 'done'>;
       });
 
       await service.putObject({path: testFilePath, file: testFile, progressCallback});
@@ -419,12 +477,12 @@ describe('S3Service', () => {
 
     it('does not set up progress listener when no callback is provided', async () => {
       const mockUpload = {
-        on: jest.fn(),
-        done: jest.fn().mockResolvedValue(undefined),
+        on: vi.fn(),
+        done: vi.fn().mockResolvedValue(undefined),
       };
 
-      (Upload as unknown as jest.Mock).mockImplementation(() => {
-        return mockUpload;
+      createUploadForTest.mockImplementation(() => {
+        return mockUpload as unknown as Pick<Upload, 'on' | 'done'>;
       });
 
       await service.putObject({path: testFilePath, file: testFile});
@@ -437,10 +495,10 @@ describe('S3Service', () => {
 class MockBlob {
   size: number = 0;
   type: string = '';
-  slice = jest.fn().mockReturnThis();
-  arrayBuffer = jest.fn().mockResolvedValue(new ArrayBuffer(0));
-  text = jest.fn().mockResolvedValue('');
-  stream = jest.fn().mockReturnValue({locked: false, getReader: jest.fn()});
+  slice = vi.fn().mockReturnThis();
+  arrayBuffer = vi.fn().mockResolvedValue(new ArrayBuffer(0));
+  text = vi.fn().mockResolvedValue('');
+  stream = vi.fn().mockReturnValue({locked: false, getReader: vi.fn()});
 }
 
 class MockFile {
@@ -458,10 +516,10 @@ class MockFile {
     this.size = this.content.length;
   }
 
-  arrayBuffer = jest.fn().mockResolvedValue(new ArrayBuffer(0));
-  slice = jest.fn().mockReturnValue(new MockBlob());
-  stream = jest.fn().mockReturnValue({locked: false, getReader: jest.fn()});
-  text = jest.fn().mockImplementation(() => {
+  arrayBuffer = vi.fn().mockResolvedValue(new ArrayBuffer(0));
+  slice = vi.fn().mockReturnValue(new MockBlob());
+  stream = vi.fn().mockReturnValue({locked: false, getReader: vi.fn()});
+  text = vi.fn().mockImplementation(() => {
     return Promise.resolve(this.content);
   });
 }

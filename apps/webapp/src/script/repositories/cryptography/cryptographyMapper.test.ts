@@ -17,8 +17,10 @@
  *
  */
 
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {CONVERSATION_EVENT} from '../../apiClient/event/conversationEvent';
-import {GenericMessageType} from '../../core/conversation';
+import {GenericMessageType} from '../../core/conversation/genericMessageType';
 import {isObject} from 'underscore';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
 import Long from 'long';
@@ -62,8 +64,7 @@ type MappedGenericMessageTestData = {
   content: unknown;
   content_length: unknown;
   content_type: unknown;
-  conversation_id: unknown;
-  conversationId: unknown;
+  qualifiedConversationId: unknown;
   info: MappedAssetTestInfo;
   key: unknown;
   legal_hold_status: unknown;
@@ -119,7 +120,7 @@ describe('CryptographyMapper', () => {
   const coreMock = {
     service: {
       asset: {
-        decryptAsset: jest.fn(payload => {
+        decryptAsset: vi.fn(payload => {
           return Promise.resolve(payload.cipherText);
         }),
       },
@@ -179,6 +180,59 @@ describe('CryptographyMapper', () => {
         ephemeral_expires: 5_000,
         type: ClientEvent.CONVERSATION.MESSAGE_ADD,
         data: {content: 'temporary message'},
+      });
+    });
+
+    describe('the time the sender says the message was written at', () => {
+      const writtenAt = Date.UTC(2026, 10, 16, 9, 30);
+
+      function encodedAndDecoded(message: GenericMessage): GenericMessage {
+        return GenericMessage.decode(GenericMessage.encode(message).finish());
+      }
+
+      it('is mapped as the written time of a decoded message', async () => {
+        const message = encodedAndDecoded(
+          new GenericMessage({
+            messageId: createUuid(),
+            text: new Text({content: 'hi'}),
+            clientCreatedAtMillis: writtenAt,
+          }),
+        );
+
+        await expect(mapper.mapGenericMessage(message, event)).resolves.toMatchObject({
+          time: event.time,
+          written_time: new Date(writtenAt).toISOString(),
+        });
+      });
+
+      it('is taken from the wrapper of an ephemeral message', async () => {
+        const message = encodedAndDecoded(
+          new GenericMessage({
+            messageId: createUuid(),
+            ephemeral: new Ephemeral({expireAfterMillis: Long.fromNumber(5_000), text: new Text({content: 'hi'})}),
+            clientCreatedAtMillis: writtenAt,
+          }),
+        );
+
+        await expect(mapper.mapGenericMessage(message, event)).resolves.toMatchObject({
+          ephemeral_expires: 5_000,
+          written_time: new Date(writtenAt).toISOString(),
+        });
+      });
+
+      it.each([
+        ['not set', undefined],
+        ['zero', 0],
+        ['negative', -1],
+      ])('is left out when it is %s', async (_, clientCreatedAtMillis) => {
+        const message = encodedAndDecoded(
+          new GenericMessage({messageId: createUuid(), text: new Text({content: 'hi'}), clientCreatedAtMillis}),
+        );
+
+        const mapped = await mapper.mapGenericMessage(message, event);
+
+        expect(mapped).toBeDefined();
+        expect(mapped).not.toHaveProperty('written_time');
       });
     });
 
@@ -466,13 +520,53 @@ describe('CryptographyMapper', () => {
       });
     });
 
+    it.each([
+      {
+        content: GenericMessageType.CLEARED,
+        payload: {clearedTimestamp: 1234},
+        expectedType: CONVERSATION_EVENT.MEMBER_UPDATE,
+        expectedData: {cleared_timestamp: '1234'},
+      },
+      {
+        content: GenericMessageType.LAST_READ,
+        payload: {lastReadTimestamp: 1234},
+        expectedType: CONVERSATION_EVENT.MEMBER_UPDATE,
+        expectedData: {last_read_timestamp: '1234'},
+      },
+      {
+        content: GenericMessageType.HIDDEN,
+        payload: {messageId: 'message-to-hide'},
+        expectedType: ClientEvent.CONVERSATION.MESSAGE_HIDDEN,
+        expectedData: {message_id: 'message-to-hide'},
+      },
+    ])(
+      'maps a legacy $content payload containing only a bare conversation ID',
+      async ({content, payload, expectedType, expectedData}) => {
+        const conversationId = createUuid();
+        const message = GenericMessage.fromObject({
+          messageId: createUuid(),
+          [content]: {conversationId, ...payload},
+        });
+        const decoded = GenericMessage.decode(GenericMessage.encode(message).finish());
+        const mappedEvent = requireMappedMessageData(await mapper.mapGenericMessage(decoded, event));
+
+        expect(mappedEvent.type).toBe(expectedType);
+        expect(mappedEvent.conversation).toBe(event.conversation);
+        expect(mappedEvent.data).toEqual({
+          qualifiedConversationId: {id: conversationId, domain: ''},
+          ...expectedData,
+        });
+      },
+    );
+
     it('resolves with a mapped cleared message', () => {
       const date = Date.now();
-      const conversation_id = createUuid();
+      const qualifiedConversationId = {id: createUuid(), domain: 'remote.wire.test'};
 
       const cleared = new Cleared({
         clearedTimestamp: date,
-        conversationId: conversation_id,
+        conversationId: 'deprecated-id-must-not-be-used',
+        qualifiedConversationId,
       });
       const generic_message = new GenericMessage({
         [GenericMessageType.CLEARED]: cleared,
@@ -488,15 +582,17 @@ describe('CryptographyMapper', () => {
         expect(event_json.time).toBe(event.time);
         expect(event_json.id).toBe(generic_message.messageId);
         expect(event_json.data.cleared_timestamp).toBe(date.toString());
-        expect(event_json.data.conversationId).toBe(conversation_id);
+        expect(event_json.data.qualifiedConversationId).toEqual(qualifiedConversationId);
+        expect(event_json.data).not.toHaveProperty('conversationId');
       });
     });
 
     it('resolves with a mapped hidden message', () => {
-      const conversation_id = createUuid();
+      const qualifiedConversationId = {id: createUuid(), domain: 'remote.wire.test'};
       const message_id = createUuid();
       const message_hide = new MessageHide({
-        conversationId: conversation_id,
+        conversationId: 'deprecated-id-must-not-be-used',
+        qualifiedConversationId,
         messageId: message_id,
       });
       const generic_message = new GenericMessage({
@@ -512,7 +608,8 @@ describe('CryptographyMapper', () => {
         expect(event_json.from).toBe(event.from);
         expect(event_json.time).toBe(event.time);
         expect(event_json.id).toBe(generic_message.messageId);
-        expect(event_json.data.conversation_id).toBe(conversation_id);
+        expect(event_json.data.qualifiedConversationId).toEqual(qualifiedConversationId);
+        expect(event_json.data).not.toHaveProperty('conversation_id');
         expect(event_json.data.message_id).toBe(message_id);
       });
     });
@@ -629,9 +726,13 @@ describe('CryptographyMapper', () => {
 
     it('resolves with a mapped last read message', () => {
       const date = Date.now();
-      const conversation_id = createUuid();
+      const qualifiedConversationId = {id: createUuid(), domain: 'remote.wire.test'};
 
-      const last_read = new LastRead({conversationId: conversation_id, lastReadTimestamp: date});
+      const last_read = new LastRead({
+        conversationId: 'deprecated-id-must-not-be-used',
+        qualifiedConversationId,
+        lastReadTimestamp: date,
+      });
       const generic_message = new GenericMessage({
         [GenericMessageType.LAST_READ]: last_read,
         messageId: createUuid(),
@@ -645,7 +746,8 @@ describe('CryptographyMapper', () => {
         expect(event_json.from).toBe(event.from);
         expect(event_json.time).toBe(event.time);
         expect(event_json.id).toBe(generic_message.messageId);
-        expect(event_json.data.conversationId).toBe(conversation_id);
+        expect(event_json.data.qualifiedConversationId).toEqual(qualifiedConversationId);
+        expect(event_json.data).not.toHaveProperty('conversationId');
         expect(event_json.data.last_read_timestamp).toBe(date.toString());
       });
     });
@@ -693,20 +795,11 @@ describe('CryptographyMapper', () => {
       });
     });
 
-    it('rejects with an error if no generic message is provided', done => {
-      mapper
-        .mapGenericMessage(undefined as any, {id: 'ABC'} as any)
-        .then(() => {
-          done.fail('Expected the mapper to reject without a generic message');
-        })
-        .catch((error: unknown) => {
-          if (!(error instanceof CryptographyError)) {
-            throw error;
-          }
+    it('rejects with an error if no generic message is provided', async () => {
+      const mappingResult = mapper.mapGenericMessage(undefined as any, {id: 'ABC'} as any);
 
-          expect(error.type).toBe(CryptographyError.TYPE.NO_GENERIC_MESSAGE);
-          done();
-        });
+      await expect(mappingResult).rejects.toBeInstanceOf(CryptographyError);
+      await expect(mappingResult).rejects.toHaveProperty('type', CryptographyError.TYPE.NO_GENERIC_MESSAGE);
     });
 
     it('can map a text wrapped inside an external message', async () => {

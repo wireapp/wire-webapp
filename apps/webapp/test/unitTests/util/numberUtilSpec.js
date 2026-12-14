@@ -25,6 +25,7 @@ import {
   rootMeanSquare,
   roundLogarithmic,
 } from '../../../src/script/util/numberUtil';
+import {describe, expect, it} from 'vitest';
 
 describe('NumberUtil', () => {
   describe('inRange', () => {

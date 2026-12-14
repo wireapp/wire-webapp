@@ -29,7 +29,7 @@ import * as ReactDOM from 'react-dom';
 
 import {EmojiItem} from './emojiItem';
 
-import {StorageKey} from '../../../../../../repositories/storage';
+import {StorageKey} from '../../../../../../repositories/storage/storageKey';
 import {loadValue, storeValue} from '../../../../../../util/storageUtil';
 import {sortByPriority} from '../../../../../../util/stringUtil';
 import {getDOMRangeRect} from '../../utils/getDomRangeRect';

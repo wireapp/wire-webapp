@@ -23,11 +23,11 @@ import cx from 'classnames';
 
 import {FileInput} from './fileInput';
 
-import {Avatar, AVATAR_SIZE} from '../../../../../components/avatar';
+import {Avatar, AVATAR_SIZE} from '../../../../../components/avatar/avatar';
 import {PrimaryModal} from '../../../../../components/modals/primaryModal';
 import {Config} from '../../../../../config';
 import {UserError} from '../../../../../error/userError';
-import {User} from '../../../../../repositories/entity/user';
+import {User} from '../../../../../repositories/entity/user/user';
 import {UserRepository} from '../../../../../repositories/user/userRepository';
 import {TabIndex} from '../../../../../uiKit/utils/enums';
 import {handleKeyDown, KEY} from '../../../../../util/keyboardUtil';
@@ -54,10 +54,12 @@ export const AvatarInput: FunctionComponent<AvatarInputProps> = ({
 }: AvatarInputProps) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState<boolean>(false);
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
 
   if (!isActivatedAccount) {
-    return <Avatar participant={selfUser} avatarSize={AVATAR_SIZE.X_LARGE} />;
+    return (
+      <Avatar participant={selfUser} avatarSize={AVATAR_SIZE.X_LARGE} fireAndForgetInvoker={fireAndForgetInvoker} />
+    );
   }
 
   const showUploadWarning = (title: string, message: string): Promise<never> => {
@@ -146,6 +148,7 @@ export const AvatarInput: FunctionComponent<AvatarInputProps> = ({
         <Avatar
           className="see-through"
           participant={selfUser}
+          fireAndForgetInvoker={fireAndForgetInvoker}
           avatarSize={AVATAR_SIZE.X_LARGE}
           avatarAlt={translate('selfProfileImageAlt')}
           hideAvailabilityStatus={hideAvailabilityStatus}

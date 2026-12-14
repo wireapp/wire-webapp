@@ -21,6 +21,7 @@ import {noop} from 'noop-esm';
 import {ConversationEphemeralHandler} from '../../../src/script/repositories/conversation/conversationEphemeralHandler';
 import {Conversation} from '../../../src/script/repositories/entity/conversation';
 import {EventService} from '../../../src/script/repositories/event/eventService';
+import {describe, expect, it} from 'vitest';
 
 const buildConversationEphemeralHandler = () => {
   const eventService = new EventService(null, null);

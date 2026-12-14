@@ -49,7 +49,7 @@ export const ServicesTab: FunctionComponent<{
   onClickService: (service: ServiceEntity) => void;
   searchQuery: string;
 }) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const isInitial = false;
   const [services, setServices] = useState<ServiceEntity[]>(integrationRepository.services());
   const manageServicesUrl = getManageServicesUrl('client_landing');
@@ -61,15 +61,17 @@ export const ServicesTab: FunctionComponent<{
     safeWindowOpen(manageServicesUrl);
   };
 
-  const debouncedSearch = useDebouncedCallback(async () => {
-    const results = await integrationRepository.searchForServices(searchQuery);
-    if (!isNullOrUndefined(results)) {
-      setServices(results);
-    }
+  const debouncedSearch = useDebouncedCallback(() => {
+    fireAndForgetInvoker.fireAndForget(async () => {
+      const results = await integrationRepository.searchForServices(searchQuery);
+      if (!isNullOrUndefined(results)) {
+        setServices(results);
+      }
+    });
   }, SEARCH_DEBOUNCE_MILLISECONDS);
 
   useEffect(() => {
-    void debouncedSearch();
+    debouncedSearch();
   }, [debouncedSearch]);
 
   return (

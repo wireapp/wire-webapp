@@ -26,7 +26,7 @@ import type {SharedDriveUploadController} from './sharedDriveUploadController';
 
 import {Config} from '../../../config';
 import {allowsAllFiles, hasAllowedExtension} from '../../../util/fileTypeUtil';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {showFileDropzoneErrorModal} from '../useFilesUploadDropzone/showFileDropzoneErrorModal/showFileDropzoneErrorModal';
 
 type ShowFileDropzoneError = typeof showFileDropzoneErrorModal;

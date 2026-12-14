@@ -17,6 +17,8 @@
  *
  */
 
+import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+
 import {isUndefined} from '@sindresorhus/is';
 import {APIClient} from '../../apiClient/apiClient';
 import {ClientClassification} from '../../apiClient/client/clientClassification';
@@ -27,14 +29,15 @@ import {MEETING_EVENT} from '../../apiClient/event/meetingEvent';
 import {USER_EVENT} from '../../apiClient/event/userEvent';
 import {browserPlatform} from '../../apiClient/shims/browser/platform';
 import {type OnConnect, WebSocketClient} from '../../apiClient/tcp/webSocketClient';
-import {Account, ConnectionState} from '../../core';
-import {NotificationSource} from '../../core/notification';
+import {Account} from '../../core/account';
+import {ConnectionState} from '../../core/connectionState/connectionState';
+import {NotificationSource} from '../../core/notification/notificationSource.types';
 import {WebAppEvents} from '../../webAppEvents';
 import {amplify} from 'amplify';
 import {asyncNoop} from 'noop-esm';
 import {Runtime} from '../../commons/util/runtime';
 
-import {ClientConversationEvent} from '../conversation/eventBuilder';
+import type {ClientConversationEvent} from '../conversation/eventBuilder/eventBuilder';
 import {Warnings} from '../../viewModel/warningsContainer';
 
 import {ClientEvent} from './client';
@@ -44,6 +47,7 @@ import {NOTIFICATION_HANDLING_STATE} from './notificationHandlingState';
 
 import {TestFactory} from '../../../../test/helper/testFactory';
 import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 
 const testFactory = new TestFactory();
 
@@ -51,7 +55,21 @@ function getEventRepositoryForTest(): EventRepository {
   return requireValueForTest(testFactory.event_repository);
 }
 
+type EventRepositoryPrivateTestMethods = {
+  distributeEvent: (...eventArguments: unknown[]) => unknown;
+  handleEvent: (...eventArguments: unknown[]) => unknown;
+  handleIncomingEvent: (...eventArguments: unknown[]) => unknown;
+};
+
+function getEventRepositoryPrivateTestMethods(eventRepository: EventRepository): EventRepositoryPrivateTestMethods {
+  return eventRepository as unknown as EventRepositoryPrivateTestMethods;
+}
+
 describe('EventRepository', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   afterAll(() => {
     testFactory.dispose();
   });
@@ -67,7 +85,7 @@ describe('EventRepository', () => {
   describe('handleEvent', () => {
     beforeEach(() => {
       getEventRepositoryForTest().notificationHandlingState(NOTIFICATION_HANDLING_STATE.WEB_SOCKET);
-      spyOn<any>(getEventRepositoryForTest(), 'distributeEvent');
+      vi.spyOn(getEventRepositoryPrivateTestMethods(getEventRepositoryForTest()), 'distributeEvent');
     });
 
     it('should not save but distribute "user.*" events', () => {
@@ -147,9 +165,14 @@ describe('EventRepository', () => {
 
     it('accepts "conversation.voice-channel-deactivate" (missed call) events', async () => {
       const fakeProp: any = undefined;
-      const eventRepo = new EventRepository({} as any, fakeProp, fakeProp, fakeProp);
+      const eventRepo = new EventRepository(
+        {} as any,
+        fakeProp,
+        fakeProp,
+        createExecutingFireAndForgetInvokerForTest(),
+      );
       eventRepo.notificationHandlingState(NOTIFICATION_HANDLING_STATE.WEB_SOCKET);
-      jest.spyOn<any, any>(eventRepo, 'distributeEvent').mockReturnValue(undefined);
+      vi.spyOn(getEventRepositoryPrivateTestMethods(eventRepo), 'distributeEvent').mockReturnValue(undefined);
 
       const event = {
         conversation: '64dcb45f-bf8d-4eac-a263-649a60d69305',
@@ -198,19 +221,20 @@ describe('EventRepository', () => {
         mockEventService,
         mockNotificationService,
         mockServerTimeHandler,
+        createExecutingFireAndForgetInvokerForTest(),
         mockUserState,
       );
 
       // Spy on Warnings methods
-      jest.spyOn(Warnings, 'showWarning').mockReturnValue(undefined);
-      jest.spyOn(Warnings, 'hideWarning').mockReturnValue(undefined);
+      vi.spyOn(Warnings, 'showWarning').mockReturnValue(undefined);
+      vi.spyOn(Warnings, 'hideWarning').mockReturnValue(undefined);
 
       // Spy on amplify publish
-      jest.spyOn(amplify, 'publish').mockReturnValue(true);
+      vi.spyOn(amplify, 'publish').mockReturnValue(true);
     });
 
     afterEach(() => {
-      jest.restoreAllMocks();
+      vi.restoreAllMocks();
     });
 
     it('should handle ConnectionState.CONNECTING', () => {
@@ -272,13 +296,19 @@ describe('EventRepository', () => {
     let eventRepository: EventRepository;
 
     beforeEach(() => {
-      eventRepository = new EventRepository({} as any, {} as any, {} as any, {} as any);
+      eventRepository = new EventRepository(
+        {} as any,
+        {} as any,
+        {} as any,
+        createExecutingFireAndForgetInvokerForTest(),
+        {} as any,
+      );
       eventRepository.setEventProcessors([]);
-      jest.spyOn(amplify, 'publish').mockReturnValue(true);
+      vi.spyOn(amplify, 'publish').mockReturnValue(true);
     });
 
     afterEach(() => {
-      jest.restoreAllMocks();
+      vi.restoreAllMocks();
     });
 
     const meetingId = {id: 'meeting-id', domain: 'example.com'};
@@ -378,73 +408,74 @@ describe('EventRepository', () => {
     beforeEach(() => {
       mockEventService = {};
       mockNotificationService = {
-        getServerTime: jest.fn().mockResolvedValue('2024-01-01T00:00:00.000Z'),
+        getServerTime: vi.fn().mockResolvedValue('2024-01-01T00:00:00.000Z'),
       };
       mockServerTimeHandler = {
-        computeTimeOffset: jest.fn(),
+        computeTimeOffset: vi.fn(),
       };
 
       eventRepository = new EventRepository(
         mockEventService,
         mockNotificationService,
         mockServerTimeHandler,
+        createExecutingFireAndForgetInvokerForTest(),
         {} as any,
       );
 
       mockAccount = {
-        listen: jest.fn().mockResolvedValue(jest.fn()),
-        isWebsocketHealthy: jest.fn().mockResolvedValue(true),
+        listen: vi.fn().mockResolvedValue(vi.fn()),
+        isWebsocketHealthy: vi.fn().mockResolvedValue(true),
       };
 
       // Mock window event listeners
-      jest.spyOn(window, 'addEventListener');
-      jest.spyOn(window, 'removeEventListener');
-      jest.spyOn(window, 'setInterval').mockReturnValue(123 as any);
-      jest.spyOn(window, 'clearInterval');
+      vi.spyOn(window, 'addEventListener');
+      vi.spyOn(window, 'removeEventListener');
+      vi.spyOn(window, 'setInterval').mockReturnValue(123 as any);
+      vi.spyOn(window, 'clearInterval');
 
       // Mock document event listeners
-      jest.spyOn(document, 'addEventListener');
-      jest.spyOn(document, 'removeEventListener');
+      vi.spyOn(document, 'addEventListener');
+      vi.spyOn(document, 'removeEventListener');
 
       // Mock Warnings
-      jest.spyOn(Warnings, 'showWarning').mockReturnValue(undefined);
-      jest.spyOn(Warnings, 'hideWarning').mockReturnValue(undefined);
+      vi.spyOn(Warnings, 'showWarning').mockReturnValue(undefined);
+      vi.spyOn(Warnings, 'hideWarning').mockReturnValue(undefined);
     });
 
     afterEach(() => {
       eventRepository.disconnectWebSocket();
-      jest.restoreAllMocks();
+      vi.restoreAllMocks();
     });
 
     it('should setup online and offline event listeners', async () => {
-      await eventRepository.connectWebSocket(mockAccount, false, jest.fn());
+      await eventRepository.connectWebSocket(mockAccount, false, vi.fn());
 
       expect(window.addEventListener).toHaveBeenCalledWith('online', expect.any(Function));
       expect(window.addEventListener).toHaveBeenCalledWith('offline', expect.any(Function));
     });
 
     it('should setup heartbeat interval', async () => {
-      await eventRepository.connectWebSocket(mockAccount, false, jest.fn());
+      await eventRepository.connectWebSocket(mockAccount, false, vi.fn());
 
       expect(window.setInterval).toHaveBeenCalledWith(expect.any(Function), 30000);
     });
 
     it('should setup visibilitychange listener in browser', async () => {
-      jest.spyOn(Runtime, 'isElectron').mockReturnValue(false);
+      vi.spyOn(Runtime, 'isElectron').mockReturnValue(false);
 
-      await eventRepository.connectWebSocket(mockAccount, false, jest.fn());
+      await eventRepository.connectWebSocket(mockAccount, false, vi.fn());
 
       expect(document.addEventListener).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
     });
 
     it('should reconnect when visible and websocket is open but unhealthy', async () => {
-      jest.spyOn(Runtime, 'isElectron').mockReturnValue(false);
-      jest.spyOn(eventRepository, 'notificationHandlingState').mockReturnValue(NOTIFICATION_HANDLING_STATE.WEB_SOCKET);
+      vi.spyOn(Runtime, 'isElectron').mockReturnValue(false);
+      vi.spyOn(eventRepository, 'notificationHandlingState').mockReturnValue(NOTIFICATION_HANDLING_STATE.WEB_SOCKET);
       mockAccount.isWebsocketHealthy.mockResolvedValueOnce(false);
 
-      await eventRepository.connectWebSocket(mockAccount, false, jest.fn());
+      await eventRepository.connectWebSocket(mockAccount, false, vi.fn());
 
-      const visibilityHandler = (document.addEventListener as jest.Mock).mock.calls.find(([eventName]) => {
+      const visibilityHandler = (document.addEventListener as Mock).mock.calls.find(([eventName]) => {
         return eventName === 'visibilitychange';
       })?.[1] as (() => void) | undefined;
 
@@ -467,13 +498,13 @@ describe('EventRepository', () => {
     });
 
     it('should not reconnect when visible and websocket is open and healthy', async () => {
-      jest.spyOn(Runtime, 'isElectron').mockReturnValue(false);
-      jest.spyOn(eventRepository, 'notificationHandlingState').mockReturnValue(NOTIFICATION_HANDLING_STATE.WEB_SOCKET);
+      vi.spyOn(Runtime, 'isElectron').mockReturnValue(false);
+      vi.spyOn(eventRepository, 'notificationHandlingState').mockReturnValue(NOTIFICATION_HANDLING_STATE.WEB_SOCKET);
       mockAccount.isWebsocketHealthy.mockResolvedValueOnce(true);
 
-      await eventRepository.connectWebSocket(mockAccount, false, jest.fn());
+      await eventRepository.connectWebSocket(mockAccount, false, vi.fn());
 
-      const visibilityHandler = (document.addEventListener as jest.Mock).mock.calls.find(([eventName]) => {
+      const visibilityHandler = (document.addEventListener as Mock).mock.calls.find(([eventName]) => {
         return eventName === 'visibilitychange';
       })?.[1] as (() => void) | undefined;
 
@@ -491,7 +522,7 @@ describe('EventRepository', () => {
     });
 
     it('should call account.listen with correct parameters', async () => {
-      const progressCallback = jest.fn();
+      const progressCallback = vi.fn();
 
       await eventRepository.connectWebSocket(mockAccount, true, progressCallback, false);
 
@@ -509,7 +540,7 @@ describe('EventRepository', () => {
     it('should handle connection errors gracefully', async () => {
       mockAccount.listen.mockRejectedValueOnce(new Error('Connection failed'));
 
-      await expect(eventRepository.connectWebSocket(mockAccount, false, jest.fn())).resolves.not.toThrow();
+      await expect(eventRepository.connectWebSocket(mockAccount, false, vi.fn())).resolves.not.toThrow();
     });
 
     it('cancels an initializing reconnect on offline and ignores its late state changes', async () => {
@@ -524,46 +555,60 @@ describe('EventRepository', () => {
       }
 
       const pendingReconnect = Promise.withResolvers<() => void>();
-      const nextCycleStarted = Promise.withResolvers<ListenOptions>();
+      const disposePendingListener = vi.fn<() => void>();
       mockAccount.listen
         .mockImplementationOnce((options: ListenOptions) => {
           options.onConnectionStateChanged?.(ConnectionState.LIVE);
 
-          return Promise.resolve(jest.fn());
+          return Promise.resolve(vi.fn());
         })
         .mockReturnValueOnce(pendingReconnect.promise)
         .mockImplementationOnce((options: ListenOptions) => {
           options.onConnectionStateChanged?.(ConnectionState.LIVE);
-          nextCycleStarted.resolve(options);
 
-          return Promise.resolve(jest.fn());
+          return Promise.resolve(vi.fn());
         });
-      await eventRepository.connectWebSocket(mockAccount, true, jest.fn());
-      const initialCycle: ListenOptions = mockAccount.listen.mock.calls.at(0)?.[0];
+      try {
+        await eventRepository.connectWebSocket(mockAccount, true, vi.fn());
+        const initialCycle: ListenOptions = mockAccount.listen.mock.calls.at(0)?.[0];
 
-      window.dispatchEvent(new Event('online'));
-      const pendingCycle: ListenOptions = mockAccount.listen.mock.calls.at(1)?.[0];
-      expect(getCycleSignal(initialCycle).reason).toBe('superseded');
-      window.dispatchEvent(new Event('offline'));
-      expect(getCycleSignal(pendingCycle).reason).toBe('offline');
-      expect(eventRepository.notificationHandlingState()).toBe(NOTIFICATION_HANDLING_STATE.CLOSED);
+        window.dispatchEvent(new Event('online'));
+        const pendingCycle: ListenOptions = mockAccount.listen.mock.calls.at(1)?.[0];
+        expect(getCycleSignal(initialCycle).reason).toBe('superseded');
+        window.dispatchEvent(new Event('offline'));
+        expect(getCycleSignal(pendingCycle).reason).toBe('offline');
+        expect(eventRepository.notificationHandlingState()).toBe(NOTIFICATION_HANDLING_STATE.CLOSED);
 
-      window.dispatchEvent(new Event('online'));
-      const activeCycle = await nextCycleStarted.promise;
-      pendingCycle.onConnectionStateChanged?.(ConnectionState.CLOSED);
-      pendingReconnect.resolve(jest.fn());
-      await pendingReconnect.promise;
+        window.dispatchEvent(new Event('online'));
+        const activeCycle: ListenOptions = mockAccount.listen.mock.calls.at(2)?.[0];
+        pendingCycle.onConnectionStateChanged?.(ConnectionState.CLOSED);
+        pendingReconnect.resolve(disposePendingListener);
+        await pendingReconnect.promise;
 
-      expect(eventRepository.notificationHandlingState()).toBe(NOTIFICATION_HANDLING_STATE.WEB_SOCKET);
-      expect(getCycleSignal(activeCycle).aborted).toBe(false);
-      eventRepository.disconnectWebSocket();
-      expect(getCycleSignal(activeCycle).reason).toBe('disconnect');
+        expect(eventRepository.notificationHandlingState()).toBe(NOTIFICATION_HANDLING_STATE.WEB_SOCKET);
+        expect(getCycleSignal(activeCycle).aborted).toBe(false);
+        eventRepository.disconnectWebSocket();
+        expect(getCycleSignal(activeCycle).reason).toBe('disconnect');
+      } finally {
+        pendingReconnect.resolve(disposePendingListener);
+        await pendingReconnect.promise;
+        await eventRepository['fireAndForgetInvoker'].waitUntilAllSettled();
+      }
     });
 
     it('recovers notifications after a healthy transport loses its application consumer', async () => {
-      jest.spyOn(Runtime, 'isElectron').mockReturnValue(true);
-      using apiClient = new APIClient({platform: browserPlatform});
-      const account = new Account(apiClient);
+      vi.spyOn(Runtime, 'isElectron').mockReturnValue(true);
+      const apiClientInvoker = createExecutingFireAndForgetInvokerForTest();
+      using apiClient = new APIClient({
+        platform: browserPlatform,
+        fireAndForgetInvoker: apiClientInvoker,
+      });
+      const accountInvoker = createExecutingFireAndForgetInvokerForTest();
+      const account = new Account(apiClient, {
+        coreCryptoConfig: {enabled: false, wasmFilePath: ''},
+        fireAndForgetInvoker: accountInvoker,
+        nbPrekeys: 100,
+      });
       account['currentClient'] = {
         id: 'test-client',
         class: ClientClassification.DESKTOP,
@@ -586,8 +631,8 @@ describe('EventRepository', () => {
         client: {putClientCapabilities: asyncNoop},
         conversation: {runDeferredEpochRecovery: asyncNoop},
         notification: {
-          legacyProcessNotificationStream: jest
-            .fn<ReturnType<ProcessNotificationStream>, Parameters<ProcessNotificationStream>>()
+          legacyProcessNotificationStream: vi
+            .fn<ProcessNotificationStream>()
             .mockResolvedValueOnce({total: 0, error: 0, success: 0})
             .mockImplementationOnce(async handleNotification => {
               await handleNotification(missedNotification, NotificationSource.NOTIFICATION_STREAM, {done: 1, total: 1});
@@ -603,19 +648,19 @@ describe('EventRepository', () => {
       } as unknown as NonNullable<Account['service']>;
 
       const websocket = apiClient.transport.ws;
-      jest.spyOn(websocket, 'checkHealth').mockResolvedValue(true);
+      vi.spyOn(websocket, 'checkHealth').mockResolvedValue(true);
       const replacementRequested = Promise.withResolvers<OnConnect>();
-      const connect = jest.spyOn(apiClient, 'connect').mockReturnValueOnce(websocket);
+      const connect = vi.spyOn(apiClient, 'connect').mockReturnValueOnce(websocket);
       connect.mockImplementationOnce(onOpen => {
         replacementRequested.resolve(requireValueForTest(onOpen));
 
         return websocket;
       });
-      const consumeEvent = jest
-        .spyOn(eventRepository as unknown as {handleEvent: EventRepository['handleEvent']}, 'handleEvent')
+      const consumeEvent = vi
+        .spyOn(getEventRepositoryPrivateTestMethods(eventRepository), 'handleEvent')
         .mockResolvedValue(undefined);
       const firstSocket = new AbortController();
-      await eventRepository.connectWebSocket(account, true, jest.fn());
+      await eventRepository.connectWebSocket(account, true, vi.fn());
       try {
         const initialOpen = requireValueForTest(connect.mock.calls.at(0)?.[0]);
         await initialOpen(firstSocket, {
@@ -624,6 +669,7 @@ describe('EventRepository', () => {
           reconnectAttemptCount: 1,
           reconnectSequenceRetryCount: 0,
         });
+        await accountInvoker.waitUntilAllSettled();
         await account['notificationProcessingQueue'].queue.onIdle();
         expect(eventRepository.notificationHandlingState()).toBe(NOTIFICATION_HANDLING_STATE.WEB_SOCKET);
 
@@ -649,11 +695,13 @@ describe('EventRepository', () => {
           reconnectAttemptCount: 1,
           reconnectSequenceRetryCount: 0,
         });
+        await accountInvoker.waitUntilAllSettled();
         await account['notificationProcessingQueue'].queue.onIdle();
         expect(eventRepository.notificationHandlingState()).toBe(NOTIFICATION_HANDLING_STATE.WEB_SOCKET);
 
         const liveEvent = {...missedEvent, id: 'live', qualified_id: {id: 'live', domain: 'example.com'}};
         websocket['onMessage'](JSON.stringify({id: 'live-notification', payload: [liveEvent]}));
+        await accountInvoker.waitUntilAllSettled();
         await account['notificationProcessingQueue'].queue.onIdle();
         expect(consumeEvent.mock.calls).toEqual([
           [{event: missedEvent}, NotificationSource.NOTIFICATION_STREAM],
@@ -661,11 +709,14 @@ describe('EventRepository', () => {
         ]);
       } finally {
         eventRepository.disconnectWebSocket();
+        await accountInvoker.waitUntilAllSettled();
+        await apiClientInvoker.waitUntilAllSettled();
+        await account['notificationProcessingQueue'].queue.onIdle();
       }
     });
 
     it('should compute time offset on initialization', async () => {
-      await eventRepository.connectWebSocket(mockAccount, false, jest.fn());
+      await eventRepository.connectWebSocket(mockAccount, false, vi.fn());
 
       expect(mockNotificationService.getServerTime).toHaveBeenCalled();
       expect(mockServerTimeHandler.computeTimeOffset).toHaveBeenCalled();
@@ -675,7 +726,7 @@ describe('EventRepository', () => {
       const timeError = {response: {time: '2024-01-01T00:00:00.000Z'}};
       mockNotificationService.getServerTime.mockRejectedValueOnce(timeError);
 
-      await eventRepository.connectWebSocket(mockAccount, false, jest.fn());
+      await eventRepository.connectWebSocket(mockAccount, false, vi.fn());
 
       expect(mockServerTimeHandler.computeTimeOffset).toHaveBeenCalledWith('2024-01-01T00:00:00.000Z');
     });
@@ -688,7 +739,7 @@ describe('EventRepository', () => {
 
       mockAccount.listen.mockReturnValueOnce(connectPromise);
 
-      const connectionPromise = eventRepository.connectWebSocket(mockAccount, false, jest.fn());
+      const connectionPromise = eventRepository.connectWebSocket(mockAccount, false, vi.fn());
 
       // Try to trigger reconnection while connection is in progress
       // The connect function should skip if already connecting
@@ -696,7 +747,7 @@ describe('EventRepository', () => {
         return setTimeout(resolve, 10);
       });
 
-      connectResolve(jest.fn());
+      connectResolve(vi.fn());
       await connectionPromise;
 
       // Should only be called once despite potential multiple triggers
@@ -712,7 +763,7 @@ describe('EventRepository', () => {
       };
 
       const getVisibilityHandler = (): (() => void) => {
-        return (document.addEventListener as jest.Mock).mock.calls.find(([name]: [string]) => {
+        return (document.addEventListener as Mock).mock.calls.find(([name]: [string]) => {
           return name === 'visibilitychange';
         })?.[1] as () => void;
       };
@@ -728,10 +779,10 @@ describe('EventRepository', () => {
         let stateCallback: ((state: ConnectionState) => void) | undefined;
         mockAccount.listen.mockImplementation(({onConnectionStateChanged}: any) => {
           stateCallback = onConnectionStateChanged;
-          return Promise.resolve(jest.fn());
+          return Promise.resolve(vi.fn());
         });
-        jest.spyOn(Runtime, 'isElectron').mockReturnValue(false);
-        await eventRepository.connectWebSocket(mockAccount, false, jest.fn());
+        vi.spyOn(Runtime, 'isElectron').mockReturnValue(false);
+        await eventRepository.connectWebSocket(mockAccount, false, vi.fn());
         if (isUndefined(stateCallback)) {
           throw new Error('The connection state callback was not created');
         }
@@ -860,29 +911,33 @@ describe('EventRepository', () => {
 
         it('drops health check when connectionInProgress is true', async () => {
           await setup();
-          const {promise: connectionPromise, resolve: resolveConnect} = Promise.withResolvers<jest.Mock>();
-          // Make the next listen call hang so connectionInProgress stays true
-          mockAccount.listen.mockReturnValueOnce(connectionPromise);
+          const {promise: connectionPromise, resolve: resolveConnect} = Promise.withResolvers<() => void>();
+          try {
+            // Make the next listen call hang so connectionInProgress stays true
+            mockAccount.listen.mockReturnValueOnce(connectionPromise);
 
-          // online → handleOnline → connect() sets connectionInProgress = true synchronously
-          const onlineHandler = (window.addEventListener as jest.Mock).mock.calls.find(([name]: [string]) => {
-            return name === 'online';
-          })?.[1] as () => void;
-          onlineHandler();
+            // online → handleOnline → connect() sets connectionInProgress = true synchronously
+            const onlineHandler = (window.addEventListener as Mock).mock.calls.find(([name]: [string]) => {
+              return name === 'online';
+            })?.[1] as () => void;
+            onlineHandler();
 
-          // connectionInProgress is now true; visibility trigger should be skipped
-          triggerVisibility();
-          await flushPromises();
+            // connectionInProgress is now true; visibility trigger should be skipped
+            triggerVisibility();
+            await flushPromises();
 
-          expect(mockAccount.isWebsocketHealthy).not.toHaveBeenCalled();
-
-          resolveConnect(jest.fn()); // cleanup
+            expect(mockAccount.isWebsocketHealthy).not.toHaveBeenCalled();
+          } finally {
+            resolveConnect(vi.fn<() => void>());
+            await connectionPromise;
+            await eventRepository['fireAndForgetInvoker'].waitUntilAllSettled();
+          }
         });
 
         it('deduplicates concurrent visibility and heartbeat triggers', async () => {
           let heartbeatCallback: (() => void) | undefined;
           // Capture the heartbeat callback before connectWebSocket registers it
-          (window.setInterval as jest.Mock).mockImplementationOnce((cb: TimerHandler) => {
+          (window.setInterval as Mock).mockImplementationOnce((cb: TimerHandler) => {
             heartbeatCallback = cb as () => void;
             return 999 as any;
           });
@@ -923,13 +978,14 @@ describe('EventRepository', () => {
         mockEventService,
         mockNotificationService,
         mockServerTimeHandler,
+        createExecutingFireAndForgetInvokerForTest(),
         {} as any,
       );
-      jest.spyOn<any, any>(eventRepository, 'handleEvent').mockResolvedValue(undefined);
+      vi.spyOn(getEventRepositoryPrivateTestMethods(eventRepository), 'handleEvent').mockResolvedValue(undefined);
     });
 
     afterEach(() => {
-      jest.restoreAllMocks();
+      vi.restoreAllMocks();
     });
 
     it('should handle events sequentially through the queue', async () => {
@@ -944,7 +1000,7 @@ describe('EventRepository', () => {
 
     it('should throw errors from non-stream sources', async () => {
       const mockError = new Error('Test error');
-      jest.spyOn<any, any>(eventRepository, 'handleEvent').mockRejectedValueOnce(mockError);
+      vi.spyOn(getEventRepositoryPrivateTestMethods(eventRepository), 'handleEvent').mockRejectedValueOnce(mockError);
 
       const event = {event: {type: 'test.event'}} as any;
 
@@ -964,13 +1020,16 @@ describe('EventRepository', () => {
         mockEventService,
         mockNotificationService,
         mockServerTimeHandler,
+        createExecutingFireAndForgetInvokerForTest(),
         {} as any,
       );
-      jest.spyOn<any, any>(eventRepository, 'handleIncomingEvent').mockResolvedValue(undefined);
+      vi.spyOn(getEventRepositoryPrivateTestMethods(eventRepository), 'handleIncomingEvent').mockResolvedValue(
+        undefined,
+      );
     });
 
     afterEach(() => {
-      jest.restoreAllMocks();
+      vi.restoreAllMocks();
     });
 
     it('should import multiple events sequentially', async () => {

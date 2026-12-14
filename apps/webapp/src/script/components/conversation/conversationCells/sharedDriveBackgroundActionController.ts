@@ -18,6 +18,7 @@
  */
 
 import type {Clock} from '@enormora/clock/clock';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {observeCellsBackgroundActionJobs} from './common/cellsBackgroundActionPolling/cellsBackgroundActionJobs';
 import type {
@@ -38,6 +39,7 @@ type BackgroundActionSource =
 export type BackgroundActionObservation = BackgroundActionSource & {
   readonly status: SharedDriveMoveStatus;
   readonly jobUuids: readonly string[];
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
   readonly clock: Clock;
   readonly pollingPolicy: CellsBackgroundActionPollingPolicy;
   readonly onOutcome: (outcome: CellsBackgroundActionOutcome) => void;
@@ -91,7 +93,7 @@ export const createSharedDriveBackgroundActionController = (
   };
 
   const start = (request: BackgroundActionObservation): void => {
-    const {jobUuids, clock, pollingPolicy, onOutcome} = request;
+    const {jobUuids, fireAndForgetInvoker, clock, pollingPolicy, onOutcome} = request;
     const operation = operations.get(request.status.id);
     if (operation === undefined || jobUuids.length === 0) {
       return;
@@ -116,6 +118,7 @@ export const createSharedDriveBackgroundActionController = (
     observation.cancel = observeJobs({
       ...source,
       jobUuids,
+      fireAndForgetInvoker,
       clock,
       pollingPolicy,
       isCurrent: () => {

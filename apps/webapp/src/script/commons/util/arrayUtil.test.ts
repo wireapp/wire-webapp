@@ -18,6 +18,7 @@
  */
 
 import * as ArrayUtil from './arrayUtil';
+import {describe, expect, it} from 'vitest';
 
 /**
  * @testEnvironment node

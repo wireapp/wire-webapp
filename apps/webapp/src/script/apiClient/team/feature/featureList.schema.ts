@@ -209,6 +209,7 @@ export const allFeaturesResponseSchema = z
     [FEATURE_KEY.VIDEO_CALLING]: baseFeatureWithoutConfigSchema.optional(),
     [FEATURE_KEY.PREVENT_ADMIN_LESS_GROUPS]: preventAdminLessGroupsFeatureSchema,
     [FEATURE_KEY.MEETINGS]: baseFeatureWithoutConfigSchema.optional(),
+    [FEATURE_KEY.MEETINGS_PREMIUM]: baseFeatureWithoutConfigSchema.optional(),
   })
   .passthrough(); // Allow unknown features from newer backend versions
 

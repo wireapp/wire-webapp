@@ -33,12 +33,15 @@ import {AppPermissionState} from './appPermissionState';
 import {NotificationPreference, WebappProperties} from '../../apiClient/user/data/userPropertiesSetData';
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {Runtime} from '../../commons/util/runtime';
+import type {Logger} from '../../logger/logger';
 import {SuperType} from '../../message/superType';
 import {SystemMessageType} from '../../message/systemMessageType';
 import type {SystemNotificationApi, SystemNotificationHandle} from '../../notification/systemNotificationTypes';
 import {ContentState, useAppState} from '../../page/useAppState';
-import {Declension, getUserName, type Translate} from '../../util/localizerUtil';
-import {getLogger, Logger} from '../../util/logger';
+import {Declension} from '../../util/localizerUtil/localizerUtil.types';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
+import {getUserName} from '../../util/localizerUtil/userName';
+import {getLogger} from '../../util/logger';
 import {getRenderedTextContent} from '../../util/messageRenderer';
 import {truncate} from '../../util/stringUtil';
 import {formatDuration, TIME_IN_MILLIS} from '../../util/timeUtil';
@@ -65,7 +68,7 @@ import type {Message} from '../entity/message/message';
 import type {MessageTimerUpdateMessage} from '../entity/message/messageTimerUpdateMessage';
 import type {RenameMessage} from '../entity/message/renameMessage';
 import type {SystemMessage} from '../entity/message/systemMessage';
-import type {User} from '../entity/user';
+import type {User} from '../entity/user/user';
 import {BrowserPermissionStatus} from '../permission/browserPermissionStatus';
 import {getPermissionState, setPermissionState} from '../permission/permissionHandlers';
 import {normalizePermissionState} from '../permission/permissions.types';
@@ -835,12 +838,16 @@ export class NotificationRepository {
     if (shouldPlaySound) {
       switch (messageEntity.super_type) {
         case SuperType.CONTENT: {
-          void this.audioRepository.play(AudioType.NEW_MESSAGE);
+          this.fireAndForgetInvoker.fireAndForget(async () => {
+            await this.audioRepository.play(AudioType.NEW_MESSAGE);
+          });
           break;
         }
 
         case SuperType.PING: {
-          void this.audioRepository.play(AudioType.INCOMING_PING);
+          this.fireAndForgetInvoker.fireAndForget(async () => {
+            await this.audioRepository.play(AudioType.INCOMING_PING);
+          });
           break;
         }
       }
@@ -967,7 +974,7 @@ export class NotificationRepository {
     };
 
     const onClick = (): void => {
-      void this.callingRepository.setViewModeMinimized();
+      this.callingRepository.setViewModeMinimized();
       notificationContent.trigger();
 
       if (presentationState.kind !== 'closed') {

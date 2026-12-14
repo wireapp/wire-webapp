@@ -22,10 +22,10 @@ import {PageManager} from '../../pageManager';
 import {getImageFilePath, getLocalQRCodeValue, ImageQRCodeFileName} from '../../utils/sendImage.util';
 import {getTextFilePath, getVideoFilePath, TextFileName, VideoFileName} from '../../utils/asset.util';
 
-import {test, expect, withLogin} from '../../test.fixtures';
+import {test, withLogin} from '../../test.fixtures';
 import {connectWithUser, createGroup} from '../../utils/userActions';
 import {ConversationPage} from '../../pageManager/webapp/pages/conversation.page';
-import {Locator} from '@playwright/test';
+import {expect, Locator} from '@playwright/test';
 import {waitForDriveConversationReady} from '../../utils/driveReadiness';
 
 const UPLOAD_STATUS_TIMEOUT_MS = 30_000;

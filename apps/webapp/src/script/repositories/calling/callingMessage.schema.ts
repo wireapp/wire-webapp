@@ -97,6 +97,8 @@ const conferenceShape = {
   timestamp: z.string().max(MAX_TIMESTAMP_LENGTH),
   seqno: z.string().max(MAX_SEQUENCE_NUMBER_LENGTH),
   sfts: boundedSfts.optional(),
+  starter_userid: identifier.optional(),
+  starter_clientid: identifier.optional(),
 };
 
 const avsMessageSchema = z.discriminatedUnion('type', [

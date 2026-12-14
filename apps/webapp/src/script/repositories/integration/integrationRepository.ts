@@ -27,14 +27,15 @@ import {ProviderEntity} from './providerEntity';
 import {ServiceEntity} from './serviceEntity';
 
 import type {ConversationMemberJoinEvent} from '../../apiClient/event/conversationEvent';
-import {getLogger, Logger} from '../../util/logger';
+import type {Logger} from '../../logger/logger';
+import {getLogger} from '../../util/logger';
 import {compareTransliteration, sortByPriority} from '../../util/stringUtil';
 import {toError} from '../../util/toError';
 import type {ConversationRepository} from '../conversation/conversationRepository';
 import {ConversationState} from '../conversation/conversationState';
-import {MemberLeaveEvent} from '../conversation/eventBuilder';
+import type {MemberLeaveEvent} from '../conversation/eventBuilder/eventBuilder';
 import type {Conversation} from '../entity/conversation';
-import type {User} from '../entity/user';
+import type {User} from '../entity/user/user';
 import type {TeamRepository} from '../team/teamRepository';
 import {TeamState} from '../team/teamState';
 

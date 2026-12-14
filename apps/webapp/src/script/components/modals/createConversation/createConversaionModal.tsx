@@ -30,7 +30,7 @@ import {useCreateConversationModal} from './hooks/useCreateConversationModal';
 import {ConversationType} from './types';
 
 import {handleEscDown} from '../../../util/keyboardUtil';
-import {ModalComponent} from '../modalComponent';
+import {ModalComponent} from '../modalComponent/modalComponent';
 
 export const CreateConversationModal: FunctionComponent = () => {
   const {isOpen, hideModal, setIsConfirmDiscardModalOpen, setConversationType, gotoPreviousStep, discardTrigger} =

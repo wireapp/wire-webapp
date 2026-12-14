@@ -21,10 +21,10 @@ import type {FunctionComponent} from 'react';
 
 import {CSSObject} from '@emotion/react';
 
-import {COLOR} from '../../identity';
-import {Theme} from '../../identity/theme';
-import {LinkProps, linkStyle} from '../link';
-import {TextProps, filterTextProps, textStyle} from '../text';
+import {COLOR} from '../../identity/colors/colors';
+import type {Theme} from '../../identity/theme/theme';
+import {type LinkProps, linkStyle} from '../link/link';
+import {type TextProps, filterTextProps, textStyle} from '../text/text';
 
 export interface LabelProps<T = HTMLSpanElement> extends TextProps<T> {
   markInvalid?: boolean;

@@ -17,10 +17,11 @@
  */
 
 import {$createParagraphNode, $createTextNode, $getRoot, $getSelection, $isRangeSelection, TextNode} from 'lexical';
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {createWireLexicalEditorTestHarness} from '../../../testSupport/createWireLexicalEditorTestHarness';
 import {getSelectedNode} from './getSelectedNode';
+import {describe, expect, it} from 'vitest';
 
 type TextNodeName = 'first' | 'second';
 
@@ -83,7 +84,7 @@ function readSelectedNodeName(selectionTestCase: SelectionCharacterizationTestCa
       };
       firstTextNode.select(0, 0);
       const selection = $getSelection();
-      assert($isRangeSelection(selection));
+      nodeAssert($isRangeSelection(selection));
       selection.setTextNodeRange(
         textNodes[selectionTestCase.anchor.textNodeName],
         selectionTestCase.anchor.offset,
@@ -100,7 +101,7 @@ function readSelectedNodeName(selectionTestCase: SelectionCharacterizationTestCa
     {discrete: true},
   );
 
-  assert(actualSelectedNodeName !== undefined);
+  nodeAssert(actualSelectedNodeName !== undefined);
 
   return actualSelectedNodeName;
 }

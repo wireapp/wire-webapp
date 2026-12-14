@@ -22,7 +22,7 @@ import type {FunctionComponent} from 'react';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {container} from 'tsyringe';
 
-import {DetachedWindow} from './components/detachedWindow';
+import {DetachedWindow} from './components/detachedWindow/detachedWindow';
 
 import {Call} from '../../../repositories/calling/call';
 import {CallingRepository} from '../../../repositories/calling/callingRepository';

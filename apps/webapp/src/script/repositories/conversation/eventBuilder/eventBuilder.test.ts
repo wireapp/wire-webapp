@@ -17,16 +17,18 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
 
 import {Conversation} from '../../entity/conversation';
 import {VerificationMessage} from '../../entity/message/verificationMessage';
-import {User} from '../../entity/user';
+import {User} from '../../entity/user/user';
 import {ClientEvent} from '../../event/client';
 import {SuperType} from '../../../message/superType';
 import {VerificationMessageType} from '../../../message/verificationMessageType';
-import {translate} from '../../../util/localizerUtil';
+import {translate} from '../../../util/localizerUtil/translate';
 import {createUuid} from '../../../util/uuid';
 
 import {EventBuilder} from './eventBuilder';
@@ -36,6 +38,8 @@ import {translateForTest} from '../../../util/test/translateForTest';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 
 describe('EventBuilder', () => {
+  afterEach(vi.restoreAllMocks);
+
   let event_mapper: EventMapper = new EventMapper(undefined, translate);
   let conversation_et: Conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
   let self_user_et: User = new User('', '', translateForTest);
@@ -56,6 +60,8 @@ describe('EventBuilder', () => {
     expect(messageEntity).toBeDefined();
     expect(messageEntity.super_type).toBe(SuperType.VERIFICATION);
     expect(messageEntity.VerificationMessageType()).toBe(VerificationMessageType.VERIFIED);
+    expect(messageEntity.userIds()).toEqual([]);
+    expect(messageEntity.isSelfClient()).toBe(false);
     const selfUser = conversation_et.selfUser();
     assertNotNullOrUndefined(selfUser);
     expect(messageEntity.from).toBe(selfUser.id);
@@ -71,7 +77,7 @@ describe('EventBuilder', () => {
   ])('preserves member-join timestamp fallback for $timestamp', options => {
     const {timestamp, expectedMilliseconds} = options;
     const conversation = new Conversation('conversation-id', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
-    spyOn(conversation, 'getLastKnownTimestamp').and.returnValue(100);
+    vi.spyOn(conversation, 'getLastKnownTimestamp').mockReturnValue(100);
 
     const event = EventBuilder.buildMemberJoin(conversation, {id: 'sender-id', domain: ''}, [], timestamp);
 

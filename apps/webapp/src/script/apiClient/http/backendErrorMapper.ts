@@ -20,6 +20,9 @@
 import {StatusCodes as StatusCode} from 'http-status-codes';
 import {z} from 'zod';
 
+import {BackendError} from './backendError';
+import {BackendErrorLabel} from './backendErrorLabel';
+
 import {getLogger} from '../../logger/getLogger';
 import {
   IdentifierExistsError,
@@ -30,7 +33,7 @@ import {
   MissingCookieAndTokenError,
   MissingCookieError,
   TokenExpiredError,
-} from '../auth/';
+} from '../auth/authenticationError';
 import {
   ConversationIsUnknownError,
   ConversationOperationError,
@@ -38,11 +41,10 @@ import {
   MLSInvalidLeafNodeIndexError,
   MLSInvalidLeafNodeSignatureError,
   MLSStaleMessageError,
-} from '../conversation/';
+} from '../conversation/conversationError';
 import {InvalidInvitationCodeError, InviteEmailInUseError, ServiceNotFoundError} from '../team/teamError';
-import {QualifiedId, QualifiedIdSchema, UnconnectedUserError, UserIsUnknownError} from '../user/';
-
-import {BackendError, BackendErrorLabel} from './';
+import {type QualifiedId, QualifiedIdSchema} from '../user/qualifiedId';
+import {UnconnectedUserError, UserIsUnknownError} from '../user/userError';
 
 type BackendErrorWithLabel = BackendError & {label: BackendErrorLabel};
 type ErrorBuilder = (e: BackendErrorWithLabel) => BackendError;

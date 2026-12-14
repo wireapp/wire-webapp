@@ -27,6 +27,7 @@ import {
   getPublicProductionArtifactFilePaths,
   verifyPublicProductionBundle,
 } from './verifyPublicProductionBundle';
+import {describe, expect, it} from 'vitest';
 
 function createTemporaryDirectory(): string {
   return mkdtempSync(join(tmpdir(), 'wire-public-production-bundle-'));

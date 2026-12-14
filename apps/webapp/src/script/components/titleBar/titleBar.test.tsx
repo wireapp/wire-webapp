@@ -17,24 +17,42 @@
  *
  */
 
-import {fireEvent, render, waitFor} from '@testing-library/react';
+import {act, cleanup, fireEvent, render} from '@testing-library/react';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type Mock,
+  type MockInstance,
+  vi,
+} from 'vitest';
+
+import '../../../../test/runnerFixtures/fullscreenVideoCall.mocks';
+import '../../../../test/runnerFixtures/titleBar.mocks';
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {amplify} from 'amplify';
 import ko from 'knockout';
 import {isNull} from '@sindresorhus/is';
 
 import {Runtime} from '../../commons/util/runtime';
+import {pendingOfflineMessagesFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
+import {useWarningsState} from '../../viewModel/warningsContainer/warningsState';
+import {TYPE} from '../../viewModel/warningsContainer/warningsTypes';
 import {useMatchMedia} from '../../uiKit/layout/matchMedia/matchMedia';
 import {WebAppEvents} from '../../webAppEvents';
 
 import en from '../../../i18n/en-US.json';
 import ru from '../../../i18n/ru-RU.json';
-import {TitleBar} from './';
+import {TitleBar} from './titleBar';
 import {CallingRepository} from '../../repositories/calling/callingRepository';
 import {CallState} from '../../repositories/calling/callState';
 import {ConversationVerificationState} from '../../repositories/conversation/conversationVerificationState';
 import {Conversation} from '../../repositories/entity/conversation';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {TeamState} from '../../repositories/team/teamState';
 import {withTheme} from '../../auth/util/test/testUtil';
 import {withThemeAndRootContext} from '../../auth/util/test/testUtil';
@@ -43,7 +61,7 @@ import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../page/testSupport/rootContextTestSupport';
-import {setStrings, translate} from '../../util/localizerUtil';
+import {setStrings, translate} from '../../util/localizerUtil/translate';
 
 import {TestFactory} from '../../../../test/helper/testFactory';
 import {PanelState} from '../../page/rightSidebar/rightSidebar';
@@ -51,65 +69,46 @@ import {ViewModelRepositories} from '../../viewModel/mainViewModel';
 import {translateForTest} from '../../util/test/translateForTest';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 
-jest.mock('../../uiKit/layout/matchMedia/matchMedia', () => {
-  return {
-    ...jest.requireActual<typeof import('../../uiKit/layout/matchMedia/matchMedia')>(
-      '../../uiKit/layout/matchMedia/matchMedia',
-    ),
-    useMatchMedia: jest.fn(),
-  };
-});
-
-jest.mock('../calling/useCallAlertState', () => {
-  return {
-    useCallAlertState: () => {
-      return {
-        showStartedCallAlert: jest.fn(),
-      };
-    },
-  };
-});
-
-const mockedUseMatchMedia = jest.mocked(useMatchMedia);
+const mockedUseMatchMedia = useMatchMedia as unknown as Mock<typeof useMatchMedia>;
 
 const translationRootProviderWrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate}));
 
-jest.spyOn(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
+vi.spyOn(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
 
 const testFactory = new TestFactory();
 let callingRepository: CallingRepository;
 
 const callActions = {
-  answer: jest.fn(),
-  changePage: jest.fn(),
-  leave: jest.fn(),
-  reject: jest.fn(),
-  startAudio: jest.fn(),
-  startVideo: jest.fn(),
-  switchCameraInput: jest.fn(),
-  switchScreenInput: jest.fn(),
-  toggleCamera: jest.fn(),
-  toggleMute: jest.fn(),
-  toggleScreenshare: jest.fn(),
+  answer: vi.fn(),
+  changePage: vi.fn(),
+  leave: vi.fn(),
+  reject: vi.fn(),
+  startAudio: vi.fn(),
+  startVideo: vi.fn(),
+  switchCameraInput: vi.fn(),
+  switchScreenInput: vi.fn(),
+  toggleCamera: vi.fn(),
+  toggleMute: vi.fn(),
+  toggleScreenshare: vi.fn(),
 };
 
 type GetDefaultPropsResult = {
   callActions: {
-    answer: jest.Mock<any, any, any>;
-    changePage: jest.Mock<any, any, any>;
-    leave: jest.Mock<any, any, any>;
-    reject: jest.Mock<any, any, any>;
-    startAudio: jest.Mock<any, any, any>;
-    startVideo: jest.Mock<any, any, any>;
-    switchCameraInput: jest.Mock<any, any, any>;
-    switchScreenInput: jest.Mock<any, any, any>;
-    toggleCamera: jest.Mock<any, any, any>;
-    toggleMute: jest.Mock<any, any, any>;
-    toggleScreenshare: jest.Mock<any, any, any>;
+    answer: Mock;
+    changePage: Mock;
+    leave: Mock;
+    reject: Mock;
+    startAudio: Mock;
+    startVideo: Mock;
+    switchCameraInput: Mock;
+    switchScreenInput: Mock;
+    toggleCamera: Mock;
+    toggleMute: Mock;
+    toggleScreenshare: Mock;
   };
   callState: CallState;
   conversation: Conversation;
-  openRightSidebar: jest.Mock<any, any, any>;
+  openRightSidebar: Mock;
   repositories: ViewModelRepositories;
   teamState: TeamState;
   selfUser: User;
@@ -120,7 +119,7 @@ const getDefaultProps = (callingRepository: CallingRepository, conversation: Con
     callActions,
     callState: new CallState(),
     conversation,
-    openRightSidebar: jest.fn(),
+    openRightSidebar: vi.fn(),
     repositories: {
       calling: {
         supportsConferenceCalling: true,
@@ -169,15 +168,42 @@ describe('TitleBar', () => {
     callingRepository = await testFactory.exposeCallingActors();
   });
 
-  it('subscribes to shortcut PEOPLE and add ADD_PEOPLE events on mount', async () => {
-    spyOn(amplify, 'subscribe').and.returnValue(undefined);
+  let subscribeSpy: MockInstance<typeof amplify.subscribe> | undefined;
+  let publishSpy: MockInstance<typeof amplify.publish> | undefined;
+
+  beforeEach(() => {
+    mockedUseMatchMedia.mockReset();
+    vi.useFakeTimers();
+  });
+
+  afterEach(async () => {
+    try {
+      cleanup();
+      await act(async () => {
+        await vi.runOnlyPendingTimersAsync();
+      });
+    } finally {
+      vi.useRealTimers();
+
+      if (subscribeSpy !== undefined) {
+        subscribeSpy.mockRestore();
+        subscribeSpy = undefined;
+      }
+
+      if (publishSpy !== undefined) {
+        publishSpy.mockRestore();
+        publishSpy = undefined;
+      }
+    }
+  });
+
+  it('subscribes to shortcut PEOPLE and add ADD_PEOPLE events on mount', () => {
+    subscribeSpy = vi.spyOn(amplify, 'subscribe').mockReturnValue(undefined);
     const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
 
-    await render(withTheme(<TitleBar {...getDefaultProps(callingRepository, conversation)} />));
-    await waitFor(() => {
-      expect(amplify.subscribe).toHaveBeenCalledWith(WebAppEvents.SHORTCUT.PEOPLE, expect.anything());
-      expect(amplify.subscribe).toHaveBeenCalledWith(WebAppEvents.SHORTCUT.ADD_PEOPLE, expect.anything());
-    });
+    render(withTheme(<TitleBar {...getDefaultProps(callingRepository, conversation)} />));
+    expect(amplify.subscribe).toHaveBeenCalledWith(WebAppEvents.SHORTCUT.PEOPLE, expect.anything());
+    expect(amplify.subscribe).toHaveBeenCalledWith(WebAppEvents.SHORTCUT.ADD_PEOPLE, expect.anything());
   });
 
   it("doesn't show conversation search button for user with activated account", async () => {
@@ -202,7 +228,7 @@ describe('TitleBar', () => {
     const searchButton = getByText('tooltipConversationSearch');
     expect(searchButton).toBeDefined();
 
-    spyOn(amplify, 'publish').and.returnValue(undefined);
+    publishSpy = vi.spyOn(amplify, 'publish').mockReturnValue(false);
     fireEvent.click(searchButton);
     expect(amplify.publish).toHaveBeenCalledWith(WebAppEvents.CONTENT.SWITCH, ContentState.COLLECTION);
   });
@@ -336,6 +362,67 @@ describe('TitleBar', () => {
     expect(audioCallButton).toBeDefined();
     fireEvent.click(audioCallButton);
     expect(callActions.startAudio).toHaveBeenCalledWith(conversation);
+  });
+
+  describe('the call button offline', () => {
+    const renderOffline = (isOutboxEnabled: boolean): ReturnType<typeof render> => {
+      const firstUser = new User('', '', translateForTest);
+      const conversation = createConversationEntity({
+        firstUserEntity: ko.pureComputed(() => {
+          return firstUser;
+        }),
+        is1to1: ko.pureComputed(() => {
+          return true;
+        }),
+        participating_user_ids: ko.observableArray([
+          {domain: '', id: ''},
+          {domain: '', id: ''},
+        ] as QualifiedId[]),
+      });
+      act(() => {
+        useWarningsState.setState({warnings: [TYPE.NO_INTERNET]});
+      });
+      const wrapper = createRootProviderWrapperForTest(
+        createRootContextValueForTest({
+          translate: translateForTest,
+          isFeatureToggleEnabled: featureName => {
+            return isOutboxEnabled && featureName === pendingOfflineMessagesFeatureToggleName;
+          },
+        }),
+      );
+      return render(
+        withThemeAndRootContext(<TitleBar {...getDefaultProps(callingRepository, conversation)} />, wrapper),
+      );
+    };
+
+    beforeEach(() => {
+      callActions.startAudio.mockClear();
+    });
+
+    afterEach(() => {
+      act(() => {
+        useWarningsState.setState({warnings: []});
+      });
+    });
+
+    it('stays focusable, explains why and starts nothing with the outbox on', () => {
+      const {getByRole} = renderOffline(true);
+
+      const callButton = getByRole('button', {name: 'featureNotAvailableOffline'});
+      callButton.focus();
+      fireEvent.click(callButton);
+
+      expect(callButton).toHaveAttribute('aria-disabled', 'true');
+      expect(callButton).not.toBeDisabled();
+      expect(callButton).toHaveFocus();
+      expect(callActions.startAudio).not.toHaveBeenCalled();
+    });
+
+    it('is unchanged with the outbox off', () => {
+      const {getByRole} = renderOffline(false);
+
+      expect(getByRole('button', {name: 'tooltipConversationCall'})).not.toHaveAttribute('aria-disabled');
+    });
   });
 
   it("doesn't show video call button when video calling is not enabled", async () => {

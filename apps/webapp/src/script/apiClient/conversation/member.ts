@@ -17,9 +17,11 @@
  *
  */
 
-import {QualifiedId} from '../user';
+import {DefaultConversationRoleName} from './conversationRole';
+import {MutedStatus} from './mutedStatus';
+import type {ServiceRef} from './serviceRef';
 
-import {DefaultConversationRoleName, MutedStatus, ServiceRef} from './';
+import type {QualifiedId} from '../user/qualifiedId';
 
 export interface Member {
   /**

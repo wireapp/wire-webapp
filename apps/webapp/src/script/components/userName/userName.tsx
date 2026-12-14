@@ -17,10 +17,14 @@
  *
  */
 
-import {useApplicationContext} from '../../page/rootProvider';
-import {User} from '../../repositories/entity/user';
+import {useContext} from 'react';
+
+import {isNullOrUndefined} from '@sindresorhus/is';
+
+import {RootContext} from '../../page/rootProvider';
+import {User} from '../../repositories/entity/user/user';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
-import {type Translate} from '../../util/localizerUtil';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 
 interface UserNameProps {
   user: User;
@@ -30,8 +34,12 @@ interface UserNameProps {
  * will return the name of the user, if available, otherwise a string indicating that the user is unavailable
  * @param user the user to get the name for
  */
-export function useUserName(user: User): string {
-  const {translate} = useApplicationContext();
+export function useUserName(user: User, suppliedTranslate?: Translate): string {
+  const applicationContext = useContext(RootContext);
+  const translate = suppliedTranslate ?? applicationContext?.translate;
+  if (isNullOrUndefined(translate)) {
+    throw new Error('RootContext has not been set');
+  }
   const {isAvailable, name} = useKoSubscribableChildren(user, ['isAvailable', 'name']);
   return isAvailable ? name : translate('unavailableUser');
 }

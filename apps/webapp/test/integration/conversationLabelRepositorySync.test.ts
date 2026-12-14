@@ -17,6 +17,7 @@
  *
  */
 
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {isNullOrUndefined} from '@sindresorhus/is';
 import ko from 'knockout';
 import {asyncNoop} from 'noop-esm';
@@ -26,8 +27,9 @@ import {
 } from '../../src/script/repositories/conversation/conversationLabelRepository';
 import {Conversation} from '../../src/script/repositories/entity/conversation';
 import {PropertiesService} from '../../src/script/repositories/properties/propertiesService';
-import {translate} from '../../src/script/util/localizerUtil';
+import {translate} from '../../src/script/util/localizerUtil/translate';
 import {createUuid} from '../../src/script/util/uuid';
+import {createExecutingFireAndForgetInvokerForTest} from '../../src/script/commons/util/testUtils';
 
 // Simple integration test to verify the synchronization fix
 describe('ConversationLabelRepository Integration - Synchronization Fix', () => {
@@ -46,18 +48,18 @@ describe('ConversationLabelRepository Integration - Synchronization Fix', () => 
 
     // Create a properly typed mock properties service that uses localStorage for simulation
     propertiesService = {
-      getPropertiesByKey: jest.fn(async <T = any>(key: string): Promise<T> => {
+      getPropertiesByKey: vi.fn(async <T = any>(key: string): Promise<T> => {
         const data = localStorage.getItem(`test_${key}`);
         return (data ? JSON.parse(data) : null) as T;
       }),
-      putPropertiesByKey: jest.fn(async <T extends Record<string, any>>(key: string, value: T): Promise<void> => {
+      putPropertiesByKey: vi.fn(async <T extends Record<string, any>>(key: string, value: T): Promise<void> => {
         localStorage.setItem(`test_${key}`, JSON.stringify(value));
       }),
-      deleteProperties: jest.fn(asyncNoop),
-      deletePropertiesByKey: jest.fn(async (key: string): Promise<void> => {
+      deleteProperties: vi.fn(asyncNoop),
+      deletePropertiesByKey: vi.fn(async (key: string): Promise<void> => {
         localStorage.removeItem(`test_${key}`);
       }),
-      getProperties: jest.fn(async (): Promise<string[]> => {
+      getProperties: vi.fn(async (): Promise<string[]> => {
         // Not used in these tests
         return [];
       }),
@@ -71,6 +73,7 @@ describe('ConversationLabelRepository Integration - Synchronization Fix', () => 
       }),
       propertiesService,
       translate,
+      createExecutingFireAndForgetInvokerForTest(),
     );
   });
 
@@ -235,7 +238,7 @@ describe('ConversationLabelRepository Integration - Synchronization Fix', () => 
     localStorage.setItem(ConversationLabelRepository.LocalStorageKey, JSON.stringify(localLabels));
 
     // Mock a network error
-    propertiesService.getPropertiesByKey = jest.fn().mockRejectedValue(new Error('Network error'));
+    propertiesService.getPropertiesByKey = vi.fn().mockRejectedValue(new Error('Network error'));
 
     // Act
     await conversationLabelRepository.loadLabels();

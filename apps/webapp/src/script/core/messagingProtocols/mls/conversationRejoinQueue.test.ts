@@ -17,6 +17,8 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
+
 import {isUndefined} from '@sindresorhus/is';
 
 import {queueConversationRejoin} from './conversationRejoinQueue';
@@ -43,7 +45,7 @@ describe('queueConversationRejoin', () => {
   it('suppresses a second rejoin while the first task is pending', async () => {
     const taskStarted = createDeferredPromise<void>();
     const completeRejoin = createDeferredPromise<void>();
-    const rejoinFn = jest.fn(() => {
+    const rejoinFn = vi.fn(() => {
       taskStarted.resolve(undefined);
       return completeRejoin.promise;
     });
@@ -60,7 +62,7 @@ describe('queueConversationRejoin', () => {
   });
 
   it('queues a new rejoin after the previous task resolves', async () => {
-    const rejoinFn = jest.fn(() => {
+    const rejoinFn = vi.fn(() => {
       return Promise.resolve();
     });
 
@@ -73,7 +75,7 @@ describe('queueConversationRejoin', () => {
   it('queues a new rejoin after the previous task rejects', async () => {
     const rejectedRejoinError = new Error('Rejoin failed');
     let rejoinAttemptCount = 0;
-    const rejoinFn = jest.fn(() => {
+    const rejoinFn = vi.fn(() => {
       rejoinAttemptCount += 1;
 
       if (rejoinAttemptCount === 1) {
@@ -91,7 +93,7 @@ describe('queueConversationRejoin', () => {
 
   it('propagates the original rejoin rejection', async () => {
     const expectedError = new Error('Rejoin failed');
-    const rejoinFn = jest.fn(() => {
+    const rejoinFn = vi.fn(() => {
       return Promise.reject(expectedError);
     });
 

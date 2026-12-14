@@ -19,17 +19,15 @@
 
 import {AxiosRequestConfig} from 'axios';
 
-import {HttpClient} from '../../http/';
+import type {PaymentBillingData} from './paymentBillingData';
+import type {PaymentData} from './paymentData';
+import type {PaymentDataUpdate} from './paymentDataUpdate';
+import type {PaymentPlan} from './paymentPlan';
+import type {PaymentStripeCharge} from './paymentStripeCharge';
+import type {PaymentStripeInvoices} from './paymentStripeInvoices';
+import type {PaymentStripePlan} from './paymentStripePlan';
 
-import {
-  PaymentBillingData,
-  PaymentData,
-  PaymentDataUpdate,
-  PaymentPlan,
-  PaymentStripeCharge,
-  PaymentStripeInvoices,
-  PaymentStripePlan,
-} from './';
+import {HttpClient} from '../../http/httpClient';
 
 const defaultInvoicesChunkSize = 10;
 

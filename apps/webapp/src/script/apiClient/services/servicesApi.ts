@@ -19,20 +19,15 @@
 
 import {AxiosRequestConfig} from 'axios';
 
-import {
-  Client,
-  Self,
-  UserPreKeyList,
-  UserPreKeyDataList,
-  UserSeenByService,
-  ClientSeenByService,
-  ServiceMessage,
-} from './service';
+import {Client, Self, UserPreKeyList, UserPreKeyDataList, UserSeenByService, ServiceMessage} from './service';
 
-import {AssetOptions, AssetAPI, AssetResponse} from '../asset';
+import {type AssetOptions, AssetAPI, type AssetResponse} from '../asset/assetApi';
 import {AssetUploadData} from '../asset/assetApi.schema';
-import {PreKey} from '../auth';
-import {HttpClient, ProgressCallback, RequestCancelable} from '../http';
+import type {PreKey} from '../auth/preKey';
+import type {PublicClient as ClientSeenByService} from '../client/publicClient';
+import {HttpClient} from '../http/httpClient';
+import type {RequestCancelable} from '../http/requestCancelable';
+import type {ProgressCallback} from '../http/requestProgressHandler';
 
 export class ServicesAPI {
   constructor(

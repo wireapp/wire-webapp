@@ -46,7 +46,7 @@ import uk from '../../i18n/uk-UA.json';
 import {URLParameter} from '../auth/urlParameter';
 import {Config} from '../config';
 import {StorageKey} from '../repositories/storage/storageKey';
-import {DEFAULT_LOCALE, setLocale, setStrings} from '../util/localizerUtil';
+import {DEFAULT_LOCALE, setLocale, setStrings} from '../util/localizerUtil/translate';
 import {loadValue, storeValue} from '../util/storageUtil';
 import {setDateLocale, setRegionalDateLocale} from '../util/timeUtil';
 import {getParameter} from '../util/urlUtil';

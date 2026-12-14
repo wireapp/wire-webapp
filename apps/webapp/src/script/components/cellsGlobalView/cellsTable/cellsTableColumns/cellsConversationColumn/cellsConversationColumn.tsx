@@ -26,7 +26,8 @@ import {avatarWrapperStyles, textStyles, wrapperStyles} from './cellsConversatio
 import {Conversation} from '../../../../../repositories/entity/conversation';
 import {useKoSubscribableChildren} from '../../../../../util/componentUtil';
 import {useChannelsFeatureFlag} from '../../../../../util/useChannelsFeatureFlag';
-import {GroupAvatar, ChannelAvatar} from '../../../../avatar';
+import {ChannelAvatar} from '../../../../avatar/channelAvatar';
+import {GroupAvatar} from '../../../../avatar/groupAvatar';
 import {openConversation} from '../../../common/openConversation/openConversation';
 
 interface CellsConversationColumnProps {

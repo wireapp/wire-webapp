@@ -17,7 +17,9 @@
  *
  */
 
-import {UserRecord, EventRecord, ConversationRecord} from '../storage';
+import type {ConversationRecord} from '../storage/record/conversationRecord';
+import type {EventRecord} from '../storage/record/eventRecord';
+import type {UserRecord} from '../storage/record/userRecord';
 
 export interface Metadata {
   client_id: string;

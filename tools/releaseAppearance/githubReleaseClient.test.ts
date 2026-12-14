@@ -17,12 +17,13 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {Maybe} from 'true-myth';
 
 import {createGitHubReleaseClient} from './githubReleaseClient.ts';
 import type {HttpRequest, HttpRequestFailure} from '../releaseGithub/githubApi.ts';
+import {describe, expect, it} from 'vitest';
 
 type FakeHttpClientOptions = {
   readonly responseForRequest: (request: HttpRequest) => unknown;
@@ -112,7 +113,7 @@ describe('GitHub Release client', () => {
 
     const actualResult = await githubReleaseClient.listTagNames();
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(actualResult.value).toHaveLength(101);
     expect(actualResult.value[100]).toBe('tag-101');
     expect(
@@ -137,7 +138,7 @@ describe('GitHub Release client', () => {
 
     const existingReleaseResult = await githubReleaseClient.findReleaseByTag({tagName: productionTagName});
 
-    assert(existingReleaseResult.isOk);
+    nodeAssert(existingReleaseResult.isOk);
     expect(existingReleaseResult.value).toEqual(
       Maybe.just({
         tagName: productionTagName,
@@ -162,7 +163,7 @@ describe('GitHub Release client', () => {
 
     const existingReleaseResult = await githubReleaseClient.findReleaseByTag({tagName: productionTagName});
 
-    assert(existingReleaseResult.isOk);
+    nodeAssert(existingReleaseResult.isOk);
     expect(existingReleaseResult.value).toEqual(
       Maybe.just({
         tagName: productionTagName,
@@ -202,7 +203,7 @@ describe('GitHub Release client', () => {
 
     const actualResult = await githubReleaseClient.findReleaseByTag({tagName: productionTagName});
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(actualResult.value.isJust).toBe(true);
     expect(
       fakeHttpClient.requests.map(request => {
@@ -226,7 +227,7 @@ describe('GitHub Release client', () => {
 
     const actualResult = await githubReleaseClient.findReleaseByTag({tagName: 'v1.1.0'});
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(actualResult.value.isNothing).toBe(true);
     expect(fakeHttpClient.requests).toHaveLength(2);
   });
@@ -252,10 +253,10 @@ describe('GitHub Release client', () => {
       precedingProductionTagName: 'v1.0.0',
     });
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(actualResult.value).toEqual(generatedReleaseNotes);
     const request = Maybe.of(fakeHttpClient.requests[0]);
-    assert(request.isJust);
+    nodeAssert(request.isJust);
     expect(request.value.json).toEqual(
       Maybe.just({
         tag_name: 'v1.1.0',
@@ -279,9 +280,9 @@ describe('GitHub Release client', () => {
       body: generatedBody,
     });
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     const request = Maybe.of(fakeHttpClient.requests[0]);
-    assert(request.isJust);
+    nodeAssert(request.isJust);
     expect(request.value.json).toEqual(
       Maybe.just({
         tag_name: productionTagName,
@@ -302,7 +303,7 @@ describe('GitHub Release client', () => {
 
     const actualResult = await githubReleaseClient.findReleaseByTag({tagName: 'v1.1.0'});
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toBe('Malformed GitHub Release collection response');
   });
 
@@ -319,7 +320,7 @@ describe('GitHub Release client', () => {
       precedingProductionTagName: 'v1.0.0',
     });
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toBe('Malformed generated GitHub Release notes response');
   });
 
@@ -344,9 +345,9 @@ describe('GitHub Release client', () => {
       tagName: 'v1.1.0',
     });
 
-    assert(apiFailureResult.isErr);
+    nodeAssert(apiFailureResult.isErr);
     expect(apiFailureResult.error.message).toContain('Unable to find GitHub Release');
-    assert(transportFailureResult.isErr);
+    nodeAssert(transportFailureResult.isErr);
     expect(transportFailureResult.error.message).not.toContain('github-token');
     expect(transportFailureResult.error.message).toContain('[REDACTED]');
   });

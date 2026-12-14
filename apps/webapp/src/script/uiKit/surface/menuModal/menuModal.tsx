@@ -21,12 +21,12 @@ import * as React from 'react';
 import {type FunctionComponent} from 'react';
 
 import {CSSObject} from '@emotion/react';
+import {noop} from 'noop-esm';
 
-import {COLOR} from '../../identity';
+import {COLOR} from '../../identity/colors/colors';
 import {ANIMATION, DURATION, EASE} from '../../identity/motions/motions';
-import {Theme} from '../../identity/theme';
-import {QueryKeys, media} from '../../utils';
-import {noop} from '../../utils/util';
+import type {Theme} from '../../identity/theme/theme';
+import {QueryKeys, media} from '../../utils/mediaQueries';
 import {OverlayBackgroundProps, OverlayWrapperProps, overlayBackgroundStyle} from '../modal/overlay';
 
 const menuModalBackgroundTint = 0.16;

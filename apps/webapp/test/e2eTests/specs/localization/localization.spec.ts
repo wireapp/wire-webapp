@@ -19,7 +19,8 @@
 
 import {getUser, User} from '../../data/user';
 import {PageManager} from '../../pageManager';
-import {test, withLogin, expect} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test, withLogin} from '../../test.fixtures';
 import {loginUser} from '../../utils/userActions';
 import deTranslations from '../../../../src/i18n/de-DE.json';
 import enTranslations from '../../../../src/i18n/en-US.json';

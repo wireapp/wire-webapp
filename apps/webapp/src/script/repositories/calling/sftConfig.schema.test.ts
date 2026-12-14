@@ -18,6 +18,7 @@
  */
 
 import {sftConfigurationListsSchema, sftServerUrlsSchema} from './sftConfig.schema';
+import {describe, expect, it} from 'vitest';
 
 describe('SFT configuration schemas', () => {
   it('accepts missing server lists and falls back for invalid list values', () => {

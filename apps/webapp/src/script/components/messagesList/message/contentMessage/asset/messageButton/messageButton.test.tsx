@@ -17,15 +17,20 @@
  *
  */
 
-import {render} from '@testing-library/react';
+import {toBeDisabled, toHaveAttribute, toHaveFocus} from '@testing-library/jest-dom/matchers';
+import {fireEvent, render} from '@testing-library/react';
+import type {ComponentProps} from 'react';
 import ko from 'knockout';
 
 import {CompositeMessage} from '../../../../../../repositories/entity/message/compositeMessage';
+import {StyledApp} from '../../../../../../uiKit/layout/styledApp/styledApp';
+import {THEME_ID} from '../../../../../../uiKit/identity/theme/theme';
 
 import {MessageButton} from './messageButton';
 import {requireValueForTest} from '../../../../../../page/testSupport/rootContextTestSupport';
+import {describe, expect, it, vi} from 'vitest';
 
-import {withTheme} from '../../../../../../auth/util/test/testUtil';
+expect.extend({toBeDisabled, toHaveAttribute, toHaveFocus} as unknown as Parameters<typeof expect.extend>[0]);
 
 describe('MessageButton', () => {
   it('shows error message', async () => {
@@ -44,7 +49,11 @@ describe('MessageButton', () => {
       message: message as CompositeMessage,
     };
 
-    const {queryByText} = render(withTheme(<MessageButton {...props} />));
+    const {queryByText} = render(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <MessageButton {...props} />
+      </StyledApp>,
+    );
     expect(queryByText(messageError)).not.toBeNull();
   });
 
@@ -63,13 +72,65 @@ describe('MessageButton', () => {
       message: message as CompositeMessage,
     };
 
-    const {queryByTestId, container} = render(withTheme(<MessageButton {...props} />));
+    const {container} = render(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <MessageButton {...props} />
+      </StyledApp>,
+    );
 
-    expect(queryByTestId('message-button-error')).toBeNull();
+    expect(container.querySelector('[data-uie-name="message-button-error"]')).toBeNull();
 
     const selectedButton = container.querySelector(`button[data-uie-uid="${messageId}"]`);
     expect(selectedButton).not.toBeNull();
 
     expect(requireValueForTest(selectedButton).getAttribute('data-uie-selected')).toBe('true');
+  });
+
+  describe('offline', () => {
+    const createProps = (onClick: () => void): ComponentProps<typeof MessageButton> => {
+      const message: Partial<CompositeMessage> = {
+        errorButtonId: ko.observable<string | undefined>(''),
+        errorMessage: ko.observable(''),
+        selectedButtonId: ko.observable<string | undefined>(''),
+        waitingButtonId: ko.observable<string | undefined>(''),
+      };
+      return {id: 'id', label: 'Option', message: message as CompositeMessage, onClick};
+    };
+    const getOfflineLabel = (label: string): string => {
+      return `${label}, not available offline`;
+    };
+
+    it('stays focusable, explains why and ignores clicks', () => {
+      const onClick = vi.fn();
+      const {getByRole} = render(
+        <StyledApp themeId={THEME_ID.DEFAULT}>
+          <MessageButton {...createProps(onClick)} getOfflineLabel={getOfflineLabel} />
+        </StyledApp>,
+      );
+
+      const button = getByRole('button', {name: 'Option, not available offline'});
+      button.focus();
+      fireEvent.click(button);
+
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).not.toBeDisabled();
+      expect(button).toHaveFocus();
+      expect(onClick).not.toHaveBeenCalled();
+    });
+
+    it('does not change without an offline label', () => {
+      const onClick = vi.fn();
+      const {getByRole} = render(
+        <StyledApp themeId={THEME_ID.DEFAULT}>
+          <MessageButton {...createProps(onClick)} />
+        </StyledApp>,
+      );
+
+      const button = getByRole('button', {name: 'Option'});
+      fireEvent.click(button);
+
+      expect(button).not.toHaveAttribute('aria-disabled');
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
   });
 });

@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNullOrUndefined} from '@sindresorhus/is';
 
 import {chunk} from '../../util/arrayUtil';
@@ -39,7 +40,10 @@ export type Metadata = AudioMetadata | VideoMetadata | ImageMetadata;
  * @param file the file to generate metadata for
  * @returns Resolves with ImageMetaData, VideoMetaData or AudioMetaData
  */
-export const buildMetadata = (file: File | Blob): Promise<Metadata | void> => {
+export const buildMetadata = (
+  file: File | Blob,
+  fireAndForgetInvoker: FireAndForgetInvoker,
+): Promise<Metadata | void> => {
   if (!(file instanceof Blob)) {
     throw new Error('Expected file to be type of Blob');
   }
@@ -49,7 +53,7 @@ export const buildMetadata = (file: File | Blob): Promise<Metadata | void> => {
   }
 
   if (isAudio(file)) {
-    return buildMetadataAudio(file);
+    return buildMetadataAudio(file, fireAndForgetInvoker);
   }
 
   if (isImage(file)) {
@@ -59,13 +63,20 @@ export const buildMetadata = (file: File | Blob): Promise<Metadata | void> => {
   return Promise.resolve();
 };
 
-export const buildMetadataAudio = async (audioFile: File | Blob): Promise<AudioMetadata> => {
+export const buildMetadataAudio = async (
+  audioFile: File | Blob,
+  fireAndForgetInvoker: FireAndForgetInvoker,
+): Promise<AudioMetadata> => {
   const buffer = await loadFileBuffer(audioFile);
   const audioContext = new AudioContext();
-  audioContext.close();
+  const audioContextClosed = audioContext.close();
+  fireAndForgetInvoker.fireAndForget(() => {
+    return audioContextClosed;
+  });
   const audioBuffer = await audioContext.decodeAudioData(buffer as ArrayBuffer);
   const durationInMillis = audioBuffer.duration * TIME_IN_MILLIS.SECOND;
   const normalizedLoudness = normalizeLoudness(audioBuffer);
+
   return {durationInMillis, normalizedLoudness};
 };
 

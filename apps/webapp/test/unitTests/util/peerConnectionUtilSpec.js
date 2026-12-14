@@ -18,6 +18,7 @@
  */
 
 import {isValidIceCandidatesGathering, getIceCandidatesTypes} from '../../../src/script/util/peerConnectionUtil';
+import {describe, expect, it} from 'vitest';
 
 describe('PeerConnectionUtil', () => {
   const hostIceCandidates = [

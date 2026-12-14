@@ -17,16 +17,16 @@
  *
  */
 
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
+
 import {nodePlatform} from '../../apiClient/shims/node/platform';
 
 import type {Account as AccountType} from '../account';
 
-const {ClientType} = require('../../apiClient/client');
+const {ClientType} = require('../../apiClient/client/clientType');
 
 const {APIClient} = require('../../apiClient/apiClient');
-const {Account} = require('..');
-
-const StoreHelper = require('./storeHelper');
+const {Account} = require('../account');
 
 module.exports = {
   getAccount: async function (email: string, password: string): Promise<AccountType> {
@@ -36,9 +36,13 @@ module.exports = {
       password,
     };
     const backend = APIClient.BACKEND.STAGING;
-    const engine = await StoreHelper.createMemoryEngine(email);
-    const apiClient = new APIClient({platform: nodePlatform, store: engine, urls: backend});
-    const account = new Account(apiClient);
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+    const apiClient = new APIClient({platform: nodePlatform, urls: backend, fireAndForgetInvoker});
+    const account = new Account(apiClient, {
+      coreCryptoConfig: {enabled: false, wasmFilePath: ''},
+      fireAndForgetInvoker,
+      nbPrekeys: 100,
+    });
     await account.login(login);
     await account.listen();
     return account;

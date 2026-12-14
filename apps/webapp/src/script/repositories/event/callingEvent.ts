@@ -21,7 +21,7 @@ import {CALL} from './client';
 
 import type {QualifiedUserClients} from '../../apiClient/conversation/qualifiedUserClients';
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';
-import {InCallEmojiType} from '../../core/conversation';
+import type {InCallEmojiType} from '../../core/conversation/inCallEmojiType';
 import {CALL_MESSAGE_TYPE} from '../calling/enum/callMessageType';
 
 interface CallingRemoteMuteEventContentData {

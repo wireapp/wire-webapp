@@ -17,9 +17,14 @@
  *
  */
 
+import '@testing-library/jest-dom/vitest';
 import {render} from '@testing-library/react';
 
 import {createReactTranslationMarker, renderReactTranslation, replaceReactComponents} from './reactLocalizerUtil';
+import {registerTestIdAttributeForEachTest} from '../test/registerTestIdAttributeForEachTest';
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
+
+registerTestIdAttributeForEachTest({afterEach, beforeEach, testIdAttribute: 'data-uie-name'});
 
 describe('replaceReactComponents', () => {
   it('return the string untouched if no replacements are given', () => {

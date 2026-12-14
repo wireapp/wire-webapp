@@ -19,6 +19,7 @@
 
 import {existsSync, readFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
+import {describe, expect, it} from 'vitest';
 
 describe('Environment files', () => {
   const rootPath = resolve(__dirname, '../../../');

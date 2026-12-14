@@ -32,13 +32,14 @@ import {CONVERSATION_CELLS_STATE} from '../../../../apiClient/conversation/conve
 import * as Icon from '../../../../components/icon';
 import {showDetailViewModal} from '../../../../components/modals/detailViewModal';
 import {Config} from '../../../../config';
+import {pendingOfflineMessagesFeatureToggleName} from '../../../../featureToggles/startupFeatureToggleNames';
 import {MessageCategory} from '../../../../message/messageCategory';
 import {AssetRepository} from '../../../../repositories/assets/assetRepository';
 import {ConversationRepository} from '../../../../repositories/conversation/conversationRepository';
 import {MessageRepository} from '../../../../repositories/conversation/messageRepository';
 import {Conversation} from '../../../../repositories/entity/conversation';
 import {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {generateConversationUrl} from '../../../../router/routeGenerator';
 import {createNavigate} from '../../../../router/routerBindings';
 import {ChevronIcon} from '../../../../uiKit/dataDisplay/icon/chevronIcon';
@@ -86,17 +87,18 @@ function splitIntoCategories(messages: ContentMessage[]): Categories {
 
 function Collection(props: CollectionProps): JSX.Element {
   const {conversation, conversationRepository, assetRepository, messageRepository, selfUser} = props;
-  const {fireAndForgetInvoker, translate} = useApplicationContext();
+  const {fireAndForgetInvoker, isFeatureToggleEnabled, translate} = useApplicationContext();
   const [searchTerm, setSearchTerm] = useState('');
   const {display_name, cellsState} = useKoSubscribableChildren(conversation, ['display_name', 'cellsState']);
   const [messages, setMessages] = useState<ContentMessage[]>([]);
   const [detailCategory, setDetailCategory] = useState<Category | undefined>(undefined);
 
   useEffect(() => {
-    void conversationRepository.getEventsForCategory(conversation, MessageCategory.LINK_PREVIEW).then(allMessages => {
-      return setMessages(allMessages as ContentMessage[]);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      const allMessages = await conversationRepository.getEventsForCategory(conversation, MessageCategory.LINK_PREVIEW);
+      setMessages(allMessages as ContentMessage[]);
     });
-  }, [conversation, conversationRepository]);
+  }, [conversation, conversationRepository, fireAndForgetInvoker]);
 
   useEffect(() => {
     const addItem = (message: ContentMessage): void => {
@@ -143,6 +145,7 @@ function Collection(props: CollectionProps): JSX.Element {
       messageRepository,
       selfUser,
       translate,
+      isOutboxEnabled: isFeatureToggleEnabled(pendingOfflineMessagesFeatureToggleName),
     });
   };
 

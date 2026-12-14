@@ -17,6 +17,10 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, type Mocked, vi} from 'vitest';
+
+import {asyncNoop} from 'noop-esm';
+
 import {nodePlatform} from '../../../../apiClient/shims/node/platform';
 
 import {ClientType} from '../../../../apiClient/client/clientType';
@@ -35,14 +39,14 @@ import {
 } from '../../../../apiClient/event/conversationEvent';
 import {BackendError} from '../../../../apiClient/http/backendError';
 import {BackendErrorLabel} from '../../../../apiClient/http/backendErrorLabel';
-import {StatusCode} from '../../../../apiClient/http';
+import {StatusCodes as StatusCode} from 'http-status-codes';
 import {TimeInMillis} from '../../../../commons/util/timeUtil';
 import {Decoder} from '../../../../commons/base64/decoder';
 
 import {randomUUID, UUID} from 'crypto';
-import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {APIClient} from '../../../../apiClient/apiClient';
+import {createExecutingFireAndForgetInvokerForTest as createExecutingFireAndForgetInvokerForCoreTest} from '../../../../commons/util/testUtils';
 import {
   CipherSuite as Ciphersuite,
   ClientId,
@@ -68,34 +72,30 @@ import {
 
 import {UPLOAD_COMMIT_BUNDLE_ABORT_REASONS, serializeAbortReason} from './coreCryptoMlsError';
 import {InitClientOptions, MLSService, MLSServiceEvents} from './mlsService';
+import {
+  pauseProposalProcessing,
+  resumeProposalProcessing,
+} from '../eventHandler/events/messageAdd/incomingProposalsQueue/incomingProposalsQueue';
 
 import {MlsBufferedMessageRecoveryRequiredError} from '../recovery/mlsBufferedMessageRecoveryRequiredError';
 
-import {AddUsersFailure, AddUsersFailureReasons} from '../../../conversation';
-import {openDB, CoreDatabase} from '../../../storage/coreDb';
-import {RecurringTaskScheduler} from '../../../util/recurringTaskScheduler';
-import {TaskScheduler} from '../../../util/taskScheduler';
-import * as Helper from './mlsDeviceStatus';
-
+import {
+  type AddUsersFailure,
+  AddUsersFailureReasons,
+} from '../../../conversation/conversationService/conversationService.types';
+import {CoreDatabase, deleteDB, openDB} from '../../../storage/coreDb';
+import {RecurringTaskScheduler} from '../../../util/recurringTaskScheduler/recurringTaskScheduler';
+import {TaskScheduler} from '../../../util/taskScheduler/taskScheduler';
 type MLSServiceTestSetup = readonly [
   MLSService,
   {
     readonly apiClient: APIClient;
-    readonly coreCrypto: jest.Mocked<CoreCrypto>;
+    readonly coreCrypto: Mocked<CoreCrypto>;
     readonly recurringTaskScheduler: RecurringTaskScheduler;
-    readonly transactionContext: jest.Mocked<CoreCryptoContext>;
+    readonly transactionContext: Mocked<CoreCryptoContext>;
     readonly coreDatabase: CoreDatabase;
   },
 ];
-
-jest.mock('./mlsDeviceStatus', () => {
-  return {
-    ...jest.requireActual('./mlsDeviceStatus'),
-    getMLSDeviceStatus: jest.fn(),
-  };
-});
-
-jest.createMockFromModule('../../../../apiClient/apiClient');
 
 function createUserId(): {id: UUID; domain: string} {
   return {id: randomUUID(), domain: ''};
@@ -106,11 +106,22 @@ const defaultMLSInitConfig: InitClientOptions = {
   defaultCiphersuite: Ciphersuite.Mls128Dhkemx25519Aes128gcmSha256Ed25519,
 };
 
+const registeredClientPublicKey = new TextEncoder().encode('registered-client-key');
+const registeredClientSignature = btoa('registered-client-key');
+
+function createRegisteredMLSClient(clientId: string): RegisteredClient {
+  return {
+    id: clientId,
+    mls_public_keys: {ed25519: registeredClientSignature},
+  } as RegisteredClient;
+}
+
 // Needs to be divisible by 4 to be a valid base64 string
 const mockGroupId = 'Z3JvdXAtdGVzdC0x';
 const mockedMLSWelcomeEventData = '';
 
 const apiClients: APIClient[] = [];
+const openedCoreDatabases: CoreDatabase[] = [];
 
 const mockWireIdentity: WireIdentity = {
   credentialType: CredentialType.Basic,
@@ -120,22 +131,22 @@ const mockWireIdentity: WireIdentity = {
 
 const createCredentialRef = (credentialType: CredentialType, earliestValidity = 0n): CredentialRef => {
   return {
-    cipherSuite: jest.fn(() => {
+    cipherSuite: vi.fn(() => {
       return defaultMLSInitConfig.defaultCiphersuite;
     }),
-    earliestValidity: jest.fn(() => {
+    earliestValidity: vi.fn(() => {
       return earliestValidity;
     }),
-    signatureScheme: jest.fn(() => {
+    signatureScheme: vi.fn(() => {
       return SignatureScheme.Ed25519;
     }),
-    type: jest.fn(() => {
+    type: vi.fn(() => {
       return credentialType;
     }),
   } as unknown as CredentialRef;
 };
 
-const useMigratedCredentialFixture = (coreCrypto: jest.Mocked<CoreCrypto>, credentials: CredentialRef[]): void => {
+const useMigratedCredentialFixture = (coreCrypto: Mocked<CoreCrypto>, credentials: CredentialRef[]): void => {
   // CoreCrypto owns the legacy IndexedDB import. These fixtures pin the WebApp's behavior after that migration.
   coreCrypto.findCredentials.mockImplementation(async ({credentialType}) => {
     return credentials.filter(credential => {
@@ -146,7 +157,7 @@ const useMigratedCredentialFixture = (coreCrypto: jest.Mocked<CoreCrypto>, crede
 
 const createKeyPackage = (bytes = new Uint8Array()): KeyPackage => {
   return {
-    serialize: jest.fn(() => {
+    serialize: vi.fn(() => {
       return bytes;
     }),
   } as unknown as KeyPackage;
@@ -162,52 +173,57 @@ const createKeyPackageRef = ({
   isValid?: boolean;
 } = {}): KeyPackageRef => {
   return {
-    cipherSuite: jest.fn(() => {
+    cipherSuite: vi.fn(() => {
       return cipherSuite;
     }),
-    credentialType: jest.fn(() => {
+    credentialType: vi.fn(() => {
       return credentialType;
     }),
-    isValid: jest.fn(() => {
+    isValid: vi.fn(() => {
       return isValid;
     }),
   } as unknown as KeyPackageRef;
 };
 
 const createMLSService = async (): Promise<MLSServiceTestSetup> => {
-  const apiClient = new APIClient({platform: nodePlatform});
+  const apiClient = new APIClient({
+    platform: nodePlatform,
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+  });
   apiClients.push(apiClient);
   const basicCredentialRef = createCredentialRef(CredentialType.Basic);
   const transactionContext = {
-    addCredential: jest.fn().mockResolvedValue(basicCredentialRef),
-    addClientsToConversation: jest.fn().mockResolvedValue([]),
-    mlsInit: jest.fn(),
-    wipeConversation: jest.fn(),
-    generateKeyPackage: jest.fn().mockResolvedValue(createKeyPackage()),
-    getKeyPackages: jest.fn().mockResolvedValue([]),
-    createConversation: jest.fn(),
-    conversationExists: jest.fn(),
-    processWelcomeMessage: jest.fn(),
-    commitPendingProposals: jest.fn(),
-    decryptMessage: jest.fn(),
-    updateKeyingMaterial: jest.fn(),
-  } as unknown as jest.Mocked<CoreCryptoContext>;
+    addCredential: vi.fn().mockResolvedValue(basicCredentialRef),
+    addClientsToConversation: vi.fn().mockResolvedValue([]),
+    mlsInit: vi.fn(),
+    wipeConversation: vi.fn(),
+    generateKeyPackage: vi.fn().mockResolvedValue(createKeyPackage()),
+    getKeyPackages: vi.fn().mockResolvedValue([]),
+    createConversation: vi.fn(),
+    conversationExists: vi.fn(),
+    processWelcomeMessage: vi.fn(),
+    commitPendingProposals: vi.fn(),
+    decryptMessage: vi.fn(),
+    updateKeyingMaterial: vi.fn(),
+  } as unknown as Mocked<CoreCryptoContext>;
 
   const mockCoreCrypto = {
-    transaction: jest.fn(fn => {
+    transaction: vi.fn(fn => {
       return fn(transactionContext);
     }),
-    registerEpochObserver: jest.fn(),
-    version: jest.fn(),
-    conversationExists: jest.fn(),
-    findCredentials: jest.fn(({credentialType}: {credentialType?: CredentialType}) => {
+    registerEpochObserver: vi.fn(),
+    version: vi.fn(),
+    conversationExists: vi.fn(),
+    findCredentials: vi.fn(({credentialType}: {credentialType?: CredentialType}) => {
       return Promise.resolve(credentialType === CredentialType.X509 ? [] : [basicCredentialRef]);
     }),
-    publicKey: jest.fn().mockResolvedValue(new Uint8Array()),
-    conversationEpoch: jest.fn(),
-  } as unknown as jest.Mocked<CoreCrypto>;
+    publicKey: vi.fn().mockResolvedValue(new Uint8Array()),
+    conversationEpoch: vi.fn(),
+  } as unknown as Mocked<CoreCrypto>;
 
   const mockedDb = await openDB('core-test-db');
+  openedCoreDatabases.push(mockedDb);
+  const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForCoreTest();
   const recurringTaskScheduler = new RecurringTaskScheduler(
     {
       delete: key => {
@@ -220,10 +236,10 @@ const createMLSService = async (): Promise<MLSServiceTestSetup> => {
         await mockedDb.put('recurringTasks', {key, firingDate: timestamp}, key);
       },
     },
-    createFireAndForgetInvoker({reportError: jest.fn<void, [unknown]>()}),
+    fireAndForgetInvoker,
   );
 
-  const mlsService = new MLSService(apiClient, mockCoreCrypto, mockedDb, recurringTaskScheduler);
+  const mlsService = new MLSService(apiClient, mockCoreCrypto, mockedDb, recurringTaskScheduler, fireAndForgetInvoker);
 
   mlsService['_config'] = {
     ...defaultMLSInitConfig,
@@ -239,15 +255,22 @@ const createMLSService = async (): Promise<MLSServiceTestSetup> => {
 };
 
 describe('MLSService', () => {
-  afterAll(() => {
-    jest.clearAllTimers();
-  });
-
-  afterEach(() => {
+  afterEach(async () => {
     apiClients.forEach(client => {
       client.dispose();
     });
     apiClients.length = 0;
+
+    const databasesToDelete = new Map<string, CoreDatabase>();
+    openedCoreDatabases.forEach(database => {
+      database.close();
+      databasesToDelete.set(database.name, database);
+    });
+    openedCoreDatabases.length = 0;
+
+    for (const database of databasesToDelete.values()) {
+      await deleteDB(database);
+    }
   });
 
   describe('MLS transport', () => {
@@ -256,7 +279,7 @@ describe('MLSService', () => {
       commit: new Uint8Array([1]),
       groupInfo: {payload: new Uint8Array([2])},
       welcome: {
-        serialize: jest.fn(() => {
+        serialize: vi.fn(() => {
           return welcomeBytes;
         }),
       } as unknown as NonNullable<CommitBundle['welcome']>,
@@ -265,9 +288,9 @@ describe('MLSService', () => {
     it('uploads a commit bundle and emits the distributed events', async () => {
       const [mlsService, {apiClient}] = await createMLSService();
       const response = {events: [], time: '2026-10-27T10:00:00.000Z'};
-      const onDistributed = jest.fn();
+      const onDistributed = vi.fn();
 
-      jest.spyOn(apiClient.api.conversation, 'postMlsCommitBundle').mockResolvedValueOnce(response);
+      vi.spyOn(apiClient.api.conversation, 'postMlsCommitBundle').mockResolvedValueOnce(response);
       mlsService.on(MLSServiceEvents.MLS_EVENT_DISTRIBUTED, onDistributed);
 
       await expect(mlsService['mlsTransport'].sendCommitBundle(commitBundle)).resolves.toBeUndefined();
@@ -278,7 +301,7 @@ describe('MLSService', () => {
 
     it('rejects a partially delivered commit bundle with the V11 transport error', async () => {
       const [mlsService, {apiClient}] = await createMLSService();
-      jest.spyOn(apiClient.api.conversation, 'postMlsCommitBundle').mockResolvedValueOnce({
+      vi.spyOn(apiClient.api.conversation, 'postMlsCommitBundle').mockResolvedValueOnce({
         events: [],
         failed_to_send: [{id: randomUUID(), domain: 'example.com'}],
         time: '2026-10-27T10:00:00.000Z',
@@ -317,7 +340,7 @@ describe('MLSService', () => {
       ],
     ])('maps backend rejection %s to a V11 transport rejection', async (backendError, reason) => {
       const [mlsService, {apiClient}] = await createMLSService();
-      jest.spyOn(apiClient.api.conversation, 'postMlsCommitBundle').mockRejectedValueOnce(backendError);
+      vi.spyOn(apiClient.api.conversation, 'postMlsCommitBundle').mockRejectedValueOnce(backendError);
 
       await expect(mlsService['mlsTransport'].sendCommitBundle(commitBundle)).rejects.toMatchObject({
         inner: {reason},
@@ -342,13 +365,13 @@ describe('MLSService', () => {
       const [mockedMLSService, {apiClient: mockApiClient}] = await createMLSService();
       mlsService = mockedMLSService;
       apiClient = mockApiClient;
-      jest
-        .spyOn(apiClient.api.client, 'getPublicKeys')
-        .mockResolvedValue({removal: {ed25519: 'mXOagqRIX/RFd7QyXJA8/Ed8X+hvQgLXIiwYHm3OQFc='}});
+      vi.spyOn(apiClient.api.client, 'getPublicKeys').mockResolvedValue({
+        removal: {ed25519: 'mXOagqRIX/RFd7QyXJA8/Ed8X+hvQgLXIiwYHm3OQFc='},
+      });
 
-      jest.spyOn(apiClient.api.client, 'claimMLSKeyPackages').mockResolvedValue({key_packages: []});
-      jest.spyOn(mlsService, 'scheduleKeyMaterialRenewal').mockImplementation();
-      jest.spyOn(mlsService as any, 'cancelKeyMaterialRenewal').mockImplementation();
+      vi.spyOn(apiClient.api.client, 'claimMLSKeyPackages').mockResolvedValue({key_packages: []});
+      vi.spyOn(mlsService, 'scheduleKeyMaterialRenewal').mockImplementation(asyncNoop);
+      vi.spyOn(mlsService as any, 'cancelKeyMaterialRenewal').mockImplementation(vi.fn());
     });
 
     it('creates a new mls conversation and avoid adding the selfUser', async () => {
@@ -385,7 +408,7 @@ describe('MLSService', () => {
 
       const failure: AddUsersFailure = {reason: AddUsersFailureReasons.OFFLINE_FOR_TOO_LONG, users};
 
-      jest.spyOn(mlsService, 'getKeyPackagesPayload').mockResolvedValueOnce({
+      vi.spyOn(mlsService, 'getKeyPackagesPayload').mockResolvedValueOnce({
         keyPackages: [],
         failures: [failure],
       });
@@ -401,13 +424,13 @@ describe('MLSService', () => {
       const groupId = 'mXOagqRIX/RFd7QyXJA8/Ed8X+hvQgLXIiwYHm4OQFc=';
       const externalSender = {} as ExternalSender;
 
-      jest
-        .spyOn(apiClient.api.client, 'getPublicKeys')
-        .mockResolvedValue({removal: {ed25519: 'mXOagqRIX/RFd7QyXJA8/Ed8X+hvQgLXIiwYHm3OQFc='}});
-      jest.spyOn(ExternalSender, 'parse').mockReturnValueOnce(externalSender);
-      jest.spyOn(mlsService, 'getKeyPackagesPayload').mockResolvedValueOnce({keyPackages: [], failures: []});
-      jest.spyOn(mlsService, 'addUsersToExistingConversation').mockResolvedValueOnce(undefined);
-      jest.spyOn(mlsService, 'scheduleKeyMaterialRenewal').mockResolvedValueOnce(undefined);
+      vi.spyOn(apiClient.api.client, 'getPublicKeys').mockResolvedValue({
+        removal: {ed25519: 'mXOagqRIX/RFd7QyXJA8/Ed8X+hvQgLXIiwYHm3OQFc='},
+      });
+      vi.spyOn(ExternalSender, 'parse').mockReturnValueOnce(externalSender);
+      vi.spyOn(mlsService, 'getKeyPackagesPayload').mockResolvedValueOnce({keyPackages: [], failures: []});
+      vi.spyOn(mlsService, 'addUsersToExistingConversation').mockResolvedValueOnce(undefined);
+      vi.spyOn(mlsService, 'scheduleKeyMaterialRenewal').mockResolvedValueOnce(undefined);
 
       await mlsService.registerConversation(groupId, []);
 
@@ -425,14 +448,14 @@ describe('MLSService', () => {
       const groupId = 'mXOagqRIX/RFd7QyXJA8/Ed8X+hvQgLXIiwYHm4OQFc=';
       const staleCommit = new Error('mls-stale-message');
 
-      jest
-        .spyOn(apiClient.api.client, 'getPublicKeys')
-        .mockResolvedValue({removal: {ed25519: 'mXOagqRIX/RFd7QyXJA8/Ed8X+hvQgLXIiwYHm3OQFc='}});
-      jest.spyOn(mlsService, 'getKeyPackagesPayload').mockResolvedValueOnce({keyPackages: [], failures: []});
-      const scheduleRenewalSpy = jest.spyOn(mlsService, 'scheduleKeyMaterialRenewal').mockResolvedValue(undefined);
+      vi.spyOn(apiClient.api.client, 'getPublicKeys').mockResolvedValue({
+        removal: {ed25519: 'mXOagqRIX/RFd7QyXJA8/Ed8X+hvQgLXIiwYHm3OQFc='},
+      });
+      vi.spyOn(mlsService, 'getKeyPackagesPayload').mockResolvedValueOnce({keyPackages: [], failures: []});
+      const scheduleRenewalSpy = vi.spyOn(mlsService, 'scheduleKeyMaterialRenewal').mockResolvedValue(undefined);
 
       // Losing the race against another client rejects our commit at the now stale epoch
-      jest.spyOn(transactionContext, 'updateKeyingMaterial').mockRejectedValue(staleCommit);
+      vi.spyOn(transactionContext, 'updateKeyingMaterial').mockRejectedValue(staleCommit);
 
       await expect(mlsService.registerConversation(groupId, [])).rejects.toThrow(staleCommit);
 
@@ -445,12 +468,12 @@ describe('MLSService', () => {
       const groupId = 'mXOagqRIX/RFd7QyXJA8/Ed8X+hvQgLXIiwYHm4OQFd=';
       const keyPackages = [new Uint8Array([1, 2, 3])];
 
-      jest
-        .spyOn(apiClient.api.client, 'getPublicKeys')
-        .mockResolvedValue({removal: {ed25519: 'mXOagqRIX/RFd7QyXJA8/Ed8X+hvQgLXIiwYHm3OQFc='}});
-      jest.spyOn(mlsService, 'getKeyPackagesPayload').mockResolvedValueOnce({keyPackages, failures: []});
-      jest.spyOn(mlsService, 'addUsersToExistingConversation').mockResolvedValueOnce(undefined);
-      jest.spyOn(mlsService, 'scheduleKeyMaterialRenewal').mockResolvedValueOnce(undefined);
+      vi.spyOn(apiClient.api.client, 'getPublicKeys').mockResolvedValue({
+        removal: {ed25519: 'mXOagqRIX/RFd7QyXJA8/Ed8X+hvQgLXIiwYHm3OQFc='},
+      });
+      vi.spyOn(mlsService, 'getKeyPackagesPayload').mockResolvedValueOnce({keyPackages, failures: []});
+      vi.spyOn(mlsService, 'addUsersToExistingConversation').mockResolvedValueOnce(undefined);
+      vi.spyOn(mlsService, 'scheduleKeyMaterialRenewal').mockResolvedValueOnce(undefined);
 
       await mlsService.registerConversation(groupId, []);
 
@@ -510,7 +533,7 @@ describe('MLSService', () => {
       const [mlsService, {apiClient}] = await createMLSService();
       const users = [createUserId(), createUserId()];
 
-      jest.spyOn(apiClient.api.client, 'claimMLSKeyPackages').mockImplementation(async userId => {
+      vi.spyOn(apiClient.api.client, 'claimMLSKeyPackages').mockImplementation(async userId => {
         return {
           key_packages: [
             {client: 'client-1', domain: 'domain-1', key_package: 'AQID', key_package_ref: '', user: userId},
@@ -528,7 +551,7 @@ describe('MLSService', () => {
       const [mlsService, {apiClient}] = await createMLSService();
       const user = createUserId();
 
-      jest.spyOn(apiClient.api.client, 'claimMLSKeyPackages').mockResolvedValue({key_packages: []});
+      vi.spyOn(apiClient.api.client, 'claimMLSKeyPackages').mockResolvedValue({key_packages: []});
 
       const {failures, keyPackages} = await mlsService.getKeyPackagesPayload([user]);
 
@@ -540,9 +563,9 @@ describe('MLSService', () => {
       const [mlsService, {apiClient}] = await createMLSService();
       const user = createUserId();
 
-      jest
-        .spyOn(apiClient.api.client, 'claimMLSKeyPackages')
-        .mockRejectedValue(new BackendError('claim failed', BackendErrorLabel.CLIENT_ERROR, StatusCode.BAD_REQUEST));
+      vi.spyOn(apiClient.api.client, 'claimMLSKeyPackages').mockRejectedValue(
+        new BackendError('claim failed', BackendErrorLabel.CLIENT_ERROR, StatusCode.BAD_REQUEST),
+      );
 
       const {failures} = await mlsService.getKeyPackagesPayload([user]);
 
@@ -556,7 +579,7 @@ describe('MLSService', () => {
       const [mlsService, {apiClient}] = await createMLSService();
       const users = [createUserId(), createUserId()];
 
-      jest.spyOn(apiClient.api.client, 'claimMLSKeyPackages').mockRejectedValue(new Error('claim failed'));
+      vi.spyOn(apiClient.api.client, 'claimMLSKeyPackages').mockRejectedValue(new Error('claim failed'));
 
       const {failures, keyPackages} = await mlsService.getKeyPackagesPayload(users);
 
@@ -569,8 +592,7 @@ describe('MLSService', () => {
       const failedUser = createUserId();
       const successfulUser = createUserId();
 
-      jest
-        .spyOn(apiClient.api.client, 'claimMLSKeyPackages')
+      vi.spyOn(apiClient.api.client, 'claimMLSKeyPackages')
         .mockRejectedValueOnce(new Error('claim failed'))
         .mockResolvedValueOnce({
           key_packages: [
@@ -597,7 +619,7 @@ describe('MLSService', () => {
 
       const groupId = 'mXOagqRIX/RFd7QyXJA8/Ed8X+hvQgLXIiwYHm3OQFc=';
 
-      jest.spyOn(coreCrypto, 'conversationExists').mockResolvedValueOnce(false);
+      vi.spyOn(coreCrypto, 'conversationExists').mockResolvedValueOnce(false);
 
       const isEstablshed = await mlsService.isConversationEstablished(groupId);
 
@@ -609,8 +631,8 @@ describe('MLSService', () => {
 
       const groupId = 'mXOagqRIX/RFd7QyXJA8/Ed8X+hvQgLXIiwYHm3OQFc=';
 
-      jest.spyOn(coreCrypto, 'conversationExists').mockResolvedValueOnce(true);
-      jest.spyOn(mlsService, 'getEpoch').mockResolvedValueOnce(0n);
+      vi.spyOn(coreCrypto, 'conversationExists').mockResolvedValueOnce(true);
+      vi.spyOn(mlsService, 'getEpoch').mockResolvedValueOnce(0n);
 
       const isEstablshed = await mlsService.isConversationEstablished(groupId);
 
@@ -622,8 +644,8 @@ describe('MLSService', () => {
 
       const groupId = 'mXOagqRIX/RFd7QyXJA8/Ed8X+hvQgLXIiwYHm3OQFc=';
 
-      jest.spyOn(coreCrypto, 'conversationExists').mockResolvedValueOnce(true);
-      jest.spyOn(mlsService, 'getEpoch').mockResolvedValueOnce(epoch);
+      vi.spyOn(coreCrypto, 'conversationExists').mockResolvedValueOnce(true);
+      vi.spyOn(mlsService, 'getEpoch').mockResolvedValueOnce(epoch);
 
       const isEstablshed = await mlsService.isConversationEstablished(groupId);
 
@@ -730,8 +752,8 @@ describe('MLSService', () => {
       const basicCredentialRef = createCredentialRef(CredentialType.Basic);
       let credentialAdded = false;
 
-      jest.spyOn(Credential, 'basic').mockReturnValue(basicCredential);
-      jest.spyOn(coreCrypto, 'findCredentials').mockImplementation(async ({credentialType}) => {
+      vi.spyOn(Credential, 'basic').mockReturnValue(basicCredential);
+      vi.spyOn(coreCrypto, 'findCredentials').mockImplementation(async ({credentialType}) => {
         if (credentialType === CredentialType.X509) {
           return [];
         }
@@ -741,12 +763,12 @@ describe('MLSService', () => {
         credentialAdded = true;
         return basicCredentialRef;
       });
-      jest.spyOn(Helper, 'getMLSDeviceStatus').mockReturnValueOnce(Helper.MLSDeviceStatus.REGISTERED);
-      jest.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValueOnce(100);
+      vi.spyOn(coreCrypto, 'publicKey').mockResolvedValue(registeredClientPublicKey);
+      vi.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValueOnce(100);
 
       await mlsService.initClient(
         {...createUserId(), domain: 'local.zinfra.io'},
-        {id: validClientId, mls_public_keys: {}} as RegisteredClient,
+        createRegisteredMLSClient(validClientId),
         defaultMLSInitConfig,
       );
 
@@ -759,15 +781,18 @@ describe('MLSService', () => {
 
       const mockUserId = {...createUserId(), domain: 'local.zinfra.io'};
       const mockClientId = validClientId;
-      const mockClient = {mls_public_keys: {}, id: mockClientId} as unknown as RegisteredClient;
+      const mockClient = {
+        mls_public_keys: {ed25519: 'previous-signature'},
+        id: mockClientId,
+      } as unknown as RegisteredClient;
 
       apiClient.context = {clientType: ClientType.PERMANENT, clientId: mockClientId, userId: ''};
 
-      const mockedClientPublicKey = new Uint8Array();
+      const mockedClientPublicKey = registeredClientPublicKey;
 
-      jest.spyOn(coreCrypto, 'publicKey').mockResolvedValueOnce(mockedClientPublicKey);
-      jest.spyOn(apiClient.api.client, 'putClient').mockResolvedValueOnce(undefined);
-      jest.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValueOnce(mlsService.config.nbKeyPackages);
+      vi.spyOn(coreCrypto, 'publicKey').mockResolvedValueOnce(mockedClientPublicKey);
+      vi.spyOn(apiClient.api.client, 'putClient').mockResolvedValueOnce(undefined);
+      vi.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValueOnce(mlsService.config.nbKeyPackages);
 
       const config = {...defaultMLSInitConfig};
 
@@ -787,15 +812,18 @@ describe('MLSService', () => {
 
       const mockUserId = {...createUserId(), domain: 'local.zinfra.io'};
       const mockClientId = validClientId;
-      const mockClient = {mls_public_keys: {}, id: mockClientId} as unknown as RegisteredClient;
+      const mockClient = {
+        mls_public_keys: {ed25519: 'previous-signature'},
+        id: mockClientId,
+      } as unknown as RegisteredClient;
 
       apiClient.context = {clientType: ClientType.PERMANENT, clientId: mockClientId, userId: ''};
 
-      const mockedClientPublicKey = new Uint8Array();
+      const mockedClientPublicKey = registeredClientPublicKey;
 
-      jest.spyOn(coreCrypto, 'publicKey').mockResolvedValueOnce(mockedClientPublicKey);
-      jest.spyOn(apiClient.api.client, 'putClient').mockResolvedValueOnce(undefined);
-      jest.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValueOnce(mlsService.config.nbKeyPackages);
+      vi.spyOn(coreCrypto, 'publicKey').mockResolvedValueOnce(mockedClientPublicKey);
+      vi.spyOn(apiClient.api.client, 'putClient').mockResolvedValueOnce(undefined);
+      vi.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValueOnce(mlsService.config.nbKeyPackages);
 
       const config = {...defaultMLSInitConfig, nbKeyPackages: 40, keyingMaterialUpdateThreshold: TimeInMillis.DAY};
 
@@ -811,15 +839,18 @@ describe('MLSService', () => {
 
       const mockUserId = {...createUserId(), domain: 'local.zinfra.io'};
       const mockClientId = validClientId;
-      const mockClient = {mls_public_keys: {}, id: mockClientId} as unknown as RegisteredClient;
+      const mockClient = {
+        mls_public_keys: {ed25519: 'previous-signature'},
+        id: mockClientId,
+      } as unknown as RegisteredClient;
 
       apiClient.context = {clientType: ClientType.PERMANENT, clientId: mockClientId, userId: ''};
 
-      const mockedClientPublicKey = new Uint8Array();
+      const mockedClientPublicKey = registeredClientPublicKey;
 
-      jest.spyOn(coreCrypto, 'publicKey').mockResolvedValueOnce(mockedClientPublicKey);
-      jest.spyOn(apiClient.api.client, 'putClient').mockResolvedValueOnce(undefined);
-      jest.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValueOnce(mlsService.config.nbKeyPackages);
+      vi.spyOn(coreCrypto, 'publicKey').mockResolvedValueOnce(mockedClientPublicKey);
+      vi.spyOn(apiClient.api.client, 'putClient').mockResolvedValueOnce(undefined);
+      vi.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValueOnce(mlsService.config.nbKeyPackages);
 
       const config = {
         ...defaultMLSInitConfig,
@@ -843,7 +874,7 @@ describe('MLSService', () => {
       async amount => {
         const [mlsService, {apiClient, transactionContext, coreCrypto, coreDatabase}] = await createMLSService();
         await coreDatabase.clear('mlsConversationRecovery');
-        const onRecoveryRequired = jest.fn();
+        const onRecoveryRequired = vi.fn();
         mlsService.on(MLSServiceEvents.MLS_CONVERSATION_RECOVERY_REQUIRED, onRecoveryRequired);
 
         const mockUserId = {...createUserId(), domain: 'local.zinfra.io'};
@@ -853,17 +884,16 @@ describe('MLSService', () => {
         apiClient.context = {clientType: ClientType.PERMANENT, clientId: mockClientId, userId: ''};
 
         let publicKeyRegistered = false;
-        jest.spyOn(apiClient.api.client, 'putClient').mockImplementationOnce(async () => {
+        vi.spyOn(apiClient.api.client, 'putClient').mockImplementationOnce(async () => {
           publicKeyRegistered = true;
         });
-        const generateKeyPackagesSpy = jest
+        const generateKeyPackagesSpy = vi
           .spyOn(mlsService, 'generateKeyPackages')
           .mockResolvedValueOnce([new Uint8Array([1, 2, 3])]);
-        jest.spyOn(apiClient.api.client, 'uploadMLSKeyPackages').mockImplementationOnce(async () => {
+        vi.spyOn(apiClient.api.client, 'uploadMLSKeyPackages').mockImplementationOnce(async () => {
           expect(publicKeyRegistered).toBe(true);
         });
-        jest.spyOn(Helper, 'getMLSDeviceStatus').mockReturnValueOnce(Helper.MLSDeviceStatus.FRESH);
-        jest.spyOn(coreCrypto, 'publicKey').mockResolvedValue(new Uint8Array());
+        vi.spyOn(coreCrypto, 'publicKey').mockResolvedValue(new Uint8Array());
 
         await mlsService.initClient(mockUserId, mockClient, {
           ...defaultMLSInitConfig,
@@ -884,10 +914,9 @@ describe('MLSService', () => {
     it('defers fresh client registration and key package upload when E2EI enrollment is required', async () => {
       const [mlsService, {apiClient, coreCrypto}] = await createMLSService();
       const mockClient = {mls_public_keys: {}, id: validClientId} as RegisteredClient;
-      jest.spyOn(Helper, 'getMLSDeviceStatus').mockReturnValueOnce(Helper.MLSDeviceStatus.FRESH);
-      jest.spyOn(coreCrypto, 'publicKey').mockResolvedValue(new Uint8Array());
-      const putClient = jest.spyOn(apiClient.api.client, 'putClient');
-      const uploadKeyPackages = jest.spyOn(apiClient.api.client, 'uploadMLSKeyPackages');
+      vi.spyOn(coreCrypto, 'publicKey').mockResolvedValue(new Uint8Array());
+      const putClient = vi.spyOn(apiClient.api.client, 'putClient');
+      const uploadKeyPackages = vi.spyOn(apiClient.api.client, 'uploadMLSKeyPackages');
 
       await mlsService.initClient(createUserId(), mockClient, {...defaultMLSInitConfig, skipInitIdentity: true});
 
@@ -901,18 +930,17 @@ describe('MLSService', () => {
       const mockUserId = {...createUserId(), domain: 'local.zinfra.io'};
       const mockClientId = validClientId;
 
-      const mockClient = {mls_public_keys: {ed25519: 'key'}, id: mockClientId} as unknown as RegisteredClient;
+      const mockClient = createRegisteredMLSClient(mockClientId);
 
       apiClient.context = {clientType: ClientType.PERMANENT, clientId: mockClientId, userId: ''};
 
-      jest.spyOn(mlsService, 'generateKeyPackages').mockResolvedValueOnce([new Uint8Array()]);
-      jest.spyOn(coreCrypto, 'publicKey').mockResolvedValueOnce(new Uint8Array());
-      jest.spyOn(Helper, 'getMLSDeviceStatus').mockReturnValueOnce(Helper.MLSDeviceStatus.REGISTERED);
-      jest.spyOn(apiClient.api.client, 'uploadMLSKeyPackages').mockResolvedValueOnce(undefined);
+      vi.spyOn(mlsService, 'generateKeyPackages').mockResolvedValueOnce([new Uint8Array()]);
+      vi.spyOn(coreCrypto, 'publicKey').mockResolvedValueOnce(registeredClientPublicKey);
+      vi.spyOn(apiClient.api.client, 'uploadMLSKeyPackages').mockResolvedValueOnce(undefined);
 
-      jest
-        .spyOn(apiClient.api.client, 'getMLSKeyPackageCount')
-        .mockResolvedValueOnce(mlsService['minRequiredKeyPackages'] - 1);
+      vi.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValueOnce(
+        mlsService['minRequiredKeyPackages'] - 1,
+      );
 
       await mlsService.initClient(mockUserId, mockClient, defaultMLSInitConfig);
 
@@ -925,17 +953,17 @@ describe('MLSService', () => {
 
       const mockUserId = {...createUserId(), domain: 'local.zinfra.io'};
       const mockClientId = validClientId;
-      const mockClient = {mls_public_keys: {ed25519: 'key'}, id: mockClientId} as unknown as RegisteredClient;
+      const mockClient = createRegisteredMLSClient(mockClientId);
 
       apiClient.context = {clientType: ClientType.PERMANENT, clientId: mockClientId, userId: ''};
 
-      jest.spyOn(apiClient.api.client, 'getClient').mockResolvedValueOnce(mockClient);
+      vi.spyOn(apiClient.api.client, 'getClient').mockResolvedValueOnce(mockClient);
 
-      jest.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValueOnce(mlsService.config.nbKeyPackages);
-      jest.spyOn(apiClient.api.client, 'uploadMLSKeyPackages');
-      jest.spyOn(apiClient.api.client, 'putClient');
+      vi.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValueOnce(mlsService.config.nbKeyPackages);
+      vi.spyOn(apiClient.api.client, 'uploadMLSKeyPackages');
+      vi.spyOn(apiClient.api.client, 'putClient');
 
-      jest.spyOn(coreCrypto, 'publicKey').mockResolvedValueOnce(new Uint8Array());
+      vi.spyOn(coreCrypto, 'publicKey').mockResolvedValueOnce(registeredClientPublicKey);
 
       await mlsService.initClient(mockUserId, mockClient, defaultMLSInitConfig);
 
@@ -982,16 +1010,13 @@ describe('MLSService', () => {
       mlsService.config.getNbKeyPackages = () => {
         return 1000;
       };
-      jest.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValue(count);
-      const generateKeyPackagesSpy = jest
-        .spyOn(mlsService, 'generateKeyPackages')
-        .mockResolvedValue([new Uint8Array()]);
-      const upload = jest.spyOn(apiClient.api.client, 'uploadMLSKeyPackages').mockResolvedValue(undefined);
+      vi.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValue(count);
+      const generateKeyPackagesSpy = vi.spyOn(mlsService, 'generateKeyPackages').mockResolvedValue([new Uint8Array()]);
+      const upload = vi.spyOn(apiClient.api.client, 'uploadMLSKeyPackages').mockResolvedValue(undefined);
 
       if (startup) {
-        jest.spyOn(Helper, 'getMLSDeviceStatus').mockReturnValueOnce(Helper.MLSDeviceStatus.REGISTERED);
-        jest.spyOn(coreCrypto, 'publicKey').mockResolvedValue(new Uint8Array());
-        await mlsService.initClient(createUserId(), {id: '0000000000000001'} as RegisteredClient, {
+        vi.spyOn(coreCrypto, 'publicKey').mockResolvedValue(registeredClientPublicKey);
+        await mlsService.initClient(createUserId(), createRegisteredMLSClient('0000000000000001'), {
           ...defaultMLSInitConfig,
           getNbKeyPackages: () => {
             return 1000;
@@ -1013,11 +1038,9 @@ describe('MLSService', () => {
       mlsService.config.getNbKeyPackages = () => {
         return allowance;
       };
-      jest.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValueOnce(999).mockResolvedValue(49);
-      const generateKeyPackagesSpy = jest
-        .spyOn(mlsService, 'generateKeyPackages')
-        .mockResolvedValue([new Uint8Array()]);
-      jest.spyOn(apiClient.api.client, 'uploadMLSKeyPackages').mockResolvedValue(undefined);
+      vi.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValueOnce(999).mockResolvedValue(49);
+      const generateKeyPackagesSpy = vi.spyOn(mlsService, 'generateKeyPackages').mockResolvedValue([new Uint8Array()]);
+      vi.spyOn(apiClient.api.client, 'uploadMLSKeyPackages').mockResolvedValue(undefined);
       await mlsService.refreshKeyPackages('client-1');
       allowance = 100;
       await mlsService.refreshKeyPackages('client-1');
@@ -1030,20 +1053,17 @@ describe('MLSService', () => {
 
     it('checks enrolled E2EI clients at startup even when identity initialization is skipped', async () => {
       const [mlsService, {apiClient, coreCrypto}] = await createMLSService();
-      jest.spyOn(Helper, 'getMLSDeviceStatus').mockReturnValueOnce(Helper.MLSDeviceStatus.REGISTERED);
-      jest.spyOn(coreCrypto, 'publicKey').mockResolvedValue(new Uint8Array());
-      jest.spyOn(coreCrypto, 'findCredentials').mockImplementation(async ({credentialType}) => {
+      vi.spyOn(coreCrypto, 'publicKey').mockResolvedValue(registeredClientPublicKey);
+      vi.spyOn(coreCrypto, 'findCredentials').mockImplementation(async ({credentialType}) => {
         return credentialType === CredentialType.X509
           ? [createCredentialRef(CredentialType.X509)]
           : [createCredentialRef(CredentialType.Basic)];
       });
-      jest.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValue(999);
-      const generateKeyPackagesSpy = jest
-        .spyOn(mlsService, 'generateKeyPackages')
-        .mockResolvedValue([new Uint8Array()]);
-      const upload = jest.spyOn(apiClient.api.client, 'uploadMLSKeyPackages').mockResolvedValue(undefined);
+      vi.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValue(999);
+      const generateKeyPackagesSpy = vi.spyOn(mlsService, 'generateKeyPackages').mockResolvedValue([new Uint8Array()]);
+      const upload = vi.spyOn(apiClient.api.client, 'uploadMLSKeyPackages').mockResolvedValue(undefined);
 
-      await mlsService.initClient(createUserId(), {id: '0000000000000001'} as RegisteredClient, {
+      await mlsService.initClient(createUserId(), createRegisteredMLSClient('0000000000000001'), {
         ...defaultMLSInitConfig,
         getNbKeyPackages: () => {
           return 1000;
@@ -1058,7 +1078,7 @@ describe('MLSService', () => {
     it('defers policy-change uploads until identity enrollment completes', async () => {
       const [mlsService, {apiClient}] = await createMLSService();
       mlsService['initialKeyPackageUploadDeferred'] = true;
-      const count = jest.spyOn(apiClient.api.client, 'getMLSKeyPackageCount');
+      const count = vi.spyOn(apiClient.api.client, 'getMLSKeyPackageCount');
       await mlsService.refreshKeyPackages('client-1');
       expect(count).not.toHaveBeenCalled();
     });
@@ -1068,12 +1088,12 @@ describe('MLSService', () => {
     it('persists recovery after uploading when the backend count is zero', async () => {
       const [mlsService, {apiClient, coreDatabase}] = await createMLSService();
       await coreDatabase.clear('mlsConversationRecovery');
-      jest.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValueOnce(0);
-      jest.spyOn(mlsService, 'generateKeyPackages').mockResolvedValueOnce([new Uint8Array()]);
-      jest.spyOn(apiClient.api.client, 'uploadMLSKeyPackages').mockImplementationOnce(async () => {
+      vi.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValueOnce(0);
+      vi.spyOn(mlsService, 'generateKeyPackages').mockResolvedValueOnce([new Uint8Array()]);
+      vi.spyOn(apiClient.api.client, 'uploadMLSKeyPackages').mockImplementationOnce(async () => {
         expect(await mlsService.isMLSConversationRecoveryRequired()).toBe(false);
       });
-      const emitSpy = jest.spyOn(mlsService, 'emit');
+      const emitSpy = vi.spyOn(mlsService, 'emit');
 
       await mlsService['verifyRemoteMLSKeyPackagesAmount']('client-1');
 
@@ -1084,10 +1104,10 @@ describe('MLSService', () => {
     it('does not schedule recovery for a normal low-count refill', async () => {
       const [mlsService, {apiClient, coreDatabase}] = await createMLSService();
       await coreDatabase.clear('mlsConversationRecovery');
-      jest.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValueOnce(1);
-      jest.spyOn(mlsService, 'generateKeyPackages').mockResolvedValueOnce([new Uint8Array()]);
-      jest.spyOn(apiClient.api.client, 'uploadMLSKeyPackages').mockResolvedValueOnce(undefined);
-      const emitSpy = jest.spyOn(mlsService, 'emit');
+      vi.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValueOnce(1);
+      vi.spyOn(mlsService, 'generateKeyPackages').mockResolvedValueOnce([new Uint8Array()]);
+      vi.spyOn(apiClient.api.client, 'uploadMLSKeyPackages').mockResolvedValueOnce(undefined);
+      const emitSpy = vi.spyOn(mlsService, 'emit');
 
       await mlsService['verifyRemoteMLSKeyPackagesAmount']('client-1');
 
@@ -1098,10 +1118,10 @@ describe('MLSService', () => {
     it('does not persist recovery and does not emit when the zero-count refill fails', async () => {
       const [mlsService, {apiClient, coreDatabase}] = await createMLSService();
       await coreDatabase.clear('mlsConversationRecovery');
-      jest.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValueOnce(0);
-      jest.spyOn(mlsService, 'generateKeyPackages').mockResolvedValueOnce([new Uint8Array()]);
-      jest.spyOn(apiClient.api.client, 'uploadMLSKeyPackages').mockRejectedValueOnce(new Error('upload failed'));
-      const emitSpy = jest.spyOn(mlsService, 'emit');
+      vi.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValueOnce(0);
+      vi.spyOn(mlsService, 'generateKeyPackages').mockResolvedValueOnce([new Uint8Array()]);
+      vi.spyOn(apiClient.api.client, 'uploadMLSKeyPackages').mockRejectedValueOnce(new Error('upload failed'));
+      const emitSpy = vi.spyOn(mlsService, 'emit');
 
       await expect(mlsService['verifyRemoteMLSKeyPackagesAmount']('client-1')).rejects.toThrow('upload failed');
 
@@ -1112,13 +1132,13 @@ describe('MLSService', () => {
     it('does not fail refill when recovery marker persistence fails', async () => {
       const [mlsService, {apiClient, coreDatabase}] = await createMLSService();
       await coreDatabase.clear('mlsConversationRecovery');
-      jest.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValueOnce(0);
-      const generateKeyPackagesSpy = jest
+      vi.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValueOnce(0);
+      const generateKeyPackagesSpy = vi
         .spyOn(mlsService, 'generateKeyPackages')
         .mockResolvedValueOnce([new Uint8Array()]);
-      coreDatabase.put = jest.fn().mockRejectedValueOnce(new Error('DB write failed')) as typeof coreDatabase.put;
-      jest.spyOn(apiClient.api.client, 'uploadMLSKeyPackages').mockResolvedValueOnce(undefined);
-      const emitSpy = jest.spyOn(mlsService, 'emit');
+      coreDatabase.put = vi.fn().mockRejectedValueOnce(new Error('DB write failed')) as typeof coreDatabase.put;
+      vi.spyOn(apiClient.api.client, 'uploadMLSKeyPackages').mockResolvedValueOnce(undefined);
+      const emitSpy = vi.spyOn(mlsService, 'emit');
 
       await expect(mlsService['verifyRemoteMLSKeyPackagesAmount']('client-1')).resolves.toBeUndefined();
 
@@ -1131,9 +1151,9 @@ describe('MLSService', () => {
     it('resumes persisted recovery after restart when packages are already available', async () => {
       const [mlsService, {apiClient, coreDatabase}] = await createMLSService();
       await coreDatabase.put('mlsConversationRecovery', {required: true}, 'required');
-      jest.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValueOnce(mlsService.config.nbKeyPackages);
-      jest.spyOn(apiClient.api.client, 'uploadMLSKeyPackages');
-      const emitSpy = jest.spyOn(mlsService, 'emit');
+      vi.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValueOnce(mlsService.config.nbKeyPackages);
+      vi.spyOn(apiClient.api.client, 'uploadMLSKeyPackages');
+      const emitSpy = vi.spyOn(mlsService, 'emit');
 
       expect(await mlsService.prepareMLSConversationRecovery('client-1')).toBe(true);
 
@@ -1191,11 +1211,11 @@ describe('MLSService', () => {
       const [mlsService, {recurringTaskScheduler, coreCrypto, transactionContext}] = await createMLSService();
       const groupId = 'mXOagqRIX/RFd7QyXJA8/Ed8X+hvQgLXIiwYHm4OQFc=';
 
-      coreCrypto.conversationExists = jest.fn().mockResolvedValue(true);
-      transactionContext.wipeConversation = jest.fn().mockResolvedValue(undefined);
+      coreCrypto.conversationExists = vi.fn().mockResolvedValue(true);
+      transactionContext.wipeConversation = vi.fn().mockResolvedValue(undefined);
 
-      jest.spyOn(recurringTaskScheduler, 'cancelTask');
-      jest.spyOn(TaskScheduler, 'cancelTask');
+      vi.spyOn(recurringTaskScheduler, 'cancelTask');
+      vi.spyOn(TaskScheduler, 'cancelTask');
 
       await mlsService.wipeConversation(groupId);
 
@@ -1208,11 +1228,11 @@ describe('MLSService', () => {
       const [mlsService, {recurringTaskScheduler, transactionContext, coreCrypto}] = await createMLSService();
       const groupId = 'mXOagqRIX/RFd7QyXJA8/Ed8X+hvQgLXIiwYHm4OQFc=';
 
-      coreCrypto.conversationExists = jest.fn().mockResolvedValue(false);
-      transactionContext.wipeConversation = jest.fn().mockResolvedValue(undefined);
+      coreCrypto.conversationExists = vi.fn().mockResolvedValue(false);
+      transactionContext.wipeConversation = vi.fn().mockResolvedValue(undefined);
 
-      jest.spyOn(recurringTaskScheduler, 'cancelTask');
-      jest.spyOn(TaskScheduler, 'cancelTask');
+      vi.spyOn(recurringTaskScheduler, 'cancelTask');
+      vi.spyOn(TaskScheduler, 'cancelTask');
 
       await mlsService.wipeConversation(groupId);
 
@@ -1224,7 +1244,7 @@ describe('MLSService', () => {
 
   describe('pending proposals lifecycle', () => {
     afterEach(() => {
-      jest.restoreAllMocks();
+      vi.restoreAllMocks();
     });
 
     it('commits pending proposals once and clears the persisted task', async () => {
@@ -1274,7 +1294,7 @@ describe('MLSService', () => {
         }),
       });
 
-      jest.spyOn(TaskScheduler, 'addTask').mockImplementation(({task}) => {
+      vi.spyOn(TaskScheduler, 'addTask').mockImplementation(({task}) => {
         scheduledTasks.push(task);
       });
       coreCrypto.conversationExists.mockResolvedValue(true);
@@ -1311,9 +1331,9 @@ describe('MLSService', () => {
       const [mlsService, {coreCrypto, transactionContext}] = await createMLSService();
       const groupId = 'mXOagqRIX/RFd7QyXJA8/Ed8X+hvQgLXIiwYHm4OQFc=';
 
-      coreCrypto.conversationExists = jest.fn().mockResolvedValue(false);
+      coreCrypto.conversationExists = vi.fn().mockResolvedValue(false);
 
-      jest.spyOn(TaskScheduler, 'cancelTask');
+      vi.spyOn(TaskScheduler, 'cancelTask');
 
       await mlsService.commitPendingProposals(groupId);
 
@@ -1327,9 +1347,9 @@ describe('MLSService', () => {
       const groupId = 'mXOagqRIX/RFd7QyXJA8/Ed8X+hvQgLXIiwYHm4OQFc=';
 
       await coreDatabase.put('pendingProposals', {groupId, firingDate: Date.now() - 1_000}, groupId);
-      coreCrypto.conversationExists = jest.fn().mockResolvedValue(false);
+      coreCrypto.conversationExists = vi.fn().mockResolvedValue(false);
 
-      jest.spyOn(TaskScheduler, 'addTask');
+      vi.spyOn(TaskScheduler, 'addTask');
 
       await mlsService.initialisePendingProposalsTasks();
 
@@ -1343,9 +1363,9 @@ describe('MLSService', () => {
       const firingDate = Date.now() + 5_000;
 
       await coreDatabase.put('pendingProposals', {groupId, firingDate}, groupId);
-      coreCrypto.conversationExists = jest.fn().mockResolvedValue(true);
+      coreCrypto.conversationExists = vi.fn().mockResolvedValue(true);
 
-      jest.spyOn(TaskScheduler, 'addTask');
+      vi.spyOn(TaskScheduler, 'addTask');
 
       try {
         await mlsService.initialisePendingProposalsTasks();
@@ -1363,10 +1383,6 @@ describe('MLSService', () => {
   });
 
   describe('handleMLSMessageAddEvent', () => {
-    afterEach(() => {
-      jest.useRealTimers();
-    });
-
     it('decrypts a message', async () => {
       const [mlsService, {transactionContext, coreCrypto}] = await createMLSService();
 
@@ -1379,8 +1395,8 @@ describe('MLSService', () => {
 
       const mockedDecryptoedMessage = DecryptedMessage.Commit.new({identity: mockWireIdentity, isActive: false});
 
-      jest.spyOn(transactionContext, 'decryptMessage').mockResolvedValueOnce(mockedDecryptoedMessage);
-      jest.spyOn(coreCrypto, 'conversationEpoch').mockResolvedValueOnce(mockedNewEpoch);
+      vi.spyOn(transactionContext, 'decryptMessage').mockResolvedValueOnce(mockedDecryptoedMessage);
+      vi.spyOn(coreCrypto, 'conversationEpoch').mockResolvedValueOnce(mockedNewEpoch);
 
       const mockedMLSWelcomeEvent: ConversationMLSMessageAddEvent = {
         type: CONVERSATION_EVENT.MLS_MESSAGE_ADD,
@@ -1397,11 +1413,13 @@ describe('MLSService', () => {
 
     it('handles pending propoals with a delay after decrypting a message', async () => {
       const [mlsService, {transactionContext, coreCrypto}] = await createMLSService();
-      jest.useFakeTimers();
 
       const mockGroupId = 'mXOagqRIX/RFd7QyXJA8/Ed8X+hvQgLXIiwYHm3OQFc=';
       const mockedNewEpoch = 3n;
       const commitDelay = 1n;
+      const eventTime = '2026-01-01T00:00:00.000Z';
+      const proposalHandlingCompleted = Promise.withResolvers<void>();
+      const pendingProposalOptions: Parameters<typeof mlsService.handlePendingProposals>[0][] = [];
 
       const getGroupIdFromConversationId = (): Promise<string> => {
         return Promise.resolve(mockGroupId);
@@ -1412,10 +1430,15 @@ describe('MLSService', () => {
         identity: mockWireIdentity,
       });
 
-      jest.spyOn(transactionContext, 'decryptMessage').mockResolvedValueOnce(mockedDecryptoedMessage);
-      jest.spyOn(coreCrypto, 'conversationEpoch').mockResolvedValueOnce(mockedNewEpoch);
+      vi.spyOn(transactionContext, 'decryptMessage').mockResolvedValueOnce(mockedDecryptoedMessage);
+      vi.spyOn(coreCrypto, 'conversationEpoch').mockResolvedValueOnce(mockedNewEpoch);
 
-      jest.spyOn(mlsService, 'commitPendingProposals');
+      vi.spyOn(mlsService, 'commitPendingProposals');
+      const handlePendingProposalsSpy = vi.spyOn(mlsService, 'handlePendingProposals').mockImplementation(options => {
+        pendingProposalOptions.push(options);
+        proposalHandlingCompleted.resolve();
+        return Promise.resolve();
+      });
 
       const mockedMLSWelcomeEvent: ConversationMLSMessageAddEvent = {
         type: CONVERSATION_EVENT.MLS_MESSAGE_ADD,
@@ -1423,13 +1446,27 @@ describe('MLSService', () => {
         conversation: '',
         data: mockedMLSWelcomeEventData,
         from: '',
-        time: new Date().toISOString(),
+        time: eventTime,
       };
 
-      await mlsService.handleMLSMessageAddEvent(mockedMLSWelcomeEvent, getGroupIdFromConversationId);
+      pauseProposalProcessing();
+      resumeProposalProcessing();
+      try {
+        await mlsService.handleMLSMessageAddEvent(mockedMLSWelcomeEvent, getGroupIdFromConversationId);
+        await proposalHandlingCompleted.promise;
+      } finally {
+        pauseProposalProcessing();
+        handlePendingProposalsSpy.mockRestore();
+      }
 
-      jest.advanceTimersByTime(Number(commitDelay) * TimeInMillis.SECOND);
       expect(transactionContext.decryptMessage).toHaveBeenCalled();
+      expect(pendingProposalOptions).toEqual([
+        {
+          groupId: mockGroupId,
+          delayInMs: Number(commitDelay) * TimeInMillis.SECOND,
+          eventTime,
+        },
+      ]);
     });
 
     it('Throws if decryption fails', async () => {
@@ -1440,7 +1477,7 @@ describe('MLSService', () => {
         return Promise.resolve(mockGroupId);
       };
       const wrongEpochError = CoreCryptoError.Mls.new({mlsError: MlsError.WrongEpoch.new()});
-      jest.spyOn(transactionContext, 'decryptMessage').mockRejectedValueOnce(wrongEpochError);
+      vi.spyOn(transactionContext, 'decryptMessage').mockRejectedValueOnce(wrongEpochError);
 
       const mockedMLSMessageAddEvent: ConversationMLSMessageAddEvent = {
         type: CONVERSATION_EVENT.MLS_MESSAGE_ADD,
@@ -1580,28 +1617,27 @@ describe('MLSService', () => {
       const groupId = 'mXOagqRIX/RFd7QyXJA8/Ed8X+hvQgLXIiwYHm4OQFc=';
       const error = new Error('commit rejected');
 
-      jest.spyOn(transactionContext, 'updateKeyingMaterial').mockRejectedValue(error);
+      vi.spyOn(transactionContext, 'updateKeyingMaterial').mockRejectedValue(error);
 
-      // Fake timers are installed only once the service is built, as building it awaits the db
-      jest.useFakeTimers();
+      const addTaskSpy = vi.spyOn(TaskScheduler, 'addTask');
+
       try {
         await expect(mlsService.updateKeyingMaterialForConversation(groupId)).rejects.toThrow(error);
 
-        // A stale commit cannot succeed on a second attempt, so nothing must be scheduled for later
-        jest.runAllTimers();
         expect(transactionContext.updateKeyingMaterial).toHaveBeenCalledTimes(1);
+        expect(addTaskSpy).not.toHaveBeenCalled();
       } finally {
-        jest.useRealTimers();
+        addTaskSpy.mockRestore();
       }
     });
 
     it('does not emit a key material update failure event, so the error is handled by the caller', async () => {
       const [mlsService, {transactionContext}] = await createMLSService();
       const groupId = 'mXOagqRIX/RFd7QyXJA8/Ed8X+hvQgLXIiwYHm4OQFc=';
-      const onFailure = jest.fn();
+      const onFailure = vi.fn();
 
       mlsService.on(MLSServiceEvents.KEY_MATERIAL_UPDATE_FAILURE, onFailure);
-      jest.spyOn(transactionContext, 'updateKeyingMaterial').mockRejectedValue(new Error('commit rejected'));
+      vi.spyOn(transactionContext, 'updateKeyingMaterial').mockRejectedValue(new Error('commit rejected'));
 
       await expect(mlsService.updateKeyingMaterialForConversation(groupId)).rejects.toThrow('commit rejected');
 
@@ -1614,11 +1650,11 @@ describe('MLSService', () => {
       const [mlsService, {transactionContext}] = await createMLSService();
       const groupId = 'mXOagqRIX/RFd7QyXJA8/Ed8X+hvQgLXIiwYHm4OQFc=';
       const error = new Error('commit rejected');
-      const onFailure = jest.fn();
+      const onFailure = vi.fn();
 
       mlsService.on(MLSServiceEvents.KEY_MATERIAL_UPDATE_FAILURE, onFailure);
-      jest.spyOn(mlsService, 'conversationExists').mockResolvedValue(true);
-      jest.spyOn(transactionContext, 'updateKeyingMaterial').mockRejectedValue(error);
+      vi.spyOn(mlsService, 'conversationExists').mockResolvedValue(true);
+      vi.spyOn(transactionContext, 'updateKeyingMaterial').mockRejectedValue(error);
 
       // The renewal runs from a scheduled task, so it must not reject
       await expect(mlsService.renewKeyMaterial(groupId)).resolves.toBeUndefined();
@@ -1639,14 +1675,14 @@ describe('MLSService', () => {
         mlsService.config.getNbKeyPackages = () => {
           return 1000;
         };
-        jest.spyOn(mlsService, 'countValidKeyPackages').mockResolvedValue(count);
-        const generateKeyPackagesSpy = jest
+        vi.spyOn(mlsService, 'countValidKeyPackages').mockResolvedValue(count);
+        const generateKeyPackagesSpy = vi
           .spyOn(mlsService, 'generateKeyPackages')
           .mockResolvedValue([new Uint8Array()]);
         transactionContext.processWelcomeMessage.mockResolvedValue(new ConversationId(new Uint8Array()));
-        jest.spyOn(mlsService, 'scheduleKeyMaterialRenewal').mockImplementation(jest.fn());
-        const getRemoteCount = jest.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValue(count);
-        const upload = jest.spyOn(apiClient.api.client, 'uploadMLSKeyPackages').mockResolvedValue(undefined);
+        vi.spyOn(mlsService, 'scheduleKeyMaterialRenewal').mockImplementation(vi.fn());
+        const getRemoteCount = vi.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValue(count);
+        const upload = vi.spyOn(apiClient.api.client, 'uploadMLSKeyPackages').mockResolvedValue(undefined);
 
         await mlsService.handleMLSWelcomeMessageEvent(
           {
@@ -1674,12 +1710,12 @@ describe('MLSService', () => {
       mlsService.config.getNbKeyPackages = () => {
         return allowance;
       };
-      jest.spyOn(mlsService, 'countValidKeyPackages').mockResolvedValue(200);
-      jest.spyOn(mlsService, 'generateKeyPackages').mockResolvedValue([new Uint8Array()]);
+      vi.spyOn(mlsService, 'countValidKeyPackages').mockResolvedValue(200);
+      vi.spyOn(mlsService, 'generateKeyPackages').mockResolvedValue([new Uint8Array()]);
       transactionContext.processWelcomeMessage.mockResolvedValue(new ConversationId(new Uint8Array()));
-      jest.spyOn(mlsService, 'scheduleKeyMaterialRenewal').mockImplementation(jest.fn());
-      const getRemoteCount = jest.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValue(200);
-      const upload = jest.spyOn(apiClient.api.client, 'uploadMLSKeyPackages').mockResolvedValue(undefined);
+      vi.spyOn(mlsService, 'scheduleKeyMaterialRenewal').mockImplementation(vi.fn());
+      const getRemoteCount = vi.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValue(200);
+      const upload = vi.spyOn(apiClient.api.client, 'uploadMLSKeyPackages').mockResolvedValue(undefined);
       const event: ConversationMLSWelcomeEvent = {
         type: CONVERSATION_EVENT.MLS_WELCOME_MESSAGE,
         conversation: '',
@@ -1708,16 +1744,16 @@ describe('MLSService', () => {
 
       apiClient.context = {clientType: ClientType.PERMANENT, clientId: mockClientId, userId: ''};
 
-      jest.spyOn(mlsService, 'generateKeyPackages').mockResolvedValueOnce([new Uint8Array()]);
+      vi.spyOn(mlsService, 'generateKeyPackages').mockResolvedValueOnce([new Uint8Array()]);
 
       const numberOfKeysBelowThreshold = mlsService['minRequiredKeyPackages'] - 1;
-      jest.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValueOnce(numberOfKeysBelowThreshold);
-      jest.spyOn(mlsService, 'countValidKeyPackages').mockResolvedValue(numberOfKeysBelowThreshold);
+      vi.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValueOnce(numberOfKeysBelowThreshold);
+      vi.spyOn(mlsService, 'countValidKeyPackages').mockResolvedValue(numberOfKeysBelowThreshold);
 
-      jest.spyOn(apiClient.api.client, 'uploadMLSKeyPackages').mockResolvedValueOnce(undefined);
-      jest.spyOn(transactionContext, 'processWelcomeMessage').mockResolvedValue(new ConversationId(new Uint8Array()));
+      vi.spyOn(apiClient.api.client, 'uploadMLSKeyPackages').mockResolvedValueOnce(undefined);
+      vi.spyOn(transactionContext, 'processWelcomeMessage').mockResolvedValue(new ConversationId(new Uint8Array()));
 
-      jest.spyOn(mlsService, 'scheduleKeyMaterialRenewal').mockImplementation(jest.fn());
+      vi.spyOn(mlsService, 'scheduleKeyMaterialRenewal').mockImplementation(vi.fn());
 
       const mockedMLSWelcomeEvent: ConversationMLSWelcomeEvent = {
         type: CONVERSATION_EVENT.MLS_WELCOME_MESSAGE,
@@ -1741,16 +1777,16 @@ describe('MLSService', () => {
 
       apiClient.context = {clientType: ClientType.PERMANENT, clientId: mockClientId, userId: ''};
 
-      jest.spyOn(mlsService, 'generateKeyPackages').mockResolvedValueOnce([new Uint8Array()]);
+      vi.spyOn(mlsService, 'generateKeyPackages').mockResolvedValueOnce([new Uint8Array()]);
 
       const numberOfKeysAboveThreshold = mlsService['minRequiredKeyPackages'] + 1;
-      jest.spyOn(mlsService, 'countValidKeyPackages').mockResolvedValue(numberOfKeysAboveThreshold);
-      jest.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValueOnce(numberOfKeysAboveThreshold);
+      vi.spyOn(mlsService, 'countValidKeyPackages').mockResolvedValue(numberOfKeysAboveThreshold);
+      vi.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValueOnce(numberOfKeysAboveThreshold);
 
-      jest.spyOn(apiClient.api.client, 'uploadMLSKeyPackages').mockResolvedValueOnce(undefined);
-      jest.spyOn(transactionContext, 'processWelcomeMessage').mockResolvedValue(new ConversationId(new Uint8Array()));
+      vi.spyOn(apiClient.api.client, 'uploadMLSKeyPackages').mockResolvedValueOnce(undefined);
+      vi.spyOn(transactionContext, 'processWelcomeMessage').mockResolvedValue(new ConversationId(new Uint8Array()));
 
-      jest.spyOn(mlsService, 'scheduleKeyMaterialRenewal').mockImplementation(jest.fn());
+      vi.spyOn(mlsService, 'scheduleKeyMaterialRenewal').mockImplementation(vi.fn());
 
       const mockedMLSWelcomeEvent: ConversationMLSWelcomeEvent = {
         type: CONVERSATION_EVENT.MLS_WELCOME_MESSAGE,
@@ -1774,18 +1810,18 @@ describe('MLSService', () => {
 
       apiClient.context = {clientType: ClientType.PERMANENT, clientId: mockClientId, userId: ''};
 
-      jest.spyOn(mlsService, 'generateKeyPackages').mockResolvedValueOnce([new Uint8Array()]);
+      vi.spyOn(mlsService, 'generateKeyPackages').mockResolvedValueOnce([new Uint8Array()]);
 
       const numberOfKeysBelowThreshold = mlsService['minRequiredKeyPackages'] - 1;
       const numberOfKeysAboveThreshold = mlsService['minRequiredKeyPackages'] + 1;
 
-      jest.spyOn(mlsService, 'countValidKeyPackages').mockResolvedValue(numberOfKeysBelowThreshold);
-      jest.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValueOnce(numberOfKeysAboveThreshold);
+      vi.spyOn(mlsService, 'countValidKeyPackages').mockResolvedValue(numberOfKeysBelowThreshold);
+      vi.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValueOnce(numberOfKeysAboveThreshold);
 
-      jest.spyOn(apiClient.api.client, 'uploadMLSKeyPackages').mockResolvedValueOnce(undefined);
-      jest.spyOn(transactionContext, 'processWelcomeMessage').mockResolvedValue(new ConversationId(new Uint8Array()));
+      vi.spyOn(apiClient.api.client, 'uploadMLSKeyPackages').mockResolvedValueOnce(undefined);
+      vi.spyOn(transactionContext, 'processWelcomeMessage').mockResolvedValue(new ConversationId(new Uint8Array()));
 
-      jest.spyOn(mlsService, 'scheduleKeyMaterialRenewal').mockImplementation(jest.fn());
+      vi.spyOn(mlsService, 'scheduleKeyMaterialRenewal').mockImplementation(vi.fn());
 
       const mockedMLSWelcomeEvent: ConversationMLSWelcomeEvent = {
         type: CONVERSATION_EVENT.MLS_WELCOME_MESSAGE,
@@ -1806,8 +1842,8 @@ describe('MLSService', () => {
     it('returns false if group did already exist locally', async () => {
       const [mlsService, {coreCrypto}] = await createMLSService();
 
-      jest.spyOn(coreCrypto, 'conversationExists').mockResolvedValueOnce(true);
-      jest.spyOn(mlsService, 'registerConversation').mockImplementation(jest.fn());
+      vi.spyOn(coreCrypto, 'conversationExists').mockResolvedValueOnce(true);
+      vi.spyOn(mlsService, 'registerConversation').mockImplementation(vi.fn());
 
       const wasConversationEstablished = await mlsService.tryEstablishingMLSGroup(mockGroupId);
 
@@ -1818,13 +1854,13 @@ describe('MLSService', () => {
     it('returns false if corecrypto has thrown an error when trying to register group locally', async () => {
       const [mlsService, {coreCrypto}] = await createMLSService();
 
-      jest.spyOn(coreCrypto, 'conversationExists').mockResolvedValueOnce(false);
+      vi.spyOn(coreCrypto, 'conversationExists').mockResolvedValueOnce(false);
 
       const conversationAlreadyExistsError = CoreCryptoError.Mls.new({
         mlsError: MlsError.ConversationAlreadyExists.new({conversationId: new Uint8Array()}),
       });
 
-      jest.spyOn(mlsService, 'registerConversation').mockRejectedValueOnce(conversationAlreadyExistsError);
+      vi.spyOn(mlsService, 'registerConversation').mockRejectedValueOnce(conversationAlreadyExistsError);
 
       const wasConversationEstablished = await mlsService.tryEstablishingMLSGroup(mockGroupId);
 
@@ -1835,11 +1871,11 @@ describe('MLSService', () => {
     it('returns false and wipes group locally if any backend error was thrown', async () => {
       const [mlsService, {transactionContext}] = await createMLSService();
 
-      jest.spyOn(transactionContext, 'conversationExists').mockResolvedValueOnce(false);
-      jest
-        .spyOn(mlsService, 'registerConversation')
-        .mockRejectedValueOnce(new BackendError('', BackendErrorLabel.MLS_STALE_MESSAGE, StatusCode.CONFLICT));
-      jest.spyOn(mlsService, 'wipeConversation').mockImplementation(jest.fn());
+      vi.spyOn(transactionContext, 'conversationExists').mockResolvedValueOnce(false);
+      vi.spyOn(mlsService, 'registerConversation').mockRejectedValueOnce(
+        new BackendError('', BackendErrorLabel.MLS_STALE_MESSAGE, StatusCode.CONFLICT),
+      );
+      vi.spyOn(mlsService, 'wipeConversation').mockImplementation(vi.fn());
 
       const wasConversationEstablished = await mlsService.tryEstablishingMLSGroup(mockGroupId);
 
@@ -1851,9 +1887,9 @@ describe('MLSService', () => {
     it('returns true after MLS group was etablished successfully', async () => {
       const [mlsService, {transactionContext}] = await createMLSService();
 
-      jest.spyOn(transactionContext, 'conversationExists').mockResolvedValueOnce(false);
-      jest.spyOn(mlsService, 'registerConversation').mockResolvedValueOnce([]);
-      jest.spyOn(mlsService, 'wipeConversation').mockImplementation(jest.fn());
+      vi.spyOn(transactionContext, 'conversationExists').mockResolvedValueOnce(false);
+      vi.spyOn(mlsService, 'registerConversation').mockResolvedValueOnce([]);
+      vi.spyOn(mlsService, 'wipeConversation').mockImplementation(vi.fn());
 
       const wasConversationEstablished = await mlsService.tryEstablishingMLSGroup(mockGroupId);
 

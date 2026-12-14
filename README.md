@@ -113,7 +113,7 @@ Build a one-shot development-mode WebApp bundle with `npx just build-webapp-deve
 
 ### Production
 
-Rspack is the sole application bundler for internal and public production builds and local development. Jest continues to use Babel.
+Rspack bundles the application for internal and public production builds and local development.
 
 1. Build only the internal Rspack WebApp assets: `npx just build-webapp-internal`
 1. Type-check and bundle the production server with its runtime assets: `npx just build-server-bundle` (writes to `apps/server/build/bundle`)
@@ -130,7 +130,9 @@ Telemetry's TypeScript implementation lives in `apps/webapp/src/script/telemetry
 
 ## Testing
 
-Configuration tests live alongside the generators and metadata functions in `apps/server/configuration/` and run with the server Jest project. Run `npx just test --selectProjects server` to check them. After packaging, `npx just verify-server-package` extracts the ZIP outside the repository with no installed packages and checks startup, `/version`, `/config.js`, template rendering with GeoIP, private source maps, and mapped exception stacks. `npx just verify-server-bundle` also checks Rspack statistics for minification and unexpected external dependencies.
+All Vitest APIs must be explicitly imported directly from `vitest`. Implicit test runner globals, ambient test runner declarations and automatic imports are prohibited.
+
+Configuration tests live alongside the generators and metadata functions in `apps/server/configuration/`. Run `npx just test --project node apps/server/configuration` to check them. After packaging, `npx just verify-server-package` extracts the ZIP outside the repository with no installed packages and checks startup, `/version`, `/config.js`, template rendering with GeoIP, private source maps, and mapped exception stacks. `npx just verify-server-bundle` also checks Rspack statistics for minification and unexpected external dependencies.
 
 Run all unit tests:
 
@@ -138,13 +140,13 @@ Run all unit tests:
 npx just test
 ```
 
-Run `npx just test-ci` to execute each Jest project with coverage and its existing project-specific thresholds. CI uses this command inside the network-isolation wrapper and uploads HTML and LCOV reports for the webapp, server, core, and API client. Use `npx just test-watch` for watch mode.
+Run `npx just test-ci` for unified coverage with thresholds for the webapp, server, core, and API client. CI runs this command inside the network-isolation wrapper and uploads the HTML and LCOV reports from `target/coverage/`. Use `npx just test-watch` for watch mode and `npx just e2e-test` for Playwright.
 
-Core tests retain a separate Node Jest project in `apps/webapp/test/core/jest.config.js`, with minimum coverage of 49% branches, 53% functions, and 62% lines/statements. Run it directly with `npx jest --config apps/webapp/test/core/jest.config.js --coverage`. Its original discovery patterns still exclude `encryptedStore.test.node.ts`. Webapp tests and coverage exclude the core tree; explicit service fixtures remain in `src/script/util/test/createCoreTestFixture.ts`.
+Core tests run in the `core-lib` Node project with shared IndexedDB and localStorage setup. Run them with `npx just test --project core-lib`. Core coverage thresholds are 49% branches, 53% functions, and 62% lines and statements. Explicit service fixtures live in `src/script/util/test/createCoreTestFixture.ts`.
 
-API-client source lives in `apps/webapp/src/script/apiClient/` and is compiled and watched directly by Rspack. Import individual source modules using relative paths. Browser adapters are passed at the webapp construction boundaries; Node tests pass the Node adapters explicitly. Its separate Node Jest project is `apps/webapp/test/apiClient/jest.config.js`: run `npx jest --config apps/webapp/test/apiClient/jest.config.js --coverage`. Webapp test discovery and coverage exclude this tree, and core coverage excludes it too. Coverage thresholds remain 50% branches, 40% functions, and 53% lines/statements. `tsconfig.api-client.json` preserves the source's stricter checks without emitting a separate library build. `APIClient.VERSION` retains the final standalone SDK version, `27.96.0`, independently of the webapp release version.
+API-client source lives in `apps/webapp/src/script/apiClient/` and is compiled and watched directly by Rspack. Import individual source modules using relative paths. Browser adapters are passed at the webapp construction boundaries. Node tests pass the Node adapters explicitly and run with `npx just test --project node apps/webapp/src/script/apiClient`. Coverage thresholds are 50% branches, 40% functions, and 53% lines and statements. `tsconfig.api-client.json` preserves the source's stricter checks without emitting a separate library build. `APIClient.VERSION` retains the final standalone SDK version, `27.96.0`, independently of the webapp release version.
 
-UI-kit components live in `apps/webapp/src/script/uiKit/` and are compiled and watched directly by Rspack. Import individual source modules using relative paths. Their behavior tests retain a separate jsdom/SWC Jest project in `apps/webapp/test/uiKit/jest.config.js`. Run it with `npx jest --config apps/webapp/test/uiKit/jest.config.js --coverage`; `just test-ci` also runs it. Webapp test discovery and coverage exclude this tree to avoid counting it twice. The Emotion theme augmentation lives beside the components in `emotion.d.ts` and is included by the webapp TypeScript configurations.
+UI-kit components live in `apps/webapp/src/script/uiKit/` and are compiled and watched directly by Rspack. Import individual source modules using relative paths. Their tests share the `browser` jsdom project with Commons. Run them with `npx just test --project browser apps/webapp/src/script/uiKit`. The Emotion theme augmentation lives beside the components in `emotion.d.ts` and is included by the webapp TypeScript configurations.
 
 Asset encryption uses the browser crypto implementation explicitly. Node asset tests pass the Node implementation through the existing asset functions and `AssetService` constructor. Core source changes are compiled and watched directly by Rspack, without a separate library build or watcher.
 

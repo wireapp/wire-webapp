@@ -18,6 +18,7 @@
  */
 
 import {fireEvent, render, type RenderResult} from '@testing-library/react';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 import type {ComponentProps} from 'react';
 
 import * as Router from '../../../../router/router';
@@ -29,10 +30,10 @@ import {translateForTest} from '../../../../util/test/translateForTest';
 
 import {CallingHeader} from './callingHeader';
 
-const navigateSpy = jest.spyOn(Router, 'navigate');
+const navigateSpy = vi.spyOn(Router, 'navigate');
 
 const conversationUrl = '/conversation/1';
-const clearShowAlert = jest.fn();
+const clearShowAlert = vi.fn();
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
 );
@@ -55,7 +56,7 @@ const createProps = (overrides: Partial<ComponentProps<typeof CallingHeader>> = 
     conversationName: 'Conversation',
     currentCallStatus: null,
     isCbrEnabled: false,
-    toggleDetachedWindow: jest.fn(),
+    toggleDetachedWindow: vi.fn(),
     isDetachedWindow: false,
     conversationID: 'conversation-id',
     ...overrides,

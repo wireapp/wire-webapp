@@ -19,8 +19,9 @@
 
 import {ADD_PERMISSION, CONVERSATION_ACCESS, CONVERSATION_CELLS_STATE, CONVERSATION_TYPE} from './conversation';
 import {conversationMembersSchema, conversationSchema} from './conversationSchema';
-import {CONVERSATION_PROTOCOL} from '../team';
+import {CONVERSATION_PROTOCOL} from '../team/feature/featureList.types';
 import {SERVICE_MEMBER_STATUS} from './otherMember';
+import {describe, expect, it} from 'vitest';
 
 describe('conversationSchema', () => {
   const validConversation = {

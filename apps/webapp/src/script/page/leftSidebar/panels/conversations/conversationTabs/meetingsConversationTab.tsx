@@ -22,7 +22,7 @@ import type {FunctionComponent} from 'react';
 import {useMeetingStore} from '../../../../../components/meeting/meetingStore/meetingStoreProvider';
 import {CallIcon} from '../../../../../uiKit/dataDisplay/icon/callIcon';
 import {useApplicationContext} from '../../../../rootProvider';
-import {ConversationTab} from '../conversationTab';
+import {ConversationTab} from '../conversationTab/conversationTab';
 import {SidebarTabs} from '../useSidebarStore';
 
 type MeetingsConversationTabProps = {

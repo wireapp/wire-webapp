@@ -17,7 +17,7 @@
  *
  */
 
-import {FeatureList} from '../feature';
+import type {FeatureList} from '../feature/featureList.types';
 
 export type TeamFeatureConfigurationUpdateEventData<FeatureKey extends keyof FeatureList> =
   Required<FeatureList>[FeatureKey];

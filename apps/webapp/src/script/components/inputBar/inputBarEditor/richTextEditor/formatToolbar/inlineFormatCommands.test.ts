@@ -30,6 +30,7 @@ import {
   createWireLexicalEditorTestHarness,
   WireLexicalEditorTestHarness,
 } from '../testSupport/createWireLexicalEditorTestHarness';
+import {describe, expect, it} from 'vitest';
 
 type InlineFormat = Extract<TextFormatType, 'bold' | 'italic' | 'strikethrough' | 'code'>;
 

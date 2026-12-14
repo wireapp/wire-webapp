@@ -17,16 +17,23 @@
  *
  */
 
-import {waitFor} from '@testing-library/react';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
+import {amplify} from 'amplify';
 import {FeatureList} from '../../apiClient/team/feature/featureList.types';
 import {CONVERSATION_PROTOCOL, FEATURE_KEY, FEATURE_STATUS} from '../../apiClient/team/feature/featureList.types';
 import {UserType} from '../../apiClient/user/user';
 import {container} from 'tsyringe';
 
-import {ClientEntity} from '../client';
+import {ClientEntity} from '../client/clientEntity';
 import {TestFactory} from '../../../../test/helper/testFactory';
+import {
+  createExecutingFireAndForgetInvokerForTest,
+  expectFireAndForgetInvokerErrorsForTest,
+} from '../../commons/util/testUtils';
 import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
 import {TIME_IN_MILLIS} from '../../util/timeUtil';
+import {WebAppEvents} from '../../webAppEvents';
 
 import {SelfRepository} from './selfRepository';
 import * as SelfSupportedProtocols from './selfSupportedProtocols/selfSupportedProtocols';
@@ -35,6 +42,14 @@ import {Core} from '../../service/coreSingleton';
 import {createCoreTestFixture} from '../../util/test/createCoreTestFixture';
 
 let testFactory: TestFactory;
+let selfRepositoryForSubscriptionCleanup: SelfRepository | undefined;
+
+async function exposeSelfRepositoryForTest(fireAndForgetInvoker?: FireAndForgetInvoker): Promise<SelfRepository> {
+  const selfRepository = await testFactory.exposeSelfActors(fireAndForgetInvoker);
+  selfRepositoryForSubscriptionCleanup = selfRepository;
+
+  return selfRepository;
+}
 
 type MLSFeatureConfig = {
   allowedCipherSuites: number[];
@@ -56,16 +71,60 @@ const generateMLSFeatureConfig = (supportedProtocols: CONVERSATION_PROTOCOL[]): 
 
 describe('SelfRepository', () => {
   afterEach(() => {
+    if (selfRepositoryForSubscriptionCleanup !== undefined) {
+      const userRepositories = [
+        selfRepositoryForSubscriptionCleanup['userRepository'],
+        selfRepositoryForSubscriptionCleanup['teamRepository']['userRepository'],
+      ];
+      userRepositories.forEach(userRepository => {
+        amplify.unsubscribe(WebAppEvents.CLIENT.REMOVE, userRepository['removeClientFromUser']);
+      });
+      amplify.unsubscribe(WebAppEvents.CLIENT.REMOVE, selfRepositoryForSubscriptionCleanup['onSelfClientRemoved']);
+      const teamRepository = selfRepositoryForSubscriptionCleanup['teamRepository'];
+      amplify.unsubscribe(WebAppEvents.TEAM.EVENT_FROM_BACKEND, teamRepository['onBackendTeamEvent']);
+      amplify.unsubscribe(
+        WebAppEvents.EVENT.NOTIFICATION_HANDLING_STATE,
+        teamRepository['onNotificationHandlingState'],
+      );
+      amplify.unsubscribe(WebAppEvents.TEAM.UPDATE_INFO, teamRepository['onTeamUpdateInfo']);
+      selfRepositoryForSubscriptionCleanup = undefined;
+    }
+
     testFactory.dispose();
+    vi.restoreAllMocks();
   });
 
   beforeEach(() => {
     testFactory = new TestFactory(
       createCoreTestFixture({
-        recurringTaskScheduler: {registerTask: jest.fn(), cancelTask: jest.fn()},
-        service: {client: {deleteClient: jest.fn()}, self: {putSupportedProtocols: jest.fn()}},
+        recurringTaskScheduler: {registerTask: vi.fn(), cancelTask: vi.fn()},
+        service: {client: {deleteClient: vi.fn()}, self: {putSupportedProtocols: vi.fn()}},
       }),
     );
+  });
+
+  it('reports rejected team feature listeners through the injected invoker', async () => {
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+    const selfRepository = await exposeSelfRepositoryForTest(fireAndForgetInvoker);
+    const error = new Error('Self supported protocol refresh failed');
+    vi.spyOn(selfRepository, 'refreshSelfSupportedProtocols').mockRejectedValue(error);
+
+    selfRepository['teamRepository'].emit('featureConfigUpdated', {
+      prevFeatureList: {
+        [FEATURE_KEY.MLS]: {
+          config: generateMLSFeatureConfig([CONVERSATION_PROTOCOL.PROTEUS]),
+          status: FEATURE_STATUS.ENABLED,
+        },
+      },
+      newFeatureList: {
+        [FEATURE_KEY.MLS]: {
+          config: generateMLSFeatureConfig([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS]),
+          status: FEATURE_STATUS.ENABLED,
+        },
+      },
+    });
+
+    await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker, [error]);
   });
 
   afterEach(() => {
@@ -73,11 +132,11 @@ describe('SelfRepository', () => {
   });
   describe('initialisePeriodicSelfSupportedProtocolsCheck', () => {
     beforeAll(() => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
     });
 
     afterAll(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     it.each([
@@ -85,32 +144,36 @@ describe('SelfRepository', () => {
       [[CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS], [CONVERSATION_PROTOCOL.PROTEUS]],
       [[CONVERSATION_PROTOCOL.PROTEUS], [CONVERSATION_PROTOCOL.MLS]],
     ])('Updates the list of supported protocols', async (initialProtocols, evaluatedProtocols) => {
-      const selfRepository = await testFactory.exposeSelfActors();
+      const selfRepository = await exposeSelfRepositoryForTest();
 
       const selfUser = requireValueForTest(selfRepository['userState'].self());
 
       selfUser.supportedProtocols(initialProtocols);
 
-      jest.spyOn(SelfSupportedProtocols, 'evaluateSelfSupportedProtocols').mockResolvedValueOnce(evaluatedProtocols);
-      jest.spyOn(selfRepository['selfService'], 'putSupportedProtocols');
-      jest.spyOn(selfRepository['selfService'], 'getSelf').mockResolvedValueOnce({
+      vi.spyOn(SelfSupportedProtocols, 'evaluateSelfSupportedProtocols').mockResolvedValueOnce(evaluatedProtocols);
+      vi.spyOn(selfRepository['selfService'], 'putSupportedProtocols');
+      vi.spyOn(selfRepository['selfService'], 'getSelf').mockResolvedValueOnce({
         locale: 'test',
         qualified_id: {domain: 'test-domain', id: 'test-id'},
         id: 'test-id',
         name: 'test-name',
         type: UserType.REGULAR,
       });
+      vi.spyOn(selfRepository['userRepository']['userService'], 'updateUser').mockResolvedValue(undefined);
+      vi.spyOn(container.resolve(Core).recurringTaskScheduler, 'registerTask').mockResolvedValue(undefined);
 
-      void selfRepository.initialisePeriodicSelfSupportedProtocolsCheck();
-
-      await waitFor(() => {
-        expect(selfUser.supportedProtocols()).toEqual(evaluatedProtocols);
-        expect(selfRepository['selfService'].putSupportedProtocols).toHaveBeenCalledWith(evaluatedProtocols);
+      const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+      fireAndForgetInvoker.fireAndForget(() => {
+        return selfRepository.initialisePeriodicSelfSupportedProtocolsCheck();
       });
+
+      await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker);
+      expect(selfUser.supportedProtocols()).toEqual(evaluatedProtocols);
+      expect(selfRepository['selfService'].putSupportedProtocols).toHaveBeenCalledWith(evaluatedProtocols);
     });
 
     it("Does not update supported protocols if they didn't change", async () => {
-      const selfRepository = await testFactory.exposeSelfActors();
+      const selfRepository = await exposeSelfRepositoryForTest();
 
       const selfUser = requireValueForTest(selfRepository['userState'].self());
 
@@ -119,9 +182,9 @@ describe('SelfRepository', () => {
 
       const evaluatedProtocols = [CONVERSATION_PROTOCOL.PROTEUS];
 
-      jest.spyOn(SelfSupportedProtocols, 'evaluateSelfSupportedProtocols').mockResolvedValueOnce(evaluatedProtocols);
-      jest.spyOn(selfRepository['selfService'], 'putSupportedProtocols');
-      jest.spyOn(selfRepository['selfService'], 'getSelf').mockResolvedValueOnce({
+      vi.spyOn(SelfSupportedProtocols, 'evaluateSelfSupportedProtocols').mockResolvedValueOnce(evaluatedProtocols);
+      vi.spyOn(selfRepository['selfService'], 'putSupportedProtocols');
+      vi.spyOn(selfRepository['selfService'], 'getSelf').mockResolvedValueOnce({
         locale: 'test',
         qualified_id: {domain: 'test-domain', id: 'test-id'},
         id: 'test-id',
@@ -136,7 +199,7 @@ describe('SelfRepository', () => {
     });
 
     it('registers periodic supported protocols refresh task to be called every 24h', async () => {
-      const selfRepository = await testFactory.exposeSelfActors();
+      const selfRepository = await exposeSelfRepositoryForTest();
       const core = container.resolve(Core);
 
       const selfUser = requireValueForTest(selfRepository['userState'].self());
@@ -146,9 +209,9 @@ describe('SelfRepository', () => {
 
       const evaluatedProtocols = [CONVERSATION_PROTOCOL.PROTEUS];
 
-      jest.spyOn(SelfSupportedProtocols, 'evaluateSelfSupportedProtocols').mockResolvedValueOnce(evaluatedProtocols);
-      jest.spyOn(core.recurringTaskScheduler, 'registerTask');
-      jest.spyOn(selfRepository['selfService'], 'getSelf').mockResolvedValueOnce({
+      vi.spyOn(SelfSupportedProtocols, 'evaluateSelfSupportedProtocols').mockResolvedValueOnce(evaluatedProtocols);
+      vi.spyOn(core.recurringTaskScheduler, 'registerTask');
+      vi.spyOn(selfRepository['selfService'], 'getSelf').mockResolvedValueOnce({
         locale: 'test',
         qualified_id: {domain: 'test-domain', id: 'test-id'},
         id: 'test-id',
@@ -170,7 +233,7 @@ describe('SelfRepository', () => {
 
   describe('deleteSelfUserClient', () => {
     it('deletes the self user client and refreshes self supported protocols', async () => {
-      const selfRepository = await testFactory.exposeSelfActors();
+      const selfRepository = await exposeSelfRepositoryForTest();
 
       const selfUser = requireValueForTest(selfRepository['userState'].self());
 
@@ -184,8 +247,8 @@ describe('SelfRepository', () => {
 
       const clientToDelete = initialClients[0];
 
-      jest.spyOn(requireValueForTest(container.resolve(Core).service?.client), 'deleteClient');
-      jest.spyOn(selfRepository, 'refreshSelfSupportedProtocols').mockImplementationOnce(jest.fn());
+      vi.spyOn(requireValueForTest(container.resolve(Core).service?.client), 'deleteClient');
+      vi.spyOn(selfRepository, 'refreshSelfSupportedProtocols').mockImplementationOnce(vi.fn());
 
       const expectedClients = [...initialClients].filter(client => {
         return client.id !== clientToDelete.id;
@@ -200,7 +263,7 @@ describe('SelfRepository', () => {
 
   describe('refreshSelfSupportedProtocols', () => {
     it('refreshes self supported protocols and updates backend with the new list', async () => {
-      const selfRepository = await testFactory.exposeSelfActors();
+      const selfRepository = await exposeSelfRepositoryForTest();
 
       const selfUser = requireValueForTest(selfRepository['userState'].self());
 
@@ -209,9 +272,9 @@ describe('SelfRepository', () => {
 
       const evaluatedProtocols = [CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS];
 
-      jest.spyOn(SelfSupportedProtocols, 'evaluateSelfSupportedProtocols').mockResolvedValueOnce(evaluatedProtocols);
-      jest.spyOn(selfRepository['selfService'], 'putSupportedProtocols');
-      jest.spyOn(selfRepository['selfService'], 'getSelf').mockResolvedValueOnce({
+      vi.spyOn(SelfSupportedProtocols, 'evaluateSelfSupportedProtocols').mockResolvedValueOnce(evaluatedProtocols);
+      vi.spyOn(selfRepository['selfService'], 'putSupportedProtocols');
+      vi.spyOn(selfRepository['selfService'], 'getSelf').mockResolvedValueOnce({
         locale: 'test',
         qualified_id: {domain: 'test-domain', id: 'test-id'},
         id: 'test-id',
@@ -226,7 +289,7 @@ describe('SelfRepository', () => {
     });
 
     it('does not update backend with supported protocols when not changed', async () => {
-      const selfRepository = await testFactory.exposeSelfActors();
+      const selfRepository = await exposeSelfRepositoryForTest();
 
       const selfUser = requireValueForTest(selfRepository['userState'].self());
 
@@ -235,9 +298,9 @@ describe('SelfRepository', () => {
 
       const evaluatedProtocols = [CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS];
 
-      jest.spyOn(SelfSupportedProtocols, 'evaluateSelfSupportedProtocols').mockResolvedValueOnce(evaluatedProtocols);
-      jest.spyOn(selfRepository['selfService'], 'putSupportedProtocols');
-      jest.spyOn(selfRepository['selfService'], 'getSelf').mockResolvedValueOnce({
+      vi.spyOn(SelfSupportedProtocols, 'evaluateSelfSupportedProtocols').mockResolvedValueOnce(evaluatedProtocols);
+      vi.spyOn(selfRepository['selfService'], 'putSupportedProtocols');
+      vi.spyOn(selfRepository['selfService'], 'getSelf').mockResolvedValueOnce({
         locale: 'test',
         qualified_id: {domain: 'test-domain', id: 'test-id'},
         id: 'test-id',
@@ -252,7 +315,7 @@ describe('SelfRepository', () => {
     });
 
     it('refreshes self supported protocols on team supported protocols update', async () => {
-      const selfRepository = await testFactory.exposeSelfActors();
+      const selfRepository = await exposeSelfRepositoryForTest();
 
       const currentSupportedProtocols = [CONVERSATION_PROTOCOL.PROTEUS];
       const newSupportedProtocols = [CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS];
@@ -271,7 +334,7 @@ describe('SelfRepository', () => {
         },
       };
 
-      jest.spyOn(selfRepository, 'refreshSelfSupportedProtocols').mockImplementationOnce(jest.fn());
+      vi.spyOn(selfRepository, 'refreshSelfSupportedProtocols').mockImplementationOnce(vi.fn());
 
       selfRepository['teamRepository'].emit('featureConfigUpdated', {
         prevFeatureList: mockedFeatureList,
@@ -282,7 +345,7 @@ describe('SelfRepository', () => {
     });
 
     it('refreshes self supported protocols after mls feature is enabled', async () => {
-      const selfRepository = await testFactory.exposeSelfActors();
+      const selfRepository = await exposeSelfRepositoryForTest();
 
       const currentSupportedProtocols = [CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS];
       const currentFeatureStatus = FEATURE_STATUS.DISABLED;
@@ -304,7 +367,7 @@ describe('SelfRepository', () => {
         },
       };
 
-      jest.spyOn(selfRepository, 'refreshSelfSupportedProtocols').mockImplementationOnce(jest.fn());
+      vi.spyOn(selfRepository, 'refreshSelfSupportedProtocols').mockImplementationOnce(vi.fn());
 
       selfRepository['teamRepository'].emit('featureConfigUpdated', {
         prevFeatureList: mockedFeatureList,
@@ -317,7 +380,7 @@ describe('SelfRepository', () => {
     });
 
     it('does not refresh self supported protocols if mls feature is updated without supported protocols change', async () => {
-      const selfRepository = await testFactory.exposeSelfActors();
+      const selfRepository = await exposeSelfRepositoryForTest();
 
       const currentSupportedProtocols = [CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS];
       const newSupportedProtocols = [CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS];
@@ -336,7 +399,7 @@ describe('SelfRepository', () => {
         },
       };
 
-      jest.spyOn(selfRepository, 'refreshSelfSupportedProtocols').mockImplementationOnce(jest.fn());
+      vi.spyOn(selfRepository, 'refreshSelfSupportedProtocols').mockImplementationOnce(vi.fn());
 
       selfRepository['teamRepository'].emit('featureConfigUpdated', {
         prevFeatureList: mockedFeatureList,
@@ -348,7 +411,7 @@ describe('SelfRepository', () => {
     });
 
     it('refreshes self supported protocols on mls migration feature config update', async () => {
-      const selfRepository = await testFactory.exposeSelfActors();
+      const selfRepository = await exposeSelfRepositoryForTest();
 
       const mockedFeatureList: FeatureList = {
         [FEATURE_KEY.MLS_MIGRATION]: {
@@ -364,7 +427,7 @@ describe('SelfRepository', () => {
         },
       };
 
-      jest.spyOn(selfRepository, 'refreshSelfSupportedProtocols').mockImplementationOnce(jest.fn());
+      vi.spyOn(selfRepository, 'refreshSelfSupportedProtocols').mockImplementationOnce(vi.fn());
 
       selfRepository['teamRepository'].emit('featureConfigUpdated', {
         prevFeatureList: mockedFeatureList,

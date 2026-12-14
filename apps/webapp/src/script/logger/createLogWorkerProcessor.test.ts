@@ -17,6 +17,7 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
 import {Maybe} from 'true-myth';
 
 import {createLogWorkerProcessor} from './createLogWorkerProcessor';
@@ -28,11 +29,11 @@ describe('log worker message processing', () => {
     'binds before %s and keeps repeated binding on the same store',
     async commandType => {
       const accountIdentifier = '0123456789abcdef'.repeat(4);
-      const append = jest.fn<Promise<void>, [readonly string[]]>();
-      const initialize = jest.fn(() => {
+      const append = vi.fn<(...mockArguments: [readonly string[]]) => Promise<void>>();
+      const initialize = vi.fn(() => {
         return Maybe.just({append});
       });
-      const respond = jest.fn();
+      const respond = vi.fn();
       const processor = createLogWorkerProcessor({initialize, respond, close() {}, maximumBatchBytes: 256});
 
       await processor.receive({type: 'bind-account', requestIdentifier: 1, accountIdentifier});
@@ -53,15 +54,15 @@ describe('log worker message processing', () => {
   it('switches from unattributed storage to account storage and supports another account', async () => {
     const accountIdentifier = 'a'.repeat(64);
     const otherAccountIdentifier = 'b'.repeat(64);
-    const unattributedAppend = jest.fn<Promise<void>, [readonly string[]]>();
-    const accountAppend = jest.fn<Promise<void>, [readonly string[]]>();
-    const otherAccountAppend = jest.fn<Promise<void>, [readonly string[]]>();
-    const initialize = jest
-      .fn<Maybe<LogStore>, [Maybe<string>]>()
+    const unattributedAppend = vi.fn<(...mockArguments: [readonly string[]]) => Promise<void>>();
+    const accountAppend = vi.fn<(...mockArguments: [readonly string[]]) => Promise<void>>();
+    const otherAccountAppend = vi.fn<(...mockArguments: [readonly string[]]) => Promise<void>>();
+    const initialize = vi
+      .fn<(accountIdentifier: Maybe<string>) => Maybe<LogStore>>()
       .mockReturnValueOnce(Maybe.just({append: unattributedAppend}))
       .mockReturnValueOnce(Maybe.just({append: accountAppend}))
       .mockReturnValueOnce(Maybe.just({append: otherAccountAppend}));
-    const respond = jest.fn();
+    const respond = vi.fn();
     const processor = createLogWorkerProcessor({initialize, respond, close() {}, maximumBatchBytes: 256});
 
     await processor.receive({type: 'append', requestIdentifier: 1, lines: ['{"before":true}\n']});
@@ -85,15 +86,15 @@ describe('log worker message processing', () => {
   it('acknowledges binding only after account storage is ready and sends later logs to that store', async () => {
     const accountIdentifier = 'a'.repeat(64);
     const accountStorageReady = Promise.withResolvers<void>();
-    const unattributedAppend = jest.fn<Promise<void>, [readonly string[]]>();
-    const accountAppend = jest.fn(() => {
+    const unattributedAppend = vi.fn<(...mockArguments: [readonly string[]]) => Promise<void>>();
+    const accountAppend = vi.fn(() => {
       return accountStorageReady.promise;
     });
-    const initialize = jest
-      .fn<Maybe<LogStore>, [Maybe<string>]>()
+    const initialize = vi
+      .fn<(accountIdentifier: Maybe<string>) => Maybe<LogStore>>()
       .mockReturnValueOnce(Maybe.just({append: unattributedAppend}))
       .mockReturnValueOnce(Maybe.just({append: accountAppend}));
-    const respond = jest.fn();
+    const respond = vi.fn();
     const processor = createLogWorkerProcessor({initialize, respond, close() {}, maximumBatchBytes: 256});
     await processor.receive({type: 'append', requestIdentifier: 1, lines: ['{"before":true}\n']});
 
@@ -116,8 +117,8 @@ describe('log worker message processing', () => {
   it.each(['factory', 'storage', 'unsupported'] as const)(
     'stops persistence after a binding %s failure without falling back to unattributed storage',
     async failure => {
-      const append = jest.fn<Promise<void>, [readonly string[]]>();
-      const initialize = jest.fn((accountIdentifier: Maybe<string>): Maybe<LogStore> => {
+      const append = vi.fn<(...mockArguments: [readonly string[]]) => Promise<void>>();
+      const initialize = vi.fn((accountIdentifier: Maybe<string>): Maybe<LogStore> => {
         if (accountIdentifier.isNothing) {
           return Maybe.just({append});
         }
@@ -134,8 +135,8 @@ describe('log worker message processing', () => {
           },
         });
       });
-      const respond = jest.fn();
-      const close = jest.fn();
+      const respond = vi.fn();
+      const close = vi.fn();
       const processor = createLogWorkerProcessor({initialize, respond, close, maximumBatchBytes: 256});
       await processor.receive({type: 'append', requestIdentifier: 1, lines: ['{}\n']});
       await processor.receive({type: 'bind-account', requestIdentifier: 2, accountIdentifier: 'a'.repeat(64)});
@@ -166,12 +167,12 @@ describe('log worker message processing', () => {
     `${'a'.repeat(64)}\r`,
     '../account',
   ])('rejects invalid account identifier %j and stops further writes', async accountIdentifier => {
-    const append = jest.fn<Promise<void>, [readonly string[]]>();
-    const initialize = jest.fn(() => {
+    const append = vi.fn<(...mockArguments: [readonly string[]]) => Promise<void>>();
+    const initialize = vi.fn(() => {
       return Maybe.just({append});
     });
-    const respond = jest.fn();
-    const close = jest.fn();
+    const respond = vi.fn();
+    const close = vi.fn();
     const processor = createLogWorkerProcessor({initialize, respond, close, maximumBatchBytes: 256});
     await processor.receive({type: 'bind-account', requestIdentifier: 1, accountIdentifier});
     expect(respond).toHaveBeenLastCalledWith({requestIdentifier: 0, outcome: 'failed'});
@@ -184,12 +185,12 @@ describe('log worker message processing', () => {
   });
 
   it('initializes once and acknowledges initialization, batched writes, flush and shutdown in order', async () => {
-    const append = jest.fn<Promise<void>, [readonly string[]]>();
-    const initialize = jest.fn(() => {
+    const append = vi.fn<(...mockArguments: [readonly string[]]) => Promise<void>>();
+    const initialize = vi.fn(() => {
       return Maybe.just({append});
     });
     const responses: LogWorkerResponse[] = [];
-    const close = jest.fn();
+    const close = vi.fn();
     const processor = createLogWorkerProcessor({
       initialize,
       respond(response) {
@@ -215,8 +216,8 @@ describe('log worker message processing', () => {
   });
 
   it('reports unsupported capabilities and closes without touching storage', async () => {
-    const respond = jest.fn();
-    const close = jest.fn();
+    const respond = vi.fn();
+    const close = vi.fn();
     const processor = createLogWorkerProcessor({
       initialize() {
         return Maybe.nothing();
@@ -232,12 +233,12 @@ describe('log worker message processing', () => {
   });
 
   it('stops an existing unattributed store when account binding is malformed', async () => {
-    const append = jest.fn<Promise<void>, [readonly string[]]>();
-    const initialize = jest.fn(() => {
+    const append = vi.fn<(...mockArguments: [readonly string[]]) => Promise<void>>();
+    const initialize = vi.fn(() => {
       return Maybe.just({append});
     });
-    const respond = jest.fn();
-    const close = jest.fn();
+    const respond = vi.fn();
+    const close = vi.fn();
     const processor = createLogWorkerProcessor({initialize, respond, close, maximumBatchBytes: 256});
     await processor.receive({type: 'append', requestIdentifier: 1, lines: ['{}\n']});
     await processor.receive({type: 'bind-account', requestIdentifier: 2, accountIdentifier: 'raw-account-identifier'});
@@ -252,12 +253,12 @@ describe('log worker message processing', () => {
   });
 
   it('stops unattributed logging for a binding attempt with an invalid request identifier', async () => {
-    const append = jest.fn<Promise<void>, [readonly string[]]>();
-    const initialize = jest.fn(() => {
+    const append = vi.fn<(...mockArguments: [readonly string[]]) => Promise<void>>();
+    const initialize = vi.fn(() => {
       return Maybe.just({append});
     });
-    const respond = jest.fn();
-    const close = jest.fn();
+    const respond = vi.fn();
+    const close = vi.fn();
     const processor = createLogWorkerProcessor({initialize, respond, close, maximumBatchBytes: 256});
     await processor.receive({type: 'append', requestIdentifier: 1, lines: ['{}\n']});
     await processor.receive({type: 'bind-account', requestIdentifier: -1, accountIdentifier: 'a'.repeat(64)});
@@ -270,12 +271,12 @@ describe('log worker message processing', () => {
   });
 
   it('keeps an initialized worker available after a malformed non-binding command', async () => {
-    const append = jest.fn<Promise<void>, [readonly string[]]>();
-    const initialize = jest.fn(() => {
+    const append = vi.fn<(...mockArguments: [readonly string[]]) => Promise<void>>();
+    const initialize = vi.fn(() => {
       return Maybe.just({append});
     });
-    const respond = jest.fn();
-    const close = jest.fn();
+    const respond = vi.fn();
+    const close = vi.fn();
     const processor = createLogWorkerProcessor({initialize, respond, close, maximumBatchBytes: 256});
     await processor.receive({type: 'append', requestIdentifier: 1, lines: ['{}\n']});
     await processor.receive({type: 'append', requestIdentifier: 2, lines: ['unterminated']});
@@ -289,12 +290,12 @@ describe('log worker message processing', () => {
   });
 
   it('ignores an inherited binding command type without stopping persistence', async () => {
-    const append = jest.fn<Promise<void>, [readonly string[]]>();
-    const initialize = jest.fn(() => {
+    const append = vi.fn<(...mockArguments: [readonly string[]]) => Promise<void>>();
+    const initialize = vi.fn(() => {
       return Maybe.just({append});
     });
-    const respond = jest.fn();
-    const close = jest.fn();
+    const respond = vi.fn();
+    const close = vi.fn();
     const processor = createLogWorkerProcessor({initialize, respond, close, maximumBatchBytes: 256});
     const inheritedBindingAttempt: unknown = Object.create({type: 'bind-account'});
     await processor.receive(inheritedBindingAttempt);
@@ -310,11 +311,11 @@ describe('log worker message processing', () => {
 
   it('stops unattributed logging when binding is rejected during an in-flight write', async () => {
     const blockedWrite = Promise.withResolvers<void>();
-    const append = jest.fn(() => {
+    const append = vi.fn(() => {
       return blockedWrite.promise;
     });
-    const respond = jest.fn();
-    const close = jest.fn();
+    const respond = vi.fn();
+    const close = vi.fn();
     const processor = createLogWorkerProcessor({
       initialize() {
         return Maybe.just({append});
@@ -337,10 +338,10 @@ describe('log worker message processing', () => {
 
   it('rejects concurrent commands instead of growing a worker-side queue', async () => {
     const blockedWrite = Promise.withResolvers<void>();
-    const append = jest.fn(() => {
+    const append = vi.fn(() => {
       return blockedWrite.promise;
     });
-    const respond = jest.fn();
+    const respond = vi.fn();
     const processor = createLogWorkerProcessor({
       initialize() {
         return Maybe.just({append});
@@ -361,7 +362,7 @@ describe('log worker message processing', () => {
 
   it('contains storage failures and accepts a later explicit recovery command', async () => {
     let failing = true;
-    const respond = jest.fn();
+    const respond = vi.fn();
     const processor = createLogWorkerProcessor({
       initialize() {
         return Maybe.just({
@@ -392,12 +393,12 @@ describe('log worker message processing', () => {
     {type: 'flush', requestIdentifier: -1},
     {type: 'raw-record', requestIdentifier: 1, record: {message: 'unsafe'}},
   ])('rejects malformed or oversized messages without invoking storage: %j', async message => {
-    const append = jest.fn<Promise<void>, [readonly string[]]>();
-    const initialize = jest.fn(() => {
+    const append = vi.fn<(...mockArguments: [readonly string[]]) => Promise<void>>();
+    const initialize = vi.fn(() => {
       return Maybe.just({append});
     });
-    const respond = jest.fn();
-    const close = jest.fn();
+    const respond = vi.fn();
+    const close = vi.fn();
     const processor = createLogWorkerProcessor({initialize, respond, close, maximumBatchBytes: 6});
     await processor.receive(message);
 

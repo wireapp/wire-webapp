@@ -27,7 +27,7 @@ import {ClientClassification} from '../../apiClient/client/clientClassification'
 import {ClientType} from '../../apiClient/client/clientType';
 import {isObject} from '../../guards/common';
 import {splitFingerprint} from '../../util/stringUtil';
-import {ClientRecord} from '../storage';
+import type {ClientRecord} from '../storage/record/clientRecord';
 
 export const MLSPublicKeys = {
   ed25519: 'ED25519',

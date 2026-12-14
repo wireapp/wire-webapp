@@ -17,9 +17,21 @@
  *
  */
 
-import {FC, FormEvent, MouseEvent, useState, useRef, ChangeEvent, useEffect, useMemo, useCallback} from 'react';
+import {
+  FC,
+  FormEvent,
+  MouseEvent,
+  useState,
+  useRef,
+  ChangeEvent,
+  useEffect,
+  useMemo,
+  useCallback,
+  createElement,
+} from 'react';
 
-import {isNullOrUndefined} from '@sindresorhus/is';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+import {isFunction, isNullOrUndefined} from '@sindresorhus/is';
 import {arrayIncludes, objectKeys} from 'ts-extras';
 
 import {CheckboxOption} from './checkboxOption/checkboxOption';
@@ -34,24 +46,63 @@ import {PrimaryModalButtons} from './primaryModalButtons/primaryModalButtons';
 import {PrimaryModalHeader} from './primaryModalHeader/primaryModalHeader';
 import {PrimaryModalLoading} from './primaryModalLoading/primaryModalLoading';
 import {PrimaryModalShell} from './primaryModalShell/primaryModalShell';
-import {usePrimaryModalState, showNextModalInQueue, defaultContent, removeCurrentModal} from './primaryModalState';
+import {
+  usePrimaryModalState,
+  showNextModalInQueue,
+  defaultContent,
+  removeCurrentModal,
+  addNewModalToQueue,
+} from './primaryModalState';
 import {ButtonAction, PrimaryModalType} from './primaryModalTypes';
 import {SecondaryButton} from './secondaryButton/secondaryButton';
 
-import {ValidationUtil} from '../../../commons/util';
+import {getNewPasswordPattern} from '../../../commons/util/validationUtil';
 import {Config} from '../../../config';
 import {ErrorMessage} from '../../../uiKit/inputs/errorMessage/errorMessage';
 import {isEnterKey, isEscapeKey} from '../../../util/keyboardUtil';
-import type {Translate} from '../../../util/localizerUtil';
-import {isValidPassword} from '../../../util/stringUtil';
-import {CopyToClipboardButton} from '../../copyToClipboardButton';
-import {FadingScrollbar} from '../../fadingScrollbar';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
+import {isValidPassword} from '../../../util/passwordUtil';
+import {CopyToClipboardButton} from '../../copyToClipboardButton/copyToClipboardButton';
+import {FadingScrollbar} from '../../fadingScrollbar/fadingScrollbar';
+import {MeetingLink} from '../../meeting/meetingLink/meetingLink';
+import {meetingLinkModalFooterStyles} from '../../meeting/meetingLink/meetingLink.styles';
+import {
+  MEETING_LINK_CONFIRMATION_MODAL_ID,
+  registerMeetingLinkConfirmationHandler,
+} from '../../meeting/meetingLink/meetingLinkConfirmation';
+
+registerMeetingLinkConfirmationHandler(({link, hasPassword, translate, onClosed}) => {
+  addNewModalToQueue(
+    PrimaryModalType.CONFIRM,
+    {
+      close: onClosed,
+      confirmCancelBtnLabel: '',
+      hideSecondary: true,
+      text: {
+        closeBtnLabel: translate('meetings.meetingLink.close'),
+        message: createElement(MeetingLink, {
+          link,
+          hasPassword,
+          translate,
+          footerStyles: meetingLinkModalFooterStyles,
+          showCancel: true,
+          onClose: removeCurrentModal,
+        }),
+        title: translate('meetings.meetingLink.title'),
+      },
+    },
+    MEETING_LINK_CONFIRMATION_MODAL_ID,
+    translate,
+  );
+});
 
 interface PrimaryModalComponentProps {
   readonly translate: Translate;
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
 }
 
-export const PrimaryModalComponent: FC<PrimaryModalComponentProps> = ({translate}) => {
+export const PrimaryModalComponent: FC<PrimaryModalComponentProps> = (properties: PrimaryModalComponentProps) => {
+  const {translate, fireAndForgetInvoker} = properties;
   const [inputValue, updateInputValue] = useState<string>('');
   const [passwordValue, setPasswordValue] = useState<string>('');
   const [passwordInput, updatePasswordWithRules] = useState<string>('');
@@ -148,9 +199,7 @@ export const PrimaryModalComponent: FC<PrimaryModalComponentProps> = ({translate
     return isValidPassword(password);
   };
 
-  const passwordRegex = new RegExp(
-    ValidationUtil.getNewPasswordPattern(Config.getConfig().NEW_PASSWORD_MINIMUM_LENGTH),
-  );
+  const passwordRegex = new RegExp(getNewPasswordPattern(Config.getConfig().NEW_PASSWORD_MINIMUM_LENGTH));
   const actionEnabled = isPasswordRequired ? isPasswordOptional() : true;
   const inputActionEnabled = !isInput || inputValue.trim().length > 0;
 
@@ -172,6 +221,18 @@ export const PrimaryModalComponent: FC<PrimaryModalComponentProps> = ({translate
     return !inputActionEnabled && !actionEnabled;
   };
 
+  const invokeAction = useCallback(
+    (action?: Function): void => {
+      if (isFunction(action)) {
+        const actionResult: unknown = action();
+        fireAndForgetInvoker.fireAndForget(async () => {
+          return actionResult;
+        });
+      }
+    },
+    [fireAndForgetInvoker],
+  );
+
   const performAction = (action?: Function, closeAfter = true, skipValidation = false) => {
     return (event: FormEvent<HTMLFormElement> | MouseEvent<HTMLButtonElement>) => {
       event.preventDefault();
@@ -191,19 +252,17 @@ export const PrimaryModalComponent: FC<PrimaryModalComponentProps> = ({translate
         return;
       }
 
-      if (typeof action === 'function') {
-        action();
-      }
+      invokeAction(action);
       if (closeAfter) {
         removeCurrentModal();
       }
     };
   };
 
-  const confirm = (): void => {
+  function confirm(): unknown {
     const action = content?.primaryAction?.action;
     if (isNullOrUndefined(action)) {
-      return;
+      return undefined;
     }
     const actions = {
       [PrimaryModalType.OPTION]: () => {
@@ -228,11 +287,11 @@ export const PrimaryModalComponent: FC<PrimaryModalComponentProps> = ({translate
 
     const currentType = content?.currentType;
     if (arrayIncludes(objectKeys(actions), currentType)) {
-      actions[currentType]();
-      return;
+      return actions[currentType]();
     }
-    action();
-  };
+
+    return action();
+  }
 
   const onOptionChange = (event: ChangeEvent<HTMLInputElement>): void => {
     updateOptionChecked(event.target.checked);
@@ -248,9 +307,13 @@ export const PrimaryModalComponent: FC<PrimaryModalComponentProps> = ({translate
   const closeAction = useCallback(() => {
     if (hasPasswordWithRules) {
       const [closeActionItem] = secondaryActions;
-      closeActionItem?.action?.();
+      if (isFunction(closeActionItem?.action)) {
+        invokeAction(() => {
+          return closeActionItem.action?.();
+        });
+      }
     }
-  }, [hasPasswordWithRules, secondaryActions]);
+  }, [hasPasswordWithRules, invokeAction, secondaryActions]);
 
   // Auto-focus close button when modal opens
   useEffect(() => {
@@ -285,11 +348,15 @@ export const PrimaryModalComponent: FC<PrimaryModalComponentProps> = ({translate
 
       if (isEnterKey(event) && primaryAction?.runActionOnEnterClick === true) {
         event.preventDefault();
-        primaryAction?.action?.();
+        if (isFunction(primaryAction.action)) {
+          invokeAction(() => {
+            return primaryAction.action?.();
+          });
+        }
         removeCurrentModal();
       }
     },
-    [closeAction, primaryAction],
+    [closeAction, invokeAction, primaryAction],
   );
 
   useEffect(() => {

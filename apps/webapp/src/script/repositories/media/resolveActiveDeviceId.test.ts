@@ -18,6 +18,7 @@
  */
 
 import {resolveActiveDeviceId} from './resolveActiveDeviceId';
+import {describe, expect, it} from 'vitest';
 
 describe('resolveActiveDeviceId', () => {
   it('uses the preferred device when it is available', () => {

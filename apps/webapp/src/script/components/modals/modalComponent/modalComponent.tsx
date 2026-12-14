@@ -23,6 +23,7 @@ import createCache from '@emotion/cache';
 import {CacheProvider, CSSObject} from '@emotion/react';
 import weakMemoize from '@emotion/weak-memoize';
 import {isNullOrUndefined} from '@sindresorhus/is';
+import {noop} from 'noop-esm';
 import {createPortal} from 'react-dom';
 
 import {
@@ -33,7 +34,7 @@ import {
 } from './modalComponent.styles';
 
 import {TabIndex} from '../../../uiKit/utils/enums';
-import {noop, preventFocusOutside} from '../../../util/util';
+import {preventFocusOutside} from '../../../util/util';
 import {LoadingIcon} from '../../icon';
 
 interface ModalComponentProps extends HTMLProps<HTMLDivElement> {

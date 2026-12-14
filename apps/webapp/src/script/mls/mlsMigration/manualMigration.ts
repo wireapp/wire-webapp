@@ -28,7 +28,7 @@ import {CONVERSATION_PROTOCOL, FEATURE_STATUS} from '../../apiClient/team/featur
 import type {ConversationRepository} from '../../repositories/conversation/conversationRepository';
 import {isMixedConversation, isMLSConversation} from '../../repositories/conversation/conversationSelectors';
 import type {Conversation} from '../../repositories/entity/conversation';
-import type {User} from '../../repositories/entity/user';
+import type {User} from '../../repositories/entity/user/user';
 
 export const canManuallyMigrateConversation = (
   conversation: Conversation,

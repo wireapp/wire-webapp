@@ -18,6 +18,7 @@
  */
 
 import {includesOnlyEmojis} from '../../../src/script/util/emojiUtil';
+import {describe, expect, it} from 'vitest';
 
 describe('EmojiUtil', () => {
   describe('includesOnlyEmojis', () => {

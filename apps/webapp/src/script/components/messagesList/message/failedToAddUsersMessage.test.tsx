@@ -20,24 +20,28 @@
 import {act, render} from '@testing-library/react';
 import {isNull, isUndefined} from '@sindresorhus/is';
 import {QualifiedId} from '../../../apiClient/user/qualifiedId';
-import {AddUsersFailure, AddUsersFailureReasons} from '../../../core/conversation';
+import {
+  type AddUsersFailure,
+  AddUsersFailureReasons,
+} from '../../../core/conversation/conversationService/conversationService.types';
 import {StyledApp} from '../../../uiKit/layout/styledApp/styledApp';
 import {THEME_ID} from '../../../uiKit/identity/theme/theme';
 
 import de from '../../../../i18n/de-DE.json';
 import en from '../../../../i18n/en-US.json';
 import {FailedToAddUsersMessage as FailedToAddUsersMessageEntity} from '../../../repositories/entity/message/failedToAddUsersMessage';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {UserState} from '../../../repositories/user/userState';
 import {generateQualifiedIds} from '../../../auth/util/test/testUtil';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
-import {setStrings, translate} from '../../../util/localizerUtil';
+import {setStrings, translate} from '../../../util/localizerUtil/translate';
 
 import {FailedToAddUsersMessage} from './failedToAddUsersMessage';
 import {translateForTest} from '../../../util/test/translateForTest';
+import {describe, expect, it} from 'vitest';
 
 setStrings({en});
 const translationRootProviderWrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate}));

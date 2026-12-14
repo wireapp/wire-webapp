@@ -22,7 +22,7 @@ import {AxiosRequestConfig} from 'axios';
 import {GiphySearchOptions, GiphyRandomOptions, GiphyTrendingOptions, GiphyIdOptions} from './giphyOptions';
 import {GiphyResult, GiphyMultipleResult} from './giphyResult';
 
-import {HttpClient} from '../http/';
+import {HttpClient} from '../http/httpClient';
 
 export class GiphyAPI {
   constructor(private readonly client: HttpClient) {}

@@ -28,6 +28,7 @@ import {
 import {EventSource} from './eventSource';
 import {EventValidation} from './eventValidation';
 import {validateEvent} from './eventValidator';
+import {describe, expect, it} from 'vitest';
 
 describe('EventValidator', () => {
   describe('validateEvent', () => {

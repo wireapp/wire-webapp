@@ -23,6 +23,7 @@ import {CellsSelfUserDriveRole} from '../../common/cellsSelfUserDriveRole/cellsS
 import {CellNode, CellNodeType} from '../../../../../types/cellNode';
 
 import {resolveRestoreTargets} from './resolveRestoreTargets';
+import {describe, expect, it} from 'vitest';
 
 const createBinNode = (
   pathInBin: string,

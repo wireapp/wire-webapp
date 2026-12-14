@@ -19,6 +19,7 @@
 
 import {AppsFeatureOptions, checkAppsFeatureAvailability} from './featureUtil';
 import {CONVERSATION_PROTOCOL} from '../apiClient/team/feature/featureList.types';
+import {describe, expect, it} from 'vitest';
 
 type AppsFeatureDataSet = AppsFeatureOptions & {expected: boolean};
 

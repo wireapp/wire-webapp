@@ -20,6 +20,7 @@
 import {render, fireEvent} from '@testing-library/react';
 
 import {GifImage} from './gifImage';
+import {describe, expect, it} from 'vitest';
 
 const staticImage = 'https://mock.image/500/300';
 const hoveredImage = 'https://mock.image/500/400';

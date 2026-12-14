@@ -20,6 +20,7 @@
 import React from 'react';
 
 import {render, type RenderResult} from '@testing-library/react';
+import {vi} from 'vitest';
 import {CONVERSATION_TYPE} from '../../../apiClient/conversation/conversation';
 import {QualifiedUserClients} from '../../../apiClient/conversation/qualifiedUserClients';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
@@ -63,15 +64,16 @@ import uk from '../../../../i18n/uk-UA.json';
 import {CallingRepository} from '../../../repositories/calling/callingRepository';
 import {Participant} from '../../../repositories/calling/participant';
 import {Conversation} from '../../../repositories/entity/conversation';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {BackgroundEffectsController} from '../../../repositories/media/backgroundEffects/backgroundEffectsController';
 import {BackgroundEffectsHandler} from '../../../repositories/media/backgroundEffectsHandler';
 import {MediaDevicesHandler} from '../../../repositories/media/mediaDevicesHandler';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
-import {setStrings, translate} from '../../../util/localizerUtil';
+import {setStrings, translate} from '../../../util/localizerUtil/translate';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {createUuid} from '../../../util/uuid';
 
@@ -143,19 +145,32 @@ export function withThemeAndRootContext(
   return <StyledApp themeId={THEME_ID.DEFAULT}>{rootProviderWrapperForTest({children: component})}</StyledApp>;
 }
 
-const wrapComponent = (
-  component: React.ReactNode,
-  store: MockStoreEnhanced<RecursivePartial<RootState>, ThunkDispatch<RootState, Api, AnyAction>>,
-): React.ReactElement => {
-  return withRouter(withTheme(withStore(withIntl(component), store)));
+type WrapComponentOptions = {
+  readonly component: React.ReactNode;
+  readonly rootProviderWrapperForTest: ReturnType<typeof createRootProviderWrapperForTest>;
+  readonly store: MockStoreEnhanced<RecursivePartial<RootState>, ThunkDispatch<RootState, Api, AnyAction>>;
+};
+
+const wrapComponent = (options: WrapComponentOptions): React.ReactElement => {
+  const {component, rootProviderWrapperForTest, store} = options;
+
+  return withRouter(withThemeAndRootContext(withStore(withIntl(component), store), rootProviderWrapperForTest));
 };
 
 export const mountComponent = (
   component: React.ReactNode,
   store: MockStoreEnhanced<RecursivePartial<RootState>, ThunkDispatch<RootState, Api, AnyAction>>,
 ): RenderResult => {
-  return render(wrapComponent(component, store));
+  return render(wrapComponent({component, rootProviderWrapperForTest: rootProviderWrapper, store}));
 };
+
+type MountComponentWithRootProviderOptions = WrapComponentOptions;
+
+export function mountComponentWithRootProvider(options: MountComponentWithRootProviderOptions): RenderResult {
+  const {component, rootProviderWrapperForTest, store} = options;
+
+  return render(wrapComponent({component, rootProviderWrapperForTest, store}));
+}
 
 export function generateUsers(nbUsers: number, domain: string): User[] {
   const users: User[] = [];
@@ -224,21 +239,24 @@ const mediaDevices = {
 export const buildMediaDevicesHandler = (): MediaDevicesHandler => {
   return {
     currentAvailableDeviceId: mediaDevices,
-    setOnMediaDevicesRefreshHandler: jest.fn(),
+    setOnMediaDevicesRefreshHandler: vi.fn(),
   } as unknown as MediaDevicesHandler;
 };
 
 export const buildCallingRepository = (): CallingRepository => {
   const controller: BackgroundEffectsController = {
-    getQuality: jest.fn(),
-    getCapabilityInfo: jest.fn(),
+    getQuality: vi.fn(),
+    getCapabilityInfo: vi.fn(),
   } as unknown as BackgroundEffectsController;
-  const backgroundEffectsHandler = new BackgroundEffectsHandler(controller);
+  const backgroundEffectsHandler = new BackgroundEffectsHandler(
+    controller,
+    createExecutingFireAndForgetInvokerForTest(),
+  );
 
   return {
     getBackgroundEffectsHandler: () => {
       return backgroundEffectsHandler;
     },
-    isSuperhighQualityTierAllowed: jest.fn(),
+    isSuperhighQualityTierAllowed: vi.fn(),
   } as unknown as CallingRepository;
 };

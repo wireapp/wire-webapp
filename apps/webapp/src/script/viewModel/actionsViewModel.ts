@@ -30,26 +30,41 @@ import {FEATURE_KEY, FEATURE_STATUS} from '../apiClient/team/feature/featureList
 import {QualifiedId} from '../apiClient/user/qualifiedId';
 import {UserType} from '../apiClient/user/user';
 import {useLeaveGroupAdminModalStore} from '../components/modals/leaveGroupAdminModal/useLeaveGroupAdminModalStore';
-import {PrimaryModal, removeCurrentModal, usePrimaryModalState} from '../components/modals/primaryModal';
+import {PrimaryModal} from '../components/modals/primaryModal';
+import {removeCurrentModal, usePrimaryModalState} from '../components/modals/primaryModal/primaryModalState';
 import {CellsRepository} from '../repositories/cells/cellsRepository';
-import type {ClientEntity} from '../repositories/client';
+import type {ClientEntity} from '../repositories/client/clientEntity';
 import type {ConnectionRepository} from '../repositories/connection/connectionRepository';
 import type {ConversationRepository} from '../repositories/conversation/conversationRepository';
 import type {MessageRepository} from '../repositories/conversation/messageRepository';
 import {NOTIFICATION_STATE} from '../repositories/conversation/notificationSetting';
 import type {Conversation} from '../repositories/entity/conversation';
 import type {Message} from '../repositories/entity/message/message';
-import type {User} from '../repositories/entity/user';
+import type {User} from '../repositories/entity/user/user';
 import type {IntegrationRepository} from '../repositories/integration/integrationRepository';
 import type {ServiceEntity} from '../repositories/integration/serviceEntity';
 import {SelfRepository} from '../repositories/self/selfRepository';
 import {TeamState} from '../repositories/team/teamState';
 import {UserState} from '../repositories/user/userState';
-import {type Translate} from '../util/localizerUtil';
+import type {Translate} from '../util/localizerUtil/translationTypes';
 import {isBackendError} from '../util/typePredicateUtil';
 import {WebAppEvents} from '../webAppEvents';
 
 type ConnectionRequestResult = {connectionStatus: ConnectionStatus; conversationId: QualifiedId};
+
+const deleteMessageForMeKeys = {
+  action: 'modalConversationDeleteMessageAction',
+  closeBtn: 'modalConversationDeleteMessageCloseBtn',
+  message: 'modalConversationDeleteMessageMessage',
+  headline: 'modalConversationDeleteMessageHeadline',
+} as const;
+
+const deletePendingMessageKeys = {
+  action: 'outboxDeletePendingAction',
+  closeBtn: 'outboxDeletePendingCloseBtn',
+  message: 'outboxDeletePendingMessage',
+  headline: 'outboxDeletePendingHeadline',
+} as const satisfies Record<keyof typeof deleteMessageForMeKeys, string>;
 
 export class ActionsViewModel {
   constructor(
@@ -253,6 +268,10 @@ export class ActionsViewModel {
 
   readonly deleteMessage = (conversationEntity?: Conversation, messageEntity?: Message): Promise<void> => {
     if (conversationEntity !== undefined && messageEntity !== undefined) {
+      // Nobody can have a message that was never attempted: it is deleted, not deleted "for me"
+      const keys = this.messageRepository.isPendingAndNeverAttempted(messageEntity.id)
+        ? deletePendingMessageKeys
+        : deleteMessageForMeKeys;
       return new Promise(resolve => {
         PrimaryModal.show(
           PrimaryModal.type.CONFIRM,
@@ -262,12 +281,12 @@ export class ActionsViewModel {
                 await this.messageRepository.deleteMessage(conversationEntity, messageEntity);
                 resolve();
               },
-              text: this.translate('modalConversationDeleteMessageAction'),
+              text: this.translate(keys.action),
             },
             text: {
-              closeBtnLabel: this.translate('modalConversationDeleteMessageCloseBtn'),
-              message: this.translate('modalConversationDeleteMessageMessage'),
-              title: this.translate('modalConversationDeleteMessageHeadline'),
+              closeBtnLabel: this.translate(keys.closeBtn),
+              message: this.translate(keys.message),
+              title: this.translate(keys.headline),
             },
           },
           undefined,

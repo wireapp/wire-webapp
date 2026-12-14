@@ -17,14 +17,16 @@
  *
  */
 
-import {useMemo, type FunctionComponent} from 'react';
+import {useEffect, useMemo, type FunctionComponent} from 'react';
 
 import {isUndefined} from '@sindresorhus/is';
 import {container} from 'tsyringe';
 
 import {ScheduleMeetingForm} from './scheduleMeetingForm';
-import {scheduleMeetingModes, wasScheduleMeetingPersisted} from './scheduleMeetingTypes';
-import {hasScheduleMeetingFormErrors, useScheduleMeetingModal} from './useScheduleMeetingModal';
+import {wasScheduleMeetingPersisted} from './scheduleMeetingTypes';
+import {hasScheduleMeetingFormErrors} from './scheduleMeetingValidation';
+import {scheduleMeetingModes} from './scheduleMeetingValidationTypes';
+import {useScheduleMeetingModal} from './useScheduleMeetingModal';
 import {useScheduleMeetingSubmit} from './useScheduleMeetingSubmit';
 
 import {useApplicationContext} from '../../../page/rootProvider';
@@ -33,7 +35,8 @@ import {CalendarIcon} from '../../../uiKit/dataDisplay/icon/calendarIcon';
 import {CloseIcon} from '../../../uiKit/dataDisplay/icon/closeIcon';
 import {Button, ButtonVariant} from '../../../uiKit/inputs/button/button';
 import {handleEscDown} from '../../../util/keyboardUtil';
-import {ModalComponent} from '../../modals/modalComponent';
+import {useMeetingsPremiumFeatureFlag} from '../../../util/useMeetingsPremiumFeatureFlag';
+import {ModalComponent} from '../../modals/modalComponent/modalComponent';
 import {
   bodyStyles,
   closeButtonStyles,
@@ -45,6 +48,7 @@ import {
   submitButtonStyles,
   wrapperStyles,
 } from '../shared/styles/meetingModalShell.styles';
+import {translateMeetingPasswordError} from '../shared/validation/meetingPasswordValidation';
 
 export const ScheduleMeetingModal: FunctionComponent = () => {
   const {fireAndForgetInvoker, translate, clock} = useApplicationContext();
@@ -52,6 +56,7 @@ export const ScheduleMeetingModal: FunctionComponent = () => {
     isOpen,
     mode,
     formState,
+    originalInvitedEmails,
     errors,
     close,
     reset,
@@ -60,6 +65,7 @@ export const ScheduleMeetingModal: FunctionComponent = () => {
     setEnd,
     setRecurrence,
     setSelectedUsers,
+    setInvitedEmails,
     setParticipantsFilter,
     setPassword,
     setPasswordConfirmation,
@@ -67,7 +73,15 @@ export const ScheduleMeetingModal: FunctionComponent = () => {
   } = useScheduleMeetingModal();
 
   const {isSubmitting, submit} = useScheduleMeetingSubmit();
+  const isMeetingsPremiumEnabled = useMeetingsPremiumFeatureFlag();
   const selfUser = container.resolve(UserState).self();
+
+  useEffect(() => {
+    if (!isMeetingsPremiumEnabled && mode === scheduleMeetingModes.create) {
+      setPassword('');
+      setPasswordConfirmation('');
+    }
+  }, [isMeetingsPremiumEnabled, mode, setPassword, setPasswordConfirmation]);
 
   const displayErrors = useMemo(() => {
     return {
@@ -76,10 +90,8 @@ export const ScheduleMeetingModal: FunctionComponent = () => {
       startInPast: isUndefined(errors.startInPast) ? undefined : translate(errors.startInPast),
       endInPast: isUndefined(errors.endInPast) ? undefined : translate(errors.endInPast),
       endBeforeStart: isUndefined(errors.endBeforeStart) ? undefined : translate(errors.endBeforeStart),
-      password: isUndefined(errors.password) ? undefined : translate(errors.password),
-      passwordConfirmation: isUndefined(errors.passwordConfirmation)
-        ? undefined
-        : translate(errors.passwordConfirmation),
+      password: translateMeetingPasswordError(translate, errors.password),
+      passwordConfirmation: translateMeetingPasswordError(translate, errors.passwordConfirmation),
     };
   }, [errors, translate]);
 
@@ -93,13 +105,25 @@ export const ScheduleMeetingModal: FunctionComponent = () => {
   };
 
   const handleSubmit = (): void => {
+    if (!isMeetingsPremiumEnabled && mode === scheduleMeetingModes.create) {
+      setPassword('');
+      setPasswordConfirmation('');
+    }
     const validationErrors = validate(clock);
     if (hasScheduleMeetingFormErrors(validationErrors)) {
       return;
     }
 
     fireAndForgetInvoker.fireAndForget(async (): Promise<void> => {
-      const submitResult = await submit(formState);
+      const submitResult = await submit(
+        isMeetingsPremiumEnabled
+          ? formState
+          : {
+              ...formState,
+              invitedEmails: mode === scheduleMeetingModes.edit ? originalInvitedEmails : [],
+              ...(mode === scheduleMeetingModes.create ? {password: '', passwordConfirmation: ''} : {}),
+            },
+      );
       if (wasScheduleMeetingPersisted(submitResult)) {
         handleClose();
       }
@@ -155,6 +179,7 @@ export const ScheduleMeetingModal: FunctionComponent = () => {
             onEndChange={setEnd}
             onRecurrenceChange={setRecurrence}
             onSelectedUsersChange={setSelectedUsers}
+            onInvitedEmailsChange={setInvitedEmails}
             onParticipantsFilterChange={setParticipantsFilter}
             onPasswordChange={setPassword}
             onPasswordConfirmationChange={setPasswordConfirmation}

@@ -26,11 +26,15 @@ import {
   InvitationNotFoundError,
   InvitationMultipleError,
 } from './invitationError';
+import type {NewTeamInvitation} from './newTeamInvitation';
+import type {TeamInvitation} from './teamInvitation';
+import type {TeamInvitationChunk} from './teamInvitationChunk';
 import {TeamMigrationPayload} from './teamMigrationPayload';
 
-import {HttpClient, BackendErrorLabel, BackendError} from '../../http/';
-import {NewTeamInvitation, TeamInvitation, TeamInvitationChunk} from '../invitation/';
-import {TeamAPI} from '../team/';
+import {BackendError} from '../../http/backendError';
+import {BackendErrorLabel} from '../../http/backendErrorLabel';
+import {HttpClient} from '../../http/httpClient';
+import {TeamAPI} from '../team/teamApi';
 
 const maximumInvitationsChunkSize = 100;
 

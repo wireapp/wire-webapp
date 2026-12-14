@@ -18,6 +18,7 @@
  */
 
 import {getLoadMoreOffset} from './loadMorePagination';
+import {describe, expect, it} from 'vitest';
 
 describe('getLoadMoreOffset', () => {
   it('returns Nothing when pagination is missing', () => {

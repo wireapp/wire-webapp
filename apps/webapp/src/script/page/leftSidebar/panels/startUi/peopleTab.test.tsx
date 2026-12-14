@@ -18,16 +18,17 @@
  */
 
 import {fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {describe, expect, it, vi} from 'vitest';
 import ko from 'knockout';
 
 import {withThemeAndRootContext} from '../../../../auth/util/test/testUtil';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../testSupport/rootContextTestSupport';
 import {ConversationState} from '../../../../repositories/conversation/conversationState';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {SearchRepository} from '../../../../repositories/search/searchRepository';
 import {TeamEntity} from '../../../../repositories/team/teamEntity';
 import {TeamRepository} from '../../../../repositories/team/teamRepository';
@@ -139,7 +140,7 @@ describe('PeopleTab', () => {
     } satisfies MinimalTeamRepository;
     const conversationRepositoryDouble = {} satisfies MinimalConversationRepository;
     const userRepositoryDouble = {} satisfies MinimalUserRepository;
-    const onSearchResults = jest.fn<void, [SearchResultsData | undefined]>();
+    const onSearchResults = vi.fn<(...invocationArguments: [SearchResultsData | undefined]) => void>();
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const rootProviderWrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
@@ -155,9 +156,9 @@ describe('PeopleTab', () => {
       conversationState,
       isFederated: false,
       isTeam: true,
-      onClickApp: jest.fn(),
-      onClickContact: jest.fn(),
-      onClickUser: jest.fn(),
+      onClickApp: vi.fn(),
+      onClickContact: vi.fn(),
+      onClickUser: vi.fn(),
       onSearchResults,
       searchQuery: '',
       searchRepository: searchRepositoryDouble as PeopleTabProps['searchRepository'],
@@ -210,7 +211,7 @@ describe('PeopleTab', () => {
         return searchUsersByQuery(query, users);
       },
     } satisfies MinimalSearchRepository;
-    const loadTeamAppsAndCollaborators = jest.fn(async () => {
+    const loadTeamAppsAndCollaborators = vi.fn(async () => {
       return undefined;
     });
     const teamRepositoryDouble = {
@@ -221,8 +222,8 @@ describe('PeopleTab', () => {
     } satisfies MinimalTeamRepository;
     const conversationRepositoryDouble = {} satisfies MinimalConversationRepository;
     const userRepositoryDouble = {} satisfies MinimalUserRepository;
-    const onClickApp = jest.fn();
-    const onSearchResults = jest.fn<void, [SearchResultsData | undefined]>();
+    const onClickApp = vi.fn();
+    const onSearchResults = vi.fn<(...invocationArguments: [SearchResultsData | undefined]) => void>();
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const rootProviderWrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
@@ -239,8 +240,8 @@ describe('PeopleTab', () => {
       isFederated: false,
       isTeam: true,
       onClickApp,
-      onClickContact: jest.fn(),
-      onClickUser: jest.fn(),
+      onClickContact: vi.fn(),
+      onClickUser: vi.fn(),
       onSearchResults,
       searchQuery: '',
       searchRepository: searchRepositoryDouble as PeopleTabProps['searchRepository'],
@@ -272,6 +273,7 @@ describe('PeopleTab', () => {
     await waitFor(() => {
       expect(screen.queryByText('Emma App')).toBeNull();
       expect(screen.getByText('Olivia App')).toBeInTheDocument();
+      expect(onSearchResults).toHaveBeenLastCalledWith({contacts: [], others: []});
     });
   });
 });

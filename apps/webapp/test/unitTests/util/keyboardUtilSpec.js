@@ -18,6 +18,7 @@
  */
 
 import {KEY, isOneOfKeys, isArrowKey, isKey, isEnterKey, isEscapeKey} from '../../../src/script/util/keyboardUtil';
+import {describe, expect, it} from 'vitest';
 
 describe('KEY', () => {
   describe('isArrowKey', () => {

@@ -32,6 +32,8 @@ import {
   groupVideoPauseOverlayLabel,
   groupVideoTileWrapper,
 } from './groupVideoGridTile.styles';
+import {useNetworkStatsSettings} from './participantNetworkStats';
+import {ReceivedNetworkStats} from './receivedNetworkStats';
 import {useShowLoadingOverlay} from './useShowLoadingOverlay';
 import {Video} from './video';
 
@@ -42,7 +44,7 @@ import {Loading} from '../../uiKit/dataDisplay/loading/loading';
 import {TabIndex} from '../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {isEnterKey} from '../../util/keyboardUtil';
-import {Avatar, AVATAR_SIZE} from '../avatar';
+import {Avatar, AVATAR_SIZE} from '../avatar/avatar';
 import * as Icon from '../icon';
 
 interface GroupVideoGridTileProps {
@@ -62,7 +64,8 @@ const GroupVideoGridTile: FunctionComponent<GroupVideoGridTileProps> = ({
   isMaximized,
   onTileDoubleClick,
 }: GroupVideoGridTileProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
+  const {showOnTiles, onParticipantRequest} = useNetworkStatsSettings();
   const {
     isMuted,
     videoState,
@@ -170,6 +173,7 @@ const GroupVideoGridTile: FunctionComponent<GroupVideoGridTileProps> = ({
           <Avatar
             avatarSize={minimized ? AVATAR_SIZE.MEDIUM : AVATAR_SIZE.LARGE}
             participant={participant?.user}
+            fireAndForgetInvoker={fireAndForgetInvoker}
             hideAvailabilityStatus
           />
         </div>
@@ -193,7 +197,14 @@ const GroupVideoGridTile: FunctionComponent<GroupVideoGridTileProps> = ({
         </span>
       )}
 
-      {!minimized && handRaisedAt != null && <span className="group-video-grid__element__label__hand_icon">✋</span>}
+      {!minimized && handRaisedAt != null && (
+        <span
+          className="group-video-grid__element__label__hand_icon"
+          css={showOnTiles === true && !isSelfParticipant && {top: 42}}
+        >
+          ✋
+        </span>
+      )}
 
       {isMaximized && (
         <div className="group-video-grid__element__overlay">
@@ -212,6 +223,49 @@ const GroupVideoGridTile: FunctionComponent<GroupVideoGridTileProps> = ({
       )}
 
       {nameContainer}
+
+      {!minimized && !isSelfParticipant && showOnTiles === true && (
+        <button
+          type="button"
+          aria-label={translate('videoCallStatsForParticipant', {name})}
+          data-uie-name="tile-network-statistics"
+          css={{
+            position: 'absolute',
+            top: 8,
+            left: 8,
+            zIndex: 5,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 5,
+            maxWidth: 'calc(100% - 16px)',
+            minWidth: 0,
+            minHeight: 24,
+            padding: '3px 7px',
+            borderRadius: 4,
+            fontSize: 11,
+            lineHeight: '16px',
+            border: 0,
+            background: 'rgba(24, 26, 29, 0.6)',
+            color: '#dce0e3',
+            cursor: 'pointer',
+            opacity: 0.75,
+            '&:hover, &:focus-visible': {opacity: 1},
+            '&:focus-visible': {outline: '2px solid var(--accent-color)', outlineOffset: 2},
+          }}
+          onClick={event => {
+            event.stopPropagation();
+            onParticipantRequest?.(participant);
+          }}
+          onDoubleClick={event => {
+            event.stopPropagation();
+          }}
+          onKeyDown={event => {
+            event.stopPropagation();
+          }}
+        >
+          <ReceivedNetworkStats participant={participant} />
+        </button>
+      )}
 
       {(hasPausedVideo || isSwitchingVideoResolution || doVideoReconnecting) && (
         <div className="group-video-grid__pause-overlay">

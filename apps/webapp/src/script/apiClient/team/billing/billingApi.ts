@@ -27,8 +27,8 @@ import {Coupon, InvoiceUpcomingData} from './invoiceUpcomingData';
 import {PlanData, PlanInterval} from './planData';
 import {SupportedCurrency} from './supportedCurrency';
 
-import {HttpClient} from '../../http';
-import {Subscription} from '../payment';
+import {HttpClient} from '../../http/httpClient';
+import type {Subscription} from '../payment/paymentData';
 
 const defaultInvoicesChunkSize = 10;
 

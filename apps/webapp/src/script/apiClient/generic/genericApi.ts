@@ -19,7 +19,7 @@
 
 import {AxiosRequestConfig, AxiosResponse} from 'axios';
 
-import {HttpClient} from '../http';
+import {HttpClient} from '../http/httpClient';
 
 export class GenericAPI {
   constructor(private readonly client: HttpClient) {}

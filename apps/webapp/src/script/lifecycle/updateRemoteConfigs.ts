@@ -22,7 +22,7 @@ import {container} from 'tsyringe';
 
 import type {BackendFeatures} from '../apiClient/apiClient';
 import {Config} from '../config';
-import {TaskParams} from '../core/util/recurringTaskScheduler';
+import type {TaskParams} from '../core/util/recurringTaskScheduler/recurringTaskScheduler';
 import {Core} from '../service/coreSingleton';
 import {getLogger} from '../util/logger';
 import {TIME_IN_MILLIS} from '../util/timeUtil';

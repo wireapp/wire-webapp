@@ -31,12 +31,14 @@ import {
 } from './callingHeader.styles';
 
 import {useApplicationContext} from '../../../../page/rootProvider';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {createNavigate, createNavigateKeyboard} from '../../../../router/routerBindings';
 import {IconButton, IconButtonVariant} from '../../../../uiKit/inputs/iconButton/iconButton';
 import {TabIndex} from '../../../../uiKit/utils/enums';
 import {isDetachedCallingFeatureEnabled} from '../../../../util/isDetachedCallingFeatureEnabled';
-import {Avatar, AVATAR_SIZE, ChannelAvatar, GroupAvatar} from '../../../avatar';
+import {Avatar, AVATAR_SIZE} from '../../../avatar/avatar';
+import {ChannelAvatar} from '../../../avatar/channelAvatar';
+import {GroupAvatar} from '../../../avatar/groupAvatar';
 import * as Icon from '../../../icon';
 import {Duration} from '../../duration';
 
@@ -83,7 +85,7 @@ export const CallingHeader: FunctionComponent<CallingHeaderProps> = ({
   isDetachedWindow,
   conversationID,
 }: CallingHeaderProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
 
   let ariaLabel: string;
   if (showAlert) {
@@ -99,7 +101,13 @@ export const CallingHeader: FunctionComponent<CallingHeaderProps> = ({
   } else if (isGroupCall) {
     avatarContent = <GroupAvatar conversationID={conversationID} />;
   } else if (conversationParticipants.length > 0) {
-    avatarContent = <Avatar participant={conversationParticipants[0]} avatarSize={AVATAR_SIZE.SMALL} />;
+    avatarContent = (
+      <Avatar
+        participant={conversationParticipants[0]}
+        avatarSize={AVATAR_SIZE.SMALL}
+        fireAndForgetInvoker={fireAndForgetInvoker}
+      />
+    );
   }
 
   return (

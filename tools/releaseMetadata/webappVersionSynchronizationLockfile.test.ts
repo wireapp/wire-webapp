@@ -8,7 +8,7 @@
  * (at your option) any later version.
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {isPlainObject} from '@sindresorhus/is';
 
@@ -16,6 +16,7 @@ import {
   updateWebAppVersionSynchronizationLockfile,
   validateWebAppVersionSynchronizationLockfileChange,
 } from './webappVersionSynchronizationLockfile.ts';
+import {describe, expect, it} from 'vitest';
 
 function createLockfileDocument(version: string): Readonly<Record<string, unknown>> {
   return {
@@ -44,7 +45,7 @@ describe('WebApp version synchronization lockfile', () => {
       targetVersion: '1.2.0',
     });
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(actualResult.value).toEqual(createLockfileDocument('1.2.0'));
     expect(JSON.stringify(actualResult.value)).toBe(JSON.stringify(createLockfileDocument('1.2.0')));
     expect(lockfileDocument).toEqual(originalLockfileDocument);
@@ -65,7 +66,7 @@ describe('WebApp version synchronization lockfile', () => {
       targetVersion: '1.2.0',
     });
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toContain('package-lock.json');
   });
 
@@ -76,7 +77,7 @@ describe('WebApp version synchronization lockfile', () => {
       targetVersion: 'invalid',
     });
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
   });
 
   it('accepts precisely the expected lockfile version changes', () => {
@@ -87,15 +88,15 @@ describe('WebApp version synchronization lockfile', () => {
       targetVersion: '1.2.0',
     });
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
   });
 
   it('rejects a dependency version change', () => {
     const updatedLockfileDocument = createLockfileDocument('1.2.0');
     const lockedPackages = updatedLockfileDocument.packages;
-    assert(isPlainObject(lockedPackages));
+    nodeAssert(isPlainObject(lockedPackages));
     const lockedExampleDependency = lockedPackages['node_modules/example'];
-    assert(isPlainObject(lockedExampleDependency));
+    nodeAssert(isPlainObject(lockedExampleDependency));
     const actualResult = validateWebAppVersionSynchronizationLockfileChange({
       baseLockfileDocument: createLockfileDocument('1.0.0'),
       updatedLockfileDocument: {
@@ -109,7 +110,7 @@ describe('WebApp version synchronization lockfile', () => {
       targetVersion: '1.2.0',
     });
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
   });
 
   it('rejects a dependency integrity change even when every WebApp version is correct', () => {
@@ -119,12 +120,12 @@ describe('WebApp version synchronization lockfile', () => {
       currentVersion: '1.0.0',
       targetVersion: '1.2.0',
     });
-    assert(updatedLockfileResult.isOk);
+    nodeAssert(updatedLockfileResult.isOk);
     const updatedLockfileDocument = updatedLockfileResult.value;
     const lockedPackages = updatedLockfileDocument.packages;
-    assert(isPlainObject(lockedPackages));
+    nodeAssert(isPlainObject(lockedPackages));
     const lockedExampleDependency = lockedPackages['node_modules/example'];
-    assert(isPlainObject(lockedExampleDependency));
+    nodeAssert(isPlainObject(lockedExampleDependency));
     const actualResult = validateWebAppVersionSynchronizationLockfileChange({
       baseLockfileDocument,
       updatedLockfileDocument: {
@@ -138,7 +139,7 @@ describe('WebApp version synchronization lockfile', () => {
       targetVersion: '1.2.0',
     });
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
   });
 
   it.each([
@@ -154,6 +155,6 @@ describe('WebApp version synchronization lockfile', () => {
       targetVersion: '1.2.0',
     });
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
   });
 });

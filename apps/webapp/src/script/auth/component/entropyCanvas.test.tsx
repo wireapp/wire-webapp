@@ -17,78 +17,77 @@
  *
  */
 
-import React from 'react';
-
 import {fireEvent, render, screen, act} from '@testing-library/react';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
+import {THEME_ID} from '../../uiKit/identity/theme/theme';
+import {StyledApp} from '../../uiKit/layout/styledApp/styledApp';
 
 import {EntropyCanvas} from './entropyCanvas';
 
-import {EntropyData} from '../../util/entropy';
-import {withIntl, withTheme} from '../util/test/testUtil';
+import type {EntropyData} from '../../util/entropy';
 
-require('jest-canvas-mock');
+type ProgressSnapshot = {
+  entropyFrameCount: number;
+  percent: number;
+  isPaused: boolean;
+};
 
 describe('EntropyCanvas', () => {
-  afterEach(() => {
-    jest.clearAllMocks();
+  beforeEach(() => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 256, 256));
   });
 
-  const setStateMock = jest.fn();
-  const useStateMock: any = (useState: any) => {
-    return [useState, setStateMock];
-  };
-  jest.spyOn(React, 'useState').mockImplementation(useStateMock);
-
-  const setErrorMock = jest.fn();
-  const useErrorMock: any = (useState: any) => {
-    return [useState, setErrorMock];
-  };
-  jest.spyOn(React, 'useState').mockImplementation(useErrorMock);
-
-  const [, setEntropy] = useStateMock([]);
-  const [, setError] = useErrorMock(null);
-
-  const mockOnProgress = jest.fn((entropyData: EntropyData, percent: number, pause: boolean) => {
-    setEntropy(entropyData);
-    setError(pause);
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('reacts to drawing', async () => {
+    const progressSnapshots: ProgressSnapshot[] = [];
+    const onProgress = vi.fn((entropyData: EntropyData, percent: number, isPaused: boolean): void => {
+      progressSnapshots.push({entropyFrameCount: entropyData.length, percent, isPaused});
+    });
+
     render(
-      withTheme(
-        withIntl(
-          <EntropyCanvas onProgress={mockOnProgress} sizeX={256} sizeY={256} minEntropyBits={3000} minFrames={300} />,
-        ),
-      ),
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <EntropyCanvas onProgress={onProgress} sizeX={256} sizeY={256} minEntropyBits={3000} minFrames={300} />
+      </StyledApp>,
     );
-    const canvas = screen.getByTestId('element-entropy-canvas');
+    const canvas = screen.getByRole('img');
     await act(async () => {
       fireEvent.mouseEnter(canvas);
-      fireEvent.mouseMove(canvas);
+      fireEvent.mouseMove(canvas, {clientX: 64, clientY: 64});
       fireEvent.mouseLeave(canvas);
     });
-    expect(setEntropy).toHaveBeenCalledTimes(1);
-    expect(setError).toHaveBeenCalledTimes(7);
+    expect(onProgress).toHaveBeenCalledTimes(1);
+    expect(progressSnapshots).toEqual([{entropyFrameCount: 1, percent: 0, isPaused: true}]);
   });
 
   it('starts drawing again after leaving canvas', async () => {
+    const progressSnapshots: ProgressSnapshot[] = [];
+    const onProgress = vi.fn((entropyData: EntropyData, percent: number, isPaused: boolean): void => {
+      progressSnapshots.push({entropyFrameCount: entropyData.length, percent, isPaused});
+    });
+
     render(
-      withTheme(
-        withIntl(
-          <EntropyCanvas onProgress={mockOnProgress} sizeX={256} sizeY={256} minEntropyBits={3000} minFrames={300} />,
-        ),
-      ),
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <EntropyCanvas onProgress={onProgress} sizeX={256} sizeY={256} minEntropyBits={3000} minFrames={300} />
+      </StyledApp>,
     );
-    const canvas = screen.getByTestId('element-entropy-canvas');
+    const canvas = screen.getByRole('img');
     await act(async () => {
       fireEvent.mouseEnter(canvas);
-      fireEvent.mouseMove(canvas);
+      fireEvent.mouseMove(canvas, {clientX: 64, clientY: 64});
       fireEvent.mouseLeave(canvas);
       fireEvent.mouseEnter(canvas);
-      fireEvent.mouseMove(canvas);
+      fireEvent.mouseMove(canvas, {clientX: 128, clientY: 128});
       fireEvent.mouseLeave(canvas);
     });
-    expect(setEntropy).toHaveBeenCalledTimes(2);
-    expect(setError).toHaveBeenCalledTimes(14);
+    expect(onProgress).toHaveBeenCalledTimes(2);
+    expect(progressSnapshots).toEqual([
+      {entropyFrameCount: 1, percent: 0, isPaused: true},
+      {entropyFrameCount: 2, percent: 0, isPaused: true},
+    ]);
   });
 });

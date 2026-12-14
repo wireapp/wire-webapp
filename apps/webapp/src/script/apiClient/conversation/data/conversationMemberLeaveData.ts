@@ -17,7 +17,7 @@
  *
  */
 
-import {QualifiedId} from '../../user';
+import type {QualifiedId} from '../../user/qualifiedId';
 
 export enum MemberLeaveReason {
   LEGAL_HOLD_POLICY_CONFLICT = 'legalhold-policy-conflict',

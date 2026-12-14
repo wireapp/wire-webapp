@@ -17,11 +17,16 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isObject, isUndefined} from '@sindresorhus/is';
 
 import {Config} from './config';
 import {Item} from './item';
 import {Priority} from './priority';
+
+type PriorityQueueOptions = Partial<Config> & {
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
+};
 
 export class PriorityQueue {
   private readonly config: Config = {
@@ -42,9 +47,12 @@ export class PriorityQueue {
 
   private isRunning: boolean = false;
   private queue: Item[] = [];
+  private readonly fireAndForgetInvoker: FireAndForgetInvoker;
 
-  constructor(config?: Partial<Config>) {
-    this.config = {...this.config, ...config};
+  constructor(options: PriorityQueueOptions) {
+    const {fireAndForgetInvoker, ...queueConfig} = options;
+    this.config = {...this.config, ...queueConfig};
+    this.fireAndForgetInvoker = fireAndForgetInvoker;
   }
 
   public add<T>(thunkedPromise: () => T, priority: Priority = Priority.MEDIUM, label?: string): Promise<T> {
@@ -62,7 +70,7 @@ export class PriorityQueue {
 
       if (!this.isRunning) {
         this.isRunning = true;
-        void this.processList();
+        this.invokeNextQueueItem();
       }
     });
   }
@@ -118,19 +126,25 @@ export class PriorityQueue {
 
     try {
       item.resolve(await item.fn());
-      void this.processList();
+      this.invokeNextQueueItem();
     } catch (error) {
       if (this.config.shouldRetry(error) && item.retry < this.config.maxRetries) {
         this.enqueue(item);
         setTimeout(() => {
-          return this.processList();
+          this.invokeNextQueueItem();
         }, this.getGrowingDelay(item.retry));
         item.retry++;
       } else {
         item.reject(error);
-        void this.processList();
+        this.invokeNextQueueItem();
       }
     }
+  }
+
+  private invokeNextQueueItem(): void {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.processList();
+    });
   }
 
   private getGrowingDelay(currentRetry: number): number {

@@ -19,9 +19,10 @@
 
 import * as React from 'react';
 
-import {COLOR} from '../../identity';
-import {FlexBox} from '../../layout';
-import {Bold, Link} from '../../typography';
+import {COLOR} from '../../identity/colors/colors';
+import {FlexBox} from '../../layout/flexBox/flexBox';
+import {Link} from '../../typography/link/link';
+import {Bold} from '../../typography/text/text';
 
 interface PaginationProps<T = HTMLDivElement> extends React.PropsWithRef<React.HTMLProps<T>> {
   currentPage?: number;

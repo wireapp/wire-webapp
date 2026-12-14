@@ -34,6 +34,7 @@ import {
   updateAccessRights,
   UpdatedAccessRights,
 } from './conversationAccessPermission';
+import {describe, expect, it} from 'vitest';
 
 describe('ConversationAccessPermissions', () => {
   const mockTeam = {

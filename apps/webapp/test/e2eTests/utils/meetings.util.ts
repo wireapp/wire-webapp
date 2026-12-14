@@ -41,6 +41,7 @@ export const createMeetingsTeam = async (
       users: User[];
       features: {
         meetings: true;
+        meetingsPremium: true;
         mls: true;
         conferenceCalling?: boolean;
       };
@@ -59,6 +60,7 @@ export const createMeetingsTeam = async (
     users: members,
     features: {
       meetings: true,
+      meetingsPremium: true,
       mls: true,
       ...options,
     },

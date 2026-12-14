@@ -37,6 +37,7 @@ import {editorConfig} from '../../editorConfig';
 import {getMentionMarkdownTransformer} from './getMentionMarkdownTransformer/getMentionMarkdownTransformer';
 import {EditedMessagePlugin} from './editedMessagePlugin';
 import {markdownTransformers} from '../../utils/markdownTransformers';
+import {describe, expect, it} from 'vitest';
 
 type EditorCapturePluginProps = {
   readonly onReady: (editor: LexicalEditor) => void;

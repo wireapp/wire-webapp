@@ -17,6 +17,7 @@
  *
  */
 
+import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
 import {WritableStream as NodeWritableStream} from 'node:stream/web';
 import {task, type Task} from 'true-myth';
 
@@ -94,10 +95,10 @@ describe('browser log export destination ownership', () => {
   it.each<BrowserLogExportFailure>(['failed', 'cancelled', 'limit-exceeded'])(
     'preserves %s and sanitizes abort even when destination abort fails',
     async failure => {
-      const abort = jest.fn(() => {
+      const abort = vi.fn(() => {
         throw new Error('account-secret: private contents');
       });
-      const close = jest.fn();
+      const close = vi.fn();
       const destination = new globalThis.WritableStream<Uint8Array>({abort, close});
       const completion = await withBrowserLogExportDestination({
         destination,
@@ -115,7 +116,7 @@ describe('browser log export destination ownership', () => {
   );
 
   it('normalizes synchronous operation failures and releases destination ownership', async () => {
-    const abort = jest.fn();
+    const abort = vi.fn();
     const destination = new globalThis.WritableStream<Uint8Array>({abort});
     const completion = await withBrowserLogExportDestination({
       destination,
@@ -131,8 +132,8 @@ describe('browser log export destination ownership', () => {
   });
 
   it('does not invoke the operation or interfere with an already locked destination', async () => {
-    const abort = jest.fn();
-    const exportArchive = jest.fn(() => {
+    const abort = vi.fn();
+    const exportArchive = vi.fn(() => {
       return task.resolve(exportSummary);
     });
     const destination = new globalThis.WritableStream<Uint8Array>({abort});

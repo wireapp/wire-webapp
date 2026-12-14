@@ -20,6 +20,7 @@
 import {useRef, useState} from 'react';
 
 import type {JSX} from '@emotion/react/jsx-runtime';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNan, isNonEmptyString} from '@sindresorhus/is';
 import {task} from 'true-myth';
 
@@ -36,16 +37,18 @@ import {
 } from './messageReactions.styles';
 
 import type {QualifiedId} from '../../../../../../apiClient/user/qualifiedId';
-import type {User} from '../../../../../../repositories/entity/user';
+import type {User} from '../../../../../../repositories/entity/user/user';
 import {Tooltip} from '../../../../../../uiKit/dataDisplay/tooltip/tooltip';
+import {ariaDisabledStyle} from '../../../../../../uiKit/inputs/ariaDisabled.styles';
 import {getEmojiTitleFromEmojiUnicode} from '../../../../../../util/emojiUtil';
 import {isTabKey} from '../../../../../../util/keyboardUtil';
-import type {Translate} from '../../../../../../util/localizerUtil';
 import {replaceReactComponents} from '../../../../../../util/localizerUtil/reactLocalizerUtil';
+import type {Translate} from '../../../../../../util/localizerUtil/translationTypes';
 import {matchQualifiedIds} from '../../../../../../util/qualifiedId';
 import {useMessageFocusedTabIndex} from '../../../util';
 
 interface EmojiPillProps {
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
   translate: Translate;
   emoji: string;
   emojiUnicode: string;
@@ -61,11 +64,14 @@ interface EmojiPillProps {
   reactingUsers: User[];
   reactorIds: QualifiedId[];
   loadUsersByIdsFromDb: (userIds: QualifiedId[]) => Promise<User[]>;
+  /** Toggling the reaction is refused: the pill stays focusable, shows the details and says why */
+  isChangeRefused?: boolean;
 }
 
 const MAX_USER_NAMES_TO_SHOW = 2;
 
 export const EmojiPill = ({
+  fireAndForgetInvoker,
   translate,
   emoji,
   emojiUnicode,
@@ -81,6 +87,7 @@ export const EmojiPill = ({
   reactingUsers,
   reactorIds,
   loadUsersByIdsFromDb,
+  isChangeRefused = false,
 }: EmojiPillProps): false | JSX.Element => {
   const [storedReactingUsers, setStoredReactingUsers] = useState<User[]>([]);
   const isLoadingStoredUsers = useRef(false);
@@ -173,6 +180,12 @@ export const EmojiPill = ({
   };
 
   const caption = conversationReactionCaption();
+  const detailsLabel =
+    emojiCount > 1
+      ? translate('accessibility.messageReactionDetailsPlural', {emojiCount: emojiCount.toString(), emojiName})
+      : translate('accessibility.messageReactionDetailsSingular', {emojiCount: emojiCount.toString(), emojiName});
+
+  const refusedLabel = translate('featureNotAvailableOffline', {feature: detailsLabel});
 
   const content = replaceReactComponents(caption, [
     {
@@ -212,22 +225,18 @@ export const EmojiPill = ({
                 ? translate('conversationLikesCaptionReactedPlural', {emojiName})
                 : translate('conversationLikesCaptionReactedSingular', {emojiName})}
             </p>
+            {isChangeRefused && <p css={messageReactionButtonTooltipText}>{refusedLabel}</p>}
           </div>
         }
       >
         <button
-          css={{...messageReactionButton, ...getReactionsButtonCSS(isActive, isRemovedFromConversation)}}
-          aria-label={
-            emojiCount > 1
-              ? translate('accessibility.messageReactionDetailsPlural', {
-                  emojiCount: emojiCount.toString(),
-                  emojiName,
-                })
-              : translate('accessibility.messageReactionDetailsSingular', {
-                  emojiCount: emojiCount.toString(),
-                  emojiName,
-                })
-          }
+          css={{
+            ...messageReactionButton,
+            ...getReactionsButtonCSS(isActive, isRemovedFromConversation),
+            ...ariaDisabledStyle,
+          }}
+          aria-label={isChangeRefused ? refusedLabel : detailsLabel}
+          aria-disabled={isChangeRefused || undefined}
           title={emojiName}
           aria-pressed={isActive}
           type="button"
@@ -235,10 +244,14 @@ export const EmojiPill = ({
           className="button-reset-default"
           data-uie-name="emoji-pill"
           onMouseEnter={() => {
-            void loadMissingReactingUsers();
+            fireAndForgetInvoker.fireAndForget(async () => {
+              await loadMissingReactingUsers();
+            });
           }}
           onFocus={() => {
-            void loadMissingReactingUsers();
+            fireAndForgetInvoker.fireAndForget(async () => {
+              await loadMissingReactingUsers();
+            });
           }}
           onClick={() => {
             handleReactionClick(emoji);

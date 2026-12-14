@@ -21,7 +21,7 @@ import type {FunctionComponent} from 'react';
 
 import cx from 'classnames';
 
-import {ServiceListItem} from './components/serviceListItem';
+import {ServiceListItem} from './components/serviceListItem/serviceListItem';
 
 import {useApplicationContext} from '../../page/rootProvider';
 import type {ServiceEntity} from '../../repositories/integration/serviceEntity';

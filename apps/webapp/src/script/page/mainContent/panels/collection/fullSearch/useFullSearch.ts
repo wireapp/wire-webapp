@@ -19,6 +19,7 @@
 
 import {Dispatch, SetStateAction, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isError} from '@sindresorhus/is';
 import debounceFn from 'debounce-fn';
 
@@ -32,6 +33,7 @@ export type FullSearchProvider = (query: string, abortSignal?: AbortSignal) => P
 type UseFullSearchOptions = {
   change: (query: string) => void;
   debounceMilliseconds: number;
+  fireAndForgetInvoker: FireAndForgetInvoker;
   initialMessageCount: number;
   minimumSearchLength: number;
   searchProvider: FullSearchProvider;
@@ -55,7 +57,8 @@ function isAbortError(error: unknown): boolean {
 }
 
 export function useFullSearch(options: UseFullSearchOptions): UseFullSearchResult {
-  const {change, debounceMilliseconds, initialMessageCount, minimumSearchLength, searchProvider} = options;
+  const {change, debounceMilliseconds, fireAndForgetInvoker, initialMessageCount, minimumSearchLength, searchProvider} =
+    options;
   const [searchValue, setSearchValue] = useState('');
   const [messages, setMessages] = useState<ContentMessage[]>([]);
   const [messageCount, setMessageCount] = useState(0);
@@ -121,11 +124,13 @@ export function useFullSearch(options: UseFullSearchOptions): UseFullSearchResul
   const debouncedRunSearch = useMemo(() => {
     return debounceFn(
       (query: string) => {
-        void runSearch(query);
+        fireAndForgetInvoker.fireAndForget(async () => {
+          await runSearch(query);
+        });
       },
       {wait: debounceMilliseconds},
     );
-  }, [debounceMilliseconds, runSearch]);
+  }, [debounceMilliseconds, fireAndForgetInvoker, runSearch]);
 
   useEffect(() => {
     return () => {

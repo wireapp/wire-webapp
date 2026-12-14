@@ -17,6 +17,7 @@
  *
  */
 
+import {beforeEach, describe, expect, it, type Mocked, vi} from 'vitest';
 import {act, renderHook, waitFor} from '@testing-library/react';
 import {Result} from 'true-myth';
 
@@ -28,12 +29,12 @@ import {useMoveCellsNode} from './useMoveCellsNode';
 describe('useMoveCellsNode', () => {
   const nodeToMove = {path: 'wire-cells-web/source/file.txt'} as CellNode;
   const conversationQualifiedId = {id: 'conversation-id', domain: 'wire.com'};
-  let cellsRepository: jest.Mocked<CellsRepository>;
+  let cellsRepository: Mocked<CellsRepository>;
 
   beforeEach(() => {
     cellsRepository = {
-      moveNode: jest.fn().mockResolvedValue(undefined),
-    } as unknown as jest.Mocked<CellsRepository>;
+      moveNode: vi.fn().mockResolvedValue(undefined),
+    } as unknown as Mocked<CellsRepository>;
   });
 
   it('returns success after moving the selected node to the current folder', async () => {

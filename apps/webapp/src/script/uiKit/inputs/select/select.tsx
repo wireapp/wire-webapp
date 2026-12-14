@@ -33,9 +33,9 @@ import {SelectMenuList} from './selectMenuList/selectMenuList';
 import {isGroup, SelectOption} from './selectOption/selectOption';
 import {SelectValueContainer} from './selectValueContainer/selectValueContainer';
 
-import {Theme} from '../../identity/theme';
+import type {Theme} from '../../identity/theme/theme';
 import {TabIndex} from '../../utils/enums';
-import {InputLabel} from '../inputLabel';
+import {InputLabel} from '../inputLabel/inputLabel';
 
 export type Option = {
   value: string | number;

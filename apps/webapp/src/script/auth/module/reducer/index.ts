@@ -18,7 +18,7 @@
  */
 
 import type {Clock} from '@enormora/clock/clock';
-import {AnyAction, bindActionCreators as bindActionCreatorsRedux} from 'redux';
+import type {AnyAction} from 'redux';
 import type {ThunkAction as ReduxThunkAction, ThunkDispatch as ReduxThunkDispatch} from 'redux-thunk';
 
 import {AuthState, authReducer, initialAuthState} from './authReducer';
@@ -30,7 +30,7 @@ import {SelfState, initialSelfState, selfReducer} from './selfReducer';
 
 import type {APIClient} from '../../../apiClient/apiClient';
 import type {Configuration} from '../../../config';
-import type {Account} from '../../../core';
+import type {Account} from '../../../core/account';
 import type {ActionRoot} from '../action';
 
 export type Api = {
@@ -62,9 +62,6 @@ export const initialRootState: RootState = {
 
 export type ThunkAction<T = Promise<void>> = ReduxThunkAction<T, RootState, Api, AnyAction>;
 export type ThunkDispatch = ReduxThunkDispatch<RootState, Api, AnyAction>;
-
-export type BindActionCreators = typeof bindActionCreatorsRedux;
-export const bindActionCreators: BindActionCreators = bindActionCreatorsRedux;
 
 export const reducers = {
   authState: authReducer,

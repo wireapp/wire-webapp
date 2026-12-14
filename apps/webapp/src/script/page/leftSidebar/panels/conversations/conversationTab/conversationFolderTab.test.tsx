@@ -36,6 +36,7 @@ import {SidebarTabs} from '../useSidebarStore';
 import {CONVERSATION_PROTOCOL} from '../../../../../apiClient/team/feature/featureList.types';
 import type {JSX} from '@emotion/react/jsx-runtime';
 import type {ConversationRepository} from '../../../../../repositories/conversation/conversationRepository';
+import {describe, expect, it} from 'vitest';
 
 type GetPropsResult = Promise<{
   props: {

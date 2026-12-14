@@ -23,6 +23,7 @@ import {
   isClientSideNodeNameError,
   NODE_NAME_MAX_LENGTH,
 } from './cellsNodeFormUtils';
+import {describe, expect, it} from 'vitest';
 
 describe('cellsNodeFormUtils', () => {
   const validationCopy = {

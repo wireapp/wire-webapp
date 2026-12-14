@@ -24,16 +24,7 @@ import type {CSSObject} from '@emotion/react';
 import type {PrimaryModalTranslatedMessage} from './primaryModalTranslatedMessage';
 
 import {ClientNotificationData} from '../../../repositories/notification/preferenceNotificationRepository';
-import type {Translate as TranslationFunction} from '../../../util/localizerUtil';
-
-export type {
-  PrimaryModalTranslatedComponent,
-  PrimaryModalTranslatedCompatibilityReplacement,
-  PrimaryModalTranslatedLayout,
-  PrimaryModalTranslatedMessage,
-  PrimaryModalTranslatedTranslation,
-  PrimaryModalTranslatedValue,
-} from './primaryModalTranslatedMessage';
+import type {Translate as TranslationFunction} from '../../../util/localizerUtil/translationTypes';
 
 export interface ButtonAction {
   action?: Function;
@@ -54,8 +45,6 @@ export interface Text {
 }
 
 export type ModalSize = 'small' | 'medium' | 'large';
-export type Translate = TranslationFunction;
-
 export interface ModalOptions {
   close?: () => void;
   closeOnSecondaryAction?: boolean;
@@ -130,6 +119,11 @@ export interface ModalContent {
 }
 
 export type ModalItem = {id: string; options: ModalOptions; type: PrimaryModalType};
-export type QueuedModalItem = {id: string; options: ModalOptions; type: PrimaryModalType; translate: Translate};
+export type QueuedModalItem = {
+  id: string;
+  options: ModalOptions;
+  type: PrimaryModalType;
+  translate: TranslationFunction;
+};
 
 export type ModalQueue = QueuedModalItem[];

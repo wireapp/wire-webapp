@@ -20,7 +20,7 @@
 import {container} from 'tsyringe';
 
 import {TeamState} from '../../../repositories/team/teamState';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {showWarningModal} from '../../modals/utils/showWarningModal';
 
 /**

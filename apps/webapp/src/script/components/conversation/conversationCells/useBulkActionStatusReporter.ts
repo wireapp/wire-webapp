@@ -21,13 +21,13 @@ import {useCallback, useRef} from 'react';
 
 import {Maybe, maybe} from 'true-myth';
 
-import {
-  useSharedDriveUploadStatus,
-  type SharedDriveBulkAction,
-  type SharedDriveMoveItem,
-  type SharedDriveMoveStatus,
-  type SharedDriveMoveStatusKind,
-} from './sharedDriveUploadStatusContext';
+import type {
+  SharedDriveBulkAction,
+  SharedDriveMoveItem,
+  SharedDriveMoveStatus,
+  SharedDriveMoveStatusKind,
+} from './sharedDriveMoveStatus';
+import {useSharedDriveUploadStatus} from './sharedDriveUploadStatusContext';
 
 interface StartedStatus {
   readonly id: string;

@@ -22,13 +22,10 @@ import getSlug from 'speakingurl';
 
 import {randomElement} from './arrayUtil';
 
-import type {User} from '../repositories/entity/user';
+import type {User} from '../repositories/entity/user/user';
 
 const obfuscationExtraCharacterRange = 10;
 const wordBoundarySearchLength = 25;
-const bitsPerByte = 8;
-const utf16HighByteMask = 0xff00;
-const utf16LowByteMask = 0xff;
 const paddedFingerprintLength = 16;
 const randomSortOutcomeCount = 2;
 
@@ -162,45 +159,6 @@ export const sortUsersByPriority = (userA: User, userB: User): number => {
   return sortByPriority(userA.name(), userB.name());
 };
 
-/**
- * Converts a string to UTF-16 Big Endian byte array without BOM
- * @param str The string to convert
- * @returns Converted string as byte array
- */
-export const stringToUtf16BE = (str = ''): number[] => {
-  const bytes: number[] = [];
-  str
-    .split('')
-    .map(char => {
-      return char.charCodeAt(0);
-    })
-    .forEach(charCode => {
-      bytes.push((charCode & utf16HighByteMask) >> bitsPerByte);
-      bytes.push(charCode & utf16LowByteMask);
-    });
-
-  return bytes;
-};
-
-/**
- * Adds UTF-16 BOM (Byte Order Mark) to the beginning of a byte array
- * @param bytes The byte array to prepend BOM to
- * @returns Byte array with BOM prepended
- */
-export const addBOM = (bytes: number[]): number[] => {
-  const BOMChar = '\uFEFF';
-  const bomBytes = stringToUtf16BE(BOMChar);
-  return bomBytes.concat(bytes);
-};
-
-/**
- * @param str The string to convert
- * @returns Converted string as byte array with BOM
- */
-export const utf8ToUtf16BE = (str = ''): number[] => {
-  return addBOM(stringToUtf16BE(str));
-};
-
 export const splitFingerprint = (fingerprint: string): string[] => {
   return fingerprint?.padStart(paddedFingerprintLength, '0').match(/(..?)/g) ?? [];
 };
@@ -325,20 +283,3 @@ export const generateRandomPassword = (passwordLength: number = 8): string => {
   // Return the resulting password as a string
   return password;
 };
-
-/**
- * Checks if a given password meets the specified conditions.
- * The password must:
- * - Have at least one uppercase letter
- * - Have at least one lowercase letter
- * - Have at least one number
- * - Have at least one symbol
- * - Have a minimum length of 8 characters
- *
- * @param {string} password - The password to be checked.
- * @returns {boolean} True if the password meets all conditions, false otherwise.
- */
-export function isValidPassword(password: string): boolean {
-  const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^\da-zA-Z]).{8,}$/;
-  return passwordRegex.test(password);
-}

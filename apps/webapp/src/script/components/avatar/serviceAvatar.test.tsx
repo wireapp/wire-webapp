@@ -19,10 +19,12 @@
 
 import {render} from '@testing-library/react';
 
-import {AVATAR_SIZE} from './';
+import {AVATAR_SIZE} from './avatar';
 import {ServiceEntity} from '../../repositories/integration/serviceEntity';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 
 import {ServiceAvatar} from './serviceAvatar';
+import {describe, expect, it} from 'vitest';
 
 describe('ServiceAvatar', () => {
   it('shows a service icon', async () => {
@@ -30,6 +32,7 @@ describe('ServiceAvatar', () => {
 
     const props = {
       avatarSize: AVATAR_SIZE.LARGE,
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
       participant: service,
     };
 
@@ -44,6 +47,7 @@ describe('ServiceAvatar', () => {
 
     const props = {
       avatarSize: AVATAR_SIZE.LARGE,
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
       participant: service,
     };
 
@@ -58,6 +62,7 @@ describe('ServiceAvatar', () => {
 
     const props = {
       avatarSize: AVATAR_SIZE.LARGE,
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
       participant: service,
     };
 

@@ -65,6 +65,7 @@ interface UseMessageSendProps {
   sendPastedFile: () => void;
   messageContent: MessageContent;
   translate: RootContextValue['translate'];
+  fireAndForgetInvoker: RootContextValue['fireAndForgetInvoker'];
 }
 
 type UseMessageSendResult = {
@@ -91,6 +92,7 @@ export const useMessageSend = ({
   sendPastedFile,
   messageContent,
   translate,
+  fireAndForgetInvoker,
 }: UseMessageSendProps): UseMessageSendResult => {
   const {getFiles, clearAll} = useFileUploadState();
   const files = getFiles({conversationId: conversation.id});
@@ -127,6 +129,17 @@ export const useMessageSend = ({
   const sendMessageEdit = useCallback(
     (messageText: string, mentions: MentionEntity[]): void | Promise<any> => {
       const mentionEntities = mentions.slice(0);
+      const isEdit = !isUndefined(editedMessage) && !isEmptyString(messageText);
+      if (isEdit) {
+        // Sent before editing stops, so that the edit takes over the hold of its message instead of releasing it
+        messageRepository
+          .sendMessageEdit(conversation, messageText, editedMessage, mentionEntities)
+          .catch((error: unknown) => {
+            if (!isErrorWithType(error) || error.type !== ConversationError.TYPE.NO_MESSAGE_CHANGES) {
+              throw error;
+            }
+          });
+      }
       cancelMessageEditing(() => {
         replyMessageCallback(null);
         draftState.reset();
@@ -136,15 +149,7 @@ export const useMessageSend = ({
         return messageRepository.deleteMessageForEveryone(conversation, editedMessage);
       }
 
-      if (!isUndefined(editedMessage)) {
-        messageRepository
-          .sendMessageEdit(conversation, messageText, editedMessage, mentionEntities)
-          .catch((error: unknown) => {
-            if (!isErrorWithType(error) || error.type !== ConversationError.TYPE.NO_MESSAGE_CHANGES) {
-              throw error;
-            }
-          });
-
+      if (isEdit) {
         cancelMessageReply();
       }
     },
@@ -185,18 +190,29 @@ export const useMessageSend = ({
 
       const mentionEntities = mentions.slice(0);
 
-      void generateQuote().then(QuoteEntity => {
-        void messageRepository.sendTextWithLinkPreview({
-          conversation,
-          textMessage: messageText,
-          mentions: mentionEntities,
-          QuoteEntity,
-          attachments: getCellAssets(),
+      fireAndForgetInvoker.fireAndForget(async () => {
+        const QuoteEntity = await generateQuote();
+        fireAndForgetInvoker.fireAndForget(async () => {
+          await messageRepository.sendTextWithLinkPreview({
+            conversation,
+            textMessage: messageText,
+            mentions: mentionEntities,
+            QuoteEntity,
+            attachments: getCellAssets(),
+          });
         });
         cancelMessageReply();
       });
     },
-    [cancelMessageReply, conversation, generateQuote, messageRepository, getCellAssets, cellsEnabled],
+    [
+      cancelMessageReply,
+      conversation,
+      fireAndForgetInvoker,
+      generateQuote,
+      messageRepository,
+      getCellAssets,
+      cellsEnabled,
+    ],
   );
 
   const isSendingDisabled = useMemo(() => {
@@ -221,7 +237,8 @@ export const useMessageSend = ({
     }
 
     if (!isNull(pastedFile)) {
-      return void sendPastedFile();
+      sendPastedFile();
+      return;
     }
 
     const text = messageContent.text;
@@ -280,7 +297,9 @@ export const useMessageSend = ({
           secondaryAction: {
             action: () => {
               conversation.mlsVerificationState(ConversationVerificationState.UNVERIFIED);
-              void sendMessage();
+              fireAndForgetInvoker.fireAndForget(async () => {
+                await sendMessage();
+              });
             },
             text: translate('conversation.E2EISendAnyway'),
           },
@@ -300,7 +319,7 @@ export const useMessageSend = ({
       // Return the promise so FireAndForgetInvoker can observe publication failures.
       await sendMessage();
     }
-  }, [conversation, conversationRepository, sendMessage, translate]);
+  }, [conversation, conversationRepository, fireAndForgetInvoker, sendMessage, translate]);
 
   return {
     sendMessage: handleSendMessage,

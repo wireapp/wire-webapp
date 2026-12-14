@@ -30,7 +30,7 @@ import {TIME_IN_MILLIS} from '../../util/timeUtil';
 import {WebAppEvents} from '../../webAppEvents';
 import {Call} from '../calling/call';
 import {Conversation} from '../entity/conversation';
-import type {User} from '../entity/user';
+import type {User} from '../entity/user/user';
 
 export interface GuestAttributes {
   is_allow_guests: boolean;

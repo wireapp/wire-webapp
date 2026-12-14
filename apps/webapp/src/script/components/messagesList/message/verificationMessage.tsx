@@ -26,10 +26,11 @@ import {SidebarTabs, useSidebarStore} from '../../../page/leftSidebar/panels/con
 import {useApplicationContext} from '../../../page/rootProvider';
 import {VerificationMessage as VerificationMessageEntity} from '../../../repositories/entity/message/verificationMessage';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
-import {Declension, joinNames} from '../../../util/localizerUtil';
+import {Declension} from '../../../util/localizerUtil/localizerUtil.types';
+import {joinNames} from '../../../util/localizerUtil/userName';
 import {capitalizeFirstChar} from '../../../util/stringUtil';
 import {WebAppEvents} from '../../../webAppEvents';
-import {VerificationIcon} from '../../verificationIcon';
+import {VerificationIcon} from '../../verificationIcon/verificationIcon';
 
 interface VerificationMessageProps {
   message: VerificationMessageEntity;

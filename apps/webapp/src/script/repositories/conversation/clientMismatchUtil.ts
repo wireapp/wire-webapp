@@ -25,9 +25,9 @@ import type {QualifiedUserClients} from '../../apiClient/conversation/qualifiedU
 import type {UserClients} from '../../apiClient/conversation/userClients';
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {flattenUserMap} from '../../core/conversation/message/userClientsUtil';
-import {isQualifiedUserClients} from '../../core/util';
+import {isQualifiedUserClients} from '../../core/util/typePredicateUtil';
 import {matchQualifiedIds} from '../../util/qualifiedId';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 
 type UserClient = {clients: string[]; userId: QualifiedId};
 

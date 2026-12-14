@@ -17,7 +17,8 @@
  *
  */
 
-import {Member, OtherMember} from './';
+import type {Member} from './member';
+import type {OtherMember} from './otherMember';
 
 export interface ConversationMembers {
   others: OtherMember[];

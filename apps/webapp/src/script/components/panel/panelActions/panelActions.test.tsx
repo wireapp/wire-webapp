@@ -17,6 +17,7 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
 import {render, fireEvent} from '@testing-library/react';
 import {noop} from 'noop-esm';
 
@@ -26,18 +27,18 @@ import {PanelActions, MenuItem} from './panelActions';
 
 describe('PanelActions', () => {
   it('displays a single action', () => {
-    const items: MenuItem[] = [{click: noop, Icon: EditIcon, identifier: 'testIdentifier', label: 'testLabel'}];
-    const itemSpy = jest.spyOn(items[0], 'click');
+    const onItemClick = vi.fn();
+    const items: MenuItem[] = [{click: onItemClick, Icon: EditIcon, identifier: 'testIdentifier', label: 'testLabel'}];
 
-    const {getByTestId, queryByText} = render(<PanelActions items={items} />);
+    const {getByRole, queryByText} = render(<PanelActions items={items} />);
 
-    const mainAction = getByTestId(items[0].identifier);
+    const mainAction = getByRole('button', {name: items[0].label});
 
     expect(queryByText(items[0].label)).not.toBeNull();
     expect(mainAction).not.toBeNull();
 
     fireEvent.click(mainAction);
-    expect(itemSpy).toHaveBeenCalled();
+    expect(onItemClick).toHaveBeenCalled();
   });
 
   it('displays more than one action', () => {
@@ -46,12 +47,12 @@ describe('PanelActions', () => {
       {click: noop, Icon: PickupIcon, identifier: 'secondaryIdentifier', label: 'secondaryLabel'},
     ];
 
-    const {queryByText, getByTestId} = render(<PanelActions items={items} />);
+    const {queryByText, getByRole} = render(<PanelActions items={items} />);
 
     expect(queryByText(items[0].label)).not.toBeNull();
 
-    expect(getByTestId(items[0].identifier)).not.toBeNull();
+    expect(getByRole('button', {name: items[0].label})).not.toBeNull();
 
-    expect(getByTestId(items[1].identifier)).not.toBeNull();
+    expect(getByRole('button', {name: items[1].label})).not.toBeNull();
   });
 });

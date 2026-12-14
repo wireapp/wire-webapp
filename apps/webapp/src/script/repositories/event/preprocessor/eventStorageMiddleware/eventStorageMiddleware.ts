@@ -20,8 +20,11 @@
 import {isNonEmptyString, isTruthy, isUndefined} from '@sindresorhus/is';
 import {container} from 'tsyringe';
 
-import {handleLinkPreviewEvent, handleEditEvent, handleAssetEvent, handleReactionEvent} from './eventHandlers';
+import {handleAssetEvent} from './eventHandlers/assetEventHandler';
+import {handleEditEvent} from './eventHandlers/editedEventHandler';
 import {EventValidationError} from './eventHandlers/eventValidationError';
+import {handleLinkPreviewEvent} from './eventHandlers/linkPreviewEventHandler';
+import {handleReactionEvent} from './eventHandlers/reactionEventHandler';
 import {HandledEvents, DBOperation} from './types';
 
 import {CONVERSATION_EVENT} from '../../../../apiClient/event/conversationEvent';
@@ -29,8 +32,8 @@ import {isEventRecordFailed, isEventRecordWithFederationError} from '../../../..
 import {matchQualifiedIds} from '../../../../util/qualifiedId';
 import {fixWebsocketString} from '../../../../util/stringUtil';
 import {ConversationState} from '../../../conversation/conversationState';
-import {User} from '../../../entity/user';
-import type {EventRecord} from '../../../storage';
+import {User} from '../../../entity/user/user';
+import type {EventRecord} from '../../../storage/record/eventRecord';
 import {UserFilter} from '../../../user/userFilter';
 import {CONVERSATION} from '../../client';
 import {EventMiddleware, IncomingEvent} from '../../eventProcessor';

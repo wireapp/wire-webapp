@@ -17,10 +17,11 @@
  *
  */
 
+import {describe, expect, it, type Mocked, vi} from 'vitest';
 import {Quote} from '@wireapp/protocol-messaging';
 
 import {Conversation} from '../../entity/conversation';
-import {User} from '../../entity/user';
+import {User} from '../../entity/user/user';
 import {MessageHasher} from '../../../message/messageHasher';
 import {QuoteEntity} from '../../../message/quoteEntity';
 import {
@@ -39,16 +40,16 @@ import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList
 
 function buildQuotedMessageMiddleware(): readonly [
   QuotedMessageMiddleware,
-  {readonly eventService: jest.Mocked<EventService>},
+  {readonly eventService: Mocked<EventService>},
 ] {
   const eventService = {
-    loadEvent: jest.fn((): never[] => {
+    loadEvent: vi.fn((): never[] => {
       return [];
     }),
-    loadEventsReplyingToMessage: jest.fn(),
-    loadReplacingEvent: jest.fn(),
-    replaceEvent: jest.fn(),
-  } as unknown as jest.Mocked<EventService>;
+    loadEventsReplyingToMessage: vi.fn(),
+    loadReplacingEvent: vi.fn(),
+    replaceEvent: vi.fn(),
+  } as unknown as Mocked<EventService>;
 
   return [new QuotedMessageMiddleware(eventService), {eventService}] as const;
 }
@@ -93,7 +94,7 @@ describe('QuotedMessageMiddleware', () => {
     it('decorates event with the quote metadata if validation is successful', async () => {
       const [quotedMessageMiddleware, {eventService}] = buildQuotedMessageMiddleware();
       const quotedMessage = createMessageAddEvent();
-      jest.spyOn(MessageHasher, 'validateHash').mockResolvedValue(true);
+      vi.spyOn(MessageHasher, 'validateHash').mockResolvedValue(true);
       eventService.loadEvent.mockResolvedValue(toSavedEvent(quotedMessage));
 
       const quote = new Quote({
@@ -150,7 +151,7 @@ describe('QuotedMessageMiddleware', () => {
       it('decorates multipart event with quote metadata if validation is successful', async () => {
         const [quotedMessageMiddleware, {eventService}] = buildQuotedMessageMiddleware();
         const quotedMessage = createMessageAddEvent();
-        jest.spyOn(MessageHasher, 'validateHash').mockResolvedValue(true);
+        vi.spyOn(MessageHasher, 'validateHash').mockResolvedValue(true);
         eventService.loadEvent.mockResolvedValue(toSavedEvent(quotedMessage));
 
         const quote = new Quote({

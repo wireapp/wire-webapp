@@ -41,17 +41,18 @@ import {SIGN_OUT_REASON} from '../../auth/signOutReason';
 import {Runtime} from '../../commons/util/runtime';
 import {PrimaryModal} from '../../components/modals/primaryModal';
 import {ClientError} from '../../error/clientError';
+import type {Logger} from '../../logger/logger';
 import {Core} from '../../service/coreSingleton';
-import {type Translate} from '../../util/localizerUtil';
-import {getLogger, Logger} from '../../util/logger';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
+import {getLogger} from '../../util/logger';
 import {matchQualifiedIds} from '../../util/qualifiedId';
 import {loadValue} from '../../util/storageUtil';
 import {toError} from '../../util/toError';
 import {isAxiosError, isErrorWithCode, isErrorWithType} from '../../util/typePredicateUtil';
 import {WebAppEvents} from '../../webAppEvents';
 import type {CryptographyRepository} from '../cryptography/cryptographyRepository';
-import {User} from '../entity/user';
-import {ClientRecord} from '../storage';
+import {User} from '../entity/user/user';
+import type {ClientRecord} from '../storage/record/clientRecord';
 import {StorageKey} from '../storage/storageKey';
 
 const loginHashSeed = 42;
@@ -78,6 +79,8 @@ export class ClientRepository {
     public readonly clientService: ClientService,
     public readonly cryptographyRepository: CryptographyRepository,
     private readonly translate: Translate,
+    /** Called at logout only, so it may read a repository that is created later */
+    private readonly countPendingMessages: () => number,
     private readonly clientState = container.resolve(ClientState),
     private readonly core = container.resolve(Core),
   ) {
@@ -329,6 +332,7 @@ export class ClientRepository {
         await this.deleteLocalTemporaryClient();
         amplify.publish(WebAppEvents.LIFECYCLE.SIGN_OUT, SIGN_OUT_REASON.USER_REQUESTED, true);
       } else {
+        const pendingMessages = this.countPendingMessages();
         PrimaryModal.show(
           PrimaryModal.type.OPTION,
           {
@@ -340,7 +344,7 @@ export class ClientRepository {
               text: this.translate('modalAccountLogoutAction'),
             },
             text: {
-              option: this.translate('modalAccountLogoutOption'),
+              option: this.getLogoutOptionText(pendingMessages),
               title: this.translate('modalAccountLogoutHeadline'),
             },
           },
@@ -350,6 +354,15 @@ export class ClientRepository {
       }
     }
   };
+
+  private getLogoutOptionText(pendingMessages: number): string {
+    if (pendingMessages === 0) {
+      return this.translate('modalAccountLogoutOption');
+    }
+    return pendingMessages === 1
+      ? this.translate('modalAccountLogoutOptionWithPendingMessage')
+      : this.translate('modalAccountLogoutOptionWithPendingMessagesPlural', {count: pendingMessages});
+  }
 
   /**
    * Removes a stored client and the session connected with it.

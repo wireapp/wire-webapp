@@ -56,6 +56,7 @@ export class CallingPage {
   readonly goFullScreen: Locator;
 
   readonly acceptCallButton: Locator;
+  readonly callDuration: Locator;
   readonly toggleVideoButton: Locator;
   readonly toggleMuteButton: Locator;
   readonly toggleScreenShareButton: Locator;
@@ -77,6 +78,7 @@ export class CallingPage {
     this.fullScreen = page.locator('.video-calling-wrapper');
     this.goFullScreen = page.locator('[data-uie-name="do-maximize-call"]');
     this.acceptCallButton = this.callCell.getByRole('button', {name: 'Accept'});
+    this.callDuration = this.callCell.getByLabel('Duration', {exact: true});
     this.leaveCallButton = this.callCell.getByRole('button', {name: 'Hang Up'});
     this.minimizeButton = page.getByTestId('do-call-controls-video-minimize');
 

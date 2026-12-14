@@ -16,11 +16,11 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-import type {Page} from '@playwright/test';
+import {expect, type Page} from '@playwright/test';
 
 import {PageManager} from '../../pageManager';
 import type {ConversationSidebar} from '../../pageManager/webapp/components/conversationSidebar.component';
-import {expect, LOGIN_TIMEOUT, test} from '../../test.fixtures';
+import {LOGIN_TIMEOUT, test} from '../../test.fixtures';
 import {loginWithMeetingsEnabled} from '../../utils/meetings.util';
 
 const CONVERSATION_LIST_TAB_IDS = [

@@ -20,6 +20,7 @@
 import {act, renderHook} from '@testing-library/react';
 
 import {useCellsSorting} from './useCellsSorting';
+import {describe, expect, it} from 'vitest';
 
 describe('useCellsSorting', () => {
   it('starts without a selected sort', () => {

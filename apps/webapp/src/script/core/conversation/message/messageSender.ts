@@ -25,8 +25,12 @@ type PromiseTask<T> = () => Promise<T>;
 
 const sendingQueue = new PromiseQueue({autoStart: false, ...sequentialQueueOptions});
 
-export function sendMessage<T>(sendingFunction: PromiseTask<T>): Promise<T> {
-  return sendingQueue.add(sendingFunction);
+/**
+ * The queue gives up on a send after its timeout and starts the next one, but it can't stop the send it gave up on:
+ * only the caller's `abortSignal` cancels its request.
+ */
+export function sendMessage<T>(sendingFunction: PromiseTask<T>, abortSignal?: AbortSignal): Promise<T> {
+  return sendingQueue.add(sendingFunction, {signal: abortSignal});
 }
 
 export function getQueueLength(): number {

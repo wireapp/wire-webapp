@@ -17,8 +17,11 @@
  *
  */
 
+import {afterAll, afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
+
+import '../../../../../test/runnerFixtures/conversationDetails.mocks';
+
 import {act, fireEvent, render} from '@testing-library/react';
-import {type ReactElement} from 'react';
 import {ConnectionStatus} from '../../../apiClient/connection/connectionStatus';
 import {CONVERSATION_CELLS_STATE, CONVERSATION_TYPE} from '../../../apiClient/conversation/conversation';
 import {
@@ -28,8 +31,6 @@ import {
 } from '../../../apiClient/team/feature/featureList.types';
 import {UserType} from '../../../apiClient/user/user';
 import {Config} from '../../../config';
-import {driveOffboardingFeatureToggleName} from '../../../featureToggles/startupFeatureToggleNames';
-
 import {CellsRepository} from '../../../repositories/cells/cellsRepository';
 import {ConnectionEntity} from '../../../repositories/connection/connectionEntity';
 import {ConnectionRepository} from '../../../repositories/connection/connectionRepository';
@@ -38,7 +39,7 @@ import {ConversationMapper} from '../../../repositories/conversation/conversatio
 import {ConversationRoleRepository} from '../../../repositories/conversation/conversationRoleRepository';
 import {MessageRepository} from '../../../repositories/conversation/messageRepository';
 import {Conversation} from '../../../repositories/entity/conversation';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {IntegrationRepository} from '../../../repositories/integration/integrationRepository';
 import {ServiceEntity} from '../../../repositories/integration/serviceEntity';
 import {SearchRepository} from '../../../repositories/search/searchRepository';
@@ -52,7 +53,7 @@ import {
   createRootProviderWrapperForTest,
 } from '../../testSupport/rootContextTestSupport';
 import '../../../util/test/mock/localStorageMock';
-import {translate} from '../../../util/localizerUtil';
+import {translate} from '../../../util/localizerUtil/translate';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {createUuid} from '../../../util/uuid';
 
@@ -64,55 +65,11 @@ import {MainViewModel} from '../../../viewModel/mainViewModel';
 import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
 import {PanelState} from '../rightSidebar';
 
-jest.mock('../../../components/panel/enrichedFields', () => {
-  return {
-    useEnrichedFields: (): never[] => {
-      return [];
-    },
-    EnrichedFields: function EnrichedFields({
-      showAvailability = false,
-    }: {
-      showAvailability?: boolean;
-    }): ReactElement | null {
-      if (!showAvailability) {
-        return null;
-      }
-
-      return <div data-uie-name="item-enriched-value" />;
-    },
-    __esModule: true,
-  };
-});
-jest.mock('../../../components/panel/userDetails', () => {
-  return {
-    UserDetails: () => {
-      return <div />;
-    },
-    __esModule: true,
-  };
-});
-
 const testFactory = new TestFactory();
 let conversationRepository: ConversationRepository;
 let searchRepository: SearchRepository;
 const rootContextValue = createRootContextValueForTest({translate: translateForTest});
 const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
-const sharedDriveFeatureRootProviderWrapper = createRootProviderWrapperForTest(
-  createRootContextValueForTest({
-    isFeatureToggleEnabled: name => {
-      return name === driveOffboardingFeatureToggleName;
-    },
-    translate: translateForTest,
-  }),
-);
-const viewerPermissionRootProviderWrapper = createRootProviderWrapperForTest(
-  createRootContextValueForTest({
-    isFeatureToggleEnabled: () => {
-      return true;
-    },
-    translate: translateForTest,
-  }),
-);
 
 type GetDefaultParamsResult = {
   actionsViewModel: ActionsViewModel;
@@ -207,11 +164,11 @@ const getDefaultParams = (): GetDefaultParamsResult => {
 describe('ConversationDetails', () => {
   const enableCellsEnvironmentForTest = (): void => {
     const config = Config.getConfig();
-    jest.spyOn(Config, 'getConfig').mockReturnValue({...config, FEATURE: {...config.FEATURE, ENABLE_CELLS: true}});
+    vi.spyOn(Config, 'getConfig').mockReturnValue({...config, FEATURE: {...config.FEATURE, ENABLE_CELLS: true}});
   };
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   afterAll(() => {
@@ -235,7 +192,7 @@ describe('ConversationDetails', () => {
     const defaultProps = getDefaultParams();
     defaultProps.teamState.teamFeatures({cells: {status: FEATURE_STATUS.ENABLED}} as FeatureList);
     defaultProps.selfUser.teamId = selfUserTeamId;
-    const togglePanel = jest.fn();
+    const togglePanel = vi.fn();
     const {getByTestId} = render(
       withThemeAndRootContext(
         <ConversationDetails
@@ -244,7 +201,7 @@ describe('ConversationDetails', () => {
           selfUser={defaultProps.selfUser}
           togglePanel={togglePanel}
         />,
-        viewerPermissionRootProviderWrapper,
+        rootProviderWrapper,
       ),
     );
 
@@ -262,12 +219,12 @@ describe('ConversationDetails', () => {
     const props = getDefaultParams();
     props.teamState.teamFeatures({cells: {status: FEATURE_STATUS.DISABLED}} as FeatureList);
     props.selfUser.teamId = 'conversation-team';
-    const togglePanel = jest.fn();
+    const togglePanel = vi.fn();
 
     const view = render(
       withThemeAndRootContext(
         <ConversationDetails {...props} activeConversation={conversation} togglePanel={togglePanel} />,
-        sharedDriveFeatureRootProviderWrapper,
+        rootProviderWrapper,
       ),
     );
 
@@ -286,21 +243,21 @@ describe('ConversationDetails', () => {
     const view = render(
       withThemeAndRootContext(
         <ConversationDetails {...props} activeConversation={conversation} />,
-        sharedDriveFeatureRootProviderWrapper,
+        rootProviderWrapper,
       ),
     );
 
     expect(view.queryByTestId('go-shared-drive')).not.toBeInTheDocument();
   });
 
-  it('keeps Shared Drive visible with existing access when offboarding is off', () => {
+  it('keeps Shared Drive visible with editor access when team Cells is enabled', () => {
     enableCellsEnvironmentForTest();
     const conversation = new Conversation('conversation-id', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
     conversation.cellsState(CONVERSATION_CELLS_STATE.READY);
     conversation.teamId = 'conversation-team';
     const props = getDefaultParams();
     props.selfUser.teamId = 'conversation-team';
-    props.teamState.teamFeatures({cells: {status: FEATURE_STATUS.DISABLED}} as FeatureList);
+    props.teamState.teamFeatures({cells: {status: FEATURE_STATUS.ENABLED}} as FeatureList);
 
     const view = render(
       withThemeAndRootContext(
@@ -388,8 +345,8 @@ describe('ConversationDetails', () => {
   it("returns the right actions depending on the conversation's type for non group creators", () => {
     const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
     const otherUser = new User('other-user', '', translateForTest);
-    jest.spyOn(otherUser as any, 'isConnected').mockReturnValue(true);
-    jest.spyOn(conversation as any, 'isClearable').mockReturnValue(true);
+    vi.spyOn(otherUser as any, 'isConnected').mockReturnValue(true);
+    vi.spyOn(conversation as any, 'isClearable').mockReturnValue(true);
     conversation.participating_user_ets([otherUser]);
 
     const defaultProps = getDefaultParams();

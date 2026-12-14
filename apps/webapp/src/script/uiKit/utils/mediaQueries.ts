@@ -17,7 +17,7 @@
  *
  */
 
-import {WIDTH} from '../layout/sizes';
+import {WIDTH} from '../layout/sizes/sizes';
 
 export enum QueryKeys {
   DESKTOP = 'desktop',

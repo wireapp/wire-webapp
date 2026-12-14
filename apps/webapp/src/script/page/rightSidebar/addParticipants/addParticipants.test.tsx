@@ -19,18 +19,20 @@
 
 import {render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {describe, expect, it, vi} from 'vitest';
+
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 import ko from 'knockout';
 
 import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../testSupport/rootContextTestSupport';
 import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
 import {Conversation} from '../../../repositories/entity/conversation';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {IntegrationRepository} from '../../../repositories/integration/integrationRepository';
 import {ServiceEntity} from '../../../repositories/integration/serviceEntity';
 import {SearchRepository} from '../../../repositories/search/searchRepository';
@@ -242,13 +244,13 @@ describe('AddParticipants', () => {
           activeConversation={createActiveConversation()}
           conversationRepository={conversationRepositoryDouble as unknown as ConversationRepository}
           integrationRepository={integrationRepositoryDouble as unknown as IntegrationRepository}
-          onBack={jest.fn()}
-          onClose={jest.fn()}
+          onBack={vi.fn()}
+          onClose={vi.fn()}
           searchRepository={searchRepositoryDouble as unknown as SearchRepository}
           selfUser={selfUser}
           teamRepository={teamRepositoryDouble as unknown as TeamRepository}
           teamState={teamStateDouble as TeamState}
-          togglePanel={jest.fn()}
+          togglePanel={vi.fn()}
           userState={userStateDouble as UserState}
         />,
         rootProviderWrapper,
@@ -305,7 +307,7 @@ describe('AddParticipants', () => {
         return searchUsersByQuery(query, users);
       },
     } satisfies MinimalSearchRepository;
-    const loadTeamAppsAndCollaborators = jest.fn(async () => {
+    const loadTeamAppsAndCollaborators = vi.fn(async () => {
       return undefined;
     });
     const teamRepositoryDouble = {
@@ -347,13 +349,13 @@ describe('AddParticipants', () => {
           })}
           conversationRepository={conversationRepositoryDouble as unknown as ConversationRepository}
           integrationRepository={integrationRepositoryDouble as unknown as IntegrationRepository}
-          onBack={jest.fn()}
-          onClose={jest.fn()}
+          onBack={vi.fn()}
+          onClose={vi.fn()}
           searchRepository={searchRepositoryDouble as unknown as SearchRepository}
           selfUser={selfUser}
           teamRepository={teamRepositoryDouble as unknown as TeamRepository}
           teamState={teamStateDouble as TeamState}
-          togglePanel={jest.fn()}
+          togglePanel={vi.fn()}
           userState={userStateDouble as UserState}
         />,
         rootProviderWrapper,

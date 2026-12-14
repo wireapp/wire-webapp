@@ -8,7 +8,7 @@
  * (at your option) any later version.
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {
   createWebAppVersionSynchronizationBranchName,
@@ -20,6 +20,7 @@ import {
   validateWebAppVersionSynchronizationBranchName,
 } from './webappVersionSynchronization.ts';
 import type {WebAppVersionSynchronizationPullRequest} from './webappVersionSynchronization.ts';
+import {describe, expect, it} from 'vitest';
 
 function createSynchronizationPullRequest(options: {
   readonly number: number;
@@ -33,7 +34,7 @@ function createSynchronizationPullRequest(options: {
   const productionTagName = options.productionTagName ?? 'v1.1.0';
   const webAppVersion = options.webAppVersion ?? '1.1.0';
   const markerResult = createWebAppVersionSynchronizationMarker(productionTagName);
-  assert(markerResult.isOk);
+  nodeAssert(markerResult.isOk);
 
   return {
     number: options.number,
@@ -57,12 +58,12 @@ describe('WebApp version synchronization identity', () => {
   it('creates and validates the version-only synchronization branch', () => {
     const branchNameResult = createWebAppVersionSynchronizationBranchName('1.1.0');
 
-    assert(branchNameResult.isOk);
+    nodeAssert(branchNameResult.isOk);
     expect(branchNameResult.value).toBe('webapp-version-1.1.0');
 
     const branchResult = validateWebAppVersionSynchronizationBranchName(branchNameResult.value);
 
-    assert(branchResult.isOk);
+    nodeAssert(branchResult.isOk);
     expect(branchResult.value).toEqual({
       branchName: 'webapp-version-1.1.0',
       productionTagName: 'v1.1.0',
@@ -80,12 +81,12 @@ describe('WebApp version synchronization identity', () => {
   it('writes and validates one durable SemVer marker whose values agree', () => {
     const markerResult = createWebAppVersionSynchronizationMarker('v1.1.0');
 
-    assert(markerResult.isOk);
+    nodeAssert(markerResult.isOk);
     expect(markerResult.value).toBe('<!-- wire-webapp-version-sync:semver production-tag=v1.1.0 version=1.1.0 -->');
 
     const parsedMarkerResult = parseWebAppVersionSynchronizationMarker(`Body\n${markerResult.value}`);
 
-    assert(parsedMarkerResult.isOk);
+    nodeAssert(parsedMarkerResult.isOk);
     expect(parsedMarkerResult.value).toEqual({productionTagName: 'v1.1.0', webAppVersion: '1.1.0'});
   });
 
@@ -112,20 +113,20 @@ describe('WebApp version synchronization identity', () => {
 
     const recordResult = parseWebAppVersionSynchronizationRecord(historicalPullRequest);
 
-    assert(recordResult.isOk);
+    nodeAssert(recordResult.isOk);
     expect(recordResult.value.isNothing).toBe(true);
   });
 
   it('recognizes and reuses an open matching synchronization pull request', () => {
     const requestResult = createSynchronizationRequest('v1.1.0');
-    assert(requestResult.isOk);
+    nodeAssert(requestResult.isOk);
 
     const inspectionResult = resolveWebAppVersionSynchronizationState({
       request: requestResult.value,
       pullRequests: [createSynchronizationPullRequest({number: 12})],
     });
 
-    assert(inspectionResult.isOk);
+    nodeAssert(inspectionResult.isOk);
     expect(inspectionResult.value).toMatchObject({
       kind: 'matching-open',
       productionTagName: 'v1.1.0',
@@ -137,33 +138,33 @@ describe('WebApp version synchronization identity', () => {
 
   it('recognizes a matching merged synchronization pull request', () => {
     const requestResult = createSynchronizationRequest('v1.1.0');
-    assert(requestResult.isOk);
+    nodeAssert(requestResult.isOk);
 
     const inspectionResult = resolveWebAppVersionSynchronizationState({
       request: requestResult.value,
       pullRequests: [createSynchronizationPullRequest({number: 13, state: 'closed', mergedAt: '2026-10-14T10:00:00Z'})],
     });
 
-    assert(inspectionResult.isOk);
+    nodeAssert(inspectionResult.isOk);
     expect(inspectionResult.value.kind).toBe('matching-merged');
   });
 
   it('reports a closed unmerged request as unresolved', () => {
     const requestResult = createSynchronizationRequest('v1.1.0');
-    assert(requestResult.isOk);
+    nodeAssert(requestResult.isOk);
 
     const inspectionResult = resolveWebAppVersionSynchronizationState({
       request: requestResult.value,
       pullRequests: [createSynchronizationPullRequest({number: 14, state: 'closed', mergedAt: null})],
     });
 
-    assert(inspectionResult.isOk);
+    nodeAssert(inspectionResult.isOk);
     expect(inspectionResult.value.kind).toBe('closed-without-merge');
   });
 
   it('rejects competing open synchronization pull requests', () => {
     const requestResult = createSynchronizationRequest('v1.2.0');
-    assert(requestResult.isOk);
+    nodeAssert(requestResult.isOk);
 
     const inspectionResult = resolveWebAppVersionSynchronizationState({
       request: requestResult.value,
@@ -173,7 +174,7 @@ describe('WebApp version synchronization identity', () => {
       ],
     });
 
-    assert(inspectionResult.isOk);
+    nodeAssert(inspectionResult.isOk);
     expect(inspectionResult.value.kind).toBe('conflict');
   });
 });

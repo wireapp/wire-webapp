@@ -19,16 +19,16 @@
 
 import type {ComponentProps} from 'react';
 
-import {matchers} from '@emotion/jest';
 import {render} from '@testing-library/react';
 import {noop} from 'noop-esm';
 
+import {getCssDeclarationForTest} from '../../../util/test/getCssDeclarationForTest';
+
 import {Switch} from './switch';
 
-import {THEME_ID, Theme, themes} from '../../identity';
-import {StyledApp} from '../../layout';
-
-expect.extend(matchers);
+import {THEME_ID, type Theme, themes} from '../../identity/theme/theme';
+import {StyledApp} from '../../layout/styledApp/styledApp';
+import {describe, expect, it} from 'vitest';
 
 type SwitchTestProps = ComponentProps<typeof Switch>;
 
@@ -56,6 +56,14 @@ const getTrack = (container: HTMLElement): HTMLElement => {
   return track as HTMLElement;
 };
 
+function expectTrackBeforeBackgroundColor(track: HTMLElement, expectedColor: string): void {
+  const colorSample = track.ownerDocument.createElement('span');
+  colorSample.style.backgroundColor = expectedColor;
+  const actualColor = getCssDeclarationForTest({element: track, property: 'background-color', pseudoElement: 'before'});
+
+  expect(actualColor).toBe(colorSample.style.backgroundColor);
+}
+
 describe('"Switch"', () => {
   it('resolves light theme props', () => {
     const {container} = renderSwitch(
@@ -70,7 +78,7 @@ describe('"Switch"', () => {
     );
 
     const track = getTrack(container);
-    expect(track).toHaveStyleRule('background-color', '#0a5fb3', {target: ':before'});
+    expectTrackBeforeBackgroundColor(track, '#0a5fb3');
   });
 
   it('resolves dark theme props', () => {
@@ -85,7 +93,7 @@ describe('"Switch"', () => {
     );
 
     const track = getTrack(container);
-    expect(track).toHaveStyleRule('background-color', '#111111', {target: ':before'});
+    expectTrackBeforeBackgroundColor(track, '#111111');
   });
 
   it('resolves dark theme disabled props', () => {
@@ -101,7 +109,7 @@ describe('"Switch"', () => {
     );
 
     const track = getTrack(container);
-    expect(track).toHaveStyleRule('background-color', '#222222', {target: ':before'});
+    expectTrackBeforeBackgroundColor(track, '#222222');
   });
 
   it('falls back to base props in dark theme', () => {
@@ -116,7 +124,7 @@ describe('"Switch"', () => {
     );
 
     const track = getTrack(container);
-    expect(track).toHaveStyleRule('background-color', '#123456', {target: ':before'});
+    expectTrackBeforeBackgroundColor(track, '#123456');
   });
 
   it('falls back to theme Switch colors when props are missing', () => {
@@ -140,7 +148,7 @@ describe('"Switch"', () => {
     );
 
     const track = getTrack(container);
-    expect(track).toHaveStyleRule('background-color', '#888888', {target: ':before'});
+    expectTrackBeforeBackgroundColor(track, '#888888');
   });
 
   it('falls back to theme defaults when no props are provided', () => {
@@ -154,8 +162,6 @@ describe('"Switch"', () => {
     );
 
     const track = getTrack(container);
-    expect(track).toHaveStyleRule('background-color', themes[THEME_ID.LIGHT].Switch.activatedColor, {
-      target: ':before',
-    });
+    expectTrackBeforeBackgroundColor(track, themes[THEME_ID.LIGHT].Switch.activatedColor);
   });
 });

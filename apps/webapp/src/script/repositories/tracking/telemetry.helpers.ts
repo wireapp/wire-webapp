@@ -20,8 +20,9 @@
 import {isNonEmptyString} from '@sindresorhus/is';
 
 import {Config} from '../../config';
+import type {Logger} from '../../logger/logger';
 import {getWebEnvironment} from '../../util/environment';
-import {getLogger, Logger} from '../../util/logger';
+import {getLogger} from '../../util/logger';
 
 const logger: Logger = getLogger('TelemetryHelpers');
 

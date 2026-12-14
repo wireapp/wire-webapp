@@ -27,6 +27,7 @@ import {
 } from '../../page/testSupport/rootContextTestSupport';
 
 import {ServiceDetails} from './serviceDetails';
+import {describe, it} from 'vitest';
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),

@@ -28,6 +28,7 @@ import {
   resolveEndChange,
   resolveStartChange,
 } from './meetingDateTimeDefaults';
+import {describe, expect, it} from 'vitest';
 
 describe('meetingDateTimeDefaults', () => {
   it('rounds the start time up to the next half hour', () => {

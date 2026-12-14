@@ -18,12 +18,14 @@
  */
 
 import {render, waitFor} from '@testing-library/react';
+import {afterAll, beforeAll, describe, expect, it, type Mock, vi} from 'vitest';
+
 import {QualifiedId} from '../../../apiClient/user/qualifiedId';
 
 import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
 import {Conversation} from '../../../repositories/entity/conversation';
 import {ContentMessage} from '../../../repositories/entity/message/contentMessage';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {SearchRepository} from '../../../repositories/search/searchRepository';
 import {TeamRepository} from '../../../repositories/team/teamRepository';
 import {UserRepository} from '../../../repositories/user/userRepository';
@@ -47,16 +49,16 @@ const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
 
 type GetDefaultParamsResult = {
   conversationRepository: ConversationRepository;
-  onClose: jest.Mock<any, any, any>;
+  onClose: Mock;
   searchRepository: SearchRepository;
   showReactions: boolean;
   teamRepository: TeamRepository;
-  updateEntity: jest.Mock<any, any, any>;
+  updateEntity: Mock;
 };
 const getDefaultParams = (showReactions: boolean = false): GetDefaultParamsResult => {
   return {
     conversationRepository,
-    onClose: jest.fn(),
+    onClose: vi.fn(),
     searchRepository,
     showReactions,
     teamRepository: {
@@ -67,7 +69,7 @@ const getDefaultParams = (showReactions: boolean = false): GetDefaultParamsResul
         return false;
       },
     } as unknown as TeamRepository,
-    updateEntity: jest.fn(),
+    updateEntity: vi.fn(),
   };
 };
 
@@ -95,7 +97,7 @@ describe('MessageDetails', () => {
     message.timestamp(timestamp);
     message.user(user);
 
-    const findUsersByIds = jest.fn((ids: QualifiedId[]) => {
+    const findUsersByIds = vi.fn((ids: QualifiedId[]) => {
       return ids.map(id => {
         return new User(id.id, 'test-domain.mock', translateForTest);
       });

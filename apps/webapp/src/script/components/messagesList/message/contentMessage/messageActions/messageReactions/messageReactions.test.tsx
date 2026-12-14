@@ -17,7 +17,9 @@
  *
  */
 
-import React, {type FunctionComponent} from 'react';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
+import React from 'react';
 
 import {render, act, fireEvent, waitFor} from '@testing-library/react';
 
@@ -30,41 +32,39 @@ import {translateForTest} from '../../../../../../util/test/translateForTest';
 import {MessageReactions, MessageReactionsProps} from './messageReactions';
 
 import {MessageActionsId} from '../messageActions';
+import {registerTestIdAttributeForEachTest} from '../../../../../../util/test/registerTestIdAttributeForEachTest';
 
 const thumbsUpEmoji = '👍';
 const likeEmoji = '❤️';
-const wrapperRef = React.createRef<HTMLDivElement>();
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
 );
-const defaultProps: MessageReactionsProps = {
-  translate: translateForTest,
-  handleReactionClick: jest.fn(),
-  messageFocusedTabIndex: 0,
-  currentMsgActionName: '',
-  toggleActiveMenu: jest.fn(),
-  handleKeyDown: jest.fn(),
-  handleCurrentMsgAction: jest.fn(),
-  resetActionMenuStates: jest.fn(),
-  wrapperRef: wrapperRef,
-};
+
+function createMessageReactionsTestProps(): MessageReactionsProps {
+  return {
+    translate: translateForTest,
+    handleReactionClick: vi.fn(),
+    messageFocusedTabIndex: 0,
+    currentMsgActionName: '',
+    toggleActiveMenu: vi.fn(),
+    handleKeyDown: vi.fn(),
+    handleCurrentMsgAction: vi.fn(),
+    resetActionMenuStates: vi.fn(),
+    wrapperRef: React.createRef<HTMLDivElement>(),
+  };
+}
+
 describe('MessageReactions', () => {
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
+  registerTestIdAttributeForEachTest({afterEach, beforeEach, testIdAttribute: 'data-uie-name'});
 
   it('outside click should close the emoji picker', async () => {
-    let currentMsgActionName = defaultProps.currentMsgActionName; // preserve initial value
+    const props = createMessageReactionsTestProps();
+    let currentMsgActionName = props.currentMsgActionName;
 
-    const MessageReactionsComponent: FunctionComponent<MessageReactionsProps> = (props: MessageReactionsProps) => {
-      return (
-        <div ref={wrapperRef}>
-          <MessageReactions {...props} />
-        </div>
-      );
-    };
-    const {getByLabelText, getByTestId, queryByTestId, rerender} = render(
-      <MessageReactionsComponent {...defaultProps} />,
+    const {getByLabelText, getByPlaceholderText, getByTestId, queryByTestId, rerender} = render(
+      <div ref={props.wrapperRef}>
+        <MessageReactions {...props} />
+      </div>,
       {wrapper: rootProviderWrapper},
     );
 
@@ -72,13 +72,18 @@ describe('MessageReactions', () => {
 
     act(() => {
       fireEvent.click(emojiButton);
-      currentMsgActionName = MessageActionsId.EMOJI; // Update the value
-      rerender(<MessageReactionsComponent {...defaultProps} currentMsgActionName={currentMsgActionName} />);
+      currentMsgActionName = MessageActionsId.EMOJI;
+      rerender(
+        <div ref={props.wrapperRef}>
+          <MessageReactions {...props} currentMsgActionName={currentMsgActionName} />
+        </div>,
+      );
     });
 
     const emojiPickerDialogId = 'emoji-picker-dialog';
     await waitFor(() => {
       expect(getByTestId(emojiPickerDialogId)).toBeDefined();
+      expect(getByPlaceholderText(translateForTest('accessibility.emojiPickerSearchPlaceholder'))).toBeDefined();
     });
 
     act(() => {
@@ -89,7 +94,8 @@ describe('MessageReactions', () => {
   });
 
   it('should call handleReactionClick on reaction click', () => {
-    const {getByLabelText} = render(<MessageReactions {...defaultProps} />, {wrapper: rootProviderWrapper});
+    const props = createMessageReactionsTestProps();
+    const {getByLabelText} = render(<MessageReactions {...props} />, {wrapper: rootProviderWrapper});
 
     const thumbsUpButton = getByLabelText(translateForTest('accessibility.messageActionsMenuThumbsUp'));
     const likeButton = getByLabelText(translateForTest('accessibility.messageActionsMenuLike'));
@@ -97,8 +103,8 @@ describe('MessageReactions', () => {
     fireEvent.click(thumbsUpButton);
     fireEvent.click(likeButton);
 
-    expect(defaultProps.handleReactionClick).toHaveBeenCalledTimes(2);
-    expect(defaultProps.handleReactionClick).toHaveBeenCalledWith(thumbsUpEmoji);
-    expect(defaultProps.handleReactionClick).toHaveBeenCalledWith(likeEmoji);
+    expect(props.handleReactionClick).toHaveBeenCalledTimes(2);
+    expect(props.handleReactionClick).toHaveBeenCalledWith(thumbsUpEmoji);
+    expect(props.handleReactionClick).toHaveBeenCalledWith(likeEmoji);
   });
 });

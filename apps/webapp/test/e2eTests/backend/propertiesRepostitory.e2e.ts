@@ -19,13 +19,13 @@
 
 import type {WebappProperties} from '../../../src/script/apiClient/user/data/userPropertiesSetData';
 
-import {TypeUtil} from '../../../src/script/commons/util';
+import type {RecursivePartial} from '../../../src/script/commons/util/typeUtil';
 
 import {BackendClientE2E} from './backendClient.e2e';
 
 export class PropertiesRepositoryE2E extends BackendClientE2E {
   /** Update a property of a user, e.g. to decline sharing telemetry */
-  async putProperty(data: TypeUtil.RecursivePartial<WebappProperties>, token: string): Promise<void> {
+  async putProperty(data: RecursivePartial<WebappProperties>, token: string): Promise<void> {
     await this.axiosInstance.put('properties/webapp', data, {
       headers: {
         Authorization: `Bearer ${token}`,

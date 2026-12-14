@@ -20,7 +20,8 @@
 import {forTestsOnlyFeatureToggleName} from '../../../../src/script/featureToggles/startupFeatureToggleNames';
 import {startupFeatureToggleQueryParameterName} from '../../../../src/script/featureToggles/startupFeatureToggles';
 import {PageManager} from '../../pageManager';
-import {expect, test, withLogin} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test, withLogin} from '../../test.fixtures';
 
 test.describe('Startup feature toggles on navigation', () => {
   test(

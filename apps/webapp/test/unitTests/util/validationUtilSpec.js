@@ -28,6 +28,7 @@ import {
   isValidAsset,
   ValidationUtilError,
 } from '../../../src/script/util/validationUtil';
+import {describe, expect, it} from 'vitest';
 
 describe('ValidationUtil', () => {
   describe('"asset.legacy"', () => {

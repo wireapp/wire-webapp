@@ -79,3 +79,35 @@ export const getNextSchedulableMeetingReminder = (
 
   return Maybe.nothing();
 };
+
+/**
+ * Finds the reminder whose meeting has not started yet but whose fire time has
+ * already passed. This is used to recover reminders missed while the app was
+ * suspended or disconnected.
+ */
+export const getDueMeetingReminder = (
+  meeting: MeetingSeries,
+  nowMs: number,
+  hasFiredOccurrence: (occurrenceStartMs: number) => boolean = () => {
+    return false;
+  },
+): Maybe<SchedulableMeetingReminder> => {
+  if (!hasValidSeriesStart(meeting)) {
+    return Maybe.nothing();
+  }
+
+  const meetingInstance = getFirstMeetingInstanceOnOrAfter(meeting, new Date(nowMs));
+
+  if (isUndefined(meetingInstance)) {
+    return Maybe.nothing();
+  }
+
+  const occurrenceStartMs = meetingInstance.start.getTime();
+  const reminder = toReminder(meetingInstance);
+
+  if (reminder.fireAt <= nowMs && occurrenceStartMs > nowMs && !hasFiredOccurrence(occurrenceStartMs)) {
+    return Maybe.just(reminder);
+  }
+
+  return Maybe.nothing();
+};

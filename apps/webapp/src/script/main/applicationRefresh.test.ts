@@ -20,6 +20,7 @@
 import {WebAppEvents} from '../webAppEvents';
 
 import {refreshApplication} from './applicationRefresh';
+import {describe, expect, it} from 'vitest';
 
 describe('refreshApplication', () => {
   it('reloads and focuses the browser window outside the desktop application', () => {

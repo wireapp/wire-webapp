@@ -20,7 +20,7 @@
 import type {ReactElement, ChangeEvent, FormEvent, FunctionComponent} from 'react';
 
 import {Input} from '../../../../uiKit/inputs/input/input';
-import type {Translate} from '../../../../util/localizerUtil';
+import type {Translate} from '../../../../util/localizerUtil/translationTypes';
 
 interface PasswordAdvancedSecurityFormProps {
   readonly translate: Translate;

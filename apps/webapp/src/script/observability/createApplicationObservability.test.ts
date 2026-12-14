@@ -17,6 +17,7 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
 import {asyncNoop} from 'noop-esm';
 
 import type {ApplicationObservability} from './applicationObservability';
@@ -25,15 +26,15 @@ import {createApplicationObservability} from './createApplicationObservability';
 describe('createApplicationObservability', () => {
   it('returns noop observability when Datadog config is missing', () => {
     const noopObservability: ApplicationObservability = {
-      reportApplicationStartup: jest.fn(asyncNoop),
+      reportApplicationStartup: vi.fn(asyncNoop),
     };
     const dataDogLogsObservability: ApplicationObservability = {
-      reportApplicationStartup: jest.fn(asyncNoop),
+      reportApplicationStartup: vi.fn(asyncNoop),
     };
-    const createNoopObservability = jest.fn(() => {
+    const createNoopObservability = vi.fn(() => {
       return noopObservability;
     });
-    const createDataDogLogsObservability = jest.fn(() => {
+    const createDataDogLogsObservability = vi.fn(() => {
       return dataDogLogsObservability;
     });
 
@@ -49,15 +50,15 @@ describe('createApplicationObservability', () => {
 
   it('returns noop observability when Datadog Logs config is missing', () => {
     const noopObservability: ApplicationObservability = {
-      reportApplicationStartup: jest.fn(asyncNoop),
+      reportApplicationStartup: vi.fn(asyncNoop),
     };
     const dataDogLogsObservability: ApplicationObservability = {
-      reportApplicationStartup: jest.fn(asyncNoop),
+      reportApplicationStartup: vi.fn(asyncNoop),
     };
-    const createNoopObservability = jest.fn(() => {
+    const createNoopObservability = vi.fn(() => {
       return noopObservability;
     });
-    const createDataDogLogsObservability = jest.fn(() => {
+    const createDataDogLogsObservability = vi.fn(() => {
       return dataDogLogsObservability;
     });
 
@@ -73,15 +74,15 @@ describe('createApplicationObservability', () => {
 
   it('returns Datadog Logs observability when Datadog Logs config is available', () => {
     const noopObservability: ApplicationObservability = {
-      reportApplicationStartup: jest.fn(asyncNoop),
+      reportApplicationStartup: vi.fn(asyncNoop),
     };
     const dataDogLogsObservability: ApplicationObservability = {
-      reportApplicationStartup: jest.fn(asyncNoop),
+      reportApplicationStartup: vi.fn(asyncNoop),
     };
-    const createNoopObservability = jest.fn(() => {
+    const createNoopObservability = vi.fn(() => {
       return noopObservability;
     });
-    const createDataDogLogsObservability = jest.fn(() => {
+    const createDataDogLogsObservability = vi.fn(() => {
       return dataDogLogsObservability;
     });
 
@@ -97,15 +98,15 @@ describe('createApplicationObservability', () => {
 
   it('returns Datadog Logs observability without Datadog RUM config', () => {
     const noopObservability: ApplicationObservability = {
-      reportApplicationStartup: jest.fn(asyncNoop),
+      reportApplicationStartup: vi.fn(asyncNoop),
     };
     const dataDogLogsObservability: ApplicationObservability = {
-      reportApplicationStartup: jest.fn(asyncNoop),
+      reportApplicationStartup: vi.fn(asyncNoop),
     };
-    const createNoopObservability = jest.fn(() => {
+    const createNoopObservability = vi.fn(() => {
       return noopObservability;
     });
-    const createDataDogLogsObservability = jest.fn(() => {
+    const createDataDogLogsObservability = vi.fn(() => {
       return dataDogLogsObservability;
     });
 

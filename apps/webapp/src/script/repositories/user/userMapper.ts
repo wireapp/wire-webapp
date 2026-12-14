@@ -22,13 +22,14 @@ import {isNan, isNonEmptyArray, isNonEmptyString, isNullOrUndefined, isUndefined
 import {isSelfAPIUser} from './userGuards';
 
 import {UserType} from '../../apiClient/user/user';
+import type {Logger} from '../../logger/logger';
 import type {ServerTimeHandler} from '../../time/serverTimeHandler';
-import {type Translate} from '../../util/localizerUtil';
-import {getLogger, Logger} from '../../util/logger';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
+import {getLogger} from '../../util/logger';
 import '../../viewModel/bindings/commonBindings';
 import {MappedAsset, mapProfileAssets, updateUserEntityAssets} from '../assets/assetMapper';
-import {User} from '../entity/user';
-import {UserRecord} from '../storage';
+import {User} from '../entity/user/user';
+import type {UserRecord} from '../storage/record/userRecord';
 
 export class UserMapper {
   private readonly logger: Logger;

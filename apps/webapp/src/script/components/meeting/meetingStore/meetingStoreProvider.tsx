@@ -22,7 +22,9 @@ import {createContext, type ReactNode, useContext, useMemo, type FunctionCompone
 import {Maybe} from 'true-myth';
 import {useStore} from 'zustand';
 
+import {CanManageMeetingsContext} from './canManageMeetingsContext';
 import type {MeetingStore, MeetingStoreState} from './createMeetingStore';
+import {MeetingLinkContext} from './meetingLinkContext';
 
 type MaybeMeetingStore = Maybe<MeetingStore>;
 
@@ -31,17 +33,28 @@ const MeetingStoreContext = createContext<MaybeMeetingStore>(Maybe.nothing());
 type MeetingStoreProviderProps = {
   store: MeetingStore;
   children: ReactNode;
+  canManageMeetings?: boolean;
 };
 
 export const MeetingStoreProvider: FunctionComponent<MeetingStoreProviderProps> = ({
   store,
   children,
+  canManageMeetings = false,
 }: MeetingStoreProviderProps) => {
   const value = useMemo(() => {
     return Maybe.just(store);
   }, [store]);
+  const meetingSeries = useStore(store, state => {
+    return state.meetingSeries;
+  });
 
-  return <MeetingStoreContext.Provider value={value}>{children}</MeetingStoreContext.Provider>;
+  return (
+    <MeetingStoreContext.Provider value={value}>
+      <CanManageMeetingsContext.Provider value={canManageMeetings}>
+        <MeetingLinkContext.Provider value={meetingSeries}>{children}</MeetingLinkContext.Provider>
+      </CanManageMeetingsContext.Provider>
+    </MeetingStoreContext.Provider>
+  );
 };
 
 export const useMeetingStore = <T,>(selector: (state: MeetingStoreState) => T): T => {

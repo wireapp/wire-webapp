@@ -20,9 +20,12 @@
 import {isEmptyArray, isUndefined} from '@sindresorhus/is';
 
 import type {QualifiedId} from '../../../../apiClient/user/qualifiedId';
-import {AddUsersFailure, AddUsersFailureReasons} from '../../../../core/conversation';
-import type {User} from '../../../../repositories/entity/user';
-import type {Translate, TranslationKey} from '../../../../util/localizerUtil';
+import {
+  type AddUsersFailure,
+  AddUsersFailureReasons,
+} from '../../../../core/conversation/conversationService/conversationService.types';
+import type {User} from '../../../../repositories/entity/user/user';
+import type {Translate, TranslationKey} from '../../../../util/localizerUtil/translationTypes';
 import {matchQualifiedIds} from '../../../../util/qualifiedId';
 import {PrimaryModal} from '../../../modals/primaryModal';
 import type {
@@ -30,8 +33,8 @@ import type {
   PrimaryModalTranslatedMessage,
   PrimaryModalTranslatedTranslation,
   PrimaryModalTranslatedValue,
-} from '../../../modals/primaryModal/primaryModalTypes';
-import {getUserNameWithTranslate} from '../../../userName';
+} from '../../../modals/primaryModal/primaryModalTranslatedMessage';
+import {getUserNameWithTranslate} from '../../../userName/userName';
 
 const singularTranslationKeyByReason = {
   [AddUsersFailureReasons.NON_FEDERATING_BACKENDS]: 'failedToAddParticipantSingularNonFederatingBackends',
