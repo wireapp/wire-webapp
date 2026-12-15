@@ -56,11 +56,15 @@ const renderDatePickerField = ({
 };
 
 describe('DatePickerField', () => {
-  it.each(['day', 'month', 'year'])('opens the calendar when the %s segment is clicked', async segmentName => {
+  it.each([
+    {segment: 'day', name: /day/i},
+    {segment: 'month', name: /month/i},
+    {segment: 'year', name: /year/i},
+  ])('opens the calendar when the $segment segment is clicked', async ({name}) => {
     const user = userEvent.setup();
     renderDatePickerField();
 
-    await user.click(screen.getByRole('spinbutton', {name: new RegExp(segmentName, 'i')}));
+    await user.click(screen.getByRole('spinbutton', {name}));
 
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
