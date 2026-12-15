@@ -41,7 +41,7 @@ import {CellsRepository} from '../../../repositories/cells/cellsRepository';
 import {CellNode} from '../../../types/cellNode';
 import {Button, ButtonVariant} from '../../../uiKit/inputs/button/button';
 import {Checkbox} from '../../../uiKit/inputs/checkbox/checkbox';
-import {downloadBlob, formatBytes} from '../../../util/util';
+import {downloadBlob, formatBytes} from '../../../util/fileDownload';
 import {CellsSelectionBar} from '../../cells/common/cellsSelectionBar/cellsSelectionBar';
 import {
   selectionActionButtonStyles,
@@ -169,7 +169,9 @@ export const CellsTable: FunctionComponent<CellsTableProps> = ({
         <>
           <div css={selectionBarContainerStyles}>
             <CellsSelectionBar
+              clearLabel={translate('cells.selection.clear')}
               selectedCount={selectedIds.size}
+              selectedLabel={translate('cells.selection.selectedCount', {count: selectedIds.size})}
               onClear={() => {
                 return setSelectedIds(new Set());
               }}
@@ -255,7 +257,7 @@ export const CellsTable: FunctionComponent<CellsTableProps> = ({
                       <td css={tableCellStyles}>
                         <CellsSelectionCheckbox
                           id={row.original.id}
-                          name={row.original.name}
+                          label={translate('cells.selection.selectItem', {name: row.original.name})}
                           isChecked={selectedIds.has(row.original.id)}
                           isDisabled={false}
                           onChange={checked => {

@@ -88,7 +88,7 @@ import {CloseIcon} from '../../../../uiKit/dataDisplay/icon/closeIcon';
 import {TrashIcon} from '../../../../uiKit/dataDisplay/icon/trashIcon';
 import {UploadIcon} from '../../../../uiKit/dataDisplay/icon/uploadIcon';
 import {Button, ButtonVariant} from '../../../../uiKit/inputs/button/button';
-import {downloadBlob, formatBytes} from '../../../../util/util';
+import {downloadBlob, formatBytes} from '../../../../util/fileDownload';
 import {
   bulkActionButtonStyles,
   clearSelectionButtonStyles,
@@ -968,6 +968,9 @@ export const CellsTable = ({
     actions: translate('cells.tableRow.actions'),
     created: translate('cells.tableRow.modified'),
     selectAllOnPage: translate('cells.selection.allItemsOnPage'),
+    selectItem: (name: string) => {
+      return translate('cells.selection.selectItem', {name});
+    },
     name: translate('cells.tableRow.name'),
     owner: translate('cells.tableRow.owner'),
     publicLink: translate('cells.tableRow.publicLink'),

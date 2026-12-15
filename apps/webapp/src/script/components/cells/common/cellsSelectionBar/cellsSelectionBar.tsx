@@ -26,23 +26,24 @@ import {
   selectionCountStyles,
 } from './cellsSelectionBar.styles';
 
-import {useApplicationContext} from '../../../../page/rootProvider';
 import {CloseIcon} from '../../../../uiKit/dataDisplay/icon/closeIcon';
 import {IconButton} from '../../../../uiKit/inputs/iconButton/iconButton';
 
 interface CellsSelectionBarProps {
+  clearLabel: string;
   selectedCount: number;
+  selectedLabel: string;
   children: ReactNode;
   onClear: () => void;
 }
 
 export const CellsSelectionBar: FunctionComponent<CellsSelectionBarProps> = ({
+  clearLabel,
   selectedCount,
+  selectedLabel,
   onClear,
   children,
 }: CellsSelectionBarProps) => {
-  const {translate} = useApplicationContext();
-
   if (selectedCount === 0) {
     return null;
   }
@@ -52,12 +53,12 @@ export const CellsSelectionBar: FunctionComponent<CellsSelectionBarProps> = ({
       <IconButton
         css={[clearSelectionButtonStyles, {marginBottom: 0}]}
         type="button"
-        aria-label={translate('cells.selection.clear')}
+        aria-label={clearLabel}
         onClick={onClear}
       >
         <CloseIcon aria-hidden="true" />
       </IconButton>
-      <span css={selectionCountStyles}>{translate('cells.selection.selectedCount', {count: selectedCount})}</span>
+      <span css={selectionCountStyles}>{selectedLabel}</span>
       <div css={selectionActionsStyles}>{children}</div>
     </div>
   );

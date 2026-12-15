@@ -36,6 +36,7 @@ import {CellNode, CellNodeType} from '../../../types/cellNode';
 import {THEME_ID} from '../../../uiKit/identity/theme/theme';
 import {StyledApp} from '../../../uiKit/layout/styledApp/styledApp';
 import {translateForTest} from '../../../util/test/translateForTest';
+import * as fileDownload from '../../../util/fileDownload';
 import * as utilities from '../../../util/util';
 import {CELLS_SELF_USER_DRIVE_ROLE} from '../../conversation/conversationCells/common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
 
@@ -152,7 +153,7 @@ describe('global Files bulk download', () => {
     const downloadSelectionArchive = vi.fn().mockImplementation(async () => {
       return createArchiveStream();
     });
-    const downloadBlob = vi.spyOn(utilities, 'downloadBlob').mockReturnValue(0);
+    const downloadBlob = vi.spyOn(fileDownload, 'downloadBlob').mockReturnValue(0);
     renderCellsTable(
       THEME_ID.LIGHT,
       true,
@@ -242,7 +243,7 @@ describe('global Files bulk download', () => {
       .mockImplementation(async () => {
         return createArchiveStream();
       });
-    const downloadBlob = vi.spyOn(utilities, 'downloadBlob').mockReturnValue(0);
+    const downloadBlob = vi.spyOn(fileDownload, 'downloadBlob').mockReturnValue(0);
     renderCellsTable(THEME_ID.LIGHT, true, vi.fn(), [createNode('file', CellNodeType.FILE)], {
       downloadSelectionArchive,
     } as unknown as CellsRepository);
