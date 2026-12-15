@@ -53,7 +53,6 @@ import {AvsDebugger} from '@wireapp/avs-debugger';
 import {Call, SerializedConversationId} from './call';
 import {NetworkQualityInfo, NetworkQualityInfoSchema, UNKNOWN_NETWORK_QUALITY} from './calling.schema';
 import {CallingEpochData} from './callingEpochCache';
-import {MAX_MODERATOR_TARGET_USERS} from './callingMessage.schema';
 import {callingSubscriptions} from './callingSubscriptionsHandler';
 import type {CallMediaChoice} from './callMediaChoice';
 import {CallingViewMode, CallState, MuteState} from './callState';
@@ -2836,18 +2835,14 @@ export class CallingRepository {
   };
 
   readonly sendModeratorMute = (conversationId: QualifiedId, participants: Participant[]): void => {
-    for (let offset = 0; offset < participants.length; offset += MAX_MODERATOR_TARGET_USERS) {
-      const recipients = this.convertParticipantsToCallingMessageRecepients(
-        participants.slice(offset, offset + MAX_MODERATOR_TARGET_USERS),
+    const recipients = this.convertParticipantsToCallingMessageRecepients(participants);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.sendCallingMessage(
+        conversationId,
+        {type: CALL_MESSAGE_TYPE.REMOTE_MUTE, data: {targets: recipients}},
+        {nativePush: true, recipients},
       );
-      this.fireAndForgetInvoker.fireAndForget(async () => {
-        await this.sendCallingMessage(
-          conversationId,
-          {type: CALL_MESSAGE_TYPE.REMOTE_MUTE, data: {targets: recipients}},
-          {nativePush: true, recipients},
-        );
-      });
-    }
+    });
   };
 
   readonly sendModeratorKick = (conversationId: QualifiedId, participants: Participant[]): void => {

@@ -18,7 +18,6 @@
  */
 
 import {isNonEmptyString, isNullOrUndefined, isTruthy, isUndefined} from '@sindresorhus/is';
-import {Maybe} from 'true-myth';
 import {objectHasOwn} from 'ts-extras';
 import {container} from 'tsyringe';
 
@@ -69,7 +68,6 @@ import {TIME_IN_MILLIS} from '../../util/timeUtil';
 import {toError} from '../../util/toError';
 import {base64ToArray, arrayToBase64} from '../../util/util';
 import {AssetTransferState} from '../assets/assetTransferState';
-import {parseSerializedCallingMessage} from '../calling/callingMessage.schema';
 import {CALL_MESSAGE_TYPE} from '../calling/enum/callMessageType';
 import {ConversationEphemeralHandler} from '../conversation/conversationEphemeralHandler';
 import type {MessageAddEvent} from '../conversation/eventBuilder/eventBuilder';
@@ -216,7 +214,7 @@ type MappedGenericMessageNonEphemeralContent =
   | MappedInCallEmoji
   | MappedInCallHandRaise;
 type MappedEphemeralMessageEvent = MappedGenericMessageMetadata &
-  (MappedGenericMessageNonEphemeralContent | MappedSessionReset) & {ephemeral_expires: number | null};
+  MappedGenericMessageNonEphemeralContent & {ephemeral_expires: number | null};
 type MappedGenericMessageSpecificContent =
   MappedGenericMessageNonEphemeralContent | MappedEphemeralMessageEvent | MappedSessionReset;
 type MappedGenericMessageEvent = MappedGenericMessageMetadata & MappedGenericMessageSpecificContent;
@@ -302,11 +300,7 @@ export class CryptographyMapper {
       }
 
       case GenericMessageType.CALLING: {
-        const mappedCalling = this._mapCalling(genericMessage.calling as Calling, event);
-        if (isUndefined(mappedCalling)) {
-          return;
-        }
-        specificContent = mappedCalling;
+        specificContent = this._mapCalling(genericMessage.calling as Calling, event);
         break;
       }
 
@@ -339,11 +333,7 @@ export class CryptographyMapper {
       }
 
       case GenericMessageType.EPHEMERAL: {
-        const mappedEphemeral = this._mapEphemeral(genericMessage, event);
-        if (mappedEphemeral.isNothing) {
-          return;
-        }
-        specificContent = mappedEphemeral.value;
+        specificContent = this._mapEphemeral(genericMessage, event);
         break;
       }
 
@@ -602,15 +592,9 @@ export class CryptographyMapper {
     };
   }
 
-  private _mapCalling(calling: Calling, event: EncryptedEvent): MappedCallingContent | undefined {
-    const content = parseSerializedCallingMessage(calling.content);
-    if (content.isErr) {
-      this.logger.warn('Discarding invalid calling message', {error: content.error});
-      return undefined;
-    }
-
+  private _mapCalling(calling: Calling, event: EncryptedEvent): MappedCallingContent {
     return {
-      content: content.value,
+      content: JSON.parse(calling.content),
       targetConversation: calling.qualifiedConversationId,
       sender: event.type === CONVERSATION_EVENT.OTR_MESSAGE_ADD ? event.data.sender : undefined,
       senderClientId: event.type === CONVERSATION_EVENT.MLS_MESSAGE_ADD ? event.senderClientId : undefined,
@@ -681,7 +665,7 @@ export class CryptographyMapper {
     return mappedMessage;
   }
 
-  private _mapEphemeral(genericMessage: GenericMessage, event: EncryptedEvent): Maybe<MappedEphemeralMessageEvent> {
+  private _mapEphemeral(genericMessage: GenericMessage, event: EncryptedEvent): MappedEphemeralMessageEvent {
     if (isNullOrUndefined(genericMessage.ephemeral)) {
       throw new CryptographyError(
         CryptographyError.TYPE.NO_GENERIC_MESSAGE,
@@ -691,14 +675,13 @@ export class CryptographyMapper {
     const messageTimer = genericMessage.ephemeral[PROTO_MESSAGE_TYPE.EPHEMERAL_EXPIRATION];
     (genericMessage.ephemeral as unknown as GenericMessage).messageId = genericMessage.messageId;
 
-    return Maybe.of(this._mapGenericMessage(genericMessage.ephemeral as unknown as GenericMessage, event)).map(
-      embeddedMessage => {
-        return {
-          ...embeddedMessage,
-          ephemeral_expires: ConversationEphemeralHandler.validateTimer(messageTimer as number),
-        };
-      },
-    );
+    const embeddedMessage = this._mapGenericMessage(
+      genericMessage.ephemeral as unknown as GenericMessage,
+      event,
+    ) as MappedEphemeralMessageEvent;
+    embeddedMessage.ephemeral_expires = ConversationEphemeralHandler.validateTimer(messageTimer as number);
+
+    return embeddedMessage;
   }
 
   /**
