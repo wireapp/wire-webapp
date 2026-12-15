@@ -73,6 +73,8 @@ type AppState = {
   listState: ListState;
   setListState: (listState: ListState) => void;
   previousContentState: ContentState | null;
+  preferencesReturnContentState: ContentState;
+  setPreferencesReturnContentState: (contentState: ContentState) => void;
   unreadMessagesCount: number;
   setUnreadMessagesCount: (unreadMessagesCount: number) => void;
   /**
@@ -88,6 +90,10 @@ const useAppState = create<AppState>((set, get) => {
     contentState: ContentState.WATERMARK,
     listState: ListState.CONVERSATIONS,
     previousContentState: null,
+    preferencesReturnContentState: ContentState.CONVERSATION,
+    setPreferencesReturnContentState: (preferencesReturnContentState: ContentState) => {
+      set({preferencesReturnContentState});
+    },
     setContentState: (contentState: ContentState) => {
       const previousContentState = get().contentState;
       set(state => {

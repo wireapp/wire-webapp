@@ -631,7 +631,8 @@ describe('Conversations', () => {
     useAppState.setState({
       listState: ListState.PREFERENCES,
       contentState: ContentState.PREFERENCES_ACCOUNT,
-      previousContentState: ContentState.MEETINGS,
+      previousContentState: ContentState.PREFERENCES_AV,
+      preferencesReturnContentState: ContentState.MEETINGS,
     });
     useSidebarStore.setState({currentTab: SidebarTabs.PREFERENCES});
 
@@ -655,7 +656,6 @@ describe('Conversations', () => {
       ),
     );
 
-    useAppState.setState({previousContentState: ContentState.PREFERENCES_AV});
     act(() => {
       getByTestId('do-close-preferences').click();
     });

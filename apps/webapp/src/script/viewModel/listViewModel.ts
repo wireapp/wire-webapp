@@ -281,6 +281,10 @@ export class ListViewModel {
       return;
     }
 
+    if (listState !== ListState.PREFERENCES) {
+      useAppState.getState().setPreferencesReturnContentState(currentContentState);
+    }
+
     const preferencePaths: Partial<Record<ContentState, string>> = {
       [ContentState.PREFERENCES_ABOUT]: '/preferences/about',
       [ContentState.PREFERENCES_ACCOUNT]: '/preferences/account',
