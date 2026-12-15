@@ -71,7 +71,7 @@
     "keyboardjs": "2.8.1",
     "knockout": "3.5.3",
     "ky": "1.14.3",
-    "ky-release": "npm:ky@2.2.0",
+    "ky-release": "npm:ky@2.3.0",
     "lexical": "0.27.2",
     "libsodium-sumo": "0.7.15",
     "libsodium-wrappers-sumo": "0.8.4",
