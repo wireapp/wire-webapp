@@ -115,7 +115,7 @@ export class ClientService {
   /**
    * Will try to load the local client from the database into memory and refresh it from the backend.
    *
-   * @return the loaded client, or undefined if there is no local client in the database
+   * @return the loaded client, or undefined if there is no usable local client in the database
    * @throws {ClientRemovedError} after wiping the local identity, if the backend's list of self clients does not contain the local client
    * @throws any local read error or backend error as is, without wiping anything
    */
@@ -123,6 +123,11 @@ export class ClientService {
     const loadedClient = await this.getLocalClient();
 
     if (!loadedClient) {
+      return undefined;
+    }
+
+    if (typeof loadedClient.id !== 'string' || loadedClient.id.trim() === '') {
+      this.logger.warn('The local client record has no valid id');
       return undefined;
     }
 

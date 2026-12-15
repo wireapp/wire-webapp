@@ -132,6 +132,25 @@ describe('ClientService', () => {
       expect(wipe).not.toHaveBeenCalled();
     });
 
+    it.each([
+      ['an empty id', {id: '', type: ClientType.PERMANENT}],
+      ['a whitespace id', {id: '   ', type: ClientType.PERMANENT}],
+      ['no id', {type: ClientType.PERMANENT}],
+    ])('returns no client without asking the backend or wiping if the local record has %s', async (_, storedClient) => {
+      await storeEngine.create(
+        ClientDatabaseRepository.STORES.CLIENTS,
+        ClientDatabaseRepository.KEYS.LOCAL_IDENTITY,
+        storedClient,
+      );
+      const clearTables = jest.spyOn(storeEngine, 'clearTables');
+      getClients.mockResolvedValue([createRegisteredClient('abc123')]);
+
+      await expect(clientService.loadClient()).resolves.toBeUndefined();
+      expect(getClients).not.toHaveBeenCalled();
+      expect(wipe).not.toHaveBeenCalled();
+      expect(clearTables).not.toHaveBeenCalled();
+    });
+
     it('returns no client if there is no local record', async () => {
       await expect(clientService.loadClient()).resolves.toBeUndefined();
       expect(getClients).not.toHaveBeenCalled();
