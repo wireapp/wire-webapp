@@ -27,12 +27,11 @@ case "${helm_action}" in
     echo "Reusing existing matching prerelease Helm chart version ${chart_version}."
     ;;
   publish)
-    chart_version="$("${script_directory}/chartNextVersion.sh" prerelease)"
-    CHART_VERSION="${chart_version}" IMAGE_TAG="${DOCKER_IMAGE_TAG}" \
-      yq -i '.version = strenv(CHART_VERSION) | .appVersion = strenv(IMAGE_TAG)' charts/webapp/Chart.yaml
+    chart_version="$("${script_directory}/chartNextPrerelease.sh")"
     chart_package_directory="${RUNNER_TEMP}/development-webapp-chart"
     mkdir -p "${chart_package_directory}"
-    helm package ./charts/webapp --destination "${chart_package_directory}"
+    helm package ./charts/webapp --version "${chart_version}" --app-version "${DOCKER_IMAGE_TAG}" \
+      --destination "${chart_package_directory}"
     helm s3 push --relative "${chart_package_directory}/webapp-${chart_version}.tgz" "${CHART_REPOSITORY_NAME}"
     ;;
   *)

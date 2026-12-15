@@ -31,7 +31,7 @@ on:
         type: string
     outputs:
       docker_image_tag:
-        description: 'Immutable Quay image tag'
+        description: 'Maintenance Quay image tag'
         value: ${{ jobs.publish_distribution.outputs.docker_image_tag }}
       helm_chart_version:
         description: 'Selected WebApp Helm chart version'
@@ -39,6 +39,12 @@ on:
       wire_builds_commit_sha:
         description: 'Verified wire-builds customer branch commit'
         value: ${{ jobs.publish_distribution.outputs.wire_builds_commit_sha }}
+      chart_digest:
+        description: Published OCI chart digest
+        value: ${{ jobs.publish_distribution.outputs.chart_digest }}
+      released_at:
+        description: Immutable maintenance tag date
+        value: ${{ jobs.publish_distribution.outputs.released_at }}
       distribution_result:
         description: 'Maintenance distribution result'
         value: ${{ jobs.publish_distribution.outputs.distribution_result }}
@@ -74,9 +80,11 @@ jobs:
       cancel-in-progress: false
       queue: max
     outputs:
-      docker_image_tag: ${{ steps.publish_docker.outputs.docker_image_tag }}
+      docker_image_tag: ${{ steps.validate_identity.outputs.release_version }}
       helm_chart_version: ${{ steps.publish_helm.outputs.helm_chart_version }}
       wire_builds_commit_sha: ${{ steps.update_wire_builds.outputs.wire_builds_commit_sha }}
+      chart_digest: ${{ steps.publish_helm.outputs.chart_digest }}
+      released_at: ${{ steps.validate_identity.outputs.released_at }}
       distribution_result: ${{ steps.distribution_summary.outputs.distribution_result }}
 
     steps:
@@ -190,14 +198,14 @@ jobs:
         with:
           version: '3.22.2'
 
-      - name: Publish or reuse immutable Docker image
+      - name: Publish or reuse maintenance Docker image
         id: publish_docker
         env:
           DOCKER_PASSWORD: ${{ secrets.WEBTEAM_QUAY_PASSWORD }}
           DOCKER_USERNAME: ${{ secrets.WEBTEAM_QUAY_USERNAME }}
           DOCKER_REPOSITORY: ${{ env.DOCKER_REPOSITORY }}
           PRODUCTION_IMAGE_TAG_OUTPUT_PATH: ${{ runner.temp }}/maintenance-image-tag.txt
-          PRODUCTION_TAG: ${{ inputs.maintenance_tag }}
+          PRODUCTION_TAG: ${{ steps.validate_identity.outputs.release_version }}
           RELEASE_COMMIT_SHA: ${{ steps.validate_identity.outputs.maintenance_tag_commit_sha }}
           WIRE_WEBAPP_CONFIG_MANIFEST_PATH: ${{ github.workspace }}/selected-release/apps/webapp/app-config/package.json
           WIRE_WEBAPP_DOCKER_CONTEXT_PATH: ${{ runner.temp }}/maintenance-docker-context
@@ -205,14 +213,17 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: bash "${GITHUB_WORKSPACE}/workflow-source/tools/dockerPublication/publishProductionDocker.sh"
 
-      - name: Publish or reuse matching Helm chart
+      - name: Package and publish Helm chart to S3 and OCI
         id: publish_helm
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.CHARTS_WEBAPP_AUTOMATION_AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.CHARTS_WEBAPP_AUTOMATION_AWS_SECRET_ACCESS_KEY }}
-          DOCKER_IMAGE_TAG: ${{ steps.publish_docker.outputs.docker_image_tag }}
+          DOCKER_IMAGE_TAG: ${{ steps.validate_identity.outputs.release_version }}
           CHART_REPOSITORY_NAME: ${{ env.CHART_REPOSITORY_NAME }}
           CHART_REPOSITORY_URL: ${{ env.CHART_REPOSITORY_URL }}
+          OCI_REPOSITORY: oci://quay.io/wire/charts/stable
+          QUAY_USERNAME: ${{ secrets.WEBTEAM_QUAY_USERNAME }}
+          QUAY_PASSWORD: ${{ secrets.WEBTEAM_QUAY_PASSWORD }}
         working-directory: selected-release
         run: ../workflow-source/tools/helmPublication/publishProductionHelm.sh
 
@@ -220,7 +231,7 @@ jobs:
         id: update_wire_builds
         if: ${{ inputs.wire_builds_branch != '' }}
         env:
-          DOCKER_IMAGE_TAG: ${{ steps.publish_docker.outputs.docker_image_tag }}
+          DOCKER_IMAGE_TAG: ${{ steps.validate_identity.outputs.release_version }}
           HELM_CHART_VERSION: ${{ steps.publish_helm.outputs.helm_chart_version }}
           RELEASE_COMMIT_SHA: ${{ steps.validate_identity.outputs.maintenance_tag_commit_sha }}
           WIRE_BUILDS_ALLOW_CUSTOM_BRANCHES: 'true'
@@ -232,7 +243,7 @@ jobs:
         id: distribution_summary
         if: ${{ always() }}
         env:
-          DOCKER_IMAGE_TAG: ${{ steps.publish_docker.outputs.docker_image_tag || 'not published' }}
+          DOCKER_IMAGE_TAG: ${{ steps.publish_docker.outcome == 'success' && steps.validate_identity.outputs.release_version || 'not published' }}
           DOCKER_RESULT: ${{ steps.publish_docker.outcome || 'not run' }}
           HELM_CHART_VERSION: ${{ steps.publish_helm.outputs.helm_chart_version || 'not published' }}
           HELM_RESULT: ${{ steps.publish_helm.outcome || 'not run' }}
@@ -259,7 +270,7 @@ jobs:
             echo "- Maintenance source commit: ${MAINTENANCE_COMMIT_SHA}"
             echo "- Validated distribution artifact: ${DISTRIBUTION_ARTIFACT_NAME} from run ${SOURCE_WORKFLOW_RUN_ID}"
             echo "- Docker result: ${DOCKER_RESULT} (quay.io/wire/webapp:${DOCKER_IMAGE_TAG})"
-            echo "- Helm result: ${HELM_RESULT} (charts-webapp/webapp:${HELM_CHART_VERSION}, appVersion ${DOCKER_IMAGE_TAG})"
+            echo "- Helm S3 and OCI result: ${HELM_RESULT} (charts-webapp/webapp:${HELM_CHART_VERSION}, appVersion ${DOCKER_IMAGE_TAG})"
             if [[ -n "${WIRE_BUILDS_BRANCH}" ]]; then
               echo "- wire-builds/${WIRE_BUILDS_BRANCH} result: ${WIRE_BUILDS_RESULT} (commit ${WIRE_BUILDS_COMMIT_SHA})"
             else
