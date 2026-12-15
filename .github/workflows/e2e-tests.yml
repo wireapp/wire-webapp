@@ -326,7 +326,6 @@ jobs:
           name: blob-report-${{ matrix.shard }}
           path: ${{ steps.checkout_e2e_source.outputs.blobReportRoot }}
           if-no-files-found: ${{ steps.run_tests.outcome == 'success' && 'error' || 'ignore' }}
-          overwrite: true
           retention-days: 1
 
   e2e-report:
@@ -335,9 +334,6 @@ jobs:
     if: ${{ always() && needs.test.result != 'skipped' && needs.test.result != 'cancelled' }}
     needs: [compute_shards, test]
     timeout-minutes: 20
-    permissions:
-      contents: read
-      actions: read
     outputs:
       reportArtifactId: ${{ steps.upload_playwright_report.outputs.artifact-id }}
       reportUrl: ${{ steps.upload_playwright_report.outputs.artifact-url }}
