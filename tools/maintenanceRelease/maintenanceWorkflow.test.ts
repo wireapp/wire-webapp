@@ -396,7 +396,7 @@ describe('maintenance distribution workflow boundaries', () => {
     nodeAssert(dockerPublicationStep !== undefined);
     nodeAssert(isPlainObject(dockerPublicationStep.env));
 
-    expect(dockerPublicationStep.env.PRODUCTION_TAG).toBe('${{ inputs.maintenance_tag }}');
+    expect(dockerPublicationStep.env.PRODUCTION_TAG).toBe('${{ steps.validate_identity.outputs.release_version }}');
     expect(dockerPublicationStep.env.WIRE_WEBAPP_RELEASE_COMMIT_SHA).toBe(
       '${{ steps.validate_identity.outputs.maintenance_tag_commit_sha }}',
     );
