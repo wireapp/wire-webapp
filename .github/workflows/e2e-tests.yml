@@ -364,9 +364,20 @@ jobs:
         id: download_shard_reports
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:
-          path: ${{ steps.checkout_e2e_source.outputs.blobReportRoot }}
+          path: ${{ runner.temp }}/playwright-shard-artifacts
           pattern: blob-report-*
           merge-multiple: true
+          skip-decompress: true
+
+      - name: Extract shard reports from artifact archives
+        env:
+          BLOB_REPORT_DIRECTORY: ${{ steps.checkout_e2e_source.outputs.blobReportRoot }}
+        run: |
+          set -euo pipefail
+          for artifact in "${RUNNER_TEMP}"/playwright-shard-artifacts/blob-report-*.zip; do
+            [[ -f "${artifact}" ]] || continue
+            unzip -q "${artifact}" -d "${BLOB_REPORT_DIRECTORY}"
+          done
 
       - name: Check available shard reports
         id: check_blob_reports
