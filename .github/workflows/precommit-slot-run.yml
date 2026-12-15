@@ -192,6 +192,9 @@ jobs:
     needs: [deploy_to_aws]
     if: ${{ success() && github.repository == 'wireapp/wire-webapp' }}
     uses: ./.github/workflows/e2e-tests.yml
+    permissions:
+      contents: read
+      actions: read
     with:
       webappUrl: ${{ needs.deploy_to_aws.outputs.precommit_url }}
       teamManagementUrl: ${{ inputs.teamManagementUrl }}
