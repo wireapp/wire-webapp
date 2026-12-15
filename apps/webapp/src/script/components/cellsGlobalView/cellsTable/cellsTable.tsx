@@ -45,7 +45,7 @@ import {downloadBlob, formatBytes} from '../../../util/util';
 import {CellsSelectionBar} from '../../cells/common/cellsSelectionBar/cellsSelectionBar';
 import {
   selectionActionButtonStyles,
-  selectionBarAnchorStyles,
+  selectionBarContainerStyles,
 } from '../../cells/common/cellsSelectionBar/cellsSelectionBar.styles';
 import {CellsSelectionCheckbox} from '../../cells/common/cellsSelectionCheckbox/cellsSelectionCheckbox';
 import {useBulkDownloadSelection} from '../../conversation/conversationCells/cellsTable/useBulkDownloadSelection';
@@ -167,7 +167,7 @@ export const CellsTable: FunctionComponent<CellsTableProps> = ({
     <FilePreviewProvider>
       {isSelectionEnabled && selectedIds.size > 0 && (
         <>
-          <div css={selectionBarAnchorStyles}>
+          <div css={selectionBarContainerStyles}>
             <CellsSelectionBar
               selectedCount={selectedIds.size}
               onClear={() => {

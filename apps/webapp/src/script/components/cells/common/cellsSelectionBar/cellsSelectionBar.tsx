@@ -19,10 +19,15 @@
 
 import type {FunctionComponent, ReactNode} from 'react';
 
-import {clearButtonStyles, selectionBarStyles, selectionCountStyles} from './cellsSelectionBar.styles';
+import {
+  clearSelectionButtonStyles,
+  selectionActionsStyles,
+  selectionBarStyles,
+  selectionCountStyles,
+} from './cellsSelectionBar.styles';
 
 import {useApplicationContext} from '../../../../page/rootProvider';
-import {CircleCloseIcon} from '../../../../uiKit/dataDisplay/icon/circleCloseIcon';
+import {CloseIcon} from '../../../../uiKit/dataDisplay/icon/closeIcon';
 import {IconButton} from '../../../../uiKit/inputs/iconButton/iconButton';
 
 interface CellsSelectionBarProps {
@@ -45,15 +50,15 @@ export const CellsSelectionBar: FunctionComponent<CellsSelectionBarProps> = ({
   return (
     <div css={selectionBarStyles} role="status" aria-live="polite">
       <IconButton
-        css={clearButtonStyles}
+        css={[clearSelectionButtonStyles, {marginBottom: 0}]}
         type="button"
         aria-label={translate('cells.selection.clear')}
         onClick={onClear}
       >
-        <CircleCloseIcon aria-hidden="true" />
+        <CloseIcon aria-hidden="true" />
       </IconButton>
       <span css={selectionCountStyles}>{translate('cells.selection.selectedCount', {count: selectedCount})}</span>
-      {children}
+      <div css={selectionActionsStyles}>{children}</div>
     </div>
   );
 };

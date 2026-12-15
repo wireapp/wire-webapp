@@ -62,7 +62,7 @@ const renderCellsTable = (
   themeId = THEME_ID.LIGHT,
   featureTogglesEnabled = true,
   onToggleSort = vi.fn(),
-  nodes = [createNode('folder', CellNodeType.FOLDER), createNode('file', CellNodeType.FILE)],
+  nodes = [createNode('report', CellNodeType.FILE), createNode('file', CellNodeType.FILE)],
   cellsRepository = {} as CellsRepository,
   selectionEnabled = true,
 ): RenderResult => {
@@ -100,7 +100,7 @@ describe.each([THEME_ID.LIGHT, THEME_ID.DARK])('global Files table in the %s the
     renderCellsTable(themeId, enabled);
 
     expect(screen.getByRole('row', {name: /file name/})).toBeInTheDocument();
-    expect(screen.getByRole('row', {name: /folder name/})).toBeInTheDocument();
+    expect(screen.getByRole('row', {name: /report name/})).toBeInTheDocument();
     expect(screen.queryAllByRole('checkbox')).toHaveLength(enabled ? 3 : 0);
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', {name: 'cells.selection.clear'})).not.toBeInTheDocument();
@@ -143,58 +143,64 @@ describe('global Files bulk download', () => {
     }) as unknown as ReadableStream<Uint8Array>;
   };
 
-  it.each(['drive@example.com', 'other@example.com'])(
-    'downloads a file from %s and a folder together using the common archive flow',
-    async fileDrive => {
-      const user = userEvent.setup();
-      const downloadSelectionArchive = vi.fn().mockImplementation(async () => {
-        return createArchiveStream();
-      });
-      const downloadBlob = vi.spyOn(utilities, 'downloadBlob').mockReturnValue(0);
-      renderCellsTable(
-        THEME_ID.LIGHT,
-        true,
-        vi.fn(),
-        [
-          {...createNode('folder', CellNodeType.FOLDER), path: 'drive@example.com/reports/folder'},
-          {...createNode('file', CellNodeType.FILE), path: `${fileDrive}/reports/nested/file.txt`},
-        ],
-        {downloadSelectionArchive} as unknown as CellsRepository,
-      );
-      const folderCheckbox = screen.getByRole('checkbox', {name: 'Select folder name'});
-      folderCheckbox.focus();
-      await user.keyboard('[Space]');
-      expect(folderCheckbox).toBeChecked();
-      await user.click(screen.getByRole('checkbox', {name: 'cells.selection.allItemsOnPage'}));
-      await user.click(screen.getByRole('button', {name: 'cells.bulkDownload.button'}));
-      await waitFor(() => {
-        return expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'bulk-download.zip', 'application/zip');
-      });
-      expect(downloadSelectionArchive).toHaveBeenCalledWith({
-        paths: ['drive@example.com/reports/folder', `${fileDrive}/reports/nested/file.txt`],
-        archiveParentPath: 'drive@example.com',
-        abortController: expect.any(AbortController),
-      });
-      expect(screen.getByRole('button', {name: 'cells.bulkDownload.button'})).toBeEnabled();
-      await user.click(screen.getByRole('button', {name: 'cells.selection.clear'}));
-      expect(screen.queryByRole('button', {name: 'cells.bulkDownload.button'})).not.toBeInTheDocument();
-    },
-  );
+  it.each([
+    ['same drive', 'drive@example.com/reports/nested/file.txt'],
+    ['different drives', 'other@example.com/reports/nested/file.txt'],
+    ['matching relative paths across drives', 'other@example.com/reports/report.txt'],
+  ])('downloads two files in one archive with %s', async (_, secondPath) => {
+    const user = userEvent.setup();
+    const downloadSelectionArchive = vi.fn().mockImplementation(async () => {
+      return createArchiveStream();
+    });
+    const downloadBlob = vi.spyOn(utilities, 'downloadBlob').mockReturnValue(0);
+    renderCellsTable(
+      THEME_ID.LIGHT,
+      true,
+      vi.fn(),
+      [
+        {...createNode('report', CellNodeType.FILE), name: 'report.txt', path: 'drive@example.com/reports/report.txt'},
+        {
+          ...createNode('file', CellNodeType.FILE),
+          name: secondPath.slice(secondPath.lastIndexOf('/') + 1),
+          path: secondPath,
+        },
+      ],
+      {downloadSelectionArchive} as unknown as CellsRepository,
+    );
+    const reportCheckbox = screen.getAllByRole('checkbox', {name: 'Select report.txt'})[0];
+    reportCheckbox.focus();
+    await user.keyboard('[Space]');
+    expect(reportCheckbox).toBeChecked();
+    await user.click(screen.getByRole('checkbox', {name: 'cells.selection.allItemsOnPage'}));
+    await user.click(screen.getByRole('button', {name: 'cells.bulkDownload.button'}));
+    await waitFor(() => {
+      return expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'bulk-download.zip', 'application/zip');
+    });
+    expect(downloadSelectionArchive).toHaveBeenCalledTimes(1);
+    expect(downloadSelectionArchive).toHaveBeenCalledWith({
+      paths: ['drive@example.com/reports/report.txt', secondPath],
+      archiveParentPath: 'drive@example.com',
+      abortController: expect.any(AbortController),
+    });
+    expect(screen.getByRole('button', {name: 'cells.bulkDownload.button'})).toBeEnabled();
+    await user.click(screen.getByRole('button', {name: 'cells.selection.clear'}));
+    expect(screen.queryByRole('button', {name: 'cells.bulkDownload.button'})).not.toBeInTheDocument();
+  });
 
   it.each(['permissions', 'missing-path'] as const)('explains unavailable download for %s', async reason => {
     const user = userEvent.setup();
     const downloadSelectionArchive = vi.fn();
     const secondNode = createNode('file', CellNodeType.FILE);
     const nodes = [
-      createNode('folder', CellNodeType.FOLDER),
+      createNode('report', CellNodeType.FILE),
       {
         ...secondNode,
         ...(reason === 'permissions' ? {selfUserDriveRole: CELLS_SELF_USER_DRIVE_ROLE.VIEWER} : {}),
-        ...(reason === 'missing-path' ? {path: ''} : {}),
+        path: reason === 'missing-path' ? '' : 'other@example.com/file.txt',
       },
     ];
     renderCellsTable(THEME_ID.DARK, true, vi.fn(), nodes, {downloadSelectionArchive} as unknown as CellsRepository);
-    await user.click(screen.getByRole('checkbox', {name: 'Select folder name'}));
+    await user.click(screen.getByRole('checkbox', {name: 'Select report name'}));
     await user.click(screen.getByRole('checkbox', {name: 'Select file name'}));
     const button = screen.getByRole('button', {name: 'cells.bulkDownload.button'});
     expect(button).toBeDisabled();

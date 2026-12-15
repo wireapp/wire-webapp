@@ -17,7 +17,7 @@
  *
  */
 
-export type BulkDownloadRejectionReason = 'empty' | 'selection-unavailable' | 'forbidden' | 'cross-drive';
+export type BulkDownloadRejectionReason = 'empty' | 'selection-unavailable' | 'forbidden';
 
 export interface BulkDownloadNode {
   readonly path: string;

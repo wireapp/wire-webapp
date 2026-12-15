@@ -40,8 +40,6 @@ import {normalizeCellsPath} from './cellsBulkMovePreviewModal/normalizeCellsPath
 import {CellsBulkMoveToBinConfirmationModal} from './cellsBulkMoveToBinConfirmationModal';
 import {CellsFilePreviewModal} from './cellsFilePreviewModal/cellsFilePreviewModal';
 import {
-  bulkActionButtonStyles,
-  clearSelectionButtonStyles,
   folderDropOverlayDescriptionStyles,
   folderDropOverlayFolderNameStyles,
   folderDropOverlayStyles,
@@ -54,10 +52,6 @@ import {
   tableCellRow,
   tableCellStyles,
   selectedTableCellRowStyles,
-  selectionActionsStyles,
-  selectionBarContainerStyles,
-  selectionBarStyles,
-  selectionCountStyles,
   selectionSizeStyles,
   tableStyles,
   wrapperWithRowsStyles,
@@ -95,6 +89,14 @@ import {TrashIcon} from '../../../../uiKit/dataDisplay/icon/trashIcon';
 import {UploadIcon} from '../../../../uiKit/dataDisplay/icon/uploadIcon';
 import {Button, ButtonVariant} from '../../../../uiKit/inputs/button/button';
 import {downloadBlob, formatBytes} from '../../../../util/util';
+import {
+  bulkActionButtonStyles,
+  clearSelectionButtonStyles,
+  selectionActionsStyles,
+  selectionBarContainerStyles,
+  selectionBarStyles,
+  selectionCountStyles,
+} from '../../../cells/common/cellsSelectionBar/cellsSelectionBar.styles';
 import {PrimaryModal} from '../../../modals/primaryModal';
 import {removeCurrentModal, usePrimaryModalState} from '../../../modals/primaryModal/primaryModalState';
 import {getCellsBackgroundActionEvidence} from '../common/cellsBackgroundActionPolling/cellsBackgroundActionJobs';
