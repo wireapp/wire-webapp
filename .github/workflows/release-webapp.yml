@@ -1036,7 +1036,9 @@ jobs:
     continue-on-error: true
     runs-on: ubuntu-26.04
     needs: [build_artifact, create_production_tag, publish_production_distribution, ensure_github_release]
-    permissions: {}
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Notify Release Manager
         uses: wireapp/wire-rm-actions/notify-rm@1879eef853f3b9c5d55872c9fcfe04583db9d9bf # v0.2.0
