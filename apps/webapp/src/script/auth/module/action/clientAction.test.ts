@@ -28,6 +28,7 @@ import {
   type FeatureList,
 } from '../../../apiClient/team/feature/featureList.types';
 import type {Account} from '../../../core/account';
+import {ClientRemovedError} from '../../../core/client/clientRemovedError';
 import type {MetaClient} from '../../../core/client/clientService';
 
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
@@ -47,6 +48,27 @@ describe('ClientAction', () => {
       core: {
         getLocalClient(): Task<Maybe<MetaClient>, Error> {
           return task.resolve(Maybe.nothing());
+        },
+        registerClient,
+        initClient,
+      },
+    })({});
+
+    await store.dispatch(actionRoot.clientAction.doInitializeClient(ClientType.PERMANENT));
+
+    expect(registerClient).toHaveBeenCalledTimes(1);
+    expect(store.getActions()).toEqual([ClientActionCreator.successfulInitializeClient({isNew: true, client})]);
+  });
+
+  it('registers a new client when the local client was removed on the backend', async () => {
+    const client = {id: 'new-client'} as MetaClient;
+    const registerClient = vi.fn().mockResolvedValue(client);
+    const initClient = vi.fn().mockResolvedValue(client);
+    const store = mockStoreFactory({
+      actions: actionRoot,
+      core: {
+        getLocalClient(): Task<Maybe<MetaClient>, Error> {
+          return task.reject(new ClientRemovedError('removed-client'));
         },
         registerClient,
         initClient,

@@ -216,6 +216,7 @@ const updateCurrentModalContent = (
     translatedMessage: text.translatedMessage,
     modalUie: type,
     onBgClick: preventClose ? noop : removeCurrentModal,
+    preventClose,
     primaryAction: primaryAction ?? null,
     secondaryAction: secondaryAction ?? null,
     hideCloseBtn,

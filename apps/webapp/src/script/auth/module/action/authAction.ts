@@ -20,6 +20,7 @@
 import {isNullOrUndefined, isString} from '@sindresorhus/is';
 import {StatusCodes as HTTP_STATUS, StatusCodes} from 'http-status-codes';
 import {asyncNoop} from 'noop-esm';
+import {Maybe, result} from 'true-myth';
 
 import {AuthActionCreator} from './creator/authActionCreator';
 import {LabeledError} from './labeledError';
@@ -36,6 +37,7 @@ import {BackendErrorLabel, SyntheticErrorLabel} from '../../../apiClient/http/ba
 import {OAuthBody} from '../../../apiClient/oauth/oAuthBody';
 import {OAuthClient} from '../../../apiClient/oauth/oAuthClient';
 import type {TeamData} from '../../../apiClient/team/team/teamData';
+import {ClientRemovedError} from '../../../core/client/clientRemovedError';
 import {isCoreCryptoDatabaseOpenError} from '../../../core/messagingProtocols/proteus/proteusService/cryptoClient/coreCryptoWrapper/coreCryptoDatabaseOpenError';
 import {LowDiskSpaceError} from '../../../core/storage/engine/error/lowDiskSpaceError';
 import type {JoinLinkResult} from '../../../navigation/meetingJoinDestination';
@@ -165,7 +167,13 @@ export class AuthAction {
         await dispatch(selfAction.fetchSelf());
         let entropyData: Uint8Array | undefined = undefined;
         if (getEntropy !== undefined) {
-          const existingClientResult = await core.getLocalClient();
+          const existingClientResult = await core.getLocalClient().orElse(error => {
+            if (error instanceof ClientRemovedError) {
+              return result.ok(Maybe.nothing());
+            }
+
+            return result.err(error);
+          });
           if (existingClientResult.isErr) {
             throw existingClientResult.error;
           }

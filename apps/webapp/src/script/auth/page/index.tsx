@@ -24,6 +24,7 @@ import {FormattedMessage} from 'react-intl';
 import {connect} from 'react-redux';
 import {Navigate, useNavigate} from 'react-router';
 import {bindActionCreators, type AnyAction, type Dispatch} from 'redux';
+import {Maybe, result} from 'true-myth';
 import {container} from 'tsyringe';
 
 import {Page} from './page';
@@ -31,6 +32,7 @@ import {Page} from './page';
 import {getURLParameter} from '../../commons/util/urlUtil';
 import {LogoFullIcon} from '../../components/icon';
 import {Config} from '../../config';
+import {ClientRemovedError} from '../../core/client/clientRemovedError';
 import {useSingleInstance} from '../../hooks/useSingleInstance';
 import '../../localization/localizer';
 import {useApplicationContext} from '../../page/rootProvider';
@@ -74,7 +76,13 @@ const IndexComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
     await doInit({isImmediateLogin: true, shouldValidateLocalClient: true});
     // Check if the user is already logged in
     if (!hasOtherInstance) {
-      const localClientResult = await core.getLocalClient();
+      const localClientResult = await core.getLocalClient().orElse(error => {
+        if (error instanceof ClientRemovedError) {
+          return result.ok(Maybe.nothing());
+        }
+
+        return result.err(error);
+      });
       if (localClientResult.isErr) {
         throw localClientResult.error;
       }

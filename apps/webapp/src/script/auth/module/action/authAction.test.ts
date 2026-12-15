@@ -20,6 +20,7 @@
 import {VerificationActionType} from '../../../apiClient/auth/verificationActionType';
 import {Maybe, task, type Task} from 'true-myth';
 import {asyncNoop} from 'noop-esm';
+import {ClientRemovedError} from '../../../core/client/clientRemovedError';
 import type {MetaClient} from '../../../core/client/clientService';
 import {ClientType} from '../../../apiClient/client/clientType';
 import {BackendError} from '../../../apiClient/http/backendError';
@@ -275,6 +276,47 @@ describe('AuthAction', () => {
     expect(getEntropy).not.toHaveBeenCalled();
     expect(doInitializeClient).not.toHaveBeenCalled();
     expect(store.getActions()).toEqual([AuthActionCreator.startLogin(), AuthActionCreator.failedLogin(lookupError)]);
+  });
+
+  it('requests entropy when the local client was removed on the backend', async () => {
+    const entropy = new Uint8Array([1, 2, 3]);
+    const getEntropy = vi.fn().mockResolvedValue(entropy);
+    const doInitializeClient = vi.fn(() => {
+      return asyncNoop;
+    });
+    const store = mockStoreFactory({
+      actions: {
+        clientAction: {doInitializeClient},
+        selfAction: {
+          fetchSelf(): typeof asyncNoop {
+            return asyncNoop;
+          },
+        },
+        localStorageAction: {
+          setLocalStorage(): typeof asyncNoop {
+            return asyncNoop;
+          },
+        },
+      },
+      core: {
+        login: vi.fn().mockResolvedValue(undefined),
+        getLocalClient(): Task<Maybe<MetaClient>, Error> {
+          return task.reject(new ClientRemovedError('removed-client'));
+        },
+      },
+    })({});
+
+    await store.dispatch(
+      actionRoot.authAction.doLoginPlain(
+        {clientType: ClientType.PERMANENT, email: 'test@example.com', password: 'password'},
+        undefined,
+        undefined,
+        getEntropy,
+      ),
+    );
+
+    expect(getEntropy).toHaveBeenCalledTimes(1);
+    expect(doInitializeClient).toHaveBeenCalledWith(ClientType.PERMANENT, 'password', undefined, entropy);
   });
 
   it('authenticates a user successfully', async () => {
