@@ -18,7 +18,7 @@
  */
 
 import type {Clock} from '@enormora/clock/clock';
-import {isError, isUndefined} from '@sindresorhus/is';
+import {isError, isNonEmptyStringAndNotWhitespace, isUndefined} from '@sindresorhus/is';
 import {Maybe, maybe, result, task, type Task} from 'true-myth';
 
 import {ClientBackendRepository} from './clientBackendRepository';
@@ -131,12 +131,17 @@ export class ClientService {
    * Then the identity is wiped and the Task rejects with a `ClientRemovedError`.
    * Any other failure (database error, request failure, unexpected response, ...) rejects as is and wipes nothing.
    *
-   * @return Just the client updated with the backend data, or Nothing if there is no local record
+   * @return Just the client updated with the backend data, or Nothing if there is no usable local record
    */
   public loadClient(): Task<Maybe<MetaClient>, Error> {
     return this.getLocalClient().andThen(loadedClient => {
       if (loadedClient.isNothing) {
         return task.resolve(loadedClient);
+      }
+
+      if (!isNonEmptyStringAndNotWhitespace(loadedClient.value.id)) {
+        this.logger.warn('The local client record has no valid id');
+        return task.resolve(Maybe.nothing<MetaClient>());
       }
 
       return task.tryOrElse(

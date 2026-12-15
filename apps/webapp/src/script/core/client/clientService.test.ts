@@ -104,6 +104,34 @@ describe('ClientService.loadClient', () => {
     expect(getClients).not.toHaveBeenCalled();
   });
 
+  it.each([
+    {description: 'an empty id', storedClient: {id: '', type: ClientType.PERMANENT}},
+    {description: 'a whitespace id', storedClient: {id: '   ', type: ClientType.PERMANENT}},
+    {description: 'no id', storedClient: {type: ClientType.PERMANENT}},
+  ])(
+    'returns Nothing without asking the backend or wiping anything when the local client has $description',
+    async ({storedClient}) => {
+      const {clientService, getClients, proteusService, storeEngine} = await setup({storeLocalClient: false});
+      await storeEngine.create(
+        ClientDatabaseRepository.STORES.CLIENTS,
+        ClientDatabaseRepository.KEYS.LOCAL_IDENTITY,
+        storedClient,
+      );
+      getClients.mockResolvedValue([{id: 'abc123', type: ClientType.PERMANENT} as RegisteredClient]);
+      const clearTables = vi.spyOn(storeEngine, 'clearTables');
+
+      const loadResult = await clientService.loadClient();
+
+      expect(getClients).not.toHaveBeenCalled();
+      expect(proteusService.wipe).not.toHaveBeenCalled();
+      expect(clearTables).not.toHaveBeenCalled();
+      await expect(indexedDB.databases()).resolves.toEqual(
+        expect.arrayContaining([expect.objectContaining({name: getCoreCryptoDbName(storeEngine)})]),
+      );
+      expect(loadResult).toEqual(result.ok(Maybe.nothing()));
+    },
+  );
+
   it('returns the local client updated with the backend data', async () => {
     const {clientService, getClients, localClient} = await setup();
     getClients.mockResolvedValue([{id: 'other-client'} as RegisteredClient, {...localClient, label: 'updated'}]);
